@@ -6,7 +6,7 @@ import type { TextDirection } from '@base-ui/react/direction-provider';
 import { Field } from '@base-ui/react/field';
 import { Slider } from '@base-ui/react/slider';
 import { Form } from '@base-ui/react/form';
-import { createRenderer, describeConformance, isJSDOM } from '#test-utils';
+import { fireTouch, createRenderer, describeConformance, isJSDOM } from '#test-utils';
 import { platform } from '@base-ui/utils/platform';
 import { REASONS } from '../../internals/reasons';
 import {
@@ -19,7 +19,7 @@ import {
 } from '../../internals/composite/composite';
 import type { Orientation } from '../../internals/types';
 import type { SliderRoot } from './SliderRoot';
-import { createTouches, getHorizontalSliderRect } from '../utils/test-utils';
+import { createTouch, getHorizontalSliderRect } from '../utils/test-utils';
 
 const isWebKit = platform.engine.webkit;
 const isBlink = platform.engine.blink;
@@ -155,15 +155,9 @@ describe('<Slider.Root />', () => {
 
       vi.spyOn(sliderControl, 'getBoundingClientRect').mockImplementation(getHorizontalSliderRect);
 
-      fireEvent.touchStart(
-        sliderControl,
-        createTouches([{ identifier: 1, clientX: 100, clientY: 0 }]),
-      );
+      fireTouch(sliderControl, 'touchstart', createTouch(sliderControl, 100, 0));
 
-      fireEvent.touchMove(
-        document.body,
-        createTouches([{ identifier: 1, clientX: 20, clientY: 0 }]),
-      );
+      fireTouch(document.body, 'touchmove', createTouch(sliderControl, 20, 0));
 
       expect(screen.getAllByRole('slider')).toHaveLength(2);
 
@@ -242,15 +236,9 @@ describe('<Slider.Root />', () => {
 
       vi.spyOn(sliderControl, 'getBoundingClientRect').mockImplementation(getHorizontalSliderRect);
 
-      fireEvent.touchStart(
-        sliderControl,
-        createTouches([{ identifier: 1, clientX: 20, clientY: 0 }]),
-      );
+      fireTouch(sliderControl, 'touchstart', createTouch(sliderControl, 20, 0));
 
-      fireEvent.touchMove(
-        document.body,
-        createTouches([{ identifier: 1, clientX: 22, clientY: 0 }]),
-      );
+      fireTouch(document.body, 'touchmove', createTouch(sliderControl, 22, 0));
 
       expect(handleValueChange.mock.calls.length).toBe(2);
       expect(handleValueChange.mock.results[0]?.value).toBe(80);
@@ -312,10 +300,7 @@ describe('<Slider.Root />', () => {
         vi.spyOn(sliderControl, 'getBoundingClientRect').mockImplementation(
           getHorizontalSliderRect,
         );
-        fireEvent.touchStart(
-          sliderControl,
-          createTouches([{ identifier: 1, clientX: 21, clientY: 0 }]),
-        );
+        fireTouch(sliderControl, 'touchstart', createTouch(sliderControl, 21, 0));
 
         const thumb = screen.getByRole('slider');
 
@@ -326,10 +311,7 @@ describe('<Slider.Root />', () => {
         expect(thumb).not.toHaveFocus();
         // expect(thumb).not.toHaveClass(classes.active);
 
-        fireEvent.touchMove(
-          sliderControl,
-          createTouches([{ identifier: 1, clientX: 30, clientY: 0 }]),
-        );
+        fireTouch(sliderControl, 'touchmove', createTouch(sliderControl, 30, 0));
 
         expect(thumb).toHaveAttribute('aria-valuenow', '21');
       },
@@ -344,20 +326,11 @@ describe('<Slider.Root />', () => {
 
       vi.spyOn(sliderControl, 'getBoundingClientRect').mockImplementation(getHorizontalSliderRect);
 
-      fireEvent.touchStart(
-        sliderControl,
-        createTouches([{ identifier: 1, clientX: 21, clientY: 0 }]),
-      );
+      fireTouch(sliderControl, 'touchstart', createTouch(sliderControl, 21, 0));
 
-      fireEvent.touchMove(
-        document.body,
-        createTouches([{ identifier: 1, clientX: 30, clientY: 0 }]),
-      );
+      fireTouch(document.body, 'touchmove', createTouch(sliderControl, 30, 0));
 
-      fireEvent.touchEnd(
-        document.body,
-        createTouches([{ identifier: 1, clientX: 30, clientY: 0 }]),
-      );
+      fireTouch(document.body, 'touchend', createTouch(sliderControl, 30, 0));
 
       expect(thumb).toHaveAttribute('aria-valuenow', '21');
     });
@@ -410,18 +383,10 @@ describe('<Slider.Root />', () => {
       const [enabledInput, disabledInput] = screen.getAllByRole('slider');
       expect(disabledInput).toBeDisabled();
 
-      fireEvent.touchStart(
-        screen.getByTestId('thumb-1'),
-        createTouches([{ identifier: 1, clientX: 80, clientY: 0 }]),
-      );
-      fireEvent.touchMove(
-        document.body,
-        createTouches([{ identifier: 1, clientX: 40, clientY: 0 }]),
-      );
-      fireEvent.touchEnd(
-        document.body,
-        createTouches([{ identifier: 1, clientX: 40, clientY: 0 }]),
-      );
+      const thumb = screen.getByTestId('thumb-1');
+      fireTouch(thumb, 'touchstart', createTouch(thumb, 80, 0));
+      fireTouch(document.body, 'touchmove', createTouch(thumb, 40, 0));
+      fireTouch(document.body, 'touchend', createTouch(thumb, 40, 0));
 
       expect(handleValueChange).not.toHaveBeenCalled();
       expect(enabledInput).toHaveAttribute('aria-valuenow', '20');
@@ -543,14 +508,8 @@ describe('<Slider.Root />', () => {
         toJSON() {},
       }));
 
-      fireEvent.touchStart(
-        sliderControl,
-        createTouches([{ identifier: 1, clientX: 0, clientY: 20 }]),
-      );
-      fireEvent.touchMove(
-        document.body,
-        createTouches([{ identifier: 1, clientX: 0, clientY: 22 }]),
-      );
+      fireTouch(sliderControl, 'touchstart', createTouch(sliderControl, 0, 20));
+      fireTouch(document.body, 'touchmove', createTouch(sliderControl, 0, 22));
 
       expect(handleValueChange.mock.calls.length).toBe(2);
       expect(handleValueChange.mock.calls[0][0]).toBe(80);
@@ -592,21 +551,12 @@ describe('<Slider.Root />', () => {
 
       expect(slider).toHaveAttribute('aria-valuenow', '0.2');
 
-      fireEvent.touchStart(
-        sliderControl,
-        createTouches([{ identifier: 1, clientX: 20, clientY: 0 }]),
-      );
+      fireTouch(sliderControl, 'touchstart', createTouch(sliderControl, 20, 0));
 
-      fireEvent.touchMove(
-        document.body,
-        createTouches([{ identifier: 1, clientX: 80, clientY: 0 }]),
-      );
+      fireTouch(document.body, 'touchmove', createTouch(sliderControl, 80, 0));
       expect(slider).toHaveAttribute('aria-valuenow', '0.8');
 
-      fireEvent.touchMove(
-        document.body,
-        createTouches([{ identifier: 1, clientX: 40, clientY: 0 }]),
-      );
+      fireTouch(document.body, 'touchmove', createTouch(sliderControl, 40, 0));
       expect(slider).toHaveAttribute('aria-valuenow', '0.4');
     });
 
@@ -634,15 +584,9 @@ describe('<Slider.Root />', () => {
 
         expect(slider).toHaveAttribute('aria-valuenow', '2e-8');
 
-        fireEvent.touchStart(
-          sliderControl,
-          createTouches([{ identifier: 1, clientX: 20, clientY: 0 }]),
-        );
+        fireTouch(sliderControl, 'touchstart', createTouch(sliderControl, 20, 0));
 
-        fireEvent.touchMove(
-          document.body,
-          createTouches([{ identifier: 1, clientX: 80, clientY: 0 }]),
-        );
+        fireTouch(document.body, 'touchmove', createTouch(sliderControl, 80, 0));
         expect(slider).toHaveAttribute('aria-valuenow', '8e-8');
       },
     );
@@ -671,15 +615,9 @@ describe('<Slider.Root />', () => {
 
         expect(slider).toHaveAttribute('aria-valuenow', '-2e-8');
 
-        fireEvent.touchStart(
-          sliderControl,
-          createTouches([{ identifier: 1, clientX: 80, clientY: 0 }]),
-        );
+        fireTouch(sliderControl, 'touchstart', createTouch(sliderControl, 80, 0));
 
-        fireEvent.touchMove(
-          document.body,
-          createTouches([{ identifier: 1, clientX: 20, clientY: 0 }]),
-        );
+        fireTouch(document.body, 'touchmove', createTouch(sliderControl, 20, 0));
         expect(slider).toHaveAttribute('aria-valuenow', '-8e-8');
       },
     );
@@ -718,33 +656,18 @@ describe('<Slider.Root />', () => {
 
       expect(slider).toHaveAttribute('aria-valuenow', '90');
 
-      fireEvent.touchStart(
-        sliderControl,
-        createTouches([{ identifier: 1, clientX: 20, clientY: 0 }]),
-      );
+      fireTouch(sliderControl, 'touchstart', createTouch(sliderControl, 20, 0));
 
-      fireEvent.touchMove(
-        document.body,
-        createTouches([{ identifier: 1, clientX: 100, clientY: 0 }]),
-      );
+      fireTouch(document.body, 'touchmove', createTouch(sliderControl, 100, 0));
       expect(slider).toHaveAttribute('aria-valuenow', '106');
 
-      fireEvent.touchMove(
-        document.body,
-        createTouches([{ identifier: 1, clientX: 200, clientY: 0 }]),
-      );
+      fireTouch(document.body, 'touchmove', createTouch(sliderControl, 200, 0));
       expect(slider).toHaveAttribute('aria-valuenow', '106');
 
-      fireEvent.touchMove(
-        document.body,
-        createTouches([{ identifier: 1, clientX: 50, clientY: 0 }]),
-      );
+      fireTouch(document.body, 'touchmove', createTouch(sliderControl, 50, 0));
       expect(slider).toHaveAttribute('aria-valuenow', '56');
 
-      fireEvent.touchMove(
-        document.body,
-        createTouches([{ identifier: 1, clientX: -100, clientY: 0 }]),
-      );
+      fireTouch(document.body, 'touchmove', createTouch(sliderControl, -100, 0));
       expect(slider).toHaveAttribute('aria-valuenow', '6');
     });
   });
@@ -887,7 +810,7 @@ describe('<Slider.Root />', () => {
 
       vi.spyOn(sliderControl, 'getBoundingClientRect').mockImplementation(getHorizontalSliderRect);
 
-      const touches = createTouches([{ identifier: 1, clientX: 50, clientY: 0 }]);
+      const touch = createTouch(sliderControl, 50, 0);
 
       // Browsers fire pointer events before the compatibility touch events, including for
       // Apple Pencil.
@@ -897,9 +820,9 @@ describe('<Slider.Root />', () => {
         buttons: 1,
         clientX: 50,
       });
-      fireEvent.touchStart(sliderControl, touches);
+      fireTouch(sliderControl, 'touchstart', touch);
       fireEvent.pointerUp(sliderControl, { pointerType, pointerId: 1, clientX: 50 });
-      fireEvent.touchEnd(document.body, touches);
+      fireTouch(document.body, 'touchend', touch);
 
       expect(handleValueCommitted.mock.calls.length).toBe(1);
       expect(handleValueCommitted.mock.calls[0][0]).toBe(50);
@@ -968,20 +891,11 @@ describe('<Slider.Root />', () => {
         buttons: 1,
         clientX: 50,
       });
-      fireEvent.touchStart(
-        sliderControl,
-        createTouches([{ identifier: 1, clientX: 50, clientY: 0 }]),
-      );
+      fireTouch(sliderControl, 'touchstart', createTouch(sliderControl, 50, 0));
       // Without `touch-action: none`, the browser cancels the pointer once it starts panning.
       fireEvent.pointerCancel(sliderControl, { pointerType: 'touch', pointerId: 1 });
-      fireEvent.touchMove(
-        document.body,
-        createTouches([{ identifier: 1, clientX: 70, clientY: 0 }]),
-      );
-      fireEvent.touchEnd(
-        document.body,
-        createTouches([{ identifier: 1, clientX: 70, clientY: 0 }]),
-      );
+      fireTouch(document.body, 'touchmove', createTouch(sliderControl, 70, 0));
+      fireTouch(document.body, 'touchend', createTouch(sliderControl, 70, 0));
 
       expect(handleValueCommitted.mock.calls.length).toBe(1);
       expect(handleValueCommitted.mock.calls[0][0]).toBe(70);
@@ -1025,15 +939,12 @@ describe('<Slider.Root />', () => {
           clientX: 50,
         });
         if (pointerType === 'touch') {
-          fireEvent.touchStart(
-            sliderControl,
-            createTouches([{ identifier: 1, clientX: 50, clientY: 0 }]),
-          );
+          fireTouch(sliderControl, 'touchstart', createTouch(sliderControl, 50, 0));
         }
         expect(handleValueChange.mock.calls.at(-1)?.[0]).toBe(50);
         fireEvent.pointerCancel(sliderControl, { pointerType, pointerId: 1 });
         if (pointerType === 'touch') {
-          fireEvent.touchCancel(document.body);
+          fireTouch(document.body, 'touchcancel', createTouch(sliderControl, 50, 0));
         }
 
         handleValueCommitted.mockClear();
@@ -1047,12 +958,12 @@ describe('<Slider.Root />', () => {
           buttons: 1,
           clientX: 30,
         });
-        const touches = createTouches([{ identifier: 2, clientX: 30, clientY: 0 }]);
-        fireEvent.touchStart(sliderControl, touches);
+        const touch = createTouch(sliderControl, 30, 0, 2);
+        fireTouch(sliderControl, 'touchstart', touch);
         expect(handleValueChange.mock.calls.at(-1)?.[0]).toBe(30);
 
         fireEvent.pointerUp(sliderControl, { pointerType: 'touch', pointerId: 2, clientX: 30 });
-        fireEvent.touchEnd(document.body, touches);
+        fireTouch(document.body, 'touchend', touch);
         expect(handleValueCommitted.mock.calls.length).toBe(1);
         expect(handleValueCommitted.mock.calls[0][0]).toBe(30);
       },
@@ -1081,7 +992,7 @@ describe('<Slider.Root />', () => {
           () => new DOMRect(95, 0, 10, 10),
         );
 
-        const touches = createTouches([{ identifier: 1, clientX: 100, clientY: 0 }]);
+        const touch = createTouch(thumb, 100, 0);
 
         fireEvent.pointerDown(thumb, {
           pointerType,
@@ -1089,9 +1000,9 @@ describe('<Slider.Root />', () => {
           buttons: 1,
           clientX: 100,
         });
-        fireEvent.touchStart(thumb, touches);
+        fireTouch(thumb, 'touchstart', touch);
         fireEvent.pointerUp(thumb, { pointerType, pointerId: 1, clientX: 100 });
-        fireEvent.touchEnd(document.body, touches);
+        fireTouch(document.body, 'touchend', touch);
 
         expect(handleValueChange.mock.calls.length).toBe(0);
       },
@@ -1524,50 +1435,23 @@ describe('<Slider.Root />', () => {
       const sliderControl = screen.getByTestId('control');
       vi.spyOn(sliderControl, 'getBoundingClientRect').mockImplementation(getHorizontalSliderRect);
 
-      fireEvent.touchStart(
-        sliderControl,
-        createTouches([{ identifier: 1, clientX: 20, clientY: 0 }]),
-      );
+      fireTouch(sliderControl, 'touchstart', createTouch(sliderControl, 20, 0));
 
-      fireEvent.touchMove(
-        document.body,
-        createTouches([{ identifier: 1, clientX: 21, clientY: 0 }]),
-      );
+      fireTouch(document.body, 'touchmove', createTouch(sliderControl, 21, 0));
 
-      fireEvent.touchEnd(
-        document.body,
-        createTouches([{ identifier: 1, clientX: 21, clientY: 0 }]),
-      );
+      fireTouch(document.body, 'touchend', createTouch(sliderControl, 21, 0));
 
-      fireEvent.touchStart(
-        sliderControl,
-        createTouches([{ identifier: 1, clientX: 21, clientY: 0 }]),
-      );
+      fireTouch(sliderControl, 'touchstart', createTouch(sliderControl, 21, 0));
 
-      fireEvent.touchMove(
-        document.body,
-        createTouches([{ identifier: 1, clientX: 22, clientY: 0 }]),
-      );
+      fireTouch(document.body, 'touchmove', createTouch(sliderControl, 22, 0));
 
-      fireEvent.touchEnd(
-        document.body,
-        createTouches([{ identifier: 1, clientX: 22, clientY: 0 }]),
-      );
+      fireTouch(document.body, 'touchend', createTouch(sliderControl, 22, 0));
 
-      fireEvent.touchStart(
-        sliderControl,
-        createTouches([{ identifier: 1, clientX: 22, clientY: 0 }]),
-      );
+      fireTouch(sliderControl, 'touchstart', createTouch(sliderControl, 22, 0));
 
-      fireEvent.touchMove(
-        document.body,
-        createTouches([{ identifier: 1, clientX: 22.1, clientY: 0 }]),
-      );
+      fireTouch(document.body, 'touchmove', createTouch(sliderControl, 22.1, 0));
 
-      fireEvent.touchEnd(
-        document.body,
-        createTouches([{ identifier: 1, clientX: 22.1, clientY: 0 }]),
-      );
+      fireTouch(document.body, 'touchend', createTouch(sliderControl, 22.1, 0));
 
       expect(handleValueChange.mock.calls.length).toBe(2);
       expect(handleValueChange.mock.calls[0][0]).toEqual([21, 30]);
@@ -1594,38 +1478,39 @@ describe('<Slider.Root />', () => {
           getHorizontalSliderRect,
         );
 
-        fireEvent.touchStart(
-          sliderControl,
-          createTouches([{ identifier: 1, clientX: 0, clientY: 0 }]),
-        );
+        const first = { identifier: 1, target: sliderControl, clientX: 0, clientY: 0 };
+        const second = { identifier: 2, target: document.body, clientX: 40, clientY: 0 };
+        const movedFirst = { ...first, clientX: 1 };
+        const movedSecond = { ...second, clientX: 41 };
+        fireTouch(sliderControl, 'touchstart', { touches: [first] });
         expect(handleValueChange.mock.calls.length).toBe(0);
         expect(handleValueCommitted.mock.calls.length).toBe(0);
 
-        fireEvent.touchStart(
-          document.body,
-          createTouches([{ identifier: 2, clientX: 40, clientY: 0 }]),
-        );
+        fireTouch(document.body, 'touchstart', {
+          touches: [first, second],
+          changedTouches: [second],
+        });
         expect(handleValueChange.mock.calls.length).toBe(0);
         expect(handleValueCommitted.mock.calls.length).toBe(0);
 
-        fireEvent.touchMove(
-          document.body,
-          createTouches([{ identifier: 1, clientX: 1, clientY: 0 }]),
-        );
+        fireTouch(document.body, 'touchmove', {
+          touches: [movedFirst, second],
+          changedTouches: [movedFirst],
+        });
         expect(handleValueChange.mock.calls.length).toBe(1);
         expect(handleValueCommitted.mock.calls.length).toBe(0);
 
-        fireEvent.touchMove(
-          document.body,
-          createTouches([{ identifier: 2, clientX: 41, clientY: 0 }]),
-        );
+        fireTouch(document.body, 'touchmove', {
+          touches: [movedFirst, movedSecond],
+          changedTouches: [movedSecond],
+        });
         expect(handleValueChange.mock.calls.length).toBe(1);
         expect(handleValueCommitted.mock.calls.length).toBe(0);
 
-        fireEvent.touchEnd(
-          document.body,
-          createTouches([{ identifier: 1, clientX: 2, clientY: 0 }]),
-        );
+        fireTouch(document.body, 'touchend', {
+          touches: [movedSecond],
+          changedTouches: [{ ...first, clientX: 2 }],
+        });
         expect(handleValueChange.mock.calls.length).toBe(1);
         expect(handleValueCommitted.mock.calls.length).toBe(1);
         expect(handleValueCommitted.mock.calls[0][1].reason).toBe('drag');
@@ -1645,30 +1530,15 @@ describe('<Slider.Root />', () => {
         );
 
         // Drag the slider with touch.
-        fireEvent.touchStart(
-          sliderControl,
-          createTouches([{ identifier: 1, clientX: 5, clientY: 0 }]),
-        );
-        fireEvent.touchMove(
-          document.body,
-          createTouches([{ identifier: 1, clientX: 10, clientY: 0 }]),
-        );
-        fireEvent.touchEnd(
-          document.body,
-          createTouches([{ identifier: 1, clientX: 20, clientY: 0 }]),
-        );
+        fireTouch(sliderControl, 'touchstart', createTouch(sliderControl, 5, 0));
+        fireTouch(document.body, 'touchmove', createTouch(sliderControl, 10, 0));
+        fireTouch(document.body, 'touchend', createTouch(sliderControl, 20, 0));
 
         expect(handleValueCommitted.mock.calls.length).toBe(1);
 
         // Tapping elsewhere on the page must not commit again.
-        fireEvent.touchStart(
-          document.body,
-          createTouches([{ identifier: 2, clientX: 80, clientY: 50 }]),
-        );
-        fireEvent.touchEnd(
-          document.body,
-          createTouches([{ identifier: 2, clientX: 80, clientY: 50 }]),
-        );
+        fireTouch(document.body, 'touchstart', createTouch(document.body, 80, 50, 2));
+        fireTouch(document.body, 'touchend', createTouch(document.body, 80, 50, 2));
 
         expect(handleValueCommitted.mock.calls.length).toBe(1);
       },
@@ -1706,18 +1576,9 @@ describe('<Slider.Root />', () => {
           });
 
         try {
-          fireEvent.touchStart(
-            sliderControl,
-            createTouches([{ identifier: 1, clientX: 5, clientY: 0 }]),
-          );
-          fireEvent.touchMove(
-            document.body,
-            createTouches([{ identifier: 1, clientX: 10, clientY: 0 }]),
-          );
-          fireEvent.touchEnd(
-            document.body,
-            createTouches([{ identifier: 1, clientX: 20, clientY: 0 }]),
-          );
+          fireTouch(sliderControl, 'touchstart', createTouch(sliderControl, 5, 0));
+          fireTouch(document.body, 'touchmove', createTouch(sliderControl, 10, 0));
+          fireTouch(document.body, 'touchend', createTouch(sliderControl, 20, 0));
 
           // Every `touchend` listener that was added must have been removed.
           expect(addedListeners.length).toBeGreaterThan(0);
@@ -1769,10 +1630,7 @@ describe('<Slider.Root />', () => {
 
       vi.spyOn(sliderControl, 'getBoundingClientRect').mockImplementation(getHorizontalSliderRect);
 
-      fireEvent.touchStart(
-        sliderControl,
-        createTouches([{ identifier: 1, clientX: 0, clientY: 0 }]),
-      );
+      fireTouch(sliderControl, 'touchstart', createTouch(sliderControl, 0, 0));
 
       expect(slider).toHaveFocus();
     });
@@ -1823,10 +1681,7 @@ describe('<Slider.Root />', () => {
           getHorizontalSliderRect,
         );
 
-        fireEvent.touchStart(
-          sliderControl,
-          createTouches([{ identifier: 1, clientX: 0, clientY: 0 }]),
-        );
+        fireTouch(sliderControl, 'touchstart', createTouch(sliderControl, 0, 0));
 
         expect(handleValueChange.mock.calls.length).toBe(0);
         expect(handleNativeEvent.mock.calls.length).toBe(1);
@@ -1877,16 +1732,10 @@ describe('<Slider.Root />', () => {
 
       vi.spyOn(sliderControl, 'getBoundingClientRect').mockImplementation(getHorizontalSliderRect);
 
-      fireEvent.touchStart(
-        sliderControl,
-        createTouches([{ identifier: 1, clientX: 20, clientY: 0 }]),
-      );
-      fireEvent.touchMove(
-        document.body,
-        createTouches([{ identifier: 1, clientX: 21, clientY: 0 }]),
-      );
+      fireTouch(sliderControl, 'touchstart', createTouch(sliderControl, 20, 0));
+      fireTouch(document.body, 'touchmove', createTouch(sliderControl, 21, 0));
       expect(sliderControl).not.toHaveAttribute('data-dragging');
-      fireEvent.touchEnd(document.body, createTouches([{ identifier: 1, clientX: 0, clientY: 0 }]));
+      fireTouch(document.body, 'touchend', createTouch(sliderControl, 0, 0));
     });
 
     it('should apply data-dragging for dragging modality', async () => {
@@ -1896,28 +1745,16 @@ describe('<Slider.Root />', () => {
 
       vi.spyOn(sliderControl, 'getBoundingClientRect').mockImplementation(getHorizontalSliderRect);
 
-      fireEvent.touchStart(
-        sliderControl,
-        createTouches([{ identifier: 1, clientX: 20, clientY: 0 }]),
-      );
-      fireEvent.touchMove(
-        document.body,
-        createTouches([{ identifier: 1, clientX: 200, clientY: 0 }]),
-      );
-      fireEvent.touchMove(
-        document.body,
-        createTouches([{ identifier: 1, clientX: 200, clientY: 0 }]),
-      );
+      fireTouch(sliderControl, 'touchstart', createTouch(sliderControl, 20, 0));
+      fireTouch(document.body, 'touchmove', createTouch(sliderControl, 200, 0));
+      fireTouch(document.body, 'touchmove', createTouch(sliderControl, 200, 0));
 
       expect(sliderControl).not.toHaveAttribute('data-dragging');
 
-      fireEvent.touchMove(
-        document.body,
-        createTouches([{ identifier: 1, clientX: 200, clientY: 0 }]),
-      );
+      fireTouch(document.body, 'touchmove', createTouch(sliderControl, 200, 0));
 
       expect(sliderControl).toHaveAttribute('data-dragging', '');
-      fireEvent.touchEnd(document.body, createTouches([{ identifier: 1, clientX: 0, clientY: 0 }]));
+      fireTouch(document.body, 'touchend', createTouch(sliderControl, 0, 0));
       expect(sliderControl).not.toHaveAttribute('data-dragging');
     });
   });

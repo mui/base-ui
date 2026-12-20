@@ -2,8 +2,8 @@ import { expect, vi, describe, it } from 'vitest';
 import * as React from 'react';
 import { act, fireEvent, screen, waitFor } from '@mui/internal-test-utils';
 import { Slider } from '@base-ui/react/slider';
-import { createRenderer, describeConformance, isJSDOM } from '#test-utils';
-import { createTouches, getHorizontalSliderRect } from '../utils/test-utils';
+import { fireTouch, createRenderer, describeConformance, isJSDOM } from '#test-utils';
+import { createTouch, getHorizontalSliderRect } from '../utils/test-utils';
 
 describe('<Slider.Control />', () => {
   const { render } = createRenderer();
@@ -255,58 +255,49 @@ describe('<Slider.Control />', () => {
     unmount();
   });
 
-  it.skipIf(isJSDOM || typeof Touch === 'undefined')(
-    'handles touch interactions that originate on a text node',
-    async () => {
-      const onValueChange = vi.fn();
+  it.skipIf(isJSDOM)('handles touch interactions that originate on a text node', async () => {
+    const onValueChange = vi.fn();
 
-      await render(
-        <Slider.Root defaultValue={20} onValueChange={onValueChange}>
-          <Slider.Control data-testid="control">
-            <span data-testid="track-text">Track</span>
-            <Slider.Thumb />
-          </Slider.Control>
-        </Slider.Root>,
-      );
+    await render(
+      <Slider.Root defaultValue={20} onValueChange={onValueChange}>
+        <Slider.Control data-testid="control">
+          <span data-testid="track-text">Track</span>
+          <Slider.Thumb />
+        </Slider.Control>
+      </Slider.Root>,
+    );
 
-      const control = screen.getByTestId('control');
-      vi.spyOn(control, 'getBoundingClientRect').mockImplementation(getHorizontalSliderRect);
-      const textNode = screen.getByTestId('track-text').firstChild!;
+    const control = screen.getByTestId('control');
+    vi.spyOn(control, 'getBoundingClientRect').mockImplementation(getHorizontalSliderRect);
+    const textNode = screen.getByTestId('track-text').firstChild!;
 
-      fireEvent.touchStart(textNode, createTouches([{ identifier: 1, clientX: 60, clientY: 0 }]));
+    fireTouch(textNode, 'touchstart', createTouch(textNode, 60, 0));
 
-      expect(onValueChange).toHaveBeenCalledWith(
-        60,
-        expect.objectContaining({ activeThumbIndex: 0, reason: 'track-press' }),
-      );
-    },
-  );
+    expect(onValueChange).toHaveBeenCalledWith(
+      60,
+      expect.objectContaining({ activeThumbIndex: 0, reason: 'track-press' }),
+    );
+  });
 
-  it.skipIf(isJSDOM || typeof Touch === 'undefined')(
-    'ignores touch interactions when no thumbs are composed',
-    async () => {
-      const onValueChange = vi.fn();
+  it.skipIf(isJSDOM)('ignores touch interactions when no thumbs are composed', async () => {
+    const onValueChange = vi.fn();
 
-      await render(
-        <Slider.Root
-          defaultValue={20}
-          thumbAlignment="edge-client-only"
-          onValueChange={onValueChange}
-        >
-          <Slider.Control data-testid="control" />
-        </Slider.Root>,
-      );
+    await render(
+      <Slider.Root
+        defaultValue={20}
+        thumbAlignment="edge-client-only"
+        onValueChange={onValueChange}
+      >
+        <Slider.Control data-testid="control" />
+      </Slider.Root>,
+    );
 
-      const control = screen.getByTestId('control');
-      fireEvent.touchStart(control, createTouches([{ identifier: 1, clientX: 60, clientY: 0 }]));
-      fireEvent.touchMove(
-        document.body,
-        createTouches([{ identifier: 1, clientX: 80, clientY: 0 }]),
-      );
+    const control = screen.getByTestId('control');
+    fireTouch(control, 'touchstart', createTouch(control, 60, 0));
+    fireTouch(document.body, 'touchmove', createTouch(control, 80, 0));
 
-      expect(onValueChange).not.toHaveBeenCalled();
-    },
-  );
+    expect(onValueChange).not.toHaveBeenCalled();
+  });
 
   describe('cancelled gestures', () => {
     async function renderCancelTestSlider() {
@@ -350,32 +341,33 @@ describe('<Slider.Control />', () => {
       };
     }
 
-    it.skipIf(isJSDOM || typeof Touch === 'undefined').each(['touchEnd', 'touchCancel'] as const)(
+    it.skipIf(isJSDOM).each(['touchend', 'touchcancel'] as const)(
       'ignores %s from another finger during a touch drag',
       async (eventName) => {
         const { control, elsewhere, onValueChange, onValueCommitted } =
           await renderCancelTestSlider();
         const pointer = { pointerId: 1, pointerType: 'touch' };
-        const firstTouch = createTouches([{ identifier: 1, clientX: 40, clientY: 0 }]);
-        const secondTouch = createTouches([{ identifier: 2, clientX: 90, clientY: 0 }]);
+        const firstTouch = createTouch(control, 40, 0);
+        const secondTouch = createTouch(elsewhere, 90, 0, 2);
 
         fireEvent.pointerDown(control, { ...pointer, button: 0, buttons: 1, clientX: 40 });
-        fireEvent.touchStart(control, firstTouch);
-        fireEvent.touchMove(
-          document.body,
-          createTouches([{ identifier: 1, clientX: 70, clientY: 0 }]),
-        );
-        fireEvent.touchStart(elsewhere, secondTouch);
-        fireEvent[eventName](elsewhere, secondTouch);
+        fireTouch(control, 'touchstart', firstTouch);
+        const dragging = createTouch(control, 70, 0);
+        fireTouch(document.body, 'touchmove', dragging);
+        fireTouch(elsewhere, 'touchstart', {
+          changedTouches: [secondTouch],
+          touches: [dragging, secondTouch],
+        });
+        fireTouch(elsewhere, eventName, { changedTouches: [secondTouch], touches: [dragging] });
 
         expect(onValueCommitted).not.toHaveBeenCalled();
         expect(control).toHaveAttribute('data-dragging', '');
 
-        const lastTouch = createTouches([{ identifier: 1, clientX: 80, clientY: 0 }]);
-        fireEvent.touchMove(document.body, lastTouch);
+        const lastTouch = createTouch(control, 80, 0);
+        fireTouch(document.body, 'touchmove', lastTouch);
         expect(onValueChange.mock.calls.at(-1)?.[0]).toBe(80);
 
-        fireEvent.touchCancel(document.body, lastTouch);
+        fireTouch(document.body, 'touchcancel', lastTouch);
         expect(onValueCommitted).toHaveBeenCalledExactlyOnceWith(
           80,
           expect.objectContaining({ reason: 'drag' }),
@@ -384,7 +376,7 @@ describe('<Slider.Control />', () => {
       },
     );
 
-    it.skipIf(isJSDOM || typeof Touch === 'undefined').each(['mouse', 'pen'])(
+    it.skipIf(isJSDOM).each(['mouse', 'pen'])(
       'ends a cancelled %s drag after disabling and re-enabling during a touch drag',
       async (pointerType) => {
         const { control, elsewhere, onValueChange, onValueCommitted, setProps } =
@@ -397,10 +389,10 @@ describe('<Slider.Control />', () => {
           buttons: 1,
           clientX: 40,
         });
-        const touches = createTouches([{ identifier: 1, clientX: 40, clientY: 0 }]);
-        fireEvent.touchStart(control, touches);
+        const touch = createTouch(control, 40, 0);
+        fireTouch(control, 'touchstart', touch);
         await setProps({ disabled: true });
-        fireEvent.touchCancel(document.body, touches);
+        fireTouch(document.body, 'touchcancel', touch);
         await setProps({ disabled: false });
 
         const pointer = { pointerId: 7, pointerType };
@@ -449,7 +441,7 @@ describe('<Slider.Control />', () => {
       },
     );
 
-    it.skipIf(isJSDOM || typeof Touch === 'undefined')(
+    it.skipIf(isJSDOM)(
       'keeps a touch drag going after pointercancel and commits and ends it on touchcancel',
       async () => {
         const { control, elsewhere, onValueChange, onValueCommitted } =
@@ -457,32 +449,26 @@ describe('<Slider.Control />', () => {
         const pointer = { pointerId: 1, pointerType: 'touch' };
 
         fireEvent.pointerDown(control, { ...pointer, button: 0, buttons: 1, clientX: 40 });
-        fireEvent.touchStart(control, createTouches([{ identifier: 1, clientX: 40, clientY: 0 }]));
+        fireTouch(control, 'touchstart', createTouch(control, 40, 0));
         // Without `touch-action: none`, the browser cancels the pointer once it starts panning.
         fireEvent.pointerCancel(document.body, pointer);
-        fireEvent.touchMove(
-          document.body,
-          createTouches([{ identifier: 1, clientX: 70, clientY: 0 }]),
-        );
+        fireTouch(document.body, 'touchmove', createTouch(control, 70, 0));
 
         expect(onValueChange.mock.calls.at(-1)?.[0]).toBe(70);
 
-        fireEvent.touchCancel(
-          document.body,
-          createTouches([{ identifier: 1, clientX: 70, clientY: 0 }]),
-        );
+        fireTouch(document.body, 'touchcancel', createTouch(control, 70, 0));
 
         expect(onValueCommitted.mock.calls.length).toBe(1);
         expect(onValueCommitted.mock.calls[0][0]).toBe(70);
         expect(control).not.toHaveAttribute('data-dragging');
 
         onValueChange.mockClear();
-        const touches = createTouches([{ identifier: 2, clientX: 90, clientY: 0 }]);
+        const touch = createTouch(elsewhere, 90, 0, 2);
         fireEvent.pointerDown(elsewhere, { pointerId: 2, pointerType: 'touch', buttons: 1 });
-        fireEvent.touchStart(elsewhere, touches);
-        fireEvent.touchMove(document.body, touches);
+        fireTouch(elsewhere, 'touchstart', touch);
+        fireTouch(document.body, 'touchmove', touch);
         fireEvent.pointerUp(elsewhere, { pointerId: 2, pointerType: 'touch', buttons: 0 });
-        fireEvent.touchEnd(document.body, touches);
+        fireTouch(document.body, 'touchend', touch);
 
         expect(onValueChange).not.toHaveBeenCalled();
         expect(onValueCommitted.mock.calls.length).toBe(1);

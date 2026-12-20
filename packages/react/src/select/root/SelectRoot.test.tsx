@@ -14,6 +14,7 @@ import {
   reactMajor,
 } from '@mui/internal-test-utils';
 import {
+  hoverItem,
   createRenderer,
   hiddenInputSizeTests,
   hiddenInputTypeTests,
@@ -3019,7 +3020,9 @@ describe('<Select.Root />', () => {
         buttons: 1,
       });
 
-      await wait(50);
+      await act(async () => {
+        await wait(50);
+      });
 
       fireEvent.pointerUp(target, {
         button: 0,
@@ -6263,6 +6266,8 @@ describe('<Select.Root />', () => {
       expect(valueEl.textContent).toBe('car');
 
       await act(async () => trigger.focus());
+      // Focus schedules the closed list to mount so typeahead can read the labels.
+      await screen.findByText('cat');
       await user.keyboard('c');
       expect(valueEl.textContent).toBe('cat');
 
@@ -7478,7 +7483,7 @@ describe('<Select.Root />', () => {
         expect(screen.getByRole('option', { name: 'a' })).toHaveFocus();
       });
       await user.keyboard('[ArrowDown]');
-      await user.hover(screen.getByRole('option', { name: 'c' }));
+      await hoverItem(user, screen.getByRole('option', { name: 'c' }));
       await waitFor(() => {
         expect(screen.getByRole('option', { name: 'c' })).toHaveAttribute('data-highlighted');
       });
@@ -7556,7 +7561,7 @@ describe('<Select.Root />', () => {
       );
 
       const optionB = screen.getByRole('option', { name: 'b' });
-      await user.hover(optionB);
+      await hoverItem(user, optionB);
 
       await waitFor(() => {
         expect(optionB).toHaveAttribute('data-highlighted');
@@ -7616,7 +7621,7 @@ describe('<Select.Root />', () => {
       );
 
       const optionB = screen.getByRole('option', { name: 'b' });
-      await user.hover(optionB);
+      await hoverItem(user, optionB);
 
       await flushMicrotasks();
 
@@ -7642,7 +7647,7 @@ describe('<Select.Root />', () => {
       );
 
       const optionA = screen.getByRole('option', { name: 'a' });
-      await user.hover(optionA);
+      await hoverItem(user, optionA);
 
       const popup = screen.getByRole('listbox');
       await waitFor(() => {
@@ -7775,7 +7780,7 @@ describe('<Select.Root />', () => {
 
       for (const item of [bottomEdgeItem, topEdgeItem]) {
         // eslint-disable-next-line no-await-in-loop
-        await user.hover(item);
+        await hoverItem(user, item);
         // eslint-disable-next-line no-await-in-loop
         await waitFor(() => {
           expect(item).toHaveAttribute('data-highlighted');

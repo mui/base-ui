@@ -8,6 +8,8 @@ export { mockRuntimeLocale } from './mockRuntimeLocale';
 export {
   enterWithMouse,
   firePointer,
+  fireTouch,
+  hoverItem,
   moveMouse,
   pressWithScreenReader,
   pressWithTouch,
