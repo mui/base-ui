@@ -5,6 +5,7 @@ import { addEventListener } from '@base-ui/utils/addEventListener';
 import { ownerDocument, ownerWindow } from '@base-ui/utils/owner';
 import { useAnimationFrame } from '@base-ui/utils/useAnimationFrame';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
+import { useValueAsRef } from '@base-ui/utils/useValueAsRef';
 import { clamp } from '@base-ui/utils/clamp';
 import { activeElement, contains, getTarget } from '@base-ui/utils/shadowDom';
 import type { Coords } from '@floating-ui/react-dom';
@@ -106,6 +107,9 @@ export const SliderControl = React.forwardRef(function SliderControl(
   // The press in progress. Control is the only writer: a press starts it, and every way a
   // press can finish (release, cancel, disable, unmount) goes through `finishGesture`.
   const gestureRef = React.useRef<SliderGesture | null>(null);
+  // The values after the latest applied change. Every commit resets it to the rendered `values`,
+  // so a controlled parent that adjusts or rejects the change is respected.
+  const latestValuesRef = useValueAsRef(values);
 
   function getThumbInput(el: Element | null | undefined) {
     return el?.querySelector<HTMLInputElement>('input[type="range"]');
@@ -154,14 +158,10 @@ export const SliderControl = React.forwardRef(function SliderControl(
       return { value: isArrayValue ? [newValue] : newValue, thumbIndex, didSwap: false };
     }
 
-    // Until React renders the applied value, `values` still holds the previous one. Once it has
-    // rendered, `values` wins so a controlled parent that adjusts the value is respected.
-    const latestValues = values === gesture.valuesWhenApplied ? gesture.appliedValues : values;
-
     return resolveThumbCollision(
       thumbCollisionBehavior,
       values,
-      latestValues,
+      latestValuesRef.current,
       gesture.pressedValues,
       thumbIndex,
       newValue,
@@ -207,6 +207,8 @@ export const SliderControl = React.forwardRef(function SliderControl(
       }
     }
 
+    latestValuesRef.current = values;
+
     const thumbEl = thumbRefs.current[closestThumbIndex];
     const insetThumbOffset =
       inset && isElement(thumbEl)
@@ -219,8 +221,6 @@ export const SliderControl = React.forwardRef(function SliderControl(
       thumbCenterOffset: thumbEl ? thumbCenterOffset : null,
       insetThumbOffset,
       pressedValues: range ? values.slice() : null,
-      appliedValues: values,
-      valuesWhenApplied: values,
       appliedValue: null,
       appliedReason: REASONS.none,
       touchId: null,
@@ -261,6 +261,8 @@ export const SliderControl = React.forwardRef(function SliderControl(
         focusThumb(finger.thumbIndex);
       }
 
+      latestValuesRef.current = Array.isArray(finger.value) ? finger.value : [finger.value];
+
       const thumbIndex = finger.didSwap ? finger.thumbIndex : gesture.thumbIndex;
 
       return {
@@ -269,8 +271,6 @@ export const SliderControl = React.forwardRef(function SliderControl(
         thumbCenterOffset: thumbRefs.current[thumbIndex] ? gesture.thumbCenterOffset : null,
         appliedValue: finger.value,
         appliedReason: reason,
-        appliedValues: Array.isArray(finger.value) ? finger.value : [finger.value],
-        valuesWhenApplied: values,
       };
     }
 
@@ -331,15 +331,14 @@ export const SliderControl = React.forwardRef(function SliderControl(
   }
 
   const handleTouchMove = useStableCallback((nativeEvent: TouchEvent | PointerEvent) => {
-    const trackedGesture = gestureRef.current;
-    const fingerCoords = trackedGesture && getFingerCoords(nativeEvent, trackedGesture.touchId);
+    const gesture = gestureRef.current;
+    const fingerCoords = gesture && getFingerCoords(nativeEvent, gesture.touchId);
 
-    if (!trackedGesture || fingerCoords == null) {
+    if (!gesture || fingerCoords == null) {
       return;
     }
 
-    const gesture = { ...trackedGesture, moveCount: trackedGesture.moveCount + 1 };
-    gestureRef.current = gesture;
+    gesture.moveCount += 1;
 
     // Cancel move in case some other element consumed a pointerup event and it was not fired.
     if (nativeEvent.type === 'pointermove' && (nativeEvent as PointerEvent).buttons === 0) {
@@ -473,12 +472,13 @@ export const SliderControl = React.forwardRef(function SliderControl(
             return;
           }
 
-          const pressedThumbIndex = thumbRefs.current.findIndex((thumbEl) =>
+          const pressedThumbPosition = thumbRefs.current.findIndex((thumbEl) =>
             contains(thumbEl, target),
           );
-          const pressedThumb = thumbRefs.current[pressedThumbIndex];
+          const pressedThumb = thumbRefs.current[pressedThumbPosition];
+          const pressedThumbMetadata = pressedThumb && thumbMap.get(pressedThumb);
 
-          if (pressedThumb && thumbMap.get(pressedThumb)?.disabled) {
+          if (pressedThumbMetadata?.disabled) {
             return;
           }
 
@@ -489,7 +489,8 @@ export const SliderControl = React.forwardRef(function SliderControl(
           // Touch and pen presses can be followed by a compatibility `touchstart` (Apple Pencil).
           const pressedGesture = createGesture(
             fingerCoords,
-            pressedThumbIndex,
+            // An explicit `index` names the value, which can differ from the DOM position.
+            pressedThumbMetadata?.valueIndex ?? pressedThumbPosition,
             thumbCenterOffset,
             isTouchLikePointerType(event.pointerType),
           );
@@ -552,9 +553,6 @@ interface SliderGesture {
   readonly insetThumbOffset: number;
   // The values when the gesture started.
   readonly pressedValues: readonly number[] | null;
-  // The values after the latest applied change, and the rendered `values` at that time.
-  readonly appliedValues: readonly number[];
-  readonly valuesWhenApplied: readonly number[];
   // The latest value applied by this gesture, committed when it ends.
   readonly appliedValue: number | number[] | null;
   readonly appliedReason: typeof REASONS.trackPress | typeof REASONS.drag | typeof REASONS.none;
@@ -564,7 +562,7 @@ interface SliderGesture {
   // it joins this gesture instead of starting another.
   readonly startedByTouchLikePointer: boolean;
   // The number of touch/pointermove events that have fired.
-  readonly moveCount: number;
+  moveCount: number;
   // Removes the document listeners added for this gesture.
   readonly cleanups: ReadonlyArray<() => void>;
 }

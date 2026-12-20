@@ -169,8 +169,9 @@ export const SliderThumb = React.forwardRef(function SliderThumb(
     () => ({
       inputId,
       disabled,
+      valueIndex: indexProp,
     }),
-    [inputId, disabled],
+    [inputId, disabled, indexProp],
   );
 
   const { ref: listItemRef, index: compositeIndex } = useCompositeListItem<ThumbMetadata>({
@@ -499,6 +500,8 @@ export const SliderThumb = React.forwardRef(function SliderThumb(
 export interface ThumbMetadata {
   inputId: string | undefined;
   disabled: boolean;
+  // The `index` prop, which names the thumb's value when set.
+  valueIndex: number | undefined;
 }
 
 export interface SliderThumbState extends SliderRootState {}

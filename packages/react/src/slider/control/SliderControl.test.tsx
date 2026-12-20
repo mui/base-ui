@@ -881,6 +881,119 @@ describe('<Slider.Control />', () => {
       ]);
     });
 
+    it('resolves a push drag against the rendered values after a controlled parent rejects a change without replacing its array', async () => {
+      const onValueChange = vi.fn();
+
+      function App() {
+        const [value, setValue] = React.useState<number[]>([20, 50]);
+        const [, setRejectedCount] = React.useState(0);
+        return (
+          <Slider.Root
+            value={value}
+            onValueChange={(nextValue, details) => {
+              onValueChange(nextValue, details);
+              if ((nextValue as number[])[1] > 60) {
+                setRejectedCount((count) => count + 1);
+              } else {
+                setValue(nextValue as number[]);
+              }
+            }}
+          >
+            <Slider.Control data-testid="control">
+              <Slider.Thumb index={0} data-testid="thumb-0" />
+              <Slider.Thumb index={1} data-testid="thumb-1" />
+            </Slider.Control>
+          </Slider.Root>
+        );
+      }
+
+      await render(<App />);
+
+      const control = screen.getByTestId('control');
+      vi.spyOn(control, 'getBoundingClientRect').mockImplementation(getHorizontalSliderRect);
+      vi.spyOn(screen.getByTestId('thumb-0'), 'getBoundingClientRect').mockReturnValue(
+        new DOMRect(10, 0, 20, 10),
+      );
+
+      fireEvent.pointerDown(screen.getByTestId('thumb-0'), { button: 0, buttons: 1, clientX: 20 });
+      fireEvent.pointerMove(document.body, { buttons: 1, clientX: 70 });
+      expect(onValueChange).toHaveBeenLastCalledWith([70, 70], expect.anything());
+
+      fireEvent.pointerMove(document.body, { buttons: 1, clientX: 45 });
+      expect(onValueChange).toHaveBeenLastCalledWith([45, 50], expect.anything());
+    });
+
+    it('resolves a push drag against the applied values when two moves happen before a render', async () => {
+      const onValueChange = vi.fn();
+
+      await render(
+        <Slider.Root defaultValue={[20, 50]} onValueChange={onValueChange}>
+          <Slider.Control data-testid="control">
+            <Slider.Thumb index={0} data-testid="thumb-0" />
+            <Slider.Thumb index={1} data-testid="thumb-1" />
+          </Slider.Control>
+        </Slider.Root>,
+      );
+
+      const control = screen.getByTestId('control');
+      vi.spyOn(control, 'getBoundingClientRect').mockImplementation(getHorizontalSliderRect);
+      vi.spyOn(screen.getByTestId('thumb-0'), 'getBoundingClientRect').mockReturnValue(
+        new DOMRect(10, 0, 20, 10),
+      );
+
+      fireEvent.pointerDown(screen.getByTestId('thumb-0'), { button: 0, buttons: 1, clientX: 20 });
+      // Both moves share one `act` scope, so nothing renders between them.
+      // eslint-disable-next-line testing-library/no-unnecessary-act
+      await act(async () => {
+        fireEvent.pointerMove(document.body, { buttons: 1, clientX: 70 });
+        fireEvent.pointerMove(document.body, { buttons: 1, clientX: 45 });
+      });
+
+      expect(onValueChange.mock.calls.map(([nextValue]) => nextValue)).toEqual([
+        [70, 70],
+        [45, 70],
+      ]);
+    });
+
+    it('moves the value named by the `index` prop when thumbs are rendered out of order', async () => {
+      const onValueChange = vi.fn();
+      const onValueCommitted = vi.fn();
+
+      await render(
+        <Slider.Root
+          defaultValue={[20, 80]}
+          onValueChange={onValueChange}
+          onValueCommitted={onValueCommitted}
+        >
+          <Slider.Control data-testid="control">
+            <Slider.Thumb index={1} data-testid="thumb-1" />
+            <Slider.Thumb index={0} data-testid="thumb-0" />
+          </Slider.Control>
+        </Slider.Root>,
+      );
+
+      const control = screen.getByTestId('control');
+      vi.spyOn(control, 'getBoundingClientRect').mockImplementation(getHorizontalSliderRect);
+      vi.spyOn(screen.getByTestId('thumb-1'), 'getBoundingClientRect').mockReturnValue(
+        new DOMRect(70, 0, 20, 10),
+      );
+      Object.defineProperties(control, {
+        setPointerCapture: { configurable: true, value: vi.fn() },
+        hasPointerCapture: { configurable: true, value: () => false },
+        releasePointerCapture: { configurable: true, value: vi.fn() },
+      });
+
+      fireEvent.pointerDown(screen.getByTestId('thumb-1'), { button: 0, buttons: 1, clientX: 80 });
+      fireEvent.pointerMove(document.body, { buttons: 1, clientX: 70 });
+      expect(onValueChange).toHaveBeenLastCalledWith(
+        [20, 70],
+        expect.objectContaining({ activeThumbIndex: 1 }),
+      );
+
+      fireEvent.pointerUp(document.body, { buttons: 0, clientX: 70 });
+      expect(onValueCommitted).toHaveBeenLastCalledWith([20, 70], expect.anything());
+    });
+
     it('commits a released drag with the pointer reason after a key press during the drag', async () => {
       const onValueCommitted = vi.fn();
 
