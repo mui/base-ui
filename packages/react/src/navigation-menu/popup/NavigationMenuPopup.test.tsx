@@ -210,6 +210,8 @@ describe('<NavigationMenu.Popup />', () => {
 
       expect(getPopupSizeWrites('--popup-width').slice(0, 2)).toEqual(['700px', '300px']);
       expect(getPopupSizeWrites('--popup-height').slice(0, 2)).toEqual(['400px', '200px']);
+      expect(popup.offsetWidth).toBe(300);
+      expect(popup.offsetHeight).toBe(200);
       expect(positioner.style.getPropertyValue('--positioner-width')).toBe('300px');
     });
 
@@ -245,6 +247,8 @@ describe('<NavigationMenu.Popup />', () => {
 
       expect(getPopupSizeWrites('--popup-width').slice(0, 2)).toEqual(['700px', '300px']);
       expect(getPopupSizeWrites('--popup-height').slice(0, 2)).toEqual(['400px', '200px']);
+      expect(popup.offsetWidth).toBe(300);
+      expect(popup.offsetHeight).toBe(200);
     });
 
     it('transitions from the previous panel size when the popup has an inline ref', async () => {
@@ -307,9 +311,9 @@ describe('<NavigationMenu.Popup />', () => {
       });
 
       await setProps({ value: 'narrow' });
-      await waitFor(() => {
-        expect(popup.offsetWidth).toBe(300);
-      });
+      // offsetWidth rounds to 300 before the width transition has finished.
+      await waitForAutoPopupSize(popup);
+      expect(popup.offsetWidth).toBe(300);
       expect(wideContent).toHaveAttribute('data-ending-style');
 
       const getPopupWidthWrites = spyOnPopupSizeWrites(popup);
