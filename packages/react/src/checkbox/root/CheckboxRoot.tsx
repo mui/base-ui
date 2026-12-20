@@ -146,7 +146,8 @@ export const CheckboxRoot = React.forwardRef(function CheckboxRoot(
 
   useRegisterFieldControl(controlRef, id, checked, undefined, !groupContext && !disabled, nameProp);
 
-  const registerChild = parentContext?.registerChild;
+  const registerChildId = parentContext?.registerChildId;
+  const disabledCounts = parentContext?.disabledCountsRef.current;
 
   const inputRef = React.useRef<HTMLInputElement>(null);
   const registerFieldInput = validation.registerInput;
@@ -366,15 +367,27 @@ export const CheckboxRoot = React.forwardRef(function CheckboxRoot(
 
   // `useRenderElement` always returns an element here, so the cast only narrows `props`.
   const renderedId = (element as React.ReactElement<{ id?: string | undefined }>).props.id;
-  // Layout effect: the parent reads this registry for `aria-controls` before paint and on click.
-  // Re-registers when `disabled` changes, a prop change with no event to report it from.
+  // Layout effect: the parent reads this registry for `aria-controls` before paint, and a child
+  // hidden by Suspense leaves it.
   useIsoLayoutEffect(() => {
-    if (!registerChild || groupItemValue === undefined) {
+    if (!registerChildId || groupItemValue === undefined || renderedId === undefined) {
       return undefined;
     }
 
-    return registerChild(groupItemValue, { id: renderedId, disabled });
-  }, [registerChild, groupItemValue, renderedId, disabled]);
+    return registerChildId(groupItemValue, renderedId);
+  }, [registerChildId, groupItemValue, renderedId]);
+
+  // Passive effect: a disabled child hidden by Suspense is still one the parent must not change.
+  React.useEffect(() => {
+    if (!disabledCounts || groupItemValue === undefined || !disabled) {
+      return undefined;
+    }
+
+    disabledCounts.set(groupItemValue, (disabledCounts.get(groupItemValue) ?? 0) + 1);
+    return () => {
+      disabledCounts.set(groupItemValue, disabledCounts.get(groupItemValue)! - 1);
+    };
+  }, [disabledCounts, groupItemValue, disabled]);
 
   return (
     <CheckboxRootContext.Provider value={state}>

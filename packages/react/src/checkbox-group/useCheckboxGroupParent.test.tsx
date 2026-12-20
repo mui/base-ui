@@ -597,6 +597,51 @@ describe('useCheckboxGroupParent', () => {
     expect(checkboxB).toHaveAttribute('aria-checked', 'true');
   });
 
+  describe('disabled child that leaves the tree', () => {
+    const pending = new Promise<never>(() => {});
+    function Suspender(props: { suspended: boolean; children: React.ReactNode }) {
+      if (props.suspended) {
+        throw pending;
+      }
+      return props.children;
+    }
+
+    function App(props: { hidden: 'no' | 'suspended' | 'unmounted' }) {
+      const [value, setValue] = React.useState<string[]>([]);
+      return (
+        <CheckboxGroup value={value} onValueChange={setValue} allValues={['a', 'b']}>
+          <Checkbox.Root parent data-testid="parent" />
+          <Checkbox.Root value="a" data-testid="a" />
+          <React.Suspense fallback={<span data-testid="fallback" />}>
+            <Suspender suspended={props.hidden === 'suspended'}>
+              {props.hidden !== 'unmounted' && <Checkbox.Root value="b" disabled data-testid="b" />}
+            </Suspender>
+          </React.Suspense>
+        </CheckboxGroup>
+      );
+    }
+
+    it.each([
+      { name: 'keeps it unchecked while Suspense hides it', hidden: 'suspended', checked: 'false' },
+      { name: 'checks its value once it unmounts', hidden: 'unmounted', checked: 'true' },
+    ] as const)('$name', async ({ hidden, checked }) => {
+      const { rerender } = await render(<App hidden="no" />);
+      const parent = screen.getByTestId('parent');
+      const childId = screen.getByTestId('b').id;
+      expect(parent.getAttribute('aria-controls')).toContain(childId);
+
+      await rerender(<App hidden={hidden} />);
+      expect(screen.queryByTestId('fallback') != null).toBe(hidden === 'suspended');
+      expect(parent.getAttribute('aria-controls')).not.toContain(childId);
+
+      fireEvent.click(parent);
+      expect(screen.getByTestId('a')).toHaveAttribute('aria-checked', 'true');
+
+      await rerender(<App hidden="no" />);
+      expect(screen.getByTestId('b')).toHaveAttribute('aria-checked', checked);
+    });
+  });
+
   function getCheckedValues(values = allValues) {
     return values.filter(
       (value) => screen.getByTestId(value).getAttribute('aria-checked') === 'true',
