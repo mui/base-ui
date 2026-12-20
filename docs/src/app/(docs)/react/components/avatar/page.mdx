@@ -23,6 +23,10 @@ import { Avatar } from '@base-ui/react/avatar';
 </Avatar.Root>;
 ```
 
+## Accessible names
+
+When an avatar identifies someone on its own, give the image meaningful `alt` text and provide the same name in the fallback. If the person's name already appears next to the avatar, use `alt=""` for the decorative image and hide the fallback initials from assistive technology.
+
 ## Optimized and lazy-loaded images
 
 By default, `<Avatar.Image>` preloads `src` and renders the image only once it has loaded. This doesn't compose with image optimizers such as `next/image`, which serve a different URL than the raw `src`, or with `loading="lazy"`.

@@ -204,9 +204,7 @@ import { Field } from '@base-ui/react/field';
 Use `onSubmit` and `FormData` to read native form controls. For repeated names, `formData.getAll('guest')` returns all the submitted values.
 
 ```tsx title="Native submission using onSubmit"
-import { Form } from '@base-ui/react/form';
-
-<Form
+<form
   // @highlight-start
   onSubmit={async (event) => {
     event.preventDefault();
@@ -224,7 +222,7 @@ import { Form } from '@base-ui/react/form';
     <input name="guest" />
   </label>
   <button type="submit">Save guests</button>
-</Form>;
+</form>
 ```
 
 `onFormSubmit` receives [named fields registered through `<Field.Root>`](/react/components/form#submit-form-values-as-a-javascript-object) as a JavaScript object and `eventDetails` as a second argument. It automatically calls `preventDefault()` on the native submit event.
@@ -359,6 +357,8 @@ You can pass errors returned by (post-submission) server-side validation to the 
 This should be an object with field names as keys, and an error string or array of strings as the value. Once a field's value changes, any corresponding error in `errors` will be cleared from the field state.
 
 ```tsx title="Displaying errors returned by server-side validation"
+'use client';
+
 import * as React from 'react';
 import { Form } from '@base-ui/react/form';
 import { Field } from '@base-ui/react/field';
@@ -482,6 +482,8 @@ const { control, handleSubmit } = useForm({
 Use `<Controller>` to connect a field to React Hook Form. Pass the field state to `<Field.Root>` and the value, event handlers, and ref to `<Field.Control>`.
 
 ```tsx title="Integrating React Hook Form with Base UI"
+'use client';
+
 import { Controller, useForm } from 'react-hook-form';
 import { Field } from '@base-ui/react/field';
 
@@ -532,12 +534,13 @@ const rules = {
 
 ### Submitting data
 
-Wrap the submit handler in `handleSubmit`. React Hook Form calls it with the values after validation passes. Use `match` on `<Field.Error>` to show the message from React Hook Form.
+Pass `handleSubmit` to a native `<form noValidate>` so React Hook Form handles validation on every submission. It calls your submit handler with the values after validation passes. Use `match` on `<Field.Error>` to show the message from React Hook Form.
 
 ```tsx title="Submitting a validated field"
+'use client';
+
 import { Controller, useForm } from 'react-hook-form';
 import { Field } from '@base-ui/react/field';
-import { Form } from '@base-ui/react/form';
 
 export default function ProfileForm() {
   const { control, handleSubmit } = useForm({ defaultValues: { username: '' } });
@@ -551,7 +554,7 @@ export default function ProfileForm() {
   });
 
   return (
-    <Form onSubmit={submitForm}>
+    <form noValidate onSubmit={submitForm}>
       <Controller
         name="username"
         control={control}
@@ -576,7 +579,7 @@ export default function ProfileForm() {
         )}
       />
       <button type="submit">Save</button>
-    </Form>
+    </form>
   );
 }
 ```
@@ -606,6 +609,8 @@ const form = useForm({
 Use `<form.Field>` from the form instance to pass the field state to `<Field.Root>` and connect `<Field.Control>` to TanStack Form.
 
 ```tsx title="Integrating TanStack Form with Base UI"
+'use client';
+
 import { useForm } from '@tanstack/react-form';
 import { Field } from '@base-ui/react/field';
 
@@ -682,6 +687,8 @@ const form = useForm({
 For rules that apply to a single field, pass `validators` to `<form.Field>`. This example calls an asynchronous `isAvailable` function after the user stops typing.
 
 ```tsx title="Field-level validators"
+'use client';
+
 import { Field } from '@base-ui/react/field';
 import { useForm } from '@tanstack/react-form';
 
@@ -735,6 +742,8 @@ export default function UsernameField({ isAvailable }: UsernameFieldProps) {
 Pass `onSubmit` to `useForm`. In the native form's submit handler, prevent the browser's default submission and call `form.handleSubmit()`.
 
 ```tsx title="Form submission handler"
+'use client';
+
 import { useForm } from '@tanstack/react-form';
 import { Field } from '@base-ui/react/field';
 

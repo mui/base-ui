@@ -18,7 +18,7 @@ export default function MarksSlider() {
             <div
               key={mark}
               aria-hidden
-              className="absolute top-1/2 h-2 w-px -translate-x-1/2 rtl:translate-x-1/2 -translate-y-1/2 bg-neutral-950 dark:bg-white"
+              className="absolute top-1/2 h-2 w-px -translate-x-1/2 [&:dir(rtl)]:translate-x-1/2 -translate-y-1/2 bg-neutral-950 dark:bg-white"
               style={{ insetInlineStart: `${valueToPercent(mark)}%` }}
             />
           ))}
@@ -32,7 +32,7 @@ export default function MarksSlider() {
         {MARKS.map((mark) => (
           <span
             key={mark}
-            className="absolute -translate-x-1/2 rtl:translate-x-1/2 text-xs whitespace-nowrap text-neutral-600 dark:text-neutral-400"
+            className="absolute -translate-x-1/2 [&:dir(rtl)]:translate-x-1/2 text-xs whitespace-nowrap text-neutral-600 dark:text-neutral-400"
             style={{ insetInlineStart: `${valueToPercent(mark)}%` }}
           >
             {mark}

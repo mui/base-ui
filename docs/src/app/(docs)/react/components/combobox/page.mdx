@@ -187,41 +187,52 @@ Base UI does not ship these strings. Translate them together with the rest of y
 Visible chips can be limited by slicing the selected values rendered in `<Combobox.Value>`:
 
 ```tsx title="Limiting visible chips"
+'use client';
+
+import { Combobox } from '@base-ui/react/combobox';
+import { useDirection } from '@base-ui/react/direction-provider';
+
 const CHIP_LIMIT = 3;
 
-<Combobox.Value>
-  {(selectedValue: string[]) => {
-    // @highlight-start
-    const visibleValue = selectedValue.slice(0, CHIP_LIMIT);
-    const hiddenCount = selectedValue.length - visibleValue.length;
-    // @highlight-end
-    return (
-      <Combobox.Chips aria-label={selectedValue.length > 0 ? 'Selected items' : undefined}>
-        {visibleValue.map((item) => (
-          <Combobox.Chip
-            key={item}
-            aria-label={item}
-            aria-description="Press Backspace or Delete to remove"
-          >
-            {item}
-            <Combobox.ChipRemove aria-label={`Remove ${item}`}>×</Combobox.ChipRemove>
-          </Combobox.Chip>
-        ))}
-        {/* @highlight-start */}
-        {hiddenCount > 0 && <span>{`+${hiddenCount} more`}</span>}
-        {/* @highlight-end */}
-        <Combobox.Input
-          aria-label="Items"
-          aria-description={
-            selectedValue.length > 0
-              ? `${selectedValue.length} selected. From the start of the input, press Left Arrow to focus the selected items`
-              : undefined
-          }
-        />
-      </Combobox.Chips>
-    );
-  }}
-</Combobox.Value>;
+function LimitedChips() {
+  const previousChipKey = useDirection() === 'rtl' ? 'Right Arrow' : 'Left Arrow';
+
+  return (
+    <Combobox.Value>
+      {(selectedValue: string[]) => {
+        // @highlight-start
+        const visibleValue = selectedValue.slice(0, CHIP_LIMIT);
+        const hiddenCount = selectedValue.length - visibleValue.length;
+        // @highlight-end
+        return (
+          <Combobox.Chips aria-label={selectedValue.length > 0 ? 'Selected items' : undefined}>
+            {visibleValue.map((item) => (
+              <Combobox.Chip
+                key={item}
+                aria-label={item}
+                aria-description="Press Backspace or Delete to remove"
+              >
+                {item}
+                <Combobox.ChipRemove aria-label={`Remove ${item}`}>×</Combobox.ChipRemove>
+              </Combobox.Chip>
+            ))}
+            {/* @highlight-start */}
+            {hiddenCount > 0 && <span>{`+${hiddenCount} more`}</span>}
+            {/* @highlight-end */}
+            <Combobox.Input
+              aria-label="Items"
+              aria-description={
+                selectedValue.length > 0
+                  ? `${selectedValue.length} selected. From the start of the input, press ${previousChipKey} to focus the selected items`
+                  : undefined
+              }
+            />
+          </Combobox.Chips>
+        );
+      }}
+    </Combobox.Value>
+  );
+}
 ```
 
 #### Keeping the filter after selection
@@ -432,6 +443,8 @@ Matches items against a query using `Intl.Collator` for robust string matching.
 Use one of the returned functions to filter items yourself or pass it to the `filter` prop of `<Combobox.Root>`.
 
 ```jsx title="Filtering by prefix"
+'use client';
+
 import { Combobox } from '@base-ui/react/combobox';
 
 function FruitPicker() {
