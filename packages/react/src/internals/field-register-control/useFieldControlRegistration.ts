@@ -3,12 +3,11 @@ import * as React from 'react';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { getCombinedFieldValidityData } from '../../field/utils/getCombinedFieldValidityData';
-import { useFormContext } from '../form-context/FormContext';
+import type { FieldRegistration } from '../form-context/FormContext';
 import type { FieldValidityData } from '../../field/root/FieldRoot';
 
 export interface FieldControlRegistration {
   controlRef: React.RefObject<any>;
-  id: string | undefined;
   name?: string | undefined;
   getValue?: (() => unknown) | undefined;
   value: unknown;
@@ -22,12 +21,10 @@ export function useFieldControlRegistration(params: UseFieldControlRegistrationP
     markedDirtyRef,
     name,
     setRegisteredFieldName,
-    registeredFieldIdRef,
+    field: { fields, key: fieldKey },
     setValidityData,
     validityData,
   } = params;
-
-  const { formRef } = useFormContext();
 
   const activeFieldControlSourceRef = React.useRef<symbol | null>(null);
   const registrationRef = React.useRef<FieldControlRegistration | null>(null);
@@ -62,26 +59,15 @@ export function useFieldControlRegistration(params: UseFieldControlRegistrationP
     commit(getRegistrationValue(registration));
   });
 
-  function refreshRegistration() {
-    const registration = registrationRef.current;
-    if (!registration || !registration.id) {
-      return;
-    }
-
-    formRef.current.fields.set(registration.id, {
+  const refreshRegistration = useStableCallback((registration: FieldControlRegistration) => {
+    fields.set(fieldKey, {
       getValue: getValueForForm,
       name: name ?? registration.name,
       controlRef: registration.controlRef,
       validityData: getCombinedFieldValidityData(validityData, invalid),
       validate,
     });
-  }
-
-  function deleteRegistration(id = registrationRef.current?.id) {
-    if (id) {
-      formRef.current.fields.delete(id);
-    }
-  }
+  });
 
   // The baseline belongs to the field, not to a control instance: registration re-runs on every
   // value change, and a control that unmounts and remounts (or is swapped for another one) comes
@@ -104,31 +90,17 @@ export function useFieldControlRegistration(params: UseFieldControlRegistrationP
 
   useIsoLayoutEffect(() => {
     const registration = registrationRef.current;
-    if (!registration || !registration.id) {
-      return;
+    if (registration) {
+      setRegisteredFieldName(name ? undefined : registration.name);
+      refreshRegistration(registration);
     }
-
-    setRegisteredFieldName(name ? undefined : registration.name);
-
-    formRef.current.fields.set(registration.id, {
-      getValue: getValueForForm,
-      name: name ?? registration.name,
-      controlRef: registration.controlRef,
-      validityData: getCombinedFieldValidityData(validityData, invalid),
-      validate,
-    });
-  }, [formRef, getValueForForm, invalid, name, setRegisteredFieldName, validate, validityData]);
+  }, [invalid, name, refreshRegistration, setRegisteredFieldName, validityData]);
 
   useIsoLayoutEffect(() => {
-    const fields = formRef.current.fields;
-
     return () => {
-      const id = registrationRef.current?.id;
-      if (id) {
-        fields.delete(id);
-      }
+      fields.delete(fieldKey);
     };
-  }, [formRef]);
+  }, [fields, fieldKey]);
 
   const register = useStableCallback(
     (source: symbol, registration: FieldControlRegistration | undefined) => {
@@ -136,15 +108,13 @@ export function useFieldControlRegistration(params: UseFieldControlRegistrationP
         if (activeFieldControlSourceRef.current === source) {
           activeFieldControlSourceRef.current = null;
           change(undefined, true);
-          deleteRegistration();
+          fields.delete(fieldKey);
           registrationRef.current = null;
           setRegisteredFieldName(undefined);
-          registeredFieldIdRef.current = undefined;
         }
         return;
       }
 
-      const previousId = registrationRef.current?.id;
       const previousSource = activeFieldControlSourceRef.current;
 
       // Drop work owned by a replaced control, but not on first registration.
@@ -157,14 +127,9 @@ export function useFieldControlRegistration(params: UseFieldControlRegistrationP
       if (!name) {
         setRegisteredFieldName(registration.name);
       }
-      registeredFieldIdRef.current = registration.id;
-
-      if (previousId && previousId !== registration.id) {
-        deleteRegistration(previousId);
-      }
 
       captureInitialValue(registration);
-      refreshRegistration();
+      refreshRegistration(registration);
     },
   );
 
@@ -178,7 +143,7 @@ export interface UseFieldControlRegistrationParameters {
   markedDirtyRef: React.RefObject<boolean>;
   name: string | undefined;
   setRegisteredFieldName: (name: string | undefined) => void;
-  registeredFieldIdRef: React.RefObject<string | undefined>;
+  field: FieldRegistration;
   setValidityData: React.Dispatch<React.SetStateAction<FieldValidityData>>;
   validityData: FieldValidityData;
 }

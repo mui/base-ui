@@ -616,7 +616,6 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
 
   useRegisterFieldControl(
     inputInsidePopup ? triggerRef : inputRef,
-    id,
     fieldRawValue,
     getStringifiedValueForForm,
     !disabled,
