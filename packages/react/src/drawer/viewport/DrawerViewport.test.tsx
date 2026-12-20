@@ -2524,6 +2524,123 @@ describe('<Drawer.Viewport />', () => {
     }
   });
 
+  describe.skipIf(isJSDOM)('snap point layout changes during a swipe', () => {
+    function SnapPointLayoutCase({
+      snapPoint = '300px',
+      height = 600,
+      transition = false,
+    }: {
+      snapPoint?: Drawer.Root.SnapPoint;
+      height?: number;
+      transition?: boolean;
+    }) {
+      return (
+        <Drawer.Root open swipeDirection="down" snapPoints={['300px', 1]} snapPoint={snapPoint}>
+          <style>
+            {`.snap-popup { transform: translateY(calc(var(--drawer-snap-point-offset) + var(--drawer-swipe-movement-y))); }
+              .snap-popup-transition { transition: transform 2s linear; }`}
+          </style>
+          <Drawer.Portal>
+            <Drawer.Viewport data-testid="viewport" style={{ height: 600 }}>
+              <Drawer.Popup
+                data-testid="popup"
+                className={transition ? 'snap-popup snap-popup-transition' : 'snap-popup'}
+                style={{ height }}
+              >
+                Drawer
+              </Drawer.Popup>
+            </Drawer.Viewport>
+          </Drawer.Portal>
+        </Drawer.Root>
+      );
+    }
+
+    function getTranslateY(element: HTMLElement) {
+      return new DOMMatrixReadOnly(getComputedStyle(element).transform).m42;
+    }
+
+    function pointerInit(clientY: number) {
+      return { pointerId: 1, buttons: 1, clientX: 0, clientY, pointerType: 'mouse' };
+    }
+
+    it('holds the popup where it is pressed during a snap point transition', async () => {
+      const { setProps } = await render(<SnapPointLayoutCase />);
+
+      const viewport = screen.getByTestId('viewport');
+      const popup = screen.getByTestId('popup');
+
+      const originalElementFromPoint = document.elementFromPoint;
+      document.elementFromPoint = () => popup;
+
+      try {
+        await waitFor(() => {
+          expect(getTranslateY(popup)).toBe(300);
+        });
+
+        await setProps({ snapPoint: 1, transition: true });
+
+        await waitFor(() => {
+          expect(getTranslateY(popup)).toBeLessThan(290);
+        });
+
+        const pressedY = getTranslateY(popup);
+        expect(pressedY).toBeGreaterThan(0);
+
+        fireEvent.pointerDown(viewport, { ...pointerInit(400), button: 0 });
+
+        expect(getTranslateY(popup)).toBeCloseTo(pressedY, 1);
+
+        // The first move only re-anchors the drag origin.
+        fireEvent.pointerMove(viewport, pointerInit(400));
+        fireEvent.pointerMove(viewport, pointerInit(420));
+
+        expect(getTranslateY(popup)).toBeCloseTo(pressedY + 20, 1);
+
+        fireEvent.pointerUp(viewport, { ...pointerInit(420), buttons: 0 });
+
+        expect(popup.style.getPropertyValue('--drawer-swipe-movement-y')).toBe('0px');
+      } finally {
+        document.elementFromPoint = originalElementFromPoint;
+      }
+    });
+
+    it('recomputes the damped movement when the popup height changes', async () => {
+      const { setProps } = await render(<SnapPointLayoutCase />);
+
+      const viewport = screen.getByTestId('viewport');
+      const popup = screen.getByTestId('popup');
+
+      const originalElementFromPoint = document.elementFromPoint;
+      document.elementFromPoint = () => popup;
+
+      try {
+        await waitFor(() => {
+          expect(popup.style.getPropertyValue('--drawer-snap-point-offset')).toBe('300px');
+        });
+
+        fireEvent.pointerDown(viewport, { ...pointerInit(400), button: 0 });
+        // The first move only re-anchors the drag origin.
+        fireEvent.pointerMove(viewport, pointerInit(400));
+        fireEvent.pointerMove(viewport, pointerInit(125));
+
+        expect(popup.style.getPropertyValue('--drawer-swipe-movement-y')).toBe('-275px');
+
+        await setProps({ height: 450 });
+
+        await waitFor(() => {
+          expect(popup.style.getPropertyValue('--drawer-snap-point-offset')).toBe('150px');
+        });
+
+        // The drag now ends 125px past the fully open edge, where it is square-root damped.
+        expect(popup.style.getPropertyValue('--drawer-swipe-movement-y')).toBe(
+          `${-Math.sqrt(125) - 150}px`,
+        );
+      } finally {
+        document.elementFromPoint = originalElementFromPoint;
+      }
+    });
+  });
+
   it('keeps damped snap-point styles when a duplicate-coordinate pointermove arrives', async () => {
     await render(
       <Drawer.Root open snapPoints={['100px', 1]}>

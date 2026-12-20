@@ -149,6 +149,13 @@ export const DrawerViewport = React.forwardRef(function DrawerViewport(
   }
 
   const positionsFromSnapPoint = hasSnapPoints && swipeDirection === 'down';
+  const dampSnapPointMovement = React.useCallback(
+    (movement: { x: number; y: number }) => ({
+      x: movement.x,
+      y: getSnapPointSwipeMovement(activeSnapPointOffset ?? 0, movement.y),
+    }),
+    [activeSnapPointOffset],
+  );
 
   const setSwipeDismissed = useStableCallback((dismissed: boolean) => {
     popupRef.current?.toggleAttribute(DrawerPopupDataAttributes.swipeDismiss, dismissed);
@@ -239,12 +246,7 @@ export const DrawerViewport = React.forwardRef(function DrawerViewport(
     scrollEdgeDirections: [swipeDirection],
     // Snap point CSS positions a downward drawer from the movement variable, damped past fully open.
     positionFromMovementVars: positionsFromSnapPoint,
-    dampDragDelta: positionsFromSnapPoint
-      ? (delta) => ({
-          x: delta.x,
-          y: getSnapPointSwipeMovement(activeSnapPointOffset ?? 0, delta.y),
-        })
-      : undefined,
+    dampDragDelta: positionsFromSnapPoint ? dampSnapPointMovement : undefined,
     movementCssVars: {
       x: DrawerPopupCssVars.swipeMovementX,
       y: DrawerPopupCssVars.swipeMovementY,

@@ -793,8 +793,9 @@ describe('useSwipeDismiss', () => {
     expect(element.style.getPropertyValue('--y')).toBe('40px');
   });
 
-  it('reports the dampDragDelta offset when CSS positions the element from the movement variables', async () => {
+  it('applies dampDragDelta to the movement variables but not to the release details', async () => {
     const onRelease = vi.fn();
+    const dampDragDelta = (delta: { x: number; y: number }) => ({ x: delta.x, y: delta.y / 2 });
 
     function SwipeBoxDamped({ renderCount }: { renderCount: number }) {
       const ref = React.useRef<HTMLDivElement>(null);
@@ -803,7 +804,7 @@ describe('useSwipeDismiss', () => {
         directions: ['down'],
         elementRef: ref,
         movementCssVars: { x: '--x', y: '--y' },
-        dampDragDelta: (delta) => ({ x: delta.x, y: delta.y / 2 }),
+        dampDragDelta,
         positionFromMovementVars: true,
         onRelease,
       });
@@ -871,7 +872,7 @@ describe('useSwipeDismiss', () => {
 
     await flushMicrotasks();
 
-    expect(onRelease.mock.calls[0]?.[0]?.deltaY).toBe(20);
+    expect(onRelease.mock.calls[0]?.[0]?.deltaY).toBe(40);
   });
 
   it('keeps the drag transform on a render that lags behind the swiping state', async () => {

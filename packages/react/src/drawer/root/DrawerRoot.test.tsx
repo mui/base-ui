@@ -1326,6 +1326,26 @@ describe('<Drawer.Root />', () => {
       activeSnapPoint: '100px',
       closed: true,
     },
+    {
+      name: 'a short reversal that stays in the overshoot',
+      // The reversal is ignored, as the drag still ends more than the swipe threshold past the edge.
+      releaseSteps: [
+        { y: 236, time: 1300 },
+        { y: 288, time: 1308 },
+      ],
+      activeSnapPoint: '1',
+      closed: false,
+    },
+    {
+      name: 'a short flick down that leaves the overshoot',
+      releaseSteps: [
+        { y: 288, time: 1300 },
+        { y: 303, time: 1316 },
+      ],
+      // Closing resets the active snap point to the first one.
+      activeSnapPoint: '100px',
+      closed: true,
+    },
   ])(
     'resolves the release after dragging past the fully open snap point with $name',
     async ({ releaseSteps, activeSnapPoint, closed }) => {
