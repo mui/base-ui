@@ -225,6 +225,22 @@ describe('<Combobox.Trigger />', () => {
     expect(onValueChange).not.toHaveBeenCalled();
   });
 
+  describe('prop: required', () => {
+    it('applies the data-required style hook only when required', async () => {
+      const { setProps } = await render(
+        <Combobox.Root required>
+          <Combobox.Trigger data-testid="trigger">Open</Combobox.Trigger>
+        </Combobox.Root>,
+      );
+
+      const trigger = screen.getByTestId('trigger');
+      expect(trigger).toHaveAttribute('data-required', '');
+
+      await setProps({ required: false });
+      expect(trigger).not.toHaveAttribute('data-required');
+    });
+  });
+
   describe('prop: readOnly', () => {
     it('applies the data-readonly style hook only when readOnly', async () => {
       const { setProps } = await render(
