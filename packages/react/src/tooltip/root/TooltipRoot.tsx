@@ -139,7 +139,7 @@ export interface TooltipRootProps<Payload = unknown> {
    */
   onOpenChangeComplete?: ((open: boolean) => void) | undefined;
   /**
-   * Whether moving the pointer from the trigger to the popup closes the tooltip.
+   * Whether moving the pointer from the trigger doesn't keep the tooltip open.
    * @default false
    */
   disableHoverablePopup?: boolean | undefined;
