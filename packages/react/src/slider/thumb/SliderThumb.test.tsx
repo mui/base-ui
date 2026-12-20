@@ -1,5 +1,7 @@
 import { expect, vi, describe, it } from 'vitest';
 import * as React from 'react';
+import * as ReactDOM from 'react-dom';
+import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { act, fireEvent, screen, waitFor } from '@mui/internal-test-utils';
 import { Slider } from '@base-ui/react/slider';
 import { Field } from '@base-ui/react/field';
@@ -787,6 +789,41 @@ describe('<Slider.Thumb />', () => {
       },
     );
 
+    it.skipIf(isJSDOM)('measures thumbs in a portal attached after the slider mounts', async () => {
+      const host = document.createElement('div');
+      function Portal() {
+        useIsoLayoutEffect(() => {
+          document.body.append(host);
+          return () => host.remove();
+        }, []);
+
+        return ReactDOM.createPortal(
+          <Slider.Root thumbAlignment="edge" defaultValue={0}>
+            <Slider.Control data-testid="control" style={{ position: 'relative', width: 200 }}>
+              <Slider.Indicator data-testid="indicator" />
+              <Slider.Thumb data-testid="thumb" style={{ width: 20, height: 10 }} />
+            </Slider.Control>
+          </Slider.Root>,
+          host,
+        );
+      }
+
+      await render(<Portal />, { strict: false });
+      const thumb = screen.getByTestId('thumb');
+      const indicator = screen.getByTestId('indicator');
+      await waitFor(() => {
+        expect(indicator.getBoundingClientRect().width).toBeCloseTo(10);
+      });
+      expect(thumb.getBoundingClientRect().left).toBeCloseTo(
+        screen.getByTestId('control').getBoundingClientRect().left,
+      );
+
+      thumb.style.width = '32px';
+      await waitFor(() => {
+        expect(indicator.getBoundingClientRect().width).toBeCloseTo(16);
+      });
+    });
+
     it.skipIf(isJSDOM)('moves the indicator end when the thumb resizes', async () => {
       function App({ thumbWidth }: { thumbWidth: number }) {
         return (
@@ -878,37 +915,45 @@ describe('<Slider.Thumb />', () => {
     });
 
     it.skipIf(isJSDOM).each([
-      { name: 'the thumb is scaled', thumbScale: '1.5', ancestorZoom: undefined },
-      { name: 'an ancestor is zoomed', thumbScale: undefined, ancestorZoom: 0.5 },
-      { name: 'an ancestor is scaled', thumbScale: undefined, ancestorScale: '0.5' },
-    ])('follows the pointer when $name', async ({ thumbScale, ancestorZoom, ancestorScale }) => {
-      const onValueChange = vi.fn();
-      await render(
-        <div style={{ zoom: ancestorZoom, scale: ancestorScale, transformOrigin: '0 0' }}>
-          <Slider.Root
-            defaultValue={25}
-            thumbAlignment="edge"
-            onValueChange={onValueChange}
-            style={{ width: '200px' }}
-          >
-            <Slider.Control style={{ position: 'relative', width: '100%', height: '10px' }}>
-              <Slider.Thumb
-                data-testid="thumb"
-                style={{ width: 20, height: 10, scale: thumbScale }}
-              />
-            </Slider.Control>
-          </Slider.Root>
-        </div>,
-      );
+      { name: 'the thumb is scaled', thumbScale: '1.5' },
+      { name: 'the thumb is zoomed', thumbZoom: 2 },
+      { name: 'an ancestor is zoomed', ancestorZoom: 0.5 },
+      { name: 'an ancestor is scaled', ancestorScale: '0.5' },
+    ])(
+      'follows the pointer when $name',
+      async ({ thumbScale, thumbZoom, ancestorZoom, ancestorScale }) => {
+        const onValueChange = vi.fn();
+        await render(
+          <div style={{ zoom: ancestorZoom, scale: ancestorScale, transformOrigin: '0 0' }}>
+            <Slider.Root
+              defaultValue={25}
+              thumbAlignment="edge"
+              onValueChange={onValueChange}
+              style={{ width: '200px' }}
+            >
+              <Slider.Control style={{ paddingInline: 10 }}>
+                <Slider.Track style={{ position: 'relative', height: 10 }}>
+                  <Slider.Thumb
+                    data-testid="thumb"
+                    style={{ width: 20, height: 10, scale: thumbScale, zoom: thumbZoom }}
+                  />
+                </Slider.Track>
+              </Slider.Control>
+            </Slider.Root>
+          </div>,
+        );
 
-      const thumb = screen.getByTestId('thumb');
-      const clientX = getCenter(thumb);
+        const thumb = screen.getByTestId('thumb');
+        const clientX = getCenter(thumb);
+        expect(screen.getByRole('slider')).toHaveAttribute('aria-valuenow', '25');
 
-      fireEvent.pointerDown(thumb, { button: 0, buttons: 1, clientX });
-      fireEvent.pointerMove(document.body, { buttons: 1, clientX: clientX + 1 });
+        fireEvent.pointerDown(thumb, { button: 0, buttons: 1, clientX });
+        fireEvent.pointerMove(document.body, { buttons: 1, clientX: clientX + 1 });
+        fireEvent.pointerUp(document.body, { clientX: clientX + 1 });
 
-      expect(onValueChange.mock.lastCall?.[0]).toBe(26);
-    });
+        expect(onValueChange.mock.lastCall?.[0]).toBe(26);
+      },
+    );
 
     it.skipIf(isJSDOM)('sizes the indicator ends by thumb index, not DOM order', async () => {
       await render(
@@ -1655,18 +1700,41 @@ describe('<Slider.Thumb />', () => {
       expect(getComputedStyle(screen.getByTestId('thumb')).getPropertyValue('left')).toBe('30px');
     });
 
-    it.each([{ thumbAlignment: 'edge' }, { thumbAlignment: 'edge-client-only' }] as const)(
-      'positions $thumbAlignment thumbs and the indicator with the pre-hydration script',
-      async ({ thumbAlignment }) => {
+    it('hides edge-client-only parts until hydration without emitting a script', async () => {
+      const { container, hydrate } = await renderToString(
+        <Slider.Root defaultValue={0} thumbAlignment="edge-client-only">
+          <Slider.Control data-testid="control" style={{ position: 'relative', width: 100 }}>
+            <Slider.Indicator data-testid="indicator" />
+            <Slider.Thumb data-testid="thumb" style={{ width: 20, height: 10 }} />
+          </Slider.Control>
+        </Slider.Root>,
+      );
+
+      // eslint-disable-next-line testing-library/no-container -- script elements have no accessible role
+      expect(container.querySelector('script')).toBe(null);
+      const thumb = screen.getByTestId('thumb');
+      const indicator = screen.getByTestId('indicator');
+      expect(thumb.style.visibility).toBe('hidden');
+      expect(indicator.style.visibility).toBe('hidden');
+
+      await hydrate();
+
+      expect(thumb.style.visibility).toBe('');
+      expect(indicator.style.visibility).toBe('');
+      expect(thumb.getBoundingClientRect().left).toBeCloseTo(
+        screen.getByTestId('control').getBoundingClientRect().left,
+      );
+      expect(indicator.getBoundingClientRect().width).toBeCloseTo(10);
+    });
+
+    it.each([{ zoom: 1 }, { zoom: 2 }])(
+      'positions edge thumbs and the indicator with the pre-hydration script at thumb zoom $zoom',
+      async ({ zoom }) => {
         const { container } = await renderToString(
-          <Slider.Root
-            defaultValue={[0, 100]}
-            thumbAlignment={thumbAlignment}
-            style={{ width: '100px' }}
-          >
+          <Slider.Root defaultValue={[0, 100]} thumbAlignment="edge" style={{ width: '100px' }}>
             <Slider.Control data-testid="control" style={{ position: 'relative', height: '10px' }}>
               <Slider.Indicator data-testid="indicator" style={{ position: 'absolute' }} />
-              <Slider.Thumb index={0} style={{ width: '20px', height: '10px' }} />
+              <Slider.Thumb index={0} style={{ width: '20px', height: '10px', zoom }} />
               <Slider.Thumb index={1} style={{ width: '20px', height: '10px' }} />
             </Slider.Control>
           </Slider.Root>,
@@ -1689,7 +1757,7 @@ describe('<Slider.Thumb />', () => {
 
         expect(startThumb.left).toBeCloseTo(control.left);
         expect(endThumb.right).toBeCloseTo(control.right);
-        expect(indicator.left).toBeCloseTo(control.left + 10);
+        expect(indicator.left).toBeCloseTo(control.left + 10 * zoom);
         expect(indicator.right).toBeCloseTo(control.right - 10);
       },
     );

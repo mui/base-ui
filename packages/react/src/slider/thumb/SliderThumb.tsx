@@ -9,6 +9,7 @@ import { contains } from '@base-ui/utils/shadowDom';
 import type { BaseUIComponentProps } from '../../internals/types';
 import { mergeProps } from '../../merge-props';
 import { useBaseUiId } from '../../internals/useBaseUiId';
+import { useIsHydrating } from '../../utils/useIsHydrating';
 import { useFormatLocale } from '../../utils/useFormatLocale';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { valueToPercent } from '../../utils/valueToPercent';
@@ -122,6 +123,7 @@ export const SliderThumb = React.forwardRef(function SliderThumb(
     locale,
     form,
     name,
+    renderBeforeHydration,
     setActive,
     state,
     thumbRefs,
@@ -138,6 +140,7 @@ export const SliderThumb = React.forwardRef(function SliderThumb(
   } = state;
   // Resolved here rather than in Root, since this part can hydrate later, e.g. inside Suspense.
   const formatLocale = useFormatLocale(locale);
+  const isHydrating = useIsHydrating();
 
   const direction = useDirection();
 
@@ -201,7 +204,10 @@ export const SliderThumb = React.forwardRef(function SliderThumb(
       translate: `${(vertical || !rtl ? -1 : 1) * 50}% ${(vertical ? 1 : -1) * 50}%`,
       zIndex,
       // `min === max` has no valid position.
-      visibility: inset && !Number.isFinite(thumbValuePercent) ? 'hidden' : undefined,
+      visibility:
+        inset && ((!renderBeforeHydration && isHydrating) || !Number.isFinite(thumbValuePercent))
+          ? 'hidden'
+          : undefined,
     };
   }
 
@@ -363,13 +369,13 @@ export const SliderThumb = React.forwardRef(function SliderThumb(
             {childrenProp}
             <input ref={mergedInputRef} {...inputProps} suppressHydrationWarning />
             {/* Rendered with the last thumb to ensure all preceding thumbs are already in the DOM. */}
-            {inset && last && <PrehydrationScript script={prehydrationScript} />}
+            {renderBeforeHydration && last && <PrehydrationScript script={prehydrationScript} />}
           </React.Fragment>
         ),
         id,
         style: thumbStyle,
         // The prehydration script writes the thumb size to this element's style.
-        suppressHydrationWarning: inset || undefined,
+        suppressHydrationWarning: renderBeforeHydration || undefined,
       },
       elementProps,
     ],

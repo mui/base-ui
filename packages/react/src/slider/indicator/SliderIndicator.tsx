@@ -1,6 +1,7 @@
 'use client';
 import * as React from 'react';
 import type { BaseUIComponentProps } from '../../internals/types';
+import { useIsHydrating } from '../../utils/useIsHydrating';
 import { valueToPercent } from '../../utils/valueToPercent';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { useSliderRootContext } from '../root/SliderRootContext';
@@ -13,6 +14,7 @@ function getIndicatorStyles(
   inset: boolean,
   start: number,
   end: number,
+  hidden: boolean,
 ): React.CSSProperties {
   let startValue = `${start}%`;
   let sizeValue = `${end - start}%`;
@@ -26,7 +28,7 @@ function getIndicatorStyles(
 
   return {
     // `min === max` has no valid position.
-    visibility: inset && !Number.isFinite(end - start) ? 'hidden' : undefined,
+    visibility: inset && (hidden || !Number.isFinite(end - start)) ? 'hidden' : undefined,
     position: vertical ? 'absolute' : 'relative',
     [vertical ? 'width' : 'height']: 'inherit',
     [vertical ? 'bottom' : 'insetInlineStart']: range ? startValue : 0,
@@ -46,15 +48,17 @@ export const SliderIndicator = React.forwardRef(function SliderIndicator(
 ) {
   const { render, className, style: styleProp, ...elementProps } = componentProps;
 
-  const { inset, state } = useSliderRootContext();
+  const { inset, renderBeforeHydration, state } = useSliderRootContext();
   const { max, min, orientation, values } = state;
 
+  const isHydrating = useIsHydrating();
   const style = getIndicatorStyles(
     orientation === 'vertical',
     values.length > 1,
     inset,
     valueToPercent(values[0], min, max),
     valueToPercent(values[values.length - 1], min, max),
+    !renderBeforeHydration && isHydrating,
   );
 
   return useRenderElement('div', componentProps, {

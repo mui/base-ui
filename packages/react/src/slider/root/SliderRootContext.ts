@@ -22,6 +22,7 @@ export interface SliderRootContext {
     event: React.KeyboardEvent | React.ChangeEvent,
   ) => void;
   inset: boolean;
+  renderBeforeHydration: boolean;
   /**
    * Whether the slider value is an array, including single-thumb arrays.
    */
@@ -64,7 +65,7 @@ export interface SliderRootContext {
    */
   state: SliderRootState;
   thumbCollisionBehavior: 'push' | 'swap' | 'none';
-  thumbMap: Map<Node, CompositeMetadata<ThumbMetadata>>;
+  thumbMap: Map<Node, CompositeMetadata<ThumbMetadata>> | null;
   thumbRefs: React.RefObject<(HTMLElement | null)[]>;
 }
 

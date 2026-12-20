@@ -21,7 +21,6 @@ import { useValueChanged } from '../../internals/useValueChanged';
 import { useBaseUiId } from '../../internals/useBaseUiId';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { CompositeList } from '../../internals/composite/list/CompositeList';
-import type { CompositeMetadata } from '../../internals/composite/list/CompositeList';
 import type { FieldRootState } from '../../field/root/FieldRoot';
 import { useFieldRootContext } from '../../internals/field-root-context/FieldRootContext';
 import { useRegisterFieldControl } from '../../internals/field-register-control/useRegisterFieldControl';
@@ -31,7 +30,6 @@ import { resolveAriaLabelledBy, getDefaultLabelId } from '../../utils/resolveAri
 import { asc } from '../utils/asc';
 import { getSliderValue } from '../utils/getSliderValue';
 import { validateMinimumDistance } from '../utils/validateMinimumDistance';
-import type { ThumbMetadata } from '../thumb/SliderThumb';
 import { sliderStateAttributesMapping } from './stateAttributesMapping';
 import { SliderRootContext } from './SliderRootContext';
 import { REASONS } from '../../internals/reasons';
@@ -131,9 +129,8 @@ export const SliderRoot = React.forwardRef(function SliderRoot<
   const [active, setActiveState] = React.useState(-1);
   const [lastUsedThumbIndex, setLastUsedThumbIndex] = React.useState(-1);
   const [dragging, setDragging] = React.useState(false);
-  const [thumbMap, setThumbMap] = React.useState(
-    () => new Map<Node, CompositeMetadata<ThumbMetadata>>(),
-  );
+  // Distinguish a pending first registration from a list that flushed while detached.
+  const [thumbMap, setThumbMap] = React.useState<SliderRootContext['thumbMap']>(null);
 
   const setActive = useStableCallback((value: number) => {
     setActiveState(value);
@@ -284,6 +281,7 @@ export const SliderRoot = React.forwardRef(function SliderRoot<
       format,
       handleInputChange,
       inset: thumbAlignment !== 'center',
+      renderBeforeHydration: thumbAlignment === 'edge',
       isArrayValue: range,
       labelId: ariaLabelledby,
       rootLabelId: defaultLabelId,
@@ -469,7 +467,7 @@ export interface SliderRootProps<
    * How the thumb(s) are aligned relative to `Slider.Control` when the value is at `min` or `max`:
    * - `center`: The center of the thumb is aligned with the control edge
    * - `edge`: The thumb is inset within the control such that its edge is aligned with the control edge
-   * - `edge-client-only`: Deprecated alias of `edge`
+   * - `edge-client-only`: Same as `edge`, but hides the thumbs and indicator until hydration and omits the inline script
    * @default 'center'
    */
   thumbAlignment?: 'center' | 'edge' | 'edge-client-only' | undefined;
