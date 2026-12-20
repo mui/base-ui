@@ -746,7 +746,7 @@ describe('<Slider.Control />', () => {
       expect(onValueCommitted).not.toHaveBeenCalled();
     });
 
-    it.skipIf(isJSDOM || typeof Touch === 'undefined')(
+    it.skipIf(isJSDOM)(
       'applies and commits a touch drag once per event in Strict Mode',
       async () => {
         const onValueChange = vi.fn();
@@ -769,15 +769,15 @@ describe('<Slider.Control />', () => {
         const control = screen.getByTestId('control');
         vi.spyOn(control, 'getBoundingClientRect').mockImplementation(getHorizontalSliderRect);
 
-        fireEvent.touchStart(control, createTouches([{ identifier: 1, clientX: 40, clientY: 0 }]));
+        fireTouch(control, 'touchstart', createTouch(control, 40, 0));
         expect(onValueChange).toHaveBeenCalledExactlyOnceWith(
           40,
           expect.objectContaining({ reason: 'track-press' }),
         );
 
-        const lastTouch = createTouches([{ identifier: 1, clientX: 60, clientY: 0 }]);
-        fireEvent.touchMove(document.body, lastTouch);
-        fireEvent.touchEnd(document.body, lastTouch);
+        const lastTouch = createTouch(control, 60, 0);
+        fireTouch(document.body, 'touchmove', lastTouch);
+        fireTouch(document.body, 'touchend', lastTouch);
 
         expect(onValueChange).toHaveBeenCalledTimes(2);
         expect(onValueCommitted).toHaveBeenCalledExactlyOnceWith(
