@@ -770,7 +770,11 @@ declare namespace SliderValueDataAttributes {
 ### ThumbMetadata
 
 ```typescript
-type ThumbMetadata = { inputId: string | undefined; disabled: boolean };
+type ThumbMetadata = {
+  inputId: string | undefined;
+  disabled: boolean;
+  valueIndex: number | undefined;
+};
 ```
 
 ## External Types
