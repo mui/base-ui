@@ -49,13 +49,7 @@ export function useFocus(store: PopupInteractionStore, props: UseFocusProps = {}
   const timeout = useTimeout();
 
   React.useEffect(() => {
-    const domReference = store.select('anchorElement');
-
-    if (!enabled) {
-      return undefined;
-    }
-
-    const win = getWindow(domReference);
+    const win = getWindow(store.select('anchorElement'));
 
     // If the reference was focused and the user left the tab/window, and the
     // floating element was not open, the focus should be blocked when they
@@ -81,7 +75,9 @@ export function useFocus(store: PopupInteractionStore, props: UseFocusProps = {}
     }
 
     return mergeCleanups(
-      addEventListener(win, 'blur', onBlur),
+      enabled && addEventListener(win, 'blur', onBlur),
+      // Tracked while disabled too: the press that enables the Hook (e.g. the one that opens the
+      // first menubar menu) would otherwise be missed, leaving the modality stale.
       isMacSafari && addEventListener(win, 'keydown', onKeyDown, true),
       isMacSafari && addEventListener(win, 'pointerdown', onPointerDown, true),
     );
