@@ -262,6 +262,8 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
     index: number;
     // Only a keyboard or pointer choice follows refreshed results for this query.
     query: string | null;
+    // The highlight is a keyboard or pointer choice. Lists without item data have no query.
+    chosen?: boolean | undefined;
     // The selection when that choice was made.
     selection?: typeof selectedValue | undefined;
     pointer?: boolean | undefined;
@@ -651,7 +653,8 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
     lastHighlight.index = index;
     if (type !== undefined) {
       lastHighlight.pointer = type === REASONS.pointer;
-      lastHighlight.query = index === -1 || type === REASONS.none ? null : listQuery;
+      lastHighlight.chosen = index !== -1 && type !== REASONS.none;
+      lastHighlight.query = lastHighlight.chosen ? listQuery : null;
       lastHighlight.selection = selectedValue;
     }
 
@@ -1458,7 +1461,9 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
       if (
         !event &&
         nextActiveIndex !== null &&
-        lastHighlight.query !== null &&
+        (lastHighlight.query !== null ||
+          // Individually rendered items keep the choice while its index still holds an item.
+          (!hasItemData && lastHighlight.chosen && listRef.current[lastHighlight.index])) &&
         (Object.is(previousSelection, selectedValue) ||
           (multiple
             ? !isSelectedValueDirty(selectedValue, previousSelection, isItemEqualToValue)

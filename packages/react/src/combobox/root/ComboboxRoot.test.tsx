@@ -9020,6 +9020,29 @@ describe('<Combobox.Root />', () => {
       { name: 'strict', strict: true },
       { name: 'non-strict', strict: false },
     ])(
+      'keeps the keyboard highlight when JSX items reorder around the selection ($name)',
+      async ({ strict }) => {
+        const { user, setProps } = await render(<ReorderableCombobox labels={['A', 'B', 'C']} />, {
+          strict,
+        });
+
+        await user.click(screen.getByRole('combobox'));
+        expect(screen.getByRole('option', { name: 'A' })).toHaveAttribute('data-highlighted');
+        await user.keyboard('{ArrowDown}');
+        expect(screen.getByRole('option', { name: 'B' })).toHaveAttribute('data-highlighted');
+
+        // B keeps its position while the selected A moves to the end.
+        await setProps({ labels: ['C', 'B', 'A'] });
+
+        expect(screen.getByRole('option', { name: 'B' })).toHaveAttribute('data-highlighted');
+        expect(screen.getByRole('option', { name: 'A' })).not.toHaveAttribute('data-highlighted');
+      },
+    );
+
+    it.each([
+      { name: 'strict', strict: true },
+      { name: 'non-strict', strict: false },
+    ])(
       'keeps the opening highlight on the selection when JSX items reorder while open ($name)',
       async ({ strict }) => {
         const { user, setProps } = await render(<ReorderableCombobox labels={['A', 'B', 'C']} />, {
