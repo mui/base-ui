@@ -565,13 +565,13 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
   }, [filteredItems, filteredItemsProp, externalWindow, itemToValue]);
 
   useOnFirstRender(() => {
-    // An inline list open on the first render never gets a closed pass of the closed-state
+    // A list open on the first render never gets a closed pass of the closed-state
     // sync effect below, and `items`-prop lists don't self-register their index the way
     // individually rendered `<Combobox.Item>`s do, so the selected item was never highlighted.
     // Seeding the index here lets list navigation highlight and scroll to the selection on
     // mount. Computed once, so a selection or list that resolves after mount doesn't move an
     // existing highlight or scroll the list away.
-    if (inlineProp && open && hasItems && selectionMode !== 'none') {
+    if (open && hasItems && selectionMode !== 'none') {
       store.set(
         'selectedIndex',
         findSelectionIndex(flatFilteredValues, selectedValue, isItemEqualToValue, multiple),

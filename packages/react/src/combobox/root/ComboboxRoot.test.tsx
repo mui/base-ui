@@ -10617,10 +10617,14 @@ describe('<Combobox.Root />', () => {
       expect(input).not.toHaveAttribute('aria-activedescendant');
     });
 
-    it('shows the selected item as selected on initial open (no active highlight)', async () => {
+    it.each([
+      { name: 'items', withItems: true },
+      { name: 'JSX items', withItems: false },
+    ])('highlights the selected $name on initial open', async ({ withItems }) => {
+      const labels = ['apple', 'banana', 'cherry'];
       await render(
         <Combobox.Root
-          items={['apple', 'banana', 'cherry']}
+          items={withItems ? labels : undefined}
           defaultValue="banana"
           autoHighlight
           defaultOpen
@@ -10630,11 +10634,11 @@ describe('<Combobox.Root />', () => {
             <Combobox.Positioner>
               <Combobox.Popup>
                 <Combobox.List>
-                  {(item: string) => (
+                  {labels.map((item) => (
                     <Combobox.Item key={item} value={item}>
                       {item}
                     </Combobox.Item>
-                  )}
+                  ))}
                 </Combobox.List>
               </Combobox.Popup>
             </Combobox.Positioner>
@@ -10646,8 +10650,8 @@ describe('<Combobox.Root />', () => {
       const banana = screen.getByRole('option', { name: 'banana' });
 
       expect(banana).toHaveAttribute('aria-selected', 'true');
-      // Highlight is applied only after filtering begins
-      expect(input).not.toHaveAttribute('aria-activedescendant');
+      expect(banana).toHaveAttribute('data-highlighted');
+      expect(input).toHaveAttribute('aria-activedescendant', banana.id);
     });
 
     it('highlights the first matching item after typing (single mode)', async () => {
