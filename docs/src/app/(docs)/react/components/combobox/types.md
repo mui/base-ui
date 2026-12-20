@@ -244,6 +244,8 @@ type ComboboxTriggerState = {
   disabled: boolean;
   /** Whether the component should ignore user edits. */
   readOnly: boolean;
+  /** Whether the combobox is required. */
+  required: boolean;
   /** Indicates which side the corresponding popup is positioned relative to its anchor. */
   popupSide: Side | null;
   /** Present when the corresponding items list is empty. */

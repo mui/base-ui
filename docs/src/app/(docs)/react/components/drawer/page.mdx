@@ -229,7 +229,7 @@ const demoDrawer = Drawer.createHandle<{ title: string }>();
     {({ payload }) => (
       <Drawer.Portal>
         <Drawer.Viewport>
-          <Drawer.Popup style={{ position: 'fixed', top: 0 }}>
+          <Drawer.Popup style={{ position: 'fixed', bottom: 0 }}>
             <Drawer.Content>
               <Drawer.Title>{payload?.title}</Drawer.Title>
               <Drawer.Close>Close</Drawer.Close>
