@@ -18,6 +18,7 @@ Renders a `<div>` element.
 | value                  | `number \| number[]`                                                                      | -              | The value of the slider.&#xA;For range sliders, provide an array with one value per thumb.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | onValueChange          | `((value: number \| number[], eventDetails: Slider.Root.ChangeEventDetails) => void)`     | -              | Callback function that is fired when the slider's value changed.&#xA;Receives the new value as the first argument; the originating event is&#xA;available as `eventDetails.event`. The value is also reflected on&#xA;`eventDetails.event.target.value` for form integration. The `eventDetails.reason` indicates what triggered the change: `'input-change'` when the hidden range input emits a change event (for example, via form integration)`'track-press'` when the control track is pressed`'drag'` while dragging a thumb`'keyboard'` for keyboard input`'none'` when the change is triggered without a specific interaction |
 | onValueCommitted       | `((value: number \| number[], eventDetails: Slider.Root.CommitEventDetails) => void)`     | -              | Callback function that is fired when a value change is committed.&#xA;Does not fire if the value did not change, or if the change was canceled.&#xA;**Warning**: This is a generic event, not a change event. The `eventDetails.reason` indicates what triggered the commit: `'drag'` while dragging a thumb`'track-press'` when the control track is pressed`'keyboard'` for keyboard input`'input-change'` when the hidden range input emits a change event (for example, via form integration)`'none'` when the commit occurs without a specific interaction                                                                       |
+| draggableRange         | `boolean`                                                                                 | `false`        | Whether pressing and dragging between the two thumbs of a range slider moves both thumbs&#xA;together, keeping the distance between them.&#xA;Pressing a thumb still moves only that thumb, and a press that doesn't move&#xA;moves the closest thumb to the press.&#xA;Has no effect unless the slider has exactly two thumbs. While the range is dragged, `onValueChange` reports `eventDetails.activeThumbIndex` as `-1`.                                                                                                                                                                                                          |
 | form                   | `string`                                                                                  | -              | Identifies the form that owns the slider inputs.&#xA;Useful when the slider is rendered outside the form.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | locale                 | `Intl.LocalesArgument`                                                                    | -              | The locale used by `Intl.NumberFormat` when formatting the value.&#xA;Defaults to the user's runtime locale.&#xA;When server rendering, `en-US` is used until hydration.                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | thumbAlignment         | `'center' \| 'edge' \| 'edge-client-only'`                                                | `'center'`     | How the thumb(s) are aligned relative to `Slider.Control` when the value is at `min` or `max`: `center`: The center of the thumb is aligned with the control edge`edge`: The thumb is inset within the control such that its edge is aligned with the control edge`edge-client-only`: Same as `edge` but renders after React hydration on the client, reducing bundle size in return                                                                                                                                                                                                                                                  |
@@ -36,16 +37,17 @@ Renders a `<div>` element.
 
 **Root Data Attributes:**
 
-| Attribute        | Type                         | Description                                                                  |
-| :--------------- | :--------------------------- | :--------------------------------------------------------------------------- |
-| data-dragging    | -                            | Present while the user is dragging.                                          |
-| data-orientation | `'horizontal' \| 'vertical'` | Indicates the orientation of the slider.                                     |
-| data-disabled    | -                            | Present when the slider is disabled.                                         |
-| data-valid       | -                            | Present when the slider is in a valid state (when wrapped in Field.Root).    |
-| data-invalid     | -                            | Present when the slider is in an invalid state (when wrapped in Field.Root). |
-| data-dirty       | -                            | Present when the slider's value has changed (when wrapped in Field.Root).    |
-| data-touched     | -                            | Present when the slider has been touched (when wrapped in Field.Root).       |
-| data-focused     | -                            | Present when the slider is focused (when wrapped in Field.Root).             |
+| Attribute           | Type                         | Description                                                                  |
+| :------------------ | :--------------------------- | :--------------------------------------------------------------------------- |
+| data-dragging       | -                            | Present while the user is dragging.                                          |
+| data-orientation    | `'horizontal' \| 'vertical'` | Indicates the orientation of the slider.                                     |
+| data-disabled       | -                            | Present when the slider is disabled.                                         |
+| data-valid          | -                            | Present when the slider is in a valid state (when wrapped in Field.Root).    |
+| data-invalid        | -                            | Present when the slider is in an invalid state (when wrapped in Field.Root). |
+| data-dirty          | -                            | Present when the slider's value has changed (when wrapped in Field.Root).    |
+| data-touched        | -                            | Present when the slider has been touched (when wrapped in Field.Root).       |
+| data-focused        | -                            | Present when the slider is focused (when wrapped in Field.Root).             |
+| data-range-dragging | -                            | Present while the user is dragging the range between the thumbs.             |
 
 ### Root.Props
 
@@ -72,6 +74,8 @@ type SliderRootState = {
   minStepsBetweenValues: number;
   /** The component orientation. */
   orientation: Orientation;
+  /** Whether the range between the thumbs is being dragged. */
+  rangeDragging: boolean;
   /**
    * The step increment of the slider when incrementing or decrementing. It will snap
    * to multiples of this value. Decimal values are supported.
@@ -124,7 +128,10 @@ type SliderRootChangeEventDetails = (
    * Navigation Menu leaves it unset.
    */
   trigger: Element | undefined;
-  /** The index of the active thumb at the time of the change. */
+  /**
+   * The index of the active thumb at the time of the change,
+   * or `-1` when both thumbs move together while the range is dragged.
+   */
   activeThumbIndex: number;
 };
 ```
@@ -162,16 +169,17 @@ Renders an `<output>` element.
 
 **Value Data Attributes:**
 
-| Attribute        | Type                         | Description                                                                  |
-| :--------------- | :--------------------------- | :--------------------------------------------------------------------------- |
-| data-dragging    | -                            | Present while the user is dragging.                                          |
-| data-orientation | `'horizontal' \| 'vertical'` | Indicates the orientation of the slider.                                     |
-| data-disabled    | -                            | Present when the slider is disabled.                                         |
-| data-valid       | -                            | Present when the slider is in a valid state (when wrapped in Field.Root).    |
-| data-invalid     | -                            | Present when the slider is in an invalid state (when wrapped in Field.Root). |
-| data-dirty       | -                            | Present when the slider's value has changed (when wrapped in Field.Root).    |
-| data-touched     | -                            | Present when the slider has been touched (when wrapped in Field.Root).       |
-| data-focused     | -                            | Present when the slider is focused (when wrapped in Field.Root).             |
+| Attribute           | Type                         | Description                                                                  |
+| :------------------ | :--------------------------- | :--------------------------------------------------------------------------- |
+| data-dragging       | -                            | Present while the user is dragging.                                          |
+| data-orientation    | `'horizontal' \| 'vertical'` | Indicates the orientation of the slider.                                     |
+| data-disabled       | -                            | Present when the slider is disabled.                                         |
+| data-valid          | -                            | Present when the slider is in a valid state (when wrapped in Field.Root).    |
+| data-invalid        | -                            | Present when the slider is in an invalid state (when wrapped in Field.Root). |
+| data-dirty          | -                            | Present when the slider's value has changed (when wrapped in Field.Root).    |
+| data-touched        | -                            | Present when the slider has been touched (when wrapped in Field.Root).       |
+| data-focused        | -                            | Present when the slider is focused (when wrapped in Field.Root).             |
+| data-range-dragging | -                            | Present while the user is dragging the range between the thumbs.             |
 
 ### Value.Props
 
@@ -198,6 +206,8 @@ type SliderValueState = {
   minStepsBetweenValues: number;
   /** The component orientation. */
   orientation: Orientation;
+  /** Whether the range between the thumbs is being dragged. */
+  rangeDragging: boolean;
   /**
    * The step increment of the slider when incrementing or decrementing. It will snap
    * to multiples of this value. Decimal values are supported.
@@ -234,16 +244,17 @@ Renders a `<div>` element.
 
 **Indicator Data Attributes:**
 
-| Attribute        | Type                         | Description                                                                  |
-| :--------------- | :--------------------------- | :--------------------------------------------------------------------------- |
-| data-dragging    | -                            | Present while the user is dragging.                                          |
-| data-orientation | `'horizontal' \| 'vertical'` | Indicates the orientation of the slider.                                     |
-| data-disabled    | -                            | Present when the slider is disabled.                                         |
-| data-valid       | -                            | Present when the slider is in a valid state (when wrapped in Field.Root).    |
-| data-invalid     | -                            | Present when the slider is in an invalid state (when wrapped in Field.Root). |
-| data-dirty       | -                            | Present when the slider's value has changed (when wrapped in Field.Root).    |
-| data-touched     | -                            | Present when the slider has been touched (when wrapped in Field.Root).       |
-| data-focused     | -                            | Present when the slider is focused (when wrapped in Field.Root).             |
+| Attribute           | Type                         | Description                                                                  |
+| :------------------ | :--------------------------- | :--------------------------------------------------------------------------- |
+| data-dragging       | -                            | Present while the user is dragging.                                          |
+| data-orientation    | `'horizontal' \| 'vertical'` | Indicates the orientation of the slider.                                     |
+| data-disabled       | -                            | Present when the slider is disabled.                                         |
+| data-valid          | -                            | Present when the slider is in a valid state (when wrapped in Field.Root).    |
+| data-invalid        | -                            | Present when the slider is in an invalid state (when wrapped in Field.Root). |
+| data-dirty          | -                            | Present when the slider's value has changed (when wrapped in Field.Root).    |
+| data-touched        | -                            | Present when the slider has been touched (when wrapped in Field.Root).       |
+| data-focused        | -                            | Present when the slider is focused (when wrapped in Field.Root).             |
+| data-range-dragging | -                            | Present while the user is dragging the range between the thumbs.             |
 
 ### Indicator.Props
 
@@ -270,6 +281,8 @@ type SliderIndicatorState = {
   minStepsBetweenValues: number;
   /** The component orientation. */
   orientation: Orientation;
+  /** Whether the range between the thumbs is being dragged. */
+  rangeDragging: boolean;
   /**
    * The step increment of the slider when incrementing or decrementing. It will snap
    * to multiples of this value. Decimal values are supported.
@@ -306,16 +319,17 @@ Renders a `<div>` element.
 
 **Track Data Attributes:**
 
-| Attribute        | Type                         | Description                                                                  |
-| :--------------- | :--------------------------- | :--------------------------------------------------------------------------- |
-| data-dragging    | -                            | Present while the user is dragging.                                          |
-| data-orientation | `'horizontal' \| 'vertical'` | Indicates the orientation of the slider.                                     |
-| data-disabled    | -                            | Present when the slider is disabled.                                         |
-| data-valid       | -                            | Present when the slider is in a valid state (when wrapped in Field.Root).    |
-| data-invalid     | -                            | Present when the slider is in an invalid state (when wrapped in Field.Root). |
-| data-dirty       | -                            | Present when the slider's value has changed (when wrapped in Field.Root).    |
-| data-touched     | -                            | Present when the slider has been touched (when wrapped in Field.Root).       |
-| data-focused     | -                            | Present when the slider is focused (when wrapped in Field.Root).             |
+| Attribute           | Type                         | Description                                                                  |
+| :------------------ | :--------------------------- | :--------------------------------------------------------------------------- |
+| data-dragging       | -                            | Present while the user is dragging.                                          |
+| data-orientation    | `'horizontal' \| 'vertical'` | Indicates the orientation of the slider.                                     |
+| data-disabled       | -                            | Present when the slider is disabled.                                         |
+| data-valid          | -                            | Present when the slider is in a valid state (when wrapped in Field.Root).    |
+| data-invalid        | -                            | Present when the slider is in an invalid state (when wrapped in Field.Root). |
+| data-dirty          | -                            | Present when the slider's value has changed (when wrapped in Field.Root).    |
+| data-touched        | -                            | Present when the slider has been touched (when wrapped in Field.Root).       |
+| data-focused        | -                            | Present when the slider is focused (when wrapped in Field.Root).             |
+| data-range-dragging | -                            | Present while the user is dragging the range between the thumbs.             |
 
 ### Track.Props
 
@@ -342,6 +356,8 @@ type SliderTrackState = {
   minStepsBetweenValues: number;
   /** The component orientation. */
   orientation: Orientation;
+  /** Whether the range between the thumbs is being dragged. */
+  rangeDragging: boolean;
   /**
    * The step increment of the slider when incrementing or decrementing. It will snap
    * to multiples of this value. Decimal values are supported.
@@ -397,17 +413,18 @@ Renders a `<div>` element and a nested `<input type="range">`.
 
 **Thumb Data Attributes:**
 
-| Attribute        | Type                         | Description                                                                  |
-| :--------------- | :--------------------------- | :--------------------------------------------------------------------------- |
-| data-dragging    | -                            | Present while the user is dragging.                                          |
-| data-orientation | `'horizontal' \| 'vertical'` | Indicates the orientation of the slider.                                     |
-| data-disabled    | -                            | Present when the thumb or the slider is disabled.                            |
-| data-valid       | -                            | Present when the slider is in a valid state (when wrapped in Field.Root).    |
-| data-invalid     | -                            | Present when the slider is in an invalid state (when wrapped in Field.Root). |
-| data-dirty       | -                            | Present when the slider's value has changed (when wrapped in Field.Root).    |
-| data-touched     | -                            | Present when the slider has been touched (when wrapped in Field.Root).       |
-| data-focused     | -                            | Present when the slider is focused (when wrapped in Field.Root).             |
-| data-index       | -                            | Indicates the index of the thumb in range sliders.                           |
+| Attribute           | Type                         | Description                                                                  |
+| :------------------ | :--------------------------- | :--------------------------------------------------------------------------- |
+| data-dragging       | -                            | Present while the user is dragging.                                          |
+| data-orientation    | `'horizontal' \| 'vertical'` | Indicates the orientation of the slider.                                     |
+| data-disabled       | -                            | Present when the thumb or the slider is disabled.                            |
+| data-valid          | -                            | Present when the slider is in a valid state (when wrapped in Field.Root).    |
+| data-invalid        | -                            | Present when the slider is in an invalid state (when wrapped in Field.Root). |
+| data-dirty          | -                            | Present when the slider's value has changed (when wrapped in Field.Root).    |
+| data-touched        | -                            | Present when the slider has been touched (when wrapped in Field.Root).       |
+| data-focused        | -                            | Present when the slider is focused (when wrapped in Field.Root).             |
+| data-index          | -                            | Indicates the index of the thumb in range sliders.                           |
+| data-range-dragging | -                            | Present while the user is dragging the range between the thumbs.             |
 
 ### Thumb.Props
 
@@ -434,6 +451,8 @@ type SliderThumbState = {
   minStepsBetweenValues: number;
   /** The component orientation. */
   orientation: Orientation;
+  /** Whether the range between the thumbs is being dragged. */
+  rangeDragging: boolean;
   /**
    * The step increment of the slider when incrementing or decrementing. It will snap
    * to multiples of this value. Decimal values are supported.
@@ -470,16 +489,17 @@ Renders a `<div>` element.
 
 **Control Data Attributes:**
 
-| Attribute        | Type                         | Description                                                                  |
-| :--------------- | :--------------------------- | :--------------------------------------------------------------------------- |
-| data-dragging    | -                            | Present while the user is dragging.                                          |
-| data-orientation | `'horizontal' \| 'vertical'` | Indicates the orientation of the slider.                                     |
-| data-disabled    | -                            | Present when the slider is disabled.                                         |
-| data-valid       | -                            | Present when the slider is in a valid state (when wrapped in Field.Root).    |
-| data-invalid     | -                            | Present when the slider is in an invalid state (when wrapped in Field.Root). |
-| data-dirty       | -                            | Present when the slider's value has changed (when wrapped in Field.Root).    |
-| data-touched     | -                            | Present when the slider has been touched (when wrapped in Field.Root).       |
-| data-focused     | -                            | Present when the slider is focused (when wrapped in Field.Root).             |
+| Attribute           | Type                         | Description                                                                  |
+| :------------------ | :--------------------------- | :--------------------------------------------------------------------------- |
+| data-dragging       | -                            | Present while the user is dragging.                                          |
+| data-orientation    | `'horizontal' \| 'vertical'` | Indicates the orientation of the slider.                                     |
+| data-disabled       | -                            | Present when the slider is disabled.                                         |
+| data-valid          | -                            | Present when the slider is in a valid state (when wrapped in Field.Root).    |
+| data-invalid        | -                            | Present when the slider is in an invalid state (when wrapped in Field.Root). |
+| data-dirty          | -                            | Present when the slider's value has changed (when wrapped in Field.Root).    |
+| data-touched        | -                            | Present when the slider has been touched (when wrapped in Field.Root).       |
+| data-focused        | -                            | Present when the slider is focused (when wrapped in Field.Root).             |
+| data-range-dragging | -                            | Present while the user is dragging the range between the thumbs.             |
 
 ### Control.Props
 
@@ -506,6 +526,8 @@ type SliderControlState = {
   minStepsBetweenValues: number;
   /** The component orientation. */
   orientation: Orientation;
+  /** Whether the range between the thumbs is being dragged. */
+  rangeDragging: boolean;
   /**
    * The step increment of the slider when incrementing or decrementing. It will snap
    * to multiples of this value. Decimal values are supported.
@@ -565,6 +587,8 @@ type SliderLabelState = {
   minStepsBetweenValues: number;
   /** The component orientation. */
   orientation: Orientation;
+  /** Whether the range between the thumbs is being dragged. */
+  rangeDragging: boolean;
   /**
    * The step increment of the slider when incrementing or decrementing. It will snap
    * to multiples of this value. Decimal values are supported.
@@ -596,6 +620,8 @@ Data attributes of [Control](#control).
 declare namespace SliderControlDataAttributes {
   /** Present while the user is dragging. */
   const dragging: 'data-dragging';
+  /** Present while the user is dragging the range between the thumbs. */
+  const rangeDragging: 'data-range-dragging';
   /**
    * Indicates the orientation of the slider.
    * @type 'horizontal' | 'vertical'
@@ -624,6 +650,8 @@ Data attributes of [Indicator](#indicator).
 declare namespace SliderIndicatorDataAttributes {
   /** Present while the user is dragging. */
   const dragging: 'data-dragging';
+  /** Present while the user is dragging the range between the thumbs. */
+  const rangeDragging: 'data-range-dragging';
   /**
    * Indicates the orientation of the slider.
    * @type 'horizontal' | 'vertical'
@@ -648,7 +676,10 @@ declare namespace SliderIndicatorDataAttributes {
 
 ```typescript
 type SliderRootChangeEventCustomProperties = {
-  /** The index of the active thumb at the time of the change. */
+  /**
+   * The index of the active thumb at the time of the change,
+   * or `-1` when both thumbs move together while the range is dragged.
+   */
   activeThumbIndex: number;
 };
 ```
@@ -661,6 +692,8 @@ Data attributes of [Root](#root).
 declare namespace SliderRootDataAttributes {
   /** Present while the user is dragging. */
   const dragging: 'data-dragging';
+  /** Present while the user is dragging the range between the thumbs. */
+  const rangeDragging: 'data-range-dragging';
   /**
    * Indicates the orientation of the slider.
    * @type 'horizontal' | 'vertical'
@@ -691,6 +724,8 @@ declare namespace SliderThumbDataAttributes {
   const index: 'data-index';
   /** Present while the user is dragging. */
   const dragging: 'data-dragging';
+  /** Present while the user is dragging the range between the thumbs. */
+  const rangeDragging: 'data-range-dragging';
   /**
    * Indicates the orientation of the slider.
    * @type 'horizontal' | 'vertical'
@@ -719,6 +754,8 @@ Data attributes of [Track](#track).
 declare namespace SliderTrackDataAttributes {
   /** Present while the user is dragging. */
   const dragging: 'data-dragging';
+  /** Present while the user is dragging the range between the thumbs. */
+  const rangeDragging: 'data-range-dragging';
   /**
    * Indicates the orientation of the slider.
    * @type 'horizontal' | 'vertical'
@@ -747,6 +784,8 @@ Data attributes of [Value](#value).
 declare namespace SliderValueDataAttributes {
   /** Present while the user is dragging. */
   const dragging: 'data-dragging';
+  /** Present while the user is dragging the range between the thumbs. */
+  const rangeDragging: 'data-range-dragging';
   /**
    * Indicates the orientation of the slider.
    * @type 'horizontal' | 'vertical'

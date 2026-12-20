@@ -96,6 +96,21 @@ import { DemoSliderRangeSlider } from './demos/range-slider';
 
 <DemoSliderRangeSlider />
 
+### Draggable range
+
+Set `draggableRange` on `<Slider.Root>` to let users drag the range between two thumbs.
+Both thumbs move together and keep the distance between them, snapping to `step` and stopping at `min` and `max`.
+Pressing a thumb still moves only that thumb, and a tap between the thumbs moves the closest thumb, as it does without the prop.
+A press counts as on a thumb only within the box of `<Slider.Thumb>`, so the thumb's size decides how much of the range can be dragged. A larger touch area drawn outside that box, for example with a pseudo-element, starts a range drag instead.
+
+While the range is dragged, `onValueChange` reports `eventDetails.activeThumbIndex` as `-1`, and every slider part has a `data-range-dragging` attribute that you can use for styling.
+
+`draggableRange` has no effect unless the slider has exactly two thumbs.
+
+import { DemoSliderDraggableRange } from './demos/draggable-range';
+
+<DemoSliderDraggableRange />
+
 ### Steps
 
 Use the `step` prop to snap the value to multiples of a given increment, and `largeStep` to control the increment when using Page Up/Page Down or Shift + Arrow Up/Arrow Down.
@@ -177,6 +192,7 @@ export const metadata = {
     'Double Slider',
     'Two-Handle Slider',
     'Multi Thumb Slider',
+    'Draggable Range Slider',
     'Thumb Alignment Edge',
     'Accessible Slider',
     'Headless React Components',
