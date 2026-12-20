@@ -3,6 +3,7 @@
 import * as React from 'react';
 import { Link } from '../Link';
 import { Code } from '../Code';
+import { useCanGoBack } from '../HashNavigation';
 import * as CodeBlock from '../CodeBlock';
 import { RegisterTypeDeclarationsContext } from '../TypeRef';
 
@@ -25,17 +26,7 @@ export function AdditionalTypes({
     () => registerDeclarations(data.filter((type) => 'formattedCode' in type)),
     [registerDeclarations, data],
   );
-  const hydrated = React.useSyncExternalStore(
-    () => () => {},
-    () => true,
-    () => false,
-  );
-  const [canGoBack, setCanGoBack] = React.useState(false);
-  React.useEffect(() => {
-    const handleHashChange = () => setCanGoBack(true);
-    window.addEventListener('hashchange', handleHashChange);
-    return () => window.removeEventListener('hashchange', handleHashChange);
-  }, []);
+  const canGoBack = useCanGoBack();
   const handleBack = React.useCallback((event: React.MouseEvent) => {
     event.preventDefault();
     history.back();
@@ -56,9 +47,9 @@ export function AdditionalTypes({
               href="#"
               className="AdditionalTypeBackLink"
               data-hidden={show?.includes(additionalType.slug) ? 'true' : undefined}
-              onClick={hydrated && canGoBack ? handleBack : undefined}
+              onClick={canGoBack ? handleBack : undefined}
             >
-              {hydrated && canGoBack ? 'Back' : 'Hide'}
+              {canGoBack ? 'Back' : 'Hide'}
             </a>
           </h3>
           {'reExportOf' in additionalType ? (
