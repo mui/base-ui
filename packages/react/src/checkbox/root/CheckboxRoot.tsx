@@ -385,7 +385,12 @@ export const CheckboxRoot = React.forwardRef(function CheckboxRoot(
 
     disabledCounts.set(groupItemValue, (disabledCounts.get(groupItemValue) ?? 0) + 1);
     return () => {
-      disabledCounts.set(groupItemValue, disabledCounts.get(groupItemValue)! - 1);
+      const count = disabledCounts.get(groupItemValue)! - 1;
+      if (count) {
+        disabledCounts.set(groupItemValue, count);
+      } else {
+        disabledCounts.delete(groupItemValue);
+      }
     };
   }, [disabledCounts, groupItemValue, disabled]);
 
