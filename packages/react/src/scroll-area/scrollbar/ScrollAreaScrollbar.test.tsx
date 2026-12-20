@@ -596,6 +596,36 @@ describe('<ScrollArea.Scrollbar />', () => {
 
       expect(viewport.scrollLeft).toBeLessThan(0);
     });
+
+    it('uses the direction of a provider inside the root for a horizontal track press', async () => {
+      await render(
+        <ScrollArea.Root style={{ width: 200, height: 200, direction: 'rtl' }}>
+          <DirectionProvider direction="rtl">
+            <ScrollArea.Viewport data-testid="viewport" style={{ width: '100%', height: '100%' }}>
+              <div style={{ width: 1000, height: 1000 }} />
+            </ScrollArea.Viewport>
+            <ScrollArea.Scrollbar orientation="horizontal" data-testid="scrollbar" keepMounted>
+              <ScrollArea.Thumb data-testid="thumb" />
+            </ScrollArea.Scrollbar>
+          </DirectionProvider>
+        </ScrollArea.Root>,
+      );
+
+      const viewport = screen.getByTestId('viewport');
+      const scrollbar = screen.getByTestId('scrollbar');
+      const thumb = screen.getByTestId('thumb');
+      await waitFor(() => expect(thumb.offsetWidth).toBeGreaterThan(0));
+      const rect = scrollbar.getBoundingClientRect();
+
+      fireEvent.pointerDown(scrollbar, {
+        button: 0,
+        clientX: rect.left + rect.width / 2,
+        clientY: rect.top + rect.height / 2,
+        pointerId: 1,
+      });
+
+      expect(viewport.scrollLeft).toBeLessThan(0);
+    });
   });
 
   // The jump-to-click assignment must run with snapping already disabled, or the

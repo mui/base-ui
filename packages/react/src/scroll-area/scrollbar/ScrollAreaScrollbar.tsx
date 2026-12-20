@@ -119,7 +119,7 @@ export const ScrollAreaScrollbar = React.forwardRef(function ScrollAreaScrollbar
     // Presses on the track and on the thumb bubble here, so the whole gesture
     // has one entry point; the thumb holds pointer capture while dragging.
     onPointerDown(event) {
-      handlePointerDown(event, vertical);
+      handlePointerDown(event, vertical, direction === 'rtl');
     },
     onPointerMove: handlePointerMove,
     // Native scrollbars don't move focus when pressed, whichever button is used.

@@ -8,7 +8,6 @@ import { ScrollAreaRootContext } from './ScrollAreaRootContext';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { SCROLL_TIMEOUT } from '../constants';
 import { getOffset } from '../utils/getOffset';
-import { useDirection } from '../../internals/direction-context/DirectionContext';
 import { styleDisableScrollbar } from '../../utils/styles';
 import { useBaseUiId } from '../../internals/useBaseUiId';
 import { scrollAreaStateAttributesMapping } from './stateAttributes';
@@ -24,6 +23,7 @@ export type HiddenState = typeof DEFAULT_HIDDEN_STATE;
 export type OverflowEdges = typeof DEFAULT_OVERFLOW_EDGES;
 export type Size = typeof DEFAULT_SIZE;
 export type Coords = typeof DEFAULT_COORDS;
+type HandlePointerDown = ScrollAreaRootContext['handlePointerDown'];
 
 /**
  * Groups all parts of the scroll area.
@@ -46,7 +46,6 @@ export const ScrollAreaRoot = React.forwardRef(function ScrollAreaRoot(
   const { xStart, xEnd, yStart, yEnd } = normalizeOverflowEdgeThreshold(overflowEdgeThresholdProp);
 
   const rootId = useBaseUiId();
-  const direction = useDirection();
 
   const scrollYTimeout = useTimeout();
   const scrollXTimeout = useTimeout();
@@ -122,7 +121,7 @@ export const ScrollAreaRoot = React.forwardRef(function ScrollAreaRoot(
     }
   }
 
-  const handlePointerDown = useStableCallback((event: React.PointerEvent, vertical: boolean) => {
+  const handlePointerDown = useStableCallback<HandlePointerDown>((event, vertical, rtl) => {
     if (event.button !== 0) {
       return;
     }
@@ -149,28 +148,29 @@ export const ScrollAreaRoot = React.forwardRef(function ScrollAreaRoot(
     // first jump the thumb under the pointer. React retargets the synthetic
     // event to the track host across a shadow boundary, so test the real target.
     const target = getTarget(event.nativeEvent) as Element | null;
-    const pressedTrack = !contains(thumbEl, target);
 
-    const axis = vertical ? 'y' : 'x';
-    const thumbOffset = getOffset(thumbEl, 'margin', axis);
-    const scrollbarOffset = getOffset(scrollbarEl, 'padding', axis);
-    const thumbSizePx = vertical ? thumbEl.offsetHeight : thumbEl.offsetWidth;
-    const trackSize = vertical ? scrollbarEl.offsetHeight : scrollbarEl.offsetWidth;
+    if (contains(thumbEl, target)) {
+      disableViewportSnap();
+    } else {
+      const axis = vertical ? 'y' : 'x';
+      const thumbOffset = getOffset(thumbEl, 'margin', axis);
+      const scrollbarOffset = getOffset(scrollbarEl, 'padding', axis);
+      const thumbSizePx = vertical ? thumbEl.offsetHeight : thumbEl.offsetWidth;
+      const trackSize = vertical ? scrollbarEl.offsetHeight : scrollbarEl.offsetWidth;
 
-    const maxThumbOffset = trackSize - thumbSizePx - scrollbarOffset - thumbOffset;
-    // A short or heavily padded track can drive `maxThumbOffset` to zero or
-    // negative once the thumb hits its `MIN_THUMB_SIZE` floor. Dividing by it
-    // would yield a non-finite (`Infinity`/`NaN`) or inverted scroll position.
-    if (pressedTrack && maxThumbOffset <= 0) {
-      return;
-    }
+      const maxThumbOffset = trackSize - thumbSizePx - scrollbarOffset - thumbOffset;
+      // A short or heavily padded track can drive `maxThumbOffset` to zero or
+      // negative once the thumb hits its `MIN_THUMB_SIZE` floor. Dividing by it
+      // would yield a non-finite (`Infinity`/`NaN`) or inverted scroll position.
+      if (maxThumbOffset <= 0) {
+        return;
+      }
 
-    // Disable snapping before the jump-to-click assignment, or the
-    // assigned position quantizes to the nearest snap point and the thumb
-    // stays offset from the pointer for the whole drag.
-    disableViewportSnap();
+      // Disable snapping before the jump-to-click assignment, or the
+      // assigned position quantizes to the nearest snap point and the thumb
+      // stays offset from the pointer for the whole drag.
+      disableViewportSnap();
 
-    if (pressedTrack) {
       const trackRect = scrollbarEl.getBoundingClientRect();
       const clickPosition = vertical
         ? event.clientY - trackRect.top - thumbSizePx / 2 - scrollbarOffset + thumbOffset / 2
@@ -184,7 +184,7 @@ export const ScrollAreaRoot = React.forwardRef(function ScrollAreaRoot(
 
       if (vertical) {
         viewportEl.scrollTop = scrollRatio * maxScrollDistance;
-      } else if (direction === 'rtl') {
+      } else if (rtl) {
         viewportEl.scrollLeft = -(1 - scrollRatio) * maxScrollDistance;
       } else {
         viewportEl.scrollLeft = scrollRatio * maxScrollDistance;

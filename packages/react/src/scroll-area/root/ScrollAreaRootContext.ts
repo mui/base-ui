@@ -20,7 +20,7 @@ export interface ScrollAreaRootContext {
   scrollbarXRef: React.RefObject<HTMLDivElement | null>;
   thumbXRef: React.RefObject<HTMLDivElement | null>;
   cornerRef: React.RefObject<HTMLDivElement | null>;
-  handlePointerDown: (event: React.PointerEvent, vertical: boolean) => void;
+  handlePointerDown: (event: React.PointerEvent, vertical: boolean, rtl: boolean) => void;
   handlePointerMove: (event: React.PointerEvent) => void;
   handlePointerUp: (event: React.PointerEvent) => void;
   handleScroll: (viewportEl: HTMLElement) => void;

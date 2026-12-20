@@ -472,7 +472,7 @@ describe('<ScrollArea.Thumb />', () => {
       };
     }
 
-    function renderWithSnap() {
+    function renderWithSnap(thumbProps?: ScrollArea.Thumb.Props) {
       return render(
         <ScrollArea.Root style={{ width: 200, height: 200 }}>
           <ScrollArea.Viewport
@@ -482,11 +482,31 @@ describe('<ScrollArea.Thumb />', () => {
             <div style={{ width: 200, height: 1000 }} />
           </ScrollArea.Viewport>
           <ScrollArea.Scrollbar orientation="vertical" keepMounted>
-            <ScrollArea.Thumb data-testid="thumb" />
+            <ScrollArea.Thumb data-testid="thumb" {...thumbProps} />
           </ScrollArea.Scrollbar>
         </ScrollArea.Root>,
       );
     }
+
+    it.each([
+      { name: 'release', prop: 'onPointerUp', fire: fireEvent.pointerUp },
+      { name: 'pointer cancel', prop: 'onPointerCancel', fire: fireEvent.pointerCancel },
+    ] as const)(
+      'restores viewport scroll snap when a thumb handler stops the $name from bubbling',
+      async ({ prop, fire }) => {
+        await renderWithSnap({ [prop]: (event: React.PointerEvent) => event.stopPropagation() });
+
+        const viewport = screen.getByTestId('viewport');
+        const thumb = screen.getByTestId('thumb');
+        defineThumbPointerCapture(thumb);
+
+        fireEvent.pointerDown(thumb, { button: 0, clientY: 0, pointerId: 1 });
+        expect(viewport.style.scrollSnapType).toBe('none');
+
+        fire(thumb, { pointerId: 1 });
+        expect(viewport.style.scrollSnapType).toBe('y mandatory');
+      },
+    );
 
     it('disables viewport scroll snap while dragging and restores it on release', async () => {
       await renderWithSnap();
