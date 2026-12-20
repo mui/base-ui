@@ -615,6 +615,8 @@ describe('<ScrollArea.Scrollbar />', () => {
       const scrollbar = screen.getByTestId('scrollbar');
       const thumb = screen.getByTestId('thumb');
       await waitFor(() => expect(thumb.offsetWidth).toBeGreaterThan(0));
+      // Firefox rejects capture for a pointer id that no real pointer owns.
+      Object.defineProperty(thumb, 'setPointerCapture', { configurable: true, value: () => {} });
       const rect = scrollbar.getBoundingClientRect();
 
       fireEvent.pointerDown(scrollbar, {
