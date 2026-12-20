@@ -144,6 +144,8 @@ const selectors = {
     const parent = getParent(state);
     return parent.type === 'menubar' ? parent.context.disabled || state.disabled : state.disabled;
   },
+  /** The Root's own `disabled`, without its parent's. */
+  rootDisabled: (state: State<unknown>) => state.disabled,
   modal: (state: State<unknown>) => {
     const parentType = getParent(state).type;
     return (parentType === undefined || parentType === 'context-menu') && (state.modal ?? true);

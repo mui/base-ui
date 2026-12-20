@@ -1422,6 +1422,80 @@ describe('<Menubar />', () => {
     expect(checkboxItem).toHaveAttribute('aria-checked', 'true');
   });
 
+  describe('triggers sharing a handle across hosts', () => {
+    function SharedHandleMenu(props: {
+      standalone?: boolean;
+      barDisabled?: boolean;
+      otherDisabled?: boolean;
+    }) {
+      const handle = useRefWithInit(() => Menu.createHandle()).current;
+      const otherTrigger = (
+        <Menu.Trigger handle={handle} data-testid="other-trigger">
+          Other
+        </Menu.Trigger>
+      );
+      return (
+        <React.Fragment>
+          <Menubar disabled={props.barDisabled}>
+            <Menu.Trigger handle={handle} data-testid="bar-trigger">
+              Bar
+            </Menu.Trigger>
+          </Menubar>
+          {props.standalone ? (
+            otherTrigger
+          ) : (
+            <Menubar disabled={props.otherDisabled}>{otherTrigger}</Menubar>
+          )}
+          <Menu.Root handle={handle}>
+            <Menu.Portal>
+              <Menu.Positioner>
+                <Menu.Popup data-testid="shared-menu">
+                  <Menu.Item>Item</Menu.Item>
+                </Menu.Popup>
+              </Menu.Positioner>
+            </Menu.Portal>
+          </Menu.Root>
+        </React.Fragment>
+      );
+    }
+
+    it('keeps the open menu enabled when another menubar sharing its handle is disabled', async () => {
+      const { setProps, user } = await render(<SharedHandleMenu />);
+
+      const barTrigger = screen.getByTestId('bar-trigger');
+      await user.click(barTrigger);
+      await screen.findByTestId('shared-menu');
+
+      await setProps({ otherDisabled: true });
+      expect(screen.getByTestId('other-trigger')).toHaveAttribute('disabled');
+      expect(barTrigger).not.toHaveAttribute('disabled');
+
+      await user.keyboard('[Escape]');
+      await waitFor(() => {
+        expect(screen.queryByTestId('shared-menu')).toBe(null);
+      });
+    });
+
+    it('keeps a standalone trigger enabled when the menubar that last opened its menu is disabled', async () => {
+      const { setProps, user } = await render(<SharedHandleMenu standalone />);
+
+      await user.click(screen.getByTestId('bar-trigger'));
+      await screen.findByTestId('shared-menu');
+      await user.keyboard('[Escape]');
+      await waitFor(() => {
+        expect(screen.queryByTestId('shared-menu')).toBe(null);
+      });
+
+      await setProps({ standalone: true, barDisabled: true });
+      expect(screen.getByTestId('bar-trigger')).toHaveAttribute('disabled');
+
+      const otherTrigger = screen.getByTestId('other-trigger');
+      expect(otherTrigger).not.toHaveAttribute('disabled');
+      await user.click(otherTrigger);
+      await screen.findByTestId('shared-menu');
+    });
+  });
+
   describe('disabled state', () => {
     it('keeps the menubar reachable when the first trigger is disabled', async () => {
       const { user } = await render(

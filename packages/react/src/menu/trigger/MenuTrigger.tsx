@@ -98,14 +98,22 @@ export const MenuTrigger = fastComponentRef(function MenuTrigger(
   );
 
   // The store keeps `triggerParent` after the menu closes, when the forwarding above stops.
-  // Keep it current so a closed menu follows its menubar's `disabled` and `orientation`.
+  // Keep it current so a closed menu follows its menubar's `disabled` and `orientation`. Only
+  // the menubar that owns it may refresh it: a handle can be shared with triggers elsewhere.
   useIsoLayoutEffect(() => {
-    if (store.state.triggerParent?.type === 'menubar' && isInMenubar) {
+    const storedParent = store.state.triggerParent;
+    if (
+      storedParent?.type === 'menubar' &&
+      isInMenubar &&
+      storedParent.context.allowMouseUpTriggerRef === parent.context.allowMouseUpTriggerRef
+    ) {
       store.set('triggerParent', parent);
     }
   }, [store, parent, isInMenubar]);
 
-  const storeDisabled = store.useState('disabled');
+  // The store's `disabled` selector includes the last active trigger's menubar, which isn't
+  // necessarily this trigger's.
+  const storeDisabled = store.useState('rootDisabled');
   const contextDisabled = React.useContext(MenuDisabledContext);
   // A detached trigger outside its own root can only read the store.
   const rootDisabled = rootContext?.store === store ? contextDisabled : storeDisabled;
