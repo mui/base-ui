@@ -545,6 +545,39 @@ describe('<Combobox.Item />', () => {
       expect(screen.getByTestId('refresh-list-ref')).toHaveTextContent('||three|four|');
     });
 
+    it('selects the highlighted item by its filteredItems position without the items prop', async () => {
+      const { user } = await render(
+        <Combobox.Root virtualized filteredItems={['one', 'two', 'three']}>
+          <Combobox.Input data-testid="input" />
+          <Combobox.Portal>
+            <Combobox.Positioner>
+              <Combobox.Popup>
+                <Combobox.List>
+                  {['two', 'three', 'one'].map((item) => (
+                    <Combobox.Item key={item} value={item}>
+                      {item}
+                    </Combobox.Item>
+                  ))}
+                </Combobox.List>
+              </Combobox.Popup>
+            </Combobox.Positioner>
+          </Combobox.Portal>
+        </Combobox.Root>,
+      );
+
+      const input = screen.getByTestId('input');
+      await user.click(input);
+      await user.keyboard('{ArrowDown}');
+
+      const option = screen.getByRole('option', { name: 'one' });
+      expect(option).toHaveAttribute('data-highlighted');
+      expect(input).toHaveAttribute('aria-activedescendant', option.id);
+
+      await user.keyboard('{Enter}');
+
+      expect(input).toHaveValue('one');
+    });
+
     it('does not register an item missing from the filtered values', async () => {
       const { user } = await render(
         <Combobox.Root virtualized items={['one']} defaultOpen>
@@ -610,6 +643,39 @@ describe('<Combobox.Item />', () => {
 
       await waitFor(() => expect(input).toHaveValue('two'));
       expect(screen.queryByRole('listbox')).toBe(null);
+    });
+
+    it('selects the highlighted item with the keyboard without the items prop', async () => {
+      const { user } = await render(
+        <Combobox.Root virtualized>
+          <Combobox.Input data-testid="input" />
+          <Combobox.Portal>
+            <Combobox.Positioner>
+              <Combobox.Popup>
+                <Combobox.List>
+                  {['one', 'two', 'three'].map((item, index) => (
+                    <Combobox.Item key={item} value={item} index={index}>
+                      {item}
+                    </Combobox.Item>
+                  ))}
+                </Combobox.List>
+              </Combobox.Popup>
+            </Combobox.Positioner>
+          </Combobox.Portal>
+        </Combobox.Root>,
+      );
+
+      const input = screen.getByTestId('input');
+      await user.click(input);
+      await user.keyboard('{ArrowDown}');
+
+      const option = screen.getByRole('option', { name: 'one' });
+      expect(option).toHaveAttribute('data-highlighted');
+      expect(input).toHaveAttribute('aria-activedescendant', option.id);
+
+      await user.keyboard('{Enter}');
+
+      expect(input).toHaveValue('one');
     });
   });
 

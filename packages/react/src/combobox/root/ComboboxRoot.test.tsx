@@ -8993,6 +8993,399 @@ describe('<Combobox.Root />', () => {
     });
   });
 
+  describe('selected index', () => {
+    function ReorderableCombobox(props: { labels: string[]; keepMounted?: boolean }) {
+      return (
+        <Combobox.Root defaultValue="A">
+          <Combobox.Input />
+          <Combobox.Clear data-testid="clear" />
+          <Combobox.Portal keepMounted={props.keepMounted}>
+            <Combobox.Positioner>
+              <Combobox.Popup>
+                <Combobox.List>
+                  {props.labels.map((label) => (
+                    <Combobox.Item key={label} value={label}>
+                      {label}
+                    </Combobox.Item>
+                  ))}
+                </Combobox.List>
+              </Combobox.Popup>
+            </Combobox.Positioner>
+          </Combobox.Portal>
+        </Combobox.Root>
+      );
+    }
+
+    it.each([
+      { name: 'strict', strict: true },
+      { name: 'non-strict', strict: false },
+    ])(
+      'keeps the opening highlight on the selection when JSX items reorder while open ($name)',
+      async ({ strict }) => {
+        const { user, setProps } = await render(<ReorderableCombobox labels={['A', 'B', 'C']} />, {
+          strict,
+        });
+
+        await user.click(screen.getByRole('combobox'));
+        expect(screen.getByRole('option', { name: 'A' })).toHaveAttribute('data-highlighted');
+
+        await setProps({ labels: ['B', 'C', 'A'] });
+
+        expect(screen.getByRole('option', { name: 'A' })).toHaveAttribute('data-highlighted');
+        expect(screen.getByRole('option', { name: 'B' })).not.toHaveAttribute('data-highlighted');
+      },
+    );
+
+    it.each([
+      { name: 'filteredItems without items', withFilteredItems: true, objectValues: false },
+      { name: 'equivalent controlled object value', withFilteredItems: false, objectValues: true },
+    ])(
+      'commits the selection the opening highlight follows when items reorder while open ($name)',
+      async ({ withFilteredItems, objectValues }) => {
+        const onValueChange = vi.fn();
+        const toValue = (label: string) => (objectValues ? { id: label } : label);
+
+        function App(props: { labels: string[] }) {
+          return (
+            <Combobox.Root
+              value={toValue('A')}
+              onValueChange={onValueChange}
+              filteredItems={withFilteredItems ? props.labels : undefined}
+              itemToStringLabel={(item: string | { id: string }) =>
+                typeof item === 'string' ? item : item.id
+              }
+              isItemEqualToValue={(item: string | { id: string }, value) =>
+                typeof item === 'string' || typeof value === 'string'
+                  ? item === value
+                  : item.id === value.id
+              }
+            >
+              <Combobox.Input />
+              <Combobox.Portal>
+                <Combobox.Positioner>
+                  <Combobox.Popup>
+                    <Combobox.List>
+                      {props.labels.map((label) => (
+                        <Combobox.Item key={label} value={toValue(label)}>
+                          {label}
+                        </Combobox.Item>
+                      ))}
+                    </Combobox.List>
+                  </Combobox.Popup>
+                </Combobox.Positioner>
+              </Combobox.Portal>
+            </Combobox.Root>
+          );
+        }
+
+        const { user, setProps } = await render(<App labels={['A', 'B', 'C']} />);
+
+        await user.click(screen.getByRole('combobox'));
+        expect(screen.getByRole('option', { name: 'A' })).toHaveAttribute('data-highlighted');
+
+        await setProps({ labels: ['B', 'C', 'A'] });
+
+        expect(screen.getByRole('option', { name: 'A' })).toHaveAttribute('data-highlighted');
+        expect(screen.getByRole('option', { name: 'B' })).not.toHaveAttribute('data-highlighted');
+
+        await user.keyboard('{Enter}');
+
+        expect(onValueChange).toHaveBeenCalledTimes(1);
+        expect(onValueChange.mock.lastCall?.[0]).toEqual(toValue('A'));
+      },
+    );
+
+    it.each([
+      { name: 'strict', strict: true },
+      { name: 'non-strict', strict: false },
+    ])(
+      'keeps the keyboard highlight when an item is selected and deselected while open in multiple mode ($name)',
+      async ({ strict }) => {
+        const { user } = await render(
+          <Combobox.Root multiple defaultValue={['A']}>
+            <Combobox.Input />
+            <Combobox.Portal>
+              <Combobox.Positioner>
+                <Combobox.Popup>
+                  <Combobox.List>
+                    {['A', 'B', 'C'].map((label) => (
+                      <Combobox.Item key={label} value={label}>
+                        {label}
+                      </Combobox.Item>
+                    ))}
+                  </Combobox.List>
+                </Combobox.Popup>
+              </Combobox.Positioner>
+            </Combobox.Portal>
+          </Combobox.Root>,
+          { strict },
+        );
+
+        await user.click(screen.getByRole('combobox'));
+        expect(screen.getByRole('option', { name: 'A' })).toHaveAttribute('data-highlighted');
+        await user.keyboard('{ArrowDown}');
+        const optionB = screen.getByRole('option', { name: 'B' });
+        expect(optionB).toHaveAttribute('data-highlighted');
+
+        await user.keyboard('{Enter}');
+        expect(optionB).toHaveAttribute('aria-selected', 'true');
+        await user.keyboard('{Enter}');
+        expect(optionB).toHaveAttribute('aria-selected', 'false');
+
+        expect(optionB).toHaveAttribute('data-highlighted');
+        expect(screen.getByRole('option', { name: 'A' })).not.toHaveAttribute('data-highlighted');
+      },
+    );
+
+    it.each([
+      { name: 'mounted list, strict', keepMounted: true, strict: true },
+      { name: 'mounted list, non-strict', keepMounted: true, strict: false },
+      { name: 'unmounted list, strict', keepMounted: false, strict: true },
+      { name: 'unmounted list, non-strict', keepMounted: false, strict: false },
+    ])(
+      'starts navigation from the selected item after JSX items reorder while closed ($name)',
+      async ({ keepMounted, strict }) => {
+        const { user, setProps } = await render(
+          <ReorderableCombobox labels={['A', 'B', 'C']} keepMounted={keepMounted} />,
+          { strict },
+        );
+        const input = screen.getByRole('combobox');
+
+        // Publish the list once so the closed reorder replaces values the root already knows.
+        await user.click(input);
+        expect(screen.getByRole('option', { name: 'A' })).toHaveAttribute('data-highlighted');
+        await user.keyboard('{Escape}');
+        await waitFor(() => {
+          expect(input).toHaveAttribute('aria-expanded', 'false');
+        });
+
+        await setProps({ labels: ['B', 'C', 'A'] });
+        await user.click(screen.getByRole('combobox'));
+
+        expect(screen.getByRole('option', { name: 'A' })).toHaveAttribute('data-highlighted');
+        await user.keyboard('{ArrowUp}');
+        expect(screen.getByRole('option', { name: 'C' })).toHaveAttribute('data-highlighted');
+      },
+    );
+
+    it.each([
+      { name: 'items prop', withItems: true },
+      { name: 'JSX items', withItems: false },
+    ])(
+      'highlights the selected item on reopen after the list changed while open ($name)',
+      async ({ withItems }) => {
+        function ChangingCombobox(props: { labels: string[] }) {
+          return (
+            <Combobox.Root defaultValue="B" items={withItems ? props.labels : undefined}>
+              <Combobox.Input />
+              <Combobox.Portal keepMounted>
+                <Combobox.Positioner>
+                  <Combobox.Popup>
+                    <Combobox.List>
+                      {props.labels.map((label) => (
+                        <Combobox.Item key={label} value={label}>
+                          {label}
+                        </Combobox.Item>
+                      ))}
+                    </Combobox.List>
+                  </Combobox.Popup>
+                </Combobox.Positioner>
+              </Combobox.Portal>
+            </Combobox.Root>
+          );
+        }
+
+        const { user, setProps } = await render(<ChangingCombobox labels={['A', 'B', 'C']} />);
+        const input = screen.getByRole('combobox');
+
+        await user.click(input);
+        expect(screen.getByRole('option', { name: 'B' })).toHaveAttribute('data-highlighted');
+
+        await setProps({ labels: ['X', 'A', 'B', 'C'] });
+        await user.keyboard('{Escape}');
+        await waitFor(() => {
+          expect(input).toHaveAttribute('aria-expanded', 'false');
+        });
+
+        await user.click(input);
+        expect(screen.getByRole('option', { name: 'B' })).toHaveAttribute('data-highlighted');
+        await user.keyboard('{ArrowDown}');
+        expect(screen.getByRole('option', { name: 'C' })).toHaveAttribute('data-highlighted');
+      },
+    );
+
+    it('opens and closes with a NaN selection', async () => {
+      const { user } = await render(
+        <Combobox.Root items={[1, NaN]} defaultValue={NaN}>
+          <Combobox.Input />
+          <Combobox.Portal>
+            <Combobox.Positioner>
+              <Combobox.Popup>
+                <Combobox.List>
+                  {(item: number) => (
+                    <Combobox.Item key={String(item)} value={item}>
+                      {String(item)}
+                    </Combobox.Item>
+                  )}
+                </Combobox.List>
+              </Combobox.Popup>
+            </Combobox.Positioner>
+          </Combobox.Portal>
+        </Combobox.Root>,
+      );
+      const input = screen.getByRole('combobox');
+
+      await user.click(input);
+      expect(screen.getByRole('option', { name: 'NaN' })).toHaveAttribute('data-highlighted');
+
+      await user.keyboard('{Escape}');
+      await waitFor(() => {
+        expect(input).toHaveAttribute('aria-expanded', 'false');
+      });
+    });
+
+    it('falls back to the selection when the list shrinks below the keyboard highlight', async () => {
+      const onValueChange = vi.fn();
+      function App(props: { labels: string[] }) {
+        return (
+          <Combobox.Root defaultValue="A" onValueChange={onValueChange}>
+            <Combobox.Input />
+            <Combobox.Portal>
+              <Combobox.Positioner>
+                <Combobox.Popup>
+                  <Combobox.List>
+                    {props.labels.map((label) => (
+                      <Combobox.Item key={label} value={label}>
+                        {label}
+                      </Combobox.Item>
+                    ))}
+                  </Combobox.List>
+                </Combobox.Popup>
+              </Combobox.Positioner>
+            </Combobox.Portal>
+          </Combobox.Root>
+        );
+      }
+
+      const { user, setProps } = await render(<App labels={['A', 'B', 'C', 'D']} />);
+      const input = screen.getByRole('combobox');
+
+      await user.click(input);
+      await user.keyboard('{ArrowDown}{ArrowDown}');
+      expect(screen.getByRole('option', { name: 'C' })).toHaveAttribute('data-highlighted');
+
+      await setProps({ labels: ['C', 'A'] });
+
+      const optionA = screen.getByRole('option', { name: 'A' });
+      expect(optionA).toHaveAttribute('data-highlighted');
+      expect(input).toHaveAttribute('aria-activedescendant', optionA.id);
+
+      await user.keyboard('{Enter}');
+
+      expect(onValueChange.mock.lastCall?.[0]).toBe('A');
+    });
+
+    it('selects with the keyboard after the items prop is removed while open', async () => {
+      const labels = ['A', 'B', 'C'];
+      const onValueChange = vi.fn();
+      function App(props: { items: string[] | undefined }) {
+        return (
+          <Combobox.Root items={props.items} onValueChange={onValueChange}>
+            <Combobox.Input />
+            <Combobox.Portal>
+              <Combobox.Positioner>
+                <Combobox.Popup>
+                  <Combobox.List>
+                    {labels.map((label) => (
+                      <Combobox.Item key={label} value={label}>
+                        {label}
+                      </Combobox.Item>
+                    ))}
+                  </Combobox.List>
+                </Combobox.Popup>
+              </Combobox.Positioner>
+            </Combobox.Portal>
+          </Combobox.Root>
+        );
+      }
+
+      const { user, setProps } = await render(<App items={labels} />);
+      const input = screen.getByRole('combobox');
+
+      await user.click(input);
+      expect(screen.getByRole('listbox')).toBeVisible();
+
+      await setProps({ items: undefined });
+      await user.keyboard('{ArrowDown}');
+
+      const optionA = screen.getByRole('option', { name: 'A' });
+      expect(optionA).toHaveAttribute('data-highlighted');
+      expect(input).toHaveAttribute('aria-activedescendant', optionA.id);
+
+      await user.keyboard('{Enter}');
+
+      expect(onValueChange.mock.lastCall?.[0]).toBe('A');
+    });
+
+    it('starts navigation from the selection after a canceled clear', async () => {
+      const onValueChange = vi.fn((value: string | null, details: { cancel: () => void }) => {
+        if (value === null) {
+          details.cancel();
+        }
+      });
+      const { user } = await render(
+        <Combobox.Root defaultValue="A" onValueChange={onValueChange}>
+          <Combobox.Input />
+          <Combobox.Clear data-testid="clear" />
+          <Combobox.Portal>
+            <Combobox.Positioner>
+              <Combobox.Popup>
+                <Combobox.List>
+                  {['A', 'B', 'C'].map((label) => (
+                    <Combobox.Item key={label} value={label}>
+                      {label}
+                    </Combobox.Item>
+                  ))}
+                </Combobox.List>
+              </Combobox.Popup>
+            </Combobox.Positioner>
+          </Combobox.Portal>
+        </Combobox.Root>,
+      );
+
+      await user.click(screen.getByRole('combobox'));
+      await user.keyboard('{ArrowDown}');
+      expect(screen.getByRole('option', { name: 'B' })).toHaveAttribute('data-highlighted');
+
+      await user.click(screen.getByTestId('clear'));
+      expect(screen.getByRole('listbox')).toBeVisible();
+      expect(screen.getByRole('option', { name: 'A' })).toHaveAttribute('aria-selected', 'true');
+      expect(screen.getByRole('option', { name: 'B' })).not.toHaveAttribute('data-highlighted');
+
+      await user.keyboard('{ArrowDown}');
+      expect(screen.getByRole('option', { name: 'A' })).toHaveAttribute('data-highlighted');
+
+      await user.keyboard('{Enter}');
+
+      expect(onValueChange.mock.lastCall?.[0]).toBe('A');
+    });
+
+    it('starts navigation from the first item after the selection is cleared while open', async () => {
+      const { user } = await render(<ReorderableCombobox labels={['A', 'B', 'C']} />);
+
+      await user.click(screen.getByRole('combobox'));
+      await user.keyboard('{ArrowDown}');
+      expect(screen.getByRole('option', { name: 'B' })).toHaveAttribute('data-highlighted');
+
+      await user.click(screen.getByTestId('clear'));
+      expect(screen.getByRole('listbox')).toBeVisible();
+      expect(screen.getByRole('option', { name: 'A' })).toHaveAttribute('aria-selected', 'false');
+
+      await user.keyboard('{ArrowDown}');
+      expect(screen.getByRole('option', { name: 'A' })).toHaveAttribute('data-highlighted');
+    });
+  });
+
   it.each([
     { name: 'JSX', withFilteredItems: false },
     { name: 'filteredItems', withFilteredItems: true },
@@ -9832,6 +10225,53 @@ describe('<Combobox.Root />', () => {
   });
 
   describe('prop: autoHighlight', () => {
+    it.each([
+      { name: 'strict', strict: true },
+      { name: 'non-strict', strict: false },
+    ])(
+      'highlights the first JSX item when results reappear after an empty query ($name)',
+      async ({ strict }) => {
+        const fruits = ['apple', 'banana', 'cherry'];
+
+        function FilteredCombobox() {
+          const [inputValue, setInputValue] = React.useState('');
+          const matches = fruits.filter((fruit) => fruit.includes(inputValue));
+          return (
+            <Combobox.Root
+              autoHighlight
+              filter={null}
+              inputValue={inputValue}
+              onInputValueChange={setInputValue}
+            >
+              <Combobox.Input />
+              <Combobox.Portal>
+                <Combobox.Positioner>
+                  <Combobox.Popup>
+                    <Combobox.List>
+                      {matches.map((fruit) => (
+                        <Combobox.Item key={fruit} value={fruit}>
+                          {fruit}
+                        </Combobox.Item>
+                      ))}
+                    </Combobox.List>
+                  </Combobox.Popup>
+                </Combobox.Positioner>
+              </Combobox.Portal>
+            </Combobox.Root>
+          );
+        }
+
+        const { user } = await render(<FilteredCombobox />, { strict });
+
+        await user.click(screen.getByRole('combobox'));
+        await user.keyboard('ax');
+        expect(screen.queryByRole('option')).toBe(null);
+
+        await user.keyboard('{Backspace}');
+        expect(screen.getByRole('option', { name: 'apple' })).toHaveAttribute('data-highlighted');
+      },
+    );
+
     it('keeps the first highlight when typing opens a kept-mounted list', async () => {
       const { user } = await render(
         <Combobox.Root items={['apple', 'apricot', 'banana']} autoHighlight>
