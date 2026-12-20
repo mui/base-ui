@@ -69,6 +69,13 @@ function makeState(customError: boolean): Record<keyof ValidityState, boolean> {
   return { ...DEFAULT_VALIDITY_STATE, valid: !customError, customError };
 }
 
+// Whether a native constraint other than `valueMissing` (and `ignoredKey`) is failing.
+function hasOtherError(validity: ValidityState, ignoredKey?: keyof ValidityState) {
+  return validityKeys.some(
+    (key) => key !== 'valid' && key !== 'valueMissing' && key !== ignoredKey && validity[key],
+  );
+}
+
 function getNativeErrors(element: HTMLInputElement | null): string[] {
   return element && element.validationMessage ? [element.validationMessage] : [];
 }
@@ -124,54 +131,6 @@ export function useFieldValidation(
     validationCommitIdRef.current += 1;
     const validationCommitId = validationCommitIdRef.current;
 
-    function updateRegisteredFieldValidity(
-      nextValidityData: FieldValidityData,
-      externalInvalid = invalid,
-    ) {
-      const fieldId = registeredFieldIdRef.current ?? controlId;
-      if (fieldId == null) {
-        return;
-      }
-
-      const currentFieldData = formRef.current.fields.get(fieldId);
-      if (!currentFieldData) {
-        return;
-      }
-
-      const validityDataWithFormErrors = getCombinedFieldValidityData(
-        nextValidityData,
-        externalInvalid,
-      );
-
-      formRef.current.fields.set(fieldId, {
-        ...currentFieldData,
-        validityData: validityDataWithFormErrors,
-      });
-    }
-
-    function makeValidityData(
-      validityState: FieldValidityData['state'],
-      errorMessages: string[],
-    ): FieldValidityData {
-      // `valueMissing` may be suppressed while the native message remains non-empty.
-      const errors = validityState.valid === false ? errorMessages : [];
-      return {
-        value,
-        state: validityState,
-        error: errors[0] ?? '',
-        errors,
-        initialValue: validityData.initialValue,
-      };
-    }
-
-    function setCustomValidity(element: HTMLInputElement, message: string) {
-      // Never reinstall a native constraint message as custom validity.
-      const displaced = element.validity.customError ? element.validationMessage : '';
-      const ownedMessage = message.replace(/\r\n?/g, '\n');
-      element.setCustomValidity(ownedMessage);
-      customValidityRef.current = [element, ownedMessage, displaced];
-    }
-
     function clearCustomValidity() {
       const record = customValidityRef.current;
       customValidityRef.current = null;
@@ -184,42 +143,29 @@ export function useFieldValidation(
     function publish(
       validityState: FieldValidityData['state'],
       errorMessages: string[],
-      externalInvalid?: boolean,
+      externalInvalid = invalid,
     ) {
-      const nextValidityData = makeValidityData(validityState, errorMessages);
-      updateRegisteredFieldValidity(nextValidityData, externalInvalid);
+      // `valueMissing` may be suppressed while the native message remains non-empty.
+      const errors = validityState.valid === false ? errorMessages : [];
+      const nextValidityData: FieldValidityData = {
+        value,
+        state: validityState,
+        error: errors[0] ?? '',
+        errors,
+        initialValue: validityData.initialValue,
+      };
+
+      // Ids are only registered when non-empty, so `''` never matches a field.
+      const fieldId = registeredFieldIdRef.current ?? controlId ?? '';
+      const currentFieldData = formRef.current.fields.get(fieldId);
+      if (currentFieldData) {
+        formRef.current.fields.set(fieldId, {
+          ...currentFieldData,
+          validityData: getCombinedFieldValidityData(nextValidityData, externalInvalid),
+        });
+      }
+
       setValidityData(nextValidityData);
-    }
-
-    function getState(el: HTMLInputElement) {
-      const computedState = validityKeys.reduce(
-        (acc, key) => {
-          acc[key] = el.validity[key];
-          return acc;
-        },
-        {} as Record<keyof ValidityState, boolean>,
-      );
-
-      let hasOnlyValueMissingError = false;
-
-      for (const key of validityKeys) {
-        if (key === 'valid') {
-          continue;
-        }
-        if (key === 'valueMissing' && computedState[key]) {
-          hasOnlyValueMissingError = true;
-        } else if (computedState[key]) {
-          return computedState;
-        }
-      }
-
-      // Only make `valueMissing` mark the field invalid if it's been changed
-      // to reduce error noise.
-      if (hasOnlyValueMissingError && !markedDirtyRef.current) {
-        computedState.valid = true;
-        computedState.valueMissing = false;
-      }
-      return computedState;
     }
 
     // A field can own several inputs (such as a checkbox or radio group), but only the last-mounted
@@ -238,7 +184,23 @@ export function useFieldValidation(
     function refreshState() {
       element = resolveRepresentativeInput();
       // Barred controls expose no usable native constraint state.
-      return element?.willValidate ? getState(element) : makeState(false);
+      if (!element?.willValidate) {
+        return makeState(false);
+      }
+
+      const { validity } = element;
+      const computedState = {} as Record<keyof ValidityState, boolean>;
+      for (const key of validityKeys) {
+        computedState[key] = validity[key];
+      }
+
+      // Only make `valueMissing` mark the field invalid if it's been changed
+      // to reduce error noise.
+      if (computedState.valueMissing && !markedDirtyRef.current && !hasOtherError(computedState)) {
+        computedState.valid = true;
+        computedState.valueMissing = false;
+      }
+      return computedState;
     }
 
     if (revalidate) {
@@ -260,15 +222,8 @@ export function useFieldValidation(
       }
 
       // A stale custom error can coexist with valueMissing, but defer any other native errors.
-      for (const key of validityKeys) {
-        if (
-          key !== 'valid' &&
-          key !== 'valueMissing' &&
-          key !== 'customError' &&
-          element.validity[key]
-        ) {
-          return;
-        }
+      if (hasOtherError(element.validity, 'customError')) {
+        return;
       }
 
       // Value is still missing: publish the current native state so valueMissing and the changed
@@ -283,36 +238,33 @@ export function useFieldValidation(
     let nextState: FieldValidityData['state'] = refreshState();
     let validationErrors = getNativeErrors(element);
 
-    const isValidatingOnChange = shouldValidateOnChange();
-
     // Native or externally set errors take precedence outside onChange validation.
-    if (validationErrors.length === 0 || isValidatingOnChange) {
+    if (validationErrors.length === 0 || shouldValidateOnChange()) {
       // call the validate function because either
       // - validating on change, or
       // - native constraint validations passed, custom validity check is next
-      const formValues = Array.from(formRef.current.fields.values()).reduce((acc, field) => {
+      const formValues: Form.Values = {};
+      formRef.current.fields.forEach((field) => {
         if (field.name) {
-          acc[field.name] = field.getValue();
+          formValues[field.name] = field.getValue();
         }
-        return acc;
-      }, {} as Form.Values);
+      });
 
       const resultOrPromise = validate(value, formValues);
       let result: string | string[] | null | void;
 
-      if (
-        typeof resultOrPromise === 'object' &&
-        resultOrPromise !== null &&
-        'then' in resultOrPromise
-      ) {
+      if (resultOrPromise && typeof resultOrPromise === 'object' && 'then' in resultOrPromise) {
         // Validity is unknown while the validator runs, so go neutral, but keep what must block
         // submission synchronously: native failures, and a previous custom error outside onSubmit
         // mode. A previous native error is never kept, since `nextState` already carries the fresh
         // native verdict.
-        if (nextState.valid === false) {
-          publish(nextState, validationErrors);
-        } else if (validationMode === 'onSubmit' || !validityData.state.customError) {
-          nextState.valid = null;
+        if (
+          nextState.valid === false ||
+          validationMode === 'onSubmit' ||
+          !validityData.state.customError
+        ) {
+          // Only a native failure (`false`) stays as is.
+          nextState.valid &&= null;
           publish(nextState, validationErrors);
         }
 
@@ -336,7 +288,11 @@ export function useFieldValidation(
         nextState.customError = true;
         // Keep custom errors for barred controls in field state only.
         if (element?.willValidate) {
-          setCustomValidity(element, validationErrors.join('\n'));
+          // Never reinstall a native constraint message as custom validity.
+          const displaced = element.validity.customError ? element.validationMessage : '';
+          const ownedMessage = validationErrors.join('\n').replace(/\r\n?/g, '\n');
+          element.setCustomValidity(ownedMessage);
+          customValidityRef.current = [element, ownedMessage, displaced];
         }
       } else {
         validationErrors = getNativeErrors(element);

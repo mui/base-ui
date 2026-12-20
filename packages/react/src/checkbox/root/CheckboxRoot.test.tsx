@@ -5,7 +5,13 @@ import { Checkbox } from '@base-ui/react/checkbox';
 import { CheckboxGroup } from '@base-ui/react/checkbox-group';
 import { Field } from '@base-ui/react/field';
 import { Form } from '@base-ui/react/form';
-import { createFormDataSpy, createRenderer, describeConformance, isJSDOM } from '#test-utils';
+import {
+  createFormDataSpy,
+  createRenderer,
+  describeConformance,
+  hiddenInputSizeTests,
+  isJSDOM,
+} from '#test-utils';
 
 describe('<Checkbox.Root />', () => {
   const { render, renderToString } = createRenderer();
@@ -19,6 +25,11 @@ describe('<Checkbox.Root />', () => {
     button: true,
     render,
   }));
+
+  hiddenInputSizeTests({
+    render,
+    createComponent: (props) => <Checkbox.Root {...props} />,
+  });
 
   describe('ARIA attributes', () => {
     it('sets the correct aria attributes', async () => {
@@ -508,6 +519,93 @@ describe('<Checkbox.Root />', () => {
         hidden: true,
       });
       expect(input.indeterminate).toBe(true);
+    });
+
+    describe('grouped parent', () => {
+      const allValues = ['a', 'b', 'c'];
+
+      function getCheckedValues() {
+        return allValues.filter(
+          (value) => screen.getByTestId(value).getAttribute('aria-checked') === 'true',
+        );
+      }
+
+      function App(props: { disabledValue?: string }) {
+        const [value, setValue] = React.useState<string[]>([]);
+        const [indeterminate, setIndeterminate] = React.useState(false);
+        return (
+          <div>
+            <button onClick={() => setIndeterminate(true)}>force</button>
+            <button onClick={() => setIndeterminate(false)}>unforce</button>
+            <CheckboxGroup value={value} onValueChange={setValue} allValues={allValues}>
+              <Checkbox.Root parent indeterminate={indeterminate} data-testid="parent" />
+              {allValues.map((v) => (
+                <Checkbox.Root
+                  key={v}
+                  value={v}
+                  disabled={v === props.disabledValue}
+                  data-testid={v}
+                />
+              ))}
+            </CheckboxGroup>
+          </div>
+        );
+      }
+
+      async function cycleToNone(user: Awaited<ReturnType<typeof render>>['user']) {
+        const parent = screen.getByTestId('parent');
+
+        await user.click(screen.getByTestId('a'));
+        await user.click(parent);
+        expect(getCheckedValues()).toEqual(allValues);
+
+        await user.click(parent);
+        expect(getCheckedValues()).toEqual([]);
+
+        await user.click(screen.getByRole('button', { name: 'force' }));
+        expect(parent).toHaveAttribute('aria-checked', 'mixed');
+
+        return parent;
+      }
+
+      it('returns to the mixed value once no longer forced after a full cycle', async () => {
+        const { user } = await render(<App />);
+        const parent = await cycleToNone(user);
+
+        await user.click(screen.getByRole('button', { name: 'unforce' }));
+        expect(parent).toHaveAttribute('aria-checked', 'false');
+
+        await user.click(parent);
+        expect(getCheckedValues()).toEqual(['a']);
+      });
+
+      it('checks every child while forced indeterminate after a full cycle', async () => {
+        const { user } = await render(<App />);
+        const parent = await cycleToNone(user);
+
+        await user.click(parent);
+        expect(getCheckedValues()).toEqual(allValues);
+      });
+
+      it('keeps the cycle when forced indeterminate while already mixed', async () => {
+        // An unchecked disabled child keeps the group mixed once all others are checked.
+        const { user } = await render(<App disabledValue="a" />);
+
+        const parent = screen.getByTestId('parent');
+
+        await user.click(screen.getByTestId('b'));
+        await user.click(parent);
+        expect(parent).toHaveAttribute('aria-checked', 'mixed');
+        expect(getCheckedValues()).toEqual(['b', 'c']);
+
+        await user.click(screen.getByRole('button', { name: 'force' }));
+        await user.click(parent);
+        expect(getCheckedValues()).toEqual([]);
+
+        await user.click(screen.getByRole('button', { name: 'unforce' }));
+        await user.click(parent);
+        expect(getCheckedValues()).toEqual(['b']);
+      });
     });
   });
 
@@ -1795,6 +1893,29 @@ describe('<Checkbox.Root />', () => {
         <Field.Root>
           <Field.Label>
             <Checkbox.Root aria-label="notes.txt" />
+            notes.txt
+          </Field.Label>
+        </Field.Root>
+      </React.Fragment>,
+    );
+
+    const [nativeLabelled, fieldLabelled] = screen.getAllByRole('checkbox');
+    expect(nativeLabelled).not.toHaveAttribute('aria-labelledby');
+    expect(nativeLabelled).toHaveAccessibleName('lease.pdf');
+    expect(fieldLabelled).not.toHaveAttribute('aria-labelledby');
+    expect(fieldLabelled).toHaveAccessibleName('notes.txt');
+  });
+
+  it("prefers a render element's `aria-label` over an associated label", async () => {
+    await render(
+      <React.Fragment>
+        <label>
+          <Checkbox.Root render={<span aria-label="lease.pdf" />} />
+          lease.pdf
+        </label>
+        <Field.Root>
+          <Field.Label>
+            <Checkbox.Root render={<span aria-label="notes.txt" />} />
             notes.txt
           </Field.Label>
         </Field.Root>

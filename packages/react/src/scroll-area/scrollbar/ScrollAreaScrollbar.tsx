@@ -1,8 +1,8 @@
 'use client';
 import * as React from 'react';
 import { addEventListener } from '@base-ui/utils/addEventListener';
+import { contains, getTarget } from '@base-ui/utils/shadowDom';
 import type { BaseUIComponentProps, HTMLProps } from '../../internals/types';
-import { contains, getTarget } from '../../floating-ui-react/utils';
 import { useScrollAreaRootContext } from '../root/ScrollAreaRootContext';
 import { ScrollAreaScrollbarContext } from './ScrollAreaScrollbarContext';
 import { useRenderElement } from '../../internals/useRenderElement';
@@ -111,7 +111,7 @@ export const ScrollAreaScrollbar = React.forwardRef(function ScrollAreaScrollbar
         Math.max(minScroll, scrollValue + delta),
       );
 
-      handleScroll({ x: viewportEl.scrollLeft, y: viewportEl.scrollTop });
+      handleScroll(viewportEl);
     }
 
     return addEventListener(scrollbarEl, 'wheel', handleWheel, { passive: false });
@@ -183,7 +183,7 @@ export const ScrollAreaScrollbar = React.forwardRef(function ScrollAreaScrollbar
         viewportEl.scrollLeft = scrollRatio * maxScrollDistance;
       }
 
-      handleScroll({ x: viewportEl.scrollLeft, y: viewportEl.scrollTop });
+      handleScroll(viewportEl);
 
       handlePointerDown(event);
     },

@@ -8,16 +8,19 @@ function ErrorMessageWithArgs() {
 
   return React.useMemo(() => {
     const code = searchParams.get('code');
-    const msg =
-      (code ? (codes as Partial<Record<string, string>>)[code ?? ''] : null) ??
-      `Unknown error code: ${code}`;
+    const msg = code ? (codes as Partial<Record<string, string>>)[code] : undefined;
+    if (msg === undefined) {
+      return `Unknown error code: ${code}`;
+    }
     const args = searchParams.getAll('args[]');
     let index = 0;
-    return msg.replace(/%s/g, () => {
+    const message = msg.replace(/%s/g, () => {
       const replacement = args[index];
       index += 1;
       return replacement === undefined ? '[missing argument]' : replacement;
     });
+    // Matches the development message, which starts with the same prefix.
+    return `Base UI error #${code}: ${message}`;
   }, [searchParams]);
 }
 

@@ -1,8 +1,11 @@
-import { expect, vi, describe, it } from 'vitest';
+import { expect, vi, describe, it, onTestFinished } from 'vitest';
 import * as React from 'react';
-import { act, fireEvent, screen, waitFor } from '@mui/internal-test-utils';
+import { act, fireEvent, ignoreActWarnings, screen, waitFor } from '@mui/internal-test-utils';
 import { Menu } from '@base-ui/react/menu';
-import { describeConformance, createRenderer, isJSDOM } from '#test-utils';
+import { ownerDocument } from '@base-ui/utils/owner';
+import { activeElement, contains } from '@base-ui/utils/shadowDom';
+import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
+import { describeConformance, createRenderer, isJSDOM, resetBrowserPointer } from '#test-utils';
 
 describe('<Menu.Item />', () => {
   const { render, clock } = createRenderer({
@@ -26,7 +29,7 @@ describe('<Menu.Item />', () => {
 
     try {
       await expect(render(<Menu.Item />)).rejects.toThrow(
-        'Base UI: MenuRootContext is missing. Menu parts must be placed within <Menu.Root>.',
+        'MenuRootContext is missing. Menu parts must be placed within <Menu.Root>.',
       );
     } finally {
       errorSpy.mockRestore();
@@ -54,6 +57,92 @@ describe('<Menu.Item />', () => {
 
     expect(onClick.mock.calls.length).toBe(1);
   });
+
+  it.skipIf(isJSDOM).each([
+    { name: 'default', nativeButton: false },
+    { name: 'native button', nativeButton: true },
+  ])(
+    'native press focuses a $name item before mouseup and click without hover focus',
+    async ({ nativeButton }) => {
+      // Testing Library's `user.click` calls `focus()` itself, so it can't verify browser focus.
+      ignoreActWarnings();
+      onTestFinished(resetBrowserPointer);
+      const { userEvent } = await import('vitest/browser');
+      let focusedAtMouseUp: Element | null = null;
+      let focusedAtClick: Element | null = null;
+      await render(
+        <Menu.Root open highlightItemOnHover={false}>
+          <Menu.Portal>
+            <Menu.Positioner>
+              <Menu.Popup>
+                <input aria-label="Start" />
+                <Menu.Item
+                  closeOnClick={false}
+                  nativeButton={nativeButton}
+                  render={nativeButton ? <button type="button" /> : undefined}
+                  onMouseUp={(event) => {
+                    focusedAtMouseUp = event.currentTarget.ownerDocument.activeElement;
+                  }}
+                  onClick={(event) => {
+                    focusedAtClick = event.currentTarget.ownerDocument.activeElement;
+                  }}
+                >
+                  Item
+                </Menu.Item>
+              </Menu.Popup>
+            </Menu.Positioner>
+          </Menu.Portal>
+        </Menu.Root>,
+      );
+
+      const input = screen.getByRole('textbox', { name: 'Start' });
+      const item = screen.getByRole('menuitem', { name: 'Item' });
+      await userEvent.click(input);
+      expect(input).toHaveFocus();
+
+      await userEvent.click(item);
+
+      expect(focusedAtMouseUp).toBe(item);
+      expect(focusedAtClick).toBe(item);
+    },
+  );
+
+  it.each([{ press: 'mouse' }, { press: 'Enter' }])(
+    'preserves focus moved by onClick after $press activation',
+    async ({ press }) => {
+      const { user } = await render(
+        <React.Fragment>
+          <Menu.Root>
+            <Menu.Trigger>Open</Menu.Trigger>
+            <Menu.Portal>
+              <Menu.Positioner>
+                <Menu.Popup finalFocus={false}>
+                  <Menu.Item onClick={() => screen.getByRole('textbox').focus()}>
+                    Focus editor
+                  </Menu.Item>
+                </Menu.Popup>
+              </Menu.Positioner>
+            </Menu.Portal>
+          </Menu.Root>
+          <textarea aria-label="Editor" />
+        </React.Fragment>,
+      );
+
+      await user.click(screen.getByRole('button', { name: 'Open' }));
+      const item = screen.getByRole('menuitem');
+      expect(screen.getByRole('textbox')).not.toHaveFocus();
+
+      if (press === 'Enter') {
+        await act(() => item.focus());
+        await user.keyboard('{Enter}');
+      } else {
+        await user.click(item);
+      }
+
+      expect(screen.queryByRole('menuitem')).toBe(null);
+      expect(screen.getByRole('textbox')).toHaveFocus();
+    },
+  );
 
   it('does not close the menu when onClick prevents Base UI handler', async () => {
     const onClick = vi.fn((event) => event.preventBaseUIHandler());
@@ -176,6 +265,119 @@ describe('<Menu.Item />', () => {
   });
 
   describe('prop: closeOnClick', () => {
+    function MenuWithDialog(props: { Dialog: React.ComponentType<{ onClose: () => void }> }) {
+      const { Dialog } = props;
+      const [dialogOpen, setDialogOpen] = React.useState(false);
+      return (
+        <React.Fragment>
+          <Menu.Root>
+            <Menu.Trigger>Options</Menu.Trigger>
+            <Menu.Portal>
+              <Menu.Positioner>
+                <Menu.Popup>
+                  <Menu.Item closeOnClick={false} onClick={() => setDialogOpen(true)}>
+                    Properties
+                  </Menu.Item>
+                </Menu.Popup>
+              </Menu.Positioner>
+            </Menu.Portal>
+          </Menu.Root>
+          {dialogOpen && <Dialog onClose={() => setDialogOpen(false)} />}
+        </React.Fragment>
+      );
+    }
+
+    it.skipIf(isJSDOM)(
+      'returns focus to the item when a dialog opened in Strict Mode closes',
+      async () => {
+        function ModalDialog() {
+          const dialogRef = React.useRef<HTMLDialogElement>(null);
+
+          useIsoLayoutEffect(() => {
+            const dialog = dialogRef.current!;
+            dialog.showModal();
+            return () => dialog.close();
+          }, []);
+
+          return (
+            <dialog ref={dialogRef}>
+              <form method="dialog">
+                <button type="submit">Close</button>
+              </form>
+            </dialog>
+          );
+        }
+
+        const { user } = await render(<MenuWithDialog Dialog={ModalDialog} />, { strict: true });
+        const trigger = screen.getByRole('button', { name: 'Options' });
+        await user.tab();
+        await user.keyboard('{ArrowDown}');
+        const item = screen.getByRole('menuitem');
+        expect(item).toHaveFocus();
+
+        await user.keyboard('{Enter}');
+        expect(screen.getByRole('button', { name: 'Close' })).toHaveFocus();
+        expect(item).toBeInTheDocument();
+
+        await user.keyboard('{Enter}');
+        expect(item).toHaveFocus();
+
+        await user.keyboard('{Escape}');
+        expect(screen.queryByRole('menu')).toBeNull();
+        expect(trigger).toHaveFocus();
+      },
+    );
+
+    it('returns focus to the item when a Strict Mode replay focuses a different dialog element', async () => {
+      // Like the Material UI focus trap: `autoFocus` focuses the button on mount. The replay
+      // focuses the root, because the cleanup returned focus to the item.
+      function FocusTrapDialog(props: { onClose: () => void }) {
+        const rootRef = React.useRef<HTMLDivElement>(null);
+        const nodeToRestoreRef = React.useRef<HTMLElement | null>(null);
+
+        React.useEffect(() => {
+          const root = rootRef.current!;
+          if (!contains(root, activeElement(ownerDocument(root)))) {
+            root.focus();
+          }
+          return () => {
+            nodeToRestoreRef.current?.focus();
+            nodeToRestoreRef.current = null;
+          };
+        }, []);
+
+        return (
+          <div
+            ref={rootRef}
+            role="dialog"
+            tabIndex={-1}
+            onFocus={(event) => {
+              nodeToRestoreRef.current ??= event.relatedTarget as HTMLElement | null;
+            }}
+          >
+            <button type="button" autoFocus onClick={props.onClose}>
+              Close
+            </button>
+          </div>
+        );
+      }
+
+      const { user } = await render(<MenuWithDialog Dialog={FocusTrapDialog} />, { strict: true });
+      await user.tab();
+      await user.keyboard('{ArrowDown}');
+      const item = screen.getByRole('menuitem');
+      expect(item).toHaveFocus();
+
+      await user.keyboard('{Enter}');
+      expect(screen.getByRole('dialog')).toHaveFocus();
+      expect(item).toBeInTheDocument();
+
+      await user.tab();
+      await user.keyboard('{Enter}');
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(item).toHaveFocus();
+    });
+
     it('closes the menu when the item is clicked by default', async () => {
       const { user } = await render(
         <Menu.Root>

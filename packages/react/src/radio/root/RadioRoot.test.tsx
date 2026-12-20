@@ -4,7 +4,7 @@ import { Radio } from '@base-ui/react/radio';
 import { RadioGroup } from '@base-ui/react/radio-group';
 import { Field } from '@base-ui/react/field';
 import { act, fireEvent, screen, waitFor } from '@mui/internal-test-utils';
-import { describeConformance, createRenderer } from '#test-utils';
+import { describeConformance, createRenderer, hiddenInputSizeTests } from '#test-utils';
 
 describe('<Radio.Root />', () => {
   const { render } = createRenderer();
@@ -15,6 +15,15 @@ describe('<Radio.Root />', () => {
     button: true,
     render,
   }));
+
+  hiddenInputSizeTests({
+    render,
+    createComponent: (props) => (
+      <RadioGroup {...props}>
+        <Radio.Root value="a" />
+      </RadioGroup>
+    ),
+  });
 
   it('sets checked and unchecked data attributes', async () => {
     await render(
@@ -149,6 +158,21 @@ describe('<Radio.Root />', () => {
     expect(radio).toHaveAccessibleName('Apple');
   });
 
+  it("prefers a render element's `aria-label` over an associated label", async () => {
+    await render(
+      <RadioGroup>
+        <label>
+          <Radio.Root value="a" render={<span aria-label="Apple" />} />
+          Apple
+        </label>
+      </RadioGroup>,
+    );
+
+    const radio = screen.getByRole('radio');
+    expect(radio).not.toHaveAttribute('aria-labelledby');
+    expect(radio).toHaveAccessibleName('Apple');
+  });
+
   describe('prop: onClick', () => {
     it.each([false, true])(
       'propagates a single click event to ancestors per user click (nativeButton=%s)',
@@ -248,6 +272,52 @@ describe('<Radio.Root />', () => {
 
       expect(radio).toHaveFocus();
       expect(screen.getByTestId('field')).not.toHaveAttribute('data-focused');
+    });
+
+    it('tabs to the first enabled radio when the checked native button is disabled', async () => {
+      const { user } = await render(
+        <RadioGroup defaultValue="b">
+          <Radio.Root value="a" disabled nativeButton render={<button />}>
+            A
+          </Radio.Root>
+          <Radio.Root value="b" disabled nativeButton render={<button />}>
+            B
+          </Radio.Root>
+          <Radio.Root value="c" nativeButton render={<button />}>
+            C
+          </Radio.Root>
+        </RadioGroup>,
+      );
+
+      const [a, b, c] = screen.getAllByRole('radio');
+      expect([a.tabIndex, b.tabIndex, c.tabIndex]).toEqual([-1, -1, 0]);
+      await user.tab();
+      expect(c).toHaveFocus();
+      expect(b).toBeChecked();
+    });
+
+    it('moves the tab stop as radios become available or unavailable', async () => {
+      function Group({ enabled }: { enabled: string[] }) {
+        return (
+          <RadioGroup defaultValue="b">
+            <Radio.Root value="a" disabled={!enabled.includes('a')} />
+            <Radio.Root value="b" disabled={!enabled.includes('b')} />
+          </RadioGroup>
+        );
+      }
+
+      const { setProps } = await render(<Group enabled={[]} />);
+      const [a, b] = screen.getAllByRole('radio');
+      expect([a.tabIndex, b.tabIndex]).toEqual([-1, 0]);
+
+      await setProps({ enabled: ['a'] });
+      expect([a.tabIndex, b.tabIndex]).toEqual([0, -1]);
+
+      await setProps({ enabled: ['a', 'b'] });
+      expect([a.tabIndex, b.tabIndex]).toEqual([-1, 0]);
+
+      await setProps({ enabled: ['a'] });
+      expect([a.tabIndex, b.tabIndex]).toEqual([0, -1]);
     });
   });
 

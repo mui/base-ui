@@ -1,7 +1,7 @@
 import { expect, vi, describe, it } from 'vitest';
 import * as React from 'react';
 import { Dialog } from '@base-ui/react/dialog';
-import { createRenderer, describeConformance } from '#test-utils';
+import { createRenderer, describeConformance, portalConformanceTests } from '#test-utils';
 import { screen } from '@mui/internal-test-utils';
 
 describe('<Dialog.Portal />', () => {
@@ -14,6 +14,18 @@ describe('<Dialog.Portal />', () => {
     },
   }));
 
+  portalConformanceTests({
+    render,
+    exhaustive: true,
+    createComponent: (props) => (
+      <Dialog.Root open>
+        <Dialog.Portal {...props.portal}>
+          <Dialog.Popup data-testid="popup">{props.children}</Dialog.Popup>
+        </Dialog.Portal>
+      </Dialog.Root>
+    ),
+  });
+
   it('throws a descriptive error when a portaled part is rendered without <Dialog.Portal>', async () => {
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
@@ -24,7 +36,7 @@ describe('<Dialog.Portal />', () => {
             <Dialog.Viewport />
           </Dialog.Root>,
         ),
-      ).rejects.toThrow('Base UI: <Dialog.Portal> is missing.');
+      ).rejects.toThrow('<Dialog.Portal> is missing.');
     } finally {
       errorSpy.mockRestore();
     }

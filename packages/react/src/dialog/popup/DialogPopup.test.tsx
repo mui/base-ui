@@ -2,11 +2,22 @@ import { expect, vi, describe, it } from 'vitest';
 import * as React from 'react';
 import { Dialog } from '@base-ui/react/dialog';
 import { AlertDialog } from '@base-ui/react/alert-dialog';
-import { fireEvent, waitFor, screen } from '@mui/internal-test-utils';
-import { describeConformance, createRenderer, isJSDOM, popupFocusPropsTests } from '#test-utils';
+import { Menu } from '@base-ui/react/menu';
+import { Popover } from '@base-ui/react/popover';
+import { Select } from '@base-ui/react/select';
+import { act, fireEvent, flushMicrotasks, waitFor, screen } from '@mui/internal-test-utils';
+import {
+  dialogPopupKeyTests,
+  describeConformance,
+  createRenderer,
+  isJSDOM,
+  popupFocusConformanceTests,
+} from '#test-utils';
 
 describe('<Dialog.Popup />', () => {
   const { render } = createRenderer();
+
+  dialogPopupKeyTests(Dialog, render);
 
   describeConformance(<Dialog.Popup />, () => ({
     refInstanceof: window.HTMLDivElement,
@@ -24,7 +35,7 @@ describe('<Dialog.Popup />', () => {
 
     try {
       await expect(render(<Dialog.Popup />)).rejects.toThrow(
-        'Base UI: DialogRootContext is missing. Dialog parts must be placed within <Dialog.Root>.',
+        'DialogRootContext is missing. Dialog parts must be placed within <Dialog.Root>.',
       );
     } finally {
       errorSpy.mockRestore();
@@ -60,15 +71,57 @@ describe('<Dialog.Popup />', () => {
     });
   });
 
+  describe('prop: id', () => {
+    it.each([
+      {
+        name: 'Dialog',
+        role: 'dialog',
+        element: (
+          <Dialog.Root>
+            <Dialog.Trigger>Open</Dialog.Trigger>
+            <Dialog.Portal>
+              <Dialog.Popup id={undefined} />
+            </Dialog.Portal>
+          </Dialog.Root>
+        ),
+      },
+      {
+        name: 'AlertDialog',
+        role: 'alertdialog',
+        element: (
+          <AlertDialog.Root>
+            <AlertDialog.Trigger>Open</AlertDialog.Trigger>
+            <AlertDialog.Portal>
+              <AlertDialog.Popup id={undefined} />
+            </AlertDialog.Portal>
+          </AlertDialog.Root>
+        ),
+      },
+    ])('keeps the generated id when undefined ($name)', async ({ role, element }) => {
+      const { user } = await render(element);
+
+      const trigger = screen.getByRole('button', { name: 'Open' });
+      await user.click(trigger);
+
+      const popup = await screen.findByRole(role);
+      expect(popup.id).not.toBe('');
+      expect(trigger).toHaveAttribute('aria-controls', popup.id);
+    });
+  });
+
   // A modal dialog traps focus and marks the rest of the page inert, so it resolves the focus props
   // through a different path than a non-modal one.
   describe('modal', () => {
-    popupFocusPropsTests({
+    popupFocusConformanceTests({
       render,
-      createComponent: ({ children, ...focusProps }) => (
-        <Dialog.Root>
+      focusTrap: true,
+      restoreFocus: 'popup',
+      // The current trigger defers screen reader focus by one frame.
+      immediateScreenReaderFocus: false,
+      createComponent: ({ children, open, onOpenChange, keepMounted, ...focusProps }) => (
+        <Dialog.Root open={open} onOpenChange={onOpenChange}>
           <Dialog.Trigger>Open</Dialog.Trigger>
-          <Dialog.Portal>
+          <Dialog.Portal keepMounted={keepMounted}>
             <Dialog.Backdrop />
             <Dialog.Popup {...focusProps}>
               {children}
@@ -81,12 +134,16 @@ describe('<Dialog.Popup />', () => {
   });
 
   describe('non-modal', () => {
-    popupFocusPropsTests({
+    popupFocusConformanceTests({
       render,
-      createComponent: ({ children, ...focusProps }) => (
-        <Dialog.Root modal={false}>
+      focusTrap: false,
+      restoreFocus: 'popup',
+      // The current trigger defers screen reader focus by one frame.
+      immediateScreenReaderFocus: false,
+      createComponent: ({ children, open, onOpenChange, keepMounted, ...focusProps }) => (
+        <Dialog.Root open={open} onOpenChange={onOpenChange} modal={false}>
           <Dialog.Trigger>Open</Dialog.Trigger>
-          <Dialog.Portal>
+          <Dialog.Portal keepMounted={keepMounted}>
             <Dialog.Popup {...focusProps}>
               {children}
               <Dialog.Close>Close</Dialog.Close>
@@ -95,30 +152,66 @@ describe('<Dialog.Popup />', () => {
         </Dialog.Root>
       ),
     });
+
+    describe('Tab order of the popup content after focus leaves it', () => {
+      async function openWithInsideButton() {
+        await render(
+          <div>
+            <button data-testid="outside" />
+            <Dialog.Root modal={false} defaultOpen>
+              <Dialog.Portal>
+                <Dialog.Popup>
+                  <button data-testid="inside" />
+                </Dialog.Popup>
+              </Dialog.Portal>
+            </Dialog.Root>
+          </div>,
+        );
+        return screen.getByTestId('inside');
+      }
+
+      it('restores it when focus returns without a related target', async () => {
+        const inside = await openWithInsideButton();
+        fireEvent.focusOut(inside, { relatedTarget: screen.getByTestId('outside') });
+        expect(inside).toHaveAttribute('tabindex', '-1');
+
+        // As when a popup in a sibling portal returns focus after its focused element was removed.
+        fireEvent.focusIn(inside, { relatedTarget: null });
+
+        expect(inside).not.toHaveAttribute('tabindex');
+      });
+
+      it('keeps it when focus leaves without a related target', async () => {
+        const inside = await openWithInsideButton();
+
+        fireEvent.focusOut(inside, { relatedTarget: null });
+
+        expect(inside).not.toHaveAttribute('tabindex');
+      });
+    });
   });
 
-  describe('prop: initialFocus', () => {
-    it('focuses the popup itself rather than inner content when opened by touch', async () => {
-      await render(
-        <Dialog.Root modal={false}>
+  describe('initial focus', () => {
+    it('focuses the popup and keeps focus on it on Tab when it has nothing tabbable', async () => {
+      const { user } = await render(
+        <Dialog.Root>
           <Dialog.Trigger>Open</Dialog.Trigger>
           <Dialog.Portal>
-            <Dialog.Popup data-testid="dialog">
-              <input data-testid="input" />
-            </Dialog.Popup>
+            <Dialog.Popup data-testid="dialog">Content</Dialog.Popup>
           </Dialog.Portal>
         </Dialog.Root>,
       );
 
-      const trigger = screen.getByText('Open');
-      fireEvent.pointerDown(trigger, { pointerType: 'touch' });
-      fireEvent.click(trigger, { detail: 1 });
-
-      // On touch the default focuses the popup to avoid opening the virtual keyboard.
+      await user.click(screen.getByText('Open'));
+      const dialog = screen.getByTestId('dialog');
       await waitFor(() => {
-        expect(screen.getByTestId('dialog')).toHaveFocus();
+        expect(dialog).toHaveFocus();
       });
-      expect(screen.getByTestId('input')).not.toHaveFocus();
+
+      await user.tab();
+      expect(dialog).toHaveFocus();
+      await user.tab({ shift: true });
+      expect(dialog).toHaveFocus();
     });
   });
 
@@ -265,6 +358,143 @@ describe('<Dialog.Popup />', () => {
         expect(screen.getByRole('button', { name: 'Open' })).toHaveFocus();
       });
     });
+  });
+
+  describe('return focus when opened from a popup item', () => {
+    type Source = 'select' | 'keepMounted menu';
+
+    function DialogFromItem({
+      source,
+      preventTriggerFocus,
+      keepMountedDialog,
+    }: {
+      source: Source;
+      preventTriggerFocus?: boolean;
+      keepMountedDialog?: boolean;
+    }) {
+      const [open, setOpen] = React.useState(false);
+      return (
+        <React.Fragment>
+          {source === 'select' ? (
+            <Select.Root>
+              <Select.Trigger data-testid="source-trigger">Select</Select.Trigger>
+              <Select.Portal>
+                <Select.Positioner>
+                  <Select.Popup>
+                    <Select.Item value="custom" onClick={() => setOpen(true)}>
+                      Custom
+                    </Select.Item>
+                  </Select.Popup>
+                </Select.Positioner>
+              </Select.Portal>
+            </Select.Root>
+          ) : (
+            <Menu.Root>
+              <Menu.Trigger
+                data-testid="source-trigger"
+                onMouseDown={preventTriggerFocus ? (event) => event.preventDefault() : undefined}
+              >
+                Menu
+              </Menu.Trigger>
+              <Menu.Portal keepMounted>
+                <Menu.Positioner>
+                  <Menu.Popup>
+                    <Menu.Item onClick={() => setOpen(true)}>Custom</Menu.Item>
+                  </Menu.Popup>
+                </Menu.Positioner>
+              </Menu.Portal>
+            </Menu.Root>
+          )}
+          <Dialog.Root open={open} onOpenChange={setOpen}>
+            <Dialog.Portal keepMounted={keepMountedDialog}>
+              <Dialog.Popup>
+                <Dialog.Close>Close</Dialog.Close>
+              </Dialog.Popup>
+            </Dialog.Portal>
+          </Dialog.Root>
+        </React.Fragment>
+      );
+    }
+
+    it.each([
+      { name: 'select', source: 'select' },
+      { name: 'keepMounted menu', source: 'keepMounted menu' },
+      { name: 'select (keepMounted dialog)', source: 'select', keepMountedDialog: true },
+      // Safari and Firefox on macOS don't focus a pressed button.
+      {
+        name: 'keepMounted menu that pressing did not focus',
+        source: 'keepMounted menu',
+        preventTriggerFocus: true,
+      },
+    ] as const)('returns focus to the $name trigger', async ({ source, ...props }) => {
+      const { user } = await render(<DialogFromItem source={source} {...props} />);
+      const sourceTrigger = screen.getByTestId('source-trigger');
+
+      await user.click(sourceTrigger);
+      await user.click(
+        await screen.findByRole(source === 'select' ? 'option' : 'menuitem', { name: 'Custom' }),
+      );
+
+      const close = await screen.findByRole('button', { name: 'Close' });
+      await waitFor(() => {
+        expect(close).toHaveFocus();
+      });
+
+      await user.keyboard('[Escape]');
+
+      await waitFor(() => {
+        expect(sourceTrigger).toHaveFocus();
+      });
+    });
+  });
+
+  it('does not return focus to the trigger of a popover that opened by default', async () => {
+    let openDialog = () => {};
+    function App() {
+      const [open, setOpen] = React.useState(false);
+      openDialog = () => setOpen(true);
+      return (
+        <React.Fragment>
+          <Popover.Root defaultOpen>
+            <Popover.Trigger>Tip</Popover.Trigger>
+            <Popover.Portal>
+              <Popover.Positioner>
+                <Popover.Popup>
+                  <Popover.Close>Got it</Popover.Close>
+                </Popover.Popup>
+              </Popover.Positioner>
+            </Popover.Portal>
+          </Popover.Root>
+          <Dialog.Root open={open} onOpenChange={setOpen}>
+            <Dialog.Portal>
+              <Dialog.Popup>
+                <Dialog.Close>Close</Dialog.Close>
+              </Dialog.Popup>
+            </Dialog.Portal>
+          </Dialog.Root>
+        </React.Fragment>
+      );
+    }
+
+    const { user } = await render(<App />);
+    await user.click(await screen.findByRole('button', { name: 'Got it' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: 'Got it' })).toBe(null);
+    });
+    await act(async () => (document.activeElement as HTMLElement).blur());
+
+    await act(async () => openDialog());
+    const close = await screen.findByRole('button', { name: 'Close' });
+    await waitFor(() => {
+      expect(close).toHaveFocus();
+    });
+    await user.keyboard('[Escape]');
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBe(null);
+    });
+    await flushMicrotasks();
+    expect(screen.getByRole('button', { name: 'Tip' })).not.toHaveFocus();
   });
 
   describe.skipIf(isJSDOM)('nested dialog count', () => {

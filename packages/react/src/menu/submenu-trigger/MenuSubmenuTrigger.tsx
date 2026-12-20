@@ -10,16 +10,18 @@ import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { getTarget } from '@base-ui/utils/shadowDom';
 import { useMenuFilterItem } from '../filter-root/MenuFilterContext';
 import { mergeProps } from '../../merge-props';
-import { safePolygon, useClick, useHoverReferenceInteraction } from '../../floating-ui-react';
+import { safePolygon } from '../../utils/popups/interactions/safePolygon';
+import { useClick } from '../../utils/popups/interactions/useClick';
+import { useHoverTriggerInteraction } from '../../utils/popups/interactions/useHoverTriggerInteraction';
 import type { BaseUIComponentProps, NonNativeButtonProps } from '../../internals/types';
 import { useMenuRootContext } from '../root/MenuRootContext';
 import { useBaseUiId } from '../../internals/useBaseUiId';
-import { triggerOpenStateMapping } from '../../utils/popupStateMapping';
+import { triggerOpenStateMapping } from '../../utils/popups/popupStateMapping';
 import { useCompositeListItem } from '../../internals/composite/list/useCompositeListItem';
 import { useMenuItem } from '../item/useMenuItem';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { useMenuPositionerContext } from '../positioner/MenuPositionerContext';
-import { useTriggerRegistration } from '../../utils/popups';
+import { useTriggerRegistration } from '../../utils/popups/popupStoreUtils';
 import { useMenuSubmenuRootContext } from '../submenu-root/MenuSubmenuRootContext';
 import { REASONS } from '../../internals/reasons';
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
@@ -46,10 +48,11 @@ const MenuSubmenuTriggerPlain = React.forwardRef(function MenuSubmenuTriggerPlai
 
   const context = useMenuRootContext(true);
   if (context?.parent.type !== 'menu') {
-    throw new Error('Base UI: <Menu.SubmenuTrigger> must be placed in <Menu.SubmenuRoot>.');
+    throw new Error('<Menu.SubmenuTrigger> must be placed in <Menu.SubmenuRoot>.');
   }
 
-  const menuPositionerContext = useMenuPositionerContext();
+  // Throws when the trigger isn't rendered inside a parent menu's positioner.
+  useMenuPositionerContext();
   const submenuRootContext = useMenuSubmenuRootContext();
 
   const { store, parentVirtualFocus } = context;
@@ -61,8 +64,6 @@ const MenuSubmenuTriggerPlain = React.forwardRef(function MenuSubmenuTriggerPlai
   const open = store.useState('open');
   const focusReturnedThroughGuardRef = React.useRef(false);
   const positionerElement = store.useState('positionerElement');
-  const floatingRootContext = store.useState('floatingRootContext');
-  const floatingTreeRoot = store.useState('floatingTreeRoot');
   const popupId = store.useState('triggerPopupId', thisTriggerId);
 
   const baseRegisterTrigger = useTriggerRegistration(thisTriggerId, store);
@@ -147,33 +148,18 @@ const MenuSubmenuTriggerPlain = React.forwardRef(function MenuSubmenuTriggerPlai
   const itemProps = parentMenuStore.useState('itemProps');
   const highlighted = parentMenuStore.useState('isActive', listItem.index);
 
-  const itemMetadata = React.useMemo(
-    () => ({
-      type: 'submenu-trigger' as const,
-      setActive(event: MouseEvent) {
-        if (parentMenuStore.select('highlightItemOnHover')) {
-          parentMenuStore.setActiveIndex(listItem.index, REASONS.pointer, event);
-        }
-      },
-    }),
-    [parentMenuStore, listItem.index],
-  );
-
   const { getItemProps, itemRef } = useMenuItem({
     closeOnClick: false,
     disabled,
     highlighted,
     id: thisTriggerId,
-    store,
-    typingRef: parentMenuStore.context.typingRef,
     nativeButton,
-    itemMetadata,
-    nodeId: menuPositionerContext?.context.nodeId,
+    isSubmenuTrigger: true,
   });
 
   const hoverEnabled = store.useState('hoverEnabled');
 
-  const hoverProps = useHoverReferenceInteraction(floatingRootContext, {
+  const hoverProps = useHoverTriggerInteraction(store, {
     enabled: hoverEnabled && openOnHover && !disabled,
     handleClose: safePolygon({ blockPointerEvents: true }),
     mouseOnly: true,
@@ -182,14 +168,12 @@ const MenuSubmenuTriggerPlain = React.forwardRef(function MenuSubmenuTriggerPlai
     delay: { open: delay, close: closeDelay },
     shouldOpen: delay > 0 ? () => parentMenuStore.select('allowMouseEnter') : undefined,
     triggerElementRef,
-    externalTree: floatingTreeRoot,
-    isClosing: () => store.select('transitionStatus') === 'ending',
     // Chrome can drop the trigger's `mouseleave` during a fast pointer sweep,
     // leaving a stale submenu open (see #5152) — cancel from `mouseout` too.
     guardStaleOpen: true,
   });
 
-  const click = useClick(floatingRootContext, {
+  const click = useClick(store, {
     enabled: !disabled,
     event: 'mousedown',
     // Without toggling, TalkBack users cannot close the submenu to reach the next parent menu
@@ -220,10 +204,17 @@ const MenuSubmenuTriggerPlain = React.forwardRef(function MenuSubmenuTriggerPlai
     ? { onKeyDown: submenuRootContext.onTriggerKeyDown }
     : undefined;
 
-  const element = useRenderElement('div', componentProps, {
+  return useRenderElement('div', componentProps, {
     state,
     stateAttributesMapping: triggerOpenStateMapping,
     props: [
+      {
+        onMouseEnter(event) {
+          if (parentMenuStore.select('highlightItemOnHover')) {
+            parentMenuStore.setActiveIndex(listItem.index, REASONS.pointer, event.nativeEvent);
+          }
+        },
+      },
       localInteractionProps,
       hoverProps,
       rootTriggerProps,
@@ -263,8 +254,6 @@ const MenuSubmenuTriggerPlain = React.forwardRef(function MenuSubmenuTriggerPlai
     ],
     ref: [forwardedRef, listItem.ref, itemRef, registerTrigger, handleTriggerElementRef],
   });
-
-  return element;
 });
 
 /**

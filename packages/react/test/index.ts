@@ -4,7 +4,15 @@ export { pasteText } from './clipboard';
 export { createFormDataSpy } from './formData';
 export { createRenderer } from './createRenderer';
 export { mergeRefs } from './mergeRefs';
-export { enterWithMouse, firePointer, moveMouse, pressWithTouch } from './pointer';
+export { mockRuntimeLocale } from './mockRuntimeLocale';
+export {
+  enterWithMouse,
+  firePointer,
+  moveMouse,
+  pressWithScreenReader,
+  pressWithTouch,
+  tapWithTouch,
+} from './pointer';
 export { resetBrowserPointer } from './resetBrowserPointer';
 export { isScrollLocked } from './scrollLock';
 export { useTestInteractions } from './useTestInteractions';
@@ -14,10 +22,18 @@ export { waitForPositioned } from './waitForPositioned';
 // Shared suites
 export { describeConformance } from './describeConformance';
 export { detachedTriggersConformanceTests } from './detachedTriggersConformanceTests';
+export { dialogPopupKeyTests } from './dialogPopupKeyTests';
 export { dialogRootSharedTests } from './dialogRootSharedTests';
+export { fieldControlConformanceTests } from './fieldControlConformanceTests';
+export { hiddenInputSizeTests } from './hiddenInputSizeTests';
+export { filterablePopupConformanceTests } from './filterablePopupConformanceTests';
+export { hiddenInputTypeTests } from './hiddenInputTypeTests';
 export { popupConformanceTests } from './popupConformanceTests';
-export { popupFocusPropsTests } from './popupFocusPropsTests';
+export type { PopupTestConfig } from './popupConformanceTests';
+export { popupDismissConformanceTests } from './popupDismissConformanceTests';
+export { popupFocusConformanceTests } from './popupFocusConformanceTests';
 export { popupListConformanceTests } from './popupListConformanceTests';
+export { portalConformanceTests } from './portalConformanceTests';
 export { positionerConformanceTests } from './positionerConformanceTests';
 export { viewportConformanceTests } from './viewportConformanceTests';
 

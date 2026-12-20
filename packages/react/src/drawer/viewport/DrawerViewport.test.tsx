@@ -1053,6 +1053,157 @@ describe('<Drawer.Viewport />', () => {
     }
   });
 
+  it.each([{ pointerType: 'mouse' as const }, { pointerType: 'pen' as const }])(
+    'does not start a $pointerType swipe when dragging from a portaled descendant onto the drawer',
+    async ({ pointerType }) => {
+      const portalContainer = document.createElement('div');
+      document.body.append(portalContainer);
+      const handleOpenChange = vi.fn();
+
+      function PortaledPopup() {
+        return ReactDOM.createPortal(
+          <div data-testid="portaled-popup">Portaled popup</div>,
+          portalContainer,
+        );
+      }
+
+      await render(
+        <Drawer.Root open onOpenChange={handleOpenChange} swipeDirection="down">
+          <Drawer.Portal>
+            <Drawer.Backdrop data-testid="backdrop" />
+            <Drawer.Viewport data-testid="viewport">
+              <Drawer.Popup data-testid="popup">
+                <Drawer.Content>Content</Drawer.Content>
+                <PortaledPopup />
+              </Drawer.Popup>
+            </Drawer.Viewport>
+          </Drawer.Portal>
+        </Drawer.Root>,
+      );
+
+      const portaledPopup = screen.getByTestId('portaled-popup');
+      const popup = screen.getByTestId('popup');
+      const backdrop = screen.getByTestId('backdrop');
+      setHeight(popup, 200);
+
+      const originalElementFromPoint = document.elementFromPoint;
+      let currentElementAtPoint: Element = portaledPopup;
+      document.elementFromPoint = () => currentElementAtPoint;
+
+      try {
+        firePointer.down(portaledPopup, {
+          button: 0,
+          buttons: 1,
+          pointerId: 1,
+          pointerType,
+          clientX: 0,
+          clientY: 0,
+          timeStamp: 1000,
+        });
+
+        currentElementAtPoint = popup;
+
+        firePointer.move(popup, {
+          buttons: 1,
+          pointerId: 1,
+          pointerType,
+          clientX: 0,
+          clientY: 20,
+          timeStamp: 1020,
+        });
+        firePointer.move(popup, {
+          buttons: 1,
+          pointerId: 1,
+          pointerType,
+          clientX: 0,
+          clientY: 140,
+          timeStamp: 1040,
+        });
+
+        expect(backdrop).not.toHaveAttribute('data-swiping');
+
+        firePointer.up(popup, {
+          button: 0,
+          buttons: 0,
+          pointerId: 1,
+          pointerType,
+          clientX: 0,
+          clientY: 140,
+          timeStamp: 1060,
+        });
+
+        expect(handleOpenChange).not.toHaveBeenCalled();
+      } finally {
+        document.elementFromPoint = originalElementFromPoint;
+        portalContainer.remove();
+      }
+    },
+  );
+
+  it('does not ignore a touch swipe on the drawer after a pen pointerdown in a portaled descendant', async () => {
+    const portalContainer = document.createElement('div');
+    document.body.append(portalContainer);
+
+    function PortaledPopup() {
+      return ReactDOM.createPortal(
+        <div data-testid="portaled-popup">Portaled popup</div>,
+        portalContainer,
+      );
+    }
+
+    await render(
+      <Drawer.Root open swipeDirection="down">
+        <Drawer.Portal>
+          <Drawer.Backdrop data-testid="backdrop" />
+          <Drawer.Viewport data-testid="viewport">
+            <Drawer.Popup data-testid="popup">
+              <Drawer.Content>Content</Drawer.Content>
+              <PortaledPopup />
+            </Drawer.Popup>
+          </Drawer.Viewport>
+        </Drawer.Portal>
+      </Drawer.Root>,
+    );
+
+    const portaledPopup = screen.getByTestId('portaled-popup');
+    const popup = screen.getByTestId('popup');
+    const backdrop = screen.getByTestId('backdrop');
+
+    const originalElementFromPoint = document.elementFromPoint;
+    let currentElementAtPoint: Element = portaledPopup;
+    document.elementFromPoint = () => currentElementAtPoint;
+
+    try {
+      expect(backdrop).not.toHaveAttribute('data-swiping');
+
+      firePointer.down(portaledPopup, {
+        button: 0,
+        buttons: 1,
+        pointerId: 1,
+        pointerType: 'pen',
+        clientX: 0,
+        clientY: 0,
+        timeStamp: 1000,
+      });
+
+      currentElementAtPoint = popup;
+
+      fireEvent.touchStart(popup, {
+        touches: [
+          createTouch(popup, {
+            clientX: 0,
+            clientY: 0,
+          }),
+        ],
+      });
+
+      expect(backdrop).toHaveAttribute('data-swiping', '');
+    } finally {
+      document.elementFromPoint = originalElementFromPoint;
+      portalContainer.remove();
+    }
+  });
+
   it.skipIf(isJSDOM)(
     'allows touch gestures on a portaled combobox popup without starting drawer swipe',
     async () => {
@@ -2581,6 +2732,67 @@ describe('<Drawer.Viewport />', () => {
     );
   });
 
+  it('dismisses from a top-edge scroll container on a fast flick after a held press', async () => {
+    const handleOpenChange = vi.fn();
+
+    await render(
+      <Drawer.Root open onOpenChange={handleOpenChange} swipeDirection="down">
+        <Drawer.Portal>
+          <Drawer.Backdrop data-testid="backdrop" />
+          <Drawer.Viewport>
+            <Drawer.Popup data-testid="popup">
+              <div data-testid="scroll" style={{ overflowY: 'auto', maxHeight: 40 }}>
+                <div style={{ height: 120 }}>Scrollable content</div>
+              </div>
+            </Drawer.Popup>
+          </Drawer.Viewport>
+        </Drawer.Portal>
+      </Drawer.Root>,
+    );
+
+    const scroll = screen.getByTestId('scroll');
+    const backdrop = screen.getByTestId('backdrop');
+    const popup = screen.getByTestId('popup');
+    Object.defineProperty(scroll, 'scrollHeight', { value: 120, configurable: true });
+    Object.defineProperty(scroll, 'clientHeight', { value: 40, configurable: true });
+    scroll.scrollTop = 0;
+
+    Object.defineProperty(popup, 'offsetHeight', { value: 300, configurable: true });
+
+    // `fireEvent` drops `timeStamp`, so build the events with their own.
+    function dispatchTouch(type: string, clientY: number, timeStamp: number) {
+      const touch = { identifier: 1, target: scroll, clientX: 0, clientY };
+      const event = new Event(type, { bubbles: true, cancelable: true });
+      Object.defineProperties(event, {
+        touches: { value: type === 'touchend' ? [] : [touch] },
+        changedTouches: { value: [touch] },
+        timeStamp: { value: timeStamp },
+      });
+      fireEvent(scroll, event);
+    }
+
+    const originalElementFromPoint = document.elementFromPoint;
+    document.elementFromPoint = () => scroll;
+
+    try {
+      // The finger rests for 200ms before a 50px flick, below half the 300px popup.
+      dispatchTouch('touchstart', 0, 1000);
+      dispatchTouch('touchmove', 25, 1200);
+      expect(backdrop).toHaveAttribute('data-swiping', '');
+
+      dispatchTouch('touchmove', 50, 1232);
+      dispatchTouch('touchend', 50, 1248);
+      await flushMicrotasks();
+    } finally {
+      document.elementFromPoint = originalElementFromPoint;
+    }
+
+    expect(handleOpenChange).toHaveBeenCalledWith(
+      false,
+      expect.objectContaining({ reason: 'swipe' }),
+    );
+  });
+
   it('dismisses from a bottom-edge scroll container with a touch swipe up', async () => {
     const handleOpenChange = vi.fn();
 
@@ -2793,6 +3005,107 @@ describe('<Drawer.Viewport />', () => {
       expect.objectContaining({ reason: 'swipe' }),
     );
   });
+
+  it.each(['HTML scroller', 'SVG scroller', 'axis ignore marker'] as const)(
+    'expands a collapsed sheet when the first move from a %s leaves the popup',
+    async (kind) => {
+      const handleSnapPointChange = vi.fn();
+      await render(
+        <Drawer.Root
+          defaultOpen
+          swipeDirection="down"
+          snapPoints={['100px', '200px']}
+          defaultSnapPoint="100px"
+          onSnapPointChange={handleSnapPointChange}
+        >
+          <Drawer.Portal>
+            <Drawer.Backdrop data-testid="backdrop" />
+            <Drawer.Viewport data-testid="viewport" ref={(element) => setHeight(element, 400)}>
+              <Drawer.Popup data-testid="popup" ref={(element) => setHeight(element, 200)}>
+                <div
+                  data-testid="scroll"
+                  data-base-ui-swipe-ignore={kind === 'axis ignore marker' ? 'x' : undefined}
+                  style={kind === 'axis ignore marker' ? undefined : { overflowX: 'auto' }}
+                >
+                  {kind === 'SVG scroller' ? (
+                    <svg>
+                      <rect data-testid="target" width="120" height="40" />
+                    </svg>
+                  ) : (
+                    <div data-testid="target">Swipe here</div>
+                  )}
+                </div>
+              </Drawer.Popup>
+            </Drawer.Viewport>
+          </Drawer.Portal>
+        </Drawer.Root>,
+      );
+
+      const popup = screen.getByTestId('popup');
+      const backdrop = screen.getByTestId('backdrop');
+      const viewport = screen.getByTestId('viewport');
+      const scroll = screen.getByTestId('scroll');
+      const target = screen.getByTestId('target');
+      if (kind !== 'axis ignore marker') {
+        Object.defineProperty(scroll, 'scrollWidth', { value: 120, configurable: true });
+        Object.defineProperty(scroll, 'clientWidth', { value: 40, configurable: true });
+      }
+
+      await waitFor(() =>
+        expect(popup.style.getPropertyValue('--drawer-snap-point-offset')).toBe('100px'),
+      );
+
+      const originalElementFromPoint = document.elementFromPoint;
+      // The popup starts at y=300. Touch events keep their original target after leaving it.
+      document.elementFromPoint = (_x, y) => (y >= 300 ? target : viewport);
+
+      try {
+        fireEvent.touchStart(target, {
+          touches: [createTouch(target, { clientX: 100, clientY: 305 })],
+        });
+        expect(backdrop).not.toHaveAttribute('data-swiping');
+
+        fireEvent.touchMove(target, {
+          touches: [createTouch(target, { clientX: 100, clientY: 275 })],
+        });
+        expect(backdrop).toHaveAttribute('data-swiping');
+
+        fireEvent.touchMove(target, {
+          touches: [createTouch(target, { clientX: 100, clientY: 125 })],
+        });
+        expect(parseFloat(popup.style.getPropertyValue('--drawer-swipe-movement-y'))).toBeLessThan(
+          0,
+        );
+
+        fireEvent.touchEnd(target, {
+          changedTouches: [createTouch(target, { clientX: 100, clientY: 125 })],
+        });
+        await flushMicrotasks();
+
+        expect(handleSnapPointChange).toHaveBeenCalledWith(
+          '200px',
+          expect.objectContaining({ reason: 'swipe' }),
+        );
+
+        // The next touch starts and stays outside; it must not inherit the previous eligibility.
+        handleSnapPointChange.mockClear();
+        fireEvent.touchStart(viewport, {
+          touches: [createTouch(viewport, { clientX: 100, clientY: 275 })],
+        });
+        fireEvent.touchMove(viewport, {
+          touches: [createTouch(viewport, { clientX: 100, clientY: 125 })],
+        });
+        expect(backdrop).not.toHaveAttribute('data-swiping');
+        fireEvent.touchEnd(viewport, {
+          changedTouches: [createTouch(viewport, { clientX: 100, clientY: 125 })],
+        });
+        await flushMicrotasks();
+        expect(handleSnapPointChange).not.toHaveBeenCalled();
+      } finally {
+        document.elementFromPoint = originalElementFromPoint;
+      }
+    },
+  );
 
   it('allows horizontal swipe dismiss from a vertical scroll container', async () => {
     await render(

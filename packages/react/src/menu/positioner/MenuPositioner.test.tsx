@@ -5,6 +5,7 @@ import { act, flushMicrotasks, screen, waitFor } from '@mui/internal-test-utils'
 import { ContextMenu } from '@base-ui/react/context-menu';
 import { Menu } from '@base-ui/react/menu';
 import { Menubar } from '@base-ui/react/menubar';
+import { Popover } from '@base-ui/react/popover';
 import {
   describeConformance,
   createRenderer,
@@ -12,6 +13,13 @@ import {
   resetBrowserPointer,
   positionerConformanceTests,
 } from '#test-utils';
+import { REASONS } from '../../internals/reasons';
+import { DROPDOWN_COLLISION_AVOIDANCE, POPUP_COLLISION_AVOIDANCE } from '../../internals/constants';
+
+import { useMenuRootContext } from '../root/MenuRootContext';
+import { usePopoverRootContext } from '../../popover/root/PopoverRootContext';
+import { getMenuTreeEvents } from '../utils/menuTreeEvents';
+import type { MenuNodeOpenChangeDetails } from '../utils/menuTreeEvents';
 
 const useAnchorPositioningSpy = vi.hoisted(() => vi.fn());
 
@@ -55,7 +63,7 @@ describe('<Menu.Positioner />', () => {
             <Menu.Positioner />
           </Menu.Root>,
         ),
-      ).rejects.toThrow('Base UI: <Menu.Portal> is missing.');
+      ).rejects.toThrow('<Menu.Portal> is missing.');
     } finally {
       errorSpy.mockRestore();
     }
@@ -81,6 +89,92 @@ describe('<Menu.Positioner />', () => {
     // popup that flipped once does not jitter back while typing resizes it. Combobox stays on
     // `true` (side only), which is what it shipped with.
     expect(useAnchorPositioningSpy.mock.lastCall?.[0].lazyFlip).toBe('placement');
+  });
+
+  describe('collision avoidance', () => {
+    function SubmenuApp(props: {
+      collisionAvoidance?: Menu.Positioner.Props['collisionAvoidance'];
+    }) {
+      return (
+        <Menu.Root open>
+          <Menu.Trigger>Actions</Menu.Trigger>
+          <Menu.Portal>
+            <Menu.Positioner>
+              <Menu.Popup>
+                <Menu.SubmenuRoot open>
+                  <Menu.SubmenuTrigger>More</Menu.SubmenuTrigger>
+                  <Menu.Portal>
+                    <Menu.Positioner data-testid="submenu-positioner" {...props}>
+                      <Menu.Popup />
+                    </Menu.Positioner>
+                  </Menu.Portal>
+                </Menu.SubmenuRoot>
+              </Menu.Popup>
+            </Menu.Positioner>
+          </Menu.Portal>
+        </Menu.Root>
+      );
+    }
+
+    function lastCallFor(positioner: HTMLElement) {
+      const calls = useAnchorPositioningSpy.mock.calls.filter(
+        ([params]) => params.interactionStore.select('positionerElement') === positioner,
+      );
+      return calls[calls.length - 1]?.[0];
+    }
+
+    it('uses the dropdown default for a context menu', async () => {
+      await render(
+        <ContextMenu.Root>
+          <ContextMenu.Trigger>Area</ContextMenu.Trigger>
+          <ContextMenu.Portal keepMounted>
+            <ContextMenu.Positioner data-testid="positioner">
+              <ContextMenu.Popup />
+            </ContextMenu.Positioner>
+          </ContextMenu.Portal>
+        </ContextMenu.Root>,
+      );
+
+      expect(lastCallFor(screen.getByTestId('positioner'))?.collisionAvoidance).toEqual(
+        DROPDOWN_COLLISION_AVOIDANCE,
+      );
+    });
+
+    it('uses the dropdown default for a menubar menu', async () => {
+      await render(
+        <Menubar>
+          <Menu.Root open>
+            <Menu.Trigger>File</Menu.Trigger>
+            <Menu.Portal>
+              <Menu.Positioner data-testid="positioner">
+                <Menu.Popup />
+              </Menu.Positioner>
+            </Menu.Portal>
+          </Menu.Root>
+        </Menubar>,
+      );
+
+      expect(lastCallFor(screen.getByTestId('positioner'))?.collisionAvoidance).toEqual(
+        DROPDOWN_COLLISION_AVOIDANCE,
+      );
+    });
+
+    it('uses the popup default for a submenu', async () => {
+      await render(<SubmenuApp />);
+
+      expect(lastCallFor(screen.getByTestId('submenu-positioner'))?.collisionAvoidance).toEqual(
+        POPUP_COLLISION_AVOIDANCE,
+      );
+    });
+
+    it('uses the collisionAvoidance prop over the default', async () => {
+      const collisionAvoidance = { side: 'none', align: 'none' } as const;
+      await render(<SubmenuApp collisionAvoidance={collisionAvoidance} />);
+
+      expect(lastCallFor(screen.getByTestId('submenu-positioner'))?.collisionAvoidance).toBe(
+        collisionAvoidance,
+      );
+    });
   });
 
   it('leaves lazy flipping off for a plain menu', async () => {
@@ -645,5 +739,179 @@ describe('<Menu.Positioner />', () => {
         </Menu.Portal>
       </Menu.Root>
     ),
+  });
+
+  // StrictMode would run the emitting effect twice, so these tests render without it and count
+  // every emission.
+  describe('nodeOpenChange across popup families', () => {
+    function MenuOpenChangeLog({ log }: { log: string[] }) {
+      const { store } = useMenuRootContext();
+      const tree = store.useState('popupTree');
+
+      React.useEffect(() => {
+        function handleMenuOpenChange(details: MenuNodeOpenChangeDetails) {
+          const positionerMounted = document.querySelector('[data-testid="menu-positioner"]');
+          const entry = `open=${details.open} parent=${details.parentNodeId ?? 'none'} positioner=${positionerMounted != null}`;
+          log.push(entry);
+        }
+
+        const menuEvents = getMenuTreeEvents(tree);
+        menuEvents.on('nodeOpenChange', handleMenuOpenChange);
+        return () => {
+          menuEvents.off('nodeOpenChange', handleMenuOpenChange);
+        };
+      }, [tree, log]);
+
+      return null;
+    }
+
+    it('fires while the positioner is mounted for a menu nested in a popover', async () => {
+      const log: string[] = [];
+      let popoverNodeId: string | undefined;
+      function CapturePopoverNodeId() {
+        popoverNodeId = usePopoverRootContext().select('popupNodeId');
+        return null;
+      }
+      const { user } = await render(
+        <Popover.Root>
+          <CapturePopoverNodeId />
+          <Popover.Trigger>Popover</Popover.Trigger>
+          <Popover.Portal>
+            <Popover.Positioner>
+              <Popover.Popup>
+                <Menu.Root>
+                  <MenuOpenChangeLog log={log} />
+                  <Menu.Trigger>Menu</Menu.Trigger>
+                  <Menu.Portal>
+                    <Menu.Positioner data-testid="menu-positioner">
+                      <Menu.Popup>
+                        <Menu.Item>Item</Menu.Item>
+                      </Menu.Popup>
+                    </Menu.Positioner>
+                  </Menu.Portal>
+                </Menu.Root>
+              </Popover.Popup>
+            </Popover.Positioner>
+          </Popover.Portal>
+        </Popover.Root>,
+        { strict: false },
+      );
+
+      await user.click(screen.getByRole('button', { name: 'Popover' }));
+      log.push('popover opened');
+      await user.click(await screen.findByRole('button', { name: 'Menu' }));
+      await screen.findByRole('menuitem', { name: 'Item' });
+      log.push('menu opened');
+      await user.keyboard('{Escape}');
+      await waitFor(() => {
+        expect(screen.queryByTestId('menu-positioner')).toBe(null);
+      });
+      log.push('menu closed');
+
+      expect(popoverNodeId).toEqual(expect.any(String));
+      expect(log).toEqual([
+        'popover opened',
+        `open=true parent=${popoverNodeId} positioner=true`,
+        'menu opened',
+        `open=false parent=${popoverNodeId} positioner=true`,
+        'menu closed',
+      ]);
+    });
+
+    it('fires while the positioner is mounted for a menu with a popover nested in it', async () => {
+      const log: string[] = [];
+      const { user } = await render(
+        <Menu.Root>
+          <MenuOpenChangeLog log={log} />
+          <Menu.Trigger>Menu</Menu.Trigger>
+          <Menu.Portal>
+            <Menu.Positioner data-testid="menu-positioner">
+              <Menu.Popup>
+                <Popover.Root>
+                  <Popover.Trigger>Popover</Popover.Trigger>
+                  <Popover.Portal>
+                    <Popover.Positioner>
+                      <Popover.Popup data-testid="popover-popup">
+                        <button type="button">Inside</button>
+                      </Popover.Popup>
+                    </Popover.Positioner>
+                  </Popover.Portal>
+                </Popover.Root>
+              </Menu.Popup>
+            </Menu.Positioner>
+          </Menu.Portal>
+        </Menu.Root>,
+        { strict: false },
+      );
+
+      await user.click(screen.getByRole('button', { name: 'Menu' }));
+      await screen.findByTestId('menu-positioner');
+      log.push('menu opened');
+      await user.click(screen.getByRole('button', { name: 'Popover' }));
+      await screen.findByTestId('popover-popup');
+      log.push('popover opened');
+      await user.keyboard('{Escape}');
+      await waitFor(() => {
+        expect(screen.queryByTestId('popover-popup')).toBe(null);
+      });
+      log.push(`popover closed, menu open=${screen.queryByTestId('menu-positioner') != null}`);
+      await user.keyboard('{Escape}');
+      await waitFor(() => {
+        expect(screen.queryByTestId('menu-positioner')).toBe(null);
+      });
+      log.push('menu closed');
+
+      // Escape on the nested popover closes only the popover, and the menu emits nothing for it.
+      expect(log).toEqual([
+        'open=true parent=none positioner=true',
+        'menu opened',
+        'popover opened',
+        'popover closed, menu open=true',
+        'open=false parent=none positioner=true',
+        'menu closed',
+      ]);
+    });
+  });
+
+  it('closes an open submenu with imperativeAction when the parent closes through actionsRef', async () => {
+    const actionsRef = React.createRef<Menu.Root.Actions>();
+    const onSubmenuOpenChange = vi.fn();
+    const { user } = await render(
+      <Menu.Root actionsRef={actionsRef}>
+        <Menu.Trigger>Menu</Menu.Trigger>
+        <Menu.Portal>
+          <Menu.Positioner>
+            <Menu.Popup>
+              <Menu.SubmenuRoot onOpenChange={onSubmenuOpenChange}>
+                <Menu.SubmenuTrigger>More</Menu.SubmenuTrigger>
+                <Menu.Portal>
+                  <Menu.Positioner>
+                    <Menu.Popup data-testid="submenu-popup">
+                      <Menu.Item>Item</Menu.Item>
+                    </Menu.Popup>
+                  </Menu.Positioner>
+                </Menu.Portal>
+              </Menu.SubmenuRoot>
+            </Menu.Popup>
+          </Menu.Positioner>
+        </Menu.Portal>
+      </Menu.Root>,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Menu' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'More' }));
+    await screen.findByTestId('submenu-popup');
+    onSubmenuOpenChange.mockClear();
+
+    await act(async () => {
+      actionsRef.current!.close();
+    });
+
+    await waitFor(() => {
+      expect(screen.queryByTestId('submenu-popup')).toBe(null);
+    });
+    expect(onSubmenuOpenChange).toHaveBeenCalledTimes(1);
+    expect(onSubmenuOpenChange.mock.calls[0][0]).toBe(false);
+    expect(onSubmenuOpenChange.mock.calls[0][1].reason).toBe(REASONS.imperativeAction);
   });
 });

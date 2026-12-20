@@ -2,16 +2,9 @@
 import * as React from 'react';
 import type { BaseUIComponentProps } from '../../internals/types';
 import { useSelectRootContext } from '../root/SelectRootContext';
-import { popupStateMapping } from '../../utils/popupStateMapping';
-import type { StateAttributesMapping } from '../../internals/getStateAttributesProps';
+import { popupTransitionStateMapping } from '../../utils/popups/popupStateMapping';
 import type { TransitionStatus } from '../../internals/useTransitionStatus';
-import { transitionStatusMapping } from '../../internals/stateAttributesMapping';
 import { useRenderElement } from '../../internals/useRenderElement';
-
-const stateAttributesMapping: StateAttributesMapping<SelectBackdropState> = {
-  ...popupStateMapping,
-  ...transitionStatusMapping,
-};
 
 /**
  * An overlay displayed beneath the select popup.
@@ -36,7 +29,7 @@ export const SelectBackdrop = React.forwardRef(function SelectBackdrop(
     transitionStatus,
   };
 
-  const element = useRenderElement('div', componentProps, {
+  return useRenderElement('div', componentProps, {
     state,
     ref: forwardedRef,
     props: [
@@ -50,10 +43,8 @@ export const SelectBackdrop = React.forwardRef(function SelectBackdrop(
       },
       elementProps,
     ],
-    stateAttributesMapping,
+    stateAttributesMapping: popupTransitionStateMapping,
   });
-
-  return element;
 });
 
 export interface SelectBackdropState {

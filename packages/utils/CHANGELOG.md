@@ -1,5 +1,29 @@
 # Versions
 
+## 0.6.0
+
+_Dec 18, 2026_
+
+- Use the `base-ui` prefix in `useId` to avoid duplicate ids with `@mui/utils/useId` on React 17 (#6130) by @LukasTy
+- Add `visuallyHiddenInputPinned` and move `visuallyHidden` 1px above the viewport (#6049) by @flaviendelangle
+- Use the native `useSyncExternalStore` in `useIsHydrated` (#5985) by @cpruijsen
+- Fix `StoreInspector` serialization of `Map` and `Set` values and button detection in shadow roots (#5960, #6064) by @michaldudak and @flaviendelangle
+- Fill in the message template and include the error code in `formatErrorMessage` during development (#6572, #6574) by @Janpot
+- Use `useReducer` in `useForcedRerendering` (#5914) by @romgrk
+- Simplify `useMergedRefs` and `useScrollLock` (#6394) by @atomiks
+- Let `activeElement` find focus inside a closed shadow root when passed an element in that root (#5115) by @michaldudak
+
+## 0.5.0
+
+_Oct 9, 2026_
+
+- Add Shadow DOM-safe `closest` (#5450) by @atomiks
+- Add hydration hooks, `isHTMLElement`, and `lruMemoize` (#5542) by @romgrk
+- Prevent `visuallyHidden` from overflowing in RTL (#5661) by @cpruijsen
+- Store function default values without calling them in `useControlled` (#5886) by @michaldudak
+- Fix the direction in `ReactStore`'s controlled-mode switch warning (#5888) by @michaldudak
+- Improve `useId` state initialization and React 17 fallback behavior (#5526) by @sai6855
+
 ## 0.4.0
 
 _Sep 4, 2026_

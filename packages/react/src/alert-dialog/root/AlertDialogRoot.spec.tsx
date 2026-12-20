@@ -6,6 +6,9 @@ import { Dialog } from '@base-ui/react/dialog';
 const numberPayloadHandle = AlertDialog.createHandle<number>();
 const dialogHandle = Dialog.createHandle<number>();
 
+() => numberPayloadHandle.open('id');
+() => numberPayloadHandle.open(null);
+
 const rootWithDirectChildren = (
   <AlertDialog.Root handle={numberPayloadHandle}>
     <AlertDialog.Portal />
@@ -25,7 +28,7 @@ const triggerWithPayload = <AlertDialog.Trigger handle={numberPayloadHandle} pay
 const triggerWithoutPayload = <AlertDialog.Trigger handle={numberPayloadHandle} />;
 
 const triggerWithInvalidPayload = (
-  // @ts-expect-error
+  // @ts-expect-error The handle requires a number payload, not a string.
   <AlertDialog.Trigger handle={numberPayloadHandle} payload={'invalid'} />
 );
 

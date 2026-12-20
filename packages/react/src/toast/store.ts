@@ -2,6 +2,7 @@ import { ReactStore } from '@base-ui/utils/store';
 import { generateId } from '@base-ui/utils/generateId';
 import { ownerDocument } from '@base-ui/utils/owner';
 import { Timeout } from '@base-ui/utils/useTimeout';
+import { activeElement, contains, getTarget } from '@base-ui/utils/shadowDom';
 import type {
   ToastManagerAddOptions,
   ToastManagerPromiseOptions,
@@ -9,8 +10,17 @@ import type {
   ToastObject,
 } from './useToastManager';
 import { resolvePromiseOptions } from './utils/resolvePromiseOptions';
-import { activeElement, contains, getTarget } from '../floating-ui-react/utils';
 import { isFocusVisible } from './utils/focusVisible';
+
+function returnFocusTo(element: HTMLElement | null) {
+  const doc = ownerDocument(element);
+  // `body` can't be focused, so return focus to it by blurring whatever has it.
+  if (element === doc.body) {
+    (activeElement(doc) as HTMLElement | null)?.blur();
+  } else {
+    element?.focus({ preventScroll: true });
+  }
+}
 
 type ToastInternalUpdateOptions<Data extends object> = Partial<
   Omit<ToastObject<Data>, 'id' | 'updateKey'>
@@ -85,7 +95,6 @@ function applyLimited(toasts: StoredToast[], limit: number): StoredToast[] {
 
 export const selectors = {
   toasts: (state: State) => state.toasts,
-  isEmpty: (state: State) => state.toasts.length === 0,
   toast: (state: State, id: string) => state.toastMetadata.get(id)?.value,
   toastIndex: (state: State, id: string) => state.toastMetadata.get(id)?.domIndex ?? -1,
   toastOffsetY: (state: State, id: string) => state.toastMetadata.get(id)?.offsetY ?? 0,
@@ -100,6 +109,18 @@ export class ToastStore extends ReactStore<State, {}, typeof selectors> {
   private timers = new Map<string, TimerInfo>();
 
   private areTimersPaused = false;
+
+  /**
+   * Whether the provider's effects are torn down, e.g. while it's inside a hidden `<Activity>`.
+   * Timers don't run while suspended, independently of the hover/focus pause in `areTimersPaused`.
+   */
+  private areTimersSuspended = false;
+
+  /**
+   * The element that held focus before a pointer press moved it into the viewport.
+   * Kept out of `State` because `prevFocusElement` renders the F6 focus guards.
+   */
+  private pointerFocusOrigin: HTMLElement | null = null;
 
   constructor(initialState: InitialState) {
     super(
@@ -117,18 +138,12 @@ export class ToastStore extends ReactStore<State, {}, typeof selectors> {
   };
 
   syncProviderProps(timeout: number, limit: number) {
-    const limitChanged = this.state.limit !== limit;
-
-    if (this.state.timeout === timeout && !limitChanged) {
-      return;
-    }
-
     const updates = { timeout, limit } as Pick<
       State,
       'timeout' | 'limit' | 'toasts' | 'toastMetadata'
     >;
 
-    if (limitChanged) {
+    if (this.state.limit !== limit) {
       const newToasts = applyLimited(this.state.toasts, limit);
       updates.toasts = newToasts;
       updates.toastMetadata = createToastMetadata(newToasts);
@@ -138,11 +153,18 @@ export class ToastStore extends ReactStore<State, {}, typeof selectors> {
   }
 
   disposeEffect = () => {
+    // The cleanup also runs while a hidden `<Activity>` keeps the store alive, so when the effect
+    // runs again, resume the timers with their remaining time unless an interaction pauses them.
+    if (this.areTimersSuspended) {
+      this.areTimersSuspended = false;
+      if (!this.areTimersPaused) {
+        this.startTimers();
+      }
+    }
+
     return () => {
-      this.timers.forEach((timer) => {
-        timer.timeout?.clear();
-      });
-      this.timers.clear();
+      this.areTimersSuspended = true;
+      this.stopTimers();
     };
   };
 
@@ -152,32 +174,28 @@ export class ToastStore extends ReactStore<State, {}, typeof selectors> {
       return;
     }
 
-    const toast = this.state.toasts[index];
     if (!skipOnRemove) {
-      toast?.onRemove?.();
+      this.state.toasts[index].onRemove?.();
     }
 
-    const newToasts = [...this.state.toasts];
-    newToasts.splice(index, 1);
-    this.setToasts(newToasts);
+    this.setToasts(this.state.toasts.filter((_, toastIndex) => toastIndex !== index));
   }
 
-  addToast = <Data extends object>(toast: ToastManagerAddOptions<Data>): string => {
+  addToast = <Data extends object>(
+    toast: ToastManagerAddOptions<Data> & Pick<ToastObject<Data>, 'transitionStatus'>,
+  ): string => {
     const { timeout, limit } = this.state;
     const id = toast.id || generateId('toast');
 
-    if (toast.id) {
-      const existingToast = selectors.toast(this.state, toast.id);
+    const existingToast = toast.id ? selectors.toast(this.state, id) : undefined;
 
-      if (existingToast) {
-        if (existingToast.transitionStatus === 'ending') {
-          this.removeToast(toast.id, true);
-        } else {
-          const { id: ignoredId, transitionStatus: ignoredTransitionStatus, ...updates } = toast;
-          this.updateToastInternal(toast.id, updates, true, true);
-          return toast.id;
-        }
+    if (existingToast) {
+      if (existingToast.transitionStatus !== 'ending') {
+        const { id: ignoredId, transitionStatus: ignoredTransitionStatus, ...updates } = toast;
+        this.updateToastInternal(id, updates, true, true);
+        return id;
       }
+      this.removeToast(id, true);
     }
 
     const toastToAdd: StoredToast<Data> = {
@@ -187,12 +205,11 @@ export class ToastStore extends ReactStore<State, {}, typeof selectors> {
       transitionStatus: 'starting',
     };
 
-    const updatedToasts = [toastToAdd, ...this.state.toasts];
-    this.setToasts(applyLimited(updatedToasts, limit));
+    this.setToasts(applyLimited([toastToAdd, ...this.state.toasts], limit));
 
     const duration = toastToAdd.timeout ?? timeout;
     if (toastToAdd.type !== 'loading' && duration > 0) {
-      this.scheduleTimer(id, duration, () => this.closeToast(id));
+      this.scheduleTimer(id, duration);
     }
 
     if (selectors.expandedOrOutOfFocus(this.state)) {
@@ -232,14 +249,10 @@ export class ToastStore extends ReactStore<State, {}, typeof selectors> {
   ) => {
     const { timeout, toasts } = this.state;
     const prevToast = selectors.toast(this.state, id);
-    if (!prevToast) {
-      return;
-    }
-
     // Ignore updates for toasts that are already closing.
     // This prevents races where async updates (e.g. promise success/error)
     // can block a dismissal from completing.
-    if (prevToast.transitionStatus === 'ending') {
+    if (!prevToast || prevToast.transitionStatus === 'ending') {
       return;
     }
 
@@ -254,30 +267,26 @@ export class ToastStore extends ReactStore<State, {}, typeof selectors> {
     this.setToasts(toasts.map((toast) => (toast.id === id ? nextToast : toast)));
 
     const nextTimeout = nextToast.timeout ?? timeout;
-    const prevTimeout = prevToast.timeout ?? timeout;
-
-    const timeoutUpdated = Object.hasOwn(updates, 'timeout');
 
     const shouldHaveTimer =
       nextToast.transitionStatus !== 'ending' && nextToast.type !== 'loading' && nextTimeout > 0;
 
     const hasTimer = this.timers.has(id);
-    const timeoutChanged = prevTimeout !== nextTimeout;
-    const wasLoading = prevToast.type === 'loading';
 
     if (!shouldHaveTimer && hasTimer) {
       this.clearTimer(id);
       return;
     }
 
-    // Schedule or reschedule timer if needed
+    // Schedule or reschedule timer if needed. The timeout can only differ from the
+    // previous one when the update carries its own `timeout`.
     if (
       shouldHaveTimer &&
-      (!hasTimer || timeoutChanged || timeoutUpdated || wasLoading || resetTimer)
+      (!hasTimer || Object.hasOwn(updates, 'timeout') || prevToast.type === 'loading' || resetTimer)
     ) {
       this.clearTimer(id);
 
-      this.scheduleTimer(id, nextTimeout, () => this.closeToast(id));
+      this.scheduleTimer(id, nextTimeout);
 
       if (selectors.expandedOrOutOfFocus(this.state)) {
         this.pauseTimers();
@@ -286,32 +295,27 @@ export class ToastStore extends ReactStore<State, {}, typeof selectors> {
   };
 
   closeToast = (toastId?: string) => {
-    const closeAll = toastId === undefined;
     const { limit, toasts } = this.state;
-    let toastsToClose: StoredToast[];
+    const isClosing = (toast: StoredToast) => toastId === undefined || toast.id === toastId;
 
-    if (closeAll) {
-      toastsToClose = toasts;
+    if (toastId === undefined) {
       this.clearTimers();
-    } else {
-      const toast = selectors.toast(this.state, toastId);
-      if (!toast) {
-        return;
-      }
-      toastsToClose = [toast];
+    } else if (selectors.toast(this.state, toastId)) {
       this.clearTimer(toastId);
+    } else {
+      return;
     }
 
-    const endingToasts = toasts.map((item) =>
-      closeAll || item.id === toastId
-        ? { ...item, transitionStatus: 'ending' as const, height: 0 }
-        : item,
+    const newToasts = applyLimited(
+      toasts.map((toast) =>
+        isClosing(toast) ? { ...toast, transitionStatus: 'ending' as const, height: 0 } : toast,
+      ),
+      limit,
     );
-    const newToasts = applyLimited(endingToasts, limit);
     this.setToasts(newToasts, !newToasts.some((toast) => toast.transitionStatus !== 'ending'));
 
-    toastsToClose.forEach((toast) => {
-      if (toast.transitionStatus !== 'ending') {
+    toasts.forEach((toast) => {
+      if (isClosing(toast) && toast.transitionStatus !== 'ending') {
         toast.onClose?.();
       }
     });
@@ -330,31 +334,28 @@ export class ToastStore extends ReactStore<State, {}, typeof selectors> {
       type: 'loading',
     });
 
+    const settle = (type: 'success' | 'error', value: any) => {
+      const settledOptions = resolvePromiseOptions(options[type], value);
+      this.updateToast(id, {
+        ...settledOptions,
+        type,
+        timeout: settledOptions.timeout,
+      });
+    };
+
     const handledPromise = promiseValue
       .then((result: Value) => {
-        const successOptions = resolvePromiseOptions(options.success, result);
-        this.updateToast(id, {
-          ...successOptions,
-          type: 'success',
-          timeout: successOptions.timeout,
-        });
-
+        settle('success', result);
         return result;
       })
       .catch((error) => {
-        const errorOptions = resolvePromiseOptions(options.error, error);
-        this.updateToast(id, {
-          ...errorOptions,
-          type: 'error',
-          timeout: errorOptions.timeout,
-        });
-
+        settle('error', error);
         return Promise.reject(error);
       });
 
     // Private API used exclusively by `Manager` to handoff the promise
     // back to the manager after it's handled here.
-    if ({}.hasOwnProperty.call(options, 'setPromise')) {
+    if (Object.hasOwn(options, 'setPromise')) {
       (options as any).setPromise(handledPromise);
     }
 
@@ -366,10 +367,24 @@ export class ToastStore extends ReactStore<State, {}, typeof selectors> {
       return;
     }
     this.areTimersPaused = true;
+    this.stopTimers();
+  }
+
+  resumeTimers() {
+    if (!this.areTimersPaused) {
+      return;
+    }
+    this.areTimersPaused = false;
+    if (!this.areTimersSuspended) {
+      this.startTimers();
+    }
+  }
+
+  private stopTimers() {
     this.timers.forEach((timer) => {
-      // Timers added while already paused have no running timeout, so their
-      // `remaining` is still the full delay and must be left alone.
-      if (timer.timeout) {
+      // Timers added while stopped never ran, and stopped timers already
+      // recorded their remaining time, so leave both alone.
+      if (timer.timeout.isStarted()) {
         timer.timeout.clear();
         // `start` is stamped on every resume, so subtracting from `remaining`
         // (rather than from the original delay) keeps repeated pause/resume
@@ -379,24 +394,48 @@ export class ToastStore extends ReactStore<State, {}, typeof selectors> {
     });
   }
 
-  resumeTimers() {
-    if (!this.areTimersPaused) {
-      return;
-    }
-    this.areTimersPaused = false;
-    this.timers.forEach((timer, id) => {
-      timer.remaining = timer.remaining > 0 ? timer.remaining : timer.delay;
-      timer.timeout ??= Timeout.create();
-      timer.timeout.start(timer.remaining, () => {
-        this.handleTimerFired(id);
-        timer.callback();
-      });
-      timer.start = Date.now();
+  private startTimer = (timer: TimerInfo, id: string) => {
+    timer.remaining = timer.remaining > 0 ? timer.remaining : timer.delay;
+    timer.timeout.start(timer.remaining, () => {
+      this.clearTimer(id);
+      this.closeToast(id);
     });
+    timer.start = Date.now();
+  };
+
+  private startTimers() {
+    this.timers.forEach(this.startTimer);
   }
 
   restoreFocusToPrevElement() {
-    this.state.prevFocusElement?.focus({ preventScroll: true });
+    returnFocusTo(this.state.prevFocusElement);
+    const restored = !contains(
+      this.state.viewport,
+      activeElement(ownerDocument(this.state.viewport)),
+    );
+    // Clear the F6 origin so later visits don't restore stale focus. Keep it if focus couldn't
+    // leave: clearing it unmounts the focus guards, and a focused guard would drop focus without
+    // a blur, leaving the viewport `focused`.
+    if (restored) {
+      this.set('prevFocusElement', null);
+    }
+    return restored;
+  }
+
+  /**
+   * Remembers where focus was before a pointer press inside the viewport, so closing the toast
+   * that took focus can put it back. Call it before the browser moves focus (on `pointerdown`).
+   */
+  recordPointerFocusOrigin() {
+    const viewport = this.state.viewport;
+    const activeEl = activeElement(ownerDocument(viewport)) as HTMLElement | null;
+
+    if (!contains(viewport, activeEl)) {
+      this.pointerFocusOrigin = activeEl;
+    } else if (isFocusVisible(activeEl)) {
+      // Focus is already inside through the keyboard, so an earlier pointer origin is stale.
+      this.pointerFocusOrigin = null;
+    }
   }
 
   handleDocumentPointerDown = (event: PointerEvent) => {
@@ -415,47 +454,27 @@ export class ToastStore extends ReactStore<State, {}, typeof selectors> {
     this.update({ hovering: false, focused: false });
   };
 
-  private scheduleTimer(id: string, delay: number, callback: () => void) {
-    const start = Date.now();
-    const shouldStartActive = !selectors.expandedOrOutOfFocus(this.state);
-    const currentTimeout = shouldStartActive ? Timeout.create() : undefined;
+  private scheduleTimer(id: string, delay: number) {
+    const timer = { timeout: Timeout.create(), start: 0, delay, remaining: delay };
+    this.timers.set(id, timer);
 
-    currentTimeout?.start(delay, () => {
-      this.handleTimerFired(id);
-      callback();
-    });
-
-    this.timers.set(id, {
-      timeout: currentTimeout,
-      start,
-      delay,
-      remaining: delay,
-      callback,
-    });
+    if (!this.areTimersSuspended && !selectors.expandedOrOutOfFocus(this.state)) {
+      this.startTimer(timer, id);
+    }
   }
 
   private clearTimers() {
     this.timers.forEach((timer) => {
-      timer.timeout?.clear();
+      timer.timeout.clear();
     });
     this.timers.clear();
     this.areTimersPaused = false;
   }
 
   private clearTimer(id: string) {
-    const timer = this.timers.get(id);
-    timer?.timeout?.clear();
+    this.timers.get(id)?.timeout.clear();
     this.timers.delete(id);
 
-    this.resetPausedStateIfNoTimersRemain();
-  }
-
-  private handleTimerFired(id: string) {
-    this.timers.delete(id);
-    this.resetPausedStateIfNoTimersRemain();
-  }
-
-  private resetPausedStateIfNoTimersRemain() {
     if (this.timers.size === 0) {
       // No timers remain to keep paused; clear the flag so a fresh toast's
       // running timer can be paused again on hover/focus.
@@ -478,12 +497,32 @@ export class ToastStore extends ReactStore<State, {}, typeof selectors> {
   }
 
   private handleFocusManagement(toastId: string | undefined) {
-    const activeEl = activeElement(ownerDocument(this.state.viewport));
-    if (
-      !this.state.viewport ||
-      !contains(this.state.viewport, activeEl) ||
-      !isFocusVisible(activeEl)
-    ) {
+    const { toasts, viewport } = this.state;
+    const activeEl = activeElement(ownerDocument(viewport));
+    // `contains` is `false` without a viewport.
+    if (!contains(viewport, activeEl)) {
+      return;
+    }
+
+    if (!isFocusVisible(activeEl)) {
+      // A pointer press focused a toast (or one of its buttons). When that toast is the one
+      // closing, return focus to where it was before the press instead of letting it fall to
+      // `<body>` on unmount. Closing another toast leaves it where it is.
+      const closingElement =
+        toastId === undefined
+          ? this.state.viewport
+          : selectors.toast(this.state, toastId)?.ref?.current;
+
+      if (contains(closingElement, activeEl)) {
+        const origin = this.pointerFocusOrigin;
+        this.pointerFocusOrigin = null;
+        if (origin) {
+          returnFocusTo(origin);
+        } else {
+          // The toast was reached with F6 first, so the F6 origin is the place to return to.
+          this.restoreFocusToPrevElement();
+        }
+      }
       return;
     }
 
@@ -492,23 +531,24 @@ export class ToastStore extends ReactStore<State, {}, typeof selectors> {
       return;
     }
 
-    const toasts = selectors.toasts(this.state);
     const currentIndex = selectors.toastIndex(this.state, toastId);
 
+    // A toast that was `limited` stays `inert` until React commits, so it can't take focus yet.
     const scan = (from: number, step: number) => {
       for (let index = from; index >= 0 && index < toasts.length; index += step) {
-        if (toasts[index].transitionStatus !== 'ending') {
-          return toasts[index];
+        const element = toasts[index].ref?.current;
+        if (toasts[index].transitionStatus !== 'ending' && element && !element.inert) {
+          return element;
         }
       }
       return null;
     };
 
-    // Try to find the next toast that isn't animating out, then fall back to the previous one.
-    const nextToast = scan(currentIndex + 1, 1) ?? scan(currentIndex - 1, -1);
+    // Try to find the next toast that can hold focus, then fall back to the previous one.
+    const nextElement = scan(currentIndex + 1, 1) ?? scan(currentIndex - 1, -1);
 
-    if (nextToast) {
-      nextToast.ref?.current?.focus();
+    if (nextElement) {
+      nextElement.focus();
     } else {
       this.restoreFocusToPrevElement();
     }
@@ -516,12 +556,11 @@ export class ToastStore extends ReactStore<State, {}, typeof selectors> {
 }
 
 interface TimerInfo {
-  timeout?: Timeout | undefined;
+  timeout: Timeout;
   /** Timestamp of the last time the timeout started running. */
   start: number;
   /** Full timeout duration, used to restart a timer that elapsed while throttled. */
   delay: number;
   /** Time left before the toast auto-dismisses, excluding any paused time. */
   remaining: number;
-  callback: () => void;
 }

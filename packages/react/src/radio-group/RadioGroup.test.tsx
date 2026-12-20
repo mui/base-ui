@@ -229,6 +229,38 @@ describe('<RadioGroup />', () => {
 
       expect(item).toHaveAttribute('aria-checked', 'false');
     });
+
+    it('is not a tab stop when the whole group is disabled', async () => {
+      const { user } = await render(
+        <div>
+          <button type="button">Before</button>
+          <RadioGroup disabled>
+            <Radio.Root value="a" data-testid="a" />
+            <Radio.Root value="b" data-testid="b" />
+          </RadioGroup>
+          <button type="button">After</button>
+        </div>,
+      );
+
+      expect(screen.getByTestId('a')).toHaveAttribute('tabindex', '-1');
+      expect(screen.getByTestId('b')).toHaveAttribute('tabindex', '-1');
+
+      await user.tab();
+      expect(screen.getByRole('button', { name: 'Before' })).toHaveFocus();
+
+      await user.tab();
+      expect(screen.getByRole('button', { name: 'After' })).toHaveFocus();
+    });
+
+    it('lets a tabIndex prop override the disabled group tab index', async () => {
+      await render(
+        <RadioGroup disabled>
+          <Radio.Root value="a" tabIndex={0} data-testid="a" />
+        </RadioGroup>,
+      );
+
+      expect(screen.getByTestId('a')).toHaveAttribute('tabindex', '0');
+    });
   });
 
   describe('prop: readOnly', () => {
@@ -963,6 +995,66 @@ describe('<RadioGroup />', () => {
 
       expect(screen.getByTestId('a')).toHaveAttribute('tabindex', '-1');
       expect(screen.getByTestId('b')).toHaveAttribute('tabindex', '0');
+    });
+  });
+
+  describe('prop: value', () => {
+    function Group({ value }: { value: string }) {
+      return (
+        <RadioGroup value={value}>
+          <Radio.Root value="a">A</Radio.Root>
+          <Radio.Root value="b">B</Radio.Root>
+        </RadioGroup>
+      );
+    }
+
+    it('moves the tab stop to the checked radio when the value changes from outside the group', async () => {
+      const { setProps, user } = await render(<Group value="a" />);
+      const [a, b] = screen.getAllByRole('radio');
+      expect(a.tabIndex).toBe(0);
+
+      await setProps({ value: 'b' });
+      await user.tab();
+      expect(b).toHaveFocus();
+    });
+
+    it.each([
+      { name: 'first', from: ['a', 'c'], to: ['b', 'c'] },
+      { name: 'last', from: ['c', 'a'], to: ['c', 'b'] },
+    ])(
+      'moves the tab stop to a newly mounted checked radio that replaces the $name radio',
+      async ({ from, to }) => {
+        function Options({ options, value }: { options: string[]; value: string }) {
+          return (
+            <RadioGroup value={value}>
+              {options.map((option) => (
+                <Radio.Root key={option} value={option} data-testid={option} />
+              ))}
+            </RadioGroup>
+          );
+        }
+
+        // Strict Mode re-runs the mount effects after the list has updated, which hides the bug.
+        const { setProps, user } = await render(<Options options={from} value="a" />, {
+          strict: false,
+        });
+        expect(screen.getByTestId('a').tabIndex).toBe(0);
+
+        await setProps({ options: to, value: 'b' });
+        await user.tab();
+        expect(screen.getByTestId('b')).toHaveFocus();
+      },
+    );
+
+    it('keeps the tab stop on the focused radio when the value changes', async () => {
+      const { setProps, user } = await render(<Group value="b" />);
+      const [a, b] = screen.getAllByRole('radio');
+      await user.tab();
+      expect(b).toHaveFocus();
+
+      await setProps({ value: 'a' });
+      expect(a).toBeChecked();
+      expect(b.tabIndex).toBe(0);
     });
   });
 

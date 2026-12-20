@@ -2,7 +2,12 @@ import { expect, vi, describe, beforeEach, it } from 'vitest';
 import * as React from 'react';
 import { act, fireEvent, ignoreActWarnings, screen, waitFor } from '@mui/internal-test-utils';
 import { Menu } from '@base-ui/react/menu';
+import { Popover } from '@base-ui/react/popover';
+import { StoreInspector } from '@base-ui/utils/store';
 import { createRenderer, detachedTriggersConformanceTests, isJSDOM, wait } from '#test-utils';
+import type { MenuStore } from '../store/MenuStore';
+import { useMenuRootContext } from './MenuRootContext';
+import { usePopoverRootContext } from '../../popover/root/PopoverRootContext';
 
 describe('<MenuRoot />', () => {
   beforeEach(() => {
@@ -596,5 +601,280 @@ describe('<MenuRoot />', () => {
         });
       },
     );
+  });
+
+  describe('controlled open and triggerId fed from the change details, while StoreInspector serializes the store', () => {
+    const handle = Menu.createHandle<string>();
+
+    function App() {
+      const [open, setOpen] = React.useState(false);
+      const [triggerId, setTriggerId] = React.useState<string | null>(null);
+
+      return (
+        <React.Fragment>
+          <StoreInspector handle={handle} />
+          <Menu.Root
+            handle={handle}
+            open={open}
+            triggerId={triggerId}
+            onOpenChange={(nextOpen, eventDetails) => {
+              setOpen(nextOpen);
+              setTriggerId(eventDetails.trigger?.id ?? null);
+            }}
+          >
+            {({ payload }) => (
+              <Menu.Portal>
+                <Menu.Positioner>
+                  <Menu.Popup data-testid="popup">
+                    <Menu.Item>{payload}</Menu.Item>
+                  </Menu.Popup>
+                </Menu.Positioner>
+              </Menu.Portal>
+            )}
+          </Menu.Root>
+          <Menu.Trigger handle={handle} payload="Library">
+            Library
+          </Menu.Trigger>
+          <Menu.Trigger handle={handle} payload="Playback" id="second-trigger">
+            Playback
+          </Menu.Trigger>
+          <Menu.Trigger handle={handle} payload="Sharing">
+            Sharing
+          </Menu.Trigger>
+          <button
+            type="button"
+            onClick={() => {
+              setOpen(true);
+              setTriggerId('second-trigger');
+            }}
+          >
+            Open externally
+          </button>
+          <button type="button" onClick={() => handle.open('second-trigger')}>
+            Open via handle
+          </button>
+        </React.Fragment>
+      );
+    }
+
+    async function expectOpenWith(item: string) {
+      await waitFor(() => {
+        expect(screen.queryByTestId('popup')).not.toBe(null);
+      });
+      await waitFor(() => {
+        expect(screen.getByRole('menuitem')).toHaveTextContent(item);
+      });
+    }
+
+    async function expectClosed() {
+      await waitFor(() => {
+        expect(screen.queryByTestId('popup')).toBe(null);
+      });
+    }
+
+    it('opens from each trigger, an item, and both external buttons', async () => {
+      const { user } = await render(<App />);
+
+      for (const name of ['Library', 'Playback', 'Sharing']) {
+        const trigger = screen.getByRole('button', { name });
+        // eslint-disable-next-line no-await-in-loop
+        await user.click(trigger);
+        // eslint-disable-next-line no-await-in-loop
+        await expectOpenWith(name);
+        expect(trigger).toHaveAttribute('aria-expanded', 'true');
+
+        // eslint-disable-next-line no-await-in-loop
+        await user.click(screen.getByRole('menuitem'));
+        // eslint-disable-next-line no-await-in-loop
+        await expectClosed();
+      }
+
+      await user.click(screen.getByRole('button', { name: 'Library' }));
+      await expectOpenWith('Library');
+      await user.click(screen.getByRole('button', { name: 'Sharing' }));
+      await expectOpenWith('Sharing');
+      await user.click(screen.getByRole('button', { name: 'Sharing' }));
+      await expectClosed();
+
+      await user.click(screen.getByRole('button', { name: 'Open externally' }));
+      await expectOpenWith('Playback');
+      await user.keyboard('[Escape]');
+      await expectClosed();
+
+      await user.click(screen.getByRole('button', { name: 'Open via handle' }));
+      await expectOpenWith('Playback');
+      await user.click(screen.getByRole('menuitem'));
+      await expectClosed();
+    });
+  });
+
+  describe('prop: disabled', () => {
+    it('reads its own root, not an enclosing Menu.Root', async () => {
+      const handle = Menu.createHandle();
+
+      function App({ outerDisabled }: { outerDisabled: boolean }) {
+        return (
+          <React.Fragment>
+            <Menu.Root disabled={outerDisabled}>
+              <Menu.Trigger>Outer</Menu.Trigger>
+              <Menu.Trigger handle={handle}>Detached</Menu.Trigger>
+            </Menu.Root>
+            <Menu.Root handle={handle} disabled={!outerDisabled} />
+          </React.Fragment>
+        );
+      }
+
+      const { setProps } = await render(<App outerDisabled />);
+      expect(screen.getByRole('button', { name: 'Outer' })).toBeDisabled();
+      expect(screen.getByRole('button', { name: 'Detached' })).not.toBeDisabled();
+
+      await setProps({ outerDisabled: false });
+      expect(screen.getByRole('button', { name: 'Outer' })).not.toBeDisabled();
+      expect(screen.getByRole('button', { name: 'Detached' })).toBeDisabled();
+    });
+  });
+
+  describe('triggers in different popovers', () => {
+    function renderMenuAcrossPopovers() {
+      const handle = Menu.createHandle();
+      const view = render(
+        <React.Fragment>
+          <Popover.Root defaultOpen>
+            <Popover.Portal>
+              <Popover.Positioner>
+                <Popover.Popup data-testid="popover-1">
+                  <Menu.Trigger handle={handle} id="menu-trigger-1">
+                    Menu 1
+                  </Menu.Trigger>
+                </Popover.Popup>
+              </Popover.Positioner>
+            </Popover.Portal>
+          </Popover.Root>
+          <Popover.Root defaultOpen>
+            <Popover.Portal>
+              <Popover.Positioner>
+                <Popover.Popup data-testid="popover-2">
+                  <Menu.Trigger handle={handle} id="menu-trigger-2">
+                    Menu 2
+                  </Menu.Trigger>
+                </Popover.Popup>
+              </Popover.Positioner>
+            </Popover.Portal>
+          </Popover.Root>
+          <Menu.Root handle={handle}>
+            <Menu.Portal>
+              <Menu.Positioner>
+                <Menu.Popup data-testid="menu">
+                  <Menu.Item>Item</Menu.Item>
+                  <Menu.SubmenuRoot>
+                    <Menu.SubmenuTrigger delay={0}>More</Menu.SubmenuTrigger>
+                    <Menu.Portal>
+                      <Menu.Positioner>
+                        <Menu.Popup data-testid="submenu">
+                          <Menu.Item>Nested item</Menu.Item>
+                        </Menu.Popup>
+                      </Menu.Positioner>
+                    </Menu.Portal>
+                  </Menu.SubmenuRoot>
+                </Menu.Popup>
+              </Menu.Positioner>
+            </Menu.Portal>
+          </Menu.Root>
+        </React.Fragment>,
+      );
+      return { handle, view };
+    }
+
+    async function switchToSecondTrigger(handle: ReturnType<typeof Menu.createHandle>) {
+      await act(async () => {
+        handle.open('menu-trigger-1');
+      });
+      expect(screen.getByRole('button', { name: 'Menu 1' })).toHaveAttribute(
+        'aria-expanded',
+        'true',
+      );
+      await act(async () => {
+        handle.open('menu-trigger-2');
+      });
+      expect(screen.getByRole('button', { name: 'Menu 2' })).toHaveAttribute(
+        'aria-expanded',
+        'true',
+      );
+    }
+
+    it('places the menu under the node of the popover that holds its active trigger', async () => {
+      const handle = Menu.createHandle();
+      const popoverNodeIds: Record<string, string | undefined> = {};
+      let menuStore: MenuStore<unknown> | undefined;
+      function CapturePopoverNodeId({ name }: { name: string }) {
+        popoverNodeIds[name] = usePopoverRootContext().select('popupNodeId');
+        return null;
+      }
+      function CaptureMenuStore() {
+        menuStore = useMenuRootContext().store;
+        return null;
+      }
+      await render(
+        <React.Fragment>
+          {['first', 'second'].map((name) => (
+            <Popover.Root key={name} defaultOpen>
+              <CapturePopoverNodeId name={name} />
+              <Popover.Portal>
+                <Popover.Positioner>
+                  <Popover.Popup>
+                    <Menu.Trigger handle={handle} id={`menu-trigger-${name}`}>
+                      {name}
+                    </Menu.Trigger>
+                  </Popover.Popup>
+                </Popover.Positioner>
+              </Popover.Portal>
+            </Popover.Root>
+          ))}
+          <Menu.Root handle={handle}>
+            <CaptureMenuStore />
+            <Menu.Portal>
+              <Menu.Positioner>
+                <Menu.Popup>
+                  <Menu.Item>Item</Menu.Item>
+                </Menu.Popup>
+              </Menu.Positioner>
+            </Menu.Portal>
+          </Menu.Root>
+        </React.Fragment>,
+      );
+      expect(menuStore!.select('popupParentNodeId')).toBe(null);
+
+      await act(async () => {
+        handle.open('menu-trigger-first');
+      });
+      expect(menuStore!.select('popupParentNodeId')).toBe(popoverNodeIds.first);
+
+      await act(async () => {
+        handle.open('menu-trigger-second');
+      });
+      expect(menuStore!.select('popupParentNodeId')).toBe(popoverNodeIds.second);
+      const tree = menuStore!.select('popupTree');
+      expect(tree.getNode(menuStore!.select('popupNodeId'))?.parentId).toBe(popoverNodeIds.second);
+    });
+
+    it('closes the whole menu from a submenu item after the menu moved to another popover', async () => {
+      const { handle, view } = renderMenuAcrossPopovers();
+      const { user } = await view;
+      await switchToSecondTrigger(handle);
+
+      await act(async () => {
+        screen.getByRole('menuitem', { name: 'More' }).focus();
+      });
+      await user.keyboard('{ArrowRight}');
+      await waitFor(() => {
+        expect(screen.getByRole('menuitem', { name: 'Nested item' })).toHaveFocus();
+      });
+
+      await user.keyboard('{Enter}');
+
+      await waitFor(() => {
+        expect(screen.queryByTestId('menu')).toBe(null);
+      });
+    });
   });
 });
