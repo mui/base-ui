@@ -42,6 +42,7 @@ export function TypePreviewProvider({ children }: { children: React.ReactNode })
   const [declarations, setDeclarations] = React.useState<TypeDeclarations>(() => new Map());
   const [preview, dispatch] = React.useReducer(typePreviewReducer, CLOSED_PREVIEW);
   const popupRef = React.useRef<HTMLDivElement>(null);
+  const tabbedOutRef = React.useRef(false);
   const openTimeout = useTimeout();
   const leaveTimeout = useTimeout();
 
@@ -164,6 +165,7 @@ export function TypePreviewProvider({ children }: { children: React.ReactNode })
       if (event.shiftKey) {
         event.preventDefault();
       } else {
+        tabbedOutRef.current = true;
         dispatch({ type: 'close' });
       }
     }
@@ -192,12 +194,14 @@ export function TypePreviewProvider({ children }: { children: React.ReactNode })
 
   const pinned = preview.status === 'pinned';
 
-  // `initialFocus` only applies when the popover opens, not when a click pins a hovered preview.
+  // `initialFocus` only applies when the popover opens, not when a click pins a hovered preview or
+  // follows a link inside a pinned one.
   React.useEffect(() => {
-    if (pinned) {
+    tabbedOutRef.current = false;
+    if (preview.status === 'pinned') {
       popupRef.current?.focus({ preventScroll: true });
     }
-  }, [pinned]);
+  }, [preview]);
 
   const declaration =
     preview.status === 'closed'
@@ -225,7 +229,7 @@ export function TypePreviewProvider({ children }: { children: React.ReactNode })
                 <Popover.Popup
                   ref={popupRef}
                   initialFocus={pinned}
-                  finalFocus={() => (pinned ? anchor : false)}
+                  finalFocus={() => (pinned && !tabbedOutRef.current ? anchor : false)}
                   onKeyDown={handlePopupKeyDown}
                   render={<Popup className="TypeRefPopup" />}
                 >

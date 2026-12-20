@@ -100,6 +100,7 @@ describe('TypePreviewProvider', () => {
     expect(screen.getAllByRole('dialog')).toHaveLength(1);
     expect(screen.getByRole('dialog').textContent).toContain('type DialogRootActions');
     expect(link('State').getAttribute('aria-expanded')).toBe('true');
+    expect(document.activeElement).toBe(screen.getByRole('dialog'));
   });
 
   it('opens after a delay on hover and closes when the pointer leaves', async () => {
