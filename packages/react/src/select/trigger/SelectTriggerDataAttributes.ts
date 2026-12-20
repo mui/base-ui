@@ -22,7 +22,7 @@ export const readonly = 'data-readonly';
  */
 export const popupSide = 'data-popup-side';
 /**
- * Present when the select is required.
+ * The trigger does not currently set this attribute. Use `[aria-required="true"]` for styling.
  */
 export const required = 'data-required';
 /**

@@ -251,18 +251,21 @@ Renders a `<div>` element.
 
 **Backdrop Data Attributes:**
 
-| Attribute           | Type | Description                                  |
-| :------------------ | :--- | :------------------------------------------- |
-| data-open           | -    | Present when the drawer is open.             |
-| data-closed         | -    | Present when the drawer is closed.           |
-| data-starting-style | -    | Present when the drawer begins animating in. |
-| data-ending-style   | -    | Present when the drawer is animating out.    |
+| Attribute           | Type | Description                                      |
+| :------------------ | :--- | :----------------------------------------------- |
+| data-open           | -    | Present when the drawer is open.                 |
+| data-closed         | -    | Present when the drawer is closed.               |
+| data-swipe-dismiss  | -    | Present when the drawer is dismissed by swiping. |
+| data-swiping        | -    | Present when the drawer is being swiped.         |
+| data-starting-style | -    | Present when the drawer begins animating in.     |
+| data-ending-style   | -    | Present when the drawer is animating out.        |
 
 **Backdrop CSS Variables:**
 
-| Variable                  | Type     | Description                               |
-| :------------------------ | :------- | :---------------------------------------- |
-| `--drawer-swipe-progress` | `number` | The swipe progress of the drawer gesture. |
+| Variable                  | Type     | Description                                                                  |
+| :------------------------ | :------- | :--------------------------------------------------------------------------- |
+| `--drawer-swipe-progress` | `number` | The swipe progress of the drawer gesture.                                    |
+| `--drawer-swipe-strength` | `number` | A scalar (0.1-1) used to scale the swipe release transition duration in CSS. |
 
 ### Backdrop.Props
 
@@ -680,6 +683,11 @@ declare namespace DrawerBackdropCssVariables {
    * @type number
    */
   const swipeProgress: '--drawer-swipe-progress';
+  /**
+   * A scalar (0.1-1) used to scale the swipe release transition duration in CSS.
+   * @type number
+   */
+  const swipeStrength: '--drawer-swipe-strength';
 }
 ```
 
@@ -697,6 +705,10 @@ declare namespace DrawerBackdropDataAttributes {
   const startingStyle: 'data-starting-style';
   /** Present when the drawer is animating out. */
   const endingStyle: 'data-ending-style';
+  /** Present when the drawer is dismissed by swiping. */
+  const swipeDismiss: 'data-swipe-dismiss';
+  /** Present when the drawer is being swiped. */
+  const swiping: 'data-swiping';
 }
 ```
 

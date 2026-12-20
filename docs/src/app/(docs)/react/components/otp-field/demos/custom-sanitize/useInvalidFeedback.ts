@@ -1,60 +1,34 @@
 'use client';
 import * as React from 'react';
+import type { OTPField } from '@base-ui/react/otp-field';
 
 export function useInvalidFeedback() {
-  const [focusedIndex, setFocusedIndex] = React.useState(0);
-  const [invalidPulse, setInvalidPulse] = React.useState(0);
-  const [statusMessage, setStatusMessage] = React.useState('');
-  const invalidTimeoutRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
-  const skipClearOnNextValueChangeRef = React.useRef(false);
-
-  React.useEffect(() => {
-    return () => {
-      if (invalidTimeoutRef.current != null) {
-        clearTimeout(invalidTimeoutRef.current);
-      }
-    };
-  }, []);
+  const focusedIndexRef = React.useRef(0);
+  const invalidEventRef = React.useRef<Event | null>(null);
+  const [feedback, setFeedback] = React.useState<{ index: number; pulse: number } | null>(null);
 
   function clearInvalidFeedback() {
-    if (invalidTimeoutRef.current != null) {
-      clearTimeout(invalidTimeoutRef.current);
-      invalidTimeoutRef.current = null;
-    }
-
-    setInvalidPulse(0);
-    setStatusMessage('');
+    invalidEventRef.current = null;
+    setFeedback(null);
   }
 
-  function handleValueChange() {
-    if (skipClearOnNextValueChangeRef.current) {
-      skipClearOnNextValueChangeRef.current = false;
-      return;
+  function handleValueChange(_value: string, details: OTPField.Root.ChangeEventDetails) {
+    // A paste can contain both accepted and rejected characters.
+    if (details.event !== invalidEventRef.current) {
+      clearInvalidFeedback();
     }
-
-    clearInvalidFeedback();
   }
 
-  function handleValueInvalid(value: string) {
-    skipClearOnNextValueChangeRef.current = true;
-    setInvalidPulse((current) => current + 1);
-    setStatusMessage(`Unsupported characters were ignored from ${value}.`);
-
-    if (invalidTimeoutRef.current != null) {
-      clearTimeout(invalidTimeoutRef.current);
-    }
-
-    invalidTimeoutRef.current = setTimeout(() => {
-      invalidTimeoutRef.current = null;
-      setInvalidPulse(0);
-    }, 400);
+  function handleValueInvalid(_value: string, details: OTPField.Root.InvalidEventDetails) {
+    invalidEventRef.current = details.event;
+    const index = focusedIndexRef.current;
+    setFeedback((previous) => ({ index, pulse: (previous?.pulse ?? 0) + 1 }));
   }
 
   return {
-    activeInvalidIndex: invalidPulse > 0 ? focusedIndex : -1,
-    invalidPulse,
-    statusMessage,
-    setFocusedIndex,
+    focusedIndexRef,
+    feedback,
+    clearInvalidFeedback,
     handleValueChange,
     handleValueInvalid,
   };

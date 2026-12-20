@@ -14,7 +14,7 @@ export default function ExampleNavigationMenu() {
             </NavigationMenu.Icon>
           </NavigationMenu.Trigger>
           <NavigationMenu.Content className={styles.Content}>
-            <ul className={styles.GridLinkList}>
+            <ul className={styles.FlexLinkList}>
               {overviewLinks.map((item) => (
                 <li key={item.href}>
                   <Link className={styles.LinkCard} href={item.href}>
@@ -72,7 +72,7 @@ export default function ExampleNavigationMenu() {
   );
 }
 
-function Link(props: NavigationMenu.Link.Props) {
+function Link(props: NavigationMenu.Link.Props & { href: string }) {
   return (
     <NavigationMenu.Link
       render={

@@ -10,32 +10,16 @@ function normalizeRecoveryCode(value: string) {
   return value.toUpperCase();
 }
 
-function getInvalidClassName(invalidPulse: number, evenClassName: string, oddClassName: string) {
-  if (invalidPulse === 0) {
-    return '';
-  }
-
-  return invalidPulse % 2 === 0 ? evenClassName : oddClassName;
-}
-
 export default function OTPFieldCustomNormalizeDemo() {
   const id = React.useId();
   const descriptionId = `${id}-description`;
 
-  const {
-    activeInvalidIndex,
-    handleValueChange,
-    handleValueInvalid,
-    invalidPulse,
-    setFocusedIndex,
-    statusMessage,
-  } = useInvalidFeedback();
+  const { focusedIndexRef, feedback, clearInvalidFeedback, handleValueChange, handleValueInvalid } =
+    useInvalidFeedback();
 
-  const invalidClassName = getInvalidClassName(
-    invalidPulse,
-    styles.InputInvalidB,
-    styles.InputInvalidA,
-  );
+  // Alternate animations so consecutive invalid edits restart the feedback.
+  const invalidClassName =
+    feedback && feedback.pulse % 2 === 0 ? styles.InputInvalidB : styles.InputInvalidA;
 
   return (
     <div className={styles.Field}>
@@ -55,11 +39,12 @@ export default function OTPFieldCustomNormalizeDemo() {
         {Array.from({ length: CODE_LENGTH }, (_, index) => (
           <OTPField.Input
             key={index}
-            className={`${styles.Input} ${activeInvalidIndex === index ? invalidClassName : ''}`.trim()}
+            className={`${styles.Input} ${feedback?.index === index ? invalidClassName : ''}`.trim()}
             aria-label={index === 0 ? undefined : `Character ${index + 1} of ${CODE_LENGTH}`}
             onFocus={() => {
-              setFocusedIndex(index);
+              focusedIndexRef.current = index;
             }}
+            onAnimationEnd={feedback?.index === index ? clearInvalidFeedback : undefined}
           />
         ))}
       </OTPField.Root>
@@ -67,7 +52,7 @@ export default function OTPFieldCustomNormalizeDemo() {
         Letters and digits only. Letters are converted to uppercase.
       </p>
       <span aria-live="polite" className={styles.ScreenReaderOnly}>
-        {statusMessage}
+        {feedback && 'Some characters were ignored. Enter six letters or digits.'}
       </span>
     </div>
   );

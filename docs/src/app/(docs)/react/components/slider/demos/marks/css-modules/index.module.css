@@ -66,6 +66,10 @@
   background-color: oklch(14.5% 0 0deg);
   transform: translate(-50%, -50%);
 
+  &:dir(rtl) {
+    transform: translate(50%, -50%);
+  }
+
   @media (prefers-color-scheme: dark) {
     background-color: white;
   }
@@ -86,6 +90,10 @@
   color: oklch(43.9% 0 0deg);
   white-space: nowrap;
   transform: translateX(-50%);
+
+  &:dir(rtl) {
+    transform: translateX(50%);
+  }
 
   @media (prefers-color-scheme: dark) {
     color: oklch(70.8% 0 0deg);

@@ -34,6 +34,26 @@ import { NumberField } from '@base-ui/react/number-field';
 </NumberField.Root>;
 ```
 
+## Editing and formatting
+
+The `value` prop on `<NumberField.Root>` controls the number, or `null` for an empty field.
+The `inputValue` in the root's render state is the text displayed in `<NumberField.Input>`. While the user types, this text can differ from the formatted value.
+
+By default, rounding for display preserves the underlying number. Explicit precision options in `format` can also round the number when the user edits or blurs the input.
+
+For example, with `format={{ maximumFractionDigits: 2 }}` and `step="any"` in an English locale, the submitted value depends on how the number was set.
+
+- With `defaultValue={1.234}`, the input displays `1.23`. Submitting the form before interacting with the input sends `1.234`.
+- When the user types `1.234`, the input displays `1.234` until blur, but `onValueChange` receives `1.23` and the form submits `1.23`.
+
+Use `onValueChange` to update a controlled value. Use `onValueCommitted` for work that should wait until the user finishes editing, such as when the input loses focus after typing or the pointer is released after scrubbing.
+Keyboard steps and mouse wheel changes commit immediately.
+
+## Forms
+
+Set `name`, `required`, `min`, `max`, and `step` on `<NumberField.Root>`. A hidden numeric input handles native validation and submits the number without formatting.
+Set an explicit `min` to give step validation a fixed starting point. Use `step="any"` to allow values between steps while keeping the buttons and arrow keys working in increments of 1.
+
 ## API reference
 
 import { TypesNumberField } from './types';

@@ -52,6 +52,22 @@ import { Switch } from '@base-ui/react/switch';
 
 If no visible label is rendered, provide `aria-label` on the actual form control.
 
+The first `<OTPField.Input>` ignores `aria-label`. Use a visually hidden `<Field.Label>` or a native `<label>` instead. See [Labeling an OTP field](/react/components/otp-field#labeling-an-otp-field).
+
+```tsx title="Using a visually hidden label with Tailwind CSS"
+import { OTPField } from '@base-ui/react/otp-field';
+
+<div>
+  <label className="sr-only" htmlFor="code">
+    Verification code
+  </label>
+  <OTPField.Root id="code" length={2}>
+    <OTPField.Input />
+    <OTPField.Input aria-label="Character 2 of 2" />
+  </OTPField.Root>
+</div>;
+```
+
 ### Describing the control
 
 `<Field.Description>` automatically assigns an accessible description:
@@ -170,25 +186,22 @@ import { CheckboxGroup } from '@base-ui/react/checkbox-group';
 
 Pass the `name` prop to `<Field.Root>` to include the wrapped control's value when a parent form is submitted:
 
-```tsx title="Assigning field name to combobox"
+```tsx title="Naming a field"
 import { Form } from '@base-ui/react/form';
 import { Field } from '@base-ui/react/field';
-import { Combobox } from '@base-ui/react/combobox';
 
 <Form>
-  {/* @highlight-start */}
   {/* @highlight-text "name" */}
   <Field.Root name="country">
-    {/* @highlight-end */}
     <Field.Label>Country of residence</Field.Label>
-    <Combobox.Root />
+    <Field.Control />
   </Field.Root>
 </Form>;
 ```
 
 ## Submitting data
 
-You can take over form submission using the native `onSubmit`, or custom `onFormSubmit` props:
+Use `onSubmit` and `FormData` to read native form controls. For repeated names, `formData.getAll('guest')` returns all the submitted values.
 
 ```tsx title="Native submission using onSubmit"
 import { Form } from '@base-ui/react/form';
@@ -196,39 +209,48 @@ import { Form } from '@base-ui/react/form';
 <Form
   // @highlight-start
   onSubmit={async (event) => {
-    // Prevent the browser's default full-page refresh
     event.preventDefault();
-    // Create a FormData object
     const formData = new FormData(event.currentTarget);
-    // Send the FormData instance in a fetch request
     // @highlight-end
-    await fetch('https://api.example.com', {
-      method: 'POST',
-      body: formData,
-    });
+    await fetch('/api/guests', { method: 'POST', body: formData });
   }}
-/>;
+>
+  <label>
+    First guest
+    <input name="guest" />
+  </label>
+  <label>
+    Second guest
+    <input name="guest" />
+  </label>
+  <button type="submit">Save guests</button>
+</Form>;
 ```
 
-When using `onFormSubmit`, you receive form values as a JavaScript object, with `eventDetails` provided as a second argument. Additionally, `preventDefault()` is automatically called on the native submit event:
+`onFormSubmit` receives [named fields registered through `<Field.Root>`](/react/components/form#submit-form-values-as-a-javascript-object) as a JavaScript object and `eventDetails` as a second argument. It automatically calls `preventDefault()` on the native submit event.
 
 ```tsx title="Submission using onFormSubmit"
+import { Field } from '@base-ui/react/field';
 import { Form } from '@base-ui/react/form';
 
 <Form
   // @highlight-start
   onFormSubmit={async (formValues) => {
-    const payload = {
-      product_id: formValues.id,
-      order_quantity: formValues.quantity,
-    };
-    await fetch('https://api.example.com', {
-      // @highlight-end
+    await fetch('/api/orders', {
       method: 'POST',
-      body: JSON.stringify(payload),
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ product_id: formValues.id }),
     });
   }}
-/>;
+  // @highlight-end
+>
+  <Field.Root name="id">
+    <Field.Label>Product ID</Field.Label>
+    <Field.Control required />
+    <Field.Error />
+  </Field.Root>
+  <button type="submit">Order</button>
+</Form>;
 ```
 
 ## Constraint validation
@@ -238,74 +260,93 @@ Base UI form components support native HTML validation attributes for many vali
 - `required` specifies a required field.
 - `minLength` and `maxLength` specify a valid length for text fields.
 - `pattern` specifies a regular expression that the field value must match.
-- `step` specifies an increment that numeric field values must be an integral multiple of.
+- `step` specifies the interval between valid numeric values. Set `min` to give the steps a fixed starting point.
 
 ```tsx title="Defining constraint validation on a text field"
 import { Field } from '@base-ui/react/field';
 
 <Field.Root name="website">
+  <Field.Label>Website</Field.Label>
   <Field.Control type="url" required pattern="https?://.*" />
   <Field.Error />
 </Field.Root>;
 ```
 
-Base UI form components use a hidden input to participate in native form submission and validation.
-To anchor the hidden input near a control so the native validation bubble points to the correct area, ensure the component has been given a `name`, and wrap controls in a relatively positioned container for best results.
+Composite controls such as Select use a hidden input for native form submission and validation.
+Give the field a `name` and position the container around the entire control so the browser can anchor the validation message near it.
 
 ```tsx title="Positioning hidden inputs"
 import { Field } from '@base-ui/react/field';
 import { Select } from '@base-ui/react/select';
 
-<Field.Root name="apple">
-  <Select.Root>
-    <Select.Label>Apple</Select.Label>
-    <div className="relative">
-      <Select.Trigger />
-    </div>
+<Field.Root name="fruit" style={{ position: 'relative' }}>
+  <Select.Root required>
+    <Select.Label>Fruit</Select.Label>
+    <Select.Trigger>
+      <Select.Value placeholder="Choose a fruit" />
+    </Select.Trigger>
+    {/* Select popup and items */}
   </Select.Root>
 </Field.Root>;
 ```
 
 ## Custom validation
 
-You can add custom validation logic by passing a synchronous or asynchronous validation function to the `validate` prop, which runs after native validations have passed.
+Pass a synchronous or asynchronous function to `validate` on `<Field.Root>`.
+In `onBlur` mode, native errors take precedence and skip custom validation.
+In `onChange` mode and from the first submission in `onSubmit` mode, custom validation can run even when a native constraint fails.
+For example, an empty required field can have both `valueMissing` and `customError` set. A single `<Field.Error />` displays the custom message. To show both messages, render separate `<Field.Error>` elements with `match="valueMissing"` and `match="customError"` and give each its own message.
 
 Use the `validationMode` prop to configure when validation is performed:
 
-- `onSubmit` (default) validates all fields when the containing `<Form>` is submitted, afterwards invalid fields revalidate when their value changes.
+- `onSubmit` (default) validates all registered fields on submission. After the first submission, fields revalidate when their value changes.
 - `onBlur` validates the field when focus moves away.
 - `onChange` validates the field when the value changes, for example, after each keypress in a text field or when a checkbox is checked or unchecked.
 
-`validationDebounceTime` can be used to debounce the function in use cases such as asynchronous requests or text fields that validate `onChange`.
+Form submission doesn't wait for pending validation promises in any mode.
+Native errors still block submission. In `onBlur` and `onChange` modes, a previous custom error can also block submission while a new check is pending.
+If a check must succeed before you submit data, await it in your submit handler or validate on the server.
+
+Use `validationDebounceTime` to debounce checks when validating on change.
+This example expects the server to return `{ available: boolean }`. If the check fails, the validator returns a separate error message so the user knows to try again.
 
 ```tsx title="Text input using custom asynchronous validation"
 import { Field } from '@base-ui/react/field';
 
 <Field.Root
   name="username"
-  {/* @highlight-start */}
+  // @highlight-start
   validationMode="onChange"
   validationDebounceTime={300}
   validate={async (value) => {
-  // @highlight-end
+    // @highlight-end
+    if (typeof value !== 'string' || value.length < 3) {
+      return null;
+    }
+
     if (value === 'admin') {
-      /* return an error message when invalid */
       return 'Reserved for system use.';
     }
 
-    const result = await fetch(
-      {/* prettier-ignore */},
-      /* check the availability of a username from an external API */
-    );
+    const checkFailed = 'Could not check the username. Try again.';
+    try {
+      const response = await fetch(`/api/username?name=${encodeURIComponent(value)}`);
+      if (!response.ok) {
+        return checkFailed;
+      }
 
-    if (!result) {
-      return `${value} is unavailable.`;
+      const { available } = await response.json();
+      if (typeof available !== 'boolean') {
+        return checkFailed;
+      }
+
+      return available ? null : `${value} is unavailable.`;
+    } catch {
+      return checkFailed;
     }
-
-    /* return `null` when valid */
-    return null;
   }}
 >
+  <Field.Label>Username</Field.Label>
   <Field.Control required minLength={3} />
   <Field.Error />
 </Field.Root>;
@@ -318,57 +359,82 @@ You can pass errors returned by (post-submission) server-side validation to the 
 This should be an object with field names as keys, and an error string or array of strings as the value. Once a field's value changes, any corresponding error in `errors` will be cleared from the field state.
 
 ```tsx title="Displaying errors returned by server-side validation"
+import * as React from 'react';
 import { Form } from '@base-ui/react/form';
 import { Field } from '@base-ui/react/field';
 
-async function submitToServer(/* payload */) {
+async function submitToServer() {
   return {
-    errors: { {// @highlight-text "errors"
-      promoCode: 'This promo code has expired',
-    },
+    // @highlight-text "errors"
+    errors: { promoCode: 'This promo code has expired' },
   };
 }
 
-const [errors, setErrors] = React.useState(); // @highlight-text "errors"
+export default function PromoCodeForm() {
+  const [errors, setErrors] = React.useState<Form.Props['errors']>();
 
-<Form
-  errors={errors} { // @highlight-text "errors"
-  onSubmit={async (event) => {
-    event.preventDefault();
-    const response = await submitToServer(/* data */);
-    setErrors(response.errors); // @highlight-text "errors"
-  }}
->
-  <Field.Root name="promoCode" />
-</Form>;
+  return (
+    <Form
+      errors={errors} // @highlight-text "errors"
+      onSubmit={async (event) => {
+        event.preventDefault();
+        const response = await submitToServer();
+        setErrors(response.errors); // @highlight-text "errors"
+      }}
+    >
+      <Field.Root name="promoCode">
+        <Field.Label>Promo code</Field.Label>
+        <Field.Control />
+        <Field.Error />
+      </Field.Root>
+      <button type="submit">Apply</button>
+    </Form>
+  );
+}
 ```
 
 When using [Server Functions with Form Actions](https://react.dev/reference/rsc/server-functions#server-functions-with-use-action-state) you can return server-side errors from `useActionState` to the `errors` prop. A demo is available [here](/react/components/form#submit-with-a-server-function).
 
-```tsx title="Returning errors from useActionState"
-// app/form.tsx
-/* prettier-ignore */
+The action passed to `useActionState` receives the previous state first and the submitted `FormData` second.
+
+```tsx title="app/form.tsx"
 'use client';
+import * as React from 'react';
 import { Form } from '@base-ui/react/form';
 import { Field } from '@base-ui/react/field';
 import { login } from './actions';
 
-// @highlight-text "state" "formAction"
-const [state, formAction, loading] = React.useActionState(login, {});
+export default function LoginForm() {
+  // @highlight-text "state" "formAction"
+  const [state, formAction, loading] = React.useActionState(login, {});
 
-// @highlight-text "state" "errors" "formAction"
-<Form action={formAction} errors={state.errors}>
-  <Field.Root name="password">
-    <Field.Control />
-    <Field.Error />
-  </Field.Root>
-</Form>;
+  return (
+    // @highlight-text "state" "errors" "formAction"
+    <Form action={formAction} errors={state.errors}>
+      <Field.Root name="password">
+        <Field.Label>Password</Field.Label>
+        <Field.Control type="password" />
+        <Field.Error />
+      </Field.Root>
+      <button type="submit" disabled={loading}>
+        Log in
+      </button>
+    </Form>
+  );
+}
+```
 
-// app/actions.ts
-/* prettier-ignore */
+```ts title="app/actions.ts"
 'use server';
-export async function login(formData: FormData) {
-  const result = authenticateUser(formData);
+import { authenticateUser } from './auth';
+
+interface FormState {
+  errors?: { password: string };
+}
+
+// @highlight-text "_previousState" "formData"
+export async function login(_previousState: FormState, formData: FormData): Promise<FormState> {
+  const result = await authenticateUser(formData);
 
   if (!result.success) {
     return {
@@ -378,7 +444,8 @@ export async function login(formData: FormData) {
       },
     };
   }
-  /* redirect on the server on success */
+
+  return {};
 }
 ```
 
@@ -400,139 +467,118 @@ import { DemoReactHookForm } from './demos/react-hook-form';
 
 ### Initialize the form
 
-Initialize the form with the `useForm` hook, assigning the initial value of each field by their name in the `defaultValues` parameter:
+Inside your component, call `useForm` with an initial value for each field. React Hook Form infers the field names and types from `defaultValues`.
 
 ```tsx title="Initialize a form instance"
 import { useForm } from 'react-hook-form';
 
-const { control, handleSubmit } = useForm<FormValues>({
-  defaultValues: {
-    username: '',
-    email: '',
-  },
+const { control, handleSubmit } = useForm({
+  defaultValues: { username: '' },
 });
 ```
 
 ### Integrate components
 
-Use the `<Controller>` component to integrate with any `<Field>` component, forwarding the `name`, `field`, and `fieldState` render props to the appropriate part:
+Use `<Controller>` to connect a field to React Hook Form. Pass the field state to `<Field.Root>` and the value, event handlers, and ref to `<Field.Control>`.
 
-```tsx title="Integrating the controller component with Base UI field"
-import { useForm, Controller } from "react-hook-form";
+```tsx title="Integrating React Hook Form with Base UI"
+import { Controller, useForm } from 'react-hook-form';
 import { Field } from '@base-ui/react/field';
 
-const { control, handleSubmit} = useForm({
-  defaultValues: {
-    username: '',
-  }
-})
+export default function UsernameField() {
+  const { control } = useForm({ defaultValues: { username: '' } });
 
-<Controller
-  {/* @highlight-start */}
-  name="username"
-  control={control}
-  render={({
-    // @highlight-text "ref" "value" "onBlur" "onChange"
-    field: { name, ref, value, onBlur, onChange },
-    // @highlight-text "invalid" "isTouched" "isDirty" "error"
-    fieldState: { invalid, isTouched, isDirty, error },
-  }) => (
-    {/* @highlight-text "invalid" "isTouched" "isDirty" */}
-    <Field.Root name={name} invalid={invalid} touched={isTouched} dirty={isDirty}>
-    {/* @highlight-end */}
-      <Field.Label>Username</Field.Label>
-      <Field.Description>
-        May appear where you contribute or are mentioned. You can remove it at any time.
-      </Field.Description>
-      {/* @highlight-start */}
-      <Field.Control
-        placeholder="e.g. alice132"
-        value={value} {/* @highlight-text "value" */}
-        onBlur={onBlur} {/* @highlight-text "onBlur" */}
-        onValueChange={onChange} {/* @highlight-text "onChange" */}
-        ref={ref} {/* @highlight-text "ref" */}
-      />
-      {/* @highlight-end */}
-      <Field.Error match={!!error}> {/* @highlight-text "error" */}
-        {error?.message} {/* @highlight-text "error" */}
-      </Field.Error>
-    </Field.Root>
-  )}
-/>
+  return (
+    <Controller
+      name="username"
+      control={control}
+      render={({ field, fieldState }) => (
+        <Field.Root
+          name={field.name}
+          invalid={fieldState.invalid}
+          touched={fieldState.isTouched}
+          dirty={fieldState.isDirty}
+        >
+          <Field.Label>Username</Field.Label>
+          {/* @highlight-start */}
+          <Field.Control
+            ref={field.ref}
+            value={field.value}
+            onBlur={field.onBlur}
+            onValueChange={field.onChange}
+          />
+          {/* @highlight-end */}
+          <Field.Error match={fieldState.invalid}>{fieldState.error?.message}</Field.Error>
+        </Field.Root>
+      )}
+    />
+  );
+}
 ```
 
 For React Hook Form to focus invalid fields when performing validation, you must ensure that any wrapping components forward the `ref` to the underlying Base UI component. You can typically accomplish this using the `inputRef` prop, or directly as the `ref` for components that render an input element like `<NumberField.Input>`.
 
 ### Field validation
 
-Specify `rules` on the `<Controller>` in the same format as [`register`](https://react-hook-form.com/docs/useform/register) options, and use the `match` prop to delegate control of the error rendering:
+Pass `rules` to `<Controller>` using the same options as [`register`](https://react-hook-form.com/docs/useform/register). A custom validator can return `true` for a valid value or a message for an invalid value.
 
-```tsx title="Defining validation rules and displaying errors"
-import { Controller } from "react-hook-form";
-import { Field } from '@base-ui/react/field';
-
-<Controller
-  {/* @highlight-start */}
-  name="username"
-  control={control}
-  rules={{
-    required: 'This is a required field',
-    minLength: { value: 2, message: 'Too short' },
-    validate: (value) => {
-      if (/* custom logic */) {
-        return 'Invalid'
-      }
-      return null;
-    },
-    {/* @highlight-end */}
-  }}
-  render={({
-    field: { name, ref, value, onBlur, onChange },
-    fieldState: { invalid, isTouched, isDirty, error },
-  }) => (
-    <Field.Root name={name} invalid={invalid} touched={isTouched} dirty={isDirty}>
-      <Field.Label>Username</Field.Label>
-      <Field.Description>
-        May appear where you contribute or are mentioned. You can remove it at any time.
-      </Field.Description>
-      <Field.Control
-        placeholder="e.g. alice132"
-        value={value}
-        onBlur={onBlur}
-        onValueChange={onChange}
-        ref={ref}
-      />
-      {/* @highlight-start */}
-      <Field.Error match={!!error}>
-        {error?.message}
-      </Field.Error>
-      {/* @highlight-end */}
-    </Field.Root>
-  )}
-/>
+```tsx title="Username validation rules"
+const rules = {
+  required: 'Enter a username.',
+  minLength: { value: 2, message: 'Enter at least two characters.' },
+  validate: (value: string) => value !== 'admin' || 'This username is reserved.',
+};
 ```
 
 ### Submitting data
 
-Wrap your submit handler function with `handleSubmit` to receive the form values as a JavaScript object for further handling:
+Wrap the submit handler in `handleSubmit`. React Hook Form calls it with the values after validation passes. Use `match` on `<Field.Error>` to show the message from React Hook Form.
 
-```tsx title="Form submission handler"
-import { useForm } from 'react-hook-form';
+```tsx title="Submitting a validated field"
+import { Controller, useForm } from 'react-hook-form';
+import { Field } from '@base-ui/react/field';
 import { Form } from '@base-ui/react/form';
 
-interface FormValues {
-  username: string;
-  email: string;
+export default function ProfileForm() {
+  const { control, handleSubmit } = useForm({ defaultValues: { username: '' } });
+
+  const submitForm = handleSubmit(async (data) => {
+    await fetch('/api/profile', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    });
+  });
+
+  return (
+    <Form onSubmit={submitForm}>
+      <Controller
+        name="username"
+        control={control}
+        // @highlight-start
+        rules={{
+          required: 'Enter a username.',
+          minLength: { value: 2, message: 'Enter at least two characters.' },
+          validate: (value) => value !== 'admin' || 'This username is reserved.',
+        }}
+        // @highlight-end
+        render={({ field, fieldState }) => (
+          <Field.Root name={field.name} invalid={fieldState.invalid}>
+            <Field.Label>Username</Field.Label>
+            <Field.Control
+              ref={field.ref}
+              value={field.value}
+              onBlur={field.onBlur}
+              onValueChange={field.onChange}
+            />
+            <Field.Error match={fieldState.invalid}>{fieldState.error?.message}</Field.Error>
+          </Field.Root>
+        )}
+      />
+      <button type="submit">Save</button>
+    </Form>
+  );
 }
-
-const { handleSubmit } = useForm<FormValues>();
-
-async function submitForm(data: FormValues) {
-  // transform the object and/or submit it to a server
-  await fetch(/* ... */);
-}
-
-<Form onSubmit={handleSubmit(submitForm)} />;
 ```
 
 ## TanStack Form
@@ -545,118 +591,87 @@ import { DemoTanstackForm } from './demos/tanstack-form';
 
 ### Initialize the form
 
-Create a form instance with the `useForm` hook, assigning the initial value of each field by their name in the `defaultValues` parameter:
+Inside your component, call `useForm` with `defaultValues`. TanStack Form infers the field types from this object.
 
 ```tsx title="Initialize a form instance"
 import { useForm } from '@tanstack/react-form';
 
-interface FormValues {
-  username: string;
-  email: string;
-}
-
-const defaultValues: FormValues = {
-  username: '',
-  email: '',
-};
-
-{/* @highlight-start */}
-/* useForm returns a form instance */
-const form = useForm<FormValues>({
-{/* @highlight-end */}
-  defaultValues,
+const form = useForm({
+  defaultValues: { username: '', email: '' },
 });
 ```
 
 ### Integrate components
 
-Use the `<form.Field>` component from the form instance to integrate with Base UI components using the `children` prop, forwarding the various `field` render props to the appropriate part:
+Use `<form.Field>` from the form instance to pass the field state to `<Field.Root>` and connect `<Field.Control>` to TanStack Form.
 
-```tsx title="Integrating TanStack Form with Base UI components"
+```tsx title="Integrating TanStack Form with Base UI"
 import { useForm } from '@tanstack/react-form';
 import { Field } from '@base-ui/react/field';
 
-const form = useForm(/* defaultValues, other parameters */)
+export default function UsernameField() {
+  const form = useForm({ defaultValues: { username: '' } });
 
-<form>
-  {/* @highlight-start */}
-  <form.Field
-    name="username"
-    children={(field) => (
-    // @highlight-end
-      <Field.Root
-        {/* @highlight-start */}
-        name={field.name} {/* @highlight-text "field.name" */}
-        invalid={!field.state.meta.isValid} {/* @highlight-text "isValid" */}
-        dirty={field.state.meta.isDirty} {/* @highlight-text "isDirty" */}
-        touched={field.state.meta.isTouched} {/* @highlight-text "isTouched" */}
-        {/* @highlight-end */}
-      >
-        <Field.Label>Username</Field.Label>
-        <Field.Control
+  return (
+    <form.Field name="username">
+      {(field) => (
+        <Field.Root
+          name={field.name}
+          invalid={!field.state.meta.isValid}
+          dirty={field.state.meta.isDirty}
+          touched={field.state.meta.isTouched}
+        >
+          <Field.Label>Username</Field.Label>
           {/* @highlight-start */}
-          value={field.state.value} {/* @highlight-text "value" */}
-          onValueChange={field.handleChange} {/* @highlight-text "handleChange" */}
-          onBlur={field.handleBlur} {/* @highlight-text "handleBlur" */}
+          <Field.Control
+            value={field.state.value}
+            onValueChange={field.handleChange}
+            onBlur={field.handleBlur}
+          />
           {/* @highlight-end */}
-          placeholder="e.g. bob276"
-        />
-
-        {/* @highlight-start */}
-        <Field.Error match={!field.state.meta.isValid}> {/* @highlight-text "isValid" */}
-        {/* @highlight-end */}
-          {field.state.meta.errors.join(',')}
-        </Field.Error>
-      </Field.Root>
-    )}
-  />
-</form>
+          <Field.Error match={!field.state.meta.isValid}>
+            {field.state.meta.errors.join(', ')}
+          </Field.Error>
+        </Field.Root>
+      )}
+    </form.Field>
+  );
+}
 ```
 
 The Base UI `<Form>` component is not needed when using TanStack Form.
 
 ### Form validation
 
-To configure a native `<form>`-like validation strategy:
-
-1. Use the additional `revalidateLogic` hook and pass it to `useForm`.
-2. Pass a validation function to the `validators.onDynamic` prop on `<form.Field>` that returns an error object with keys corresponding to the field `name`s.
-
-This validates all fields when the first submission is attempted, and revalidates any invalid fields when their values change again.
+Set `validationLogic` to `revalidateLogic()` in `useForm` to validate on the first submission and revalidate on subsequent changes.
+Define `validators.onDynamic` on the form to check multiple fields. Return errors keyed by field name in `fields`, or `undefined` when the form is valid.
 
 ```tsx title="Form-level validators"
-import { useForm, revalidateLogic } from '@tanstack/react-form'; // @highlight-text "revalidateLogic"
+import { revalidateLogic, useForm } from '@tanstack/react-form';
 
 const form = useForm({
-  defaultValues: {
-    username: '',
-    email: '',
-  },
-  {/* @highlight-start */}
-  validationLogic: revalidateLogic({ {/* @highlight-text "revalidateLogic" */}
-  {/* @highlight-end */}
+  defaultValues: { username: '', email: '' },
+  // @highlight-start
+  validationLogic: revalidateLogic({
     mode: 'submit',
     modeAfterSubmission: 'change',
   }),
+  // @highlight-end
   validators: {
-    // @highlight-start
-    onDynamic: ({ value: formValues }) => { // @highlight-text "onDynamic"
-    // @highlight-end
-      const errors = {};
+    onDynamic: ({ value }) => {
+      const fields: Partial<Record<keyof typeof value, string>> = {};
 
-      if (!formValues.username) {
-        errors.username = 'Username is required.';
-      } else if (formValues.username.length < 3) {
-        errors.username = 'At least 3 characters.';
+      if (!value.username) {
+        fields.username = 'Enter a username.';
+      } else if (value.username.length < 3) {
+        fields.username = 'Enter at least three characters.';
       }
 
-      if (!formValues.email) {
-        errors.email = 'Email is required.';
-      } else if (!isValidEmail(formValues.email)) {
-        errors.email = 'Invalid email address.';
+      if (!value.email) {
+        fields.email = 'Enter an email address.';
       }
 
-      return { form: errors, fields: errors };
+      return Object.keys(fields).length > 0 ? { fields } : undefined;
     },
   },
 });
@@ -664,65 +679,103 @@ const form = useForm({
 
 ### Field validation
 
-You can pass additional validator functions to individual `<form.Field>` components to add validations on top of the form-level validators:
+For rules that apply to a single field, pass `validators` to `<form.Field>`. This example calls an asynchronous `isAvailable` function after the user stops typing.
 
 ```tsx title="Field-level validators"
 import { Field } from '@base-ui/react/field';
 import { useForm } from '@tanstack/react-form';
 
-const form = useForm();
+interface UsernameFieldProps {
+  isAvailable: (username: string) => Promise<boolean>;
+}
 
-<form.Field
-  name="username"
-  {/* @highlight-start */}
-  validators={{
-    onChangeAsync: async ({ value: username }) => {
-      const result = await fetch(
-        /* check the availability of a username from an external API */
-      );
+export default function UsernameField({ isAvailable }: UsernameFieldProps) {
+  const form = useForm({ defaultValues: { username: '' } });
 
-      return result.success ? undefined : `${username} is not available.`
-    }
-  }}
-  {/* @highlight-end */}
-  children={(field) => (
-    <Field.Root name={field.name} /* forward the field props */ />
-  )}
->
+  return (
+    <form.Field
+      name="username"
+      // @highlight-start
+      validators={{
+        onChangeAsyncDebounceMs: 300,
+        onChangeAsync: async ({ value }) => {
+          if (!value) {
+            return undefined;
+          }
+
+          try {
+            return (await isAvailable(value)) ? undefined : 'This username is taken.';
+          } catch {
+            return 'Could not check the username. Try again.';
+          }
+        },
+      }}
+      // @highlight-end
+    >
+      {(field) => (
+        <Field.Root name={field.name} invalid={!field.state.meta.isValid}>
+          <Field.Label>Username</Field.Label>
+          <Field.Control
+            value={field.state.value}
+            onValueChange={field.handleChange}
+            onBlur={field.handleBlur}
+          />
+          <Field.Error match={!field.state.meta.isValid}>
+            {field.state.meta.errors.join(', ')}
+          </Field.Error>
+        </Field.Root>
+      )}
+    </form.Field>
+  );
+}
 ```
 
 ### Submitting data
 
-To submit the form:
-
-1. Pass a submit handler function to the `onSubmit` parameter of `useForm`.
-2. Call `form.handleSubmit()` from an event handler such as form `onSubmit` or `onClick` on a button.
+Pass `onSubmit` to `useForm`. In the native form's submit handler, prevent the browser's default submission and call `form.handleSubmit()`.
 
 ```tsx title="Form submission handler"
 import { useForm } from '@tanstack/react-form';
+import { Field } from '@base-ui/react/field';
 
-const form = useForm({
-  // @highlight-start
-  onSubmit: async ({ value: formValues }) => {
-    /* prettier-ignore */
-    await fetch(/* POST the `formValues` to an external API */);
-  },
-  {/* @highlight-end */}
-});
-
-<form
-  onSubmit={(event) => {
-    event.preventDefault();
+export default function ProfileForm() {
+  const form = useForm({
+    defaultValues: { username: '' },
     // @highlight-start
-    form.handleSubmit(); // @highlight-text "form.handleSubmit()"
+    onSubmit: async ({ value }) => {
+      await fetch('/api/profile', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(value),
+      });
+    },
     // @highlight-end
-  }}
->
-  {/* form fields */}
-  {/* @highlight-start */}
-  <button type="submit">Submit</button>
-  {/* @highlight-end */}
-</form>;
+  });
+
+  return (
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        // @highlight
+        form.handleSubmit();
+      }}
+    >
+      <form.Field name="username">
+        {(field) => (
+          <Field.Root name={field.name}>
+            <Field.Label>Username</Field.Label>
+            <Field.Control
+              value={field.state.value}
+              onValueChange={field.handleChange}
+              onBlur={field.handleBlur}
+            />
+          </Field.Root>
+        )}
+      </form.Field>
+      <button type="submit">Save</button>
+    </form>
+  );
+}
 ```
 
 export const metadata = {

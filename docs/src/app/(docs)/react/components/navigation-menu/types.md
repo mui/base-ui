@@ -388,10 +388,10 @@ Renders a `<nav>` element.
 
 **Popup CSS Variables:**
 
-| Variable         | Type     | Description                            |
-| :--------------- | :------- | :------------------------------------- |
-| `--popup-height` | `number` | The fixed height of the popup element. |
-| `--popup-width`  | `number` | The fixed width of the popup element.  |
+| Variable         | Type     | Description                                                                       |
+| :--------------- | :------- | :-------------------------------------------------------------------------------- |
+| `--popup-height` | `string` | The popup's measured height in pixels during size transitions, or `auto` at rest. |
+| `--popup-width`  | `string` | The popup's measured width in pixels during size transitions, or `auto` at rest.  |
 
 ### Popup.Props
 
@@ -488,12 +488,12 @@ Renders a `<div>` element.
 
 **Content Props:**
 
-| Prop        | Type                                                                                                 | Default | Description                                                                                                                                                                                   |
-| :---------- | :--------------------------------------------------------------------------------------------------- | :------ | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| className   | `string \| ((state: NavigationMenu.Content.State) => string \| undefined)`                           | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.                                                                                      |
-| style       | `React.CSSProperties \| ((state: NavigationMenu.Content.State) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                                                   |
-| keepMounted | `boolean`                                                                                            | `false` | Whether to keep the content mounted in the DOM while the popup is closed.&#xA;Ensures the content is present during server-side rendering for web crawlers.                                   |
-| render      | `ReactElement \| ((props: HTMLProps, state: NavigationMenu.Content.State) => ReactElement)`          | -       | Allows you to replace the component's HTML element&#xA;with a different tag, or compose it with another component. Accepts a `ReactElement` or a function that returns the element to render. |
+| Prop        | Type                                                                                                 | Default | Description                                                                                                                                                                                                                                                 |
+| :---------- | :--------------------------------------------------------------------------------------------------- | :------ | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| className   | `string \| ((state: NavigationMenu.Content.State) => string \| undefined)`                           | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.                                                                                                                                                    |
+| style       | `React.CSSProperties \| ((state: NavigationMenu.Content.State) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                                                                                                                 |
+| keepMounted | `boolean`                                                                                            | `false` | Whether to render the content inline during server rendering and keep it mounted&#xA;in the viewport while inactive. Once the content moves into a portal, also set&#xA;`keepMounted` on `<NavigationMenu.Portal>` to keep it mounted when the menu closes. |
+| render      | `ReactElement \| ((props: HTMLProps, state: NavigationMenu.Content.State) => ReactElement)`          | -       | Allows you to replace the component's HTML element&#xA;with a different tag, or compose it with another component. Accepts a `ReactElement` or a function that returns the element to render.                                                               |
 
 **Content Data Attributes:**
 
@@ -674,13 +674,13 @@ CSS variables of [Popup](#popup).
 ```typescript
 declare namespace NavigationMenuPopupCssVariables {
   /**
-   * The fixed width of the popup element.
-   * @type number
+   * The popup's measured width in pixels during size transitions, or `auto` at rest.
+   * @type string
    */
   const popupWidth: '--popup-width';
   /**
-   * The fixed height of the popup element.
-   * @type number
+   * The popup's measured height in pixels during size transitions, or `auto` at rest.
+   * @type string
    */
   const popupHeight: '--popup-height';
 }
