@@ -561,7 +561,9 @@ export const MenuRootInternal = fastComponent(function MenuRootInternal<Payload>
     </MenuRootContext.Provider>
   );
 
-  if (parent.type === undefined || parent.type === 'context-menu') {
+  // Decided by where the Root renders, not by the store's `parent`: following the active trigger
+  // would add and remove this provider, remounting a kept-mounted popup.
+  if (parentFromContext.type === undefined || parentFromContext.type === 'context-menu') {
     content = (
       <PopupTreeContext.Provider value={floatingTreeRoot}>{content}</PopupTreeContext.Provider>
     );

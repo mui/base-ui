@@ -1,6 +1,6 @@
 import { afterEach, expect, vi, describe, beforeEach, it } from 'vitest';
 import * as React from 'react';
-import { act, fireEvent, screen, waitFor } from '@mui/internal-test-utils';
+import { act, fireEvent, flushMicrotasks, screen, waitFor } from '@mui/internal-test-utils';
 import {
   createRenderer,
   describeConformance,
@@ -1314,6 +1314,49 @@ describe('<Menubar />', () => {
   });
 
   describe('prop: orientation', () => {
+    it('keeps routing arrow keys by a vertical menubar after a detached menu closes', async () => {
+      const { user } = await render(<DetachedTriggerMenubar orientation="vertical" />);
+
+      const fileTrigger = screen.getByTestId('file-trigger');
+      await user.click(fileTrigger);
+      await screen.findByTestId('file-menu');
+
+      await user.keyboard('[Escape]');
+      await waitFor(() => {
+        expect(screen.queryByTestId('file-menu')).toBe(null);
+      });
+      expect(fileTrigger).toHaveFocus();
+
+      await user.keyboard('[ArrowDown]');
+      expect(screen.getByTestId('edit-trigger')).toHaveFocus();
+      expect(screen.queryByRole('menu')).toBe(null);
+
+      await user.keyboard('[ArrowUp]');
+      expect(fileTrigger).toHaveFocus();
+
+      await user.keyboard('[ArrowRight]');
+      await screen.findByTestId('file-menu');
+    });
+
+    it('opens a closed detached menu with ArrowRight once the menubar becomes vertical', async () => {
+      const { setProps, user } = await render(<DetachedTriggerMenubar />);
+
+      const fileTrigger = screen.getByTestId('file-trigger');
+      await user.click(fileTrigger);
+      await screen.findByTestId('file-menu');
+
+      await user.keyboard('[Escape]');
+      await waitFor(() => {
+        expect(screen.queryByTestId('file-menu')).toBe(null);
+      });
+      expect(fileTrigger).toHaveFocus();
+
+      await setProps({ orientation: 'vertical' });
+
+      await user.keyboard('[ArrowRight]');
+      await screen.findByTestId('file-menu');
+    });
+
     it('opens a menu with ArrowRight once the menubar becomes vertical', async () => {
       const { setProps, user } = await render(<ContainedTriggerMenubar />);
 
@@ -1330,6 +1373,53 @@ describe('<Menubar />', () => {
 
       await screen.findByTestId('file-menu');
     });
+  });
+
+  it('keeps the state of a kept-mounted detached menu when it closes and reopens', async () => {
+    const handle = Menu.createHandle();
+    const { user } = await render(
+      <React.Fragment>
+        <Menubar>
+          <Menu.Trigger handle={handle} data-testid="file-trigger">
+            File
+          </Menu.Trigger>
+        </Menubar>
+        <Menu.Root handle={handle}>
+          <Menu.Portal keepMounted>
+            <Menu.Positioner>
+              <Menu.Popup>
+                <Menu.CheckboxItem data-testid="checkbox-item">Word wrap</Menu.CheckboxItem>
+              </Menu.Popup>
+            </Menu.Positioner>
+          </Menu.Portal>
+        </Menu.Root>
+      </React.Fragment>,
+    );
+
+    const fileTrigger = screen.getByTestId('file-trigger');
+    const checkboxItem = screen.getByTestId('checkbox-item');
+    await user.click(fileTrigger);
+    await waitFor(() => {
+      expect(fileTrigger).toHaveAttribute('data-popup-open');
+    });
+    expect(screen.getByTestId('checkbox-item')).toBe(checkboxItem);
+
+    await user.click(checkboxItem);
+    expect(checkboxItem).toHaveAttribute('aria-checked', 'true');
+
+    await user.keyboard('[Escape]');
+    await waitFor(() => {
+      expect(fileTrigger).not.toHaveAttribute('data-popup-open');
+    });
+    await flushMicrotasks();
+
+    await user.click(fileTrigger);
+    await waitFor(() => {
+      expect(fileTrigger).toHaveAttribute('data-popup-open');
+    });
+
+    expect(screen.getByTestId('checkbox-item')).toBe(checkboxItem);
+    expect(checkboxItem).toHaveAttribute('aria-checked', 'true');
   });
 
   describe('disabled state', () => {

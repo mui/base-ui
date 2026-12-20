@@ -89,7 +89,6 @@ export const MenuTrigger = fastComponentRef(function MenuTrigger(
     {
       payload,
       closeDelay,
-      // The only writer of `triggerParent`; the store decides when it applies.
       triggerParent: parent,
       triggerTree: tree,
       triggerParentNodeId: parentNodeId,
@@ -97,6 +96,14 @@ export const MenuTrigger = fastComponentRef(function MenuTrigger(
       keyboardEventRelay: isInMenubar ? compositeRootContext?.relayKeyboardEvent : undefined,
     },
   );
+
+  // The store keeps `triggerParent` after the menu closes, when the forwarding above stops.
+  // Keep it current so a closed menu follows its menubar's `disabled` and `orientation`.
+  useIsoLayoutEffect(() => {
+    if (store.state.triggerParent?.type === 'menubar' && isInMenubar) {
+      store.set('triggerParent', parent);
+    }
+  }, [store, parent, isInMenubar]);
 
   const storeDisabled = store.useState('disabled');
   const contextDisabled = React.useContext(MenuDisabledContext);

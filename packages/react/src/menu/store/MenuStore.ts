@@ -39,8 +39,9 @@ export type State<Payload> = PopupStoreState<Payload> & {
    */
   rootParent: MenuParent;
   /**
-   * Where the active `Menu.Trigger` renders, so a detached trigger inside a menubar makes the menu
-   * a menubar menu. Trigger data: written only by the active trigger.
+   * Where the last active `Menu.Trigger` renders, so a detached trigger inside a menubar makes the
+   * menu a menubar menu. Kept while closed, so the trigger's keys still follow the menubar.
+   * Trigger data: written only by `Menu.Trigger`.
    */
   triggerParent: MenuParent | undefined;
   rootId: string | undefined;
@@ -125,15 +126,16 @@ export interface MenuCommittedOpenState {
 }
 
 /**
- * The menu's parent. A submenu or context menu stays where its Root renders. Otherwise the active
- * trigger's location wins, so a detached trigger inside a menubar makes the menu a menubar menu.
+ * The menu's parent. A submenu or context menu stays where its Root renders. Otherwise the last
+ * active trigger's location wins, so a detached trigger inside a menubar makes the menu a menubar
+ * menu.
  */
 function getParent(state: State<unknown>): MenuParent {
   const { rootParent, triggerParent } = state;
   if (rootParent.type === 'menu' || rootParent.type === 'context-menu') {
     return rootParent;
   }
-  return (state.activeTriggerElement && triggerParent) || rootParent;
+  return triggerParent ?? rootParent;
 }
 
 const selectors = {
