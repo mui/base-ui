@@ -1,6 +1,7 @@
 'use client';
 import * as React from 'react';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
+import { useMergedRefs } from '@base-ui/utils/useMergedRefs';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { useTimeout } from '@base-ui/utils/useTimeout';
 import { useFieldRootContext } from '../../internals/field-root-context/FieldRootContext';
@@ -11,6 +12,7 @@ import { useLabelableContext } from '../../internals/labelable-provider/Labelabl
 import { useLabelableId } from '../../internals/labelable-provider/useLabelableId';
 import type { UseRenderElementParameters } from '../../internals/useRenderElement';
 import { useValueChanged } from '../../internals/useValueChanged';
+import { useFormReset } from '../../internals/useFormReset';
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
 import type { FieldControl, FieldControlState } from './FieldControl';
@@ -72,6 +74,32 @@ export function useFieldControl(componentProps: FieldControl.Props): UseFieldCon
   const initialValue = validityData.initialValue ?? '';
   // The DOM value is always a string, so dirty comparisons must serialize the controlled value.
   const serializedValue = value == null ? undefined : String(value);
+
+  const [resetValue] = React.useState(serializedValue);
+
+  const resetRef = useFormReset((eventDetails, [input]) => {
+    // React keeps a controlled input's `value` attribute in sync, so the browser won't restore it.
+    let nextValue = resetValue ?? '';
+    if (!isControlled) {
+      // A copy reads the sanitized value the browser restores, such as a range's midpoint.
+      const restored = input.cloneNode() as HTMLInputElement;
+      restored.value = input.defaultValue;
+      nextValue = restored.value;
+    }
+    if (nextValue !== input.value) {
+      onValueChange?.(
+        nextValue,
+        // The browser restores an uncontrolled input anyway, so canceling can't keep its value.
+        isControlled
+          ? eventDetails
+          : createChangeEventDetails(REASONS.formReset, eventDetails.event),
+      );
+    }
+    if (!isControlled) {
+      setFilled(nextValue !== '');
+    }
+  });
+  const controlRef = useMergedRefs(validation.inputRef, resetRef);
 
   const getValueFromInput = useStableCallback(() => validation.inputRef.current?.value);
 
@@ -140,7 +168,7 @@ export function useFieldControl(componentProps: FieldControl.Props): UseFieldCon
   const props: UseFieldControlReturnValue['props'] = [
     {
       ...baseProps,
-      ref: validation.inputRef,
+      ref: controlRef,
       'aria-labelledby': labelId,
       onChange(event) {
         const inputValue = event.currentTarget.value;
