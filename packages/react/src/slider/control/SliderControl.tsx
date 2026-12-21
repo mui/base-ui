@@ -531,6 +531,7 @@ export const SliderControl = React.forwardRef(function SliderControl(
     ref: [forwardedRef, registerFieldControlRef, controlRef, setStylesRef],
     props: [
       {
+        ['data-base-ui-slider-control' as string]: renderBeforeHydration ? '' : undefined,
         // The prehydration script writes the edge thumb sizes to this element's style.
         suppressHydrationWarning: renderBeforeHydration || undefined,
         children: (

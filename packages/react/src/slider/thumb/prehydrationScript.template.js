@@ -1,5 +1,5 @@
 (function prehydration() {
-  const control = document.currentScript?.parentElement;
+  const control = document.currentScript?.closest('[data-base-ui-slider-control]');
   if (!control) {
     return;
   }

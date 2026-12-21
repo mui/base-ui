@@ -16,55 +16,73 @@ describe('<Slider.Control />', () => {
     refInstanceof: window.HTMLDivElement,
   }));
 
-  it.skipIf(isJSDOM)('positions edge thumbs in reverse DOM order before hydration', async () => {
-    const { container } = await renderToString(
-      <Slider.Root defaultValue={[0, 100]} thumbAlignment="edge">
-        <Slider.Control
-          data-testid="control"
-          style={{ position: 'relative', width: 100, height: 10 }}
-        >
-          <Slider.Indicator data-testid="indicator" style={{ position: 'absolute' }} />
-          <Slider.Thumb index={1} style={{ width: 30, height: 10 }} />
-          <Slider.Thumb
-            index={0}
-            style={{ width: 16, height: 10, padding: '0 2px', boxSizing: 'content-box' }}
-            render={({ children, ...props }) => (
-              <div {...props}>
-                <span>{children}</span>
-              </div>
-            )}
-          />
-        </Slider.Control>
-      </Slider.Root>,
-    );
+  it.skipIf(isJSDOM).each([
+    { name: 'default', render: undefined },
+    {
+      name: 'custom',
+      render: ({ children, ...props }: React.ComponentProps<'div'>) => (
+        <div {...props}>
+          <div>{children}</div>
+        </div>
+      ),
+    },
+  ])(
+    'positions edge thumbs in reverse DOM order before hydration with a $name control',
+    async ({ render: renderControl }) => {
+      const { container } = await renderToString(
+        <Slider.Root defaultValue={[0, 100]} thumbAlignment="edge">
+          <Slider.Control
+            data-testid="control"
+            render={renderControl}
+            style={{ position: 'relative', width: 100, height: 10 }}
+          >
+            <Slider.Indicator data-testid="indicator" style={{ position: 'absolute' }} />
+            <Slider.Thumb index={1} style={{ width: 30, height: 10 }} />
+            <Slider.Thumb
+              index={0}
+              style={{ width: 16, height: 10, padding: '0 2px', boxSizing: 'content-box' }}
+              render={({ children, ...props }) => (
+                <div {...props}>
+                  <span>{children}</span>
+                </div>
+              )}
+            />
+          </Slider.Control>
+        </Slider.Root>,
+      );
 
-    // The browser bundle stubs the script. Restore it before parsing so it can
-    // only measure elements that precede it in the server HTML.
-    // eslint-disable-next-line testing-library/no-container -- script elements have no accessible role
-    const scripts = container.querySelectorAll('script');
-    expect(scripts).toHaveLength(1);
-    scripts[0].textContent = generatedPrehydrationScript;
-    const frame = document.createElement('iframe');
-    const loaded = new Promise<void>((resolve) => {
-      frame.onload = () => resolve();
-    });
-    frame.srcdoc = container.innerHTML;
-    document.body.append(frame);
-    try {
-      await loaded;
-      const doc = frame.contentDocument!;
-      const control = doc.querySelector('[data-testid="control"]')!.getBoundingClientRect();
-      const indicator = doc.querySelector('[data-testid="indicator"]')!.getBoundingClientRect();
-      const start = doc.querySelector('[data-index="0"]')!.getBoundingClientRect();
-      const end = doc.querySelector('[data-index="1"]')!.getBoundingClientRect();
-      expect(start.left).toBeCloseTo(control.left);
-      expect(end.right).toBeCloseTo(control.right);
-      expect(indicator.left).toBeCloseTo(control.left + 10);
-      expect(indicator.right).toBeCloseTo(control.right - 15);
-    } finally {
-      frame.remove();
-    }
-  });
+      // The browser bundle stubs the script. Restore it before parsing so it can
+      // only measure elements that precede it in the server HTML.
+      // eslint-disable-next-line testing-library/no-container -- script elements have no accessible role
+      const scripts = container.querySelectorAll('script');
+      expect(scripts).toHaveLength(1);
+      scripts[0].textContent = generatedPrehydrationScript;
+      const frame = document.createElement('iframe');
+      const loaded = new Promise<void>((resolve) => {
+        frame.onload = () => resolve();
+      });
+      frame.srcdoc = container.innerHTML;
+      document.body.append(frame);
+      try {
+        await loaded;
+        const doc = frame.contentDocument!;
+        const controlElement = doc.querySelector<HTMLElement>('[data-testid="control"]')!;
+        expect(controlElement.style.getPropertyValue('--base-ui-slider-start-thumb-size')).toBe(
+          '20px',
+        );
+        const control = controlElement.getBoundingClientRect();
+        const indicator = doc.querySelector('[data-testid="indicator"]')!.getBoundingClientRect();
+        const start = doc.querySelector('[data-index="0"]')!.getBoundingClientRect();
+        const end = doc.querySelector('[data-index="1"]')!.getBoundingClientRect();
+        expect(start.left).toBeCloseTo(control.left);
+        expect(end.right).toBeCloseTo(control.right);
+        expect(indicator.left).toBeCloseTo(control.left + 10);
+        expect(indicator.right).toBeCloseTo(control.right - 15);
+      } finally {
+        frame.remove();
+      }
+    },
+  );
 
   it('keeps the control as the last child before hydration', async () => {
     await renderToString(
