@@ -11,7 +11,11 @@ export default function ExampleAvatar() {
           height="48"
           className="size-full object-cover"
         />
-        <Avatar.Fallback delay={600} className="flex size-full items-center justify-center text-sm">
+        <Avatar.Fallback
+          delay={600}
+          aria-hidden="true"
+          className="flex size-full items-center justify-center text-sm"
+        >
           LT
         </Avatar.Fallback>
       </Avatar.Root>

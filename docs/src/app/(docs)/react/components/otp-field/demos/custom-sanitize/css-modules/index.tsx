@@ -14,8 +14,7 @@ export default function OTPFieldCustomNormalizeDemo() {
   const id = React.useId();
   const descriptionId = `${id}-description`;
 
-  const { focusedIndexRef, feedback, clearInvalidFeedback, handleValueChange, handleValueInvalid } =
-    useInvalidFeedback();
+  const { focusedIndexRef, feedback, handleValueChange, handleValueInvalid } = useInvalidFeedback();
 
   // Alternate animations so consecutive invalid edits restart the feedback.
   const invalidClassName =
@@ -44,7 +43,6 @@ export default function OTPFieldCustomNormalizeDemo() {
             onFocus={() => {
               focusedIndexRef.current = index;
             }}
-            onAnimationEnd={feedback?.index === index ? clearInvalidFeedback : undefined}
           />
         ))}
       </OTPField.Root>

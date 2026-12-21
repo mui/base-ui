@@ -12,7 +12,7 @@ export default function ExampleAvatar() {
           height="48"
           className={styles.Image}
         />
-        <Avatar.Fallback delay={600} className={styles.Fallback}>
+        <Avatar.Fallback delay={600} aria-hidden="true" className={styles.Fallback}>
           LT
         </Avatar.Fallback>
       </Avatar.Root>
