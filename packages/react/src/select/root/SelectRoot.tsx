@@ -47,6 +47,7 @@ import { useSingleAnchorPopupRoot } from '../../utils/popups/popupRoot';
 import { createInitialPopupStoreState, createPopupStoreContext } from '../../utils/popups/store';
 import { handleHiddenInputInvalid } from '../../internals/handleHiddenInputInvalid';
 import { SelectFilterProviderContext } from '../filter-provider/SelectFilterProviderContext';
+import { useFormReset } from '../../internals/useFormReset';
 
 /** Set by the filter root, which keeps real focus on its input inside the popup. */
 interface SelectRootInternalProps<
@@ -458,7 +459,12 @@ export function SelectRootInternal<Value, Multiple extends boolean | undefined =
     itemRoot,
   });
 
-  const ref = useMergedRefs(inputRef, validation.inputRef);
+  const resetRef = useFormReset((eventDetails) => {
+    if (isSelectedValueDirty(value, initialValueRef.current, isItemEqualToValue)) {
+      setValue(initialValueRef.current, eventDetails);
+    }
+  });
+  const ref = useMergedRefs(inputRef, validation.inputRef, resetRef);
 
   const hiddenInputName = multiple ? undefined : name;
 
@@ -748,6 +754,7 @@ export type SelectRootChangeEventReason =
   | typeof REASONS.listNavigation
   | typeof REASONS.cancelOpen
   | typeof REASONS.imperativeAction
+  | typeof REASONS.formReset
   | typeof REASONS.none;
 
 export type SelectRootOpenChangeEventDetails = SelectRootChangeEventDetails & {

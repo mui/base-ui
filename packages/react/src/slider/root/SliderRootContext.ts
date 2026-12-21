@@ -11,6 +11,14 @@ export interface SliderRootContext {
    */
   lastUsedThumbIndex: number;
   controlRef: React.RefObject<HTMLElement | null>;
+  /**
+   * Restores the value when the form is reset. Attached to each thumb's input.
+   */
+  resetRef: (input: HTMLInputElement) => () => void;
+  /**
+   * Whether a form reset made the last value change.
+   */
+  valueResetRef: React.RefObject<boolean>;
   validation: UseFieldValidationReturnValue;
   /**
    * Options to format the value.

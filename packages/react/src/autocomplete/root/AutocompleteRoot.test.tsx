@@ -8,6 +8,7 @@ import {
   isJSDOM,
   popupFocusConformanceTests,
   positionerConformanceTests,
+  resetForm,
 } from '#test-utils';
 import { Autocomplete, AutocompleteSeparatorDataAttributes } from '@base-ui/react/autocomplete';
 import { Dialog } from '@base-ui/react/dialog';
@@ -3734,5 +3735,87 @@ describe('<Autocomplete.Root />', () => {
     await setProps({ items: ['x', 'y', 'z'] });
     await flushMicrotasks();
     expect(screen.getByRole('option', { name: 'y' })).not.toHaveAttribute('data-highlighted');
+  });
+
+  describe('form reset', () => {
+    it('keeps the value when the reset change is canceled', async () => {
+      await render(
+        <form data-testid="form">
+          <Autocomplete.Root
+            items={['apple', 'pear']}
+            defaultValue="apple"
+            onValueChange={(_, eventDetails) => {
+              if (eventDetails.reason === 'form-reset') {
+                eventDetails.cancel();
+              }
+            }}
+          >
+            <Autocomplete.Input data-testid="input" />
+          </Autocomplete.Root>
+        </form>,
+      );
+
+      const input = screen.getByTestId('input');
+      fireEvent.change(input, { target: { value: 'pear' } });
+      expect(input).toHaveValue('pear');
+
+      await resetForm();
+
+      expect(input).toHaveValue('pear');
+    });
+
+    it('restores the default value and reports form-reset', async () => {
+      const onValueChange = vi.fn();
+      await render(
+        <form data-testid="form">
+          <Autocomplete.Root
+            items={['apple']}
+            defaultValue="ap"
+            onValueChange={(v, d) => onValueChange(v, d.reason)}
+          >
+            <Autocomplete.Input data-testid="input" />
+          </Autocomplete.Root>
+        </form>,
+      );
+
+      const input = screen.getByTestId<HTMLInputElement>('input');
+      fireEvent.change(input, { target: { value: 'apple' } });
+      expect(input.value).toBe('apple');
+
+      await resetForm();
+
+      expect(onValueChange).toHaveBeenLastCalledWith('ap', 'form-reset');
+      expect(input.value).toBe('ap');
+    });
+
+    it('restores a controlled value to its value on mount', async () => {
+      const onValueChange = vi.fn();
+      function App() {
+        const [value, setValue] = React.useState('ap');
+        return (
+          <form data-testid="form">
+            <Autocomplete.Root
+              items={['apple']}
+              value={value}
+              onValueChange={(v, d) => {
+                onValueChange(v, d.reason);
+                setValue(v);
+              }}
+            >
+              <Autocomplete.Input data-testid="input" />
+            </Autocomplete.Root>
+          </form>
+        );
+      }
+      await render(<App />);
+
+      const input = screen.getByTestId<HTMLInputElement>('input');
+      fireEvent.change(input, { target: { value: 'apple' } });
+
+      await resetForm();
+
+      expect(onValueChange).toHaveBeenLastCalledWith('ap', 'form-reset');
+      expect(input.value).toBe('ap');
+    });
   });
 });

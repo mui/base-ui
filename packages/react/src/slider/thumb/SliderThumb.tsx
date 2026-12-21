@@ -124,6 +124,7 @@ export const SliderThumb = React.forwardRef(function SliderThumb(
     form,
     name,
     renderBeforeHydration,
+    resetRef,
     setActive,
     setIndicatorPosition,
     state,
@@ -471,7 +472,7 @@ export const SliderThumb = React.forwardRef(function SliderThumb(
     },
   );
 
-  const mergedInputRef = useMergedRefs(inputRef, validation.inputRef, inputRefProp);
+  const mergedInputRef = useMergedRefs(inputRef, validation.inputRef, inputRefProp, resetRef);
 
   return useRenderElement('div', elementProps, {
     state: { ...state, disabled },
