@@ -387,7 +387,9 @@ describe('<NavigationMenu.Trigger />', () => {
       await act(() => user.hover(noContentButton));
       await waitFor(() => expect(noContentButton).toHaveAttribute('data-popup-open'));
       expect(screen.queryByRole('link')).toBe(null);
-      await act(() => user.hover(withContentButton));
+      // The list ignores the pointer until the mouse moves, so the first hover can't wait for a hit.
+      await act(() => user.hover(withContentButton, { force: true }));
+      await act(() => user.hover(withContentButton, { position: { x: 5, y: 5 } }));
 
       await waitFor(() => {
         const handbookLink = screen.getByRole('link', { name: 'Styling Base UI components' });
