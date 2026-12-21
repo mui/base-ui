@@ -2,8 +2,8 @@ import { expect, vi, describe, it } from 'vitest';
 import * as React from 'react';
 import { act, fireEvent, screen, waitFor } from '@mui/internal-test-utils';
 import { Slider } from '@base-ui/react/slider';
-import { createRenderer, describeConformance, isJSDOM } from '#test-utils';
-import { createTouches, getHorizontalSliderRect } from '../utils/test-utils';
+import { fireTouch, createRenderer, describeConformance, isJSDOM } from '#test-utils';
+import { createTouch, getHorizontalSliderRect } from '../utils/test-utils';
 import { script as generatedPrehydrationScript } from '../thumb/prehydrationScript.min';
 
 describe('<Slider.Control />', () => {
@@ -420,11 +420,11 @@ describe('<Slider.Control />', () => {
   it.skipIf(isJSDOM)('ignores touch interactions when no thumbs are composed', async () => {
     const onValueChange = vi.fn();
 
-      await render(
-        <Slider.Root defaultValue={20} thumbAlignment="edge" onValueChange={onValueChange}>
-          <Slider.Control data-testid="control" />
-        </Slider.Root>,
-      );
+    await render(
+      <Slider.Root defaultValue={20} thumbAlignment="edge" onValueChange={onValueChange}>
+        <Slider.Control data-testid="control" />
+      </Slider.Root>,
+    );
 
     const control = screen.getByTestId('control');
     fireTouch(control, 'touchstart', createTouch(control, 60, 0));

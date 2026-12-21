@@ -15,7 +15,8 @@ import {
   fireTouch,
 } from '#test-utils';
 import { platform } from '@base-ui/utils/platform';
-import { createTouches, getHorizontalSliderRect } from '../utils/test-utils';
+import { script as prehydrationScript } from './prehydrationScript.min';
+import { createTouch, getHorizontalSliderRect } from '../utils/test-utils';
 
 const isWebKit = platform.engine.webkit;
 
@@ -1715,7 +1716,7 @@ describe('<Slider.Thumb />', () => {
     return (
       <Slider.Root defaultValue={30} thumbAlignment="edge" style={{ width: 100 }}>
         <Slider.Value />
-        <Slider.Control>
+        <Slider.Control data-testid="control">
           <Slider.Track>
             <Slider.Indicator data-testid="indicator" />
             <Slider.Thumb data-testid="thumb" style={{ width: 10 }} />
@@ -1755,6 +1756,28 @@ describe('<Slider.Thumb />', () => {
       );
 
       expect(getComputedStyle(screen.getByTestId('thumb')).getPropertyValue('left')).toBe('30px');
+    });
+
+    it('positions an edge-aligned thumb and indicator before hydration', () => {
+      renderToString(<EdgeAlignedSlider />);
+
+      const thumb = screen.getByTestId('thumb');
+      const indicator = screen.getByTestId('indicator');
+      // The browser export stubs the script. Execute the server build in the
+      // rendered slot so document.currentScript points to the right thumb.
+      const executable = document.createElement('script');
+      executable.textContent = prehydrationScript;
+      const slot = thumb.querySelector('script');
+      expect(slot).not.toBe(null);
+      slot!.replaceWith(executable);
+
+      // 5px inset + 30% of the remaining 90px.
+      const { left } = screen.getByTestId('control').getBoundingClientRect();
+      const thumbRect = thumb.getBoundingClientRect();
+      expect((thumbRect.left + thumbRect.right) / 2 - left).toBeCloseTo(32);
+      expect(indicator.getBoundingClientRect().right - left).toBeCloseTo(32);
+      expect(thumb.style.visibility).toBe('');
+      expect(indicator.style.visibility).toBe('');
     });
 
     it('hides edge-client-only parts until hydration without emitting a script', async () => {
