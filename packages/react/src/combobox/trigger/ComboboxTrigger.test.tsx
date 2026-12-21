@@ -571,7 +571,7 @@ describe('<Combobox.Trigger />', () => {
       await screen.findByRole('listbox');
       const option = await screen.findByRole('option', { name: 'Beta' });
 
-      fireEvent.mouseMove(option, { pointerType: 'mouse' });
+      fireEvent.mouseMove(option, { movementX: 1 });
       await waitFor(() => expect(option).toHaveAttribute('data-highlighted'));
 
       fireEvent.mouseUp(option, { button: 0 });
@@ -609,7 +609,7 @@ describe('<Combobox.Trigger />', () => {
       await screen.findByRole('listbox');
       const option = await screen.findByRole('option', { name: 'Beta' });
 
-      fireEvent.mouseMove(option, { pointerType: 'mouse' });
+      fireEvent.mouseMove(option, { movementX: 1 });
       await waitFor(() => expect(option).toHaveAttribute('data-highlighted'));
 
       fireEvent.mouseUp(option, { button: 0 });
@@ -651,7 +651,7 @@ describe('<Combobox.Trigger />', () => {
         const beta = await screen.findByRole('option', { name: 'Beta' });
 
         // Highlight Alpha so a stray drag-select would be able to commit it.
-        fireEvent.mouseMove(alpha, { pointerType: 'mouse' });
+        fireEvent.mouseMove(alpha, { movementX: 1 });
         await waitFor(() => expect(alpha).toHaveAttribute('data-highlighted'));
 
         // Primary touch presses Alpha; a second, non-primary touch lands on Beta.
@@ -714,7 +714,7 @@ describe('<Combobox.Trigger />', () => {
         fireEvent.mouseDown(trigger, { button: 0 });
         await screen.findByRole('listbox');
         const alphaReopened = await screen.findByRole('option', { name: 'Alpha' });
-        fireEvent.mouseMove(alphaReopened, { pointerType: 'mouse' });
+        fireEvent.mouseMove(alphaReopened, { movementX: 1 });
         await waitFor(() => expect(alphaReopened).toHaveAttribute('data-highlighted'));
         fireEvent.mouseUp(alphaReopened, { button: 0 });
 

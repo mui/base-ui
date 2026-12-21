@@ -1,8 +1,22 @@
 import { expect, vi, describe, it } from 'vitest';
 import * as React from 'react';
-import { screen, act, fireEvent, ignoreActWarnings, reactMajor } from '@mui/internal-test-utils';
+import {
+  screen,
+  act,
+  fireEvent,
+  waitFor,
+  ignoreActWarnings,
+  reactMajor,
+} from '@mui/internal-test-utils';
 import { NumberField } from '@base-ui/react/number-field';
-import { createRenderer, describeConformance, isJSDOM, wait, pasteText } from '#test-utils';
+import {
+  createRenderer,
+  describeConformance,
+  isJSDOM,
+  wait,
+  pasteText,
+  fireTouch,
+} from '#test-utils';
 import { platform } from '@base-ui/utils/platform';
 
 const isWebKit = platform.engine.webkit;
@@ -55,11 +69,8 @@ describe('<NumberField.ScrubArea />', () => {
   });
 
   describe('touch input', () => {
-    function createTouch(target: EventTarget) {
-      if (typeof Touch === 'function') {
-        return new Touch({ identifier: 1, target, clientX: 0, clientY: 0 });
-      }
-      return { clientX: 0, clientY: 0 };
+    function createTouch(identifier: number) {
+      return { identifier, clientX: 0, clientY: 0 };
     }
 
     async function renderScrubArea() {
@@ -74,16 +85,16 @@ describe('<NumberField.ScrubArea />', () => {
 
     it('blocks scrolling for a single-touch scrub', async () => {
       const { scrubArea } = await renderScrubArea();
-      const notCanceled = fireEvent.touchStart(scrubArea, {
-        touches: [createTouch(scrubArea)],
+      const notCanceled = fireTouch(scrubArea, 'touchstart', {
+        touches: [createTouch(1)],
       });
       expect(notCanceled).toBe(false);
     });
 
     it('leaves multi-touch gestures such as pinch-zoom to the browser', async () => {
       const { scrubArea } = await renderScrubArea();
-      const notCanceled = fireEvent.touchStart(scrubArea, {
-        touches: [createTouch(scrubArea), createTouch(scrubArea)],
+      const notCanceled = fireTouch(scrubArea, 'touchstart', {
+        touches: [createTouch(1), createTouch(2)],
       });
       expect(notCanceled).toBe(true);
     });
@@ -269,9 +280,12 @@ describe('<NumberField.ScrubArea />', () => {
         window.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
       });
 
+      // Firefox releases pointer lock after pointerup.
+      await waitFor(() =>
+        expect(removeEventListener).toHaveBeenCalledWith('pointerup', pointerUpListener?.[1], true),
+      );
       expect(root).not.toHaveAttribute('data-scrubbing');
       expect(screen.queryByTestId('cursor')).toBe(null);
-      expect(removeEventListener).toHaveBeenCalledWith('pointerup', pointerUpListener?.[1], true);
       expect(removeEventListener).toHaveBeenCalledWith(
         'pointermove',
         pointerMoveListener?.[1],
@@ -382,7 +396,7 @@ describe('<NumberField.ScrubArea />', () => {
       window.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
     });
 
-    expect(onValueCommitted.mock.calls.length).toBe(1);
+    await waitFor(() => expect(onValueCommitted).toHaveBeenCalledTimes(1));
 
     const lastChange = onValueChange.mock.lastCall?.[0];
     const committed = onValueCommitted.mock.calls[0][0];

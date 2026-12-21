@@ -27,6 +27,7 @@ import {
   tapWithTouch,
   wait,
   popupDismissConformanceTests,
+  fireTouch,
 } from '#test-utils';
 import type { PopupTestConfig } from '#test-utils';
 import { OPEN_DELAY } from '../utils/constants';
@@ -2007,7 +2008,15 @@ describe('<Popover.Root />', () => {
               rootProps={{ defaultOpen: true, modal: 'trap-focus' }}
               popupProps={{
                 children: showButton && (
-                  <button data-testid="remove" onPointerDown={() => setShowButton(false)}>
+                  <button
+                    data-testid="remove"
+                    onPointerDown={(event) => {
+                      // Otherwise the browser can focus the popup on mousedown even if
+                      // focus recovery is broken.
+                      event.preventDefault();
+                      setShowButton(false);
+                    }}
+                  >
                     Remove on pointer down
                   </button>
                 ),
@@ -2022,7 +2031,13 @@ describe('<Popover.Root />', () => {
         await waitFor(() => {
           expect(removeButton).toHaveFocus();
         });
-        fireEvent.pointerDown(removeButton);
+        // Exercise the browser's focus behavior when the press target disappears.
+        const { userEvent } = await import('vitest/browser');
+        // eslint-disable-next-line testing-library/no-unnecessary-act
+        await act(async () => {
+          await userEvent.click(removeButton);
+        });
+        expect(removeButton).not.toBeInTheDocument();
 
         const popup = screen.getByTestId('popover-popup');
         await waitFor(() => {
@@ -3032,14 +3047,14 @@ describe('<Popover.Root />', () => {
           expect(comboboxPopup).not.toBe(null);
 
           // Simulate touch scroll: touchstart + touchmove on the scrollable list
-          const touch1 = new Touch({
+          const touch1 = {
             identifier: 1,
             target: comboboxPopup,
             clientX: 100,
             clientY: 100,
-          });
+          };
 
-          fireEvent.touchStart(comboboxPopup, {
+          fireTouch(comboboxPopup, 'touchstart', {
             touches: [touch1],
           });
 
@@ -3048,18 +3063,18 @@ describe('<Popover.Root />', () => {
             setTimeout(resolve);
           });
 
-          const touch2 = new Touch({
+          const touch2 = {
             identifier: 1,
             target: comboboxPopup,
             clientX: 100,
             clientY: 50,
-          });
+          };
 
-          fireEvent.touchMove(comboboxPopup, {
+          fireTouch(comboboxPopup, 'touchmove', {
             touches: [touch2],
           });
 
-          fireEvent.touchEnd(comboboxPopup, {
+          fireTouch(comboboxPopup, 'touchend', {
             changedTouches: [touch2],
           });
 

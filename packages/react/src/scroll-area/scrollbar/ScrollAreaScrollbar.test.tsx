@@ -552,6 +552,8 @@ describe('<ScrollArea.Scrollbar />', () => {
       const thumb = screen.getByTestId('thumb');
       await waitFor(() => expect(thumb.offsetWidth + thumb.offsetHeight).toBeGreaterThan(0));
 
+      // Synthetic presses have no active browser pointer to capture.
+      thumb.setPointerCapture = () => {};
       return { viewport, scrollbar };
     }
 
@@ -662,6 +664,8 @@ describe('<ScrollArea.Scrollbar />', () => {
       const thumb = screen.getByTestId('thumb');
       await waitFor(() => expect(thumb.offsetWidth).toBeGreaterThan(0));
 
+      // Synthetic presses have no active browser pointer to capture.
+      thumb.setPointerCapture = () => {};
       // Aim mid-way between the 800 and 1000 snap points (200px items).
       const targetScroll = 900;
       const maxScroll = viewport.scrollWidth - viewport.clientWidth;
@@ -767,6 +771,8 @@ describe('<ScrollArea.Scrollbar />', () => {
       const thumb = screen.getByTestId('thumb');
       await waitFor(() => expect(thumb.offsetHeight).toBeGreaterThan(0));
 
+      // Synthetic presses have no active browser pointer to capture.
+      thumb.setPointerCapture = () => {};
       return { viewport, verticalScrollbar, thumb };
     }
 

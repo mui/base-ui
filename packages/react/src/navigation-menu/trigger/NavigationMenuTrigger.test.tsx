@@ -257,7 +257,7 @@ describe('<NavigationMenu.Trigger />', () => {
         </NavigationMenu.List>
         <NavigationMenu.Portal>
           <NavigationMenu.Positioner data-testid="positioner">
-            <NavigationMenu.Popup>
+            <NavigationMenu.Popup style={{ lineHeight: '18px' }}>
               <NavigationMenu.Viewport />
             </NavigationMenu.Popup>
           </NavigationMenu.Positioner>

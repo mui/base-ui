@@ -13,6 +13,14 @@ const toast: Toast.Root.ToastObject = {
   title: 'Toast title',
 };
 
+// Synthetic pointer IDs are not active in the browser. Keep explicit capture spies intact.
+function pressToast(element: HTMLElement, init: PointerEventInit) {
+  if (!Object.prototype.hasOwnProperty.call(element, 'setPointerCapture')) {
+    element.setPointerCapture = () => {};
+  }
+  fireEvent.pointerDown(element, init);
+}
+
 function simulateSwipe(
   element: HTMLElement,
   startX: number,
@@ -22,7 +30,7 @@ function simulateSwipe(
   releaseTarget: HTMLElement | Document = element,
   releaseType: 'pointerup' | 'pointercancel' = 'pointerup',
 ) {
-  fireEvent.pointerDown(element, {
+  pressToast(element, {
     clientX: startX,
     clientY: startY,
     button: 0,
@@ -906,7 +914,7 @@ describe('<Toast.Root />', () => {
         value: () => {},
       });
 
-      fireEvent.pointerDown(toastElement, {
+      pressToast(toastElement, {
         clientX: 100,
         clientY: 100,
         button: 0,
@@ -1086,7 +1094,7 @@ describe('<Toast.Root />', () => {
 
       const toastElement = screen.getByTestId('toast-root');
 
-      fireEvent.pointerDown(toastElement, { clientX: 100, clientY: 100, button: 0, pointerId: 1 });
+      pressToast(toastElement, { clientX: 100, clientY: 100, button: 0, pointerId: 1 });
       fireEvent.pointerMove(toastElement, {
         clientX: 100,
         clientY: 99,
@@ -1133,7 +1141,7 @@ describe('<Toast.Root />', () => {
 
       const toastElement = screen.getByTestId('toast-root');
 
-      fireEvent.pointerDown(toastElement, { clientX: 100, clientY: 100, button: 0, pointerId: 1 });
+      pressToast(toastElement, { clientX: 100, clientY: 100, button: 0, pointerId: 1 });
       fireEvent.pointerMove(toastElement, {
         clientX: 101,
         clientY: 100,
@@ -1176,7 +1184,7 @@ describe('<Toast.Root />', () => {
 
       const toastElement = screen.getByTestId('toast-root');
 
-      fireEvent.pointerDown(toastElement, { clientX: 100, clientY: 100, button: 0, pointerId: 1 });
+      pressToast(toastElement, { clientX: 100, clientY: 100, button: 0, pointerId: 1 });
       fireEvent.pointerMove(toastElement, { clientX: 100, clientY: 100, pointerId: 1 });
 
       // Mostly sideways, so the gesture locks to the horizontal axis.
@@ -1217,7 +1225,7 @@ describe('<Toast.Root />', () => {
 
       const toastElement = screen.getByTestId('toast-root');
 
-      fireEvent.pointerDown(toastElement, { clientX: 100, clientY: 100, button: 0, pointerId: 1 });
+      pressToast(toastElement, { clientX: 100, clientY: 100, button: 0, pointerId: 1 });
       fireEvent.pointerMove(toastElement, { clientX: 100, clientY: 100, pointerId: 1 });
 
       // Mostly upright, so the gesture locks to the vertical axis.
@@ -1256,7 +1264,7 @@ describe('<Toast.Root />', () => {
 
       const toastElement = screen.getByTestId('toast-root');
 
-      fireEvent.pointerDown(toastElement, { clientX: 100, clientY: 100, button: 2, pointerId: 1 });
+      pressToast(toastElement, { clientX: 100, clientY: 100, button: 2, pointerId: 1 });
 
       expect(toastElement).not.toHaveAttribute('data-swiping');
 
@@ -1280,7 +1288,7 @@ describe('<Toast.Root />', () => {
 
       const toastElement = screen.getByTestId('toast-root');
 
-      fireEvent.pointerDown(toastElement, { clientX: 100, clientY: 100, button: 0, pointerId: 1 });
+      pressToast(toastElement, { clientX: 100, clientY: 100, button: 0, pointerId: 1 });
 
       expect(toastElement.getAttribute('data-swiping')).toBe('');
     });
@@ -1432,7 +1440,7 @@ describe('<Toast.Root />', () => {
       toastElement.dispatchEvent(beforeSwipeEvent);
       expect(beforeSwipeEvent.defaultPrevented).toBe(false);
 
-      fireEvent.pointerDown(toastElement, {
+      pressToast(toastElement, {
         clientX: 100,
         clientY: 100,
         button: 0,
@@ -1599,7 +1607,7 @@ describe('<Toast.Root />', () => {
 
       const toastElement = screen.getByTestId('toast-root');
 
-      fireEvent.pointerDown(toastElement, {
+      pressToast(toastElement, {
         clientX: 100,
         clientY: 100,
         button: 0,

@@ -515,6 +515,7 @@ describe('<Popover.Trigger />', () => {
         await user.keyboard('[Enter]');
         expect(screen.queryByText('Content')).not.toBe(null);
 
+        await waitFor(() => expect(screen.getByText('Content')).toHaveFocus());
         await user.tab({ shift: true });
         expect(document.activeElement).toBe(trigger);
 
@@ -526,6 +527,7 @@ describe('<Popover.Trigger />', () => {
         await user.keyboard('[Enter]');
         expect(screen.queryByText('Content')).not.toBe(null);
 
+        await waitFor(() => expect(screen.getByText('Content')).toHaveFocus());
         await user.tab({ shift: true });
         expect(document.activeElement).toBe(trigger);
 
@@ -535,6 +537,7 @@ describe('<Popover.Trigger />', () => {
         await user.keyboard('[Space]');
         expect(screen.queryByText('Content')).not.toBe(null);
 
+        await waitFor(() => expect(screen.getByText('Content')).toHaveFocus());
         await user.tab({ shift: true });
         expect(document.activeElement).toBe(trigger);
 

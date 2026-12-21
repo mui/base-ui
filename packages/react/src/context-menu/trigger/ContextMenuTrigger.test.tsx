@@ -3,7 +3,7 @@ import * as React from 'react';
 import { act, fireEvent, flushMicrotasks, screen } from '@mui/internal-test-utils';
 import { ContextMenu } from '@base-ui/react/context-menu';
 import { Menu } from '@base-ui/react/menu';
-import { createRenderer, describeConformance, isJSDOM } from '#test-utils';
+import { fireTouch, createRenderer, describeConformance, isJSDOM } from '#test-utils';
 
 describe('<ContextMenu.Trigger />', () => {
   beforeEach(() => {
@@ -417,14 +417,14 @@ describe('<ContextMenu.Trigger />', () => {
 
       const trigger = screen.getByTestId('trigger');
 
-      const touchObj = new Touch({
+      const touchObj = {
         identifier: 0,
         target: trigger,
         clientX: 100,
         clientY: 100,
-      });
+      };
 
-      fireEvent.touchStart(trigger, {
+      fireTouch(trigger, 'touchstart', {
         touches: [touchObj],
       });
 
@@ -449,27 +449,27 @@ describe('<ContextMenu.Trigger />', () => {
 
       const trigger = screen.getByTestId('trigger');
 
-      const touchStartObj = new Touch({
+      const touchStartObj = {
         identifier: 0,
         target: trigger,
         clientX: 100,
         clientY: 100,
-      });
+      };
 
-      fireEvent.touchStart(trigger, {
+      fireTouch(trigger, 'touchstart', {
         touches: [touchStartObj],
       });
 
       // Simulate touch move (more than 10px movement)
       // This should cancel the long press
-      const touchMoveObj = new Touch({
+      const touchMoveObj = {
         identifier: 0,
         target: trigger,
         clientX: 120,
         clientY: 100,
-      });
+      };
 
-      fireEvent.touchMove(trigger, {
+      fireTouch(trigger, 'touchmove', {
         touches: [touchMoveObj],
       });
 
@@ -492,11 +492,11 @@ describe('<ContextMenu.Trigger />', () => {
       );
 
       const trigger = screen.getByTestId('trigger');
-      fireEvent.touchStart(trigger, {
-        touches: [new Touch({ identifier: 0, target: trigger, clientX: 100, clientY: 100 })],
+      fireTouch(trigger, 'touchstart', {
+        touches: [{ identifier: 0, target: trigger, clientX: 100, clientY: 100 }],
       });
-      fireEvent.touchMove(trigger, {
-        touches: [new Touch({ identifier: 0, target: trigger, clientX: 105, clientY: 105 })],
+      fireTouch(trigger, 'touchmove', {
+        touches: [{ identifier: 0, target: trigger, clientX: 105, clientY: 105 }],
       });
 
       clock.tick(500);
@@ -519,10 +519,12 @@ describe('<ContextMenu.Trigger />', () => {
       );
 
       const trigger = screen.getByTestId('trigger');
-      fireEvent.touchStart(trigger, {
-        touches: [new Touch({ identifier: 0, target: trigger, clientX: 100, clientY: 100 })],
+      fireTouch(trigger, 'touchstart', {
+        touches: [{ identifier: 0, target: trigger, clientX: 100, clientY: 100 }],
       });
-      fireEvent.touchEnd(trigger);
+      fireTouch(trigger, 'touchend', {
+        changedTouches: [{ identifier: 0, clientX: 100, clientY: 100 }],
+      });
       clock.tick(500);
 
       expect(onOpenChange).not.toHaveBeenCalled();
@@ -544,23 +546,20 @@ describe('<ContextMenu.Trigger />', () => {
       );
 
       const trigger = screen.getByTestId('trigger');
-      const firstTouch = new Touch({ identifier: 0, target: trigger, clientX: 100, clientY: 100 });
-      const touches = [
-        firstTouch,
-        new Touch({ identifier: 1, target: trigger, clientX: 120, clientY: 100 }),
-      ];
+      const firstTouch = { identifier: 0, target: trigger, clientX: 100, clientY: 100 };
+      const touches = [firstTouch, { identifier: 1, target: trigger, clientX: 120, clientY: 100 }];
 
-      fireEvent.touchStart(trigger, { touches: [firstTouch] });
-      fireEvent.touchMove(trigger, { touches });
-      fireEvent.touchMove(trigger, { touches: [firstTouch] });
+      fireTouch(trigger, 'touchstart', { touches: [firstTouch] });
+      fireTouch(trigger, 'touchmove', { touches });
+      fireTouch(trigger, 'touchmove', { touches: [firstTouch] });
       clock.tick(500);
 
       expect(onOpenChange).not.toHaveBeenCalled();
       expect(screen.queryByRole('menu')).toBe(null);
 
-      fireEvent.touchEnd(trigger);
-      fireEvent.touchStart(trigger, { touches: [firstTouch] });
-      fireEvent.touchStart(trigger, { touches });
+      fireTouch(trigger, 'touchend', { changedTouches: [firstTouch] });
+      fireTouch(trigger, 'touchstart', { touches: [firstTouch] });
+      fireTouch(trigger, 'touchstart', { touches, changedTouches: [touches[1]] });
       clock.tick(500);
 
       expect(onOpenChange).not.toHaveBeenCalled();
@@ -580,8 +579,8 @@ describe('<ContextMenu.Trigger />', () => {
       );
 
       const trigger = screen.getByTestId('trigger');
-      fireEvent.touchStart(trigger, {
-        touches: [new Touch({ identifier: 0, target: trigger, clientX: 100, clientY: 100 })],
+      fireTouch(trigger, 'touchstart', {
+        touches: [{ identifier: 0, target: trigger, clientX: 100, clientY: 100 }],
       });
       clock.tick(500);
 
@@ -609,14 +608,14 @@ describe('<ContextMenu.Trigger />', () => {
 
       const trigger = screen.getByTestId('trigger');
 
-      const touchObj = new Touch({
+      const touchObj = {
         identifier: 0,
         target: trigger,
         clientX: 100,
         clientY: 100,
-      });
+      };
 
-      fireEvent.touchStart(trigger, {
+      fireTouch(trigger, 'touchstart', {
         touches: [touchObj],
       });
 

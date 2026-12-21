@@ -12,6 +12,7 @@ import {
   popupConformanceTests,
   wait,
   popupDismissConformanceTests,
+  fireTouch,
 } from '#test-utils';
 import type { PopupTestConfig } from '#test-utils';
 import { Menu } from '@base-ui/react/menu';
@@ -1207,7 +1208,15 @@ describe('<Dialog.Root />', () => {
               rootProps={{ defaultOpen: true, modal: 'trap-focus' }}
               popupProps={{
                 children: showButton && (
-                  <button data-testid="remove" onPointerDown={() => setShowButton(false)}>
+                  <button
+                    data-testid="remove"
+                    onPointerDown={(event) => {
+                      // Otherwise the browser can focus the popup on mousedown even if
+                      // focus recovery is broken.
+                      event.preventDefault();
+                      setShowButton(false);
+                    }}
+                  >
                     Remove on pointer down
                   </button>
                 ),
@@ -1222,7 +1231,13 @@ describe('<Dialog.Root />', () => {
         await waitFor(() => {
           expect(removeButton).toHaveFocus();
         });
-        fireEvent.pointerDown(removeButton);
+        // Exercise the browser's focus behavior when the press target disappears.
+        const { userEvent } = await import('vitest/browser');
+        // eslint-disable-next-line testing-library/no-unnecessary-act
+        await act(async () => {
+          await userEvent.click(removeButton);
+        });
+        expect(removeButton).not.toBeInTheDocument();
 
         const popup = screen.getByTestId('dialog-popup');
         await waitFor(() => {
@@ -1236,7 +1251,7 @@ describe('<Dialog.Root />', () => {
         });
       });
 
-      it('dismisses on first outside click after NumberField scrub interaction (pointer lock path)', async () => {
+      it('dismisses on first outside click after a NumberField scrub interaction', async () => {
         const originalRequestPointerLock = Element.prototype.requestPointerLock;
         const requestPointerLockSpy = vi.fn(() => Promise.resolve());
 
@@ -1273,7 +1288,8 @@ describe('<Dialog.Root />', () => {
           await waitFor(() => {
             expect(screen.queryByRole('dialog')).toBe(null);
           });
-          expect(requestPointerLockSpy.mock.calls.length).toBe(1);
+          // NumberField avoids native pointer lock on WebKit to prevent layout shifts.
+          expect(requestPointerLockSpy).toHaveBeenCalledTimes(platform.engine.webkit ? 0 : 1);
         } finally {
           Element.prototype.requestPointerLock = originalRequestPointerLock;
         }
@@ -1735,7 +1751,7 @@ describe('<Dialog.Root />', () => {
       point: { clientX: number; clientY: number },
       identifier = 1,
     ) {
-      return new Touch({ identifier, target, ...point });
+      return { identifier, target, ...point };
     }
 
     // Simulates a finger tapping outside the dialog: a `touchstart`, a small
@@ -1747,18 +1763,15 @@ describe('<Dialog.Root />', () => {
       const start = { clientX: 50, clientY: 50 };
       const end = { clientX: 50, clientY: 56 };
 
-      fireEvent.touchStart(element, {
-        bubbles: true,
+      fireTouch(element, 'touchstart', {
         touches: [createTouch(element, start)],
       });
 
-      fireEvent.touchMove(element, {
-        bubbles: true,
+      fireTouch(element, 'touchmove', {
         touches: [createTouch(element, end)],
       });
 
-      fireEvent.touchEnd(element, {
-        bubbles: true,
+      fireTouch(element, 'touchend', {
         changedTouches: [createTouch(element, end)],
       });
     }
@@ -1811,21 +1824,19 @@ describe('<Dialog.Root />', () => {
 
       const outside = screen.getByTestId('outside');
       const touch1Start = createTouch(outside, { clientX: 50, clientY: 50 });
-      const touch2Start = createTouch(outside, { clientX: 70, clientY: 70 });
+      const touch2Start = createTouch(outside, { clientX: 70, clientY: 70 }, 2);
       const touch1End = createTouch(outside, { clientX: 50, clientY: 56 });
 
-      fireEvent.touchStart(outside, {
-        bubbles: true,
+      fireTouch(outside, 'touchstart', {
         touches: [touch1Start, touch2Start],
       });
 
-      fireEvent.touchMove(outside, {
-        bubbles: true,
+      fireTouch(outside, 'touchmove', {
         touches: [touch1End, touch2Start],
+        changedTouches: [touch1End],
       });
 
-      fireEvent.touchEnd(outside, {
-        bubbles: true,
+      fireTouch(outside, 'touchend', {
         changedTouches: [touch1End],
         touches: [touch2Start],
       });
@@ -1852,22 +1863,19 @@ describe('<Dialog.Root />', () => {
 
       const outside = screen.getByTestId('outside');
       const touch1Start = createTouch(outside, { clientX: 50, clientY: 50 });
-      const touch2Start = createTouch(outside, { clientX: 70, clientY: 70 });
+      const touch2Start = createTouch(outside, { clientX: 70, clientY: 70 }, 2);
       const touch1End = createTouch(outside, { clientX: 50, clientY: 56 });
-      const touch2End = createTouch(outside, { clientX: 70, clientY: 76 });
+      const touch2End = createTouch(outside, { clientX: 70, clientY: 76 }, 2);
 
-      fireEvent.touchStart(outside, {
-        bubbles: true,
+      fireTouch(outside, 'touchstart', {
         touches: [touch1Start, touch2Start],
       });
 
-      fireEvent.touchMove(outside, {
-        bubbles: true,
+      fireTouch(outside, 'touchmove', {
         touches: [touch1End, touch2End],
       });
 
-      fireEvent.touchEnd(outside, {
-        bubbles: true,
+      fireTouch(outside, 'touchend', {
         changedTouches: [touch1End, touch2End],
         touches: [],
       });
@@ -1898,13 +1906,11 @@ describe('<Dialog.Root />', () => {
       const touch1Move = createTouch(outside, { clientX: 50, clientY: 70 });
       const touch2Move = createTouch(outside, { clientX: 70, clientY: 90 }, 2);
 
-      fireEvent.touchStart(outside, {
-        bubbles: true,
+      fireTouch(outside, 'touchstart', {
         touches: [touch1Start, touch2Start],
       });
 
-      fireEvent.touchMove(outside, {
-        bubbles: true,
+      fireTouch(outside, 'touchmove', {
         touches: [touch1Move, touch2Move],
       });
 
@@ -1932,13 +1938,11 @@ describe('<Dialog.Root />', () => {
       const touchStart = createTouch(outside, { clientX: 50, clientY: 50 });
       const touchMove = createTouch(outside, { clientX: 50, clientY: 70 });
 
-      fireEvent.touchStart(outside, {
-        bubbles: true,
+      fireTouch(outside, 'touchstart', {
         touches: [touchStart],
       });
 
-      fireEvent.touchMove(outside, {
-        bubbles: true,
+      fireTouch(outside, 'touchmove', {
         touches: [touchMove],
       });
 

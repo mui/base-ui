@@ -276,6 +276,11 @@ describe('<Toast.Viewport />', () => {
       });
     }
 
+    // A pointer click on a button does not give it focus in WebKit.
+    async function focusOrigin(element: HTMLElement) {
+      await act(() => element.focus());
+    }
+
     function Fixture() {
       return (
         <Toast.Provider>
@@ -293,6 +298,7 @@ describe('<Toast.Viewport />', () => {
 
       const addButton = screen.getByRole('button', { name: 'add' });
       await press(addButton);
+      await focusOrigin(addButton);
       expect(addButton).toHaveFocus();
 
       await press(screen.getByLabelText('close-press'));
@@ -311,6 +317,7 @@ describe('<Toast.Viewport />', () => {
       await press(addButton);
       await press(addButton);
       await press(addButton);
+      await focusOrigin(addButton);
       expect(screen.getAllByTestId('root')).toHaveLength(3);
 
       for (let remaining = 3; remaining > 0; remaining -= 1) {
@@ -328,6 +335,7 @@ describe('<Toast.Viewport />', () => {
 
       const addButton = screen.getByRole('button', { name: 'add' });
       await press(addButton);
+      await focusOrigin(addButton);
 
       // Pressing the toast text moves focus into the toast; the close button is pressed next.
       await press(screen.getByTestId('title'));
@@ -358,7 +366,8 @@ describe('<Toast.Viewport />', () => {
       });
 
       const origin = screen.getByRole('button', { name: 'origin' });
-      await press(origin);
+      await focusOrigin(origin);
+      expect(origin).toHaveFocus();
       await press(screen.getByTestId('a-title'));
       expect(screen.getByTestId('a')).toHaveFocus();
 
@@ -389,7 +398,8 @@ describe('<Toast.Viewport />', () => {
       });
 
       const origin = screen.getByRole('button', { name: 'origin' });
-      await press(origin);
+      await focusOrigin(origin);
+      expect(origin).toHaveFocus();
       await press(screen.getByTestId('a-title'));
       expect(screen.getByTestId('a')).toHaveFocus();
 
@@ -406,6 +416,7 @@ describe('<Toast.Viewport />', () => {
 
       const addButton = screen.getByRole('button', { name: 'add' });
       await press(addButton);
+      await focusOrigin(addButton);
 
       // eslint-disable-next-line testing-library/no-unnecessary-act
       await act(async () => {
