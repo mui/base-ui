@@ -767,8 +767,7 @@ describe('<Slider.Thumb />', () => {
 
         const control = screen.getByTestId('control');
         const indicator = screen.getByTestId('indicator');
-        // A hidden thumb measures 0.
-        expect(control.style.getPropertyValue('--base-ui-slider-start-thumb-size')).toBe('0px');
+        expect(control.getBoundingClientRect().width).toBe(0);
 
         await user.click(screen.getByRole('button', { name: 'show' }));
 
@@ -822,6 +821,38 @@ describe('<Slider.Thumb />', () => {
         expect(indicator.getBoundingClientRect().width).toBeCloseTo(16);
       });
     });
+
+    // WebKit rounds the box that a percentage `translate` resolves against.
+    it.skipIf(isJSDOM || isWebKit).each([
+      { name: 'border-box', boxSizing: 'border-box' as const, expected: 12.5 },
+      { name: 'content-box', boxSizing: 'content-box' as const, expected: 16.5 },
+    ])(
+      'aligns fractionally sized $name thumbs with both edges',
+      async ({ boxSizing, expected }) => {
+        await render(
+          <Slider.Root defaultValue={[0, 100]} thumbAlignment="edge" style={{ width: 200 }}>
+            <Slider.Control data-testid="control" style={{ position: 'relative', height: 10 }}>
+              {[0, 1].map((index) => (
+                <Slider.Thumb
+                  key={index}
+                  index={index}
+                  data-testid="thumb"
+                  style={{ width: 12.5, height: 10, padding: '0 2px', boxSizing }}
+                />
+              ))}
+            </Slider.Control>
+          </Slider.Root>,
+        );
+
+        const control = screen.getByTestId('control').getBoundingClientRect();
+        const [start, end] = screen
+          .getAllByTestId('thumb')
+          .map((thumb) => thumb.getBoundingClientRect());
+        expect(start.width).toBeCloseTo(expected);
+        expect(start.left).toBeCloseTo(control.left);
+        expect(end.right).toBeCloseTo(control.right);
+      },
+    );
 
     it.skipIf(isJSDOM)('moves the indicator end when the thumb resizes', async () => {
       function App({ thumbWidth }: { thumbWidth: number }) {

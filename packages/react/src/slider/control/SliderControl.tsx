@@ -32,14 +32,25 @@ import type { ResolveThumbCollisionResult } from '../utils/resolveThumbCollision
 
 const INTENTIONAL_DRAG_COUNT_THRESHOLD = 2;
 
-// The border plus padding on one side of the control, or 0 where it can't be read.
-function getControlOffset(
+// The border plus padding on one side of an element, or 0 where it can't be read.
+function getBoxOffset(
   styles: CSSStyleDeclaration | null,
   side: 'InlineStart' | 'InlineEnd' | 'Top' | 'Bottom',
 ) {
   return styles
     ? (parseFloat(styles[`border${side}Width`]) || 0) + (parseFloat(styles[`padding${side}`]) || 0)
     : 0;
+}
+
+// `offsetWidth` rounds fractional sizes, and a bounding rect includes transforms.
+function getThumbSize(thumb: HTMLElement, vertical: boolean): number {
+  const styles = ownerWindow(thumb).getComputedStyle(thumb);
+  const size = parseFloat(vertical ? styles.height : styles.width) || 0;
+  return styles.boxSizing === 'border-box'
+    ? size
+    : size +
+        getBoxOffset(styles, vertical ? 'Top' : 'InlineStart') +
+        getBoxOffset(styles, vertical ? 'Bottom' : 'InlineEnd');
 }
 
 function getMidpoint(element: HTMLElement, vertical: boolean): number {
@@ -78,7 +89,7 @@ export const SliderControl = React.forwardRef(function SliderControl(
   componentProps: SliderControl.Props,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const { render: renderProp, className, style, ...elementProps } = componentProps;
+  const { render: renderProp, className, style, children, ...elementProps } = componentProps;
 
   const {
     inset,
@@ -147,8 +158,8 @@ export const SliderControl = React.forwardRef(function SliderControl(
     const layoutSize = inset && (vertical ? control.offsetHeight : control.offsetWidth);
     const scale = layoutSize ? size / layoutSize : 1;
     const styles = stylesRef.current;
-    const offsetStart = getControlOffset(styles, vertical ? 'Top' : 'InlineStart') * scale;
-    const offsetEnd = getControlOffset(styles, vertical ? 'Bottom' : 'InlineEnd') * scale;
+    const offsetStart = getBoxOffset(styles, vertical ? 'Top' : 'InlineStart') * scale;
+    const offsetEnd = getBoxOffset(styles, vertical ? 'Bottom' : 'InlineEnd') * scale;
     const insetThumbOffset = gesture.insetThumbOffset * scale;
     const controlSize = size - offsetStart - offsetEnd - insetThumbOffset * 2;
     const fingerPosition = fingerCoords[vertical ? 'y' : 'x'] - (gesture.thumbCenterOffset ?? 0);
@@ -221,8 +232,7 @@ export const SliderControl = React.forwardRef(function SliderControl(
     const thumbEl = thumbRefs.current[closestThumbIndex];
     let insetThumbOffset = 0;
     if (inset && control && thumbEl) {
-      const size = vertical ? thumbEl.offsetHeight : thumbEl.offsetWidth;
-      insetThumbOffset = size / 2;
+      insetThumbOffset = getThumbSize(thumbEl, vertical) / 2;
     }
 
     return {
@@ -472,13 +482,12 @@ export const SliderControl = React.forwardRef(function SliderControl(
     const thumbs = thumbRefs.current.length
       ? thumbRefs.current
       : Array.from(control.querySelectorAll<HTMLElement>('[data-base-ui-slider-thumb]'));
-    const dimension = vertical ? 'offsetHeight' : 'offsetWidth';
-    let previousSizes: (number | undefined)[] = [];
+    let previousSizes: (number | null)[] = [];
 
     const updateThumbSizes = () => {
       // Read all sizes before writing styles. The observer also reports initial
       // sizes, which usually match the synchronous measurements below.
-      const sizes = thumbs.map((thumb) => thumb?.[dimension]);
+      const sizes = thumbs.map((thumb) => thumb && getThumbSize(thumb, vertical));
       thumbs.forEach((thumb, i) => {
         if (!thumb || sizes[i] === previousSizes[i]) {
           return;
@@ -517,13 +526,20 @@ export const SliderControl = React.forwardRef(function SliderControl(
     // `thumbMap` changes when a thumb mounts, unmounts, or renders a different element.
   }, [inset, thumbMap, thumbRefs, vertical]);
 
-  const element = useRenderElement('div', componentProps, {
+  return useRenderElement('div', componentProps, {
     state,
     ref: [forwardedRef, registerFieldControlRef, controlRef, setStylesRef],
     props: [
       {
         // The prehydration script writes the edge thumb sizes to this element's style.
         suppressHydrationWarning: renderBeforeHydration || undefined,
+        children: (
+          <React.Fragment>
+            {children}
+            {/* The last value index can render first, so this follows every thumb. */}
+            {renderBeforeHydration && <PrehydrationScript script={prehydrationScript} />}
+          </React.Fragment>
+        ),
         onPointerDown(event) {
           const control = controlRef.current;
           const target = getTarget(event.nativeEvent);
@@ -608,14 +624,6 @@ export const SliderControl = React.forwardRef(function SliderControl(
     ],
     stateAttributesMapping: sliderStateAttributesMapping,
   });
-
-  // The last value index can render first. Wait until the entire control has been parsed.
-  return (
-    <React.Fragment>
-      {element}
-      {renderBeforeHydration && <PrehydrationScript script={prehydrationScript} />}
-    </React.Fragment>
-  );
 });
 
 interface SliderGesture {

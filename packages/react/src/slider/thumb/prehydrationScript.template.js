@@ -1,12 +1,27 @@
 (function prehydration() {
-  const control = document.currentScript?.previousElementSibling;
+  const control = document.currentScript?.parentElement;
   if (!control) {
     return;
   }
 
   const vertical = control.getAttribute('data-orientation') === 'vertical';
   const thumbs = control.querySelectorAll('[data-base-ui-slider-thumb]');
-  const sizes = Array.from(thumbs, (thumb) => (vertical ? thumb.offsetHeight : thumb.offsetWidth));
+  const sizes = Array.from(thumbs, (thumb) => {
+    const styles = getComputedStyle(thumb);
+    // Matches `getThumbSize` in `SliderControl`.
+    const properties = vertical
+      ? ['height', 'borderTopWidth', 'borderBottomWidth', 'paddingTop', 'paddingBottom']
+      : [
+          'width',
+          'borderInlineStartWidth',
+          'borderInlineEndWidth',
+          'paddingInlineStart',
+          'paddingInlineEnd',
+        ];
+    return properties
+      .slice(0, styles.boxSizing === 'border-box' ? 1 : undefined)
+      .reduce((size, property) => size + (parseFloat(styles[property]) || 0), 0);
+  });
 
   thumbs.forEach((thumb, i) => {
     const size = `${sizes[i]}px`;

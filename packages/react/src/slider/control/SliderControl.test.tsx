@@ -27,7 +27,7 @@ describe('<Slider.Control />', () => {
           <Slider.Thumb index={1} style={{ width: 30, height: 10 }} />
           <Slider.Thumb
             index={0}
-            style={{ width: 20, height: 10 }}
+            style={{ width: 16, height: 10, padding: '0 2px', boxSizing: 'content-box' }}
             render={({ children, ...props }) => (
               <div {...props}>
                 <span>{children}</span>
@@ -64,6 +64,19 @@ describe('<Slider.Control />', () => {
     } finally {
       frame.remove();
     }
+  });
+
+  it('keeps the control as the last child before hydration', async () => {
+    await renderToString(
+      <Slider.Root data-testid="root" defaultValue={50} thumbAlignment="edge">
+        <Slider.Control data-testid="control">
+          <Slider.Thumb index={0} />
+        </Slider.Control>
+      </Slider.Root>,
+    );
+
+    expect(screen.getByTestId('control').querySelector('script')).not.toBe(null);
+    expect(screen.getByTestId('root').lastElementChild).toBe(screen.getByTestId('control'));
   });
 
   it('does not apply a tabIndex by default', async () => {
@@ -203,7 +216,10 @@ describe('<Slider.Control />', () => {
           onValueChange={onValueChange}
         >
           <Slider.Control data-testid="control">
-            <Slider.Thumb data-testid="thumb" />
+            <Slider.Thumb
+              data-testid="thumb"
+              style={{ width: thumbRect.width, height: thumbRect.height }}
+            />
           </Slider.Control>
         </Slider.Root>,
       );
@@ -214,8 +230,6 @@ describe('<Slider.Control />', () => {
       vi.spyOn(control, 'offsetHeight', 'get').mockReturnValue(controlRect.height);
       const thumb = screen.getByTestId('thumb');
       vi.spyOn(thumb, 'getBoundingClientRect').mockReturnValue(thumbRect);
-      vi.spyOn(thumb, 'offsetWidth', 'get').mockReturnValue(thumbRect.width);
-      vi.spyOn(thumb, 'offsetHeight', 'get').mockReturnValue(thumbRect.height);
 
       fireEvent.pointerDown(control, { button: 0, buttons: 1, ...pointer });
 
