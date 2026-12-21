@@ -2,10 +2,6 @@
 import * as React from 'react';
 import { useSearchParams } from 'next/navigation';
 
-export interface ErrorDisplayProps {
-  msg: string;
-}
-
 function ErrorCodeContent() {
   return useSearchParams().get('code') ?? '';
 }

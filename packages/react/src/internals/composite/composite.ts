@@ -6,7 +6,6 @@ import {
 } from '@floating-ui/utils/dom';
 import type { TextDirection } from '../direction-context/DirectionContext';
 
-export { stopEvent } from '../../utils/popups/event';
 export {
   isIndexOutOfListBounds,
   isListIndexDisabled,
