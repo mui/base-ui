@@ -27,12 +27,12 @@ A typical release goes like this:
 ### Release the packages
 
 1. Run `pnpm release:publish`. You may be asked to authenticate with GitHub when running the command for the first time or after a very long time.
-2. It'll automatically fetch the latest merged release PR and ask for confirmation before publishing.
+2. It'll automatically fetch the latest merged release PR and ask for confirmation before publishing. Check that the selected commit is the `[release] vX.Y.Z` merge commit.
 3. If you already know the sha of the commit, you can pass it directly like `pnpm release:publish --sha <your-sha>`.
 4. Other flags for the command:
 
    > - **--dry-run** Used for debugging. Or directly run `pnpm release:publish:dry-run`.
-   > - **--dist-tag** Use to publish legacy or canary versions.
+   > - **--tag** Use to publish legacy or canary versions.
 
 5. This command invokes the [Publish](https://github.com/mui/base-ui/actions/workflows/publish.yml) GitHub action. It'll log the URL which can be opened to see the latest workflow run.
 6. The next screen shows "@username requested your review to deploy to npm-publish", click "Review deployments" and authorize your workflow run. **Never approve workflow runs you didn't initiate.**
@@ -49,6 +49,8 @@ pnpm docs:deploy
 
 You can follow the deployment process [on the Netlify Dashboard](https://app.netlify.com/sites/base-ui/deploys?filter=docs-v1)
 Once deployed, it will be accessible at https://base-ui.netlify.app/ for the `docs-v1` deployment.
+
+Check that `git ls-remote upstream docs-v1` prints the release PR's merge commit.
 
 Once the docs are deployed, lift the merge freeze on the Base UI Slack channel.
 
