@@ -46,5 +46,6 @@ export function HashNavigationProvider({ children }: { children: React.ReactNode
     };
   }, [pathname]);
 
-  return <CanGoBackContext value={canGoBack}>{children}</CanGoBackContext>;
+  // React 18, which CI also tests against, renders a bare `<CanGoBackContext>` as a consumer.
+  return <CanGoBackContext.Provider value={canGoBack}>{children}</CanGoBackContext.Provider>;
 }
