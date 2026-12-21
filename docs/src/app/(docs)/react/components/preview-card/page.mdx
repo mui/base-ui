@@ -19,8 +19,8 @@ import { DemoPreviewCardHero } from './demos/hero';
 
 ## Usage guidelines
 
-- **Keep popup content supplementary**: Include all previewed information on the linked page so users can access it without opening the preview.
-- **Keep previews brief**: Opening a preview doesn't move focus into it. Screen readers may still expose the contents of the open popup.
+- **Protect screen reader users' current context**: Exposing each preview to screen readers would force users through its contents before they could continue through the page, repeatedly disrupting their current context. Keep the link as the only accessible interface and include all previewed information at its destination.
+- **Keep popup content supplementary**: Avoid placing unique or essential information in the popup unless it is also available on the linked page. For the reason above, preview card content is not touch, keyboard or screen reader navigable. It acts as a visual [progressive enhancement](https://developer.mozilla.org/en-US/docs/Glossary/Progressive_Enhancement) for sighted mouse and keyboard users only.
 
 ## Anatomy
 

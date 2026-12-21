@@ -44,7 +44,7 @@ import { DemoFormAction } from './demos/form-action';
 A standalone input placed directly in the form doesn't register, even if it has a `name`.
 
 `onFormSubmit` receives an object containing the named fields and automatically calls `preventDefault()` on the native submit event.
-A field's `name` takes precedence over its control's name. If several fields share a name, the last registered value wins.
+A field's `name` takes precedence over its control's name.
 
 ```tsx title="Submission using onFormSubmit"
 import { Field } from '@base-ui/react/field';

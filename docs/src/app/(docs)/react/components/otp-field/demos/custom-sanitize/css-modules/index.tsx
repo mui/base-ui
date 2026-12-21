@@ -14,11 +14,17 @@ export default function OTPFieldCustomNormalizeDemo() {
   const id = React.useId();
   const descriptionId = `${id}-description`;
 
-  const { focusedIndexRef, feedback, handleValueChange, handleValueInvalid } = useInvalidFeedback();
+  const {
+    focusedIndexRef,
+    invalidIndex,
+    invalidPulse,
+    statusMessage,
+    handleValueChange,
+    handleValueInvalid,
+  } = useInvalidFeedback();
 
   // Alternate animations so consecutive invalid edits restart the feedback.
-  const invalidClassName =
-    feedback && feedback.pulse % 2 === 0 ? styles.InputInvalidB : styles.InputInvalidA;
+  const invalidClassName = invalidPulse % 2 === 0 ? styles.InputInvalidB : styles.InputInvalidA;
 
   return (
     <div className={styles.Field}>
@@ -38,7 +44,7 @@ export default function OTPFieldCustomNormalizeDemo() {
         {Array.from({ length: CODE_LENGTH }, (_, index) => (
           <OTPField.Input
             key={index}
-            className={`${styles.Input} ${feedback?.index === index ? invalidClassName : ''}`.trim()}
+            className={`${styles.Input} ${invalidIndex === index ? invalidClassName : ''}`.trim()}
             aria-label={index === 0 ? undefined : `Character ${index + 1} of ${CODE_LENGTH}`}
             onFocus={() => {
               focusedIndexRef.current = index;
@@ -50,7 +56,7 @@ export default function OTPFieldCustomNormalizeDemo() {
         Letters and digits only. Letters are converted to uppercase.
       </p>
       <span aria-live="polite" className={styles.ScreenReaderOnly}>
-        {feedback && 'Some characters were ignored. Enter six letters or digits.'}
+        {statusMessage}
       </span>
     </div>
   );

@@ -58,7 +58,7 @@ import { Toast } from '@base-ui/react/toast';
 ## Global manager
 
 A global toast manager can be created by passing the `toastManager` prop to the `<Toast.Provider>`.
-Once the provider has subscribed, you can add toasts from outside the React tree. The manager does not queue calls made before the provider subscribes.
+This enables you to queue a toast from anywhere in the app (such as in functions outside the React tree) while still using the same toast renderer.
 
 The created `toastManager` exposes the same `add`, `close`, `update`, and `promise` methods as the `Toast.useToastManager()` hook. Unlike the hook, it does not return the reactive `toasts` array, since it lives outside the React tree.
 

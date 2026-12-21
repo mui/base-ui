@@ -61,7 +61,7 @@
   border-color: oklch(50.5% 0.213 27.518deg);
   outline: 2px solid oklch(50.5% 0.213 27.518deg);
   outline-offset: -1px;
-  animation: otp-field-shake-a 400ms ease-in-out;
+  animation: otp-field-shake-a 180ms ease-in-out;
 
   @media (prefers-color-scheme: dark) {
     border-color: oklch(70.4% 0.191 22.216deg);
@@ -82,7 +82,7 @@
   border-color: oklch(50.5% 0.213 27.518deg);
   outline: 2px solid oklch(50.5% 0.213 27.518deg);
   outline-offset: -1px;
-  animation: otp-field-shake-b 400ms ease-in-out;
+  animation: otp-field-shake-b 180ms ease-in-out;
 
   @media (prefers-color-scheme: dark) {
     border-color: oklch(70.4% 0.191 22.216deg);
@@ -124,32 +124,30 @@
 
 @keyframes otp-field-shake-a {
   0%,
-  50%,
   100% {
     transform: translateX(0);
   }
 
-  12.5% {
+  25% {
     transform: translateX(-4px);
   }
 
-  37.5% {
+  75% {
     transform: translateX(4px);
   }
 }
 
 @keyframes otp-field-shake-b {
   0%,
-  50%,
   100% {
     transform: translateX(0);
   }
 
-  12.5% {
+  25% {
     transform: translateX(-4px);
   }
 
-  37.5% {
+  75% {
     transform: translateX(4px);
   }
 }

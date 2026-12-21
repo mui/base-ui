@@ -113,7 +113,7 @@ const demoAlertDialog = AlertDialog.createHandle<{ message: string }>();
   <AlertDialog.Root handle={demoAlertDialog}>
     {({ payload }) => (
       <AlertDialog.Portal>
-        <AlertDialog.Popup style={{ position: 'fixed', top: 0 }}>
+        <AlertDialog.Popup>
           <AlertDialog.Title>Alert dialog</AlertDialog.Title>
           {payload !== undefined && (
             <AlertDialog.Description>

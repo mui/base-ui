@@ -122,7 +122,7 @@ export type ComboboxRootProps<
    * A ref to imperative actions.
    * - `unmount`: Ends the closing phase of the combobox after an externally controlled closing animation finishes.
    * Call `preventUnmountOnClose()` in `onOpenChange` first, otherwise the combobox completes closing on its own.
-   * Set `keepMounted` on the portal to keep it mounted while closed.
+   * Whether it leaves the DOM is decided by `keepMounted` on the portal.
    * - `close`: Closes the combobox imperatively when called.
    */
   actionsRef?: React.RefObject<ComboboxRoot.Actions | null> | undefined;

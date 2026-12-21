@@ -364,7 +364,7 @@ Groups with no matching items get the `hidden` attribute and stay mounted. If yo
 
 `<Menu.Empty>` appears when no items match.
 
-The default filter uses a locale-aware comparison to check whether the item text contains the query.
+By default, an item matches when its text contains the query, ignoring case. Accents are also ignored, unless the user's locale treats the accented character as a separate letter. For example, "cafe" matches "Café".
 Use `filter` to replace the matching. It receives each item's text and the trimmed query, and keeps the item when it returns `true`.
 `Menu.useFilter` provides the same locale-aware comparisons.
 
