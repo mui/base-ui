@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import * as React from 'react';
 import { Drawer } from '@base-ui/react/drawer';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
@@ -1911,4 +1911,45 @@ describe('<Drawer.SwipeArea />', () => {
 
     expect(handleOpenChange).not.toHaveBeenCalled();
   });
+
+  // Properties register once per module instance. Only jsdom can load a fresh instance:
+  // `vi.resetModules` doesn't reload modules in browser mode.
+  it.skipIf(!isJSDOM)(
+    'registers the swipe variables as the popup mounts when a swipe opens the drawer',
+    async () => {
+      const registerProperty = vi.fn();
+      vi.stubGlobal('CSS', { registerProperty });
+      onTestFinished(() => {
+        vi.unstubAllGlobals();
+      });
+
+      vi.resetModules();
+      const { Drawer: FreshDrawer } = await import('@base-ui/react/drawer');
+
+      let registeredAfterPopupLayoutEffects: number | undefined;
+      function LayoutEffectReader() {
+        useIsoLayoutEffect(() => {
+          // Strict Mode replays layout effects after the whole tree has mounted.
+          registeredAfterPopupLayoutEffects ??= registerProperty.mock.calls.length;
+        }, []);
+        return null;
+      }
+
+      await render(
+        <FreshDrawer.Root>
+          <FreshDrawer.SwipeArea data-testid="swipe-area" swipeDirection="left" />
+          <FreshDrawer.Portal>
+            <FreshDrawer.Viewport>
+              <FreshDrawer.Popup>Drawer</FreshDrawer.Popup>
+              <LayoutEffectReader />
+            </FreshDrawer.Viewport>
+          </FreshDrawer.Portal>
+        </FreshDrawer.Root>,
+      );
+
+      await swipeLeft(screen.getByTestId('swipe-area'), 120, 40);
+
+      expect(registeredAfterPopupLayoutEffects).toBe(5);
+    },
+  );
 });

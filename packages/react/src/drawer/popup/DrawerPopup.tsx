@@ -12,6 +12,7 @@ import { useRenderElement } from '../../internals/useRenderElement';
 import type { BaseUIComponentProps } from '../../internals/types';
 import type { TransitionStatus } from '../../internals/useTransitionStatus';
 import type { StateAttributesMapping } from '../../internals/getStateAttributesProps';
+import { REASONS } from '../../internals/reasons';
 import { popupTransitionStateMapping } from '../../utils/popups/popupStateMapping';
 import * as DrawerBackdropCssVars from '../backdrop/DrawerBackdropCssVars';
 import * as DrawerPopupCssVars from './DrawerPopupCssVars';
@@ -204,7 +205,11 @@ export const DrawerPopup = React.forwardRef(function DrawerPopup(
       return undefined;
     }
 
-    removeCSSVariableInheritance();
+    // A swipe changes the variables from its first frame, so they have to be registered by then.
+    if (store.state.openChangeReason === REASONS.swipe) {
+      removeCSSVariableInheritance();
+    }
+
     measureHeight();
 
     if (typeof ResizeObserver !== 'function') {
@@ -217,7 +222,7 @@ export const DrawerPopup = React.forwardRef(function DrawerPopup(
     return () => {
       resizeObserver.disconnect();
     };
-  }, [measureHeight, mounted, nestedDrawerOpen, onPopupHeightChange, popupRef]);
+  }, [measureHeight, mounted, nestedDrawerOpen, onPopupHeightChange, popupRef, store]);
 
   useIsoLayoutEffect(() => {
     const syncNestedSwipeProgress = () => {
@@ -275,6 +280,9 @@ export const DrawerPopup = React.forwardRef(function DrawerPopup(
     ref: popupRef,
     onComplete() {
       if (open) {
+        // Registering the variables restyles the whole document, so it waits until the drawer has
+        // opened instead of delaying its first paint.
+        removeCSSVariableInheritance();
         store.context.onOpenChangeComplete?.(true);
       }
     },

@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import * as React from 'react';
 import { AlertDialog } from '@base-ui/react/alert-dialog';
 import { Dialog } from '@base-ui/react/dialog';
@@ -968,6 +968,56 @@ describe('<Drawer.Popup />', () => {
       } finally {
         globalThis.BASE_UI_ANIMATIONS_DISABLED = true;
       }
+    },
+  );
+
+  // Properties register once per module instance. Only jsdom can load a fresh instance:
+  // `vi.resetModules` doesn't reload modules in browser mode.
+  it.skipIf(!isJSDOM)(
+    'registers the swipe variables once the drawer has opened instead of when it mounts',
+    async () => {
+      const registerProperty = vi.fn();
+      vi.stubGlobal('CSS', { registerProperty });
+      onTestFinished(() => {
+        vi.unstubAllGlobals();
+      });
+
+      vi.resetModules();
+      const { Drawer: FreshDrawer } = await import('@base-ui/react/drawer');
+
+      let registeredAfterPopupLayoutEffects: number | undefined;
+      function LayoutEffectReader() {
+        useIsoLayoutEffect(() => {
+          // Strict Mode replays layout effects after the whole tree has mounted.
+          registeredAfterPopupLayoutEffects ??= registerProperty.mock.calls.length;
+        }, []);
+        return null;
+      }
+
+      let registeredOnOpenChangeComplete: number | undefined;
+
+      const { user } = await render(
+        <FreshDrawer.Root
+          onOpenChangeComplete={() => {
+            registeredOnOpenChangeComplete = registerProperty.mock.calls.length;
+          }}
+        >
+          <FreshDrawer.Trigger>Open</FreshDrawer.Trigger>
+          <FreshDrawer.Portal>
+            <FreshDrawer.Viewport>
+              <FreshDrawer.Popup>Drawer</FreshDrawer.Popup>
+              <LayoutEffectReader />
+            </FreshDrawer.Viewport>
+          </FreshDrawer.Portal>
+        </FreshDrawer.Root>,
+      );
+
+      await user.click(screen.getByRole('button', { name: 'Open' }));
+
+      await waitFor(() => {
+        expect(registeredOnOpenChangeComplete).toBe(5);
+      });
+      expect(registeredAfterPopupLayoutEffects).toBe(0);
     },
   );
 });
