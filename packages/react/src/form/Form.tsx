@@ -1,6 +1,6 @@
 'use client';
 import * as React from 'react';
-import { closest, getTarget } from '@base-ui/utils/shadowDom';
+import { getTarget } from '@base-ui/utils/shadowDom';
 import { useRefWithInit } from '@base-ui/utils/useRefWithInit';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { EMPTY_OBJECT } from '@base-ui/utils/empty';
@@ -108,10 +108,10 @@ export const Form = React.forwardRef(function Form<
       {
         noValidate: true,
         onSubmit(event) {
-          // Submit events from portaled forms bubble through the React tree.
-          if (
-            closest(getTarget(event.nativeEvent) as Node | null, 'form') !== event.currentTarget
-          ) {
+          // Submit events from portaled forms bubble through the React tree. jsdom also bubbles
+          // the ones that tests dispatch on a control inside this form.
+          const target = getTarget(event.nativeEvent) as HTMLButtonElement;
+          if (target !== (event.currentTarget as Element) && target.form !== event.currentTarget) {
             return;
           }
 

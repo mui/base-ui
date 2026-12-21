@@ -8,8 +8,8 @@ import { Field } from '@base-ui/react/field';
 import { Fieldset } from '@base-ui/react/fieldset';
 import { NumberField } from '@base-ui/react/number-field';
 import { Switch } from '@base-ui/react/switch';
-import { act, fireEvent, flushMicrotasks, screen, waitFor, within } from '@mui/internal-test-utils';
-import { createRenderer, describeConformance } from '#test-utils';
+import { fireEvent, flushMicrotasks, screen, waitFor, within } from '@mui/internal-test-utils';
+import { createRenderer, describeConformance, isJSDOM } from '#test-utils';
 
 describe('<Form />', () => {
   const { render } = createRenderer();
@@ -66,19 +66,42 @@ describe('<Form />', () => {
     expect(validate).toHaveBeenCalledTimes(2);
   });
 
-  it('handles a submit event dispatched on a control inside the form', async () => {
+  it('validates when a field name shadows a form method', async () => {
     const submit = vi.fn();
-    await render(
+    const { user } = await render(
       <Form onFormSubmit={submit}>
-        <Field.Root name="order">
-          <Field.Control defaultValue="first" />
-        </Field.Root>
+        {['matches', 'closest', 'contains', 'form'].map((name) => (
+          <Field.Root key={name} name={name}>
+            <Field.Control required data-testid={name} />
+          </Field.Root>
+        ))}
+        <button type="submit">Save</button>
       </Form>,
     );
 
-    expect(fireEvent.submit(screen.getByRole('textbox'))).toBe(false);
-    expect(submit).toHaveBeenCalledExactlyOnceWith({ order: 'first' }, expect.anything());
+    await user.click(screen.getByRole('button'));
+    expect(submit).not.toHaveBeenCalled();
+    expect(screen.getByTestId('matches')).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByTestId('matches')).toHaveFocus();
   });
+
+  // Browsers stop submit events that bubble through a form from its descendants.
+  it.skipIf(!isJSDOM)(
+    'handles a submit event dispatched on a control inside the form',
+    async () => {
+      const submit = vi.fn();
+      await render(
+        <Form onFormSubmit={submit}>
+          <Field.Root name="order">
+            <Field.Control defaultValue="first" />
+          </Field.Root>
+        </Form>,
+      );
+
+      expect(fireEvent.submit(screen.getByRole('textbox'))).toBe(false);
+      expect(submit).toHaveBeenCalledExactlyOnceWith({ order: 'first' }, expect.anything());
+    },
+  );
 
   it('keeps focus in a portaled dialog form when the parent form is invalid', async () => {
     const inner = vi.fn();
