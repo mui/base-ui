@@ -1,5 +1,20 @@
-import { expect, describe, it } from 'vitest';
-import { defaultItemEquality, findSelectionIndex, resolveSelectedIndex } from './itemEquality';
+import { expect, describe, it, vi } from 'vitest';
+import {
+  areSelectionsEqual,
+  defaultItemEquality,
+  findSelectionIndex,
+  resolveSelectedIndex,
+} from './itemEquality';
+
+describe('areSelectionsEqual', () => {
+  it('skips the item comparer for a missing initial selection in multiple mode', () => {
+    const compare = vi.fn();
+
+    expect(areSelectionsEqual([], null, compare, true)).toBe(false);
+    expect(areSelectionsEqual([], undefined, compare, true)).toBe(false);
+    expect(compare).not.toHaveBeenCalled();
+  });
+});
 
 describe('findSelectionIndex', () => {
   const items = ['a', 'b', 'c'];

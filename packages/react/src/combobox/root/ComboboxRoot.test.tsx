@@ -6066,6 +6066,35 @@ describe('<Combobox.Root />', () => {
       expect(hiddenInput).toHaveAttribute('name', 'country');
     });
 
+    it.each([
+      { mode: 'single', multiple: false, value: [3, 4], expected: ['3-4'] },
+      {
+        mode: 'multiple',
+        multiple: true,
+        value: [
+          [3, 4],
+          [5, 6],
+        ],
+        expected: ['3-4', '5-6'],
+      },
+    ])('submits array-valued items in $mode mode', async ({ multiple, value, expected }) => {
+      await render(
+        <form data-testid="form">
+          <Combobox.Root<number[], boolean>
+            name="point"
+            multiple={multiple}
+            defaultValue={value}
+            itemToStringValue={(point) => point.join('-')}
+          >
+            <Combobox.Input />
+          </Combobox.Root>
+        </form>,
+      );
+
+      const form = screen.getByTestId<HTMLFormElement>('form');
+      expect(new FormData(form).getAll('point')).toEqual(expected);
+    });
+
     it('uses itemToStringValue for multiple selection form submission', async () => {
       const values = [items[0], items[1]];
       await render(
@@ -11237,6 +11266,7 @@ describe('<Combobox.Root />', () => {
       // The array is a single-select value, not a list of selected values.
       const selected = screen.getByRole('option', { name: '3-4' });
       await waitFor(() => expect(selected).toHaveAttribute('data-highlighted'));
+      expect(selected).toHaveAttribute('aria-selected', 'true');
 
       await user.type(input, '1');
       await screen.findByRole('option', { name: '1-2' });
@@ -13253,6 +13283,28 @@ describe('<Combobox.Root />', () => {
 
       expect(input).toHaveAttribute('data-dirty', '');
       expect(trigger).toHaveAttribute('data-dirty', '');
+    });
+
+    it('compares an array-valued single selection as one item for [data-dirty]', async () => {
+      function Test({ value }: { value: number[] }) {
+        return (
+          <Field.Root>
+            <Combobox.Root<number[]> value={value} isItemEqualToValue={(a, b) => a[0] === b[0]}>
+              <Combobox.Trigger data-testid="trigger" />
+            </Combobox.Root>
+          </Field.Root>
+        );
+      }
+
+      const { setProps } = await render(<Test value={[1, 2]} />);
+      const trigger = screen.getByTestId('trigger');
+      expect(trigger).not.toHaveAttribute('data-dirty');
+
+      await setProps({ value: [3, 4] });
+      expect(trigger).toHaveAttribute('data-dirty', '');
+
+      await setProps({ value: [1, 5] });
+      expect(trigger).not.toHaveAttribute('data-dirty');
     });
 
     it('removes [data-dirty] in multiple mode after returning to the initial value', async () => {

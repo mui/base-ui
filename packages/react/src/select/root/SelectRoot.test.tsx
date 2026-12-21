@@ -1954,6 +1954,28 @@ describe('<Select.Root />', () => {
     expect(screen.getByTestId('error')).toHaveTextContent('server error');
   });
 
+  it('clears [data-dirty] when a single object matches the initial value by id', async () => {
+    function Test({ id }: { id: string }) {
+      return (
+        <Field.Root>
+          <Select.Root value={{ id }} isItemEqualToValue={(item, value) => item.id === value.id}>
+            <Select.Trigger data-testid="trigger" />
+          </Select.Root>
+        </Field.Root>
+      );
+    }
+
+    const { setProps } = await render(<Test id="a" />);
+    const trigger = screen.getByTestId('trigger');
+    expect(trigger).not.toHaveAttribute('data-dirty');
+
+    await setProps({ id: 'b' });
+    expect(trigger).toHaveAttribute('data-dirty', '');
+
+    await setProps({ id: 'a' });
+    expect(trigger).not.toHaveAttribute('data-dirty');
+  });
+
   it('removes [data-dirty] in multiple mode after returning to the initial value', async () => {
     const { user } = await render(
       <Field.Root>

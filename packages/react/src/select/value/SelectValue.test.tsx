@@ -327,6 +327,18 @@ describe('<Select.Value />', () => {
   });
 
   describe('prop: itemToStringLabel', () => {
+    it('passes an array-valued single selection to the label formatter as one item', async () => {
+      await render(
+        <Select.Root<number[]> value={[3, 4]} itemToStringLabel={(point) => point.join(' / ')}>
+          <Select.Trigger>
+            <Select.Value data-testid="value" />
+          </Select.Trigger>
+        </Select.Root>,
+      );
+
+      expect(screen.getByTestId('value')).toHaveTextContent('3 / 4');
+    });
+
     it('uses custom itemToStringLabel function', async () => {
       const items = [
         { country: 'United States', code: 'US' },
