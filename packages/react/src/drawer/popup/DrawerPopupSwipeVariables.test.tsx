@@ -1,6 +1,5 @@
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import * as React from 'react';
-import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { fireEvent, flushMicrotasks, screen, waitFor } from '@mui/internal-test-utils';
 import { createRenderer, isJSDOM, waitSingleFrame } from '#test-utils';
 
@@ -19,13 +18,30 @@ describe.skipIf(!isJSDOM)('<Drawer.Popup /> swipe variable registration', () => 
     return registerProperty;
   }
 
-  async function renderWithPendingOpenAnimation() {
+  async function startSwipe() {
+    const button = screen.getByRole('button', { name: 'Action' });
+    const touch = { identifier: 0, target: button, clientX: 0, clientY: 0 };
+    const originalElementFromPoint = document.elementFromPoint;
+    document.elementFromPoint = () => button;
+    onTestFinished(() => {
+      document.elementFromPoint = originalElementFromPoint;
+    });
+
+    fireEvent.touchStart(button, { touches: [touch] });
+    await flushMicrotasks();
+    expect(screen.getByRole('dialog')).toHaveAttribute('data-swiping', '');
+
+    return { button, touch };
+  }
+
+  async function renderWithPendingOpenAnimation({ inProvider = false } = {}) {
     globalThis.BASE_UI_ANIMATIONS_DISABLED = false;
 
     const registerProperty = stubRegisterProperty();
 
     vi.resetModules();
     const { Drawer: FreshDrawer } = await import('@base-ui/react/drawer');
+    const Wrapper = inProvider ? FreshDrawer.Provider : React.Fragment;
 
     let animations: Animation[] = [];
     function startAnimation() {
@@ -50,22 +66,24 @@ describe.skipIf(!isJSDOM)('<Drawer.Popup /> swipe variable registration', () => 
     const onOpenChangeComplete = vi.fn();
 
     const { user } = await render(
-      <FreshDrawer.Root onOpenChangeComplete={onOpenChangeComplete}>
-        <FreshDrawer.Trigger>Open</FreshDrawer.Trigger>
-        <FreshDrawer.Portal>
-          <FreshDrawer.Viewport>
-            <FreshDrawer.Popup
-              ref={(element) => {
-                if (element) {
-                  element.getAnimations = () => animations;
-                }
-              }}
-            >
-              <button type="button">Action</button>
-            </FreshDrawer.Popup>
-          </FreshDrawer.Viewport>
-        </FreshDrawer.Portal>
-      </FreshDrawer.Root>,
+      <Wrapper>
+        <FreshDrawer.Root onOpenChangeComplete={onOpenChangeComplete}>
+          <FreshDrawer.Trigger>Open</FreshDrawer.Trigger>
+          <FreshDrawer.Portal>
+            <FreshDrawer.Viewport>
+              <FreshDrawer.Popup
+                ref={(element) => {
+                  if (element) {
+                    element.getAnimations = () => animations;
+                  }
+                }}
+              >
+                <button type="button">Action</button>
+              </FreshDrawer.Popup>
+            </FreshDrawer.Viewport>
+          </FreshDrawer.Portal>
+        </FreshDrawer.Root>
+      </Wrapper>,
     );
 
     await user.click(screen.getByRole('button', { name: 'Open' }));
@@ -76,35 +94,31 @@ describe.skipIf(!isJSDOM)('<Drawer.Popup /> swipe variable registration', () => 
     return { registerProperty, onOpenChangeComplete, openAnimation, startAnimation };
   }
 
-  it('registers the swipe variables once the opening animation finishes', async () => {
-    const { registerProperty, onOpenChangeComplete, openAnimation } =
-      await renderWithPendingOpenAnimation();
+  it.each([
+    { name: 'outside a provider', inProvider: false },
+    { name: 'inside a provider', inProvider: true },
+  ])(
+    'registers the swipe variables once the opening animation finishes $name',
+    async ({ inProvider }) => {
+      const { registerProperty, onOpenChangeComplete, openAnimation } =
+        await renderWithPendingOpenAnimation({ inProvider });
 
-    expect(registerProperty).toHaveBeenCalledTimes(0);
+      expect(registerProperty).toHaveBeenCalledTimes(0);
 
-    openAnimation.finish();
+      openAnimation.finish();
 
-    await waitFor(() => {
-      expect(onOpenChangeComplete).toHaveBeenCalledWith(true);
-    });
-    expect(registerProperty).toHaveBeenCalledTimes(5);
-  });
+      await waitFor(() => {
+        expect(onOpenChangeComplete).toHaveBeenCalledWith(true);
+      });
+      expect(registerProperty).toHaveBeenCalledTimes(5);
+    },
+  );
 
   it('waits for the release animation of a swipe that interrupts the opening animation before registering the swipe variables', async () => {
     const { registerProperty, onOpenChangeComplete, openAnimation, startAnimation } =
       await renderWithPendingOpenAnimation();
 
-    const button = screen.getByRole('button', { name: 'Action' });
-    const touch = { identifier: 0, target: button, clientX: 0, clientY: 0 };
-    const originalElementFromPoint = document.elementFromPoint;
-    document.elementFromPoint = () => button;
-    onTestFinished(() => {
-      document.elementFromPoint = originalElementFromPoint;
-    });
-
-    fireEvent.touchStart(button, { touches: [touch] });
-    await flushMicrotasks();
-    expect(screen.getByRole('dialog')).toHaveAttribute('data-swiping', '');
+    const { button, touch } = await startSwipe();
 
     // Swiping turns the popup's transitions off, which cancels the opening animation.
     openAnimation.cancel();
@@ -130,44 +144,30 @@ describe.skipIf(!isJSDOM)('<Drawer.Popup /> swipe variable registration', () => 
     });
   });
 
-  it.each([
-    { name: 'registers', inProvider: true, expected: 5 },
-    { name: 'does not register', inProvider: false, expected: 0 },
-  ])(
-    '$name the swipe variables as it mounts when inProvider is $inProvider',
-    async ({ inProvider, expected }) => {
-      const registerProperty = stubRegisterProperty();
+  it('registers the swipe variables as a swipe interrupts the opening animation inside a provider', async () => {
+    const { registerProperty } = await renderWithPendingOpenAnimation({ inProvider: true });
+    expect(registerProperty).toHaveBeenCalledTimes(0);
 
-      vi.resetModules();
-      const { Drawer: FreshDrawer } = await import('@base-ui/react/drawer');
-      const Wrapper = inProvider ? FreshDrawer.Provider : React.Fragment;
+    await startSwipe();
 
-      let registeredAfterPopupLayoutEffects: number | undefined;
-      function LayoutEffectReader() {
-        useIsoLayoutEffect(() => {
-          // Strict Mode replays layout effects after the whole tree has mounted.
-          registeredAfterPopupLayoutEffects ??= registerProperty.mock.calls.length;
-        }, []);
-        return null;
-      }
+    expect(registerProperty).toHaveBeenCalledTimes(5);
+  });
 
-      const { user } = await render(
-        <Wrapper>
-          <FreshDrawer.Root>
-            <FreshDrawer.Trigger>Open</FreshDrawer.Trigger>
-            <FreshDrawer.Portal>
-              <FreshDrawer.Viewport>
-                <FreshDrawer.Popup>Drawer</FreshDrawer.Popup>
-                <LayoutEffectReader />
-              </FreshDrawer.Viewport>
-            </FreshDrawer.Portal>
-          </FreshDrawer.Root>
-        </Wrapper>,
-      );
+  it('does not register the swipe variables when a swipe that interrupts the opening animation dismisses the drawer', async () => {
+    const { registerProperty, openAnimation, startAnimation } =
+      await renderWithPendingOpenAnimation();
 
-      await user.click(screen.getByRole('button', { name: 'Open' }));
+    const { button, touch } = await startSwipe();
+    openAnimation.cancel();
+    startAnimation();
 
-      expect(registeredAfterPopupLayoutEffects).toBe(expected);
-    },
-  );
+    fireEvent.touchMove(button, { touches: [{ ...touch, clientY: 100 }] });
+    const movedTouch = { ...touch, clientY: 200 };
+    fireEvent.touchMove(button, { touches: [movedTouch] });
+    fireEvent.touchEnd(button, { changedTouches: [movedTouch] });
+    await flushMicrotasks();
+
+    expect(screen.getByRole('dialog')).toHaveAttribute('data-ending-style', '');
+    expect(registerProperty).toHaveBeenCalledTimes(0);
+  });
 });

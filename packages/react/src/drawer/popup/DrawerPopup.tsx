@@ -194,6 +194,14 @@ export const DrawerPopup = React.forwardRef(function DrawerPopup(
     onPopupHeightChange(popupHeightRef.current);
   });
 
+  // These can't wait for the drawer to finish opening: a swipe changes the variables from its
+  // first frame, and inside a provider `<Drawer.Indent>` passes them down to the whole app.
+  useIsoLayoutEffect(() => {
+    if (open && (store.state.openChangeReason === REASONS.swipe || (insideProvider && swiping))) {
+      removeCSSVariableInheritance();
+    }
+  }, [insideProvider, open, store, swiping]);
+
   useIsoLayoutEffect(() => {
     if (!mounted) {
       popupHeightRef.current = 0;
@@ -205,12 +213,6 @@ export const DrawerPopup = React.forwardRef(function DrawerPopup(
     const popupElement = popupRef.current;
     if (!popupElement) {
       return undefined;
-    }
-
-    // These can't wait for the drawer to finish opening: a swipe changes the variables from its
-    // first frame, and inside a provider `<Drawer.Indent>` passes them down to the whole app.
-    if (insideProvider || store.state.openChangeReason === REASONS.swipe) {
-      removeCSSVariableInheritance();
     }
 
     measureHeight();
@@ -225,15 +227,7 @@ export const DrawerPopup = React.forwardRef(function DrawerPopup(
     return () => {
       resizeObserver.disconnect();
     };
-  }, [
-    measureHeight,
-    mounted,
-    nestedDrawerOpen,
-    onPopupHeightChange,
-    popupRef,
-    insideProvider,
-    store,
-  ]);
+  }, [measureHeight, mounted, nestedDrawerOpen, onPopupHeightChange, popupRef]);
 
   useIsoLayoutEffect(() => {
     const syncNestedSwipeProgress = () => {
