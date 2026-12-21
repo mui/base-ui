@@ -43,7 +43,7 @@ export interface FieldControlProps extends BaseUIComponentProps<'input', FieldCo
   defaultValue?: React.ComponentProps<'input'>['defaultValue'] | undefined;
 }
 
-export type FieldControlChangeEventReason = typeof REASONS.none;
+export type FieldControlChangeEventReason = typeof REASONS.none | typeof REASONS.formReset;
 
 export type FieldControlChangeEventDetails =
   BaseUIChangeEventDetails<FieldControl.ChangeEventReason>;

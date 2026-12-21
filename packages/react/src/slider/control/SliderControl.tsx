@@ -89,6 +89,7 @@ export const SliderControl = React.forwardRef(function SliderControl(
     thumbCollisionBehavior,
     thumbMap,
     thumbRefs,
+    valueResetRef,
   } = useSliderRootContext();
   const { disabled, dragging, max, min, minStepsBetweenValues, orientation, step, values } = state;
 
@@ -298,9 +299,11 @@ export const SliderControl = React.forwardRef(function SliderControl(
     // If the value array shrank or grew mid-drag, the cached interaction value no longer
     // matches the current thumbs (the pressed index can still be in range), so skipping it
     // keeps a stale or malformed array from being committed on release.
+    // A form reset during the press replaced the value, so there's nothing to commit.
     const interactionValue = gesture.appliedValue;
     if (
       interactionValue != null &&
+      !valueResetRef.current &&
       (!Array.isArray(interactionValue) || interactionValue.length === values.length)
     ) {
       onValueCommitted(
