@@ -266,9 +266,7 @@ export const MenuRootInternal = fastComponent(function MenuRootInternal<Payload>
       return;
     }
 
-    // With `mousedown` outside press events and long press touch input, there
-    // needs to be a grace period after opening to ensure the dismissal event
-    // doesn't fire immediately after open.
+    // Keep the grace period for openings without a known trigger gesture.
     allowOutsidePressDismissalTimeout.start(500, () => {
       allowOutsidePressDismissalRef.current = true;
     });
@@ -314,12 +312,16 @@ export const MenuRootInternal = fastComponent(function MenuRootInternal<Payload>
   const dismiss = useDismiss(store, {
     enabled: !disabled,
     bubbles: { escapeKey: closeParentOnEsc && parent.type === 'menu' },
-    outsidePress() {
-      if (
-        parent.type !== 'context-menu' ||
-        store.context.lastOpenChangeEvent?.type === 'contextmenu'
-      ) {
+    outsidePress(event, sawPressWhileOpen) {
+      const openingEventType = store.context.lastOpenChangeEvent?.type;
+      if (parent.type !== 'context-menu' || openingEventType === 'contextmenu') {
         return true;
+      }
+
+      // Lifting the opening finger can send a compatibility mousedown to the backdrop,
+      // however long the press lasted. A new tap starts with its own pointerdown.
+      if (openingEventType === 'touchstart') {
+        return event.type !== 'mousedown' || sawPressWhileOpen;
       }
 
       return allowOutsidePressDismissalRef.current;
