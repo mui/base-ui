@@ -293,8 +293,6 @@ export interface FieldRootProps extends BaseUIComponentProps<'div', FieldRootSta
    * the error message(s) if the value is invalid. Returning nothing, `null`, an empty
    * string, or an empty array means the value is valid.
    * Form submission does not wait for asynchronous validation in any mode.
-   * In `onBlur` and `onChange` modes, a previously reported custom error can
-   * still block submission while a new check is pending.
    *
    * The second argument contains the values of all enabled, named fields in the parent `<Form>`.
    * Outside of a Base UI `<Form>` (including inside a native `<form>`), it only contains this

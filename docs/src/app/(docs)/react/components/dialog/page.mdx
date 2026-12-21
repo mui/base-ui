@@ -157,17 +157,13 @@ The imperative methods on the handle, such as `open()` and `openWithPayload()`, 
 Calls made while no root is attached to the handle — before one mounts, or after it unmounts — are ignored. Each time a root mounts, it starts from fresh state: a call made while no root was attached is not replayed, and no open state carries over from a previous mount.
 
 ```jsx title="Detached triggers"
-import { Dialog } from '@base-ui/react/dialog';
-
 const demoDialog = Dialog.createHandle();
 
-<>
-  {/* @highlight-text "handle={demoDialog}" */}
-  <Dialog.Trigger handle={demoDialog}>Open</Dialog.Trigger>
+// @highlight-text "handle={demoDialog}"
+<Dialog.Trigger handle={demoDialog}>Open</Dialog.Trigger>
 
-  {/* @highlight-text "handle={demoDialog}" */}
-  <Dialog.Root handle={demoDialog}>{/* ... */}</Dialog.Root>
-</>;
+// @highlight-text "handle={demoDialog}"
+<Dialog.Root handle={demoDialog}>{/* ... */}</Dialog.Root>
 ```
 
 import { DemoDialogDetachedTriggersSimple } from './demos/detached-triggers-simple';
@@ -188,15 +184,11 @@ You can achieve this by using the same `handle` for several detached triggers, o
 ```
 
 ```jsx title="Multiple detached triggers"
-import { Dialog } from '@base-ui/react/dialog';
-
 const demoDialog = Dialog.createHandle();
 
-<>
-  <Dialog.Trigger handle={demoDialog}>Trigger 1</Dialog.Trigger>
-  <Dialog.Trigger handle={demoDialog}>Trigger 2</Dialog.Trigger>
-  <Dialog.Root handle={demoDialog}>{/* ... */}</Dialog.Root>
-</>;
+<Dialog.Trigger handle={demoDialog}>Trigger 1</Dialog.Trigger>
+<Dialog.Trigger handle={demoDialog}>Trigger 2</Dialog.Trigger>
+<Dialog.Root handle={demoDialog}>{/* ... */}</Dialog.Root>
 ```
 
 The dialog can render different content depending on which trigger opened it.
@@ -205,38 +197,34 @@ This is achieved by passing a `payload` to the `<Dialog.Trigger>` and using the 
 The payload can be strongly typed by providing a type argument to the `createHandle()` function:
 
 ```tsx title="Detached triggers with payload"
-import { Dialog } from '@base-ui/react/dialog';
-
 // @highlight
 const demoDialog = Dialog.createHandle<{ text: string }>();
 
-<>
-  {/* @highlight-text "payload" */}
-  <Dialog.Trigger handle={demoDialog} payload={{ text: 'Trigger 1' }}>
-    Trigger 1
-  </Dialog.Trigger>
+// @highlight-text "payload"
+<Dialog.Trigger handle={demoDialog} payload={{ text: 'Trigger 1' }}>
+  Trigger 1
+</Dialog.Trigger>
 
-  {/* @highlight-text "payload" */}
-  <Dialog.Trigger handle={demoDialog} payload={{ text: 'Trigger 2' }}>
-    Trigger 2
-  </Dialog.Trigger>
+// @highlight-text "payload"
+<Dialog.Trigger handle={demoDialog} payload={{ text: 'Trigger 2' }}>
+  Trigger 2
+</Dialog.Trigger>
 
-  <Dialog.Root handle={demoDialog}>
-    {({ payload }) => (
-      <Dialog.Portal>
-        <Dialog.Popup>
-          <Dialog.Title>Dialog</Dialog.Title>
-          {payload !== undefined && (
-            <Dialog.Description>
-              This has been opened by {payload.text} {/* @highlight-text "payload" */}
-            </Dialog.Description>
-          )}
-          <Dialog.Close>Close</Dialog.Close>
-        </Dialog.Popup>
-      </Dialog.Portal>
-    )}
-  </Dialog.Root>
-</>;
+<Dialog.Root handle={demoDialog}>
+  {({ payload }) => (
+    <Dialog.Portal>
+      <Dialog.Popup>
+        <Dialog.Title>Dialog</Dialog.Title>
+        {payload !== undefined && (
+          <Dialog.Description>
+            This has been opened by {payload.text} {/* @highlight-text "payload" */}
+          </Dialog.Description>
+        )}
+        <Dialog.Close>Close</Dialog.Close>
+      </Dialog.Popup>
+    </Dialog.Portal>
+  )}
+</Dialog.Root>
 ```
 
 ### Controlled mode with multiple triggers

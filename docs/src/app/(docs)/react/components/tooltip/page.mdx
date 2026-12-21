@@ -80,17 +80,13 @@ The imperative methods on the handle, such as `open()` and `close()`, require a 
 Calls made while no root is attached to the handle — before one mounts, or after it unmounts — are ignored. Each time a root mounts, it starts from fresh state: a call made while no root was attached is not replayed, and no open state carries over from a previous mount.
 
 ```jsx title="Detached triggers"
-import { Tooltip } from '@base-ui/react/tooltip';
-
 const demoTooltip = Tooltip.createHandle();
 
-<>
-  {/* @highlight-text "handle={demoTooltip}" */}
-  <Tooltip.Trigger handle={demoTooltip}>Button</Tooltip.Trigger>
+// @highlight-text "handle={demoTooltip}"
+<Tooltip.Trigger handle={demoTooltip}>Button</Tooltip.Trigger>
 
-  {/* @highlight-text "handle={demoTooltip}" */}
-  <Tooltip.Root handle={demoTooltip}>{/* ... */}</Tooltip.Root>
-</>;
+// @highlight-text "handle={demoTooltip}"
+<Tooltip.Root handle={demoTooltip}>{/* ... */}</Tooltip.Root>
 ```
 
 import { DemoTooltipDetachedTriggersSimple } from './demos/detached-triggers-simple';
@@ -111,17 +107,13 @@ You can achieve this by using the same `handle` for several detached triggers, o
 ```
 
 ```jsx title="Multiple detached triggers"
-import { Tooltip } from '@base-ui/react/tooltip';
-
 const demoTooltip = Tooltip.createHandle();
 
-<>
-  <Tooltip.Trigger handle={demoTooltip}>Trigger 1</Tooltip.Trigger>
+<Tooltip.Trigger handle={demoTooltip}>Trigger 1</Tooltip.Trigger>
 
-  <Tooltip.Trigger handle={demoTooltip}>Trigger 2</Tooltip.Trigger>
+<Tooltip.Trigger handle={demoTooltip}>Trigger 2</Tooltip.Trigger>
 
-  <Tooltip.Root handle={demoTooltip}>{/* ... */}</Tooltip.Root>
-</>;
+<Tooltip.Root handle={demoTooltip}>{/* ... */}</Tooltip.Root>
 ```
 
 The tooltip can render different content depending on which trigger opened it.
@@ -130,38 +122,34 @@ This is achieved by passing a `payload` to the `<Tooltip.Trigger>` and using the
 The payload can be strongly typed by providing a type argument to the `createHandle()` function:
 
 ```tsx title="Detached triggers with payload"
-import { Tooltip } from '@base-ui/react/tooltip';
-
 // @highlight
 const demoTooltip = Tooltip.createHandle<{ text: string }>();
 
-<>
-  {/* @highlight-text "payload" */}
-  <Tooltip.Trigger handle={demoTooltip} payload={{ text: 'Trigger 1' }}>
-    Trigger 1
-  </Tooltip.Trigger>
+// @highlight-text "payload"
+<Tooltip.Trigger handle={demoTooltip} payload={{ text: 'Trigger 1' }}>
+  Trigger 1
+</Tooltip.Trigger>
 
-  {/* @highlight-text "payload" */}
-  <Tooltip.Trigger handle={demoTooltip} payload={{ text: 'Trigger 2' }}>
-    Trigger 2
-  </Tooltip.Trigger>
+// @highlight-text "payload"
+<Tooltip.Trigger handle={demoTooltip} payload={{ text: 'Trigger 2' }}>
+  Trigger 2
+</Tooltip.Trigger>
 
-  <Tooltip.Root handle={demoTooltip}>
-    {({ payload }) => (
-      <Tooltip.Portal>
-        <Tooltip.Positioner sideOffset={8}>
-          <Tooltip.Popup>
-            {payload !== undefined && (
-              <span>
-                Tooltip opened by {payload.text} {/* @highlight-text "payload" */}
-              </span>
-            )}
-          </Tooltip.Popup>
-        </Tooltip.Positioner>
-      </Tooltip.Portal>
-    )}
-  </Tooltip.Root>
-</>;
+<Tooltip.Root handle={demoTooltip}>
+  {({ payload }) => (
+    <Tooltip.Portal>
+      <Tooltip.Positioner sideOffset={8}>
+        <Tooltip.Popup>
+          {payload !== undefined && (
+            <span>
+              Tooltip opened by {payload.text} {/* @highlight-text "payload" */}
+            </span>
+          )}
+        </Tooltip.Popup>
+      </Tooltip.Positioner>
+    </Tooltip.Portal>
+  )}
+</Tooltip.Root>
 ```
 
 ### Controlled mode with multiple triggers

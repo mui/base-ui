@@ -192,9 +192,9 @@ export interface NavigationMenuContentProps extends BaseUIComponentProps<
   NavigationMenuContentState
 > {
   /**
-   * Whether to render the content inline during server rendering and keep it mounted
-   * in the viewport while inactive. Once the content moves into a portal, also set
-   * `keepMounted` on `<NavigationMenu.Portal>` to keep it mounted when the menu closes.
+   * Whether to keep the content mounted in the DOM while it is inactive.
+   * Ensures the content is present during server-side rendering for web crawlers.
+   * To also keep it mounted after the menu closes, set `keepMounted` on `<NavigationMenu.Portal>`.
    * @default false
    */
   keepMounted?: boolean | undefined;

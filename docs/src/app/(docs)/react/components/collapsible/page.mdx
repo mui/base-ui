@@ -29,7 +29,7 @@ import { Collapsible } from '@base-ui/react/collapsible';
 
 Set `hiddenUntilFound` on `<Collapsible.Panel>` to let the browser search a closed panel with <kbd>Ctrl</kbd>+<kbd>F</kbd> (<kbd>Cmd</kbd>+<kbd>F</kbd> on macOS) and reveal matching content.
 
-The panel stays mounted. The server renders it with `hidden`. After hydration, Base UI sets [`hidden="until-found"`](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Global_attributes/hidden) so supporting browsers can reveal matches.
+The panel stays mounted, which also makes its contents indexable by search engines. The server renders it with `hidden`. After hydration, Base UI sets [`hidden="until-found"`](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Global_attributes/hidden) so supporting browsers can reveal matches.
 
 Older browsers that don't support `hidden="until-found"` keep the panel hidden until its trigger opens it, and find-in-page skips over the contents.
 
