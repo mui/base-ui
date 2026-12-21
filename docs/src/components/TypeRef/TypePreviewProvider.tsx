@@ -9,19 +9,22 @@ import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { useTimeout } from '@base-ui/utils/useTimeout';
 import { Popup } from '../Popup';
 import {
-  ActiveTypeSlugContext,
+  PreviewedTypeSlugsContext,
   RegisterTypeDeclarationsContext,
   TypeDeclarationsContext,
   toIdentifier,
 } from './TypePreviewContext';
 import type { TypeDeclaration, TypeDeclarations } from './TypePreviewContext';
-import { CLOSED_PREVIEW, typePreviewReducer } from './typePreviewReducer';
+import { NO_PREVIEWS, typePreviewReducer } from './typePreviewReducer';
+import type { TypePreviewAction, TypePreviews } from './typePreviewReducer';
 
 import './TypeRef.css';
 
 const OPEN_DELAY = 300;
 // Long enough for the pointer to cross the gap between the link and the popup.
 const CLOSE_DELAY = 100;
+
+const DEPTH_ATTRIBUTE = 'data-type-preview-depth';
 
 function getTrigger(event: Event) {
   return closest(
@@ -34,17 +37,23 @@ function getSlug(trigger: HTMLAnchorElement) {
   return trigger.hash.slice(1);
 }
 
+/** The number of previews that contain the element. */
+function getDepth(element: Element | null) {
+  const popup = closest(element, `[${DEPTH_ATTRIBUTE}]`);
+  return popup ? Number(popup.getAttribute(DEPTH_ATTRIBUTE)) + 1 : 0;
+}
+
 /**
- * Previews the additional types rendered on the page in a single popover shared by every `TypeRef`.
- * The links are plain anchors, so delegated listeners open the popover for them.
+ * Previews the additional types rendered on the page in popovers for every `TypeRef`.
+ * The links are plain anchors, so delegated listeners open the popovers for them.
+ * Links inside a preview open nested previews.
  */
 export function TypePreviewProvider({ children }: { children: React.ReactNode }) {
   const [declarations, setDeclarations] = React.useState<TypeDeclarations>(() => new Map());
-  const [preview, dispatch] = React.useReducer(typePreviewReducer, CLOSED_PREVIEW);
-  const popupRef = React.useRef<HTMLDivElement>(null);
-  const tabbedOutRef = React.useRef(false);
+  const [previews, dispatch] = React.useReducer(typePreviewReducer, NO_PREVIEWS);
   const openTimeout = useTimeout();
   const leaveTimeout = useTimeout();
+  const pointerDepthRef = React.useRef(0);
 
   const registerDeclarations = React.useCallback((added: TypeDeclaration[]) => {
     setDeclarations(
@@ -62,22 +71,22 @@ export function TypePreviewProvider({ children }: { children: React.ReactNode })
 
   const handleMouseOver = useStableCallback((event: MouseEvent) => {
     const trigger = getTrigger(event);
-    const insidePreview =
-      preview.status !== 'closed' &&
-      (trigger === preview.anchor ||
-        contains(popupRef.current, getTarget(event) as Element | null));
+    const triggerDepth = getDepth(getTarget(event) as Element | null);
+    const onOpenTrigger = trigger !== null && previews[triggerDepth]?.anchor === trigger;
+    // The link of an open preview belongs to that preview.
+    pointerDepthRef.current = onOpenTrigger ? triggerDepth + 1 : triggerDepth;
 
-    if (insidePreview) {
-      openTimeout.clear();
+    const leaveCloses =
+      typePreviewReducer(previews, { type: 'leave', depth: pointerDepthRef.current }) !== previews;
+    if (!leaveCloses) {
       leaveTimeout.clear();
-      return;
+    } else if (!leaveTimeout.isStarted()) {
+      leaveTimeout.start(CLOSE_DELAY, () =>
+        dispatch({ type: 'leave', depth: pointerDepthRef.current }),
+      );
     }
 
-    if (preview.status === 'hovered' && !leaveTimeout.isStarted()) {
-      leaveTimeout.start(CLOSE_DELAY, () => dispatch({ type: 'leave' }));
-    }
-
-    if (!trigger) {
+    if (!trigger || onOpenTrigger) {
       openTimeout.clear();
       return;
     }
@@ -87,6 +96,7 @@ export function TypePreviewProvider({ children }: { children: React.ReactNode })
         leaveTimeout.clear();
         dispatch({
           type: 'hover',
+          depth: triggerDepth,
           slug: getSlug(trigger),
           anchor: trigger,
           time: performance.now(),
@@ -97,7 +107,7 @@ export function TypePreviewProvider({ children }: { children: React.ReactNode })
 
   const handleMouseLeave = useStableCallback(() => {
     openTimeout.clear();
-    dispatch({ type: 'leave' });
+    dispatch({ type: 'leave', depth: 0 });
   });
 
   const handleClick = useStableCallback((event: MouseEvent) => {
@@ -117,13 +127,13 @@ export function TypePreviewProvider({ children }: { children: React.ReactNode })
     event.preventDefault();
     openTimeout.clear();
     leaveTimeout.clear();
-
-    const slug = getSlug(trigger);
-    if (contains(popupRef.current, trigger)) {
-      dispatch({ type: 'follow', slug });
-    } else {
-      dispatch({ type: 'press', slug, anchor: trigger, time: performance.now() });
-    }
+    dispatch({
+      type: 'press',
+      depth: getDepth(trigger),
+      slug: getSlug(trigger),
+      anchor: trigger,
+      time: performance.now(),
+    });
   });
 
   // The links open a dialog, so they also respond to Space like a button.
@@ -146,11 +156,105 @@ export function TypePreviewProvider({ children }: { children: React.ReactNode })
     [handleMouseOver, handleMouseLeave, handleClick, handleKeyDown],
   );
 
-  const anchor = preview.status === 'closed' ? null : preview.anchor;
+  return (
+    <RegisterTypeDeclarationsContext.Provider value={registerDeclarations}>
+      <TypeDeclarationsContext.Provider value={declarations}>
+        {children}
+        <TypePreviewPopover
+          previews={previews}
+          depth={0}
+          declarations={declarations}
+          dispatch={dispatch}
+        />
+      </TypeDeclarationsContext.Provider>
+    </RegisterTypeDeclarationsContext.Provider>
+  );
+}
+
+interface TypePreviewPopoverProps {
+  previews: TypePreviews;
+  depth: number;
+  declarations: TypeDeclarations;
+  dispatch: React.Dispatch<TypePreviewAction>;
+}
+
+/**
+ * Renders the preview at `depth` and, inside it, the previews opened from it, so they form one
+ * popover tree: Escape and outside presses close the innermost preview first.
+ */
+function TypePreviewPopover(props: TypePreviewPopoverProps) {
+  const { previews, depth, declarations } = props;
+  const preview = previews[depth];
+  const declaration =
+    preview && Array.from(declarations.values()).find((type) => type.slug === preview.slug);
+
+  if (!preview || !declaration) {
+    return null;
+  }
+
+  return (
+    <TypePreviewPopoverLevel
+      // A preview for another link is another popover.
+      key={preview.openedAt}
+      {...props}
+      anchor={preview.anchor}
+      pinned={preview.status === 'pinned'}
+      declaration={declaration}
+    />
+  );
+}
+
+function TypePreviewPopoverLevel({
+  previews,
+  depth,
+  declarations,
+  dispatch,
+  anchor,
+  pinned,
+  declaration,
+}: TypePreviewPopoverProps & {
+  anchor: HTMLAnchorElement;
+  pinned: boolean;
+  declaration: TypeDeclaration;
+}) {
+  const popupRef = React.useRef<HTMLDivElement>(null);
+  const tabbedOutRef = React.useRef(false);
+  const close = React.useCallback(() => dispatch({ type: 'close', depth }), [dispatch, depth]);
+
+  const outerSlugs = React.useContext(PreviewedTypeSlugsContext);
+  const previewedSlugs = React.useMemo(
+    () => new Set([...outerSlugs, declaration.slug]),
+    [outerSlugs, declaration.slug],
+  );
+
+  React.useEffect(() => {
+    anchor.setAttribute('aria-expanded', 'true');
+
+    // Navigating away or scrolling a highlighted code block out of view replaces the link.
+    const observer = new MutationObserver(() => {
+      if (!anchor.isConnected) {
+        close();
+      }
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+
+    return () => {
+      anchor.setAttribute('aria-expanded', 'false');
+      observer.disconnect();
+    };
+  }, [anchor, close]);
+
+  // `initialFocus` only applies when the popover opens, not when a click pins a hovered preview.
+  React.useEffect(() => {
+    tabbedOutRef.current = false;
+    if (pinned) {
+      popupRef.current?.focus({ preventScroll: true });
+    }
+  }, [pinned]);
 
   // The popup is portaled to the end of the page, so tabbing out of it continues from the link.
   function handlePopupKeyDown(event: React.KeyboardEvent<HTMLElement>) {
-    if (event.key !== 'Tab' || !anchor) {
+    if (event.key !== 'Tab') {
       return;
     }
 
@@ -166,91 +270,51 @@ export function TypePreviewProvider({ children }: { children: React.ReactNode })
         event.preventDefault();
       } else {
         tabbedOutRef.current = true;
-        dispatch({ type: 'close' });
+        close();
       }
     }
   }
 
-  React.useEffect(() => {
-    if (!anchor) {
-      return undefined;
-    }
-
-    anchor.setAttribute('aria-expanded', 'true');
-
-    // Navigating away or scrolling a highlighted code block out of view replaces the link.
-    const observer = new MutationObserver(() => {
-      if (!anchor.isConnected) {
-        dispatch({ type: 'close' });
-      }
-    });
-    observer.observe(document.body, { childList: true, subtree: true });
-
-    return () => {
-      anchor.setAttribute('aria-expanded', 'false');
-      observer.disconnect();
-    };
-  }, [anchor]);
-
-  const pinned = preview.status === 'pinned';
-
-  // `initialFocus` only applies when the popover opens, not when a click pins a hovered preview or
-  // follows a link inside a pinned one.
-  React.useEffect(() => {
-    tabbedOutRef.current = false;
-    if (preview.status === 'pinned') {
-      popupRef.current?.focus({ preventScroll: true });
-    }
-  }, [preview]);
-
-  const declaration =
-    preview.status === 'closed'
-      ? undefined
-      : Array.from(declarations.values()).find((type) => type.slug === preview.slug);
-
   return (
-    <RegisterTypeDeclarationsContext.Provider value={registerDeclarations}>
-      <TypeDeclarationsContext.Provider value={declarations}>
-        {children}
-        {declaration && (
-          <Popover.Root
-            open
-            onOpenChange={(open, eventDetails) => {
-              // Closing on the press would make the click that follows it reopen the preview.
-              if (contains(anchor, getTarget(eventDetails.event) as Element | null)) {
-                eventDetails.cancel();
-              } else if (!open) {
-                dispatch({ type: 'close' });
-              }
-            }}
+    <Popover.Root
+      open
+      onOpenChange={(open, eventDetails) => {
+        // Closing on the press would make the click that follows it reopen the preview.
+        if (contains(anchor, getTarget(eventDetails.event) as Element | null)) {
+          eventDetails.cancel();
+        } else if (!open) {
+          close();
+        }
+      }}
+    >
+      <Popover.Portal>
+        <Popover.Positioner anchor={anchor} sideOffset={8}>
+          <Popover.Popup
+            ref={popupRef}
+            initialFocus={pinned}
+            finalFocus={() => (pinned && !tabbedOutRef.current ? anchor : false)}
+            onKeyDown={handlePopupKeyDown}
+            render={<Popup className="TypeRefPopup" {...{ [DEPTH_ATTRIBUTE]: depth }} />}
           >
-            <Popover.Portal>
-              <Popover.Positioner anchor={anchor} sideOffset={8}>
-                <Popover.Popup
-                  ref={popupRef}
-                  initialFocus={pinned}
-                  finalFocus={() => (pinned && !tabbedOutRef.current ? anchor : false)}
-                  onKeyDown={handlePopupKeyDown}
-                  render={<Popup className="TypeRefPopup" />}
-                >
-                  <Popover.Arrow className="TypeRefArrow">
-                    <PopoverArrowSvg />
-                  </Popover.Arrow>
-                  <div className="TypeRefInner">
-                    <Popover.Title className="bui-sr-only">{declaration.name}</Popover.Title>
-                    <ActiveTypeSlugContext.Provider value={declaration.slug}>
-                      <div key={declaration.slug} className="TypeRefContent">
-                        {declaration.formattedCode}
-                      </div>
-                    </ActiveTypeSlugContext.Provider>
-                  </div>
-                </Popover.Popup>
-              </Popover.Positioner>
-            </Popover.Portal>
-          </Popover.Root>
-        )}
-      </TypeDeclarationsContext.Provider>
-    </RegisterTypeDeclarationsContext.Provider>
+            <Popover.Arrow className="TypeRefArrow">
+              <PopoverArrowSvg />
+            </Popover.Arrow>
+            <div className="TypeRefInner">
+              <Popover.Title className="bui-sr-only">{declaration.name}</Popover.Title>
+              <PreviewedTypeSlugsContext.Provider value={previewedSlugs}>
+                <div className="TypeRefContent">{declaration.formattedCode}</div>
+                <TypePreviewPopover
+                  previews={previews}
+                  depth={depth + 1}
+                  declarations={declarations}
+                  dispatch={dispatch}
+                />
+              </PreviewedTypeSlugsContext.Provider>
+            </div>
+          </Popover.Popup>
+        </Popover.Positioner>
+      </Popover.Portal>
+    </Popover.Root>
   );
 }
 

@@ -23,5 +23,5 @@ export const RegisterTypeDeclarationsContext = React.createContext<
   (declarations: TypeDeclaration[]) => () => void
 >(() => () => {});
 
-/** The slug of the type whose declaration is being previewed, for references inside the preview. */
-export const ActiveTypeSlugContext = React.createContext<string | null>(null);
+/** The slugs of the types previewed around a reference, so it doesn't preview them again. */
+export const PreviewedTypeSlugsContext = React.createContext<ReadonlySet<string>>(new Set());

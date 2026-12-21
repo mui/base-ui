@@ -3,7 +3,11 @@
 import * as React from 'react';
 import clsx from 'clsx';
 import type { TypeRefProps } from '@mui/internal-docs-infra/useType';
-import { ActiveTypeSlugContext, TypeDeclarationsContext, toIdentifier } from './TypePreviewContext';
+import {
+  PreviewedTypeSlugsContext,
+  TypeDeclarationsContext,
+  toIdentifier,
+} from './TypePreviewContext';
 
 import './TypeRef.css';
 
@@ -11,11 +15,11 @@ import './TypeRef.css';
  * Renders a type reference as a link to the type's documentation.
  * `TypePreviewProvider` previews the declaration in a popover when the page renders one.
  *
- * Inside the preview of the same type (self-reference), renders a plain span.
+ * Inside a preview of the same type, directly or through other previews, renders a plain span.
  */
 export function TypeRef({ href, name, className, children }: TypeRefProps) {
   const declaration = React.useContext(TypeDeclarationsContext).get(toIdentifier(name));
-  const activeSlug = React.useContext(ActiveTypeSlugContext);
+  const previewedSlugs = React.useContext(PreviewedTypeSlugsContext);
 
   if (!declaration) {
     return (
@@ -25,7 +29,7 @@ export function TypeRef({ href, name, className, children }: TypeRefProps) {
     );
   }
 
-  if (declaration.slug === activeSlug) {
+  if (previewedSlugs.has(declaration.slug)) {
     return <span className={className}>{children}</span>;
   }
 

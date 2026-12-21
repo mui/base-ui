@@ -17,6 +17,23 @@ const ADDITIONAL_TYPES = [
         <TypeRef href="#root.actions" name="DialogRootActions">
           DialogRootActions
         </TypeRef>
+        {'; details: '}
+        <TypeRef href="#root.changeeventdetails" name="DialogRootChangeEventDetails">
+          DialogRootChangeEventDetails
+        </TypeRef>
+        {' }'}
+      </code>
+    ),
+  },
+  {
+    name: 'Dialog.Root.ChangeEventDetails',
+    slug: 'root.changeeventdetails',
+    formattedCode: (
+      <code>
+        {'type DialogRootChangeEventDetails = { state: '}
+        <TypeRef href="#root.state" name="DialogRootState">
+          DialogRootState
+        </TypeRef>
         {' }'}
       </code>
     ),
@@ -87,7 +104,7 @@ describe('TypePreviewProvider', () => {
     expect(link('State').getAttribute('aria-expanded')).toBe('false');
   });
 
-  it('shows the linked declaration in place when a link inside the preview is clicked', async () => {
+  it('opens a nested preview for a link inside a preview', async () => {
     await render(<Page />);
     fireEvent.click(link('State'));
     await clock.tickAsync(100);
@@ -97,10 +114,42 @@ describe('TypePreviewProvider', () => {
     fireEvent.click(nested);
     await clock.tickAsync(100);
 
+    const [outer, inner] = screen.getAllByRole('dialog');
+    expect(outer.textContent).toContain('type DialogRootState');
+    expect(inner.textContent).toContain('type DialogRootActions');
+    expect(document.activeElement).toBe(inner);
+    expect(nested.getAttribute('aria-expanded')).toBe('true');
+  });
+
+  it('closes only the nested preview on Escape and returns focus to its link', async () => {
+    await render(<Page />);
+    fireEvent.click(link('State'));
+    await clock.tickAsync(100);
+    const nested = screen.getByRole('dialog').querySelector('a')!;
+    fireEvent.click(nested);
+    await clock.tickAsync(100);
+    expect(screen.getAllByRole('dialog')).toHaveLength(2);
+
+    fireEvent.keyDown(screen.getAllByRole('dialog')[1], { key: 'Escape' });
+    await clock.tickAsync(100);
+
     expect(screen.getAllByRole('dialog')).toHaveLength(1);
-    expect(screen.getByRole('dialog').textContent).toContain('type DialogRootActions');
-    expect(link('State').getAttribute('aria-expanded')).toBe('true');
-    expect(document.activeElement).toBe(screen.getByRole('dialog'));
+    expect(screen.getByRole('dialog').textContent).toContain('type DialogRootState');
+    expect(document.activeElement).toBe(nested);
+  });
+
+  it('renders a reference to a type previewed around it as plain text', async () => {
+    await render(<Page />);
+    fireEvent.click(link('State'));
+    await clock.tickAsync(100);
+    fireEvent.click(screen.getByRole('dialog').querySelectorAll('a')[1]);
+    await clock.tickAsync(100);
+
+    const inner = screen.getAllByRole('dialog')[1];
+    expect(inner.textContent).toContain(
+      'type DialogRootChangeEventDetails = { state: DialogRootState }',
+    );
+    expect(inner.querySelector('a')).toBe(null);
   });
 
   it('opens after a delay on hover and closes when the pointer leaves', async () => {
@@ -180,6 +229,23 @@ describe('TypePreviewProvider', () => {
     expect(allowed).toBe(false);
     expect(document.activeElement).toBe(link('Actions'));
     expect(screen.getByRole('dialog').textContent).toContain('type DialogRootActions');
+  });
+
+  it('continues from its link inside the outer preview when tabbing out of a nested preview', async () => {
+    await render(<Page />);
+    fireEvent.click(link('State'));
+    await clock.tickAsync(100);
+    const nested = screen.getByRole('dialog').querySelectorAll('a')[1];
+    fireEvent.click(nested);
+    await clock.tickAsync(100);
+    expect(document.activeElement).toBe(screen.getAllByRole('dialog')[1]);
+
+    fireEvent.keyDown(screen.getAllByRole('dialog')[1], { key: 'Tab' });
+    await clock.tickAsync(100);
+
+    expect(document.activeElement).toBe(nested);
+    expect(screen.getAllByRole('dialog')).toHaveLength(1);
+    expect(screen.getByRole('dialog').textContent).toContain('type DialogRootState');
   });
 
   it('closes when the link is removed from the page', async () => {
