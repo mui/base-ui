@@ -295,8 +295,9 @@ export interface FieldRootProps extends BaseUIComponentProps<'div', FieldRootSta
    * Asynchronous functions are supported, but they do not prevent form submission
    * when using `validationMode="onSubmit"`.
    *
-   * The second argument contains the values of all fields in the parent `<Form>`.
-   * Outside of a `<Form>`, it only contains the value of this field.
+   * The second argument contains the values of all enabled, named fields in the parent `<Form>`.
+   * Outside of a Base UI `<Form>` (including inside a native `<form>`), it only contains the
+   * value of this field.
    */
   validate?:
     | ((
