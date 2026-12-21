@@ -2,7 +2,14 @@ import { expect, vi, describe, it } from 'vitest';
 import * as React from 'react';
 import { Dialog } from '@base-ui/react/dialog';
 import { Menu } from '@base-ui/react/menu';
-import { createRenderer, describeConformance, popupFocusConformanceTests, wait } from '#test-utils';
+import {
+  createRenderer,
+  describeConformance,
+  isJSDOM,
+  popupFocusConformanceTests,
+  resetBrowserPointer,
+  wait,
+} from '#test-utils';
 import { act, fireEvent, flushMicrotasks, waitFor, screen } from '@mui/internal-test-utils';
 
 describe('<Menu.Popup />', () => {
@@ -304,6 +311,54 @@ describe('<Menu.Popup />', () => {
       </Menu.Root>
     ),
   });
+
+  it.skipIf(isJSDOM)(
+    'returns focus to the submenu trigger when hovering a parent item closes the submenu',
+    async () => {
+      await resetBrowserPointer();
+      const { user } = await render(
+        <Menu.Root defaultOpen highlightItemOnHover={false}>
+          <Menu.Portal>
+            <Menu.Positioner>
+              <Menu.Popup>
+                <Menu.SubmenuRoot>
+                  <Menu.SubmenuTrigger data-testid="submenu-trigger">More</Menu.SubmenuTrigger>
+                  <Menu.Portal>
+                    <Menu.Positioner>
+                      <Menu.Popup data-testid="submenu">
+                        <Menu.Item data-testid="submenu-item">Nested</Menu.Item>
+                      </Menu.Popup>
+                    </Menu.Positioner>
+                  </Menu.Portal>
+                </Menu.SubmenuRoot>
+                <Menu.Item data-testid="sibling-item">Sibling</Menu.Item>
+              </Menu.Popup>
+            </Menu.Positioner>
+          </Menu.Portal>
+        </Menu.Root>,
+      );
+
+      const submenuTrigger = screen.getByTestId('submenu-trigger');
+      await act(async () => submenuTrigger.focus());
+      await user.keyboard('{ArrowRight}');
+      await waitFor(() => {
+        expect(screen.getByTestId('submenu-item')).toHaveFocus();
+      });
+
+      await user.hover(screen.getByTestId('sibling-item'));
+      await waitFor(() => {
+        expect(screen.queryByTestId('submenu')).toBe(null);
+      });
+      await waitFor(() => {
+        expect(submenuTrigger).toHaveFocus();
+      });
+
+      await user.keyboard('{ArrowDown}');
+      await waitFor(() => {
+        expect(screen.getByTestId('sibling-item')).toHaveFocus();
+      });
+    },
+  );
 
   describe('prop: finalFocus', () => {
     it('receives the interaction type of the item press that closed the menu', async () => {

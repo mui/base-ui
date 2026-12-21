@@ -190,7 +190,7 @@ export const MenuPopupPlain = React.forwardRef(function MenuPopupPlain(
   function returnFocus() {
     // The sibling menu that opened takes focus. Returning it to this menu's trigger would reopen
     // this menu and close the sibling when the focus counts as keyboard focus.
-    if (store.select('lastOpenChangeReason') === REASONS.siblingOpen) {
+    if (parent.type === 'menubar' && store.select('lastOpenChangeReason') === REASONS.siblingOpen) {
       return false;
     }
     // A submenu only returns focus to its own trigger. If that was removed with the parent's
