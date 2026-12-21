@@ -745,6 +745,7 @@ export const DrawerViewport = React.forwardRef(function DrawerViewport(
   const swipeProviderValue = React.useMemo(
     () => ({
       swiping: swipe.swiping,
+      swipingRef,
       getDragStyles: swipe.getDragStyles,
       swipeStrength: swipeRelease,
       setSwipeDismissed,
