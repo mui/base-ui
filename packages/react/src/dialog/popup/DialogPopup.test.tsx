@@ -263,6 +263,55 @@ describe('<Dialog.Popup />', () => {
       });
     });
 
+    it.skipIf(isJSDOM)(
+      'returns focus to the trigger of a nested popup that closes as its focused element is removed',
+      async () => {
+        globalThis.BASE_UI_ANIMATIONS_DISABLED = false;
+
+        function App() {
+          const [container, setContainer] = React.useState<HTMLDivElement | null>(null);
+          const [open, setOpen] = React.useState(false);
+          return (
+            <Dialog.Root defaultOpen>
+              <Dialog.Portal>
+                <Dialog.Popup>
+                  <div ref={setContainer} />
+                  <Dialog.Root open={open} onOpenChange={setOpen}>
+                    <Dialog.Trigger>Open nested</Dialog.Trigger>
+                    <Dialog.Portal container={container}>
+                      <Dialog.Popup
+                        data-testid="nested-popup"
+                        style={{ transition: 'opacity 100ms', opacity: open ? 1 : 0 }}
+                      >
+                        {open && <button onClick={() => setOpen(false)}>Finish</button>}
+                      </Dialog.Popup>
+                    </Dialog.Portal>
+                  </Dialog.Root>
+                </Dialog.Popup>
+              </Dialog.Portal>
+            </Dialog.Root>
+          );
+        }
+
+        const { user } = await render(<App />);
+        const trigger = screen.getByText('Open nested');
+        await user.click(trigger);
+        const finish = await screen.findByText('Finish');
+        await waitFor(() => {
+          expect(finish).toHaveFocus();
+        });
+
+        await user.click(finish);
+
+        await waitFor(() => {
+          expect(screen.queryByTestId('nested-popup')).toBe(null);
+        });
+        await waitFor(() => {
+          expect(trigger).toHaveFocus();
+        });
+      },
+    );
+
     it.skipIf(isJSDOM)('does not move focus to a popup that is closing', async () => {
       globalThis.BASE_UI_ANIMATIONS_DISABLED = false;
 

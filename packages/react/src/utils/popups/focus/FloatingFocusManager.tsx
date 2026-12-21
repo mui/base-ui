@@ -491,13 +491,16 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
     }
 
     // A popup nested in this one's DOM recovers the focus of its own elements.
-    function trackFocusedElement(element: Element | null) {
+    function ownsElement(element: Element | null) {
       const portalSelector = `[${createAttribute('portal')}]`;
-      focusedElement =
+      return (
         contains(floating, element) &&
         closest(element, portalSelector) === closest(floating, portalSelector)
-          ? element
-          : null;
+      );
+    }
+
+    function trackFocusedElement(element: Element | null) {
+      focusedElement = ownsElement(element) ? element : null;
     }
 
     function handleFocusIn(event: FocusEvent) {
@@ -512,6 +515,8 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
       const relatedTarget = event.relatedTarget as HTMLElement | null;
       const currentTarget = event.currentTarget;
       const target = getTarget(event) as HTMLElement | null;
+      // Read before the element is removed.
+      const ownsTarget = ownsElement(target);
       focusedElement = null;
 
       // When focus is lost to the body (e.g. on a backdrop press), record the element that
@@ -567,12 +572,7 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
           handleTabIndex(floatingFocusElement);
         }
 
-        if (
-          restoreFocus &&
-          currentTarget !== domReference &&
-          !isElementVisible(target) &&
-          restoreLostFocus()
-        ) {
+        if (restoreFocus && ownsTarget && !isElementVisible(target) && restoreLostFocus()) {
           return;
         }
 
