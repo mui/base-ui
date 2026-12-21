@@ -1,5 +1,6 @@
 'use client';
 import * as React from 'react';
+import { isHTMLElement } from '@floating-ui/utils/dom';
 import type { InteractionType } from '@base-ui/utils/useEnhancedClickHandler';
 import { FloatingFocusManager } from '../../utils/popups/focus/FloatingFocusManager';
 import { useHoverPopupInteraction } from '../../utils/popups/interactions/useHoverPopupInteraction';
@@ -179,11 +180,26 @@ export const MenuPopupPlain = React.forwardRef(function MenuPopupPlain(
     ],
   });
 
-  const returnFocus =
+  const returnFocusToTrigger =
     parent.type === undefined ||
     isContextMenu ||
     activeTriggerElement != null ||
     (parent.type === 'menubar' && lastOpenChangeReason !== REASONS.outsidePress);
+
+  // Read on close: a submenu that unmounts with its parent never renders the close reason.
+  function returnFocus() {
+    // The sibling menu that opened takes focus. Returning it to this menu's trigger would reopen
+    // this menu and close the sibling when the focus counts as keyboard focus.
+    if (store.select('lastOpenChangeReason') === REASONS.siblingOpen) {
+      return false;
+    }
+    // A submenu only returns focus to its own trigger. If that was removed with the parent's
+    // content, the default would fall back to an element outside the parent menu.
+    if (parent.type === 'menu' && isHTMLElement(activeTriggerElement)) {
+      return activeTriggerElement;
+    }
+    return returnFocusToTrigger;
+  }
 
   // Internal defaults rather than consumer targets, so focus that already moved is respected.
   const dynamicReturnFocus = submenuRootContext?.getReturnElement ?? parentVirtualFocusRef;
@@ -195,7 +211,7 @@ export const MenuPopupPlain = React.forwardRef(function MenuPopupPlain(
       modal={isContextMenu}
       disabled={!mounted}
       returnFocus={finalFocus ?? dynamicReturnFocus ?? returnFocus}
-      explicitReturnFocus={finalFocus === undefined && dynamicReturnFocus ? false : undefined}
+      explicitReturnFocus={finalFocus === undefined ? false : undefined}
       initialFocus={initialFocus}
       restoreFocus
       getInsideElements={

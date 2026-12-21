@@ -12,6 +12,7 @@ import {
   createRenderer,
   isJSDOM,
   popupFocusConformanceTests,
+  waitSingleFrame,
 } from '#test-utils';
 
 describe('<Dialog.Popup />', () => {
@@ -188,6 +189,112 @@ describe('<Dialog.Popup />', () => {
 
         expect(inside).not.toHaveAttribute('tabindex');
       });
+    });
+  });
+
+  describe('removal of the focused element', () => {
+    it.each([
+      { name: 'by default', disablePointerDismissal: false },
+      { name: 'when pointer dismissal is disabled', disablePointerDismissal: true },
+    ])(
+      'moves focus to the popup when an element focused with `autoFocus` is removed $name',
+      async ({ disablePointerDismissal }) => {
+        function App() {
+          const [showInput, setShowInput] = React.useState(true);
+          return (
+            <Dialog.Root defaultOpen disablePointerDismissal={disablePointerDismissal}>
+              <Dialog.Portal>
+                <Dialog.Popup data-testid="popup">
+                  {showInput && <input autoFocus onKeyDown={() => setShowInput(false)} />}
+                </Dialog.Popup>
+              </Dialog.Portal>
+            </Dialog.Root>
+          );
+        }
+
+        const { user } = await render(<App />);
+        const input = screen.getByRole('textbox');
+        await waitFor(() => {
+          expect(input).toHaveFocus();
+        });
+
+        await user.keyboard('{Enter}');
+
+        expect(input).not.toBeInTheDocument();
+        await waitFor(() => {
+          expect(screen.getByTestId('popup')).toHaveFocus();
+        });
+      },
+    );
+
+    it('moves focus to a nested popup rendered inside the parent popup, not to the parent', async () => {
+      function App() {
+        const [container, setContainer] = React.useState<HTMLDivElement | null>(null);
+        const [showButton, setShowButton] = React.useState(true);
+        return (
+          <Dialog.Root defaultOpen>
+            <Dialog.Portal>
+              <Dialog.Popup data-testid="parent-popup">
+                <div ref={setContainer} />
+                <Dialog.Root defaultOpen>
+                  <Dialog.Portal container={container}>
+                    <Dialog.Popup data-testid="nested-popup">
+                      {showButton && <button onClick={() => setShowButton(false)}>Remove</button>}
+                    </Dialog.Popup>
+                  </Dialog.Portal>
+                </Dialog.Root>
+              </Dialog.Popup>
+            </Dialog.Portal>
+          </Dialog.Root>
+        );
+      }
+
+      const { user } = await render(<App />);
+      const remove = await screen.findByText('Remove');
+      await waitFor(() => {
+        expect(remove).toHaveFocus();
+      });
+
+      await user.click(remove);
+
+      expect(remove).not.toBeInTheDocument();
+      await waitFor(() => {
+        expect(screen.getByTestId('nested-popup')).toHaveFocus();
+      });
+    });
+
+    it.skipIf(isJSDOM)('does not move focus to a popup that is closing', async () => {
+      globalThis.BASE_UI_ANIMATIONS_DISABLED = false;
+
+      function App() {
+        const [open, setOpen] = React.useState(true);
+        return (
+          <Dialog.Root open={open} onOpenChange={setOpen}>
+            <Dialog.Portal>
+              <Dialog.Popup
+                data-testid="popup"
+                finalFocus={false}
+                style={{ transition: 'opacity 300ms', opacity: open ? 1 : 0 }}
+              >
+                {open && <button onClick={() => setOpen(false)}>Finish</button>}
+              </Dialog.Popup>
+            </Dialog.Portal>
+          </Dialog.Root>
+        );
+      }
+
+      const { user } = await render(<App />);
+      const finish = screen.getByText('Finish');
+      await waitFor(() => {
+        expect(finish).toHaveFocus();
+      });
+
+      await user.click(finish);
+      await act(() => waitSingleFrame());
+
+      const popup = screen.getByTestId('popup');
+      expect(popup).toHaveAttribute('data-closed');
+      expect(popup).not.toHaveFocus();
     });
   });
 

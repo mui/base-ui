@@ -426,7 +426,7 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
 
   // Close on focus out and restore focus within the floating tree when needed.
   React.useEffect(() => {
-    if (disabled || !closeOnFocusOut) {
+    if (disabled) {
       return undefined;
     }
 
@@ -448,7 +448,7 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
     // focus from being lost outside the floating tree.
     // Returns whether focus was restored to the popup container itself.
     function restoreLostFocus() {
-      if (!restoreFocus || activeElement(doc) !== doc.body) {
+      if (!restoreFocus || !store.select('open') || activeElement(doc) !== doc.body) {
         return false;
       }
 
@@ -466,7 +466,10 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
           // while focus is still lost: focus moved elsewhere meanwhile is kept.
           restoreFocusFrame.request(() => {
             const currentActiveElement = activeElement(doc);
-            if (currentActiveElement == null || currentActiveElement === doc.body) {
+            if (
+              store.select('open') &&
+              (currentActiveElement == null || currentActiveElement === doc.body)
+            ) {
               floatingFocusElement.focus();
             }
           });
@@ -487,9 +490,19 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
       return false;
     }
 
+    // A popup nested in this one's DOM recovers the focus of its own elements.
+    function trackFocusedElement(element: Element | null) {
+      const portalSelector = `[${createAttribute('portal')}]`;
+      focusedElement =
+        contains(floating, element) &&
+        closest(element, portalSelector) === closest(floating, portalSelector)
+          ? element
+          : null;
+    }
+
     function handleFocusIn(event: FocusEvent) {
       const target = getTarget(event) as FocusableElement | null;
-      focusedElement = target;
+      trackFocusedElement(target);
       if (isTabbable(target)) {
         lastFocusedTabbableRef.current = target;
       }
@@ -554,7 +567,12 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
           handleTabIndex(floatingFocusElement);
         }
 
-        if (currentTarget !== domReference && !isElementVisible(target) && restoreLostFocus()) {
+        if (
+          restoreFocus &&
+          currentTarget !== domReference &&
+          !isElementVisible(target) &&
+          restoreLostFocus()
+        ) {
           return;
         }
 
@@ -567,6 +585,7 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
         // Focus did not move inside the floating tree, and there are no tabbable
         // portal guards to handle closing.
         if (
+          closeOnFocusOut &&
           (isUntrappedTypeableCombobox || !modal) &&
           relatedTarget &&
           movedToUnrelatedNode &&
@@ -609,6 +628,8 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
     // Firefox and Safari don't fire `focusout` when the focused element is removed.
     let removalObserver: MutationObserver | undefined;
     if (floating && restoreFocus) {
+      // `autoFocus` and the initial focus can land before this effect runs.
+      trackFocusedElement(activeElement(doc));
       removalObserver = new MutationObserver(() => {
         if (focusedElement && !focusedElement.isConnected) {
           focusedElement = null;
