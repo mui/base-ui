@@ -1,6 +1,13 @@
 import { expect, vi, describe, it } from 'vitest';
 import * as React from 'react';
-import { screen, act, waitFor, ignoreActWarnings, reactMajor } from '@mui/internal-test-utils';
+import {
+  screen,
+  act,
+  fireEvent,
+  waitFor,
+  ignoreActWarnings,
+  reactMajor,
+} from '@mui/internal-test-utils';
 import { NumberField } from '@base-ui/react/number-field';
 import {
   createRenderer,
