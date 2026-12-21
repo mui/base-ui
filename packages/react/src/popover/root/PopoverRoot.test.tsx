@@ -1515,6 +1515,12 @@ describe('<Popover.Root />', () => {
             </div>,
           );
 
+          // The popup takes focus asynchronously on open; let that settle so it can't move focus
+          // back off the trigger.
+          await waitFor(() => {
+            expect(screen.getByTestId('input-inside')).toHaveFocus();
+          });
+
           const trigger = screen.getByTestId('trigger');
           await act(async () => trigger.focus());
 
@@ -2597,6 +2603,103 @@ describe('<Popover.Root />', () => {
         await waitFor(() => {
           expect(screen.queryByTestId('popover-popup')).toBe(null);
         });
+      });
+
+      it('should add trigger focus guards when the last close part unmounts and remove them when one mounts', async () => {
+        const close = <Popover.Close key="1">Close</Popover.Close>;
+        const { setProps } = await render(
+          <TestPopover
+            rootProps={{ defaultOpen: true, modal: true }}
+            popupProps={{ children: [close, <Popover.Close key="2">Close 2</Popover.Close>] }}
+          />,
+        );
+
+        const trigger = screen.getByRole('button', { name: 'Toggle' });
+        expect(
+          trigger.previousElementSibling?.hasAttribute('data-base-ui-focus-guard') ?? false,
+        ).toBe(false);
+
+        await setProps({ popupProps: { children: close } });
+        expect(
+          trigger.previousElementSibling?.hasAttribute('data-base-ui-focus-guard') ?? false,
+        ).toBe(false);
+
+        await setProps({ popupProps: { children: null } });
+        expect(trigger.previousElementSibling).toHaveAttribute('data-base-ui-focus-guard');
+        expect(trigger.nextElementSibling).toHaveAttribute('data-base-ui-focus-guard');
+
+        await setProps({ popupProps: { children: close } });
+        expect(
+          trigger.previousElementSibling?.hasAttribute('data-base-ui-focus-guard') ?? false,
+        ).toBe(false);
+        expect(trigger.nextElementSibling?.hasAttribute('data-base-ui-focus-guard') ?? false).toBe(
+          false,
+        );
+      });
+
+      it('should render trigger focus guards when reopened after its close part was removed while closed', async () => {
+        const { setProps, user } = await render(
+          <TestPopover
+            rootProps={{ modal: true }}
+            popupProps={{ children: <Popover.Close>Close</Popover.Close> }}
+          />,
+        );
+
+        const trigger = screen.getByRole('button', { name: 'Toggle' });
+        await user.click(trigger);
+        await waitFor(() => {
+          expect(screen.queryByRole('dialog')).not.toBe(null);
+        });
+        expect(
+          trigger.previousElementSibling?.hasAttribute('data-base-ui-focus-guard') ?? false,
+        ).toBe(false);
+
+        await user.keyboard('[Escape]');
+        await waitFor(() => {
+          expect(screen.queryByRole('dialog')).toBe(null);
+        });
+
+        await setProps({ popupProps: { children: <input data-testid="input-inside" /> } });
+        await user.click(trigger);
+        await waitFor(() => {
+          expect(screen.queryByRole('dialog')).not.toBe(null);
+        });
+        expect(trigger.previousElementSibling).toHaveAttribute('data-base-ui-focus-guard');
+        expect(trigger.nextElementSibling).toHaveAttribute('data-base-ui-focus-guard');
+      });
+
+      it('should not render trigger focus guards while the popup is replaced by a fallback', async () => {
+        function getProps(loading: boolean, popupChildren: React.ReactNode): TestPopoverProps {
+          return {
+            rootProps: { defaultOpen: true, modal: true },
+            positionerProps: {
+              render: (props) => <div {...props}>{loading ? 'Loading' : props.children}</div>,
+            },
+            popupProps: { children: popupChildren },
+            afterTrigger: <button>After</button>,
+          };
+        }
+        const close = <Popover.Close>Close</Popover.Close>;
+        const { setProps, user } = await render(<TestPopover {...getProps(false, close)} />);
+
+        const trigger = screen.getByRole('button', { name: 'Toggle' });
+        expect(screen.queryByRole('dialog')).not.toBe(null);
+
+        await setProps(getProps(true, close));
+        expect(screen.queryByRole('dialog')).toBe(null);
+        expect(screen.getByTestId('positioner')).toHaveTextContent('Loading');
+        expect(
+          trigger.previousElementSibling?.hasAttribute('data-base-ui-focus-guard') ?? false,
+        ).toBe(false);
+
+        await act(async () => trigger.focus());
+        await user.tab();
+        expect(screen.getByRole('button', { name: 'After' })).toHaveFocus();
+
+        await setProps(getProps(false, <input />));
+        expect(screen.queryByRole('dialog')).not.toBe(null);
+        expect(trigger.previousElementSibling).toHaveAttribute('data-base-ui-focus-guard');
+        expect(trigger.nextElementSibling).toHaveAttribute('data-base-ui-focus-guard');
       });
 
       it('should not render an internal backdrop when `false`', async () => {
