@@ -855,7 +855,6 @@ describe('<Select.FilterProvider><Select.Root/></Select.FilterProvider>', () => 
           expect(input).toHaveFocus();
         });
         const trigger = screen.getByTestId('trigger');
-        await waitFor(() => expect(input).toHaveFocus());
         await act(async () => trigger.focus());
         expect(trigger).toHaveFocus();
         expect(input).not.toHaveAttribute('aria-activedescendant');

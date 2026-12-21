@@ -42,7 +42,9 @@ describe('<Slider.Indicator />', () => {
                 style={vertical ? { height: '100%' } : { width: '100%' }}
                 data-testid="control"
               >
-                <Slider.Track style={vertical ? { height: '100%' } : { width: '100%' }}>
+                <Slider.Track
+                  style={{ position: 'relative', [vertical ? 'height' : 'width']: '100%' }}
+                >
                   <Slider.Indicator data-testid="indicator" />
                   <Slider.Thumb style={{ width: '10px', height: '10px' }} />
                   {range && <Slider.Thumb style={{ width: '10px', height: '10px' }} />}
@@ -93,11 +95,20 @@ describe('<Slider.Indicator />', () => {
       expect(input).toHaveAttribute('aria-valuenow', range ? '70' : '100');
       await user.keyboard('[Home]');
       expect(input).toHaveAttribute('aria-valuenow', '0');
-      expect(indicator.style.getPropertyValue('--start-position')).toBe(edge ? '5%' : '');
-      expect(indicator.style.getPropertyValue('--relative-size')).toBe(edge && range ? '63%' : '');
-      expect(indicator.style[startSide]).toBe(range && !edge ? '0%' : expectedStartSide);
-      const updatedSize = range ? '70%' : '0%';
-      expect(indicator.style[sizeSide]).toBe(edge ? expectedSizeSide : updatedSize);
+
+      // An edge-aligned thumb's center sits 5px inside the control at 0, and 2px before 70%.
+      const homeRect = indicator.getBoundingClientRect();
+      const controlRect = screen.getByTestId('control').getBoundingClientRect();
+      const horizontalEdge = direction === 'rtl' ? 'right' : 'left';
+      const edgeSide = vertical ? 'bottom' : horizontalEdge;
+      const homeStart = edge ? 5 : 0;
+      const homeEnd = edge ? 68 : 70;
+      expect(Math.abs(homeRect[edgeSide] - controlRect[edgeSide])).toBeCloseTo(
+        range ? homeStart : 0,
+      );
+      expect(homeRect[vertical ? 'height' : 'width']).toBeCloseTo(
+        range ? homeEnd - homeStart : homeStart,
+      );
     },
   );
 });
