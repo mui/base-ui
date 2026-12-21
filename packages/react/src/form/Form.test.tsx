@@ -1,4 +1,4 @@
-import { expect, vi, describe, it } from 'vitest';
+import { expect, vi, describe, it, onTestFinished } from 'vitest';
 import * as React from 'react';
 import * as ReactDOM from 'react-dom';
 import { Dialog } from '@base-ui/react/dialog';
@@ -85,7 +85,16 @@ describe('<Form />', () => {
     expect(screen.getByTestId('matches')).toHaveFocus();
   });
 
-  it('handles only its own submissions when the rendered form defers the submit handler', async () => {
+  it.each([
+    { name: 'the document', shadow: false },
+    { name: 'a shadow root', shadow: true },
+  ])('handles only its own deferred submissions in $name', async ({ shadow }) => {
+    const host = document.createElement('div');
+    document.body.append(host);
+    onTestFinished(() => host.remove());
+    const container = document.createElement('div');
+    (shadow ? host.attachShadow({ mode: 'open' }) : host).append(container);
+
     const DeferredForm = React.forwardRef(function DeferredForm(
       { onSubmit, ...props }: React.ComponentProps<'form'>,
       ref: React.ForwardedRef<HTMLFormElement>,
@@ -118,6 +127,7 @@ describe('<Form />', () => {
           document.body,
         )}
       </Form>,
+      { container },
     );
 
     await user.click(screen.getByText('Save address'));
@@ -126,7 +136,7 @@ describe('<Form />', () => {
     expect(validate).not.toHaveBeenCalled();
     expect(outer).not.toHaveBeenCalled();
 
-    await user.click(screen.getByText('Checkout'));
+    await user.click(within(container).getByText('Checkout'));
     await waitFor(() => {
       expect(outer).toHaveBeenCalledExactlyOnceWith({ order: 'first' }, expect.anything());
     });
