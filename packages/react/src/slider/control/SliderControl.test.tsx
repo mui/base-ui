@@ -17,37 +17,46 @@ describe('<Slider.Control />', () => {
   }));
 
   it.skipIf(isJSDOM).each([
-    { name: 'default', render: undefined },
+    { name: 'default', renderControl: (parts: React.ReactNode) => ({ children: parts }) },
     {
-      name: 'custom',
-      render: ({ children, ...props }: React.ComponentProps<'div'>) => (
-        <div {...props}>
-          <div>{children}</div>
-        </div>
-      ),
+      name: 'wrapped',
+      renderControl: (parts: React.ReactNode) => ({
+        children: parts,
+        render: ({ children, ...props }: React.ComponentProps<'div'>) => (
+          <div {...props}>
+            <div>{children}</div>
+          </div>
+        ),
+      }),
+    },
+    {
+      name: 'track-rendered',
+      renderControl: (parts: React.ReactNode) => ({ render: <Slider.Track>{parts}</Slider.Track> }),
     },
   ])(
     'positions edge thumbs in reverse DOM order before hydration with a $name control',
-    async ({ render: renderControl }) => {
+    async ({ renderControl }) => {
       const { container } = await renderToString(
         <Slider.Root defaultValue={[0, 100]} thumbAlignment="edge">
           <Slider.Control
             data-testid="control"
-            render={renderControl}
             style={{ position: 'relative', width: 100, height: 10 }}
-          >
-            <Slider.Indicator data-testid="indicator" style={{ position: 'absolute' }} />
-            <Slider.Thumb index={1} style={{ width: 30, height: 10 }} />
-            <Slider.Thumb
-              index={0}
-              style={{ width: 16, height: 10, padding: '0 2px', boxSizing: 'content-box' }}
-              render={({ children, ...props }) => (
-                <div {...props}>
-                  <span>{children}</span>
-                </div>
-              )}
-            />
-          </Slider.Control>
+            {...renderControl(
+              <React.Fragment>
+                <Slider.Indicator data-testid="indicator" style={{ position: 'absolute' }} />
+                <Slider.Thumb index={1} style={{ width: 30, height: 10 }} />
+                <Slider.Thumb
+                  index={0}
+                  style={{ width: 16, height: 10, padding: '0 2px', boxSizing: 'content-box' }}
+                  render={({ children, ...props }) => (
+                    <div {...props}>
+                      <span>{children}</span>
+                    </div>
+                  )}
+                />
+              </React.Fragment>,
+            )}
+          />
         </Slider.Root>,
       );
 
@@ -55,8 +64,10 @@ describe('<Slider.Control />', () => {
       // only measure elements that precede it in the server HTML.
       // eslint-disable-next-line testing-library/no-container -- script elements have no accessible role
       const scripts = container.querySelectorAll('script');
-      expect(scripts).toHaveLength(1);
-      scripts[0].textContent = generatedPrehydrationScript;
+      expect(scripts).toHaveLength(2);
+      scripts.forEach((script) => {
+        script.textContent = generatedPrehydrationScript;
+      });
       const frame = document.createElement('iframe');
       const loaded = new Promise<void>((resolve) => {
         frame.onload = () => resolve();
@@ -84,18 +95,56 @@ describe('<Slider.Control />', () => {
     },
   );
 
-  it('keeps the control as the last child before hydration', async () => {
+  it('adds no siblings to the control or the track before hydration', async () => {
     await renderToString(
       <Slider.Root data-testid="root" defaultValue={50} thumbAlignment="edge">
         <Slider.Control data-testid="control">
-          <Slider.Thumb index={0} />
+          <Slider.Track data-testid="track">
+            <Slider.Thumb index={0} />
+          </Slider.Track>
         </Slider.Control>
       </Slider.Root>,
     );
 
-    expect(screen.getByTestId('control').querySelector('script')).not.toBe(null);
-    expect(screen.getByTestId('root').lastElementChild).toBe(screen.getByTestId('control'));
+    const control = screen.getByTestId('control');
+    expect(control.querySelector('script')).not.toBe(null);
+    expect(Array.from(screen.getByTestId('root').children)).toEqual([control]);
+    expect(Array.from(control.children)).toEqual([screen.getByTestId('track')]);
   });
+
+  it.skipIf(isJSDOM)(
+    'keeps the value when an edge thumb is pressed without horizontal movement on a fractional width',
+    async () => {
+      const onValueChange = vi.fn();
+      await render(
+        <Slider.Root
+          defaultValue={0}
+          max={3600}
+          onValueChange={onValueChange}
+          thumbAlignment="edge"
+          style={{ width: 200.5 }}
+        >
+          <Slider.Control>
+            <Slider.Track style={{ position: 'relative', height: 10 }}>
+              <Slider.Thumb data-testid="thumb" style={{ width: 40, height: 20 }} />
+            </Slider.Track>
+          </Slider.Control>
+        </Slider.Root>,
+      );
+
+      const thumb = screen.getByTestId('thumb');
+      const rect = thumb.getBoundingClientRect();
+      const clientX = rect.left + rect.width / 2;
+      const clientY = rect.top + rect.height / 2;
+      fireEvent.pointerDown(thumb, { button: 0, buttons: 1, clientX, clientY });
+      fireEvent.pointerMove(document.body, { buttons: 1, clientX, clientY: clientY + 1 });
+      expect(onValueChange).toHaveBeenCalledTimes(0);
+
+      fireEvent.pointerMove(document.body, { buttons: 1, clientX: clientX + 50, clientY });
+      expect(onValueChange).toHaveBeenCalled();
+      fireEvent.pointerUp(document.body, { clientX: clientX + 50, clientY });
+    },
+  );
 
   it('does not apply a tabIndex by default', async () => {
     await render(
@@ -233,7 +282,10 @@ describe('<Slider.Control />', () => {
           thumbAlignment="edge"
           onValueChange={onValueChange}
         >
-          <Slider.Control data-testid="control">
+          <Slider.Control
+            data-testid="control"
+            style={{ width: controlRect.width, height: controlRect.height }}
+          >
             <Slider.Thumb
               data-testid="thumb"
               style={{ width: thumbRect.width, height: thumbRect.height }}
@@ -244,8 +296,6 @@ describe('<Slider.Control />', () => {
 
       const control = screen.getByTestId('control');
       vi.spyOn(control, 'getBoundingClientRect').mockReturnValue(controlRect);
-      vi.spyOn(control, 'offsetWidth', 'get').mockReturnValue(controlRect.width);
-      vi.spyOn(control, 'offsetHeight', 'get').mockReturnValue(controlRect.height);
       const thumb = screen.getByTestId('thumb');
       vi.spyOn(thumb, 'getBoundingClientRect').mockReturnValue(thumbRect);
 

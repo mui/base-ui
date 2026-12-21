@@ -5,6 +5,7 @@ import { visuallyHidden } from '@base-ui/utils/visuallyHidden';
 import { clamp } from '@base-ui/utils/clamp';
 import { formatNumber } from '@base-ui/utils/formatNumber';
 import { contains } from '@base-ui/utils/shadowDom';
+import { script as prehydrationScript } from '#prehydration/slider/thumb';
 import type { BaseUIComponentProps } from '../../internals/types';
 import { mergeProps } from '../../merge-props';
 import { useBaseUiId } from '../../internals/useBaseUiId';
@@ -24,6 +25,7 @@ import {
 } from '../../internals/composite/composite';
 import { useCompositeListItem } from '../../internals/composite/list/useCompositeListItem';
 import { useDirection } from '../../internals/direction-context/DirectionContext';
+import { PrehydrationScript } from '../../internals/PrehydrationScript';
 import { useFieldRootContext } from '../../internals/field-root-context/FieldRootContext';
 import { useSetFieldFocused } from '../../internals/field-root-context/useSetFieldFocused';
 import { matchesFocusVisible } from '../../utils/popups/element';
@@ -366,6 +368,8 @@ export const SliderThumb = React.forwardRef(function SliderThumb(
           <React.Fragment>
             {childrenProp}
             <input ref={mergedInputRef} {...inputProps} suppressHydrationWarning />
+            {/* The last value index can render first, so every thumb measures the ones so far. */}
+            {renderBeforeHydration && <PrehydrationScript script={prehydrationScript} />}
           </React.Fragment>
         ),
         id,

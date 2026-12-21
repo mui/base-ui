@@ -9,7 +9,6 @@ import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { useValueAsRef } from '@base-ui/utils/useValueAsRef';
 import { clamp } from '@base-ui/utils/clamp';
 import { activeElement, contains, getTarget } from '@base-ui/utils/shadowDom';
-import { script as prehydrationScript } from '#prehydration/slider/thumb';
 import type { Coords } from '@floating-ui/react-dom';
 import type { BaseUIComponentProps } from '../../internals/types';
 import {
@@ -19,7 +18,6 @@ import {
 import { REASONS } from '../../internals/reasons';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { useDirection } from '../../internals/direction-context/DirectionContext';
-import { PrehydrationScript } from '../../internals/PrehydrationScript';
 import { INITIAL_THUMB_MAP, useSliderRootContext } from '../root/SliderRootContext';
 import * as SliderThumbDataAttributes from '../thumb/SliderThumbDataAttributes';
 import { sliderStateAttributesMapping } from '../root/stateAttributesMapping';
@@ -43,8 +41,8 @@ function getBoxOffset(
 }
 
 // `offsetWidth` rounds fractional sizes, and a bounding rect includes transforms.
-function getThumbSize(thumb: HTMLElement, vertical: boolean): number {
-  const styles = ownerWindow(thumb).getComputedStyle(thumb);
+function getLayoutSize(element: HTMLElement, vertical: boolean): number {
+  const styles = ownerWindow(element).getComputedStyle(element);
   const size = parseFloat(vertical ? styles.height : styles.width) || 0;
   return styles.boxSizing === 'border-box'
     ? size
@@ -89,7 +87,7 @@ export const SliderControl = React.forwardRef(function SliderControl(
   componentProps: SliderControl.Props,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const { render: renderProp, className, style, children, ...elementProps } = componentProps;
+  const { render: renderProp, className, style, ...elementProps } = componentProps;
 
   const {
     inset,
@@ -155,7 +153,7 @@ export const SliderControl = React.forwardRef(function SliderControl(
     // The pointer and bounding rect are in viewport pixels. Padding, borders and
     // the stored thumb inset are in the control's layout pixels.
     const size = vertical ? height : width;
-    const layoutSize = inset && (vertical ? control.offsetHeight : control.offsetWidth);
+    const layoutSize = inset && getLayoutSize(control, vertical);
     const scale = layoutSize ? size / layoutSize : 1;
     const styles = stylesRef.current;
     const offsetStart = getBoxOffset(styles, vertical ? 'Top' : 'InlineStart') * scale;
@@ -232,7 +230,7 @@ export const SliderControl = React.forwardRef(function SliderControl(
     const thumbEl = thumbRefs.current[closestThumbIndex];
     let insetThumbOffset = 0;
     if (inset && control && thumbEl) {
-      insetThumbOffset = getThumbSize(thumbEl, vertical) / 2;
+      insetThumbOffset = getLayoutSize(thumbEl, vertical) / 2;
     }
 
     return {
@@ -487,7 +485,7 @@ export const SliderControl = React.forwardRef(function SliderControl(
     const updateThumbSizes = () => {
       // Read all sizes before writing styles. The observer also reports initial
       // sizes, which usually match the synchronous measurements below.
-      const sizes = thumbs.map((thumb) => thumb && getThumbSize(thumb, vertical));
+      const sizes = thumbs.map((thumb) => thumb && getLayoutSize(thumb, vertical));
       thumbs.forEach((thumb, i) => {
         if (!thumb || sizes[i] === previousSizes[i]) {
           return;
@@ -534,13 +532,6 @@ export const SliderControl = React.forwardRef(function SliderControl(
         ['data-base-ui-slider-control' as string]: renderBeforeHydration ? '' : undefined,
         // The prehydration script writes the edge thumb sizes to this element's style.
         suppressHydrationWarning: renderBeforeHydration || undefined,
-        children: (
-          <React.Fragment>
-            {children}
-            {/* The last value index can render first, so this follows every thumb. */}
-            {renderBeforeHydration && <PrehydrationScript script={prehydrationScript} />}
-          </React.Fragment>
-        ),
         onPointerDown(event) {
           const control = controlRef.current;
           const target = getTarget(event.nativeEvent);

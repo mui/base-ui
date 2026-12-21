@@ -8,7 +8,7 @@
   const thumbs = control.querySelectorAll('[data-base-ui-slider-thumb]');
   const sizes = Array.from(thumbs, (thumb) => {
     const styles = getComputedStyle(thumb);
-    // Matches `getThumbSize` in `SliderControl`.
+    // Matches `getLayoutSize` in `SliderControl`.
     const properties = vertical
       ? ['height', 'borderTopWidth', 'borderBottomWidth', 'paddingTop', 'paddingBottom']
       : [
