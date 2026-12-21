@@ -138,15 +138,15 @@ type PasswordFieldPreviewInputState = {
 ### Input.ChangeEventReason
 
 ```typescript
-type PasswordFieldPreviewInputChangeEventReason = 'none';
+type PasswordFieldPreviewInputChangeEventReason = 'none' | 'form-reset';
 ```
 
 ### Input.ChangeEventDetails
 
 ```typescript
-type PasswordFieldPreviewInputChangeEventDetails = {
-  /** The reason for the event. */
-  reason: 'none';
+type PasswordFieldPreviewInputChangeEventDetails = (
+  { reason: 'none' } | { reason: 'form-reset' }
+) & {
   /** The native event associated with the custom event. */
   event: Event;
   /** Cancels Base UI from handling the event. */
@@ -349,33 +349,13 @@ type PasswordFieldGroupState = {
 ### PasswordFieldInputChangeEventDetails
 
 ```typescript
-type PasswordFieldInputChangeEventDetails = {
-  /** The reason for the event. */
-  reason: 'none';
-  /** The native event associated with the custom event. */
-  event: Event;
-  /** Cancels Base UI from handling the event. */
-  cancel: () => void;
-  /** Allows the event to propagate in cases where Base UI will stop the propagation. */
-  allowPropagation: () => void;
-  /** Indicates whether the event has been canceled. */
-  isCanceled: boolean;
-  /** Indicates whether the event is allowed to propagate. */
-  isPropagationAllowed: boolean;
-  /**
-   * The element that triggered the event, if applicable.
-   * When a popup closes for a reason that names no element, such as Escape or an outside press,
-   * this is the trigger the popup was opened from, as long as it's still in the document.
-   * Navigation Menu leaves it unset.
-   */
-  trigger: Element | undefined;
-};
+type PasswordFieldInputChangeEventDetails = InputChangeEventDetails;
 ```
 
 ### PasswordFieldInputChangeEventReason
 
 ```typescript
-type PasswordFieldInputChangeEventReason = 'none';
+type PasswordFieldInputChangeEventReason = InputChangeEventReason;
 ```
 
 ### PasswordFieldInputProps
@@ -691,6 +671,14 @@ type PasswordFieldToggleState = {
   /** Whether the toggle should ignore user interaction. */
   disabled: boolean;
 };
+```
+
+## External Types
+
+### InputChangeEventReason
+
+```typescript
+type InputChangeEventReason = 'none' | 'form-reset';
 ```
 
 ## Export Groups
