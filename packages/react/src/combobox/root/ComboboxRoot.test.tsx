@@ -8994,9 +8994,18 @@ describe('<Combobox.Root />', () => {
   });
 
   describe('selected index', () => {
-    function ReorderableCombobox(props: { labels: string[]; keepMounted?: boolean }) {
+    function ReorderableCombobox(props: {
+      labels: string[];
+      keepMounted?: boolean;
+      onValueChange?: (value: string | null) => void;
+      onItemHighlighted?: (value: string | undefined) => void;
+    }) {
       return (
-        <Combobox.Root defaultValue="A">
+        <Combobox.Root
+          defaultValue="A"
+          onValueChange={props.onValueChange}
+          onItemHighlighted={props.onItemHighlighted}
+        >
           <Combobox.Input />
           <Combobox.Clear data-testid="clear" />
           <Combobox.Portal keepMounted={props.keepMounted}>
@@ -9038,6 +9047,59 @@ describe('<Combobox.Root />', () => {
         expect(screen.getByRole('option', { name: 'A' })).not.toHaveAttribute('data-highlighted');
       },
     );
+
+    it.each([
+      { name: 'the selection moves', labels: ['B', 'C', 'A'] },
+      { name: 'the selection stays', labels: ['A', 'C', 'B'] },
+      { name: 'an item is inserted before it', labels: ['A', 'D', 'B', 'C'] },
+    ])(
+      'highlights and commits the keyboard-highlighted item after JSX items reorder ($name)',
+      async ({ labels }) => {
+        const onValueChange = vi.fn();
+        const onItemHighlighted = vi.fn();
+        const { user, setProps } = await render(
+          <ReorderableCombobox
+            labels={['A', 'B', 'C']}
+            onValueChange={onValueChange}
+            onItemHighlighted={onItemHighlighted}
+          />,
+        );
+
+        const input = screen.getByRole('combobox');
+        await user.click(input);
+        await user.keyboard('{ArrowDown}');
+        expect(screen.getByRole('option', { name: 'B' })).toHaveAttribute('data-highlighted');
+
+        await setProps({ labels });
+
+        const option = screen.getByRole('option', { name: 'B' });
+        expect(option).toHaveAttribute('data-highlighted');
+        expect(screen.getAllByRole('option').filter((el) => 'highlighted' in el.dataset)).toEqual([
+          option,
+        ]);
+        expect(input).toHaveAttribute('aria-activedescendant', option.id);
+        expect(onItemHighlighted.mock.lastCall?.[0]).toBe('B');
+
+        await user.keyboard('{Enter}');
+        expect(onValueChange.mock.lastCall?.[0]).toBe('B');
+      },
+    );
+
+    it('returns the highlight to the selection when the keyboard-highlighted item is removed in a reorder', async () => {
+      const onValueChange = vi.fn();
+      const { user, setProps } = await render(
+        <ReorderableCombobox labels={['A', 'B', 'C', 'D']} onValueChange={onValueChange} />,
+      );
+
+      await user.click(screen.getByRole('combobox'));
+      await user.keyboard('{ArrowDown}');
+      expect(screen.getByRole('option', { name: 'B' })).toHaveAttribute('data-highlighted');
+
+      await setProps({ labels: ['C', 'D', 'A'] });
+
+      expect(screen.getByRole('option', { name: 'A' })).toHaveAttribute('data-highlighted');
+      expect(screen.getByRole('option', { name: 'D' })).not.toHaveAttribute('data-highlighted');
+    });
 
     it.each([
       { name: 'strict', strict: true },
@@ -9297,7 +9359,7 @@ describe('<Combobox.Root />', () => {
       await user.keyboard('{ArrowDown}{ArrowDown}');
       expect(screen.getByRole('option', { name: 'C' })).toHaveAttribute('data-highlighted');
 
-      await setProps({ labels: ['C', 'A'] });
+      await setProps({ labels: ['B', 'A'] });
 
       const optionA = screen.getByRole('option', { name: 'A' });
       expect(optionA).toHaveAttribute('data-highlighted');

@@ -264,6 +264,7 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
     query: string | null;
     // The highlight is a keyboard or pointer choice. Lists without item data have no query.
     chosen?: boolean | undefined;
+    element?: HTMLElement | null | undefined;
     // The selection when that choice was made.
     selection?: typeof selectedValue | undefined;
     pointer?: boolean | undefined;
@@ -432,6 +433,7 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
           setIndices: NOOP,
           handleSelection: NOOP,
           forceMount: NOOP,
+          handleItemMapChange: NOOP,
           requestSubmit: NOOP,
           listRef,
           labelsRef,
@@ -651,6 +653,7 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
 
     lastHighlight.value = value;
     lastHighlight.index = index;
+    lastHighlight.element = listRef.current[index];
     if (type !== undefined) {
       lastHighlight.pointer = type === REASONS.pointer;
       lastHighlight.chosen = index !== -1 && type !== REASONS.none;
@@ -1537,6 +1540,26 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
   store.useContextCallback('setIndices', setIndices);
   store.useContextCallback('handleSelection', handleSelection);
   store.useContextCallback('forceMount', forceMount);
+  // Individually rendered items have no item data to find a moved choice in, so follow its element.
+  store.useContextCallback('handleItemMapChange', (map) => {
+    const { element, value } = lastHighlight;
+    if (
+      hasItemData ||
+      !lastHighlight.chosen ||
+      !element ||
+      lastHighlight.index !== store.state.activeIndex
+    ) {
+      return;
+    }
+
+    const index = map.get(element)?.index;
+    if (index === undefined) {
+      lastHighlight.chosen = false;
+    } else if (index !== lastHighlight.index) {
+      store.set('activeIndex', index);
+      emitHighlight(value, index);
+    }
+  });
   store.useContextCallback('requestSubmit', requestSubmit);
 
   const propBags = {

@@ -94,6 +94,7 @@ export type ComboboxStoreContext = ValuePopupContext<AriaCombobox.OpenChangeEven
   }) => void;
   /** Mounts the popup subtree without opening it, to resolve derived item labels. */
   forceMount: () => void;
+  handleItemMapChange: (map: Map<Element, { index: number }>) => void;
   /** Applies a selection originating from an item. */
   handleSelection: (event: MouseEvent | PointerEvent | KeyboardEvent, itemValue: any) => void;
   /** Requests submission of the owning form. */
