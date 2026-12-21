@@ -878,10 +878,9 @@ describe('<Popover.Root />', () => {
             await user.click(element);
           } else {
             const { userEvent: browserUser } = await import('vitest/browser');
-            await act(async () => {
-              await browserUser.click(element);
-              await waitSingleFrame();
-            });
+            await act(() => browserUser.click(element));
+            // The popup schedules its opening frame when the click commits.
+            await act(waitSingleFrame);
           }
         }
 
