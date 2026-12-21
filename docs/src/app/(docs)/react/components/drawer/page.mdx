@@ -61,7 +61,7 @@ By default, Drawer is an uncontrolled component that manages its own state.
   <Drawer.Trigger>Open</Drawer.Trigger>
   <Drawer.Portal>
     <Drawer.Viewport>
-      <Drawer.Popup style={{ position: 'fixed', bottom: 0 }}>
+      <Drawer.Popup>
         <Drawer.Content>
           <Drawer.Title>Example drawer</Drawer.Title>
           <Drawer.Close>Close</Drawer.Close>
@@ -81,7 +81,7 @@ return (
     <Drawer.Trigger>Open</Drawer.Trigger>
     <Drawer.Portal>
       <Drawer.Viewport>
-        <Drawer.Popup style={{ position: 'fixed', bottom: 0 }}>
+        <Drawer.Popup>
           <Drawer.Content>
             <Drawer.Title>Example drawer</Drawer.Title>
             <Drawer.Close>Close</Drawer.Close>
@@ -229,7 +229,7 @@ const demoDrawer = Drawer.createHandle<{ title: string }>();
     {({ payload }) => (
       <Drawer.Portal>
         <Drawer.Viewport>
-          <Drawer.Popup style={{ position: 'fixed', bottom: 0 }}>
+          <Drawer.Popup>
             <Drawer.Content>
               <Drawer.Title>{payload?.title}</Drawer.Title>
               <Drawer.Close>Close</Drawer.Close>

@@ -14,7 +14,7 @@ export default function ExampleNavigationMenu() {
             </NavigationMenu.Icon>
           </NavigationMenu.Trigger>
           <NavigationMenu.Content className={styles.Content}>
-            <ul className={styles.FlexLinkList}>
+            <ul className={styles.GridLinkList}>
               {overviewLinks.map((item) => (
                 <li key={item.href}>
                   <Link className={styles.LinkCard} href={item.href}>

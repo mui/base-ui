@@ -218,7 +218,6 @@ export interface FormProps<
   errors?: FormContext['errors'] | undefined;
   /**
    * Event handler called with the values of named fields registered through `<Field.Root>`.
-   * If multiple fields share a name, the last registered field supplies the value.
    * `preventDefault()` is called on the native submit event when used.
    */
   onFormSubmit?:
