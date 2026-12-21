@@ -1,11 +1,12 @@
 {
-  "version": 1,
   "skills": {
     "mui-release": {
-      "source": "mui/mui-public",
-      "sourceType": "github",
+      "commit": "ea1132e8a123868a689afedf65b7246af5e171f7",
+      "computedHash": "7718c326c79bfc057a26cef3444b5b5350057efb448c97b77775329e8d6b800a",
       "skillPath": "skills/mui-release/SKILL.md",
-      "computedHash": "d5ad13224b5c2479b4d6dd5e8d331bfe2cb02342254e7b6f8bad98c03229b411"
+      "source": "mui/mui-public",
+      "sourceType": "github"
     }
-  }
+  },
+  "version": 2
 }
