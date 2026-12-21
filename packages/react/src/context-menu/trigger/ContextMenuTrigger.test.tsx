@@ -230,11 +230,11 @@ describe('<ContextMenu.Trigger />', () => {
     await render(<Test />);
     fireEvent.contextMenu(screen.getByTestId('trigger'));
 
+    clock.tick(501);
     await act(async () => {
       hideTrigger();
     });
 
-    clock.tick(501);
     fireEvent.mouseUp(document.body);
 
     expect(onOpenChange.mock.calls).toHaveLength(1);

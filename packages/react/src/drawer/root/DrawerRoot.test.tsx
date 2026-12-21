@@ -197,6 +197,11 @@ function ActiveSnapPointDisplay() {
   return <div data-testid="active-snap">{String(activeSnapPoint)}</div>;
 }
 
+function ChangeSnapPoint() {
+  const { setActiveSnapPoint } = useDrawerRootContext();
+  return <button onClick={() => setActiveSnapPoint('100px')}>Change snap point</button>;
+}
+
 function DefaultSnapPointResetCase() {
   const snapPoints = ['100px', '300px', 1];
   const [open, setOpen] = React.useState(true);
@@ -212,7 +217,7 @@ function DefaultSnapPointResetCase() {
       <Drawer.Portal>
         <Drawer.Viewport data-testid="viewport">
           <Drawer.Popup data-testid="popup">
-            Drawer
+            <ChangeSnapPoint />
             <Drawer.Close data-testid="close">Close</Drawer.Close>
           </Drawer.Popup>
         </Drawer.Viewport>
@@ -902,6 +907,9 @@ describe('<Drawer.Root />', () => {
     await render(<DefaultSnapPointResetCase />);
 
     expect(screen.getByTestId('active-snap').textContent).toBe('300px');
+
+    fireEvent.click(screen.getByText('Change snap point'));
+    expect(screen.getByTestId('active-snap').textContent).toBe('100px');
 
     const closeButton = screen.getByTestId('close');
     fireEvent.click(closeButton);

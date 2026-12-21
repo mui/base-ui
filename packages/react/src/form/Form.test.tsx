@@ -7,7 +7,7 @@ import { Field } from '@base-ui/react/field';
 import { Fieldset } from '@base-ui/react/fieldset';
 import { NumberField } from '@base-ui/react/number-field';
 import { Switch } from '@base-ui/react/switch';
-import { fireEvent, flushMicrotasks, screen, waitFor, within } from '@mui/internal-test-utils';
+import { act, fireEvent, flushMicrotasks, screen, waitFor, within } from '@mui/internal-test-utils';
 import { createRenderer, describeConformance } from '#test-utils';
 
 describe('<Form />', () => {
@@ -136,6 +136,9 @@ describe('<Form />', () => {
 
         fireEvent.click(checkboxA);
         fireEvent.click(checkboxA);
+        await act(() => submit.focus());
+        expect(submit).toHaveFocus();
+        expect(firstRoot.activeElement).toBe(null);
         fireEvent.submit(form);
 
         expect(firstRoot.activeElement).toBe(checkboxA);

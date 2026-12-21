@@ -441,7 +441,7 @@ describe('<NumberField.ScrubArea />', () => {
     });
 
     expect(onValueChange.mock.calls.map((call) => call[0])).toEqual([7]);
-    expect(onValueCommitted.mock.calls.map((call) => call[0])).toEqual([7]);
+    await waitFor(() => expect(onValueCommitted.mock.calls.map((call) => call[0])).toEqual([7]));
   });
 
   it.each([
@@ -491,7 +491,7 @@ describe('<NumberField.ScrubArea />', () => {
         window.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
       });
 
-      expect(onValueCommitted.mock.calls.map((call) => call[0])).toEqual([10]);
+      await waitFor(() => expect(onValueCommitted.mock.calls.map((call) => call[0])).toEqual([10]));
     },
   );
 
@@ -542,7 +542,7 @@ describe('<NumberField.ScrubArea />', () => {
     });
 
     expect(input).toHaveValue('10');
-    expect(onValueCommitted.mock.calls.map((call) => call[0])).toEqual([10]);
+    await waitFor(() => expect(onValueCommitted.mock.calls.map((call) => call[0])).toEqual([10]));
   });
 
   it('commits the last applied step on release when a later step is canceled', async () => {
@@ -581,7 +581,7 @@ describe('<NumberField.ScrubArea />', () => {
       window.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
     });
 
-    expect(onValueCommitted.mock.calls.map((call) => call[0])).toEqual([3]);
+    await waitFor(() => expect(onValueCommitted.mock.calls.map((call) => call[0])).toEqual([3]));
   });
 
   it('commits once when a canceled scrub is followed by blurring the typed text', async () => {
@@ -619,7 +619,7 @@ describe('<NumberField.ScrubArea />', () => {
     });
 
     expect(input).toHaveValue('10');
-    expect(onValueCommitted.mock.calls.map((call) => call[0])).toEqual([10]);
+    await waitFor(() => expect(onValueCommitted.mock.calls.map((call) => call[0])).toEqual([10]));
 
     await act(async () => input.blur());
 
@@ -674,7 +674,7 @@ describe('<NumberField.ScrubArea />', () => {
       await act(async () => {
         window.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
       });
-      expect(onValueCommitted.mock.calls.map((call) => call[0])).toEqual([3]);
+      await waitFor(() => expect(onValueCommitted.mock.calls.map((call) => call[0])).toEqual([3]));
 
       fireEvent.click(screen.getByRole('button', { name: 'Set 10' }));
       expect(input).toHaveValue('10');
@@ -690,7 +690,7 @@ describe('<NumberField.ScrubArea />', () => {
       });
 
       expect(input).toHaveValue('10');
-      expect(onValueCommitted.mock.calls.map((call) => call[0])).toEqual([10]);
+      await waitFor(() => expect(onValueCommitted.mock.calls.map((call) => call[0])).toEqual([10]));
     },
   );
 

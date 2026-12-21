@@ -12,6 +12,7 @@ import {
   fireTouch,
 } from '#test-utils';
 import { platform } from '@base-ui/utils/platform';
+import { script as prehydrationScript } from './prehydrationScript.min';
 import { createTouch, getHorizontalSliderRect } from '../utils/test-utils';
 
 const isWebKit = platform.engine.webkit;
@@ -1563,6 +1564,30 @@ describe('<Slider.Thumb />', () => {
     });
   });
 
+  function EdgeAlignedSlider() {
+    return (
+      <Slider.Root defaultValue={30} thumbAlignment="edge" style={{ width: 100 }}>
+        <Slider.Value />
+        <Slider.Control>
+          <Slider.Track>
+            <Slider.Indicator data-testid="indicator" />
+            <Slider.Thumb data-testid="thumb" style={{ width: 10 }} />
+          </Slider.Track>
+        </Slider.Control>
+      </Slider.Root>
+    );
+  }
+
+  // Only the server export embeds the script. The browser tests exercise its layout effects.
+  it.skipIf(!isJSDOM)('inlines the edge-aligned thumb script in the server markup', () => {
+    renderToString(<EdgeAlignedSlider />);
+
+    expect(prehydrationScript).toMatch(/\S/);
+    expect(screen.getByTestId('thumb').querySelector('script')?.textContent).toBe(
+      prehydrationScript,
+    );
+  });
+
   describe.skipIf(isJSDOM)('server-side rendering', () => {
     it('single thumb', async () => {
       await renderToString(
@@ -1585,26 +1610,24 @@ describe('<Slider.Thumb />', () => {
       expect(getComputedStyle(screen.getByTestId('thumb')).getPropertyValue('left')).toBe('30px');
     });
 
-    it('renders the inline pre-hydration script for edge-aligned thumbs', async () => {
-      await renderToString(
-        <Slider.Root
-          defaultValue={30}
-          thumbAlignment="edge"
-          style={{
-            width: '100px',
-          }}
-        >
-          <Slider.Value />
-          <Slider.Control>
-            <Slider.Track>
-              <Slider.Indicator />
-              <Slider.Thumb data-testid="thumb" />
-            </Slider.Track>
-          </Slider.Control>
-        </Slider.Root>,
-      );
+    it('positions an edge-aligned thumb and indicator before hydration', () => {
+      renderToString(<EdgeAlignedSlider />);
 
-      expect(document.querySelector('script')).not.toBe(null);
+      const thumb = screen.getByTestId('thumb');
+      const indicator = screen.getByTestId('indicator');
+      // The browser export stubs the script. Execute the server build in the
+      // rendered slot so document.currentScript points to the right thumb.
+      const executable = document.createElement('script');
+      executable.textContent = prehydrationScript;
+      const slot = thumb.querySelector('script');
+      expect(slot).not.toBe(null);
+      slot!.replaceWith(executable);
+
+      // 5px inset + 30% of the remaining 90px.
+      expect(thumb.style.getPropertyValue('--position')).toBe('32%');
+      expect(indicator.style.getPropertyValue('--start-position')).toBe('32%');
+      expect(thumb.style.visibility).toBe('');
+      expect(indicator.style.visibility).toBe('');
     });
 
     it('renders a single pre-hydration script with the last thumb', async () => {

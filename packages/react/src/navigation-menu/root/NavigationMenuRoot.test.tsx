@@ -8,6 +8,7 @@ import type { TextDirection } from '@base-ui/react/direction-provider';
 import { Popover } from '@base-ui/react/popover';
 import { PreviewCard } from '@base-ui/react/preview-card';
 import { createRenderer, describeConformance, isJSDOM } from '#test-utils';
+import { REASONS } from '../../internals/reasons';
 import { PATIENT_CLICK_THRESHOLD } from '../../internals/constants';
 import { OPEN_DELAY } from '../utils/constants';
 
@@ -1563,6 +1564,26 @@ describe('<NavigationMenu.Root />', () => {
       });
       expect(trigger).toHaveAttribute('aria-expanded', 'false');
       expect(trigger).not.toHaveFocus();
+    });
+
+    it('does not reclaim focus when blurring the open trigger leaves focus on the body', async () => {
+      const onValueChange = vi.fn();
+      const { user } = await render(<TestNavigationMenu onValueChange={onValueChange} />);
+      const trigger = screen.getByTestId('trigger-1');
+      await user.click(trigger);
+      expect(trigger).toHaveFocus();
+      expect(trigger).toHaveAttribute('aria-expanded', 'true');
+
+      await act(() => trigger.blur());
+      await flushMicrotasks();
+
+      expect(onValueChange).toHaveBeenLastCalledWith(
+        null,
+        expect.objectContaining({ reason: REASONS.focusOut }),
+      );
+      expect(trigger).toHaveAttribute('aria-expanded', 'false');
+      expect(screen.queryByTestId('popup-1')).toBe(null);
+      expect(document.body).toHaveFocus();
     });
 
     it('does not restore focus to the trigger when focus moves outside', async () => {

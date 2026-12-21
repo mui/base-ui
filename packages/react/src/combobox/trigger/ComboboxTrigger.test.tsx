@@ -322,7 +322,7 @@ describe('<Combobox.Trigger />', () => {
       expect(trigger).toHaveAttribute('data-placeholder');
     });
 
-    it('should not toggle when readOnly=false (control)', async () => {
+    it('opens when readOnly is false', async () => {
       const { user } = await render(
         <Combobox.Root readOnly={false}>
           <Combobox.Trigger data-testid="trigger">Open</Combobox.Trigger>

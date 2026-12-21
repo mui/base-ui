@@ -1535,12 +1535,12 @@ describe('<CheckboxGroup />', () => {
 
   describe.skipIf(isJSDOM)('Form', () => {
     it('includes the checkbox group value in form submission', async () => {
+      const handleSubmit = vi.fn();
       await render(
         <Form
           onSubmit={(event) => {
             event.preventDefault();
-            const formData = new FormData(event.currentTarget);
-            expect(formData.getAll('apple')).toEqual(['fuji-apple', 'gala-apple']);
+            handleSubmit(new FormData(event.currentTarget).getAll('apple'));
           }}
         >
           <Field.Root name="apple">
@@ -1562,6 +1562,7 @@ describe('<CheckboxGroup />', () => {
 
       const submit = screen.getByRole('button');
       fireEvent.click(submit);
+      expect(handleSubmit).toHaveBeenCalledExactlyOnceWith(['fuji-apple', 'gala-apple']);
     });
 
     it('is validated as a group upon form submission', async () => {
@@ -2200,6 +2201,7 @@ describe('<CheckboxGroup />', () => {
     });
 
     it('excludes parent checkboxes from form submission', async () => {
+      const handleSubmit = vi.fn();
       const allValues = ['fuji-apple', 'gala-apple', 'granny-smith-apple'];
 
       function App() {
@@ -2208,12 +2210,7 @@ describe('<CheckboxGroup />', () => {
           <Form
             onSubmit={(event) => {
               event.preventDefault();
-              const formData = new FormData(event.currentTarget);
-              expect(formData.getAll('apple')).toEqual([
-                'fuji-apple',
-                'gala-apple',
-                'granny-smith-apple',
-              ]);
+              handleSubmit(new FormData(event.currentTarget).getAll('apple'));
             }}
           >
             <Field.Root name="apple">
@@ -2249,6 +2246,7 @@ describe('<CheckboxGroup />', () => {
 
       const submit = screen.getByText('Submit');
       fireEvent.click(submit);
+      expect(handleSubmit).toHaveBeenCalledExactlyOnceWith(allValues);
     });
 
     it('appends the id attribute of the error to aria-describedby of individual checkboxes', async () => {
