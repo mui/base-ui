@@ -24,11 +24,6 @@ allowBuilds:
 #
 # Remove each entry once the parent dependency ships the fixed version on its own.
 overrides:
-  # The preview of https://github.com/mui/mui-public/pull/2219 depends on preview URLs, which
-  # blockExoticSubdeps rejects. Remove these once it is replaced by a canary.
-  '@mui/internal-code-infra>@mui/internal-babel-plugin-display-name': 2.0.1-canary.6
-  '@mui/internal-code-infra>@mui/internal-babel-plugin-minify-errors': 3.0.1-canary.8
-  '@mui/internal-code-infra>@mui/internal-babel-plugin-resolve-imports': 3.0.1-canary.9
   # Screen recording is not needed for the tests and pulls in ffmpeg-static.
   '@guidepup/setup>@guidepup/record': '-'
   # via lerna -> minimatch, eslint-plugin-* -> minimatch (GHSA-3jxr-9vmj-r5cp)
