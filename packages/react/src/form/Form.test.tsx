@@ -8,7 +8,7 @@ import { Field } from '@base-ui/react/field';
 import { Fieldset } from '@base-ui/react/fieldset';
 import { NumberField } from '@base-ui/react/number-field';
 import { Switch } from '@base-ui/react/switch';
-import { fireEvent, flushMicrotasks, screen, waitFor, within } from '@mui/internal-test-utils';
+import { act, fireEvent, flushMicrotasks, screen, waitFor, within } from '@mui/internal-test-utils';
 import { createRenderer, describeConformance, isJSDOM } from '#test-utils';
 
 describe('<Form />', () => {
