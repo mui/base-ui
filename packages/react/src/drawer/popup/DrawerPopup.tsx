@@ -4,6 +4,7 @@ import { error } from '@base-ui/utils/error';
 import { SafeReact } from '@base-ui/utils/safeReact';
 import type { InteractionType } from '@base-ui/utils/useEnhancedClickHandler';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
+import { ownerDocument, ownerWindow } from '@base-ui/utils/owner';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { EMPTY_OBJECT } from '@base-ui/utils/empty';
 import { FloatingFocusManager } from '../../utils/popups/focus/FloatingFocusManager';
@@ -20,6 +21,7 @@ import * as DrawerPopupDataAttributes from './DrawerPopupDataAttributes';
 import { useDialogPortalContext } from '../../dialog/portal/DialogPortalContext';
 import { useOpenChangeComplete } from '../../internals/useOpenChangeComplete';
 import { useDialogPopupKeyDown } from '../../dialog/popup/useDialogPopupKeyDown';
+import { useDrawerProviderContext } from '../provider/DrawerProviderContext';
 import { useDrawerRootContext } from '../root/DrawerRootContext';
 import type { DrawerSwipeDirection } from '../root/DrawerRootContext';
 import { getSnapPointSwipeMovement, useDrawerSnapPoints } from '../root/useDrawerSnapPoints';
@@ -36,7 +38,7 @@ let drawerSwipeVarsRegistered = false;
  * See https://motion.dev/blog/web-animation-performance-tier-list
  * under the "Improving CSS variable performance" section.
  */
-function removeCSSVariableInheritance() {
+function removeCSSVariableInheritance(element: Element | null) {
   if (drawerSwipeVarsRegistered) {
     return;
   }
@@ -46,19 +48,27 @@ function removeCSSVariableInheritance() {
   // with `inherits: false`, but Drawer does not rely on descendant access to these vars
   // (unlike ScrollArea), so we keep the performance optimization enabled.
   if (typeof CSS !== 'undefined' && 'registerProperty' in CSS) {
+    const rootStyle =
+      element && ownerWindow(element).getComputedStyle(ownerDocument(element).documentElement);
+
     [
       [DrawerPopupCssVars.swipeMovementX, '<length>', '0px'],
       [DrawerPopupCssVars.swipeMovementY, '<length>', '0px'],
       [DrawerPopupCssVars.snapPointOffset, '<length>', '0px'],
       [DrawerBackdropCssVars.swipeProgress, '<number>', '0'],
       [DrawerPopupCssVars.swipeStrength, '<number>', '1'],
-    ].forEach(([name, syntax, initialValue]) => {
-      try {
-        CSS.registerProperty({ name, syntax, inherits: false, initialValue });
-      } catch {
-        /* ignore already-registered */
-      }
-    });
+    ]
+      // An `@property` rule in the app's stylesheet gives the root this value. Registering the
+      // property again wouldn't throw, but it would restyle the whole document. Every value is
+      // read before anything is registered, as reading after a registration forces that restyle.
+      .filter(([name, , initialValue]) => rootStyle?.getPropertyValue(name) !== initialValue)
+      .forEach(([name, syntax, initialValue]) => {
+        try {
+          CSS.registerProperty({ name, syntax, inherits: false, initialValue });
+        } catch {
+          /* ignore already-registered */
+        }
+      });
   }
 
   drawerSwipeVarsRegistered = true;
@@ -134,6 +144,7 @@ export const DrawerPopup = React.forwardRef(function DrawerPopup(
 
   const popupId = idProp ?? defaultPopupId;
 
+  const insideProvider = useDrawerProviderContext() != null;
   const swipe = useDrawerViewportContext();
   useDialogPortalContext();
   const { snapPoints, activeSnapPoint, activeSnapPointOffset } = useDrawerSnapPoints();
@@ -205,9 +216,10 @@ export const DrawerPopup = React.forwardRef(function DrawerPopup(
       return undefined;
     }
 
-    // A swipe changes the variables from its first frame, so they have to be registered by then.
-    if (store.state.openChangeReason === REASONS.swipe) {
-      removeCSSVariableInheritance();
+    // These can't wait for the drawer to finish opening: a swipe changes the variables from its
+    // first frame, and inside a provider `<Drawer.Indent>` passes them down to the whole app.
+    if (insideProvider || store.state.openChangeReason === REASONS.swipe) {
+      removeCSSVariableInheritance(popupElement);
     }
 
     measureHeight();
@@ -222,7 +234,15 @@ export const DrawerPopup = React.forwardRef(function DrawerPopup(
     return () => {
       resizeObserver.disconnect();
     };
-  }, [measureHeight, mounted, nestedDrawerOpen, onPopupHeightChange, popupRef, store]);
+  }, [
+    measureHeight,
+    mounted,
+    nestedDrawerOpen,
+    onPopupHeightChange,
+    popupRef,
+    insideProvider,
+    store,
+  ]);
 
   useIsoLayoutEffect(() => {
     const syncNestedSwipeProgress = () => {
@@ -280,24 +300,26 @@ export const DrawerPopup = React.forwardRef(function DrawerPopup(
     ref: popupRef,
     onComplete() {
       if (open) {
-        // Registering the variables restyles the whole document, so it waits until the drawer has
-        // opened instead of delaying its first paint.
-        if (!swiping) {
-          removeCSSVariableInheritance();
-        }
         store.context.onOpenChangeComplete?.(true);
       }
     },
   });
 
-  // A swipe that interrupts the opening animation completes the open mid-gesture, so the
-  // registration waits for the swipe to end.
-  React.useEffect(() => {
-    if (!swiping) {
-      return undefined;
-    }
-    return removeCSSVariableInheritance;
-  }, [swiping]);
+  // Registering the variables restyles the whole document, so it waits until the drawer has
+  // opened instead of delaying its first paint. A swipe that interrupts the opening animation
+  // completes the open mid-gesture; the wait then restarts once the swipe is released, so it
+  // also covers the animation back to the resting position.
+  useOpenChangeComplete({
+    enabled: !drawerSwipeVarsRegistered,
+    open,
+    ref: popupRef,
+    restartKey: swiping,
+    onComplete() {
+      if (open && !swipe?.swipingRef.current) {
+        removeCSSVariableInheritance(popupRef.current);
+      }
+    },
+  });
 
   const resolvedInitialFocus = initialFocus === undefined ? popupRef : initialFocus;
 
