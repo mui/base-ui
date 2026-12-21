@@ -4,6 +4,7 @@ import clsx from 'clsx';
 import { Popover } from '@base-ui/react/popover';
 import { Field } from '@base-ui/react/field';
 import { fastObjectShallowCompare } from '@base-ui/utils/fastObjectShallowCompare';
+import { useIsHydrating } from '@base-ui/utils/hydration';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { Switch } from './Switch';
@@ -23,17 +24,18 @@ export const ExperimentSettingsContext = React.createContext<
 export function ExperimentSettingsProvider<Settings extends {}>(
   props: ExperimentSettingsProviderProps<Settings>,
 ) {
-  const { metadata, applySettingsAfterHydration = false, children } = props;
+  const { metadata, pathname, applySettingsAfterHydration = false, children } = props;
+  const isHydrating = useIsHydrating();
 
-  // Persisted settings live in session storage, so they can only be read on the client and the
-  // first render has to match the server output. By default nothing is rendered until the
-  // stored values are read in a layout effect (which runs before the browser paints), so that
-  // experiments mount with the persisted settings instead of rendering the defaults and
-  // flipping afterwards. This matters for props that are only read on mount, and costs the
-  // experiment its server-rendered markup — which `applySettingsAfterHydration` opts out of.
+  // Only hydration needs to match the server. Returning null on client navigation would
+  // clear the previous experiment before the next one has finished streaming.
   const [settings, setSettings] = React.useState<Settings | null>(() => {
     if (metadata == null) {
       return {} as Settings;
+    }
+
+    if (!isHydrating) {
+      return readSettings(metadata, pathname);
     }
 
     return applySettingsAfterHydration ? getDefaultSettings(metadata) : null;
@@ -48,21 +50,20 @@ export function ExperimentSettingsProvider<Settings extends {}>(
       return;
     }
 
-    const storedSettings = { ...getDefaultSettings(metadata), ...readStoredOverrides(metadata) };
+    const storedSettings = readSettings(metadata, pathname);
 
     // Rewrite the entry so it only holds overrides that are still valid and still differ from
     // the defaults. Without this, an override that a metadata change turned into the default
     // would linger and shadow that default if it ever changed back.
-    saveSettings(metadata, storedSettings);
+    saveSettings(metadata, storedSettings, pathname);
 
-    // Already up to date when the defaults were server-rendered and nothing was stored.
     if (fastObjectShallowCompare(settingsRef.current, storedSettings)) {
       return;
     }
 
     settingsRef.current = storedSettings;
     setSettings(storedSettings);
-  }, [metadata]);
+  }, [metadata, pathname]);
 
   const updateSettings = useStableCallback((action: React.SetStateAction<Settings>) => {
     const nextSettings =
@@ -74,7 +75,7 @@ export function ExperimentSettingsProvider<Settings extends {}>(
     setSettings(nextSettings);
 
     if (metadata != null) {
-      saveSettings(metadata, nextSettings);
+      saveSettings(metadata, nextSettings, pathname);
     }
   });
 
@@ -96,6 +97,8 @@ export function ExperimentSettingsProvider<Settings extends {}>(
 
 export interface ExperimentSettingsProviderProps<Settings> extends React.PropsWithChildren<{}> {
   metadata: SettingsMetadata<Settings>;
+  /** The destination path. During navigation, window.location still points to the old page. */
+  pathname?: string;
   /**
    * Whether to server-render the experiment with the default settings and apply the stored ones
    * after hydration, at the cost of the experiment briefly rendering with the defaults.
@@ -112,8 +115,8 @@ export interface ExperimentSettingsProviderProps<Settings> extends React.PropsWi
 
 const STORAGE_KEY_PREFIX = 'base-ui-experiment-settings:';
 
-function getStorageKey() {
-  return `${STORAGE_KEY_PREFIX}${window.location.pathname.replace(/\/$/, '')}`;
+function getStorageKey(pathname = window.location.pathname) {
+  return `${STORAGE_KEY_PREFIX}${pathname.replace(/\/$/, '')}`;
 }
 
 function getDefaultValue(fieldMetadata: FieldMetadata) {
@@ -165,13 +168,14 @@ function getDefaultSettings<Settings extends {}>(metadata: SettingsMetadata<Sett
  * Reads the stored values that are still described by the metadata. Values of fields that were
  * since removed or redefined are dropped, so the defaults apply to them again.
  */
-function readStoredOverrides<Settings extends {}>(
+function readSettings<Settings extends {}>(
   metadata: SettingsMetadata<Settings>,
-): Partial<Settings> {
+  pathname: string | undefined,
+): Settings {
   let storedValues: Record<string, unknown> = {};
 
   try {
-    const serialized = sessionStorage.getItem(getStorageKey());
+    const serialized = sessionStorage.getItem(getStorageKey(pathname));
     const parsed = serialized == null ? null : JSON.parse(serialized);
     if (typeof parsed === 'object' && parsed !== null) {
       storedValues = parsed;
@@ -180,17 +184,17 @@ function readStoredOverrides<Settings extends {}>(
     console.warn('Could not read the experiment settings from session storage.', error);
   }
 
-  const overrides: Partial<Settings> = {};
+  const settings = getDefaultSettings(metadata);
 
   Object.keys(metadata).forEach((key) => {
     const storedValue = storedValues[key];
 
     if (isValidValue(metadata[key as keyof Settings], storedValue)) {
-      overrides[key as keyof Settings] = storedValue as Settings[keyof Settings];
+      settings[key as keyof Settings] = storedValue as Settings[keyof Settings];
     }
   });
 
-  return overrides;
+  return settings;
 }
 
 /**
@@ -200,6 +204,7 @@ function readStoredOverrides<Settings extends {}>(
 function saveSettings<Settings extends {}>(
   metadata: SettingsMetadata<Settings>,
   settings: Settings,
+  pathname: string | undefined,
 ) {
   const overrides: Record<string, unknown> = {};
 
@@ -214,9 +219,9 @@ function saveSettings<Settings extends {}>(
 
   try {
     if (Object.keys(overrides).length === 0) {
-      sessionStorage.removeItem(getStorageKey());
+      sessionStorage.removeItem(getStorageKey(pathname));
     } else {
-      sessionStorage.setItem(getStorageKey(), JSON.stringify(overrides));
+      sessionStorage.setItem(getStorageKey(pathname), JSON.stringify(overrides));
     }
   } catch (error) {
     console.warn('Could not save the experiment settings to session storage.', error);

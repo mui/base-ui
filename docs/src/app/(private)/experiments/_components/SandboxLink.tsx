@@ -7,10 +7,15 @@ import { Button } from './Button';
 
 export function SandboxLink(props: SandboxLinkProps) {
   const { files, ...otherProps } = props;
+  const demoFiles = files && React.use(files);
 
-  const handleClick = React.useCallback(() => {
+  function handleClick() {
+    if (!demoFiles) {
+      return;
+    }
+
     createCodeSandbox({
-      demoFiles: files,
+      demoFiles,
       demoLanguage: 'ts',
       title: 'Base UI experiment',
       dependencies: {
@@ -25,7 +30,7 @@ export function SandboxLink(props: SandboxLinkProps) {
       dependencyResolver: resolveDependencies,
       customIndexFile: indexTs,
     });
-  }, [files]);
+  }
 
   return (
     <Button {...otherProps} onClick={handleClick} variant="text" fullWidth>
@@ -51,5 +56,5 @@ ReactDOM.createRoot(document.querySelector("#root")!).render(
 );`;
 
 interface SandboxLinkProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
-  files: DemoFile[];
+  files?: Promise<DemoFile[]>;
 }

@@ -38,6 +38,7 @@ export default async function Page(props: Props) {
 
   return (
     <ExperimentSettingsProvider
+      pathname={`/experiments/${path}`}
       metadata={settingsMetadata}
       applySettingsAfterHydration={applySettingsAfterHydration}
     >
