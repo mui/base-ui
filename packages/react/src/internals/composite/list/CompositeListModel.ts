@@ -63,11 +63,11 @@ export class CompositeListModel<Metadata> implements CompositeListContextValue<M
 
   #observer: MutationObserver | null = null;
 
-  /** The automatically indexed items of the last flushed snapshot, in document order. */
+  /**
+   * The automatically indexed items of the last flushed snapshot, in document order, which
+   * `#observer` watches for reorders. Emptied when it disconnects.
+   */
   #automaticItems: readonly CompositeListItem<Metadata>[] = EMPTY_ARRAY;
-
-  /** The automatically indexed items `#observer` watches for reorders. */
-  #observedItems: readonly CompositeListItem<Metadata>[] = EMPTY_ARRAY;
 
   constructor(params: CompositeListModelParameters<Metadata>) {
     this.elementsRef = params.elementsRef;
@@ -139,6 +139,7 @@ export class CompositeListModel<Metadata> implements CompositeListContextValue<M
     }
 
     const previousItems = this.#items;
+    const previousAutomaticItems = this.#automaticItems;
     const items = this.#snapshot(this.#registrations);
     this.#items = items;
 
@@ -146,8 +147,8 @@ export class CompositeListModel<Metadata> implements CompositeListContextValue<M
 
     // The observer's roots follow from the nodes' ancestry, which React only changes by
     // remounting them as new nodes, so an unchanged node order keeps the observer.
-    if (!hasSameNodes(this.#observedItems, this.#automaticItems)) {
-      this.#observe(this.#automaticItems);
+    if (!hasSameNodes(previousAutomaticItems, this.#automaticItems)) {
+      this.#observe();
     }
 
     if (previousItems && publishesSameMap(previousItems, items)) {
@@ -187,7 +188,6 @@ export class CompositeListModel<Metadata> implements CompositeListContextValue<M
     }
 
     this.#items = EMPTY_ARRAY;
-    this.#automaticItems = EMPTY_ARRAY;
     this.#disconnectObserver();
     this.elementsRef.current.length = 0;
     if (this.labelsRef) {
@@ -301,9 +301,10 @@ export class CompositeListModel<Metadata> implements CompositeListContextValue<M
     }
   }
 
-  #observe(items: readonly CompositeListItem<Metadata>[]) {
-    this.#disconnectObserver();
-    this.#observedItems = items;
+  #observe() {
+    this.#observer?.disconnect();
+    this.#observer = null;
+    const items = this.#automaticItems;
 
     // A single item can't reorder.
     if (typeof MutationObserver !== 'function' || items.length < 2) {
@@ -315,7 +316,7 @@ export class CompositeListModel<Metadata> implements CompositeListContextValue<M
       // re-added within the same batch. Additions and removals alone can't
       // change the relative order of the remaining items, and items that mount
       // or unmount re-sort through `register`/`unregister`.
-      if (hasMovedNode(entries) && !isInDocumentOrder(items)) {
+      if (hasMovedNode(entries) && !isInDocumentOrder(this.#automaticItems)) {
         this.#disconnectObserver();
         this.#markDirty();
       }
@@ -340,7 +341,7 @@ export class CompositeListModel<Metadata> implements CompositeListContextValue<M
   #disconnectObserver() {
     this.#observer?.disconnect();
     this.#observer = null;
-    this.#observedItems = EMPTY_ARRAY;
+    this.#automaticItems = EMPTY_ARRAY;
   }
 }
 
