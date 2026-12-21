@@ -13,12 +13,19 @@ export interface CompositeListRegistration<Metadata> {
 }
 
 export interface CompositeListContextValue<Metadata> {
-  register: (node: Element, registration: CompositeListRegistration<Metadata>) => void;
-  unregister: (node: Element) => void;
+  register(
+    this: CompositeListContextValue<Metadata>,
+    node: Element,
+    registration: CompositeListRegistration<Metadata>,
+  ): void;
+  unregister(this: CompositeListContextValue<Metadata>, node: Element): void;
   /** Called with each published map, before the list's own `onMapChange`. */
-  subscribeMapChange: (fn: (map: Map<Element, Metadata>) => void) => () => void;
+  subscribeMapChange(
+    this: CompositeListContextValue<Metadata>,
+    fn: (map: Map<Element, Metadata>) => void,
+  ): () => void;
   /** Reserves the next render-order index for an item rendering before the list resolves it. */
-  guessIndex: () => number;
+  guessIndex(this: CompositeListContextValue<Metadata>): number;
 }
 
 // Items can render without a list, for example combobox items in a virtualized list, so the

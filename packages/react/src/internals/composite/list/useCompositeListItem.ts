@@ -23,7 +23,7 @@ export interface UseCompositeListItemParameters<Metadata> {
   /**
    * The list to register with, in place of the one provided through `CompositeListContext`.
    * Pass it on every render of the item or on none, as it decides whether the hook reads the
-   * context.
+   * context. A new object counts as a new list, which the item registers with again.
    */
   list?: CompositeListContextValue<Metadata> | undefined;
 }
