@@ -1,6 +1,6 @@
 'use client';
 import * as React from 'react';
-import { getTarget } from '@base-ui/utils/shadowDom';
+import { closest, getTarget } from '@base-ui/utils/shadowDom';
 import { useRefWithInit } from '@base-ui/utils/useRefWithInit';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { EMPTY_OBJECT } from '@base-ui/utils/empty';
@@ -109,7 +109,9 @@ export const Form = React.forwardRef(function Form<
         noValidate: true,
         onSubmit(event) {
           // Submit events from portaled forms bubble through the React tree.
-          if (getTarget(event.nativeEvent) !== event.currentTarget) {
+          if (
+            closest(getTarget(event.nativeEvent) as Node | null, 'form') !== event.currentTarget
+          ) {
             return;
           }
 

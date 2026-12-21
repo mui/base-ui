@@ -66,6 +66,20 @@ describe('<Form />', () => {
     expect(validate).toHaveBeenCalledTimes(2);
   });
 
+  it('handles a submit event dispatched on a control inside the form', async () => {
+    const submit = vi.fn();
+    await render(
+      <Form onFormSubmit={submit}>
+        <Field.Root name="order">
+          <Field.Control defaultValue="first" />
+        </Field.Root>
+      </Form>,
+    );
+
+    expect(fireEvent.submit(screen.getByRole('textbox'))).toBe(false);
+    expect(submit).toHaveBeenCalledExactlyOnceWith({ order: 'first' }, expect.anything());
+  });
+
   it('keeps focus in a portaled dialog form when the parent form is invalid', async () => {
     const inner = vi.fn();
 
