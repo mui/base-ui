@@ -133,6 +133,29 @@ describe('<Dialog.Popup />', () => {
     });
   });
 
+  // An alert dialog ignores outside presses, so it never closes on focus out either.
+  describe('alert dialog', () => {
+    popupFocusConformanceTests({
+      render,
+      focusTrap: true,
+      restoreFocus: 'popup',
+      // The current trigger defers screen reader focus by one frame.
+      immediateScreenReaderFocus: false,
+      createComponent: ({ children, open, onOpenChange, keepMounted, ...focusProps }) => (
+        <AlertDialog.Root open={open} onOpenChange={onOpenChange}>
+          <AlertDialog.Trigger>Open</AlertDialog.Trigger>
+          <AlertDialog.Portal keepMounted={keepMounted}>
+            <AlertDialog.Backdrop />
+            <AlertDialog.Popup {...focusProps}>
+              {children}
+              <AlertDialog.Close>Close</AlertDialog.Close>
+            </AlertDialog.Popup>
+          </AlertDialog.Portal>
+        </AlertDialog.Root>
+      ),
+    });
+  });
+
   describe('non-modal', () => {
     popupFocusConformanceTests({
       render,

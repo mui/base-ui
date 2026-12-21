@@ -305,6 +305,43 @@ describe('<Menu.Popup />', () => {
     ),
   });
 
+  it('keeps arrow key navigation after the highlighted item is removed', async () => {
+    let hideBravo: () => void = () => {};
+
+    function App() {
+      const [showBravo, setShowBravo] = React.useState(true);
+      hideBravo = () => setShowBravo(false);
+      return (
+        <Menu.Root>
+          <Menu.Trigger>Open</Menu.Trigger>
+          <Menu.Portal>
+            <Menu.Positioner>
+              <Menu.Popup>
+                <Menu.Item>Alpha</Menu.Item>
+                {showBravo && <Menu.Item>Bravo</Menu.Item>}
+                <Menu.Item>Charlie</Menu.Item>
+              </Menu.Popup>
+            </Menu.Positioner>
+          </Menu.Portal>
+        </Menu.Root>
+      );
+    }
+
+    const { user } = await render(<App />);
+    await act(async () => screen.getByText('Open').focus());
+    await user.keyboard('[Enter]');
+    await waitFor(() => expect(screen.getByText('Alpha')).toHaveFocus());
+    await user.keyboard('[ArrowDown]');
+    await waitFor(() => expect(screen.getByText('Bravo')).toHaveFocus());
+
+    await act(async () => hideBravo());
+    await flushMicrotasks();
+
+    expect(document.body).not.toHaveFocus();
+    await user.keyboard('[ArrowDown]');
+    await waitFor(() => expect(document.activeElement).toHaveAttribute('role', 'menuitem'));
+  });
+
   describe('prop: finalFocus', () => {
     it('receives the interaction type of the item press that closed the menu', async () => {
       const finalFocus = vi.fn(() => true);
