@@ -85,6 +85,39 @@ describe('<Form />', () => {
     expect(screen.getByTestId('matches')).toHaveFocus();
   });
 
+  it('submits when the rendered form defers the submit handler', async () => {
+    const DeferredForm = React.forwardRef(function DeferredForm(
+      { onSubmit, ...props }: React.ComponentProps<'form'>,
+      ref: React.ForwardedRef<HTMLFormElement>,
+    ) {
+      return (
+        <form
+          {...props}
+          ref={ref}
+          onSubmit={async (event) => {
+            event.preventDefault();
+            await Promise.resolve();
+            onSubmit?.(event);
+          }}
+        />
+      );
+    });
+    const submit = vi.fn();
+    const { user } = await render(
+      <Form render={<DeferredForm />} onFormSubmit={submit}>
+        <Field.Root name="order">
+          <Field.Control defaultValue="first" />
+        </Field.Root>
+        <button type="submit">Save</button>
+      </Form>,
+    );
+
+    await user.click(screen.getByRole('button'));
+    await waitFor(() => {
+      expect(submit).toHaveBeenCalledExactlyOnceWith({ order: 'first' }, expect.anything());
+    });
+  });
+
   // Browsers stop submit events that bubble through a form from its descendants.
   it.skipIf(!isJSDOM)(
     'handles a submit event dispatched on a control inside the form',

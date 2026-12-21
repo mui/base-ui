@@ -296,8 +296,8 @@ export interface FieldRootProps extends BaseUIComponentProps<'div', FieldRootSta
    * when using `validationMode="onSubmit"`.
    *
    * The second argument contains the values of all enabled, named fields in the parent `<Form>`.
-   * Outside of a Base UI `<Form>` (including inside a native `<form>`), it only contains the
-   * value of this field.
+   * Outside of a Base UI `<Form>` (including inside a native `<form>`), it only contains this
+   * field's own value, if the field has a name.
    */
   validate?:
     | ((

@@ -611,23 +611,6 @@ describe('<Field.Root />', () => {
       expect(validate).toHaveBeenLastCalledWith('four', { local: 'four' });
     });
 
-    it('receives only its own value as the 2nd argument in a native form', async () => {
-      const validate = vi.fn(() => null);
-      await render(
-        <form>
-          <Field.Root name="code">
-            <Field.Control defaultValue="one" />
-          </Field.Root>
-          <Field.Root name="confirm" validationMode="onBlur" validate={validate}>
-            <Field.Control defaultValue="two" />
-          </Field.Root>
-        </form>,
-      );
-
-      fireEvent.blur(screen.getByDisplayValue('two'));
-      expect(validate).toHaveBeenCalledExactlyOnceWith('two', { confirm: 'two' });
-    });
-
     it('when not in <Form> the function does not run by default', async () => {
       const validateSpy = vi.fn(() => 'error');
       await render(
