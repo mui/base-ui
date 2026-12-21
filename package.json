@@ -1,6 +1,6 @@
 {
   "name": "@base-ui/monorepo",
-  "version": "1.9.0",
+  "version": "1.10.0",
   "private": true,
   "scripts": {
     "deduplicate": "pnpm dedupe",
@@ -76,7 +76,7 @@
     "@mui/internal-code-infra": "0.1.1-canary.55",
     "@mui/internal-netlify-cache": "0.1.1-canary.3",
     "@mui/internal-test-utils": "2.1.1-canary.17",
-    "@netlify/types": "3.3.1",
+    "@netlify/types": "4.0.0",
     "@next/eslint-plugin-next": "16.4.6",
     "@playwright/test": "1.65.1",
     "@tailwindcss/postcss": "4.3.5",
@@ -92,7 +92,7 @@
     "cross-env": "10.1.0",
     "docs": "workspace:^",
     "eslint": "10.16.0",
-    "globby": "16.2.4",
+    "globby": "17.0.0",
     "jsdom": "31.0.1",
     "lerna": "10.1.3",
     "pkg-pr-new": "0.0.95",
@@ -114,7 +114,7 @@
     "vitest": "5.1.2"
   },
   "config": {
-    "valeVersion": "3.30.0"
+    "valeVersion": "3.32.0"
   },
   "packageManager": "pnpm@12.25.1",
   "engines": {
