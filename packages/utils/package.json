@@ -20,7 +20,7 @@
     "#formatErrorMessage": "./src/formatErrorMessage.ts"
   },
   "scripts": {
-    "build": "code-infra build --copy .npmignore --tsgo",
+    "build": "code-infra build --error-codes-detection opt-out --copy .npmignore --tsgo",
     "test:package": "publint --pack pnpm run ./build && attw --pack ./build --exclude-entrypoints package.json",
     "release": "pnpm build && pnpm publish",
     "test": "cross-env VITEST_ENV=jsdom vitest",
