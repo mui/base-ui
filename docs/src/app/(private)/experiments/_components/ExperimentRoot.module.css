@@ -3,6 +3,10 @@
   min-height: 100vh;
   --sidebar-width: 0px;
 
+  @media (width > 48rem) {
+    padding-left: var(--sidebar-width);
+  }
+
   &.withSidebar {
     --sidebar-width: 16rem;
   }
@@ -15,7 +19,13 @@
   flex-direction: column;
   align-items: center;
   padding: clamp(1rem, 3vw, 2.5rem);
-  margin-left: var(--sidebar-width);
+  margin-inline: auto;
+
+  /* A bare heading and its controls share a stable column. Custom layouts size themselves. */
+  &:has(> header[data-align='start']) {
+    align-items: flex-start;
+    max-width: 41rem;
+  }
 }
 
 .sidebar {
@@ -31,7 +41,7 @@
   }
 
   .main {
-    margin-left: 0;
+    width: 100%;
   }
 
   .root:not(.withSidebar) .main {
@@ -41,7 +51,7 @@
   .sidebar {
     position: static;
     width: 100%;
-    max-height: 50dvh;
+    height: 50dvh;
     border-bottom: 1px solid var(--color-ink);
   }
 }

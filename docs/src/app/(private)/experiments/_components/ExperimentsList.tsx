@@ -1,20 +1,11 @@
 import Link from 'next/link';
-import type { Experiment } from './experiments';
-import { experiments } from './experiments';
+import { groupBy } from 'es-toolkit';
+import { getExperiments } from './experiments';
 import classes from './ExperimentsList.module.css';
 
-const groups: Record<string, Experiment[]> = {};
-
-for (const experiment of experiments) {
-  groups[experiment.group] ??= [];
-  groups[experiment.group].push(experiment);
-}
-
-for (const entries of Object.values(groups)) {
-  entries.sort((a, b) => a.name.localeCompare(b.name));
-}
-
 export function ExperimentsList({ current }: { current: string }) {
+  const groups = groupBy(getExperiments(), (experiment) => experiment.group);
+
   return (
     <nav aria-label="Experiments" className={classes.list}>
       {Object.keys(groups)
@@ -27,6 +18,7 @@ export function ExperimentsList({ current }: { current: string }) {
                 <li key={path}>
                   <Link
                     href={`/experiments/${path}`}
+                    prefetch={false}
                     aria-current={path === current ? 'page' : undefined}
                   >
                     {name}

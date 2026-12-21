@@ -1,6 +1,7 @@
 'use client';
 import * as React from 'react';
 import clsx from 'clsx';
+import { closest } from '@base-ui/utils/shadowDom';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { ShowSidebar } from './ShowSidebar';
@@ -17,6 +18,9 @@ export const ExperimentRootContext = React.createContext<ExperimentRootContext |
 // Shared by all experiments rather than stored per experiment, so that hiding the sidebar keeps
 // it hidden while moving between them.
 const STORAGE_KEY = 'base-ui-experiments-sidebar';
+
+// Each page mounts its own sidebar. Keep nearby links in place across client navigations.
+let sidebarScrollTop = 0;
 
 export function ExperimentRoot(props: ExperimentRootProps) {
   const { children, sidebar } = props;
@@ -36,17 +40,28 @@ export function ExperimentRoot(props: ExperimentRootProps) {
   useIsoLayoutEffect(() => {
     const nav = rootRef.current?.querySelector('aside nav');
     const current = nav?.querySelector<HTMLElement>('[aria-current="page"]');
-    if (nav && current) {
-      // Start with a complete group when possible. Center the link in very long groups.
-      const center = current.offsetTop - (nav.clientHeight - current.offsetHeight) / 2;
-      const top = Math.min(center, nav.scrollHeight - nav.clientHeight);
-      const groups = Array.from(nav.querySelectorAll('section'));
-      const first = groups.reverse().find((group) => group.offsetTop <= top);
-      nav.scrollTop =
-        first && current.offsetTop + current.offsetHeight < first.offsetTop + nav.clientHeight
-          ? first.offsetTop
-          : top;
+    if (!nav || !current) {
+      return undefined;
     }
+
+    nav.scrollTop = sidebarScrollTop;
+    const group = closest(current, 'section');
+    const headingHeight = group?.querySelector('h2')?.offsetHeight ?? 0;
+    const bottom = current.offsetTop + current.offsetHeight;
+    if (
+      current.offsetTop < nav.scrollTop + headingHeight ||
+      bottom > nav.scrollTop + nav.clientHeight
+    ) {
+      // Show the group heading first, unless that would push the active link out of view.
+      nav.scrollTop =
+        group && bottom <= group.offsetTop + nav.clientHeight
+          ? group.offsetTop
+          : current.offsetTop - (nav.clientHeight + headingHeight - current.offsetHeight) / 2;
+    }
+
+    return () => {
+      sidebarScrollTop = nav.scrollTop;
+    };
   }, [sidebar, sidebarVisible]);
 
   const changeSidebarVisible = useStableCallback((visible: boolean) => {

@@ -6,6 +6,9 @@
 # Playground SPA redirects
 /vite-playground/* /vite-playground/index.html 200
 
+# Redirect before the static export loads the Next.js client.
+/experiments /experiments/accordion/animations 302!
+
 # Shortlink to Netlify deploy previews
 /pr/:number https://deploy-preview-:number--base-ui.netlify.app/ 302
 

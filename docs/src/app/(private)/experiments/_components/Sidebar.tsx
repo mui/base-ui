@@ -1,6 +1,5 @@
 import * as React from 'react';
 import clsx from 'clsx';
-import type { Experiment } from './experiments';
 import { ExperimentsList } from './ExperimentsList';
 import { EditPanel } from './EditPanel';
 import classes from './Sidebar.module.css';
@@ -13,30 +12,30 @@ export function Sidebar(props: SidebarProps) {
 
   return (
     <aside {...otherProps} className={clsx(classes.root, className)}>
-      <div className={classes.controls}>
-        <div className={classes.header}>
-          <strong>Base UI experiments</strong>
-          <HideSidebar />
-        </div>
-        <p className={classes.current}>
-          {current.group} / {current.name}
-        </p>
+      <div className={classes.header}>
+        <strong>Base UI experiments</strong>
+        <a href="#experiment-controls" className={classes.skip}>
+          Skip navigation
+        </a>
+        <HideSidebar />
+      </div>
+      <ExperimentsList current={current} />
+      <div id="experiment-controls" className={classes.controls}>
         {settingsMetadata && (
           <SettingsPanel
-            className={classes.panel}
+            className={classes.settings}
             metadata={settingsMetadata}
             renderAsPopup={false}
           />
         )}
-        <EditPanel className={classes.panel} experimentPath={experimentPath} />
+        <EditPanel className={classes.edit} experimentPath={experimentPath} />
       </div>
-      <ExperimentsList current={current.path} />
     </aside>
   );
 }
 
 interface SidebarProps extends React.HTMLAttributes<HTMLElement> {
-  current: Experiment;
+  current: string;
   experimentPath: string;
   settingsMetadata?: SettingsMetadata<unknown>;
 }

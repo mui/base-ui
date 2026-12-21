@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { experiments } from '../_components/experiments';
+import { getExperiments } from '../_components/experiments';
 import { Sidebar } from '../_components/Sidebar';
 import { ExperimentRoot } from '../_components/ExperimentRoot';
 import classes from '../_components/ExperimentRoot.module.css';
@@ -18,7 +18,7 @@ interface Props {
 
 function getExperiment(slug: string[]) {
   const path = slug.join('/');
-  const experiment = experiments.find((entry) => entry.path === path);
+  const experiment = getExperiments().find((entry) => entry.path === path);
   if (!experiment) {
     notFound();
   }
@@ -28,8 +28,7 @@ function getExperiment(slug: string[]) {
 export default async function Page(props: Props) {
   const { slug } = await props.params;
 
-  const current = getExperiment(slug);
-  const { path } = current;
+  const { path } = getExperiment(slug);
 
   const fullPath = resolve(currentDirectory, `../${path}.tsx`);
   const experimentModule = await import(`../${path}.tsx`);
@@ -45,7 +44,7 @@ export default async function Page(props: Props) {
       <ExperimentRoot
         sidebar={
           <Sidebar
-            current={current}
+            current={path}
             experimentPath={fullPath}
             className={classes.sidebar}
             settingsMetadata={settingsMetadata}
@@ -59,7 +58,7 @@ export default async function Page(props: Props) {
 }
 
 export function generateStaticParams() {
-  return experiments.map(({ path }) => ({ slug: path.split('/') }));
+  return getExperiments().map(({ path }) => ({ slug: path.split('/') }));
 }
 
 export async function generateMetadata(props: Props): Promise<Metadata> {

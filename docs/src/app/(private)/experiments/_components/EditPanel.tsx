@@ -145,7 +145,6 @@ export async function EditPanel(props: EditPanelProps) {
 
   return (
     <div {...otherProps}>
-      <h2>Edit</h2>
       {process.env.NODE_ENV !== 'production' && (
         <a
           href={getVSCodeUrl(experimentPath)}
@@ -154,7 +153,7 @@ export async function EditPanel(props: EditPanelProps) {
           Open in VS Code
         </a>
       )}
-      <SandboxLink files={dependencies}>Open in CodeSandbox ({experimentPath})</SandboxLink>
+      <SandboxLink files={dependencies} />
     </div>
   );
 }

@@ -6,18 +6,29 @@
   @media (width > 48rem) {
     border-right: 1px solid var(--color-ink);
   }
-}
 
-.controls {
-  overflow-y: auto;
-  padding: 1rem;
+  @media (width < 32rem) {
+    min-height: 16rem;
+  }
 }
 
 .header {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
+  padding: 0.5rem 1rem;
   font-size: 1rem;
+}
+
+.skip {
+  position: absolute;
+  background-color: var(--color-surface);
+  padding: 0.25rem 0.5rem;
+
+  &:not(:focus) {
+    clip-path: inset(50%);
+  }
 }
 
 .hide {
@@ -32,17 +43,46 @@
   }
 }
 
-.current {
-  font-size: 0.8125rem;
-  color: var(--color-muted);
+.controls {
+  max-height: 50%;
+  overflow-y: auto;
+  border-top: 1px solid var(--color-ink);
+  padding: 0.5rem 1rem;
 }
 
-.panel {
-  margin-top: 1rem;
+.controls .settings {
+  gap: 0.25rem;
+  padding-bottom: 0.75rem;
 
   & h2 {
-    border-top: 1px solid var(--color-ink);
     font-weight: 700;
-    padding-top: 0.5rem;
+  }
+}
+
+.edit {
+  margin-inline: -0.5rem;
+}
+
+.settings + .edit {
+  border-top: 1px solid var(--color-line);
+  padding-top: 0.5rem;
+}
+
+/* Make room for both lists when the sidebar sits above the experiment. */
+@media (32rem <= width <= 48rem) {
+  .root {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: auto 1fr;
+    min-height: 10rem;
+  }
+
+  .header {
+    grid-column: 1 / -1;
+  }
+
+  .controls {
+    max-height: none;
+    padding-top: 0.25rem;
   }
 }
