@@ -6,9 +6,13 @@ import { Checkbox } from '@base-ui/react/checkbox';
 import { Field } from '@base-ui/react/field';
 import { Fieldset } from '@base-ui/react/fieldset';
 import { NumberField } from '@base-ui/react/number-field';
+import { Radio } from '@base-ui/react/radio';
+import { RadioGroup } from '@base-ui/react/radio-group';
+import { Select } from '@base-ui/react/select';
+import { Slider } from '@base-ui/react/slider';
 import { Switch } from '@base-ui/react/switch';
 import { fireEvent, flushMicrotasks, screen, waitFor, within } from '@mui/internal-test-utils';
-import { createRenderer, describeConformance } from '#test-utils';
+import { createRenderer, describeConformance, isJSDOM } from '#test-utils';
 
 describe('<Form />', () => {
   const { render } = createRenderer();
@@ -624,6 +628,122 @@ describe('<Form />', () => {
     expect(handleSubmit.mock.lastCall?.[0]).toEqual({ control: 'sent' });
   });
 
+  describe('native form association', () => {
+    const controls = [
+      { name: 'Field.Control', control: <Field.Control form="other" defaultValue="x" /> },
+      { name: 'Checkbox', control: <Checkbox.Root form="other" defaultChecked /> },
+      { name: 'Switch', control: <Switch.Root form="other" defaultChecked /> },
+      {
+        name: 'NumberField',
+        control: (
+          <NumberField.Root form="other" defaultValue={1}>
+            <NumberField.Input />
+          </NumberField.Root>
+        ),
+      },
+      {
+        name: 'Slider',
+        control: (
+          <Slider.Root form="other" defaultValue={25}>
+            <Slider.Control>
+              <Slider.Thumb />
+            </Slider.Control>
+          </Slider.Root>
+        ),
+      },
+      {
+        name: 'Select',
+        control: (
+          <Select.Root form="other" defaultValue="a">
+            <Select.Trigger />
+          </Select.Root>
+        ),
+      },
+      {
+        name: 'RadioGroup',
+        control: (
+          <RadioGroup form="other" defaultValue="a">
+            <Radio.Root value="a" />
+          </RadioGroup>
+        ),
+      },
+    ];
+
+    it.each(controls)(
+      'leaves $name out of validation and values when its `form` attribute names another form',
+      async ({ control }) => {
+        const onFormSubmit = vi.fn();
+        const validate = vi.fn(() => 'error');
+
+        await render(
+          <div>
+            <Form onFormSubmit={onFormSubmit}>
+              <Field.Root name="moved" validate={validate}>
+                {control}
+              </Field.Root>
+              <Field.Root name="own">
+                <Field.Control defaultValue="y" />
+              </Field.Root>
+              <button type="submit">submit</button>
+            </Form>
+            <form id="other" data-testid="other" />
+          </div>,
+        );
+
+        expect(new FormData(screen.getByTestId<HTMLFormElement>('other')).has('moved')).toBe(true);
+
+        fireEvent.click(screen.getByText('submit'));
+
+        expect(validate).not.toHaveBeenCalled();
+        expect(onFormSubmit).toHaveBeenCalledTimes(1);
+        expect(onFormSubmit.mock.lastCall?.[0]).toEqual({ own: 'y' });
+      },
+    );
+
+    it('does not block submission on an external error for a field associated with another form', async () => {
+      const onFormSubmit = vi.fn();
+
+      await render(
+        <div>
+          <Form errors={{ moved: 'error' }} onFormSubmit={onFormSubmit}>
+            <Field.Root name="moved">
+              <Field.Control form="other" />
+            </Field.Root>
+            <button type="submit">submit</button>
+          </Form>
+          <form id="other" />
+        </div>,
+      );
+
+      fireEvent.click(screen.getByText('submit'));
+
+      expect(onFormSubmit).toHaveBeenCalledTimes(1);
+    });
+
+    it('passes validators the values of fields associated with the form only', async () => {
+      const validate = vi.fn((_value: unknown, _formValues: Form.Values) => null);
+
+      await render(
+        <div>
+          <Form onFormSubmit={() => {}}>
+            <Field.Root name="moved">
+              <Field.Control form="other" defaultValue="x" />
+            </Field.Root>
+            <Field.Root name="own" validate={validate}>
+              <Field.Control defaultValue="y" />
+            </Field.Root>
+            <button type="submit">submit</button>
+          </Form>
+          <form id="other" />
+        </div>,
+      );
+
+      fireEvent.click(screen.getByText('submit'));
+
+      expect(validate.mock.lastCall?.[1]).toEqual({ own: 'y' });
+    });
+  });
+
   describe('prop: errors', () => {
     it('should mark <Field.Control> as invalid and populate <Field.Error>', async () => {
       await render(
@@ -638,6 +758,28 @@ describe('<Form />', () => {
       expect(screen.getByTestId('error')).toHaveTextContent('bar');
       expect(screen.getByRole('textbox')).toHaveAttribute('aria-invalid', 'true');
     });
+
+    it.skipIf(isJSDOM)(
+      'does not block submission on a field disabled by a native fieldset',
+      async () => {
+        const handleSubmit = vi.fn();
+
+        await render(
+          <Form errors={{ foo: 'bar' }} onFormSubmit={handleSubmit}>
+            <fieldset disabled>
+              <Field.Root name="foo">
+                <Field.Control />
+              </Field.Root>
+            </fieldset>
+            <button type="submit">submit</button>
+          </Form>,
+        );
+
+        fireEvent.click(screen.getByText('submit'));
+
+        expect(handleSubmit).toHaveBeenCalledTimes(1);
+      },
+    );
 
     it('should not mark <Field.Control> as invalid if no error is provided', async () => {
       await render(
@@ -945,6 +1087,31 @@ describe('<Form />', () => {
   });
 
   describe('prop: onFormSubmit', () => {
+    it.skipIf(isJSDOM)(
+      'omits fields disabled by a native fieldset from the values passed to validate',
+      async () => {
+        const validate = vi.fn((_value: unknown, _formValues: Form.Values) => null);
+
+        await render(
+          <Form onFormSubmit={() => {}}>
+            <fieldset disabled>
+              <Field.Root name="disabled">
+                <Field.Control defaultValue="x" />
+              </Field.Root>
+            </fieldset>
+            <Field.Root name="enabled" validate={validate}>
+              <Field.Control defaultValue="y" />
+            </Field.Root>
+            <button type="submit">submit</button>
+          </Form>,
+        );
+
+        fireEvent.click(screen.getByText('submit'));
+
+        expect(validate.mock.lastCall?.[1]).toEqual({ enabled: 'y' });
+      },
+    );
+
     it('runs when the form is submitted', async () => {
       const submitSpy = vi.fn((formValues, eventDetails) => ({ formValues, eventDetails }));
 

@@ -30,10 +30,10 @@ export type RegisteredInputs = Map<HTMLInputElement, RegisteredInput>;
  * the form for both validation and values projected into `onFormSubmit`.
  */
 export function isEligibleInput(input: HTMLInputElement, formElement: HTMLFormElement | null) {
-  if (input.matches(':disabled')) {
-    return false;
-  }
+  return !input.matches(':disabled') && isAssociatedInput(input, formElement);
+}
 
+function isAssociatedInput(input: HTMLInputElement, formElement: HTMLFormElement | null) {
   if (!formElement || input.form === formElement) {
     return true;
   }
@@ -125,6 +125,30 @@ export function useFieldValidation(
   const getInputControl = useStableCallback(() => {
     const element = findRepresentativeInput(registeredInputs, elementRef.current);
     return (element && registeredInputs.get(element)?.controlRef.current) || null;
+  });
+
+  // A field is disabled by an ancestor (a native `<fieldset disabled>`) when all its inputs are
+  // `:disabled` and at least one only through that ancestor. Inputs disabled directly keep their
+  // existing behavior.
+  const isDisabled = useStableCallback(() => {
+    let disabledByAncestor = false;
+    for (const input of registeredInputs.size > 0 ? registeredInputs.keys() : [inputRef.current]) {
+      if (!input?.matches(':disabled')) {
+        return false;
+      }
+      disabledByAncestor ||= !input.disabled;
+    }
+    return disabledByAncestor;
+  });
+
+  // Whether a native `form` attribute associates every input of the field with another form.
+  const isReassociated = useStableCallback(() => {
+    for (const input of registeredInputs.size > 0 ? registeredInputs.keys() : [inputRef.current]) {
+      if (!input || isAssociatedInput(input, elementRef.current)) {
+        return false;
+      }
+    }
+    return true;
   });
 
   const commit = useStableCallback(async (value: unknown, revalidate = false) => {
@@ -245,12 +269,12 @@ export function useFieldValidation(
       // - native constraint validations passed, custom validity check is next
       const formValues: Form.Values = {};
       formRef.current.fields.forEach((field) => {
-        if (field.name) {
+        if (field.name && !field.isDisabled() && !field.isReassociated()) {
           formValues[field.name] = field.getValue();
         }
       });
 
-      const resultOrPromise = validate(value, formValues);
+      const resultOrPromise = isDisabled() ? null : validate(value, formValues);
       let result: string | string[] | null | void;
 
       if (resultOrPromise && typeof resultOrPromise === 'object' && 'then' in resultOrPromise) {
@@ -338,10 +362,21 @@ export function useFieldValidation(
       registeredInputs,
       registerInput,
       getInputControl,
+      isDisabled,
+      isReassociated,
       commit,
       change,
     }),
-    [getValidationProps, registeredInputs, registerInput, getInputControl, commit, change],
+    [
+      getValidationProps,
+      registeredInputs,
+      registerInput,
+      getInputControl,
+      isDisabled,
+      isReassociated,
+      commit,
+      change,
+    ],
   );
 }
 
@@ -367,6 +402,8 @@ export interface UseFieldValidationReturnValue {
   registeredInputs: RegisteredInputs;
   registerInput: (element: HTMLInputElement, registration: RegisteredInput) => void | (() => void);
   getInputControl: () => HTMLElement | null;
+  isDisabled: () => boolean;
+  isReassociated: () => boolean;
   commit: (value: unknown) => Promise<void>;
   change: (value: unknown, cancelPending?: boolean) => void;
 }

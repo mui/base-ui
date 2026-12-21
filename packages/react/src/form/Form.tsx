@@ -42,6 +42,7 @@ export const Form = React.forwardRef(function Form<
     // A field can be invalid without a focusable control (for example a checkbox group whose
     // custom validation failed while every checkbox is unmounted, disabled, or reassociated).
     // Keep submission blocked, but move focus to the first invalid field that has a usable control.
+    // Fields disabled by an ancestor fieldset are skipped.
     // Registration order can diverge from DOM order (keyed fields reordered without
     // remounting, portals), so pick the first control by document position. For controls
     // in disconnected trees (e.g. separate shadow roots), where document position is
@@ -49,7 +50,11 @@ export const Form = React.forwardRef(function Form<
     let hasInvalid = false;
     let firstControl: HTMLElement | null = null;
     for (const field of formRef.current.fields.values()) {
-      if (field.validityData.state.valid !== false) {
+      if (
+        field.isDisabled() ||
+        field.isReassociated() ||
+        field.validityData.state.valid !== false
+      ) {
         continue;
       }
       hasInvalid = true;
@@ -111,7 +116,9 @@ export const Form = React.forwardRef(function Form<
 
           // Async validation isn't supported to stop the submit event.
           formRef.current.fields.forEach((field) => {
-            field.validate();
+            if (!field.isReassociated()) {
+              field.validate();
+            }
           });
 
           if (focusFirstInvalid()) {
@@ -127,7 +134,7 @@ export const Form = React.forwardRef(function Form<
 
             const formValues = {} as FormValues;
             formRef.current.fields.forEach((field) => {
-              if (field.name) {
+              if (field.name && !field.isDisabled() && !field.isReassociated()) {
                 (formValues as Record<string, any>)[field.name] = field.getValue();
               }
             });

@@ -137,6 +137,8 @@ const FieldRootInner = React.forwardRef(function FieldRootInner(
     change: validation.change,
     commit: validation.commit,
     invalid,
+    isDisabled: validation.isDisabled,
+    isReassociated: validation.isReassociated,
     markedDirtyRef,
     name,
     setRegisteredFieldName,
