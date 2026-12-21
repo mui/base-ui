@@ -45,8 +45,9 @@ function ComboboxItemInner(props: ComboboxItemInnerProps) {
     index: indexProp,
     disabled: disabledProp = false,
     nativeButton = false,
+    id: idProp,
     ...elementProps
-  } = componentProps;
+  }: ComboboxItem.Props & { id?: string | undefined } = componentProps;
 
   const listItem = useCompositeListItem({
     guess: true,
@@ -159,7 +160,7 @@ function ComboboxItemInner(props: ComboboxItemInnerProps) {
   }
 
   const defaultProps: HTMLProps = {
-    id,
+    id: idProp ?? id,
     role: isRow ? 'gridcell' : 'option',
     'aria-selected': selectable ? selected : undefined,
     // Focusable items steal focus from the input upon mouseup.

@@ -14,6 +14,29 @@ describe('<Combobox.List />', () => {
     },
   }));
 
+  describe('prop: id', () => {
+    it('keeps the generated id when undefined', async () => {
+      await render(
+        <Combobox.Root defaultOpen>
+          <Combobox.Input data-testid="input" />
+          <Combobox.Portal>
+            <Combobox.Positioner>
+              <Combobox.Popup>
+                <Combobox.List id={undefined}>
+                  <Combobox.Item value="a">a</Combobox.Item>
+                </Combobox.List>
+              </Combobox.Popup>
+            </Combobox.Positioner>
+          </Combobox.Portal>
+        </Combobox.Root>,
+      );
+
+      const list = screen.getByRole('listbox');
+      expect(list.id).not.toBe('');
+      expect(screen.getByTestId('input')).toHaveAttribute('aria-controls', list.id);
+    });
+  });
+
   it('sets role=listbox and aria-multiselectable in multiple mode', async () => {
     await render(
       <Combobox.Root multiple defaultOpen>
