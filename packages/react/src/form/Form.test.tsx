@@ -969,10 +969,10 @@ describe('<Form />', () => {
   describe('prop: onFormSubmit', () => {
     it.skipIf(isJSDOM)(
       'omits fields disabled by a native fieldset from the values passed to validate',
-      () => {
+      async () => {
         const validate = vi.fn((_value: unknown, _formValues: Form.Values) => null);
 
-        render(
+        await render(
           <Form onFormSubmit={() => {}}>
             <fieldset disabled>
               <Field.Root name="disabled">

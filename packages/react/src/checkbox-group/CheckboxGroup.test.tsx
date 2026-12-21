@@ -1532,11 +1532,11 @@ describe('<CheckboxGroup />', () => {
       expect(handleSubmit.mock.lastCall?.[0].fruits).toEqual(['apple']);
     });
 
-    it('keeps validating a group whose checkboxes are all disabled individually', () => {
+    it('keeps validating a group whose checkboxes are all disabled individually', async () => {
       const handleSubmit = vi.fn();
       const validate = vi.fn(() => 'invalid');
 
-      render(
+      await render(
         <Form onFormSubmit={handleSubmit}>
           <Field.Root name="fruits" validate={validate}>
             <CheckboxGroup defaultValue={[]}>
@@ -1556,11 +1556,11 @@ describe('<CheckboxGroup />', () => {
 
     it.skipIf(isJSDOM)(
       'omits a group disabled by a native fieldset from validation and submission',
-      () => {
+      async () => {
         const handleSubmit = vi.fn();
         const validate = vi.fn(() => 'invalid');
 
-        render(
+        await render(
           <Form onFormSubmit={handleSubmit} data-testid="form">
             <fieldset disabled>
               <Field.Root name="fruits" validate={validate}>
