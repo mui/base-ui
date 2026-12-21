@@ -52,7 +52,7 @@ export default function TabsOverflowExperiment() {
 
   return (
     <section className={classes.experiment}>
-      <ExperimentHeader align="start" title="Tab indicator precision">
+      <ExperimentHeader title="Tab indicator precision">
         Scroll each tab list and check that the indicator stays aligned with the active tab.
       </ExperimentHeader>
       {VARIANTS.map((variant, index) => (

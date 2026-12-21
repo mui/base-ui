@@ -65,7 +65,7 @@ export default function Popovers() {
 
   return (
     <div className={styles.Page}>
-      <ExperimentHeader align="start" title="Popover triggers">
+      <ExperimentHeader title="Popover triggers">
         Switch triggers while a popover is open and compare how each example moves the popup.
       </ExperimentHeader>
       <h2>Uncontrolled, single trigger</h2>

@@ -100,7 +100,7 @@ const variants: BenchmarkVariant[] = [
 export default function SelectPerfExperiment() {
   return (
     <div className={styles.Container}>
-      <ExperimentHeader align="start" title="Select rendering performance">
+      <ExperimentHeader title="Select rendering performance">
         Each select opens on mount so the benchmark includes the cost of rendering all {ITEM_COUNT}{' '}
         items.
       </ExperimentHeader>

@@ -181,7 +181,7 @@ export default function DialogExperiment() {
 
   return (
     <div className={classes.page}>
-      <ExperimentHeader align="start" title="Nested dialogs">
+      <ExperimentHeader title="Nested dialogs">
         Compare nested dialogs with CSS transitions and JavaScript animations.
       </ExperimentHeader>
       <CssTransitionDialogDemo

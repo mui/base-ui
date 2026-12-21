@@ -6,9 +6,8 @@ import { ExperimentHeader } from '../_components/ExperimentHeader';
 export default function AnchorSideAnimations() {
   return (
     <div className={classes.Experiment}>
-      <ExperimentHeader align="start" title="Popover placement and animation">
-        On first open, each popup should flip below its trigger and slide toward it. Compare the CSS
-        transition with the keyframe animation.
+      <ExperimentHeader title="Popover animation">
+        Both popovers should flip below the trigger and slide up on first open.
       </ExperimentHeader>
       <Popover.Root>
         <Popover.Trigger className={shared.Button}>transition</Popover.Trigger>

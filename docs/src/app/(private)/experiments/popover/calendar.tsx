@@ -45,7 +45,7 @@ const EVENTS: EventData[] = [
 export default function CalendarDemo() {
   return (
     <React.Fragment>
-      <ExperimentHeader title="Calendar events">
+      <ExperimentHeader align="center" title="Calendar events">
         Select an event, then switch to another event while the popover is open.
       </ExperimentHeader>
       <div className={styles.Page}>

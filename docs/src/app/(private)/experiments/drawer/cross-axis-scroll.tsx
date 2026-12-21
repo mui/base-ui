@@ -69,7 +69,7 @@ const drawerCases: DrawerCase[] = [
 export default function DrawerCrossAxisScrollExperiment() {
   return (
     <div className={styles.Root}>
-      <ExperimentHeader align="start" title="Scrolling across the drawer swipe direction">
+      <ExperimentHeader title="Scrolling across the drawer swipe direction">
         Open each case and test swipe-dismiss on the drawer axis and native scrolling on the
         overflow axis.
       </ExperimentHeader>

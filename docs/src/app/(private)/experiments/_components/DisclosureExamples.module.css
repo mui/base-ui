@@ -10,7 +10,6 @@
 
   & > header {
     grid-column: 1 / -1;
-    justify-self: center;
     margin-bottom: 0;
   }
 }

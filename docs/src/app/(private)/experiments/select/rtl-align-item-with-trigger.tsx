@@ -20,7 +20,7 @@ export default function SelectRtlAlignItemWithTriggerExperiment() {
   return (
     <DirectionProvider direction="rtl">
       <div dir="rtl" className={rtlStyles.Container}>
-        <ExperimentHeader align="start" title="RTL select alignment">
+        <ExperimentHeader title="RTL select alignment">
           <span lang="ar">
             تجربة بسيطة لاختبار محاذاة <code>Select</code> في الاتجاه من اليمين إلى اليسار.
           </span>

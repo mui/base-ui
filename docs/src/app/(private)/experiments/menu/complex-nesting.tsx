@@ -7,7 +7,7 @@ import { ExperimentHeader } from '../_components/ExperimentHeader';
 export default function MenuComplexNestingExperiment() {
   return (
     <div className={styles.ExperimentRoot}>
-      <ExperimentHeader align="start" title="Menus inside dialogs and menus">
+      <ExperimentHeader title="Menus inside dialogs and menus">
         Open menus through different combinations of triggers and dialogs. Check that each menu
         closes independently.
       </ExperimentHeader>

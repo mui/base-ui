@@ -25,7 +25,7 @@ function AnchorButton({ children, ...props }: React.ComponentProps<typeof Toolti
 export default function TooltipTransitionExperiment() {
   return (
     <div className={styles.Page}>
-      <ExperimentHeader align="start" title="Tooltip transitions">
+      <ExperimentHeader title="Tooltip transitions">
         Move between the grouped triggers, then try the standalone ones. Compare the transitions
         with and without <code>keepMounted</code>.
       </ExperimentHeader>

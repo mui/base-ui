@@ -55,7 +55,7 @@ function ShiftSide({ side }: { side: Side }) {
 export default function PopupTransformOrigin() {
   return (
     <div className={shared.Stack}>
-      <ExperimentHeader align="start" title="Popup transform origin">
+      <ExperimentHeader title="Popup transform origin">
         Open each popover and compare how it scales from the center of the anchor or the arrow tip.
       </ExperimentHeader>
       <div className={shared.Row}>

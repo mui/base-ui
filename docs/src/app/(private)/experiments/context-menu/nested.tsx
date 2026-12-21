@@ -13,7 +13,7 @@ export default function ContextMenuExperiment() {
 
   return (
     <div className={styles.Root}>
-      <ExperimentHeader align="start" title="Nested context menus">
+      <ExperimentHeader title="Nested context menus">
         Right-click inside each marked area and check which menu opens.
       </ExperimentHeader>
 

@@ -17,7 +17,7 @@ export default function TabsExperiment() {
   return (
     <div className={classes.experiment} dir={direction}>
       <DirectionProvider direction={direction}>
-        <ExperimentHeader align="start" title="Tabs">
+        <ExperimentHeader title="Tabs">
           Use the arrow keys to switch tabs. Compare the indicator in horizontal and vertical
           layouts.
         </ExperimentHeader>

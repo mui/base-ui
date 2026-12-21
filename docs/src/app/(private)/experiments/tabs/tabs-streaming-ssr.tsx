@@ -38,7 +38,7 @@ async function Delayed(props: React.PropsWithChildren) {
 export default function TabsStreamingSsrExperiment() {
   return (
     <div className={classes.page}>
-      <ExperimentHeader align="start" title="Tab indicators with streaming SSR">
+      <ExperimentHeader title="Tab indicators with streaming SSR">
         The second tab list streams in after 1.5 seconds. Its indicator should appear when the list
         is revealed, before hydration starts.
       </ExperimentHeader>

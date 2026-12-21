@@ -1,5 +1,15 @@
 .root {
+  max-width: 70ch;
+  margin-bottom: 1.5rem;
   overflow-wrap: anywhere;
+  text-align: start;
+
+  &[data-align='center'] {
+    max-width: 32rem;
+    margin-bottom: 2rem;
+    text-align: center;
+    text-wrap: balance;
+  }
 
   & h1 {
     font-family: var(--font-sans);
@@ -15,17 +25,4 @@
     font-size: 0.875rem;
     line-height: 1.25rem;
   }
-}
-
-.center {
-  max-width: 32rem;
-  margin-bottom: 2rem;
-  text-align: center;
-  text-wrap: balance;
-}
-
-.start {
-  max-width: 70ch;
-  margin-bottom: 1.5rem;
-  text-align: start;
 }

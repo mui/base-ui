@@ -1,4 +1,3 @@
-import clsx from 'clsx';
 import classes from './ExperimentHeader.module.css';
 
 interface ExperimentHeaderProps {
@@ -7,9 +6,9 @@ interface ExperimentHeaderProps {
   align?: 'start' | 'center';
 }
 
-export function ExperimentHeader({ title, children, align = 'center' }: ExperimentHeaderProps) {
+export function ExperimentHeader({ title, children, align = 'start' }: ExperimentHeaderProps) {
   return (
-    <header className={clsx(classes.root, classes[align])}>
+    <header className={classes.root} data-align={align}>
       <h1>{title}</h1>
       <p>{children}</p>
     </header>

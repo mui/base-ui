@@ -122,7 +122,7 @@ function ControlledListbox({ settings }: { settings: Settings }) {
 
   return (
     <div className={classes.Root}>
-      <ExperimentHeader align="start" title="Listbox">
+      <ExperimentHeader title="Listbox">
         Change the selection mode in the sidebar and use the arrow keys to compare focus and
         selection.
       </ExperimentHeader>

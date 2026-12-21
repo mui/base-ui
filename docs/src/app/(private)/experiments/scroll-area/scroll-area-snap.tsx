@@ -20,7 +20,7 @@ function Items() {
 export default function ScrollAreaSnap() {
   return (
     <div className={styles.Container}>
-      <ExperimentHeader align="start" title="Scroll snapping">
+      <ExperimentHeader title="Scroll snapping">
         Drag the thumb, then release it. Both scrollers should snap to the nearest item only after
         you let go.
       </ExperimentHeader>

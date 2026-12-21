@@ -63,7 +63,7 @@ export default function Experiment() {
 
   return (
     <div className={styles.Page}>
-      <ExperimentHeader align="start" title="Nested menus with detached triggers">
+      <ExperimentHeader title="Nested menus with detached triggers">
         Open the same menu from a menubar, a toolbar and a standalone trigger.
       </ExperimentHeader>
       <StoreInspector handle={menu1Handle} />

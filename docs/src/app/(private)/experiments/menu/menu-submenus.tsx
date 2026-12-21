@@ -110,7 +110,7 @@ export default function MenuSubmenus() {
 
   return (
     <div className={classes.ExperimentRoot}>
-      <ExperimentHeader align="start" title="Adjacent submenus">
+      <ExperimentHeader title="Adjacent submenus">
         Move the pointer between adjacent items and compare the delay before each submenu opens.
       </ExperimentHeader>
       <div className={classes.TriggerRow}>

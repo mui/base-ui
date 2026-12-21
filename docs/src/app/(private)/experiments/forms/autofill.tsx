@@ -26,7 +26,7 @@ export default function Page() {
 
   return (
     <div className={styles.Page}>
-      <ExperimentHeader align="start" title="Address autofill">
+      <ExperimentHeader title="Address autofill">
         This page mirrors an Australian address profile (Australia, NSW, Darlinghurst, 2000). Use
         Chrome&apos;s saved address profiles to autofill the hidden inputs used by Select and
         Combobox.

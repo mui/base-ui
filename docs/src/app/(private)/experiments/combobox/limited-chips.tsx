@@ -19,7 +19,7 @@ export default function Experiment() {
 
   return (
     <div className={styles.Container}>
-      <ExperimentHeader align="start" title="Limited chips">
+      <ExperimentHeader title="Limited chips">
         The combobox below renders the first {CHIP_LIMIT} selected chips and keeps the rest selected
         behind the overflow label.
       </ExperimentHeader>

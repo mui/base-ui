@@ -13,7 +13,7 @@ export default function Page() {
 
   return (
     <div className={styles.AnchorArea}>
-      <ExperimentHeader align="start" title="Menu anchored to an element">
+      <ExperimentHeader title="Menu anchored to an element">
         Open the menu and check that it lines up with the Anchor element below.
       </ExperimentHeader>
       <Menu.Root>

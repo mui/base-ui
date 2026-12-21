@@ -9,7 +9,7 @@ import { ExperimentHeader } from '../_components/ExperimentHeader';
 export default function MenuDialogTriggerItemExperiment() {
   return (
     <div className={styles.ExperimentRoot}>
-      <ExperimentHeader align="start" title="Menu items that open dialogs">
+      <ExperimentHeader title="Menu items that open dialogs">
         Open the menu, then choose each Dialog.Trigger composition pattern.
       </ExperimentHeader>
 

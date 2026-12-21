@@ -6,7 +6,7 @@ import { ExperimentHeader } from '../_components/ExperimentHeader';
 export default function ScrollAreaInset() {
   return (
     <div className={styles.Page}>
-      <ExperimentHeader align="start" title="Inset scrollbars">
+      <ExperimentHeader title="Inset scrollbars">
         Scroll to each edge and check that the inset scrollbars leave room for the text.
       </ExperimentHeader>
       <h2>RTL</h2>

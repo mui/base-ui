@@ -91,7 +91,7 @@ const examples: DrawerExample[] = [
 export default function DrawerVirtualKeyboardAwareExperiment() {
   return (
     <div className={styles.Root}>
-      <ExperimentHeader align="start" title="Drawers and the on-screen keyboard">
+      <ExperimentHeader title="Drawers and the on-screen keyboard">
         Compare keyboard-aware bottom sheets with different form lengths.
       </ExperimentHeader>
 

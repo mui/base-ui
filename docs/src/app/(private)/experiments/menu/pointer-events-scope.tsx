@@ -62,7 +62,7 @@ export default function PointerEventsScopeExperiment() {
 
   return (
     <div className={styles.root}>
-      <ExperimentHeader align="start" title="Menu pointer events benchmark">
+      <ExperimentHeader title="Menu pointer events benchmark">
         Compare pointer events inside and outside the menu as you change the number of items.
       </ExperimentHeader>
 

@@ -123,7 +123,7 @@ export default function AnchorPositioning() {
 
   return (
     <div className={styles.Page}>
-      <ExperimentHeader align="start" title="Anchor positioning">
+      <ExperimentHeader title="Anchor positioning">
         Scroll the anchor toward the edges and adjust the collision settings to see where the popup
         moves.
       </ExperimentHeader>

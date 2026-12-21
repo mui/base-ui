@@ -35,7 +35,7 @@ export default function TooltipsExperiment() {
 
   return (
     <div className={styles.Page}>
-      <ExperimentHeader align="start" title="Tooltip triggers">
+      <ExperimentHeader title="Tooltip triggers">
         Hover over a trigger or focus it with the keyboard. Compare the delays when moving between
         triggers.
       </ExperimentHeader>

@@ -32,7 +32,7 @@ export default function DrawerTouchIgnoreExperiment() {
 
   return (
     <div className={styles.Root}>
-      <ExperimentHeader align="start" title="Drawer touch handling">
+      <ExperimentHeader title="Drawer touch handling">
         Use this to compare touch behavior inside <code>Drawer.Content</code>. The plain div should
         still participate in swipe-to-dismiss, the bare <code>data-base-ui-swipe-ignore</code> div
         should preserve taps in every direction, and the <code>x</code>/<code>y</code> variants

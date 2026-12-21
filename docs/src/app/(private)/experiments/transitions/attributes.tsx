@@ -16,7 +16,7 @@ const AVATAR_SRC =
 export default function TransitionAttrsExperiment() {
   return (
     <React.Fragment>
-      <ExperimentHeader title="Transition attributes">
+      <ExperimentHeader align="center" title="Transition attributes">
         Toggle each example and compare the attributes applied as elements enter and leave.
       </ExperimentHeader>
       <div className={styles.page}>

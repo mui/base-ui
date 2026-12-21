@@ -105,7 +105,7 @@ export default function MenuTriggers() {
 
   return (
     <div className={styles.Page}>
-      <ExperimentHeader align="start" title="Menu triggers">
+      <ExperimentHeader title="Menu triggers">
         Switch triggers with the menu open and compare controlled and uncontrolled menus.
       </ExperimentHeader>
 

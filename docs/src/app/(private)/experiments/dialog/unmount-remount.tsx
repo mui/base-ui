@@ -19,7 +19,7 @@ export default function DialogUnmountRemountExperiment() {
 
   return (
     <div className={styles.Page}>
-      <ExperimentHeader align="start" title="Remounting a dialog with a handle">
+      <ExperimentHeader title="Remounting a dialog with a handle">
         Open the dialog and choose “Unmount dialog subtree” inside it. The dialog should stay closed
         when you remount it.
       </ExperimentHeader>

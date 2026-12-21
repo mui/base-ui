@@ -20,7 +20,7 @@ export default function RtlNestedMenu() {
 
   return (
     <React.Fragment>
-      <ExperimentHeader title="Right-to-left popups">
+      <ExperimentHeader align="center" title="Right-to-left popups">
         Open the Style submenu, hover over the preview link and compare which side each popup uses.
       </ExperimentHeader>
       <div className={c.rtl} dir={dir}>

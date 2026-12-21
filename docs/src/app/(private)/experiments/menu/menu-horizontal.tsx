@@ -16,7 +16,7 @@ export default function NestedMenu() {
 
   return (
     <React.Fragment>
-      <ExperimentHeader title="Horizontal menu">
+      <ExperimentHeader align="center" title="Horizontal menu">
         Move between items with the left and right arrow keys. Press Enter to open a submenu.
       </ExperimentHeader>
       <div className={styles.Container}>

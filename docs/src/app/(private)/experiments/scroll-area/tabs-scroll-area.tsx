@@ -14,7 +14,7 @@ export default function ScrollAreaTabsScrollArea() {
 
   return (
     <div className={styles.Page}>
-      <ExperimentHeader align="start" title="Scroll area in tabs">
+      <ExperimentHeader title="Scroll area in tabs">
         Scroll the list, switch to Other and back to Scrollable. Repeat with{' '}
         <code>keepMounted</code> enabled.
       </ExperimentHeader>

@@ -53,7 +53,7 @@ export default function ScrollLock() {
         </style>
       )}
 
-      <ExperimentHeader align="start" title="Scroll locking">
+      <ExperimentHeader title="Scroll locking">
         On macOS, set <strong>Show scroll bars</strong> to <strong>Always</strong> in Appearance
         settings.
       </ExperimentHeader>

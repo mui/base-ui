@@ -108,7 +108,7 @@ export default function Page() {
 
   return (
     <div className={styles.Page}>
-      <ExperimentHeader align="start" title="Form">
+      <ExperimentHeader title="Form">
         Submit the form, then switch between native and schema validation in the sidebar.
       </ExperimentHeader>
 

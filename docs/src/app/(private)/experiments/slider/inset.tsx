@@ -82,7 +82,7 @@ function RadixSlider(props: Slider.Root.Props) {
 export default function App() {
   return (
     <React.Fragment>
-      <ExperimentHeader title="Inset slider thumbs">
+      <ExperimentHeader align="center" title="Inset slider thumbs">
         Drag the thumbs to the ends of the tracks and compare their alignment at different widths.
       </ExperimentHeader>
       <div className={styles.HeroRow}>

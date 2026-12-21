@@ -80,7 +80,7 @@ export default function PreviewCardExperiment() {
 
   return (
     <div>
-      <ExperimentHeader align="start" title="Preview card triggers">
+      <ExperimentHeader title="Preview card triggers">
         Hover over each link and move to the next before the preview closes.
       </ExperimentHeader>
       <div className={shared.TriggerGroup}>

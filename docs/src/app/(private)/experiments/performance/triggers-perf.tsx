@@ -505,7 +505,7 @@ export default function TriggersPerfExperiment() {
 
   return (
     <div className={`${styles.Container} ${styles.TriggerBenchmark}`}>
-      <ExperimentHeader align="start" title="Trigger rendering performance">
+      <ExperimentHeader title="Trigger rendering performance">
         Compare {ROW_COUNT} rows of triggers. Use the sidebar to choose which components to render.
         Changing a setting clears the results.
       </ExperimentHeader>

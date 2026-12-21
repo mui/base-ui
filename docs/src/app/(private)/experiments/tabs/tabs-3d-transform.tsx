@@ -60,7 +60,7 @@ export default function Tabs3DTransformExperiment() {
   return (
     <div className={classes.experiment}>
       <div className={classes.header}>
-        <ExperimentHeader align="start" title="Tab indicator under a 3D transform">
+        <ExperimentHeader title="Tab indicator under a 3D transform">
           The active tab changes while the parent is rotated with perspective. The indicator should
           remain aligned after the transform settles.
         </ExperimentHeader>

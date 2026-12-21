@@ -63,7 +63,7 @@ const variants: BenchmarkVariant[] = [
 export default function MenuOpenPerfExperiment() {
   return (
     <div className={styles.Container}>
-      <ExperimentHeader align="start" title="Menu open performance">
+      <ExperimentHeader title="Menu open performance">
         Each run mounts a closed menu, opens it and measures how long the page takes to settle with{' '}
         {MENU_ITEM_COUNT} items.
       </ExperimentHeader>

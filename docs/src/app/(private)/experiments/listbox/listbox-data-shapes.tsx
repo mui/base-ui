@@ -16,7 +16,7 @@ export default function ListboxDataShapesExperiment() {
 
   return (
     <div className={classes.Page}>
-      <ExperimentHeader align="start" title="Listbox data shapes">
+      <ExperimentHeader title="Listbox data shapes">
         Compare the same selection across item formats. Change the selection mode in the sidebar.
       </ExperimentHeader>
       <div className={classes.Grid} key={String(settings.multiple)}>

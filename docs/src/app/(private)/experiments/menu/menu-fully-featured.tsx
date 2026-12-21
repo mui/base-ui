@@ -34,7 +34,7 @@ export default function MenuFullyFeatured() {
 
   return (
     <div className={classes.ExperimentRoot}>
-      <ExperimentHeader align="start" title="Fully featured menu">
+      <ExperimentHeader title="Fully featured menu">
         Try the submenus, checkboxes and radio items. Change the menu settings in the sidebar.
       </ExperimentHeader>
       <Menu.Root modal={settings.modal} disabled={settings.disabled}>

@@ -27,7 +27,7 @@ export default function MenubarExperiment() {
 
   return (
     <div className={classes.Page}>
-      <ExperimentHeader align="start" title="Menubar">
+      <ExperimentHeader title="Menubar">
         Use the arrow keys to navigate File and its Share submenu. Change the orientation in the
         sidebar.
       </ExperimentHeader>

@@ -60,7 +60,7 @@ export default function DialogExperiment() {
 
   return (
     <div className={styles.Page}>
-      <ExperimentHeader align="start" title="Dialog triggers">
+      <ExperimentHeader title="Dialog triggers">
         Open a dialog from each trigger and check where focus returns when you close it.
       </ExperimentHeader>
 

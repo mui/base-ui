@@ -109,7 +109,7 @@ export default function PasswordFieldForms() {
 
   return (
     <React.Fragment>
-      <ExperimentHeader title="Password fields in forms">
+      <ExperimentHeader align="center" title="Password fields in forms">
         Change the field settings, submit the form and inspect the event log.
       </ExperimentHeader>
       <div className={styles.Page}>

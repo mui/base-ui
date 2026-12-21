@@ -90,7 +90,7 @@ export default function TabsRegressionExperiment() {
   return (
     <div className={classes.page}>
       <div className={classes.header}>
-        <ExperimentHeader align="start" title="Tabs onValueChange">
+        <ExperimentHeader title="Tabs onValueChange">
           Toggle tabs, change <code>defaultValue</code> and remount. Compare the active panel with
           the change log.
         </ExperimentHeader>

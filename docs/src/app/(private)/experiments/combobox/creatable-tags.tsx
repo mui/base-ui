@@ -34,7 +34,7 @@ export default function Experiment() {
 
   return (
     <div className={styles.Container}>
-      <ExperimentHeader align="start" title="Creatable tags">
+      <ExperimentHeader title="Creatable tags">
         Select multiple items from the list or create new ones by typing and pressing Enter or
         comma.
       </ExperimentHeader>

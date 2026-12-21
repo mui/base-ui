@@ -31,7 +31,7 @@ export default function HorizontalAccordion() {
   const [value, setValue] = React.useState(['one']);
   return (
     <React.Fragment>
-      <ExperimentHeader title="Horizontal accordion">
+      <ExperimentHeader align="center" title="Horizontal accordion">
         Open the sections in each direction and compare how the panels expand.
       </ExperimentHeader>
       <div className={styles.Wrapper}>

@@ -185,7 +185,7 @@ const variants: BenchmarkVariant[] = [
 export default function ComboboxPerfExperiment() {
   return (
     <div className={styles.Container}>
-      <ExperimentHeader align="start" title="Combobox rendering performance">
+      <ExperimentHeader title="Combobox rendering performance">
         Each combobox opens on mount so the benchmark includes the cost of rendering all{' '}
         {ITEM_COUNT} items.
       </ExperimentHeader>

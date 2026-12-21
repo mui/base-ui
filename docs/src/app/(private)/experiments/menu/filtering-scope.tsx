@@ -10,7 +10,7 @@ export default function MenuFilteringScopeExperiment() {
 
   return (
     <div className={classes.Page}>
-      <ExperimentHeader align="start" title="Menu filter scope">
+      <ExperimentHeader title="Menu filter scope">
         Filter the main menu and its submenu separately, then try the same searches with
         autoHighlight enabled.
       </ExperimentHeader>

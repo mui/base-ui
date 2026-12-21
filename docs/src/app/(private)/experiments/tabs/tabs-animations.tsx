@@ -35,7 +35,7 @@ export default function TabsAnimationsExperiment() {
   return (
     <div className={classes.experiment} dir={settings.direction}>
       <DirectionProvider direction={settings.direction}>
-        <ExperimentHeader align="start" title="Tab panel transitions">
+        <ExperimentHeader title="Tab panel transitions">
           Switch tabs in both directions and compare the panels as they enter and leave.
         </ExperimentHeader>
         <Tabs.Root

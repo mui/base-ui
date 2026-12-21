@@ -10,7 +10,7 @@ import { ExperimentHeader } from '../_components/ExperimentHeader';
 export default function ListboxExamplesExperiment() {
   return (
     <div className={classes.Page}>
-      <ExperimentHeader align="start" title="Listbox examples">
+      <ExperimentHeader title="Listbox examples">
         Try single and multiple selection with the keyboard and pointer.
       </ExperimentHeader>
       <div className={classes.Bento}>

@@ -95,7 +95,7 @@ export default function PopupTabbing() {
 
   return (
     <div className={styles.Page}>
-      <ExperimentHeader align="start" title="Tabbing through popups">
+      <ExperimentHeader title="Tabbing through popups">
         Use Tab and Shift+Tab to move through each pair of nested popups.
       </ExperimentHeader>
 

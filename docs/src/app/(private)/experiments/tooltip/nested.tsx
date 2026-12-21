@@ -10,7 +10,7 @@ const rowHandle = Tooltip.createHandle<string>();
 export default function NestedTooltipsExperiment() {
   return (
     <div className={styles.Container}>
-      <ExperimentHeader align="start" title="Nested tooltips">
+      <ExperimentHeader title="Nested tooltips">
         Hover over a row, then over one of its buttons. Only the button tooltip should remain open.
       </ExperimentHeader>
 
