@@ -123,6 +123,37 @@ describe('<Drawer.Popup />', () => {
     expect(screen.getByTestId('popup-input')).not.toHaveFocus();
   });
 
+  it('honors explicit focus targets when opening and closing the drawer', async () => {
+    const initialFocus = React.createRef<HTMLInputElement>();
+    const finalFocus = React.createRef<HTMLButtonElement>();
+    const { user } = await render(
+      <React.Fragment>
+        <button ref={finalFocus}>Next</button>
+        <Drawer.Root>
+          <Drawer.Trigger>Open</Drawer.Trigger>
+          <Drawer.Portal>
+            <Drawer.Viewport>
+              <Drawer.Popup initialFocus={initialFocus} finalFocus={finalFocus}>
+                <Drawer.Close>Close</Drawer.Close>
+                <input ref={initialFocus} />
+              </Drawer.Popup>
+            </Drawer.Viewport>
+          </Drawer.Portal>
+        </Drawer.Root>
+      </React.Fragment>,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Open' }));
+    await waitFor(() => {
+      expect(initialFocus.current).toHaveFocus();
+    });
+
+    await user.click(screen.getByRole('button', { name: 'Close' }));
+    await waitFor(() => {
+      expect(finalFocus.current).toHaveFocus();
+    });
+  });
+
   it('leaves focus on the trigger when initial focus is disabled', async () => {
     const { user } = await render(
       <Drawer.Root modal={false}>
