@@ -32,7 +32,7 @@ describe('<Menu.Popup />', () => {
           </Menu.Root>,
         ),
       ).rejects.toThrow(
-        'Base UI: MenuPositionerContext is missing. MenuPositioner parts must be placed within <Menu.Positioner>.',
+        'MenuPositionerContext is missing. MenuPositioner parts must be placed within <Menu.Positioner>.',
       );
     } finally {
       errorSpy.mockRestore();

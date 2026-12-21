@@ -48,7 +48,7 @@ const MenuSubmenuTriggerPlain = React.forwardRef(function MenuSubmenuTriggerPlai
 
   const context = useMenuRootContext(true);
   if (context?.parent.type !== 'menu') {
-    throw new Error('Base UI: <Menu.SubmenuTrigger> must be placed in <Menu.SubmenuRoot>.');
+    throw new Error('<Menu.SubmenuTrigger> must be placed in <Menu.SubmenuRoot>.');
   }
 
   // Throws when the trigger isn't rendered inside a parent menu's positioner.

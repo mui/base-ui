@@ -58,10 +58,8 @@ export const NumberFieldScrubArea = React.forwardRef(function NumberFieldScrubAr
     inputRef,
     focusInput,
     incrementValue,
-    allowInputSyncRef,
     getStepAmount,
     onValueCommitted,
-    lastChangedValueRef,
     valueRef,
   } = useNumberFieldRootContext();
   const { disabled, readOnly } = state;
@@ -74,6 +72,10 @@ export const NumberFieldScrubArea = React.forwardRef(function NumberFieldScrubAr
   const nativeClickReceivedRef = React.useRef(false);
   const scrubAreaCursorRef = React.useRef<HTMLSpanElement>(null);
   const virtualCursorCoords = React.useRef({ x: 0, y: 0 });
+  // The value this scrub has reached, committed on release. Only this scrub's handlers write it:
+  // pointerdown empties it and each step that wasn't canceled stores its result. A scrub that
+  // stored nothing commits the current value. Steps never result in `null`.
+  const scrubbedValueRef = React.useRef<number | null>(null);
 
   const exitPointerLockTimeout = useTimeout();
   const syntheticClickTimeout = useTimeout();
@@ -155,7 +157,7 @@ export const NumberFieldScrubArea = React.forwardRef(function NumberFieldScrubAr
           isScrubbingRef.current = false;
           onScrubbingChange(false, event);
           onValueCommitted(
-            lastChangedValueRef.current ?? valueRef.current,
+            scrubbedValueRef.current ?? valueRef.current,
             createGenericEventDetails(REASONS.scrub, event),
           );
 
@@ -218,14 +220,16 @@ export const NumberFieldScrubArea = React.forwardRef(function NumberFieldScrubAr
           const rawAmount = dValue * getStepAmount(event);
 
           if (rawAmount !== 0) {
-            allowInputSyncRef.current = true;
             const stepDirection = rawAmount >= 0 ? 1 : -1;
-            incrementValue({
+            const result = incrementValue({
               steps: dValue * stepDirection,
               direction: stepDirection,
               event,
               reason: REASONS.scrub,
             });
+            if (!result.canceled) {
+              scrubbedValueRef.current = result.value;
+            }
           }
         }
       }
@@ -240,7 +244,6 @@ export const NumberFieldScrubArea = React.forwardRef(function NumberFieldScrubAr
     [
       disabled,
       readOnly,
-      allowInputSyncRef,
       incrementValue,
       isScrubbing,
       getStepAmount,
@@ -249,7 +252,6 @@ export const NumberFieldScrubArea = React.forwardRef(function NumberFieldScrubAr
       onScrub,
       direction,
       pixelSensitivity,
-      lastChangedValueRef,
       onValueCommitted,
       valueRef,
       exitPointerLockTimeout,
@@ -309,6 +311,7 @@ export const NumberFieldScrubArea = React.forwardRef(function NumberFieldScrubAr
       }
 
       isScrubbingRef.current = true;
+      scrubbedValueRef.current = null;
       didMoveRef.current = false;
       nativeClickReceivedRef.current = false;
       syntheticClickTimeout.clear();
@@ -323,7 +326,7 @@ export const NumberFieldScrubArea = React.forwardRef(function NumberFieldScrubAr
           // "The root document of this element is not valid for pointer lock."
           await ownerDocument(scrubAreaRef.current).body.requestPointerLock();
           setIsPointerLockDenied(false);
-        } catch (error) {
+        } catch {
           setIsPointerLockDenied(true);
         } finally {
           // `onScrubbingChange` already wraps its state updates in `flushSync`, so re-emit the

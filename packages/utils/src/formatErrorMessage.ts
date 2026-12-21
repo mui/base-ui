@@ -9,6 +9,18 @@ export function createFormatErrorMessage(
   prefix: string,
 ): (code: number, ...args: string[]) => string {
   return function formatErrorMessage(code: number, ...args: string[]): string {
+    if (process.env.NODE_ENV !== 'production') {
+      // In development, the plugin passes the message template after the runtime values, with a
+      // `%s` for each value.
+      // Without a template, return '' rather than throw while an error is being constructed.
+      const template = args[args.length - 1] ?? '';
+      let index = -1;
+      const message = template.replace(/%s/g, () => {
+        index += 1;
+        return `${args[index]}`;
+      });
+      return `${prefix} error #${code}: ${message}`;
+    }
     const url = new URL(baseUrl);
     url.searchParams.set('code', code.toString());
     args.forEach((arg) => url.searchParams.append('args[]', arg));

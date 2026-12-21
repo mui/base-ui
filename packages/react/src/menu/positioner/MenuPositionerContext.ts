@@ -15,7 +15,7 @@ export function useMenuPositionerContext() {
   const context = React.useContext(MenuPositionerContext);
   if (context === undefined) {
     throw new Error(
-      'Base UI: MenuPositionerContext is missing. MenuPositioner parts must be placed within <Menu.Positioner>.',
+      'MenuPositionerContext is missing. MenuPositioner parts must be placed within <Menu.Positioner>.',
     );
   }
   return context;

@@ -35,7 +35,7 @@ export function useSelectFilterImpl(): SelectFilterImpl | null {
 export function useSelectFilterPart(part: string) {
   if (useSelectFilterImpl() === null) {
     throw new Error(
-      `Base UI: <Select.${part}> must be placed in a select wrapped in <Select.FilterProvider>. ` +
+      `<Select.${part}> must be placed in a select wrapped in <Select.FilterProvider>. ` +
         'It reads the filter query and the matching items from the provider, which a plain ' +
         'select does not have. Wrap the <Select.Root> it belongs to in <Select.FilterProvider>. ' +
         'See https://base-ui.com/react/components/select#filtering',

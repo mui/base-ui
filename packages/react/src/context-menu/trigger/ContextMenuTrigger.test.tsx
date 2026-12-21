@@ -30,7 +30,7 @@ describe('<ContextMenu.Trigger />', () => {
 
     try {
       await expect(render(<ContextMenu.Trigger />)).rejects.toThrow(
-        'Base UI: ContextMenuRootContext is missing. ContextMenu parts must be placed within <ContextMenu.Root>.',
+        'ContextMenuRootContext is missing. ContextMenu parts must be placed within <ContextMenu.Root>.',
       );
     } finally {
       errorSpy.mockRestore();

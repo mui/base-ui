@@ -34,7 +34,6 @@ import { useFieldRootContext } from '../../internals/field-root-context/FieldRoo
 import { useSetFieldFocused } from '../../internals/field-root-context/useSetFieldFocused';
 import { matchesFocusVisible } from '../../utils/popups/element';
 import { useLabelableId } from '../../internals/labelable-provider/useLabelableId';
-import { getMidpoint } from '../utils/getMidpoint';
 import { getSliderValue } from '../utils/getSliderValue';
 import { getDecimalPrecision } from '../../utils/decimal';
 import { roundValueToStep } from '../utils/roundValueToStep';
@@ -129,8 +128,6 @@ export const SliderThumb = React.forwardRef(function SliderThumb(
     locale,
     form,
     name,
-    pressedThumbCenterOffsetRef,
-    pressedThumbIndexRef,
     renderBeforeHydration,
     setActive,
     setIndicatorPosition,
@@ -171,8 +168,10 @@ export const SliderThumb = React.forwardRef(function SliderThumb(
   const thumbMetadata = React.useMemo(
     () => ({
       inputId,
+      disabled,
+      valueIndex: indexProp,
     }),
-    [inputId],
+    [inputId, disabled, indexProp],
   );
 
   const { ref: listItemRef, index: compositeIndex } = useCompositeListItem<ThumbMetadata>({
@@ -442,7 +441,8 @@ export const SliderThumb = React.forwardRef(function SliderThumb(
       step,
       style: {
         ...visuallyHidden,
-        // So that VoiceOver's focus indicator matches the thumb's dimensions
+        // So that VoiceOver's focus indicator matches the thumb's position and dimensions
+        top: 0,
         width: '100%',
         height: '100%',
         writingMode: cssWritingMode,
@@ -489,16 +489,6 @@ export const SliderThumb = React.forwardRef(function SliderThumb(
           </React.Fragment>
         ),
         id,
-        onPointerDown(event) {
-          // Keep disabled thumbs from writing transient pointer state.
-          if (disabled) {
-            return;
-          }
-
-          pressedThumbIndexRef.current = index;
-          pressedThumbCenterOffsetRef.current =
-            (vertical ? event.clientY : event.clientX) - getMidpoint(event.currentTarget, vertical);
-        },
         style: thumbStyle,
         suppressHydrationWarning: renderBeforeHydration || undefined,
       },
@@ -510,6 +500,9 @@ export const SliderThumb = React.forwardRef(function SliderThumb(
 
 export interface ThumbMetadata {
   inputId: string | undefined;
+  disabled: boolean;
+  // The `index` prop, which names the thumb's value when set.
+  valueIndex: number | undefined;
 }
 
 export interface SliderThumbState extends SliderRootState {}

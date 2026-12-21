@@ -51,7 +51,7 @@ describe('<Progress.Label />', () => {
 
     try {
       await expect(render(<Progress.Label />)).rejects.toThrow(
-        'Base UI: ProgressRootContext is missing. Progress parts must be placed within <Progress.Root>.',
+        'ProgressRootContext is missing. Progress parts must be placed within <Progress.Root>.',
       );
     } finally {
       errorSpy.mockRestore();

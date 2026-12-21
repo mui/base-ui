@@ -33,7 +33,7 @@ describe('<Popover.Popup />', () => {
 
     try {
       await expect(render(<Popover.Popup />)).rejects.toThrow(
-        'Base UI: PopoverRootContext is missing. Popover parts must be placed within <Popover.Root>.',
+        'PopoverRootContext is missing. Popover parts must be placed within <Popover.Root>.',
       );
     } finally {
       errorSpy.mockRestore();
@@ -53,7 +53,7 @@ describe('<Popover.Popup />', () => {
           </Popover.Root>,
         ),
       ).rejects.toThrow(
-        'Base UI: PopoverPositionerContext is missing. PopoverPositioner parts must be placed within <Popover.Positioner>.',
+        'PopoverPositionerContext is missing. PopoverPositioner parts must be placed within <Popover.Positioner>.',
       );
     } finally {
       errorSpy.mockRestore();
