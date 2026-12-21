@@ -111,17 +111,12 @@ export const SliderControl = React.forwardRef(function SliderControl(
   // so a controlled parent that adjusts or rejects the change is respected.
   const latestValuesRef = useValueAsRef(values);
 
-  function getThumbInput(el: Element | null | undefined) {
-    return el?.querySelector<HTMLInputElement>('input[type="range"]');
+  function getTargetThumbIndex(target: Element) {
+    return thumbRefs.current.findIndex((thumbEl) => contains(thumbEl, target));
   }
 
-  function isTargetDisabledThumb(target: EventTarget | null) {
-    return (
-      isElement(target) &&
-      thumbRefs.current.some(
-        (thumbEl) => contains(thumbEl, target) && getThumbInput(thumbEl)?.disabled === true,
-      )
-    );
+  function getThumbInput(index: number) {
+    return thumbRefs.current[index]?.querySelector<HTMLInputElement>('input[type="range"]');
   }
 
   function getFingerState(
@@ -231,7 +226,7 @@ export const SliderControl = React.forwardRef(function SliderControl(
   }
 
   function focusThumb(thumbIndex: number) {
-    getThumbInput(thumbRefs.current[thumbIndex])?.focus({
+    getThumbInput(thumbIndex)?.focus({
       preventScroll: true,
       // Prevent pointer-driven focus rings in browsers that support this option.
       // Supported in Chrome from 144+.
@@ -395,7 +390,8 @@ export const SliderControl = React.forwardRef(function SliderControl(
       return;
     }
 
-    if (isTargetDisabledThumb(getTarget(nativeEvent))) {
+    const target = getTarget(nativeEvent);
+    if (isElement(target) && getThumbInput(getTargetThumbIndex(target))?.disabled) {
       return;
     }
 
@@ -472,13 +468,10 @@ export const SliderControl = React.forwardRef(function SliderControl(
             return;
           }
 
-          const pressedThumbPosition = thumbRefs.current.findIndex((thumbEl) =>
-            contains(thumbEl, target),
-          );
-          const pressedThumb = thumbRefs.current[pressedThumbPosition];
-          const pressedThumbMetadata = pressedThumb && thumbMap.get(pressedThumb);
+          const pressedThumbIndex = getTargetThumbIndex(target);
+          const pressedThumb = thumbRefs.current[pressedThumbIndex];
 
-          if (pressedThumbMetadata?.disabled) {
+          if (pressedThumb && thumbMap.get(pressedThumb)?.disabled) {
             return;
           }
 
@@ -489,8 +482,7 @@ export const SliderControl = React.forwardRef(function SliderControl(
           // Touch and pen presses can be followed by a compatibility `touchstart` (Apple Pencil).
           const pressedGesture = createGesture(
             fingerCoords,
-            // An explicit `index` names the value, which can differ from the DOM position.
-            pressedThumbMetadata?.valueIndex ?? pressedThumbPosition,
+            pressedThumbIndex,
             thumbCenterOffset,
             isTouchLikePointerType(event.pointerType),
           );
