@@ -1,5 +1,5 @@
 import { expect, afterEach, test } from 'vitest';
-import { markOthers } from './markOthers';
+import { ARIA_HIDDEN_EXCLUDE_ATTRIBUTE, markOthers } from './markOthers';
 
 afterEach(() => {
   document.body.innerHTML = '';
@@ -322,6 +322,26 @@ test('keeps live regions nested in an aria-live="off" region exposed', () => {
   cleanup();
 
   expect(offSibling).not.toHaveAttribute('aria-hidden');
+});
+
+test('keeps elements with the exclude attribute and their ancestors exposed', () => {
+  const keep = document.createElement('div');
+  const wrapper = document.createElement('div');
+  const excluded = document.createElement('div');
+  excluded.setAttribute(ARIA_HIDDEN_EXCLUDE_ATTRIBUTE, '');
+  const sibling = document.createElement('div');
+  wrapper.append(excluded, sibling);
+  const outside = document.createElement('div');
+  document.body.append(keep, wrapper, outside);
+
+  const cleanup = markOthers([keep], { ariaHidden: true, mark: false });
+
+  expect(wrapper).not.toHaveAttribute('aria-hidden');
+  expect(excluded).not.toHaveAttribute('aria-hidden');
+  expect(sibling).toHaveAttribute('aria-hidden', 'true');
+  expect(outside).toHaveAttribute('aria-hidden', 'true');
+
+  cleanup();
 });
 
 test('does not recurse infinitely with target inside anchor in shadow root', () => {
