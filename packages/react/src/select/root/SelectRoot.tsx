@@ -267,14 +267,7 @@ export function SelectRootInternal<Value, Multiple extends boolean | undefined =
   const controlRef = useValueAsRef(triggerElement);
   const getStringifiedValueForForm = useStableCallback(() => fieldStringValue);
 
-  useRegisterFieldControl(
-    controlRef,
-    generatedId,
-    value,
-    getStringifiedValueForForm,
-    !disabled,
-    nameProp,
-  );
+  useRegisterFieldControl(controlRef, value, getStringifiedValueForForm, !disabled, nameProp);
 
   // Mirror the `hasSelectedValue` store selector so the Field's filled state agrees with the
   // trigger/value placeholder semantics (a value serializing to `''` counts as empty).

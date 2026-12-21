@@ -1,5 +1,6 @@
 'use client';
 import * as React from 'react';
+import { useRefWithInit } from '@base-ui/utils/useRefWithInit';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { FieldRootContext } from '../../internals/field-root-context/FieldRootContext';
@@ -11,6 +12,7 @@ import {
 import { useFieldsetRootContext } from '../../fieldset/root/FieldsetRootContext';
 import type { Form } from '../../form';
 import { useFormContext } from '../../internals/form-context/FormContext';
+import type { FieldRegistration } from '../../internals/form-context/FormContext';
 import { LabelableProvider } from '../../internals/labelable-provider';
 import type { BaseUIComponentProps } from '../../internals/types';
 import { useRenderElement } from '../../internals/useRenderElement';
@@ -25,7 +27,7 @@ const FieldRootInner = React.forwardRef(function FieldRootInner(
   componentProps: FieldRoot.Props,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const { errors, validationMode: formValidationMode, submitCountRef } = useFormContext();
+  const { fields, errors, validationMode: formValidationMode, submitCountRef } = useFormContext();
 
   const {
     render,
@@ -59,7 +61,12 @@ const FieldRootInner = React.forwardRef(function FieldRootInner(
   const touched = touchedProp ?? touchedState;
 
   const markedDirtyRef = React.useRef(dirty);
-  const registeredFieldIdRef = React.useRef<string | undefined>(undefined);
+  // Standalone validators see only their own field. The registration survives changes to
+  // the control's DOM id, including two keyed rows swapping ids in the same commit.
+  const field = useRefWithInit<FieldRegistration>(() => ({
+    fields: fields ?? new Map(),
+    key: Symbol(),
+  })).current;
   const [registeredFieldName, setRegisteredFieldName] = React.useState<string>();
   const effectiveName = name ?? registeredFieldName;
 
@@ -130,7 +137,7 @@ const FieldRootInner = React.forwardRef(function FieldRootInner(
     state,
     shouldValidateOnChange,
     validationMode,
-    registeredFieldIdRef,
+    field,
   });
 
   const [validateFieldControl, registerFieldControl] = useFieldControlRegistration({
@@ -140,7 +147,7 @@ const FieldRootInner = React.forwardRef(function FieldRootInner(
     markedDirtyRef,
     name,
     setRegisteredFieldName,
-    registeredFieldIdRef,
+    field,
     setValidityData,
     validityData,
   });
@@ -287,6 +294,10 @@ export interface FieldRootProps extends BaseUIComponentProps<'div', FieldRootSta
    * string, or an empty array means the value is valid.
    * Asynchronous functions are supported, but they do not prevent form submission
    * when using `validationMode="onSubmit"`.
+   *
+   * The second argument contains the values of all enabled, named fields in the parent `<Form>`.
+   * Outside of a Base UI `<Form>` (including inside a native `<form>`), it only contains this
+   * field's own value, if the field has a name.
    */
   validate?:
     | ((

@@ -1,6 +1,7 @@
-import { expect, vi, describe, it } from 'vitest';
+import { expect, vi, describe, it, onTestFinished } from 'vitest';
 import * as React from 'react';
 import * as ReactDOM from 'react-dom';
+import { Dialog } from '@base-ui/react/dialog';
 import { Form } from '@base-ui/react/form';
 import { Checkbox } from '@base-ui/react/checkbox';
 import { Field } from '@base-ui/react/field';
@@ -8,7 +9,7 @@ import { Fieldset } from '@base-ui/react/fieldset';
 import { NumberField } from '@base-ui/react/number-field';
 import { Switch } from '@base-ui/react/switch';
 import { act, fireEvent, flushMicrotasks, screen, waitFor, within } from '@mui/internal-test-utils';
-import { createRenderer, describeConformance } from '#test-utils';
+import { createRenderer, describeConformance, isJSDOM } from '#test-utils';
 
 describe('<Form />', () => {
   const { render } = createRenderer();
@@ -17,6 +18,218 @@ describe('<Form />', () => {
     refInstanceof: window.HTMLFormElement,
     render,
   }));
+
+  it.each([
+    { name: 'valid', required: false },
+    { name: 'invalid', required: true },
+  ])('ignores $name submissions from a portaled dialog form', async ({ required }) => {
+    const outer = vi.fn();
+    const inner = vi.fn();
+    const validate = vi.fn(() => null);
+
+    const { user } = await render(
+      <Form id="checkout" onFormSubmit={outer}>
+        <Field.Root name="order" validate={validate}>
+          <Field.Control data-testid="order" />
+        </Field.Root>
+        <Dialog.Root defaultOpen>
+          <Dialog.Portal>
+            <Dialog.Popup aria-label="Address">
+              <Form onFormSubmit={inner}>
+                <Field.Root name="address">
+                  <Field.Control required={required} data-testid="address" />
+                </Field.Root>
+                <button type="submit">Save</button>
+              </Form>
+              <button type="submit" form="checkout">
+                Checkout
+              </button>
+            </Dialog.Popup>
+          </Dialog.Portal>
+        </Dialog.Root>
+      </Form>,
+    );
+
+    await user.click(screen.getByText('Save'));
+    expect(inner).toHaveBeenCalledTimes(required ? 0 : 1);
+    expect(screen.getByTestId('address').hasAttribute('aria-invalid')).toBe(required);
+    expect(outer).not.toHaveBeenCalled();
+    expect(validate).not.toHaveBeenCalled();
+
+    // Only a submission of the outer form should enable revalidation on change.
+    fireEvent.change(screen.getByTestId('order'), { target: { value: 'first' } });
+    expect(validate).not.toHaveBeenCalled();
+    await user.click(screen.getByText('Checkout'));
+    expect(outer).toHaveBeenCalledExactlyOnceWith({ order: 'first' }, expect.anything());
+    expect(validate).toHaveBeenCalledTimes(1);
+    fireEvent.change(screen.getByTestId('order'), { target: { value: 'second' } });
+    expect(validate).toHaveBeenCalledTimes(2);
+  });
+
+  it('validates when a field name shadows a form method', async () => {
+    const submit = vi.fn();
+    const { user } = await render(
+      <Form onFormSubmit={submit}>
+        {['matches', 'closest', 'contains', 'form'].map((name) => (
+          <Field.Root key={name} name={name}>
+            <Field.Control required data-testid={name} />
+          </Field.Root>
+        ))}
+        <button type="submit">Save</button>
+      </Form>,
+    );
+
+    await user.click(screen.getByRole('button'));
+    expect(submit).not.toHaveBeenCalled();
+    expect(screen.getByTestId('matches')).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByTestId('matches')).toHaveFocus();
+  });
+
+  it.each([
+    { name: 'the document', shadow: false },
+    { name: 'a shadow root', shadow: true },
+  ])('handles only its own deferred submissions in $name', async ({ shadow }) => {
+    const host = document.createElement('div');
+    document.body.append(host);
+    onTestFinished(() => host.remove());
+    const container = document.createElement('div');
+    (shadow ? host.attachShadow({ mode: 'open' }) : host).append(container);
+
+    const DeferredForm = React.forwardRef(function DeferredForm(
+      { onSubmit, ...props }: React.ComponentProps<'form'>,
+      ref: React.ForwardedRef<HTMLFormElement>,
+    ) {
+      return (
+        <form
+          {...props}
+          ref={ref}
+          onSubmit={async (event) => {
+            event.preventDefault();
+            await Promise.resolve();
+            onSubmit?.(event);
+          }}
+        />
+      );
+    });
+    const outer = vi.fn();
+    const inner = vi.fn();
+    const validate = vi.fn(() => null);
+    const { user } = await render(
+      <Form render={<DeferredForm />} onFormSubmit={outer}>
+        <Field.Root name="order" validate={validate}>
+          <Field.Control defaultValue="first" />
+        </Field.Root>
+        <button type="submit">Checkout</button>
+        {ReactDOM.createPortal(
+          <Form onFormSubmit={inner}>
+            <button type="submit">Save address</button>
+          </Form>,
+          document.body,
+        )}
+      </Form>,
+      { container },
+    );
+
+    await user.click(screen.getByText('Save address'));
+    await flushMicrotasks();
+    expect(inner).toHaveBeenCalledTimes(1);
+    expect(validate).not.toHaveBeenCalled();
+    expect(outer).not.toHaveBeenCalled();
+
+    await user.click(within(container).getByText('Checkout'));
+    await waitFor(() => {
+      expect(outer).toHaveBeenCalledExactlyOnceWith({ order: 'first' }, expect.anything());
+    });
+    expect(validate).toHaveBeenCalledTimes(1);
+  });
+
+  // Browsers stop submit events that bubble through a form from its descendants.
+  it.skipIf(!isJSDOM)(
+    'handles a submit event dispatched on a control inside the form',
+    async () => {
+      const submit = vi.fn();
+      await render(
+        <Form onFormSubmit={submit}>
+          <Field.Root name="order">
+            <Field.Control defaultValue="first" />
+          </Field.Root>
+        </Form>,
+      );
+
+      expect(fireEvent.submit(screen.getByRole('textbox'))).toBe(false);
+      expect(submit).toHaveBeenCalledExactlyOnceWith({ order: 'first' }, expect.anything());
+    },
+  );
+
+  it('keeps focus in a portaled dialog form when the parent form is invalid', async () => {
+    const inner = vi.fn();
+
+    const { user } = await render(
+      <Form>
+        <Field.Root name="order">
+          <Field.Control required data-testid="order" />
+        </Field.Root>
+        <Dialog.Root defaultOpen>
+          <Dialog.Portal>
+            <Dialog.Popup aria-label="Address">
+              <Form onFormSubmit={inner}>
+                <Field.Root name="address">
+                  <Field.Control defaultValue="home" />
+                </Field.Root>
+                <button type="submit">Save</button>
+              </Form>
+            </Dialog.Popup>
+          </Dialog.Portal>
+        </Dialog.Root>
+      </Form>,
+    );
+
+    const save = screen.getByText('Save');
+    await user.click(save);
+    expect(inner).toHaveBeenCalledTimes(1);
+    expect(save).toHaveFocus();
+    expect(screen.getByTestId('order')).not.toHaveAttribute('aria-invalid');
+  });
+
+  it.each([
+    { name: 'swapped', empty: false },
+    { name: 'empty', empty: true },
+  ])('keeps required rows registered with $name control IDs', async ({ empty }) => {
+    const submit = vi.fn();
+    function Rows({ rows }: { rows: string[] }) {
+      return (
+        <Form onFormSubmit={submit}>
+          {rows.map((row, index) => (
+            <Field.Root key={row} name={row}>
+              <Field.Control
+                id={empty ? '' : `row-${index}`}
+                defaultValue={row === 'a' ? 'one' : ''}
+                required
+              />
+            </Field.Root>
+          ))}
+          <button type="submit">Save</button>
+        </Form>
+      );
+    }
+
+    const { setProps, user } = await render(<Rows rows={['a', 'b']} />);
+    const control = screen.getAllByRole('textbox')[1];
+    const save = screen.getByRole('button');
+    await setProps({ rows: ['b', 'a'] });
+    expect(screen.getAllByRole('textbox')[0]).toBe(control);
+    expect(control).toHaveAttribute('id', empty ? '' : 'row-0');
+    await user.click(save);
+    expect(submit).not.toHaveBeenCalled();
+    expect(control).toHaveFocus();
+
+    await setProps({ rows: ['b'] });
+    await user.click(save);
+    expect(submit).not.toHaveBeenCalled();
+    await user.type(control, 'two');
+    await user.click(save);
+    expect(submit).toHaveBeenCalledExactlyOnceWith({ b: 'two' }, expect.anything());
+  });
 
   it('does not submit if there are errors', async () => {
     const onSubmit = vi.fn();

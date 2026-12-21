@@ -1,12 +1,14 @@
 import * as React from 'react';
-import { expect, describe, it, vi } from 'vitest';
+import { expect, describe, it, vi, beforeEach } from 'vitest';
 import { act, fireEvent, screen, waitFor } from '@mui/internal-test-utils';
 import userEvent from '@testing-library/user-event';
 import { useRefWithInit } from '@base-ui/utils/useRefWithInit';
 import { Menu } from '@base-ui/react/menu';
-import { createRenderer, isJSDOM } from '#test-utils';
+import { createRenderer, isJSDOM, resetBrowserPointer } from '#test-utils';
 
 describe('<Menu.FilterProvider><Menu.Root/></Menu.FilterProvider>', () => {
+  beforeEach(resetBrowserPointer);
+
   const { render } = createRenderer();
 
   function FilterableMenu(props: {
@@ -933,6 +935,8 @@ describe('<Menu.FilterProvider><Menu.Root/></Menu.FilterProvider>', () => {
 });
 
 describe('independent menu focus inside a filterable menu', () => {
+  beforeEach(resetBrowserPointer);
+
   const { render } = createRenderer();
 
   it('returns to its own trigger on Shift+Tab', async () => {

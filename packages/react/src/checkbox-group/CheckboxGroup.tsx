@@ -5,7 +5,6 @@ import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { EMPTY_ARRAY } from '@base-ui/utils/empty';
 import { areArraysEqual } from '@base-ui/utils/areArraysEqual';
-import { useBaseUiId } from '../internals/useBaseUiId';
 import { useRenderElement } from '../internals/useRenderElement';
 import { CheckboxGroupContext } from './CheckboxGroupContext';
 import type { FieldRootState } from '../field/root/FieldRoot';
@@ -88,7 +87,6 @@ export const CheckboxGroup = React.forwardRef(function CheckboxGroup(
   // must not point `htmlFor` at one arbitrary checkbox inside the group.
   useLabelableId({ id: null });
 
-  const id = useBaseUiId(idProp);
   const getInputControl = validation.getInputControl;
 
   const controlRef = React.useMemo<React.RefObject<HTMLElement | null>>(
@@ -120,7 +118,7 @@ export const CheckboxGroup = React.forwardRef(function CheckboxGroup(
     return value.filter((inputValue) => successfulValues.has(inputValue));
   });
 
-  useRegisterFieldControl(controlRef, id, value, getFormValue, !!fieldName && !disabled, fieldName);
+  useRegisterFieldControl(controlRef, value, getFormValue, !!fieldName && !disabled, fieldName);
 
   useIsoLayoutEffect(() => {
     setFilled(value.length > 0);
