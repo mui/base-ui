@@ -55,8 +55,8 @@ describe('<ContextMenu.Root />', () => {
           <ContextMenu.Portal>
             <ContextMenu.Positioner>
               <ContextMenu.Popup data-testid="context-root-popup">
-                <ContextMenu.SubmenuRoot defaultOpen onOpenChange={submenuOnOpenChange}>
-                  <ContextMenu.SubmenuTrigger delay={1} data-testid="context-submenu-trigger">
+                <ContextMenu.SubmenuRoot onOpenChange={submenuOnOpenChange}>
+                  <ContextMenu.SubmenuTrigger delay={0} data-testid="context-submenu-trigger">
                     More options
                   </ContextMenu.SubmenuTrigger>
                   <ContextMenu.Portal>
@@ -83,6 +83,7 @@ describe('<ContextMenu.Root />', () => {
       await screen.findByTestId('context-root-popup');
 
       const submenuTrigger = screen.getByTestId('context-submenu-trigger');
+      expect(screen.queryByTestId('context-submenu-popup')).toBe(null);
       await user.hover(submenuTrigger);
 
       await screen.findByTestId('context-submenu-popup');

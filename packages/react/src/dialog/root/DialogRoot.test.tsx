@@ -2411,7 +2411,9 @@ describe('<Dialog.Root />', () => {
         <MenuDialog popup={<NestedPopover openOnHover />} />,
       );
 
-      await user.hover(screen.getByRole('button', { name: 'Open popover' }));
+      const popoverTrigger = screen.getByRole('button', { name: 'Open popover' });
+      await waitFor(() => expect(popoverTrigger).toHaveFocus());
+      await user.hover(popoverTrigger);
       // A popover opened by hover does not manage focus, so nothing else returns it.
       const closeAll = await screen.findByRole('button', { name: 'Close all' });
       await act(async () => closeAll.focus());
