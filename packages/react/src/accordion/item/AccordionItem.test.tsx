@@ -11,7 +11,7 @@ describe('<Accordion.Item />', () => {
 
     try {
       await expect(render(<Accordion.Item />)).rejects.toThrow(
-        'Base UI: AccordionRootContext is missing. Accordion parts must be placed within <Accordion.Root>.',
+        'AccordionRootContext is missing. Accordion parts must be placed within <Accordion.Root>.',
       );
     } finally {
       errorSpy.mockRestore();

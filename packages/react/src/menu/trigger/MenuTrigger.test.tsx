@@ -34,7 +34,7 @@ describe('<Menu.Trigger />', () => {
 
     try {
       await expect(render(<Menu.Trigger />)).rejects.toThrow(
-        'Base UI: <Menu.Trigger> must be either used within a <Menu.Root> component or provided with a handle.',
+        '<Menu.Trigger> must be either used within a <Menu.Root> component or provided with a handle.',
       );
     } finally {
       errorSpy.mockRestore();

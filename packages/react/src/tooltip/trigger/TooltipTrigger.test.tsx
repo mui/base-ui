@@ -30,7 +30,7 @@ describe('<Tooltip.Trigger />', () => {
 
     try {
       await expect(render(<Tooltip.Trigger>Trigger</Tooltip.Trigger>)).rejects.toThrow(
-        'Base UI: <Tooltip.Trigger> must be either used within a <Tooltip.Root> component or provided with a handle.',
+        '<Tooltip.Trigger> must be either used within a <Tooltip.Root> component or provided with a handle.',
       );
     } finally {
       errorSpy.mockRestore();

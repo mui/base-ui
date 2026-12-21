@@ -36,7 +36,7 @@ describe('<ScrollArea.Content />', () => {
           </ScrollArea.Root>,
         ),
       ).rejects.toThrow(
-        'Base UI: ScrollAreaViewportContext missing. ScrollAreaViewport parts must be placed within <ScrollArea.Viewport>.',
+        'ScrollAreaViewportContext missing. ScrollAreaViewport parts must be placed within <ScrollArea.Viewport>.',
       );
     } finally {
       errorSpy.mockRestore();

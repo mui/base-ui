@@ -45,7 +45,7 @@ export function usePasswordFieldRootContext() {
 
   if (context === undefined) {
     throw new Error(
-      'Base UI: PasswordFieldRootContext is missing. PasswordField parts must be placed within <PasswordField.Root>.',
+      'PasswordFieldRootContext is missing. PasswordField parts must be placed within <PasswordField.Root>.',
     );
   }
 
