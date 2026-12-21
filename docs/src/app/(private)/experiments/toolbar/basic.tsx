@@ -43,7 +43,7 @@ export default function App() {
   const inputDefaultValue = settings.isRtl ? 'نص نائب' : 'hello world';
   return (
     <div className={styles.toolbar.Page}>
-      <ExperimentHeader align="start" title="Toolbar navigation">
+      <ExperimentHeader title="Toolbar navigation">
         Tab into the toolbar, then use the arrow keys to move between controls.
       </ExperimentHeader>
       <a

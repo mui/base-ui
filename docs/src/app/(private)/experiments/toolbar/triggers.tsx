@@ -12,12 +12,11 @@ import { AlertDialog } from '@base-ui/react/alert-dialog';
 import { Menu } from '@base-ui/react/menu';
 import toolbarClasses from './toolbar.module.css';
 import triggerToolbarClasses from './triggers.module.css';
-import menuClasses from '../../../(docs)/react/components/menu/demos/submenu/css-modules/index.module.css';
-import tooltipClasses from '../../../(docs)/react/components/tooltip/demos/hero/css-modules/index.module.css';
-import switchClasses from '../../../(docs)/react/components/switch/demos/hero/css-modules/index.module.css';
+import menuClasses from '../menu/menu.module.css';
+import popupClasses from '../popups/shared.module.css';
+import switchClasses from '../_components/Switch.module.css';
 import dialogClasses from '../../../(docs)/react/components/alert-dialog/demos/hero/css-modules/index.module.css';
 import popoverClasses from '../../../(docs)/react/components/popover/demos/_index.module.css';
-import comboSliderClasses from './slider.module.css';
 import sliderClasses from '../slider/slider.module.css';
 import {
   SlidersIcon,
@@ -73,9 +72,8 @@ const styles = {
   switch: switchClasses,
   dialog: dialogClasses,
   popover: popoverClasses,
-  combo: comboSliderClasses,
   slider: sliderClasses,
-  tooltip: tooltipClasses,
+  popup: popupClasses,
   menu: menuClasses,
 };
 
@@ -108,8 +106,8 @@ function renderTriggerWithTooltip(args: {
       />
       <Tooltip.Portal>
         <Tooltip.Positioner sideOffset={10}>
-          <Tooltip.Popup className={styles.tooltip.Popup}>
-            <Tooltip.Arrow className={styles.tooltip.Arrow} />
+          <Tooltip.Popup className={styles.popup.Tooltip}>
+            <Tooltip.Arrow className={styles.popup.Arrow} />
             {label}
           </Tooltip.Popup>
         </Tooltip.Positioner>
@@ -128,7 +126,7 @@ export default function App() {
   const MENU_DISABLED = settings.menuDisabled || settings.toolbarDisabled;
   return (
     <div className={styles.toolbar.Page}>
-      <ExperimentHeader align="start" title="Popup triggers in a toolbar">
+      <ExperimentHeader title="Popup triggers in a toolbar">
         Open a popup from the toolbar, dismiss it with Escape and continue navigating with the arrow
         keys.
       </ExperimentHeader>
@@ -329,7 +327,7 @@ function ComboSlider({ color }: { color: 'r' | 'g' | 'b' }) {
   const id = React.useId();
   const [val, setVal] = React.useState(20);
   return (
-    <div className={styles.combo.Row}>
+    <div className={styles.demo.Row}>
       <Slider.Root
         value={val}
         onValueChange={(newValue, eventDetails) => {
@@ -338,14 +336,14 @@ function ComboSlider({ color }: { color: 'r' | 'g' | 'b' }) {
           }
           setVal(newValue as number);
         }}
-        className={styles.combo.Slider}
+        className={styles.demo.Slider}
         min={0}
         max={255}
       >
-        <Slider.Value className={styles.combo.Value} />
+        <Slider.Value className={styles.demo.Value} />
         <Slider.Control className={styles.slider.Control}>
           <Slider.Track className={styles.slider.Track}>
-            <Slider.Indicator className={styles.combo[color]} />
+            <Slider.Indicator className={styles.demo[color]} />
             <Slider.Thumb className={styles.slider.Thumb} />
           </Slider.Track>
         </Slider.Control>
@@ -358,10 +356,10 @@ function ComboSlider({ color }: { color: 'r' | 'g' | 'b' }) {
             setVal(newValue);
           }
         }}
-        className={styles.combo.Field}
+        className={styles.demo.Field}
       >
         <NumberField.Group>
-          <NumberField.Input className={styles.combo.Input} />
+          <NumberField.Input className={styles.demo.Input} />
         </NumberField.Group>
       </NumberField.Root>
     </div>
