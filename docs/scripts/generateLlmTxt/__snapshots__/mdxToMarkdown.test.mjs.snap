@@ -563,7 +563,7 @@ Set \`hiddenUntilFound\` on \`<Accordion.Panel>\` to let the browser search a cl
 
 To try it, press <kbd>Ctrl</kbd>+<kbd>F</kbd> (<kbd>Cmd</kbd>+<kbd>F</kbd> on macOS) and search for "restocking". If the browser highlights this sentence, go to the next match to reveal the closed panel.
 
-With \`hiddenUntilFound\` enabled, closed panels stay mounted. The server renders them with \`hidden\`. After hydration, Base UI sets [\`hidden="until-found"\`](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Global_attributes/hidden) so supporting browsers can reveal matches.
+With \`hiddenUntilFound\` enabled, closed panels stay mounted, which also makes their contents indexable by search engines. The server renders them with \`hidden\`. After hydration, Base UI sets [\`hidden="until-found"\`](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Global_attributes/hidden) so supporting browsers can reveal matches.
 
 Older browsers that don't support \`hidden="until-found"\` keep panels hidden until their trigger opens them, and find-in-page skips over the contents.
 

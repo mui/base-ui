@@ -194,52 +194,44 @@ The imperative methods on the handle, such as `open()` and `openWithPayload()`, 
 Calls made while no root is attached to the handle — before one mounts, or after it unmounts — are ignored. Each time a root mounts, it starts from fresh state: a call made while no root was attached is not replayed, and no open state carries over from a previous mount.
 
 ```jsx title="Detached triggers"
-import { Drawer } from '@base-ui/react/drawer';
-
 const demoDrawer = Drawer.createHandle();
 
-<>
-  {/* @highlight-text "handle={demoDrawer}" */}
-  <Drawer.Trigger handle={demoDrawer}>Open</Drawer.Trigger>
+// @highlight-text "handle={demoDrawer}"
+<Drawer.Trigger handle={demoDrawer}>Open</Drawer.Trigger>
 
-  {/* @highlight-text "handle={demoDrawer}" */}
-  <Drawer.Root handle={demoDrawer}>{/* ... */}</Drawer.Root>
-</>;
+// @highlight-text "handle={demoDrawer}"
+<Drawer.Root handle={demoDrawer}>{/* ... */}</Drawer.Root>
 ```
 
 The drawer can render different content depending on which trigger opened it. This is achieved by passing a `payload` to the `<Drawer.Trigger>` and using the function-as-a-child pattern in `<Drawer.Root>`.
 
 ```tsx title="Detached triggers with payload"
-import { Drawer } from '@base-ui/react/drawer';
-
 // @highlight
 const demoDrawer = Drawer.createHandle<{ title: string }>();
 
-<>
-  {/* @highlight-text "payload" */}
-  <Drawer.Trigger handle={demoDrawer} payload={{ title: 'Profile' }}>
-    Profile
-  </Drawer.Trigger>
-  {/* @highlight-text "payload" */}
-  <Drawer.Trigger handle={demoDrawer} payload={{ title: 'Settings' }}>
-    Settings
-  </Drawer.Trigger>
+// @highlight-text "payload"
+<Drawer.Trigger handle={demoDrawer} payload={{ title: 'Profile' }}>
+  Profile
+</Drawer.Trigger>
+// @highlight-text "payload"
+<Drawer.Trigger handle={demoDrawer} payload={{ title: 'Settings' }}>
+  Settings
+</Drawer.Trigger>
 
-  <Drawer.Root handle={demoDrawer}>
-    {({ payload }) => (
-      <Drawer.Portal>
-        <Drawer.Viewport>
-          <Drawer.Popup>
-            <Drawer.Content>
-              <Drawer.Title>{payload?.title}</Drawer.Title>
-              <Drawer.Close>Close</Drawer.Close>
-            </Drawer.Content>
-          </Drawer.Popup>
-        </Drawer.Viewport>
-      </Drawer.Portal>
-    )}
-  </Drawer.Root>
-</>;
+<Drawer.Root handle={demoDrawer}>
+  {({ payload }) => (
+    <Drawer.Portal>
+      <Drawer.Viewport>
+        <Drawer.Popup>
+          <Drawer.Content>
+            <Drawer.Title>{payload?.title}</Drawer.Title>
+            <Drawer.Close>Close</Drawer.Close>
+          </Drawer.Content>
+        </Drawer.Popup>
+      </Drawer.Viewport>
+    </Drawer.Portal>
+  )}
+</Drawer.Root>
 ```
 
 ### Stacking and animations

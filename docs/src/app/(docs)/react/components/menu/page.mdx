@@ -93,12 +93,10 @@ import { DemoMenuRadioItems } from './demos/radio-items';
 Use the `closeOnClick` prop to change whether the menu closes when an item is clicked.
 
 ```jsx title="Control whether the menu closes on click"
-<>
-  {/* Close the menu when the checkbox item is clicked */}
-  <Menu.CheckboxItem closeOnClick>Show bookmarks</Menu.CheckboxItem>
-  {/* Keep the menu open when the item is clicked */}
-  <Menu.Item closeOnClick={false}>Refresh</Menu.Item>
-</>
+// Close the menu when the checkbox item is clicked
+<Menu.CheckboxItem closeOnClick>Show bookmarks</Menu.CheckboxItem>
+// Keep the menu open when the item is clicked
+<Menu.Item closeOnClick={false}>Refresh</Menu.Item>
 ```
 
 ### Group labels
@@ -167,26 +165,22 @@ The imperative methods on the handle, such as `open()` and `close()`, require a 
 Calls made while no root is attached to the handle — before one mounts, or after it unmounts — are ignored. Each time a root mounts, it starts from fresh state: a call made while no root was attached is not replayed, and no open state carries over from a previous mount.
 
 ```jsx title="Detached triggers"
-import { Menu } from '@base-ui/react/menu';
-
 const demoMenu = Menu.createHandle();
 
-<>
-  {/* @highlight-text "handle={demoMenu}" */}
-  <Menu.Trigger handle={demoMenu}>Actions</Menu.Trigger>
+// @highlight-text "handle={demoMenu}"
+<Menu.Trigger handle={demoMenu}>Actions</Menu.Trigger>
 
-  {/* @highlight-text "handle={demoMenu}" */}
-  <Menu.Root handle={demoMenu}>
-    <Menu.Portal>
-      <Menu.Positioner>
-        <Menu.Popup>
-          <Menu.Item>Edit</Menu.Item>
-          <Menu.Item>Share</Menu.Item>
-        </Menu.Popup>
-      </Menu.Positioner>
-    </Menu.Portal>
-  </Menu.Root>
-</>;
+// @highlight-text "handle={demoMenu}"
+<Menu.Root handle={demoMenu}>
+  <Menu.Portal>
+    <Menu.Positioner>
+      <Menu.Popup>
+        <Menu.Item>Edit</Menu.Item>
+        <Menu.Item>Share</Menu.Item>
+      </Menu.Popup>
+    </Menu.Positioner>
+  </Menu.Portal>
+</Menu.Root>
 ```
 
 import { DemoMenuDetachedTriggersSimple } from './demos/detached-triggers-simple';
@@ -207,16 +201,12 @@ You can either render multiple `<Menu.Trigger>` components inside the same `<Men
 ```
 
 ```jsx title="Multiple detached triggers"
-import { Menu } from '@base-ui/react/menu';
-
 const projectMenu = Menu.createHandle();
 
-<>
-  <Menu.Trigger handle={projectMenu}>Row actions</Menu.Trigger>
-  <Menu.Trigger handle={projectMenu}>Quick actions</Menu.Trigger>
+<Menu.Trigger handle={projectMenu}>Row actions</Menu.Trigger>
+<Menu.Trigger handle={projectMenu}>Quick actions</Menu.Trigger>
 
-  <Menu.Root handle={projectMenu}>{/* Rest of the menu */}</Menu.Root>
-</>;
+<Menu.Root handle={projectMenu}>{/* Rest of the menu */}</Menu.Root>
 ```
 
 Menus can render different content depending on which trigger opened them.
@@ -224,8 +214,6 @@ Pass a `payload` prop to each `<Menu.Trigger>` and read it via a function child 
 Provide a type argument to `createHandle()` to strongly type the payload.
 
 ```tsx title="Detached triggers with payload"
-import { Menu } from '@base-ui/react/menu';
-
 const menus = {
   file: ['New', 'Open', 'Save'],
   edit: ['Undo', 'Redo', 'Cut', 'Copy', 'Paste'],
@@ -234,33 +222,31 @@ const menus = {
 // @highlight
 const demoMenu = Menu.createHandle<{ items: string[] }>();
 
-<>
-  {/* @highlight-text "payload" */}
-  <Menu.Trigger handle={demoMenu} payload={{ items: menus.file }}>
-    File
-  </Menu.Trigger>
+// @highlight-text "payload"
+<Menu.Trigger handle={demoMenu} payload={{ items: menus.file }}>
+  File
+</Menu.Trigger>
 
-  {/* @highlight-text "payload" */}
-  <Menu.Trigger handle={demoMenu} payload={{ items: menus.edit }}>
-    Edit
-  </Menu.Trigger>
+// @highlight-text "payload"
+<Menu.Trigger handle={demoMenu} payload={{ items: menus.edit }}>
+  Edit
+</Menu.Trigger>
 
-  <Menu.Root handle={demoMenu}>
-    {({ payload }) => (
-      <Menu.Portal>
-        <Menu.Positioner>
-          <Menu.Popup>
-            <Menu.Viewport>
-              {(payload?.items ?? []).map((item) => (
-                <Menu.Item key={item}>{item}</Menu.Item>
-              ))}
-            </Menu.Viewport>
-          </Menu.Popup>
-        </Menu.Positioner>
-      </Menu.Portal>
-    )}
-  </Menu.Root>
-</>;
+<Menu.Root handle={demoMenu}>
+  {({ payload }) => (
+    <Menu.Portal>
+      <Menu.Positioner>
+        <Menu.Popup>
+          <Menu.Viewport>
+            {(payload?.items ?? []).map((item) => (
+              <Menu.Item key={item}>{item}</Menu.Item>
+            ))}
+          </Menu.Viewport>
+        </Menu.Popup>
+      </Menu.Positioner>
+    </Menu.Portal>
+  )}
+</Menu.Root>
 ```
 
 ### Controlled mode with multiple triggers
@@ -414,16 +400,12 @@ Submenus without a provider remain unfiltered.
 Use the same `Menu.createHandle()` handle for the root and its detached trigger:
 
 ```jsx title="Detached trigger"
-import { Menu } from '@base-ui/react/menu';
-
 const handle = Menu.createHandle();
 
-<>
-  <Menu.Trigger handle={handle}>Actions</Menu.Trigger>
-  <Menu.FilterProvider>
-    <Menu.Root handle={handle}>{/* menu parts */}</Menu.Root>
-  </Menu.FilterProvider>
-</>;
+<Menu.Trigger handle={handle}>Actions</Menu.Trigger>
+<Menu.FilterProvider>
+  <Menu.Root handle={handle}>{/* menu parts */}</Menu.Root>
+</Menu.FilterProvider>
 ```
 
 ## API reference
