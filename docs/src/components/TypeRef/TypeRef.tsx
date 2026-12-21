@@ -34,6 +34,8 @@ export function TypeRef({ href, name, className, children }: TypeRefProps) {
       href={`#${declaration.slug}`}
       className={clsx(className, 'TypeRefTrigger')}
       aria-haspopup="dialog"
+      // `TypePreviewProvider` sets this to `true` on the open link directly, so opening a preview
+      // doesn't re-render every reference on the page.
       aria-expanded={false}
     >
       {children}

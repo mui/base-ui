@@ -19,7 +19,7 @@ function Page({ prefix = 'Dialog' }: { prefix?: string }) {
       {['open', 'modal'].map((prop) => (
         <Accordion.Item key={`${prefix}-${prop}`} data-testid={prop}>
           <Accordion.Trigger id={`${prefix}-${prop}`}>{prop}</Accordion.Trigger>
-          <Accordion.Panel>Panel</Accordion.Panel>
+          <Accordion.Panel id={`${prefix}-${prop}-panel`}>Panel</Accordion.Panel>
         </Accordion.Item>
       ))}
       <AdditionalTypes data={ADDITIONAL_TYPES} />
@@ -67,6 +67,14 @@ describe('HashNavigationProvider', () => {
     navigate('#Dialog-modal');
     expect(isOpen('modal')).toBe(true);
     expect(isOpen('open')).toBe(true);
+  });
+
+  it('does not open an accordion item when the hash links to its panel', async () => {
+    await render(<Page />);
+
+    navigate('#Dialog-open-panel');
+
+    expect(isOpen('open')).toBe(false);
   });
 
   it('opens the linked accordion item after navigating to another page', async () => {

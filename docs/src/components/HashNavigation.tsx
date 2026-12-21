@@ -15,9 +15,8 @@ export function useCanGoBack() {
 // Firefox don't.
 function openTargetAccordionItem() {
   const target = document.getElementById(window.location.hash.slice(1));
-  const item = target?.matches('summary') ? target.closest('details') : null;
-  if (item) {
-    item.open = true;
+  if (target?.matches('.AccordionItem > .AccordionTrigger')) {
+    (target.parentElement as HTMLDetailsElement).open = true;
   }
 }
 
@@ -47,5 +46,5 @@ export function HashNavigationProvider({ children }: { children: React.ReactNode
     };
   }, [pathname]);
 
-  return <CanGoBackContext.Provider value={canGoBack}>{children}</CanGoBackContext.Provider>;
+  return <CanGoBackContext value={canGoBack}>{children}</CanGoBackContext>;
 }
