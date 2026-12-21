@@ -282,11 +282,22 @@ export const DrawerPopup = React.forwardRef(function DrawerPopup(
       if (open) {
         // Registering the variables restyles the whole document, so it waits until the drawer has
         // opened instead of delaying its first paint.
-        removeCSSVariableInheritance();
+        if (!swiping) {
+          removeCSSVariableInheritance();
+        }
         store.context.onOpenChangeComplete?.(true);
       }
     },
   });
+
+  // A swipe that interrupts the opening animation completes the open mid-gesture, so the
+  // registration waits for the swipe to end.
+  React.useEffect(() => {
+    if (!swiping) {
+      return undefined;
+    }
+    return removeCSSVariableInheritance;
+  }, [swiping]);
 
   const resolvedInitialFocus = initialFocus === undefined ? popupRef : initialFocus;
 

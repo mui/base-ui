@@ -5,8 +5,14 @@ import { Dialog } from '@base-ui/react/dialog';
 import { Drawer } from '@base-ui/react/drawer';
 import { SafeReact } from '@base-ui/utils/safeReact';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
-import { act, screen, waitFor } from '@mui/internal-test-utils';
-import { dialogPopupKeyTests, createRenderer, describeConformance, isJSDOM } from '#test-utils';
+import { act, fireEvent, flushMicrotasks, screen, waitFor } from '@mui/internal-test-utils';
+import {
+  dialogPopupKeyTests,
+  createRenderer,
+  describeConformance,
+  isJSDOM,
+  waitSingleFrame,
+} from '#test-utils';
 import { useDialogRootContext } from '../../dialog/root/DialogRootContext';
 import { useDrawerRootContext } from '../root/DrawerRootContext';
 
@@ -973,9 +979,10 @@ describe('<Drawer.Popup />', () => {
 
   // Properties register once per module instance. Only jsdom can load a fresh instance:
   // `vi.resetModules` doesn't reload modules in browser mode.
-  it.skipIf(!isJSDOM)(
-    'registers the swipe variables once the drawer has opened instead of when it mounts',
-    async () => {
+  describe.skipIf(!isJSDOM)('swipe variable registration', () => {
+    async function renderWithPendingOpenAnimation() {
+      globalThis.BASE_UI_ANIMATIONS_DISABLED = false;
+
       const registerProperty = vi.fn();
       vi.stubGlobal('CSS', { registerProperty });
       onTestFinished(() => {
@@ -985,39 +992,94 @@ describe('<Drawer.Popup />', () => {
       vi.resetModules();
       const { Drawer: FreshDrawer } = await import('@base-ui/react/drawer');
 
-      let registeredAfterPopupLayoutEffects: number | undefined;
-      function LayoutEffectReader() {
-        useIsoLayoutEffect(() => {
-          // Strict Mode replays layout effects after the whole tree has mounted.
-          registeredAfterPopupLayoutEffects ??= registerProperty.mock.calls.length;
-        }, []);
-        return null;
-      }
+      let animations: Animation[] = [];
+      let settle: { finish: () => void; cancel: () => void };
+      const finished = new Promise<void>((resolve, reject) => {
+        settle = {
+          finish() {
+            animations = [];
+            resolve();
+          },
+          cancel() {
+            animations = [];
+            reject(new Error('The animation was canceled.'));
+          },
+        };
+      });
+      animations = [{ finished, effect: null } as unknown as Animation];
 
-      let registeredOnOpenChangeComplete: number | undefined;
+      const onOpenChangeComplete = vi.fn();
 
       const { user } = await render(
-        <FreshDrawer.Root
-          onOpenChangeComplete={() => {
-            registeredOnOpenChangeComplete = registerProperty.mock.calls.length;
-          }}
-        >
+        <FreshDrawer.Root onOpenChangeComplete={onOpenChangeComplete}>
           <FreshDrawer.Trigger>Open</FreshDrawer.Trigger>
           <FreshDrawer.Portal>
             <FreshDrawer.Viewport>
-              <FreshDrawer.Popup>Drawer</FreshDrawer.Popup>
-              <LayoutEffectReader />
+              <FreshDrawer.Popup
+                ref={(element) => {
+                  if (element) {
+                    element.getAnimations = () => animations;
+                  }
+                }}
+              >
+                <button type="button">Action</button>
+              </FreshDrawer.Popup>
             </FreshDrawer.Viewport>
           </FreshDrawer.Portal>
         </FreshDrawer.Root>,
       );
 
       await user.click(screen.getByRole('button', { name: 'Open' }));
+      // Lets the popup leave its starting style and start waiting for the animation.
+      await waitSingleFrame();
+      await waitSingleFrame();
+
+      return { registerProperty, onOpenChangeComplete, animation: settle! };
+    }
+
+    it('registers the swipe variables once the opening animation finishes', async () => {
+      const { registerProperty, onOpenChangeComplete, animation } =
+        await renderWithPendingOpenAnimation();
+
+      expect(registerProperty).toHaveBeenCalledTimes(0);
+
+      animation.finish();
 
       await waitFor(() => {
-        expect(registeredOnOpenChangeComplete).toBe(5);
+        expect(onOpenChangeComplete).toHaveBeenCalledWith(true);
       });
-      expect(registeredAfterPopupLayoutEffects).toBe(0);
-    },
-  );
+      expect(registerProperty).toHaveBeenCalledTimes(5);
+    });
+
+    it('waits for a swipe that interrupts the opening animation to end before registering the swipe variables', async () => {
+      const { registerProperty, onOpenChangeComplete, animation } =
+        await renderWithPendingOpenAnimation();
+
+      const button = screen.getByRole('button', { name: 'Action' });
+      const touch = { identifier: 0, target: button, clientX: 0, clientY: 0 };
+      const originalElementFromPoint = document.elementFromPoint;
+      document.elementFromPoint = () => button;
+      onTestFinished(() => {
+        document.elementFromPoint = originalElementFromPoint;
+      });
+
+      fireEvent.touchStart(button, { touches: [touch] });
+      await flushMicrotasks();
+      expect(screen.getByRole('dialog')).toHaveAttribute('data-swiping', '');
+
+      // Swiping turns the popup's transitions off, which cancels the opening animation.
+      animation.cancel();
+
+      await waitFor(() => {
+        expect(onOpenChangeComplete).toHaveBeenCalledWith(true);
+      });
+      expect(registerProperty).toHaveBeenCalledTimes(0);
+
+      fireEvent.touchEnd(button, { changedTouches: [touch] });
+
+      await waitFor(() => {
+        expect(registerProperty).toHaveBeenCalledTimes(5);
+      });
+    });
+  });
 });
