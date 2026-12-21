@@ -156,9 +156,13 @@ export const ListboxList = React.forwardRef(function ListboxList(
       store.context.pointerPressed = false;
       endSession();
       store.leaveList(
-        // When the window loses focus, the document keeps its focused element, which gets focus
-        // back with the window, so the tab stop stays where it is.
-        !contains(event.currentTarget, activeElement(event.currentTarget)),
+        {
+          // Focus left the list itself, which no item took it from.
+          unhighlight: event.target === event.currentTarget,
+          // When the window loses focus, the document keeps its focused element, which gets focus
+          // back with the window, so the tab stop stays where it is.
+          resetTabStop: !contains(event.currentTarget, activeElement(event.currentTarget)),
+        },
         event.nativeEvent,
       );
     },

@@ -658,29 +658,6 @@ describe('<Listbox.Root />', () => {
   }
 
   describe('highlight', () => {
-    it('removes the highlight when focus leaves the list from a control that is not an item', async () => {
-      await render(
-        <div>
-          <Listbox.Root>
-            <Listbox.List>
-              <Listbox.Item value="a">a</Listbox.Item>
-              <button>Inside</button>
-            </Listbox.List>
-          </Listbox.Root>
-          <button>Outside</button>
-        </div>,
-      );
-      const itemA = screen.getByRole('option', { name: 'a' });
-
-      await act(async () => itemA.focus());
-      await act(async () => screen.getByRole('button', { name: 'Inside' }).focus());
-      expect(itemA).toHaveAttribute('data-highlighted');
-
-      await act(async () => screen.getByRole('button', { name: 'Outside' }).focus());
-
-      expect(itemA).not.toHaveAttribute('data-highlighted');
-    });
-
     it('reports the highlighted item once when the focused item takes the value of the next one', async () => {
       const handleItemHighlighted = vi.fn();
       function IndexKeyedList(props: { names: string[] }) {

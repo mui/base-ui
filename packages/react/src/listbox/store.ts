@@ -374,16 +374,13 @@ export class ListboxStore extends ReactStore<Readonly<State>, Context, typeof se
     this.focus.listFocused(this.context.pointerPressed);
   }
 
-  /**
-   * Focus left the list, from an item, from the list while it held focus for an item that isn't
-   * rendered, or from another control inside the list. Cancels any pending handoff, removes the
-   * highlight, and moves the tab stop back to the item that receives focus by default when
-   * `resetTabStop` is set.
-   */
-  leaveList(resetTabStop: boolean, event: Event) {
+  /** Focus left the list. Cancels any pending handoff and updates highlight and tab stop. */
+  leaveList(options: { unhighlight: boolean; resetTabStop: boolean }, event: Event) {
     this.focus.cancel();
-    this.unhighlightItem(event);
-    if (resetTabStop) {
+    if (options.unhighlight) {
+      this.unhighlightItem(event);
+    }
+    if (options.resetTabStop) {
       this.setActiveIndex(this.getTabStopIndex(), event);
     }
   }
