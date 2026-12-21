@@ -130,53 +130,6 @@ describe.skipIf(!isJSDOM)('<Drawer.Popup /> swipe variable registration', () => 
     });
   });
 
-  it('does not register swipe variables that `@property` rules already registered', async () => {
-    const registerProperty = stubRegisterProperty();
-
-    const style = document.createElement('style');
-    style.textContent =
-      '@property --drawer-swipe-movement-x{syntax:"<length>";inherits:false;initial-value:0px}' +
-      '@property --drawer-swipe-movement-y{syntax:"<length>";inherits:false;initial-value:0px}' +
-      '@property --drawer-snap-point-offset{syntax:"<length>";inherits:false;initial-value:0px}' +
-      '@property --drawer-swipe-progress{syntax:"<number>";inherits:false;initial-value:0}';
-    document.head.appendChild(style);
-    onTestFinished(() => {
-      style.remove();
-    });
-
-    vi.resetModules();
-    const { Drawer: FreshDrawer } = await import('@base-ui/react/drawer');
-    const onOpenChangeComplete = vi.fn();
-
-    const { user } = await render(
-      <FreshDrawer.Root onOpenChangeComplete={onOpenChangeComplete}>
-        <FreshDrawer.Trigger>Open</FreshDrawer.Trigger>
-        <FreshDrawer.Portal>
-          <FreshDrawer.Viewport>
-            <FreshDrawer.Popup>Drawer</FreshDrawer.Popup>
-          </FreshDrawer.Viewport>
-        </FreshDrawer.Portal>
-      </FreshDrawer.Root>,
-    );
-
-    await user.click(screen.getByRole('button', { name: 'Open' }));
-
-    await waitFor(() => {
-      expect(onOpenChangeComplete).toHaveBeenCalledWith(true);
-    });
-    // The stylesheet leaves out `--drawer-swipe-strength`.
-    expect(registerProperty.mock.calls).toEqual([
-      [
-        {
-          name: '--drawer-swipe-strength',
-          syntax: '<number>',
-          inherits: false,
-          initialValue: '1',
-        },
-      ],
-    ]);
-  });
-
   it.each([
     { name: 'registers', inProvider: true, expected: 5 },
     { name: 'does not register', inProvider: false, expected: 0 },
