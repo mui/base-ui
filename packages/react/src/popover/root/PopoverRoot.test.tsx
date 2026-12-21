@@ -29,7 +29,6 @@ import {
   tapWithTouch,
   wait,
   popupDismissConformanceTests,
-  fireTouch,
 } from '#test-utils';
 import type { PopupTestConfig } from '#test-utils';
 import { OPEN_DELAY } from '../utils/constants';

@@ -959,7 +959,11 @@ describe('<Menubar />', () => {
       it('allows keyboard navigation after opening a menu with a mouse click', async () => {
         const { user } = await renderForNavigation(<TestMenubar />);
         await user.click(screen.getByTestId('file-trigger'));
-        expect(await screen.findByTestId('file-menu')).toBeVisible();
+        const fileMenu = await screen.findByTestId('file-menu');
+        expect(fileMenu).toBeVisible();
+        await waitFor(() =>
+          expect(fileMenu).toContainElement(document.activeElement as HTMLElement),
+        );
 
         await user.keyboard('{ArrowDown}');
         await expectOpenMenu('file');
@@ -974,7 +978,11 @@ describe('<Menubar />', () => {
         async () => {
           const { user } = await renderForNavigation(<TestMenubar />);
           await user.click(screen.getByTestId('file-trigger'));
-          expect(await screen.findByTestId('file-menu')).toBeVisible();
+          const fileMenu = await screen.findByTestId('file-menu');
+          expect(fileMenu).toBeVisible();
+          await waitFor(() =>
+            expect(fileMenu).toContainElement(document.activeElement as HTMLElement),
+          );
 
           await user.keyboard('{ArrowRight}');
           await expectOpenMenu('edit');
