@@ -149,7 +149,6 @@
   transition-timing-function: var(--easing);
   width: var(--popup-width);
   height: var(--popup-height);
-  max-height: var(--available-height);
 
   @media (prefers-color-scheme: dark) {
     border: 1px solid white;
@@ -172,8 +171,6 @@
 
 .Content {
   box-sizing: border-box;
-  max-height: var(--available-height);
-  overflow-y: auto;
   transition:
     opacity calc(var(--duration) * 0.5) ease,
     transform var(--duration) var(--easing);
