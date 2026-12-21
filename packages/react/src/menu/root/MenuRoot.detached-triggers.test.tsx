@@ -4,7 +4,13 @@ import { act, fireEvent, ignoreActWarnings, screen, waitFor } from '@mui/interna
 import { Menu } from '@base-ui/react/menu';
 import { Popover } from '@base-ui/react/popover';
 import { StoreInspector } from '@base-ui/utils/store';
-import { createRenderer, detachedTriggersConformanceTests, isJSDOM, wait } from '#test-utils';
+import {
+  createRenderer,
+  detachedTriggersConformanceTests,
+  isJSDOM,
+  resetBrowserPointer,
+  wait,
+} from '#test-utils';
 import type { MenuStore } from '../store/MenuStore';
 import { useMenuRootContext } from './MenuRootContext';
 import { usePopoverRootContext } from '../../popover/root/PopoverRootContext';
@@ -31,6 +37,9 @@ describe('<MenuRoot />', () => {
   });
 
   describe.skipIf(isJSDOM)('multiple detached triggers', () => {
+    // A real pointer resting over the first trigger can switch the menu back during synthetic hover.
+    beforeEach(resetBrowserPointer);
+
     type NumberPayload = { payload: number | undefined };
 
     /**
