@@ -69,6 +69,7 @@ describe.skipIf(!isJSDOM)('<Drawer.Popup /> swipe variable registration', () => 
       <Wrapper>
         <FreshDrawer.Root onOpenChangeComplete={onOpenChangeComplete}>
           <FreshDrawer.Trigger>Open</FreshDrawer.Trigger>
+          <FreshDrawer.SwipeArea data-testid="swipe-area" />
           <FreshDrawer.Portal>
             <FreshDrawer.Viewport>
               <FreshDrawer.Popup
@@ -91,7 +92,7 @@ describe.skipIf(!isJSDOM)('<Drawer.Popup /> swipe variable registration', () => 
     await waitSingleFrame();
     await waitSingleFrame();
 
-    return { registerProperty, onOpenChangeComplete, openAnimation, startAnimation };
+    return { user, registerProperty, onOpenChangeComplete, openAnimation, startAnimation };
   }
 
   it.each([
@@ -169,5 +170,22 @@ describe.skipIf(!isJSDOM)('<Drawer.Popup /> swipe variable registration', () => 
 
     expect(screen.getByRole('dialog')).toHaveAttribute('data-ending-style', '');
     expect(registerProperty).toHaveBeenCalledTimes(0);
+  });
+
+  it('registers the swipe variables as a swipe reopens the drawer during its closing animation', async () => {
+    const { user, registerProperty } = await renderWithPendingOpenAnimation();
+
+    await user.keyboard('{Escape}');
+    expect(screen.getByRole('dialog')).toHaveAttribute('data-ending-style', '');
+    expect(registerProperty).toHaveBeenCalledTimes(0);
+
+    const swipeArea = screen.getByTestId('swipe-area');
+    const touch = { identifier: 0, target: swipeArea, clientX: 0, clientY: 200 };
+    fireEvent.touchStart(swipeArea, { touches: [touch] });
+    fireEvent.touchMove(swipeArea, { touches: [{ ...touch, clientY: 100 }] });
+    await flushMicrotasks();
+
+    expect(screen.getByRole('dialog')).toHaveAttribute('data-open', '');
+    expect(registerProperty).toHaveBeenCalledTimes(5);
   });
 });
