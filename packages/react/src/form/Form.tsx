@@ -108,10 +108,10 @@ export const Form = React.forwardRef(function Form<
       {
         noValidate: true,
         onSubmit(event) {
-          // Submit events from portaled forms bubble through the React tree. jsdom also bubbles
-          // the ones that tests dispatch on a control inside this form. React clears `currentTarget`
-          // after dispatch, so a `render` component that defers this handler skips the check.
-          const form = event.currentTarget as Element | null;
+          // React clears currentTarget after dispatch. A custom render can defer this handler,
+          // so fall back to the form ref to still ignore submits from portaled forms.
+          const form: Element | null = event.currentTarget ?? elementRef.current;
+          // jsdom also bubbles submit events dispatched on a control inside this form.
           const target = getTarget(event.nativeEvent) as HTMLButtonElement;
           if (form && target !== form && target.form !== form) {
             return;

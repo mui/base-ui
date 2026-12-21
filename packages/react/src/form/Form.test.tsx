@@ -85,7 +85,7 @@ describe('<Form />', () => {
     expect(screen.getByTestId('matches')).toHaveFocus();
   });
 
-  it('submits when the rendered form defers the submit handler', async () => {
+  it('handles only its own submissions when the rendered form defers the submit handler', async () => {
     const DeferredForm = React.forwardRef(function DeferredForm(
       { onSubmit, ...props }: React.ComponentProps<'form'>,
       ref: React.ForwardedRef<HTMLFormElement>,
@@ -102,20 +102,35 @@ describe('<Form />', () => {
         />
       );
     });
-    const submit = vi.fn();
+    const outer = vi.fn();
+    const inner = vi.fn();
+    const validate = vi.fn(() => null);
     const { user } = await render(
-      <Form render={<DeferredForm />} onFormSubmit={submit}>
-        <Field.Root name="order">
+      <Form render={<DeferredForm />} onFormSubmit={outer}>
+        <Field.Root name="order" validate={validate}>
           <Field.Control defaultValue="first" />
         </Field.Root>
-        <button type="submit">Save</button>
+        <button type="submit">Checkout</button>
+        {ReactDOM.createPortal(
+          <Form onFormSubmit={inner}>
+            <button type="submit">Save address</button>
+          </Form>,
+          document.body,
+        )}
       </Form>,
     );
 
-    await user.click(screen.getByRole('button'));
+    await user.click(screen.getByText('Save address'));
+    await flushMicrotasks();
+    expect(inner).toHaveBeenCalledTimes(1);
+    expect(validate).not.toHaveBeenCalled();
+    expect(outer).not.toHaveBeenCalled();
+
+    await user.click(screen.getByText('Checkout'));
     await waitFor(() => {
-      expect(submit).toHaveBeenCalledExactlyOnceWith({ order: 'first' }, expect.anything());
+      expect(outer).toHaveBeenCalledExactlyOnceWith({ order: 'first' }, expect.anything());
     });
+    expect(validate).toHaveBeenCalledTimes(1);
   });
 
   // Browsers stop submit events that bubble through a form from its descendants.
