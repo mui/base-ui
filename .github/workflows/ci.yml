@@ -2,12 +2,11 @@ name: CI
 
 on:
   push:
-    # Only branches whose commits have no other CI run. pkg.pr.new rejects publishing a commit twice,
-    # so adding pull request branches or docs-v* (pushed from master) makes Package Preview fail.
-    branches:
-      - master
-      - next
-      - v*.x
+    branches-ignore:
+      # Renovate branches are always Pull Requests.
+      # We don't need to run CI twice (push+pull_request)
+      - 'renovate/**'
+      - 'dependabot/**'
   pull_request:
 
 permissions: {}
