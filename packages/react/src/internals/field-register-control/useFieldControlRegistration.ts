@@ -20,6 +20,7 @@ export function useFieldControlRegistration(params: UseFieldControlRegistrationP
     commit,
     invalid,
     isDisabled,
+    isReassociated,
     markedDirtyRef,
     name,
     setRegisteredFieldName,
@@ -74,6 +75,7 @@ export function useFieldControlRegistration(params: UseFieldControlRegistrationP
       name: name ?? registration.name,
       controlRef: registration.controlRef,
       isDisabled,
+      isReassociated,
       validityData: getCombinedFieldValidityData(validityData, invalid),
       validate,
     });
@@ -117,6 +119,7 @@ export function useFieldControlRegistration(params: UseFieldControlRegistrationP
       name: name ?? registration.name,
       controlRef: registration.controlRef,
       isDisabled,
+      isReassociated,
       validityData: getCombinedFieldValidityData(validityData, invalid),
       validate,
     });
@@ -125,6 +128,7 @@ export function useFieldControlRegistration(params: UseFieldControlRegistrationP
     getValueForForm,
     invalid,
     isDisabled,
+    isReassociated,
     name,
     setRegisteredFieldName,
     validate,
@@ -188,6 +192,7 @@ export interface UseFieldControlRegistrationParameters {
   commit: (value: unknown) => void;
   invalid: boolean;
   isDisabled: () => boolean;
+  isReassociated: () => boolean;
   markedDirtyRef: React.RefObject<boolean>;
   name: string | undefined;
   setRegisteredFieldName: (name: string | undefined) => void;

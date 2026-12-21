@@ -62,6 +62,7 @@ export const DEFAULT_FIELD_ROOT_CONTEXT: FieldRootContext = {
     registerInput: NOOP,
     getInputControl: () => null,
     isDisabled: () => false,
+    isReassociated: () => false,
     commit: async () => {},
     change: NOOP,
   },

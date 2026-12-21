@@ -24,6 +24,8 @@ export interface FormContext {
         controlRef: React.RefObject<HTMLElement | null>;
         /** Whether an ancestor (a native `<fieldset disabled>`) disables the field's inputs. */
         isDisabled: () => boolean;
+        /** Whether a native `form` attribute associates the field's inputs with another form. */
+        isReassociated: () => boolean;
         getValue: () => unknown;
       }
     >;

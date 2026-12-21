@@ -50,7 +50,11 @@ export const Form = React.forwardRef(function Form<
     let hasInvalid = false;
     let firstControl: HTMLElement | null = null;
     for (const field of formRef.current.fields.values()) {
-      if (field.isDisabled() || field.validityData.state.valid !== false) {
+      if (
+        field.isDisabled() ||
+        field.isReassociated() ||
+        field.validityData.state.valid !== false
+      ) {
         continue;
       }
       hasInvalid = true;
@@ -112,7 +116,9 @@ export const Form = React.forwardRef(function Form<
 
           // Async validation isn't supported to stop the submit event.
           formRef.current.fields.forEach((field) => {
-            field.validate();
+            if (!field.isReassociated()) {
+              field.validate();
+            }
           });
 
           if (focusFirstInvalid()) {
@@ -128,7 +134,7 @@ export const Form = React.forwardRef(function Form<
 
             const formValues = {} as FormValues;
             formRef.current.fields.forEach((field) => {
-              if (field.name && !field.isDisabled()) {
+              if (field.name && !field.isDisabled() && !field.isReassociated()) {
                 (formValues as Record<string, any>)[field.name] = field.getValue();
               }
             });

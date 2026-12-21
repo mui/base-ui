@@ -30,10 +30,10 @@ export type RegisteredInputs = Map<HTMLInputElement, RegisteredInput>;
  * the form for both validation and values projected into `onFormSubmit`.
  */
 export function isEligibleInput(input: HTMLInputElement, formElement: HTMLFormElement | null) {
-  if (input.matches(':disabled')) {
-    return false;
-  }
+  return !input.matches(':disabled') && isAssociatedInput(input, formElement);
+}
 
+function isAssociatedInput(input: HTMLInputElement, formElement: HTMLFormElement | null) {
   if (!formElement || input.form === formElement) {
     return true;
   }
@@ -139,6 +139,16 @@ export function useFieldValidation(
       disabledByAncestor ||= !input.disabled;
     }
     return disabledByAncestor;
+  });
+
+  // Whether a native `form` attribute associates every input of the field with another form.
+  const isReassociated = useStableCallback(() => {
+    for (const input of registeredInputs.size > 0 ? registeredInputs.keys() : [inputRef.current]) {
+      if (!input || isAssociatedInput(input, elementRef.current)) {
+        return false;
+      }
+    }
+    return true;
   });
 
   const commit = useStableCallback(async (value: unknown, revalidate = false) => {
@@ -259,7 +269,7 @@ export function useFieldValidation(
       // - native constraint validations passed, custom validity check is next
       const formValues: Form.Values = {};
       formRef.current.fields.forEach((field) => {
-        if (field.name && !field.isDisabled()) {
+        if (field.name && !field.isDisabled() && !field.isReassociated()) {
           formValues[field.name] = field.getValue();
         }
       });
@@ -353,6 +363,7 @@ export function useFieldValidation(
       registerInput,
       getInputControl,
       isDisabled,
+      isReassociated,
       commit,
       change,
     }),
@@ -362,6 +373,7 @@ export function useFieldValidation(
       registerInput,
       getInputControl,
       isDisabled,
+      isReassociated,
       commit,
       change,
     ],
@@ -391,6 +403,7 @@ export interface UseFieldValidationReturnValue {
   registerInput: (element: HTMLInputElement, registration: RegisteredInput) => void | (() => void);
   getInputControl: () => HTMLElement | null;
   isDisabled: () => boolean;
+  isReassociated: () => boolean;
   commit: (value: unknown) => Promise<void>;
   change: (value: unknown, cancelPending?: boolean) => void;
 }

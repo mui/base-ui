@@ -2212,7 +2212,7 @@ describe('<RadioGroup />', () => {
 
       fireEvent.click(screen.getByText('Submit'));
 
-      expect(handleSubmit.mock.calls[0][0]).toEqual({ choice: null });
+      expect(handleSubmit.mock.calls[0][0]).toEqual({});
     });
 
     it.skipIf(isJSDOM)(
