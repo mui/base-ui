@@ -2,7 +2,6 @@ import { describe, it, expect, vi } from 'vitest';
 import { wait } from '#test-utils';
 import { createStandardTreeItemCollection } from '../items/itemCollection';
 import type { InternalTreeItemCollection } from '../items/itemCollection';
-import { getItemKey, getParentKey } from '../utils/itemKey';
 import { buildItemsState } from './itemIndex';
 import type { TreeItemsEdit } from './itemIndex';
 import { createTreeItemsSource } from './itemsSource';
@@ -135,10 +134,10 @@ describe('createTreeItemsSource', () => {
       expect(source.submit(removeChild('a', 'a1'), notify)).toBe(true);
 
       expect(notify).toHaveBeenCalledTimes(1);
-      expect(host.state.itemOrderedChildValuesLookup[getItemKey('a')]).toEqual(['a2']);
+      expect(host.state.itemOrderedChildValuesLookup.get('a')).toEqual(['a2']);
       expect(effects).toHaveLength(1);
       expect(effects[0].removedValues).toEqual(new Set(['a1']));
-      expect(effects[0].changedParentKeys).toEqual(new Set([getItemKey('a')]));
+      expect(effects[0].changedParentValues).toEqual(new Set(['a']));
       expect(effects[0].previousItems.itemOrderedChildValuesLookup).toBe(childrenBefore);
     });
 
@@ -180,10 +179,10 @@ describe('createTreeItemsSource', () => {
 
       render(received[0]);
       expect(host.state.items).toBe(received[0]);
-      expect(host.state.itemOrderedChildValuesLookup[getItemKey('a')]).toEqual(['a2']);
+      expect(host.state.itemOrderedChildValuesLookup.get('a')).toEqual(['a2']);
       expect(effects).toHaveLength(1);
       expect(effects[0].removedValues).toEqual(new Set(['a1']));
-      expect(effects[0].changedParentKeys).toEqual(new Set([getItemKey('a')]));
+      expect(effects[0].changedParentValues).toEqual(new Set(['a']));
       expect(effects[0].previousItems.itemOrderedChildValuesLookup).toBe(childrenBefore);
     });
 
@@ -205,7 +204,7 @@ describe('createTreeItemsSource', () => {
 
       expect(effects).toHaveLength(1);
       expect(effects[0].removedValues).toEqual(new Set());
-      expect(effects[0].changedParentKeys).toEqual(new Set());
+      expect(effects[0].changedParentValues).toEqual(new Set());
     });
 
     it('drops a change canceled from onItemsChange', () => {
@@ -267,12 +266,12 @@ describe('createTreeItemsSource', () => {
       render(received[1]);
       expect(effects).toHaveLength(1);
       expect(effects[0].removedValues).toEqual(new Set(['a1', 'b1']));
-      expect(effects[0].changedParentKeys).toEqual(new Set([getItemKey('a'), getItemKey('b')]));
+      expect(effects[0].changedParentValues).toEqual(new Set(['a', 'b']));
 
       // The edit made on the accepted one can still be passed back.
       render(received[2]);
       expect(effects).toHaveLength(2);
-      expect(effects[1].state.itemModelLookup[getItemKey('a2')].label).toBe('A2 renamed');
+      expect(effects[1].state.itemModelLookup.get('a2')!.label).toBe('A2 renamed');
     });
 
     it('does not build an edit on the one proposed from its onItemsChange', () => {
@@ -292,7 +291,7 @@ describe('createTreeItemsSource', () => {
 
       render(outer);
       expect(effects).toHaveLength(1);
-      expect(effects[0].changedParentKeys).toEqual(new Set());
+      expect(effects[0].changedParentValues).toEqual(new Set());
     });
 
     it.each([
@@ -308,7 +307,7 @@ describe('createTreeItemsSource', () => {
       render(pass(received[0]));
 
       expect(host.state.itemMetaLookup === renamed.built[0].lookups.itemMetaLookup).toBe(reused);
-      expect(host.state.itemMetaLookup[getItemKey('b')].label).toBe('B renamed');
+      expect(host.state.itemMetaLookup.get('b')!.label).toBe('B renamed');
     });
 
     it('rebuilds the lookups of the edit when the store changed them since', () => {
@@ -321,7 +320,7 @@ describe('createTreeItemsSource', () => {
       render(received[0]);
 
       expect(host.state.itemMetaLookup).not.toBe(renamed.built[0].lookups.itemMetaLookup);
-      expect(host.state.itemMetaLookup[getItemKey('b')].label).toBe('B renamed');
+      expect(host.state.itemMetaLookup.get('b')!.label).toBe('B renamed');
     });
 
     it('rebuilds the lookups of the edit when the parent passes other readers', () => {
@@ -331,7 +330,7 @@ describe('createTreeItemsSource', () => {
 
       render(received[0], { ...COLLECTION, itemToStringLabel: (item) => `${item.label}!` });
 
-      expect(host.state.itemMetaLookup[getItemKey('b')].label).toBe('B renamed!');
+      expect(host.state.itemMetaLookup.get('b')!.label).toBe('B renamed!');
     });
 
     it('installs the lookups the root prepared as it rendered the items', () => {
@@ -352,7 +351,7 @@ describe('createTreeItemsSource', () => {
       render(received[0].sort(byLabel));
 
       expect(labels(host.state.items)).toEqual(['B', 'Z']);
-      expect(host.state.itemOrderedChildValuesLookup[getParentKey(null)]).toEqual(['b', 'a']);
+      expect(host.state.itemOrderedChildValuesLookup.get(null)).toEqual(['b', 'a']);
     });
   });
 
@@ -390,6 +389,6 @@ describe('createTreeItemsSource', () => {
     host.update({ itemCollection: collection });
     source.receive(host.state.items);
 
-    expect(host.state.itemMetaLookup[getItemKey('a')].label).toBe('a');
+    expect(host.state.itemMetaLookup.get('a')!.label).toBe('a');
   });
 });

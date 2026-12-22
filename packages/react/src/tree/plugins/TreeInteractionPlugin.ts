@@ -15,7 +15,7 @@ import { selectors } from '../store/selectors';
 import type { RowKey } from './TreeRowNavigation';
 import { getFocusLocation } from './TreeFocusPlugin';
 import { isWithinInteractiveContent } from '../utils/isWithinInteractiveContent';
-import { ITEM_KEY_ATTRIBUTE } from '../utils/itemKey';
+import { getItemValue, ITEM_KEY_ATTRIBUTE } from '../utils/itemKey';
 import {
   getFirstNavigableChild,
   getFirstNavigableItem,
@@ -354,7 +354,8 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
     if (itemKey == null) {
       return null;
     }
-    return selectors.itemMetaLookup(this.store.state)[itemKey]?.value ?? null;
+    const itemValue = getItemValue(itemKey);
+    return selectors.hasItem(this.store.state, itemValue) ? itemValue : null;
   }
 
   /**
@@ -502,9 +503,9 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
     if (itemKey == null || target === activeElement(ownerDocument(target))) {
       return false;
     }
-    const itemValue = selectors.itemMetaLookup(this.store.state)[itemKey]?.value;
+    const itemValue = getItemValue(itemKey);
     // A nested tree's row is handled by its own root.
-    if (itemValue == null || this.store.rows.getItemDOMElement(itemValue) !== target) {
+    if (this.store.rows.getItemDOMElement(itemValue) !== target) {
       return false;
     }
     event.preventDefault();

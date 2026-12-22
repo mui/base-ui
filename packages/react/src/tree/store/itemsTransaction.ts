@@ -10,7 +10,6 @@ import type {
 } from './types';
 import { selectors } from './selectors';
 import { getLookups } from './itemLookups';
-import { getItemKey } from '../utils/itemKey';
 import {
   createInsertableItemFilter,
   getInsertionEdit,
@@ -248,8 +247,8 @@ function getReplacementRunEdit<TItem>(
   start: number,
 ): { edit: TreeItemsEdit<TItem> | null; length: number } | null {
   const { itemToValue, itemToChildren } = state.itemCollection;
-  const replacements = new Map<string, { itemValue: TreeItemValue; item: TItem }>();
-  const ancestorKeys = new Set<string>();
+  const replacements = new Map<TreeItemValue, TItem>();
+  const ancestorValues = new Set<TreeItemValue>();
   const changes: TreeItemChange<TItem>[] = [];
   let end = start;
   for (; end < operations.length; end += 1) {
@@ -258,9 +257,8 @@ function getReplacementRunEdit<TItem>(
       break;
     }
     const { itemValue } = operation;
-    const key = getItemKey(itemValue);
-    const current = replacements.get(key)?.item ?? selectors.itemModel(state, itemValue);
-    if (current === undefined || ancestorKeys.has(key)) {
+    const current = replacements.get(itemValue) ?? selectors.itemModel(state, itemValue);
+    if (current === undefined || ancestorValues.has(itemValue)) {
       break;
     }
     let item: TItem;
@@ -278,14 +276,14 @@ function getReplacementRunEdit<TItem>(
     if (itemToValue(item) !== itemValue || itemToChildren(item) !== itemToChildren(current)) {
       break;
     }
-    replacements.set(key, { itemValue, item });
+    replacements.set(itemValue, item);
     changes.push({ type: 'update', itemValue, item });
     for (
       let parentValue = selectors.itemParentValue(state, itemValue);
-      parentValue != null && !ancestorKeys.has(getItemKey(parentValue));
+      parentValue != null && !ancestorValues.has(parentValue);
       parentValue = selectors.itemParentValue(state, parentValue)
     ) {
-      ancestorKeys.add(getItemKey(parentValue));
+      ancestorValues.add(parentValue);
     }
   }
   if (end - start < 2) {

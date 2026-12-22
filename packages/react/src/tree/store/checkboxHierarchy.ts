@@ -1,15 +1,12 @@
 import { createSelectorMemoized } from '@base-ui/utils/store';
 import type {
   TreeCheckboxSelectionPropagation,
-  TreeItemLookupKey,
   TreeItemMeta,
   TreeItemsState,
   TreeItemValue,
   TreeParentKeyed,
   TreeState,
 } from './types';
-import { createLookup } from '../utils/lookup';
-import { getItemKey, getParentKey } from '../utils/itemKey';
 import { forEachDescendant } from '../utils/forEachDescendant';
 import { collectAncestorIds, isInSubtreeOf } from '../utils/pruneDescendantIds';
 import {
@@ -42,7 +39,7 @@ interface CheckboxItemsChange {
    * The items whose children the change added or removed. Only they and their ancestors are
    * reconciled: the app may have changed others itself.
    */
-  changedParentKeys: ReadonlySet<TreeItemLookupKey>;
+  changedParentValues: ReadonlySet<TreeItemValue>;
 }
 
 /**
@@ -93,14 +90,16 @@ const getCheckableDescendantCounts = createSelectorMemoized(
       order.push(itemValue);
     });
     // Backwards through the preorder, every subtree is totaled before its parent reads it.
-    const counts: TreeParentKeyed<number> = createLookup();
+    const counts: TreeParentKeyed<number> = new Map();
     for (let index = order.length - 1; index >= 0; index -= 1) {
-      const key = getItemKey(order[index]);
-      const meta = metaLookup[key];
+      const meta = metaLookup.get(order[index]);
       if (meta != null) {
-        const parentKey = getParentKey(meta.parentValue);
-        counts[parentKey] =
-          (counts[parentKey] ?? 0) + (counts[key] ?? 0) + (isMetaCheckable(meta) ? 1 : 0);
+        counts.set(
+          meta.parentValue,
+          (counts.get(meta.parentValue) ?? 0) +
+            (counts.get(meta.value) ?? 0) +
+            (isMetaCheckable(meta) ? 1 : 0),
+        );
       }
     }
     return counts;
@@ -115,7 +114,7 @@ const getSelectedDescendantCounts = createSelectorMemoized(
   (hierarchy: CheckboxHierarchy) => hierarchy.itemMetaLookup,
   (itemMetaLookup, selection: ReadonlySet<TreeItemValue>): TreeParentKeyed<number> => {
     const lookups = { itemMetaLookup };
-    const counts: TreeParentKeyed<number> = createLookup();
+    const counts: TreeParentKeyed<number> = new Map();
     const paths = new Map<
       TreeItemValue,
       { parentValue: TreeItemValue | null; selected: number; children: number; total: number }
@@ -146,7 +145,7 @@ const getSelectedDescendantCounts = createSelectorMemoized(
     while (pending.length > 0) {
       const id = pending.pop()!;
       const entry = paths.get(id)!;
-      counts[getItemKey(id)] = entry.total;
+      counts.set(id, entry.total);
       if (entry.parentValue != null) {
         const parent = paths.get(entry.parentValue)!;
         parent.total += entry.total + entry.selected;
@@ -177,13 +176,12 @@ export function getCheckboxStatus(
     return 'checked';
   }
 
-  const key = getItemKey(itemValue);
-  const total = getCheckableDescendantCounts(hierarchy)[key] ?? 0;
+  const total = getCheckableDescendantCounts(hierarchy).get(itemValue) ?? 0;
   if (total === 0) {
     return 'empty';
   }
 
-  const selected = getSelectedDescendantCounts(hierarchy, selection)[key] ?? 0;
+  const selected = getSelectedDescendantCounts(hierarchy, selection).get(itemValue) ?? 0;
   const { parents, descendants } = hierarchy.checkboxSelectionPropagation;
   if (parents && descendants && selected === total) {
     return 'checked';
@@ -250,16 +248,15 @@ export function reconcileCheckboxSelection(
   if (selection.length === 0 && !selectionBeforeRemoval?.size) {
     return null;
   }
-  const { previousItems, changedParentKeys } = change;
+  const { previousItems, changedParentValues } = change;
   const selectedSet = new Set(selection);
   const previousSelection = selectionBeforeRemoval ?? selectedSet;
 
   // A removed parent has no meta anymore.
   const changedParentIds: TreeItemValue[] = [];
-  for (const key of changedParentKeys) {
-    const meta = hierarchy.itemMetaLookup[key];
-    if (meta != null) {
-      changedParentIds.push(meta.value);
+  for (const parentValue of changedParentValues) {
+    if (hierarchy.itemMetaLookup.has(parentValue)) {
+      changedParentIds.push(parentValue);
     }
   }
   if (changedParentIds.length === 0) {

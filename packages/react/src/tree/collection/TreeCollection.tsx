@@ -37,14 +37,17 @@ export function TreeCollection(props: TreeCollection.Props): React.JSX.Element {
 
   function renderRow(contextValue: TreeGroupTransitionContextValue): React.ReactNode {
     const itemValue = typeof contextValue === 'object' ? contextValue.parentValue : contextValue;
-    const key = getItemKey(itemValue);
     // The store's visible rows can still include items the parent just removed.
-    if (itemModels != null && !(key in itemModels)) {
+    if (itemModels != null && !itemModels.has(itemValue)) {
       return null;
     }
     return (
-      <TreeGroupTransitionContext.Provider key={key} value={contextValue}>
-        <TreeItemModelProvider store={store} itemValue={itemValue} model={itemModels?.[key]}>
+      <TreeGroupTransitionContext.Provider key={getItemKey(itemValue)} value={contextValue}>
+        <TreeItemModelProvider
+          store={store}
+          itemValue={itemValue}
+          model={itemModels?.get(itemValue)}
+        >
           {children}
         </TreeItemModelProvider>
       </TreeGroupTransitionContext.Provider>

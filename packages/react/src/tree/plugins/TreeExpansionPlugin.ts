@@ -17,19 +17,17 @@ import {
   selectors,
 } from '../store/selectors';
 import { TreeControlledValue } from '../store/controlledValue';
-import { cloneLookup } from '../utils/lookup';
-import { getItemKey } from '../utils/itemKey';
 import { forEachDescendant, getVisibleDescendants } from '../utils/forEachDescendant';
 
 export class TreeExpansionPlugin<TItem = TreeDefaultItem> {
   declare private store: TreeStore<TreeMultiple | undefined, TItem>;
 
   /**
-   * Mounted `Tree.GroupTransition` instances, counted per row item ID key. Only
+   * Mounted `Tree.GroupTransition` instances, counted per row item ID. Only
    * a row that renders one animates its children: the list moves them into
    * the transition, so animating any other row would hide them for good.
    */
-  private groupTransitionCounts = new Map<string, number>();
+  private groupTransitionCounts = new Map<TreeItemValue, number>();
 
   /** The latest event whose expansion change called `eventDetails.allowPropagation()`. */
   private propagationAllowedEvent: Event | undefined = undefined;
@@ -71,17 +69,17 @@ export class TreeExpansionPlugin<TItem = TreeDefaultItem> {
    * Returns a dispose function to call on unmount.
    */
   public registerGroupTransition = (itemValue: TreeItemValue): (() => void) => {
-    const key = getItemKey(itemValue);
-    this.groupTransitionCounts.set(key, (this.groupTransitionCounts.get(key) ?? 0) + 1);
+    const counts = this.groupTransitionCounts;
+    counts.set(itemValue, (counts.get(itemValue) ?? 0) + 1);
     return () => {
-      const count = (this.groupTransitionCounts.get(key) ?? 0) - 1;
+      const count = (counts.get(itemValue) ?? 0) - 1;
       if (count > 0) {
-        this.groupTransitionCounts.set(key, count);
+        counts.set(itemValue, count);
         return;
       }
-      this.groupTransitionCounts.delete(key);
+      counts.delete(itemValue);
       // Nothing is left to finish this group's transition and release its children.
-      if (this.store.state.groupTransitions[key] != null) {
+      if (this.store.state.groupTransitions.has(itemValue)) {
         this.completeGroupTransition(itemValue);
       }
     };
@@ -181,15 +179,14 @@ export class TreeExpansionPlugin<TItem = TreeDefaultItem> {
 
   /** Releases a group's rows, or keeps them mounted if a control received an interaction. */
   public completeGroupTransition = (parentValue: TreeItemValue, retain = false) => {
-    const key = getItemKey(parentValue);
-    if (retain && this.store.state.groupTransitions[key]?.type !== 'expanding') {
+    if (retain && this.store.state.groupTransitions.get(parentValue)?.type !== 'expanding') {
       return;
     }
-    const groups = cloneLookup(this.store.state.groupTransitions);
+    const groups = new Map(this.store.state.groupTransitions);
     if (retain) {
-      groups[key] = { parentValue, type: 'retained', childValues: [] };
+      groups.set(parentValue, { parentValue, type: 'retained', childValues: [] });
     } else {
-      delete groups[key];
+      groups.delete(parentValue);
     }
     this.store.set('groupTransitions', groups);
   };
@@ -202,7 +199,7 @@ export class TreeExpansionPlugin<TItem = TreeDefaultItem> {
    * Call it from event handlers only: it renders the change synchronously.
    */
   public settleItem = (itemValue: TreeItemValue): void => {
-    const groups = Object.values(this.store.state.groupTransitions).filter(
+    const groups = Array.from(this.store.state.groupTransitions.values()).filter(
       (group) => group.type === 'expanding' && group.childValues.includes(itemValue),
     );
     if (groups.length === 0) {
@@ -247,7 +244,7 @@ export class TreeExpansionPlugin<TItem = TreeDefaultItem> {
     const state = this.value.getActionState(this.store.state, reason);
     const expandable: TreeItemValue[] = [];
     if (rootId === undefined) {
-      for (const meta of Object.values(selectors.itemMetaLookup(state))) {
+      for (const meta of selectors.itemMetaLookup(state).values()) {
         if (meta.expandable) {
           expandable.push(meta.value);
         }
@@ -345,11 +342,11 @@ export class TreeExpansionPlugin<TItem = TreeDefaultItem> {
     const collapsing = oldExpanded.filter((itemValue) => !newSet.has(itemValue));
     // Collected, then published once. Expanding K folders in one change used to
     // issue K store-wide notifications, each re-rendering every subscribed row.
-    const groups = cloneLookup(state.groupTransitions);
+    const groups = new Map(state.groupTransitions);
     // Only the outermost group renders its rows, so a row that flips inside a
     // running group changes the rows of that group, rebuilt once at the end.
     const groupOfRow = new Map<TreeItemValue, TreeItemValue>();
-    for (const group of Object.values(groups)) {
+    for (const group of groups.values()) {
       for (const childValue of group.childValues) {
         groupOfRow.set(childValue, group.parentValue);
       }
@@ -369,7 +366,7 @@ export class TreeExpansionPlugin<TItem = TreeDefaultItem> {
           continue;
         }
         // Only a row that renders a `Tree.GroupTransition` animates.
-        if (covered.has(itemValue) || !this.groupTransitionCounts.has(getItemKey(itemValue))) {
+        if (covered.has(itemValue) || !this.groupTransitionCounts.has(itemValue)) {
           continue;
         }
         const childValues = getVisibleDescendants(
@@ -380,13 +377,13 @@ export class TreeExpansionPlugin<TItem = TreeDefaultItem> {
         if (childValues.length > 0) {
           for (const childValue of childValues) {
             covered.add(childValue);
-            delete groups[getItemKey(childValue)];
+            groups.delete(childValue);
           }
-          groups[getItemKey(itemValue)] = {
+          groups.set(itemValue, {
             parentValue: itemValue,
             type: shouldBeExpanded ? 'expanding' : 'collapsing',
             childValues,
-          };
+          });
           changed = true;
         }
       }
@@ -394,17 +391,16 @@ export class TreeExpansionPlugin<TItem = TreeDefaultItem> {
     startTransitions(expanding, true, newSet);
     startTransitions(collapsing, false, oldSet);
     for (const parentValue of groupsToRebuild) {
-      const key = getItemKey(parentValue);
-      const group = groups[key];
+      const group = groups.get(parentValue);
       if (group != null) {
-        groups[key] = {
+        groups.set(parentValue, {
           ...group,
           childValues: getVisibleDescendants(
             state.itemOrderedChildValuesLookup,
             parentValue,
             newSet,
           ),
-        };
+        });
         changed = true;
       }
     }
@@ -420,14 +416,14 @@ export class TreeExpansionPlugin<TItem = TreeDefaultItem> {
    */
   public reconcileGroupTransitions = (): void => {
     const { state } = this.store;
-    const entries = Object.entries(state.groupTransitions);
-    if (entries.length === 0) {
+    const previousGroups = state.groupTransitions;
+    if (previousGroups.size === 0) {
       return;
     }
     const expandedSet = selectors.expandedValueSet(state);
-    const groups = cloneLookup(state.groupTransitions);
+    const groups = new Map(state.groupTransitions);
     const rows = new Set<TreeItemValue>();
-    for (const [key, group] of entries) {
+    for (const [parentValue, group] of previousGroups) {
       if (group.type === 'retained') {
         // The list renders the current descendants until this parent collapses or unmounts.
         continue;
@@ -447,18 +443,18 @@ export class TreeExpansionPlugin<TItem = TreeDefaultItem> {
       for (const childValue of childValues) {
         rows.add(childValue);
       }
-      groups[key] = { ...group, childValues };
+      groups.set(parentValue, { ...group, childValues });
     }
     let changed = false;
-    for (const [key, group] of entries) {
-      const { childValues } = groups[key];
+    for (const [parentValue, group] of previousGroups) {
+      const { childValues } = groups.get(parentValue)!;
       if ((group.type !== 'retained' && childValues.length === 0) || rows.has(group.parentValue)) {
-        delete groups[key];
+        groups.delete(parentValue);
         changed = true;
       } else if (!areArraysEqual(childValues, group.childValues)) {
         changed = true;
       } else {
-        groups[key] = group;
+        groups.set(parentValue, group);
       }
     }
     if (changed) {

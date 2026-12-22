@@ -3,14 +3,12 @@ import { EMPTY_ARRAY } from '@base-ui/utils/empty';
 import { activeElement } from '@base-ui/utils/shadowDom';
 import { ownerDocument } from '@base-ui/utils/owner';
 import { warn } from '@base-ui/utils/warn';
-import { TREE_VIEW_ROOT_PARENT_ID } from '../store/types';
 import type {
   TreeDefaultItem,
   TreeFilterExpansionOverrides,
   TreeFilterMode,
   TreeItemValue,
   TreeParentKeyed,
-  TreeParentLookupKey,
   TreeMultiple,
   TreeState,
   TreeView,
@@ -18,8 +16,6 @@ import type {
 
 import type { TreeStore } from '../store/TreeStore';
 import { EMPTY_SET, selectors } from '../store/selectors';
-import { createLookup } from '../utils/lookup';
-import { getItemKey } from '../utils/itemKey';
 import { haveSameMembers } from '../utils/haveSameMembers';
 
 const EMPTY_OVERRIDES: Omit<TreeFilterExpansionOverrides, 'session'> = {
@@ -71,17 +67,7 @@ const externalMatchIdsSelector = createSelectorMemoizedWithOptions({
     if (filteredItems === undefined) {
       return undefined;
     }
-    const keys = new Set<string>();
-    const ids: TreeItemValue[] = [];
-    for (const item of filteredItems) {
-      const id = itemCollection.itemToValue(item);
-      const key = getItemKey(id);
-      if (!keys.has(key)) {
-        keys.add(key);
-        ids.push(id);
-      }
-    }
-    return ids;
+    return Array.from(new Set(filteredItems.map(itemCollection.itemToValue)));
   },
 );
 
@@ -112,18 +98,12 @@ const filterResultSelector = createSelectorMemoized(
       return INACTIVE_RESULT;
     }
 
-    const externalMatchKeys = new Set<string>();
-    const unknownMatchIds: TreeItemValue[] = [];
-    if (externalMatchIds !== undefined) {
-      for (const id of externalMatchIds) {
-        const key = getItemKey(id);
-        externalMatchKeys.add(key);
-        // Only for the development warning.
-        if (process.env.NODE_ENV !== 'production' && metaLookup[key] == null) {
-          unknownMatchIds.push(id);
-        }
-      }
-    }
+    const externalMatchSet = new Set(externalMatchIds);
+    // Only for the development warning.
+    const unknownMatchIds =
+      process.env.NODE_ENV !== 'production' && externalMatchIds !== undefined
+        ? externalMatchIds.filter((id) => !metaLookup.has(id))
+        : EMPTY_ARRAY;
 
     const matchIds: TreeItemValue[] = [];
     const matchSet = new Set<TreeItemValue>();
@@ -134,7 +114,6 @@ const filterResultSelector = createSelectorMemoized(
     // `containsMatch` bubbles up once all of an item's children are done.
     interface VisitFrame {
       itemValue: TreeItemValue;
-      key: string;
       ancestorMatches: boolean;
       entered: boolean;
       containsMatch: boolean;
@@ -154,7 +133,6 @@ const filterResultSelector = createSelectorMemoized(
       for (let index = children.length - 1; index >= 0; index -= 1) {
         pending.push({
           itemValue: children[index],
-          key: getItemKey(children[index]),
           ancestorMatches,
           entered: false,
           containsMatch: false,
@@ -163,20 +141,19 @@ const filterResultSelector = createSelectorMemoized(
         });
       }
     };
-    pushChildren(childrenLookup[TREE_VIEW_ROOT_PARENT_ID], false, null);
+    pushChildren(childrenLookup.get(null), false, null);
     while (pending.length > 0) {
       const frame = pending[pending.length - 1];
 
       if (!frame.entered) {
         frame.entered = true;
-        const { key } = frame;
-        const meta = metaLookup[key];
-        const children = childrenLookup[key];
+        const meta = metaLookup.get(frame.itemValue);
+        const children = childrenLookup.get(frame.itemValue);
         const exactMatch =
           meta != null &&
           (externalMatchIds !== undefined
-            ? externalMatchKeys.has(key)
-            : filter!(meta.label, query, modelLookup[key]));
+            ? externalMatchSet.has(frame.itemValue)
+            : filter!(meta.label, query, modelLookup.get(frame.itemValue)));
         if (exactMatch) {
           matchIds.push(frame.itemValue);
           matchSet.add(frame.itemValue);
@@ -278,27 +255,25 @@ function projectExpansion(
 type TreeHierarchy = Pick<TreeView, 'childrenLookup'>;
 
 function projectHierarchy(view: TreeView, retained: ReadonlySet<TreeItemValue>): TreeHierarchy {
-  const childrenLookup: TreeParentKeyed<TreeItemValue[]> = createLookup();
+  const childrenLookup: TreeParentKeyed<TreeItemValue[]> = new Map();
   const isRetained = (itemValue: TreeItemValue) => retained.has(itemValue);
-  const projectChildren = (parentKey: TreeParentLookupKey) => {
-    const children = view.childrenLookup[parentKey];
+  const projectChildren = (parentValue: TreeItemValue | null) => {
+    const children = view.childrenLookup.get(parentValue);
     if (children == null || children.length === 0) {
       return;
     }
     if (children.every(isRetained)) {
       // Nothing excluded: keep the incoming arrays so their identities hold.
-      childrenLookup[parentKey] = children;
+      childrenLookup.set(parentValue, children);
       return;
     }
     const projected = children.filter(isRetained);
     if (projected.length > 0) {
-      childrenLookup[parentKey] = projected;
+      childrenLookup.set(parentValue, projected);
     }
   };
-  projectChildren(TREE_VIEW_ROOT_PARENT_ID);
-  for (const itemValue of retained) {
-    projectChildren(getItemKey(itemValue));
-  }
+  projectChildren(null);
+  retained.forEach(projectChildren);
 
   return { childrenLookup };
 }
@@ -356,10 +331,10 @@ export class TreeFilteringPlugin<TItem = TreeDefaultItem> {
     void store.observe(selectors.isViewTransformed, (transformed) => {
       if (transformed) {
         // Stop animations, but keep the controls of rows that still match mounted.
-        const groups = Object.entries(store.state.groupTransitions);
+        const groups = Array.from(store.state.groupTransitions);
         const retained = groups.filter(([, group]) => group.type === 'retained');
         if (retained.length !== groups.length) {
-          store.set('groupTransitions', Object.fromEntries(retained));
+          store.set('groupTransitions', new Map(retained));
         }
       }
     });

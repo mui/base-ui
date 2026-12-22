@@ -1,6 +1,5 @@
 import { EMPTY_ARRAY } from '@base-ui/utils/empty';
-import type { TreeItemMeta, TreeItemsState, TreeItemValue, TreeParentKeyed } from './types';
-import { getItemKey, getParentKey } from '../utils/itemKey';
+import type { TreeItemMeta, TreeItemsState, TreeItemValue } from './types';
 import { getChildrenIndexes } from '../utils/lookup';
 
 /*
@@ -19,7 +18,7 @@ export function getLookups<TItem>(state: TreeItemsState<TItem>): TreeItemsState<
 }
 
 export function getItemMeta(state: MetaLookup, itemValue: TreeItemValue): TreeItemMeta | undefined {
-  return state.itemMetaLookup[getItemKey(itemValue)];
+  return state.itemMetaLookup.get(itemValue);
 }
 
 /** Whether the tree has an item with this value. */
@@ -53,19 +52,19 @@ export function getChildValues(
   state: ChildrenLookup,
   parentValue: TreeItemValue | null,
 ): TreeItemValue[] {
-  return state.itemOrderedChildValuesLookup[getParentKey(parentValue)] ?? EMPTY_ARRAY;
+  return state.itemOrderedChildValuesLookup.get(parentValue) ?? EMPTY_ARRAY;
 }
 
 /** The index of an item among its siblings in a children lookup, or `-1`. */
 export function getSiblingIndex(
-  childrenLookup: TreeParentKeyed<readonly TreeItemValue[]>,
+  childrenLookup: ReadonlyMap<TreeItemValue | null, readonly TreeItemValue[]>,
   meta: TreeItemMeta | undefined,
 ): number {
   if (meta == null) {
     return -1;
   }
-  const siblings = childrenLookup[getParentKey(meta.parentValue)];
-  return siblings == null ? -1 : (getChildrenIndexes(siblings)[getItemKey(meta.value)] ?? -1);
+  const siblings = childrenLookup.get(meta.parentValue);
+  return siblings == null ? -1 : (getChildrenIndexes(siblings).get(meta.value) ?? -1);
 }
 
 /** The index of an item among its siblings, or `-1` for an unknown one. */

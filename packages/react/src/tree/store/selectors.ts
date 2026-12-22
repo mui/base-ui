@@ -9,9 +9,7 @@ import type {
   TreeView,
 } from './types';
 
-import { TREE_VIEW_ROOT_PARENT_ID } from './types';
-import { buildChildrenIndexes, hasEntries } from '../utils/lookup';
-import { getItemKey, getParentKey } from '../utils/itemKey';
+import { buildChildrenIndexes } from '../utils/lookup';
 import { getVisibleDescendants } from '../utils/forEachDescendant';
 import { getCheckboxStatus, isItemSelected } from './checkboxHierarchy';
 import type { CheckboxSelectionStatus } from './checkboxHierarchy';
@@ -53,7 +51,7 @@ const isItemDisabledSelector = (state: TreeState, itemValue: TreeItemValue): boo
   if (state.disabled) {
     return true;
   }
-  const meta = itemMetaLookupSelector(state)[getItemKey(itemValue)];
+  const meta = itemMetaLookupSelector(state).get(itemValue);
   return meta?.resolvedDisabled ?? false;
 };
 
@@ -101,13 +99,12 @@ export const projectedChildrenLookupSelector = (state: TreeState) =>
 const projectedItemOrderedChildValuesSelector = (
   state: TreeState,
   itemValue: TreeItemValue | null,
-): TreeItemValue[] =>
-  projectedChildrenLookupSelector(state)[getParentKey(itemValue)] ?? EMPTY_ARRAY;
+): TreeItemValue[] => projectedChildrenLookupSelector(state).get(itemValue) ?? EMPTY_ARRAY;
 
 const projectedItemIndexSelector = (state: TreeState, itemValue: TreeItemValue): number =>
   getSiblingIndex(
     projectedChildrenLookupSelector(state),
-    itemMetaLookupSelector(state)[getItemKey(itemValue)],
+    itemMetaLookupSelector(state).get(itemValue),
   );
 
 const isItemExpandedSelector = (state: TreeState, itemValue: TreeItemValue): boolean =>
@@ -170,10 +167,7 @@ function isMetaFocusable(
  */
 const canItemBeFocusedSelector = (state: TreeState, itemValue: TreeItemValue): boolean =>
   !state.disabled &&
-  isMetaFocusable(
-    itemMetaLookupSelector(state)[getItemKey(itemValue)],
-    state.itemFocusableWhenDisabled,
-  );
+  isMetaFocusable(itemMetaLookupSelector(state).get(itemValue), state.itemFocusableWhenDisabled);
 
 /** Whether `parentValue` and every ancestor above it are in `expandedSet`. */
 export function areAncestorsExpanded(
@@ -181,7 +175,7 @@ export function areAncestorsExpanded(
   parentValue: TreeItemValue | null,
   expandedSet: ReadonlySet<TreeItemValue>,
 ): boolean {
-  for (let id = parentValue; id != null; id = metaLookup[getItemKey(id)]?.parentValue ?? null) {
+  for (let id = parentValue; id != null; id = metaLookup.get(id)?.parentValue ?? null) {
     if (!expandedSet.has(id)) {
       return false;
     }
@@ -218,7 +212,7 @@ function isMetaFocusTarget(
 /** Whether an item belongs to the current projected, effectively expanded view. */
 const isItemVisibleSelector = (state: TreeState, itemValue: TreeItemValue): boolean => {
   const metaLookup = itemMetaLookupSelector(state);
-  const meta = metaLookup[getItemKey(itemValue)];
+  const meta = metaLookup.get(itemValue);
   return meta != null && isMetaInView(viewSelector(state), metaLookup, meta);
 };
 
@@ -239,7 +233,7 @@ const flatListIndexLookupSelector = createSelectorMemoized(flatListSelector, bui
 const visibleItemModelsSelector = createSelectorMemoized(
   flatListSelector,
   itemModelLookupSelector,
-  (flatList, modelLookup): any[] => flatList.map((itemValue) => modelLookup[getItemKey(itemValue)]),
+  (flatList, modelLookup): any[] => flatList.map((itemValue) => modelLookup.get(itemValue)),
 );
 
 /**
@@ -259,7 +253,7 @@ function firstSelectedRow(
   let first: TreeItemValue | null = null;
   let firstIndex = Infinity;
   for (const itemValue of selectedValue) {
-    const index = indexLookup[getItemKey(itemValue)];
+    const index = indexLookup.get(itemValue);
     if (
       index !== undefined &&
       index < firstIndex &&
@@ -288,15 +282,15 @@ const defaultFocusableItemIdSelector = createSelectorMemoized(
     }
     const view = viewSelector(state);
     const metaLookup = itemMetaLookupSelector(state);
-    for (const itemKey of Object.keys(state.activeLinkCounts)) {
-      const meta = metaLookup[itemKey];
+    for (const itemValue of state.activeLinkCounts.keys()) {
+      const meta = metaLookup.get(itemValue);
       if (isMetaFocusTarget(view, metaLookup, meta, state.itemFocusableWhenDisabled)) {
         return meta.value;
       }
     }
     return (
-      (view.childrenLookup[TREE_VIEW_ROOT_PARENT_ID] ?? EMPTY_ARRAY).find((itemValue) =>
-        isMetaFocusable(metaLookup[getItemKey(itemValue)], state.itemFocusableWhenDisabled),
+      (view.childrenLookup.get(null) ?? EMPTY_ARRAY).find((itemValue) =>
+        isMetaFocusable(metaLookup.get(itemValue), state.itemFocusableWhenDisabled),
       ) ?? null
     );
   },
@@ -311,7 +305,7 @@ function createFocusTargetIdSelector(getItemId: (state: TreeState) => TreeItemVa
     (state: TreeState) => state.itemFocusableWhenDisabled,
     (itemValue, metaLookup, view, focusableWhenDisabled): TreeItemValue | null =>
       itemValue != null &&
-      isMetaFocusTarget(view, metaLookup, metaLookup[getItemKey(itemValue)], focusableWhenDisabled)
+      isMetaFocusTarget(view, metaLookup, metaLookup.get(itemValue), focusableWhenDisabled)
         ? itemValue
         : null,
   );
@@ -386,7 +380,7 @@ const rootItemSetsSelector = createSelectorMemoized(
 );
 
 const itemSiblingsCountSelector = (state: TreeState, itemValue: TreeItemValue): number => {
-  const meta = itemMetaLookupSelector(state)[getItemKey(itemValue)];
+  const meta = itemMetaLookupSelector(state).get(itemValue);
   if (meta == null) {
     return 0;
   }
@@ -397,7 +391,7 @@ const itemSiblingsCountSelector = (state: TreeState, itemValue: TreeItemValue): 
 };
 
 const itemPositionInSetSelector = (state: TreeState, itemValue: TreeItemValue): number => {
-  const meta = itemMetaLookupSelector(state)[getItemKey(itemValue)];
+  const meta = itemMetaLookupSelector(state).get(itemValue);
   const sets = meta?.parentValue === null ? rootItemSetsSelector(state) : undefined;
   const index =
     sets === undefined
@@ -437,7 +431,7 @@ const rowsWithGroupTransitionsSelector = createSelectorMemoized(
   (state: TreeState) => viewSelector(state).transformed,
   itemMetaLookupSelector,
   (flatList, groups, viewTransformed, itemMetaLookup): TreeRowEntry[] => {
-    if (!hasEntries(groups)) {
+    if (groups.size === 0) {
       return flatList;
     }
 
@@ -446,10 +440,9 @@ const rowsWithGroupTransitionsSelector = createSelectorMemoized(
     const rows: TreeRowEntry[] = [];
     const levels = [rows];
     for (const itemValue of flatList) {
-      const key = getItemKey(itemValue);
-      const level = itemMetaLookup[key].level;
+      const level = itemMetaLookup.get(itemValue)!.level;
       const siblings = levels[level - 1];
-      const group = groups[key];
+      const group = groups.get(itemValue);
       if (group == null || (viewTransformed && group.type !== 'retained')) {
         siblings.push(itemValue);
         levels[level] = siblings;
@@ -512,7 +505,7 @@ export const selectors = {
     itemValue == null ? null : (getItemMeta(state, itemValue) ?? null),
   hasItem,
   itemModel: (state: TreeState, itemValue: TreeItemValue) =>
-    itemModelLookupSelector(state)[getItemKey(itemValue)],
+    itemModelLookupSelector(state).get(itemValue),
   itemOrderedChildValues: getChildValues,
   /** The children the view shows, without the ones the filter hides. */
   projectedItemOrderedChildValues: projectedItemOrderedChildValuesSelector,
@@ -527,7 +520,7 @@ export const selectors = {
   isItemVisible: isItemVisibleSelector,
   isItemFocusTarget: isItemFocusTargetSelector,
   isItemExpandable: (state: TreeState, itemValue: TreeItemValue): boolean =>
-    itemMetaLookupSelector(state)[getItemKey(itemValue)]?.expandable ?? false,
+    itemMetaLookupSelector(state).get(itemValue)?.expandable ?? false,
   flatList: flatListSelector,
   /** The sibling after an item in the projected view, or `undefined` for the last one. */
   projectedNextSiblingValue: (
@@ -542,7 +535,7 @@ export const selectors = {
         ];
   },
   flatListIndex: (state: TreeState, itemValue: TreeItemValue): number =>
-    flatListIndexLookupSelector(state)[getItemKey(itemValue)] ?? -1,
+    flatListIndexLookupSelector(state).get(itemValue) ?? -1,
   collectionRows: (
     state: TreeState,
     items: readonly unknown[] | undefined,
@@ -586,7 +579,7 @@ export const selectors = {
   hasUngroupedItems: (state: TreeState): boolean =>
     state.itemCollection.groups === undefined && state.items.length > 0,
   itemLabel: (state: TreeState, itemValue: TreeItemValue): string =>
-    itemMetaLookupSelector(state)[getItemKey(itemValue)]?.label ?? '',
+    itemMetaLookupSelector(state).get(itemValue)?.label ?? '',
   expandedValueSet: expandedItemsSetSelector,
   ancestorValues: ancestorValuesSelector,
   isItemsControlled: isItemsControlledSelector,

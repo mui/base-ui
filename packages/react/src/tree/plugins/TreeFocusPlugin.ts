@@ -22,7 +22,7 @@ import {
   getPreviousNavigableItem,
 } from '../store/treeNavigation';
 import { followChildPath, getChildPath } from '../utils/childPath';
-import { getItemKey, ITEM_KEY_ATTRIBUTE, ITEM_SELECTOR } from '../utils/itemKey';
+import { ITEM_KEY_ATTRIBUTE, ITEM_SELECTOR } from '../utils/itemKey';
 import type { RowKey } from './TreeRowNavigation';
 
 /** Where focus is relative to an element: lost to `<body>`, inside the element, or elsewhere. */
@@ -585,9 +585,7 @@ export class TreeFocusPlugin<TItem = TreeDefaultItem> {
     if (focusedId == null) {
       const lastFocusedId = newState.lastFocusedItemValue;
       if (lastFocusedId != null) {
-        const removed =
-          newMetaLookup[getItemKey(lastFocusedId)] == null &&
-          previousMetaLookup[getItemKey(lastFocusedId)] != null;
+        const removed = !newMetaLookup.has(lastFocusedId) && previousMetaLookup.has(lastFocusedId);
         // Focus is outside the tree, so focus that comes back for the removed row goes
         // to the neighbor that would have taken it.
         if (removed) {
@@ -607,7 +605,7 @@ export class TreeFocusPlugin<TItem = TreeDefaultItem> {
       return;
     }
 
-    if (newMetaLookup[getItemKey(focusedId)] != null) {
+    if (newMetaLookup.has(focusedId)) {
       if (selectors.isItemVisible(newState, focusedId)) {
         // A focused row can become ineligible without leaving the collection:
         // its own disabled flag, an ancestor's flag, the root disabled state,
@@ -664,7 +662,7 @@ export class TreeFocusPlugin<TItem = TreeDefaultItem> {
     }
 
     // An earlier update removed the focused item and already chose its neighbor.
-    if (newMetaLookup === previousMetaLookup || previousMetaLookup[getItemKey(focusedId)] == null) {
+    if (newMetaLookup === previousMetaLookup || !previousMetaLookup.has(focusedId)) {
       return;
     }
 

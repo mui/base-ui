@@ -2,7 +2,6 @@ import type { TreeDefaultItem, TreeItemValue, TreeMultiple } from '../store/type
 import type { TreeStore } from '../store/TreeStore';
 import { selectors } from '../store/selectors';
 import { countItem } from '../utils/countItem';
-import { getItemKey } from '../utils/itemKey';
 import { getRowsPerPage } from '../utils/viewport';
 import type { TreeViewport } from '../utils/viewport';
 
@@ -13,10 +12,10 @@ import type { TreeViewport } from '../utils/viewport';
 export class TreeRowsPlugin<TItem = TreeDefaultItem> {
   declare private store: TreeStore<TreeMultiple | undefined, TItem>;
 
-  private elements = new Map<string, HTMLElement>();
+  private elements = new Map<TreeItemValue, HTMLElement>();
 
   /** The number of mounted `Tree.Checkbox` parts, keyed by item. */
-  private checkboxCounts = new Map<string, number>();
+  private checkboxCounts = new Map<TreeItemValue, number>();
 
   /**
    * Whether a `Tree.Checkbox` has ever mounted. It stays set while none is mounted, such
@@ -29,7 +28,7 @@ export class TreeRowsPlugin<TItem = TreeDefaultItem> {
    * virtualized list keeps acting as it rendered, in a tree that renders checkboxes on some
    * rows only.
    */
-  private unmountedCheckboxes = new Map<string, boolean>();
+  private unmountedCheckboxes = new Map<TreeItemValue, boolean>();
 
   /** The mounted list. */
   private viewport: TreeViewport | null = null;
@@ -38,16 +37,16 @@ export class TreeRowsPlugin<TItem = TreeDefaultItem> {
     this.store = store;
     // Forgets the items removed while unmounted.
     void store.observe(selectors.itemMetaLookup, (lookup) => {
-      for (const key of this.unmountedCheckboxes.keys()) {
-        if (lookup[key] == null) {
-          this.unmountedCheckboxes.delete(key);
+      for (const itemValue of this.unmountedCheckboxes.keys()) {
+        if (!lookup.has(itemValue)) {
+          this.unmountedCheckboxes.delete(itemValue);
         }
       }
     });
   }
 
   public getItemDOMElement(itemValue: TreeItemValue): HTMLElement | null {
-    return this.elements.get(getItemKey(itemValue)) ?? null;
+    return this.elements.get(itemValue) ?? null;
   }
 
   /** Whether the row of the item is rendered, or was before it unmounted. */
@@ -57,10 +56,9 @@ export class TreeRowsPlugin<TItem = TreeDefaultItem> {
 
   /** Whether the row renders a checkbox, or did when it last rendered. */
   private getRenderedCheckbox(itemValue: TreeItemValue): boolean | undefined {
-    const key = getItemKey(itemValue);
-    return this.elements.has(key)
-      ? this.checkboxCounts.has(key)
-      : this.unmountedCheckboxes.get(key);
+    return this.elements.has(itemValue)
+      ? this.checkboxCounts.has(itemValue)
+      : this.unmountedCheckboxes.get(itemValue);
   }
 
   /**
@@ -109,17 +107,16 @@ export class TreeRowsPlugin<TItem = TreeDefaultItem> {
   }
 
   public registerItemDOMElement(itemValue: TreeItemValue, element: HTMLElement): () => void {
-    const key = getItemKey(itemValue);
-    this.elements.set(key, element);
-    this.unmountedCheckboxes.delete(key);
+    this.elements.set(itemValue, element);
+    this.unmountedCheckboxes.delete(itemValue);
     return () => {
-      if (this.elements.get(key) === element) {
+      if (this.elements.get(itemValue) === element) {
         // Read before the row's checkbox, which unmounts after it, uncounts itself. An item
         // already removed isn't kept.
         if (selectors.hasItem(this.store.state, itemValue)) {
-          this.unmountedCheckboxes.set(key, this.checkboxCounts.has(key));
+          this.unmountedCheckboxes.set(itemValue, this.checkboxCounts.has(itemValue));
         }
-        this.elements.delete(key);
+        this.elements.delete(itemValue);
       }
     };
   }

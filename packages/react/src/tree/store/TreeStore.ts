@@ -1,8 +1,7 @@
 import { ReactStore } from '@base-ui/utils/store';
-import { EMPTY_ARRAY, EMPTY_OBJECT } from '@base-ui/utils/empty';
+import { EMPTY_ARRAY } from '@base-ui/utils/empty';
 import { warn } from '@base-ui/utils/warn';
 import { TimeoutManager } from '../../internals/TimeoutManager';
-import { getItemKey } from '../utils/itemKey';
 import type {
   TreeState,
   TreeStoreContext,
@@ -116,8 +115,8 @@ export class TreeStore<
         lastFocusedItemValue: null,
         itemFocusableWhenDisabled,
         direction,
-        groupTransitions: EMPTY_OBJECT,
-        activeLinkCounts: EMPTY_OBJECT,
+        groupTransitions: new Map(),
+        activeLinkCounts: new Map(),
         maxCellCount: 0,
         hasItemsChangeHandler: false,
         statusChange: null,
@@ -242,13 +241,12 @@ export class TreeStore<
 
   /** Adds `delta` to an item's count in a counter lookup, dropping the entry at zero. */
   public updateItemCount(field: 'activeLinkCounts', itemValue: TreeItemValue, delta: number): void {
-    const key = getItemKey(itemValue);
-    const count = (this.state[field][key] ?? 0) + delta;
-    const next = { ...this.state[field] };
+    const next = new Map(this.state[field]);
+    const count = (next.get(itemValue) ?? 0) + delta;
     if (count > 0) {
-      next[key] = count;
+      next.set(itemValue, count);
     } else {
-      delete next[key];
+      next.delete(itemValue);
     }
     this.set(field, next);
   }

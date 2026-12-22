@@ -14,7 +14,6 @@ import {
   isHiddenFromAssistiveTechnology,
   sortInComposedOrder,
 } from '../../utils/focusability';
-import { getItemKey } from '../../utils/itemKey';
 import { getFocusLocation } from '../../plugins/TreeFocusPlugin';
 import { ROW_KEY } from '../../plugins/TreeRowNavigation';
 import type { RowFocusMemory, RowKey, TreeRowNavigation } from '../../plugins/TreeRowNavigation';
@@ -115,18 +114,18 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> implements TreeRowNavigatio
   declare private store: TreeStore<TreeMultiple | undefined, TItem>;
 
   /** The cells registered by `Tree.Summary` and `Tree.Action`, keyed by item. */
-  private cells = new Map<string, Set<Cell>>();
+  private cells = new Map<TreeItemValue, Set<Cell>>();
 
   private cellsByElement = new WeakMap<Element, Cell>();
 
   /** The links registered by `Tree.LinkAction`, keyed by item. */
-  private links = new Map<string, Set<HTMLElement>>();
+  private links = new Map<TreeItemValue, Set<HTMLElement>>();
 
   /** The number of rows with each number of cells. Index 0, never counted, is the floor. */
   private rowsByCellCount: number[] = [0];
 
   /** The summaries that follow whether their row has controls, keyed by item. */
-  private rowListeners = new Map<string, Set<() => void>>();
+  private rowListeners = new Map<TreeItemValue, Set<() => void>>();
 
   /**
    * The column Up and Down move in, while focus stays on the stop they moved to. A summary
@@ -170,13 +169,12 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> implements TreeRowNavigatio
     kind: Cell['kind'],
   ): (() => void) => {
     const cell: Cell = { itemValue, element, kind };
-    const key = getItemKey(itemValue);
-    const itemCells = addToRegistry(this.cells, key, cell);
+    const itemCells = addToRegistry(this.cells, itemValue, cell);
     this.cellsByElement.set(element, cell);
     this.updateCellCount(itemCells.size - 1, itemCells.size);
     let warningFrame: number | undefined;
     if (kind === 'control') {
-      this.notifyRow(key);
+      this.notifyRow(itemValue);
       if (process.env.NODE_ENV !== 'production') {
         // Once the control settled: a widget can update its elements after it mounts, such
         // as a combobox trigger that leaves the tab order once its input mounts.
@@ -189,13 +187,13 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> implements TreeRowNavigatio
         AnimationFrame.cancel(warningFrame);
       }
       const count = itemCells.size;
-      removeFromRegistry(this.cells, key, itemCells, cell);
+      removeFromRegistry(this.cells, itemValue, itemCells, cell);
       if (this.cellsByElement.get(element) === cell) {
         this.cellsByElement.delete(element);
       }
       this.updateCellCount(count, itemCells.size);
       if (kind === 'control') {
-        this.notifyRow(key);
+        this.notifyRow(itemValue);
       }
       if (this.focusedControl?.cell === cell) {
         this.unwatchFocusedControl();
@@ -206,10 +204,9 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> implements TreeRowNavigatio
 
   /** Registers the link of an item's summary. Returns the cleanup that unregisters it. */
   public registerLink = (itemValue: TreeItemValue, element: HTMLElement): (() => void) => {
-    const key = getItemKey(itemValue);
-    const itemLinks = addToRegistry(this.links, key, element);
+    const itemLinks = addToRegistry(this.links, itemValue, element);
     return () => {
-      removeFromRegistry(this.links, key, itemLinks, element);
+      removeFromRegistry(this.links, itemValue, itemLinks, element);
       this.recoverFocusFrom(itemValue, element);
     };
   };
@@ -249,7 +246,7 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> implements TreeRowNavigatio
 
   /** Whether the row of an item renders `Tree.Action` cells. */
   public hasControls(itemValue: TreeItemValue): boolean {
-    for (const cell of this.cells.get(getItemKey(itemValue)) ?? EMPTY_ARRAY) {
+    for (const cell of this.cells.get(itemValue) ?? EMPTY_ARRAY) {
       if (cell.kind === 'control') {
         return true;
       }
@@ -263,9 +260,8 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> implements TreeRowNavigatio
    * cleanup that unsubscribes it.
    */
   public subscribeToRow = (itemValue: TreeItemValue, listener: () => void): (() => void) => {
-    const key = getItemKey(itemValue);
-    const listeners = addToRegistry(this.rowListeners, key, listener);
-    return () => removeFromRegistry(this.rowListeners, key, listeners, listener);
+    const listeners = addToRegistry(this.rowListeners, itemValue, listener);
+    return () => removeFromRegistry(this.rowListeners, itemValue, listeners, listener);
   };
 
   /**
@@ -273,11 +269,11 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> implements TreeRowNavigatio
    * them all at once.
    */
   public handleRowMount(itemValue: TreeItemValue) {
-    this.notifyRow(getItemKey(itemValue));
+    this.notifyRow(itemValue);
   }
 
-  private notifyRow(key: string) {
-    this.rowListeners.get(key)?.forEach((listener) => listener());
+  private notifyRow(itemValue: TreeItemValue) {
+    this.rowListeners.get(itemValue)?.forEach((listener) => listener());
   }
 
   /**
@@ -308,9 +304,8 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> implements TreeRowNavigatio
     if (process.env.NODE_ENV === 'production') {
       return;
     }
-    const key = getItemKey(itemValue);
     let summaries = 0;
-    for (const cell of this.cells.get(key) ?? EMPTY_ARRAY) {
+    for (const cell of this.cells.get(itemValue) ?? EMPTY_ARRAY) {
       if (cell.kind === 'summary') {
         summaries += 1;
       }
@@ -327,7 +322,7 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> implements TreeRowNavigatio
         'Screen readers announce each of them as a header of the row.',
         'Render one <Tree.Summary> per item, and its controls in <Tree.Action>.',
       );
-    } else if ((this.links.get(key)?.size ?? 0) > 1) {
+    } else if ((this.links.get(itemValue)?.size ?? 0) > 1) {
       warn(
         'A <Tree.Summary> renders several <Tree.LinkAction> parts.',
         'The row follows a single link with Enter, and the keyboard reaches only the first one.',
@@ -395,8 +390,7 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> implements TreeRowNavigatio
     if (
       cell == null ||
       target === cell.element ||
-      (cell.kind === 'summary' &&
-        !this.links.get(getItemKey(cell.itemValue))?.has(target as HTMLElement))
+      (cell.kind === 'summary' && !this.links.get(cell.itemValue)?.has(target as HTMLElement))
     ) {
       return false;
     }
@@ -512,7 +506,7 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> implements TreeRowNavigatio
 
   /** The cells of a row in composed order. */
   private getCells(itemValue: TreeItemValue, itemElement: HTMLElement): Cell[] {
-    const itemCells = this.cells.get(getItemKey(itemValue));
+    const itemCells = this.cells.get(itemValue);
     if (itemCells == null) {
       return EMPTY_ARRAY as Cell[];
     }
@@ -571,7 +565,7 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> implements TreeRowNavigatio
     if (itemElement == null) {
       return null;
     }
-    for (const link of this.links.get(getItemKey(itemValue)) ?? EMPTY_ARRAY) {
+    for (const link of this.links.get(itemValue) ?? EMPTY_ARRAY) {
       // An `<a>` without `href` can't take focus, so the summary stops at itself instead.
       if (
         (summary == null || contains(summary, link)) &&
@@ -861,7 +855,7 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> implements TreeRowNavigatio
         return null;
       }
       focus = 'control';
-    } else if (this.links.get(getItemKey(itemValue))?.has(element)) {
+    } else if (this.links.get(itemValue)?.has(element)) {
       focus = 'link';
     } else {
       // Other content of the summary, such as a nested widget, keeps its keys.
@@ -1204,24 +1198,28 @@ function getOwnerElement(node: Node | null): Element | null {
   return isElement(node) ? node : (node?.parentElement ?? null);
 }
 
-function addToRegistry<T>(registry: Map<string, Set<T>>, key: string, entry: T): Set<T> {
-  let entries = registry.get(key);
+function addToRegistry<T>(
+  registry: Map<TreeItemValue, Set<T>>,
+  itemValue: TreeItemValue,
+  entry: T,
+): Set<T> {
+  let entries = registry.get(itemValue);
   if (entries == null) {
     entries = new Set();
-    registry.set(key, entries);
+    registry.set(itemValue, entries);
   }
   entries.add(entry);
   return entries;
 }
 
 function removeFromRegistry<T>(
-  registry: Map<string, Set<T>>,
-  key: string,
+  registry: Map<TreeItemValue, Set<T>>,
+  itemValue: TreeItemValue,
   entries: Set<T>,
   entry: T,
 ) {
   entries.delete(entry);
-  if (entries.size === 0 && registry.get(key) === entries) {
-    registry.delete(key);
+  if (entries.size === 0 && registry.get(itemValue) === entries) {
+    registry.delete(itemValue);
   }
 }

@@ -9,12 +9,10 @@ import {
 import type { TreeItemsEdit } from './itemIndex';
 import { selectors } from './selectors';
 import { getTransactionEdit, recordItemsTransaction } from './itemsTransaction';
-import { TREE_VIEW_ROOT_PARENT_ID } from './types';
 import type { TreeItemTransaction, TreeState } from './types';
 import type { InternalTreeItemCollection } from '../items/itemCollection';
 import { TEST_COLLECTION } from './test-utils';
 import type { TestItem } from './test-utils';
-import { getItemKey } from '../utils/itemKey';
 
 function build(items: readonly TestItem[]) {
   return buildItemsState(items, TEST_COLLECTION);
@@ -22,27 +20,25 @@ function build(items: readonly TestItem[]) {
 
 describe('buildItemsState', () => {
   it('does not report items for values named after inherited object properties', () => {
-    // `constructor` and `toString` are ordinary file and node names. The type prefix of
-    // the keys keeps them from reading the properties every object inherits.
+    // `constructor` and `toString` are ordinary file and node names. A plain object would
+    // read the properties every object inherits.
     const state = build([{ value: 'a', label: 'a' }]);
 
     for (const inherited of ['constructor', 'toString', 'valueOf', 'hasOwnProperty']) {
-      const key = getItemKey(inherited);
-      expect(state.itemMetaLookup[key]).toBeUndefined();
-      expect(state.itemModelLookup[key]).toBeUndefined();
-      expect(state.itemOrderedChildValuesLookup[key]).toBeUndefined();
+      expect(state.itemMetaLookup.get(inherited)).toBeUndefined();
+      expect(state.itemModelLookup.get(inherited)).toBeUndefined();
+      expect(state.itemOrderedChildValuesLookup.get(inherited)).toBeUndefined();
     }
-    expect(state.itemMetaLookup[getItemKey('a')]).toBeDefined();
+    expect(state.itemMetaLookup.get('a')).toBeDefined();
   });
 
   it('indexes an item whose value is __proto__', () => {
     const state = build([{ value: '__proto__', label: 'proto' }]);
 
-    // Assigning `__proto__` would set the prototype rather than add an entry, which
-    // the type prefix of the key avoids.
-    const entry = state.itemMetaLookup[getItemKey('__proto__')];
-    expect(entry).toBeDefined();
-    expect(entry.value).toBe('__proto__');
+    // Assigning `__proto__` to a plain object would set its prototype rather than add an
+    // entry.
+    const entry = state.itemMetaLookup.get('__proto__');
+    expect(entry?.value).toBe('__proto__');
   });
 
   it('keeps an item literally named __ROOT__ separate from the root', () => {
@@ -50,8 +46,8 @@ describe('buildItemsState', () => {
       { value: '__ROOT__', label: 'root-named', children: [{ value: 'child', label: 'child' }] },
     ]);
 
-    expect(state.itemOrderedChildValuesLookup[TREE_VIEW_ROOT_PARENT_ID]).toEqual(['__ROOT__']);
-    expect(state.itemOrderedChildValuesLookup[getItemKey('__ROOT__')]).toEqual(['child']);
+    expect(state.itemOrderedChildValuesLookup.get(null)).toEqual(['__ROOT__']);
+    expect(state.itemOrderedChildValuesLookup.get('__ROOT__')).toEqual(['child']);
   });
 
   it('builds lookups for deeply nested items without overflowing the call stack', () => {
@@ -63,7 +59,7 @@ describe('buildItemsState', () => {
 
     const state = build([item]);
 
-    expect(state.itemMetaLookup[getItemKey(depth)]?.level).toBe(depth);
+    expect(state.itemMetaLookup.get(depth)?.level).toBe(depth);
   });
 
   it('skips a duplicate value and keeps the siblings after it', () => {
@@ -74,8 +70,8 @@ describe('buildItemsState', () => {
       { value: 'b', label: 'b' },
     ]);
 
-    expect(state.itemOrderedChildValuesLookup[TREE_VIEW_ROOT_PARENT_ID]).toEqual(['a', 'b']);
-    expect(state.itemMetaLookup[getItemKey('a')]?.label).toBe('a');
+    expect(state.itemOrderedChildValuesLookup.get(null)).toEqual(['a', 'b']);
+    expect(state.itemMetaLookup.get('a')?.label).toBe('a');
     expect(consoleError).toHaveBeenCalledWith(expect.stringContaining('have the same value'));
   });
 
@@ -141,7 +137,7 @@ describe('buildItemsState', () => {
         },
       },
     ])('derives the metadata of $value', ({ value, expected }) => {
-      expect(state.itemMetaLookup[getItemKey(value)]).toMatchObject({ value, ...expected });
+      expect(state.itemMetaLookup.get(value)).toMatchObject({ value, ...expected });
     });
   });
 });

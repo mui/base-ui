@@ -1,11 +1,10 @@
 import { describe, it, expect } from 'vitest';
-import { buildItemsState, getChangedParentKeys } from './itemIndex';
+import { buildItemsState, getChangedParentValues } from './itemIndex';
 import { getCheckboxStatus, reconcileCheckboxSelection, setItemChecked } from './checkboxHierarchy';
 import type { CheckboxHierarchy, CheckboxSelectionStatus } from './checkboxHierarchy';
 import type { TreeCheckboxSelectionPropagation, TreeItemValue } from './types';
 import { TEST_COLLECTION } from './test-utils';
 import type { TestItem } from './test-utils';
-import { getItemKey } from '../utils/itemKey';
 
 const BOTH: TreeCheckboxSelectionPropagation = { parents: true, descendants: true };
 const PARENTS: TreeCheckboxSelectionPropagation = { parents: true, descendants: false };
@@ -387,13 +386,13 @@ describe('reconcileCheckboxSelection', () => {
       selection,
       {
         previousItems,
-        changedParentKeys:
+        changedParentValues:
           changedParents === undefined
-            ? getChangedParentKeys(
+            ? getChangedParentValues(
                 previousItems.itemOrderedChildValuesLookup,
                 hierarchy.itemOrderedChildValuesLookup,
               )
-            : new Set(changedParents.map(getItemKey)),
+            : new Set(changedParents),
       },
       () => checkboxItems,
     );

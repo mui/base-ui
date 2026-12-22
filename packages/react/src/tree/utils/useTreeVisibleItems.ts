@@ -6,7 +6,6 @@ import { useTreeRootContext } from '../root/TreeRootContext';
 import { TreeItemModelsContext } from '../root/TreeItemModelsContext';
 import { selectors } from '../store/selectors';
 import type { TreeState } from '../store/types';
-import { getItemKey } from './itemKey';
 
 const selectItemModelLookup = (state: TreeState) => state.itemModelLookup;
 
@@ -41,9 +40,8 @@ export function useTreeVisibleItems<TItem = any>(): TItem[] {
     }
     const items: TItem[] = [];
     for (const itemValue of flatList) {
-      const key = getItemKey(itemValue);
-      if (key in itemModels) {
-        items.push(itemModels[key]);
+      if (itemModels.has(itemValue)) {
+        items.push(itemModels.get(itemValue));
       }
     }
     return items;

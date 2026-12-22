@@ -2,10 +2,10 @@ import { areArraysEqual } from '@base-ui/utils/areArraysEqual';
 import { NOOP } from '@base-ui/utils/empty';
 import { Timeout } from '@base-ui/utils/useTimeout';
 import { warn } from '@base-ui/utils/warn';
-import type { TreeItemLookupKey, TreeItemValue, TreeItemsState } from './types';
+import type { TreeItemValue, TreeItemsState } from './types';
 import { ITEM_READER_KEYS } from '../items/itemCollection';
 import type { InternalTreeItemCollection } from '../items/itemCollection';
-import { buildItemsState, getChangedParentKeys } from './itemIndex';
+import { buildItemsState, getChangedParentValues } from './itemIndex';
 import type { TreeItemsEdit } from './itemIndex';
 import { EMPTY_SET } from './selectors';
 import { getLookups, hasItem } from './itemLookups';
@@ -43,7 +43,7 @@ export interface TreeItemsEffect<State> {
   /** The items it removed, with their descendants. The items it added back don't count. */
   removedValues: ReadonlySet<TreeItemValue>;
   /** The parents whose set of children it changed, found once read. */
-  readonly changedParentKeys: ReadonlySet<TreeItemLookupKey>;
+  readonly changedParentValues: ReadonlySet<TreeItemValue>;
   /** The hierarchy before the change, including the metadata of removed items. */
   previousItems: TreeItemsState;
 }
@@ -112,7 +112,7 @@ class OwnedItems<TItem, State extends TreeItemsSourceState<TItem>> implements Om
       createEffect(
         next,
         getRemovedValues(edit.removedValues, next),
-        readEditedParentKeys(base, edit),
+        readEditedParentValues(base, edit),
         state,
       ),
     );
@@ -131,7 +131,7 @@ interface Proposal<TItem, State> {
   /** The items this proposal and the ones it builds on removed. */
   removedValues: ReadonlySet<TreeItemValue>;
   /** Finds the parents whose children this proposal and the ones it builds on changed. */
-  readChangedParentKeys: () => ReadonlySet<TreeItemLookupKey>;
+  readChangedParentValues: () => ReadonlySet<TreeItemValue>;
 }
 
 /**
@@ -255,12 +255,12 @@ class ControlledItems<TItem, State extends TreeItemsSourceState<TItem>> implemen
     const chained = latest != null && this.proposals.includes(latest) ? latest : null;
     const removedValues = new Set(chained?.removedValues);
     edit.removedValues?.forEach((id) => removedValues.add(id));
-    const readChainedKeys = chained?.readChangedParentKeys;
-    const readEditedKeys = readEditedParentKeys(base, edit);
-    const readChangedParentKeys = once(() => {
-      const keys = new Set(readChainedKeys?.());
-      readEditedKeys().forEach((key) => keys.add(key));
-      return keys;
+    const readChained = chained?.readChangedParentValues;
+    const readEdited = readEditedParentValues(base, edit);
+    const readChangedParentValues = once(() => {
+      const values = new Set(readChained?.());
+      readEdited().forEach((value) => values.add(value));
+      return values;
     });
     const previous = this.proposals.at(-1);
     if (previous != null) {
@@ -274,7 +274,7 @@ class ControlledItems<TItem, State extends TreeItemsSourceState<TItem>> implemen
         hostLookups: getLookups(this.host.state),
       },
       removedValues,
-      readChangedParentKeys,
+      readChangedParentValues,
     });
   }
 
@@ -317,7 +317,7 @@ class ControlledItems<TItem, State extends TreeItemsSourceState<TItem>> implemen
       createEffect(
         state,
         getRemovedValues(accepted.removedValues, state),
-        accepted.readChangedParentKeys,
+        accepted.readChangedParentValues,
         previousItems,
       ),
     );
@@ -330,7 +330,7 @@ class ControlledItems<TItem, State extends TreeItemsSourceState<TItem>> implemen
    */
   private accept(
     items: readonly TItem[],
-  ): Pick<Proposal<TItem, State>, 'removedValues' | 'readChangedParentKeys'> | null {
+  ): Pick<Proposal<TItem, State>, 'removedValues' | 'readChangedParentValues'> | null {
     const matches = (expected: readonly TItem[]) => {
       if (areItemModelsEquivalent(items, expected, this.host.state.itemCollection)) {
         return true;
@@ -353,7 +353,7 @@ class ControlledItems<TItem, State extends TreeItemsSourceState<TItem>> implemen
     }
     if (acceptedIndex === -1) {
       this.proposals = [];
-      return { removedValues: EMPTY_SET, readChangedParentKeys: () => EMPTY_SET };
+      return { removedValues: EMPTY_SET, readChangedParentValues: () => EMPTY_SET };
     }
     // The later proposals build on the accepted one, so the parent can still pass them back.
     this.proposals = proposals.slice(acceptedIndex + 1);
@@ -381,20 +381,20 @@ export function createTreeItemsSource<TItem, State extends TreeItemsSourceState<
 }
 
 /**
- * An effect whose `changedParentKeys` are found once read: the selection only reads them to
+ * An effect whose `changedParentValues` are found once read: the selection only reads them to
  * reconcile checkbox propagation.
  */
 function createEffect<State>(
   state: State,
   removedValues: ReadonlySet<TreeItemValue>,
-  readChangedParentKeys: () => ReadonlySet<TreeItemLookupKey>,
+  readChangedParentValues: () => ReadonlySet<TreeItemValue>,
   previousItems: TreeItemsState,
 ): TreeItemsEffect<State> {
   return {
     state,
     removedValues,
-    get changedParentKeys() {
-      return readChangedParentKeys();
+    get changedParentValues() {
+      return readChangedParentValues();
     },
     previousItems,
   };
@@ -410,13 +410,13 @@ function once<T>(read: () => T): () => T {
 }
 
 /** Finds the parents whose set of children `edit` changed in `base`, once called. */
-function readEditedParentKeys<TItem>(
+function readEditedParentValues<TItem>(
   base: TreeItemsState<TItem>,
   edit: TreeItemsEdit<TItem>,
-): () => ReadonlySet<TreeItemLookupKey> {
+): () => ReadonlySet<TreeItemValue> {
   const before = base.itemOrderedChildValuesLookup;
   const after = edit.lookups.itemOrderedChildValuesLookup;
-  return after == null ? () => EMPTY_SET : once(() => getChangedParentKeys(before, after));
+  return after == null ? () => EMPTY_SET : once(() => getChangedParentValues(before, after));
 }
 
 /** The values of `removedValues` that `state` doesn't hold, such as an item added back. */

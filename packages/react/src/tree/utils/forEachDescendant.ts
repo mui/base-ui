@@ -1,6 +1,4 @@
-import type { TreeItemValue, TreeParentKeyed } from '../store/types';
-
-import { getParentKey } from './itemKey';
+import type { TreeItemValue } from '../store/types';
 
 /**
  * Visits the descendants of `parentValue` (the root when `null`) in pre-order, without recursion,
@@ -11,14 +9,14 @@ import { getParentKey } from './itemKey';
  * @returns `false` when `visit` stopped the walk, `true` otherwise.
  */
 export function forEachDescendant(
-  childrenLookup: TreeParentKeyed<readonly TreeItemValue[]>,
+  childrenLookup: ReadonlyMap<TreeItemValue | null, readonly TreeItemValue[]>,
   parentValue: TreeItemValue | null,
   visit: (itemValue: TreeItemValue) => boolean | void,
   shouldDescend?: (itemValue: TreeItemValue) => boolean,
 ): boolean {
   const pending: TreeItemValue[] = [];
   const pushChildren = (itemValue: TreeItemValue | null) => {
-    const children = childrenLookup[getParentKey(itemValue)];
+    const children = childrenLookup.get(itemValue);
     if (children == null) {
       return;
     }
@@ -42,7 +40,7 @@ export function forEachDescendant(
 
 /** The descendants of `parentValue` (the root when `null`) that show while `expandedSet` holds the expanded items, in order. */
 export function getVisibleDescendants(
-  childrenLookup: TreeParentKeyed<readonly TreeItemValue[]>,
+  childrenLookup: ReadonlyMap<TreeItemValue | null, readonly TreeItemValue[]>,
   parentValue: TreeItemValue | null,
   expandedSet: ReadonlySet<TreeItemValue>,
 ): TreeItemValue[] {

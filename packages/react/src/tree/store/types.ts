@@ -107,46 +107,28 @@ export interface TreeCheckboxSelectionPropagation {
 }
 
 /**
- * Sentinel key standing in for "no parent" in the internal parent-keyed lookups.
- *
- * A symbol, not a string: item ids are `string | number`, so no consumer id can
- * collide with it.
+ * A lookup by item value. A `Map` rather than an object, whose keys would coerce `1` and `'1'`
+ * to the same one, and which is slower to read and much slower to copy with many items.
  */
-export const TREE_VIEW_ROOT_PARENT_ID: unique symbol = Symbol('treeRootParent');
+export type TreeItemKeyed<V> = Map<TreeItemValue, V>;
 
-/** A key in the parent-keyed lookups: an item id, or the root sentinel. */
-export type TreeItemLookupKey = string;
-
-export type TreeParentKey = TreeItemValue | typeof TREE_VIEW_ROOT_PARENT_ID;
-
-export type TreeParentLookupKey = TreeItemLookupKey | typeof TREE_VIEW_ROOT_PARENT_ID;
-
-export type TreeItemKeyed<V> = Record<TreeItemLookupKey, V>;
-
-/**
- * A lookup keyed by parent. The root entry is optional so it can be `delete`d,
- * and every read is already written defensively (`?? EMPTY_ARRAY`, `if (!x)`)
- * because an arbitrary id may not be present.
- */
-export type TreeParentKeyed<V> = TreeItemKeyed<V> & {
-  [TREE_VIEW_ROOT_PARENT_ID]?: V | undefined;
-};
+/** A lookup by parent, where `null` is the parent of the top-level items. */
+export type TreeParentKeyed<V> = Map<TreeItemValue | null, V>;
 
 /**
  * The computed lookup tables derived from the items prop and accessor functions.
  */
 export interface TreeItemsState<TItem = any> {
   /**
-   * Maps each item key to its full item model.
+   * Maps each item to its full item model.
    */
   itemModelLookup: TreeItemKeyed<TItem>;
   /**
-   * Maps each item key to its computed metadata (level, parent, disabled, etc.).
+   * Maps each item to its computed metadata (level, parent, disabled, etc.).
    */
   itemMetaLookup: TreeItemKeyed<TreeItemMeta>;
   /**
-   * Maps each item key to the values of its children, in order.
-   * The root's children are keyed by `TREE_VIEW_ROOT_PARENT_ID`.
+   * Maps each item to the values of its children, in order, and `null` to the top-level items.
    */
   itemOrderedChildValuesLookup: TreeParentKeyed<TreeItemValue[]>;
 }
