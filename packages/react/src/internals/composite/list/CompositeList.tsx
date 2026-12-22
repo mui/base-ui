@@ -17,11 +17,11 @@ export type { CompositeMetadata } from './CompositeListModel';
 export function useCompositeList<Metadata>(
   params: UseCompositeListParameters<Metadata>,
 ): CompositeListContextValue<Metadata> {
-  const { elementsRef, labelsRef, onMapChange } = params;
+  const { elementsRef, itemCount, labelsRef, onMapChange } = params;
 
   const requestFlush = useForcedRerendering();
   const list = useRefWithInit(
-    () => new CompositeListModel<Metadata>({ elementsRef, labelsRef, requestFlush }),
+    () => new CompositeListModel<Metadata>({ elementsRef, itemCount, labelsRef, requestFlush }),
   ).current;
 
   // Item refs attach before this effect runs, so flushing here rebuilds the refs before paint
@@ -29,6 +29,7 @@ export function useCompositeList<Metadata>(
   useIsoLayoutEffect(() => {
     list.onMapChange = onMapChange;
     list.setRefs(elementsRef, labelsRef);
+    list.setItemCount(itemCount);
 
     if (list.dirty) {
       list.flush();

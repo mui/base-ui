@@ -1,5 +1,6 @@
 'use client';
 import * as React from 'react';
+import * as ReactDOM from 'react-dom';
 import { useControlled } from '@base-ui/utils/useControlled';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { useOnFirstRender } from '@base-ui/utils/useOnFirstRender';
@@ -8,6 +9,7 @@ import { useMergedRefs } from '@base-ui/utils/useMergedRefs';
 import { useValueAsRef } from '@base-ui/utils/useValueAsRef';
 import { visuallyHiddenInput, visuallyHiddenInputPinned } from '@base-ui/utils/visuallyHidden';
 import { useRefWithInit } from '@base-ui/utils/useRefWithInit';
+import { warn } from '@base-ui/utils/warn';
 import { EMPTY_ARRAY, EMPTY_OBJECT } from '@base-ui/utils/empty';
 import { activeElement, closest, contains, getTarget } from '@base-ui/utils/shadowDom';
 import { isHTMLElement } from '@floating-ui/utils/dom';
@@ -29,6 +31,7 @@ import type {
 } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
 import { getHighlightReason } from '../../utils/getHighlightReason';
+import { createVirtualizerRegistry, VirtualizerHostProvider } from '../../virtualizer/host';
 import {
   ComboboxDerivedItemsContext,
   ComboboxHasItemsContext,
@@ -36,7 +39,7 @@ import {
   ComboboxRootContext,
   ComboboxInputValueContext,
 } from './ComboboxRootContext';
-import { ComboboxStore, selectors } from '../store';
+import { ComboboxStore, selectors, setVirtualizationRenderAllRows } from '../store';
 import type { State as StoreState } from '../store';
 import { FOCUSABLE_POPUP_PROPS } from '../../utils/popups/popupStoreUtils';
 import { useFieldRootContext } from '../../internals/field-root-context/FieldRootContext';
@@ -70,15 +73,26 @@ import {
   selectedValueIncludes,
 } from '../../internals/itemEquality';
 import { useDirection } from '../../internals/direction-context/DirectionContext';
+import { useDisabledIndex } from '../../internals/list/useDisabledIndex';
+import { shouldScrollItemIntoView } from '../../internals/list/scrollActivation';
 import { handleHiddenInputInvalid } from '../../internals/handleHiddenInputInvalid';
 import { findCollectionItem } from '../items/itemCollection';
 import type { ComboboxItemCollection, ItemCollection } from '../items/itemCollection';
+
+const MAX_RENDERED_AUTOFILL_ITEMS = 1000;
 
 type InternalAriaComboboxProps<Value, Mode extends SelectionMode, Item = Value> = AriaComboboxProps<
   Value,
   Mode,
   Item
 > & {
+  /**
+   * Part namespace of the public component this root backs, such as `Combobox` or `Autocomplete`.
+   * Diagnostics name their parts through it, so a reader is pointed at the parts they actually
+   * have in their tree. Declared here rather than on `AriaComboboxProps` so it stays off the
+   * public surface of every root built on this one.
+   */
+  componentName: string;
   filterQuery?: string | undefined;
   /** Applies an inline completion for Autocomplete. */
   onInlineHighlight?: ((value: Value | undefined) => void) | undefined;
@@ -94,13 +108,14 @@ export function AriaCombobox<Value, Mode extends SelectionMode = 'none', Item = 
 ): React.JSX.Element;
 export function AriaCombobox<Value, Mode extends SelectionMode = 'none', Item = Value>(
   props: Omit<InternalAriaComboboxProps<Value, Mode, Item>, 'items'> & {
-    items?: readonly any[] | ComboboxItemCollection<Item, any> | undefined;
+    items?: readonly any[] | readonly Group<any>[] | ComboboxItemCollection<Item, any> | undefined;
   },
 ): React.JSX.Element;
 export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', Item = Value>(
   props: InternalAriaComboboxProps<Value, Mode, Item>,
 ): React.JSX.Element {
   const {
+    componentName,
     id: idProp,
     onOpenChangeComplete: onOpenChangeCompleteProp,
     defaultSelectedValue = null,
@@ -227,6 +242,21 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
     };
   }, [collection, itemToStringLabelProp, externalWindow, isItemEqualToValue]);
 
+  // Disabled state declared by the collection, by source item and by selection value. Resolved
+  // like labels: collection data first, then the current external window.
+  const itemDisabled = collection?.itemDisabled;
+  const isValueDisabled = React.useMemo(() => {
+    if (!collection || !itemDisabled) {
+      return undefined;
+    }
+    return (itemValue: Value) => {
+      const item =
+        collection.item(itemValue, isItemEqualToValue) ??
+        externalWindow?.findItem(itemValue, isItemEqualToValue);
+      return item != null && itemDisabled(item);
+    };
+  }, [collection, itemDisabled, externalWindow, isItemEqualToValue]);
+
   const filterItemToString = React.useMemo<FilterItemToString | undefined>(() => {
     if (!collection) {
       return itemToStringLabelProp;
@@ -278,6 +308,7 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
     // highlighted instead of returning to the open anchor.
     toggledValue?: any;
   }>(null);
+  const virtualizationRegistry = useRefWithInit(createVirtualizerRegistry).current;
 
   /**
    * Contains the currently visible list of item values post-filtering.
@@ -356,7 +387,8 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
     readOnly,
     required,
     grid,
-    virtualized,
+    externallyVirtualized: virtualized,
+    isValueDisabled,
     openOnInputClick,
     itemToStringLabel,
     modal,
@@ -394,6 +426,8 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
           ...initialState,
           ...rootValues,
           labelId: undefined,
+          renderAllRows: false,
+          highlightType: 'none',
           forceMounted: false,
           activeIndex: null,
           selectedIndex: null,
@@ -431,6 +465,8 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
           handleSelection: NOOP,
           forceMount: NOOP,
           requestSubmit: NOOP,
+          componentName,
+          virtualizationRegistry,
           listRef,
           labelsRef,
           popupRef,
@@ -552,17 +588,25 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
   ]);
 
   /**
+   * The filtered items flattened across groups, before any projection to selection values. This is
+   * what gets rendered, so the built-in virtualizer windows this rather than the values below.
+   */
+  const flatFilteredItems: any[] = React.useMemo(
+    // Explicit type argument: inferring it from a union of both shapes resolves `Item` to
+    // `Group<Item>`, which tsc rejects and tsgo does not.
+    () => flattenLeafItems<Item>(filteredItems) as any[],
+    [filteredItems],
+  );
+
+  /**
    * The filtered items flattened across groups and projected to their selection values.
    */
   const flatFilteredValues: any[] = React.useMemo(() => {
     if (externalWindow && filteredItems === filteredItemsProp) {
       return externalWindow.values;
     }
-    // Explicit type argument: inferring it from a union of both shapes resolves `Item` to
-    // `Group<Item>`, which tsc rejects and tsgo does not.
-    const flat = flattenLeafItems<Item>(filteredItems);
-    return itemToValue ? flat.map((item) => itemToValue(item)) : (flat as any[]);
-  }, [filteredItems, filteredItemsProp, externalWindow, itemToValue]);
+    return itemToValue ? flatFilteredItems.map((item) => itemToValue(item)) : flatFilteredItems;
+  }, [flatFilteredItems, filteredItems, filteredItemsProp, externalWindow, itemToValue]);
 
   useOnFirstRender(() => {
     // An inline list open on the first render never gets a closed pass of the closed-state
@@ -667,19 +711,22 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
       type?: AriaCombobox.HighlightEventReason | undefined;
       event?: Event | undefined;
     }) => {
-      const update = {} as Pick<StoreState, 'activeIndex' | 'selectedIndex'>;
-
-      if (options.activeIndex !== undefined) {
-        update.activeIndex = options.activeIndex;
-      }
-
-      if (options.selectedIndex !== undefined) {
-        update.selectedIndex = options.selectedIndex;
-      }
-
-      store.update(update);
-
       const activeIndexOption = options.activeIndex;
+      const type: AriaCombobox.HighlightEventReason = options.type || 'none';
+      // Only the keys set below are written. The store rejects `undefined` values, so the object
+      // is built up rather than typed as partial.
+      const nextIndices = {} as Pick<StoreState, 'activeIndex' | 'highlightType' | 'selectedIndex'>;
+
+      if (activeIndexOption !== undefined) {
+        nextIndices.activeIndex = activeIndexOption;
+        nextIndices.highlightType = type;
+      }
+      if (options.selectedIndex !== undefined) {
+        nextIndices.selectedIndex = options.selectedIndex;
+      }
+
+      store.update(nextIndices);
+
       if (activeIndexOption === undefined) {
         return;
       }
@@ -692,6 +739,12 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
       );
     },
   );
+
+  const { getFirstEnabledIndex, isIndexDisabled } = useDisabledIndex({
+    getDisabled: itemDisabled ? (index) => itemDisabled(flatFilteredItems[index]) : undefined,
+    hasItemCollection: hasItems,
+    listRef,
+  });
 
   const setInputValue = useStableCallback(
     (next: string, eventDetails: AriaCombobox.ChangeEventDetails) => {
@@ -729,23 +782,29 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
           // `onItemHighlighted` receives the latest item.
           pendingQueryHighlightRef.current = { hasQuery };
 
-          // Virtualized lists own their scroller. Reset regular lists directly so a stale
-          // composite registry cannot select a reordered item and scrolling cannot escape
-          // the popup.
-          const list = store.state.listElement;
-          if (!store.state.virtualized && list) {
-            const popup = popupRef.current;
-            for (const ancestor of getOverflowAncestors(list.firstElementChild ?? list)) {
-              if (
-                !isHTMLElement(ancestor) ||
-                (popup ? !contains(popup, ancestor) : ancestor.getAttribute('role') === 'dialog')
-              ) {
-                break;
-              }
+          const builtInVirtualizer = store.context.virtualizationRegistry.virtualizer;
 
-              if (isScrollableY(ancestor)) {
-                ancestor.scrollTop = 0;
-                break;
+          if (builtInVirtualizer) {
+            builtInVirtualizer.resetScroll();
+          } else if (!store.state.externallyVirtualized) {
+            // Externally virtualized lists own their scroller. Reset regular lists directly
+            // so a stale composite registry cannot select a reordered item and scrolling
+            // cannot escape the popup.
+            const list = store.state.listElement;
+            if (list) {
+              const popup = popupRef.current;
+              for (const ancestor of getOverflowAncestors(list.firstElementChild ?? list)) {
+                if (
+                  !isHTMLElement(ancestor) ||
+                  (popup ? !contains(popup, ancestor) : ancestor.getAttribute('role') === 'dialog')
+                ) {
+                  break;
+                }
+
+                if (isScrollableY(ancestor)) {
+                  ancestor.scrollTop = 0;
+                  break;
+                }
               }
             }
           }
@@ -756,7 +815,8 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
             store.state.activeIndex == null &&
             (open || inline)
           ) {
-            store.set('activeIndex', 0);
+            const itemCount = hasItems ? flatFilteredValues.length : valuesRef.current.length;
+            updateActiveIndexState(store, getFirstEnabledIndex(itemCount));
           }
         }
       } else if (
@@ -1074,9 +1134,11 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
   useIsoLayoutEffect(() => {
     if (items) {
       valuesRef.current = flatFilteredValues;
-      listRef.current.length = flatFilteredValues.length;
+      if (virtualized) {
+        listRef.current.length = flatFilteredValues.length;
+      }
     }
-  }, [items, flatFilteredValues]);
+  }, [flatFilteredValues, items, virtualized]);
 
   useIsoLayoutEffect(() => {
     // Controlled closes can bypass `setOpen`, and their exit animation may be interrupted.
@@ -1122,7 +1184,7 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
           // registry has holes mid-reindex, so resolve their request immediately.
           (candidateItems[0] !== undefined || !hasItemData)
         ) {
-          store.set('activeIndex', 0);
+          updateActiveIndexState(store, getFirstEnabledIndex(candidateItems.length));
           pendingQueryHighlightRef.current = null;
         }
       } else if (String(inputValue).trim() === '') {
@@ -1138,7 +1200,8 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
           ) {
             // There is no selection to restore in Autocomplete. Keep the first-item reset
             // synchronous so list navigation sees it before a directly rendered list closes.
-            store.set('activeIndex', 0);
+            const itemCount = hasItems ? flatFilteredValues.length : valuesRef.current.length;
+            updateActiveIndexState(store, getFirstEnabledIndex(itemCount));
           }
 
           // Items re-mounted by the clear publish their composite indices in a follow-up
@@ -1174,8 +1237,8 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
                 pendingHighlight.toggledValue,
                 store.state.isItemEqualToValue,
               );
-              store.set(
-                'activeIndex',
+              updateActiveIndexState(
+                store,
                 toggledIndex !== -1
                   ? toggledIndex
                   : findSelectionIndex(
@@ -1186,9 +1249,13 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
                     ),
               );
             } else if (clearedBySelection) {
-              store.set('activeIndex', null);
+              updateActiveIndexState(store, null);
             } else if (autoHighlightMode === 'always') {
-              store.set('activeIndex', 0);
+              const itemCount =
+                hasItems || hasFilteredItemsProp
+                  ? flatFilteredValues.length
+                  : valuesRef.current.length;
+              updateActiveIndexState(store, getFirstEnabledIndex(itemCount));
             }
           });
         }
@@ -1203,7 +1270,7 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
 
     if (storeActiveIndex == null) {
       if (autoHighlightMode === 'always' && candidateItems.length > 0) {
-        store.set('activeIndex', 0);
+        updateActiveIndexState(store, getFirstEnabledIndex(candidateItems.length));
         return;
       }
       emitHighlight(undefined, -1, REASONS.none);
@@ -1231,7 +1298,7 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
 
     if (storeActiveIndex >= candidateItems.length) {
       emitHighlight(undefined, -1, REASONS.none);
-      store.set('activeIndex', null);
+      updateActiveIndexState(store, null);
       return;
     }
 
@@ -1248,6 +1315,7 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
     listQuery,
     hasItemData,
     flatFilteredValues,
+    getFirstEnabledIndex,
     inline,
     open,
     resolvedPopupRef,
@@ -1435,8 +1503,9 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
     resetOnPointerLeave: !keepHighlight,
     orientation: grid ? 'horizontal' : undefined,
     rtl: direction === 'rtl',
-    disabledIndices: EMPTY_ARRAY,
+    disabledIndices: itemDisabled ? isIndexDisabled : EMPTY_ARRAY,
     grid: grid ? gridNavigation : undefined,
+    scrollItemIntoView: () => shouldScrollItemIntoView(store.context.virtualizationRegistry),
     onNavigate(nextActiveIndex, event) {
       // Ignore automatic navigation while closed, including selected-index sync for inline lists.
       // Inline lists remain navigable while `open` is false, so still allow resets (clearing the
@@ -1567,10 +1636,12 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
   const itemsContextValue: ComboboxDerivedItemsContext = React.useMemo(
     () => ({
       hasItems,
+      isGrouped,
       filteredItems,
+      flatFilteredItems,
       flatFilteredValues,
     }),
-    [hasItems, filteredItems, flatFilteredValues],
+    [hasItems, isGrouped, filteredItems, flatFilteredItems, flatFilteredValues],
   );
 
   const serializedValue = React.useMemo(() => {
@@ -1673,19 +1744,106 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
               }
             }
 
+            let collectedRenderedLabels = false;
+            let restoreRenderAllRows = false;
+            let restoreForceMounted = false;
+
+            function mountRenderedLabels(renderAllRows: boolean) {
+              const shouldRenderAllRows = renderAllRows && !store.state.renderAllRows;
+              // `forceMounted` also enables rendered-label registration for lists that are
+              // already open, so it is needed independently of the popup's mounted state.
+              const shouldForceMount = !store.state.forceMounted;
+
+              restoreRenderAllRows ||= shouldRenderAllRows;
+              restoreForceMounted ||= shouldForceMount;
+
+              if (!shouldRenderAllRows && !shouldForceMount) {
+                return;
+              }
+
+              ReactDOM.flushSync(() => {
+                if (shouldRenderAllRows) {
+                  setVirtualizationRenderAllRows(store, true);
+                }
+                if (shouldForceMount) {
+                  store.set('forceMounted', true);
+                }
+              });
+            }
+
+            function restoreRenderedLabels() {
+              // Restore the virtual window, then release a temporary mount.
+              if (restoreRenderAllRows) {
+                ReactDOM.flushSync(() => {
+                  setVirtualizationRenderAllRows(store, false);
+                });
+              }
+              if (restoreForceMounted) {
+                ReactDOM.flushSync(() => {
+                  store.set('forceMounted', false);
+                });
+              }
+            }
+
+            function warnAboutLargeVirtualizedCollection() {
+              warn(
+                'Browser autofill could not match a rendered item label in a collection with ' +
+                  `more than ${MAX_RENDERED_AUTOFILL_ITEMS} items. Provide the ` +
+                  '`itemToStringLabel` prop so labels can be matched without rendering the ' +
+                  'entire collection.',
+              );
+            }
+
             // Only single-selection autofill matches against the registered values/labels.
             // `multiple` ignores autofill and `none` just writes the input value, so avoid the
             // sticky `forceMounted` mount (which never resets) for those modes.
             if (single) {
               forceMount();
               if (items && findSerializedMatchIndex() === -1) {
-                // `forceMount` only refreshes the derived labels for the `items` prop. When
-                // serialized matching misses, also mount the list so rendered labels (which can
-                // differ from the serialized values) are registered for autofill matching.
-                store.set('forceMounted', true);
+                try {
+                  if (flatFilteredValues.length <= MAX_RENDERED_AUTOFILL_ITEMS) {
+                    // `forceMount` only refreshes labels derived from the `items` prop. For smaller
+                    // collections, mount the list once so custom rendered text remains available to
+                    // browser autofill.
+                    mountRenderedLabels(true);
+                    collectedRenderedLabels = true;
+                  } else if (store.state.externallyVirtualized) {
+                    warnAboutLargeVirtualizedCollection();
+                  } else {
+                    // A built-in virtualizer is not registered while its closed popup is
+                    // unmounted. Briefly mount the list to distinguish it from a regular static
+                    // collection without ever disabling its virtual window.
+                    mountRenderedLabels(false);
+
+                    if (store.context.virtualizationRegistry.virtualizer != null) {
+                      warnAboutLargeVirtualizedCollection();
+                    } else {
+                      // Static lists retain their legacy rendered-label matching regardless of
+                      // collection size. Their items are already all mounted at this point.
+                      collectedRenderedLabels = true;
+                    }
+
+                    // A temporarily mounted built-in virtualizer must also be released after the
+                    // queued match reads its bounded set of registered labels.
+                    collectedRenderedLabels ||= restoreForceMounted;
+                  }
+                } catch (error) {
+                  restoreRenderedLabels();
+                  throw error;
+                }
               }
             }
-            queueMicrotask(handleChange);
+            queueMicrotask(() => {
+              try {
+                handleChange();
+              } finally {
+                if (collectedRenderedLabels) {
+                  // The render-all pass committed synchronously, so labels have been read by the
+                  // time this runs. Restore the window even if a consumer callback throws.
+                  restoreRenderedLabels();
+                }
+              }
+            });
           },
         })}
         id={id && hiddenInputName == null ? `${id}-hidden-input` : undefined}
@@ -1719,14 +1877,23 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
       <ComboboxHasItemsContext.Provider value={hasItems}>
         <ComboboxDerivedItemsContext.Provider value={itemsContextValue}>
           <ComboboxInputValueContext.Provider value={inputValue}>
-            <ComboboxDisabledContext.Provider value={disabled}>
-              {children}
-            </ComboboxDisabledContext.Provider>
+            {/* A root rendered inside a virtualized item of another list, portaled out of it
+                or not, must not read that row's metadata, that list, or its state: its own
+                list provides its own, and its static items are static. */}
+            <VirtualizerHostProvider host={undefined} state={undefined}>
+              <ComboboxDisabledContext.Provider value={disabled}>
+                {children}
+              </ComboboxDisabledContext.Provider>
+            </VirtualizerHostProvider>
           </ComboboxInputValueContext.Provider>
         </ComboboxDerivedItemsContext.Provider>
       </ComboboxHasItemsContext.Provider>
     </ComboboxRootContext.Provider>
   );
+}
+
+function updateActiveIndexState(store: ComboboxStore, activeIndex: number | null) {
+  store.update({ activeIndex, highlightType: 'none' });
 }
 
 type SelectionMode = 'single' | 'multiple' | 'none';
@@ -1889,7 +2056,10 @@ interface ComboboxRootProps<ItemValue, Item = ItemValue> {
     | ((item: Item, query: string, itemToString?: (item: Item) => string) => boolean)
     | undefined;
   /**
-   * When the item values are objects (`<Combobox.Item value={object}>`), this function converts the object value to a string representation for display in the input.
+   * Converts an item value to the string used for filtering and display in the input.
+   * Provide this for object values and for primitive values whose rendered labels differ from
+   * their values, especially in large or virtualized collections, so browser autofill can match
+   * labels without mounting every item.
    * If the shape of the object is `{ value, label }`, the label will be used automatically without needing to specify this prop.
    * With a `createItems()` collection, this receives the derived value, and the collection's
    * `getLabel` takes precedence for values it can resolve.
@@ -1908,7 +2078,7 @@ interface ComboboxRootProps<ItemValue, Item = ItemValue> {
    */
   isItemEqualToValue?: ((itemValue: ItemValue, value: ItemValue) => boolean) | undefined;
   /**
-   * Whether the items are being externally virtualized.
+   * Whether the items are being virtualized by an external, third-party virtualizer.
    * @default false
    */
   virtualized?: boolean | undefined;
