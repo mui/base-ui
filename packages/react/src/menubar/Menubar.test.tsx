@@ -1,4 +1,4 @@
-import { afterEach, expect, vi, describe, beforeEach, it } from 'vitest';
+import { afterEach, expect, vi, describe, beforeEach, it, onTestFinished } from 'vitest';
 import * as React from 'react';
 import { act, fireEvent, screen, waitFor } from '@mui/internal-test-utils';
 import {
@@ -213,6 +213,41 @@ describe('<Menubar />', () => {
     });
     expect(outside).toHaveFocus();
   });
+
+  it.skipIf(isJSDOM)(
+    'does not reopen a menu opened with the keyboard when another one opens on hover',
+    async () => {
+      const onFileOpenChange = vi.fn();
+      const { userEvent: user } = await import('vitest/browser');
+      const { render: vbrRender, cleanup } = await import('vitest-browser-react');
+      onTestFinished(() => cleanup());
+      await vbrRender(
+        <ContainedTriggerMenubar
+          onFileOpenChange={(open, details) => onFileOpenChange(open, details.reason)}
+        />,
+      );
+
+      screen.getByTestId('file-trigger').focus();
+      await user.keyboard('{Enter}');
+      await screen.findByTestId('file-menu');
+      await waitFor(() => {
+        expect(screen.getByRole('menubar')).toHaveAttribute('data-has-submenu-open');
+      });
+
+      await user.hover(screen.getByTestId('edit-trigger'));
+      await screen.findByTestId('edit-menu');
+      await waitFor(() => {
+        expect(screen.queryByTestId('file-menu')).toBe(null);
+      });
+      await wait(50);
+
+      expect(screen.queryByTestId('edit-menu')).not.toBe(null);
+      expect(onFileOpenChange.mock.calls).toEqual([
+        [true, 'trigger-press'],
+        [false, 'sibling-open'],
+      ]);
+    },
+  );
 
   async function renderForNavigation(element: React.JSX.Element) {
     const { user } = await render(element);
@@ -629,6 +664,44 @@ describe('<Menubar />', () => {
 
         expect(screen.queryByTestId('file-menu')).toBe(null);
         expect(screen.queryByTestId('share-menu')).toBe(null);
+      });
+
+      it('should open another menu on hover when a nested submenu was opened with the keyboard', async () => {
+        const { userEvent: user } = await import('vitest/browser');
+        const { render: vbrRender } = await import('vitest-browser-react');
+
+        await vbrRender(<TestMenubar />);
+
+        screen.getByTestId('file-trigger').focus();
+        await user.keyboard('{Enter}');
+        await waitFor(() => {
+          expect(screen.getByTestId('file-item-1')).toHaveFocus();
+        });
+
+        const shareTrigger = screen.getByTestId('share-trigger');
+        shareTrigger.focus();
+        await user.keyboard('{ArrowRight}');
+        await waitFor(() => {
+          expect(screen.getByTestId('share-item-1')).toHaveFocus();
+        });
+
+        // The closing submenu must not send focus back to the previous menubar trigger.
+        const onFileTriggerFocus = vi.fn();
+        screen.getByTestId('file-trigger').addEventListener('focus', onFileTriggerFocus);
+
+        await user.hover(screen.getByTestId('edit-trigger'));
+
+        await waitFor(() => {
+          expect(screen.queryByTestId('edit-menu')).not.toBe(null);
+        });
+        await waitFor(() => {
+          expect(screen.queryByTestId('share-menu')).toBe(null);
+        });
+        await wait(50);
+
+        expect(screen.queryByTestId('edit-menu')).not.toBe(null);
+        expect(screen.queryByTestId('file-menu')).toBe(null);
+        expect(onFileTriggerFocus).toHaveBeenCalledTimes(0);
       });
     });
 
@@ -1314,10 +1387,13 @@ describe('<Menubar />', () => {
   });
 });
 
-function ContainedTriggerMenubar(props: Menubar.Props) {
+function ContainedTriggerMenubar({
+  onFileOpenChange,
+  ...props
+}: Menubar.Props & { onFileOpenChange?: Menu.Root.Props['onOpenChange'] }) {
   return (
     <Menubar {...props} style={{ maxWidth: '25vw', display: 'flex' }}>
-      <Menu.Root>
+      <Menu.Root onOpenChange={onFileOpenChange}>
         <Menu.Trigger data-testid="file-trigger">File</Menu.Trigger>
         <Menu.Portal>
           <Menu.Positioner data-testid="file-menu">

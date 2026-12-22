@@ -4262,10 +4262,11 @@ describe('<Popover.Root />', () => {
 
       await user.click(screen.getByRole('button', { name: 'Child' }));
       await waitFor(() => {
-        expect(screen.getByTestId('child')).toBeVisible();
+        expect(screen.getByTestId('child')).toHaveFocus();
       });
       const insideParent = screen.getByRole('button', { name: 'Inside parent' });
       await act(async () => insideParent.focus());
+      expect(insideParent).toHaveFocus();
       expect(screen.getByTestId('child')).toBeVisible();
 
       await user.keyboard('{Escape}');
