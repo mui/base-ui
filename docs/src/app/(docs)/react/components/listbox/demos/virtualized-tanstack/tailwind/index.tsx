@@ -49,7 +49,7 @@ const trackRows = rows.flatMap((row, index) => (row.track ? [index] : []));
 
 const ITEM_HEIGHT = 32;
 
-export default function ExampleListboxVirtualized() {
+export default function ExampleListboxVirtualizedTanStack() {
   const listRef = React.useRef<HTMLDivElement>(null);
   const [focusedRow, setFocusedRow] = React.useState(-1);
 

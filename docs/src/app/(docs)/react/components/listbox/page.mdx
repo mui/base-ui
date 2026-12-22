@@ -190,15 +190,48 @@ import { DemoListboxGrouped } from './demos/grouped';
 
 ### Virtualized
 
-Render large lists with a virtualization library such as `@tanstack/react-virtual`. Pass every item to `items` so that keyboard navigation, typeahead, and selection reach the items that aren't rendered, and scroll to the highlighted item in `onItemHighlighted` when it isn't rendered. A rendered item scrolls into view on its own when it receives focus. Keep the focused item rendered while it's scrolled out of view, so that it keeps focus and assistive technology can still read it. With `items`, each item sets its `aria-setsize` and `aria-posinset` attributes, so assistive technology announces its position among all the items.
+Render large lists with the [`<Virtualizer>`](/react/utils/virtualizer) component, which renders only the visible items. Keyboard navigation, typeahead, and selection still reach every item, and the focused item keeps focus when it's scrolled out of view.
 
-To group the items, call `groupBy()` on the collection that [`Listbox.createItems()`](#custom-data) returns, with a function that returns the key of each item's group, such as the group's ID. The key is a string or a number. Items with the same key form a group, and groups are in the order their first items appear. The grouped collection's `groups` has each group's key and items, to render them by group or to build the rows a virtualizer lays out.
+Pass every item to `items` on `<Listbox.Root>`, and use the virtualizer as the only child of `<Listbox.List>`. Its `children` function receives an item of your data and returns one `<Listbox.Item>`:
 
-The collection's `length`, `at()` and `indexOf()` count the items in the order of the groups, without their headings, as does the `index` that `onItemHighlighted` reports.
+```tsx title="Virtualized list"
+const items = Listbox.createItems(tracks, {
+  getValue: (track) => track.id,
+  getLabel: (track) => track.title,
+});
+
+<Listbox.Root items={items}>
+  <Listbox.List>
+    {/* @highlight-start */}
+    <Virtualizer className="Scroller" getItemKey={(track: Track) => track.id}>
+      {(track) => <Listbox.Item value={track.id}>{track.title}</Listbox.Item>}
+    </Virtualizer>
+    {/* @highlight-end */}
+  </Listbox.List>
+</Listbox.Root>;
+```
+
+The virtualizer is the scroll container, so set its height or maximum height, rather than that of `<Listbox.List>`. It lays items out vertically, so it doesn't support `orientation="horizontal"`.
+
+To group the items, call `groupBy()` on the collection that [`Listbox.createItems()`](#custom-data) returns, with a function that returns the key of each item's group, such as the group's ID. The key is a string or a number. Items with the same key form a group, and groups are in the order their first items appear. Then pass `renderGroupHeader` to the virtualizer to render a `<Listbox.GroupLabel>` for each group, which has a `key` and `items`. The virtualizer groups the items itself, so don't render `<Listbox.Group>`.
 
 import { DemoListboxVirtualized } from './demos/virtualized';
 
 <DemoListboxVirtualized />
+
+#### Third-party virtualizers
+
+If your application already uses a virtualization library such as [`@tanstack/react-virtual`](https://tanstack.com/virtual/latest), you can use it instead of `<Virtualizer>`. You then need to do the following yourself:
+
+- Scroll to the highlighted item in `onItemHighlighted` when it isn't rendered. A rendered item scrolls into view on its own when it receives focus.
+- Keep the focused item rendered while it's scrolled out of view, so that it keeps focus and assistive technology can still read it.
+- Render the items of a grouped collection inside `<Listbox.Group>`, from the collection's `groups`.
+
+The collection's `length`, `at()` and `indexOf()` count the items in the order of the groups, without their headings, as does the `index` that `onItemHighlighted` reports.
+
+import { DemoListboxVirtualizedTanStack } from './demos/virtualized-tanstack';
+
+<DemoListboxVirtualizedTanStack />
 
 ## API reference
 
