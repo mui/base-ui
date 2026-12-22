@@ -1,3 +1,4 @@
+'use client';
 import * as React from 'react';
 
 /**
@@ -9,11 +10,24 @@ export const InternalBackdrop = React.forwardRef(function InternalBackdrop(
 ) {
   const { cutout, ...otherProps } = props;
 
-  let clipPath: string | undefined;
-  if (cutout) {
+  const [clipPath, setClipPath] = React.useState<string | undefined>(undefined);
+
+  // Read the cutout layout in a passive effect, after paint, so opening a
+  // modal popup does not force synchronous layout during render. The effect
+  // intentionally runs after every commit, matching the previous render-time
+  // read frequency, so the cutout keeps tracking the trigger (for example
+  // across position updates while the popup is open).
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  React.useEffect(() => {
+    if (!cutout) {
+      setClipPath(undefined);
+      return;
+    }
     const rect = cutout.getBoundingClientRect();
-    clipPath = `polygon(0% 0%,100% 0%,100% 100%,0% 100%,0% 0%,${rect.left}px ${rect.top}px,${rect.left}px ${rect.bottom}px,${rect.right}px ${rect.bottom}px,${rect.right}px ${rect.top}px,${rect.left}px ${rect.top}px)`;
-  }
+    setClipPath(
+      `polygon(0% 0%,100% 0%,100% 100%,0% 100%,0% 0%,${rect.left}px ${rect.top}px,${rect.left}px ${rect.bottom}px,${rect.right}px ${rect.bottom}px,${rect.right}px ${rect.top}px,${rect.left}px ${rect.top}px)`,
+    );
+  });
 
   return (
     <div
