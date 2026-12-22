@@ -122,7 +122,12 @@ jobs:
         type: enum
         enum: [chromium, firefox, webkit]
         default: chromium
+      shards:
+        description: The number of containers to split the test files across
+        type: integer
+        default: 1
     resource_class: large
+    parallelism: << parameters.shards >>
     executor:
       name: code-infra/mui-node-browser
       playwright-img-version: v1.65.1-noble
@@ -133,7 +138,7 @@ jobs:
           package-overrides: << parameters.package-overrides >>
       - run:
           name: Run tests on headless << parameters.browser >>
-          command: pnpm test:<< parameters.browser >>
+          command: pnpm test:<< parameters.browser >> --shard=$((CIRCLE_NODE_INDEX + 1))/$CIRCLE_NODE_TOTAL
       - store_test_results:
           path: test-results
   test_regressions:
@@ -295,6 +300,8 @@ workflows:
           <<: *default-context
           name: 'Browser tests (WebKit)'
           browser: webkit
+          # WebKit pages keep growing as test files run, and one container runs out of memory.
+          shards: 4
       - test_regressions:
           <<: *default-context
           name: 'Regression tests'
