@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import * as React from 'react';
 import { Drawer } from '@base-ui/react/drawer';
 import { act, fireEvent, flushMicrotasks, screen, waitFor } from '@mui/internal-test-utils';
-import { createRenderer, firePointer, isJSDOM } from '#test-utils';
+import { createRenderer, firePointer, isJSDOM, waitSingleFrame } from '#test-utils';
 import { useDrawerVirtualKeyboardContext } from './DrawerVirtualKeyboardContext';
 
 const platformMock = vi.hoisted(() => ({ android: false }));
@@ -1097,7 +1097,7 @@ describe('<Drawer.VirtualKeyboardProvider />', () => {
           <Drawer.VirtualKeyboardProvider>
             <Drawer.Portal>
               <Drawer.Viewport>
-                <Drawer.Popup>
+                <Drawer.Popup initialFocus={false}>
                   <Drawer.Content
                     data-testid="scroll"
                     style={{ height: 420, overflowY: 'auto', paddingBottom: 20 }}
@@ -1115,22 +1115,19 @@ describe('<Drawer.VirtualKeyboardProvider />', () => {
       const scroll = screen.getByTestId('scroll');
       const input = screen.getByTestId('input');
 
+      await act(() => input.focus({ preventScroll: true }));
+      expect(input).toHaveFocus();
+      expect(scroll.scrollTop).toBe(0);
+
       await act(async () => {
-        input.focus();
-        scroll.scrollTop = 0;
         visualViewport.setScale(1.5);
-        visualViewport.resize(500);
+        visualViewport.resize(300);
+        await waitSingleFrame();
       });
 
-      await waitFor(() => {
-        expect(scroll.style.paddingBottom).toBe('20px');
-      });
-      await waitFor(() => {
-        expect(scroll.style.scrollPaddingBottom).toBe('');
-      });
-      await waitFor(() => {
-        expect(scroll.scrollTop).toBe(0);
-      });
+      expect(scroll.style.paddingBottom).toBe('20px');
+      expect(scroll.style.scrollPaddingBottom).toBe('');
+      expect(scroll.scrollTop).toBe(0);
     } finally {
       visualViewport.restore();
       restoreInnerHeight();

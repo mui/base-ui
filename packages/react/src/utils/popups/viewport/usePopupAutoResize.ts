@@ -3,7 +3,7 @@ import * as React from 'react';
 import { useAnimationFrame } from '@base-ui/utils/useAnimationFrame';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
-import { NOOP, EMPTY_OBJECT } from '@base-ui/utils/empty';
+import { EMPTY_OBJECT } from '@base-ui/utils/empty';
 import type { Dimensions } from '@floating-ui/react-dom';
 import { useAnimationsFinished } from '../../../internals/useAnimationsFinished';
 import { getCssDimensions } from '../../getCssDimensions';
@@ -74,7 +74,8 @@ export function usePopupAutoResize(parameters: UsePopupAutoResizeParameters) {
       restorePositionerAvailableSize();
     }
 
-    onMeasureLayout?.();
+    onMeasureLayout();
+
     setPositionerCssSize(positionerElement, 'max-content');
 
     const previousDimensions = committedDimensionsRef.current;
@@ -87,7 +88,7 @@ export function usePopupAutoResize(parameters: UsePopupAutoResizeParameters) {
     if (previousDimensions === null) {
       setPositionerCssSize(positionerElement, newDimensions);
       restoreMeasurementOverrides();
-      onMeasureLayoutComplete?.(null, newDimensions);
+      onMeasureLayoutComplete(null);
 
       return restoreAnchoringStyles;
     }
@@ -95,7 +96,7 @@ export function usePopupAutoResize(parameters: UsePopupAutoResizeParameters) {
     // Subsequent renders while open (when `content` changes).
     setPopupCssSize(popupElement, previousDimensions);
     restoreMeasurementOverrides();
-    onMeasureLayoutComplete?.(previousDimensions, newDimensions);
+    onMeasureLayoutComplete(previousDimensions);
 
     setPositionerCssSize(positionerElement, newDimensions);
 
@@ -148,15 +149,13 @@ interface UsePopupAutoResizeParameters {
   /**
    * Callback fired immediately before measuring the dimensions of the new content.
    */
-  onMeasureLayout?: (() => void) | undefined;
+  onMeasureLayout: () => void;
   /**
    * Callback fired after the new dimensions have been measured.
    *
    * @param previousDimensions Dimensions before the change, or `null` if this is the first measurement.
-   * @param newDimensions Newly measured dimensions.
    */
-  onMeasureLayoutComplete?:
-    ((previousDimensions: Dimensions | null, newDimensions: Dimensions) => void) | undefined;
+  onMeasureLayoutComplete: (previousDimensions: Dimensions | null) => void;
 
   side: Side;
   direction: 'ltr' | 'rtl';
@@ -189,38 +188,35 @@ function overrideElementStyle(element: HTMLElement, property: string, value: str
 }
 
 function applyElementStyles(element: HTMLElement, styles: Record<string, string>) {
-  const restorers: Array<() => void> = [];
+  const restorers = Object.entries(styles).map(([key, value]) =>
+    overrideElementStyle(element, key, value),
+  );
 
-  for (const [key, value] of Object.entries(styles)) {
-    restorers.push(overrideElementStyle(element, key, value));
-  }
-
-  return restorers.length
-    ? () => {
-        restorers.forEach((restore) => restore());
-      }
-    : NOOP;
-}
-
-function setCssSize(
-  element: HTMLElement,
-  widthVar: string,
-  heightVar: string,
-  size: Dimensions | string,
-) {
-  element.style.setProperty(widthVar, typeof size === 'string' ? size : `${size.width}px`);
-  element.style.setProperty(heightVar, typeof size === 'string' ? size : `${size.height}px`);
+  return () => {
+    restorers.forEach((restore) => restore());
+  };
 }
 
 function setPopupCssSize(popupElement: HTMLElement, size: Dimensions | 'auto') {
-  setCssSize(popupElement, CommonPopupCssVars.popupWidth, CommonPopupCssVars.popupHeight, size);
+  setCssSize(popupElement, size, CommonPopupCssVars.popupWidth, CommonPopupCssVars.popupHeight);
 }
 
 function setPositionerCssSize(positionerElement: HTMLElement, size: Dimensions | 'max-content') {
   setCssSize(
     positionerElement,
+    size,
     CommonPositionerCssVars.positionerWidth,
     CommonPositionerCssVars.positionerHeight,
-    size,
   );
+}
+
+function setCssSize(
+  element: HTMLElement,
+  size: Dimensions | string,
+  widthVar: string,
+  heightVar: string,
+) {
+  const isKeyword = typeof size === 'string';
+  element.style.setProperty(widthVar, isKeyword ? size : `${size.width}px`);
+  element.style.setProperty(heightVar, isKeyword ? size : `${size.height}px`);
 }

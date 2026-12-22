@@ -9,6 +9,7 @@ import { makeEventPreventable, mergeProps } from '../../merge-props';
 import { useCompositeRootContext } from '../composite/root/CompositeRootContext';
 import type { BaseUIEvent, HTMLProps } from '../types';
 import { useFocusableWhenDisabled } from '../../utils/useFocusableWhenDisabled';
+import { isEventFromCurrentTarget } from '../../utils/popups/element';
 import { dispatchClickWithModifiers } from '../../utils/dispatchClickWithModifiers';
 
 export function useButton(parameters: UseButtonParameters = {}): UseButtonReturnValue {
@@ -27,6 +28,7 @@ export function useButton(parameters: UseButtonParameters = {}): UseButtonReturn
 
   const { props: focusableWhenDisabledProps } = useFocusableWhenDisabled({
     focusableWhenDisabled,
+    disabledKeys: parameters.disabledKeys,
     disabled,
     composite: isCompositeItem,
     tabIndex,
@@ -103,7 +105,9 @@ export function useButton(parameters: UseButtonParameters = {}): UseButtonReturn
         {
           onClick(event: React.MouseEvent) {
             if (disabled) {
-              event.preventDefault();
+              if (isEventFromCurrentTarget(event)) {
+                event.preventDefault();
+              }
               return;
             }
             externalOnClick?.(event);
@@ -128,7 +132,6 @@ export function useButton(parameters: UseButtonParameters = {}): UseButtonReturn
             const currentTarget = event.currentTarget as Element;
             const isButton = isButtonElement(currentTarget);
             const isLink = !isNativeButton && isValidLinkElement(currentTarget);
-            const shouldClick = isCurrentTarget && (isNativeButton ? isButton : !isLink);
             const isEnterKey = event.key === 'Enter';
             const isSpaceKey = event.key === ' ';
             const role = currentTarget.getAttribute('role');
@@ -152,7 +155,7 @@ export function useButton(parameters: UseButtonParameters = {}): UseButtonReturn
             }
 
             // Keyboard accessibility for native and non-native elements.
-            if (!shouldClick || isNativeButton || (!isSpaceKey && !isEnterKey)) {
+            if (isNativeButton || !isCurrentTarget || isLink || (!isSpaceKey && !isEnterKey)) {
               // Space activates links on keyup (`role="button"` semantics, matching the
               // composite path); prevent the page scroll Space would otherwise trigger.
               // Enter is left to the browser's native link activation.
@@ -217,7 +220,9 @@ export function useButton(parameters: UseButtonParameters = {}): UseButtonReturn
           },
           onPointerDown(event: React.PointerEvent) {
             if (disabled) {
-              event.preventDefault();
+              if (isEventFromCurrentTarget(event)) {
+                event.preventDefault();
+              }
               return;
             }
             externalOnPointerDown?.(event);
@@ -272,6 +277,8 @@ export interface UseButtonParameters {
    * @default false
    */
   focusableWhenDisabled?: boolean | undefined;
+  /** Which keys to prevent by default when the disabled button has focus. */
+  disabledKeys?: 'all' | 'activation' | undefined;
   tabIndex?: NonNullable<React.HTMLAttributes<any>['tabIndex']> | undefined;
   /**
    * Whether the component is being rendered as a native button.

@@ -6,6 +6,7 @@ import type { FieldRoot } from '../../field/root/FieldRoot';
 import { useFieldRootContext } from '../../internals/field-root-context/FieldRootContext';
 import { fieldValidityMapping } from '../../internals/field-constants/constants';
 import { useLabel } from '../../internals/labelable-provider/useLabel';
+import { useStoreIdSetter } from '../../utils/useStoreIdSetter';
 import { getDefaultLabelId } from '../../utils/resolveAriaLabelledBy';
 import { useSelectRootContext } from '../root/SelectRootContext';
 
@@ -31,14 +32,12 @@ export const SelectLabel = React.forwardRef(function SelectLabel(
   const rootId = store.useState('id');
   const defaultLabelId = getDefaultLabelId(rootId);
 
+  const setLabelId = useStoreIdSetter(store, 'labelId');
   const labelProps = useLabel({
     id: defaultLabelId,
+    render,
     fallbackControlId: triggerElement?.id ?? rootId,
-    setLabelId(nextLabelId) {
-      const resolvedLabelId =
-        typeof nextLabelId === 'function' ? nextLabelId(store.state.labelId) : nextLabelId;
-      store.set('labelId', resolvedLabelId);
-    },
+    setLabelId,
   });
 
   return useRenderElement('div', componentProps, {

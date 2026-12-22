@@ -1,9 +1,9 @@
 'use client';
-import * as React from 'react';
+import type * as React from 'react';
 import { fastComponent } from '@base-ui/utils/fastHooks';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { useDismiss } from '../../utils/popups/interactions/useDismiss';
-import { FloatingTree } from '../../utils/popups/tree/FloatingTree';
+import { PopupTree } from '../../utils/popups/tree/PopupTree';
 import { PreviewCardRootContext, usePreviewCardRootContext } from './PreviewCardContext';
 import type { BaseUIChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import type { REASONS } from '../../internals/reasons';
@@ -19,16 +19,14 @@ function PreviewCardRootComponent<Payload>(props: PreviewCardRoot.Props<Payload>
   const { store, open, mounted, payload } = usePopupRoot(
     props,
     (initialState, defaultPopupId) => new PreviewCardStore<Payload>(initialState, defaultPopupId),
-    { closeOnActiveTriggerUnmount: true },
+    { closeOnActiveTriggerUnmount: true, ownsTreeNode: true },
   );
 
   const activeTriggerId = store.useState('activeTriggerId');
 
   useIsoLayoutEffect(() => {
-    if (open) {
-      if (activeTriggerId == null) {
-        store.set('payload', undefined);
-      }
+    if (open && activeTriggerId == null) {
+      store.set('payload', undefined);
     }
   }, [store, activeTriggerId, open]);
 
@@ -78,9 +76,9 @@ export const PreviewCardRoot = fastComponent(function PreviewCardRoot<Payload>(
   }
 
   return (
-    <FloatingTree>
+    <PopupTree>
       <PreviewCardRootComponent {...props} />
-    </FloatingTree>
+    </PopupTree>
   );
 });
 

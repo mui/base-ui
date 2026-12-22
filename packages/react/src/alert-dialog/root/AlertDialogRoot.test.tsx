@@ -8,7 +8,9 @@ import {
   dialogRootSharedTests,
   isJSDOM,
   popupConformanceTests,
+  popupDismissConformanceTests,
 } from '#test-utils';
+import type { PopupTestConfig } from '#test-utils';
 import { useDialogRootContext } from '../../dialog/root/DialogRootContext';
 
 describe('<AlertDialog.Root />', () => {
@@ -18,7 +20,7 @@ describe('<AlertDialog.Root />', () => {
     globalThis.BASE_UI_ANIMATIONS_DISABLED = true;
   });
 
-  popupConformanceTests({
+  const popupConfig: PopupTestConfig = {
     createComponent: (props) => (
       <AlertDialog.Root {...props.root}>
         <AlertDialog.Trigger {...props.trigger}>Open dialog</AlertDialog.Trigger>
@@ -30,7 +32,17 @@ describe('<AlertDialog.Root />', () => {
     render,
     triggerMouseAction: 'click',
     expectedPopupRole: 'alertdialog',
+    modal: true,
     expectedAriaHasPopupValue: 'dialog',
+  };
+
+  popupConformanceTests(popupConfig);
+
+  popupDismissConformanceTests({
+    ...popupConfig,
+    outsidePressEvent: false,
+    // A modal dialog ignores presses outside its backdrop anyway.
+    getOutsideTarget: () => document.querySelector('[role="presentation"]')!,
   });
 
   dialogRootSharedTests({ parts: AlertDialog, popupRole: 'alertdialog', render });

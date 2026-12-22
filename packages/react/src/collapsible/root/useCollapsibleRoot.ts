@@ -7,7 +7,7 @@ import { createChangeEventDetails } from '../../internals/createBaseUIEventDetai
 import { REASONS } from '../../internals/reasons';
 import type { TransitionStatus } from '../../internals/useTransitionStatus';
 import { useTransitionStatus } from '../../internals/useTransitionStatus';
-import type { CollapsibleRoot } from './CollapsibleRoot';
+import type { CollapsibleRoot, CollapsibleRootState } from './CollapsibleRoot';
 
 export function useCollapsibleRoot(
   parameters: UseCollapsibleRootParameters,
@@ -47,11 +47,13 @@ export function useCollapsibleRoot(
       disabled,
       handleTrigger,
       mounted,
+      onOpenChange,
       open,
       panelId,
       setMounted,
       setOpen,
       setPanelIdState,
+      state: { open, disabled, transitionStatus },
       transitionStatus,
     }),
     [
@@ -59,6 +61,7 @@ export function useCollapsibleRoot(
       disabled,
       handleTrigger,
       mounted,
+      onOpenChange,
       open,
       panelId,
       setMounted,
@@ -107,6 +110,7 @@ export interface UseCollapsibleRootReturnValue {
    * `keepMounted` or `hiddenUntilFound` is enabled.
    */
   mounted: boolean;
+  onOpenChange: (open: boolean, eventDetails: CollapsibleRoot.ChangeEventDetails) => void;
   /**
    * Whether the collapsible panel is currently open.
    */
@@ -115,7 +119,6 @@ export interface UseCollapsibleRootReturnValue {
   setMounted: (nextMounted: boolean) => void;
   setOpen: (open: boolean) => void;
   setPanelIdState: React.Dispatch<React.SetStateAction<string | null | undefined>>;
+  state: CollapsibleRootState;
   transitionStatus: TransitionStatus;
 }
-
-export interface UseCollapsibleRootState {}

@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { expect, describe, it, beforeEach, afterEach } from 'vitest';
+import { expect, describe, it, beforeEach, afterEach, vi } from 'vitest';
 import { act, ignoreActWarnings, screen, waitFor } from '@mui/internal-test-utils';
 import { DirectionProvider } from '@base-ui/react/direction-provider';
 import type { createRenderer } from '#test-utils';
@@ -214,6 +214,57 @@ export function viewportConformanceTests(config: ViewportTestConfig) {
         expect(style.left).toBe(expected.left ?? '');
       },
     );
+
+    it.skipIf(isJSDOM).each([
+      { name: 'a smaller visual viewport', side: 'top', edge: 'bottom' },
+      { name: 'a transformed portal', side: 'left', edge: 'right' },
+    ] as const)('anchors a transitioning fixed positioner with $name', async ({ side, edge }) => {
+      setup(true);
+      const height =
+        side === 'top'
+          ? vi.spyOn(window.visualViewport!, 'height', 'get').mockReturnValue(300)
+          : undefined;
+
+      try {
+        await render(
+          createComponent({
+            root: { defaultOpen: true, defaultTriggerId: 'trigger' },
+            triggers: [
+              {
+                id: 'trigger',
+                'data-testid': 'anchor',
+                style: getTriggerStyle({ top: 200, left: 250 }),
+                children: 'Trigger',
+              },
+            ],
+            portal:
+              side === 'left'
+                ? { style: { transform: 'translateZ(0)', width: 389, height: 300 } }
+                : {},
+            positioner: {
+              'data-testid': 'positioner',
+              positionMethod: 'fixed',
+              side,
+              collisionAvoidance: { side: 'none' },
+              style: { width: 100, height: 50, transition: 'opacity 100ms' },
+            },
+            renderContent: () => 'Content',
+          }),
+        );
+
+        const anchor = screen.getByTestId('anchor');
+        const positioner = screen.getByTestId('positioner');
+        await waitFor(() => {
+          expect(positioner.style[edge]).toMatch(/px/);
+        });
+        expect(positioner.getBoundingClientRect()[edge]).toBeCloseTo(
+          anchor.getBoundingClientRect()[side],
+          1,
+        );
+      } finally {
+        height?.mockRestore();
+      }
+    });
 
     describe.skipIf(isJSDOM)('morphing containers', () => {
       beforeEach(() => {
@@ -666,8 +717,14 @@ export interface ViewportTestProps {
     onOpenChange?: (open: boolean, eventDetails: { preventUnmountOnClose(): void }) => void;
   };
   triggers: ViewportTestTriggerProps[];
-  portal?: { keepMounted?: boolean };
-  positioner?: { side?: Side; collisionAvoidance?: { side: 'none' } };
+  portal?: { keepMounted?: boolean; style?: React.CSSProperties };
+  positioner?: {
+    'data-testid'?: string;
+    positionMethod?: 'fixed' | 'absolute';
+    style?: React.CSSProperties;
+    side?: Side;
+    collisionAvoidance?: { side: 'none' };
+  };
   popup?: { 'data-testid'?: string };
   viewport?: { 'data-testid'?: string };
   renderContent: (payload: unknown) => React.ReactNode;

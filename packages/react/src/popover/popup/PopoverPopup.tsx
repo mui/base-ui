@@ -1,5 +1,6 @@
 'use client';
 import * as React from 'react';
+import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import type { InteractionType } from '@base-ui/utils/useEnhancedClickHandler';
 import { isHTMLElement } from '@floating-ui/utils/dom';
 import { FloatingFocusManager } from '../../utils/popups/focus/FloatingFocusManager';
@@ -12,11 +13,10 @@ import type { TransitionStatus } from '../../internals/useTransitionStatus';
 import { popupTransitionStateMapping } from '../../utils/popups/popupStateMapping';
 import { useOpenChangeComplete } from '../../internals/useOpenChangeComplete';
 import { useRenderElement } from '../../internals/useRenderElement';
-import { REASONS } from '../../internals/reasons';
 import { COMPOSITE_KEYS } from '../../internals/composite/composite';
 import { useToolbarRootContext } from '../../toolbar/root/ToolbarRootContext';
 import { getDisabledMountTransitionStyles } from '../../internals/getDisabledMountTransitionStyles';
-import { ClosePartContext, useClosePartCount } from '../utils/closePart';
+import { ClosePartContext } from '../utils/closePart';
 import {
   FOCUSABLE_POPUP_PROPS,
   createDefaultInitialFocus,
@@ -32,13 +32,30 @@ export const PopoverPopup = React.forwardRef(function PopoverPopup(
   componentProps: PopoverPopup.Props,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const { render, className, style, initialFocus, finalFocus, ...elementProps } = componentProps;
+  const {
+    render,
+    className,
+    style,
+    initialFocus,
+    finalFocus,
+    id: idProp,
+    ...elementProps
+  } = componentProps;
 
   const store = usePopoverRootContext();
 
   const positioner = usePopoverPositionerContext();
   const insideToolbar = useToolbarRootContext(true) != null;
-  const { context: closePartContext, hasClosePart } = useClosePartCount();
+
+  // Close parts count in the store, where the focus manager below and the trigger's focus guards
+  // both derive whether focus is trapped.
+  function unregisterClosePart() {
+    store.set('closePartCount', store.state.closePartCount - 1);
+  }
+  const registerClosePart = useStableCallback(() => {
+    store.set('closePartCount', store.state.closePartCount + 1);
+    return unregisterClosePart;
+  });
 
   const open = store.useState('open');
   const openMethod = store.useState('openMethod');
@@ -47,9 +64,9 @@ export const PopoverPopup = React.forwardRef(function PopoverPopup(
   const popupProps = store.useState('popupProps');
   const titleId = store.useState('titleElementId');
   const descriptionId = store.useState('descriptionElementId');
-  const modal = store.useState('modal');
   const mounted = store.useState('mounted');
-  const openReason = store.useState('openChangeReason');
+  const isFocusManagerModal = store.useState('isFocusManagerModal');
+  const isFocusManagerSuspended = store.useState('isFocusManagerSuspended');
   const activeTriggerElement = store.useState('activeTriggerElement');
   const defaultPopupId = store.useState('defaultPopupId');
   const disabled = store.useState('disabled');
@@ -71,9 +88,6 @@ export const PopoverPopup = React.forwardRef(function PopoverPopup(
   const resolvedInitialFocus =
     initialFocus === undefined ? createDefaultInitialFocus(store.context.popupRef) : initialFocus;
 
-  const focusManagerModal = modal !== false && hasClosePart;
-  store.useSyncedValue('focusManagerModal', focusManagerModal);
-
   const setPopupElement = store.useStateSetter('popupElement');
 
   const state: PopoverPopupState = {
@@ -90,12 +104,14 @@ export const PopoverPopup = React.forwardRef(function PopoverPopup(
     props: [
       popupProps,
       {
-        id: defaultPopupId,
+        id: idProp ?? defaultPopupId,
         role: 'dialog',
         ...FOCUSABLE_POPUP_PROPS,
         'aria-labelledby': titleId,
         'aria-describedby': descriptionId,
         onKeyDown(event) {
+          // A portal `container` inside the toolbar puts the popup in its DOM, where the toolbar
+          // can't tell the popup's keys apart from its own.
           if (insideToolbar && COMPOSITE_KEYS.has(event.key)) {
             event.stopPropagation();
           }
@@ -111,8 +127,8 @@ export const PopoverPopup = React.forwardRef(function PopoverPopup(
     <FloatingFocusManager
       store={store}
       openInteractionType={openMethod}
-      modal={focusManagerModal}
-      disabled={!mounted || openReason === REASONS.triggerHover}
+      modal={isFocusManagerModal}
+      disabled={!mounted || isFocusManagerSuspended}
       initialFocus={resolvedInitialFocus}
       returnFocus={finalFocus}
       restoreFocus="popup"
@@ -123,7 +139,7 @@ export const PopoverPopup = React.forwardRef(function PopoverPopup(
       nextFocusableElement={store.context.triggerFocusTargetRef}
       beforeContentFocusGuardRef={store.context.beforeContentFocusGuardRef}
     >
-      <ClosePartContext.Provider value={closePartContext}>{element}</ClosePartContext.Provider>
+      <ClosePartContext.Provider value={registerClosePart}>{element}</ClosePartContext.Provider>
     </FloatingFocusManager>
   );
 });

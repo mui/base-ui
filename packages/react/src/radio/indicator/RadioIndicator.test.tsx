@@ -54,11 +54,7 @@ describe('<Radio.Indicator />', () => {
     });
   });
 
-  it('should remove the indicator when the animation finishes', async ({ skip }) => {
-    if (isJSDOM) {
-      skip();
-    }
-
+  it.skipIf(isJSDOM)('keeps the indicator mounted after exit with keepMounted', async () => {
     globalThis.BASE_UI_ANIMATIONS_DISABLED = false;
 
     let animationFinished = false;
@@ -95,7 +91,7 @@ describe('<Radio.Indicator />', () => {
                 data-testid="indicator-a"
               />
             </Radio.Root>
-            <Radio.Root value="a">
+            <Radio.Root value="b">
               <Radio.Indicator className="animation-test-indicator" keepMounted />
             </Radio.Root>
           </RadioGroup>
@@ -105,7 +101,7 @@ describe('<Radio.Indicator />', () => {
 
     const { user } = await render(<Test />);
 
-    expect(screen.getByTestId('indicator-a')).not.toBe(null);
+    const indicator = screen.getByTestId('indicator-a');
 
     const closeButton = screen.getByText('Close');
     await user.click(closeButton);
@@ -113,6 +109,8 @@ describe('<Radio.Indicator />', () => {
     await waitFor(() => {
       expect(animationFinished).toBe(true);
     });
+    expect(screen.getByTestId('indicator-a')).toBe(indicator);
+    expect(indicator).not.toHaveAttribute('data-ending-style');
   });
 
   describe.skipIf(isJSDOM)('animations', () => {

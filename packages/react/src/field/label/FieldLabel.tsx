@@ -7,7 +7,6 @@ import { useFieldRootContext } from '../../internals/field-root-context/FieldRoo
 import { fieldValidityMapping } from '../../internals/field-constants/constants';
 import type { BaseUIComponentProps } from '../../internals/types';
 import { useRenderElement } from '../../internals/useRenderElement';
-import { useLabelableContext } from '../../internals/labelable-provider/LabelableContext';
 import { useLabel } from '../../internals/labelable-provider/useLabel';
 import { useFieldItemContext } from '../item/FieldItemContext';
 
@@ -32,7 +31,6 @@ export const FieldLabel = React.forwardRef(function FieldLabel(
 
   const fieldRootContext = useFieldRootContext(false);
   const fieldItemContext = useFieldItemContext();
-  const { labelId } = useLabelableContext();
 
   const state: FieldLabelState = {
     ...fieldRootContext.state,
@@ -41,7 +39,8 @@ export const FieldLabel = React.forwardRef(function FieldLabel(
 
   const labelRef = React.useRef<HTMLElement | null>(null);
   const labelProps = useLabel({
-    id: labelId ?? idProp,
+    id: idProp,
+    render,
     native: nativeLabel,
   });
 
@@ -54,23 +53,16 @@ export const FieldLabel = React.forwardRef(function FieldLabel(
 
       const isLabelTag = labelRef.current.tagName === 'LABEL';
 
-      if (nativeLabel) {
-        if (!isLabelTag) {
-          const ownerStackMessage = SafeReact.captureOwnerStack?.() || '';
-          const message =
-            '<Field.Label> expected a <label> element because the `nativeLabel` prop is true. ' +
+      if (nativeLabel ? !isLabelTag : isLabelTag) {
+        const message = nativeLabel
+          ? '<Field.Label> expected a <label> element because the `nativeLabel` prop is true. ' +
             'Rendering a non-<label> disables native label association, so `htmlFor` will not ' +
-            'work. Use a real <label> in the `render` prop, or set `nativeLabel` to `false`.';
-          error(`${message}${ownerStackMessage}`);
-        }
-      } else if (isLabelTag) {
-        const ownerStackMessage = SafeReact.captureOwnerStack?.() || '';
-        const message =
-          '<Field.Label> expected a non-<label> element because the `nativeLabel` prop is false. ' +
-          'Rendering a <label> assumes native label behavior while Base UI treats it as ' +
-          'non-native, which can cause unexpected pointer behavior. Use a non-<label> in the ' +
-          '`render` prop, or set `nativeLabel` to `true`.';
-        error(`${message}${ownerStackMessage}`);
+            'work. Use a real <label> in the `render` prop, or set `nativeLabel` to `false`.'
+          : '<Field.Label> expected a non-<label> element because the `nativeLabel` prop is false. ' +
+            'Rendering a <label> assumes native label behavior while Base UI treats it as ' +
+            'non-native, which can cause unexpected pointer behavior. Use a non-<label> in the ' +
+            '`render` prop, or set `nativeLabel` to `true`.';
+        error(`${message}${SafeReact.captureOwnerStack?.() || ''}`);
       }
     }, [nativeLabel]);
   }

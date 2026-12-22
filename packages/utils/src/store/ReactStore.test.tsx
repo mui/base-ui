@@ -391,6 +391,49 @@ describe('ReactStore', () => {
     expect(output.textContent).toBe('two');
   });
 
+  it('moves between one and multiple stores in a fast component', () => {
+    const first = new ReactStore({ value: 1 });
+    const second = new ReactStore({ value: 2 });
+    const selectValue = (state: { value: number }) => state.value;
+    const subscribe = second.subscribe;
+    const unsubscribe = vi.fn();
+    second.subscribe = (listener) => {
+      const cleanup = subscribe(listener);
+      return () => {
+        unsubscribe();
+        cleanup();
+      };
+    };
+
+    const Test = fastComponent(function Test({ other }: { other: typeof first }) {
+      const left = first.use(selectValue);
+      const right = other.use(selectValue);
+      return (
+        <output>
+          {left}/{right}
+        </output>
+      );
+    });
+
+    const { setProps } = render(<Test other={first} />, { strict: false });
+    const output = screen.getByRole('status');
+    expect(output.textContent).toBe('1/1');
+    act(() => first.set('value', 3));
+    expect(output.textContent).toBe('3/3');
+
+    setProps({ other: second });
+    expect(output.textContent).toBe('3/2');
+    act(() => second.set('value', 4));
+    expect(output.textContent).toBe('3/4');
+    expect(unsubscribe).not.toHaveBeenCalled();
+
+    setProps({ other: first });
+    expect(unsubscribe).toHaveBeenCalledTimes(1);
+    expect(output.textContent).toBe('3/3');
+    act(() => first.set('value', 5));
+    expect(output.textContent).toBe('5/5');
+  });
+
   describe('observeSelector', () => {
     type CounterState = { count: number; multiplier: number };
     const selectors = {

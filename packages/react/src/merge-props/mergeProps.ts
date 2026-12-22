@@ -120,19 +120,6 @@ function createInitialMergedProps<T extends ElementType>(inputProps: InputProps<
     return { ...inputProps(EMPTY_PROPS as PropsOf<T>) };
   }
 
-  return copyInitialProps(inputProps);
-}
-
-function mergeInto<T extends ElementType>(merged: Record<string, any>, inputProps: InputProps<T>) {
-  if (isPropsGetter(inputProps)) {
-    return inputProps(merged as PropsOf<T>);
-  }
-  return mutablyMergeInto(merged, inputProps);
-}
-
-function copyInitialProps<T extends ElementType>(
-  inputProps: React.ComponentPropsWithRef<T> | undefined,
-) {
   const copiedProps = { ...inputProps } as Record<string, any>;
 
   // `copiedProps` is our fresh own-object copy, so iterating with `for...in` is safe here.
@@ -145,6 +132,13 @@ function copyInitialProps<T extends ElementType>(
   }
 
   return copiedProps;
+}
+
+function mergeInto<T extends ElementType>(merged: Record<string, any>, inputProps: InputProps<T>) {
+  if (isPropsGetter(inputProps)) {
+    return inputProps(merged as PropsOf<T>);
+  }
+  return mutablyMergeInto(merged, inputProps);
 }
 
 /**
@@ -176,7 +170,7 @@ function mutablyMergeInto<T extends ElementType>(
       }
       default: {
         if (isEventHandler(propName, externalPropValue)) {
-          mergedProps[propName] = mergeEventHandlers(mergedProps[propName], externalPropValue);
+          mergedProps[propName] = wrapEventHandler(externalPropValue, mergedProps[propName]);
         } else {
           mergedProps[propName] = externalPropValue;
         }
@@ -188,15 +182,15 @@ function mutablyMergeInto<T extends ElementType>(
 }
 
 function isEventHandler(key: string, value: unknown) {
-  // This approach is more efficient than using a regex.
-  const code0 = key.charCodeAt(0);
-  const code1 = key.charCodeAt(1);
-  const code2 = key.charCodeAt(2);
+  // Only event props (on followed by an uppercase ASCII letter) need a wrapper.
+  if (!key.startsWith('on')) {
+    return false;
+  }
+
+  const code = key.charCodeAt(2);
   return (
-    code0 === 111 /* o */ &&
-    code1 === 110 /* n */ &&
-    code2 >= 65 /* A */ &&
-    code2 <= 90 /* Z */ &&
+    code >= 65 /* A */ &&
+    code <= 90 /* Z */ &&
     (typeof value === 'function' || typeof value === 'undefined')
   );
 }
@@ -207,50 +201,22 @@ function isPropsGetter<T extends React.ComponentType>(
   return typeof inputProps === 'function';
 }
 
-function mergeEventHandlers(ourHandler: Function | undefined, theirHandler: Function | undefined) {
-  if (!theirHandler) {
-    return ourHandler;
-  }
-  if (!ourHandler) {
-    return wrapEventHandler(theirHandler);
-  }
-
-  return (...args: unknown[]) => {
-    const event = args[0];
-
-    if (isSyntheticEvent(event)) {
-      const baseUIEvent = event as BaseUIEvent<typeof event>;
-
-      makeEventPreventable(baseUIEvent);
-
-      const result = theirHandler(...args);
-
-      if (!baseUIEvent.baseUIHandlerPrevented) {
-        ourHandler?.(...args);
-      }
-
-      return result;
-    }
-
-    const result = theirHandler(...args);
-    ourHandler?.(...args);
-    return result;
-  };
-}
-
-function wrapEventHandler(handler: Function | undefined) {
+function wrapEventHandler(handler: Function | undefined, previousHandler?: Function) {
   if (!handler) {
-    return handler;
+    return previousHandler;
   }
 
   return (...args: unknown[]) => {
     const event = args[0];
+    const baseUIEvent = isSyntheticEvent(event)
+      ? makeEventPreventable(event as BaseUIEvent<typeof event>)
+      : null;
 
-    if (isSyntheticEvent(event)) {
-      makeEventPreventable(event as BaseUIEvent<typeof event>);
+    const result = handler(...args);
+    if (previousHandler && !baseUIEvent?.baseUIHandlerPrevented) {
+      previousHandler(...args);
     }
-
-    return handler(...args);
+    return result;
   };
 }
 

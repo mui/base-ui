@@ -60,7 +60,7 @@ describe('<NavigationMenu.Positioner />', () => {
             <NavigationMenu.Positioner />
           </NavigationMenu.Root>,
         ),
-      ).rejects.toThrow('Base UI: <NavigationMenu.Portal> is missing.');
+      ).rejects.toThrow('<NavigationMenu.Portal> is missing.');
     } finally {
       errorSpy.mockRestore();
     }

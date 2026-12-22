@@ -337,6 +337,7 @@ describe.skipIf(!isJSDOM)('useToast', () => {
                   id: 'save',
                   title: 'Saved',
                   timeout: 0,
+                  // @ts-expect-error - transitionStatus is managed internally
                   transitionStatus: 'ending',
                 });
               }}
@@ -1994,118 +1995,118 @@ describe.skipIf(!isJSDOM)('useToast', () => {
       expect(toast1).toHaveAttribute('data-limited');
     });
   });
+});
 
-  describe('in dialog', () => {
-    const { clock, render } = createRenderer();
+describe('toasts in a dialog', () => {
+  const { render } = createRenderer();
 
-    clock.withFakeTimers();
+  function DialogToastExample() {
+    const { add } = useToastManager();
+    const [isOpen, setIsOpen] = React.useState(false);
 
-    function DialogToastExample() {
+    return (
+      <React.Fragment>
+        <button onClick={() => setIsOpen(true)}>open dialog</button>
+        <Dialog.Root open={isOpen} onOpenChange={setIsOpen}>
+          <Dialog.Portal>
+            <Dialog.Backdrop />
+            <Dialog.Popup>
+              <button
+                onClick={() =>
+                  add({
+                    title: 'Toast in dialog',
+                    description: 'This toast is in a dialog',
+                  })
+                }
+              >
+                add
+              </button>
+              <Dialog.Close />
+            </Dialog.Popup>
+          </Dialog.Portal>
+        </Dialog.Root>
+      </React.Fragment>
+    );
+  }
+
+  function ToastInDialogList() {
+    const { toasts } = useToastManager();
+    return toasts.map((toast) => (
+      <Toast.Root key={toast.id} toast={toast} data-testid="toast-root">
+        <Toast.Title data-testid="toast-title">{toast.title}</Toast.Title>
+        <Toast.Description data-testid="toast-description">{toast.description}</Toast.Description>
+        <Toast.Close data-testid="toast-close" aria-label="close" />
+      </Toast.Root>
+    ));
+  }
+
+  it('exposes the named toast and allows keyboard navigation from the modal', async () => {
+    const { user } = await render(
+      <Toast.Provider>
+        <Toast.Viewport>
+          <ToastInDialogList />
+        </Toast.Viewport>
+        <DialogToastExample />
+      </Toast.Provider>,
+    );
+
+    const openDialogButton = screen.getByRole('button', { name: 'open dialog' });
+    await user.click(openDialogButton);
+
+    expect(screen.getByRole('dialog')).not.toBe(null);
+
+    const addToastButton = screen.getByRole('button', { name: 'add' });
+    await user.click(addToastButton);
+
+    const toast = screen.getByRole('dialog', { name: 'Toast in dialog' });
+    expect(toast).toHaveAccessibleDescription('This toast is in a dialog');
+    expect(toast.closest('[aria-hidden="true"], [inert]')).toBe(null);
+
+    expect(addToastButton).toHaveFocus();
+    await user.keyboard('{F6}');
+    await user.tab();
+    expect(toast).toHaveFocus();
+  });
+
+  it('high priority toasts in dialogs have correct accessibility structure', async () => {
+    function HighPriorityToastInDialog() {
       const { add } = useToastManager();
-      const [isOpen, setIsOpen] = React.useState(false);
-
       return (
-        <React.Fragment>
-          <button onClick={() => setIsOpen(true)}>open dialog</button>
-          <Dialog.Root open={isOpen} onOpenChange={setIsOpen}>
-            <Dialog.Portal>
-              <Dialog.Backdrop />
-              <Dialog.Popup>
-                <button
-                  onClick={() =>
-                    add({
-                      title: 'Toast in dialog',
-                      description: 'This toast is in a dialog',
-                    })
-                  }
-                >
-                  add
-                </button>
-                <Dialog.Close />
-              </Dialog.Popup>
-            </Dialog.Portal>
-          </Dialog.Root>
-        </React.Fragment>
+        <Dialog.Root open>
+          <Dialog.Portal>
+            <Dialog.Backdrop />
+            <Dialog.Popup>
+              <button
+                onClick={() => {
+                  add({
+                    title: 'High priority toast',
+                    description: 'This is urgent',
+                    priority: 'high',
+                  });
+                }}
+              >
+                add
+              </button>
+            </Dialog.Popup>
+          </Dialog.Portal>
+        </Dialog.Root>
       );
     }
 
-    function ToastInDialogList() {
-      const { toasts } = useToastManager();
-      return toasts.map((toast) => (
-        <Toast.Root key={toast.id} toast={toast} data-testid="toast-root">
-          <Toast.Title data-testid="toast-title">{toast.title}</Toast.Title>
-          <Toast.Description data-testid="toast-description">{toast.description}</Toast.Description>
-          <Toast.Close data-testid="toast-close" aria-label="close" />
-        </Toast.Root>
-      ));
-    }
+    await render(
+      <Toast.Provider>
+        <Toast.Viewport>
+          <ToastInDialogList />
+        </Toast.Viewport>
+        <HighPriorityToastInDialog />
+      </Toast.Provider>,
+    );
 
-    it('toasts in dialogs are accessible and not aria-hidden', async () => {
-      await render(
-        <Toast.Provider>
-          <Toast.Viewport>
-            <ToastInDialogList />
-          </Toast.Viewport>
-          <DialogToastExample />
-        </Toast.Provider>,
-      );
+    const addToastButton = screen.getByRole('button', { name: 'add' });
+    fireEvent.click(addToastButton);
 
-      const openDialogButton = screen.getByRole('button', { name: 'open dialog' });
-      fireEvent.click(openDialogButton);
-
-      expect(screen.getByRole('dialog')).not.toBe(null);
-
-      const addToastButton = screen.getByRole('button', { name: 'add' });
-      fireEvent.click(addToastButton);
-
-      const toastRoot = screen.getByTestId('toast-root');
-      expect(toastRoot).not.toBe(null);
-      expect(screen.getByTestId('toast-title')).toHaveTextContent('Toast in dialog');
-      expect(screen.getByTestId('toast-description')).toHaveTextContent(
-        'This toast is in a dialog',
-      );
-    });
-
-    it('high priority toasts in dialogs have correct accessibility structure', async () => {
-      function HighPriorityToastInDialog() {
-        const { add } = useToastManager();
-        return (
-          <Dialog.Root open>
-            <Dialog.Portal>
-              <Dialog.Backdrop />
-              <Dialog.Popup>
-                <button
-                  onClick={() => {
-                    add({
-                      title: 'High priority toast',
-                      description: 'This is urgent',
-                      priority: 'high',
-                    });
-                  }}
-                >
-                  add
-                </button>
-              </Dialog.Popup>
-            </Dialog.Portal>
-          </Dialog.Root>
-        );
-      }
-
-      await render(
-        <Toast.Provider>
-          <Toast.Viewport>
-            <ToastInDialogList />
-          </Toast.Viewport>
-          <HighPriorityToastInDialog />
-        </Toast.Provider>,
-      );
-
-      const addToastButton = screen.getByRole('button', { name: 'add' });
-      fireEvent.click(addToastButton);
-
-      const toastRoot = screen.getByTestId('toast-root');
-      expect(toastRoot).toHaveAttribute('aria-hidden', 'true');
-      expect(screen.queryByRole('alert')).not.toBe(null);
-    });
+    const toastRoot = screen.getByTestId('toast-root');
+    expect(toastRoot).toHaveAttribute('aria-hidden', 'true');
+    expect(screen.queryByRole('alert')).not.toBe(null);
   });
 });

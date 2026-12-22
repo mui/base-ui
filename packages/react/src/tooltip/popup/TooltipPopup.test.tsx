@@ -46,7 +46,7 @@ describe('<Tooltip.Popup />', () => {
           </Tooltip.Root>,
         ),
       ).rejects.toThrow(
-        'Base UI: TooltipPositionerContext is missing. TooltipPositioner parts must be placed within <Tooltip.Positioner>.',
+        'TooltipPositionerContext is missing. TooltipPositioner parts must be placed within <Tooltip.Positioner>.',
       );
     } finally {
       errorSpy.mockRestore();
