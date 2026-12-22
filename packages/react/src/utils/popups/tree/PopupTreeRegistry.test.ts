@@ -158,13 +158,12 @@ describe('PopupTreeRegistry', () => {
         id: '1',
         parentId: '0',
         context: createContext(true, {
-          interaction: { escapeKeyBubbles: false, outsidePressBubbles: true },
+          interaction: { escapeKeyBubbles: false },
         }),
       },
     ];
 
-    expect(createTree(nodes).hasBlockingChild('0', 'escapeKeyBubbles')).toBe(true);
-    expect(createTree(nodes).hasBlockingChild('0', 'outsidePressBubbles')).toBe(false);
+    expect(createTree(nodes).hasBlockingChild('0')).toBe(true);
   });
 
   it('hasBlockingChild ignores closed descendants and treats an unset flag as blocking', () => {
@@ -177,8 +176,8 @@ describe('PopupTreeRegistry', () => {
       { id: '1', parentId: '0', context: createContext(true, { interaction: {} }) },
     ];
 
-    expect(createTree(closedBlocking).hasBlockingChild('0', 'escapeKeyBubbles')).toBe(false);
-    expect(createTree(openUnset).hasBlockingChild('0', 'escapeKeyBubbles')).toBe(true);
+    expect(createTree(closedBlocking).hasBlockingChild('0')).toBe(false);
+    expect(createTree(openUnset).hasBlockingChild('0')).toBe(true);
   });
 
   it('hasBlockingChild finds an open blocking descendant below a closed child', () => {
@@ -189,12 +188,12 @@ describe('PopupTreeRegistry', () => {
         id: '2',
         parentId: '1',
         context: createContext(true, {
-          interaction: { escapeKeyBubbles: false, outsidePressBubbles: true },
+          interaction: { escapeKeyBubbles: false },
         }),
       },
     ];
 
-    expect(createTree(nodes).hasBlockingChild('0', 'escapeKeyBubbles')).toBe(true);
+    expect(createTree(nodes).hasBlockingChild('0')).toBe(true);
   });
 
   it('hasBlockingChild ignores a blocking node in a sibling subtree', () => {
@@ -204,20 +203,20 @@ describe('PopupTreeRegistry', () => {
         id: '1',
         parentId: '0',
         context: createContext(true, {
-          interaction: { escapeKeyBubbles: true, outsidePressBubbles: true },
+          interaction: { escapeKeyBubbles: true },
         }),
       },
       {
         id: '2',
         parentId: '0',
         context: createContext(true, {
-          interaction: { escapeKeyBubbles: false, outsidePressBubbles: false },
+          interaction: { escapeKeyBubbles: false },
         }),
       },
     ];
 
-    expect(createTree(nodes).hasBlockingChild('1', 'escapeKeyBubbles')).toBe(false);
-    expect(createTree(nodes).hasBlockingChild('0', 'escapeKeyBubbles')).toBe(true);
+    expect(createTree(nodes).hasBlockingChild('1')).toBe(false);
+    expect(createTree(nodes).hasBlockingChild('0')).toBe(true);
   });
 
   it('descendantContains checks open descendants, or all of them with includeClosed', () => {

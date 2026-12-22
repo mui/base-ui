@@ -12,7 +12,7 @@ import { usePopupHandleStore } from '../../utils/popups/usePopupHandleStore';
 import { useTriggerDataForwarding } from '../../utils/popups/popupStoreUtils';
 import { useBaseUiId } from '../../internals/useBaseUiId';
 import { useClick } from '../../utils/popups/interactions/useClick';
-import { useOpenMethodTriggerProps } from '../../utils/popups/interactions/useOpenInteractionType';
+import { useOpenMethodTriggerProps } from '../../utils/popups/interactions/useOpenMethodTriggerProps';
 
 /**
  * A button that opens the dialog.
@@ -66,12 +66,7 @@ export const DialogTrigger = fastComponentRef(function DialogTrigger(
   });
 
   const click = useClick(store);
-  const interactionTypeProps = useOpenMethodTriggerProps(
-    () => store.select('open'),
-    (interactionType) => {
-      store.set('openMethod', interactionType);
-    },
-  );
+  const interactionTypeProps = useOpenMethodTriggerProps(store);
 
   const state: DialogTriggerState = {
     disabled,

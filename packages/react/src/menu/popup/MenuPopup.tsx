@@ -3,7 +3,6 @@ import * as React from 'react';
 import { isHTMLElement } from '@floating-ui/utils/dom';
 import type { InteractionType } from '@base-ui/utils/useEnhancedClickHandler';
 import { FloatingFocusManager } from '../../utils/popups/focus/FloatingFocusManager';
-import { useHoverPopupInteraction } from '../../utils/popups/interactions/useHoverPopupInteraction';
 import type { FloatingFocusManagerProps } from '../../utils/popups/focus/FloatingFocusManager';
 import { useMenuRootContext } from '../root/MenuRootContext';
 import type { MenuRoot } from '../root/MenuRoot';
@@ -12,8 +11,8 @@ import { useRenderElement } from '../../internals/useRenderElement';
 import type { BaseUIComponentProps } from '../../internals/types';
 import type { Side, Align } from '../../internals/useAnchorPositioning';
 import type { TransitionStatus } from '../../internals/useTransitionStatus';
+import { FOCUSABLE_POPUP_PROPS } from '../../utils/popups/popupStoreUtils';
 import { popupTransitionStateMapping } from '../../utils/popups/popupStateMapping';
-import { useOpenChangeComplete } from '../../internals/useOpenChangeComplete';
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
 import { useToolbarRootContext } from '../../toolbar/root/ToolbarRootContext';
@@ -63,9 +62,6 @@ export const MenuPopupPlain = React.forwardRef(function MenuPopupPlain(
   const parent = store.useState('parent');
   const rootId = store.useState('rootId');
   const floatingTreeRoot = store.useState('popupTree');
-  const closeDelay = store.useState('closeDelay');
-  const hoverEnabled = store.useState('hoverEnabled');
-  const disabled = store.useState('disabled');
   const openMethod = store.useState('openMethod');
   const activeTriggerId = store.useState('activeTriggerId');
   const listElement = store.useState('listElement');
@@ -92,16 +88,6 @@ export const MenuPopupPlain = React.forwardRef(function MenuPopupPlain(
     };
   }
 
-  useOpenChangeComplete({
-    open,
-    ref: store.context.popupRef,
-    onComplete() {
-      if (open) {
-        store.context.onOpenChangeComplete?.(true);
-      }
-    },
-  });
-
   React.useEffect(() => {
     function handleClose(event: {
       domEvent: Event | undefined;
@@ -117,11 +103,6 @@ export const MenuPopupPlain = React.forwardRef(function MenuPopupPlain(
       menuEvents.off('treeClose', handleClose);
     };
   }, [floatingTreeRoot, store]);
-
-  useHoverPopupInteraction(store, {
-    enabled: hoverEnabled && !disabled && !isContextMenu && parent.type !== 'menubar',
-    closeDelay,
-  });
 
   const setPopupElement = store.useStateSetter('popupElement');
 
@@ -153,6 +134,7 @@ export const MenuPopupPlain = React.forwardRef(function MenuPopupPlain(
       popupProps,
       {
         id,
+        ...FOCUSABLE_POPUP_PROPS,
         // A rendered `Menu.List` carries the `menu` semantics instead.
         ...(listElement
           ? { role: 'presentation' }

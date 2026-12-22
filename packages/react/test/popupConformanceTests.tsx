@@ -617,7 +617,7 @@ export function popupConformanceTests(config: PopupTestConfig) {
     }
 
     describe('prop: onOpenChangeComplete without animations', () => {
-      it('is called on open in the commit that mounts the popup', async () => {
+      it('is called on open right after the popup mounts', async () => {
         let commits = 0;
         let mountCommit: number | null = null;
         let completeCommit: number | null = null;
@@ -649,7 +649,8 @@ export function popupConformanceTests(config: PopupTestConfig) {
           expect(completeCommit).not.toBe(null);
         });
 
-        expect(completeCommit).toBe(mountCommit);
+        // The popup's element reaches the Root in a commit of its own, before the browser paints.
+        expect(completeCommit).toBe(mountCommit! + 1);
       });
     });
 
@@ -689,6 +690,44 @@ export function popupConformanceTests(config: PopupTestConfig) {
 
         await rerender(prepareComponent({ root: { open: false, onOpenChangeComplete } }));
         await waitFor(expectPopupClosed);
+        await waitFor(() => {
+          expect(onOpenChangeComplete).toHaveBeenLastCalledWith(false);
+        });
+        expect(onOpenChangeComplete.mock.calls).toEqual([[true], [false]]);
+      });
+
+      it('is called once on open when a close kept mounted is controlled later', async () => {
+        const onOpenChangeComplete = vi.fn();
+        const actionsRef = React.createRef<{ close: () => void; unmount: () => void }>();
+        let close = () => {};
+
+        function App() {
+          const [open, setOpen] = React.useState(true);
+          close = () => setOpen(false);
+          return prepareComponent({
+            root: {
+              actionsRef,
+              open,
+              onOpenChange: (nextOpen, eventDetails) => {
+                if (!nextOpen) {
+                  eventDetails.preventUnmountOnClose();
+                }
+              },
+              onOpenChangeComplete,
+            },
+          });
+        }
+
+        const { user } = await render(<App />, NON_STRICT);
+        await waitFor(() => {
+          expect(onOpenChangeComplete.mock.calls).toEqual([[true]]);
+        });
+
+        await user.keyboard('[Escape]');
+        await wait(50);
+        await act(async () => close());
+        await act(async () => actionsRef.current!.unmount());
+
         await waitFor(() => {
           expect(onOpenChangeComplete).toHaveBeenLastCalledWith(false);
         });
@@ -1003,7 +1042,7 @@ interface PopupProps {
 
 interface PortalProps {
   keepMounted?: boolean;
-  container?: HTMLElement | ShadowRoot | React.RefObject<HTMLElement | ShadowRoot | null>;
+  container?: HTMLElement | ShadowRoot | null | React.RefObject<HTMLElement | ShadowRoot | null>;
 }
 
 interface TestedComponentProps {

@@ -1,5 +1,5 @@
 import { contains } from '@base-ui/utils/shadowDom';
-import type { ExtendedElements, PopupInteractionContext } from '../types';
+import type { PopupElements, PopupInteractionContext } from '../types';
 import { createEventEmitter } from '../createEventEmitter';
 import type { EventEmitter } from '../createEventEmitter';
 
@@ -18,10 +18,7 @@ export type PopupTreeEvents = EventEmitter<PopupTreeEventMap>;
 /**
  * What a popup tree member shares with the other members about its interactions.
  */
-type PopupNodeInteraction = Pick<
-  PopupInteractionContext,
-  'orientation' | 'escapeKeyBubbles' | 'outsidePressBubbles'
->;
+type PopupNodeInteraction = Pick<PopupInteractionContext, 'escapeKeyBubbles'>;
 
 /**
  * What a popup tree member publishes about itself for the other members: whether it is open, its
@@ -32,7 +29,7 @@ type PopupNodeInteraction = Pick<
  */
 export interface PopupNodeSnapshot {
   open: boolean;
-  elements: Pick<ExtendedElements, 'floating' | 'domReference'>;
+  elements: PopupElements;
   rootStore: { context: PopupNodeInteraction };
 }
 
@@ -102,14 +99,10 @@ export class PopupTreeRegistry {
   }
 
   /**
-   * Whether an open descendant of a node keeps the dismissal its `bubbleKey` names from bubbling up
-   * to it.
+   * Whether an open descendant of a node keeps an Escape key press from bubbling up to it.
    */
-  public hasBlockingChild(
-    id: string | undefined,
-    bubbleKey: 'escapeKeyBubbles' | 'outsidePressBubbles',
-  ) {
-    return this.descendants(id).some((child) => !child.context!.rootStore.context[bubbleKey]);
+  public hasBlockingChild(id: string | undefined) {
+    return this.descendants(id).some((child) => !child.context!.rootStore.context.escapeKeyBubbles);
   }
 
   /**

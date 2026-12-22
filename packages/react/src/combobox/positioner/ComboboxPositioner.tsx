@@ -13,7 +13,7 @@ import type {
 import type { BaseUIComponentProps } from '../../internals/types';
 import { useComboboxPortalContext } from '../portal/ComboboxPortalContext';
 import { DROPDOWN_COLLISION_AVOIDANCE } from '../../internals/constants';
-import { InternalBackdrop } from '../../utils/popups/InternalBackdrop';
+import { AnchoredBackdrop } from '../../utils/popups/AnchoredBackdrop';
 import { usePopupPositioner } from '../../utils/popups/popupPositioner';
 import { useAnchoredPopupScrollLock } from '../../utils/popups/useAnchoredPopupScrollLock';
 
@@ -28,7 +28,7 @@ export const ComboboxPositioner = React.forwardRef(function ComboboxPositioner(
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
   const store = useComboboxRootContext();
-  const keepMounted = useComboboxPortalContext();
+  useComboboxPortalContext();
 
   const modal = store.useState('modal');
   const openMethod = store.useState('openMethod');
@@ -45,7 +45,6 @@ export const ComboboxPositioner = React.forwardRef(function ComboboxPositioner(
     componentProps,
     {
       forwardedRef,
-      keepMounted,
       positioning: {
         anchor:
           componentProps.anchor ??
@@ -71,7 +70,7 @@ export const ComboboxPositioner = React.forwardRef(function ComboboxPositioner(
   return (
     <ComboboxPositionerContext.Provider value={positioning}>
       {mounted && modal && (
-        <InternalBackdrop
+        <AnchoredBackdrop
           inert={inertValue(!open)}
           cutout={inputGroupElement ?? inputElement ?? triggerElement}
         />

@@ -76,119 +76,9 @@ describe('popupStoreSelectors', () => {
       ).toBe(false);
     });
   });
-
-  describe('transitionStatus', () => {
-    it('reports the starting phase while the popup is open but not yet mounted', () => {
-      expect(
-        popupStoreSelectors.transitionStatus(
-          createState({
-            open: true,
-            mounted: false,
-          }),
-        ),
-      ).toBe('starting');
-    });
-
-    it('uses the controlled open state to detect the starting phase', () => {
-      expect(
-        popupStoreSelectors.transitionStatus(
-          createState({
-            open: false,
-            openProp: true,
-            mounted: false,
-          }),
-        ),
-      ).toBe('starting');
-    });
-
-    it('keeps the stored status once the opening cycle is mounted', () => {
-      expect(
-        popupStoreSelectors.transitionStatus(
-          createState({
-            open: true,
-            mounted: true,
-            transitionStatus: 'starting',
-          }),
-        ),
-      ).toBe('starting');
-
-      expect(
-        popupStoreSelectors.transitionStatus(
-          createState({
-            open: true,
-            mounted: true,
-            transitionStatus: undefined,
-          }),
-        ),
-      ).toBe(undefined);
-    });
-
-    it('does not start a new enter phase when an exit is reversed', () => {
-      expect(
-        popupStoreSelectors.transitionStatus(
-          createState({
-            open: true,
-            mounted: true,
-            transitionStatus: 'ending',
-          }),
-        ),
-      ).toBe('ending');
-    });
-
-    it('keeps the stored status while the popup is closed', () => {
-      expect(
-        popupStoreSelectors.transitionStatus(
-          createState({
-            open: false,
-            mounted: true,
-            transitionStatus: 'ending',
-          }),
-        ),
-      ).toBe('ending');
-
-      expect(
-        popupStoreSelectors.transitionStatus(
-          createState({
-            open: false,
-            mounted: false,
-            transitionStatus: undefined,
-          }),
-        ),
-      ).toBe(undefined);
-    });
-  });
 });
 
 describe('popupStoreSelectors elements', () => {
-  describe('positionerElement', () => {
-    it('reports the positioner while the popup is mounted', () => {
-      const positioner = document.createElement('div');
-      expect(
-        popupStoreSelectors.positionerElement(
-          createState({ open: true, mounted: true, positionerElement: positioner }),
-        ),
-      ).toBe(positioner);
-    });
-
-    it('withholds the positioner while an opening popup is not mounted yet', () => {
-      const positioner = document.createElement('div');
-      expect(
-        popupStoreSelectors.positionerElement(
-          createState({ open: true, mounted: false, positionerElement: positioner }),
-        ),
-      ).toBe(null);
-    });
-
-    it('reports a keepMounted positioner while the popup is closed', () => {
-      const positioner = document.createElement('div');
-      expect(
-        popupStoreSelectors.positionerElement(
-          createState({ open: false, mounted: false, positionerElement: positioner }),
-        ),
-      ).toBe(positioner);
-    });
-  });
-
   describe('anchor', () => {
     it('returns the anchor override when one is set', () => {
       const trigger = document.createElement('button');
@@ -283,24 +173,91 @@ function createDetails(reason: string, trigger?: Element) {
 }
 
 describe('BasePopupStore', () => {
-  describe('applyOpenProp', () => {
+  describe('open transitions', () => {
+    it('mounts and starts the enter transition in the update that opens the popup', () => {
+      const store = new TestPopupStore(() => {});
+      expect(store.state.mounted).toBe(false);
+
+      store.setOpen(true, createDetails(REASONS.triggerPress));
+
+      expect(store.state.mounted).toBe(true);
+      expect(store.state.transitionStatus).toBe('starting');
+      expect(store.steps.filter((step) => step === 'commit')).toHaveLength(1);
+    });
+
+    it('follows the controlled open state', () => {
+      const store = new TestPopupStore(() => {}, { openProp: false });
+
+      store.setOpen(true, createDetails(REASONS.triggerPress));
+      expect(store.state.mounted).toBe(false);
+
+      store.syncRoot({ openProp: true });
+      expect(store.state.mounted).toBe(true);
+      expect(store.state.transitionStatus).toBe('starting');
+      // As `PopupLifecycle` does when it commits.
+      store.isMountPending = false;
+
+      store.syncRoot({ openProp: false });
+      expect(store.state.mounted).toBe(true);
+      expect(store.state.transitionStatus).toBe('ending');
+    });
+
+    it('resets without completing a close when it closes before it is rendered', () => {
+      const onOpenChangeComplete = vi.fn();
+      const store = new TestPopupStore(() => {});
+      store.context.onOpenChangeComplete = onOpenChangeComplete;
+      const trigger = createConnectedButton();
+      store.context.triggerElements.add('trigger', trigger);
+
+      store.setOpen(true, createDetails(REASONS.triggerPress, trigger));
+      expect(store.state.mounted).toBe(true);
+      expect(store.state.activeTriggerElement).toBe(trigger);
+      store.setOpen(false, createDetails(REASONS.imperativeAction));
+
+      expect(store.state.mounted).toBe(false);
+      expect(store.state.transitionStatus).toBe(undefined);
+      expect(store.state.activeTriggerElement).toBe(null);
+      expect(store.state.extra).toBe(-1);
+      expect(onOpenChangeComplete).not.toHaveBeenCalled();
+    });
+
+    it('does not start a new enter phase when an exit is reversed', () => {
+      const store = new TestPopupStore(() => {}, { open: true, mounted: true });
+      store.setOpen(false, createDetails(REASONS.escapeKey));
+      expect(store.state.transitionStatus).toBe('ending');
+
+      store.setOpen(true, createDetails(REASONS.triggerPress));
+
+      expect(store.state.transitionStatus).toBe('ending');
+    });
+
+    it('associates the trigger under the id it is registered with', () => {
+      const store = new TestPopupStore(() => {});
+      const trigger = document.createElement('button');
+      trigger.id = 'dom-id';
+      store.context.triggerElements.add('registered-id', trigger);
+
+      store.setOpen(true, createDetails(REASONS.triggerPress, trigger));
+
+      expect(store.state.activeTriggerId).toBe('registered-id');
+    });
+  });
+
+  describe('syncRoot', () => {
     it('keeps the state of a request the prop accepts', () => {
       const store = new TestPopupStore(() => {}, { open: true, openProp: true });
       store.setOpen(false, createDetails(REASONS.escapeKey));
-      const listener = vi.fn();
-      store.subscribe(listener);
 
-      store.applyOpenProp(false);
+      store.syncRoot({ openProp: false });
 
       expect(store.state.extra).toBe(1);
-      expect(listener).not.toHaveBeenCalled();
     });
 
     it('drops the last request and its state when the prop closes the popup by itself', () => {
       const store = new TestPopupStore(() => {}, { openProp: true });
       store.setOpen(true, createDetails(REASONS.triggerPress));
 
-      store.applyOpenProp(false);
+      store.syncRoot({ openProp: false });
 
       expect(store.state.open).toBe(false);
       expect(store.state.extra).toBe(-2);
@@ -309,9 +266,9 @@ describe('BasePopupStore', () => {
     it('drops the state of the last request when the prop opens the popup by itself', () => {
       const store = new TestPopupStore(() => {}, { open: true, openProp: true });
       store.setOpen(false, createDetails(REASONS.escapeKey));
-      store.applyOpenProp(false);
+      store.syncRoot({ openProp: false });
 
-      store.applyOpenProp(true);
+      store.syncRoot({ openProp: true });
 
       expect(store.state.open).toBe(false);
       expect(store.state.extra).toBe(-2);
@@ -320,7 +277,7 @@ describe('BasePopupStore', () => {
     it('keeps the state a popup mounts with when the prop opens it from the start', () => {
       const store = new TestPopupStore(() => {}, { openProp: true, extra: 5 });
 
-      store.applyOpenProp(true);
+      store.syncRoot({ openProp: true });
 
       expect(store.state.extra).toBe(5);
     });
@@ -329,7 +286,7 @@ describe('BasePopupStore', () => {
       const store = new TestPopupStore(() => {});
       store.setOpen(true, createDetails(REASONS.triggerPress));
 
-      store.applyOpenProp(undefined);
+      store.syncRoot({ openProp: undefined });
 
       expect(store.state.open).toBe(true);
       expect(store.state.extra).toBe(1);
@@ -658,7 +615,7 @@ describe('BasePopupStore', () => {
       );
 
       store.setOpen(false, createDetails(REASONS.escapeKey));
-      store.resetOnUnmount();
+      store.unmount();
       closeDetails!.preventUnmountOnClose();
       expect(store.state.preventUnmountingOnClose).toBe(true);
       store.setOpen(true, createDetails(REASONS.triggerPress));
@@ -889,7 +846,7 @@ describe('BasePopupStore', () => {
     });
   });
 
-  describe('resetOnUnmount', () => {
+  describe('unmount', () => {
     it("clears the trigger and applies the store's own unmount state once closed", () => {
       const trigger = document.createElement('button');
       const store = new TestPopupStore(() => {}, {
@@ -901,7 +858,7 @@ describe('BasePopupStore', () => {
         extra: 1,
       });
 
-      store.resetOnUnmount();
+      store.unmount();
 
       expect(store.state.mounted).toBe(false);
       expect(store.state.preventUnmountingOnClose).toBe(false);
@@ -914,13 +871,14 @@ describe('BasePopupStore', () => {
       const trigger = document.createElement('button');
       const store = new TestPopupStore(() => {}, {
         open: true,
+        openProp: false,
         mounted: true,
         activeTriggerId: 'trigger',
         activeTriggerElement: trigger,
         extra: 1,
       });
 
-      store.resetOnUnmount();
+      store.unmount();
 
       expect(store.state.mounted).toBe(false);
       expect(store.state.activeTriggerId).toBe('trigger');

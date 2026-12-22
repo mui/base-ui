@@ -117,7 +117,7 @@ describe('<Dialog.Popup />', () => {
     popupFocusConformanceTests({
       render,
       focusTrap: true,
-      restoreFocus: 'popup',
+      restoreFocus: true,
       // The current trigger defers screen reader focus by one frame.
       immediateScreenReaderFocus: false,
       createComponent: ({ children, open, onOpenChange, keepMounted, ...focusProps }) => (
@@ -139,7 +139,7 @@ describe('<Dialog.Popup />', () => {
     popupFocusConformanceTests({
       render,
       focusTrap: false,
-      restoreFocus: 'popup',
+      restoreFocus: true,
       // The current trigger defers screen reader focus by one frame.
       immediateScreenReaderFocus: false,
       createComponent: ({ children, open, onOpenChange, keepMounted, ...focusProps }) => (

@@ -2,8 +2,10 @@ import { expect, vi, describe, beforeEach, it, afterEach } from 'vitest';
 import type { CDPSession } from '@vitest/browser-playwright';
 import * as React from 'react';
 import * as ReactDOM from 'react-dom';
+import * as ReactDOMClient from 'react-dom/client';
 import { act, fireEvent, screen, waitFor, flushMicrotasks } from '@mui/internal-test-utils';
 import { AlertDialog } from '@base-ui/react/alert-dialog';
+import { Combobox } from '@base-ui/react/combobox';
 import { Dialog } from '@base-ui/react/dialog';
 import {
   createRenderer,
@@ -192,16 +194,13 @@ describe('<Dialog.Root />', () => {
   dialogRootSharedTests({ parts: Dialog, popupRole: 'dialog', render });
 
   it('reports nested drawer counts before passive effects', async () => {
-    const childStore = new DialogStore(
-      {
-        open: true,
-        mounted: true,
-        modal: false,
-        disablePointerDismissal: false,
-      },
-      undefined,
-    );
-    const parentStore = new DialogStore(undefined, undefined);
+    const childStore = new DialogStore({
+      open: true,
+      mounted: true,
+      modal: false,
+      disablePointerDismissal: false,
+    });
+    const parentStore = new DialogStore({});
     let mountPassiveEffectFlushed = false;
     let teardownPassiveEffectFlushed = false;
     let mountedBeforePassiveEffect: boolean | null = null;
@@ -560,6 +559,39 @@ describe('<Dialog.Root />', () => {
     });
 
     describe('prop: disablePointerDismissal', () => {
+      it('uses the latest pointer dismissal setting without reopening', async () => {
+        const onOpenChange = vi.fn();
+        function App({ blocked }: { blocked: boolean }) {
+          return (
+            <div data-testid="outside">
+              <TestDialog
+                rootProps={{
+                  defaultOpen: true,
+                  modal: false,
+                  disablePointerDismissal: blocked,
+                  onOpenChange,
+                }}
+              />
+            </div>
+          );
+        }
+
+        const { setProps, user } = await render(<App blocked={false} />);
+        const popup = screen.getByRole('dialog');
+        const outside = screen.getByTestId('outside');
+        await setProps({ blocked: true });
+        await user.click(outside);
+        expect(onOpenChange).not.toHaveBeenCalled();
+        expect(popup).toBeVisible();
+
+        await setProps({ blocked: false });
+        await user.click(outside);
+        expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(
+          false,
+          expect.objectContaining({ reason: 'outside-press' }),
+        );
+      });
+
       it.each([
         { disablePointerDismissal: true, expectDismissed: false, outcome: 'does not close' },
         { disablePointerDismissal: false, expectDismissed: true, outcome: 'closes' },
@@ -734,7 +766,7 @@ describe('<Dialog.Root />', () => {
         fireEvent.mouseDown(popup, { button: 0 });
         fireEvent.pointerUp(document, { pointerType: 'mouse', button: 0 });
         fireEvent.mouseUp(document, { button: 0 });
-        fireEvent.click(document);
+        fireEvent.click(document, { detail: 1 });
         await flushMicrotasks();
 
         expect(screen.queryByRole('dialog')).not.toBe(null);
@@ -1534,6 +1566,175 @@ describe('<Dialog.Root />', () => {
     });
     expect(screen.queryByTestId('a')).not.toBe(null);
   });
+
+  it.skipIf(isJSDOM)('plays its enter transition when it has nothing to focus', async () => {
+    globalThis.BASE_UI_ANIMATIONS_DISABLED = false;
+    const onTransitionRun = vi.fn();
+    // React 18 doesn't have the event.
+    document.addEventListener('transitionrun', onTransitionRun, { once: true });
+    const { user } = await render(
+      <Dialog.Root>
+        <style>
+          {`.enter-test { transition: opacity 50ms; }
+            .enter-test[data-starting-style] { opacity: 0; }`}
+        </style>
+        <Dialog.Trigger>Open</Dialog.Trigger>
+        <Dialog.Portal>
+          <Dialog.Popup className="enter-test">Loading</Dialog.Popup>
+        </Dialog.Portal>
+      </Dialog.Root>,
+    );
+
+    await user.click(screen.getByText('Open'));
+
+    // Reading a style here would make Firefox apply the starting one, which hides the bug.
+    await waitFor(() => {
+      expect(onTransitionRun).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it('stays open on a tap that closes a modal menu portaled out of it', async () => {
+    const onOpenChange = vi.fn();
+    function App() {
+      const containerRef = React.useRef<HTMLDivElement>(null);
+      return (
+        <React.Fragment>
+          <Dialog.Root defaultOpen onOpenChange={onOpenChange}>
+            <Dialog.Portal container={containerRef}>
+              <Dialog.Popup data-testid="dialog">
+                <Menu.Root>
+                  <Menu.Trigger>Menu</Menu.Trigger>
+                  <Menu.Portal container={containerRef}>
+                    <Menu.Positioner data-testid="menu">
+                      <Menu.Popup />
+                    </Menu.Positioner>
+                  </Menu.Portal>
+                </Menu.Root>
+              </Dialog.Popup>
+            </Dialog.Portal>
+          </Dialog.Root>
+          <div ref={containerRef} data-testid="container" />
+        </React.Fragment>
+      );
+    }
+    const { user } = await render(<App />);
+    await user.click(await screen.findByText('Menu'));
+    const backdrop = (await screen.findByTestId('menu')).parentElement!.querySelector(
+      '[role="presentation"]:not([data-testid])',
+    )!;
+    const touch = { identifier: 1, target: backdrop, clientX: 0, clientY: 0 };
+
+    fireEvent.pointerDown(backdrop, { pointerType: 'touch' });
+    fireTouch(backdrop, 'touchstart', { touches: [touch], changedTouches: [touch] });
+    fireEvent.pointerUp(backdrop, { pointerType: 'touch' });
+    fireTouch(backdrop, 'touchend', { touches: [], changedTouches: [touch] });
+    fireEvent.mouseDown(backdrop);
+    expect(backdrop).not.toBeInTheDocument();
+    // The tap ends on the dialog below, so its click lands on the closest ancestor of the two.
+    fireEvent.mouseUp(screen.getByTestId('dialog'));
+    fireEvent.click(screen.getByTestId('container'), { detail: 1 });
+
+    expect(onOpenChange).not.toHaveBeenCalled();
+  });
+
+  it.skipIf(isJSDOM)(
+    'stays open on an outside press that synchronously closes a dialog nested in it',
+    async () => {
+      function NestedDialog() {
+        const [open, setOpen] = React.useState(true);
+        return (
+          <Dialog.Root
+            open={open}
+            modal={false}
+            onOpenChange={(nextOpen) => ReactDOM.flushSync(() => setOpen(nextOpen))}
+          >
+            <Dialog.Portal>
+              <Dialog.Popup data-testid="nested" />
+            </Dialog.Portal>
+          </Dialog.Root>
+        );
+      }
+      const { user } = await render(
+        <React.Fragment>
+          <Dialog.Root defaultOpen modal={false}>
+            <Dialog.Portal>
+              <Dialog.Popup data-testid="parent">
+                <NestedDialog />
+              </Dialog.Popup>
+            </Dialog.Portal>
+          </Dialog.Root>
+          <div data-testid="outside">Outside</div>
+        </React.Fragment>,
+      );
+      expect(screen.getByTestId('nested')).toBeVisible();
+
+      await user.click(screen.getByTestId('outside'));
+
+      expect(screen.queryByTestId('nested')).toBe(null);
+      expect(screen.getByTestId('parent')).toBeVisible();
+    },
+  );
+
+  it.skipIf(isJSDOM)(
+    'keeps a persistent dialog open on an Escape that closes a combobox when React renders into the document',
+    async () => {
+      const iframe = document.body.appendChild(document.createElement('iframe'));
+      const doc = iframe.contentDocument!;
+      const onDialogOpenChange = vi.fn();
+      const onComboboxOpenChange = vi.fn();
+
+      function App() {
+        const containerRef = React.useRef<HTMLDivElement>(null);
+        return (
+          <html lang="en">
+            <head />
+            <body>
+              <Dialog.Root
+                defaultOpen
+                modal={false}
+                disablePointerDismissal
+                onOpenChange={onDialogOpenChange}
+              >
+                <Dialog.Portal container={containerRef}>
+                  <Dialog.Popup initialFocus={false} data-testid="dialog" />
+                </Dialog.Portal>
+              </Dialog.Root>
+              <Combobox.Root items={['a']} onOpenChange={onComboboxOpenChange}>
+                <Combobox.Input />
+                <Combobox.Portal container={containerRef}>
+                  <Combobox.Positioner>
+                    <Combobox.Popup />
+                  </Combobox.Positioner>
+                </Combobox.Portal>
+              </Combobox.Root>
+              <div ref={containerRef} />
+            </body>
+          </html>
+        );
+      }
+
+      const root = ReactDOMClient.createRoot(doc);
+      try {
+        // eslint-disable-next-line testing-library/no-unnecessary-act
+        await act(async () => root.render(<App />));
+        const input = doc.querySelector('input')!;
+        expect(doc.querySelector('[data-testid="dialog"]')).not.toBe(null);
+        await act(async () => input.focus());
+        fireEvent.keyDown(input, { key: 'ArrowDown' });
+        await flushMicrotasks();
+        expect(onComboboxOpenChange).toHaveBeenLastCalledWith(true, expect.anything());
+
+        fireEvent.keyDown(input, { key: 'Escape' });
+        await flushMicrotasks();
+
+        expect(onComboboxOpenChange).toHaveBeenLastCalledWith(false, expect.anything());
+        expect(onDialogOpenChange).not.toHaveBeenCalled();
+      } finally {
+        await act(async () => root.unmount());
+        iframe.remove();
+      }
+    },
+  );
 
   it('closes a popover opened during a nested dialog, not the parent, on Escape after the nested dialog closes', async () => {
     const onPopoverOpenChange = vi.fn();

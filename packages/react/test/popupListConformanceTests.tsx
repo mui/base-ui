@@ -683,6 +683,21 @@ export function popupListConformanceTests(config: PopupListTestConfig) {
         expect(onSubmit).not.toHaveBeenCalled();
       });
 
+      it.skipIf(focusModel !== 'dom')(
+        'continues navigation from an item focused by another control',
+        async () => {
+          const { user } = await renderList();
+          await openWithKeyboard(user);
+          expect(getItem(0)).toHaveFocus();
+
+          await act(() => getItem(2).focus());
+          expect(getItem(2)).toHaveFocus();
+          expect(getHighlightedIndex()).toBe(2);
+          await user.keyboard('{ArrowDown}');
+          await waitFor(() => expect(getItem(3)).toHaveFocus());
+        },
+      );
+
       it('stops on a disabled item while navigating', async () => {
         const { user } = await renderList({ disabledItems: [ITEMS[2]] });
         const start = await openWithKeyboard(user);
@@ -701,6 +716,20 @@ export function popupListConformanceTests(config: PopupListTestConfig) {
       });
 
       if (homeEnd) {
+        it('keeps handled Home and End keys out of the parent keyboard handler', async () => {
+          const parent = vi.fn();
+          const { user } = await renderList({
+            wrap: (node) => <div onKeyDown={parent}>{node}</div>,
+          });
+          await openWithKeyboard(user);
+          parent.mockClear();
+          await user.keyboard('{End}{Home}');
+          expect(parent).not.toHaveBeenCalled();
+
+          await user.keyboard('{F2}');
+          expect(parent).toHaveBeenCalledTimes(1);
+        });
+
         it('moves the highlight to the last and first items with End and Home', async () => {
           const { user } = await renderList();
           await openWithKeyboard(user);
@@ -731,6 +760,25 @@ export function popupListConformanceTests(config: PopupListTestConfig) {
             await waitFor(() => {
               expect(isFullyVisible(getItem(0))).toBe(true);
             });
+          },
+        );
+
+        // Chromium only moves focus off a hidden element once it renders.
+        it.skipIf(isJSDOM || focusModel === 'virtual')(
+          'continues keyboard navigation after the focused item is hidden',
+          async () => {
+            const { user } = await renderList();
+            const item = getItem(await openWithKeyboard(user));
+            expect(item).toHaveFocus();
+
+            item.style.display = 'none';
+            await waitFor(() => {
+              expect(item).not.toHaveFocus();
+            });
+            await settle();
+
+            await user.keyboard('{End}');
+            await expectFocusOnItem(ITEMS.length - 1);
           },
         );
 
@@ -797,6 +845,33 @@ export function popupListConformanceTests(config: PopupListTestConfig) {
           await waitFor(() => {
             expect(isFullyVisible(getItem(9))).toBe(true);
           });
+        });
+
+        it('activates an item reached with the arrow keys after a search that stopped matching', async () => {
+          const spies = createSpies();
+          const { user } = await renderList({
+            ...spies.options,
+            items: ['Alpha', 'Bravo', 'Charlie'],
+          });
+          await focusTrigger();
+          await user.keyboard('{ArrowDown}');
+          await waitForOpen();
+          await user.keyboard('b');
+          await waitFor(() => {
+            expect(getHighlightedText()).toBe('Bravo');
+          });
+
+          // Typed into the search, which no item matches anymore.
+          await user.keyboard(' ');
+          expect(spies.activated).toEqual([]);
+          await user.keyboard('{ArrowDown}');
+          await waitFor(() => {
+            expect(getHighlightedText()).toBe('Charlie');
+          });
+          await user.keyboard(' ');
+
+          await waitForClosed();
+          expect(spies.activated).toEqual(['Charlie']);
         });
 
         it('starts a new typeahead search after a pause', async () => {

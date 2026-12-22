@@ -3,7 +3,10 @@ import { SafeReact } from './safeReact';
 import { useRefWithInit } from './useRefWithInit';
 
 const useInsertionEffect = SafeReact.useInsertionEffect;
-const useSafeInsertionEffect =
+/**
+ * An effect that runs before layout effects, for making the latest values available to them.
+ */
+export const useSafeInsertionEffect: (effect: () => void) => void =
   // React 17 doesn't have useInsertionEffect.
   useInsertionEffect &&
   // Preact replaces useInsertionEffect with useLayoutEffect and fires too late.

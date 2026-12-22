@@ -1,6 +1,5 @@
 'use client';
 import * as React from 'react';
-import { Timeout } from '@base-ui/utils/useTimeout';
 import type { InteractionType } from '@base-ui/utils/useEnhancedClickHandler';
 import type { PopoverRoot } from '../root/PopoverRoot';
 import { REASONS } from '../../internals/reasons';
@@ -18,7 +17,7 @@ import {
   popupStoreSelectors,
 } from '../../utils/popups/store';
 import { PATIENT_CLICK_THRESHOLD } from '../../internals/constants';
-import type { AdaptiveOriginMiddleware } from '../../utils/popups/positioning/adaptiveOriginConstants';
+import type { AdaptiveOrigin } from '../../utils/popups/positioning/types';
 
 export type State<Payload> = PopupStoreState<Payload> & {
   disabled: boolean;
@@ -33,18 +32,18 @@ export type State<Payload> = PopupStoreState<Payload> & {
   openChangeReason: PopoverRoot.ChangeEventReason | null;
   titleElementId: string | undefined;
   descriptionElementId: string | undefined;
-  openOnHover: boolean;
-  closeDelay: number;
-  adaptiveOrigin: AdaptiveOriginMiddleware | undefined;
+  adaptiveOrigin: AdaptiveOrigin | undefined;
 };
 
 type Context = PopupStoreContext<PopoverRoot.ChangeEventDetails> & {
   readonly triggerFocusTargetRef: React.RefObject<HTMLElement | null>;
   readonly beforeTriggerFocusGuardRef: React.RefObject<HTMLElement | null>;
   readonly beforeContentFocusGuardRef: React.RefObject<HTMLElement | null>;
-  readonly stickIfOpenTimeout: Timeout;
-  // Only read when a trigger is pressed, so it isn't reactive state.
-  stickIfOpen: boolean;
+  /**
+   * When a press on the trigger starts to close a popover that hovering opened. Only read when a
+   * trigger is pressed, so it isn't reactive state.
+   */
+  stickyUntil: number;
 };
 
 function isFocusManagerModal(state: State<unknown>) {
@@ -90,10 +89,7 @@ const selectors = {
   modal: (state: State<unknown>) => state.modal,
   titleElementId: (state: State<unknown>) => state.titleElementId,
   descriptionElementId: (state: State<unknown>) => state.descriptionElementId,
-  openOnHover: (state: State<unknown>) => state.openOnHover,
-  closeDelay: (state: State<unknown>) => state.closeDelay,
-  adaptiveOrigin: (state: State<unknown>): AdaptiveOriginMiddleware | undefined =>
-    state.adaptiveOrigin,
+  adaptiveOrigin: (state: State<unknown>): AdaptiveOrigin | undefined => state.adaptiveOrigin,
 };
 
 type Selectors = typeof selectors;
@@ -116,12 +112,8 @@ export class PopoverStore<Payload> extends BasePopupStore<
   Selectors,
   PopoverRoot.ChangeEventDetails
 > {
-  constructor(initialState: Partial<State<Payload>>, defaultPopupId: string | undefined) {
-    super(
-      createInitialState<Payload>(initialState, defaultPopupId),
-      createInitialContext(),
-      selectors,
-    );
+  constructor(initialState: Partial<State<Payload>>) {
+    super(createInitialState<Payload>(initialState), createInitialContext(), selectors);
   }
 
   protected prepareOpenChange(nextOpen: boolean, eventDetails: PopoverRoot.ChangeEventDetails) {
@@ -130,10 +122,7 @@ export class PopoverStore<Payload> extends BasePopupStore<
     if (reason === REASONS.triggerHover) {
       // Only allow "patient" clicks to close the popover if it's open.
       // If they clicked within 500ms of the popover opening, keep it open.
-      this.context.stickIfOpen = true;
-      this.context.stickIfOpenTimeout.start(PATIENT_CLICK_THRESHOLD, () => {
-        this.context.stickIfOpen = false;
-      });
+      this.context.stickyUntil = Date.now() + PATIENT_CLICK_THRESHOLD;
     }
 
     const instantType: State<Payload>['instantType'] =
@@ -149,7 +138,7 @@ export class PopoverStore<Payload> extends BasePopupStore<
   }
 
   protected prepareUnmount() {
-    this.context.stickIfOpen = true;
+    this.context.stickyUntil = Infinity;
     return { openChangeReason: null };
   }
 }
@@ -163,18 +152,17 @@ export class PopoverStore<Payload> extends BasePopupStore<
  */
 export function createNullPopoverStore<Payload>(): PopoverHandleStore<Payload> {
   return new NullStore<Readonly<State<Payload>>, Context, Selectors>(
-    createInitialState<Payload>(undefined),
+    createInitialState<Payload>(),
     createInitialContext(),
     selectors,
   );
 }
 
 function createInitialState<Payload>(
-  initialState: Partial<State<Payload>> | undefined,
-  defaultPopupId?: string | undefined,
+  initialState?: Partial<State<Payload>> | undefined,
 ): State<Payload> {
-  const state: State<Payload> = {
-    ...createInitialPopupStoreState<Payload>(defaultPopupId),
+  return {
+    ...createInitialPopupStoreState<Payload>(),
     disabled: false,
     modal: false,
     closePartCount: 0,
@@ -183,17 +171,9 @@ function createInitialState<Payload>(
     openChangeReason: null,
     titleElementId: undefined,
     descriptionElementId: undefined,
-    openOnHover: false,
-    closeDelay: 0,
     adaptiveOrigin: undefined,
     ...initialState,
   };
-
-  if (state.open && initialState?.mounted === undefined) {
-    state.mounted = true;
-  }
-
-  return state;
 }
 
 function createInitialContext(): Context {
@@ -202,7 +182,6 @@ function createInitialContext(): Context {
     triggerFocusTargetRef: React.createRef<HTMLElement>(),
     beforeTriggerFocusGuardRef: React.createRef<HTMLElement>(),
     beforeContentFocusGuardRef: React.createRef<HTMLElement>(),
-    stickIfOpenTimeout: new Timeout(),
-    stickIfOpen: true,
+    stickyUntil: Infinity,
   };
 }

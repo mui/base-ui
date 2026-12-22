@@ -2,7 +2,7 @@ import type { HTMLProps } from '../internals/types';
 import { compareItemEquality } from '../internals/itemEquality';
 import { hasNullItemLabel } from '../internals/resolveValueLabel';
 import type { AriaCombobox } from './root/AriaCombobox';
-import type { AdaptiveOriginMiddleware } from '../utils/popups/positioning/adaptiveOriginConstants';
+import type { AdaptiveOrigin } from '../utils/popups/positioning/types';
 import type { PopupInteractionReader, PositioningInteractionStore } from '../utils/popups/types';
 import { popupStoreSelectors } from '../utils/popups/store';
 import { ValuePopupStore, valuePopupSelectors } from '../utils/popups/value-popup/ValuePopupStore';
@@ -49,7 +49,7 @@ export type State = ValuePopupState & {
   hasInputValue: boolean;
 
   // The shared positioner reads this. A combobox has no adaptive origin, so it stays `undefined`.
-  adaptiveOrigin: AdaptiveOriginMiddleware | undefined;
+  adaptiveOrigin: AdaptiveOrigin | undefined;
 };
 
 /**
@@ -204,6 +204,7 @@ function createInteractionView(store: ComboboxStore): PositioningInteractionStor
     useState: ((key: InteractionKey) => store.useState(getKey(key))) as PopupInteractionReader,
     set: (key: 'anchorOverride' | 'anchorElement', value: any) => store.set(key, value),
     setOpen: store.setOpen,
+    subscribe: store.subscribe,
     context: store.context,
     clearPositioning: () => store.clearPositioning(),
   };

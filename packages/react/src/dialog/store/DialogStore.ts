@@ -65,15 +65,8 @@ export class DialogStore<Payload> extends BasePopupStore<
   typeof selectors,
   DialogRoot.ChangeEventDetails
 > {
-  constructor(
-    initialState: Partial<State<Payload>> | undefined,
-    defaultPopupId: string | undefined,
-  ) {
-    super(
-      createInitialState<Payload>(initialState, defaultPopupId),
-      createInitialContext(),
-      selectors,
-    );
+  constructor(initialState: Partial<State<Payload>>) {
+    super(createInitialState<Payload>(initialState), createInitialContext(), selectors);
   }
 }
 
@@ -84,18 +77,17 @@ export class DialogStore<Payload> extends BasePopupStore<
  */
 export function createNullDialogStore<Payload>(): DialogHandleStore<Payload> {
   return new NullStore<Readonly<State<Payload>>, Context, typeof selectors>(
-    createInitialState<Payload>(undefined),
+    createInitialState<Payload>(),
     createInitialContext(),
     selectors,
   );
 }
 
 function createInitialState<Payload>(
-  initialState: Partial<State<Payload>> | undefined,
-  defaultPopupId?: string | undefined,
+  initialState?: Partial<State<Payload>> | undefined,
 ): State<Payload> {
   return {
-    ...createInitialPopupStoreState<Payload>(defaultPopupId),
+    ...createInitialPopupStoreState<Payload>(),
     modal: true,
     disablePointerDismissal: false,
     viewportElement: null,

@@ -1,6 +1,5 @@
 'use client';
 import * as React from 'react';
-import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { usePreviewCardRootContext } from '../root/PreviewCardContext';
 import { PreviewCardPositionerContext } from './PreviewCardPositionerContext';
 import { PopupTreeNode, useRegisterPopupNode } from '../../utils/popups/tree/PopupTree';
@@ -25,26 +24,21 @@ export const PreviewCardPositioner = React.forwardRef(function PreviewCardPositi
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
   const store = usePreviewCardRootContext();
-  const keepMounted = usePreviewCardPortalContext();
+  usePreviewCardPortalContext();
   const nodeId = store.useState('popupNodeId');
   useRegisterPopupNode(nodeId);
 
   const inlineRectCoordsRef = store.context.inlineRectCoordsRef;
 
-  const { element, positioning, open, mounted } = usePopupPositioner(store, componentProps, {
-    forwardedRef,
-    keepMounted,
-    positioning: {
-      inline: createInlineMiddleware(inlineRectCoordsRef),
-    },
-  });
-  const updatePosition = positioning.update;
+  const open = store.useState('open');
+  // A new middleware each time the card opens repositions it against the line hovered last.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const inline = React.useMemo(() => createInlineMiddleware(inlineRectCoordsRef), [open]);
 
-  useIsoLayoutEffect(() => {
-    if (open && mounted) {
-      updatePosition();
-    }
-  }, [open, mounted, updatePosition]);
+  const { element, positioning } = usePopupPositioner(store, componentProps, {
+    forwardedRef,
+    positioning: { inline },
+  });
 
   return (
     <PreviewCardPositionerContext.Provider value={positioning}>

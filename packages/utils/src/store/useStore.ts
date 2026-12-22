@@ -1,7 +1,5 @@
 import * as React from 'react';
-/* We need to import the shim because React 17 does not support the `useSyncExternalStore` API.
- * More info: https://github.com/mui/mui-x/issues/18303#issuecomment-2958392341 */
-import { useSyncExternalStore } from 'use-sync-external-store/shim';
+import { useSyncExternalStore } from '../useSyncExternalStore';
 import { isReactVersionAtLeast } from '../reactVersion';
 import type { Instance } from '../fastHooks';
 import { register, getInstance } from '../fastHooks';
@@ -11,7 +9,6 @@ import type { ReadonlyStore } from './Store';
 /* Some tests fail in R18 with the raw useSyncExternalStore. It may be possible to make it work
  * but for now we only enable it for R19+. */
 const canUseRawUseSyncExternalStore = isReactVersionAtLeast(19);
-const useStoreImplementation = canUseRawUseSyncExternalStore ? useStoreFast : useStoreLegacy;
 
 export function useStore<State, Value>(
   store: ReadonlyStore<State>,
@@ -42,7 +39,19 @@ export function useStore(
   a2?: unknown,
   a3?: unknown,
 ): unknown {
-  return useStoreImplementation(store, selector, a1, a2, a3);
+  const instance = canUseRawUseSyncExternalStore
+    ? (getInstance() as StoreInstance | undefined)
+    : undefined;
+
+  // A component either is a `fastComponent` or isn't, so the hooks it calls stay the same.
+  /* eslint-disable react-hooks/rules-of-hooks */
+  if (instance) {
+    return readBatched(instance, store, selector, a1, a2, a3);
+  }
+  return canUseRawUseSyncExternalStore
+    ? useStoreR19(store, selector, a1, a2, a3)
+    : useStoreLegacy(store, selector, a1, a2, a3);
+  /* eslint-enable react-hooks/rules-of-hooks */
 }
 
 function useStoreR19(
@@ -52,6 +61,7 @@ function useStoreR19(
   a2?: unknown,
   a3?: unknown,
 ): unknown {
+  // Stable, so React doesn't check the snapshot of every subscriber again in each commit.
   const getSelection = React.useCallback(
     () => selector(store.getSnapshot(), a1, a2, a3),
     [store, selector, a1, a2, a3],
@@ -122,19 +132,14 @@ register({
   },
 });
 
-function useStoreFast(
+function readBatched(
+  instance: StoreInstance,
   store: ReadonlyStore<unknown>,
   selector: Function,
   a1?: unknown,
   a2?: unknown,
   a3?: unknown,
 ): unknown {
-  const instance = getInstance() as StoreInstance | undefined;
-  if (!instance) {
-    // eslint-disable-next-line react-hooks/rules-of-hooks
-    return useStoreR19(store, selector, a1, a2, a3);
-  }
-
   const index = instance.syncIndex;
   instance.syncIndex += 1;
 

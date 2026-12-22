@@ -1,5 +1,5 @@
 import type * as React from 'react';
-import type { Middleware, VirtualElement } from '@floating-ui/react-dom';
+import type { Middleware, VirtualElement } from '@floating-ui/dom';
 import { isElement } from '@floating-ui/utils/dom';
 
 // Floating UI ships an `inline()` middleware. This local version mirrors its line-rect
@@ -157,7 +157,10 @@ export function getInlineRectTriggerProps(
 
   return {
     onFocus() {
-      coordsRef.current = undefined;
+      // Closing with a press focuses the trigger while the card is still there.
+      if (!isOpen) {
+        coordsRef.current = undefined;
+      }
     },
     onMouseEnter: updateCoordsIfClosed,
     onMouseMove: updateCoordsIfClosed,

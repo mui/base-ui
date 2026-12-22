@@ -7,14 +7,14 @@ import { usePreviousValue } from '@base-ui/utils/usePreviousValue';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { ownerDocument } from '@base-ui/utils/owner';
-import type { ReactStore } from '@base-ui/utils/store';
-import type { Dimensions } from '@floating-ui/react-dom';
-import { useAnimationsFinished } from '../../../internals/useAnimationsFinished';
+import type { SelectorStore } from '@base-ui/utils/store';
+import type { Dimensions } from '../positioning/types';
+import { whenAnimationsFinished } from '../../../internals/whenAnimationsFinished';
 import type { StateAttributesMapping } from '../../../internals/getStateAttributesProps';
 import { usePopupAutoResize } from './usePopupAutoResize';
 import type { Side } from '../../../internals/useAnchorPositioning';
 import { useDirection } from '../../../direction-provider';
-import { adaptiveOrigin } from '../positioning/adaptiveOriginMiddleware';
+import { adaptiveOrigin } from '../positioning/adaptiveOrigin';
 import * as CommonPopupCssVars from './CommonPopupCssVars';
 import * as CommonViewportDataAttributes from './CommonViewportDataAttributes';
 
@@ -40,7 +40,7 @@ export interface PopupViewportState {
   transitioning: boolean;
 }
 
-type PopupViewportStore = Pick<ReactStore<any, any, any>, 'useState' | 'set'>;
+type PopupViewportStore = Pick<SelectorStore<any, any, any>, 'useState' | 'set'>;
 
 export interface UsePopupViewportParameters {
   /**
@@ -98,7 +98,6 @@ export function usePopupViewport(parameters: UsePopupViewportParameters): UsePop
   const currentContainerRef = React.useRef<HTMLDivElement>(null);
   const previousContainerRef = React.useRef<HTMLDivElement>(null);
 
-  const onAnimationsFinished = useAnimationsFinished(currentContainerRef, true);
   const cleanupFrame = useAnimationFrame();
   const cleanupControllerRef = React.useRef<AbortController | null>(null);
 
@@ -138,11 +137,16 @@ export function usePopupViewport(parameters: UsePopupViewportParameters): UsePop
     cleanupControllerRef.current?.abort();
     const controller = new AbortController();
     cleanupControllerRef.current = controller;
-    onAnimationsFinished(() => {
-      setPreviousContentNode(null);
-      setPreviousContentDimensions(null);
-      capturedNodeRef.current = null;
-    }, controller.signal);
+    whenAnimationsFinished(
+      currentContainerRef.current,
+      () => {
+        setPreviousContentNode(null);
+        setPreviousContentDimensions(null);
+        capturedNodeRef.current = null;
+      },
+      controller.signal,
+      true,
+    );
   });
 
   const lastHandledTriggerRef = React.useRef<Element | null>(null);

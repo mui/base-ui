@@ -1,5 +1,6 @@
 'use client';
 import type * as React from 'react';
+import { EMPTY_OBJECT } from '@base-ui/utils/empty';
 import { fastComponent } from '@base-ui/utils/fastHooks';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { useDismiss } from '../../utils/popups/interactions/useDismiss';
@@ -16,12 +17,15 @@ import type { PreviewCardHandle } from '../store/PreviewCardHandle';
 function PreviewCardRootComponent<Payload>(props: PreviewCardRoot.Props<Payload>) {
   const { handle, children } = props;
 
-  const { store, open, mounted, payload } = usePopupRoot(
+  const store = usePopupRoot(
     props,
-    (initialState, defaultPopupId) => new PreviewCardStore<Payload>(initialState, defaultPopupId),
-    { closeOnActiveTriggerUnmount: true, ownsTreeNode: true },
+    (initialState) => new PreviewCardStore<Payload>(initialState),
+    EMPTY_OBJECT,
+    { ownsTreeNode: true },
   );
-
+  const open = store.useState('open');
+  const mounted = store.useState('mounted');
+  const payload = store.useState('payload');
   const activeTriggerId = store.useState('activeTriggerId');
 
   useIsoLayoutEffect(() => {
@@ -43,6 +47,8 @@ function PreviewCardRootComponent<Payload>(props: PreviewCardRoot.Props<Payload>
         interactions: shouldRenderInteractions && <PreviewCardInteractions store={store} />,
         children,
         payload,
+        open: props.open ?? open,
+        mounted,
       })}
     </PreviewCardRootContext.Provider>
   );

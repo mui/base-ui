@@ -289,7 +289,7 @@ describe('<Menu.Popup />', () => {
   popupFocusConformanceTests({
     render,
     initialFocus: false,
-    restoreFocus: 'tabbable',
+    restoreFocus: true,
     createComponent: ({
       children,
       finalFocus,

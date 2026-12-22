@@ -1,7 +1,7 @@
 import { vi, expect, describe, beforeEach, afterEach, it } from 'vitest';
 import { act } from '@mui/internal-test-utils';
+import { Timeout } from '@base-ui/utils/useTimeout';
 import { PopupTreeRegistry } from '../tree/PopupTreeRegistry';
-import type { HandleCloseContext } from './useHoverShared';
 import type { PopupNodeSnapshot } from '../tree/PopupTreeRegistry';
 import { safePolygon } from './safePolygon';
 
@@ -35,12 +35,11 @@ function createMouseMoveEvent(
   } as unknown as MouseEvent;
 }
 
-function createHandleCloseContext({
+function createHandler({
   domReference,
   floating,
   onClose,
   tree,
-  placement = 'right',
   x = 2,
   y = 0,
 }: {
@@ -48,19 +47,18 @@ function createHandleCloseContext({
   floating: HTMLElement;
   onClose: () => void;
   tree: PopupTreeRegistry;
-  placement?: 'top' | 'bottom' | 'left' | 'right';
   x?: number;
   y?: number;
-}): HandleCloseContext {
-  return {
+}) {
+  return safePolygon(
+    domReference,
+    floating,
     x,
     y,
-    placement,
-    elements: { domReference, floating },
-    nodeId: 'root',
+    new Timeout(),
+    () => tree.descendants('root').length > 0,
     onClose,
-    tree,
-  };
+  );
 }
 
 function createNodeSnapshot({
@@ -143,17 +141,17 @@ describe('safePolygon', () => {
 
     const tree = new PopupTreeRegistry();
     const onClose = vi.fn();
-    const context = createHandleCloseContext({
+    const context = {
       domReference,
       floating,
       onClose,
       tree,
-    });
+    };
 
     const openChildContext = createNodeSnapshot({ domReference, floating, open: true });
     tree.addNode({ id: 'child', parentId: 'root', context: openChildContext });
 
-    const handler = safePolygon()(context);
+    const handler = createHandler(context);
     handler(createMouseMoveEvent(3, -1));
 
     await act(async () => {
@@ -171,18 +169,18 @@ describe('safePolygon', () => {
 
     const tree = new PopupTreeRegistry();
     const onClose = vi.fn();
-    const context = createHandleCloseContext({
+    const context = {
       domReference,
       floating,
       onClose,
       tree,
-    });
+    };
 
     const openChildContext = createNodeSnapshot({ domReference, floating, open: true });
     tree.addNode({ id: 'inline-root', parentId: 'root' });
     tree.addNode({ id: 'child', parentId: 'inline-root', context: openChildContext });
 
-    const handler = safePolygon()(context);
+    const handler = createHandler(context);
     handler(createMouseMoveEvent(3, -1));
 
     await act(async () => {
@@ -200,17 +198,17 @@ describe('safePolygon', () => {
 
     const tree = new PopupTreeRegistry();
     const onClose = vi.fn();
-    const context = createHandleCloseContext({
+    const context = {
       domReference,
       floating,
       onClose,
       tree,
-    });
+    };
 
     const closedChildContext = createNodeSnapshot({ domReference, floating, open: false });
     tree.addNode({ id: 'child', parentId: 'root', context: closedChildContext });
 
-    const handler = safePolygon()(context);
+    const handler = createHandler(context);
     handler(createMouseMoveEvent(3, -1));
 
     await act(async () => {
@@ -232,20 +230,47 @@ describe('safePolygon', () => {
 
       const tree = new PopupTreeRegistry();
       const onClose = vi.fn();
-      const context = createHandleCloseContext({
+      const context = {
         domReference,
         floating,
         onClose,
         tree,
-        placement,
         x: scenario.leavePoint[0],
         y: scenario.leavePoint[1],
-      });
+      };
 
-      const handler = safePolygon()(context);
+      const handler = createHandler(context);
       handler(createMouseMoveEvent(scenario.troughPoint[0], scenario.troughPoint[1]));
 
       expect(onClose).toHaveBeenCalledTimes(0);
+    },
+  );
+
+  it.each([
+    { name: 'closes at once', distance: 40, calls: 1 },
+    { name: 'waits', distance: 5, calls: 0 },
+  ])(
+    '$name when the pointer leaves $distance px beyond the floating element',
+    ({ distance, calls }) => {
+      const domReference = document.createElement('button');
+      const floating = document.createElement('div');
+      domReference.getBoundingClientRect = () => createRect(100, 100, 60, 30);
+      floating.getBoundingClientRect = () => createRect(100, 138, 160, 200);
+      const onClose = vi.fn();
+      const x = 100 - distance;
+      const y = 115;
+
+      const handler = createHandler({
+        domReference,
+        floating,
+        onClose,
+        tree: new PopupTreeRegistry(),
+        x,
+        y,
+      });
+      handler({ ...createMouseMoveEvent(x, y, domReference), type: 'mouseleave' });
+
+      expect(onClose).toHaveBeenCalledTimes(calls);
     },
   );
 
@@ -261,17 +286,16 @@ describe('safePolygon', () => {
 
       const tree = new PopupTreeRegistry();
       const onClose = vi.fn();
-      const context = createHandleCloseContext({
+      const context = {
         domReference,
         floating,
         onClose,
         tree,
-        placement,
         x: scenario.leavePoint[0],
         y: scenario.leavePoint[1],
-      });
+      };
 
-      const handler = safePolygon()(context);
+      const handler = createHandler(context);
       handler(createMouseMoveEvent(scenario.outsidePoint[0], scenario.outsidePoint[1]));
 
       expect(onClose).toHaveBeenCalledTimes(1);
@@ -297,24 +321,23 @@ describe('safePolygon', () => {
     },
   ] as const)(
     'stays open inside the diagonal polygon and closes just outside it on $name placement',
-    ({ name: placement, referenceRect, floatingRect, leave, inside, outside }) => {
+    ({ referenceRect, floatingRect, leave, inside, outside }) => {
       const domReference = document.createElement('button');
       const floating = document.createElement('div');
       domReference.getBoundingClientRect = () => referenceRect;
       floating.getBoundingClientRect = () => floatingRect;
 
       const onClose = vi.fn();
-      const context = createHandleCloseContext({
+      const context = {
         domReference,
         floating,
         onClose,
         tree: new PopupTreeRegistry(),
-        placement,
         x: leave[0],
         y: leave[1],
-      });
+      };
 
-      const handler = safePolygon()(context);
+      const handler = createHandler(context);
       // Both points are outside the rectangular trough, so only the diagonal polygon keeps it open.
       handler(createMouseMoveEvent(inside[0], inside[1]));
       expect(onClose).not.toHaveBeenCalled();
@@ -323,6 +346,55 @@ describe('safePolygon', () => {
       expect(onClose).toHaveBeenCalledTimes(1);
     },
   );
+
+  function createHorizontalGap(triggerHeight: number, popupHeight: number) {
+    const domReference = document.createElement('button');
+    const floating = document.createElement('div');
+    domReference.getBoundingClientRect = () => createRect(0, 0, 100, triggerHeight);
+    floating.getBoundingClientRect = () => createRect(120, 0, 100, popupHeight);
+    const onClose = vi.fn();
+    const handler = createHandler({
+      domReference,
+      floating,
+      onClose,
+      tree: new PopupTreeRegistry(),
+      x: 100,
+      y: 15,
+    });
+    return { floating, onClose, handler };
+  }
+
+  it.each([
+    { name: 'taller popup', triggerHeight: 30, popupHeight: 200 },
+    { name: 'taller trigger', triggerHeight: 200, popupHeight: 30 },
+  ])(
+    'limits the return path to the smaller element with a $name',
+    ({ triggerHeight, popupHeight }) => {
+      const { floating, onClose, handler } = createHorizontalGap(triggerHeight, popupHeight);
+
+      handler(createMouseMoveEvent(125, 15, floating));
+      // After landing, the shared strip stays safe on the way back. Moving
+      // beyond the shorter edge should close even within the approach polygon.
+      handler(createMouseMoveEvent(110, 15));
+      vi.advanceTimersByTime(100);
+      expect(onClose).not.toHaveBeenCalled();
+
+      handler(createMouseMoveEvent(110, 60));
+      expect(onClose).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it('cancels a pending diagonal close when the pointer lands inside the popup', () => {
+    const { floating, onClose, handler } = createHorizontalGap(30, 200);
+    handler(createMouseMoveEvent(110, 80));
+    vi.advanceTimersByTime(10);
+    handler(createMouseMoveEvent(125, 85, floating));
+    vi.advanceTimersByTime(100);
+    expect(onClose).not.toHaveBeenCalled();
+
+    handler(createMouseMoveEvent(230, 85));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
 
   it('resets traversal state for a new handler invocation', () => {
     const domReference = document.createElement('button');
@@ -334,21 +406,19 @@ describe('safePolygon', () => {
 
     const tree = new PopupTreeRegistry();
     const onClose = vi.fn();
-    const context = createHandleCloseContext({
+    const context = {
       domReference,
       floating,
       onClose,
       tree,
-      placement: 'right',
       x: scenario.leavePoint[0],
       y: scenario.leavePoint[1],
-    });
+    };
 
-    const handleClose = safePolygon();
-    const firstHandler = handleClose(context);
+    const firstHandler = createHandler(context);
     firstHandler(createMouseMoveEvent(130, 50, floating));
 
-    const secondHandler = handleClose(context);
+    const secondHandler = createHandler(context);
     secondHandler(createMouseMoveEvent(scenario.troughPoint[0], scenario.troughPoint[1]));
 
     expect(onClose).toHaveBeenCalledTimes(0);

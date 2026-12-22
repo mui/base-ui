@@ -1,13 +1,14 @@
 import * as React from 'react';
 import { vi } from 'vitest';
-import { ReactStore } from '@base-ui/utils/store';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import {
+  BasePopupStore,
   createInitialPopupStoreState,
   createPopupStoreContext,
   popupStoreSelectors,
 } from '../src/utils/popups/store';
 import type {
+  PopupOpenChangeEventDetails,
   PopupStoreContext,
   PopupStoreSelectors,
   PopupStoreState,
@@ -16,34 +17,26 @@ import {
   useTriggerDataForwarding,
   useTriggerRegistration,
 } from '../src/utils/popups/popupStoreUtils';
-import type { BaseUIChangeEventDetails } from '../src/types';
 
-export type TestPopupStore = ReactStore<
+class TestStore extends BasePopupStore<
   PopupStoreState<unknown>,
-  PopupStoreContext<unknown>,
-  PopupStoreSelectors
-> & {
-  setOpen: (open: boolean, eventDetails: BaseUIChangeEventDetails<string>) => void;
-};
+  PopupStoreContext<PopupOpenChangeEventDetails>,
+  PopupStoreSelectors,
+  PopupOpenChangeEventDetails
+> {
+  constructor(readonly closesWithTrigger: boolean) {
+    super(createInitialPopupStoreState(), createPopupStoreContext(), popupStoreSelectors);
+  }
+}
+
+export type TestPopupStore = TestStore;
 
 /**
- * Creates a bare popup store whose `setOpen` only writes `open`.
+ * Creates a bare popup store whose `setOpen` is a spy.
  */
-export function createTestPopupStore() {
-  const store = new ReactStore<
-    PopupStoreState<unknown>,
-    PopupStoreContext<unknown>,
-    PopupStoreSelectors
-  >(
-    createInitialPopupStoreState(),
-    createPopupStoreContext(),
-    popupStoreSelectors,
-  ) as TestPopupStore;
-
-  store.setOpen = vi.fn((open) => {
-    store.set('open', open);
-  });
-
+export function createTestPopupStore({ closesWithTrigger = false } = {}): TestPopupStore {
+  const store = new TestStore(closesWithTrigger);
+  store.setOpen = vi.fn(store.setOpen);
   return store;
 }
 
@@ -57,7 +50,7 @@ export function TestTrigger({
   repeat = 1,
 }: {
   id: string;
-  store: ReactStore<PopupStoreState<unknown>, PopupStoreContext<unknown>, PopupStoreSelectors>;
+  store: TestPopupStore;
   element: HTMLElement;
   repeat?: number;
 }) {
@@ -86,7 +79,7 @@ export function TestForwardedTrigger({
   payload,
 }: {
   id: string;
-  store: ReactStore<PopupStoreState<unknown>, PopupStoreContext<unknown>, PopupStoreSelectors>;
+  store: TestPopupStore;
   element: HTMLElement;
   payload?: unknown;
 }) {

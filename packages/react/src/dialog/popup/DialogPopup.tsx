@@ -7,7 +7,6 @@ import { useRenderElement } from '../../internals/useRenderElement';
 import type { BaseUIComponentProps } from '../../internals/types';
 import type { TransitionStatus } from '../../internals/useTransitionStatus';
 import { useDialogPortalContext } from '../portal/DialogPortalContext';
-import { useOpenChangeComplete } from '../../internals/useOpenChangeComplete';
 import { useDialogPopupKeyDown } from './useDialogPopupKeyDown';
 import {
   FOCUSABLE_POPUP_PROPS,
@@ -55,16 +54,6 @@ export const DialogPopup = React.forwardRef(function DialogPopup(
 
   useDialogPortalContext();
 
-  useOpenChangeComplete({
-    open,
-    ref: store.context.popupRef,
-    onComplete() {
-      if (open) {
-        store.context.onOpenChangeComplete?.(true);
-      }
-    },
-  });
-
   const resolvedInitialFocus =
     initialFocus === undefined ? createDefaultInitialFocus(store.context.popupRef) : initialFocus;
 
@@ -110,7 +99,7 @@ export const DialogPopup = React.forwardRef(function DialogPopup(
       initialFocus={resolvedInitialFocus}
       returnFocus={finalFocus}
       modal={modal !== false}
-      restoreFocus="popup"
+      restoreFocus
     >
       {element}
     </FloatingFocusManager>

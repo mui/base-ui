@@ -1925,7 +1925,7 @@ describe('<Select.Popup />', () => {
   popupFocusConformanceTests({
     render,
     initialFocus: false,
-    restoreFocus: 'tabbable',
+    restoreFocus: true,
     triggerRole: 'combobox',
     alwaysMounted: true,
     createComponent: ({ children, finalFocus, open, onOpenChange, 'data-testid': testId }) => (

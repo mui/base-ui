@@ -77,13 +77,23 @@ export class PopupTriggerMap {
    * Whether the given element is registered as a trigger.
    */
   public hasElement(element: Element): boolean {
-    for (const registered of this.idMap.values()) {
+    return this.getId(element) !== undefined;
+  }
+
+  /**
+   * Returns the ID the given element is registered under, or undefined if it isn't registered.
+   */
+  public getId(element: Element): string | undefined {
+    // Most triggers render the ID they are registered under.
+    if (this.idMap.get(element.id) === element) {
+      return element.id;
+    }
+    for (const [id, registered] of this.idMap) {
       if (registered === element) {
-        return true;
+        return id;
       }
     }
-
-    return false;
+    return undefined;
   }
 
   /**

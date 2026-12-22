@@ -1,5 +1,5 @@
 'use client';
-import * as React from 'react';
+import type * as React from 'react';
 import { fastComponent } from '@base-ui/utils/fastHooks';
 import { useDismiss } from '../../utils/popups/interactions/useDismiss';
 import { PopupTree } from '../../utils/popups/tree/PopupTree';
@@ -10,8 +10,8 @@ import type { BaseUIChangeEventDetails } from '../../internals/createBaseUIEvent
 import type { REASONS } from '../../internals/reasons';
 import {
   renderPopupRootChildren,
+  useOpenMethodReset,
   usePopupRoot,
-  usePopupRootSync,
 } from '../../utils/popups/popupRoot';
 import { usePopupInteractionProps } from '../../utils/popups/popupStoreUtils';
 import type { PayloadChildRenderFunction } from '../../utils/popups/popupRoot';
@@ -23,27 +23,15 @@ const PopoverRootComponent = fastComponent(function PopoverRootComponent<Payload
 }) {
   const { children, modal = false, handle } = props;
 
-  const { store, open, mounted, payload } = usePopupRoot(
+  const store = usePopupRoot(
     props,
-    (initialState, defaultPopupId) =>
-      new PopoverStore<Payload>({ ...initialState, modal }, defaultPopupId),
+    (initialState) => new PopoverStore<Payload>(initialState),
+    { modal },
     { ownsTreeNode: true },
   );
-
-  // Dispose the patient-click timeout held in the store's context on unmount.
-  React.useEffect(() => store.context.stickIfOpenTimeout.disposeEffect(), [store]);
-
-  usePopupRootSync(store, open);
-
-  store.useSyncedValues({
-    modal,
-  });
-
-  React.useEffect(() => {
-    if (!open) {
-      store.context.stickIfOpenTimeout.clear();
-    }
-  }, [store, open]);
+  const open = store.useState('open');
+  const mounted = store.useState('mounted');
+  const payload = store.useState('payload');
 
   // Detached triggers share this one Root, so mounting its interactions eagerly is cheap. The
   // trigger props they publish then stay stable, so opening and closing doesn't re-render inactive
@@ -56,10 +44,12 @@ const PopoverRootComponent = fastComponent(function PopoverRootComponent<Payload
         store,
         handle,
         interactions: shouldRenderInteractions && (
-          <PopoverInteractions store={store} modal={modal} />
+          <PopoverInteractions store={store} open={open} modal={modal} />
         ),
         children,
         payload,
+        open: props.open ?? open,
+        mounted,
       })}
     </PopoverRootContext.Provider>
   );
@@ -185,11 +175,15 @@ export namespace PopoverRoot {
 
 function PopoverInteractions({
   store,
+  open,
   modal,
 }: {
   store: PopoverStore<any>;
+  open: boolean;
   modal: boolean | 'trap-focus';
 }) {
+  useOpenMethodReset(store, open);
+
   const dismiss = useDismiss(store, {
     outsidePressEvent: {
       // Ensure `aria-hidden` on outside elements is removed immediately

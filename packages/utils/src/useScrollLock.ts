@@ -1,15 +1,18 @@
 'use client';
 import { isOverflowElement } from '@floating-ui/utils/dom';
 import { addEventListener } from './addEventListener';
+import { NOOP } from './empty';
 import { platform } from './platform';
 import { ownerDocument, ownerWindow } from './owner';
 import { useIsoLayoutEffect } from './useIsoLayoutEffect';
 import { Timeout } from './useTimeout';
 import { AnimationFrame } from './useAnimationFrame';
 
-let originalHtmlStyles: Partial<CSSStyleDeclaration> = {};
-let originalBodyStyles: Partial<CSSStyleDeclaration> = {};
-let originalHtmlScrollBehavior = '';
+let lockCount = 0;
+let restore: (() => void) | null = null;
+const timeout = new Timeout();
+
+const HIDDEN = { overflowX: 'hidden', overflowY: 'hidden' };
 
 // The viewport's overflow comes from <html> when it establishes its own scroll container, and
 // propagates from <body> otherwise. An `overflow` style on the other element doesn't lock the page.
@@ -17,278 +20,144 @@ function getViewportScroller(html: HTMLElement, body: HTMLElement) {
   return isOverflowElement(html) ? html : body;
 }
 
-function isPageScrollLocked(win: typeof window, html: HTMLElement, body: HTMLElement) {
-  return /hidden|clip/.test(win.getComputedStyle(getViewportScroller(html, body)).overflowY);
-}
-
-function hasInsetScrollbars(referenceElement: Element | null) {
-  if (typeof document === 'undefined') {
-    return false;
-  }
-  const doc = ownerDocument(referenceElement);
-  const win = ownerWindow(doc);
-  return win.innerWidth - doc.documentElement.clientWidth > 0;
-}
-
-function supportsStableScrollbarGutter(html: HTMLElement, body: HTMLElement) {
-  const supported =
-    typeof CSS !== 'undefined' && CSS.supports && CSS.supports('scrollbar-gutter', 'stable');
-
-  if (!supported) {
-    return false;
-  }
-
-  const scrollContainer = getViewportScroller(html, body);
-
-  const originalScrollContainerOverflowY = scrollContainer.style.overflowY;
-  const originalHtmlStyleGutter = html.style.scrollbarGutter;
-
-  html.style.scrollbarGutter = 'stable';
-
-  scrollContainer.style.overflowY = 'scroll';
-  const before = scrollContainer.offsetWidth;
-
-  scrollContainer.style.overflowY = 'hidden';
-  const after = scrollContainer.offsetWidth;
-
-  scrollContainer.style.overflowY = originalScrollContainerOverflowY;
-  html.style.scrollbarGutter = originalHtmlStyleGutter;
-
-  return before === after;
-}
-
-function preventScrollOverlayScrollbars(html: HTMLElement, body: HTMLElement) {
-  // If an `overflow` style is present on <html>, we need to lock it, because a lock on <body>
-  // won't have any effect.
-  // But if <body> has an `overflow` style (like `overflow-x: hidden`), we need to lock it
-  // instead, as sticky elements shift otherwise.
-  const elementToLock = getViewportScroller(html, body);
-  const originalElementToLockStyles = {
-    overflowY: elementToLock.style.overflowY,
-    overflowX: elementToLock.style.overflowX,
-  };
-
-  Object.assign(elementToLock.style, {
-    overflowY: 'hidden',
-    overflowX: 'hidden',
+function setStyles(element: HTMLElement, styles: Partial<CSSStyleDeclaration>) {
+  const originalStyles: Partial<CSSStyleDeclaration> = {};
+  (Object.keys(styles) as Array<'overflowX'>).forEach((key) => {
+    originalStyles[key] = element.style[key];
   });
-
+  Object.assign(element.style, styles);
   return () => {
-    Object.assign(elementToLock.style, originalElementToLockStyles);
+    Object.assign(element.style, originalStyles);
   };
 }
 
-function preventScrollInsetScrollbars(win: typeof window, html: HTMLElement, body: HTMLElement) {
-  let scrollTop = 0;
-  let scrollLeft = 0;
-  let updateGutterOnly = false;
-  const resizeFrame = AnimationFrame.create();
+// On iOS, scroll locking does not work if the navbar is collapsed. Due to numerous
+// side effects and bugs that arise on iOS, it must be researched extensively before
+// being enabled to ensure it doesn't cause the following issues:
+// - Textboxes must scroll into view when focused, nor cause a glitchy scroll animation.
+// - The navbar must not force itself into view and cause layout shift.
+// - Scroll containers must not flicker upon closing a popup when it has an exit animation.
+function preventScroll(win: typeof window, html: HTMLElement, body: HTMLElement) {
+  const hasInsetScrollbar = () => !platform.os.ios && win.innerWidth > html.clientWidth;
+  const lockPage = () =>
+    hasInsetScrollbar()
+      ? preventInsetScroll(win, html, body)
+      : setStyles(getViewportScroller(html, body), HIDDEN);
+
+  if (!hasInsetScrollbar()) {
+    return lockPage();
+  }
 
   // Pinch-zoom in Safari causes a shift. Just don't lock scroll if there's any pinch-zoom.
   if (platform.engine.webkit && (win.visualViewport?.scale ?? 1) !== 1) {
-    return () => {};
+    return NOOP;
   }
 
-  function lockScroll() {
-    /* DOM reads: */
-
-    const htmlStyles = win.getComputedStyle(html);
-    const bodyStyles = win.getComputedStyle(body);
-    const htmlScrollbarGutterValue = htmlStyles.scrollbarGutter || '';
-    const hasBothEdges = htmlScrollbarGutterValue.includes('both-edges');
-    const scrollbarGutterValue = hasBothEdges ? 'stable both-edges' : 'stable';
-
-    scrollTop = html.scrollTop;
-    scrollLeft = html.scrollLeft;
-
-    originalHtmlStyles = {
-      scrollbarGutter: html.style.scrollbarGutter,
-      overflowY: html.style.overflowY,
-      overflowX: html.style.overflowX,
-    };
-    originalHtmlScrollBehavior = html.style.scrollBehavior;
-
-    originalBodyStyles = {
-      position: body.style.position,
-      height: body.style.height,
-      width: body.style.width,
-      boxSizing: body.style.boxSizing,
-      overflowY: body.style.overflowY,
-      overflowX: body.style.overflowX,
-      scrollBehavior: body.style.scrollBehavior,
-    };
-
-    const isScrollableY = html.scrollHeight > html.clientHeight;
-    const isScrollableX = html.scrollWidth > html.clientWidth;
-    const hasConstantOverflowY =
-      htmlStyles.overflowY === 'scroll' || bodyStyles.overflowY === 'scroll';
-    const hasConstantOverflowX =
-      htmlStyles.overflowX === 'scroll' || bodyStyles.overflowX === 'scroll';
-
-    // Values can be negative in Firefox
-    const scrollbarWidth = Math.max(0, win.innerWidth - body.clientWidth);
-    const scrollbarHeight = Math.max(0, win.innerHeight - body.clientHeight);
-
-    // Avoid shift due to the default <body> margin. This does cause elements to be clipped
-    // with whitespace. Warn if <body> has margins?
-    const marginY = parseFloat(bodyStyles.marginTop) + parseFloat(bodyStyles.marginBottom);
-    const marginX = parseFloat(bodyStyles.marginLeft) + parseFloat(bodyStyles.marginRight);
-    const elementToLock = getViewportScroller(html, body);
-
-    updateGutterOnly = supportsStableScrollbarGutter(html, body);
-
-    /*
-     * DOM writes:
-     * Do not read the DOM past this point!
-     */
-
-    if (updateGutterOnly) {
-      html.style.scrollbarGutter = scrollbarGutterValue;
-      elementToLock.style.overflowY = 'hidden';
-      elementToLock.style.overflowX = 'hidden';
-      return;
-    }
-
-    Object.assign(html.style, {
-      scrollbarGutter: scrollbarGutterValue,
-      overflowY: 'hidden',
-      overflowX: 'hidden',
+  // A resize can change which element scrolls and the sizes used below, so lock again.
+  let unlock = lockPage();
+  const frame = AnimationFrame.create();
+  const unsubscribe = addEventListener(win, 'resize', () => {
+    unlock();
+    unlock = NOOP;
+    frame.request(() => {
+      unlock = lockPage();
     });
-
-    if (isScrollableY || hasConstantOverflowY) {
-      html.style.overflowY = 'scroll';
-    }
-    if (isScrollableX || hasConstantOverflowX) {
-      html.style.overflowX = 'scroll';
-    }
-
-    Object.assign(body.style, {
-      position: 'relative',
-      height:
-        marginY || scrollbarHeight ? `calc(100dvh - ${marginY + scrollbarHeight}px)` : '100dvh',
-      width: marginX || scrollbarWidth ? `calc(100vw - ${marginX + scrollbarWidth}px)` : '100vw',
-      boxSizing: 'border-box',
-      // Assign the longhands that `cleanup` restores, so nothing is left behind.
-      overflowY: 'hidden',
-      overflowX: 'hidden',
-      scrollBehavior: 'unset',
-    });
-
-    body.scrollTop = scrollTop;
-    body.scrollLeft = scrollLeft;
-    html.setAttribute('data-base-ui-scroll-locked', '');
-    html.style.scrollBehavior = 'unset';
-  }
-
-  function cleanup() {
-    Object.assign(html.style, originalHtmlStyles);
-    Object.assign(body.style, originalBodyStyles);
-
-    if (!updateGutterOnly) {
-      html.scrollTop = scrollTop;
-      html.scrollLeft = scrollLeft;
-      html.removeAttribute('data-base-ui-scroll-locked');
-      html.style.scrollBehavior = originalHtmlScrollBehavior;
-    }
-  }
-
-  function handleResize() {
-    cleanup();
-    resizeFrame.request(lockScroll);
-  }
-
-  lockScroll();
-  const unsubscribeResize = addEventListener(win, 'resize', handleResize);
+  });
 
   return () => {
-    resizeFrame.cancel();
-    cleanup();
-    // Sometimes this cleanup can run after test teardown because it is called
-    // in a `setTimeout(fn, 0)`. Guard the returned cleanup to avoid calling
-    // `removeEventListener` when it is no longer available in tests.
-    if (typeof win.removeEventListener === 'function') {
-      unsubscribeResize();
-    }
+    unsubscribe();
+    frame.cancel();
+    unlock();
   };
 }
 
-class ScrollLocker {
-  lockCount = 0;
-  restore = null as (() => void) | null;
-  timeoutLock = Timeout.create();
-  timeoutUnlock = Timeout.create();
+function preventInsetScroll(win: typeof window, html: HTMLElement, body: HTMLElement) {
+  // Read first, as the page can wrap differently without its scrollbar, which moves its scroll
+  // position.
+  const position: ScrollToOptions = {
+    top: html.scrollTop,
+    left: html.scrollLeft,
+    behavior: 'instant',
+  };
+  const scrollbarHeight = win.innerHeight - html.clientHeight;
+  const { scrollbarGutter } = win.getComputedStyle(html);
 
-  acquire(referenceElement: Element | null) {
-    this.lockCount += 1;
-    if (this.lockCount === 1 && this.restore === null) {
-      this.timeoutLock.start(0, () => this.lock(referenceElement));
-    }
-    return this.release;
+  const restoreGutter = setStyles(html, {
+    scrollbarGutter: scrollbarGutter?.includes('both-edges') ? scrollbarGutter : 'stable',
+  });
+  const scroller = getViewportScroller(html, body);
+  // Read with the gutter, as it makes `100vw` narrower.
+  const { offsetWidth } = scroller;
+  const restoreOverflow = setStyles(scroller, HIDDEN);
+
+  if (scroller.offsetWidth === offsetWidth) {
+    return () => {
+      restoreGutter();
+      restoreOverflow();
+    };
   }
 
-  release = () => {
-    this.lockCount -= 1;
-    if (this.lockCount === 0 && this.restore) {
-      this.timeoutUnlock.start(0, this.unlock);
-    }
+  // The gutter has no effect in older Safari versions, nor on custom scrollbars where the system
+  // ones are overlaid. Safari also gives it the width of the system scrollbar when a custom one is
+  // narrower. Keep the scrollbars there, and scroll <body> to where the page was instead.
+  restoreOverflow();
+
+  const { marginTop, marginBottom } = win.getComputedStyle(body);
+  const restoreHtml = setStyles(html, {
+    overflowX: scrollbarHeight > 0 ? 'scroll' : 'hidden',
+    overflowY: 'scroll',
+  });
+  const restoreBody = setStyles(body, {
+    ...HIDDEN,
+    position: 'relative',
+    boxSizing: 'border-box',
+    minHeight: '0',
+    height: `calc(100dvh - ${marginTop} - ${marginBottom} - ${Math.max(0, scrollbarHeight)}px)`,
+  });
+  body.scrollTo(position);
+
+  return () => {
+    restoreBody();
+    restoreHtml();
+    restoreGutter();
+    html.scrollTo(position);
   };
-
-  private unlock = () => {
-    if (this.lockCount === 0 && this.restore) {
-      this.restore();
-      this.restore = null;
-    }
-  };
-
-  private lock(referenceElement: Element | null) {
-    if (this.lockCount === 0 || this.restore !== null) {
-      return;
-    }
-
-    const doc = ownerDocument(referenceElement);
-    const html = doc.documentElement;
-    const body = doc.body;
-    const win = ownerWindow(html);
-
-    // The page is already locked, either by the site author or by a non-Base UI overlay that
-    // hasn't cleaned up yet. Leave it alone and wait for the lock to clear before taking over,
-    // otherwise we'd snapshot the locked state and restore it after our own lock is released.
-    if (isPageScrollLocked(win, html, body)) {
-      const observer = new win.MutationObserver(() => {
-        if (isPageScrollLocked(win, html, body)) {
-          return;
-        }
-        observer.disconnect();
-        this.restore = null;
-        this.lock(referenceElement);
-      });
-
-      // Watch every attribute: locks are applied through inline styles, classes, or attributes
-      // paired with a stylesheet (`data-scroll-locked` in react-remove-scroll, for example).
-      const options: MutationObserverInit = { attributes: true };
-
-      observer.observe(html, options);
-      observer.observe(body, options);
-
-      this.restore = () => observer.disconnect();
-      return;
-    }
-
-    const hasOverlayScrollbars = platform.os.ios || !hasInsetScrollbars(referenceElement);
-
-    // On iOS, scroll locking does not work if the navbar is collapsed. Due to numerous
-    // side effects and bugs that arise on iOS, it must be researched extensively before
-    // being enabled to ensure it doesn't cause the following issues:
-    // - Textboxes must scroll into view when focused, nor cause a glitchy scroll animation.
-    // - The navbar must not force itself into view and cause layout shift.
-    // - Scroll containers must not flicker upon closing a popup when it has an exit animation.
-    this.restore = hasOverlayScrollbars
-      ? preventScrollOverlayScrollbars(html, body)
-      : preventScrollInsetScrollbars(win, html, body);
-  }
 }
 
-const SCROLL_LOCKER = new ScrollLocker();
+function lock(referenceElement: Element | null) {
+  const doc = ownerDocument(referenceElement);
+  const html = doc.documentElement;
+  const body = doc.body;
+  const win = ownerWindow(html);
+
+  const isPageLocked = () =>
+    /hidden|clip/.test(win.getComputedStyle(getViewportScroller(html, body)).overflowY);
+
+  if (!isPageLocked()) {
+    restore = preventScroll(win, html, body);
+    return;
+  }
+
+  // The page is already locked, either by the site author or by a non-Base UI overlay that
+  // hasn't cleaned up yet. Leave it alone and wait for the lock to clear before taking over,
+  // otherwise we'd snapshot the locked state and restore it after our own lock is released.
+  const observer = new win.MutationObserver(() => {
+    if (!isPageLocked()) {
+      observer.disconnect();
+      restore = null;
+      // The popup can close in the same task as the other lock clears.
+      if (lockCount > 0) {
+        lock(referenceElement);
+      }
+    }
+  });
+
+  // Watch every attribute: locks are applied through inline styles, classes, or attributes
+  // paired with a stylesheet (`data-scroll-locked` in react-remove-scroll, for example).
+  observer.observe(html, { attributes: true });
+  observer.observe(body, { attributes: true });
+  restore = () => observer.disconnect();
+}
 
 /**
  * Locks the scroll of the document when enabled.
@@ -301,6 +170,25 @@ export function useScrollLock(enabled: boolean = true, referenceElement: Element
     if (!enabled) {
       return undefined;
     }
-    return SCROLL_LOCKER.acquire(referenceElement);
+
+    // Deferred so that a popup that opens as another closes takes over its lock.
+    function update() {
+      timeout.start(0, () => {
+        if (lockCount > 0 && !restore) {
+          lock(referenceElement);
+        } else if (lockCount === 0 && restore) {
+          restore();
+          restore = null;
+        }
+      });
+    }
+
+    lockCount += 1;
+    update();
+
+    return () => {
+      lockCount -= 1;
+      update();
+    };
   }, [enabled, referenceElement]);
 }

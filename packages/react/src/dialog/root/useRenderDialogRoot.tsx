@@ -4,11 +4,7 @@ import { DialogInteractions } from './useDialogRoot';
 import { DialogRootContext, useDialogRootContext } from './DialogRootContext';
 import { DialogStore } from '../store/DialogStore';
 import type { DialogRootProps } from './DialogRoot';
-import {
-  renderPopupRootChildren,
-  usePopupRoot,
-  usePopupRootSync,
-} from '../../utils/popups/popupRoot';
+import { renderPopupRootChildren, usePopupRoot } from '../../utils/popups/popupRoot';
 
 export function useRenderDialogRoot<Payload>(
   mode: DialogRootMode,
@@ -29,17 +25,16 @@ export function useRenderDialogRoot<Payload>(
 
   const parentStore = useDialogRootContext(true);
   const nested = parentStore != null;
-  const rootState = { modal, disablePointerDismissal, nested, role };
 
-  const { store, open, mounted, payload } = usePopupRoot(
-    props,
-    (initialState, defaultPopupId) =>
-      new DialogStore<Payload>({ ...initialState, ...rootState }, defaultPopupId),
-  );
-
-  store.useSyncedValues(rootState);
-
-  usePopupRootSync(store, open);
+  const store = usePopupRoot(props, (initialState) => new DialogStore<Payload>(initialState), {
+    modal,
+    disablePointerDismissal,
+    nested,
+    role,
+  });
+  const open = store.useState('open');
+  const mounted = store.useState('mounted');
+  const payload = store.useState('payload');
 
   // Detached triggers share this one Root, so mounting its interactions eagerly is cheap. The
   // trigger props they publish then stay stable, so opening and closing doesn't re-render inactive
@@ -60,6 +55,8 @@ export function useRenderDialogRoot<Payload>(
         ),
         children,
         payload,
+        open: props.open ?? open,
+        mounted,
       })}
     </DialogRootContext.Provider>
   );

@@ -1,5 +1,6 @@
 'use client';
 import * as React from 'react';
+import { useSyncedValues } from '@base-ui/utils/store';
 import { isElementDisabled } from '@base-ui/utils/isElementDisabled';
 import { warn } from '@base-ui/utils/warn';
 import { SafeReact } from '@base-ui/utils/safeReact';
@@ -10,7 +11,6 @@ import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { getTarget } from '@base-ui/utils/shadowDom';
 import { useMenuFilterItem } from '../filter-root/MenuFilterContext';
 import { mergeProps } from '../../merge-props';
-import { safePolygon } from '../../utils/popups/interactions/safePolygon';
 import { useClick } from '../../utils/popups/interactions/useClick';
 import { useHoverTriggerInteraction } from '../../utils/popups/interactions/useHoverTriggerInteraction';
 import type { BaseUIComponentProps, NonNativeButtonProps } from '../../internals/types';
@@ -125,7 +125,7 @@ const MenuSubmenuTriggerPlain = React.forwardRef(function MenuSubmenuTriggerPlai
     };
   }, [open, positionerElement, store]);
 
-  store.useSyncedValue('closeDelay', closeDelay);
+  useSyncedValues(store, { closeDelay });
 
   const rootDisabled = store.useState('disabled');
   const parentDisabled = parentMenuStore.useState('disabled');
@@ -159,18 +159,14 @@ const MenuSubmenuTriggerPlain = React.forwardRef(function MenuSubmenuTriggerPlai
 
   const hoverEnabled = store.useState('hoverEnabled');
 
-  const hoverProps = useHoverTriggerInteraction(store, {
+  const hoverProps = useHoverTriggerInteraction(store, triggerElementRef, {
     enabled: hoverEnabled && openOnHover && !disabled,
-    handleClose: safePolygon({ blockPointerEvents: true }),
-    mouseOnly: true,
-    move: true,
+    blockPointerEvents: open,
+    delay,
     restMs: delay,
-    delay: { open: delay, close: closeDelay },
+    closeDelay,
     shouldOpen: delay > 0 ? () => parentMenuStore.select('allowMouseEnter') : undefined,
-    triggerElementRef,
-    // Chrome can drop the trigger's `mouseleave` during a fast pointer sweep,
-    // leaving a stale submenu open (see #5152) — cancel from `mouseout` too.
-    guardStaleOpen: true,
+    isSubmenuTrigger: true,
   });
 
   const click = useClick(store, {
@@ -181,14 +177,13 @@ const MenuSubmenuTriggerPlain = React.forwardRef(function MenuSubmenuTriggerPlai
     // re-enters the still-open submenu. Keep toggling enabled so activating its trigger closes it.
     // Toggling applies to touch and keyboard activation. In hover mode, mouse presses are
     // ignored and the first activation after hover-opening keeps the submenu open.
-    toggle: true,
     ignoreMouse: openOnHover,
     stickIfOpen: openOnHover,
   });
 
   const localInteractionProps = click.reference ?? EMPTY_OBJECT;
 
-  const rootTriggerProps = store.useState('triggerProps', true);
+  const rootTriggerProps = store.useState('triggerProps', store.useState('mounted'));
   delete rootTriggerProps.id;
 
   const state: MenuSubmenuTriggerState = { disabled, highlighted, open };

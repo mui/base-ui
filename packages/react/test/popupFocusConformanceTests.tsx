@@ -471,32 +471,36 @@ export function popupFocusConformanceTests(config: PopupFocusConformanceTestsCon
       },
     );
 
-    it('focuses the first tabbable element inside a target that is not focusable', async () => {
-      function WrapperTest() {
-        const wrapperRef = React.useRef<HTMLDivElement>(null);
-        return (
-          <div>
-            {createComponent({
-              'data-testid': 'popup',
-              initialFocus: undefined,
-              finalFocus: wrapperRef,
-              children: <input data-testid="inside-1" />,
-            })}
-            <div ref={wrapperRef}>
-              <button>Wrapper target</button>
-            </div>
+    it.each([
+      { name: 'the first tabbable child', withChild: true },
+      { name: 'the container itself when it has no tabbable children', withChild: false },
+    ])('returns focus to $name', async ({ withChild }) => {
+      const target = React.createRef<HTMLDivElement>();
+      const { user } = await render(
+        <div>
+          {createComponent({
+            'data-testid': 'popup',
+            initialFocus: undefined,
+            finalFocus: target,
+            children: <input data-testid="inside-1" />,
+          })}
+          <div ref={target} tabIndex={withChild ? undefined : -1}>
+            {withChild && <button type="button">Wrapper target</button>}
           </div>
-        );
-      }
-      const { user } = await render(<WrapperTest />);
+        </div>,
+      );
 
       await user.click(getTrigger());
       await findClickableClose();
       await act(async () => screen.getByTestId('inside-1').focus());
+      expect(screen.getByTestId('inside-1')).toHaveFocus();
       await closeWithPointer(user);
 
       await waitFor(() => {
-        expect(screen.getByRole('button', { name: 'Wrapper target' })).toHaveFocus();
+        const expected = withChild
+          ? screen.getByRole('button', { name: 'Wrapper target' })
+          : target.current;
+        expect(expected).toHaveFocus();
       });
     });
 
@@ -764,6 +768,36 @@ export function popupFocusConformanceTests(config: PopupFocusConformanceTestsCon
           expect(getTrigger()).toHaveFocus();
         });
 
+        it('enters the popup from its end on Shift+Tab from the element after the trigger', async () => {
+          const { user } = await renderOpen();
+          const outside = screen.getByTestId('outside-target');
+
+          await act(async () => screen.getByTestId('inside-1').focus());
+          await act(async () => outside.focus());
+          expect(outside).toHaveFocus();
+          await user.tab({ shift: true });
+
+          expect(getPopup()).toContainElement(document.activeElement as HTMLElement);
+          expect(screen.getByTestId('inside-1')).not.toHaveFocus();
+        });
+
+        it('skips the popup at the place it is portaled to on Tab', async () => {
+          const { user } = await render(<Test withPopupInputs open />);
+          await findClickableClose();
+          const outside = screen.getByTestId('outside-target');
+
+          await waitFor(() => {
+            expect(getPopup()).toContainElement(document.activeElement as HTMLElement);
+          });
+          await act(async () => screen.getByTestId('inside-1').focus());
+          await act(async () => outside.focus());
+          expect(outside).toHaveFocus();
+          await user.tab();
+
+          expect(outside).not.toHaveFocus();
+          expect(getPopup()).not.toContainElement(document.activeElement as HTMLElement);
+        });
+
         it('closes and moves focus from the end of the popup to the element after the trigger on Tab', async () => {
           const { user } = await renderOpen();
 
@@ -784,69 +818,37 @@ export function popupFocusConformanceTests(config: PopupFocusConformanceTestsCon
     });
   }
 
-  if (restoreFocus === 'tabbable') {
-    describe('focus recovery to a tabbable element', () => {
-      function RemovedOnClick(props: { tabIndex?: number }) {
-        const [mounted, setMounted] = React.useState(true);
-        return mounted ? (
-          <button tabIndex={props.tabIndex} onClick={() => setMounted(false)}>
-            Remove
-          </button>
-        ) : null;
-      }
+  // A combobox closes when the press begins, which is before the field gets focus.
+  if (focusTrap === false && triggerRole !== 'combobox') {
+    describe('presses on a field outside', () => {
+      it.each([
+        { button: 'left', keys: '[MouseLeft]' },
+        // Ends without a click.
+        { button: 'right', keys: '[MouseRight]' },
+      ])(
+        'closes on a $button click and leaves focus on the field instead of `finalFocus`',
+        async ({ keys }) => {
+          const { user } = await render(
+            <Test withPopupInputs popupProps={{ finalFocus: ({ outside }) => outside }} />,
+          );
+          await user.click(getTrigger());
+          await findClickableClose();
+          await act(async () => screen.getByTestId('inside-1').focus());
+          const field = screen.getByTestId('outside-before');
 
-      async function renderAndFocusRemovable(removable: React.ReactElement) {
-        const view = await render(
-          <Test
-            content={
-              <React.Fragment>
-                <input data-testid="inside-1" />
-                {removable}
-                <input data-testid="inside-2" />
-              </React.Fragment>
-            }
-          />,
-        );
-        await view.user.click(getTrigger());
-        const remove = await screen.findByText('Remove');
-        await waitFor(() => {
-          expect(getComputedStyle(remove).pointerEvents).not.toBe('none');
-        });
-        await act(async () => screen.getByTestId('inside-1').focus());
-        await act(async () => remove.focus());
-        expect(remove).toHaveFocus();
-        return { ...view, remove };
-      }
-
-      it.skipIf(isJSDOM)(
-        'moves focus to the last tabbable element in the popup when the focused element inside it is removed',
-        async () => {
-          const { user, remove } = await renderAndFocusRemovable(<RemovedOnClick />);
-
-          await user.click(remove);
-
+          await user.pointer({ keys, target: field });
           await waitFor(() => {
-            expect(screen.getByTestId('inside-2')).toHaveFocus();
+            expectClosed();
           });
-        },
-      );
+          await flushMicrotasks();
 
-      it.skipIf(isJSDOM)(
-        'moves focus back to the tabbable element focused before a removed element that is not tabbable',
-        async () => {
-          const { user, remove } = await renderAndFocusRemovable(<RemovedOnClick tabIndex={-1} />);
-
-          await user.click(remove);
-
-          await waitFor(() => {
-            expect(screen.getByTestId('inside-1')).toHaveFocus();
-          });
+          expect(field).toHaveFocus();
         },
       );
     });
   }
 
-  if (restoreFocus === 'popup') {
+  if (restoreFocus) {
     describe('focus recovery', () => {
       function RemovedOnClick() {
         const [mounted, setMounted] = React.useState(true);
@@ -889,26 +891,30 @@ export function popupFocusConformanceTests(config: PopupFocusConformanceTestsCon
         expect(document.body).toHaveFocus();
       });
 
-      it('leaves focus alone on content updates after an outside input is removed', async () => {
-        function App({ ready }: { ready: boolean }) {
-          return (
-            <React.Fragment>
-              {!ready && <input autoFocus data-testid="field" />}
-              <Test open popupProps={{ initialFocus: false }} content={ready && <p>Ready</p>} />
-            </React.Fragment>
-          );
-        }
+      // Without the prop, the popup always takes focus when it opens.
+      it.skipIf(!testInitialFocus)(
+        'leaves focus alone on content updates after an outside input is removed',
+        async () => {
+          function App({ ready }: { ready: boolean }) {
+            return (
+              <React.Fragment>
+                {!ready && <input autoFocus data-testid="field" />}
+                <Test open popupProps={{ initialFocus: false }} content={ready && <p>Ready</p>} />
+              </React.Fragment>
+            );
+          }
 
-        const { rerender } = await render(<App ready={false} />);
-        const field = screen.getByTestId('field');
-        expect(field).toHaveFocus();
+          const { rerender } = await render(<App ready={false} />);
+          const field = screen.getByTestId('field');
+          expect(field).toHaveFocus();
 
-        await rerender(<App ready />);
+          await rerender(<App ready />);
 
-        expect(field).not.toBeInTheDocument();
-        expect(getPopup()).toHaveTextContent('Ready');
-        expect(document.body).toHaveFocus();
-      });
+          expect(field).not.toBeInTheDocument();
+          expect(getPopup()).toHaveTextContent('Ready');
+          expect(document.body).toHaveFocus();
+        },
+      );
 
       it('does not retry recovery after focus moved elsewhere during removal', async () => {
         function App({ saved = false, children }: React.PropsWithChildren<{ saved?: boolean }>) {
@@ -1087,10 +1093,9 @@ export interface PopupFocusConformanceTestsConfig {
    */
   focusTrap?: boolean;
   /**
-   * Where focus goes when the focused element inside the popup is removed: the popup itself
-   * (`'popup'`), or a tabbable element inside it (`'tabbable'`). Leave it unset to skip these tests.
+   * Whether focus moves to the popup when the focused element inside it is removed.
    */
-  restoreFocus?: 'popup' | 'tabbable';
+  restoreFocus?: boolean;
   /**
    * Whether the implementation focuses immediately after a screen reader press.
    * Set to false only for an implementation with this known limitation.

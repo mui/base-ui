@@ -1,11 +1,13 @@
 import * as React from 'react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { act, flushMicrotasks, screen } from '@mui/internal-test-utils';
+import { act, flushMicrotasks, screen, waitFor } from '@mui/internal-test-utils';
 import type { Dialog } from '@base-ui/react/dialog';
 import type { Drawer } from '@base-ui/react/drawer';
 import { Menu } from '@base-ui/react/menu';
 import { Toolbar } from '@base-ui/react/toolbar';
 import type { createRenderer } from '#test-utils';
+import { resetBrowserPointer } from './resetBrowserPointer';
+import { waitSingleFrame } from './wait';
 
 export function dialogPopupKeyTests(
   { Root, Portal, Viewport, Popup, Trigger }: typeof Dialog | typeof Drawer,
@@ -16,7 +18,9 @@ export function dialogPopupKeyTests(
     function recordKey(event: KeyboardEvent) {
       receivedKeys.push(event.key);
     }
-    beforeEach(() => {
+    beforeEach(async () => {
+      // A real pointer left by an earlier test would highlight, and so focus, the item under it.
+      await resetBrowserPointer();
       receivedKeys = [];
       document.addEventListener('keydown', recordKey);
     });
@@ -116,6 +120,13 @@ export function dialogPopupKeyTests(
       );
       const submenuTrigger = screen.getByRole('menuitem', { name: 'More' });
       const editor = screen.getByRole('textbox', { name: 'Editor' });
+      // Every popup moves focus in a frame of its own when it opens, in an order that depends on the
+      // React version.
+      await waitFor(() => {
+        expect(document.body).not.toHaveFocus();
+      });
+      await act(() => waitSingleFrame());
+      await act(() => waitSingleFrame());
       await act(async () => editor.focus());
       expect(editor).toHaveFocus();
       expect(submenuTrigger).toHaveAttribute('aria-expanded', 'true');
