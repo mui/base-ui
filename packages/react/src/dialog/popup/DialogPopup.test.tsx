@@ -5,6 +5,7 @@ import { AlertDialog } from '@base-ui/react/alert-dialog';
 import { Menu } from '@base-ui/react/menu';
 import { Popover } from '@base-ui/react/popover';
 import { Select } from '@base-ui/react/select';
+import { Toast } from '@base-ui/react/toast';
 import { act, fireEvent, flushMicrotasks, waitFor, screen } from '@mui/internal-test-utils';
 import {
   dialogPopupKeyTests,
@@ -288,6 +289,57 @@ describe('<Dialog.Popup />', () => {
       expect(remove).not.toBeInTheDocument();
       await waitFor(() => {
         expect(screen.getByTestId('nested-popup')).toHaveFocus();
+      });
+    });
+
+    it('moves focus to the popup when a focused toast rendered inside it is closed', async () => {
+      function ToastList() {
+        const { toasts, add } = Toast.useToastManager();
+        return (
+          <React.Fragment>
+            <button onClick={() => add({ title: 'Saved', timeout: 0 })}>Save</button>
+            {toasts.map((toast) => (
+              <Toast.Root key={toast.id} toast={toast} data-testid="toast">
+                <Toast.Close>Dismiss</Toast.Close>
+              </Toast.Root>
+            ))}
+          </React.Fragment>
+        );
+      }
+
+      function App() {
+        const [container, setContainer] = React.useState<HTMLDivElement | null>(null);
+        return (
+          <Dialog.Root defaultOpen>
+            <Dialog.Portal>
+              <Dialog.Popup data-testid="popup">
+                <div ref={setContainer} />
+                <Toast.Provider>
+                  <Toast.Portal container={container}>
+                    <Toast.Viewport>
+                      <ToastList />
+                    </Toast.Viewport>
+                  </Toast.Portal>
+                </Toast.Provider>
+              </Dialog.Popup>
+            </Dialog.Portal>
+          </Dialog.Root>
+        );
+      }
+
+      const { user } = await render(<App />);
+      await user.click(await screen.findByText('Save'));
+      const dismiss = await screen.findByText('Dismiss');
+      await act(async () => dismiss.focus());
+      expect(dismiss).toHaveFocus();
+
+      await user.click(dismiss);
+
+      await waitFor(() => {
+        expect(screen.queryByTestId('toast')).toBe(null);
+      });
+      await waitFor(() => {
+        expect(screen.getByTestId('popup')).toHaveFocus();
       });
     });
 

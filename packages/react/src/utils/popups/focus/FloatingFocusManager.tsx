@@ -1,6 +1,6 @@
 'use client';
 import * as React from 'react';
-import { getNodeName, isHTMLElement } from '@floating-ui/utils/dom';
+import { getNodeName, isHTMLElement, isShadowRoot } from '@floating-ui/utils/dom';
 import { addEventListener } from '@base-ui/utils/addEventListener';
 import { mergeCleanups } from '@base-ui/utils/mergeCleanups';
 import { useMergedRefs } from '@base-ui/utils/useMergedRefs';
@@ -160,6 +160,9 @@ function handleTabIndex(floatingFocusElement: HTMLElement) {
     floatingFocusElement.setAttribute('data-tabindex', '-1');
   }
 }
+
+// Popups that recover their own lost focus.
+const recoveringPopups = new WeakSet<Node>();
 
 export interface FloatingFocusManagerProps {
   children: React.JSX.Element;
@@ -488,13 +491,14 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
       return false;
     }
 
-    // A popup nested in this one's DOM recovers the focus of its own elements.
+    // A popup nested in this one's DOM may recover the focus of its own elements. Other nested
+    // portals, such as toasts, rely on this popup.
     function ownsElement(element: Element | null) {
-      const portalSelector = `[${createAttribute('portal')}]`;
-      return (
-        contains(floating, element) &&
-        closest(element, portalSelector) === closest(floating, portalSelector)
-      );
+      let node: Node | null = element;
+      while (node && node !== floating && !recoveringPopups.has(node)) {
+        node = isShadowRoot(node) ? node.host : node.parentNode;
+      }
+      return node === floating;
     }
 
     function trackFocusedElement(element: Element | null) {
@@ -632,6 +636,7 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
           restoreLostFocus();
         }
       };
+      recoveringPopups.add(floating);
       // `autoFocus` and the initial focus can land before this effect runs.
       trackFocusedElement(activeElement(doc));
       const removalObserver = new MutationObserver(handleRemoval);
