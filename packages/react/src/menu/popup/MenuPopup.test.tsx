@@ -360,67 +360,132 @@ describe('<Menu.Popup />', () => {
     },
   );
 
+  function RemovableSubmenu({
+    mode,
+  }: {
+    mode: 'plain' | 'wrapped' | 'filter' | 'dialog' | 'animated';
+  }) {
+    const [removed, setRemoved] = React.useState(false);
+    const [open, setOpen] = React.useState(false);
+    const animated = mode === 'animated';
+    const item = (
+      <Menu.Item
+        data-testid="remove"
+        closeOnClick={false}
+        onClick={() => {
+          setRemoved(true);
+          setOpen(false);
+        }}
+      >
+        Remove
+      </Menu.Item>
+    );
+    const submenu = (!removed || animated) && (
+      <Menu.SubmenuRoot open={animated ? open : undefined} onOpenChange={setOpen}>
+        {!removed && <Menu.SubmenuTrigger data-testid="submenu-trigger">More</Menu.SubmenuTrigger>}
+        <Menu.Portal>
+          <Menu.Positioner>
+            <Menu.Popup
+              data-testid="submenu"
+              style={animated ? { transition: 'opacity 10s', opacity: open ? 1 : 0 } : undefined}
+            >
+              {mode === 'filter' ? (
+                <React.Fragment>
+                  <Menu.Input aria-label="Filter" />
+                  <Menu.List>{item}</Menu.List>
+                </React.Fragment>
+              ) : (
+                item
+              )}
+            </Menu.Popup>
+          </Menu.Positioner>
+        </Menu.Portal>
+      </Menu.SubmenuRoot>
+    );
+    let content = submenu;
+    if (mode === 'wrapped') {
+      content = <div>{submenu}</div>;
+    }
+    if (mode === 'filter') {
+      content = <Menu.FilterProvider>{submenu}</Menu.FilterProvider>;
+    }
+    return (
+      <React.Fragment>
+        <Menu.Root defaultOpen>
+          <Menu.Portal>
+            <Menu.Positioner>
+              <Menu.Popup data-testid="menu">
+                {content}
+                <Menu.Item data-testid="item">Item</Menu.Item>
+              </Menu.Popup>
+            </Menu.Positioner>
+          </Menu.Portal>
+        </Menu.Root>
+        {removed && mode === 'dialog' && (
+          <Dialog.Root defaultOpen>
+            <Dialog.Portal>
+              <Dialog.Popup>
+                <input autoFocus aria-label="Confirm" />
+              </Dialog.Popup>
+            </Dialog.Portal>
+          </Dialog.Root>
+        )}
+      </React.Fragment>
+    );
+  }
+
+  async function removeSubmenu(mode: React.ComponentProps<typeof RemovableSubmenu>['mode']) {
+    const { user } = await render(<RemovableSubmenu mode={mode} />);
+    const trigger = screen.getByTestId('submenu-trigger');
+    await act(async () => trigger.focus());
+    await user.keyboard('{ArrowRight}');
+    const target =
+      mode === 'filter'
+        ? await screen.findByRole('searchbox')
+        : await screen.findByTestId('remove');
+    await waitFor(() => expect(target).toHaveFocus());
+    await waitFor(() => expect(screen.getByTestId('remove')).toHaveAttribute('data-highlighted'));
+
+    await user.keyboard('{Enter}');
+    expect(trigger).not.toBeInTheDocument();
+    return user;
+  }
+
   it.each([
-    { name: 'its trigger', wrapped: false },
-    { name: 'an element wrapping its trigger', wrapped: true },
-  ])(
+    { name: 'its trigger', mode: 'plain' },
+    { name: 'an element wrapping its trigger', mode: 'wrapped' },
+    { name: 'its filter input', mode: 'filter' },
+  ] as const)(
     'moves focus to the parent menu when an open submenu is removed with $name',
-    async ({ wrapped }) => {
-      function App() {
-        const [showSubmenu, setShowSubmenu] = React.useState(true);
-        const submenu = showSubmenu && (
-          <Menu.SubmenuRoot>
-            <Menu.SubmenuTrigger data-testid="submenu-trigger">More</Menu.SubmenuTrigger>
-            <Menu.Portal>
-              <Menu.Positioner>
-                <Menu.Popup>
-                  <Menu.Item
-                    data-testid="remove"
-                    closeOnClick={false}
-                    onClick={() => setShowSubmenu(false)}
-                  >
-                    Remove
-                  </Menu.Item>
-                </Menu.Popup>
-              </Menu.Positioner>
-            </Menu.Portal>
-          </Menu.SubmenuRoot>
-        );
-        return (
-          <Menu.Root defaultOpen>
-            <Menu.Portal>
-              <Menu.Positioner>
-                <Menu.Popup data-testid="menu">
-                  {wrapped && submenu ? <div>{submenu}</div> : submenu}
-                  <Menu.Item data-testid="item">Item</Menu.Item>
-                </Menu.Popup>
-              </Menu.Positioner>
-            </Menu.Portal>
-          </Menu.Root>
-        );
-      }
-
-      const { user } = await render(<App />);
-      const submenuTrigger = screen.getByTestId('submenu-trigger');
-      await act(async () => submenuTrigger.focus());
-      await user.keyboard('{ArrowRight}');
-      await waitFor(() => {
-        expect(screen.getByTestId('remove')).toHaveFocus();
-      });
-
-      await user.keyboard('{Enter}');
-
-      expect(submenuTrigger).not.toBeInTheDocument();
-      await waitFor(() => {
-        expect(screen.getByTestId('menu')).toHaveFocus();
-      });
-
+    async ({ mode }) => {
+      const user = await removeSubmenu(mode);
+      await waitFor(() => expect(screen.getByTestId('menu')).toHaveFocus());
+      expect(screen.queryByTestId('submenu')).toBe(null);
       await user.keyboard('{ArrowDown}');
-      await waitFor(() => {
-        expect(screen.getByTestId('item')).toHaveFocus();
-      });
+      await waitFor(() => expect(screen.getByTestId('item')).toHaveFocus());
     },
   );
+
+  it.skipIf(isJSDOM)(
+    'focuses the parent when the trigger disappears before the submenu finishes closing',
+    async () => {
+      globalThis.BASE_UI_ANIMATIONS_DISABLED = false;
+      const user = await removeSubmenu('animated');
+      const submenu = screen.getByTestId('submenu');
+      expect(submenu).toHaveAttribute('data-closed');
+      await waitFor(() => expect(submenu.getAnimations().length).toBeGreaterThan(0));
+      submenu.getAnimations().forEach((animation) => animation.finish());
+      await waitFor(() => expect(screen.getByTestId('menu')).toHaveFocus());
+      expect(submenu).not.toBeInTheDocument();
+      await user.keyboard('{ArrowDown}');
+      await waitFor(() => expect(screen.getByTestId('item')).toHaveFocus());
+    },
+  );
+
+  it('preserves focus in a dialog opened while removing a submenu', async () => {
+    await removeSubmenu('dialog');
+    expect(screen.getByRole('textbox', { name: 'Confirm' })).toHaveFocus();
+  });
 
   describe('prop: finalFocus', () => {
     it('receives the interaction type of the item press that closed the menu', async () => {

@@ -219,6 +219,7 @@ describe('<Menubar />', () => {
     'does not reopen a menu opened with the keyboard when another one opens on hover',
     async () => {
       const onFileOpenChange = vi.fn();
+      const onEditOpenChange = vi.fn();
       const { userEvent: user } = await import('vitest/browser');
       const { render: vbrRender, cleanup } = await import('vitest-browser-react');
       onTestFinished(() => cleanup());
@@ -234,7 +235,7 @@ describe('<Menubar />', () => {
               </Menu.Positioner>
             </Menu.Portal>
           </Menu.Root>
-          <Menu.Root>
+          <Menu.Root onOpenChange={(open, details) => onEditOpenChange(open, details.reason)}>
             <Menu.Trigger data-testid="edit-trigger">Edit</Menu.Trigger>
             <Menu.Portal>
               <Menu.Positioner data-testid="edit-menu">
@@ -262,10 +263,61 @@ describe('<Menubar />', () => {
       await wait(50);
 
       expect(screen.queryByTestId('edit-menu')).not.toBe(null);
+      expect(onEditOpenChange.mock.calls).toEqual([[true, 'trigger-hover']]);
       expect(onFileOpenChange.mock.calls).toEqual([
         [true, 'trigger-press'],
         [false, 'sibling-open'],
       ]);
+    },
+  );
+
+  it.skipIf(isJSDOM)(
+    'keeps the hovered menu open when the menus share controlled state',
+    async () => {
+      const onFileFocus = vi.fn();
+      function App() {
+        const [active, setActive] = React.useState<string | null>(null);
+        return (
+          <Menubar>
+            {['File', 'Edit'].map((name) => (
+              <Menu.Root
+                key={name}
+                open={active === name}
+                onOpenChange={(open) => {
+                  if (open) {
+                    setActive(name);
+                  } else {
+                    setActive((current) => (current === name ? null : current));
+                  }
+                }}
+              >
+                <Menu.Trigger>{name}</Menu.Trigger>
+                <Menu.Portal>
+                  <Menu.Positioner>
+                    <Menu.Popup data-testid={name}>
+                      <Menu.Item>{name} item</Menu.Item>
+                    </Menu.Popup>
+                  </Menu.Positioner>
+                </Menu.Portal>
+              </Menu.Root>
+            ))}
+          </Menubar>
+        );
+      }
+
+      const { userEvent: user } = await import('vitest/browser');
+      const { render: vbrRender, cleanup } = await import('vitest-browser-react');
+      onTestFinished(() => cleanup());
+      await vbrRender(<App />);
+      const file = screen.getByText('File');
+      file.focus();
+      await user.keyboard('{Enter}');
+      await waitFor(() => expect(screen.getByText('File item')).toHaveFocus());
+      file.addEventListener('focus', onFileFocus);
+      await user.hover(screen.getByText('Edit'));
+      await waitFor(() => expect(screen.getByTestId('Edit')).toHaveFocus());
+      expect(screen.queryByTestId('File')).toBe(null);
+      expect(onFileFocus).not.toHaveBeenCalled();
     },
   );
 

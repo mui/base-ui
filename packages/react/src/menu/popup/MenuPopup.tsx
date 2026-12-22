@@ -61,7 +61,6 @@ export const MenuPopupPlain = React.forwardRef(function MenuPopupPlain(
   const instantType = store.useState('instantType');
   const activeTriggerElement = store.useState('activeTriggerElement');
   const parent = store.useState('parent');
-  const lastOpenChangeReason = store.useState('lastOpenChangeReason');
   const rootId = store.useState('rootId');
   const floatingTreeRoot = store.useState('popupTree');
   const closeDelay = store.useState('closeDelay');
@@ -180,32 +179,35 @@ export const MenuPopupPlain = React.forwardRef(function MenuPopupPlain(
     ],
   });
 
-  const returnFocusToTrigger =
-    parent.type === undefined ||
-    isContextMenu ||
-    activeTriggerElement != null ||
-    (parent.type === 'menubar' && lastOpenChangeReason !== REASONS.outsidePress);
+  function getDefaultReturnFocus() {
+    if (parent.type === 'menubar') {
+      // A controlled bar can switch both menus in one commit, before the sibling-open event.
+      const reason = store.select('lastOpenChangeReason');
+      const parentId = store.select('popupParentNodeId');
+      const nodeId = store.select('popupNodeId');
+      if (
+        reason === REASONS.siblingOpen ||
+        floatingTreeRoot.nodes.some(
+          (node) => node.parentId === parentId && node.id !== nodeId && node.context?.open,
+        )
+      ) {
+        return false;
+      }
+      return activeTriggerElement != null || reason !== REASONS.outsidePress;
+    }
 
-  // Read on close: a submenu that unmounts with its parent never renders the close reason.
-  function returnFocus() {
-    // The sibling menu that opened takes focus. Returning it to this menu's trigger would reopen
-    // this menu and close the sibling when the focus counts as keyboard focus.
-    if (parent.type === 'menubar' && store.select('lastOpenChangeReason') === REASONS.siblingOpen) {
-      return false;
+    if (parent.type === 'menu') {
+      // The trigger can disappear with the submenu or before its exit transition ends.
+      if (parentVirtualFocusRef?.current) {
+        return parentVirtualFocusRef.current;
+      }
+      if (isHTMLElement(activeTriggerElement) && activeTriggerElement.isConnected) {
+        return submenuRootContext?.getReturnElement?.() ?? activeTriggerElement;
+      }
+      return parent.store.select('listElement') ?? parent.store.context.popupRef.current ?? false;
     }
-    // A submenu only returns focus to its own trigger, or to the parent menu if the trigger was
-    // removed with it. The default would fall back to an element outside the parent menu, so skip
-    // it when the parent menu is gone too.
-    if (parent.type === 'menu' && isHTMLElement(activeTriggerElement)) {
-      return store.context.triggerElements.hasElement(activeTriggerElement)
-        ? activeTriggerElement
-        : parent.store.context.popupRef.current || false;
-    }
-    return returnFocusToTrigger;
+    return true;
   }
-
-  // Internal defaults rather than consumer targets, so focus that already moved is respected.
-  const dynamicReturnFocus = submenuRootContext?.getReturnElement ?? parentVirtualFocusRef;
 
   return (
     <FloatingFocusManager
@@ -213,8 +215,8 @@ export const MenuPopupPlain = React.forwardRef(function MenuPopupPlain(
       openInteractionType={openMethod}
       modal={isContextMenu}
       disabled={!mounted}
-      returnFocus={finalFocus ?? dynamicReturnFocus ?? returnFocus}
-      explicitReturnFocus={finalFocus === undefined ? false : undefined}
+      returnFocus={finalFocus}
+      getDefaultReturnFocus={finalFocus === undefined ? getDefaultReturnFocus : undefined}
       initialFocus={initialFocus}
       restoreFocus
       getInsideElements={

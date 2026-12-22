@@ -1,6 +1,7 @@
 import { expect, vi, describe, it } from 'vitest';
 import * as React from 'react';
 import { Dialog } from '@base-ui/react/dialog';
+import { Combobox } from '@base-ui/react/combobox';
 import { AlertDialog } from '@base-ui/react/alert-dialog';
 import { Menu } from '@base-ui/react/menu';
 import { Popover } from '@base-ui/react/popover';
@@ -254,6 +255,74 @@ describe('<Dialog.Popup />', () => {
       await waitFor(() => {
         expect(screen.getByTestId('popup')).toHaveFocus();
       });
+    });
+
+    it.skipIf(isJSDOM)('recovers focus from a nested portal without its own recovery', async () => {
+      function App() {
+        const host = React.useRef<HTMLDivElement>(null);
+        const [show, setShow] = React.useState(true);
+        return (
+          <Dialog.Root defaultOpen>
+            <Dialog.Portal>
+              <Dialog.Popup data-testid="dialog">
+                <div ref={host} />
+                <Combobox.Root defaultOpen>
+                  <Combobox.Trigger>Find</Combobox.Trigger>
+                  <Combobox.Portal container={host}>
+                    <Combobox.Positioner>
+                      <Combobox.Popup>
+                        <Combobox.Input data-testid="input" />
+                        {show && (
+                          <button onClick={() => setShow(false)}>Clear recent searches</button>
+                        )}
+                        <Combobox.List>
+                          <Combobox.Item value="A">A</Combobox.Item>
+                        </Combobox.List>
+                      </Combobox.Popup>
+                    </Combobox.Positioner>
+                  </Combobox.Portal>
+                </Combobox.Root>
+              </Dialog.Popup>
+            </Dialog.Portal>
+          </Dialog.Root>
+        );
+      }
+
+      const { user } = await render(<App />);
+      const clear = await screen.findByText('Clear recent searches');
+      const dialog = screen.getByTestId('dialog');
+      expect(dialog).toContainElement(clear);
+      await waitFor(() => expect(screen.getByTestId('input')).toHaveFocus());
+      await user.tab();
+      expect(clear).toHaveFocus();
+      await user.keyboard('{Enter}');
+
+      expect(clear).not.toBeInTheDocument();
+      await waitFor(() => expect(dialog).toHaveFocus());
+    });
+
+    it.skipIf(isJSDOM)('recovers focus when a shadow root removes its focused button', async () => {
+      await render(
+        <Dialog.Root defaultOpen>
+          <Dialog.Portal>
+            <Dialog.Popup>
+              <div data-testid="host" />
+              <Dialog.Close>Close</Dialog.Close>
+            </Dialog.Popup>
+          </Dialog.Portal>
+        </Dialog.Root>,
+      );
+      const shadow = screen.getByTestId('host').attachShadow({ mode: 'open' });
+      const first = document.createElement('button');
+      const second = document.createElement('button');
+      shadow.append(first, second);
+      await act(async () => first.focus());
+      expect(shadow.activeElement).toBe(first);
+      await act(async () => second.focus());
+      expect(shadow.activeElement).toBe(second);
+      await act(async () => second.remove());
+
+      await waitFor(() => expect(screen.getByRole('dialog')).toHaveFocus());
     });
 
     it('moves focus to a nested popup rendered inside the parent popup, not to the parent', async () => {
