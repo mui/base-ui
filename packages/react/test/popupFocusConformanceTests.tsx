@@ -777,8 +777,8 @@ export function popupFocusConformanceTests(config: PopupFocusConformanceTestsCon
           expect(outside).toHaveFocus();
           await user.tab({ shift: true });
 
-          expect(getPopup()).toContainElement(document.activeElement as HTMLElement);
-          expect(screen.getByTestId('inside-1')).not.toHaveFocus();
+          const controls = getPopup().querySelectorAll('input, button');
+          expect(controls[controls.length - 1]).toHaveFocus();
         });
 
         it('skips the popup at the place it is portaled to on Tab', async () => {

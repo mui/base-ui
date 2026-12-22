@@ -1,3 +1,4 @@
+import * as React from 'react';
 import { DirectionProvider } from '@base-ui/react/direction-provider';
 import { Menu } from '@base-ui/react/menu';
 import { Menubar } from '@base-ui/react/menubar';
@@ -6,6 +7,7 @@ const itemStyle = { width: 120, height: 30 };
 
 export default function AppMenubar() {
   const direction = new URLSearchParams(window.location.search).has('rtl') ? 'rtl' : 'ltr';
+  const [printCount, setPrintCount] = React.useState(0);
   return (
     <DirectionProvider direction={direction}>
       <div dir={direction} style={{ padding: '20px 300px', height: 500 }}>
@@ -28,7 +30,9 @@ export default function AppMenubar() {
                       </Menu.Positioner>
                     </Menu.Portal>
                   </Menu.SubmenuRoot>
-                  <Menu.Item style={itemStyle}>Print</Menu.Item>
+                  <Menu.Item style={itemStyle} onClick={() => setPrintCount((count) => count + 1)}>
+                    Print
+                  </Menu.Item>
                   <Menu.Item style={itemStyle}>Share</Menu.Item>
                 </Menu.Popup>
               </Menu.Positioner>
@@ -45,6 +49,7 @@ export default function AppMenubar() {
             </Menu.Portal>
           </Menu.Root>
         </Menubar>
+        <output>Printed {printCount}</output>
       </div>
     </DirectionProvider>
   );

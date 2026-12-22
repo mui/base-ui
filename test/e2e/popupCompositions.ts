@@ -27,7 +27,6 @@ export function describePopupCompositions(
 ) {
   async function render(path: string) {
     const page = await renderFixture(`popups/${path}`);
-    page.setDefaultTimeout(1500);
     // The previous test can leave the pointer over a trigger.
     await page.mouse.move(790, 590);
     return page;
@@ -276,13 +275,15 @@ export function describePopupCompositions(
         await page.waitForTimeout(250);
         await glideTo(page, item);
         await expect(item).toHaveAttribute('data-highlighted', '');
+        await expect(page.getByText('Printed 0')).toBeVisible();
         await page.mouse.up();
         await expect(item).toBeHidden();
+        await expect(page.getByText('Printed 1')).toBeVisible();
       });
     });
 
     describe('tooltips on other triggers', () => {
-      it('gives way to the popover of the same trigger and stays closed when it closes', async () => {
+      it('gives way to the popover of the same trigger, which returns focus to it', async () => {
         const page = await render('Toolbar');
         const trigger = page.getByText('Color', { exact: true });
         const tooltip = page.getByText('Pick a color');

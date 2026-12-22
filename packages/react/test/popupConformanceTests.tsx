@@ -725,6 +725,10 @@ export function popupConformanceTests(config: PopupTestConfig) {
         await user.keyboard('[Escape]');
         await wait(50);
         await act(async () => close());
+        await wait(50);
+        expect(getPopup()).not.toBe(null);
+        expect(onOpenChangeComplete.mock.calls).toEqual([[true]]);
+
         await act(async () => actionsRef.current!.unmount());
 
         await waitFor(() => {

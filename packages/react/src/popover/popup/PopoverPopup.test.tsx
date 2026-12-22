@@ -4,6 +4,7 @@ import { Popover } from '@base-ui/react/popover';
 import { Toolbar } from '@base-ui/react/toolbar';
 import { act, fireEvent, flushMicrotasks, screen, waitFor, within } from '@mui/internal-test-utils';
 import userEvent from '@testing-library/user-event';
+import { platform } from '@base-ui/utils/platform';
 import {
   createRenderer,
   describeConformance,
@@ -90,7 +91,8 @@ describe('<Popover.Popup />', () => {
     await waitFor(() => expect(trigger).toHaveFocus());
   });
 
-  it.skipIf(isJSDOM)(
+  // The Linux WebKit build used in CI scrolls despite `preventScroll`. WebKit on macOS doesn't.
+  it.skipIf(isJSDOM || platform.engine.webkit)(
     'focuses a popup with no tabbable children without scrolling its container',
     async () => {
       const { user } = await render(

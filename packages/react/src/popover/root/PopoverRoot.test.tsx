@@ -488,6 +488,8 @@ describe('<Popover.Root />', () => {
 
       // The backdrop is gone by the time the press ends on the page.
       await user.pointer({ keys: '[MouseLeft>]', target: backdrop });
+      expect(backdrop).not.toBeInTheDocument();
+      expect(screen.getByTestId('popup')).toBeVisible();
       await user.pointer({ keys: '[/MouseLeft]', target: document.body });
       fireEvent.click(document.body, { detail: 1 });
 

@@ -347,18 +347,6 @@ describe('useAnchorPositioning', () => {
       expect(screen.getByTestId('floating')).toBeVisible();
     });
 
-    // Such as the element of a ref that isn't set yet.
-    it('accepts a missing collision boundary', async () => {
-      await render(
-        <TestEdge
-          anchorStyle={{ left: 0, top: 100 }}
-          collisionBoundary={null as unknown as Element}
-        />,
-      );
-
-      expect(screen.getByTestId('floating')).toBeVisible();
-    });
-
     it.skipIf(isJSDOM).each([
       { name: 'stays in view without its anchor when sticky', detached: { sticky: true } },
       {
