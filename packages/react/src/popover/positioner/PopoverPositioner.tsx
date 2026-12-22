@@ -11,7 +11,7 @@ import type {
 } from '../../internals/useAnchorPositioning';
 import type { BaseUIComponentProps } from '../../internals/types';
 import { usePopoverPortalContext } from '../portal/PopoverPortalContext';
-import { InternalBackdrop } from '../../utils/popups/InternalBackdrop';
+import { AnchoredBackdrop } from '../../utils/popups/AnchoredBackdrop';
 import { REASONS } from '../../internals/reasons';
 import { useTriggerSwitchTransition } from '../../internals/useTriggerSwitchTransition';
 import { usePopupPositioner } from '../../utils/popups/popupPositioner';
@@ -28,13 +28,12 @@ export const PopoverPositioner = React.forwardRef(function PopoverPositioner(
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
   const store = usePopoverRootContext();
-  const keepMounted = usePopoverPortalContext();
+  usePopoverPortalContext();
   const nodeId = store.useState('popupNodeId');
   useRegisterPopupNode(nodeId);
 
   const { element, positioning, open, mounted } = usePopupPositioner(store, componentProps, {
     forwardedRef,
-    keepMounted,
   });
 
   const openReason = store.useField('openChangeReason');
@@ -63,7 +62,7 @@ export const PopoverPositioner = React.forwardRef(function PopoverPositioner(
   return (
     <PopoverPositionerContext.Provider value={positioning}>
       {mounted && trueModalNonHover && (
-        <InternalBackdrop inert={inertValue(!open)} cutout={triggerElement} />
+        <AnchoredBackdrop inert={inertValue(!open)} cutout={triggerElement} />
       )}
       <PopupTreeNode id={nodeId}>{element}</PopupTreeNode>
     </PopoverPositionerContext.Provider>

@@ -12,10 +12,8 @@ import type {
   UseAnchorPositioningSharedParameters,
 } from '../../internals/useAnchorPositioning';
 import type { BaseUIComponentProps } from '../../internals/types';
-import type {
-  AdaptiveOriginMiddleware,
-  selectAdaptiveOrigin,
-} from './positioning/adaptiveOriginConstants';
+import type { selectAdaptiveOrigin } from './positioning/adaptiveOriginConstants';
+import type { AdaptiveOrigin } from './positioning/types';
 import { usePositioner } from './positioning/usePositioner';
 import type { PositioningInteractionStore } from './types';
 import type { PopupStoreContext, PopupStoreSelectors, PopupStoreState } from './store';
@@ -33,7 +31,7 @@ export interface PopupPositionerState {
 
 type PopupPositionerStoreState = PopupStoreState<unknown> & {
   instantType: string | undefined;
-  adaptiveOrigin: AdaptiveOriginMiddleware | undefined;
+  adaptiveOrigin: AdaptiveOrigin | undefined;
 };
 
 type PopupPositionerStore = Pick<
@@ -53,18 +51,11 @@ type PopupPositionerStore = Pick<
 export interface UsePopupPositionerOptions<State extends PopupPositionerState> {
   forwardedRef: React.ForwardedRef<HTMLDivElement>;
   /**
-   * Whether the popup stays mounted while closed.
-   */
-  keepMounted: boolean;
-  /**
    * Positioning parameters that replace the props, such as values derived from the popup's parent.
    */
   positioning?:
     | Partial<
-        Omit<
-          UseAnchorPositioningParameters,
-          'interactionStore' | 'mounted' | 'keepMounted' | 'adaptiveOrigin'
-        >
+        Omit<UseAnchorPositioningParameters, 'interactionStore' | 'mounted' | 'adaptiveOrigin'>
       >
     | undefined;
   /**
@@ -114,7 +105,7 @@ export function usePopupPositioner<State extends PopupPositionerState>(
     ...elementProps
   } = componentProps;
 
-  const { forwardedRef, keepMounted, positioning: positioningOverrides } = options;
+  const { forwardedRef, positioning: positioningOverrides } = options;
 
   const open = store.useState('open');
   const mounted = store.useState('mounted');
@@ -136,7 +127,6 @@ export function usePopupPositioner<State extends PopupPositionerState>(
     collisionPadding,
     sticky,
     disableAnchorTracking,
-    keepMounted,
     collisionAvoidance: collisionAvoidance ?? POPUP_COLLISION_AVOIDANCE,
     adaptiveOrigin,
     ...positioningOverrides,

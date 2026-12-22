@@ -25,7 +25,7 @@ import { useAnchorPositioning } from '../../internals/useAnchorPositioning';
 import { useFloatingRootStore } from '../../utils/popups/floating-root/useFloatingRootStore';
 import { NavigationMenuPositionerContext } from './NavigationMenuPositionerContext';
 import { DROPDOWN_COLLISION_AVOIDANCE, POPUP_COLLISION_AVOIDANCE } from '../../internals/constants';
-import { adaptiveOrigin } from '../../utils/popups/positioning/adaptiveOriginMiddleware';
+import { adaptiveOrigin } from '../../utils/popups/positioning/adaptiveOrigin';
 import { usePositioner } from '../../utils/popups/positioning/usePositioner';
 import { useNavigationMenuPopupSize } from '../popup/useNavigationMenuPopupSize';
 
@@ -127,7 +127,6 @@ export const NavigationMenuPositioner = React.forwardRef(function NavigationMenu
     collisionPadding,
     sticky,
     disableAnchorTracking,
-    keepMounted,
     interactionStore,
     collisionAvoidance,
     shift: { rootBoundary: 'layoutViewport' },

@@ -1,73 +1,19 @@
-import { expect, vi, describe, beforeEach, afterEach, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as React from 'react';
-import { platform } from '@floating-ui/react-dom';
-import { screen, waitFor } from '@mui/internal-test-utils';
-import { createRenderer, isJSDOM } from '#test-utils';
+import * as ReactDOM from 'react-dom';
+import { act, screen, waitFor } from '@mui/internal-test-utils';
+import { createRenderer, isJSDOM, wait } from '#test-utils';
 import { useAnchorPositioning, useFloatingRootStore } from './useAnchorPositioning';
-import type { UseAnchorPositioningParameters } from './useAnchorPositioning';
-
-const shiftSpy = vi.hoisted(() => vi.fn());
-
-vi.mock('@floating-ui/react-dom', async () => {
-  const actual =
-    await vi.importActual<typeof import('@floating-ui/react-dom')>('@floating-ui/react-dom');
-
-  return {
-    ...actual,
-    shift: ((...args: Parameters<typeof actual.shift>) => {
-      shiftSpy(...args);
-      return actual.shift(...args);
-    }) satisfies typeof actual.shift,
-  };
-});
+import type { FloatingRootStore, UseAnchorPositioningParameters } from './useAnchorPositioning';
 
 function TestUseAnchorPositioning(
-  props: Pick<UseAnchorPositioningParameters, 'shift' | 'collisionPadding'>,
-) {
-  const anchorRef = React.useRef<HTMLDivElement>(null);
-
-  const rootStore = useFloatingRootStore({});
-  const positioning = useAnchorPositioning({
-    anchor: anchorRef,
-    mounted: true,
-    positionMethod: 'absolute',
-    side: 'bottom',
-    align: 'center',
-    sideOffset: 0,
-    alignOffset: 0,
-    collisionBoundary: 'clipping-ancestors',
-    collisionPadding: props.collisionPadding ?? 5,
-    sticky: false,
-    arrowPadding: 5,
-    disableAnchorTracking: false,
-    keepMounted: false,
-    collisionAvoidance: { fallbackAxisSide: 'none' },
-    shift: props.shift,
-    interactionStore: rootStore,
-  });
-
-  return (
-    <React.Fragment>
-      <div ref={anchorRef}>anchor</div>
-      <div ref={positioning.refs.setFloating}>floating</div>
-    </React.Fragment>
-  );
-}
-
-function TestEdge(
   props: Pick<
     UseAnchorPositioningParameters,
     'shift' | 'side' | 'collisionPadding' | 'collisionBoundary' | 'sticky'
-  > & { anchorStyle: React.CSSProperties },
+  > & {
+    anchorStyle: React.CSSProperties;
+  },
 ) {
-  const {
-    anchorStyle,
-    side = 'bottom',
-    collisionPadding = 5,
-    collisionBoundary = 'clipping-ancestors',
-    sticky = false,
-    shift,
-  } = props;
   const anchorRef = React.useRef<HTMLDivElement>(null);
 
   const rootStore = useFloatingRootStore({});
@@ -75,26 +21,29 @@ function TestEdge(
     anchor: anchorRef,
     mounted: true,
     positionMethod: 'fixed',
-    side,
+    side: props.side ?? 'bottom',
     align: 'center',
     sideOffset: 0,
     alignOffset: 0,
-    collisionBoundary,
-    collisionPadding,
-    sticky,
+    collisionBoundary:
+      props.collisionBoundary === undefined ? 'clipping-ancestors' : props.collisionBoundary,
+    collisionPadding: props.collisionPadding,
+    sticky: props.sticky ?? false,
     arrowPadding: 5,
     disableAnchorTracking: false,
-    keepMounted: false,
     collisionAvoidance: { fallbackAxisSide: 'none' },
-    shift,
+    shift: props.shift,
     interactionStore: rootStore,
   });
 
   return (
     <React.Fragment>
-      <div ref={anchorRef} style={{ position: 'fixed', width: 40, height: 20, ...anchorStyle }} />
       <div
-        ref={positioning.refs.setFloating}
+        ref={anchorRef}
+        style={{ position: 'fixed', width: 40, height: 20, ...props.anchorStyle }}
+      />
+      <div
+        ref={rootStore.useStateSetter('positionerElement')}
         data-testid="floating"
         style={{ ...positioning.positionerStyles, width: 200, height: 50 }}
       />
@@ -106,16 +55,22 @@ function TestLazyFlip(props: {
   side?: 'right' | 'bottom';
   align?: 'start' | 'center';
   lazyFlip?: boolean | 'placement';
+  mounted?: boolean;
+  shrunk?: boolean;
 }) {
-  const { side = 'right', align = 'start', lazyFlip = true } = props;
+  const { side = 'right', align = 'start', lazyFlip = true, mounted = true } = props;
   const anchorRef = React.useRef<HTMLDivElement>(null);
   const [shrunk, setShrunk] = React.useState(false);
-  const height = shrunk ? 10 : 100;
+  const height = shrunk || props.shrunk ? 10 : 100;
 
-  const rootStore = useFloatingRootStore({});
+  const [positioner, setPositioner] = React.useState<HTMLDivElement | null>(null);
+  const rootStore = useFloatingRootStore({
+    open: mounted,
+    elements: { positionerElement: positioner },
+  });
   const positioning = useAnchorPositioning({
     anchor: anchorRef,
-    mounted: true,
+    mounted,
     positionMethod: 'fixed',
     side,
     align,
@@ -126,7 +81,6 @@ function TestLazyFlip(props: {
     sticky: false,
     arrowPadding: 5,
     disableAnchorTracking: false,
-    keepMounted: false,
     collisionAvoidance: { fallbackAxisSide: 'none' },
     lazyFlip,
     interactionStore: rootStore,
@@ -142,7 +96,7 @@ function TestLazyFlip(props: {
         anchor
       </div>
       <div
-        ref={positioning.refs.setFloating}
+        ref={setPositioner}
         data-testid="floating"
         data-side={positioning.side}
         data-align={positioning.align}
@@ -177,7 +131,6 @@ function TestLateArrow(props: { switchAnchor?: boolean; anchorLeft?: number }) {
     arrowPadding: 5,
     // Nothing else repositions the popup, so only the arrow mounting can center it.
     disableAnchorTracking: true,
-    keepMounted: false,
     collisionAvoidance: { fallbackAxisSide: 'none' },
     interactionStore: rootStore,
   });
@@ -202,7 +155,7 @@ function TestLateArrow(props: { switchAnchor?: boolean; anchorLeft?: number }) {
         anchor
       </div>
       <div
-        ref={positioning.refs.setFloating}
+        ref={rootStore.useStateSetter('positionerElement')}
         data-testid="floating"
         data-positioned={positioning.isPositioned || undefined}
         style={{ ...positioning.positionerStyles, width: 200, height: 50 }}
@@ -241,7 +194,6 @@ function TestCappedGrowth() {
     arrowPadding: 5,
     // Update manually: a ResizeObserver-driven flip can log a timing-dependent loop error.
     disableAnchorTracking: true,
-    keepMounted: false,
     collisionAvoidance: { fallbackAxisSide: 'none' },
     interactionStore: rootStore,
   });
@@ -262,7 +214,7 @@ function TestCappedGrowth() {
         anchor
       </div>
       <div
-        ref={positioning.refs.setFloating}
+        ref={rootStore.useStateSetter('positionerElement')}
         data-testid="floating"
         data-side={positioning.side}
         style={{
@@ -284,35 +236,78 @@ function TestCappedGrowth() {
 describe('useAnchorPositioning', () => {
   const { render } = createRenderer();
 
-  beforeEach(() => {
-    shiftSpy.mockClear();
+  it('publishes the trigger, not the anchor override, to interactions', async () => {
+    const trigger = document.createElement('button');
+    const positioner = document.createElement('div');
+    document.body.append(trigger, positioner);
+    const anchor = { getBoundingClientRect: () => new DOMRect(1, 2, 3, 4) };
+    let store: FloatingRootStore | undefined;
+
+    function Test() {
+      store = useFloatingRootStore({
+        open: true,
+        elements: { anchor: trigger, positionerElement: positioner },
+      });
+      useAnchorPositioning({
+        anchor,
+        mounted: true,
+        collisionAvoidance: {},
+        interactionStore: store,
+      });
+      return null;
+    }
+
+    try {
+      await render(<Test />);
+
+      expect(store!.context.positioning).toMatchObject({ open: true, rootStore: store });
+      expect(store!.context.positioning!.elements.floating).toBe(positioner);
+      expect(store!.context.positioning!.elements.domReference).toBe(trigger);
+      expect(store!.state.anchorElement).toBe(trigger);
+    } finally {
+      trigger.remove();
+      positioner.remove();
+    }
   });
 
-  it('uses the visual viewport for shift by default', async () => {
-    await render(<TestUseAnchorPositioning />);
+  it.skipIf(isJSDOM)('follows padding whose sides are getters', async () => {
+    class Insets {
+      #inset: number;
 
-    expect(shiftSpy).toHaveBeenCalled();
-    expect(shiftSpy.mock.calls[0]?.[0].rootBoundary).toBe(undefined);
-  });
+      constructor(inset: number) {
+        this.#inset = inset;
+      }
 
-  it('updates per-side padding without applying the flip bias to shift', async () => {
+      get left() {
+        return this.#inset;
+      }
+    }
+    const anchorStyle = { left: 0, top: 100 };
     const { setProps } = await render(
-      <TestUseAnchorPositioning collisionPadding={{ top: 3, left: 12 }} />,
+      <TestUseAnchorPositioning anchorStyle={anchorStyle} collisionPadding={new Insets(5)} />,
     );
-    expect(shiftSpy.mock.lastCall?.[0].padding).toEqual({ top: 3, right: 0, bottom: 0, left: 12 });
+    const floating = screen.getByTestId('floating');
+    expect(floating.getBoundingClientRect().left).toBe(5);
+    // Lets the observers report first, which positions it again.
+    await act(() => wait(100));
 
-    await setProps({ collisionPadding: { right: 4, bottom: 0.5, left: NaN } });
-    expect(shiftSpy.mock.lastCall?.[0].padding).toEqual({ top: 0, right: 4, bottom: 0.5, left: 0 });
+    await setProps({ anchorStyle, collisionPadding: new Insets(36) });
+
+    await waitFor(() => {
+      expect(floating.getBoundingClientRect().left).toBe(36);
+    });
   });
 
-  it.each([
-    { shift: { rootBoundary: 'layoutViewport' } as const, crossAxis: false },
-    { shift: { crossAxis: true, rootBoundary: 'layoutViewport' } as const, crossAxis: true },
-  ])('uses the configured shift options', async ({ shift, crossAxis }) => {
-    await render(<TestUseAnchorPositioning shift={shift} />);
+  // Such as the element of a ref that isn't set yet.
+  it('accepts a missing collision boundary', async () => {
+    await render(
+      <TestUseAnchorPositioning
+        anchorStyle={{ left: 0, top: 100 }}
+        collisionBoundary={null as unknown as Element}
+      />,
+    );
 
-    expect(shiftSpy.mock.calls[0]?.[0].rootBoundary).toBe('layoutViewport');
-    expect(shiftSpy.mock.calls[0]?.[0].crossAxis).toBe(crossAxis);
+    expect(screen.getByTestId('floating')).toBeVisible();
   });
 
   describe('at the edge of the viewport', () => {
@@ -320,10 +315,21 @@ describe('useAnchorPositioning', () => {
 
     it.skipIf(isJSDOM)('applies padding to each side on its own', async () => {
       const { setProps } = await render(
-        <TestEdge anchorStyle={{ left: 0, top: 100 }} collisionPadding={{ top: 3, left: 12 }} />,
+        <TestUseAnchorPositioning
+          anchorStyle={{ left: 0, top: 100 }}
+          collisionPadding={{ top: 3, left: 12 }}
+        />,
       );
       await waitFor(() => {
         expect(getRect().left).toBe(12);
+      });
+
+      await setProps({
+        anchorStyle: { left: 0, top: 100 },
+        collisionPadding: { right: 4, left: NaN },
+      });
+      await waitFor(() => {
+        expect(getRect().left).toBe(0);
       });
 
       await setProps({ anchorStyle: { right: 0, top: 100 }, collisionPadding: { right: 4 } });
@@ -341,7 +347,10 @@ describe('useAnchorPositioning', () => {
       collisionPadding.self = collisionPadding;
 
       await render(
-        <TestEdge anchorStyle={{ left: 0, top: 100 }} collisionPadding={collisionPadding} />,
+        <TestUseAnchorPositioning
+          anchorStyle={{ left: 0, top: 100 }}
+          collisionPadding={collisionPadding}
+        />,
       );
 
       expect(screen.getByTestId('floating')).toBeVisible();
@@ -355,7 +364,7 @@ describe('useAnchorPositioning', () => {
       },
     ])('$name', async ({ detached }) => {
       const props = { anchorStyle: { left: 100, top: -100 }, side: 'top' } as const;
-      const { setProps } = await render(<TestEdge {...props} />);
+      const { setProps } = await render(<TestUseAnchorPositioning {...props} />);
       await waitFor(() => {
         expect(getRect().bottom).toBeLessThan(0);
       });
@@ -389,7 +398,9 @@ describe('useAnchorPositioning', () => {
         });
         vi.stubGlobal('visualViewport', zoomed);
 
-        await render(<TestEdge anchorStyle={{ left: 10, top: 100 }} shift={shift} />);
+        await render(
+          <TestUseAnchorPositioning anchorStyle={{ left: 10, top: 100 }} shift={shift} />,
+        );
 
         await waitFor(() => {
           expect(getRect().left).toBe(left);
@@ -455,6 +466,34 @@ describe('useAnchorPositioning', () => {
     expect(floating).toHaveAttribute('data-side', 'top');
   });
 
+  it.skipIf(isJSDOM)('does not lock a side computed for a popup that has closed', async () => {
+    let setProps!: (props: { mounted: boolean; shrunk?: boolean }) => void;
+    function App() {
+      const [state, setState] = React.useState<{ mounted: boolean; shrunk?: boolean }>({
+        mounted: false,
+      });
+      setProps = setState;
+      return <TestLazyFlip side="bottom" align="center" {...state} />;
+    }
+    await render(<App />);
+    const floating = screen.getByTestId('floating');
+
+    // Close while the first position, which flips to the top, is still being computed.
+    await act(async () => {
+      ReactDOM.flushSync(() => setProps({ mounted: true }));
+      await Promise.resolve();
+      ReactDOM.flushSync(() => setProps({ mounted: false }));
+    });
+    expect(floating.style.opacity).toBe('0');
+
+    // The smaller popup fits on the preferred side.
+    await act(async () => setProps({ mounted: true, shrunk: true }));
+    await waitFor(() => {
+      expect(floating.style.opacity).toBe('');
+    });
+    expect(floating).toHaveAttribute('data-side', 'bottom');
+  });
+
   it.skipIf(isJSDOM)('flips back to the preferred side without lazy flipping', async () => {
     const { user } = await render(<TestLazyFlip side="bottom" align="center" lazyFlip={false} />);
     const floating = screen.getByTestId('floating');
@@ -473,7 +512,12 @@ describe('useAnchorPositioning', () => {
   it.skipIf(isJSDOM)(
     'computes an arrowless origin without measuring a detached element',
     async () => {
-      const dimensions = vi.spyOn(platform, 'getDimensions');
+      const measured: Element[] = [];
+      const getComputedStyle = window.getComputedStyle;
+      vi.spyOn(window, 'getComputedStyle').mockImplementation((element, pseudo) => {
+        measured.push(element);
+        return getComputedStyle(element, pseudo);
+      });
       await render(<TestLateArrow />);
 
       const floating = screen.getByTestId('floating');
@@ -482,8 +526,8 @@ describe('useAnchorPositioning', () => {
       });
 
       expect(floating.style.getPropertyValue('--transform-origin')).toBe('100px calc(100% + 0px)');
-      expect(dimensions).toHaveBeenCalledWith(floating);
-      expect(dimensions.mock.calls.filter(([element]) => !element.isConnected)).toHaveLength(0);
+      expect(measured).toContain(floating);
+      expect(measured.filter((element) => !element.isConnected)).toHaveLength(0);
     },
   );
 
