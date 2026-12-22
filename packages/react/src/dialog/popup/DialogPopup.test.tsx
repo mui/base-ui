@@ -211,9 +211,13 @@ describe('<Dialog.Popup />', () => {
       );
     }
 
-    function RemovableButton() {
+    function RemovableButton({ autoFocus = false }: { autoFocus?: boolean }) {
       const [shown, setShown] = React.useState(true);
-      return shown ? <button onClick={() => setShown(false)}>Remove</button> : null;
+      return shown ? (
+        <button autoFocus={autoFocus} onClick={() => setShown(false)}>
+          Remove
+        </button>
+      ) : null;
     }
 
     it.each([
@@ -267,25 +271,35 @@ describe('<Dialog.Popup />', () => {
       await waitFor(() => expect(dialog).toHaveFocus());
     });
 
-    it('lets a nested dialog recover its own focus', async () => {
-      const { user } = await renderInDialog((host) => (
-        <Dialog.Root defaultOpen>
-          <Dialog.Portal container={host}>
-            <Dialog.Popup data-testid="nested-popup">
-              <RemovableButton />
-            </Dialog.Popup>
-          </Dialog.Portal>
-        </Dialog.Root>
-      ));
-      const remove = await screen.findByText('Remove');
-      expect(screen.getByTestId('popup')).toContainElement(remove);
-      await waitFor(() => expect(remove).toHaveFocus());
+    const focusModes = [
+      { name: 'default focus', autoFocus: false },
+      { name: 'React autoFocus', autoFocus: true },
+    ];
 
-      await user.click(remove);
+    it.each(focusModes)(
+      'lets a nested dialog recover its own focus with $name',
+      async ({ autoFocus }) => {
+        const { user } = await renderInDialog((host) => (
+          <Dialog.Root>
+            <Dialog.Trigger>Open nested</Dialog.Trigger>
+            <Dialog.Portal container={host}>
+              <Dialog.Popup data-testid="nested-popup">
+                <RemovableButton autoFocus={autoFocus} />
+              </Dialog.Popup>
+            </Dialog.Portal>
+          </Dialog.Root>
+        ));
+        await user.click(screen.getByText('Open nested'));
+        const remove = await screen.findByText('Remove');
+        expect(screen.getByTestId('popup')).toContainElement(remove);
+        await waitFor(() => expect(remove).toHaveFocus());
 
-      expect(remove).not.toBeInTheDocument();
-      await waitFor(() => expect(screen.getByTestId('nested-popup')).toHaveFocus());
-    });
+        await user.keyboard('{Enter}');
+
+        expect(remove).not.toBeInTheDocument();
+        await waitFor(() => expect(screen.getByTestId('nested-popup')).toHaveFocus());
+      },
+    );
 
     it('recovers focus when a focused toast rendered inside it is closed', async () => {
       function ToastList() {
@@ -323,9 +337,9 @@ describe('<Dialog.Popup />', () => {
       await waitFor(() => expect(screen.getByTestId('popup')).toHaveFocus());
     });
 
-    it.skipIf(isJSDOM)(
-      'returns focus to a nested dialog trigger when closing removes the focused button',
-      async () => {
+    it.skipIf(isJSDOM).each(focusModes)(
+      'returns focus to the nested dialog trigger when closing removes the button with $name',
+      async ({ autoFocus }) => {
         globalThis.BASE_UI_ANIMATIONS_DISABLED = false;
 
         function NestedDialog({ host }: { host: React.RefObject<HTMLDivElement | null> }) {
@@ -338,7 +352,11 @@ describe('<Dialog.Popup />', () => {
                   data-testid="nested-popup"
                   style={{ transition: 'opacity 100ms', opacity: open ? 1 : 0 }}
                 >
-                  {open && <button onClick={() => setOpen(false)}>Finish</button>}
+                  {open && (
+                    <button autoFocus={autoFocus} onClick={() => setOpen(false)}>
+                      Finish
+                    </button>
+                  )}
                 </Dialog.Popup>
               </Dialog.Portal>
             </Dialog.Root>
@@ -352,7 +370,7 @@ describe('<Dialog.Popup />', () => {
         expect(screen.getByTestId('popup')).toContainElement(finish);
         await waitFor(() => expect(finish).toHaveFocus());
 
-        await user.click(finish);
+        await user.keyboard('{Enter}');
 
         await waitFor(() => expect(screen.queryByTestId('nested-popup')).toBe(null));
         await waitFor(() => expect(trigger).toHaveFocus());

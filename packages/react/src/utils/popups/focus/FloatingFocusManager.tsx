@@ -262,7 +262,8 @@ export interface FloatingFocusManagerProps {
   getInsideElements?: (() => Array<Element | null | undefined>) | undefined;
 }
 
-const claimedFocusEvents = new WeakSet<Event>();
+// The innermost popup that restores focus for each focused element.
+const focusOwners = new WeakMap<Element, Element>();
 
 /**
  * Provides focus management for the floating element.
@@ -432,11 +433,16 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
     const doc = ownerDocument(floating);
     const initial = activeElement(doc);
     let focused = contains(floating, initial) ? initial : null;
+    if (focused) {
+      // `autoFocus` runs before a nested popup listens, so take the element over from its parent.
+      focusOwners.set(focused, floating);
+    }
     let lastTabbable: Element | null = null;
 
     const restoreLostFocus = (target: Element) => {
       if (
         !openRef.current ||
+        focusOwners.get(target) !== floating ||
         activeElement(doc) !== doc.body ||
         (target.isConnected && isElementVisible(target))
       ) {
@@ -474,14 +480,19 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
     observer.observe(floating, { childList: true, subtree: true });
 
     return mergeCleanups(
-      addEventListener(floating, 'focusin', (event) => {
-        // Let a nested popup with its own recovery handle this event.
-        focused = claimedFocusEvents.has(event) ? null : (getTarget(event) as Element);
-        claimedFocusEvents.add(event);
-        if (restoreFocus === true && isTabbable(focused)) {
-          lastTabbable = focused;
-        }
-      }),
+      addEventListener(
+        floating,
+        'focusin',
+        (event) => {
+          focused = getTarget(event) as Element;
+          // Capture runs from the outside in, so a nested popup with its own recovery wins.
+          focusOwners.set(focused, floating);
+          if (restoreFocus === true && isTabbable(focused)) {
+            lastTabbable = focused;
+          }
+        },
+        true,
+      ),
       addEventListener(floating, 'focusout', () => {
         // A later removal of a blurred control must not pull focus back inside.
         const target = focused;
