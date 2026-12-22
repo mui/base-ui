@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { screen } from '@mui/internal-test-utils';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { Checkbox } from '@base-ui/react/checkbox';
+import { Field } from '@base-ui/react/field';
 import { createRenderer, isJSDOM } from '#test-utils';
 
 describe('useAriaLabelledBy', () => {
@@ -118,6 +119,47 @@ describe('useAriaLabelledBy', () => {
     });
   });
 
+  it('keeps the label index when only text changes between lookups', async () => {
+    function Row({ tick }: { tick: number }) {
+      const ref = React.useRef<HTMLOutputElement>(null);
+      useIsoLayoutEffect(() => {
+        ref.current!.textContent = String(tick);
+      }, [tick]);
+      return (
+        <div>
+          <label>
+            <Checkbox.Root />
+            Label
+          </label>
+          <output ref={ref} />
+        </div>
+      );
+    }
+
+    function Test({ tick }: { tick: number }) {
+      return (
+        <div>
+          <Row tick={tick} />
+          <Row tick={tick} />
+          <Row tick={tick} />
+          <Row tick={tick} />
+        </div>
+      );
+    }
+
+    const { setProps } = await render(<Test tick={0} />);
+    const querySelectorAll = vi.spyOn(document, 'querySelectorAll');
+    const labels = vi.spyOn(HTMLInputElement.prototype, 'labels', 'get');
+    querySelectorAll.mockClear();
+    labels.mockClear();
+
+    await setProps({ tick: 1 });
+    expect(labels).toHaveBeenCalledTimes(1);
+    expect(querySelectorAll.mock.calls.filter(([selector]) => selector === 'label')).toHaveLength(
+      1,
+    );
+  });
+
   it('picks up a label mounted by a synchronous re-render', async () => {
     function Test() {
       const [showLabel, setShowLabel] = React.useState(false);
@@ -140,6 +182,46 @@ describe('useAriaLabelledBy', () => {
       'aria-labelledby',
       screen.getByText('Label').id,
     );
+  });
+
+  it('uses a native label when Field registers the control id after mount', async () => {
+    await render(
+      <Field.Root>
+        <Checkbox.Root id="control" />
+        <label htmlFor="control">Label</label>
+      </Field.Root>,
+    );
+
+    expect(screen.getByRole('checkbox')).toHaveAttribute(
+      'aria-labelledby',
+      screen.getByText('Label').id,
+    );
+  });
+
+  it('keeps names distinct when a label is retargeted to another control', async () => {
+    function Test({ preferred }: { preferred: string }) {
+      return (
+        <div>
+          <label htmlFor={preferred}>Preferred</label>
+          <label>
+            <Checkbox.Root id="email" data-testid="email" />
+            Email
+          </label>
+          <label>
+            <Checkbox.Root id="sms" data-testid="sms" />
+            SMS
+          </label>
+        </div>
+      );
+    }
+
+    const { setProps } = await render(<Test preferred="email" />);
+    expect(screen.getByTestId('email')).toHaveAccessibleName('Preferred');
+    expect(screen.getByTestId('sms')).toHaveAccessibleName('SMS');
+
+    await setProps({ preferred: 'sms' });
+    expect(screen.getByTestId('email')).toHaveAccessibleName('Email');
+    expect(screen.getByTestId('sms')).toHaveAccessibleName('Preferred');
   });
 
   it('updates when the label mounts and unmounts', async () => {
@@ -185,6 +267,18 @@ describe('useAriaLabelledBy', () => {
       </React.Fragment>,
       (element) => {
         element.querySelector('span')!.removeAttribute('id');
+      },
+    ],
+    [
+      'deletes an element that shadows the control id',
+      <React.Fragment>
+        <span id="target" />
+        <label htmlFor="target" id="target-label">
+          Target
+        </label>
+      </React.Fragment>,
+      (element) => {
+        element.querySelector('span')?.remove();
       },
     ],
   ])(
@@ -314,6 +408,37 @@ describe('useAriaLabelledBy', () => {
       );
     },
   );
+
+  it('uses an explicit label in a detached tree that is attached later', async () => {
+    const container = document.createElement('div');
+
+    function Test() {
+      const ref = React.useRef<HTMLDivElement>(null);
+
+      useIsoLayoutEffect(() => {
+        ref.current!.append(container);
+      }, []);
+
+      return (
+        <div ref={ref}>
+          {ReactDOM.createPortal(
+            <React.Fragment>
+              <Checkbox.Root id="control" />
+              <label htmlFor="control">Label</label>
+            </React.Fragment>,
+            container,
+          )}
+        </div>
+      );
+    }
+
+    // Strict Mode re-runs the effects after the container is attached, which would hide a miss.
+    await render(<Test />, { strict: false });
+
+    const label = screen.getByText('Label');
+    expect(label.id).not.toBe('');
+    expect(screen.getByRole('checkbox')).toHaveAttribute('aria-labelledby', label.id);
+  });
 
   it('only uses labels in the same shadow root', async () => {
     const host = document.createElement('div');

@@ -56,12 +56,28 @@ function getAriaLabelledBy(labelSource: HTMLElement | null, generatedLabelId?: s
   }
 
   if (!label.id && generatedLabelId) {
-    label.id = generatedLabelId;
+    let id = generatedLabelId;
+    // A label that was retargeted to another control keeps the id it got from this one.
+    while (findById(label.getRootNode() as ParentNode, id)) {
+      id += '-2';
+    }
+    label.id = id;
     // A label's own id doesn't affect association, so don't invalidate the index for it.
     labelObserver.takeRecords();
   }
 
   return label.id || undefined;
+}
+
+function findById(root: ParentNode, id: string) {
+  return root.querySelector<HTMLElement>(`#${CSS.escape(id)}`);
+}
+
+function affectsLabels(record: MutationRecord) {
+  return (
+    record.attributeName ||
+    [...record.addedNodes, ...record.removedNodes].some((node) => node.nodeType === 1)
+  );
 }
 
 // Same result as `labelSource.labels[0]`.
@@ -71,13 +87,15 @@ function findAssociatedLabel(labelSource: HTMLElement) {
   // Read `labels` once for the first lookup of a task (a single control committing) and for the first
   // lookup after a DOM change (React 19 rewrites `input.type` on every update), and leave building the
   // index to the next lookup. Chromium and WebKit leave `labels` empty when disconnected.
-  if (!labelIndex || labelObserver.takeRecords().length) {
+  if (!labelIndex || labelObserver.takeRecords().some(affectsLabels)) {
     if (!labelIndex) {
       labelObserver = new MutationObserver(NOOP);
       queueMicrotask(clearLabelIndex);
     }
     labelIndex = new Map();
     if (labelSource.isConnected) {
+      // WebKit keeps `labels` stale after an `id` change until any label's `for` is set.
+      labelSource.ownerDocument.createElement('label').htmlFor = '';
       return (labelSource as HTMLInputElement).labels?.[0];
     }
   }
@@ -97,8 +115,12 @@ function findAssociatedLabel(labelSource: HTMLElement) {
 
     const nextLabels = new Map<HTMLElement | null, HTMLLabelElement>();
     root.querySelectorAll('label').forEach((label) => {
-      if (!nextLabels.has(label.control)) {
-        nextLabels.set(label.control, label);
+      // Chromium and WebKit don't resolve `for` in disconnected trees.
+      const control =
+        label.control ||
+        (label.htmlFor && !label.isConnected ? findById(root, label.htmlFor) : null);
+      if (!nextLabels.has(control)) {
+        nextLabels.set(control, label);
       }
     });
 
