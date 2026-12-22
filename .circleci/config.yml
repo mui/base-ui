@@ -296,6 +296,7 @@ workflows:
           <<: *default-context
           name: 'Browser tests (Firefox)'
           browser: firefox
+          shards: 4
       - test_browser:
           <<: *default-context
           name: 'Browser tests (WebKit)'
