@@ -94,66 +94,6 @@
     margin-block: 1.25rem;
   }
 
-  .MdKeyboardTable {
-    container-type: inline-size;
-
-    & .MdTable {
-      white-space: normal;
-    }
-
-    & .TableRootTable {
-      table-layout: auto;
-    }
-
-    & .TableCellInner {
-      display: block;
-      min-height: 0;
-      padding-block: 0.75rem;
-    }
-
-    & tr > :first-child {
-      white-space: nowrap;
-    }
-
-    /* The padding makes up for the taller line, so the first one lines up with the description. */
-    & tr > :first-child .TableCellInner {
-      line-height: 1.75rem;
-      padding-block: 0.5rem;
-    }
-
-    & small {
-      margin-inline-start: 0.25rem;
-      font-size: 0.8em;
-    }
-
-    @container (width < 40rem) {
-      & thead {
-        display: none;
-      }
-
-      & tr,
-      & td,
-      & th {
-        display: block;
-      }
-
-      & tr > :first-child {
-        border-bottom: none;
-      }
-
-      & tr > :first-child .TableCellInner {
-        padding-top: 0.5rem;
-        padding-bottom: 0;
-      }
-
-      & tr > :last-child .TableCellInner {
-        min-height: 0;
-        padding-top: 0.25rem;
-        padding-bottom: 0.75rem;
-      }
-    }
-  }
-
   .MdReferenceBlock {
     margin-top: 1.25rem;
     margin-bottom: 1.5rem;

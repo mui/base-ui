@@ -310,7 +310,7 @@ Users can hold a modifier key to select more than one item.
 Use `multiple={true}` to let users select multiple items by touch alone.
 Items with a `<Tree.Checkbox>` toggle on a click or tap in either mode.
 
-This example also sets `activateOnFocus` so [keyboard navigation](#keyboard-interactions) replaces the selection, as in a file manager.
+This example also sets `activateOnFocus` so keyboard navigation replaces the selection, as in a file manager.
 
 import { DemoTreeOptInSelection } from './demos/opt-in-selection';
 
@@ -545,110 +545,6 @@ Because only some of the items are rendered, a virtualized tree needs the follow
 import { DemoTreeVirtualized } from './demos/virtualized';
 
 <DemoTreeVirtualized />
-
-## Keyboard interactions
-
-By default, the arrow keys, <kbd>Home</kbd>, <kbd>End</kbd>, <kbd>Page Up</kbd>, <kbd>Page Down</kbd>, and typing move focus without changing the selection.
-Hovering over an item leaves focus and selection unchanged.
-
-Set `activateOnFocus` on `<Tree.Root>` to make selection follow keyboard navigation, including when moving from `<Tree.Input>` to a match.
-
-- Moving to an enabled item selects it. In either multiple selection mode, this replaces the other selections except those disabled or hidden by the filter.
-- Moving to a disabled item clears the selection.
-- Moving to an item with a `<Tree.Checkbox>` leaves the selection unchanged.
-
-<KeyboardTable>
-
-| Key                                                                                                                                                             | Description                                                                                                                        |
-| :-------------------------------------------------------------------------------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------- |
-| <kbd>↓</kbd> / <kbd>↑</kbd>                                                                                                                                     | Moves focus to the next or previous item.                                                                                          |
-| <kbd>→</kbd>                                                                                                                                                    | Expands a collapsed item, or moves focus to the first child of an expanded item.                                                   |
-| <kbd>←</kbd>                                                                                                                                                    | Collapses an expanded item, or moves focus to the parent item.                                                                     |
-| <kbd>Home</kbd> / <kbd>End</kbd>                                                                                                                                | Moves focus to the first or last item.                                                                                             |
-| <kbd>Page Up</kbd> / <kbd>Page Down</kbd>                                                                                                                       | Moves focus up or down by as many items as fit in the scroll container.                                                            |
-| Characters                                                                                                                                                      | Moves focus to the next item that starts with the typed characters. With a `<Tree.Input>`, the characters go to the input instead. |
-| <kbd>Space</kbd>                                                                                                                                                | Selects the focused item. With `multiple`, toggles it.                                                                             |
-| <kbd>Enter</kbd>                                                                                                                                                | Expands or collapses the focused item. On an item that can't expand, acts as <kbd>Space</kbd>.                                     |
-| <kbd>\*</kbd>                                                                                                                                                   | Expands every sibling of the focused item.                                                                                         |
-| <kbd>Tab</kbd>                                                                                                                                                  | Moves focus into the tree, to the selected item, the item that links to the current page, or the first item.                       |
-| <kbd>Shift</kbd> + <kbd>↓</kbd> / <kbd>Shift</kbd> + <kbd>↑</kbd>                                                                                               | With `multiple`, selects a range.                                                                                                  |
-| <kbd>Shift</kbd> + <kbd>Space</kbd>                                                                                                                             | With `multiple`, selects a range up to the focused item.                                                                           |
-| <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Home</kbd><br /><kbd>Cmd</kbd> + <kbd>Shift</kbd> + <kbd>Home</kbd> <small>(macOS)</small>                            | With `multiple`, selects up to the first item.                                                                                     |
-| <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>End</kbd><br /><kbd>Cmd</kbd> + <kbd>Shift</kbd> + <kbd>End</kbd> <small>(macOS)</small>                              | With `multiple`, selects up to the last item.                                                                                      |
-| <kbd>Ctrl</kbd> + <kbd>A</kbd><br /><kbd>Cmd</kbd> + <kbd>A</kbd> <small>(macOS)</small>                                                                        | With `multiple`, selects every item.                                                                                               |
-| <kbd>Ctrl</kbd> + <kbd>↓</kbd> / <kbd>Ctrl</kbd> + <kbd>↑</kbd><br /><kbd>Option</kbd> + <kbd>↓</kbd> / <kbd>Option</kbd> + <kbd>↑</kbd> <small>(macOS)</small> | Moves focus without selecting in opt-in mode or with `multiple={true}` and `activateOnFocus`.                                      |
-| <kbd>Ctrl</kbd> + <kbd>Space</kbd><br /><kbd>Option</kbd> + <kbd>Space</kbd> <small>(macOS)</small>                                                             | With `multiple="opt-in"`, toggles the focused item.                                                                                |
-| <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Space</kbd><br /><kbd>Option</kbd> + <kbd>Shift</kbd> + <kbd>Space</kbd> <small>(macOS)</small>                       | With `multiple="opt-in"`, adds a range up to the focused item to the selection.                                                    |
-
-</KeyboardTable>
-
-With `multiple="opt-in"`, <kbd>Shift</kbd>+arrow keys and <kbd>Shift</kbd>+<kbd>Space</kbd> replace the selection with the range instead of adding to it.
-On items with a `<Tree.Checkbox>`, <kbd>Space</kbd> toggles the item and the range shortcuts still apply.
-
-Disabled items are skipped by selection and don't expand or collapse.
-
-In right-to-left layouts, <kbd>→</kbd> and <kbd>←</kbd> swap when a [`<DirectionProvider direction="rtl">`](/react/utils/direction-provider) wraps the tree.
-The `dir="rtl"` attribute alone doesn't swap them.
-
-In `<Tree.Input>`:
-
-<KeyboardTable>
-
-| Key                         | Description                             |
-| :-------------------------- | :-------------------------------------- |
-| <kbd>↓</kbd> / <kbd>↑</kbd> | Moves focus to the first or last match. |
-| <kbd>Enter</kbd>            | Moves focus to the first match.         |
-| <kbd>Esc</kbd>              | Clears the query.                       |
-
-</KeyboardTable>
-
-### Items with controls
-
-With `<Tree.ActionProvider>`, the keys work as above on an item, except:
-
-<KeyboardTable>
-
-| Key                               | Description                                                                    |
-| :-------------------------------- | :----------------------------------------------------------------------------- |
-| <kbd>→</kbd>                      | Expands a collapsed item, or moves focus to the first cell of any other item.  |
-| <kbd>Tab</kbd>                    | Moves focus from the item through its link and controls, then out of the tree. |
-| <kbd>Shift</kbd> + <kbd>Tab</kbd> | Moves focus from the first link or control back to the item.                   |
-| <kbd>Enter</kbd>                  | Follows the `<Tree.LinkAction>` of an item that can't expand or be selected.   |
-
-</KeyboardTable>
-
-Focus that comes back into the tree with <kbd>Tab</kbd> or <kbd>Shift</kbd>+<kbd>Tab</kbd> returns to the item, link, or control it left from, while that item is still shown.
-
-In a cell, for the keys its control doesn't keep:
-
-<KeyboardTable>
-
-| Key                                                                                                                                                                 | Description                                                                                               |
-| :------------------------------------------------------------------------------------------------------------------------------------------------------------------ | :-------------------------------------------------------------------------------------------------------- |
-| <kbd>→</kbd> / <kbd>←</kbd>                                                                                                                                         | Moves focus to the next or previous cell. From the first cell, <kbd>←</kbd> moves focus back to the item. |
-| <kbd>↓</kbd> / <kbd>↑</kbd>                                                                                                                                         | Moves focus to the same cell of the next or previous item.                                                |
-| <kbd>Home</kbd> / <kbd>End</kbd>                                                                                                                                    | Moves focus to the first or last cell of the item.                                                        |
-| <kbd>Ctrl</kbd> + <kbd>Home</kbd> / <kbd>Ctrl</kbd> + <kbd>End</kbd><br /><kbd>Cmd</kbd> + <kbd>Home</kbd> / <kbd>Cmd</kbd> + <kbd>End</kbd> <small>(macOS)</small> | Moves focus to the same cell of the first or last item.                                                   |
-| <kbd>Esc</kbd>                                                                                                                                                      | Moves focus back to the item, and a popup or dialog around the tree stays open.                           |
-| <kbd>Space</kbd> / <kbd>Enter</kbd>                                                                                                                                 | Acts on the item from its summary, or from a cell whose control can't take focus.                         |
-
-</KeyboardTable>
-
-Typed characters, and <kbd>Space</kbd> and <kbd>Enter</kbd> on a control, always belong to the control.
-On a `<Tree.LinkAction>`, both keys follow the link.
-
-A control also keeps the other keys it uses:
-
-- A text input keeps <kbd>Home</kbd> and <kbd>End</kbd>, and <kbd>←</kbd> and <kbd>→</kbd> until the caret reaches the start or end of its text. It also keeps <kbd>↑</kbd> and <kbd>↓</kbd>, unless it's a single-line field. Email, number, and date inputs always keep <kbd>←</kbd> and <kbd>→</kbd>.
-- A popup trigger, such as a menu or select trigger, keeps <kbd>↑</kbd> and <kbd>↓</kbd>.
-- A select, an editable element, and a widget that uses the arrow keys, such as a slider or a radio group, keep every key.
-- Other controls, such as buttons, links, checkboxes, and switches, leave the arrow keys, <kbd>Home</kbd>, <kbd>End</kbd>, and <kbd>Esc</kbd> to the tree.
-
-The control of a cell is its first element that can take focus and is in the tab order.
-Its other elements, such as the inner buttons of a combobox, keep their own keys.
-
-Leave the controls of every item in the tab order, since <kbd>Tab</kbd> only walks those of the focused item.
-A control that leaves the tab order with `tabIndex={-1}` stays out of it, and the arrow keys still reach it.
 
 ## API reference
 
