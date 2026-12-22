@@ -164,7 +164,7 @@ export const SliderRoot = React.forwardRef(function SliderRoot<
 
   const fieldValue = range ? values : values[0];
 
-  useRegisterFieldControl(validation.inputRef, id, fieldValue, undefined, !disabled, nameProp);
+  useRegisterFieldControl(validation.inputRef, fieldValue, undefined, !disabled, nameProp);
 
   useValueChanged(fieldValue, () => {
     clearErrors(name);

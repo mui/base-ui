@@ -1141,15 +1141,28 @@ describe('<NumberField />', () => {
     });
 
     it('still clamps step interactions when true', async () => {
+      const onValueChange = vi.fn();
       await render(
         <form data-testid="form">
-          <NumberField defaultValue={5} max={5} allowOutOfRange name="quantity" />
+          <NumberField
+            defaultValue={4}
+            step={2}
+            max={5}
+            onValueChange={onValueChange}
+            allowOutOfRange
+            name="quantity"
+          />
           <button type="submit">Submit</button>
         </form>,
       );
 
       const input = screen.getByRole('textbox');
-      fireEvent.click(screen.getByLabelText('Increase'));
+      const increase = screen.getByLabelText('Increase');
+      expect(input).toHaveValue('4');
+      expect(increase).toBeEnabled();
+      fireEvent.click(increase);
+
+      expect(onValueChange).toHaveBeenCalledExactlyOnceWith(5, expect.anything());
 
       const hiddenInput = document.querySelector(
         'input[type="number"][name="quantity"]',
@@ -3390,14 +3403,15 @@ describe('<NumberField />', () => {
 
   describe.skipIf(isJSDOM)('pasting', () => {
     it('should allow pasting a valid number', async () => {
-      await render(<NumberField />);
+      const onValueChange = vi.fn();
+      await render(<NumberField onValueChange={onValueChange} />);
       const input = screen.getByRole('textbox');
 
-      const dataTransfer = new DataTransfer();
-      dataTransfer.setData('text/plain', '123');
-
-      fireEvent.paste(input, { clipboardData: dataTransfer });
-      fireEvent.change(input, { target: { value: '123' } });
+      pasteText(input, '123');
+      expect(onValueChange).toHaveBeenCalledExactlyOnceWith(
+        123,
+        expect.objectContaining({ reason: REASONS.inputPaste }),
+      );
       expect(input).toHaveValue('123');
     });
 

@@ -155,18 +155,18 @@ describe('<MenuRoot />', () => {
       instantsWhileEnding.length = 0;
 
       return {
-        ...utils,
-        trigger1,
-        trigger2,
+        // The safe polygon can disable hit testing on the trigger during the handoff.
+        // Move to the body without requiring the previous target to still be interactive.
+        leaveTrigger: () => utils.user.pointer({ target: document.body }),
         instantsWhileEnding,
         popup: screen.getByTestId('popup'),
       };
     }
 
     it('does not apply the trigger-change instant to a hover close after switching triggers', async () => {
-      const { user, trigger2, popup, instantsWhileEnding } = await renderHoverDetachedTriggers();
+      const { leaveTrigger, popup, instantsWhileEnding } = await renderHoverDetachedTriggers();
 
-      await user.unhover(trigger2);
+      await leaveTrigger();
       await waitFor(() => {
         expect(popup).toHaveAttribute('data-ending-style');
       });
@@ -310,7 +310,7 @@ describe('<MenuRoot />', () => {
     });
 
     it('does not restore the trigger-change instant after a hover close has started', async () => {
-      const { user, trigger2, popup } = await renderHoverDetachedTriggers({
+      const { leaveTrigger, popup } = await renderHoverDetachedTriggers({
         settleTriggerChange: false,
       });
 
@@ -320,7 +320,7 @@ describe('<MenuRoot />', () => {
       });
       const switchAnimations = positioner.getAnimations();
 
-      await user.unhover(trigger2);
+      await leaveTrigger();
       await waitFor(() => {
         expect(popup).toHaveAttribute('data-ending-style');
       });

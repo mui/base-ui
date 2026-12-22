@@ -144,7 +144,7 @@ export const CheckboxRoot = React.forwardRef(function CheckboxRoot(
 
   const computedIndeterminate = parentProps?.indeterminate || indeterminate;
 
-  useRegisterFieldControl(controlRef, id, checked, undefined, !groupContext && !disabled, nameProp);
+  useRegisterFieldControl(controlRef, checked, undefined, !groupContext && !disabled, nameProp);
 
   const registerChildId = parentContext?.registerChildId;
   const disabledCounts = parentContext?.disabledCountsRef.current;

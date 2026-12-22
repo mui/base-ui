@@ -401,7 +401,10 @@ describe('<ScrollArea.Viewport />', () => {
     it('keeps ignoring programmatic scrolls in mouse modality', async () => {
       await renderWithClock(
         <ScrollArea.Root style={{ width: 200, height: 200 }}>
-          <ScrollArea.Viewport data-testid="viewport" style={{ width: '100%', height: '100%' }}>
+          <ScrollArea.Viewport
+            data-testid="viewport"
+            style={{ width: '100%', height: '100%', pointerEvents: 'none' }}
+          >
             <div style={{ width: 1000, height: 1000 }} />
           </ScrollArea.Viewport>
         </ScrollArea.Root>,
@@ -413,8 +416,6 @@ describe('<ScrollArea.Viewport />', () => {
 
       await clock.tickAsync(200);
       fireEvent.scroll(viewport, { target: { scrollTop: 1 } });
-
-      await clock.tickAsync(SCROLL_TIMEOUT);
 
       expect(viewport).not.toHaveAttribute('data-scrolling');
     });

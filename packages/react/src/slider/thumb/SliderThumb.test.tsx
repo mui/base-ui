@@ -9,9 +9,11 @@ import {
   isJSDOM,
   mergeRefs,
   mockRuntimeLocale,
+  fireTouch,
 } from '#test-utils';
 import { platform } from '@base-ui/utils/platform';
-import { createTouches, getHorizontalSliderRect } from '../utils/test-utils';
+import { script as prehydrationScript } from './prehydrationScript.min';
+import { createTouch, getHorizontalSliderRect } from '../utils/test-utils';
 
 const isWebKit = platform.engine.webkit;
 
@@ -316,6 +318,7 @@ describe('<Slider.Thumb />', () => {
 
         const slider = screen.getByRole('slider');
 
+        sliderControl.setPointerCapture = () => {};
         fireEvent.pointerDown(sliderControl, {
           pointerId: 1,
           pointerType: 'mouse',
@@ -658,6 +661,7 @@ describe('<Slider.Thumb />', () => {
     vi.spyOn(control, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 10, 100));
     vi.spyOn(thumb, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 40, 10, 20));
 
+    control.setPointerCapture = () => {};
     fireEvent.pointerDown(thumb, { button: 0, buttons: 1, clientX: 5, clientY: 60 });
     fireEvent.pointerMove(document.body, { buttons: 1, clientX: 5, clientY: 80 });
 
@@ -1231,7 +1235,7 @@ describe('<Slider.Thumb />', () => {
    * Browser tests render with 1024px width by default, so most tests here set
    * the component to `width: 100px` to make the asserted values more readable.
    */
-  describe.skipIf(isJSDOM || isWebKit || typeof Touch === 'undefined')('positioning styles', () => {
+  describe.skipIf(isJSDOM || isWebKit)('positioning styles', () => {
     describe('positions the thumb when dragged', () => {
       it('single thumb', async () => {
         await render(
@@ -1257,29 +1261,14 @@ describe('<Slider.Thumb />', () => {
           getHorizontalSliderRect(1000),
         );
 
-        fireEvent.touchStart(
-          sliderControl,
-          createTouches([{ identifier: 1, clientX: 20, clientY: 0 }]),
-        );
-        fireEvent.touchMove(
-          document.body,
-          createTouches([{ identifier: 1, clientX: 199, clientY: 0 }]),
-        );
-        fireEvent.touchMove(
-          document.body,
-          createTouches([{ identifier: 1, clientX: 199, clientY: 0 }]),
-        );
+        fireTouch(sliderControl, 'touchstart', createTouch(sliderControl, 20, 0));
+        fireTouch(document.body, 'touchmove', createTouch(sliderControl, 199, 0));
+        fireTouch(document.body, 'touchmove', createTouch(sliderControl, 199, 0));
 
-        fireEvent.touchMove(
-          document.body,
-          createTouches([{ identifier: 1, clientX: 199, clientY: 0 }]),
-        );
+        fireTouch(document.body, 'touchmove', createTouch(sliderControl, 199, 0));
 
         expect(thumbStyles.getPropertyValue('left')).toBe('200px');
-        fireEvent.touchEnd(
-          document.body,
-          createTouches([{ identifier: 1, clientX: 0, clientY: 0 }]),
-        );
+        fireTouch(document.body, 'touchend', createTouch(sliderControl, 0, 0));
         expect(thumbStyles.getPropertyValue('left')).toBe('200px');
       });
 
@@ -1312,29 +1301,14 @@ describe('<Slider.Thumb />', () => {
           getHorizontalSliderRect(1000),
         );
 
-        fireEvent.touchStart(
-          sliderControl,
-          createTouches([{ identifier: 1, clientX: 400, clientY: 0 }]),
-        );
-        fireEvent.touchMove(
-          document.body,
-          createTouches([{ identifier: 1, clientX: 699, clientY: 0 }]),
-        );
-        fireEvent.touchMove(
-          document.body,
-          createTouches([{ identifier: 1, clientX: 699, clientY: 0 }]),
-        );
+        fireTouch(sliderControl, 'touchstart', createTouch(sliderControl, 400, 0));
+        fireTouch(document.body, 'touchmove', createTouch(sliderControl, 699, 0));
+        fireTouch(document.body, 'touchmove', createTouch(sliderControl, 699, 0));
 
-        fireEvent.touchMove(
-          document.body,
-          createTouches([{ identifier: 1, clientX: 699, clientY: 0 }]),
-        );
+        fireTouch(document.body, 'touchmove', createTouch(sliderControl, 699, 0));
 
         expect(computedStyles.thumb2.getPropertyValue('left')).toBe('700px');
-        fireEvent.touchEnd(
-          document.body,
-          createTouches([{ identifier: 1, clientX: 0, clientY: 0 }]),
-        );
+        fireTouch(document.body, 'touchend', createTouch(sliderControl, 0, 0));
         expect(computedStyles.thumb1.getPropertyValue('left')).toBe('200px');
         expect(computedStyles.thumb2.getPropertyValue('left')).toBe('700px');
       });
@@ -1371,18 +1345,9 @@ describe('<Slider.Thumb />', () => {
             getHorizontalSliderRect(1000),
           );
 
-          fireEvent.touchStart(
-            sliderControl,
-            createTouches([{ identifier: 1, clientX: 200, clientY: 0 }]),
-          );
-          fireEvent.touchMove(
-            document.body,
-            createTouches([{ identifier: 1, clientX: 600, clientY: 0 }]),
-          );
-          fireEvent.touchEnd(
-            document.body,
-            createTouches([{ identifier: 1, clientX: 600, clientY: 0 }]),
-          );
+          fireTouch(sliderControl, 'touchstart', createTouch(sliderControl, 200, 0));
+          fireTouch(document.body, 'touchmove', createTouch(sliderControl, 600, 0));
+          fireTouch(document.body, 'touchend', createTouch(sliderControl, 600, 0));
 
           expect(getSliderValues()).toEqual([40, 40]);
         });
@@ -1412,18 +1377,9 @@ describe('<Slider.Thumb />', () => {
             getHorizontalSliderRect(1000),
           );
 
-          fireEvent.touchStart(
-            sliderControl,
-            createTouches([{ identifier: 1, clientX: 200, clientY: 0 }]),
-          );
-          fireEvent.touchMove(
-            document.body,
-            createTouches([{ identifier: 1, clientX: 650, clientY: 0 }]),
-          );
-          fireEvent.touchEnd(
-            document.body,
-            createTouches([{ identifier: 1, clientX: 650, clientY: 0 }]),
-          );
+          fireTouch(sliderControl, 'touchstart', createTouch(sliderControl, 200, 0));
+          fireTouch(document.body, 'touchmove', createTouch(sliderControl, 650, 0));
+          fireTouch(document.body, 'touchend', createTouch(sliderControl, 650, 0));
 
           expect(getSliderValues()).toEqual([65, 65]);
         });
@@ -1453,18 +1409,9 @@ describe('<Slider.Thumb />', () => {
             getHorizontalSliderRect(1000),
           );
 
-          fireEvent.touchStart(
-            sliderControl,
-            createTouches([{ identifier: 1, clientX: 200, clientY: 0 }]),
-          );
-          fireEvent.touchMove(
-            document.body,
-            createTouches([{ identifier: 1, clientX: 700, clientY: 0 }]),
-          );
-          fireEvent.touchEnd(
-            document.body,
-            createTouches([{ identifier: 1, clientX: 700, clientY: 0 }]),
-          );
+          fireTouch(sliderControl, 'touchstart', createTouch(sliderControl, 200, 0));
+          fireTouch(document.body, 'touchmove', createTouch(sliderControl, 700, 0));
+          fireTouch(document.body, 'touchend', createTouch(sliderControl, 700, 0));
 
           expect(getSliderValues()).toEqual([40, 70]);
         });
@@ -1496,26 +1443,11 @@ describe('<Slider.Thumb />', () => {
             getHorizontalSliderRect(1000),
           );
 
-          fireEvent.touchStart(
-            sliderControl,
-            createTouches([{ identifier: 1, clientX: 200, clientY: 0 }]),
-          );
-          fireEvent.touchMove(
-            sliderControl,
-            createTouches([{ identifier: 1, clientX: 500, clientY: 0 }]),
-          );
-          fireEvent.touchMove(
-            sliderControl,
-            createTouches([{ identifier: 1, clientX: 550, clientY: 0 }]),
-          );
-          fireEvent.touchMove(
-            sliderControl,
-            createTouches([{ identifier: 1, clientX: 800, clientY: 0 }]),
-          );
-          fireEvent.touchEnd(
-            sliderControl,
-            createTouches([{ identifier: 1, clientX: 800, clientY: 0 }]),
-          );
+          fireTouch(sliderControl, 'touchstart', createTouch(sliderControl, 200, 0));
+          fireTouch(sliderControl, 'touchmove', createTouch(sliderControl, 500, 0));
+          fireTouch(sliderControl, 'touchmove', createTouch(sliderControl, 550, 0));
+          fireTouch(sliderControl, 'touchmove', createTouch(sliderControl, 800, 0));
+          fireTouch(sliderControl, 'touchend', createTouch(sliderControl, 800, 0));
 
           expect(getSliderValues()).toEqual([30, 50, 80]);
         });
@@ -1632,6 +1564,30 @@ describe('<Slider.Thumb />', () => {
     });
   });
 
+  function EdgeAlignedSlider() {
+    return (
+      <Slider.Root defaultValue={30} thumbAlignment="edge" style={{ width: 100 }}>
+        <Slider.Value />
+        <Slider.Control>
+          <Slider.Track>
+            <Slider.Indicator data-testid="indicator" />
+            <Slider.Thumb data-testid="thumb" style={{ width: 10 }} />
+          </Slider.Track>
+        </Slider.Control>
+      </Slider.Root>
+    );
+  }
+
+  // Only the server export embeds the script. The browser tests exercise its layout effects.
+  it.skipIf(!isJSDOM)('inlines the edge-aligned thumb script in the server markup', () => {
+    renderToString(<EdgeAlignedSlider />);
+
+    expect(prehydrationScript).toMatch(/\S/);
+    expect(screen.getByTestId('thumb').querySelector('script')?.textContent).toBe(
+      prehydrationScript,
+    );
+  });
+
   describe.skipIf(isJSDOM)('server-side rendering', () => {
     it('single thumb', async () => {
       await renderToString(
@@ -1654,26 +1610,24 @@ describe('<Slider.Thumb />', () => {
       expect(getComputedStyle(screen.getByTestId('thumb')).getPropertyValue('left')).toBe('30px');
     });
 
-    it('renders the inline pre-hydration script for edge-aligned thumbs', async () => {
-      await renderToString(
-        <Slider.Root
-          defaultValue={30}
-          thumbAlignment="edge"
-          style={{
-            width: '100px',
-          }}
-        >
-          <Slider.Value />
-          <Slider.Control>
-            <Slider.Track>
-              <Slider.Indicator />
-              <Slider.Thumb data-testid="thumb" />
-            </Slider.Track>
-          </Slider.Control>
-        </Slider.Root>,
-      );
+    it('positions an edge-aligned thumb and indicator before hydration', () => {
+      renderToString(<EdgeAlignedSlider />);
 
-      expect(document.querySelector('script')).not.toBe(null);
+      const thumb = screen.getByTestId('thumb');
+      const indicator = screen.getByTestId('indicator');
+      // The browser export stubs the script. Execute the server build in the
+      // rendered slot so document.currentScript points to the right thumb.
+      const executable = document.createElement('script');
+      executable.textContent = prehydrationScript;
+      const slot = thumb.querySelector('script');
+      expect(slot).not.toBe(null);
+      slot!.replaceWith(executable);
+
+      // 5px inset + 30% of the remaining 90px.
+      expect(thumb.style.getPropertyValue('--position')).toBe('32%');
+      expect(indicator.style.getPropertyValue('--start-position')).toBe('32%');
+      expect(thumb.style.visibility).toBe('');
+      expect(indicator.style.visibility).toBe('');
     });
 
     it('renders a single pre-hydration script with the last thumb', async () => {
