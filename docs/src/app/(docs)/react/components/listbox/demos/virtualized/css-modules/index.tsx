@@ -85,9 +85,11 @@ export default function ExampleListboxVirtualized() {
     <Listbox.Root
       items={items}
       onItemHighlighted={(_, eventDetails) => {
-        // Scroll the highlighted item into view.
-        if (eventDetails.index !== -1) {
-          virtualizer.scrollToIndex(trackRows[eventDetails.index]);
+        // An item that's already rendered scrolls into view on its own when it receives focus.
+        const row = trackRows[eventDetails.index];
+        const isRendered = virtualizer.getVirtualItems().some(({ index }) => index === row);
+        if (eventDetails.index !== -1 && !isRendered) {
+          virtualizer.scrollToIndex(row);
         }
       }}
     >

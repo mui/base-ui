@@ -658,6 +658,43 @@ describe('<Listbox.Root />', () => {
   }
 
   describe('highlight', () => {
+    it.each([
+      { name: 'keeps the highlight', disabled: false, highlighted: true },
+      { name: 'removes the highlight in a disabled list', disabled: true, highlighted: false },
+    ])(
+      '$name when a press between items moves focus to the list',
+      async ({ disabled, highlighted }) => {
+        const handleItemHighlighted = vi.fn();
+        const handleItemBlur = vi.fn();
+        function App(props: { disabled: boolean }) {
+          return (
+            <Listbox.Root disabled={props.disabled} onItemHighlighted={handleItemHighlighted}>
+              <Listbox.List>
+                <Listbox.Item value="a" onBlur={handleItemBlur}>
+                  a
+                </Listbox.Item>
+                <div data-testid="gap" />
+              </Listbox.List>
+            </Listbox.Root>
+          );
+        }
+        const { setProps, user } = await render(<App disabled={false} />);
+        const item = screen.getByRole('option', { name: 'a' });
+        await user.click(item);
+        expect(item).toHaveAttribute('data-highlighted');
+        await setProps({ disabled });
+        handleItemHighlighted.mockClear();
+
+        await user.click(screen.getByTestId('gap'));
+
+        expect(handleItemBlur).toHaveBeenCalledTimes(1);
+        expect(item.hasAttribute('data-highlighted')).toBe(highlighted);
+        expect(handleItemHighlighted).not.toHaveBeenCalled();
+        await setProps({ disabled: false });
+        expect(item.hasAttribute('data-highlighted')).toBe(highlighted);
+      },
+    );
+
     it('reports the highlighted item once when the focused item takes the value of the next one', async () => {
       const handleItemHighlighted = vi.fn();
       function IndexKeyedList(props: { names: string[] }) {

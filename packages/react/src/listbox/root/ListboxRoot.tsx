@@ -227,9 +227,8 @@ export interface ListboxRootProps<Value, Multiple extends boolean | 'opt-in' | u
    * - `'keyboard'`: the highlight changed due to keyboard navigation or typeahead.
    * - `'none'`: the highlight changed for another reason, such as an item receiving or losing focus.
    *
-   * With `items`, the highlighted item may not be rendered yet, so scroll it into view. It's
-   * reported again when the user presses Space or Enter after it scrolled out of the rendered
-   * items.
+   * With `items`, scroll to the highlighted item when it isn't rendered yet. It's reported again
+   * when the user presses Space or Enter after it scrolled out of the rendered items.
    * `eventDetails.index` is `-1` when no item is highlighted.
    */
   onItemHighlighted?:

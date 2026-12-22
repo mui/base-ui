@@ -23,9 +23,12 @@ export function VirtualizedFlatListbox(props: DemoProps) {
       items={tracks}
       {...props}
       onItemHighlighted={(_, eventDetails) => {
-        // Scroll the highlighted item into view. Each track is a row.
-        if (eventDetails.index !== -1) {
-          virtualizer.scrollToIndex(eventDetails.index);
+        // An item that's already rendered scrolls into view on its own when it receives focus.
+        // Each track is a row.
+        const { index } = eventDetails;
+        const isRendered = virtualizer.getVirtualItems().some((row) => row.index === index);
+        if (index !== -1 && !isRendered) {
+          virtualizer.scrollToIndex(index);
         }
       }}
     >

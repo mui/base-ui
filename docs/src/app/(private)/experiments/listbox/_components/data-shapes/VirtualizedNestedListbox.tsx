@@ -46,9 +46,11 @@ export function VirtualizedNestedListbox(props: DemoProps) {
       items={tracksByAlbum}
       {...props}
       onItemHighlighted={(_, eventDetails) => {
-        // Scroll the highlighted item into view.
-        if (eventDetails.index !== -1) {
-          virtualizer.scrollToIndex(rowOfTrack[eventDetails.index]);
+        // An item that's already rendered scrolls into view on its own when it receives focus.
+        const row = rowOfTrack[eventDetails.index];
+        const isRendered = virtualizer.getVirtualItems().some(({ index }) => index === row);
+        if (eventDetails.index !== -1 && !isRendered) {
+          virtualizer.scrollToIndex(row);
         }
       }}
     >

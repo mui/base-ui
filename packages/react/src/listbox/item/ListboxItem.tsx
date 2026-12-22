@@ -185,12 +185,13 @@ export const ListboxItem = React.memo(
         // The key's release goes to whatever has focus next, so the repeat ends here.
         repeatedPressRef.current = false;
         // Moving focus to another item keeps the highlight; it moves with focus instead. So does
-        // the list holding focus for an item that isn't rendered yet.
+        // moving it to the list, which holds focus for an item that isn't rendered yet, or passes
+        // it back to this item. A disabled list keeps focus to itself.
         const listElement = store.state.listElement;
         const nextTarget = event.relatedTarget;
         if (
           contains(listElement, nextTarget) &&
-          (nextTarget !== listElement || store.isHoldingFocus())
+          (nextTarget !== listElement || !store.state.disabled)
         ) {
           return;
         }
