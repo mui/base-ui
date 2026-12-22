@@ -601,16 +601,15 @@
   text-overflow: ellipsis;
 }
 
-.VirtualContent {
-  position: relative;
-  inline-size: 100%;
+.VirtualList {
+  display: flex;
+  flex-direction: column;
 }
 
-.VirtualRow {
-  position: absolute;
-  inset-block-start: 0;
-  inset-inline-start: 0;
-  inline-size: 100%;
+.Scroller {
+  flex: 1;
+  min-block-size: 0;
+  overflow: auto;
 }
 
 .StatusBar {

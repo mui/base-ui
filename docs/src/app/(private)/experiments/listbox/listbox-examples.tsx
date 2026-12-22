@@ -1,10 +1,9 @@
 'use client';
 import * as React from 'react';
 import { ListboxPreview as Listbox } from '@base-ui/react/listbox';
+import { Virtualizer } from '@base-ui/react/virtualizer';
 import { useInterval } from '@base-ui/utils/useInterval';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
-import { defaultRangeExtractor, useVirtualizer } from '@tanstack/react-virtual';
-import type { Range } from '@tanstack/react-virtual';
 import { FilePicker } from './_components/FilePicker';
 import classes from './listbox-examples.module.css';
 
@@ -577,14 +576,11 @@ const initialFiles: FileEntry[] = Array.from({ length: 2400 }, (_, index) => {
   };
 });
 
-const FILE_ROW_SIZE = 32;
 const countFormat = new Intl.NumberFormat('en-US');
 
 function FileBrowser() {
   const [files, setFiles] = React.useState(initialFiles);
   const [selected, setSelected] = React.useState<number[]>([]);
-  const [focusedRow, setFocusedRow] = React.useState(-1);
-  const listRef = React.useRef<HTMLDivElement>(null);
 
   const items = React.useMemo(
     () =>
@@ -595,26 +591,6 @@ function FileBrowser() {
     [files],
   );
 
-  // Keep the focused item rendered, so it keeps focus when the list scrolls away from it.
-  const rangeExtractor = React.useCallback(
-    (range: Range) => {
-      const indexes = defaultRangeExtractor(range);
-      if (focusedRow === -1 || focusedRow >= range.count || indexes.includes(focusedRow)) {
-        return indexes;
-      }
-      return [...indexes, focusedRow].sort((a, b) => a - b);
-    },
-    [focusedRow],
-  );
-
-  const virtualizer = useVirtualizer({
-    count: files.length,
-    getScrollElement: () => listRef.current,
-    estimateSize: () => FILE_ROW_SIZE,
-    overscan: 5,
-    rangeExtractor,
-  });
-
   function deleteSelected() {
     const removed = new Set(selected);
     setFiles((previous) => previous.filter((file) => !removed.has(file.id)));
@@ -622,20 +598,7 @@ function FileBrowser() {
   }
 
   return (
-    <Listbox.Root
-      items={items}
-      multiple="opt-in"
-      value={selected}
-      onValueChange={setSelected}
-      onItemHighlighted={(_, eventDetails) => {
-        // An item that's already rendered scrolls into view on its own when it receives focus.
-        const { index } = eventDetails;
-        const isRendered = virtualizer.getVirtualItems().some((row) => row.index === index);
-        if (index !== -1 && !isRendered) {
-          virtualizer.scrollToIndex(index);
-        }
-      }}
-    >
+    <Listbox.Root items={items} multiple="opt-in" value={selected} onValueChange={setSelected}>
       <Tile
         className={classes.InboxTile}
         mode="opt-in multiple, virtualized"
@@ -646,37 +609,23 @@ function FileBrowser() {
         }
       >
         <Listbox.List
-          ref={listRef}
-          className={`${classes.List} ${classes.Fill}`}
+          className={`${classes.List} ${classes.Fill} ${classes.VirtualList}`}
           onKeyDown={(event) => {
             if ((event.key === 'Delete' || event.key === 'Backspace') && selected.length > 0) {
               deleteSelected();
             }
           }}
         >
-          <div
-            role="presentation"
-            className={classes.VirtualContent}
-            style={{ blockSize: virtualizer.getTotalSize() }}
-          >
-            {virtualizer.getVirtualItems().map((virtualRow) => {
-              const file = files[virtualRow.index];
-              return (
-                <Listbox.Item
-                  key={file.id}
-                  value={file.id}
-                  className={`${classes.Item} ${classes.VirtualRow}`}
-                  style={{ transform: `translateY(${virtualRow.start}px)` }}
-                  onFocus={() => setFocusedRow(virtualRow.index)}
-                >
-                  <span className={classes.FileName}>{file.name}</span>
-                  <span className={classes.Count}>
-                    {file.kind} · {file.size}
-                  </span>
-                </Listbox.Item>
-              );
-            })}
-          </div>
+          <Virtualizer className={classes.Scroller} getItemKey={(file: FileEntry) => file.id}>
+            {(file) => (
+              <Listbox.Item value={file.id} className={classes.Item}>
+                <span className={classes.FileName}>{file.name}</span>
+                <span className={classes.Count}>
+                  {file.kind} · {file.size}
+                </span>
+              </Listbox.Item>
+            )}
+          </Virtualizer>
         </Listbox.List>
         <div className={classes.StatusBar}>
           <span>

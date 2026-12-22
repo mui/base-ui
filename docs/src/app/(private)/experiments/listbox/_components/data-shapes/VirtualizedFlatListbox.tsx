@@ -1,10 +1,11 @@
 'use client';
 import clsx from 'clsx';
 import { ListboxPreview as Listbox } from '@base-ui/react/listbox';
+import { Virtualizer } from '@base-ui/react/virtualizer';
 import listboxClasses from '../../listbox.module.css';
 import { manyFlatTracks } from './data';
+import type { Track } from './data';
 import { TrackItem } from './TrackItem';
-import { useRowVirtualizer } from './useRowVirtualizer';
 import type { DemoProps } from './DemoProps';
 
 // Flat data without groups. The list renders only the tracks in view, so the listbox needs the
@@ -16,48 +17,16 @@ const tracks = Listbox.createItems(manyFlatTracks, {
 });
 
 export function VirtualizedFlatListbox(props: DemoProps) {
-  const { listRef, virtualizer, keepRowRendered } = useRowVirtualizer(tracks.length);
-
   return (
-    <Listbox.Root
-      items={tracks}
-      {...props}
-      onItemHighlighted={(_, eventDetails) => {
-        // An item that's already rendered scrolls into view on its own when it receives focus.
-        // Each track is a row.
-        const { index } = eventDetails;
-        const isRendered = virtualizer.getVirtualItems().some((row) => row.index === index);
-        if (index !== -1 && !isRendered) {
-          virtualizer.scrollToIndex(index);
-        }
-      }}
-    >
+    <Listbox.Root items={tracks} {...props}>
       <div className={listboxClasses.Panel}>
         <div className={listboxClasses.Header}>
           <Listbox.Label className={listboxClasses.Label}>Flat, virtualized</Listbox.Label>
         </div>
-        <Listbox.List
-          ref={listRef}
-          className={clsx(listboxClasses.List, listboxClasses.VirtualList)}
-        >
-          <div
-            role="presentation"
-            className={listboxClasses.Content}
-            style={{ blockSize: virtualizer.getTotalSize() }}
-          >
-            {virtualizer.getVirtualItems().map((virtualRow) => {
-              const track = tracks.at(virtualRow.index);
-              return (
-                <TrackItem
-                  key={track.id}
-                  track={track}
-                  onFocus={() => keepRowRendered(virtualRow.index)}
-                  className={listboxClasses.Row}
-                  style={{ transform: `translateY(${virtualRow.start}px)` }}
-                />
-              );
-            })}
-          </div>
+        <Listbox.List className={clsx(listboxClasses.List, listboxClasses.VirtualList)}>
+          <Virtualizer className={listboxClasses.Scroller} getItemKey={(track: Track) => track.id}>
+            {(track) => <TrackItem track={track} />}
+          </Virtualizer>
         </Listbox.List>
       </div>
     </Listbox.Root>
