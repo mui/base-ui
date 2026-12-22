@@ -13,6 +13,8 @@ export interface ListKeyContext {
   rtl: boolean;
   /** The index of the item that holds the tab stop. */
   currentIndex: number | null;
+  /** Whether the list has focus itself, such as while the item that holds the tab stop isn't rendered. */
+  listFocused: boolean;
   /** How many items the list has, including those that aren't rendered. */
   count: number;
   multiple: boolean | 'opt-in';
@@ -98,7 +100,8 @@ export function resolveListKeyCommand(
       return null;
     }
 
-    if (index === fromIndex) {
+    // When the list has focus, the item at `fromIndex` doesn't, so focus still moves to it.
+    if (index === fromIndex && !context.listFocused) {
       return { type: 'none' };
     }
     return { type: 'move', index, focusOnly: false };

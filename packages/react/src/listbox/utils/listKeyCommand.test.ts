@@ -16,6 +16,7 @@ function resolve(key: string | Partial<ListKey>, context: Partial<ListKeyContext
       orientation: 'vertical',
       rtl: false,
       currentIndex: 2,
+      listFocused: false,
       count: 5,
       multiple: false,
       activateOnFocus: false,
@@ -55,6 +56,22 @@ describe('resolveListKeyCommand', () => {
     ])('$name does nothing, without wrapping', ({ key, currentIndex }) => {
       expect(resolve(key, { currentIndex })).toEqual({ type: 'none' });
     });
+
+    it.each([
+      { name: 'ArrowDown', key: 'ArrowDown', currentIndex: 4 },
+      { name: 'ArrowUp', key: 'ArrowUp', currentIndex: 0 },
+      { name: 'End', key: 'End', currentIndex: 4 },
+      { name: 'Home', key: 'Home', currentIndex: 0 },
+    ])(
+      '$name moves to the item at the end when the list has focus instead of it',
+      ({ key, currentIndex }) => {
+        expect(resolve(key, { currentIndex, listFocused: true })).toEqual({
+          type: 'move',
+          index: currentIndex,
+          focusOnly: false,
+        });
+      },
+    );
 
     it('starts from the first item when no item holds the tab stop', () => {
       expect(resolve('ArrowDown', { currentIndex: null })).toEqual({

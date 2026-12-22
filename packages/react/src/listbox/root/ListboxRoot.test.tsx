@@ -4172,6 +4172,65 @@ describe('<Listbox.Root />', () => {
       expect(item5).toHaveAttribute('data-highlighted');
     });
 
+    it.each([
+      { key: 'Home', edge: 'first', item: 'Item 0', index: 0 },
+      { key: 'ArrowUp', edge: 'first', item: 'Item 0', index: 0 },
+      { key: 'End', edge: 'last', item: 'Item 99', index: 99 },
+      { key: 'ArrowDown', edge: 'last', item: 'Item 99', index: 99 },
+    ])(
+      'moves focus to the $edge item on $key when it holds the tab stop and a press gave the list focus',
+      async ({ key, item, index }) => {
+        const handleItemHighlighted = vi.fn();
+        const { user } = await render(
+          <VirtualList start={50} defaultValue={item} onItemHighlighted={handleItemHighlighted} />,
+        );
+        const list = screen.getByRole('listbox');
+        await user.click(list);
+        expect(list).toHaveFocus();
+        expect(handleItemHighlighted).not.toHaveBeenCalled();
+
+        fireEvent.keyDown(list, { key });
+        await flushMicrotasks();
+
+        expect(screen.getByRole('option', { name: item })).toHaveFocus();
+        expect(handleItemHighlighted).toHaveBeenCalledTimes(1);
+        expect(handleItemHighlighted).toHaveBeenLastCalledWith(
+          item,
+          expect.objectContaining({ reason: 'keyboard', index }),
+        );
+      },
+    );
+
+    it.each([
+      { name: 'Home', key: 'Home' },
+      { name: 'ArrowUp', key: 'ArrowUp' },
+      { name: 'typing its label', key: 'f' },
+    ])(
+      'brings the first item back into view on $name while the list holds focus for it',
+      async ({ key }) => {
+        const names = ['First', ...ALL_ITEMS];
+        const handleItemHighlighted = vi.fn();
+        const { setProps } = await render(
+          <VirtualList names={names} onItemHighlighted={handleItemHighlighted} />,
+        );
+        await act(async () => screen.getByRole('option', { name: 'First' }).focus());
+        await setProps({ start: 50 });
+        const list = screen.getByRole('listbox');
+        expect(list).toHaveFocus();
+        handleItemHighlighted.mockClear();
+
+        fireEvent.keyDown(list, { key });
+        await flushMicrotasks();
+
+        expect(screen.getByRole('option', { name: 'First' })).toHaveFocus();
+        expect(handleItemHighlighted).toHaveBeenCalledTimes(1);
+        expect(handleItemHighlighted).toHaveBeenLastCalledWith(
+          'First',
+          expect.objectContaining({ reason: 'keyboard', index: 0 }),
+        );
+      },
+    );
+
     it('does not press an item on Space when a press gave the list focus without an item to hold it for', async () => {
       const handleValueChange = vi.fn();
       await render(<VirtualList start={20} onValueChange={handleValueChange} />);

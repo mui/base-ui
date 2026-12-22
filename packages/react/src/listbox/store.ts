@@ -354,17 +354,14 @@ export class ListboxStore extends ReactStore<Readonly<State>, Context, typeof se
 
   /**
    * Handles Space, Enter, or Option+Space while the list holds focus for an item that isn't
-   * rendered. Reports the item as highlighted again so a virtualized list scrolls it into view,
-   * where it takes focus, so that the user can tell which item the key pressed.
+   * rendered. Brings the item into view, so that the user can tell which item the key pressed.
    */
   pressHeldItem(modifiers: PressModifiers, event: KeyboardEvent) {
     const heldIndex = this.getActiveIndex();
     if (heldIndex === null) {
       return;
     }
-    this.context.highlightEvent = event;
-    this.context.reportHighlightedItem?.(true);
-    this.context.highlightEvent = undefined;
+    this.reportHighlightAgain(event);
     this.pressItem(heldIndex, modifiers, event);
   }
 
@@ -449,9 +446,23 @@ export class ListboxStore extends ReactStore<Readonly<State>, Context, typeof se
     this.focus.itemUnmounting(element, value);
   }
 
-  /** Highlights the item that has focus or is about to receive it. */
+  /** Highlights the item that is about to receive focus. */
   highlightItem(index: number, event?: Event) {
-    this.highlightValue(this.getItemValueAt(index), event);
+    const value = this.getItemValueAt(index);
+    if (Object.is(value, getHighlightedValue(this.state)) && !this.isItemRendered(index)) {
+      this.reportHighlightAgain(event);
+    }
+    this.highlightValue(value, event);
+  }
+
+  /**
+   * Reports the highlighted item again, so that a virtualized list scrolls it into view, where it
+   * takes focus.
+   */
+  private reportHighlightAgain(event: Event | undefined) {
+    this.context.highlightEvent = event;
+    this.context.reportHighlightedItem?.(true);
+    this.context.highlightEvent = undefined;
   }
 
   private highlightValue(value: any, event?: Event) {

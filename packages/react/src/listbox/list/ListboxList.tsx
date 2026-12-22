@@ -232,6 +232,7 @@ export const ListboxList = React.forwardRef(function ListboxList(
       orientation,
       rtl: direction === 'rtl',
       currentIndex: store.getActiveIndex(),
+      listFocused: event.target === event.currentTarget,
       count: store.getCount(),
       multiple,
       activateOnFocus: store.state.activateOnFocus,
