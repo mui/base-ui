@@ -4098,6 +4098,20 @@ describe('<Listbox.Root />', () => {
       );
     }
 
+    it('treats `null` as a list without `items`', async () => {
+      await render(
+        <Listbox.Root items={null as unknown as undefined}>
+          <Listbox.List>
+            <Listbox.Item value="a">a</Listbox.Item>
+          </Listbox.List>
+        </Listbox.Root>,
+      );
+
+      const item = screen.getByRole('option', { name: 'a' });
+      expect(item).toHaveAttribute('tabindex', '0');
+      expect(item).not.toHaveAttribute('aria-setsize');
+    });
+
     describe.each([
       { name: 'their values', indexKeys: false },
       { name: 'their positions', indexKeys: true },

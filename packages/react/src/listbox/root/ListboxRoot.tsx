@@ -53,12 +53,13 @@ export function ListboxRoot<Value, Multiple extends boolean | 'opt-in' | undefin
 
   // An array of items holds primitives, so an object as its first item marks data that needs
   // `createItems()`.
-  const isReadable = Array.isArray(itemsProp)
-    ? typeof itemsProp[0] !== 'object'
-    : typeof itemsProp === 'object' &&
-      typeof (itemsProp as Partial<ListboxItems>).isDisabled === 'function';
+  const isReadable =
+    itemsProp == null ||
+    (Array.isArray(itemsProp)
+      ? typeof itemsProp[0] !== 'object'
+      : typeof (itemsProp as Partial<ListboxItems>).isDisabled === 'function');
 
-  if (itemsProp != null && !isReadable) {
+  if (!isReadable) {
     throw new Error(
       'Base UI: <Listbox.Root> received `items` that are neither an array of strings or numbers ' +
         'nor a collection, so its items cannot be read. Pass an array of strings or numbers, ' +
@@ -72,7 +73,7 @@ export function ListboxRoot<Value, Multiple extends boolean | 'opt-in' | undefin
     () =>
       (Array.isArray(itemsProp)
         ? createListboxItems(itemsProp as readonly ListboxPrimitiveValue[], PLAIN_ITEM_OPTIONS)
-        : itemsProp) as unknown as ListboxItems | undefined,
+        : (itemsProp ?? undefined)) as unknown as ListboxItems | undefined,
     [itemsProp],
   );
 
