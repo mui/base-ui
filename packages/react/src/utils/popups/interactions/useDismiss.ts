@@ -4,7 +4,8 @@ import { addEventListener } from '@base-ui/utils/addEventListener';
 import { EMPTY_OBJECT, NOOP } from '@base-ui/utils/empty';
 import { Timeout } from '@base-ui/utils/useTimeout';
 import { useValueAsRef } from '@base-ui/utils/useValueAsRef';
-import { getComputedStyle } from '@floating-ui/utils/dom';
+import { ownerDocument } from '@base-ui/utils/owner';
+import { getComputedStyle, isHTMLElement, isLastTraversableNode } from '@floating-ui/utils/dom';
 import type { InteractionType } from '@base-ui/utils/useEnhancedClickHandler';
 import { platform } from '@base-ui/utils/platform';
 import { getTarget } from '@base-ui/utils/shadowDom';
@@ -48,6 +49,7 @@ const CAPTURED_EVENTS = [
   'pointerdown',
   'mousedown',
   'pointerup',
+  'pointercancel',
   'click',
   'touchstart',
   'touchmove',
@@ -77,7 +79,7 @@ function handlePress(event: Event) {
   const openLayers = getLayers(event);
   openLayers.reduce((isInside, layer) => layer.trackPress(event as PressEvent, isInside), false);
 
-  if (event.type === 'touchstart' || event.type === 'pointerup') {
+  if (/touchstart|pointerup|pointercancel/.test(event.type)) {
     return;
   }
 
@@ -163,14 +165,22 @@ export interface UseDismissProps {
   escapeKeyBubbles?: boolean | undefined;
 }
 
-function isScrollbarPress(event: MouseEvent, target: HTMLElement) {
+function isScrollbarPress(event: MouseEvent, target: EventTarget) {
+  if (!isHTMLElement(target)) {
+    return false;
+  }
   const { clientWidth, clientHeight } = target;
+  const { direction, overflowX, overflowY } = getComputedStyle(target);
+  // The viewport scrolls whatever the `overflow` of its element is.
+  const canScroll = (overflow: string) =>
+    isLastTraversableNode(target) || /auto|scroll/.test(overflow);
   return (
     (target.scrollHeight > clientHeight &&
-      (getComputedStyle(target).direction === 'rtl'
+      (direction === 'rtl'
         ? event.offsetX <= target.offsetWidth - clientWidth
-        : event.offsetX > clientWidth)) ||
-    (target.scrollWidth > clientWidth && event.offsetY > clientHeight)
+        : event.offsetX > clientWidth) &&
+      canScroll(overflowY)) ||
+    (target.scrollWidth > clientWidth && event.offsetY > clientHeight && canScroll(overflowX))
   );
 }
 
@@ -181,10 +191,12 @@ function createDismiss(
   let insideEvent: Event | undefined;
   let pressedOutside = false;
   let isTouch = false;
+  let hasSwiped = false;
   let startX = 0;
   let startY = 0;
   let startTime = 0;
   let rootElements: WeakSet<EventTarget>;
+  let session: number | undefined;
 
   function closeOnEscape(event: React.KeyboardEvent<Element> | KeyboardEvent) {
     const { escapeKey = true, escapeKeyBubbles } = propsRef.current;
@@ -246,10 +258,9 @@ function createDismiss(
 
     if (event.changedTouches) {
       const { clientX, clientY } = event.changedTouches[0];
-      if (
-        !pressedOutside ||
-        Math.hypot(clientX - startX, clientY - startY) <= (type === 'touchmove' ? 10 : 5)
-      ) {
+      const distance = Math.hypot(clientX - startX, clientY - startY);
+      hasSwiped = hasSwiped || distance > 5;
+      if (!pressedOutside || (type === 'touchmove' ? distance <= 10 : !hasSwiped)) {
         return;
       }
       pressedOutside = false;
@@ -257,8 +268,8 @@ function createDismiss(
 
     const path = event.composedPath();
     const target = path[0] as HTMLElement;
-    const rootElement =
-      path[path.indexOf(store.select('positionerElement')!.ownerDocument.body) - 1];
+    // An ancestor's capture handler may have unmounted the popup, so don't read its element.
+    const rootElement = path[path.indexOf(ownerDocument(target).body) - 1];
 
     if (
       path.includes(store.select('anchorElement')!) ||
@@ -293,11 +304,15 @@ function createDismiss(
     },
   };
 
-  function attach(positionerElement: HTMLElement, order: number) {
-    const doc = positionerElement.ownerDocument;
+  function attach(positionerElement: HTMLElement | null, order: number) {
+    const doc = ownerDocument(positionerElement);
     rootElements = new WeakSet(Array.from(doc.body.children));
-    pressedOutside = false;
-    isTouch = false;
+    // The popup can move to another container during a press, which doesn't end the press.
+    if (session !== order) {
+      session = order;
+      pressedOutside = false;
+      isTouch = false;
+    }
 
     const layer: PopupLayer = {
       doc,
@@ -316,8 +331,13 @@ function createDismiss(
           if (touches) {
             startX = touches[0]?.clientX;
             startY = touches[0]?.clientY;
+            hasSwiped = false;
           }
-        } else if (type === 'pointerup' && isInside) {
+        } else if (
+          (type === 'pointerup' && isInside) ||
+          // Scrolling by touch cancels the pointer, but still dismisses.
+          (type === 'pointercancel' && !isTouch)
+        ) {
           pressedOutside = false;
         }
         return isInside;
@@ -386,7 +406,8 @@ export function useDismiss(
   }, [open]);
 
   React.useEffect(() => {
-    if (!open || !enabled || !positionerElement) {
+    // An open popup whose portal has no container yet still closes on Escape.
+    if (!open || !enabled) {
       return undefined;
     }
     store.context.escapeKeyBubbles = escapeKeyBubbles;

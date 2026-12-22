@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as React from 'react';
 import * as ReactDOM from 'react-dom';
 import { act, screen, waitFor } from '@mui/internal-test-utils';
-import { createRenderer, isJSDOM } from '#test-utils';
+import { createRenderer, isJSDOM, wait } from '#test-utils';
 import { useAnchorPositioning, useFloatingRootStore } from './useAnchorPositioning';
 import type { FloatingRootStore, UseAnchorPositioningParameters } from './useAnchorPositioning';
 
@@ -285,6 +285,51 @@ describe('useAnchorPositioning', () => {
     await waitFor(() => {
       expect(floating.getBoundingClientRect().right).toBe(document.documentElement.clientWidth - 4);
     });
+  });
+
+  it.skipIf(isJSDOM)('follows padding whose sides are getters', async () => {
+    class Insets {
+      #inset: number;
+
+      constructor(inset: number) {
+        this.#inset = inset;
+      }
+
+      get left() {
+        return this.#inset;
+      }
+    }
+    const anchorStyle = { left: 0, top: 100 };
+    const { setProps } = await render(
+      <TestUseAnchorPositioning anchorStyle={anchorStyle} collisionPadding={new Insets(5)} />,
+    );
+    const floating = screen.getByTestId('floating');
+    expect(floating.getBoundingClientRect().left).toBe(5);
+    // Lets the observers report first, which positions it again.
+    await act(() => wait(100));
+
+    await setProps({ anchorStyle, collisionPadding: new Insets(36) });
+
+    await waitFor(() => {
+      expect(floating.getBoundingClientRect().left).toBe(36);
+    });
+  });
+
+  it('accepts padding with properties that cannot be serialized', async () => {
+    const collisionPadding: { left: number; self?: unknown; id: bigint } = {
+      left: 12,
+      id: BigInt(1),
+    };
+    collisionPadding.self = collisionPadding;
+
+    await render(
+      <TestUseAnchorPositioning
+        anchorStyle={{ left: 0, top: 100 }}
+        collisionPadding={collisionPadding}
+      />,
+    );
+
+    expect(screen.getByTestId('floating')).toBeVisible();
   });
 
   it.skipIf(isJSDOM)('detaches from the anchor when shift crosses the side axis', async () => {

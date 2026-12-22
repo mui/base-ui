@@ -14,6 +14,7 @@ import { useAnimationFrame } from '@base-ui/utils/useAnimationFrame';
 import { ownerDocument } from '@base-ui/utils/owner';
 import { activeElement, closest, contains, getTarget } from '@base-ui/utils/shadowDom';
 import { FocusGuard } from './FocusGuard';
+import { createAttribute } from '../createAttribute';
 import { getFloatingFocusElement, isTypeableElement } from '../element';
 import { isVirtualClick } from '../event';
 import {
@@ -575,7 +576,11 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
     const { getInsideElements, previousFocusableElement } = propsRef.current;
     return hideOthers(
       [
-        portalNode ?? positionerElement,
+        positionerElement,
+        // Popups that are already open inside this one. Anything else in the portal is outside.
+        ...(portalNode?.querySelectorAll(`[${createAttribute('portal')}]`) ?? []),
+        beforeContentGuardRef.current,
+        afterContentGuardRef.current,
         previousFocusableElement,
         ...(getInsideElements?.() ?? []),
       ].filter((element) => element != null),
@@ -603,7 +608,7 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
   // be reached at the portal's place in the DOM.
   const isFocusDisabledRef = React.useRef(false);
   useIsoLayoutEffect(() => {
-    if (!portalNode || (modal && !disabled)) {
+    if (!portalNode) {
       return undefined;
     }
 
@@ -616,6 +621,9 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
 
     if (open && !disabled) {
       setFocusDisabled(false);
+    }
+    if (modal && !disabled) {
+      return undefined;
     }
 
     // Captured, so that the content is tabbable again before the guards inside look for it.

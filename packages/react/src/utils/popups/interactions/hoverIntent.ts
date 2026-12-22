@@ -88,6 +88,11 @@ export interface HoverIntent {
    */
   stop: () => void;
   /**
+   * Stops the timers, rest detection and the safe polygon if they belong to the trigger with these
+   * options.
+   */
+  release: (options: Latest<HoverTriggerOptions>) => void;
+  /**
    * Blocks pointer events, except on the trigger and the popup, so the pointer can travel to the
    * popup without hovering anything else. The scope defaults to the enclosing menu or the body.
    */
@@ -260,7 +265,7 @@ function createHoverIntent(store: PopupInteractionStore): HoverIntent {
         (event) => {
           interactedInside = contains(
             positioner,
-            closest(getTarget(event) as Element, '[aria-haspopup]'),
+            closest(getTarget(event) as Element, '[aria-haspopup]:not([aria-haspopup="false"])'),
           );
         },
         true,
@@ -319,6 +324,11 @@ function createHoverIntent(store: PopupInteractionStore): HoverIntent {
 
   return {
     stop,
+    release(options) {
+      if (activeOptions === options) {
+        stop();
+      }
+    },
     unblock,
     block,
     blockForPopup,
@@ -326,10 +336,14 @@ function createHoverIntent(store: PopupInteractionStore): HoverIntent {
     createTriggerHandlers(options) {
       let entered = false;
 
+      /** Returns whether the open was accepted. */
       function open(event: MouseEvent, trigger: Element) {
-        if (options.current.shouldOpen?.() !== false) {
-          store.setOpen(true, createChangeEventDetails(REASONS.triggerHover, event, trigger));
+        if (options.current.shouldOpen?.() === false) {
+          return false;
         }
+        const details = createChangeEventDetails(REASONS.triggerHover, event, trigger);
+        store.setOpen(true, details);
+        return !details.isCanceled;
       }
 
       function enter(event: MouseEvent, trigger: Element) {
@@ -341,6 +355,7 @@ function createHoverIntent(store: PopupInteractionStore): HoverIntent {
           return;
         }
 
+        const previousOptions = activeOptions;
         activeOptions = options;
         const { delay, restMs } = options.current;
         const isOpen = store.select('open');
@@ -353,8 +368,14 @@ function createHoverIntent(store: PopupInteractionStore): HoverIntent {
         ) {
           // Moving to another trigger, or back to one while the popup closes. Rest detection still
           // pending from the previous trigger must not move the popup back.
-          stop();
-          open(event, trigger);
+          restTimeout.clear();
+          if (open(event, trigger)) {
+            stopTracking();
+            track = undefined;
+          } else {
+            // The previous trigger keeps the popup, and still closes it.
+            activeOptions = previousOptions;
+          }
         } else if (!isOpen && delay) {
           timeout.start(delay, () => open(event, trigger));
         } else if (!isOpen && !resolve(restMs)) {
@@ -367,6 +388,12 @@ function createHoverIntent(store: PopupInteractionStore): HoverIntent {
         const positioner = store.select('positionerElement');
 
         entered = false;
+
+        // The popup stayed with another trigger, which still decides when it closes.
+        if (store.select('open') && trigger !== store.select('anchorElement')) {
+          return;
+        }
+
         stop();
 
         if (isClickLikeOpen()) {
@@ -455,7 +482,11 @@ function createHoverIntent(store: PopupInteractionStore): HoverIntent {
                 stop();
               }
             }),
-            unblock,
+            () => {
+              if (trigger === blockedElements[1]) {
+                unblock();
+              }
+            },
           );
         },
       ];

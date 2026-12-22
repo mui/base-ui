@@ -7,8 +7,12 @@ import { useIsoLayoutEffect } from './useIsoLayoutEffect';
 /**
  * `React.useSyncExternalStore`, with a fallback for React 17.
  */
-export const useSyncExternalStore: typeof React.useSyncExternalStore =
-  SafeReact.useSyncExternalStore ?? useSyncExternalStoreReact17;
+// Not `typeof React.useSyncExternalStore`, which React 17's types don't have.
+export const useSyncExternalStore: <Snapshot>(
+  subscribe: (onStoreChange: () => void) => () => void,
+  getSnapshot: () => Snapshot,
+  getServerSnapshot?: () => Snapshot,
+) => Snapshot = SafeReact.useSyncExternalStore ?? useSyncExternalStoreReact17;
 
 function useSyncExternalStoreReact17<Snapshot>(
   subscribe: (onStoreChange: () => void) => () => void,

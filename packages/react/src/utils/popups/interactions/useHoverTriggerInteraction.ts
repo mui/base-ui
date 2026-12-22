@@ -25,10 +25,27 @@ export function useHoverTriggerInteraction(
     [enabled, store, latestOptions],
   );
 
+  const attachedRef = React.useRef<
+    [handlers: unknown, trigger: unknown, detach?: () => void] | null
+  >(null);
+
+  // Runs on every render, as the trigger can render another element, such as one keyed by its state.
   React.useEffect(() => {
     const trigger = triggerElementRef.current;
-    return handlers && trigger ? handlers[1](trigger) : undefined;
-  }, [handlers, triggerElementRef]);
+    const [attachedHandlers, attachedTrigger, detach] = attachedRef.current ?? [];
+    if (attachedHandlers !== handlers || attachedTrigger !== trigger) {
+      detach?.();
+      attachedRef.current = [handlers, trigger, trigger ? handlers?.[1](trigger) : undefined];
+    }
+  });
+
+  React.useEffect(
+    () => () => {
+      attachedRef.current?.[2]?.();
+      attachedRef.current = null;
+    },
+    [],
+  );
 
   useIsoLayoutEffect(() => {
     if (blockPointerEvents) {
@@ -38,7 +55,10 @@ export function useHoverTriggerInteraction(
 
   // Runs when the trigger unmounts or moves to another store, such as a detached trigger moving
   // from its handle's fallback store to the Root's.
-  React.useEffect(() => () => hoverIntents.get(store.context)?.stop(), [store]);
+  React.useEffect(
+    () => () => hoverIntents.get(store.context)?.release(latestOptions),
+    [store, latestOptions],
+  );
 
   return handlers?.[0];
 }

@@ -251,10 +251,11 @@ export const PopupLifecycle = fastComponent(function PopupLifecycle(props: Popup
   const { context } = store;
 
   const transitionStatus = store.useState('transitionStatus');
-  const preventUnmountingOnClose = store.useState('preventUnmountingOnClose');
+  // Only matters while closing. A close that is still pending must not restart the open wait.
+  const isUnmountPrevented = store.useState('preventUnmountingOnClose') && !open;
   // The portal renders the popup a few commits after it mounts, so the waits below start over once
   // it attaches.
-  const popupElement = store.useState('popupElement');
+  const isPopupAttached = store.useState('popupElement') != null;
 
   useIsoLayoutEffect(() => {
     context.onTriggersChange = (lostTriggerId) => reconcileActiveTrigger(store, lostTriggerId);
@@ -278,7 +279,7 @@ export const PopupLifecycle = fastComponent(function PopupLifecycle(props: Popup
   }, [store, open, transitionStatus]);
 
   React.useEffect(() => {
-    if (!open && preventUnmountingOnClose) {
+    if (isUnmountPrevented) {
       return undefined;
     }
 
@@ -290,7 +291,7 @@ export const PopupLifecycle = fastComponent(function PopupLifecycle(props: Popup
       open,
     );
     return () => abortController.abort();
-  }, [store, context, open, preventUnmountingOnClose, popupRef, popupElement]);
+  }, [store, context, open, isUnmountPrevented, popupRef, isPopupAttached]);
 
   return null;
 });

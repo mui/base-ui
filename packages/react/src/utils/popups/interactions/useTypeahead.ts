@@ -139,6 +139,11 @@ export function useTypeahead(props: UseTypeaheadProps): UseTypeaheadReturnValue 
         }
 
         if (key.length !== 1 || event.ctrlKey || event.metaKey || event.altKey) {
+          // Space can extend a search that nothing matches, such as "b ". Once the user navigates,
+          // the next Space selects the active item.
+          if (search && getMatchingIndex(search, 0) === -1) {
+            endSession();
+          }
           return;
         }
 

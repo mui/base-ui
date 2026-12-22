@@ -202,8 +202,8 @@ export function useAnchorPositioning(
 
   const isActive = mounted && reference != null && positioner != null;
 
-  // Inline objects are compared by value. Offset functions are called on every update, so a new
-  // function alone changes nothing.
+  // Inline objects are compared by the values positioning reads. Offset functions are called on
+  // every update, so a new function alone changes nothing.
   const inputs: unknown[] = [
     isActive,
     reference,
@@ -219,10 +219,29 @@ export function useAnchorPositioning(
     arrowPadding,
     adaptiveOrigin,
     inline,
-    JSON.stringify([collisionPadding, collisionAvoidance, shift]),
-    ...([] as unknown[])
-      .concat(collisionBoundary)
-      .map((boundary) => (isElement(boundary) ? boundary : JSON.stringify(boundary))),
+    collisionAvoidance.side,
+    collisionAvoidance.align,
+    collisionAvoidance.fallbackAxisSide,
+    shift?.crossAxis,
+    shift?.rootBoundary,
+    ...(typeof collisionPadding === 'object'
+      ? [
+          collisionPadding.top,
+          collisionPadding.right,
+          collisionPadding.bottom,
+          collisionPadding.left,
+        ]
+      : [collisionPadding]),
+    ...(typeof collisionBoundary === 'object' &&
+    'width' in collisionBoundary &&
+    !isElement(collisionBoundary)
+      ? [
+          collisionBoundary.x,
+          collisionBoundary.y,
+          collisionBoundary.width,
+          collisionBoundary.height,
+        ]
+      : ([] as unknown[]).concat(collisionBoundary)),
   ];
   const inputsRef = React.useRef<unknown[]>([]);
 

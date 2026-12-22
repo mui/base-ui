@@ -799,6 +799,33 @@ export function popupListConformanceTests(config: PopupListTestConfig) {
           });
         });
 
+        it('activates an item reached with the arrow keys after a search that stopped matching', async () => {
+          const spies = createSpies();
+          const { user } = await renderList({
+            ...spies.options,
+            items: ['Alpha', 'Bravo', 'Charlie'],
+          });
+          await focusTrigger();
+          await user.keyboard('{ArrowDown}');
+          await waitForOpen();
+          await user.keyboard('b');
+          await waitFor(() => {
+            expect(getHighlightedText()).toBe('Bravo');
+          });
+
+          // Typed into the search, which no item matches anymore.
+          await user.keyboard(' ');
+          expect(spies.activated).toEqual([]);
+          await user.keyboard('{ArrowDown}');
+          await waitFor(() => {
+            expect(getHighlightedText()).toBe('Charlie');
+          });
+          await user.keyboard(' ');
+
+          await waitForClosed();
+          expect(spies.activated).toEqual(['Charlie']);
+        });
+
         it('starts a new typeahead search after a pause', async () => {
           const items = ['Alpha', 'Bravo', 'Charlie'];
           const { user } = await renderList({ items });

@@ -1,10 +1,12 @@
 'use client';
 import { isOverflowElement } from '@floating-ui/utils/dom';
+import { addEventListener } from './addEventListener';
 import { NOOP } from './empty';
 import { platform } from './platform';
 import { ownerDocument, ownerWindow } from './owner';
 import { useIsoLayoutEffect } from './useIsoLayoutEffect';
 import { Timeout } from './useTimeout';
+import { AnimationFrame } from './useAnimationFrame';
 
 let lockCount = 0;
 let restore: (() => void) | null = null;
@@ -36,22 +38,52 @@ function setStyles(element: HTMLElement, styles: Partial<CSSStyleDeclaration>) {
 // - The navbar must not force itself into view and cause layout shift.
 // - Scroll containers must not flicker upon closing a popup when it has an exit animation.
 function preventScroll(win: typeof window, html: HTMLElement, body: HTMLElement) {
-  const hasInsetScrollbar = !platform.os.ios && win.innerWidth > html.clientWidth;
+  const hasInsetScrollbar = () => !platform.os.ios && win.innerWidth > html.clientWidth;
+  const lockPage = () =>
+    hasInsetScrollbar()
+      ? preventInsetScroll(win, html, body)
+      : setStyles(getViewportScroller(html, body), HIDDEN);
+
+  if (!hasInsetScrollbar()) {
+    return lockPage();
+  }
 
   // Pinch-zoom in Safari causes a shift. Just don't lock scroll if there's any pinch-zoom.
-  if (hasInsetScrollbar && platform.engine.webkit && (win.visualViewport?.scale ?? 1) !== 1) {
+  if (platform.engine.webkit && (win.visualViewport?.scale ?? 1) !== 1) {
     return NOOP;
   }
 
+  // A resize can change which element scrolls and the sizes used below, so lock again.
+  let unlock = lockPage();
+  const frame = AnimationFrame.create();
+  const unsubscribe = addEventListener(win, 'resize', () => {
+    unlock();
+    unlock = NOOP;
+    frame.request(() => {
+      unlock = lockPage();
+    });
+  });
+
+  return () => {
+    unsubscribe();
+    frame.cancel();
+    unlock();
+  };
+}
+
+function preventInsetScroll(win: typeof window, html: HTMLElement, body: HTMLElement) {
+  // Read first, as the page can wrap differently without its scrollbar, which moves its scroll
+  // position.
+  const position: ScrollToOptions = {
+    top: html.scrollTop,
+    left: html.scrollLeft,
+    behavior: 'instant',
+  };
+  const scrollbarHeight = win.innerHeight - html.clientHeight;
   const { offsetWidth } = html;
   const { scrollbarGutter } = win.getComputedStyle(html);
 
   const restoreOverflow = setStyles(getViewportScroller(html, body), HIDDEN);
-
-  if (!hasInsetScrollbar) {
-    return restoreOverflow;
-  }
-
   const restoreGutter = setStyles(html, {
     scrollbarGutter: scrollbarGutter?.includes('both-edges') ? scrollbarGutter : 'stable',
   });
@@ -64,21 +96,19 @@ function preventScroll(win: typeof window, html: HTMLElement, body: HTMLElement)
   }
 
   // The gutter has no effect in older Safari versions, nor on custom scrollbars where the system
-  // ones are overlaid. Keep the scrollbar there, and scroll <body> to where the page was instead.
+  // ones are overlaid. Keep the scrollbars there, and scroll <body> to where the page was instead.
   restoreOverflow();
 
-  const position: ScrollToOptions = {
-    top: html.scrollTop,
-    left: html.scrollLeft,
-    behavior: 'instant',
-  };
   const { marginTop, marginBottom } = win.getComputedStyle(body);
-  const restoreHtml = setStyles(html, { overflowX: 'hidden', overflowY: 'scroll' });
+  const restoreHtml = setStyles(html, {
+    overflowX: scrollbarHeight > 0 ? 'scroll' : 'hidden',
+    overflowY: 'scroll',
+  });
   const restoreBody = setStyles(body, {
     ...HIDDEN,
     position: 'relative',
     boxSizing: 'border-box',
-    height: `calc(100dvh - ${marginTop} - ${marginBottom})`,
+    height: `calc(100dvh - ${marginTop} - ${marginBottom} - ${Math.max(0, scrollbarHeight)}px)`,
   });
   body.scrollTo(position);
 
