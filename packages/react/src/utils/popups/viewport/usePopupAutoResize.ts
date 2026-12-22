@@ -3,7 +3,7 @@ import * as React from 'react';
 import { useAnimationFrame } from '@base-ui/utils/useAnimationFrame';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
-import { NOOP, EMPTY_OBJECT } from '@base-ui/utils/empty';
+import { EMPTY_OBJECT } from '@base-ui/utils/empty';
 import type { Dimensions } from '@floating-ui/react-dom';
 import { useAnimationsFinished } from '../../../internals/useAnimationsFinished';
 import { getCssDimensions } from '../../getCssDimensions';
@@ -74,7 +74,7 @@ export function usePopupAutoResize(parameters: UsePopupAutoResizeParameters) {
       restorePopupScale();
     }
 
-    onMeasureLayout?.();
+    onMeasureLayout();
 
     // Initial render (for each time the popup opens).
     if (committedDimensionsRef.current === null) {
@@ -86,7 +86,7 @@ export function usePopupAutoResize(parameters: UsePopupAutoResizeParameters) {
 
       setPositionerCssSize(positionerElement, dimensions);
       restoreMeasurementOverrides();
-      onMeasureLayoutComplete?.(null, dimensions);
+      onMeasureLayoutComplete(null);
 
       return restoreAnchoringStyles;
     }
@@ -102,7 +102,7 @@ export function usePopupAutoResize(parameters: UsePopupAutoResizeParameters) {
 
     setPopupCssSize(popupElement, previousDimensions);
     restoreMeasurementOverrides();
-    onMeasureLayoutComplete?.(previousDimensions, newDimensions);
+    onMeasureLayoutComplete(previousDimensions);
 
     setPositionerCssSize(positionerElement, newDimensions);
 
@@ -112,8 +112,7 @@ export function usePopupAutoResize(parameters: UsePopupAutoResizeParameters) {
       setPopupCssSize(popupElement, newDimensions);
 
       runOnceAnimationsFinish(() => {
-        popupElement.style.setProperty(CommonPopupCssVars.popupWidth, 'auto');
-        popupElement.style.setProperty(CommonPopupCssVars.popupHeight, 'auto');
+        setPopupCssSize(popupElement, 'auto');
       }, abortController.signal);
     });
 
@@ -156,15 +155,13 @@ interface UsePopupAutoResizeParameters {
   /**
    * Callback fired immediately before measuring the dimensions of the new content.
    */
-  onMeasureLayout?: (() => void) | undefined;
+  onMeasureLayout: () => void;
   /**
    * Callback fired after the new dimensions have been measured.
    *
    * @param previousDimensions Dimensions before the change, or `null` if this is the first measurement.
-   * @param newDimensions Newly measured dimensions.
    */
-  onMeasureLayoutComplete?:
-    ((previousDimensions: Dimensions | null, newDimensions: Dimensions) => void) | undefined;
+  onMeasureLayoutComplete: (previousDimensions: Dimensions | null) => void;
 
   side: Side;
   direction: 'ltr' | 'rtl';
@@ -197,29 +194,35 @@ function overrideElementStyle(element: HTMLElement, property: string, value: str
 }
 
 function applyElementStyles(element: HTMLElement, styles: Record<string, string>) {
-  const restorers: Array<() => void> = [];
+  const restorers = Object.entries(styles).map(([key, value]) =>
+    overrideElementStyle(element, key, value),
+  );
 
-  for (const [key, value] of Object.entries(styles)) {
-    restorers.push(overrideElementStyle(element, key, value));
-  }
-
-  return restorers.length
-    ? () => {
-        restorers.forEach((restore) => restore());
-      }
-    : NOOP;
+  return () => {
+    restorers.forEach((restore) => restore());
+  };
 }
 
 function setPopupCssSize(popupElement: HTMLElement, size: Dimensions | 'auto') {
-  const width = size === 'auto' ? 'auto' : `${size.width}px`;
-  const height = size === 'auto' ? 'auto' : `${size.height}px`;
-  popupElement.style.setProperty(CommonPopupCssVars.popupWidth, width);
-  popupElement.style.setProperty(CommonPopupCssVars.popupHeight, height);
+  setCssSize(popupElement, size, CommonPopupCssVars.popupWidth, CommonPopupCssVars.popupHeight);
 }
 
 function setPositionerCssSize(positionerElement: HTMLElement, size: Dimensions | 'max-content') {
-  const width = size === 'max-content' ? 'max-content' : `${size.width}px`;
-  const height = size === 'max-content' ? 'max-content' : `${size.height}px`;
-  positionerElement.style.setProperty(CommonPositionerCssVars.positionerWidth, width);
-  positionerElement.style.setProperty(CommonPositionerCssVars.positionerHeight, height);
+  setCssSize(
+    positionerElement,
+    size,
+    CommonPositionerCssVars.positionerWidth,
+    CommonPositionerCssVars.positionerHeight,
+  );
+}
+
+function setCssSize(
+  element: HTMLElement,
+  size: Dimensions | string,
+  widthVar: string,
+  heightVar: string,
+) {
+  const isKeyword = typeof size === 'string';
+  element.style.setProperty(widthVar, isKeyword ? size : `${size.width}px`);
+  element.style.setProperty(heightVar, isKeyword ? size : `${size.height}px`);
 }

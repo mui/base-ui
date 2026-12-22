@@ -2,9 +2,8 @@
 import * as React from 'react';
 import { useMenuCheckboxItemContext } from '../checkbox-item/MenuCheckboxItemContext';
 import type { BaseUIComponentProps } from '../../internals/types';
-import { itemMapping } from '../utils/stateAttributesMapping';
 import type { TransitionStatus } from '../../internals/useTransitionStatus';
-import { ARIA_HIDDEN_PROPS, useSelectionIndicator } from '../../utils/ItemIndicator';
+import { useMenuItemIndicator } from '../utils/useMenuItemIndicator';
 
 /**
  * Indicates whether the checkbox item is ticked.
@@ -16,16 +15,7 @@ export const MenuCheckboxItemIndicator = React.forwardRef(function MenuCheckboxI
   componentProps: MenuCheckboxItemIndicator.Props,
   forwardedRef: React.ForwardedRef<HTMLSpanElement>,
 ) {
-  const item = useMenuCheckboxItemContext();
-
-  return useSelectionIndicator(
-    componentProps,
-    forwardedRef,
-    item.checked,
-    item,
-    itemMapping,
-    ARIA_HIDDEN_PROPS,
-  );
+  return useMenuItemIndicator(componentProps, forwardedRef, useMenuCheckboxItemContext());
 });
 
 export interface MenuCheckboxItemIndicatorProps extends BaseUIComponentProps<

@@ -11,26 +11,12 @@ import { useRenderElement } from '../../internals/useRenderElement';
 import { mergeProps } from '../../merge-props';
 import type { HTMLProps } from '../../internals/types';
 import { useMenuRootContext } from '../root/MenuRootContext';
-import type { MenuStore } from '../store/MenuStore';
 import { itemMapping } from '../utils/stateAttributesMapping';
 import { useMenuItemCommonProps } from './useMenuItemCommonProps';
-
-export const REGULAR_ITEM = {
-  type: 'regular-item' as const,
-};
+import type { UseMenuItemCommonPropsParameters } from './useMenuItemCommonProps';
 
 export function useMenuItem(params: UseMenuItemParameters): UseMenuItemReturnValue {
-  const {
-    closeOnClick,
-    disabled,
-    highlighted,
-    id,
-    store,
-    typingRef = store.context.typingRef,
-    nativeButton,
-    itemMetadata,
-    nodeId,
-  } = params;
+  const { closeOnClick, disabled, highlighted, id, nativeButton, isSubmenuTrigger } = params;
 
   const itemRef = React.useRef<HTMLElement | null>(null);
 
@@ -45,82 +31,50 @@ export function useMenuItem(params: UseMenuItemParameters): UseMenuItemReturnVal
     closeOnClick,
     highlighted,
     id,
-    nodeId,
-    store,
-    typingRef,
     itemRef,
-    itemMetadata,
+    isSubmenuTrigger,
   });
 
-  const getItemProps = React.useCallback(
-    (externalProps?: HTMLProps): HTMLProps => {
-      return mergeProps<'div'>(
-        commonProps,
-        {
-          onMouseEnter(event) {
-            if (itemMetadata.type !== 'submenu-trigger') {
-              return;
-            }
+  function getItemProps(externalProps?: HTMLProps): HTMLProps {
+    return mergeProps<'div'>(commonProps, externalProps, getButtonProps);
+  }
 
-            itemMetadata.setActive(event.nativeEvent);
-          },
-        },
-        externalProps,
-        getButtonProps,
-      );
-    },
-    [commonProps, getButtonProps, itemMetadata],
-  );
-
-  const mergedRef = useMergedRefs(itemRef, buttonRef);
-
-  return React.useMemo(
-    () => ({
-      getItemProps,
-      itemRef: mergedRef,
-    }),
-    [getItemProps, mergedRef],
-  );
+  return { getItemProps, itemRef: useMergedRefs(itemRef, buttonRef) };
 }
 
+/**
+ * `useMenuItem` for an item of the nearest menu, with the list registration and store state every
+ * such item needs.
+ */
 export function useRegularMenuItem(
-  label: string | undefined,
-  idProp: string | undefined,
-  disabledProp: boolean,
-  closeOnClick: boolean,
-  nativeButton: boolean,
-  extraDisabled = false,
-) {
+  params: UseRegularMenuItemParameters,
+  forwardedRef: React.ForwardedRef<HTMLElement>,
+): UseRegularMenuItemReturnValue {
   const { store } = useMenuRootContext();
 
-  const listItem = useCompositeListItem({ guess: true, label });
-  const id = useBaseUiId(idProp);
+  const listItem = useCompositeListItem({ guess: true, label: params.label });
+  const id = useBaseUiId(params.id);
 
   const rootDisabled = store.useState('disabled');
   const highlighted = store.useState('isActive', listItem.index);
-  const nodeId = store.useState('floatingNodeId');
   const itemProps = store.useState('itemProps');
 
-  const disabled = disabledProp || extraDisabled || rootDisabled;
+  const disabled = params.disabled || rootDisabled;
 
   const { getItemProps, itemRef } = useMenuItem({
-    closeOnClick,
+    closeOnClick: params.closeOnClick,
     disabled,
     highlighted,
     id,
-    store,
-    nativeButton,
-    nodeId,
-    itemMetadata: REGULAR_ITEM,
+    nativeButton: params.nativeButton,
   });
 
   return {
     disabled,
     highlighted,
-    itemProps: itemProps as HTMLProps,
+    itemProps,
     getItemProps,
-    itemRef: itemRef as React.Ref<HTMLElement>,
-    listItemRef: listItem.ref as React.Ref<HTMLElement>,
+    ref: [itemRef, forwardedRef, listItem.ref],
   };
 }
 
@@ -148,8 +102,10 @@ export function useSelectableMenuItem(
     ...elementProps
   } = componentProps;
 
-  const { disabled, highlighted, itemProps, getItemProps, itemRef, listItemRef } =
-    useRegularMenuItem(label, idProp, disabledProp, closeOnClick, nativeButton, extraDisabled);
+  const { disabled, highlighted, itemProps, getItemProps, ref } = useRegularMenuItem(
+    { label, id: idProp, disabled: disabledProp || extraDisabled, closeOnClick, nativeButton },
+    forwardedRef,
+  );
 
   const state = React.useMemo(
     () => ({
@@ -179,29 +135,49 @@ export function useSelectableMenuItem(
       elementProps,
       getItemProps,
     ],
-    ref: [itemRef, forwardedRef, listItemRef],
+    ref,
   });
 
   return React.createElement(Context.Provider, { value: state }, element);
 }
 
-export interface UseMenuItemParameters {
+export interface UseRegularMenuItemParameters extends Pick<
+  UseMenuItemParameters,
+  'closeOnClick' | 'disabled' | 'id' | 'nativeButton'
+> {
   /**
-   * Whether to close the menu when the item is clicked.
+   * Overrides the text used for keyboard text navigation and filtering.
    */
-  closeOnClick: boolean;
+  label: string | undefined;
+}
+
+export interface UseRegularMenuItemReturnValue extends Pick<
+  UseMenuItemReturnValue,
+  'getItemProps'
+> {
+  /**
+   * Whether the item or its menu is disabled.
+   */
+  disabled: boolean;
+  /**
+   * Whether the item is highlighted.
+   */
+  highlighted: boolean;
+  /**
+   * The list navigation props of the menu.
+   */
+  itemProps: HTMLProps;
+  /**
+   * The refs to attach to the item's element.
+   */
+  ref: React.Ref<HTMLElement>[];
+}
+
+export interface UseMenuItemParameters extends Omit<UseMenuItemCommonPropsParameters, 'itemRef'> {
   /**
    * Whether the component should ignore user interaction.
    */
   disabled: boolean;
-  /**
-   * Determines if the menu item is highlighted.
-   */
-  highlighted: boolean;
-  /**
-   * The id of the menu item.
-   */
-  id: string | undefined;
   /**
    * Whether the component renders a native `<button>` element when replacing it
    * via the `render` prop.
@@ -209,31 +185,7 @@ export interface UseMenuItemParameters {
    * @default false
    */
   nativeButton: boolean;
-  /**
-   * Additional data specific to the item type.
-   */
-  itemMetadata: UseMenuItemMetadata;
-  /**
-   * The node id of the menu positioner.
-   */
-  nodeId: string | undefined;
-  /**
-   * The menu store.
-   */
-  store: MenuStore<any>;
-  /**
-   * Whether a typeahead session is in progress.
-   * @default store.context.typingRef
-   */
-  typingRef?: React.RefObject<boolean> | undefined;
 }
-
-export type UseMenuItemMetadata =
-  | typeof REGULAR_ITEM
-  | {
-      type: 'submenu-trigger';
-      setActive: (event: MouseEvent) => void;
-    };
 
 export interface UseMenuItemReturnValue {
   /**

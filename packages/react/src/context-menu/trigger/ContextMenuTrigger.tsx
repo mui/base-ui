@@ -177,8 +177,7 @@ export const ContextMenuTrigger = React.forwardRef(function ContextMenuTrigger(
         return;
       }
 
-      const target = getTarget(event);
-      const targetElement = target as HTMLElement | null;
+      const targetElement = getTarget(event) as HTMLElement | null;
       if (
         contains(triggerRef.current, targetElement) ||
         contains(internalBackdropRef.current, targetElement) ||

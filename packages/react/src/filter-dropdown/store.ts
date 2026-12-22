@@ -1,5 +1,5 @@
-import { ReactStore } from '@base-ui/utils/store';
-import { EMPTY_OBJECT, NOOP } from '@base-ui/utils/empty';
+import { Store } from '@base-ui/utils/store';
+import { NOOP } from '@base-ui/utils/empty';
 
 export type State = {
   visibleItemIds: ReadonlySet<symbol> | null;
@@ -16,10 +16,10 @@ export const selectors = {
     state.visibleItemIds === null || state.visibleItemIds.has(id),
 };
 
-export class FilterDropdownStore extends ReactStore<Readonly<State>, object, typeof selectors> {
-  constructor() {
-    super({ visibleItemIds: null, registeredItemCount: 0 }, EMPTY_OBJECT, selectors);
-  }
+export type FilterDropdownStore = Store<Readonly<State>>;
+
+export function createFilterDropdownStore(): FilterDropdownStore {
+  return new Store({ visibleItemIds: null, registeredItemCount: 0 });
 }
 
 /**
@@ -28,5 +28,5 @@ export class FilterDropdownStore extends ReactStore<Readonly<State>, object, typ
  */
 export const DETACHED_OWNER = {
   registerItem: () => NOOP,
-  store: new FilterDropdownStore(),
+  store: createFilterDropdownStore(),
 };

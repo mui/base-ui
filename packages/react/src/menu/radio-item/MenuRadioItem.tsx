@@ -1,6 +1,7 @@
 'use client';
 import * as React from 'react';
 import { useMenuFilterItem } from '../filter-root/MenuFilterContext';
+import { useMenuRootContext } from '../root/MenuRootContext';
 import type { BaseUIComponentProps, NonNativeButtonProps } from '../../internals/types';
 import { useMenuRadioGroupContext } from '../radio-group/MenuRadioGroupContext';
 import { MenuRadioItemContext } from './MenuRadioItemContext';
@@ -11,6 +12,9 @@ const MenuRadioItemPlain = React.forwardRef(function MenuRadioItemPlain(
   forwardedRef: React.ForwardedRef<HTMLElement>,
 ) {
   const { value } = componentProps;
+
+  // Reports a missing `Menu.Root` before a missing `Menu.RadioGroup`.
+  useMenuRootContext();
   const {
     value: selectedValue,
     setValue: setSelectedValue,

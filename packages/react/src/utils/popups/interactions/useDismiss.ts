@@ -15,8 +15,6 @@ import {
 } from '@floating-ui/utils/dom';
 import { platform } from '@base-ui/utils/platform';
 import { contains, getTarget } from '@base-ui/utils/shadowDom';
-import { useFloatingTree } from '../tree/FloatingTree';
-import type { FloatingTreeStore } from '../tree/FloatingTreeStore';
 import type { ElementProps, PopupInteractionStore } from '../types';
 import { createChangeEventDetails } from '../../../internals/createBaseUIEventDetails';
 import type { FloatingUIOpenChangeDetails } from '../../../internals/types';
@@ -24,7 +22,6 @@ import { REASONS } from '../../../internals/reasons';
 import { createAttribute } from '../createAttribute';
 import { isEventTargetWithin, isRootElement } from '../element';
 import { isReactEvent, isVirtualClick } from '../event';
-import { getNodeChildren } from '../tree/nodes';
 
 type PressType = 'intentional' | 'sloppy';
 
@@ -36,21 +33,12 @@ type PressType = 'intentional' | 'sloppy';
 // with any newer ones that do.
 let openCount = 0;
 const escapeLayers = new WeakMap<Event, number>();
+// The same numbering decides who owns a press: a press inside a floating element opened after this
+// one (a modal Dialog that isn't nested in its React tree, for example) belongs to that layer, so it
+// isn't an outside press here.
+const pressLayers = new WeakMap<Event, number>();
 
-function alwaysFalse() {
-  return false;
-}
-
-export function normalizeProp(
-  normalizable?: boolean | { escapeKey?: boolean | undefined; outsidePress?: boolean | undefined },
-) {
-  return {
-    escapeKey:
-      typeof normalizable === 'boolean' ? normalizable : (normalizable?.escapeKey ?? false),
-    outsidePress:
-      typeof normalizable === 'boolean' ? normalizable : (normalizable?.outsidePress ?? true),
-  };
-}
+const alwaysTrue = () => true;
 
 export interface UseDismissProps {
   /**
@@ -74,8 +62,8 @@ export interface UseDismissProps {
    */
   referencePress?: (() => boolean) | undefined;
   /**
-   * Whether to dismiss the floating element upon pressing outside of the
-   * floating element.
+   * Decides whether a press outside of the floating element dismisses it. Every outside press
+   * does by default.
    * If you have another element, like a toast, that is rendered outside the
    * floating element's React tree and don't want the floating element to close
    * when pressing it, you can guard the check like so:
@@ -84,9 +72,8 @@ export interface UseDismissProps {
    *   outsidePress: (event) => !event.target.closest('.toast'),
    * });
    * ```
-   * @default true
    */
-  outsidePress?: boolean | ((event: MouseEvent | TouchEvent) => boolean) | undefined;
+  outsidePress?: ((event: MouseEvent | TouchEvent) => boolean) | undefined;
   /**
    * The type of event to use to determine an outside "press".
    * - `intentional` dismisses on an outside `click` whose press began while the floating element was open, ignoring the trailing click of a press that started before it opened. Touch requires minimal `touchmove`s, and press-less clicks (keyboard, assistive technology) are always accepted.
@@ -107,17 +94,14 @@ export interface UseDismissProps {
     | undefined;
   /**
    * Determines whether event listeners bubble upwards through a tree of
-   * floating elements.
+   * floating elements. A boolean applies to both the Escape key and outside presses. By default,
+   * and with the object form, outside presses bubble and the Escape key bubbles only when
+   * `escapeKey` is `true`.
    * `escapeKey` also determines whether an Escape that reaches the document, rather than a
    * floating element, propagates to floating elements opened earlier, even when they share no
-   * `FloatingTree`.
+   * `PopupTree`.
    */
-  bubbles?:
-    boolean | { escapeKey?: boolean | undefined; outsidePress?: boolean | undefined } | undefined;
-  /**
-   * External FloatingTree to use when the one provided by context can't be used.
-   */
-  externalTree?: FloatingTreeStore | undefined;
+  bubbles?: boolean | { escapeKey?: boolean | undefined } | undefined;
 }
 
 /**
@@ -132,11 +116,10 @@ export function useDismiss(
   const {
     enabled = true,
     escapeKey = true,
-    outsidePress: outsidePressProp = true,
+    outsidePress: outsidePressProp = alwaysTrue,
     outsidePressEvent = 'sloppy',
-    referencePress = alwaysFalse,
+    referencePress,
     bubbles,
-    externalTree,
   } = props;
 
   const open = store.useState('open');
@@ -144,15 +127,12 @@ export function useDismiss(
   const storeContext = store.context;
   const { events } = storeContext;
 
-  const tree = useFloatingTree(externalTree);
-  const outsidePressFn = useStableCallback(
-    typeof outsidePressProp === 'function' ? outsidePressProp : () => false,
-  );
-  const outsidePress = typeof outsidePressProp === 'function' ? outsidePressFn : outsidePressProp;
-  const outsidePressEnabled = outsidePress !== false;
+  const tree = store.useState('popupTree');
+  const outsidePress = useStableCallback(outsidePressProp);
   const getOutsidePressEventProp = useStableCallback(() => outsidePressEvent);
 
-  const { escapeKey: escapeKeyBubbles, outsidePress: outsidePressBubbles } = normalizeProp(bubbles);
+  const escapeKeyBubbles = typeof bubbles === 'boolean' ? bubbles : (bubbles?.escapeKey ?? false);
+  const outsidePressBubbles = bubbles !== false;
 
   const pressStartedInsideRef = React.useRef(false);
   const pressStartPreventedRef = React.useRef(false);
@@ -182,17 +162,6 @@ export function useDismiss(
     storeContext.insideReactTree = false;
   });
 
-  const hasBlockingChild = useStableCallback(
-    (bubbleKey: 'escapeKeyBubbles' | 'outsidePressBubbles') => {
-      const nodeId = storeContext.positioning?.nodeId;
-      const children = tree ? getNodeChildren(tree.nodesRef.current, nodeId) : [];
-
-      return children.some(
-        (child) => child.context?.open && !child.context.rootStore.context[bubbleKey],
-      );
-    },
-  );
-
   const isEventWithinOwnElements = useStableCallback((event: Event) => {
     return (
       isEventTargetWithin(event, store.select('positionerElement')) ||
@@ -201,7 +170,7 @@ export function useDismiss(
   });
 
   const closeOnReferencePress = useStableCallback((event: React.SyntheticEvent) => {
-    if (!referencePress()) {
+    if (!referencePress?.()) {
       return;
     }
 
@@ -231,7 +200,10 @@ export function useDismiss(
         return;
       }
 
-      if (!escapeKeyBubbles && hasBlockingChild('escapeKeyBubbles')) {
+      if (
+        !escapeKeyBubbles &&
+        tree?.hasBlockingChild(store.select('popupNodeId'), 'escapeKeyBubbles')
+      ) {
         return;
       }
 
@@ -249,7 +221,7 @@ export function useDismiss(
     },
   );
 
-  // This popup's open number for an Escape that reaches the document (see `openCount`).
+  // This popup's open number orders Escape and outside-press ownership (see `openCount`).
   const layer = React.useMemo(() => {
     if (!open) {
       return 0;
@@ -311,9 +283,9 @@ export function useDismiss(
       }
     }
 
-    events.on('openchange', handleOpenChange);
+    events.on('openChange', handleOpenChange);
     return () => {
-      events.off('openchange', handleOpenChange);
+      events.off('openChange', handleOpenChange);
     };
   }, [events]);
 
@@ -396,14 +368,12 @@ export function useDismiss(
     }
 
     function isEventWithinFloatingTree(event: Event) {
-      const nodeId = storeContext.positioning?.nodeId;
-      const targetIsInsideChildren =
-        tree &&
-        getNodeChildren(tree.nodesRef.current, nodeId).some((node) =>
-          isEventTargetWithin(event, node.context?.elements.floating),
-        );
-
-      return isEventWithinOwnElements(event) || targetIsInsideChildren;
+      return (
+        isEventWithinOwnElements(event) ||
+        tree
+          ?.descendants(store.select('popupNodeId'))
+          .some((node) => isEventTargetWithin(event, node.context?.elements.floating))
+      );
     }
 
     function closeOnPressOutside(event: MouseEvent | PointerEvent | TouchEvent) {
@@ -423,6 +393,10 @@ export function useDismiss(
         return;
       }
 
+      if ((pressLayers.get(event) ?? 0) > layer) {
+        return;
+      }
+
       const target = getTarget(event);
       const inertSelector = `[${createAttribute('inert')}]`;
       const targetRoot = isElement(target) ? target.getRootNode() : null;
@@ -436,11 +410,7 @@ export function useDismiss(
       const triggers = store.context.triggerElements;
 
       // If another trigger is clicked, don't close the floating element.
-      if (
-        target &&
-        (triggers.hasElement(target as Element) ||
-          triggers.hasMatchingElement((trigger) => contains(trigger, target as Element)))
-      ) {
+      if (triggers.hasMatchingElement((trigger) => contains(trigger, target as Element | null))) {
         return;
       }
 
@@ -529,11 +499,11 @@ export function useDismiss(
         }
       }
 
-      if (typeof outsidePress === 'function' && !outsidePress(event)) {
+      if (!outsidePress(event)) {
         return;
       }
 
-      if (hasBlockingChild('outsidePressBubbles')) {
+      if (tree?.hasBlockingChild(store.select('popupNodeId'), 'outsidePressBubbles')) {
         return;
       }
 
@@ -546,7 +516,6 @@ export function useDismiss(
         getOutsidePressEvent() !== 'sloppy' ||
         event.pointerType === 'touch' ||
         !store.select('open') ||
-        !enabled ||
         isEventWithinOwnElements(event)
       ) {
         return;
@@ -559,7 +528,6 @@ export function useDismiss(
       if (
         getOutsidePressEvent() !== 'sloppy' ||
         !store.select('open') ||
-        !enabled ||
         isEventWithinOwnElements(event)
       ) {
         return;
@@ -594,9 +562,13 @@ export function useDismiss(
         return;
       }
 
-      const unsubscribe = addEventListener(target, event.type, () => {
-        listener(event);
+      // If propagation stops before the target, this runs on the next event of the type to reach
+      // it instead, which must not be handled as the stopped one.
+      const unsubscribe = addEventListener(target, event.type, (currentEvent) => {
         unsubscribe();
+        if (currentEvent === event) {
+          listener(event);
+        }
       });
     }
 
@@ -674,7 +646,7 @@ export function useDismiss(
       }
 
       // Avoid suppressing when outsidePress explicitly ignores this target.
-      if (typeof outsidePress === 'function' && !outsidePress(event as MouseEvent)) {
+      if (!outsidePress(event as MouseEvent)) {
         return;
       }
 
@@ -737,7 +709,20 @@ export function useDismiss(
       addTargetEventListenerOnce(event, handleTouchEnd);
     }
 
+    // Recorded in the capture phase, so every open floating element has claimed the press before
+    // the target-phase `closeOnPressOutside` checks run.
+    function recordPressLayer(event: Event) {
+      if (isEventTargetWithin(event, store.select('positionerElement'))) {
+        pressLayers.set(event, Math.max(pressLayers.get(event) ?? 0, layer));
+      }
+    }
+
     const unsubscribe = mergeCleanups(
+      addEventListener(doc, 'pointerdown', recordPressLayer, true),
+      addEventListener(doc, 'mousedown', recordPressLayer, true),
+      addEventListener(doc, 'click', recordPressLayer, true),
+      addEventListener(doc, 'touchmove', recordPressLayer, { capture: true, passive: true }),
+      addEventListener(doc, 'touchend', recordPressLayer, { capture: true, passive: true }),
       escapeKey &&
         mergeCleanups(
           addEventListener(
@@ -757,27 +742,24 @@ export function useDismiss(
           }),
           addEventListener(doc, 'compositionend', handleCompositionEnd),
         ),
-      outsidePressEnabled &&
-        mergeCleanups(
-          addEventListener(doc, 'click', closeOnPressOutsideCapture, true),
-          addEventListener(doc, 'pointerdown', closeOnPressOutsideCapture, true),
-          addEventListener(doc, 'pointerup', handlePressEndCapture, true),
-          addEventListener(doc, 'pointercancel', handlePressEndCapture, true),
-          addEventListener(doc, 'mousedown', closeOnPressOutsideCapture, true),
-          addEventListener(doc, 'mouseup', handlePressEndCapture, true),
-          addEventListener(doc, 'touchstart', handleTouchStartCapture, {
-            capture: true,
-            passive: true,
-          }),
-          addEventListener(doc, 'touchmove', handleTouchMoveCapture, {
-            capture: true,
-            passive: true,
-          }),
-          addEventListener(doc, 'touchend', handleTouchEndCapture, {
-            capture: true,
-            passive: true,
-          }),
-        ),
+      addEventListener(doc, 'click', closeOnPressOutsideCapture, true),
+      addEventListener(doc, 'pointerdown', closeOnPressOutsideCapture, true),
+      addEventListener(doc, 'pointerup', handlePressEndCapture, true),
+      addEventListener(doc, 'pointercancel', handlePressEndCapture, true),
+      addEventListener(doc, 'mousedown', closeOnPressOutsideCapture, true),
+      addEventListener(doc, 'mouseup', handlePressEndCapture, true),
+      addEventListener(doc, 'touchstart', handleTouchStartCapture, {
+        capture: true,
+        passive: true,
+      }),
+      addEventListener(doc, 'touchmove', handleTouchMoveCapture, {
+        capture: true,
+        passive: true,
+      }),
+      addEventListener(doc, 'touchend', handleTouchEndCapture, {
+        capture: true,
+        passive: true,
+      }),
     );
 
     return () => {
@@ -790,7 +772,6 @@ export function useDismiss(
     storeContext,
     positionerElement,
     escapeKey,
-    outsidePressEnabled,
     outsidePress,
     open,
     enabled,
@@ -800,7 +781,6 @@ export function useDismiss(
     layer,
     clearInsideReactTree,
     getOutsidePressEventProp,
-    hasBlockingChild,
     isEventWithinOwnElements,
     tree,
     store,

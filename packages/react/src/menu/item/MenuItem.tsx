@@ -21,8 +21,10 @@ const MenuItemPlain = React.forwardRef(function MenuItemPlain(
     ...elementProps
   } = componentProps;
 
-  const { disabled, highlighted, itemProps, getItemProps, itemRef, listItemRef } =
-    useRegularMenuItem(label, idProp, disabledProp, closeOnClick, nativeButton);
+  const { disabled, highlighted, itemProps, getItemProps, ref } = useRegularMenuItem(
+    { label, id: idProp, disabled: disabledProp, closeOnClick, nativeButton },
+    forwardedRef,
+  );
 
   const state: MenuItemState = {
     disabled,
@@ -32,7 +34,7 @@ const MenuItemPlain = React.forwardRef(function MenuItemPlain(
   return useRenderElement('div', componentProps, {
     state,
     props: [itemProps, elementProps, getItemProps],
-    ref: [itemRef, forwardedRef, listItemRef],
+    ref,
   });
 });
 

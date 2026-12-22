@@ -5,8 +5,8 @@ import { Dialog } from '@base-ui/react/dialog';
 import { Drawer } from '@base-ui/react/drawer';
 import { SafeReact } from '@base-ui/utils/safeReact';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
-import { act, fireEvent, screen, waitFor } from '@mui/internal-test-utils';
-import { createRenderer, describeConformance, isJSDOM } from '#test-utils';
+import { act, screen, waitFor } from '@mui/internal-test-utils';
+import { dialogPopupKeyTests, createRenderer, describeConformance, isJSDOM } from '#test-utils';
 import { useDialogRootContext } from '../../dialog/root/DialogRootContext';
 import { useDrawerRootContext } from '../root/DrawerRootContext';
 
@@ -29,6 +29,8 @@ function PopupHeightProbe() {
 
 describe('<Drawer.Popup />', () => {
   const { render } = createRenderer();
+
+  dialogPopupKeyTests(Drawer, render);
 
   describeConformance(<Drawer.Popup />, () => ({
     refInstanceof: window.HTMLDivElement,
@@ -142,29 +144,45 @@ describe('<Drawer.Popup />', () => {
     expect(trigger).toHaveFocus();
   });
 
-  it('stops composite navigation keys from escaping the popup', async () => {
-    const handleKeyDown = vi.fn();
-    await render(
-      <div onKeyDown={handleKeyDown}>
-        <Drawer.Root open modal={false}>
+  describe('prop: id', () => {
+    it('sets a custom id that the trigger controls', async () => {
+      const { user } = await render(
+        <Drawer.Root>
+          <Drawer.Trigger>Open</Drawer.Trigger>
           <Drawer.Portal>
             <Drawer.Viewport>
-              <Drawer.Popup>
-                <input aria-label="Field" />
-              </Drawer.Popup>
+              <Drawer.Popup id="custom-popup" />
             </Drawer.Viewport>
           </Drawer.Portal>
-        </Drawer.Root>
-      </div>,
-    );
+        </Drawer.Root>,
+      );
 
-    const field = screen.getByRole('textbox', { name: 'Field' });
-    field.focus();
-    fireEvent.keyDown(field, { key: 'ArrowDown' });
-    expect(handleKeyDown).not.toHaveBeenCalled();
+      const trigger = screen.getByRole('button', { name: 'Open' });
+      await user.click(trigger);
 
-    fireEvent.keyDown(field, { key: 'a' });
-    expect(handleKeyDown).toHaveBeenCalled();
+      expect(await screen.findByRole('dialog')).toHaveAttribute('id', 'custom-popup');
+      expect(trigger).toHaveAttribute('aria-controls', 'custom-popup');
+    });
+
+    it('keeps the generated id when undefined', async () => {
+      const { user } = await render(
+        <Drawer.Root>
+          <Drawer.Trigger>Open</Drawer.Trigger>
+          <Drawer.Portal>
+            <Drawer.Viewport>
+              <Drawer.Popup id={undefined} />
+            </Drawer.Viewport>
+          </Drawer.Portal>
+        </Drawer.Root>,
+      );
+
+      const trigger = screen.getByRole('button', { name: 'Open' });
+      await user.click(trigger);
+
+      const popup = await screen.findByRole('dialog');
+      expect(popup.id).not.toBe('');
+      expect(trigger).toHaveAttribute('aria-controls', popup.id);
+    });
   });
 
   it('applies a negative snap point offset to upward drawers', async () => {

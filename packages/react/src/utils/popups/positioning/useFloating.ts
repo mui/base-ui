@@ -4,11 +4,9 @@ import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { useFloating as usePosition } from '@floating-ui/react-dom';
 import type { VirtualElement } from '@floating-ui/react-dom';
 import { isElement } from '@floating-ui/utils/dom';
-import { useFloatingTree } from '../tree/FloatingTree';
 import type {
   PopupPositioningContext,
   PopupInteractionStore,
-  NarrowedElement,
   ReferenceType,
   UseFloatingOptions,
   UseFloatingReturn,
@@ -22,27 +20,23 @@ import type {
 export function useBaseUIFloating(
   options: UseFloatingOptions & { rootStore: PopupInteractionStore },
 ): UseFloatingReturn {
-  const { nodeId, externalTree, rootStore: store } = options;
+  const { rootStore: store } = options;
 
   const anchor = store.useState('anchor');
   const positionerElement = store.useState('positionerElement');
   const anchorElement = store.useState('anchorElement');
   const open = store.useState('open');
-  const defaultPopupId = store.useState('defaultPopupId');
 
   const [positionerAnchor, setPositionerAnchor] = React.useState<ReferenceType | null>(null);
 
-  const domReferenceRef = React.useRef<NarrowedElement<ReferenceType> | null>(null);
-
-  const tree = useFloatingTree(externalTree);
+  const tree = store.useState('popupTree');
 
   const storeElements = React.useMemo(
     () => ({
       reference: anchor,
       floating: positionerElement,
-      domReference: anchorElement,
     }),
-    [anchor, positionerElement, anchorElement],
+    [anchor, positionerElement],
   );
 
   const position = usePosition({
@@ -74,7 +68,6 @@ export function useBaseUIFloating(
     () => ({
       ...position.refs,
       setPositionReference,
-      domReference: domReferenceRef,
     }),
     [position.refs, setPositionReference],
   );
@@ -91,25 +84,17 @@ export function useBaseUIFloating(
     () => ({
       ...position,
       open,
-      defaultPopupId,
       refs,
       elements,
-      nodeId,
       rootStore: store,
     }),
-    [position, refs, elements, nodeId, store, open, defaultPopupId],
+    [position, refs, elements, store, open],
   );
-
-  useIsoLayoutEffect(() => {
-    if (anchorElement) {
-      domReferenceRef.current = anchorElement as NarrowedElement<ReferenceType> | null;
-    }
-  }, [anchorElement]);
 
   useIsoLayoutEffect(() => {
     store.context.positioning = context;
 
-    const node = tree?.nodesRef.current.find((n) => n.id === nodeId);
+    const node = tree?.getNode(store.select('popupNodeId'));
     if (node) {
       node.context = context;
     }
@@ -121,8 +106,7 @@ export function useBaseUIFloating(
       context,
       refs,
       elements,
-      rootStore: store,
     }),
-    [position, refs, elements, context, store],
+    [position, refs, elements, context],
   ) as UseFloatingReturn;
 }

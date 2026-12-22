@@ -1,7 +1,6 @@
 'use client';
 import * as React from 'react';
 import { Timeout } from '@base-ui/utils/useTimeout';
-import { NOOP } from '@base-ui/utils/empty';
 import type { InteractionType } from '@base-ui/utils/useEnhancedClickHandler';
 import type { PopoverRoot } from '../root/PopoverRoot';
 import { REASONS } from '../../internals/reasons';
@@ -15,6 +14,7 @@ import {
   BasePopupStore,
   createInitialPopupStoreState,
   createPopupStoreContext,
+  getPressPopupInstantType,
   popupStoreSelectors,
 } from '../../utils/popups/store';
 import { PATIENT_CLICK_THRESHOLD } from '../../internals/constants';
@@ -24,7 +24,11 @@ export type State<Payload> = PopupStoreState<Payload> & {
   disabled: boolean;
   instantType: 'dismiss' | 'click' | 'focus' | 'trigger-change' | undefined;
   modal: boolean | 'trap-focus';
-  focusManagerModal: boolean;
+  /**
+   * How many `Popover.Close` parts the popup renders. A modal popover only traps focus when it has
+   * one, because a trap without a close part would leave keyboard users stuck.
+   */
+  closePartCount: number;
   openMethod: InteractionType | null;
   openChangeReason: PopoverRoot.ChangeEventReason | null;
   titleElementId: string | undefined;
@@ -35,7 +39,6 @@ export type State<Payload> = PopupStoreState<Payload> & {
 };
 
 type Context = PopupStoreContext<PopoverRoot.ChangeEventDetails> & {
-  readonly popupRef: React.RefObject<HTMLElement | null>;
   readonly triggerFocusTargetRef: React.RefObject<HTMLElement | null>;
   readonly beforeTriggerFocusGuardRef: React.RefObject<HTMLElement | null>;
   readonly beforeContentFocusGuardRef: React.RefObject<HTMLElement | null>;
@@ -43,6 +46,14 @@ type Context = PopupStoreContext<PopoverRoot.ChangeEventDetails> & {
   // Only read when a trigger is pressed, so it isn't reactive state.
   stickIfOpen: boolean;
 };
+
+function isFocusManagerModal(state: State<unknown>) {
+  return state.modal !== false && state.closePartCount > 0;
+}
+
+function isFocusManagerSuspended(state: State<unknown>) {
+  return state.openChangeReason === REASONS.triggerHover;
+}
 
 const selectors = {
   ...popupStoreSelectors,
@@ -58,6 +69,10 @@ const selectors = {
       : state.instantType,
   openMethod: (state: State<unknown>) => state.openMethod,
   openChangeReason: (state: State<unknown>) => state.openChangeReason,
+  // The popup's focus manager and the trigger's focus guards both read these two selectors, so
+  // the guards exist exactly when the focus manager runs a non-modal tab handoff.
+  isFocusManagerModal,
+  isFocusManagerSuspended,
   isPressOpenedByTrigger: (state: State<unknown>, triggerId: string | undefined) =>
     state.openChangeReason === REASONS.triggerPress &&
     popupStoreSelectors.isOpenedByTrigger(state, triggerId),
@@ -65,12 +80,13 @@ const selectors = {
   // changes don't re-render every inactive trigger.
   isTouchPressOpen: (state: State<unknown>, openOnHover: boolean) =>
     openOnHover && state.openMethod === 'touch' && state.openChangeReason === REASONS.triggerPress,
-  // A hover-opened popover disables its focus manager, so there's nothing for the guards to
-  // forward focus to; native tab order applies instead.
+  // A hover-opened popover disables its focus manager, and a popover without a rendered popup has
+  // none, so there's nothing for the guards to forward focus to; native tab order applies instead.
   hasTriggerFocusGuards: (state: State<unknown>, triggerId: string | undefined) =>
     popupStoreSelectors.isOpenedByTrigger(state, triggerId) &&
-    !state.focusManagerModal &&
-    state.openChangeReason !== REASONS.triggerHover,
+    state.popupElement != null &&
+    !isFocusManagerModal(state) &&
+    !isFocusManagerSuspended(state),
   modal: (state: State<unknown>) => state.modal,
   titleElementId: (state: State<unknown>) => state.titleElementId,
   descriptionElementId: (state: State<unknown>) => state.descriptionElementId,
@@ -120,16 +136,16 @@ export class PopoverStore<Payload> extends BasePopupStore<
       });
     }
 
-    let instantType: State<Payload>['instantType'];
-    if (reason === REASONS.triggerPress && (eventDetails.event as MouseEvent).detail === 0) {
-      instantType = 'click';
-    } else if (!nextOpen && (reason === REASONS.escapeKey || reason == null)) {
-      instantType = 'dismiss';
-    } else if (reason === REASONS.focusOut) {
-      instantType = 'focus';
-    }
+    const instantType: State<Payload>['instantType'] =
+      reason === REASONS.focusOut
+        ? 'focus'
+        : getPressPopupInstantType(nextOpen, reason, eventDetails.event);
 
     return { instantType };
+  }
+
+  protected prepareOpenPropChange() {
+    return { instantType: undefined };
   }
 
   protected prepareUnmount() {
@@ -141,17 +157,16 @@ export class PopoverStore<Payload> extends BasePopupStore<
 /**
  * Creates the inert fallback store used by detached handle-backed triggers while no
  * `Popover.Root` is attached. It preserves a popover-specific trigger registry in context so
- * detached triggers can register before migrating to the live root store. `setOpen` is a no-op
- * (matching the inert reads/writes of `NullStore`), so a trigger can hand the store to focus-guard
+ * detached triggers can register before migrating to the live root store. `NullStore` supplies
+ * the no-op `setOpen` alongside inert reads/writes, so a trigger can hand the store to focus-guard
  * helpers that expect `setOpen` without it ever taking effect while detached.
  */
 export function createNullPopoverStore<Payload>(): PopoverHandleStore<Payload> {
-  const store = new NullStore<Readonly<State<Payload>>, Context, Selectors>(
-    Object.freeze(createInitialState<Payload>(undefined)),
-    Object.freeze(createInitialContext()),
+  return new NullStore<Readonly<State<Payload>>, Context, Selectors>(
+    createInitialState<Payload>(undefined),
+    createInitialContext(),
     selectors,
   );
-  return Object.assign(store, { setOpen: NOOP });
 }
 
 function createInitialState<Payload>(
@@ -162,7 +177,7 @@ function createInitialState<Payload>(
     ...createInitialPopupStoreState<Payload>(defaultPopupId),
     disabled: false,
     modal: false,
-    focusManagerModal: false,
+    closePartCount: 0,
     instantType: undefined,
     openMethod: null,
     openChangeReason: null,

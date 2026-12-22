@@ -109,19 +109,15 @@ export function DialogInteractions({
 
   // Notify parent of our open/close state using parent callbacks, if any
   useIsoLayoutEffect(() => {
-    if (parentContext?.onNestedDialogOpen) {
-      if (open) {
-        parentContext.onNestedDialogOpen(
-          ownNestedOpenDialogs + 1,
-          ownNestedOpenDrawers + (isDrawer ? 1 : 0),
-        );
-      }
+    if (!open) {
+      return undefined;
     }
-    return () => {
-      if (parentContext?.onNestedDialogOpen && open) {
-        parentContext.onNestedDialogOpen(0, 0);
-      }
-    };
+
+    parentContext?.onNestedDialogOpen?.(
+      ownNestedOpenDialogs + 1,
+      ownNestedOpenDrawers + (isDrawer ? 1 : 0),
+    );
+    return () => parentContext?.onNestedDialogOpen?.(0, 0);
   }, [isDrawer, open, ownNestedOpenDialogs, ownNestedOpenDrawers, parentContext]);
 
   usePopupInteractionProps(store, {

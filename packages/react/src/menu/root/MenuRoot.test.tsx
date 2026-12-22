@@ -19,6 +19,7 @@ import { AlertDialog } from '@base-ui/react/alert-dialog';
 import { platform } from '@base-ui/utils/platform';
 import userEvent from '@testing-library/user-event';
 import {
+  hoverItem,
   createRenderer,
   enterWithMouse,
   isJSDOM,
@@ -30,7 +31,9 @@ import {
   resetBrowserPointer,
   wait,
   waitSingleFrame,
+  popupDismissConformanceTests,
 } from '#test-utils';
+import type { PopupTestConfig } from '#test-utils';
 import { REASONS } from '../../internals/reasons';
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { PATIENT_CLICK_THRESHOLD } from '../../internals/constants';
@@ -192,7 +195,7 @@ describe('<Menu.Root />', () => {
     expect(screen.getByRole('button', { name: 'Toggle' })).toHaveAttribute('aria-expanded', 'true');
   });
 
-  popupConformanceTests({
+  const popupConfig: PopupTestConfig = {
     createComponent: (props) => (
       <Menu.Root {...props.root}>
         <Menu.Trigger {...props.trigger}>Open menu</Menu.Trigger>
@@ -208,6 +211,15 @@ describe('<Menu.Root />', () => {
     render,
     triggerMouseAction: 'click',
     expectedPopupRole: 'menu',
+    modal: true,
+  };
+
+  popupConformanceTests(popupConfig);
+
+  popupDismissConformanceTests({
+    ...popupConfig,
+    outsidePressEvent: { mouse: 'sloppy', touch: 'sloppy' },
+    ignoresElementsAddedWhileOpen: true,
   });
 
   describe.skipIf(isJSDOM)('hover opening', () => {
@@ -1163,6 +1175,26 @@ describe('<Menu.Root />', () => {
     });
 
     describe('nested menus', () => {
+      it('closes only a hover-opened submenu on Escape while focus stays on its trigger', async () => {
+        const { user } = await render(<TestMenu submenuTriggerProps={{ delay: 0 }} />);
+
+        await user.click(screen.getByRole('button', { name: 'Toggle' }));
+        const submenuTrigger = await screen.findByTestId('submenu-trigger');
+        await user.hover(submenuTrigger);
+        await screen.findByTestId('submenu');
+        await act(async () => {
+          submenuTrigger.focus();
+        });
+        expect(screen.getByTestId('menu')).toBeVisible();
+
+        await user.keyboard('{Escape}');
+
+        await waitFor(() => {
+          expect(screen.queryByTestId('submenu')).toBe(null);
+        });
+        expect(screen.getByTestId('menu')).toBeVisible();
+      });
+
       it.skipIf(isJSDOM).each([
         { orientation: 'vertical', direction: 'ltr', openKey: 'ArrowRight', closeKey: 'ArrowLeft' },
         { orientation: 'vertical', direction: 'rtl', openKey: 'ArrowLeft', closeKey: 'ArrowRight' },
@@ -1808,7 +1840,7 @@ describe('<Menu.Root />', () => {
           await user.click(button);
 
           const firstItem = await screen.findByTestId('item-1');
-          await user.hover(firstItem);
+          await hoverItem(user, firstItem);
 
           await waitFor(() => {
             expect(firstItem).toHaveFocus();
@@ -2468,6 +2500,52 @@ describe('<Menu.Root />', () => {
     });
 
     describe('prop: openOnHover', () => {
+      it.skipIf(isJSDOM)(
+        'keeps a hover-opened menu open while the pointer moves into its open submenu',
+        async () => {
+          ignoreActWarnings();
+          const { userEvent: pointer } = await import('vitest/browser');
+          await render(
+            <Menu.Root>
+              <Menu.Trigger openOnHover delay={0} closeDelay={0}>
+                Open
+              </Menu.Trigger>
+              <Menu.Portal>
+                <Menu.Positioner>
+                  <Menu.Popup data-testid="menu">
+                    <Menu.Item>Item</Menu.Item>
+                    <Menu.SubmenuRoot>
+                      <Menu.SubmenuTrigger delay={0}>More</Menu.SubmenuTrigger>
+                      <Menu.Portal>
+                        <Menu.Positioner>
+                          <Menu.Popup data-testid="submenu">
+                            <Menu.Item>Deep</Menu.Item>
+                          </Menu.Popup>
+                        </Menu.Positioner>
+                      </Menu.Portal>
+                    </Menu.SubmenuRoot>
+                  </Menu.Popup>
+                </Menu.Positioner>
+              </Menu.Portal>
+            </Menu.Root>,
+          );
+
+          await pointer.hover(screen.getByRole('button', { name: 'Open' }));
+          await screen.findByTestId('menu');
+          await pointer.hover(screen.getByRole('menuitem', { name: 'Item' }));
+          await pointer.hover(screen.getByRole('menuitem', { name: 'More' }));
+          await screen.findByTestId('submenu');
+
+          await pointer.hover(screen.getByRole('menuitem', { name: 'Deep' }));
+          await act(async () => {
+            await wait(100);
+          });
+
+          expect(screen.queryByTestId('menu')).not.toBe(null);
+          expect(screen.queryByTestId('submenu')).not.toBe(null);
+        },
+      );
+
       it('opens when the trigger is hovered and closes when it is no longer hovered', async () => {
         await render(<TestMenu triggerProps={{ openOnHover: true, delay: 0 }} />);
 
@@ -2488,6 +2566,24 @@ describe('<Menu.Root />', () => {
         await waitFor(() => {
           expect(screen.queryByRole('menu')).toBe(null);
         });
+      });
+
+      it('does not focus the trigger when it closes because the pointer left', async () => {
+        await render(<TestMenu triggerProps={{ openOnHover: true, delay: 0 }} />);
+        const trigger = screen.getByRole('button', { name: 'Toggle' });
+
+        enterWithMouse(trigger);
+        await waitFor(() => {
+          expect(screen.queryByRole('menu')).not.toBe(null);
+        });
+        expect(trigger).not.toHaveFocus();
+
+        moveMouse(trigger, document.body);
+        await waitFor(() => {
+          expect(screen.queryByRole('menu')).toBe(null);
+        });
+
+        expect(trigger).not.toHaveFocus();
       });
 
       it('cancels a pending hover open when the `close` action is called', async () => {
@@ -3503,7 +3599,7 @@ describe('<Menu.Root />', () => {
       );
 
       const item2 = screen.getByTestId('item-2');
-      fireEvent.mouseMove(item2);
+      fireEvent.mouseMove(item2, { movementX: 1 });
 
       await waitFor(() => {
         expect(item2).toHaveFocus();
@@ -3531,7 +3627,7 @@ describe('<Menu.Root />', () => {
       );
 
       const item2 = screen.getByTestId('item-2');
-      fireEvent.mouseMove(item2);
+      fireEvent.mouseMove(item2, { movementX: 1 });
 
       await flushMicrotasks();
 
@@ -3716,6 +3812,44 @@ describe('<Menu.Root />', () => {
 
       expect(screen.queryByTestId('submenu-popup')).toBe(null);
     });
+
+    // jsdom focuses disabled buttons that have a `tabindex`, so only a browser shows the bug.
+    it.skipIf(isJSDOM).each([
+      { name: 'useEffect', useEffectHook: React.useEffect },
+      { name: 'useIsoLayoutEffect', useEffectHook: useIsoLayoutEffect },
+    ])('enables the trigger before a parent $name runs', async ({ useEffectHook }) => {
+      const disabledInEffect: boolean[] = [];
+
+      function App() {
+        const [disabled, setDisabled] = React.useState(true);
+        const triggerRef = React.useRef<HTMLButtonElement>(null);
+
+        useEffectHook(() => {
+          if (!disabled) {
+            disabledInEffect.push(triggerRef.current!.disabled);
+            triggerRef.current!.focus();
+          }
+        }, [disabled]);
+
+        return (
+          <React.Fragment>
+            <button onClick={() => setDisabled(false)}>enable</button>
+            <Menu.Root disabled={disabled}>
+              <Menu.Trigger ref={triggerRef}>Actions</Menu.Trigger>
+            </Menu.Root>
+          </React.Fragment>
+        );
+      }
+
+      const { user } = await render(<App />);
+      const trigger = screen.getByRole('button', { name: 'Actions' });
+      expect(trigger).toBeDisabled();
+
+      await user.click(screen.getByRole('button', { name: 'enable' }));
+
+      expect(disabledInEffect).toEqual([false]);
+      expect(trigger).toHaveFocus();
+    });
   });
 
   describe('dynamic items', () => {
@@ -3786,6 +3920,77 @@ describe('<Menu.Root />', () => {
       await user.keyboard('{ArrowDown}'); // loops back to Add to Library
 
       expect(screen.queryByRole('menuitem', { name: 'Add to Library' })).toHaveFocus();
+    });
+  });
+
+  describe('when the trigger is removed together with its open popup', () => {
+    it.each([
+      { name: 'keeps focus where the app moved it', refocus: true },
+      { name: 'does not move focus to an element focused earlier', refocus: false },
+    ])('$name', async ({ refocus }) => {
+      function Rows() {
+        const [rows, setRows] = React.useState(['Row 1', 'Row 2']);
+        const listRef = React.useRef<HTMLDivElement>(null);
+
+        React.useEffect(() => {
+          if (refocus && rows.length === 1) {
+            listRef.current?.querySelector('button')?.focus();
+          }
+        }, [rows]);
+
+        return (
+          <div>
+            <Menu.Root>
+              <Menu.Trigger>Earlier</Menu.Trigger>
+              <Menu.Portal>
+                <Menu.Positioner>
+                  <Menu.Popup>
+                    <Menu.Item>Item</Menu.Item>
+                  </Menu.Popup>
+                </Menu.Positioner>
+              </Menu.Portal>
+            </Menu.Root>
+            <div ref={listRef}>
+              {rows.map((row) => (
+                <div key={row}>
+                  <Menu.Root>
+                    <Menu.Trigger>{row}</Menu.Trigger>
+                    <Menu.Portal>
+                      <Menu.Positioner>
+                        <Menu.Popup>
+                          <Menu.Item
+                            onClick={() => setRows((prev) => prev.filter((item) => item !== row))}
+                          >
+                            Delete
+                          </Menu.Item>
+                        </Menu.Popup>
+                      </Menu.Positioner>
+                    </Menu.Portal>
+                  </Menu.Root>
+                </div>
+              ))}
+            </div>
+          </div>
+        );
+      }
+
+      const { user } = await render(<Rows />);
+
+      const earlier = screen.getByRole('button', { name: 'Earlier' });
+      await user.click(earlier);
+      await screen.findByRole('menuitem', { name: 'Item' });
+      await user.keyboard('{Escape}');
+      await waitFor(() => {
+        expect(screen.queryByRole('menu')).toBe(null);
+      });
+      expect(earlier).toHaveFocus();
+
+      await user.click(screen.getByRole('button', { name: 'Row 1' }));
+      await user.click(await screen.findByRole('menuitem', { name: 'Delete' }));
+      await flushMicrotasks();
+
+      expect(screen.queryByRole('button', { name: 'Row 1' })).toBe(null);
+      expect(refocus ? screen.getByRole('button', { name: 'Row 2' }) : document.body).toHaveFocus();
     });
   });
 
@@ -3911,7 +4116,7 @@ describe('<Menu.Root />', () => {
 
       fireEvent.click(screen.getByRole('button', { name: 'Toggle' }));
       const item = await screen.findByRole('menuitem', { name: 'Two' });
-      const hoverEvent = new MouseEvent('mousemove', { bubbles: true });
+      const hoverEvent = new MouseEvent('mousemove', { bubbles: true, movementX: 1 });
       fireEvent(item, hoverEvent);
       await waitFor(() => {
         expect(onItemHighlighted).toHaveBeenLastCalledWith(item, expect.anything());
@@ -4040,7 +4245,7 @@ describe('<Menu.Root />', () => {
 
         await user.click(screen.getByRole('button', { name: 'Toggle' }));
         const one = await screen.findByRole('menuitem', { name: 'One' });
-        await user.hover(one);
+        await hoverItem(user, one);
         await waitFor(() => {
           expect(one).toHaveAttribute('data-highlighted');
         });
@@ -4240,6 +4445,83 @@ describe('<Menu.Root />', () => {
 
       expect(handleSecondOpenChange).toHaveBeenCalledWith(true, expect.anything());
       expect(screen.getByTestId('second-popup')).toHaveAttribute('data-open');
+    });
+  });
+
+  describe('data-instant with a controlled `open` prop', () => {
+    function ControlledMenu(props: { setOpenRef: React.Ref<(open: boolean) => void> }) {
+      const [open, setOpen] = React.useState(false);
+      React.useImperativeHandle(props.setOpenRef, () => setOpen, []);
+      return (
+        <Menu.Root open={open} onOpenChange={setOpen}>
+          <Menu.Trigger>Trigger</Menu.Trigger>
+          <Menu.Portal keepMounted>
+            <Menu.Positioner>
+              <Menu.Popup data-testid="popup">
+                <Menu.Item>Item</Menu.Item>
+              </Menu.Popup>
+            </Menu.Positioner>
+          </Menu.Portal>
+        </Menu.Root>
+      );
+    }
+
+    async function renderControlled() {
+      const setOpenRef = React.createRef<(open: boolean) => void>();
+      const { user } = await render(<ControlledMenu setOpenRef={setOpenRef} />);
+      const setOpen = async (open: boolean) => {
+        await act(async () => {
+          setOpenRef.current?.(open);
+        });
+      };
+
+      await act(async () => {
+        screen.getByRole('button', { name: 'Trigger' }).focus();
+      });
+      await user.keyboard('[Enter]');
+      await waitFor(() => {
+        expect(screen.getByTestId('popup')).toHaveAttribute('data-open');
+      });
+      expect(screen.getByTestId('popup')).toHaveAttribute('data-instant', 'click');
+
+      return { user, setOpen };
+    }
+
+    it('keeps the instant type of a close request the parent accepts', async () => {
+      const { user } = await renderControlled();
+
+      await user.keyboard('[Escape]');
+
+      await waitFor(() => {
+        expect(screen.getByTestId('popup')).not.toHaveAttribute('data-open');
+      });
+      expect(screen.getByTestId('popup')).toHaveAttribute('data-instant', 'dismiss');
+    });
+
+    it('drops the instant type of the open request when the prop closes the popup', async () => {
+      const { setOpen } = await renderControlled();
+
+      await setOpen(false);
+
+      await waitFor(() => {
+        expect(screen.getByTestId('popup')).not.toHaveAttribute('data-open');
+      });
+      expect(screen.getByTestId('popup')).not.toHaveAttribute('data-instant');
+    });
+
+    it('drops the instant type of a dismissal when the prop reopens the popup', async () => {
+      const { user, setOpen } = await renderControlled();
+      await user.keyboard('[Escape]');
+      await waitFor(() => {
+        expect(screen.getByTestId('popup')).not.toHaveAttribute('data-open');
+      });
+
+      await setOpen(true);
+
+      await waitFor(() => {
+        expect(screen.getByTestId('popup')).toHaveAttribute('data-open');
+      });
+      expect(screen.getByTestId('popup')).not.toHaveAttribute('data-instant');
     });
   });
 

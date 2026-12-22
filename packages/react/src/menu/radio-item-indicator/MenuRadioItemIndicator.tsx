@@ -2,9 +2,8 @@
 import * as React from 'react';
 import { useMenuRadioItemContext } from '../radio-item/MenuRadioItemContext';
 import type { BaseUIComponentProps } from '../../internals/types';
-import { itemMapping } from '../utils/stateAttributesMapping';
 import type { TransitionStatus } from '../../internals/useTransitionStatus';
-import { ARIA_HIDDEN_PROPS, useSelectionIndicator } from '../../utils/ItemIndicator';
+import { useMenuItemIndicator } from '../utils/useMenuItemIndicator';
 
 /**
  * Indicates whether the radio item is selected.
@@ -16,16 +15,7 @@ export const MenuRadioItemIndicator = React.forwardRef(function MenuRadioItemInd
   componentProps: MenuRadioItemIndicator.Props,
   forwardedRef: React.ForwardedRef<HTMLSpanElement>,
 ) {
-  const item = useMenuRadioItemContext();
-
-  return useSelectionIndicator(
-    componentProps,
-    forwardedRef,
-    item.checked,
-    item,
-    itemMapping,
-    ARIA_HIDDEN_PROPS,
-  );
+  return useMenuItemIndicator(componentProps, forwardedRef, useMenuRadioItemContext());
 });
 
 export interface MenuRadioItemIndicatorProps extends BaseUIComponentProps<

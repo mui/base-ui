@@ -33,7 +33,7 @@ describe('<Menu.CheckboxItemIndicator />', () => {
 
     try {
       await expect(render(<Menu.CheckboxItemIndicator />)).rejects.toThrow(
-        'Base UI: MenuCheckboxItemContext is missing. MenuCheckboxItem parts must be placed within <Menu.CheckboxItem>.',
+        'MenuCheckboxItemContext is missing. MenuCheckboxItem parts must be placed within <Menu.CheckboxItem>.',
       );
     } finally {
       errorSpy.mockRestore();
@@ -207,4 +207,24 @@ describe('<Menu.CheckboxItemIndicator />', () => {
       });
     },
   );
+
+  it('defaults aria-hidden to true and lets user props override it', async () => {
+    await render(
+      <Menu.Root open>
+        <Menu.Portal>
+          <Menu.Positioner>
+            <Menu.Popup>
+              <Menu.CheckboxItem checked>
+                <Menu.CheckboxItemIndicator data-testid="default" />
+                <Menu.CheckboxItemIndicator data-testid="overridden" aria-hidden={false} />
+              </Menu.CheckboxItem>
+            </Menu.Popup>
+          </Menu.Positioner>
+        </Menu.Portal>
+      </Menu.Root>,
+    );
+
+    expect(screen.getByTestId('default')).toHaveAttribute('aria-hidden', 'true');
+    expect(screen.getByTestId('overridden')).toHaveAttribute('aria-hidden', 'false');
+  });
 });

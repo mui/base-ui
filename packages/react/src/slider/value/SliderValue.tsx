@@ -27,7 +27,8 @@ export const SliderValue = React.forwardRef(function SliderValue(
     ...elementProps
   } = componentProps;
 
-  const { thumbMap, state, values, format, locale } = useSliderRootContext();
+  const { thumbMap, state, format, locale } = useSliderRootContext();
+  const { values } = state;
   // Resolved here rather than in Root, since this part can hydrate later, e.g. inside Suspense.
   const formatLocale = useFormatLocale(locale);
 
@@ -43,7 +44,7 @@ export const SliderValue = React.forwardRef(function SliderValue(
 
   const defaultDisplayValue = formattedValues.join(' – ');
 
-  const element = useRenderElement('output', componentProps, {
+  return useRenderElement('output', componentProps, {
     state,
     ref: forwardedRef,
     props: [
@@ -59,8 +60,6 @@ export const SliderValue = React.forwardRef(function SliderValue(
     ],
     stateAttributesMapping: sliderStateAttributesMapping,
   });
-
-  return element;
 });
 
 export interface SliderValueState extends SliderRootState {}

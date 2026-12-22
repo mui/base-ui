@@ -8,7 +8,6 @@ import { useOpenChangeComplete } from '../internals/useOpenChangeComplete';
 import { useRenderElement } from '../internals/useRenderElement';
 import { transitionStatusMapping } from '../internals/stateAttributesMapping';
 
-export const ARIA_HIDDEN_PROPS: HTMLProps = { 'aria-hidden': true };
 const ITEM_INDICATOR_PROPS: HTMLProps = { 'aria-hidden': true, children: '✔️' };
 
 export function useSelectionIndicator<State extends Record<string, any>>(
