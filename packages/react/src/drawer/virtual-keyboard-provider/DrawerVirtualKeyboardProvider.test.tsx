@@ -816,7 +816,7 @@ describe('<Drawer.VirtualKeyboardProvider />', () => {
       const input = screen.getByTestId('input');
 
       await act(async () => {
-        input.focus();
+        input.focus({ preventScroll: true });
         scroll.scrollTop = 0;
         visualViewport.resize(500);
       });
@@ -2203,14 +2203,14 @@ describe('<Drawer.VirtualKeyboardProvider />', () => {
         scroll.scrollTo = scrollToSpy as unknown as typeof scroll.scrollTo;
 
         await act(async () => {
-          first.focus();
+          first.focus({ preventScroll: true });
           visualViewport.resize(500);
         });
 
         scrollToSpy.mockClear();
 
         await act(async () => {
-          second.focus();
+          second.focus({ preventScroll: true });
           vi.advanceTimersToNextFrame();
           vi.advanceTimersToNextFrame();
         });
@@ -4212,7 +4212,7 @@ describe('<Drawer.VirtualKeyboardProvider />', () => {
 
           // The visual viewport shrinks first; the layout viewport follows a frame later.
           await act(async () => {
-            input.focus();
+            input.focus({ preventScroll: true });
             scroll.scrollTop = 0;
             visualViewport.resize(500);
             vi.advanceTimersToNextFrame();
