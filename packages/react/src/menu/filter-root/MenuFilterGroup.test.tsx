@@ -7,7 +7,8 @@ import { createRenderer } from '#test-utils';
 describe('filtered menu groups', () => {
   const { render } = createRenderer();
 
-  it('hides a radio group, label included, when the query filters out all of its items', async () => {
+  it('hides unmatched radio groups with their labels and respects an explicit hidden prop', async () => {
+    const hiddenGroupRef = React.createRef<HTMLDivElement>();
     const { user } = await render(
       <Menu.FilterProvider>
         <Menu.Root defaultOpen>
@@ -23,6 +24,9 @@ describe('filtered menu groups', () => {
                     <Menu.RadioItem value="date">Date modified</Menu.RadioItem>
                     <Menu.RadioItem value="size">Size</Menu.RadioItem>
                   </Menu.RadioGroup>
+                  <Menu.RadioGroup ref={hiddenGroupRef} hidden defaultValue="rename">
+                    <Menu.RadioItem value="rename">Rename file</Menu.RadioItem>
+                  </Menu.RadioGroup>
                 </Menu.List>
               </Menu.Popup>
             </Menu.Positioner>
@@ -33,6 +37,7 @@ describe('filtered menu groups', () => {
 
     const group = screen.getByTestId('sort-group');
     expect(group).not.toHaveAttribute('hidden');
+    expect(hiddenGroupRef.current).toHaveAttribute('hidden');
 
     await user.type(screen.getByRole('searchbox', { name: 'Filter actions' }), 'rena');
 
@@ -40,6 +45,8 @@ describe('filtered menu groups', () => {
       expect(group).toHaveAttribute('hidden');
     });
     expect(screen.queryByText('Sort by')).not.toBeVisible();
+    expect(hiddenGroupRef.current).toContainElement(screen.getByText('Rename file'));
+    expect(hiddenGroupRef.current).toHaveAttribute('hidden');
   });
 
   it('hides a group whose kept-mounted filterable submenu has its own groups', async () => {
