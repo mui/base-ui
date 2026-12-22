@@ -1462,6 +1462,47 @@ describe('<Dialog.Root />', () => {
     expect(handleOpenChange.mock.calls.length).toBe(0);
   });
 
+  it('stays open when a control inside prevents the Escape default, then closes on a plain Escape', async () => {
+    const onOpenChange = vi.fn();
+    let preventEscape = true;
+    const { user } = await render(
+      <Dialog.Root defaultOpen onOpenChange={onOpenChange}>
+        <Dialog.Portal>
+          <Dialog.Popup>
+            <Dialog.Title>Dialog</Dialog.Title>
+            <input
+              aria-label="Handles Escape"
+              onKeyDown={(event) => {
+                if (event.key === 'Escape' && preventEscape) {
+                  event.preventDefault();
+                }
+              }}
+            />
+          </Dialog.Popup>
+        </Dialog.Portal>
+      </Dialog.Root>,
+    );
+
+    await user.click(screen.getByLabelText('Handles Escape'));
+    await user.keyboard('[Escape]');
+    await flushMicrotasks();
+
+    expect(onOpenChange).not.toHaveBeenCalled();
+    expect(screen.getByRole('dialog')).toBeVisible();
+
+    preventEscape = false;
+    await user.keyboard('[Escape]');
+
+    expect(onOpenChange).toHaveBeenCalledTimes(1);
+    expect(onOpenChange).toHaveBeenCalledWith(
+      false,
+      expect.objectContaining({ reason: REASONS.escapeKey }),
+    );
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBe(null);
+    });
+  });
+
   it('closes one sibling dialog per Escape press when several open together', async () => {
     function SiblingDialog({ name }: { name: string }) {
       return (

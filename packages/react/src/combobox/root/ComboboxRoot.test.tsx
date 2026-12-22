@@ -4384,6 +4384,56 @@ describe('<Combobox.Root />', () => {
       expect(onOuterKeyDown.mock.calls.length).toBe(0);
     });
 
+    it('closes the parent dialog on Escape when the list is empty and there is no Empty', async () => {
+      const onDialogOpenChange = vi.fn();
+      const onComboboxOpenChange = vi.fn();
+
+      const { user } = await render(
+        <Dialog.Root defaultOpen onOpenChange={onDialogOpenChange}>
+          <Dialog.Portal>
+            <Dialog.Popup>
+              <Dialog.Title>Dialog</Dialog.Title>
+              <Combobox.Root defaultOpen items={[]} onOpenChange={onComboboxOpenChange}>
+                <Combobox.Input aria-label="Fruit" />
+                <Combobox.Portal>
+                  <Combobox.Positioner>
+                    <Combobox.Popup>
+                      <Combobox.List>
+                        {(item: string) => (
+                          <Combobox.Item key={item} value={item}>
+                            {item}
+                          </Combobox.Item>
+                        )}
+                      </Combobox.List>
+                    </Combobox.Popup>
+                  </Combobox.Positioner>
+                </Combobox.Portal>
+              </Combobox.Root>
+            </Dialog.Popup>
+          </Dialog.Portal>
+        </Dialog.Root>,
+      );
+
+      await user.click(screen.getByLabelText('Fruit'));
+      await user.keyboard('{Escape}');
+
+      // The combobox lets this Escape through to the dialog even though closing the
+      // combobox prevented the keydown's default.
+      expect(onComboboxOpenChange).toHaveBeenCalledTimes(1);
+      expect(onComboboxOpenChange).toHaveBeenCalledWith(
+        false,
+        expect.objectContaining({ reason: REASONS.escapeKey }),
+      );
+      expect(onDialogOpenChange).toHaveBeenCalledTimes(1);
+      expect(onDialogOpenChange).toHaveBeenCalledWith(
+        false,
+        expect.objectContaining({ reason: REASONS.escapeKey }),
+      );
+      await waitFor(() => {
+        expect(screen.queryByRole('dialog')).toBe(null);
+      });
+    });
+
     it('selects the item highlighted by opening with ArrowUp after it moves', async () => {
       const onValueChange = vi.fn();
       const { setProps, user } = await render(

@@ -33,6 +33,12 @@ type PressType = 'intentional' | 'sloppy';
 // with any newer ones that do.
 let openCount = 0;
 const escapeLayers = new WeakMap<Event, number>();
+// An Escape whose default a control inside the popup already prevented (a date picker closing
+// its calendar, for example) is handled, so the popup stays open, as a native modal `<dialog>`
+// does. Closing a popup prevents the default too, and a popup that lets Escape through to its
+// parent (an empty Combobox with no `Empty`, for example) must still close the parent, so the
+// events whose default `useDismiss` itself prevents are recorded here and exempted.
+const escapeDefaultsPreventedByDismiss = new WeakSet<Event>();
 // The same numbering decides who owns a press: a press inside a floating element opened after this
 // one (a modal Dialog that isn't nested in its React tree, for example) belongs to that layer, so it
 // isn't an outside press here.
@@ -207,11 +213,19 @@ export function useDismiss(
         return;
       }
 
+      if (
+        (event.defaultPrevented || native.defaultPrevented) &&
+        !escapeDefaultsPreventedByDismiss.has(native)
+      ) {
+        return;
+      }
+
       const eventDetails = createChangeEventDetails(REASONS.escapeKey, native);
 
       store.setOpen(false, eventDetails);
 
       if (!eventDetails.isCanceled) {
+        escapeDefaultsPreventedByDismiss.add(native);
         event.preventDefault();
       }
 
