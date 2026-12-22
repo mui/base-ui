@@ -1,5 +1,6 @@
 'use client';
 import * as React from 'react';
+import { ownerWindow } from '@base-ui/utils/owner';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { FocusGuard } from '../../utils/popups/focus/FocusGuard';
 import { disableFocusInside, enableFocusInside } from '../../utils/popups/focus/tabbable';
@@ -22,7 +23,7 @@ export function TreeGridFocusGuards(props: {
     // Leave Tab to the browser, including at the edges of the document. While
     // the guards are hidden, skip any controls still enabled or added later.
     disableFocusInside(root);
-    const observer = new MutationObserver(() => disableFocusInside(root));
+    const observer = new (ownerWindow(root).MutationObserver)(() => disableFocusInside(root));
     observer.observe(root, {
       subtree: true,
       childList: true,
