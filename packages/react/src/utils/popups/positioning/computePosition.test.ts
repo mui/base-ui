@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { isJSDOM } from '#test-utils';
 import type { UseAnchorPositioningParameters } from '../../../internals/useAnchorPositioning';
 import { computePosition } from './computePosition';
@@ -81,6 +81,18 @@ describe('computePosition', () => {
         anchorHidden: false,
         transform: `translate(205px, ${window.innerHeight - 60}px)`,
       });
+    });
+
+    it.each([
+      { dpr: 1, transform: 'translate(72px, 10px)' },
+      { dpr: 1.25, transform: 'translate(71.2px, 10.4px)' },
+      { dpr: 2, transform: 'translate(71.5px, 10.5px)' },
+    ])('rounds the position to device pixels at a ratio of $dpr', async ({ dpr, transform }) => {
+      vi.spyOn(window, 'devicePixelRatio', 'get').mockReturnValue(dpr);
+      anchor.style.cssText =
+        'position: absolute; left: 71.5px; top: 0; width: 100px; height: 10.3px;';
+
+      expect((await compute('bottom', 'start')).transform).toBe(transform);
     });
 
     it('flips to the side that fits', async () => {
