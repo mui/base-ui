@@ -1,6 +1,5 @@
 import { afterEach, expect, vi, describe, beforeEach, it, onTestFinished } from 'vitest';
 import * as React from 'react';
-import * as ReactDOM from 'react-dom';
 import { act, fireEvent, screen, waitFor } from '@mui/internal-test-utils';
 import {
   createRenderer,
@@ -219,7 +218,6 @@ describe('<Menubar />', () => {
     'does not reopen a menu opened with the keyboard when another one opens on hover',
     async () => {
       const onFileOpenChange = vi.fn();
-      const onEditOpenChange = vi.fn();
       const { userEvent: user } = await import('vitest/browser');
       const { render: vbrRender, cleanup } = await import('vitest-browser-react');
       onTestFinished(() => cleanup());
@@ -235,7 +233,7 @@ describe('<Menubar />', () => {
               </Menu.Positioner>
             </Menu.Portal>
           </Menu.Root>
-          <Menu.Root onOpenChange={(open, details) => onEditOpenChange(open, details.reason)}>
+          <Menu.Root>
             <Menu.Trigger data-testid="edit-trigger">Edit</Menu.Trigger>
             <Menu.Portal>
               <Menu.Positioner data-testid="edit-menu">
@@ -263,113 +261,10 @@ describe('<Menubar />', () => {
       await wait(50);
 
       expect(screen.queryByTestId('edit-menu')).not.toBe(null);
-      expect(onEditOpenChange.mock.calls).toEqual([[true, 'trigger-hover']]);
       expect(onFileOpenChange.mock.calls).toEqual([
         [true, 'trigger-press'],
         [false, 'sibling-open'],
       ]);
-    },
-  );
-
-  it.skipIf(isJSDOM)(
-    'keeps the hovered menu open when the menus share controlled state',
-    async () => {
-      const onFileFocus = vi.fn();
-      function App() {
-        const [active, setActive] = React.useState<string | null>(null);
-        return (
-          <Menubar>
-            {['File', 'Edit'].map((name) => (
-              <Menu.Root
-                key={name}
-                open={active === name}
-                onOpenChange={(open) => {
-                  if (open) {
-                    setActive(name);
-                  } else {
-                    setActive((current) => (current === name ? null : current));
-                  }
-                }}
-              >
-                <Menu.Trigger>{name}</Menu.Trigger>
-                <Menu.Portal>
-                  <Menu.Positioner>
-                    <Menu.Popup data-testid={name}>
-                      <Menu.Item>{name} item</Menu.Item>
-                    </Menu.Popup>
-                  </Menu.Positioner>
-                </Menu.Portal>
-              </Menu.Root>
-            ))}
-          </Menubar>
-        );
-      }
-
-      const { userEvent: user } = await import('vitest/browser');
-      const { render: vbrRender, cleanup } = await import('vitest-browser-react');
-      onTestFinished(() => cleanup());
-      await vbrRender(<App />);
-      const file = screen.getByText('File');
-      file.focus();
-      await user.keyboard('{Enter}');
-      await waitFor(() => expect(screen.getByText('File item')).toHaveFocus());
-      file.addEventListener('focus', onFileFocus);
-      await user.hover(screen.getByText('Edit'));
-      await waitFor(() => expect(screen.getByTestId('Edit')).toHaveFocus());
-      expect(screen.queryByTestId('File')).toBe(null);
-      expect(onFileFocus).not.toHaveBeenCalled();
-    },
-  );
-
-  it.skipIf(isJSDOM)(
-    'opens a menu on hover while another one is open when rendered in an iframe',
-    async () => {
-      function App() {
-        const [body, setBody] = React.useState<HTMLElement | null>(null);
-        return (
-          <iframe
-            title="menubar"
-            data-testid="iframe"
-            ref={(iframe) => setBody(iframe?.contentDocument?.body ?? null)}
-          >
-            {body &&
-              ReactDOM.createPortal(
-                <Menubar>
-                  {['file', 'edit'].map((name) => (
-                    <Menu.Root key={name}>
-                      <Menu.Trigger data-testid={`${name}-trigger`}>{name}</Menu.Trigger>
-                      <Menu.Portal container={body}>
-                        <Menu.Positioner data-testid={`${name}-menu`}>
-                          <Menu.Popup>
-                            <Menu.Item>Item</Menu.Item>
-                          </Menu.Popup>
-                        </Menu.Positioner>
-                      </Menu.Portal>
-                    </Menu.Root>
-                  ))}
-                </Menubar>,
-                body,
-              )}
-          </iframe>
-        );
-      }
-
-      const { userEvent: user, page } = await import('vitest/browser');
-      const { render: vbrRender, cleanup } = await import('vitest-browser-react');
-      onTestFinished(() => cleanup());
-      await vbrRender(<App />);
-      // These are locators, scoped to the iframe's document.
-      /* eslint-disable testing-library/prefer-screen-queries */
-      const frame = page.frameLocator(page.getByTestId('iframe'));
-
-      await user.click(frame.getByTestId('file-trigger'));
-      await expect.element(frame.getByTestId('file-menu')).toBeInTheDocument();
-
-      await user.hover(frame.getByTestId('edit-trigger'));
-
-      await expect.element(frame.getByTestId('edit-menu')).toBeInTheDocument();
-      await expect.element(frame.getByTestId('file-menu')).not.toBeInTheDocument();
-      /* eslint-enable testing-library/prefer-screen-queries */
     },
   );
 

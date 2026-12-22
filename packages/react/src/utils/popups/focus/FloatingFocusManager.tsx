@@ -1,6 +1,6 @@
 'use client';
 import * as React from 'react';
-import { getNodeName, isHTMLElement, isShadowRoot } from '@floating-ui/utils/dom';
+import { getNodeName, isHTMLElement } from '@floating-ui/utils/dom';
 import { addEventListener } from '@base-ui/utils/addEventListener';
 import { mergeCleanups } from '@base-ui/utils/mergeCleanups';
 import { useMergedRefs } from '@base-ui/utils/useMergedRefs';
@@ -22,7 +22,6 @@ import {
   isOutsideEvent,
   isTabbable,
   getNextTabbable,
-  getParentElement,
   getPreviousTabbable,
   getTabbableNearElement,
 } from './tabbable';
@@ -162,9 +161,6 @@ function handleTabIndex(floatingFocusElement: HTMLElement) {
   }
 }
 
-// Popups that recover their own lost focus.
-const recoveringPopups = new WeakSet<Node>();
-
 export interface FloatingFocusManagerProps {
   children: React.JSX.Element;
   /**
@@ -239,8 +235,10 @@ export interface FloatingFocusManagerProps {
    */
   modal?: boolean | undefined;
   /**
-   * Determines whether the floating element closes when focus moves outside of it and its
-   * reference. This affects non-modal focus management. Lost focus is restored either way.
+   * Determines whether `focusout` event listeners that control whether the
+   * floating element should be closed if the focus moves outside of it are
+   * attached to the reference and floating elements. This affects non-modal
+   * focus management.
    * @default true
    */
   closeOnFocusOut?: boolean | undefined;
@@ -263,6 +261,8 @@ export interface FloatingFocusManagerProps {
    */
   getInsideElements?: (() => Array<Element | null | undefined>) | undefined;
 }
+
+const claimedFocusEvents = new WeakSet<Event>();
 
 /**
  * Provides focus management for the floating element.
@@ -426,18 +426,82 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
     getResolvedInsideElements,
   ]);
 
-  // Close on focus out and restore focus within the floating tree when needed.
+  // Restore focus to the previously focused tabbable element to prevent focus from being lost
+  // outside the floating tree. Returns whether focus moved to the popup container itself.
+  const restoreLostFocus = useStableCallback(() => {
+    const doc = ownerDocument(floatingFocusElement);
+    if (activeElement(doc) !== doc.body) {
+      return false;
+    }
+
+    // Let `FloatingPortal` effect knows that focus is still inside the
+    // floating tree.
+    if (isHTMLElement(floatingFocusElement)) {
+      floatingFocusElement.focus();
+      // If explicitly requested to restore focus to the popup container, do not search
+      // for the next/previous tabbable element.
+      if (restoreFocus === 'popup') {
+        // If the focused element is removed on pointerdown, the browser
+        // tries to move focus to it right after the `.focus()` call above,
+        // but because it's removed in the same tick, focus is lost instead.
+        // Re-focusing asynchronously (next frame) wins that race, but only
+        // while focus is still lost: focus moved elsewhere meanwhile is kept.
+        restoreFocusFrame.request(() => {
+          const currentActiveElement = activeElement(doc);
+          if (currentActiveElement == null || currentActiveElement === doc.body) {
+            floatingFocusElement.focus();
+          }
+        });
+        return true;
+      }
+    }
+
+    const tabbableContent = getTabbableContent() as Array<Element | null>;
+    const prevTabbable = lastFocusedTabbableRef.current;
+    const nodeToFocus =
+      (prevTabbable && tabbableContent.includes(prevTabbable) ? prevTabbable : null) ||
+      tabbableContent[tabbableContent.length - 1] ||
+      floatingFocusElement;
+
+    if (isHTMLElement(nodeToFocus)) {
+      nodeToFocus.focus();
+    }
+    return false;
+  });
+
+  // Firefox and Safari don't fire `focusout` when the focused element is removed.
   React.useEffect(() => {
-    if (disabled) {
+    if (disabled || !open || !restoreFocus || !floating) {
       return undefined;
     }
 
-    const doc = ownerDocument(floatingFocusElement);
+    let focusedElement = activeElement(ownerDocument(floating));
+    const observer = new MutationObserver(() => {
+      if (openRef.current && focusedElement?.isConnected === false) {
+        restoreLostFocus();
+      }
+    });
+    observer.observe(floating, { childList: true, subtree: true });
+
+    return mergeCleanups(
+      addEventListener(floating, 'focusin', (event) => {
+        // A popup nested in this one's DOM hears the event first and restores its own focus.
+        focusedElement = claimedFocusEvents.has(event) ? null : (getTarget(event) as Element);
+        claimedFocusEvents.add(event);
+      }),
+      () => observer.disconnect(),
+    );
+  }, [disabled, open, restoreFocus, floating, openRef, restoreLostFocus]);
+
+  // Close on focus out and restore focus within the floating tree when needed.
+  React.useEffect(() => {
+    if (disabled || !closeOnFocusOut) {
+      return undefined;
+    }
+
     // Strict Mode can replay a dialog's focus effect, so focus leaves the popup twice before
     // either microtask runs. Mark each event, because the first microtask clears the shared flag.
     const insideFocusOutEvents = new WeakSet<FocusEvent>();
-    let focusedElement: Element | null = null;
-    let stopWatchingShadow: (() => void) | undefined;
 
     // In Safari, buttons lose focus when pressing them.
     function handlePointerDown() {
@@ -447,58 +511,17 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
       });
     }
 
-    // Restores focus to the previously focused tabbable element to prevent
-    // focus from being lost outside the floating tree.
-    // Returns whether focus was restored to the popup container itself.
-    function restoreLostFocus() {
-      if (!restoreFocus || !store.select('open') || activeElement(doc) !== doc.body) {
-        return false;
+    function handleFocusIn(event: FocusEvent) {
+      const target = getTarget(event) as FocusableElement | null;
+      if (isTabbable(target)) {
+        lastFocusedTabbableRef.current = target;
       }
-
-      // Let the portal know that focus is still inside the floating tree.
-      if (isHTMLElement(floatingFocusElement)) {
-        floatingFocusElement.focus();
-        // If explicitly requested to restore focus to the popup container, do not search
-        // for the next/previous tabbable element.
-        if (restoreFocus === 'popup') {
-          // If the focused element is removed on pointerdown, the browser
-          // tries to move focus to it right after the `.focus()` call above,
-          // but because it's removed in the same tick, focus is lost instead.
-          // Re-focusing asynchronously (next frame) wins that race, but only
-          // while focus is still lost: focus moved elsewhere meanwhile is kept.
-          restoreFocusFrame.request(() => {
-            const currentActiveElement = activeElement(doc);
-            if (
-              store.select('open') &&
-              (currentActiveElement == null || currentActiveElement === doc.body)
-            ) {
-              floatingFocusElement.focus();
-            }
-          });
-          return true;
-        }
-      }
-
-      const tabbableContent = getTabbableContent() as Array<Element | null>;
-      const prevTabbable = lastFocusedTabbableRef.current;
-      const nodeToFocus =
-        (prevTabbable && tabbableContent.includes(prevTabbable) ? prevTabbable : null) ||
-        tabbableContent[tabbableContent.length - 1] ||
-        floatingFocusElement;
-
-      if (isHTMLElement(nodeToFocus)) {
-        nodeToFocus.focus();
-      }
-      return false;
     }
 
     function handleFocusOutside(event: FocusEvent) {
       const relatedTarget = event.relatedTarget as HTMLElement | null;
       const currentTarget = event.currentTarget;
       const target = getTarget(event) as HTMLElement | null;
-      const ownsTarget = target != null && target === focusedElement;
-      focusedElement = null;
-      stopWatchingShadow?.();
 
       // When focus is lost to the body (e.g. on a backdrop press), record the element that
       // had focus so a confirmation dialog opened while the body is focused can return focus
@@ -553,7 +576,12 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
           handleTabIndex(floatingFocusElement);
         }
 
-        if (ownsTarget && !isElementVisible(target) && restoreLostFocus()) {
+        if (
+          restoreFocus &&
+          currentTarget !== domReference &&
+          !isElementVisible(target) &&
+          restoreLostFocus()
+        ) {
           return;
         }
 
@@ -566,7 +594,6 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
         // Focus did not move inside the floating tree, and there are no tabbable
         // portal guards to handle closing.
         if (
-          closeOnFocusOut &&
           (isUntrappedTypeableCombobox || !modal) &&
           relatedTarget &&
           movedToUnrelatedNode &&
@@ -606,69 +633,10 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
       return undefined;
     }
 
-    // Firefox and Safari don't fire `focusout` when the focused element is removed.
-    let stopObservingRemoval: (() => void) | undefined;
-    if (floating && restoreFocus) {
-      const handleRemoval = () => {
-        if (focusedElement && !focusedElement.isConnected) {
-          focusedElement = null;
-          restoreLostFocus();
-        }
-      };
-      const popup = floating;
-      recoveringPopups.add(popup);
-      const removalObserver = new MutationObserver(handleRemoval);
-      const options = { childList: true, subtree: true };
-      removalObserver.observe(popup, options);
-
-      function trackFocus(target: Element | null) {
-        stopWatchingShadow?.();
-        // Nested portals without recovery (such as Toast and Combobox) rely on their parent.
-        let owner = target;
-        while (owner && !recoveringPopups.has(owner)) {
-          owner = getParentElement(owner);
-        }
-        focusedElement = owner === popup ? target : null;
-
-        // Mutations and focus changes between controls in a shadow root don't cross its host.
-        const root = focusedElement?.getRootNode();
-        if (isShadowRoot(root) && root !== popup.getRootNode()) {
-          removalObserver.observe(root, options);
-          const unsubscribe = addEventListener(root, 'focusin', handleFocusIn);
-          stopWatchingShadow = () => {
-            unsubscribe();
-            removalObserver.disconnect();
-            removalObserver.observe(popup, options);
-            stopWatchingShadow = undefined;
-          };
-        }
-      }
-
-      function handleFocusIn(event: Event) {
-        const target = getTarget(event) as FocusableElement | null;
-        trackFocus(target);
-        if (restoreFocus === true && focusedElement && isTabbable(target)) {
-          lastFocusedTabbableRef.current = target;
-        }
-      }
-
-      // `autoFocus` and the initial focus can land before this effect runs.
-      trackFocus(activeElement(doc));
-      const unsubscribeFocus = addEventListener(popup, 'focusin', handleFocusIn);
-      stopObservingRemoval = () => {
-        // A dependency can change in the commit that removes the element, before the observer runs.
-        handleRemoval();
-        recoveringPopups.delete(popup);
-        unsubscribeFocus();
-        stopWatchingShadow?.();
-        removalObserver.disconnect();
-      };
-    }
-
     return mergeCleanups(
-      stopObservingRemoval,
       anchorElement && addEventListener(anchorElement, 'focusout', handleFocusOutside),
       anchorElement && addEventListener(anchorElement, 'pointerdown', handlePointerDown),
+      floating && addEventListener(floating, 'focusin', handleFocusIn),
       floating && addEventListener(floating, 'focusout', handleFocusOutside),
       floating &&
         portalContext &&
@@ -685,12 +653,11 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
     store,
     closeOnFocusOut,
     restoreFocus,
-    getTabbableContent,
+    restoreLostFocus,
     isUntrappedTypeableCombobox,
     storeContext,
     blurTimeout,
     pointerDownTimeout,
-    restoreFocusFrame,
     nextFocusableElement,
     previousFocusableElement,
     getResolvedInsideElements,

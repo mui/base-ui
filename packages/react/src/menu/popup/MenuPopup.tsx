@@ -181,16 +181,9 @@ export const MenuPopupPlain = React.forwardRef(function MenuPopupPlain(
 
   function getDefaultReturnFocus() {
     if (parent.type === 'menubar') {
-      // A controlled bar can switch both menus in one commit, before the sibling-open event.
+      // The menu that opened takes focus. Returning it to this trigger can reopen this menu.
       const reason = store.select('lastOpenChangeReason');
-      const parentId = store.select('popupParentNodeId');
-      const nodeId = store.select('popupNodeId');
-      if (
-        reason === REASONS.siblingOpen ||
-        floatingTreeRoot.nodes.some(
-          (node) => node.parentId === parentId && node.id !== nodeId && node.context?.open,
-        )
-      ) {
+      if (reason === REASONS.siblingOpen) {
         return false;
       }
       return activeTriggerElement != null || reason !== REASONS.outsidePress;

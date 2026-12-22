@@ -14,7 +14,6 @@ import {
   createRenderer,
   isJSDOM,
   popupFocusConformanceTests,
-  waitSingleFrame,
 } from '#test-utils';
 
 describe('<Dialog.Popup />', () => {
@@ -229,34 +228,6 @@ describe('<Dialog.Popup />', () => {
       },
     );
 
-    it('moves focus to the popup when `disablePointerDismissal` changes in the same update', async () => {
-      function App() {
-        const [saving, setSaving] = React.useState(false);
-        return (
-          <Dialog.Root defaultOpen disablePointerDismissal={saving}>
-            <Dialog.Portal>
-              <Dialog.Popup data-testid="popup">
-                {!saving && <button onClick={() => setSaving(true)}>Save</button>}
-              </Dialog.Popup>
-            </Dialog.Portal>
-          </Dialog.Root>
-        );
-      }
-
-      const { user } = await render(<App />);
-      const save = screen.getByText('Save');
-      await waitFor(() => {
-        expect(save).toHaveFocus();
-      });
-
-      await user.keyboard('{Enter}');
-
-      expect(save).not.toBeInTheDocument();
-      await waitFor(() => {
-        expect(screen.getByTestId('popup')).toHaveFocus();
-      });
-    });
-
     it.skipIf(isJSDOM)('recovers focus from a nested portal without its own recovery', async () => {
       function App() {
         const host = React.useRef<HTMLDivElement>(null);
@@ -299,30 +270,6 @@ describe('<Dialog.Popup />', () => {
 
       expect(clear).not.toBeInTheDocument();
       await waitFor(() => expect(dialog).toHaveFocus());
-    });
-
-    it.skipIf(isJSDOM)('recovers focus when a shadow root removes its focused button', async () => {
-      await render(
-        <Dialog.Root defaultOpen>
-          <Dialog.Portal>
-            <Dialog.Popup>
-              <div data-testid="host" />
-              <Dialog.Close>Close</Dialog.Close>
-            </Dialog.Popup>
-          </Dialog.Portal>
-        </Dialog.Root>,
-      );
-      const shadow = screen.getByTestId('host').attachShadow({ mode: 'open' });
-      const first = document.createElement('button');
-      const second = document.createElement('button');
-      shadow.append(first, second);
-      await act(async () => first.focus());
-      expect(shadow.activeElement).toBe(first);
-      await act(async () => second.focus());
-      expect(shadow.activeElement).toBe(second);
-      await act(async () => second.remove());
-
-      await waitFor(() => expect(screen.getByRole('dialog')).toHaveFocus());
     });
 
     it('moves focus to a nested popup rendered inside the parent popup, not to the parent', async () => {
@@ -460,40 +407,6 @@ describe('<Dialog.Popup />', () => {
         });
       },
     );
-
-    it.skipIf(isJSDOM)('does not move focus to a popup that is closing', async () => {
-      globalThis.BASE_UI_ANIMATIONS_DISABLED = false;
-
-      function App() {
-        const [open, setOpen] = React.useState(true);
-        return (
-          <Dialog.Root open={open} onOpenChange={setOpen}>
-            <Dialog.Portal>
-              <Dialog.Popup
-                data-testid="popup"
-                finalFocus={false}
-                style={{ transition: 'opacity 300ms', opacity: open ? 1 : 0 }}
-              >
-                {open && <button onClick={() => setOpen(false)}>Finish</button>}
-              </Dialog.Popup>
-            </Dialog.Portal>
-          </Dialog.Root>
-        );
-      }
-
-      const { user } = await render(<App />);
-      const finish = screen.getByText('Finish');
-      await waitFor(() => {
-        expect(finish).toHaveFocus();
-      });
-
-      await user.click(finish);
-      await act(() => waitSingleFrame());
-
-      const popup = screen.getByTestId('popup');
-      expect(popup).toHaveAttribute('data-closed');
-      expect(popup).not.toHaveFocus();
-    });
   });
 
   describe('initial focus', () => {

@@ -315,11 +315,7 @@ export class MenuStore<Payload> extends BasePopupStore<
     return (
       committed.open === nextOpen &&
       eventDetails.trigger === committed.activeTriggerElement &&
-      (committed.openChangeReason === eventDetails.reason ||
-        // Menubar can focus the same trigger immediately after opening its menu on hover.
-        (nextOpen &&
-          committed.openChangeReason === REASONS.triggerHover &&
-          eventDetails.reason === REASONS.triggerFocus))
+      committed.openChangeReason === eventDetails.reason
     );
   }
 
