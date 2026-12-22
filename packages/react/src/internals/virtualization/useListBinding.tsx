@@ -319,7 +319,7 @@ export function useVirtualizerSources(hasOwnCollection: boolean) {
       '<Virtualizer> was rendered without an `items` prop and outside of a component ' +
         'that publishes a collection to virtualize, so it has no collection to render. Pass ' +
         '`items`, or place it inside a list that supports virtualization, such as ' +
-        '<Combobox.List> or <Autocomplete.List>. ' +
+        '<Combobox.List>, <Autocomplete.List> or <Listbox.List>. ' +
         'Documentation: https://base-ui.com/react/utils/virtualizer',
     );
   }

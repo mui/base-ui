@@ -18,6 +18,7 @@ import { useCompositeListItem } from '../../internals/composite/list/useComposit
 import { isEventFromCurrentTarget } from '../../utils/popups/element';
 import { isMacToggleKey } from '../utils/listKeyCommand';
 import { ListboxItemsContext } from '../root/ListboxItemsContext';
+import { useVirtualizerItem } from '../../virtualizer/host';
 import { useListboxRootContext } from '../root/ListboxRootContext';
 import { ListboxItemContext } from './ListboxItemContext';
 
@@ -45,6 +46,10 @@ export const ListboxItem = React.memo(
 
     const store = useListboxRootContext();
     const items = React.useContext(ListboxItemsContext);
+
+    // What the `<Virtualizer>` that renders the item says about it. Reading it is also how the
+    // virtualizer checks that each row renders one item.
+    const virtualItem = useVirtualizerItem();
 
     // With `items`, the item's position comes from its value, since a virtualized list renders
     // only some of the items and their order in the DOM doesn't match their position.
@@ -257,6 +262,7 @@ export const ListboxItem = React.memo(
       state,
       props: [
         defaultProps,
+        virtualItem?.props,
         elementProps,
         getButtonProps,
         (otherProps) => ({

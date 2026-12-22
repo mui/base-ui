@@ -95,6 +95,10 @@ export declare class ListboxGroupedItemCollection<
 
 /** The collection's internal shape, read by the listbox's parts. */
 export interface ListboxItems<Item = any, Key extends ListboxPrimitiveValue = any> {
+  /** The items in order, including those that aren't rendered. */
+  data: readonly Item[];
+  /** The groups of a grouped collection. Their items, one group after another, are `data`. */
+  groups?: readonly ListboxItemGroup<Item, string | number>[] | undefined;
   /** How many items there are, including those that aren't rendered. */
   size: number;
   /** Whether there's an item at a position. */
@@ -206,6 +210,7 @@ function createCollection<Item, Key extends ListboxPrimitiveValue>(
   }
 
   const items: ListboxItemsObject<Item, Key> = {
+    data: source,
     size: source.length,
     has: isInRange,
     length: source.length,

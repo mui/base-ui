@@ -15,6 +15,8 @@ export interface ListKeyContext {
   currentIndex: number | null;
   /** Whether the list has focus itself, such as while the item that holds the tab stop isn't rendered. */
   listFocused: boolean;
+  /** Whether the user scrolled the item at `currentIndex` out of view in a list that can go back to it. */
+  scrolledAway?: boolean | undefined;
   /** How many items the list has, including those that aren't rendered. */
   count: number;
   multiple: boolean | 'opt-in';
@@ -100,8 +102,9 @@ export function resolveListKeyCommand(
       return null;
     }
 
-    // When the list has focus, the item at `fromIndex` doesn't, so focus still moves to it.
-    if (index === fromIndex && !context.listFocused) {
+    // When the list has focus, the item at `fromIndex` doesn't, so focus still moves to it. When
+    // it's scrolled out of view, the list goes back to it.
+    if (index === fromIndex && !context.listFocused && !context.scrolledAway) {
       return { type: 'none' };
     }
     return { type: 'move', index, focusOnly: false };

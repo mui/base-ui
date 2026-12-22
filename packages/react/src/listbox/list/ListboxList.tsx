@@ -17,6 +17,7 @@ import { useListboxRootContext } from '../root/ListboxRootContext';
 import { isEventFromCurrentTarget } from '../../utils/popups/element';
 import { resolveItemKeyPress, resolveListKeyCommand } from '../utils/listKeyCommand';
 import type { RenderedItem } from '../utils/renderedItems';
+import { ListboxVirtualizerHost } from './ListboxVirtualizerHost';
 
 const KEYS_THAT_KEEP_TYPING = new Set(['Shift', 'CapsLock', 'AltGraph', 'Dead']);
 
@@ -140,6 +141,10 @@ export const ListboxList = React.forwardRef(function ListboxList(
     onFocus(event) {
       if (event.target === event.currentTarget) {
         store.focusList();
+      } else if (store.isScrollElement(event.target)) {
+        // A press between the items, such as on a group's label, focuses the virtualizer's scroll
+        // container instead of the list, which passes focus on to an item.
+        event.currentTarget.focus({ preventScroll: true });
       }
       // Focus that moves to another item ends the search, even when it comes back to the match.
       if (
@@ -233,6 +238,7 @@ export const ListboxList = React.forwardRef(function ListboxList(
       rtl: direction === 'rtl',
       currentIndex: store.getActiveIndex(),
       listFocused: event.target === event.currentTarget,
+      scrolledAway: store.isScrolledAway(store.getActiveIndex()),
       count: store.getCount(),
       multiple,
       activateOnFocus: store.state.activateOnFocus,
@@ -282,7 +288,7 @@ export const ListboxList = React.forwardRef(function ListboxList(
 
   return (
     <CompositeList elementsRef={elementsRef} onMapChange={syncActiveItem}>
-      {element}
+      <ListboxVirtualizerHost>{element}</ListboxVirtualizerHost>
     </CompositeList>
   );
 });

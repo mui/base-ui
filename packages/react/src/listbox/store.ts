@@ -4,6 +4,9 @@ import { error } from '@base-ui/utils/error';
 import type { ListboxRoot } from './root/ListboxRoot';
 import type { ListboxItems } from './items/createItems';
 import { createChangeEventDetails } from '../internals/createBaseUIEventDetails';
+import { shouldScrollItemIntoView } from '../internals/list/scrollActivation';
+import { createVirtualizerRegistry } from '../virtualizer/host';
+import type { VirtualizerRegistry } from '../virtualizer/host';
 import { ListFocus } from './utils/listFocus';
 import type { ListKeyCommand } from './utils/listKeyCommand';
 import { ListSelection, getSelectedValueSet } from './utils/listSelection';
@@ -29,6 +32,11 @@ export type State = {
   activeValue: any;
   /** Whether an item has focus. Only then is the active item highlighted. */
   itemFocused: boolean;
+  /**
+   * Whether focus is on an item, or on the list in place of one. Unlike `itemFocused`, it stays
+   * set while the window doesn't have focus, since the document keeps its focused element.
+   */
+  focusInside: boolean;
   /**
    * Every item, including those that aren't rendered, when they're passed to `Listbox.Root`.
    */
@@ -67,6 +75,8 @@ export type Context = {
   finishPreventedKeyDown: () => void;
   /** The rendered items' elements, by position. */
   elementsRef: React.RefObject<Array<HTMLElement | null>>;
+  /** Holds the `<Virtualizer>` rendered in the list, if there is one. */
+  virtualizationRegistry: VirtualizerRegistry;
 };
 
 /**
@@ -94,6 +104,15 @@ export const selectors = {
 
   activeItemRendered: (state: State) => state.activeItemRendered,
 
+  /**
+   * The position in `items` of the item that focus is on, rendered or not, or `null`. Takes the
+   * `items` of the current render, which the state doesn't have until it commits.
+   */
+  focusedIndex: (state: State, items: ListboxItems | undefined) => {
+    const index = state.focusInside && items ? items.indexOf(state.activeValue) : -1;
+    return index === -1 ? null : index;
+  },
+
   orientation: (state: State) => state.orientation,
 
   disabled: (state: State) => state.disabled,
@@ -107,6 +126,7 @@ export class ListboxStore extends ReactStore<Readonly<State>, Context, typeof se
         labelId: undefined,
         activeValue: NONE,
         itemFocused: false,
+        focusInside: false,
         activeItemRendered: false,
         listElement: null,
       },
@@ -277,9 +297,47 @@ export class ListboxStore extends ReactStore<Readonly<State>, Context, typeof se
    * did while holding focus for it. A disabled item ignores it.
    */
   pressItem(index: number, modifiers: PressModifiers, event: MouseEvent | KeyboardEvent) {
+    // Only the keyboard or assistive technology can press an item that's out of view. Bring it back
+    // so that the user can tell which item they pressed.
+    if (this.isScrolledAway(index)) {
+      this.scrollToItem(index);
+    }
     if (!this.isItemDisabled(index)) {
       this.selection.press(index, modifiers, event);
     }
+  }
+
+  /**
+   * Scrolls to an item, rendered or not, when the list has a `<Virtualizer>`. Returns `false` when
+   * it doesn't, so the item's own element is the only way to scroll to it.
+   */
+  scrollToItem(index: number): boolean {
+    const registry = this.context.virtualizationRegistry;
+    if (shouldScrollItemIntoView(registry)) {
+      return false;
+    }
+    registry.virtualizer?.scrollToIndex(index);
+    return true;
+  }
+
+  /**
+   * Whether an item is entirely out of view in the `<Virtualizer>` in the list, which keeps the
+   * focused item rendered when the user scrolls away from it.
+   */
+  isScrolledAway(index: number | null): boolean {
+    const { virtualizer } = this.context.virtualizationRegistry;
+    const scrollElement = virtualizer?.enabled ? virtualizer.getScrollElement() : null;
+    const metrics = index === null ? null : virtualizer?.getItemMetrics(index);
+    if (!scrollElement || !metrics) {
+      return false;
+    }
+    const { scrollTop, clientHeight } = scrollElement;
+    return metrics.offset + metrics.size <= scrollTop || metrics.offset >= scrollTop + clientHeight;
+  }
+
+  /** Whether an element is the one the `<Virtualizer>` in the list scrolls. */
+  isScrollElement(element: EventTarget): boolean {
+    return this.context.virtualizationRegistry.virtualizer?.getScrollElement() === element;
   }
 
   /** The value of the item at a position. */
@@ -377,6 +435,7 @@ export class ListboxStore extends ReactStore<Readonly<State>, Context, typeof se
       this.unhighlightItem(event);
     }
     if (options.resetTabStop) {
+      this.set('focusInside', false);
       this.setActiveIndex(this.getTabStopIndex(), event);
     }
   }
@@ -474,6 +533,7 @@ export class ListboxStore extends ReactStore<Readonly<State>, Context, typeof se
         activeValue: value,
         activeItemRendered: this.isItemRendered(this.getIndexOrNull(value)),
         itemFocused: true,
+        focusInside: true,
       },
       event,
     );
@@ -534,5 +594,6 @@ function createInitialContext(): Context {
     highlightEvent: undefined,
     reportHighlightedItem: undefined,
     elementsRef: { current: [] },
+    virtualizationRegistry: createVirtualizerRegistry(),
   };
 }
