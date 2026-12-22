@@ -69,7 +69,7 @@ describe.skipIf(isJSDOM)('useTriggerFocusGuards', () => {
       await render(
         <div>
           <style>{`
-            .popup[data-ending-style] { animation: fade-out 500ms forwards; }
+            .popup[data-ending-style] { animation: fade-out 60s forwards; }
             @keyframes fade-out { to { opacity: 0; } }
           `}</style>
           <TestPopup className="popup" />
@@ -89,6 +89,11 @@ describe.skipIf(isJSDOM)('useTriggerFocusGuards', () => {
 
       const after = screen.getByTestId('after');
       expect(after).toHaveFocus();
+      // End the animation here, so slow key presses can't outlast it.
+      screen
+        .getByTestId('popup')
+        .getAnimations()
+        .forEach((animation) => animation.finish());
       await waitFor(() => {
         expect(screen.queryByTestId('popup')).toBe(null);
       });
