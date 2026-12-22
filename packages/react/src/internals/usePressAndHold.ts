@@ -7,7 +7,6 @@ import { useTimeout } from '@base-ui/utils/useTimeout';
 import { useInterval } from '@base-ui/utils/useInterval';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { ownerWindow } from '@base-ui/utils/owner';
-import { contains, getTarget } from '@base-ui/utils/shadowDom';
 
 const DEFAULT_TICK_DELAY = 60;
 const DEFAULT_START_DELAY = 400;
@@ -102,6 +101,9 @@ export function usePressAndHold(params: UsePressAndHoldParameters): UsePressAndH
   const ignoreClickRef = React.useRef(false);
   // The element of the last pointer press, until its click.
   const pressedElementRef = React.useRef<Element | null>(null);
+  // Whether the element got the `pointerup` of that press. The element's own handler sees it from
+  // inside its root, unlike a window listener when the element is in a closed shadow root.
+  const releasedOnElementRef = React.useRef(false);
   const pointerTypeRef = React.useRef('');
   const unsubscribeFromGlobalContextMenuRef = React.useRef<() => void>(NOOP);
   const unsubscribeFromGlobalReleaseRef = React.useRef<() => void>(NOOP);
@@ -134,7 +136,7 @@ export function usePressAndHold(params: UsePressAndHoldParameters): UsePressAndH
       unsubscribeFromGlobalReleaseRef.current();
       isPressedRef.current = false;
       // A press released out of the element has no click.
-      if (!contains(pressedElementRef.current, getTarget(event) as Element | null)) {
+      if (!releasedOnElementRef.current) {
         pressedElementRef.current = null;
       }
       stopAutoChange();
@@ -207,6 +209,7 @@ export function usePressAndHold(params: UsePressAndHoldParameters): UsePressAndH
     },
     onPointerDown(event) {
       pressedElementRef.current = event.currentTarget;
+      releasedOnElementRef.current = false;
 
       if (event.defaultPrevented || event.button || disabled) {
         return;
@@ -242,7 +245,10 @@ export function usePressAndHold(params: UsePressAndHoldParameters): UsePressAndH
         });
       }
     },
-    onPointerUp: releaseTouch,
+    onPointerUp(event) {
+      releaseTouch(event);
+      releasedOnElementRef.current = true;
+    },
     onPointerCancel(event) {
       releaseTouch(event);
       // A canceled press has no click.

@@ -1,4 +1,4 @@
-import { expect, describe, it } from 'vitest';
+import { expect, describe, it, onTestFinished } from 'vitest';
 import { screen, fireEvent } from '@mui/internal-test-utils';
 import { NumberField } from '@base-ui/react/number-field';
 import { createRenderer, describeConformance } from '#test-utils';
@@ -136,6 +136,27 @@ describe('<NumberField.Increment />', () => {
       fireEvent.click(increment, { detail: 1 });
 
       expect(input).toHaveValue('3');
+    });
+
+    it('steps once per mouse click inside a closed shadow root', async () => {
+      const host = document.body.appendChild(document.createElement('div'));
+      const shadowRoot = host.attachShadow({ mode: 'closed' });
+      const container = shadowRoot.appendChild(document.createElement('div'));
+      onTestFinished(() => host.remove());
+
+      await render(<TestNumberField />, { container });
+
+      const input = shadowRoot.querySelector('input')!;
+      const increment = shadowRoot.querySelector('button')!;
+
+      fireEvent.pointerDown(increment, { pointerType: 'mouse' });
+      fireEvent.pointerUp(increment, { pointerType: 'mouse' });
+
+      expect(input).toHaveValue('1');
+
+      fireEvent.click(increment, { detail: 1 });
+
+      expect(input).toHaveValue('1');
     });
 
     it('handles a click without a pointer after a touch hold', async () => {
