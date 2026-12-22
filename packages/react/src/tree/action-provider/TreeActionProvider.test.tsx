@@ -145,19 +145,27 @@ describe('<Tree.ActionProvider />', () => {
   });
 
   describe('highlight reason', () => {
-    it('reports pointer focus on an item control with the pointer reason', async () => {
+    it.each([
+      { name: 'an enabled item', disabled: false },
+      { name: 'a disabled item', disabled: true },
+    ])('reports a press on a control of $name with the pointer reason', async ({ disabled }) => {
       const onItemHighlighted = vi.fn();
-      await render(<TestTree onItemHighlighted={onItemHighlighted} />);
-
-      const documents = screen.getByTestId('row-documents');
-      const musicEdit = screen.getByTestId('edit-music');
-      act(() => documents.focus());
+      const { user } = await render(
+        <TestTree
+          items={[
+            { value: 'documents', label: 'Documents' },
+            { value: 'music', label: 'Music', disabled },
+          ]}
+          onItemHighlighted={onItemHighlighted}
+        />,
+      );
+      act(() => screen.getByTestId('row-documents').focus());
       onItemHighlighted.mockClear();
 
-      fireEvent.mouseDown(musicEdit);
-      act(() => musicEdit.focus());
+      await user.click(screen.getByTestId('edit-music'));
 
-      expect(onItemHighlighted).toHaveBeenCalledWith(
+      expect(screen.getByTestId('edit-music')).toHaveFocus();
+      expect(onItemHighlighted).toHaveBeenCalledExactlyOnceWith(
         'music',
         expect.objectContaining({ reason: 'pointer' }),
       );

@@ -358,18 +358,20 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
     }
     const itemDisabled = selectors.isItemDisabled(this.store.state, itemValue);
 
-    // `mousedown` fires before the native focus event. `onClick` would be too late for
-    // `onItemHighlighted`. A press on a disabled row itself is prevented below, so no focus
-    // follows it, and the recorded press would be read by whatever moved focus next.
-    if (!itemDisabled) {
-      this.store.focus.recordPress(event.nativeEvent);
-    }
-
-    const fromInteractiveDescendant = this.isEventFromInteractiveDescendant(event);
     // The tree can't track focus inside a row that can't be focused, so a press
     // focuses nothing in it, not even a control that stays focusable while disabled.
     if (itemDisabled && !selectors.canItemBeFocused(this.store.state, itemValue)) {
       event.preventDefault();
+      return;
+    }
+
+    const fromInteractiveDescendant = this.isEventFromInteractiveDescendant(event);
+    // `mousedown` fires before the native focus event. `onClick` would be too late for
+    // `onItemHighlighted`. A press on a disabled row itself is prevented below, so no focus
+    // follows it, and the recorded press would be read by whatever moved focus next. A control
+    // in that row still takes focus.
+    if (!itemDisabled || fromInteractiveDescendant) {
+      this.store.focus.recordPress(event.nativeEvent);
     }
     // The control owns its press, such as a shift-click selecting text.
     if (fromInteractiveDescendant) {

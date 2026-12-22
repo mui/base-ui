@@ -39,6 +39,7 @@ export const FLAT_ITEMS: Item[] = [
  * @internal
  */
 export function TestTree(props: {
+  items?: Item[] | undefined;
   defaultExpandedValue?: string[] | undefined;
   direction?: 'ltr' | 'rtl' | undefined;
   onItemHighlighted?: Tree.Root.Props['onItemHighlighted'] | undefined;
@@ -46,7 +47,7 @@ export function TestTree(props: {
   const grid = (
     <Tree.ActionProvider>
       <Tree.Root
-        items={ITEMS}
+        items={props.items ?? ITEMS}
         multiple="opt-in"
         defaultExpandedValue={props.defaultExpandedValue}
         onItemHighlighted={props.onItemHighlighted}
