@@ -18,7 +18,7 @@ parameters:
     default: pipeline
 
 default-job: &default-job
-  parameters:
+  parameters: &default-parameters
     react-version:
       description: The version of react to be used
       type: string
@@ -115,6 +115,13 @@ jobs:
       - code-infra/test-types-next
   test_browser:
     <<: *default-job
+    parameters:
+      <<: *default-parameters
+      browser:
+        description: The browser to run the tests in
+        type: enum
+        enum: [chromium, firefox, webkit]
+        default: chromium
     resource_class: large
     executor:
       name: code-infra/mui-node-browser
@@ -125,8 +132,8 @@ jobs:
           react-version: << parameters.react-version >>
           package-overrides: << parameters.package-overrides >>
       - run:
-          name: Run tests on headless Chromium
-          command: pnpm test:chromium
+          name: Run tests on headless << parameters.browser >>
+          command: pnpm test:<< parameters.browser >>
       - store_test_results:
           path: test-results
   test_regressions:
@@ -280,6 +287,14 @@ workflows:
       - test_browser:
           <<: *default-context
           name: 'Browser tests'
+      - test_browser:
+          <<: *default-context
+          name: 'Browser tests (Firefox)'
+          browser: firefox
+      - test_browser:
+          <<: *default-context
+          name: 'Browser tests (WebKit)'
+          browser: webkit
       - test_regressions:
           <<: *default-context
           name: 'Regression tests'
