@@ -4,9 +4,19 @@
     return;
   }
 
+  // A thumb may arrive in a later chunk. Measure only once the whole range is
+  // present. Without explicit indices, only the hydrated list knows the order.
+  const thumbs = Array.from(control.querySelectorAll('[data-base-ui-slider-thumb]'));
+  const pending =
+    thumbs.length !== Number(control.getAttribute('data-base-ui-slider-control')) ||
+    thumbs.some((thumb) => thumb.getAttribute('data-index') === '-1');
+  control.style.setProperty('--base-ui-slider-pending', pending ? 'hidden' : '');
+  if (pending) {
+    return;
+  }
+
   const vertical = control.getAttribute('data-orientation') === 'vertical';
-  const thumbs = control.querySelectorAll('[data-base-ui-slider-thumb]');
-  const sizes = Array.from(thumbs, (thumb) => {
+  const sizes = thumbs.map((thumb) => {
     const styles = getComputedStyle(thumb);
     // Matches `getLayoutSize` in `SliderControl`.
     const properties = vertical

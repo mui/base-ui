@@ -2,6 +2,7 @@
 import * as React from 'react';
 import type { CompositeMetadata } from '../../internals/composite/list/CompositeList';
 import type { UseFieldValidationReturnValue } from '../../field/root/useFieldValidation';
+import { useIsHydrating } from '../../utils/useIsHydrating';
 import type { ThumbMetadata } from '../thumb/SliderThumb';
 import type { SliderRoot, SliderRootState } from './SliderRoot';
 
@@ -82,4 +83,25 @@ export function useSliderRootContext() {
     );
   }
   return context;
+}
+
+// Each part can hydrate separately, including inside a Suspense boundary.
+export function useSliderVisibility(
+  context: SliderRootContext,
+  position: number,
+): React.CSSProperties['visibility'] {
+  const hydrating = useIsHydrating();
+  if (!context.inset) {
+    return undefined;
+  }
+
+  // `min === max` has no valid position.
+  if (!Number.isFinite(position) || (hydrating && !context.renderBeforeHydration)) {
+    return 'hidden';
+  }
+
+  // The script hides incomplete ranges until all thumbs are parsed or React takes over.
+  return hydrating && context.state.values.length > 1
+    ? ('var(--base-ui-slider-pending)' as React.CSSProperties['visibility'])
+    : undefined;
 }

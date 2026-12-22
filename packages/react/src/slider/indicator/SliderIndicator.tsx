@@ -1,10 +1,9 @@
 'use client';
 import * as React from 'react';
 import type { BaseUIComponentProps } from '../../internals/types';
-import { useIsHydrating } from '../../utils/useIsHydrating';
 import { valueToPercent } from '../../utils/valueToPercent';
 import { useRenderElement } from '../../internals/useRenderElement';
-import { useSliderRootContext } from '../root/SliderRootContext';
+import { useSliderRootContext, useSliderVisibility } from '../root/SliderRootContext';
 import { sliderStateAttributesMapping } from '../root/stateAttributesMapping';
 import type { SliderRootState } from '../root/SliderRoot';
 
@@ -14,7 +13,7 @@ function getIndicatorStyles(
   inset: boolean,
   start: number,
   end: number,
-  hidden: boolean,
+  visibility: React.CSSProperties['visibility'],
 ): React.CSSProperties {
   let startValue = `${start}%`;
   let sizeValue = `${end - start}%`;
@@ -27,8 +26,7 @@ function getIndicatorStyles(
   }
 
   return {
-    // `min === max` has no valid position.
-    visibility: inset && (hidden || !Number.isFinite(end - start)) ? 'hidden' : undefined,
+    visibility,
     position: vertical ? 'absolute' : 'relative',
     [vertical ? 'width' : 'height']: 'inherit',
     [vertical ? 'bottom' : 'insetInlineStart']: range ? startValue : 0,
@@ -48,17 +46,20 @@ export const SliderIndicator = React.forwardRef(function SliderIndicator(
 ) {
   const { render, className, style: styleProp, ...elementProps } = componentProps;
 
-  const { inset, renderBeforeHydration, state } = useSliderRootContext();
+  const context = useSliderRootContext();
+  const { inset, state } = context;
   const { max, min, orientation, values } = state;
 
-  const isHydrating = useIsHydrating();
+  const start = valueToPercent(values[0], min, max);
+  const end = valueToPercent(values[values.length - 1], min, max);
+  const visibility = useSliderVisibility(context, end - start);
   const style = getIndicatorStyles(
     orientation === 'vertical',
     values.length > 1,
     inset,
-    valueToPercent(values[0], min, max),
-    valueToPercent(values[values.length - 1], min, max),
-    !renderBeforeHydration && isHydrating,
+    start,
+    end,
+    visibility,
   );
 
   return useRenderElement('div', componentProps, {

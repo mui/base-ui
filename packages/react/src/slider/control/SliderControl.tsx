@@ -153,20 +153,21 @@ export const SliderControl = React.forwardRef(function SliderControl(
     // The pointer and bounding rect are in viewport pixels. Padding, borders and
     // the stored thumb inset are in the control's layout pixels.
     const size = vertical ? height : width;
-    const layoutSize = inset && getLayoutSize(control, vertical);
-    const scale = layoutSize ? size / layoutSize : 1;
     const styles = stylesRef.current;
-    const offsetStart = getBoxOffset(styles, vertical ? 'Top' : 'InlineStart') * scale;
-    const offsetEnd = getBoxOffset(styles, vertical ? 'Bottom' : 'InlineEnd') * scale;
-    const insetThumbOffset = gesture.insetThumbOffset * scale;
-    const controlSize = size - offsetStart - offsetEnd - insetThumbOffset * 2;
+    const offsetStart =
+      getBoxOffset(styles, vertical ? 'Top' : 'InlineStart') + gesture.insetThumbOffset;
+    const offsetEnd =
+      getBoxOffset(styles, vertical ? 'Bottom' : 'InlineEnd') + gesture.insetThumbOffset;
+    const layoutSize = (offsetStart || offsetEnd) && getLayoutSize(control, vertical);
+    const scale = layoutSize ? size / layoutSize : 1;
+    const controlSize = size - (offsetStart + offsetEnd) * scale;
     const fingerPosition = fingerCoords[vertical ? 'y' : 'x'] - (gesture.thumbCenterOffset ?? 0);
 
     const valueSize = vertical
-      ? bottom - fingerPosition - offsetEnd
-      : (direction === 'rtl' ? right - fingerPosition : fingerPosition - left) - offsetStart;
-    // the value at the finger origin scaled down to fit the range [0, 1]
-    const valueRescaled = clamp((valueSize - insetThumbOffset) / controlSize, 0, 1);
+      ? bottom - fingerPosition - offsetEnd * scale
+      : (direction === 'rtl' ? right - fingerPosition : fingerPosition - left) -
+        offsetStart * scale;
+    const valueRescaled = clamp(valueSize / controlSize, 0, 1);
 
     const roundedValue = roundValueToStep((max - min) * valueRescaled + min, step, min);
     const newValue = clamp(roundedValue, min, max);
@@ -226,12 +227,8 @@ export const SliderControl = React.forwardRef(function SliderControl(
 
     latestValuesRef.current = values;
 
-    const control = controlRef.current;
     const thumbEl = thumbRefs.current[closestThumbIndex];
-    let insetThumbOffset = 0;
-    if (inset && control && thumbEl) {
-      insetThumbOffset = getLayoutSize(thumbEl, vertical) / 2;
-    }
+    const insetThumbOffset = inset && thumbEl ? getLayoutSize(thumbEl, vertical) / 2 : 0;
 
     return {
       thumbIndex: closestThumbIndex,
@@ -529,7 +526,9 @@ export const SliderControl = React.forwardRef(function SliderControl(
     ref: [forwardedRef, registerFieldControlRef, controlRef, setStylesRef],
     props: [
       {
-        ['data-base-ui-slider-control' as string]: renderBeforeHydration ? '' : undefined,
+        ['data-base-ui-slider-control' as string]: renderBeforeHydration
+          ? values.length
+          : undefined,
         // The prehydration script writes the edge thumb sizes to this element's style.
         suppressHydrationWarning: renderBeforeHydration || undefined,
         onPointerDown(event) {

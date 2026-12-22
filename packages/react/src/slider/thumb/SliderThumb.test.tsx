@@ -1211,12 +1211,12 @@ describe('<Slider.Thumb />', () => {
               >
                 <Slider.Track style={{ position: 'relative', width: '100%', height: '10px' }}>
                   <Slider.Indicator data-testid="indicator" />
-                  {value.map((_, index) => (
+                  {value.map((thumbValue, index) => (
                     <Slider.Thumb
                       key={index}
                       index={index}
                       data-testid={`thumb-${index}`}
-                      style={{ width: '40px', height: '10px' }}
+                      style={{ width: thumbValue / 2, height: 10 }}
                     />
                   ))}
                 </Slider.Track>
@@ -1225,7 +1225,7 @@ describe('<Slider.Thumb />', () => {
           );
         }
 
-        const { setProps } = await render(<App value={[20, 50, 80]} width={200} />);
+        const { setProps } = await render(<App value={[20, 40, 80]} width={200} />);
 
         const control = screen.getByTestId('control');
         const indicator = screen.getByTestId('indicator');
@@ -1242,7 +1242,7 @@ describe('<Slider.Thumb />', () => {
         // Let the ResizeObserver deliver its initial callback, so it can't recompute after the update.
         await waitForFrames();
 
-        await setProps({ value: [20, 50], width: nextWidth });
+        await setProps({ value: [20, 40], width: nextWidth });
 
         expect(screen.queryByTestId('thumb-2')).toBe(null);
         const thumb = screen.getByTestId('thumb-1');
@@ -1269,7 +1269,7 @@ describe('<Slider.Thumb />', () => {
                       key={thumbValue}
                       index={index}
                       data-testid={`thumb-${thumbValue}`}
-                      style={{ width: '40px', height: '10px' }}
+                      style={{ width: thumbValue / 2, height: 10 }}
                     />
                   ))}
                 </Slider.Track>
@@ -1278,7 +1278,7 @@ describe('<Slider.Thumb />', () => {
           );
         }
 
-        const { setProps } = await render(<App value={[20, 50, 80]} />);
+        const { setProps } = await render(<App value={[20, 40, 80]} />);
 
         const control = screen.getByTestId('control');
         const indicator = screen.getByTestId('indicator');
@@ -1295,10 +1295,10 @@ describe('<Slider.Thumb />', () => {
         // Let the ResizeObserver deliver its initial callback, so it can't recompute after the update.
         await waitForFrames();
 
-        await setProps({ value: [50, 80] });
+        await setProps({ value: [40, 80] });
 
         expect(screen.queryByTestId('thumb-20')).toBe(null);
-        const thumb = screen.getByTestId('thumb-50');
+        const thumb = screen.getByTestId('thumb-40');
         await waitFor(() => {
           expect(getIndicatorStart()).toBeCloseTo(getThumbCenter(thumb));
         });

@@ -9,7 +9,6 @@ import { script as prehydrationScript } from '#prehydration/slider/thumb';
 import type { BaseUIComponentProps } from '../../internals/types';
 import { mergeProps } from '../../merge-props';
 import { useBaseUiId } from '../../internals/useBaseUiId';
-import { useIsHydrating } from '../../utils/useIsHydrating';
 import { useFormatLocale } from '../../utils/useFormatLocale';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { valueToPercent } from '../../utils/valueToPercent';
@@ -34,7 +33,7 @@ import { getSliderValue } from '../utils/getSliderValue';
 import { getDecimalPrecision } from '../../utils/decimal';
 import { roundValueToStep } from '../utils/roundValueToStep';
 import type { SliderRootState } from '../root/SliderRoot';
-import { useSliderRootContext } from '../root/SliderRootContext';
+import { useSliderRootContext, useSliderVisibility } from '../root/SliderRootContext';
 import { sliderStateAttributesMapping } from '../root/stateAttributesMapping';
 import * as SliderThumbDataAttributes from './SliderThumbDataAttributes';
 
@@ -111,6 +110,7 @@ export const SliderThumb = React.forwardRef(function SliderThumb(
 
   const id = useBaseUiId(idProp);
 
+  const context = useSliderRootContext();
   const {
     lastUsedThumbIndex,
     validation,
@@ -127,7 +127,7 @@ export const SliderThumb = React.forwardRef(function SliderThumb(
     setActive,
     state,
     thumbRefs,
-  } = useSliderRootContext();
+  } = context;
   const {
     activeThumbIndex: activeIndex,
     disabled: contextDisabled,
@@ -140,7 +140,6 @@ export const SliderThumb = React.forwardRef(function SliderThumb(
   } = state;
   // Resolved here rather than in Root, since this part can hydrate later, e.g. inside Suspense.
   const formatLocale = useFormatLocale(locale);
-  const isHydrating = useIsHydrating();
 
   const direction = useDirection();
 
@@ -176,6 +175,8 @@ export const SliderThumb = React.forwardRef(function SliderThumb(
   const thumbValue = sliderValues[index];
   const thumbValuePercent = valueToPercent(thumbValue, min, max);
 
+  const visibility = useSliderVisibility(context, thumbValuePercent);
+
   const safeLastUsedThumbIndex =
     lastUsedThumbIndex >= 0 && lastUsedThumbIndex < sliderValues.length ? lastUsedThumbIndex : -1;
 
@@ -202,11 +203,7 @@ export const SliderThumb = React.forwardRef(function SliderThumb(
       [crossOffsetProperty]: '50%',
       translate: `${(vertical || !rtl ? -1 : 1) * 50}% ${(vertical ? 1 : -1) * 50}%`,
       zIndex,
-      // `min === max` has no valid position.
-      visibility:
-        inset && ((!renderBeforeHydration && isHydrating) || !Number.isFinite(thumbValuePercent))
-          ? 'hidden'
-          : undefined,
+      visibility,
     };
   }
 
@@ -368,7 +365,7 @@ export const SliderThumb = React.forwardRef(function SliderThumb(
           <React.Fragment>
             {childrenProp}
             <input ref={mergedInputRef} {...inputProps} suppressHydrationWarning />
-            {/* The last value index can render first, so every thumb measures the ones so far. */}
+            {/* Any thumb can be the last one parsed, regardless of its value index. */}
             {renderBeforeHydration && <PrehydrationScript script={prehydrationScript} />}
           </React.Fragment>
         ),
