@@ -1,5 +1,4 @@
 'use client';
-import type * as React from 'react';
 import type {
   PopupStoreContext,
   PopupStoreState,
@@ -27,7 +26,7 @@ export type State<Payload> = PopupStoreState<Payload> & {
 };
 
 export type Context = PopupStoreContext<PreviewCardRoot.ChangeEventDetails> & {
-  inlineRectCoordsRef: React.MutableRefObject<InlineRectCoords | undefined>;
+  inlineRectCoordsRef: { current: InlineRectCoords | undefined };
 };
 
 const selectors = {

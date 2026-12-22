@@ -18,6 +18,7 @@ export class Timeout {
    */
   start(delay: number, fn: Function) {
     this.clear();
+    // eslint-disable-next-line mui/no-global-timers -- The timeout utility schedules callbacks with global `setTimeout`.
     this.currentId = setTimeout(() => {
       this.currentId = EMPTY;
       fn();

@@ -530,6 +530,7 @@ function Window({ title, onClose, children, headerActions }: WindowProps) {
   if (rootRef.current) {
     win = ownerWindow(rootRef.current);
   } else if (typeof window !== 'undefined') {
+    // eslint-disable-next-line mui/no-global-realm-access -- The inspector needs viewport dimensions before its root mounts.
     win = window;
   }
   const viewportMax = win ? Math.max(0, win.innerHeight - 16) : undefined;

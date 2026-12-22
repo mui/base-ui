@@ -47,6 +47,7 @@ export function getFilterKeyAction(
   const { orientation, rtl, hasActiveItem, activeItemOpensSubmenu, hasValue } = context;
   const { key } = event;
   // Enter that commits an IME composition belongs to the input, not the list.
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- Key code 229 handles IME key events that do not reliably report isComposing.
   if (event.which === 229) {
     return 'ignore';
   }

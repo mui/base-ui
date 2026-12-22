@@ -48,6 +48,7 @@ export const MenuFilterList = React.forwardRef(function MenuFilterList(
     // focus, and a nested popup's keys bubble through this React tree from outside the list.
     if (owner == null || ownerFocused || fromNestedPopup) {
       if (
+        // eslint-disable-next-line @typescript-eslint/no-deprecated -- Key code 229 handles IME key events that do not reliably report isComposing.
         event.which !== 229 &&
         !event.shiftKey &&
         !event.ctrlKey &&

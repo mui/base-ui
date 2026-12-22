@@ -5,7 +5,7 @@ import {
   createTestConfig,
   EXTENSION_TEST_FILE,
   EXTENSION_TS,
-} from '@mui/internal-code-infra/eslint';
+} from '@mui/internal-code-infra-lint/eslint';
 import { defineConfig, globalIgnores } from 'eslint/config';
 import * as path from 'node:path';
 import { fileURLToPath } from 'url';
@@ -20,6 +20,8 @@ const baseConfig = createBaseConfig({
   baseDirectory: dirname,
   markdown: true,
   consistentTypeImports: true,
+  baseUiUtils: true,
+  baseUiUtilsProject: './tsconfig.eslint.json',
 });
 
 // Flat config replaces rule options rather than merging them, so any block that sets
@@ -27,6 +29,7 @@ const baseConfig = createBaseConfig({
 // Re-including these keeps the shared restrictions (React namespace imports, `throw Error()`,
 // the `window.setTimeout` family) in force wherever an override adds an entry of its own.
 const baseRestrictedSyntax = baseConfig
+  .filter((entry) => !entry.name?.endsWith('mui-base/base-ui-utils'))
   .flatMap((entry) => entry.rules?.['no-restricted-syntax'] ?? [])
   .filter((entry) => typeof entry === 'object');
 
@@ -143,7 +146,8 @@ export default defineConfig(
     ignores: [`**/*${EXTENSION_TEST_FILE}`, `**/*.spec${EXTENSION_TS}`, `test/**/*${EXTENSION_TS}`],
     languageOptions: {
       parserOptions: {
-        projectService: true,
+        projectService: false,
+        project: './tsconfig.eslint.json',
         tsconfigRootDir: dirname,
       },
     },

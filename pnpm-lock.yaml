@@ -186,6 +186,9 @@ settings:
   linkWorkspacePackages: false
 
 overrides:
+  '@mui/internal-code-infra@0.1.0>@mui/internal-babel-plugin-display-name': 2.0.1-canary.7
+  '@mui/internal-code-infra@0.1.0>@mui/internal-babel-plugin-minify-errors': 3.0.1-canary.10
+  '@mui/internal-code-infra@0.1.0>@mui/internal-babel-plugin-resolve-imports': 3.0.1-canary.10
   '@guidepup/setup>@guidepup/record': '-'
   brace-expansion@1: 1.1.22
   brace-expansion@2: 2.1.8
@@ -231,6 +234,9 @@ importers:
       '@mui/internal-code-infra':
         specifier: 0.1.1-canary.58
         version: 0.1.1-canary.58(@arethetypeswrong/core@0.18.5)(@next/eslint-plugin-next@16.4.6(eslint@10.16.0(jiti@2.7.0)(supports-color@10.2.2)))(@octokit/core@7.0.8)(@types/node@22.20.8)(@typescript-eslint/eslint-plugin@8.76.0(@typescript-eslint/parser@8.76.0(@typescript/typescript6@6.0.2)(eslint@10.16.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2))(@typescript/typescript6@6.0.2)(eslint@10.16.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2))(@typescript-eslint/parser@8.76.0(@typescript/typescript6@6.0.2)(eslint@10.16.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2))(@typescript/typescript6@6.0.2)(bluebird@3.7.2)(eslint-import-resolver-node@0.3.10(supports-color@10.2.2))(eslint@10.16.0(jiti@2.7.0)(supports-color@10.2.2))(postcss@8.5.34)(prettier@3.10.1)(stylelint@18.1.0)(supports-color@10.2.2)(tsx@4.23.15)(typescript@7.0.2)(vitest@5.1.2)
+      '@mui/internal-code-infra-lint':
+        specifier: https://pkg.pr.new/@mui/internal-code-infra@491f8d8
+        version: '@mui/internal-code-infra@https://pkg.pr.new/@mui/internal-code-infra@491f8d8(@arethetypeswrong/core@0.18.5)(@next/eslint-plugin-next@16.4.6(eslint@10.16.0(jiti@2.7.0)(supports-color@10.2.2)))(@octokit/core@7.0.8)(@types/node@22.20.8)(@typescript-eslint/eslint-plugin@8.76.0(@typescript-eslint/parser@8.76.0(@typescript/typescript6@6.0.2)(eslint@10.16.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2))(@typescript/typescript6@6.0.2)(eslint@10.16.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2))(@typescript-eslint/parser@8.76.0(@typescript/typescript6@6.0.2)(eslint@10.16.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2))(@typescript/typescript6@6.0.2)(bluebird@3.7.2)(eslint-import-resolver-node@0.3.10(supports-color@10.2.2))(eslint@10.16.0(jiti@2.7.0)(supports-color@10.2.2))(postcss@8.5.34)(prettier@3.10.1)(stylelint@18.1.0)(supports-color@10.2.2)(tsx@4.23.15)(typescript@7.0.2)(vitest@5.1.2)'
       '@mui/internal-netlify-cache':
         specifier: 0.1.1-canary.3
         version: 0.1.1-canary.3
@@ -381,6 +387,9 @@ importers:
       '@types/mdx':
         specifier: ^2.0.14
         version: 2.0.14
+      autoprefixer:
+        specifier: ^10.7.1
+        version: 10.7.1(postcss@8.5.34)
       clipboard-copy:
         specifier: ^4.0.1
         version: 4.0.1
@@ -807,12 +816,24 @@ packages:
     resolution: {integrity: sha512-9ytjzGwxjm9Uz7I9avfbt5vlQt6uk9uRRESzJjqrznl6WKvI6dwYTo+vJ3U02Wrq/mR3iql/PzhvHhKdJIAjDQ==}
     engines: {node: '>=20'}
 
+  '@argos-ci/api-client@0.40.0':
+    resolution: {integrity: sha512-CbYSRdVvmH9jWaSR8clRWP1fogm3S+qMzJLRG8DOwuBb0YaTBiioRQtrao/XAKlDKHhL12tkTss/NIul2DqPtQ==}
+    engines: {node: '>=22.0.0'}
+
   '@argos-ci/api-client@0.42.0':
     resolution: {integrity: sha512-pnfAkVSmv7NR9+irKI35iN3OD60cZJHiAKVj/mVC6RkZUZiU2gmH5DpiN4/PLOU1yKz52B0n9yo4cFC1OmnQTA==}
     engines: {node: '>=22.0.0'}
 
+  '@argos-ci/core@7.1.1':
+    resolution: {integrity: sha512-YHNqAdC9l+eGMY2qhuoiQfX5iXH+tE0e952XjW5yg9moAZghyZZswa5G231/V8KtM0WbyAFGH8hzutzLAhFCVg==}
+    engines: {node: '>=22.0.0'}
+
   '@argos-ci/core@7.3.0':
     resolution: {integrity: sha512-tjXfCURLgP7VgY/8RR8+u6bbQXJ5KbI0twEV3OcRdAkJgJ5rhJ60tXRibJunpNUQyBiFJf9/wkRGVzDN+9OVGw==}
+    engines: {node: '>=22.0.0'}
+
+  '@argos-ci/util@5.0.0':
+    resolution: {integrity: sha512-AuXRAd+26MQeSGbIrBaKXdgiV/LlSoVTeqk0OsWzPyWeo80X91oFAWXjdc2Nt9vniwkxfE5kbbSE4o6BhWYuuw==}
     engines: {node: '>=22.0.0'}
 
   '@argos-ci/util@5.1.0':
@@ -2106,6 +2127,15 @@ packages:
       '@types/node':
         optional: true
 
+  '@inquirer/confirm@7.0.0':
+    resolution: {integrity: sha512-tGTIicOClKThpxfQuGZZXSsWlYPUHA6nIXrmsSpzUe3nDTqp+yz4CMR9Yk7/g89aW7iRAIOvCTtsx1XHey4UBQ==}
+    engines: {node: ^22.22.2 || ^24.15.0 || >=26.0.0}
+    peerDependencies:
+      '@types/node': '>=18'
+    peerDependenciesMeta:
+      '@types/node':
+        optional: true
+
   '@inquirer/confirm@8.0.1':
     resolution: {integrity: sha512-TTOHawRw/m2bYdPqtGxUuRmOvtIkEIIbeTFTRcUMLCuy150KCRxicW950h1WcgK+NFVybmz0BW7dzP8h0q1Olw==}
     engines: {node: ^22.22.2 || ^24.15.0 || >=26.0.0}
@@ -2118,6 +2148,15 @@ packages:
   '@inquirer/core@12.1.1':
     resolution: {integrity: sha512-JrVSjoB/+B4le+A/0GyZGv/oIK30KgGNUA0eVtEMNQLUmdpizfyXM0zglUZnwTtHLjpKGRlU/q6Iv5z2GYQw9w==}
     engines: {node: '>=23.5.0 || ^22.13.0 || ^20.17.0'}
+    peerDependencies:
+      '@types/node': '>=18'
+    peerDependenciesMeta:
+      '@types/node':
+        optional: true
+
+  '@inquirer/core@13.0.0':
+    resolution: {integrity: sha512-4c9wWVTqyCLzwf7reqClSmlnRlAxSny90b+FujztqtpICw+hrU9hDLvuflE20y/vQYuMV6e3N8xIPuQKfKw+dQ==}
+    engines: {node: ^22.22.2 || ^24.15.0 || >=26.0.0}
     peerDependencies:
       '@types/node': '>=18'
     peerDependenciesMeta:
@@ -2231,6 +2270,15 @@ packages:
       '@types/node':
         optional: true
 
+  '@inquirer/select@6.0.0':
+    resolution: {integrity: sha512-MLurEATHk4YQMT7p9gHU1ISse0GsYlajzsOXx1+kdyMqmA6ntj+nSBQcK+T274Wj0rzQnUoHEqrOmcypgl9ysw==}
+    engines: {node: ^22.22.2 || ^24.15.0 || >=26.0.0}
+    peerDependencies:
+      '@types/node': '>=18'
+    peerDependenciesMeta:
+      '@types/node':
+        optional: true
+
   '@inquirer/select@7.0.1':
     resolution: {integrity: sha512-rs3HhF1311GpLKhTtvJrlXNpiFh/imbdAyljrma8xqKIkQB8si3YKnc1RH5WEUTeYwcjtrWTuFaLfYM/lMYCgw==}
     engines: {node: ^22.22.2 || ^24.15.0 || >=26.0.0}
@@ -2252,6 +2300,15 @@ packages:
   '@inquirer/type@4.3.1':
     resolution: {integrity: sha512-WzfM7UPG5F8fhKPey5pTkAZQrGcGjOHbm6YLotuDdiuAkXEHiHSZh59yNeZs4RyrMHcZEZrl+GOcuLzzfLKJqg==}
     engines: {node: '>=23.5.0 || ^22.13.0 || ^20.17.0'}
+    peerDependencies:
+      '@types/node': '>=18'
+    peerDependenciesMeta:
+      '@types/node':
+        optional: true
+
+  '@inquirer/type@5.0.0':
+    resolution: {integrity: sha512-hfKzrHRF+4MP/xhKEIDKw37ZiltPj8HvELkd27ejuu9u0ux7aVuilOt/kh51KgvOyrTDdP/FhpWJWcSO+xUyQw==}
+    engines: {node: ^22.22.2 || ^24.15.0 || >=26.0.0}
     peerDependencies:
       '@types/node': '>=18'
     peerDependenciesMeta:
@@ -2413,6 +2470,22 @@ packages:
     peerDependencies:
       '@next/eslint-plugin-next': '*'
       eslint: ^10.4.0
+      prettier: ^3.0.0
+      stylelint: ^18.0.0
+      typescript: ^5.0.0 || ^6.0.0 || ^7.0.0
+    peerDependenciesMeta:
+      stylelint:
+        optional: true
+      typescript:
+        optional: true
+
+  '@mui/internal-code-infra@https://pkg.pr.new/@mui/internal-code-infra@491f8d8':
+    resolution: {integrity: sha512-BpSzeT7CNWD6NH9WUmEXu3k0eCvByVivtZj2IXFTY7+jFVVcTSkWTdeyeuMyX/Vrhp2AxWwpszQk1iD4iL5M1Q==, tarball: https://pkg.pr.new/@mui/internal-code-infra@491f8d8}
+    version: 0.1.0
+    hasBin: true
+    peerDependencies:
+      '@next/eslint-plugin-next': '*'
+      eslint: ^9.0.0 || ^10.0.0
       prettier: ^3.0.0
       stylelint: ^18.0.0
       typescript: ^5.0.0 || ^6.0.0 || ^7.0.0
@@ -9876,12 +9949,35 @@ snapshots:
       typescript: 5.6.1-rc
       validate-npm-package-name: 5.0.1
 
+  '@argos-ci/api-client@0.40.0(supports-color@10.2.2)':
+    dependencies:
+      debug: 4.4.3(supports-color@10.2.2)
+      openapi-fetch: 0.17.0
+      p-retry: 9.0.0
+    transitivePeerDependencies:
+      - supports-color
+
   '@argos-ci/api-client@0.42.0(supports-color@10.2.2)':
     dependencies:
       debug: 4.4.3(supports-color@10.2.2)
       openapi-fetch: 0.17.0
       p-retry: 9.0.0
     transitivePeerDependencies:
+      - supports-color
+
+  '@argos-ci/core@7.1.1(@types/node@22.20.8)(supports-color@10.2.2)':
+    dependencies:
+      '@argos-ci/api-client': 0.40.0(supports-color@10.2.2)
+      '@argos-ci/util': 5.0.0
+      convict: 6.2.5
+      debug: 4.4.3(supports-color@10.2.2)
+      fast-glob: 3.3.3
+      mime-types: 3.0.2
+      p-retry: 9.0.0
+      sharp: 0.35.6(@types/node@22.20.8)
+      tmp: 0.2.7
+    transitivePeerDependencies:
+      - '@types/node'
       - supports-color
 
   '@argos-ci/core@7.3.0(@types/node@22.20.8)(supports-color@10.2.2)':
@@ -9898,6 +9994,8 @@ snapshots:
     transitivePeerDependencies:
       - '@types/node'
       - supports-color
+
+  '@argos-ci/util@5.0.0': {}
 
   '@argos-ci/util@5.1.0': {}
 
@@ -11165,6 +11263,13 @@ snapshots:
     optionalDependencies:
       '@types/node': 22.20.8
 
+  '@inquirer/confirm@7.0.0(@types/node@22.20.8)':
+    dependencies:
+      '@inquirer/core': 13.0.0(@types/node@22.20.8)
+      '@inquirer/type': 5.0.0(@types/node@22.20.8)
+    optionalDependencies:
+      '@types/node': 22.20.8
+
   '@inquirer/confirm@8.0.1(@types/node@22.20.8)':
     dependencies:
       '@inquirer/core': 14.0.1(@types/node@22.20.8)
@@ -11181,6 +11286,19 @@ snapshots:
       fast-string-width: 3.0.2
       fast-wrap-ansi: 0.2.2
       mute-stream: 3.0.0
+      signal-exit: 4.1.0
+    optionalDependencies:
+      '@types/node': 22.20.8
+
+  '@inquirer/core@13.0.0(@types/node@22.20.8)':
+    dependencies:
+      '@inquirer/ansi': 3.0.0
+      '@inquirer/figures': 3.0.0
+      '@inquirer/type': 5.0.0(@types/node@22.20.8)
+      cli-width: 4.1.0
+      fast-string-width: 3.0.2
+      fast-wrap-ansi: 0.2.2
+      mute-stream: 4.0.0
       signal-exit: 4.1.0
     optionalDependencies:
       '@types/node': 22.20.8
@@ -11285,6 +11403,15 @@ snapshots:
     optionalDependencies:
       '@types/node': 22.20.8
 
+  '@inquirer/select@6.0.0(@types/node@22.20.8)':
+    dependencies:
+      '@inquirer/ansi': 3.0.0
+      '@inquirer/core': 13.0.0(@types/node@22.20.8)
+      '@inquirer/figures': 3.0.0
+      '@inquirer/type': 5.0.0(@types/node@22.20.8)
+    optionalDependencies:
+      '@types/node': 22.20.8
+
   '@inquirer/select@7.0.1(@types/node@22.20.8)':
     dependencies:
       '@inquirer/ansi': 3.0.0
@@ -11299,6 +11426,10 @@ snapshots:
       '@types/node': 22.20.8
 
   '@inquirer/type@4.3.1(@types/node@22.20.8)':
+    optionalDependencies:
+      '@types/node': 22.20.8
+
+  '@inquirer/type@5.0.0(@types/node@22.20.8)':
     optionalDependencies:
       '@types/node': 22.20.8
 
@@ -11589,6 +11720,144 @@ snapshots:
       eslint-plugin-react-hooks: 7.1.1(patch_hash=15f16f4088c1f99b08e298836bde66ad2900df4d721730f655578415f391ae2f)(eslint@10.16.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)
       eslint-plugin-testing-library: 7.16.3(@typescript/typescript6@6.0.2)(eslint@10.16.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)
       eslint-plugin-unicorn: 81.0.2(@typescript/typescript6@6.0.2)(eslint@10.16.0(jiti@2.7.0)(supports-color@10.2.2))
+      execa: 10.2.1
+      git-url-parse: 17.0.0
+      globals: 17.15.0
+      globby: 17.0.0
+      html-validate: 11.29.0(vitest@5.1.2)
+      minimatch: 11.0.18
+      node-html-parser: 9.0.22
+      open: 11.0.4
+      postcss-styled-syntax: 0.7.4(postcss@8.5.34)
+      prettier: 3.10.1
+      publint: 0.3.25
+      regexp.escape: 2.0.1
+      rehype-slug: 6.0.0
+      rehype-stringify: 10.0.1
+      remark-frontmatter: 5.0.0(supports-color@10.2.2)
+      remark-gfm: 4.0.1(supports-color@10.2.2)
+      remark-lint: 10.0.1(supports-color@10.2.2)
+      remark-lint-code-block-style: 4.0.1
+      remark-lint-fenced-code-flag: 4.2.0
+      remark-lint-heading-increment: 4.0.1(supports-color@10.2.2)
+      remark-lint-heading-style: 4.0.1
+      remark-lint-no-duplicate-headings: 4.0.1(supports-color@10.2.2)
+      remark-lint-no-empty-url: 4.0.1
+      remark-lint-no-heading-punctuation: 4.0.1(supports-color@10.2.2)
+      remark-lint-no-multiple-toplevel-headings: 4.0.1(supports-color@10.2.2)
+      remark-lint-no-undefined-references: 5.0.2
+      remark-lint-no-unused-definitions: 4.0.2
+      remark-lint-table-pipes: 5.0.1
+      remark-parse: 11.0.0(supports-color@10.2.2)
+      remark-rehype: 11.1.2
+      resolve-pkg-maps: 1.0.0
+      rolldown: 1.2.16
+      semver: 7.8.6
+      stylelint-config-standard: 41.1.0(stylelint@18.1.0)
+      tsdown: 0.23.4(@arethetypeswrong/core@0.18.5)(@typescript/typescript6@6.0.2)(publint@0.3.25)(tsx@4.23.15)
+      typescript-eslint: 8.76.0(@typescript/typescript6@6.0.2)(eslint@10.16.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)
+      unified: 11.0.5
+      unified-lint-rule: 3.0.1
+      unist-util-visit: 5.2.0
+      yaml: 2.9.1
+      yargs: 18.2.1
+    optionalDependencies:
+      stylelint: 18.1.0
+      typescript: '@typescript/typescript6@6.0.2'
+    transitivePeerDependencies:
+      - '@arethetypeswrong/core'
+      - '@jest/globals'
+      - '@octokit/core'
+      - '@tsdown/css'
+      - '@tsdown/exe'
+      - '@types/node'
+      - '@typescript-eslint/eslint-plugin'
+      - '@typescript-eslint/parser'
+      - '@typescript/native'
+      - '@typescript/native-preview'
+      - '@vitejs/devtools'
+      - '@vitest/expect'
+      - '@volar/typescript'
+      - '@vue/language-core'
+      - bluebird
+      - eslint-import-resolver-node
+      - eslint-import-resolver-webpack
+      - eslint-plugin-import-x
+      - jest
+      - jest-snapshot
+      - oxc-resolver
+      - postcss
+      - supports-color
+      - ts-declaration-location
+      - tsrs
+      - tsx
+      - unplugin-unused
+      - unrun
+      - vitest
+      - vue-tsc
+
+  '@mui/internal-code-infra@https://pkg.pr.new/@mui/internal-code-infra@491f8d8(@arethetypeswrong/core@0.18.5)(@next/eslint-plugin-next@16.4.6(eslint@10.16.0(jiti@2.7.0)(supports-color@10.2.2)))(@octokit/core@7.0.8)(@types/node@22.20.8)(@typescript-eslint/eslint-plugin@8.76.0(@typescript-eslint/parser@8.76.0(@typescript/typescript6@6.0.2)(eslint@10.16.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2))(@typescript/typescript6@6.0.2)(eslint@10.16.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2))(@typescript-eslint/parser@8.76.0(@typescript/typescript6@6.0.2)(eslint@10.16.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2))(@typescript/typescript6@6.0.2)(bluebird@3.7.2)(eslint-import-resolver-node@0.3.10(supports-color@10.2.2))(eslint@10.16.0(jiti@2.7.0)(supports-color@10.2.2))(postcss@8.5.34)(prettier@3.10.1)(stylelint@18.1.0)(supports-color@10.2.2)(tsx@4.23.15)(typescript@7.0.2)(vitest@5.1.2)':
+    dependencies:
+      '@argos-ci/core': 7.1.1(@types/node@22.20.8)(supports-color@10.2.2)
+      '@babel/cli': 8.1.8(@babel/core@8.1.8)
+      '@babel/core': 8.1.8
+      '@babel/helper-compilation-targets': 8.1.5
+      '@babel/plugin-syntax-jsx': 8.1.5(@babel/core@8.1.8)
+      '@babel/plugin-syntax-typescript': 8.1.5(@babel/core@8.1.8)
+      '@babel/plugin-transform-react-pure-annotations': 8.1.5(@babel/core@8.1.8)
+      '@babel/plugin-transform-runtime': 8.1.6(@babel/core@8.1.8)
+      '@babel/preset-env': 8.1.5(@babel/core@8.1.8)
+      '@babel/preset-react': 8.1.5(@babel/core@8.1.8)
+      '@babel/preset-typescript': 8.1.8(@babel/core@8.1.8)
+      '@eslint/compat': 2.1.1(eslint@10.16.0(jiti@2.7.0)(supports-color@10.2.2))
+      '@eslint/js': 10.0.1(eslint@10.16.0(jiti@2.7.0)(supports-color@10.2.2))
+      '@eslint/json': 2.1.2
+      '@inquirer/confirm': 7.0.0(@types/node@22.20.8)
+      '@inquirer/select': 6.0.0(@types/node@22.20.8)
+      '@mui/internal-babel-plugin-display-name': 2.0.1-canary.7(@babel/core@8.1.8)(@babel/preset-react@8.1.5(@babel/core@8.1.8))
+      '@mui/internal-babel-plugin-minify-errors': 3.0.1-canary.10(@babel/core@8.1.8)
+      '@mui/internal-babel-plugin-resolve-imports': 3.0.1-canary.10(@babel/core@8.1.8)
+      '@napi-rs/keyring': 2.1.3
+      '@next/eslint-plugin-next': 16.4.6(eslint@10.16.0(jiti@2.7.0)(supports-color@10.2.2))
+      '@octokit/auth-action': 6.0.3
+      '@octokit/oauth-methods': 6.0.5
+      '@octokit/plugin-retry': 8.1.1(@octokit/core@7.0.8)
+      '@octokit/plugin-throttling': 11.0.5(@octokit/core@7.0.8)
+      '@octokit/rest': 22.0.1
+      '@octokit/types': 19.0.0
+      '@pnpm/config.version-policy': 1100.2.12
+      '@pnpm/find-workspace-dir': 1000.1.5
+      '@pnpm/parse-wanted-dependency': 1001.0.0
+      '@types/babel__core': 7.20.5
+      '@types/estree': 1.0.11
+      '@types/mdast': 4.0.4
+      '@typescript-eslint/types': 8.76.0
+      '@typescript-eslint/utils': 8.76.0(@typescript/typescript6@6.0.2)(eslint@10.16.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)
+      '@vitest/eslint-plugin': 1.6.28(@typescript-eslint/eslint-plugin@8.76.0(@typescript-eslint/parser@8.76.0(@typescript/typescript6@6.0.2)(eslint@10.16.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2))(@typescript/typescript6@6.0.2)(eslint@10.16.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2))(@typescript/typescript6@6.0.2)(eslint@10.16.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)(vitest@5.1.2)
+      babel-plugin-optimize-clsx: 2.6.2
+      babel-plugin-react-compiler: 1.0.0
+      babel-plugin-transform-import-meta: 3.1.0(@babel/core@8.1.8)
+      babel-plugin-transform-react-remove-prop-types: 0.4.24
+      babel-plugin-transform-remove-imports: 1.8.3(@babel/core@8.1.8)
+      chalk: 6.0.1
+      clipboardy: 5.3.2
+      content-type: 3.1.1
+      env-ci: 11.2.0
+      es-toolkit: 1.54.0
+      eslint: 10.16.0(jiti@2.7.0)(supports-color@10.2.2)
+      eslint-config-prettier: 10.2.0(eslint@10.16.0(jiti@2.7.0)(supports-color@10.2.2))
+      eslint-import-resolver-typescript: 4.4.6(eslint-plugin-import@2.32.0)(eslint@10.16.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)
+      eslint-module-utils: 2.14.0(@typescript-eslint/parser@8.76.0(@typescript/typescript6@6.0.2)(eslint@10.16.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2))(eslint-import-resolver-node@0.3.10(supports-color@10.2.2))(eslint-import-resolver-typescript@4.4.6)(eslint@10.16.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)
+      eslint-plugin-compat: 7.0.2(eslint@10.16.0(jiti@2.7.0)(supports-color@10.2.2))
+      eslint-plugin-import: 2.32.0(@typescript-eslint/parser@8.76.0(@typescript/typescript6@6.0.2)(eslint@10.16.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2))(eslint-import-resolver-typescript@4.4.6)(eslint@10.16.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)
+      eslint-plugin-jsx-a11y: 6.10.2(eslint@10.16.0(jiti@2.7.0)(supports-color@10.2.2))
+      eslint-plugin-mdx: 3.10.2(@types/estree@1.0.11)(bluebird@3.7.2)(eslint@10.16.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)
+      eslint-plugin-n: 18.6.0(@typescript/typescript6@6.0.2)(eslint@10.16.0(jiti@2.7.0)(supports-color@10.2.2))
+      eslint-plugin-package-json: 1.15.1(@eslint/json@2.1.2)(eslint@10.16.0(jiti@2.7.0)(supports-color@10.2.2))
+      eslint-plugin-react: 7.37.5(eslint@10.16.0(jiti@2.7.0)(supports-color@10.2.2))
+      eslint-plugin-react-compiler: 19.1.0-rc.2(eslint@10.16.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)
+      eslint-plugin-react-hooks: 7.1.1(patch_hash=15f16f4088c1f99b08e298836bde66ad2900df4d721730f655578415f391ae2f)(eslint@10.16.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)
+      eslint-plugin-testing-library: 7.16.3(@typescript/typescript6@6.0.2)(eslint@10.16.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)
       execa: 10.2.1
       git-url-parse: 17.0.0
       globals: 17.15.0

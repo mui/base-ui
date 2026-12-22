@@ -1,11 +1,23 @@
 import { expect, describe, it, afterEach, vi } from 'vitest';
-import { activeElement, closest, getTarget } from './shadowDom';
+import { activeElement, closest, contains, getTarget } from './shadowDom';
 
 afterEach(() => {
   document.body.innerHTML = '';
 });
 
 describe('shadow DOM utilities', () => {
+  it('finds text inside the document across nested shadow roots', () => {
+    const outerHost = document.createElement('div');
+    const innerHost = document.createElement('span');
+    const target = document.createTextNode('target');
+    outerHost.attachShadow({ mode: 'open' }).appendChild(innerHost);
+    innerHost.attachShadow({ mode: 'open' }).appendChild(target);
+
+    expect(contains(document, target)).toBe(false);
+    document.body.appendChild(outerHost);
+    expect(contains(document, target)).toBe(true);
+  });
+
   describe('activeElement', () => {
     it('follows open shadow roots from a document or an element in it', () => {
       const host = document.body.appendChild(document.createElement('div'));

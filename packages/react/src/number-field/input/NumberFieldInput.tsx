@@ -304,6 +304,7 @@ export const NumberFieldInput = React.forwardRef(function NumberFieldInput(
         // Allow composition events (e.g., pinyin)
         // event.nativeEvent.isComposing does not work in Safari:
         // https://bugs.webkit.org/show_bug.cgi?id=165004
+        // eslint-disable-next-line @typescript-eslint/no-deprecated -- Key code 229 handles IME key events that do not reliably report isComposing.
         event.which === 229 ||
         (event.altKey && !isStepKey) ||
         event.ctrlKey ||
