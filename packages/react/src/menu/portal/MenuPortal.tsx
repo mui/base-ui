@@ -28,7 +28,7 @@ export const MenuPortal = React.forwardRef(function MenuPortal(
 
   // The hidden `aria-owns` owner renders here, in the React tree, so the role must be decided by
   // where this portal sits, not by the active trigger. `parent` comes from context (the `Menu.Root`
-  // position), unlike the store's `parent`, which a detached trigger overwrites with its own.
+  // position), unlike the store's derived `parent`, which follows a detached trigger's location.
   const portalOwnerRole = parent.type === 'menu' || parent.type === 'menubar' ? 'group' : undefined;
 
   return (

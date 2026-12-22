@@ -1,6 +1,6 @@
 import { afterEach, expect, vi, describe, beforeEach, it, onTestFinished } from 'vitest';
 import * as React from 'react';
-import { act, fireEvent, screen, waitFor } from '@mui/internal-test-utils';
+import { act, fireEvent, flushMicrotasks, screen, waitFor } from '@mui/internal-test-utils';
 import {
   createRenderer,
   describeConformance,
@@ -1194,6 +1194,29 @@ describe('<Menubar />', () => {
         await user.click(fileTrigger);
         expect(screen.queryByTestId('file-menu')).toBe(null);
       });
+
+      it.each([
+        { name: 'Strict Mode', strict: true },
+        { name: 'no Strict Mode', strict: false },
+      ])(
+        'opens a menu with ArrowDown once the menubar is enabled after mount ($name)',
+        async ({ strict }) => {
+          const { setProps, user } = await render(<TestMenubar disabled />, { strict });
+
+          await setProps({ disabled: false });
+
+          const fileTrigger = screen.getByTestId('file-trigger');
+          await act(async () => {
+            fileTrigger.focus();
+          });
+          expect(fileTrigger).toHaveFocus();
+          expect(screen.queryByTestId('file-menu')).toBe(null);
+
+          await user.keyboard('[ArrowDown]');
+
+          await screen.findByTestId('file-menu');
+        },
+      );
     });
 
     it.skipIf(isJSDOM)(
@@ -1316,6 +1339,203 @@ describe('<Menubar />', () => {
 
     const fileMenu = await screen.findByTestId('file-menu');
     expect(fileMenu).toHaveAttribute('data-instant', 'group');
+  });
+
+  describe('prop: orientation', () => {
+    it('keeps routing arrow keys by a vertical menubar after a detached menu closes', async () => {
+      const { user } = await render(<DetachedTriggerMenubar orientation="vertical" />);
+
+      const fileTrigger = screen.getByTestId('file-trigger');
+      await user.click(fileTrigger);
+      await screen.findByTestId('file-menu');
+
+      await user.keyboard('[Escape]');
+      await waitFor(() => {
+        expect(screen.queryByTestId('file-menu')).toBe(null);
+      });
+      expect(fileTrigger).toHaveFocus();
+
+      await user.keyboard('[ArrowDown]');
+      expect(screen.getByTestId('edit-trigger')).toHaveFocus();
+      expect(screen.queryByRole('menu')).toBe(null);
+
+      await user.keyboard('[ArrowUp]');
+      expect(fileTrigger).toHaveFocus();
+
+      await user.keyboard('[ArrowRight]');
+      await screen.findByTestId('file-menu');
+    });
+
+    it('opens a closed detached menu with ArrowRight once the menubar becomes vertical', async () => {
+      const { setProps, user } = await render(<DetachedTriggerMenubar />);
+
+      const fileTrigger = screen.getByTestId('file-trigger');
+      await user.click(fileTrigger);
+      await screen.findByTestId('file-menu');
+
+      await user.keyboard('[Escape]');
+      await waitFor(() => {
+        expect(screen.queryByTestId('file-menu')).toBe(null);
+      });
+      expect(fileTrigger).toHaveFocus();
+
+      await setProps({ orientation: 'vertical' });
+
+      await user.keyboard('[ArrowRight]');
+      await screen.findByTestId('file-menu');
+    });
+
+    it('opens a menu with ArrowRight once the menubar becomes vertical', async () => {
+      const { setProps, user } = await render(<ContainedTriggerMenubar />);
+
+      await setProps({ orientation: 'vertical' });
+
+      const fileTrigger = screen.getByTestId('file-trigger');
+      await act(async () => {
+        fileTrigger.focus();
+      });
+      expect(screen.getByRole('menubar')).toHaveAttribute('aria-orientation', 'vertical');
+      expect(screen.queryByTestId('file-menu')).toBe(null);
+
+      await user.keyboard('[ArrowRight]');
+
+      await screen.findByTestId('file-menu');
+    });
+  });
+
+  it('keeps the state of a kept-mounted detached menu when it closes and reopens', async () => {
+    const handle = Menu.createHandle();
+    const { user } = await render(
+      <React.Fragment>
+        <Menubar>
+          <Menu.Trigger handle={handle} data-testid="file-trigger">
+            File
+          </Menu.Trigger>
+        </Menubar>
+        <Menu.Root handle={handle}>
+          <Menu.Portal keepMounted>
+            <Menu.Positioner>
+              <Menu.Popup>
+                <Menu.CheckboxItem data-testid="checkbox-item">Word wrap</Menu.CheckboxItem>
+              </Menu.Popup>
+            </Menu.Positioner>
+          </Menu.Portal>
+        </Menu.Root>
+      </React.Fragment>,
+    );
+
+    const fileTrigger = screen.getByTestId('file-trigger');
+    const checkboxItem = screen.getByTestId('checkbox-item');
+    await user.click(fileTrigger);
+    await waitFor(() => {
+      expect(fileTrigger).toHaveAttribute('data-popup-open');
+    });
+    expect(screen.getByTestId('checkbox-item')).toBe(checkboxItem);
+
+    await user.click(checkboxItem);
+    expect(checkboxItem).toHaveAttribute('aria-checked', 'true');
+
+    await user.keyboard('[Escape]');
+    await waitFor(() => {
+      expect(fileTrigger).not.toHaveAttribute('data-popup-open');
+    });
+    await flushMicrotasks();
+
+    await user.click(fileTrigger);
+    await waitFor(() => {
+      expect(fileTrigger).toHaveAttribute('data-popup-open');
+    });
+
+    expect(screen.getByTestId('checkbox-item')).toBe(checkboxItem);
+    expect(checkboxItem).toHaveAttribute('aria-checked', 'true');
+  });
+
+  describe('triggers sharing a handle across hosts', () => {
+    function SharedHandleMenu(props: {
+      standalone?: boolean;
+      barDisabled?: boolean;
+      otherDisabled?: boolean;
+    }) {
+      const handle = useRefWithInit(() => Menu.createHandle()).current;
+      const otherTrigger = (
+        <Menu.Trigger handle={handle} data-testid="other-trigger">
+          Other
+        </Menu.Trigger>
+      );
+      return (
+        <React.Fragment>
+          <Menubar disabled={props.barDisabled}>
+            <Menu.Trigger handle={handle} data-testid="bar-trigger">
+              Bar
+            </Menu.Trigger>
+          </Menubar>
+          {props.standalone ? (
+            otherTrigger
+          ) : (
+            <Menubar disabled={props.otherDisabled}>{otherTrigger}</Menubar>
+          )}
+          <Menu.Root handle={handle}>
+            <Menu.Portal>
+              <Menu.Positioner>
+                <Menu.Popup data-testid="shared-menu">
+                  <Menu.Item>Item</Menu.Item>
+                </Menu.Popup>
+              </Menu.Positioner>
+            </Menu.Portal>
+          </Menu.Root>
+        </React.Fragment>
+      );
+    }
+
+    it('keeps the open menu enabled when another menubar sharing its handle is disabled', async () => {
+      const { setProps, user } = await render(<SharedHandleMenu />);
+
+      const barTrigger = screen.getByTestId('bar-trigger');
+      await user.click(barTrigger);
+      await screen.findByTestId('shared-menu');
+
+      await setProps({ otherDisabled: true });
+      expect(screen.getByTestId('other-trigger')).toHaveAttribute('disabled');
+      expect(barTrigger).not.toHaveAttribute('disabled');
+
+      await user.keyboard('[Escape]');
+      await waitFor(() => {
+        expect(screen.queryByTestId('shared-menu')).toBe(null);
+      });
+    });
+
+    it.each([
+      { name: 'click on a standalone trigger', standalone: true, keyboard: false },
+      { name: 'ArrowDown on a standalone trigger', standalone: true, keyboard: true },
+      { name: 'ArrowDown in another menubar', standalone: false, keyboard: true },
+    ])(
+      'opens with $name after disabling the menubar that last opened the menu',
+      async ({ standalone, keyboard }) => {
+        const { setProps, user } = await render(<SharedHandleMenu standalone={standalone} />);
+
+        await user.click(screen.getByTestId('bar-trigger'));
+        await screen.findByTestId('shared-menu');
+        await user.keyboard('[Escape]');
+        await waitFor(() => {
+          expect(screen.queryByTestId('shared-menu')).toBe(null);
+        });
+
+        await setProps({ barDisabled: true });
+        expect(screen.getByTestId('bar-trigger')).toHaveAttribute('disabled');
+
+        const otherTrigger = screen.getByTestId('other-trigger');
+        expect(otherTrigger).not.toHaveAttribute('disabled');
+        if (keyboard) {
+          await act(async () => otherTrigger.focus());
+          await user.keyboard('[ArrowDown]');
+        } else {
+          await user.click(otherTrigger);
+        }
+
+        await screen.findByTestId('shared-menu');
+        expect(otherTrigger).toHaveAttribute('aria-expanded', 'true');
+      },
+    );
   });
 
   describe('disabled state', () => {

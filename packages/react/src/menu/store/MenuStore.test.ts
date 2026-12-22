@@ -145,7 +145,7 @@ describe('MenuStore', () => {
     it("places a submenu in its parent menu's tree and follows that tree", () => {
       const parentStore = new MenuStore();
       const store = new MenuStore({
-        parent: { type: 'menu', store: parentStore },
+        rootParent: { type: 'menu', store: parentStore },
         popupParentNodeId: 'parent-menu',
       });
       store.subscribeToParentMenu();

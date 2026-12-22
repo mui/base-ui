@@ -33,7 +33,17 @@ export type State<Payload> = PopupStoreState<Payload> & {
   keyboardOpen: boolean;
   allowMouseEnter: boolean;
   highlightItemOnHover: boolean;
-  parent: MenuParent;
+  /**
+   * Where the `Menu.Root` renders: inside a parent menu, a menubar or a context menu.
+   * Written only by `Menu.Root`, from its React context.
+   */
+  rootParent: MenuParent;
+  /**
+   * Where the last active `Menu.Trigger` renders, so a detached trigger inside a menubar makes the
+   * menu a menubar menu. Kept while closed, so the trigger's keys still follow the menubar.
+   * Trigger data: written only by `Menu.Trigger`.
+   */
+  triggerParent: MenuParent | undefined;
   rootId: string | undefined;
   activeIndex: number | null;
   /** The `Menu.List` element, which takes the `menu` role from the popup when rendered. */
@@ -115,27 +125,44 @@ export interface MenuCommittedOpenState {
   openChangeReason: MenuRoot.ChangeEventReason | null;
 }
 
+/**
+ * The menu's parent. A submenu or context menu stays where its Root renders. Otherwise the last
+ * active trigger's location wins, so a detached trigger inside a menubar makes the menu a menubar
+ * menu.
+ */
+function getParent(state: State<unknown>): MenuParent {
+  const { rootParent, triggerParent } = state;
+  if (rootParent.type === 'menu' || rootParent.type === 'context-menu') {
+    return rootParent;
+  }
+  return triggerParent ?? rootParent;
+}
+
 const selectors = {
   ...popupStoreSelectors,
-  disabled: (state: State<unknown>) =>
-    state.parent.type === 'menubar'
-      ? state.parent.context.disabled || state.disabled
-      : state.disabled,
-  modal: (state: State<unknown>) =>
-    (state.parent.type === undefined || state.parent.type === 'context-menu') &&
-    (state.modal ?? true),
+  disabled: (state: State<unknown>) => {
+    const parent = getParent(state);
+    return parent.type === 'menubar' ? parent.context.disabled || state.disabled : state.disabled;
+  },
+  /** The Root's own `disabled`, without its parent's. */
+  rootDisabled: (state: State<unknown>) => state.disabled,
+  modal: (state: State<unknown>) => {
+    const parentType = getParent(state).type;
+    return (parentType === undefined || parentType === 'context-menu') && (state.modal ?? true);
+  },
   openMethod: (state: State<unknown>) => state.openMethod,
   keyboardOpen: (state: State<unknown>) => state.keyboardOpen,
 
   allowMouseEnter: (state: State<unknown>) => state.allowMouseEnter,
   highlightItemOnHover: (state: State<unknown>) => state.highlightItemOnHover,
-  parent: (state: State<unknown>) => state.parent,
+  parent: getParent,
   rootId: (state: State<unknown>): string | undefined => {
-    if (state.parent.type === 'menu') {
-      return state.parent.store.select('rootId');
+    const parent = getParent(state);
+    if (parent.type === 'menu') {
+      return parent.store.select('rootId');
     }
 
-    return state.parent.type !== undefined ? state.parent.context.rootId : state.rootId;
+    return parent.type !== undefined ? parent.context.rootId : state.rootId;
   },
   activeIndex: (state: State<unknown>) => state.activeIndex,
   listElement: (state: State<unknown>) => state.listElement,
@@ -167,8 +194,8 @@ const selectors = {
       : state.instantType,
   lastOpenChangeReason: (state: State<unknown>) => state.openChangeReason,
   popupTree: (state: State<unknown>): PopupTreeRegistry => {
-    if (state.parent.type === 'menu') {
-      return state.parent.store.select('popupTree');
+    if (state.rootParent.type === 'menu') {
+      return state.rootParent.store.select('popupTree');
     }
 
     return (state.activeTriggerElement && state.triggerTree) || state.ownTree;
@@ -186,8 +213,8 @@ const selectors = {
       return state.keyboardEventRelay;
     }
 
-    if (state.parent.type === 'menu') {
-      return state.parent.store.select('keyboardEventRelay');
+    if (state.rootParent.type === 'menu') {
+      return state.rootParent.store.select('keyboardEventRelay');
     }
 
     return undefined;
@@ -262,7 +289,7 @@ export class MenuStore<Payload> extends BasePopupStore<
    * @returns A function that removes the parent store subscription.
    */
   subscribeToParentMenu() {
-    const parent = this.state.parent;
+    const parent = this.state.rootParent;
     if (parent.type !== 'menu') {
       return undefined;
     }
@@ -347,7 +374,7 @@ export class MenuStore<Payload> extends BasePopupStore<
 
     let instantType: State<Payload>['instantType'];
     if (
-      this.state.parent.type === 'menubar' &&
+      this.select('parent').type === 'menubar' &&
       (reason === REASONS.triggerFocus ||
         reason === REASONS.focusOut ||
         reason === REASONS.triggerHover ||
@@ -455,9 +482,10 @@ function createInitialState<Payload>(
     keyboardOpen: false,
     allowMouseEnter: false,
     highlightItemOnHover: true,
-    parent: {
+    rootParent: {
       type: undefined,
     },
+    triggerParent: undefined,
     rootId: undefined,
     activeIndex: null,
     listElement: null,
