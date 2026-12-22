@@ -527,6 +527,9 @@ Otherwise, apply `eventDetails.changes` to your own items instead.
 
 Set the `transactionThrottle` prop on `<Tree.Root>` to commit the transactions of a short window together.
 
+This demo applies about 2,000 transactions per second to 600 instances.
+Turn the throttle off to commit each of them on its own.
+
 import { DemoTreeHighFrequencyUpdates } from './demos/high-frequency-updates';
 
 <DemoTreeHighFrequencyUpdates />

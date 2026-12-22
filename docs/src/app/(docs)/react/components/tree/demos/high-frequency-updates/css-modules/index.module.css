@@ -5,6 +5,116 @@
   gap: 0.75rem;
 }
 
+.Toolbar {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.SwitchLabel {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: oklch(14.5% 0 0deg);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+
+  @media (prefers-color-scheme: dark) {
+    color: white;
+  }
+}
+
+.Switch {
+  position: relative;
+  box-sizing: border-box;
+  display: flex;
+  flex-shrink: 0;
+  border: 1px solid oklch(14.5% 0 0deg);
+  padding: 0.125rem;
+  width: 2.25rem;
+  height: 1.25rem;
+  background-color: transparent;
+  transition: background-color 150ms ease;
+
+  @media (prefers-color-scheme: dark) {
+    border: 1px solid white;
+  }
+
+  &[data-checked] {
+    background-color: oklch(14.5% 0 0deg);
+
+    @media (prefers-color-scheme: dark) {
+      background-color: white;
+    }
+  }
+
+  &:focus-visible {
+    outline: 2px solid oklch(14.5% 0 0deg);
+    outline-offset: 2px;
+
+    @media (prefers-color-scheme: dark) {
+      outline: 2px solid white;
+    }
+  }
+
+  @media (forced-colors: active) {
+    &[data-checked] {
+      background-color: Highlight;
+    }
+  }
+
+  /* The inset starts inside the 1px border, so 3px gives a 24px hit area. */
+  &::after {
+    content: '';
+    position: absolute;
+    inset: -0.1875rem;
+  }
+}
+
+.Thumb {
+  width: 0.875rem;
+  height: 0.875rem;
+  background-color: oklch(14.5% 0 0deg);
+  transition:
+    translate 150ms ease,
+    background-color 150ms ease;
+
+  @media (prefers-color-scheme: dark) {
+    background-color: white;
+  }
+
+  &[data-checked] {
+    translate: 1rem 0;
+    background-color: white;
+
+    @media (prefers-color-scheme: dark) {
+      background-color: oklch(14.5% 0 0deg);
+    }
+  }
+
+  @media (forced-colors: active) {
+    background-color: CanvasText;
+
+    &[data-checked] {
+      background-color: HighlightText;
+    }
+  }
+}
+
+.Rates {
+  display: flex;
+  justify-content: space-between;
+  align-self: stretch;
+  color: oklch(43.9% 0 0deg);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  font-variant-numeric: tabular-nums;
+
+  @media (prefers-color-scheme: dark) {
+    color: oklch(87% 0 0deg);
+  }
+}
+
 .Requests {
   flex-shrink: 0;
   color: oklch(43.9% 0 0deg);
@@ -71,7 +181,9 @@
 }
 
 .Tree {
-  width: 17rem;
+  width: 18rem;
+  height: 27.25rem;
+  overflow-y: auto;
   padding: 0.25rem;
   color: oklch(14.5% 0 0deg);
   background: white;

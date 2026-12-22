@@ -344,6 +344,24 @@ describe.skipIf(isJSDOM)('Tree demo interactions', () => {
   it.each([
     { name: 'css-modules', Demo: HighFrequencyCSS },
     { name: 'tailwind', Demo: HighFrequencyTailwind },
+  ])(
+    'commits far less often with the throttle in the $name high-frequency demo',
+    async (demoCase) => {
+      await renderDemo(demoCase);
+      const commits = () => Number(screen.getByText(/commits\/s$/).textContent!.replace(/\D/g, ''));
+
+      fireEvent.click(screen.getByRole('button', { name: 'Start live updates' }));
+      await waitFor(() => expect(commits()).toBeGreaterThan(0), { timeout: 3000 });
+      expect(commits()).toBeLessThanOrEqual(5);
+
+      fireEvent.click(screen.getByRole('switch', { name: 'Throttle' }));
+      await waitFor(() => expect(commits()).toBeGreaterThan(100), { timeout: 3000 });
+    },
+  );
+
+  it.each([
+    { name: 'css-modules', Demo: HighFrequencyCSS },
+    { name: 'tailwind', Demo: HighFrequencyTailwind },
   ])('streams updates until they stop in the $name high-frequency demo', async (demoCase) => {
     await renderDemo(demoCase);
     const traffic = () => screen.getAllByText(/req\/s$/).map((element) => element.textContent);
