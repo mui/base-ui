@@ -26,6 +26,7 @@ import type { DrawerSwipeDirection } from '../root/DrawerRootContext';
 import { getSnapPointSwipeMovement, useDrawerSnapPoints } from '../root/useDrawerSnapPoints';
 import { useDrawerViewportContext } from '../viewport/DrawerViewportContext';
 import { FOCUSABLE_POPUP_PROPS } from '../../utils/popups/popupStoreUtils';
+import { usePopupOpenChangeComplete } from '../../utils/popups/popupParts';
 
 // Module-level flag to ensure we only register the CSS properties once,
 // regardless of how many Drawer components are mounted.
@@ -280,15 +281,7 @@ export const DrawerPopup = React.forwardRef(function DrawerPopup(
     };
   }, [notifyParentHasNestedDrawer, open, transitionStatus]);
 
-  useOpenChangeComplete({
-    open,
-    ref: popupRef,
-    onComplete() {
-      if (open) {
-        store.context.onOpenChangeComplete?.(true);
-      }
-    },
-  });
+  usePopupOpenChangeComplete(store, open);
 
   // Registering the variables restyles the whole document, so it waits until the drawer has
   // opened instead of delaying its first paint. A swipe that interrupts the opening animation

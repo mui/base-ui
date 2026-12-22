@@ -20,6 +20,39 @@ describe('<Dialog.Description />', () => {
     },
   }));
 
+  describe('prop: id', () => {
+    it('describes the popup with a custom id', async () => {
+      await render(
+        <Dialog.Root open modal={false}>
+          <Dialog.Portal>
+            <Dialog.Popup>
+              <Dialog.Description id="custom-description">Description</Dialog.Description>
+            </Dialog.Popup>
+          </Dialog.Portal>
+        </Dialog.Root>,
+      );
+
+      expect(screen.getByText('Description')).toHaveAttribute('id', 'custom-description');
+      expect(screen.getByRole('dialog')).toHaveAttribute('aria-describedby', 'custom-description');
+    });
+
+    it('keeps the generated id when undefined', async () => {
+      await render(
+        <Dialog.Root open modal={false}>
+          <Dialog.Portal>
+            <Dialog.Popup>
+              <Dialog.Description id={undefined}>Description</Dialog.Description>
+            </Dialog.Popup>
+          </Dialog.Portal>
+        </Dialog.Root>,
+      );
+
+      const description = screen.getByText('Description');
+      expect(description.id).not.toBe('');
+      expect(screen.getByRole('dialog')).toHaveAttribute('aria-describedby', description.id);
+    });
+  });
+
   describe('prop: render', () => {
     it('describes the popup with the id of the render element', async () => {
       await render(
