@@ -1,6 +1,5 @@
 import { expect, vi, describe, it } from 'vitest';
 import * as React from 'react';
-import { platform } from '@base-ui/utils/platform';
 import { act, fireEvent, screen, waitFor } from '@mui/internal-test-utils';
 import { Checkbox } from '@base-ui/react/checkbox';
 import { CheckboxGroup } from '@base-ui/react/checkbox-group';
@@ -1848,45 +1847,41 @@ describe('<Checkbox.Root />', () => {
     expect(screen.getByRole('checkbox')).toHaveAttribute('aria-labelledby', label.id);
   });
 
-  // WebKit keeps returning the old `input.labels` after the input's `id` changes.
-  it.skipIf(platform.engine.webkit)(
-    'updates fallback `aria-labelledby` when the hidden input id changes',
-    async () => {
-      function TestCase() {
-        const [id, setId] = React.useState('checkbox-input-a');
+  it('updates fallback `aria-labelledby` when the hidden input id changes', async () => {
+    function TestCase() {
+      const [id, setId] = React.useState('checkbox-input-a');
 
-        return (
-          <React.Fragment>
-            <label htmlFor="checkbox-input-a">Label A</label>
-            <label htmlFor="checkbox-input-b">Label B</label>
-            <Checkbox.Root id={id} />
-            <button type="button" onClick={() => setId('checkbox-input-b')}>
-              Toggle
-            </button>
-          </React.Fragment>
-        );
-      }
+      return (
+        <React.Fragment>
+          <label htmlFor="checkbox-input-a">Label A</label>
+          <label htmlFor="checkbox-input-b">Label B</label>
+          <Checkbox.Root id={id} />
+          <button type="button" onClick={() => setId('checkbox-input-b')}>
+            Toggle
+          </button>
+        </React.Fragment>
+      );
+    }
 
-      await render(<TestCase />);
+    await render(<TestCase />);
 
-      const checkbox = screen.getByRole('checkbox');
-      const labelA = screen.getByText('Label A');
+    const checkbox = screen.getByRole('checkbox');
+    const labelA = screen.getByText('Label A');
 
-      expect(labelA.id).not.toBe('');
-      expect(checkbox).toHaveAttribute('aria-labelledby', labelA.id);
+    expect(labelA.id).not.toBe('');
+    expect(checkbox).toHaveAttribute('aria-labelledby', labelA.id);
 
-      fireEvent.click(screen.getByRole('button', { name: 'Toggle' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Toggle' }));
 
-      const labelB = screen.getByText('Label B');
+    const labelB = screen.getByText('Label B');
 
-      await waitFor(() => {
-        expect(checkbox).toHaveAttribute('aria-labelledby', labelB.id);
-      });
+    await waitFor(() => {
+      expect(checkbox).toHaveAttribute('aria-labelledby', labelB.id);
+    });
 
-      expect(labelB.id).not.toBe('');
-      expect(labelB.id).not.toBe(labelA.id);
-    },
-  );
+    expect(labelB.id).not.toBe('');
+    expect(labelB.id).not.toBe(labelA.id);
+  });
 
   it('prefers `aria-label` over an associated label', async () => {
     await render(
@@ -1979,28 +1974,24 @@ describe('<Checkbox.Root />', () => {
       );
     }
 
-    // `Field` assigns the `id` after mount, and WebKit keeps returning the old `input.labels`.
-    it.skipIf(platform.engine.webkit && labelType === 'native')(
-      'updates the accessible name when `aria-label` is added, cleared, or removed',
-      async () => {
-        const { setProps } = await render(<TestCase />);
-        const checkbox = screen.getByRole('checkbox');
+    it('updates the accessible name when `aria-label` is added, cleared, or removed', async () => {
+      const { setProps } = await render(<TestCase />);
+      const checkbox = screen.getByRole('checkbox');
 
-        expect(checkbox).toHaveAccessibleName('Associated label');
+      expect(checkbox).toHaveAccessibleName('Associated label');
 
-        await setProps({ ariaLabel: 'Custom name' });
-        expect(checkbox).toHaveAccessibleName('Custom name');
+      await setProps({ ariaLabel: 'Custom name' });
+      expect(checkbox).toHaveAccessibleName('Custom name');
 
-        await setProps({ ariaLabel: ' \n\t ' });
-        expect(checkbox).toHaveAccessibleName('Associated label');
+      await setProps({ ariaLabel: ' \n\t ' });
+      expect(checkbox).toHaveAccessibleName('Associated label');
 
-        await setProps({ ariaLabel: 'Custom name' });
-        expect(checkbox).toHaveAccessibleName('Custom name');
+      await setProps({ ariaLabel: 'Custom name' });
+      expect(checkbox).toHaveAccessibleName('Custom name');
 
-        await setProps({ ariaLabel: undefined });
-        expect(checkbox).toHaveAccessibleName('Associated label');
-      },
-    );
+      await setProps({ ariaLabel: undefined });
+      expect(checkbox).toHaveAccessibleName('Associated label');
+    });
 
     it('updates the accessible name when the associated label mounts and unmounts', async () => {
       const { setProps } = await render(<TestCase showLabel={false} />);

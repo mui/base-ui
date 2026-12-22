@@ -115,7 +115,7 @@ export const SwitchRoot = React.forwardRef(function SwitchRoot(
     labelId,
     inputRef,
     !nativeButton,
-    hiddenInputId,
+    idProp,
     resolveRenderedAriaLabel(componentProps),
   );
 

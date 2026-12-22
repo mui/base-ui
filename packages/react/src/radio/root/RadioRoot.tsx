@@ -124,7 +124,7 @@ export const RadioRoot = React.forwardRef(function RadioRoot<Value>(
     labelId,
     inputRef,
     !nativeButton,
-    hiddenInputId,
+    idProp,
     resolveRenderedAriaLabel(componentProps),
   );
 
