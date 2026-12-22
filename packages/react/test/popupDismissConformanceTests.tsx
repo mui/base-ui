@@ -3,7 +3,7 @@ import { ownerDocument } from '@base-ui/utils/owner';
 import { activeElement } from '@base-ui/utils/shadowDom';
 import { expect, vi, describe, it } from 'vitest';
 import { act, fireEvent, flushMicrotasks, screen, waitFor } from '@mui/internal-test-utils';
-import { wait, waitSingleFrame } from '#test-utils';
+import { wait, waitSingleFrame, fireTouch } from '#test-utils';
 import { createExpectPopupClosed, getPopup } from './popupConformanceTests';
 import type { PopupTestConfig, RootProps } from './popupConformanceTests';
 import { REASONS } from '../src/internals/reasons';
@@ -495,8 +495,7 @@ export function popupDismissConformanceTests(config: PopupDismissTestConfig) {
         startTouch(outside);
         const moved = createTouch(outside, 12);
 
-        const notCanceled = fireEvent.touchMove(outside, {
-          cancelable: true,
+        const notCanceled = fireTouch(outside, 'touchmove', {
           touches: [moved],
           changedTouches: [moved],
         });
@@ -589,7 +588,7 @@ export function popupDismissConformanceTests(config: PopupDismissTestConfig) {
             startTouch(target);
             const moved = moveTouch(target, distance);
             if (phase === 'touchend') {
-              fireEvent.touchEnd(target, { touches: [], changedTouches: [moved] });
+              fireTouch(target, 'touchend', { touches: [], changedTouches: [moved] });
             }
             await flushMicrotasks();
 
@@ -840,7 +839,7 @@ export function popupDismissConformanceTests(config: PopupDismissTestConfig) {
           fireEvent.pointerDown(outside, { pointerType: 'touch', button: 0 });
           const point = startTouch(outside);
           fireEvent.pointerUp(outside, { pointerType: 'touch' });
-          fireEvent.touchEnd(outside, { touches: [], changedTouches: [point] });
+          fireTouch(outside, 'touchend', { touches: [], changedTouches: [point] });
           fireEvent.mouseDown(outside);
           fireEvent.mouseUp(outside);
           fireEvent(
@@ -860,7 +859,7 @@ export function popupDismissConformanceTests(config: PopupDismissTestConfig) {
           fireEvent.pointerDown(outside, { pointerType: 'touch', button: 0 });
           const point = startTouch(outside);
           fireEvent.pointerUp(outside, { pointerType: 'touch' });
-          fireEvent.touchEnd(outside, { touches: [], changedTouches: [point] });
+          fireTouch(outside, 'touchend', { touches: [], changedTouches: [point] });
           fireEvent.mouseDown(outside);
           fireEvent.mouseUp(outside);
           expect(onOpenChange).not.toHaveBeenCalled();
@@ -891,7 +890,7 @@ export function popupDismissConformanceTests(config: PopupDismissTestConfig) {
             startTouch(outside);
             const point = moveTouch(outside, distance);
             fireEvent.pointerCancel(outside, { pointerType: 'touch' });
-            fireEvent.touchCancel(outside, { touches: [], changedTouches: [point] });
+            fireTouch(outside, 'touchcancel', { touches: [], changedTouches: [point] });
             await flushMicrotasks();
             expect(onOpenChange).not.toHaveBeenCalled();
             expect(getPopup()).toBeVisible();
@@ -928,7 +927,7 @@ export function popupDismissConformanceTests(config: PopupDismissTestConfig) {
             startTouch(outside);
             const moved = moveTouch(outside, distance);
             expect(onOpenChange).not.toHaveBeenCalled();
-            fireEvent.touchEnd(outside, { touches: [], changedTouches: [moved] });
+            fireTouch(outside, 'touchend', { touches: [], changedTouches: [moved] });
 
             expect(onOpenChange).toHaveBeenCalledTimes(closes ? 1 : 0);
           },
@@ -948,7 +947,7 @@ export function popupDismissConformanceTests(config: PopupDismissTestConfig) {
             expect(getPopup()).toBeVisible();
 
             const moved = moveTouch(outside, distance);
-            fireEvent.touchEnd(outside, { touches: [], changedTouches: [moved] });
+            fireTouch(outside, 'touchend', { touches: [], changedTouches: [moved] });
             expect(onOpenChange).not.toHaveBeenCalled();
 
             startTouch(outside);
@@ -965,7 +964,7 @@ export function popupDismissConformanceTests(config: PopupDismissTestConfig) {
           fireEvent.pointerDown(outside, { pointerType: 'touch', button: 0 });
           const start = startTouch(outside);
           expect(onOpenChange).not.toHaveBeenCalled();
-          fireEvent.touchEnd(outside, { touches: [], changedTouches: [start] });
+          fireTouch(outside, 'touchend', { touches: [], changedTouches: [start] });
           fireEvent.mouseDown(outside);
 
           expectClosedWith(onOpenChange, REASONS.outsidePress);
@@ -1012,19 +1011,18 @@ function rightClick(target: Element) {
 }
 
 function createTouch(target: Element, clientX: number) {
-  const init = { identifier: 1, target, clientX, clientY: 0 };
-  return typeof Touch === 'undefined' ? init : new Touch(init);
+  return { identifier: 1, target, clientX, clientY: 0 };
 }
 
 function startTouch(target: Element) {
   const start = createTouch(target, 0);
-  fireEvent.touchStart(target, { touches: [start], changedTouches: [start] });
+  fireTouch(target, 'touchstart', { touches: [start], changedTouches: [start] });
   return start;
 }
 
 function moveTouch(target: Element, distance: number) {
   const moved = createTouch(target, distance);
-  fireEvent.touchMove(target, { touches: [moved], changedTouches: [moved] });
+  fireTouch(target, 'touchmove', { touches: [moved], changedTouches: [moved] });
   return moved;
 }
 

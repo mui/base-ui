@@ -14,6 +14,7 @@ import {
   reactMajor,
 } from '@mui/internal-test-utils';
 import {
+  hoverItem,
   createRenderer,
   hiddenInputSizeTests,
   hiddenInputTypeTests,
@@ -3019,7 +3020,9 @@ describe('<Select.Root />', () => {
         buttons: 1,
       });
 
-      await wait(50);
+      await act(async () => {
+        await wait(50);
+      });
 
       fireEvent.pointerUp(target, {
         button: 0,
@@ -5831,12 +5834,20 @@ describe('<Select.Root />', () => {
         ignoreActWarnings();
       }
 
+      const handleValueChange = vi.fn();
       function TestControlled() {
         const [items, setItems] = React.useState(['a', 'b', 'c']);
-        const [value, setValue] = React.useState<string | null>('c');
+        const [value, setValue] = React.useState<string | null>('b');
         return (
-          <div>
-            <Select.Root value={value} onValueChange={setValue}>
+          <form data-testid="form">
+            <Select.Root
+              name="fruit"
+              value={value}
+              onValueChange={(next) => {
+                handleValueChange(next);
+                setValue(next);
+              }}
+            >
               <Select.Trigger data-testid="trigger">
                 <Select.Value />
               </Select.Trigger>
@@ -5853,26 +5864,43 @@ describe('<Select.Root />', () => {
               </Select.Portal>
             </Select.Root>
             <button
+              type="button"
               data-testid="remove-b"
               onClick={() => setItems((prev) => prev.filter((i) => i !== 'b'))}
             >
               Remove B
             </button>
             <button
+              type="button"
               data-testid="remove-c"
               onClick={() => setItems((prev) => prev.filter((i) => i !== 'c'))}
             >
               Remove C
             </button>
-          </div>
+          </form>
         );
       }
 
       const { user } = await render(<TestControlled />);
       const trigger = screen.getByTestId('trigger');
 
+      const form = screen.getByTestId<HTMLFormElement>('form');
+      expect(trigger).toHaveTextContent('b');
+      await user.click(trigger);
+      await user.click(screen.getByRole('option', { name: 'c' }));
+      expect(trigger).toHaveTextContent('c');
+      expect(new FormData(form).get('fruit')).toBe('c');
+
       await user.click(screen.getByTestId('remove-b'));
+      expect(handleValueChange.mock.calls).toEqual([['c']]);
+      expect(new FormData(form).get('fruit')).toBe('c');
       await user.click(screen.getByTestId('remove-c'));
+
+      await waitFor(() => {
+        expect(handleValueChange.mock.calls).toEqual([['c'], [null]]);
+      });
+      expect(trigger.textContent).toBe('');
+      expect(new FormData(form).get('fruit')).toBe('');
 
       await user.click(trigger);
 
@@ -6155,6 +6183,7 @@ describe('<Select.Root />', () => {
             <Select.Portal>
               <Select.Positioner>
                 <Select.Popup>
+                  <Select.Item value="banana">banana</Select.Item>
                   <Select.Item value="apricot" disabled>
                     apricot
                   </Select.Item>
@@ -6169,8 +6198,10 @@ describe('<Select.Root />', () => {
         const avocado = screen.getByRole('option', { name: 'avocado' });
 
         await act(async () => {
-          avocado.focus();
+          screen.getByRole('option', { name: 'banana' }).focus();
         });
+
+        expect(avocado).not.toHaveAttribute('data-highlighted');
 
         // Open-state typeahead highlights via `activeIndex` (the closed branch commits the value
         // instead). Typing "a" must skip the disabled "apricot" and highlight "avocado".
@@ -6179,6 +6210,7 @@ describe('<Select.Root />', () => {
         await waitFor(() => {
           expect(avocado).toHaveAttribute('data-highlighted');
         });
+        expect(avocado).toHaveFocus();
         expect(apricot).not.toHaveAttribute('data-highlighted');
       },
     );
@@ -6263,6 +6295,8 @@ describe('<Select.Root />', () => {
       expect(valueEl.textContent).toBe('car');
 
       await act(async () => trigger.focus());
+      // Focus schedules the closed list to mount so typeahead can read the labels.
+      await screen.findByText('cat');
       await user.keyboard('c');
       expect(valueEl.textContent).toBe('cat');
 
@@ -7478,7 +7512,7 @@ describe('<Select.Root />', () => {
         expect(screen.getByRole('option', { name: 'a' })).toHaveFocus();
       });
       await user.keyboard('[ArrowDown]');
-      await user.hover(screen.getByRole('option', { name: 'c' }));
+      await hoverItem(user, screen.getByRole('option', { name: 'c' }));
       await waitFor(() => {
         expect(screen.getByRole('option', { name: 'c' })).toHaveAttribute('data-highlighted');
       });
@@ -7556,7 +7590,7 @@ describe('<Select.Root />', () => {
       );
 
       const optionB = screen.getByRole('option', { name: 'b' });
-      await user.hover(optionB);
+      await hoverItem(user, optionB);
 
       await waitFor(() => {
         expect(optionB).toHaveAttribute('data-highlighted');
@@ -7616,7 +7650,7 @@ describe('<Select.Root />', () => {
       );
 
       const optionB = screen.getByRole('option', { name: 'b' });
-      await user.hover(optionB);
+      await hoverItem(user, optionB);
 
       await flushMicrotasks();
 
@@ -7642,7 +7676,7 @@ describe('<Select.Root />', () => {
       );
 
       const optionA = screen.getByRole('option', { name: 'a' });
-      await user.hover(optionA);
+      await hoverItem(user, optionA);
 
       const popup = screen.getByRole('listbox');
       await waitFor(() => {
@@ -7775,7 +7809,7 @@ describe('<Select.Root />', () => {
 
       for (const item of [bottomEdgeItem, topEdgeItem]) {
         // eslint-disable-next-line no-await-in-loop
-        await user.hover(item);
+        await hoverItem(user, item);
         // eslint-disable-next-line no-await-in-loop
         await waitFor(() => {
           expect(item).toHaveAttribute('data-highlighted');

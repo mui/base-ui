@@ -93,7 +93,7 @@ export const SwitchRoot = React.forwardRef(function SwitchRoot(
     state: 'checked',
   });
 
-  useRegisterFieldControl(switchRef, id, checked, undefined, !disabled, nameProp);
+  useRegisterFieldControl(switchRef, checked, undefined, !disabled, nameProp);
 
   useIsoLayoutEffect(() => {
     setFilled(checked);

@@ -864,7 +864,7 @@ describe('<Combobox.Input />', () => {
       expect(onValueChange).not.toHaveBeenCalled();
     });
 
-    it('does not select an item for an IME keydown without a highlight', async () => {
+    it('keeps the popup open on IME Enter without a highlight', async () => {
       const onValueChange = vi.fn();
       await render(
         <Combobox.Root defaultOpen onValueChange={onValueChange}>
@@ -882,9 +882,14 @@ describe('<Combobox.Input />', () => {
       );
 
       const input = screen.getByRole('combobox');
-      input.focus();
+      await act(() => input.focus());
+      expect(screen.getByRole('option')).not.toHaveAttribute('data-highlighted');
+      expect(input).toHaveAttribute('aria-expanded', 'true');
       fireEvent.keyDown(input, { key: 'Enter', keyCode: 229, which: 229 });
       expect(onValueChange).not.toHaveBeenCalled();
+      expect(input).toHaveAttribute('aria-expanded', 'true');
+      fireEvent.keyDown(input, { key: 'Enter' });
+      expect(input).toHaveAttribute('aria-expanded', 'false');
     });
 
     it('does not restore an inline highlight after the highlighted slot is removed', async () => {

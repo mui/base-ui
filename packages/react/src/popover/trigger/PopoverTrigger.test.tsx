@@ -243,7 +243,7 @@ describe('<Popover.Trigger />', () => {
       expect(trigger).not.toHaveAttribute('data-pressed');
     });
 
-    it('should not have the data-popup-open and data-pressed attributes when open by click when `openOnHover=true` and `delay=0`', async () => {
+    it('adds data-pressed when a click takes over an immediate hover', async () => {
       const { user } = await render(
         <Popover.Root>
           <Popover.Trigger delay={0} openOnHover />
@@ -258,12 +258,15 @@ describe('<Popover.Trigger />', () => {
       const trigger = screen.getByRole('button');
 
       await user.hover(trigger);
+      expect(trigger).toHaveAttribute('data-popup-open');
+      expect(trigger).not.toHaveAttribute('data-pressed');
 
       await act(async () => {
         trigger.click();
       });
 
       expect(trigger).toHaveAttribute('data-popup-open');
+      expect(trigger).toHaveAttribute('data-pressed');
     });
 
     it('should have the data-popup-open and data-pressed attributes when open by click when `openOnHover=true`', async () => {
@@ -515,6 +518,7 @@ describe('<Popover.Trigger />', () => {
         await user.keyboard('[Enter]');
         expect(screen.queryByText('Content')).not.toBe(null);
 
+        await waitFor(() => expect(screen.getByText('Content')).toHaveFocus());
         await user.tab({ shift: true });
         expect(document.activeElement).toBe(trigger);
 
@@ -526,6 +530,7 @@ describe('<Popover.Trigger />', () => {
         await user.keyboard('[Enter]');
         expect(screen.queryByText('Content')).not.toBe(null);
 
+        await waitFor(() => expect(screen.getByText('Content')).toHaveFocus());
         await user.tab({ shift: true });
         expect(document.activeElement).toBe(trigger);
 
@@ -535,6 +540,7 @@ describe('<Popover.Trigger />', () => {
         await user.keyboard('[Space]');
         expect(screen.queryByText('Content')).not.toBe(null);
 
+        await waitFor(() => expect(screen.getByText('Content')).toHaveFocus());
         await user.tab({ shift: true });
         expect(document.activeElement).toBe(trigger);
 
