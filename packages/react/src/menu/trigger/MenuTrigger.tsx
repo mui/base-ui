@@ -7,7 +7,6 @@ import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { EMPTY_OBJECT } from '@base-ui/utils/empty';
 import { contains, getTarget } from '@base-ui/utils/shadowDom';
-import { safePolygon } from '../../utils/popups/interactions/safePolygon';
 import { useClick } from '../../utils/popups/interactions/useClick';
 import { usePopupTree, usePopupParentNodeId } from '../../utils/popups/tree/PopupTree';
 import { useHoverTriggerInteraction } from '../../utils/popups/interactions/useHoverTriggerInteraction';
@@ -69,7 +68,6 @@ export const MenuTrigger = fastComponentRef(function MenuTrigger(
 
   const thisTriggerId = useBaseUiId(idProp);
 
-  const isTriggerActive = store.useState('isTriggerActive', thisTriggerId);
   const isOpenedByThisTrigger = store.useState('isOpenedByTrigger', thisTriggerId);
   const controlsId = store.useState('triggerControlsId', thisTriggerId);
 
@@ -166,18 +164,16 @@ export const MenuTrigger = fastComponentRef(function MenuTrigger(
   const parentMenubarHasSubmenuOpen = isInMenubar && parent.context.hasSubmenuOpen;
   const openOnHover = openOnHoverProp ?? parentMenubarHasSubmenuOpen;
 
-  const hoverProps = useHoverTriggerInteraction(store, {
+  const hoverProps = useHoverTriggerInteraction(store, triggerElementRef, {
     enabled:
       openOnHover &&
       !disabled &&
       (!isInMenubar || (parentMenubarHasSubmenuOpen && !isMountedByThisTrigger)),
-    handleClose: safePolygon({ blockPointerEvents: !isInMenubar }),
-    mouseOnly: true,
-    move: false,
-    restMs: parent.type === undefined ? delay : undefined,
-    delay: { close: closeDelay },
-    triggerElementRef,
-    isActiveTrigger: isTriggerActive,
+    blockPointerEvents: isOpenedByThisTrigger && !isInMenubar,
+    restMs: isInMenubar ? 0 : delay,
+    closeDelay,
+    // A press inside the popup keeps it open. A Menubar's menus stay open until another opens.
+    closeOnPopupLeave: () => !isInMenubar && store.select('hoverEnabled'),
   });
 
   // Whether to ignore clicks to open the menu.
@@ -188,8 +184,6 @@ export const MenuTrigger = fastComponentRef(function MenuTrigger(
   const click = useClick(store, {
     enabled: !disabled,
     event: isOpenedByThisTrigger && isInMenubar ? 'click' : 'mousedown',
-    toggle: true,
-    ignoreMouse: false,
     stickIfOpen: parent.type === undefined ? stickIfOpen : false,
   });
 

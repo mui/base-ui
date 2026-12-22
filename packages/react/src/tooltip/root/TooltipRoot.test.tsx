@@ -854,7 +854,7 @@ describe('<Tooltip.Root />', () => {
         expect(screen.queryByText('Content')).not.toBe(null);
       });
 
-      it('does not report the open completion again when it toggles on a kept-mounted open tooltip', async () => {
+      it('reports the completions of hiding and showing again when it toggles on a kept-mounted open tooltip', async () => {
         const onOpenChangeComplete = vi.fn();
         const { setProps } = await render(
           <TestTooltip
@@ -871,13 +871,17 @@ describe('<Tooltip.Root />', () => {
           rootProps: { open: true, disabled: true, onOpenChangeComplete },
           portalProps: { keepMounted: true },
         });
+        await waitFor(() => {
+          expect(onOpenChangeComplete.mock.calls).toEqual([[false]]);
+        });
+
         await setProps({
           rootProps: { open: true, disabled: false, onOpenChangeComplete },
           portalProps: { keepMounted: true },
         });
-        await flushMicrotasks();
-
-        expect(onOpenChangeComplete).not.toHaveBeenCalledWith(true);
+        await waitFor(() => {
+          expect(onOpenChangeComplete).toHaveBeenLastCalledWith(true);
+        });
       });
 
       it('does not throw error when combined with defaultOpen', async () => {

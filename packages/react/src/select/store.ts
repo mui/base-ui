@@ -174,7 +174,8 @@ export class SelectStore extends ValuePopupStore<
     // animation goes from `'ending'` straight to settled, without `'starting'`.
     const hasOpenTransitionSettled =
       popupStoreSelectors.open(newState) &&
-      popupStoreSelectors.transitionStatus(newState) === undefined;
+      newState.mounted &&
+      newState.transitionStatus === undefined;
     const selectionAnchor: unknown = hasOpenTransitionSettled
       ? newState.selectionAnchor
       : newState.selectedValue;

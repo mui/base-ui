@@ -280,16 +280,6 @@ export const DrawerPopup = React.forwardRef(function DrawerPopup(
     };
   }, [notifyParentHasNestedDrawer, open, transitionStatus]);
 
-  useOpenChangeComplete({
-    open,
-    ref: popupRef,
-    onComplete() {
-      if (open) {
-        store.context.onOpenChangeComplete?.(true);
-      }
-    },
-  });
-
   // Registering the variables restyles the whole document, so it waits until the drawer has
   // opened instead of delaying its first paint. A swipe that interrupts the opening animation
   // completes the open mid-gesture; the wait then restarts once the swipe is released, so it
@@ -395,7 +385,7 @@ export const DrawerPopup = React.forwardRef(function DrawerPopup(
       initialFocus={resolvedInitialFocus}
       returnFocus={finalFocus}
       modal={modal !== false}
-      restoreFocus="popup"
+      restoreFocus
     >
       {element}
     </FloatingFocusManager>

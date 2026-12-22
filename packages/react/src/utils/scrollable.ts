@@ -41,7 +41,7 @@ export function isScrollable(
 
 export function findScrollableAncestor(
   target: EventTarget | null,
-  root: HTMLElement,
+  root: HTMLElement | null,
   axis: ScrollAxis,
   allowOverflowIntent = false,
 ): HTMLElement | null {

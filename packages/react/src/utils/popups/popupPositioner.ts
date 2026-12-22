@@ -1,7 +1,7 @@
 'use client';
 import * as React from 'react';
 import { EMPTY_ARRAY } from '@base-ui/utils/empty';
-import type { ReactStore } from '@base-ui/utils/store';
+import type { SelectorStore } from '@base-ui/utils/store';
 import { useAnchorPositioning } from '../../internals/useAnchorPositioning';
 import { POPUP_COLLISION_AVOIDANCE } from '../../internals/constants';
 import type {
@@ -12,7 +12,7 @@ import type {
   UseAnchorPositioningSharedParameters,
 } from '../../internals/useAnchorPositioning';
 import type { BaseUIComponentProps } from '../../internals/types';
-import type { AdaptiveOriginMiddleware } from './positioning/adaptiveOriginConstants';
+import type { AdaptiveOrigin } from './positioning/types';
 import { usePositioner } from './positioning/usePositioner';
 import type { PositioningInteractionStore } from './types';
 import type { PopupStoreContext, PopupStoreSelectors, PopupStoreState } from './store';
@@ -30,15 +30,15 @@ export interface PopupPositionerState {
 
 type PopupPositionerStoreState = PopupStoreState<unknown> & {
   instantType: string | undefined;
-  adaptiveOrigin: AdaptiveOriginMiddleware | undefined;
+  adaptiveOrigin: AdaptiveOrigin | undefined;
 };
 
-type PopupPositionerStore = ReactStore<
+type PopupPositionerStore = SelectorStore<
   PopupPositionerStoreState,
   PopupStoreContext<never>,
   PopupStoreSelectors & {
     instantType: (state: PopupPositionerStoreState) => string | undefined;
-    adaptiveOrigin: (state: PopupPositionerStoreState) => AdaptiveOriginMiddleware | undefined;
+    adaptiveOrigin: (state: PopupPositionerStoreState) => AdaptiveOrigin | undefined;
   }
 > &
   PositioningInteractionStore;
@@ -46,18 +46,11 @@ type PopupPositionerStore = ReactStore<
 export interface UsePopupPositionerOptions<State extends PopupPositionerState> {
   forwardedRef: React.ForwardedRef<HTMLDivElement>;
   /**
-   * Whether the popup stays mounted while closed.
-   */
-  keepMounted: boolean;
-  /**
    * Positioning parameters that replace the props, such as values derived from the popup's parent.
    */
   positioning?:
     | Partial<
-        Omit<
-          UseAnchorPositioningParameters,
-          'interactionStore' | 'mounted' | 'keepMounted' | 'adaptiveOrigin'
-        >
+        Omit<UseAnchorPositioningParameters, 'interactionStore' | 'mounted' | 'adaptiveOrigin'>
       >
     | undefined;
   /**
@@ -107,7 +100,7 @@ export function usePopupPositioner<State extends PopupPositionerState>(
     ...elementProps
   } = componentProps;
 
-  const { forwardedRef, keepMounted, positioning: positioningOverrides } = options;
+  const { forwardedRef, positioning: positioningOverrides } = options;
 
   const open = store.useState('open');
   const mounted = store.useState('mounted');
@@ -129,7 +122,6 @@ export function usePopupPositioner<State extends PopupPositionerState>(
     collisionPadding,
     sticky,
     disableAnchorTracking,
-    keepMounted,
     collisionAvoidance: collisionAvoidance ?? POPUP_COLLISION_AVOIDANCE,
     adaptiveOrigin,
     ...positioningOverrides,

@@ -5,7 +5,7 @@ import { ownerWindow } from '@base-ui/utils/owner';
 import { useAnimationFrame } from '@base-ui/utils/useAnimationFrame';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
-import { useAnimationsFinished } from '../../internals/useAnimationsFinished';
+import { whenAnimationsFinished } from '../../internals/whenAnimationsFinished';
 import { TransitionStatusDataAttributes } from '../../internals/stateAttributesMapping';
 import type { TransitionStatus } from '../../internals/useTransitionStatus';
 import { getCssDimensions } from '../../utils/getCssDimensions';
@@ -72,7 +72,6 @@ export function useNavigationMenuPopupSize(
   const sizeFrame = useAnimationFrame();
   const mutationFrame = useAnimationFrame();
   const resizeFrame = useAnimationFrame();
-  const runOnceAnimationsFinish = useAnimationsFinished(popupElement);
 
   // Last rendered popup size, kept by the ResizeObserver. Content has already
   // changed by the time a transition starts, so this is the size to animate from.
@@ -90,10 +89,14 @@ export function useNavigationMenuPopupSize(
     const abortController = new AbortController();
     autoSizeResetRef.current = abortController;
 
-    runOnceAnimationsFinish(() => {
-      autoSizeResetRef.current = null;
-      applyAutoSize(popup);
-    }, abortController.signal);
+    whenAnimationsFinished(
+      popup,
+      () => {
+        autoSizeResetRef.current = null;
+        applyAutoSize(popup);
+      },
+      abortController.signal,
+    );
   }
 
   const transitionToContentSize = useStableCallback(

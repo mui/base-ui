@@ -4,11 +4,14 @@ import * as React from 'react';
 import { isJSDOM, useTestInteractions } from '#test-utils';
 import { useClick } from './useClick';
 import { useFloating } from '../../../../test/floating-ui-tests/useFloating';
-import { useHoverPopupInteraction } from './useHoverPopupInteraction';
 import { useHoverTriggerInteraction } from './useHoverTriggerInteraction';
 import { REASONS } from '../../../internals/reasons';
-import type { UseFloatingOptions } from '../types';
+import type { UseFloatingOptions } from '../../../../test/floating-ui-tests/types';
 import type { UseClickProps } from './useClick';
+
+function deferTouchOpen(open: () => void) {
+  setTimeout(open, 100);
+}
 
 function App({
   initialOpen = false,
@@ -162,10 +165,10 @@ describe.skipIf(!isJSDOM)('useClick', () => {
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
   });
 
-  test('delays touch opening when touchOpenDelay is set', async () => {
+  test('delays touch opening when deferTouchOpen is set', async () => {
     vi.useFakeTimers();
 
-    render(<App touchOpenDelay={100} />);
+    render(<App deferTouchOpen={deferTouchOpen} />);
 
     const button = screen.getByRole('button');
 
@@ -190,7 +193,7 @@ describe.skipIf(!isJSDOM)('useClick', () => {
       return frameCallbacks.length;
     });
 
-    render(<App event="mousedown" touchOpenDelay={100} />);
+    render(<App event="mousedown" deferTouchOpen={deferTouchOpen} />);
 
     const button = screen.getByRole('button');
 
@@ -218,7 +221,7 @@ describe.skipIf(!isJSDOM)('useClick', () => {
   test('does not delay touch closing', async () => {
     vi.useFakeTimers();
 
-    render(<App initialOpen touchOpenDelay={100} />);
+    render(<App initialOpen deferTouchOpen={deferTouchOpen} />);
 
     const button = screen.getByRole('button');
 
@@ -248,10 +251,11 @@ describe.skipIf(!isJSDOM)('useClick', () => {
         open,
         onOpenChange: setOpen,
       });
-      const hoverReferenceProps = useHoverTriggerInteraction(context.rootStore, {
-        triggerElementRef: refs.domReference,
-      });
-      useHoverPopupInteraction(context.rootStore);
+      const hoverReferenceProps = useHoverTriggerInteraction(
+        context.rootStore,
+        refs.domReference,
+        {},
+      );
       const { getReferenceProps, getFloatingProps } = useTestInteractions([
         { reference: hoverReferenceProps },
         useClick(context.rootStore, { stickIfOpen: true }),
@@ -282,10 +286,11 @@ describe.skipIf(!isJSDOM)('useClick', () => {
         open,
         onOpenChange: setOpen,
       });
-      const hoverReferenceProps = useHoverTriggerInteraction(context.rootStore, {
-        triggerElementRef: refs.domReference,
-      });
-      useHoverPopupInteraction(context.rootStore);
+      const hoverReferenceProps = useHoverTriggerInteraction(
+        context.rootStore,
+        refs.domReference,
+        {},
+      );
       const { getReferenceProps, getFloatingProps } = useTestInteractions([
         { reference: hoverReferenceProps },
         useClick(context.rootStore, { stickIfOpen: false }),

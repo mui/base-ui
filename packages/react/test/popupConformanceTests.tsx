@@ -617,7 +617,7 @@ export function popupConformanceTests(config: PopupTestConfig) {
     }
 
     describe('prop: onOpenChangeComplete without animations', () => {
-      it('is called on open in the commit that mounts the popup', async () => {
+      it('is called on open right after the popup mounts', async () => {
         let commits = 0;
         let mountCommit: number | null = null;
         let completeCommit: number | null = null;
@@ -649,7 +649,8 @@ export function popupConformanceTests(config: PopupTestConfig) {
           expect(completeCommit).not.toBe(null);
         });
 
-        expect(completeCommit).toBe(mountCommit);
+        // The popup's element reaches the Root in a commit of its own, before the browser paints.
+        expect(completeCommit).toBe(mountCommit! + 1);
       });
     });
 

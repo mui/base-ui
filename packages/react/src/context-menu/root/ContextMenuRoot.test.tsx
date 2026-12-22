@@ -33,6 +33,9 @@ vi.mock('@base-ui/utils/platform', async () => {
 });
 
 describe('<ContextMenu.Root />', () => {
+  // The menu opens where a real pointer left by an earlier test can hover its first item.
+  beforeEach(resetBrowserPointer);
+
   beforeEach(() => {
     globalThis.BASE_UI_ANIMATIONS_DISABLED = true;
   });

@@ -28,13 +28,12 @@ export const PopoverPositioner = React.forwardRef(function PopoverPositioner(
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
   const store = usePopoverRootContext();
-  const keepMounted = usePopoverPortalContext();
+  usePopoverPortalContext();
   const nodeId = store.useState('popupNodeId');
   useRegisterPopupNode(nodeId);
 
   const { element, positioning, open, mounted } = usePopupPositioner(store, componentProps, {
     forwardedRef,
-    keepMounted,
   });
 
   const openReason = store.useState('openChangeReason');

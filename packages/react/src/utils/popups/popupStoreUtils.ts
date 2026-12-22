@@ -1,6 +1,7 @@
 'use client';
 import * as React from 'react';
-import type { ReactStore } from '@base-ui/utils/store';
+import { useSyncedValues } from '@base-ui/utils/store';
+import type { SelectorStore } from '@base-ui/utils/store';
 import { EMPTY_OBJECT } from '@base-ui/utils/empty';
 import type { InteractionType } from '@base-ui/utils/useEnhancedClickHandler';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
@@ -29,12 +30,6 @@ export function createDefaultInitialFocus(popupRef: React.RefObject<HTMLElement 
     interactionType === 'touch' ? popupRef.current : true;
 }
 
-function syncTriggerCount(store: PopupTriggerDataStore<PopupStoreState<unknown>>) {
-  if (store.select('open')) {
-    store.set('triggerCount', store.context.triggerElements.size);
-  }
-}
-
 /**
  * Returns a stable callback ref that registers/unregisters the trigger element in the store.
  *
@@ -49,10 +44,12 @@ function syncTriggerCount(store: PopupTriggerDataStore<PopupStoreState<unknown>>
  *
  * @param id Id of the trigger.
  * @param store The Store instance where the trigger should be registered.
+ * @param onRegister Called once the element is registered.
  */
 export function useTriggerRegistration<State extends PopupStoreState<unknown>>(
   id: string | undefined,
   store: PopupTriggerDataStore<State>,
+  onRegister?: (id: string, element: Element) => void,
 ) {
   const registrationRef = React.useRef<{
     store: PopupTriggerDataStore<State>;
@@ -74,25 +71,39 @@ export function useTriggerRegistration<State extends PopupStoreState<unknown>>(
       }
 
       registrationRef.current = null;
-      const registeredStore = registration.store;
-      if (
-        registeredStore.context.triggerElements.getById(registration.id) === registration.element
-      ) {
-        registeredStore.context.triggerElements.delete(registration.id);
-        syncTriggerCount(registeredStore);
+      const { triggerElements } = registration.store.context;
+      if (triggerElements.getById(registration.id) === registration.element) {
+        triggerElements.delete(registration.id);
+        notifyTriggersChange(registration.store, registration.id);
       }
     }
 
     if (element !== null && id !== undefined) {
       registrationRef.current = { store, id, element };
       store.context.triggerElements.add(id, element);
-      syncTriggerCount(store);
+      onRegister?.(id, element);
+      notifyTriggersChange(store);
     }
   });
 }
 
 /**
- * Sets up trigger data forwarding to the store.
+ * Lets an open popup react to a trigger that registered or unregistered. Deferred so that a
+ * trigger can unregister and register again, or be replaced by another one with the same id, in one
+ * commit.
+ */
+function notifyTriggersChange(
+  store: PopupTriggerDataStore<PopupStoreState<unknown>>,
+  lostTriggerId?: string,
+) {
+  if (store.context.onTriggersChange) {
+    queueMicrotask(() => store.context.onTriggersChange?.(lostTriggerId));
+  }
+}
+
+/**
+ * Registers a trigger, and while it's the active one, keeps the trigger element and the state it
+ * owns, such as its payload, in the store.
  *
  * @param triggerId Id of the trigger.
  * @param triggerElementRef Ref for the trigger DOM element.
@@ -110,44 +121,30 @@ export function useTriggerDataForwarding<
 ) {
   const isMountedByThisTrigger = store.useState('isMountedByTrigger', triggerId);
 
-  const baseRegisterTrigger = useTriggerRegistration(triggerId, store);
-
-  // Applies trigger-owned state (active-trigger ownership and payload) when the trigger registers.
-  // Stable so payload/`stateUpdates` changes do not change the ref identity (which would needlessly
-  // churn registration); it reads the latest closure values when invoked.
-  const applyTriggerData = useStableCallback((element: Element) => {
-    const open = store.select('open');
-    const activeTriggerId = store.select('activeTriggerId');
-
-    if (activeTriggerId === triggerId) {
-      const changes = {
-        activeTriggerElement: element,
-        ...(open ? stateUpdates : null),
-      } as Pick<Readonly<State>, Key | 'activeTriggerElement'>;
-      store.update(changes);
-      return;
-    }
-
-    if (activeTriggerId == null && open && !store.state.openedWithoutTrigger) {
-      // If a popup is already open, a detached trigger can mount before any active trigger
-      // has been established. Claim the first registered trigger so trigger-owned focus
-      // management and ARIA relationships work. A popup opened deliberately without a trigger
-      // stays unassociated so the trigger's `payload` does not replace the programmatic one.
-      const changes = {
-        activeTriggerId: triggerId ?? null,
-        activeTriggerElement: element,
-        ...stateUpdates,
-      } as Pick<Readonly<State>, Key | 'activeTriggerId' | 'activeTriggerElement'>;
-      store.update(changes);
-    }
-  });
-
   // Stable, so the merged ref on the rendered element keeps its identity for the trigger's whole
   // lifetime.
-  const registerTrigger = useStableCallback((element: Element | null) => {
-    baseRegisterTrigger(element);
-    if (element) {
-      applyTriggerData(element);
+  const registerTrigger = useTriggerRegistration(triggerId, store, (id, element) => {
+    const activeTriggerId = store.select('activeTriggerId');
+    const open = store.select('open');
+    const { state } = store;
+    const isActive = activeTriggerId === id;
+
+    if (
+      isActive ||
+      (open &&
+        // The active trigger's element registered under another id.
+        (state.activeTriggerElement === element ||
+          // If a popup is already open, a detached trigger can mount before any active trigger
+          // has been established. Claim the first registered trigger so trigger-owned focus
+          // management and ARIA relationships work. A popup opened deliberately without a trigger
+          // stays unassociated so the trigger's `payload` does not replace the programmatic one.
+          (activeTriggerId == null && !state.openedWithoutTrigger)))
+    ) {
+      store.update({
+        activeTriggerElement: element,
+        ...(!isActive && { activeTriggerId: id }),
+        ...(open && stateUpdates),
+      } as Pick<Readonly<State>, Key | 'activeTriggerId' | 'activeTriggerElement'>);
     }
   });
 
@@ -160,11 +157,10 @@ export function useTriggerDataForwarding<
 
   useIsoLayoutEffect(() => {
     if (isMountedByThisTrigger) {
-      const changes = {
+      store.update({
         activeTriggerElement: triggerElementRef.current,
         ...stateUpdates,
-      } as Pick<Readonly<State>, Key | 'activeTriggerElement'>;
-      store.update(changes);
+      } as Pick<Readonly<State>, Key | 'activeTriggerElement'>);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isMountedByThisTrigger, store, triggerElementRef, ...Object.values(stateUpdates)]);
@@ -178,10 +174,10 @@ export function usePopupInteractionProps<
   State extends PopupStoreState<unknown>,
   const Key extends keyof State,
 >(
-  store: ReactStore<State, PopupStoreContext<never>, typeof popupStoreSelectors>,
+  store: SelectorStore<State, PopupStoreContext<never>, typeof popupStoreSelectors>,
   statePart: Pick<State, Key | PopupInteractionPropKey>,
 ) {
-  store.useSyncedValues(statePart);
+  useSyncedValues(store, statePart);
 
   useIsoLayoutEffect(
     () => () => {

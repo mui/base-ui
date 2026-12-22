@@ -5,7 +5,7 @@ import type { TooltipRoot } from '../root/TooltipRoot';
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
 import { NullStore } from '../../utils/popups/NullStore';
-import type { AdaptiveOriginMiddleware } from '../../utils/popups/positioning/adaptiveOriginConstants';
+import type { AdaptiveOrigin } from '../../utils/popups/positioning/types';
 import { dispatchOpenChange } from '../../utils/popups/floating-root/dispatchOpenChange';
 import type {
   PopupStoreContext,
@@ -28,8 +28,7 @@ export type State<Payload> = PopupStoreState<Payload> & {
   disableHoverablePopup: boolean;
   openChangeReason: TooltipRoot.ChangeEventReason | null;
   closeOnClick: boolean;
-  closeDelay: number;
-  adaptiveOrigin: AdaptiveOriginMiddleware | undefined;
+  adaptiveOrigin: AdaptiveOrigin | undefined;
 };
 
 export type Context = PopupStoreContext<TooltipRoot.ChangeEventDetails> & {
@@ -49,9 +48,7 @@ const selectors = {
   // them keeps those triggers from re-rendering when the props change.
   appliedTriggerProps: (state: State<unknown>, apply: boolean) =>
     apply ? state.activeTriggerProps : undefined,
-  closeDelay: (state: State<unknown>) => state.closeDelay,
-  adaptiveOrigin: (state: State<unknown>): AdaptiveOriginMiddleware | undefined =>
-    state.adaptiveOrigin,
+  adaptiveOrigin: (state: State<unknown>): AdaptiveOrigin | undefined => state.adaptiveOrigin,
 };
 
 type Selectors = typeof selectors;
@@ -75,12 +72,15 @@ export class TooltipStore<Payload> extends BasePopupStore<
   Selectors,
   TooltipRoot.ChangeEventDetails
 > {
-  constructor(initialState: Partial<State<Payload>>, defaultPopupId: string | undefined) {
-    super(
-      createInitialState<Payload>(initialState, defaultPopupId),
-      createPopupStoreContext(),
-      selectors,
-    );
+  override readonly closesWithTrigger = true;
+
+  constructor(initialState: Partial<State<Payload>>) {
+    super(createInitialState<Payload>(initialState), createPopupStoreContext(), selectors);
+  }
+
+  // A disabled tooltip never shows, even while a controlled `open` prop keeps it open.
+  override isShown(state: Readonly<State<Payload>>) {
+    return !state.disabled && super.isShown(state);
   }
 
   protected prepareOpenChange(nextOpen: boolean, eventDetails: TooltipRoot.ChangeEventDetails) {
@@ -119,7 +119,7 @@ export class TooltipStore<Payload> extends BasePopupStore<
  */
 export function createNullTooltipStore<Payload>(): TooltipHandleStore<Payload> {
   const store = new NullStore<Readonly<State<Payload>>, Context, Selectors>(
-    createInitialState<Payload>(undefined),
+    createInitialState<Payload>(),
     createPopupStoreContext(),
     selectors,
   );
@@ -127,11 +127,10 @@ export function createNullTooltipStore<Payload>(): TooltipHandleStore<Payload> {
 }
 
 function createInitialState<Payload>(
-  initialState: Partial<State<Payload>> | undefined,
-  defaultPopupId?: string | undefined,
+  initialState?: Partial<State<Payload>> | undefined,
 ): State<Payload> {
-  const state: State<Payload> = {
-    ...createInitialPopupStoreState<Payload>(defaultPopupId),
+  return {
+    ...createInitialPopupStoreState<Payload>(),
     disabled: false,
     instantType: undefined,
     isInstantPhase: false,
@@ -139,10 +138,7 @@ function createInitialState<Payload>(
     disableHoverablePopup: false,
     openChangeReason: null,
     closeOnClick: true,
-    closeDelay: 0,
     adaptiveOrigin: undefined,
     ...initialState,
   };
-
-  return state;
 }

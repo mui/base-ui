@@ -664,10 +664,10 @@ export function popupDismissConformanceTests(config: PopupDismissTestConfig) {
           fireEvent.mouseUp(outside);
           // Clicks inside neither close nor use up the ignored click.
           fireEvent.click(getPopup()!);
-          fireEvent.click(outside);
+          fireEvent.click(outside, { detail: 1 });
           expect(onOpenChange).not.toHaveBeenCalled();
 
-          fireEvent.click(outside);
+          clickMouse(outside);
           expectClosedWith(onOpenChange, REASONS.outsidePress);
         });
 
@@ -775,21 +775,17 @@ export function popupDismissConformanceTests(config: PopupDismissTestConfig) {
               name: 'canceled',
               end: (target: Element) => fireEvent.pointerCancel(target, { pointerType: 'mouse' }),
             },
-          ])(
-            'ignores only an outside click right after the press is $name outside',
-            async ({ end }) => {
-              const { onOpenChange } = await renderWithPreventedPress();
-              const outside = getOutsideTarget();
-              end(outside);
+          ])('ignores the outside click of a press that is $name outside', async ({ end }) => {
+            const { onOpenChange } = await renderWithPreventedPress();
+            const outside = getOutsideTarget();
+            end(outside);
 
-              fireEvent.click(outside);
-              expect(onOpenChange).not.toHaveBeenCalled();
+            fireEvent.click(outside, { detail: 1 });
+            expect(onOpenChange).not.toHaveBeenCalled();
 
-              await act(() => wait(0));
-              fireEvent.click(outside);
-              expectClosedWith(onOpenChange, REASONS.outsidePress);
-            },
-          );
+            clickMouse(outside);
+            expectClosedWith(onOpenChange, REASONS.outsidePress);
+          });
 
           it('closes on the next outside click when no click follows the release', async () => {
             const { onOpenChange } = await renderWithPreventedPress();
@@ -812,13 +808,6 @@ export function popupDismissConformanceTests(config: PopupDismissTestConfig) {
           {
             name: 'a secondary-button press',
             press: (target: Element) => pressMouse(target, { button: 2 }),
-          },
-          {
-            name: 'a canceled press',
-            press: (target: Element) => {
-              pressMouse(target);
-              fireEvent.pointerCancel(target, { pointerType: 'mouse' });
-            },
           },
         ])('stays open on an outside click after $name while open', async ({ press }) => {
           const { onOpenChange } = await renderOpen();

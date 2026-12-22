@@ -1021,49 +1021,6 @@ describe('useListNavigation', () => {
       await flushMicrotasks();
     });
 
-    it('does not leave row with "both" orientation while looping', async () => {
-      render(<Grid orientation="both" loopFocus />);
-      fireEvent.keyDown(screen.getByRole('button'), { key: 'Enter' });
-      fireEvent.click(screen.getByRole('button'));
-
-      fireEvent.keyDown(screen.getByTestId('floating'), { key: 'ArrowRight' });
-      expect(screen.getAllByRole('option')[9]).toHaveFocus();
-      fireEvent.keyDown(screen.getByTestId('floating'), { key: 'ArrowRight' });
-      expect(screen.getAllByRole('option')[8]).toHaveFocus();
-      fireEvent.keyDown(screen.getByTestId('floating'), { key: 'ArrowLeft' });
-      expect(screen.getAllByRole('option')[9]).toHaveFocus();
-      fireEvent.keyDown(screen.getByTestId('floating'), { key: 'ArrowLeft' });
-      expect(screen.getAllByRole('option')[8]).toHaveFocus();
-
-      fireEvent.keyDown(screen.getByTestId('floating'), { key: 'ArrowDown' });
-      expect(screen.getAllByRole('option')[13]).toHaveFocus();
-      fireEvent.keyDown(screen.getByTestId('floating'), { key: 'ArrowRight' });
-      expect(screen.getAllByRole('option')[14]).toHaveFocus();
-      fireEvent.keyDown(screen.getByTestId('floating'), { key: 'ArrowRight' });
-      expect(screen.getAllByRole('option')[11]).toHaveFocus();
-      fireEvent.keyDown(screen.getByTestId('floating'), { key: 'ArrowLeft' });
-      expect(screen.getAllByRole('option')[14]).toHaveFocus();
-      await flushMicrotasks();
-    });
-
-    it('looping works on last row', async () => {
-      render(<Grid orientation="both" loopFocus />);
-      fireEvent.keyDown(screen.getByRole('button'), { key: 'Enter' });
-      fireEvent.click(screen.getByRole('button'));
-
-      act(() => screen.getAllByRole('option')[46].focus());
-
-      fireEvent.keyDown(screen.getByTestId('floating'), { key: 'ArrowRight' });
-      expect(screen.getAllByRole('option')[47]).toHaveFocus();
-      fireEvent.keyDown(screen.getByTestId('floating'), { key: 'ArrowRight' });
-      expect(screen.getAllByRole('option')[46]).toHaveFocus();
-      fireEvent.keyDown(screen.getByTestId('floating'), { key: 'ArrowLeft' });
-      expect(screen.getAllByRole('option')[47]).toHaveFocus();
-      fireEvent.keyDown(screen.getByTestId('floating'), { key: 'ArrowLeft' });
-      expect(screen.getAllByRole('option')[46]).toHaveFocus();
-      await flushMicrotasks();
-    });
-
     it('wraps ArrowUp to the last row in the full list for virtualized rows', async () => {
       render(<VirtualizedGridRows />);
 
@@ -1292,18 +1249,6 @@ describe('useListNavigation', () => {
           expect(screen.getAllByRole('option')[7]).toHaveFocus();
         });
       });
-
-      it('looping works on last row', async () => {
-        render(<ComplexGrid rtl={rtl} orientation="both" loopFocus />);
-        fireEvent.keyDown(screen.getByRole('button'), { key: 'Enter' });
-        fireEvent.click(screen.getByRole('button'));
-
-        act(() => screen.getAllByRole('option')[36].focus());
-
-        fireEvent.keyDown(screen.getByTestId('floating'), { key: arrowToEnd });
-        expect(screen.getAllByRole('option')[36]).toHaveFocus();
-        await flushMicrotasks();
-      });
     });
   });
 
@@ -1443,21 +1388,7 @@ describe('useListNavigation', () => {
 
     expect(screen.getByText('.png')).toHaveFocus();
 
-    // it navigation with orientation = 'both'
-    await userEvent.keyboard('{ArrowRight}');
-    expect(screen.getByText('.jpg')).toHaveFocus();
-
-    await userEvent.keyboard('{ArrowDown}');
-    expect(screen.getByText('.gif')).toHaveFocus();
-
     await userEvent.keyboard('{ArrowLeft}');
-    expect(screen.getByText('.svg')).toHaveFocus();
-
-    await userEvent.keyboard('{ArrowUp}');
-    expect(screen.getByText('.png')).toHaveFocus();
-
-    // escape closes the submenu
-    await userEvent.keyboard('{Escape}');
     expect(screen.getByText('Image')).toHaveFocus();
   });
 

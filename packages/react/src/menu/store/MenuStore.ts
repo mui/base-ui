@@ -9,7 +9,7 @@ import { PopupTreeRegistry } from '../../utils/popups/tree/PopupTreeRegistry';
 import type { PopupNodeType } from '../../utils/popups/tree/PopupTreeRegistry';
 import type { HTMLProps } from '../../internals/types';
 import { NullStore } from '../../utils/popups/NullStore';
-import type { AdaptiveOriginMiddleware } from '../../utils/popups/positioning/adaptiveOriginConstants';
+import type { AdaptiveOrigin } from '../../utils/popups/positioning/types';
 import { REASONS } from '../../internals/reasons';
 import type {
   PopupStoreContext,
@@ -65,7 +65,7 @@ export type State<Payload> = PopupStoreState<Payload> & {
   itemProps: HTMLProps;
   closeDelay: number;
   keyboardEventRelay: ((event: React.KeyboardEvent<any>) => void) | undefined;
-  adaptiveOrigin: AdaptiveOriginMiddleware | undefined;
+  adaptiveOrigin: AdaptiveOrigin | undefined;
 };
 
 type Context = PopupStoreContext<MenuRoot.ChangeEventDetails> & {
@@ -179,8 +179,7 @@ const selectors = {
       : state.popupParentNodeId,
   itemProps: (state: State<unknown>) => state.itemProps,
   closeDelay: (state: State<unknown>) => state.closeDelay,
-  adaptiveOrigin: (state: State<unknown>): AdaptiveOriginMiddleware | undefined =>
-    state.adaptiveOrigin,
+  adaptiveOrigin: (state: State<unknown>): AdaptiveOrigin | undefined => state.adaptiveOrigin,
   keyboardEventRelay: (state: State<unknown>): React.KeyboardEventHandler<any> | undefined => {
     if (state.keyboardEventRelay) {
       return state.keyboardEventRelay;
@@ -211,20 +210,21 @@ export class MenuStore<Payload> extends BasePopupStore<
   Selectors,
   MenuRoot.ChangeEventDetails
 > {
-  constructor(initialState?: Partial<State<Payload>>, defaultPopupId?: string | undefined) {
-    const state = createInitialState<Payload>(defaultPopupId, initialState);
+  constructor(initialState?: Partial<State<Payload>>) {
+    super(createInitialState<Payload>(initialState), createInitialContext(), selectors);
 
-    super(state, createInitialContext(), selectors);
-
-    // Share the mouse-up trigger ref of the parent menu, if any. This observes the store's own
+    // Share the mouse-up trigger ref of the parent menu, if any. This follows the store's own
     // state, so the subscription lives exactly as long as the store and needs no cleanup.
-    void this.observe('parent', (parent) => {
+    const shareMouseUpTrigger = () => {
+      const { parent } = this.state;
       if (parent.type === 'menu') {
         this.context.allowMouseUpTriggerRef = parent.store.context.allowMouseUpTriggerRef;
       } else if (parent.type !== undefined) {
         this.context.allowMouseUpTriggerRef = parent.context.allowMouseUpTriggerRef;
       }
-    });
+    };
+    shareMouseUpTrigger();
+    void this.subscribe(shareMouseUpTrigger);
   }
 
   /**
@@ -289,6 +289,14 @@ export class MenuStore<Payload> extends BasePopupStore<
       keyboardEventRelay = nextKeyboardEventRelay;
       this.notifyAll();
     });
+  }
+
+  override setState(newState: Readonly<State<Payload>>) {
+    if (!this.isShown(newState)) {
+      // The next open listens for hover again.
+      (newState as State<Payload>).hoverEnabled = true;
+    }
+    super.setState(newState);
   }
 
   protected isOpenChangeIgnored(nextOpen: boolean, eventDetails: MenuRoot.ChangeEventDetails) {
@@ -373,6 +381,7 @@ export class MenuStore<Payload> extends BasePopupStore<
   }
 
   protected prepareUnmount() {
+    this.context.lastOpenChangeEvent = undefined;
     return { allowMouseEnter: false };
   }
 
@@ -443,12 +452,9 @@ function createInitialContext(): Context {
   };
 }
 
-function createInitialState<Payload>(
-  defaultPopupId?: string | undefined,
-  initialState?: Partial<State<Payload>>,
-): State<Payload> {
+function createInitialState<Payload>(initialState?: Partial<State<Payload>>): State<Payload> {
   return {
-    ...createInitialPopupStoreState<Payload>(defaultPopupId),
+    ...createInitialPopupStoreState<Payload>(),
     disabled: false,
     modal: true,
     openMethod: null,

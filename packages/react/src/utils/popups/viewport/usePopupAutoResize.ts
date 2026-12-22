@@ -4,8 +4,8 @@ import { useAnimationFrame } from '@base-ui/utils/useAnimationFrame';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { EMPTY_OBJECT } from '@base-ui/utils/empty';
-import type { Dimensions } from '@floating-ui/react-dom';
-import { useAnimationsFinished } from '../../../internals/useAnimationsFinished';
+import type { Dimensions } from '../positioning/types';
+import { whenAnimationsFinished } from '../../../internals/whenAnimationsFinished';
 import { getCssDimensions } from '../../getCssDimensions';
 import type { Side } from '../../../internals/useAnchorPositioning';
 import * as CommonPopupCssVars from './CommonPopupCssVars';
@@ -25,8 +25,6 @@ export function usePopupAutoResize(parameters: UsePopupAutoResizeParameters) {
     side,
     direction,
   } = parameters;
-
-  const runOnceAnimationsFinish = useAnimationsFinished(popupElement, true);
 
   const animationFrame = useAnimationFrame();
 
@@ -111,9 +109,12 @@ export function usePopupAutoResize(parameters: UsePopupAutoResizeParameters) {
     animationFrame.request(() => {
       setPopupCssSize(popupElement, newDimensions);
 
-      runOnceAnimationsFinish(() => {
-        setPopupCssSize(popupElement, 'auto');
-      }, abortController.signal);
+      whenAnimationsFinished(
+        popupElement,
+        () => setPopupCssSize(popupElement, 'auto'),
+        abortController.signal,
+        true,
+      );
     });
 
     return () => {
@@ -125,7 +126,6 @@ export function usePopupAutoResize(parameters: UsePopupAutoResizeParameters) {
     content,
     popupElement,
     positionerElement,
-    runOnceAnimationsFinish,
     animationFrame,
     mounted,
     onMeasureLayout,

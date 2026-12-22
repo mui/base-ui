@@ -5,10 +5,9 @@ import { isJSDOM } from '#test-utils';
 import { useFloating } from '../../../../test/floating-ui-tests/useFloating';
 import { PopupTreeContext, PopupTreeNode } from '../tree/PopupTree';
 import { PopupTreeRegistry } from '../tree/PopupTreeRegistry';
-import { useHoverPopupInteraction } from './useHoverPopupInteraction';
 import { useHoverTriggerInteraction } from './useHoverTriggerInteraction';
 
-describe.skipIf(!isJSDOM)('useHoverPopupInteraction', () => {
+describe.skipIf(!isJSDOM)('hoverIntent popup handlers', () => {
   beforeEach(() => {
     vi.useFakeTimers();
   });
@@ -21,11 +20,9 @@ describe.skipIf(!isJSDOM)('useHoverPopupInteraction', () => {
     const [open, setOpen] = React.useState(false);
     const triggerElementRef = React.useRef<Element | null>(null);
     const { refs, context } = useFloating({ open, onOpenChange: setOpen, nodeId: props.nodeId });
-    const referenceProps = useHoverTriggerInteraction(context.rootStore, {
-      triggerElementRef,
-      delay: { close: props.closeDelay },
+    const referenceProps = useHoverTriggerInteraction(context.rootStore, triggerElementRef, {
+      closeDelay: props.closeDelay,
     });
-    useHoverPopupInteraction(context.rootStore, { closeDelay: props.closeDelay });
 
     return (
       <React.Fragment>
@@ -198,11 +195,9 @@ describe.skipIf(!isJSDOM)('useHoverPopupInteraction', () => {
         const [open, setOpen] = React.useState(false);
         const triggerElementRef = React.useRef<Element | null>(null);
         const { refs, context } = useFloating({ open, onOpenChange: setOpen });
-        const referenceProps = useHoverTriggerInteraction(context.rootStore, {
-          triggerElementRef,
-          delay: { close: 100 },
+        const referenceProps = useHoverTriggerInteraction(context.rootStore, triggerElementRef, {
+          closeDelay: 100,
         });
-        useHoverPopupInteraction(context.rootStore, { closeDelay: 100 });
 
         return (
           <div tabIndex={0} aria-haspopup="dialog">

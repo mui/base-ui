@@ -115,7 +115,6 @@ export const SelectPositioner = React.forwardRef(function SelectPositioner(
     sticky,
     disableAnchorTracking: disableAnchorTracking ?? alignItemWithTriggerActive,
     collisionAvoidance,
-    keepMounted: true,
   });
 
   const renderedSide = alignItemWithTriggerActive ? 'none' : positioning.side;

@@ -192,16 +192,13 @@ describe('<Dialog.Root />', () => {
   dialogRootSharedTests({ parts: Dialog, popupRole: 'dialog', render });
 
   it('reports nested drawer counts before passive effects', async () => {
-    const childStore = new DialogStore(
-      {
-        open: true,
-        mounted: true,
-        modal: false,
-        disablePointerDismissal: false,
-      },
-      undefined,
-    );
-    const parentStore = new DialogStore(undefined, undefined);
+    const childStore = new DialogStore({
+      open: true,
+      mounted: true,
+      modal: false,
+      disablePointerDismissal: false,
+    });
+    const parentStore = new DialogStore({});
     let mountPassiveEffectFlushed = false;
     let teardownPassiveEffectFlushed = false;
     let mountedBeforePassiveEffect: boolean | null = null;
@@ -734,7 +731,7 @@ describe('<Dialog.Root />', () => {
         fireEvent.mouseDown(popup, { button: 0 });
         fireEvent.pointerUp(document, { pointerType: 'mouse', button: 0 });
         fireEvent.mouseUp(document, { button: 0 });
-        fireEvent.click(document);
+        fireEvent.click(document, { detail: 1 });
         await flushMicrotasks();
 
         expect(screen.queryByRole('dialog')).not.toBe(null);

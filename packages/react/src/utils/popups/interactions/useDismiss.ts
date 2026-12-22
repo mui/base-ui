@@ -1,44 +1,116 @@
 'use client';
 import * as React from 'react';
 import { addEventListener } from '@base-ui/utils/addEventListener';
-import { mergeCleanups } from '@base-ui/utils/mergeCleanups';
-import { ownerDocument } from '@base-ui/utils/owner';
-import { useStableCallback } from '@base-ui/utils/useStableCallback';
-import { Timeout, useTimeout } from '@base-ui/utils/useTimeout';
-import {
-  getComputedStyle,
-  getParentNode,
-  isElement,
-  isHTMLElement,
-  isLastTraversableNode,
-  isShadowRoot,
-} from '@floating-ui/utils/dom';
+import { EMPTY_OBJECT, NOOP } from '@base-ui/utils/empty';
+import { Timeout } from '@base-ui/utils/useTimeout';
+import { useValueAsRef } from '@base-ui/utils/useValueAsRef';
+import { getComputedStyle } from '@floating-ui/utils/dom';
+import type { InteractionType } from '@base-ui/utils/useEnhancedClickHandler';
 import { platform } from '@base-ui/utils/platform';
-import { contains, getTarget } from '@base-ui/utils/shadowDom';
+import { getTarget } from '@base-ui/utils/shadowDom';
 import type { ElementProps, PopupInteractionStore } from '../types';
 import { createChangeEventDetails } from '../../../internals/createBaseUIEventDetails';
 import type { FloatingUIOpenChangeDetails } from '../../../internals/types';
 import { REASONS } from '../../../internals/reasons';
-import { createAttribute } from '../createAttribute';
-import { isEventTargetWithin, isRootElement } from '../element';
+import { isEventTargetWithin } from '../element';
 import { isReactEvent, isVirtualClick } from '../event';
 
 type PressType = 'intentional' | 'sloppy';
 
-// Floating elements number themselves when they open, during render, which reaches parents before
-// their children. An Escape that reaches the document (focus is on `body` after a backdrop press,
-// for example) bypasses the floating elements' own `onKeyDown` handlers, and `stopPropagation()`
-// can't stop the other document listeners. So each open floating element records its number for the
-// event in the capture phase, and the newest one that doesn't let Escape bubble handles it, along
-// with any newer ones that do.
-let openCount = 0;
-const escapeLayers = new WeakMap<Event, number>();
-// The same numbering decides who owns a press: a press inside a floating element opened after this
-// one (a modal Dialog that isn't nested in its React tree, for example) belongs to that layer, so it
-// isn't an outside press here.
-const pressLayers = new WeakMap<Event, number>();
+interface PopupLayer {
+  /** The document whose events dismiss the popup. */
+  doc: Document;
+  /** Popups number themselves when they open, during render, which reaches parents first. */
+  order: number;
+  /**
+   * Runs in the capture phase, before any layer decides about the press. `isInsideAbove` tells
+   * whether the event is inside a layer above, and the return value adds this layer to that.
+   */
+  trackPress(event: PressEvent, isInsideAbove: boolean): boolean;
+  /** Runs at the target. Returns whether the event is inside the popup. */
+  press(event: PressEvent): boolean;
+  /** Returns whether the layer keeps the key from the ones below it. */
+  escape(event: KeyboardEvent): boolean;
+}
 
-const alwaysTrue = () => true;
+type PressEvent = PointerEvent & TouchEvent;
+
+/**
+ * Every open popup, from the first opened to the last. One set of document listeners asks them
+ * from the top down, so a press inside a popup, or an Escape it handles, never reaches the popups
+ * below it, whether or not they are related in the React tree.
+ */
+const layers: PopupLayer[] = [];
+let openCount = 0;
+
+const LISTENER_OPTIONS = { capture: true, passive: true };
+const CAPTURED_EVENTS = [
+  'pointerdown',
+  'mousedown',
+  'pointerup',
+  'click',
+  'touchstart',
+  'touchmove',
+  'touchend',
+  'keydown',
+] as const;
+
+const compositionTimeout = new Timeout();
+/** Runs from a `pointerdown` through its `mousedown`, whose default action moves focus. */
+export const pressTimeout = new Timeout();
+/** How the user last interacted with a document that has an open popup. */
+export const lastInteraction = { type: '' as InteractionType };
+
+function getLayers(event: Event) {
+  return layers.filter((layer) => layer.doc === event.currentTarget).reverse();
+}
+
+function handlePress(event: Event) {
+  if (event.type === 'keydown' || event.type === 'pointerdown') {
+    lastInteraction.type = ((event as PointerEvent).pointerType as InteractionType) || 'keyboard';
+    if (event.type === 'keydown') {
+      return;
+    }
+    pressTimeout.start(0, NOOP);
+  }
+
+  const openLayers = getLayers(event);
+  openLayers.reduce((isInside, layer) => layer.trackPress(event as PressEvent, isInside), false);
+
+  if (event.type === 'touchstart' || event.type === 'pointerup') {
+    return;
+  }
+
+  // Decide at the target: after React's capture handlers have marked presses from portaled
+  // children, and before a bubble listener can stop the event.
+  const unsubscribe = addEventListener(getTarget(event)!, event.type, (currentEvent) => {
+    unsubscribe();
+    // If propagation stopped before the target, this runs on the next event of the type.
+    if (currentEvent === event) {
+      openLayers.some((layer) => layer.press(event as PressEvent));
+    }
+  });
+}
+
+function handleKeyDown(event: KeyboardEvent) {
+  if (event.key === 'Escape') {
+    getLayers(event).some((layer) => layer.escape(event));
+  }
+}
+
+function handleCompositionEnd() {
+  // Safari fires `compositionend` before the `keydown` that ended the composition, so ignore
+  // Escape until the next tick. 0ms or 1ms don't work in Safari; 5ms appears to consistently work.
+  // https://bugs.webkit.org/show_bug.cgi?id=165004
+  compositionTimeout.start(platform.engine.webkit ? 5 : 0, NOOP);
+}
+
+function toggleListeners(doc: Document, method: 'addEventListener' | 'removeEventListener') {
+  // Adding a listener that is already registered does nothing.
+  CAPTURED_EVENTS.forEach((type) => doc[method](type, handlePress, LISTENER_OPTIONS));
+  doc[method]('keydown', handleKeyDown as EventListener);
+  doc[method]('compositionend', handleCompositionEnd);
+}
 
 export interface UseDismissProps {
   /**
@@ -52,15 +124,6 @@ export interface UseDismissProps {
    * @default true
    */
   escapeKey?: boolean | undefined;
-  /**
-   * Whether to dismiss the floating element upon pressing the reference
-   * element. You likely want to ensure the `move` option in the `useHover()`
-   * Hook has been disabled when this is in use.
-   *
-   * A lazy getter invoked when handling reference press events.
-   * @default false
-   */
-  referencePress?: (() => boolean) | undefined;
   /**
    * Decides whether a press outside of the floating element dismisses it. Every outside press
    * does by default.
@@ -93,741 +156,242 @@ export interface UseDismissProps {
           })
     | undefined;
   /**
-   * Determines whether event listeners bubble upwards through a tree of
-   * floating elements. A boolean applies to both the Escape key and outside presses. By default,
-   * and with the object form, outside presses bubble and the Escape key bubbles only when
-   * `escapeKey` is `true`.
-   * `escapeKey` also determines whether an Escape that reaches the document, rather than a
-   * floating element, propagates to floating elements opened earlier, even when they share no
-   * `PopupTree`.
+   * Whether an Escape press keeps propagating to the popups that opened earlier, both through the
+   * React tree and at the document.
+   * @default false
    */
-  bubbles?: boolean | { escapeKey?: boolean | undefined } | undefined;
+  escapeKeyBubbles?: boolean | undefined;
 }
 
-/**
- * Closes the floating element when a dismissal is requested — by default, when
- * the user presses the `escape` key or outside of the floating element.
- * @see https://floating-ui.com/docs/useDismiss
- */
-export function useDismiss(
+function isScrollbarPress(event: MouseEvent, target: HTMLElement) {
+  const { clientWidth, clientHeight } = target;
+  return (
+    (target.scrollHeight > clientHeight &&
+      (getComputedStyle(target).direction === 'rtl'
+        ? event.offsetX <= target.offsetWidth - clientWidth
+        : event.offsetX > clientWidth)) ||
+    (target.scrollWidth > clientWidth && event.offsetY > clientHeight)
+  );
+}
+
+function createDismiss(
   store: PopupInteractionStore,
-  props: UseDismissProps = {},
-): ElementProps {
-  const {
-    enabled = true,
-    escapeKey = true,
-    outsidePress: outsidePressProp = alwaysTrue,
-    outsidePressEvent = 'sloppy',
-    referencePress,
-    bubbles,
-  } = props;
+  propsRef: Readonly<React.RefObject<UseDismissProps>>,
+) {
+  let insideEvent: Event | undefined;
+  let pressedOutside = false;
+  let isTouch = false;
+  let startX = 0;
+  let startY = 0;
+  let startTime = 0;
+  let rootElements: Set<EventTarget>;
 
-  const open = store.useState('open');
-  const positionerElement = store.useState('positionerElement');
-  const storeContext = store.context;
-  const { events } = storeContext;
+  function closeOnEscape(event: React.KeyboardEvent<Element> | KeyboardEvent) {
+    const { escapeKey = true, escapeKeyBubbles } = propsRef.current;
+    const native = isReactEvent(event) ? event.nativeEvent : event;
 
-  const tree = store.useState('popupTree');
-  const outsidePress = useStableCallback(outsidePressProp);
-  const getOutsidePressEventProp = useStableCallback(() => outsidePressEvent);
-
-  const escapeKeyBubbles = typeof bubbles === 'boolean' ? bubbles : (bubbles?.escapeKey ?? false);
-  const outsidePressBubbles = bubbles !== false;
-
-  const pressStartedInsideRef = React.useRef(false);
-  const pressStartPreventedRef = React.useRef(false);
-  // Ignore only the very next outside click after dragging from inside to outside.
-  const suppressNextOutsideClickRef = React.useRef(false);
-  // A click whose press began before the floating element opened is the tail of that
-  // gesture (e.g. the drag-release that opened it), not a new outside press.
-  const sawPressWhileOpenRef = React.useRef(false);
-  const compositionEndPendingRef = React.useRef(false);
-  const currentPointerTypeRef = React.useRef<PointerEvent['pointerType']>('');
-
-  const touchStateRef = React.useRef<{
-    startTime: number;
-    startX: number;
-    startY: number;
-    dismissOnTouchEnd: boolean;
-    dismissOnMouseDown: boolean;
-  } | null>(null);
-
-  const cancelDismissOnEndTimeout = useTimeout();
-  const clearInsideReactTreeTimeout = useTimeout();
-  // Outlives effect re-runs so a pending reset can't leave `compositionEndPendingRef` stuck.
-  const compositionTimeout = useTimeout();
-
-  const clearInsideReactTree = useStableCallback(() => {
-    clearInsideReactTreeTimeout.clear();
-    storeContext.insideReactTree = false;
-  });
-
-  const isEventWithinOwnElements = useStableCallback((event: Event) => {
-    return (
-      isEventTargetWithin(event, store.select('positionerElement')) ||
-      isEventTargetWithin(event, store.select('anchorElement'))
-    );
-  });
-
-  const closeOnReferencePress = useStableCallback((event: React.SyntheticEvent) => {
-    if (!referencePress?.()) {
+    if (
+      native.key !== 'Escape' ||
+      !escapeKey ||
+      !store.select('open') ||
+      // Pressing `Escape` while composing closes the IME menu, not the popup. Key code 229
+      // indicates that an IME is processing the key event.
+      compositionTimeout.isStarted() ||
+      native.isComposing ||
+      native.keyCode === 229 ||
+      (!escapeKeyBubbles &&
+        store.select('popupTree')?.hasBlockingChild(store.select('popupNodeId')))
+    ) {
       return;
     }
 
-    store.setOpen(
-      false,
-      createChangeEventDetails(
-        REASONS.triggerPress,
-        event.nativeEvent as MouseEvent | PointerEvent | TouchEvent | KeyboardEvent,
-      ),
-    );
-  });
+    const eventDetails = createChangeEventDetails(REASONS.escapeKey, native);
+    store.setOpen(false, eventDetails);
 
-  const closeOnEscapeKeyDown = useStableCallback(
-    (event: React.KeyboardEvent<Element> | KeyboardEvent) => {
-      if (!open || !enabled || !escapeKey || event.key !== 'Escape') {
+    if (!eventDetails.isCanceled) {
+      event.preventDefault();
+    }
+
+    if (!escapeKeyBubbles && !eventDetails.isPropagationAllowed) {
+      event.stopPropagation();
+    }
+  }
+
+  function closeOnOutsidePress(event: PressEvent) {
+    const { outsidePress, outsidePressEvent = 'sloppy' } = propsRef.current;
+    const { type } = event;
+    const pressEvent =
+      typeof outsidePressEvent === 'function' ? outsidePressEvent() : outsidePressEvent;
+    const pressType =
+      typeof pressEvent === 'string' ? pressEvent : pressEvent[isTouch ? 'touch' : 'mouse'];
+
+    // A click is the only press event in intentional mode, and is never one in sloppy mode.
+    if ((type === 'click') !== (pressType === 'intentional')) {
+      return;
+    }
+
+    if (type === 'click') {
+      // The press began or ended inside, or began before the popup opened. Clicks without a press,
+      // from a keyboard or assistive technology, are always accepted.
+      if (event.detail && !isVirtualClick(event) && !pressedOutside) {
         return;
       }
+    } else if (
+      isTouch &&
+      (type === 'pointerdown' || (type !== 'touchmove' && Date.now() - startTime >= 1000))
+    ) {
+      // A tap closes on its compatibility `mousedown`, unless it was held for a second.
+      return;
+    }
 
-      const native = isReactEvent(event) ? event.nativeEvent : event;
-      // Key code 229 indicates that an IME is processing the key event.
-      const isImeKey = native.keyCode === 229;
-
-      // Wait until IME is settled. Pressing `Escape` while composing should
-      // close the compose menu, but not the floating element. The ref covers Safari, which fires
-      // `compositionend` before `keydown`; the native event identifies an active composition.
-      if (compositionEndPendingRef.current || native.isComposing || isImeKey) {
-        return;
-      }
-
+    if (event.changedTouches) {
+      const { clientX, clientY } = event.changedTouches[0];
       if (
-        !escapeKeyBubbles &&
-        tree?.hasBlockingChild(store.select('popupNodeId'), 'escapeKeyBubbles')
+        !pressedOutside ||
+        Math.hypot(clientX - startX, clientY - startY) <= (type === 'touchmove' ? 10 : 5)
       ) {
         return;
       }
+      pressedOutside = false;
+    }
 
-      const eventDetails = createChangeEventDetails(REASONS.escapeKey, native);
+    const path = event.composedPath();
+    const target = path[0] as HTMLElement;
+    const rootElement =
+      path[path.indexOf(store.select('positionerElement')!.ownerDocument.body) - 1];
 
-      store.setOpen(false, eventDetails);
+    if (
+      path.includes(store.select('anchorElement')!) ||
+      store.context.triggerElements.hasMatchingElement((trigger) => path.includes(trigger)) ||
+      // An element added to the page since the popup opened, such as a third-party widget.
+      (rootElement && !rootElements.has(rootElement)) ||
+      isScrollbarPress(event, target) ||
+      (outsidePress && !outsidePress(event))
+    ) {
+      return;
+    }
 
-      if (!eventDetails.isCanceled) {
-        event.preventDefault();
-      }
+    store.setOpen(false, createChangeEventDetails(REASONS.outsidePress, event));
+  }
 
-      if (!escapeKeyBubbles && !eventDetails.isPropagationAllowed) {
-        event.stopPropagation();
-      }
+  function markInside(event: React.SyntheticEvent) {
+    insideEvent = event.nativeEvent;
+  }
+
+  const reference: ElementProps['reference'] = { onKeyDown: closeOnEscape };
+  const elementProps: ElementProps = {
+    reference,
+    trigger: reference,
+    floating: {
+      onKeyDown: closeOnEscape,
+      // These also run for events from portaled children, which are outside in the DOM.
+      onClickCapture: markInside,
+      onMouseDownCapture: markInside,
+      onPointerDownCapture: markInside,
+      onTouchEndCapture: markInside,
+      onTouchMoveCapture: markInside,
     },
+  };
+
+  function attach(positionerElement: HTMLElement, order: number) {
+    const doc = positionerElement.ownerDocument;
+    rootElements = new Set(Array.from(doc.body.children));
+    pressedOutside = false;
+    isTouch = false;
+
+    const layer: PopupLayer = {
+      doc,
+      order,
+      trackPress(event, isInsideAbove) {
+        const { type, touches } = event;
+        const isInside = isInsideAbove || isEventTargetWithin(event, positionerElement);
+        if (type === 'pointerdown' || type === 'touchstart') {
+          isTouch = !!touches || event.pointerType === 'touch';
+          // Only a primary press can produce a `click`.
+          pressedOutside =
+            !event.button &&
+            !isInside &&
+            !isEventTargetWithin(event, store.select('anchorElement'));
+          startTime = Date.now();
+          if (touches) {
+            startX = touches[0]?.clientX;
+            startY = touches[0]?.clientY;
+          }
+        } else if (type === 'pointerup' && isInside) {
+          pressedOutside = false;
+        }
+        return isInside;
+      },
+      press(event) {
+        const isInside = isEventTargetWithin(event, positionerElement);
+        if (!isInside && insideEvent !== event && store.select('open')) {
+          closeOnOutsidePress(event);
+        }
+        return isInside;
+      },
+      escape(event) {
+        closeOnEscape(event);
+        const { escapeKey = true, escapeKeyBubbles } = propsRef.current;
+        return escapeKey && !escapeKeyBubbles;
+      },
+    };
+
+    // A same-batch close+reopen doesn't re-render as closed, so end the press here.
+    function handleOpenChange(details: FloatingUIOpenChangeDetails) {
+      if (!details.open) {
+        pressedOutside = false;
+      }
+    }
+
+    layers.push(layer);
+    layers.sort((a, b) => a.order - b.order);
+    toggleListeners(doc, 'addEventListener');
+    store.context.events.on('openChange', handleOpenChange);
+
+    return () => {
+      store.context.events.off('openChange', handleOpenChange);
+      layers.splice(layers.indexOf(layer), 1);
+      if (!layers.some((other) => other.doc === doc)) {
+        toggleListeners(doc, 'removeEventListener');
+        compositionTimeout.clear();
+      }
+    };
+  }
+
+  return [elementProps, attach] as const;
+}
+
+/**
+ * Closes the popup when the user presses the Escape key or outside of the popup.
+ */
+export function useDismiss(
+  store: PopupInteractionStore,
+  props: UseDismissProps = EMPTY_OBJECT,
+): ElementProps {
+  const { enabled = true, escapeKeyBubbles = false } = props;
+
+  const open = store.useState('open');
+  const positionerElement = store.useState('positionerElement');
+  const propsRef = useValueAsRef(props);
+  const [elementProps, attach] = React.useMemo(
+    () => createDismiss(store, propsRef),
+    [store, propsRef],
   );
 
-  // This popup's open number orders Escape and outside-press ownership (see `openCount`).
-  const layer = React.useMemo(() => {
-    if (!open) {
-      return 0;
+  const order = React.useMemo(() => {
+    if (open) {
+      openCount += 1;
     }
-    openCount += 1;
     return openCount;
   }, [open]);
 
-  const markInsideReactTree = useStableCallback(() => {
-    storeContext.insideReactTree = true;
-    clearInsideReactTreeTimeout.start(0, clearInsideReactTree);
-  });
-
-  const markPressStartedInsideReactTree = useStableCallback(
-    (event: React.PointerEvent | React.MouseEvent) => {
-      if (!open || !enabled || event.button !== 0) {
-        return;
-      }
-
-      const target = getTarget(event.nativeEvent) as Element | null;
-
-      // Only treat presses that start within the floating DOM subtree as inside.
-      // This avoids suppressing parent dismissal when interacting with nested portals.
-      if (!contains(store.select('positionerElement'), target)) {
-        return;
-      }
-
-      if (!pressStartedInsideRef.current) {
-        pressStartedInsideRef.current = true;
-        pressStartPreventedRef.current = false;
-      }
-    },
-  );
-
-  const markInsidePressStartPrevented = useStableCallback(
-    (event: React.PointerEvent | React.MouseEvent) => {
-      if (!open || !enabled) {
-        return;
-      }
-
-      if (!(event.defaultPrevented || event.nativeEvent.defaultPrevented)) {
-        return;
-      }
-
-      if (pressStartedInsideRef.current) {
-        pressStartPreventedRef.current = true;
-      }
-    },
-  );
-
-  // A same-batch close+reopen never renders `open === false`, so only `openchange` can
-  // observe that session boundary. The effect below covers controlled flips.
   React.useEffect(() => {
-    function handleOpenChange(details: FloatingUIOpenChangeDetails) {
-      // Only the closing half ends the session: `setOpen(true)` on an already-open
-      // element (hovering an inactive trigger) must not drop a press mid-gesture.
-      if (!details.open) {
-        sawPressWhileOpenRef.current = false;
-      }
+    if (!open || !enabled || !positionerElement) {
+      return undefined;
     }
-
-    events.on('openChange', handleOpenChange);
-    return () => {
-      events.off('openChange', handleOpenChange);
-    };
-  }, [events]);
-
-  // Not cleared in the listener effect's cleanup, which can run mid-press when a dependency
-  // changes. In a closed shadow root, the marker is the only inside-press signal.
-  React.useEffect(() => clearInsideReactTree, [clearInsideReactTree]);
-
-  React.useEffect(() => {
-    if (!open || !enabled) {
-      // Reset in the effect body, not the cleanup, which also runs when a dependency
-      // changes mid-gesture.
-      if (!open) {
-        sawPressWhileOpenRef.current = false;
-        compositionEndPendingRef.current = false;
-        currentPointerTypeRef.current = '';
-        touchStateRef.current = null;
-      }
-      return clearInsideReactTree;
-    }
-
-    storeContext.escapeKeyBubbles = escapeKeyBubbles;
-    storeContext.outsidePressBubbles = outsidePressBubbles;
-
-    const preventedPressSuppressionTimeout = new Timeout();
-    const doc = ownerDocument(positionerElement);
-
-    function handleCompositionEnd() {
-      // Safari fires `compositionend` before `keydown`, so we need to wait
-      // until the next tick before dismissing. Open this bounded window on compositionend
-      // even when the composition began while the popup was closed.
-      // https://bugs.webkit.org/show_bug.cgi?id=165004
-      compositionEndPendingRef.current = true;
-      compositionTimeout.start(
-        // 0ms or 1ms don't work in Safari. 5ms appears to consistently work.
-        // Only apply to WebKit for the test to remain 0ms.
-        platform.engine.webkit ? 5 : 0,
-        () => {
-          compositionEndPendingRef.current = false;
-        },
-      );
-    }
-
-    function suppressImmediateOutsideClickAfterPreventedStart() {
-      suppressNextOutsideClickRef.current = true;
-      // Firefox can emit the synthetic outside click in a later task after
-      // pointer lock exit, so microtask clearing is too early here.
-      preventedPressSuppressionTimeout.start(0, () => {
-        suppressNextOutsideClickRef.current = false;
-      });
-    }
-
-    function resetPressStartState() {
-      pressStartedInsideRef.current = false;
-      pressStartPreventedRef.current = false;
-    }
-
-    function getOutsidePressEvent(): PressType {
-      const type = currentPointerTypeRef.current as 'pen' | 'mouse' | 'touch' | '';
-      const computedType = type === 'pen' || !type ? 'mouse' : type;
-
-      const outsidePressEventValue = getOutsidePressEventProp();
-      const resolved =
-        typeof outsidePressEventValue === 'function'
-          ? outsidePressEventValue()
-          : outsidePressEventValue;
-
-      if (typeof resolved === 'string') {
-        return resolved;
-      }
-
-      return resolved[computedType];
-    }
-
-    function shouldIgnoreEvent(event: Event) {
-      const computedOutsidePressEvent = getOutsidePressEvent();
-      return (
-        (computedOutsidePressEvent === 'intentional' && event.type !== 'click') ||
-        (computedOutsidePressEvent === 'sloppy' && event.type === 'click')
-      );
-    }
-
-    function isEventWithinFloatingTree(event: Event) {
-      return (
-        isEventWithinOwnElements(event) ||
-        tree
-          ?.descendants(store.select('popupNodeId'))
-          .some((node) => isEventTargetWithin(event, node.context?.elements.floating))
-      );
-    }
-
-    function closeOnPressOutside(event: MouseEvent | PointerEvent | TouchEvent) {
-      if (shouldIgnoreEvent(event)) {
-        // A new press began outside the floating element and its trigger. Clear any
-        // leftover drag-out suppression so this press's eventual click can dismiss.
-        if (event.type !== 'click' && !isEventWithinOwnElements(event)) {
-          preventedPressSuppressionTimeout.clear();
-          suppressNextOutsideClickRef.current = false;
-        }
-        clearInsideReactTree();
-        return;
-      }
-
-      if (storeContext.insideReactTree) {
-        clearInsideReactTree();
-        return;
-      }
-
-      if ((pressLayers.get(event) ?? 0) > layer) {
-        return;
-      }
-
-      const target = getTarget(event);
-      const inertSelector = `[${createAttribute('inert')}]`;
-      const targetRoot = isElement(target) ? target.getRootNode() : null;
-      const markers = Array.from(
-        (isShadowRoot(targetRoot)
-          ? targetRoot
-          : ownerDocument(store.select('positionerElement'))
-        ).querySelectorAll(inertSelector),
-      );
-
-      const triggers = store.context.triggerElements;
-
-      // If another trigger is clicked, don't close the floating element.
-      if (triggers.hasMatchingElement((trigger) => contains(trigger, target as Element | null))) {
-        return;
-      }
-
-      let targetRootAncestor = isElement(target) ? target : null;
-      while (targetRootAncestor && !isLastTraversableNode(targetRootAncestor)) {
-        const nextParent = getParentNode(targetRootAncestor);
-        if (isLastTraversableNode(nextParent) || !isElement(nextParent)) {
-          break;
-        }
-
-        targetRootAncestor = nextParent;
-      }
-
-      // Check if the click occurred on a third-party element injected after the
-      // floating element rendered.
-      if (
-        markers.length &&
-        isElement(target) &&
-        !isRootElement(target) &&
-        // Clicked on a direct ancestor (e.g. FloatingOverlay).
-        !contains(target, store.select('positionerElement')) &&
-        // If the target root element contains none of the markers, then the
-        // element was injected after the floating element rendered.
-        markers.every((marker) => !contains(targetRootAncestor, marker))
-      ) {
-        return;
-      }
-
-      // Check if the click occurred on the scrollbar
-      // Skip for touch events: scrollbars don't receive touch events on most platforms
-      if (isHTMLElement(target) && !('touches' in event)) {
-        const lastTraversableNode = isLastTraversableNode(target);
-        const style = getComputedStyle(target);
-        const scrollRe = /auto|scroll/;
-        const isScrollableX = lastTraversableNode || scrollRe.test(style.overflowX);
-        const isScrollableY = lastTraversableNode || scrollRe.test(style.overflowY);
-
-        const canScrollX =
-          isScrollableX && target.clientWidth > 0 && target.scrollWidth > target.clientWidth;
-        const canScrollY =
-          isScrollableY && target.clientHeight > 0 && target.scrollHeight > target.clientHeight;
-
-        const isRTL = style.direction === 'rtl';
-
-        // Check click position relative to scrollbar.
-        // In some browsers it is possible to change the <body> (or window)
-        // scrollbar to the left side, but is very rare and is difficult to
-        // check for. Plus, for modal dialogs with backdrops, it is more
-        // important that the backdrop is checked but not so much the window.
-        const pressedVerticalScrollbar =
-          canScrollY &&
-          (isRTL
-            ? event.offsetX <= target.offsetWidth - target.clientWidth
-            : event.offsetX > target.clientWidth);
-
-        const pressedHorizontalScrollbar = canScrollX && event.offsetY > target.clientHeight;
-
-        if (pressedVerticalScrollbar || pressedHorizontalScrollbar) {
-          return;
-        }
-      }
-
-      if (isEventWithinFloatingTree(event)) {
-        return;
-      }
-
-      // Only `click` events reach this point in intentional mode.
-      if (getOutsidePressEvent() === 'intentional') {
-        // Press-less clicks (keyboard, assistive technology, `element.click()`) report no
-        // click count; `isVirtualClick` also catches the ones that do.
-        if (
-          (event as MouseEvent).detail !== 0 &&
-          !isVirtualClick(event as MouseEvent) &&
-          !sawPressWhileOpenRef.current
-        ) {
-          return;
-        }
-
-        // A press that starts inside and ends outside gets one suppressed
-        // outside click. Run this after inside-target checks so inside clicks
-        // don't consume the one-shot suppression.
-        if (suppressNextOutsideClickRef.current) {
-          preventedPressSuppressionTimeout.clear();
-          suppressNextOutsideClickRef.current = false;
-          return;
-        }
-      }
-
-      if (!outsidePress(event)) {
-        return;
-      }
-
-      if (tree?.hasBlockingChild(store.select('popupNodeId'), 'outsidePressBubbles')) {
-        return;
-      }
-
-      store.setOpen(false, createChangeEventDetails(REASONS.outsidePress, event));
-      clearInsideReactTree();
-    }
-
-    function handlePointerDown(event: PointerEvent) {
-      if (
-        getOutsidePressEvent() !== 'sloppy' ||
-        event.pointerType === 'touch' ||
-        !store.select('open') ||
-        isEventWithinOwnElements(event)
-      ) {
-        return;
-      }
-
-      closeOnPressOutside(event);
-    }
-
-    function handleTouchStart(event: TouchEvent) {
-      if (
-        getOutsidePressEvent() !== 'sloppy' ||
-        !store.select('open') ||
-        isEventWithinOwnElements(event)
-      ) {
-        return;
-      }
-
-      const touch = event.touches[0];
-      if (touch) {
-        touchStateRef.current = {
-          startTime: Date.now(),
-          startX: touch.clientX,
-          startY: touch.clientY,
-          dismissOnTouchEnd: false,
-          dismissOnMouseDown: true,
-        };
-
-        cancelDismissOnEndTimeout.start(1000, () => {
-          if (touchStateRef.current) {
-            touchStateRef.current.dismissOnTouchEnd = false;
-            touchStateRef.current.dismissOnMouseDown = false;
-          }
-        });
-      }
-    }
-
-    function addTargetEventListenerOnce<EventType extends Event>(
-      event: EventType,
-      listener: (event: EventType) => void,
-    ) {
-      const target = getTarget(event);
-
-      if (!target) {
-        return;
-      }
-
-      // If propagation stops before the target, this runs on the next event of the type to reach
-      // it instead, which must not be handled as the stopped one.
-      const unsubscribe = addEventListener(target, event.type, (currentEvent) => {
-        unsubscribe();
-        if (currentEvent === event) {
-          listener(event);
-        }
-      });
-    }
-
-    function handleTouchStartCapture(event: TouchEvent) {
-      currentPointerTypeRef.current = 'touch';
-      addTargetEventListenerOnce(event, handleTouchStart);
-    }
-
-    function closeOnPressOutsideCapture(event: PointerEvent | MouseEvent) {
-      cancelDismissOnEndTimeout.clear();
-
-      // Only `pointerdown` marks a press; `mousedown` is its compatibility event, and
-      // counting it would misattribute a gesture that started before open.
-      if (event.type === 'pointerdown') {
-        // Only a primary press can produce a `click`.
-        if (event.button === 0) {
-          sawPressWhileOpenRef.current = true;
-        }
-        currentPointerTypeRef.current = (event as PointerEvent).pointerType;
-      }
-
-      if (
-        event.type === 'mousedown' &&
-        touchStateRef.current &&
-        !touchStateRef.current.dismissOnMouseDown
-      ) {
-        return;
-      }
-
-      addTargetEventListenerOnce(event, (targetEvent) => {
-        if (targetEvent.type === 'pointerdown') {
-          handlePointerDown(targetEvent as PointerEvent);
-        } else {
-          closeOnPressOutside(targetEvent as MouseEvent);
-        }
-      });
-    }
-
-    function handlePressEndCapture(event: PointerEvent | MouseEvent) {
-      // A cancelled gesture produces no click. Not cleared on `pointerup`: the click
-      // fires after it and must still find the press.
-      if (event.type === 'pointercancel') {
-        sawPressWhileOpenRef.current = false;
-      }
-
-      if (!pressStartedInsideRef.current) {
-        return;
-      }
-
-      const pressStartedInsideDefaultPrevented = pressStartPreventedRef.current;
-      resetPressStartState();
-
-      if (getOutsidePressEvent() !== 'intentional') {
-        return;
-      }
-
-      if (event.type === 'pointercancel') {
-        if (pressStartedInsideDefaultPrevented) {
-          suppressImmediateOutsideClickAfterPreventedStart();
-        }
-        return;
-      }
-
-      if (isEventWithinFloatingTree(event)) {
-        return;
-      }
-
-      // If pointerdown was prevented, no click may be generated for that
-      // interaction. However, Firefox may still emit an immediate click after
-      // pointerup (e.g. NumberField scrub with pointer lock), so suppress for
-      // one tick to absorb that synthetic click only.
-      if (pressStartedInsideDefaultPrevented) {
-        suppressImmediateOutsideClickAfterPreventedStart();
-        return;
-      }
-
-      // Avoid suppressing when outsidePress explicitly ignores this target.
-      if (!outsidePress(event as MouseEvent)) {
-        return;
-      }
-
-      preventedPressSuppressionTimeout.clear();
-      suppressNextOutsideClickRef.current = true;
-      clearInsideReactTree();
-    }
-
-    function handleTouchMove(event: TouchEvent) {
-      if (
-        getOutsidePressEvent() !== 'sloppy' ||
-        !touchStateRef.current ||
-        isEventWithinOwnElements(event)
-      ) {
-        return;
-      }
-
-      const touch = event.touches[0];
-      if (!touch) {
-        return;
-      }
-
-      const deltaX = Math.abs(touch.clientX - touchStateRef.current.startX);
-      const deltaY = Math.abs(touch.clientY - touchStateRef.current.startY);
-      const distance = Math.sqrt(deltaX * deltaX + deltaY * deltaY);
-
-      if (distance > 5) {
-        touchStateRef.current.dismissOnTouchEnd = true;
-      }
-
-      if (distance > 10) {
-        closeOnPressOutside(event);
-        cancelDismissOnEndTimeout.clear();
-        touchStateRef.current = null;
-      }
-    }
-
-    function handleTouchMoveCapture(event: TouchEvent) {
-      addTargetEventListenerOnce(event, handleTouchMove);
-    }
-
-    function handleTouchEnd(event: TouchEvent) {
-      if (
-        getOutsidePressEvent() !== 'sloppy' ||
-        !touchStateRef.current ||
-        isEventWithinOwnElements(event)
-      ) {
-        return;
-      }
-
-      if (touchStateRef.current.dismissOnTouchEnd) {
-        closeOnPressOutside(event);
-      }
-
-      cancelDismissOnEndTimeout.clear();
-      touchStateRef.current = null;
-    }
-
-    function handleTouchEndCapture(event: TouchEvent) {
-      addTargetEventListenerOnce(event, handleTouchEnd);
-    }
-
-    // Recorded in the capture phase, so every open floating element has claimed the press before
-    // the target-phase `closeOnPressOutside` checks run.
-    function recordPressLayer(event: Event) {
-      if (isEventTargetWithin(event, store.select('positionerElement'))) {
-        pressLayers.set(event, Math.max(pressLayers.get(event) ?? 0, layer));
-      }
-    }
-
-    const unsubscribe = mergeCleanups(
-      addEventListener(doc, 'pointerdown', recordPressLayer, true),
-      addEventListener(doc, 'mousedown', recordPressLayer, true),
-      addEventListener(doc, 'click', recordPressLayer, true),
-      addEventListener(doc, 'touchmove', recordPressLayer, { capture: true, passive: true }),
-      addEventListener(doc, 'touchend', recordPressLayer, { capture: true, passive: true }),
-      escapeKey &&
-        mergeCleanups(
-          addEventListener(
-            doc,
-            'keydown',
-            (event) => {
-              if (!escapeKeyBubbles) {
-                escapeLayers.set(event, Math.max(escapeLayers.get(event) ?? 0, layer));
-              }
-            },
-            true,
-          ),
-          addEventListener(doc, 'keydown', (event) => {
-            if (layer >= (escapeLayers.get(event) ?? 0)) {
-              closeOnEscapeKeyDown(event);
-            }
-          }),
-          addEventListener(doc, 'compositionend', handleCompositionEnd),
-        ),
-      addEventListener(doc, 'click', closeOnPressOutsideCapture, true),
-      addEventListener(doc, 'pointerdown', closeOnPressOutsideCapture, true),
-      addEventListener(doc, 'pointerup', handlePressEndCapture, true),
-      addEventListener(doc, 'pointercancel', handlePressEndCapture, true),
-      addEventListener(doc, 'mousedown', closeOnPressOutsideCapture, true),
-      addEventListener(doc, 'mouseup', handlePressEndCapture, true),
-      addEventListener(doc, 'touchstart', handleTouchStartCapture, {
-        capture: true,
-        passive: true,
-      }),
-      addEventListener(doc, 'touchmove', handleTouchMoveCapture, {
-        capture: true,
-        passive: true,
-      }),
-      addEventListener(doc, 'touchend', handleTouchEndCapture, {
-        capture: true,
-        passive: true,
-      }),
-    );
-
-    return () => {
-      unsubscribe();
-      preventedPressSuppressionTimeout.clear();
-      resetPressStartState();
-      suppressNextOutsideClickRef.current = false;
-    };
-  }, [
-    storeContext,
-    positionerElement,
-    escapeKey,
-    outsidePress,
-    open,
-    enabled,
-    escapeKeyBubbles,
-    outsidePressBubbles,
-    closeOnEscapeKeyDown,
-    layer,
-    clearInsideReactTree,
-    getOutsidePressEventProp,
-    isEventWithinOwnElements,
-    tree,
-    store,
-    cancelDismissOnEndTimeout,
-    compositionTimeout,
-  ]);
-
-  const reference: ElementProps['reference'] = React.useMemo(
-    () => ({
-      onKeyDown: closeOnEscapeKeyDown,
-      onPointerDown: closeOnReferencePress,
-      onClick: closeOnReferencePress,
-    }),
-    [closeOnEscapeKeyDown, closeOnReferencePress],
-  );
-
-  const floating: ElementProps['floating'] = React.useMemo(
-    () => ({
-      onKeyDown: closeOnEscapeKeyDown,
-      // `onMouseDown` may be blocked if `event.preventDefault()` is called in
-      // `onPointerDown`, such as with <NumberField.ScrubArea>.
-      // See https://github.com/mui/base-ui/pull/3379
-      onPointerDown: markInsidePressStartPrevented,
-      onMouseDown: markInsidePressStartPrevented,
-      onClickCapture: markInsideReactTree,
-      onMouseDownCapture(event) {
-        markInsideReactTree();
-        markPressStartedInsideReactTree(event);
-      },
-      onPointerDownCapture(event) {
-        markInsideReactTree();
-        markPressStartedInsideReactTree(event);
-      },
-      onMouseUpCapture: markInsideReactTree,
-      onTouchEndCapture: markInsideReactTree,
-      onTouchMoveCapture: markInsideReactTree,
-    }),
-    [
-      closeOnEscapeKeyDown,
-      markInsideReactTree,
-      markPressStartedInsideReactTree,
-      markInsidePressStartPrevented,
-    ],
-  );
-
-  return React.useMemo(
-    () => (enabled ? { reference, floating, trigger: reference } : {}),
-    [enabled, reference, floating],
-  );
+    store.context.escapeKeyBubbles = escapeKeyBubbles;
+    return attach(positionerElement, order);
+  }, [store, open, enabled, positionerElement, escapeKeyBubbles, attach, order]);
+
+  return enabled ? elementProps : EMPTY_OBJECT;
 }

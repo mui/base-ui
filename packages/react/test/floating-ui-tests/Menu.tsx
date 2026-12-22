@@ -16,9 +16,7 @@ import {
   usePopupParentNodeId,
 } from '../../src/utils/popups/tree/PopupTree';
 import { FloatingPortal } from '../../src/utils/popups/portal/FloatingPortal';
-import { safePolygon } from '../../src/utils/popups/interactions/safePolygon';
 import { useClick } from '../../src/utils/popups/interactions/useClick';
-import { useHoverPopupInteraction } from '../../src/utils/popups/interactions/useHoverPopupInteraction';
 import { useHoverTriggerInteraction } from '../../src/utils/popups/interactions/useHoverTriggerInteraction';
 import { useDismiss } from '../../src/utils/popups/interactions/useDismiss';
 import { useListNavigation } from '../../src/utils/popups/interactions/useListNavigation';
@@ -26,7 +24,6 @@ import { usePopupTypeahead } from '../../src/utils/popups/interactions/usePopupT
 import { useFocus } from '../../src/utils/popups/interactions/useFocus';
 import { useFloating } from './useFloating';
 import { useFixtureTree } from './useFixtureTree';
-import { gridNavigation } from '../../src/utils/popups/interactions/gridNavigation';
 import { GRID_COLUMN_COUNT, renderGridRows } from './renderGridRows';
 import styles from './Menu.module.css';
 
@@ -57,7 +54,7 @@ interface MenuProps {
   nested?: boolean;
   children?: React.ReactNode;
   keepMounted?: boolean;
-  orientation?: 'vertical' | 'horizontal' | 'both';
+  orientation?: 'vertical' | 'horizontal';
   grid?: boolean;
   openOnFocus?: boolean;
 }
@@ -90,7 +87,7 @@ export const MenuComponent = React.forwardRef<
   const nodeId = usePopupNodeId();
   const parentId = usePopupParentNodeId();
   const isNested = parentId != null;
-  const orientation = orientationOption ?? (grid ? 'both' : 'vertical');
+  const orientation = orientationOption ?? 'vertical';
 
   const parent = React.useContext(MenuContext);
   const item = useCompositeListItem();
@@ -111,12 +108,12 @@ export const MenuComponent = React.forwardRef<
   const fallbackStore = React.useMemo(() => getEmptyRootStore(), []);
   const hoverStore = isNested && allowHover ? context.rootStore : fallbackStore;
 
-  const hoverReferenceProps = useHoverTriggerInteraction(hoverStore, {
-    delay: { open: 75 },
-    handleClose: safePolygon({ blockPointerEvents: true }),
-    triggerElementRef: hoverStore === fallbackStore ? undefined : refs.domReference,
+  const hoverReferenceProps = useHoverTriggerInteraction(hoverStore, refs.domReference, {
+    enabled: hoverStore !== fallbackStore,
+    delay: 75,
+    blockPointerEvents: true,
+    isSubmenuTrigger: true,
   });
-  useHoverPopupInteraction(hoverStore);
   const hover = React.useMemo(() => ({ reference: hoverReferenceProps }), [hoverReferenceProps]);
   const click = useClick(context.rootStore, {
     event: 'mousedown',
@@ -124,14 +121,14 @@ export const MenuComponent = React.forwardRef<
     ignoreMouse: isNested,
   });
   const focus = useFocus(context.rootStore, { enabled: openOnFocus });
-  const dismiss = useDismiss(context.rootStore, { bubbles: true });
+  const dismiss = useDismiss(context.rootStore, { escapeKeyBubbles: true });
   const listNavigation = useListNavigation(context.rootStore, {
     listRef: elementsRef,
     activeIndex,
     nested: isNested,
     onNavigate: setActiveIndex,
     orientation,
-    grid: grid ? gridNavigation : undefined,
+    parentOrientation: 'vertical',
   });
   const typeahead = usePopupTypeahead(context.rootStore, {
     listRef: labelsRef,
@@ -402,7 +399,7 @@ export function Main() {
           <Menu label="Copy as" keepMounted>
             <MenuItem label="Text" />
             <MenuItem label="Video" />
-            <Menu label="Image" keepMounted grid orientation="horizontal">
+            <Menu label="Image" keepMounted grid>
               <MenuItem label=".png" />
               <MenuItem label=".jpg" />
               <MenuItem label=".svg" />

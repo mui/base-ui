@@ -143,11 +143,7 @@ function MultiplePopupCombobox(props: {
 function isElementOrAncestorInert(element: HTMLElement) {
   let current: HTMLElement | null = element;
   while (current) {
-    if (
-      current.getAttribute('aria-hidden') === 'true' ||
-      current.hasAttribute('inert') ||
-      current.hasAttribute('data-base-ui-inert')
-    ) {
+    if (current.getAttribute('aria-hidden') === 'true' || current.hasAttribute('inert')) {
       return true;
     }
     current = current.parentElement;

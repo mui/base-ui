@@ -2,11 +2,9 @@
 import * as React from 'react';
 import * as ReactDOM from 'react-dom';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
-import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { useTimeout } from '@base-ui/utils/useTimeout';
 import { EMPTY_ARRAY } from '@base-ui/utils/empty';
 import { closest, contains } from '@base-ui/utils/shadowDom';
-import { safePolygon } from '../../utils/popups/interactions/safePolygon';
 import { useClick } from '../../utils/popups/interactions/useClick';
 import { useFloatingRootStore } from '../../utils/popups/floating-root/useFloatingRootStore';
 import { useHoverTriggerInteraction } from '../../utils/popups/interactions/useHoverTriggerInteraction';
@@ -18,7 +16,6 @@ import {
   isOutsideEvent,
 } from '../../utils/popups/focus/tabbable';
 import { stopEvent } from '../../utils/popups/event';
-import type { HandleCloseContextBase } from '../../utils/popups/interactions/useHoverShared';
 import type { BaseUIComponentProps, NativeButtonProps, HTMLProps } from '../../internals/types';
 import { useNavigationMenuItemContext } from '../item/NavigationMenuItemContext';
 import {
@@ -161,25 +158,8 @@ export const NavigationMenuTrigger = React.forwardRef(function NavigationMenuTri
   React.useEffect(() => {
     if (!open) {
       floatingRootStore.context.openEvent = undefined;
-      hoverIntent.reset();
-      hoverIntent.cancelPendingOpen();
     }
-
-    return hoverIntent.restoreOutsidePointerEvents;
-  }, [floatingRootStore, hoverIntent, open]);
-
-  const getInlineHandleCloseContext = useStableCallback((): HandleCloseContextBase | null => {
-    const anchor = triggerElementRef.current;
-
-    if (!nested || positionerElement || !anchor || !hoverPopupElement) {
-      return null;
-    }
-
-    return {
-      placement: getPlacementFromElements(anchor, hoverPopupElement),
-      elements: { domReference: anchor, floating: hoverPopupElement },
-    };
-  });
+  }, [floatingRootStore, open]);
 
   function getScope() {
     if (nested && positionerElement) {
@@ -189,17 +169,14 @@ export const NavigationMenuTrigger = React.forwardRef(function NavigationMenuTri
     return closest(triggerElementRef.current, 'ul');
   }
 
-  const hoverProps = useHoverTriggerInteraction(floatingRootStore, {
+  const hoverProps = useHoverTriggerInteraction(floatingRootStore, triggerElementRef, {
     enabled: hoverInteractionsEnabled,
-    move: false,
-    handleClose: safePolygon({
-      blockPointerEvents: shouldBlockSafePolygonPointerEvents,
-      getScope,
-    }),
+    blockPointerEvents: shouldBlockSafePolygonPointerEvents,
+    getScope,
     restMs: mounted && positionerElement ? 0 : delay,
-    delay: { close: closeDelay },
-    triggerElementRef,
-    getHandleCloseContext: getInlineHandleCloseContext,
+    closeDelay,
+    // All the triggers share the popup.
+    closeOnPopupLeave: () => isActiveItem,
   });
 
   const click = useClick(floatingRootStore, {
@@ -274,13 +251,7 @@ export const NavigationMenuTrigger = React.forwardRef(function NavigationMenuTri
         hoverPopupElement
       ) {
         const applyPointerEventsMutation = () => {
-          const scopeElement = getScope() ?? currentTarget.ownerDocument.body;
-
-          hoverIntent.blockOutsidePointerEvents({
-            scopeElement,
-            triggerElement: currentTarget,
-            positionerElement: hoverPopupElement,
-          });
+          hoverIntent.block(currentTarget, hoverPopupElement, getScope());
         };
 
         if (value != null && value !== itemValue) {
@@ -305,7 +276,7 @@ export const NavigationMenuTrigger = React.forwardRef(function NavigationMenuTri
     onPointerEnter: handleSetPointerType,
     onPointerDown(event) {
       handleSetPointerType(event);
-      hoverIntent.restoreOutsidePointerEvents();
+      hoverIntent.unblock();
     },
     'aria-expanded': isActiveItem,
     'aria-controls': isActiveItem ? popupElement?.id : undefined,
@@ -317,7 +288,7 @@ export const NavigationMenuTrigger = React.forwardRef(function NavigationMenuTri
     },
     onMouseLeave() {
       if (value == null) {
-        hoverIntent.restoreOutsidePointerEvents();
+        hoverIntent.unblock();
       }
     },
     onKeyDown(event) {
@@ -436,20 +407,4 @@ export interface NavigationMenuTriggerProps
 export namespace NavigationMenuTrigger {
   export type State = NavigationMenuTriggerState;
   export type Props = NavigationMenuTriggerProps;
-}
-
-function getPlacementFromElements(
-  anchorElement: Element,
-  positionerElement: HTMLElement,
-): HandleCloseContextBase['placement'] {
-  const reference = anchorElement.getBoundingClientRect();
-  const floating = positionerElement.getBoundingClientRect();
-  const deltaX = floating.left + floating.width / 2 - (reference.left + reference.width / 2);
-  const deltaY = floating.top + floating.height / 2 - (reference.top + reference.height / 2);
-
-  if (Math.abs(deltaX) >= Math.abs(deltaY)) {
-    return deltaX >= 0 ? 'right' : 'left';
-  }
-
-  return deltaY >= 0 ? 'bottom' : 'top';
 }

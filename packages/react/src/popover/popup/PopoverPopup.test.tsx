@@ -104,7 +104,7 @@ describe('<Popover.Popup />', () => {
     popupFocusConformanceTests({
       render,
       focusTrap: modal,
-      restoreFocus: 'popup',
+      restoreFocus: true,
       // The current trigger defers screen reader focus by one frame.
       immediateScreenReaderFocus: false,
       createComponent: ({ children, open, onOpenChange, keepMounted, ...focusProps }) => (
@@ -171,6 +171,34 @@ describe('<Popover.Popup />', () => {
   });
 
   describe('Tab order', () => {
+    it('continues past a popup with nothing tabbable when tabbing from its trigger', async () => {
+      const { user } = await render(
+        <div>
+          <Popover.Root>
+            <Popover.Trigger>Open</Popover.Trigger>
+            <Popover.Portal>
+              <Popover.Positioner>
+                <Popover.Popup data-testid="popup">Content</Popover.Popup>
+              </Popover.Positioner>
+            </Popover.Portal>
+          </Popover.Root>
+          <button>After</button>
+        </div>,
+      );
+      const trigger = screen.getByRole('button', { name: 'Open' });
+      await user.click(trigger);
+      await waitFor(() => {
+        expect(screen.getByTestId('popup')).toHaveFocus();
+      });
+      await act(async () => trigger.focus());
+      expect(screen.getByTestId('popup')).toBeInTheDocument();
+
+      await user.tab();
+
+      expect(screen.getByRole('button', { name: 'After' })).toHaveFocus();
+      expect(screen.queryByTestId('popup')).toBe(null);
+    });
+
     it('skips the content of a closed keepMounted popup', async () => {
       function App() {
         const container = React.useRef<HTMLDivElement>(null);

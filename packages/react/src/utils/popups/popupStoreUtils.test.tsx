@@ -1,9 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import * as React from 'react';
 import { act, render, screen } from '@testing-library/react';
-import type { ReactStore } from '@base-ui/utils/store';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
-import type { PopupStoreContext, PopupStoreState, PopupStoreSelectors } from './store';
+import type { PopupStoreState } from './store';
 import { usePopupInteractionProps, useTriggerRegistration } from './popupStoreUtils';
 import { PopupTriggerMap } from './popupTriggerMap';
 import { createTestPopupStore, TestTrigger } from '../../../test/popupStoreTestUtils';
@@ -15,7 +14,7 @@ function PopupInteractionPropsTest({
   inactiveTriggerProps,
   popupProps,
 }: {
-  store: ReactStore<PopupStoreState<unknown>, PopupStoreContext<unknown>, PopupStoreSelectors>;
+  store: TestPopupStore;
   activeTriggerProps: PopupStoreState<unknown>['activeTriggerProps'];
   inactiveTriggerProps: PopupStoreState<unknown>['inactiveTriggerProps'];
   popupProps: PopupStoreState<unknown>['popupProps'];
@@ -79,13 +78,11 @@ describe('useTriggerRegistration', () => {
 
     expect(store.context.triggerElements.getById('trigger')).toBe(element);
     expect(store.context.triggerElements.hasElement(element)).toBe(true);
-    expect(store.state.triggerCount).toBe(0);
     expect(spy).not.toHaveBeenCalled();
 
     unmount();
     expect(store.context.triggerElements.getById('trigger')).toBeUndefined();
     expect(store.context.triggerElements.hasElement(element)).toBe(false);
-    expect(store.state.triggerCount).toBe(0);
     expect(spy).not.toHaveBeenCalled();
   });
 
@@ -99,20 +96,17 @@ describe('useTriggerRegistration', () => {
     );
 
     expect(store.context.triggerElements.getById('first')).toBe(element);
-    expect(store.state.triggerCount).toBe(0);
     expect(spy).not.toHaveBeenCalled();
 
     rerender(<TestTrigger id="second" store={store} element={element} />);
 
     expect(store.context.triggerElements.getById('first')).toBeUndefined();
     expect(store.context.triggerElements.getById('second')).toBe(element);
-    expect(store.state.triggerCount).toBe(0);
     expect(spy).not.toHaveBeenCalled();
 
     unmount();
     expect(store.context.triggerElements.getById('second')).toBeUndefined();
     expect(store.context.triggerElements.hasElement(element)).toBe(false);
-    expect(store.state.triggerCount).toBe(0);
     expect(spy).not.toHaveBeenCalled();
   });
 
@@ -216,21 +210,6 @@ describe('useTriggerRegistration', () => {
       expect(store.context.triggerElements.size).toBe(0);
     });
   });
-
-  it('keeps triggerCount reactive while the popup is open', () => {
-    const store = createTestPopupStore();
-    const element = document.createElement('button');
-    store.set('open', true);
-
-    const { unmount } = render(<TestTrigger id="trigger" store={store} element={element} />);
-
-    expect(store.context.triggerElements.getById('trigger')).toBe(element);
-    expect(store.state.triggerCount).toBe(1);
-
-    unmount();
-    expect(store.context.triggerElements.getById('trigger')).toBeUndefined();
-    expect(store.state.triggerCount).toBe(0);
-  });
 });
 
 describe('popupId selector', () => {
@@ -267,11 +246,14 @@ describe('popupId selector', () => {
 
   it('associates a lone trigger with the popup id unless the popup opened without a trigger', () => {
     const store = createTestPopupStore();
+    store.context.triggerElements.add('trigger', document.createElement('button'));
 
-    store.update({ open: true, defaultPopupId: 'popup-id', triggerCount: 1 });
+    store.update({ open: true, defaultPopupId: 'popup-id' });
     expect(store.select('triggerPopupId', 'trigger')).toBe('popup-id');
 
-    store.set('openedWithoutTrigger', true);
+    store.set('open', false);
+    store.unmount();
+    store.update({ open: true, openedWithoutTrigger: true });
     expect(store.select('triggerPopupId', 'trigger')).toBeUndefined();
   });
 });

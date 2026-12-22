@@ -17,13 +17,11 @@ import {
 import type { PreviewCardRoot } from '../root/PreviewCardRoot';
 import { REASONS } from '../../internals/reasons';
 import { NullStore } from '../../utils/popups/NullStore';
-import { CLOSE_DELAY } from '../utils/constants';
-import type { AdaptiveOriginMiddleware } from '../../utils/popups/positioning/adaptiveOriginConstants';
+import type { AdaptiveOrigin } from '../../utils/popups/positioning/types';
 
 export type State<Payload> = PopupStoreState<Payload> & {
   instantType: 'dismiss' | 'focus' | undefined;
-  adaptiveOrigin: AdaptiveOriginMiddleware | undefined;
-  closeDelay: number;
+  adaptiveOrigin: AdaptiveOrigin | undefined;
 };
 
 export type Context = PopupStoreContext<PreviewCardRoot.ChangeEventDetails> & {
@@ -33,9 +31,7 @@ export type Context = PopupStoreContext<PreviewCardRoot.ChangeEventDetails> & {
 const selectors = {
   ...popupStoreSelectors,
   instantType: (state: State<unknown>) => state.instantType,
-  adaptiveOrigin: (state: State<unknown>): AdaptiveOriginMiddleware | undefined =>
-    state.adaptiveOrigin,
-  closeDelay: (state: State<unknown>) => state.closeDelay,
+  adaptiveOrigin: (state: State<unknown>): AdaptiveOrigin | undefined => state.adaptiveOrigin,
 };
 
 type Selectors = typeof selectors;
@@ -57,12 +53,10 @@ export class PreviewCardStore<Payload> extends BasePopupStore<
   Selectors,
   PreviewCardRoot.ChangeEventDetails
 > {
-  constructor(initialState: Partial<State<Payload>>, defaultPopupId: string | undefined) {
-    super(
-      createInitialState<Payload>(initialState, defaultPopupId),
-      createInitialContext(),
-      selectors,
-    );
+  override readonly closesWithTrigger = true;
+
+  constructor(initialState: Partial<State<Payload>>) {
+    super(createInitialState<Payload>(initialState), createInitialContext(), selectors);
   }
 
   protected prepareOpenChange(nextOpen: boolean, eventDetails: PreviewCardRoot.ChangeEventDetails) {
@@ -103,21 +97,19 @@ export class PreviewCardStore<Payload> extends BasePopupStore<
  */
 export function createNullPreviewCardStore<Payload>(): PreviewCardHandleStore<Payload> {
   return new NullStore<Readonly<State<Payload>>, Context, Selectors>(
-    createInitialState<Payload>(undefined),
+    createInitialState<Payload>(),
     createInitialContext(),
     selectors,
   );
 }
 
 function createInitialState<Payload>(
-  initialState: Partial<State<Payload>> | undefined,
-  defaultPopupId?: string | undefined,
+  initialState?: Partial<State<Payload>> | undefined,
 ): State<Payload> {
   return {
-    ...createInitialPopupStoreState<Payload>(defaultPopupId),
+    ...createInitialPopupStoreState<Payload>(),
     instantType: undefined,
     adaptiveOrigin: undefined,
-    closeDelay: CLOSE_DELAY,
     ...initialState,
   };
 }

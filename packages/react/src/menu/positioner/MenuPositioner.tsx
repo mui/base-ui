@@ -36,7 +36,7 @@ export const MenuPositioner = React.forwardRef(function MenuPositioner(
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
   const { store, virtualFocus, syncHighlightedItem } = useMenuRootContext();
-  const keepMounted = useMenuPortalContext();
+  useMenuPortalContext();
   const contextMenuContext = useContextMenuRootContext(true);
 
   const parent = store.useState('parent');
@@ -80,7 +80,6 @@ export const MenuPositioner = React.forwardRef(function MenuPositioner(
     mounted,
   } = usePopupPositioner(store, componentProps, {
     forwardedRef,
-    keepMounted,
     positioning: {
       anchor,
       collisionAvoidance,

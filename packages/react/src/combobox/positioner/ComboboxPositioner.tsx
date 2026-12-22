@@ -28,7 +28,7 @@ export const ComboboxPositioner = React.forwardRef(function ComboboxPositioner(
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
   const store = useComboboxRootContext();
-  const keepMounted = useComboboxPortalContext();
+  useComboboxPortalContext();
 
   const modal = store.useState('modal');
   const openMethod = store.useState('openMethod');
@@ -45,7 +45,6 @@ export const ComboboxPositioner = React.forwardRef(function ComboboxPositioner(
     componentProps,
     {
       forwardedRef,
-      keepMounted,
       positioning: {
         anchor:
           componentProps.anchor ??

@@ -345,7 +345,7 @@ describe('<ContextMenu.Trigger />', () => {
     );
 
     const internalBackdrop = document.querySelector(
-      '[data-base-ui-portal] > [data-base-ui-inert][role="presentation"]',
+      '[data-base-ui-portal] > [role="presentation"]:not([data-testid])',
     )!;
     const externalBackdrop = screen.getByTestId('backdrop');
     const internalEvent = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });

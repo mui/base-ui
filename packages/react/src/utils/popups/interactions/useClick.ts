@@ -1,7 +1,7 @@
 'use client';
 import * as React from 'react';
 import { useAnimationFrame } from '@base-ui/utils/useAnimationFrame';
-import { useTimeout } from '@base-ui/utils/useTimeout';
+import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { EMPTY_OBJECT } from '@base-ui/utils/empty';
 import { getTarget } from '@base-ui/utils/shadowDom';
 import type { ElementProps, PopupInteractionStore } from '../types';
@@ -37,15 +37,14 @@ export interface UseClickProps {
   /**
    * If already open from another event such as the `useHover()` Hook,
    * determines whether to keep the floating element open when clicking the
-   * reference element for the first time. A getter is read when the press is handled.
+   * reference element for the first time.
    * @default true
    */
-  stickIfOpen?: boolean | (() => boolean) | undefined;
+  stickIfOpen?: boolean | undefined;
   /**
-   * Touch-only delay (ms) before opening. Useful to allow mobile viewport/keyboard to settle.
-   * @default 0
+   * Schedules a touch press's open. Useful to allow the mobile viewport and keyboard to settle.
    */
-  touchOpenDelay?: number | undefined;
+  deferTouchOpen?: ((open: () => void) => void) | undefined;
   /**
    * The reason for the click.
    * @default REASONS.triggerPress
@@ -58,186 +57,116 @@ export interface UseClickProps {
  * @see https://floating-ui.com/docs/useClick
  */
 export function useClick(store: PopupInteractionStore, props: UseClickProps = {}): ElementProps {
-  const {
-    enabled = true,
-    event: eventOption = 'click',
-    toggle = true,
-    ignoreMouse = false,
-    stickIfOpen = true,
-    touchOpenDelay = 0,
-    reason = REASONS.triggerPress,
-  } = props;
-
-  const storeContext = store.context;
-
-  const pointerTypeRef = React.useRef<'mouse' | 'pen' | 'touch' | 'virtual'>(undefined);
   const frame = useAnimationFrame();
-  const touchOpenTimeout = useTimeout();
+  const getProps = useStableCallback(() => props);
+  // Captured by the handlers, as an earlier handler of the same press can commit a new value.
+  const { toggle = true } = props;
 
-  const reference: ElementProps['reference'] = React.useMemo(() => {
-    function setOpenWithTouchDelay(
-      nextOpen: boolean,
-      nativeEvent: MouseEvent,
-      target: HTMLElement,
-      pointerType: 'mouse' | 'pen' | 'touch' | 'virtual' | undefined,
-    ) {
-      const details = createChangeEventDetails(reason, nativeEvent, target);
+  const elementProps = React.useMemo(() => {
+    let pointerType: string | undefined;
 
-      if (nextOpen && pointerType === 'touch' && touchOpenDelay > 0) {
-        touchOpenTimeout.start(touchOpenDelay, () => {
-          store.setOpen(true, details);
-        });
-      } else {
-        store.setOpen(nextOpen, details);
-      }
+    // The press is read right away, since a deferred open runs after later events.
+    function prepareOpen(nativeEvent: MouseEvent, target: EventTarget | null, nextOpen: boolean) {
+      const { deferTouchOpen, reason = REASONS.triggerPress } = getProps();
+      const details = createChangeEventDetails(reason, nativeEvent, target as HTMLElement);
+      const commit = () => store.setOpen(nextOpen, details);
+
+      return nextOpen && pointerType === 'touch' && deferTouchOpen
+        ? () => deferTouchOpen(commit)
+        : commit;
     }
 
-    function getNextOpen(
-      open: boolean,
-      currentTarget: EventTarget | null,
-      isClickLikeOpenEvent: (eventType: string | undefined) => boolean,
-    ) {
-      const openEvent = storeContext.openEvent;
-      const hasClickedOnInactiveTrigger = store.select('anchorElement') !== currentTarget;
-
-      if (open && hasClickedOnInactiveTrigger) {
+    function getNextOpen(event: React.MouseEvent, pressEventTypes: RegExp) {
+      const { stickIfOpen = true } = getProps();
+      const { openEvent } = store.context;
+      return (
+        !store.select('open') ||
         // Moving between triggers should always open the newly active one.
-        return true;
-      }
-
-      if (!open) {
-        // A closed popup should open on the next press.
-        return true;
-      }
-
-      if (!toggle) {
-        // Non-toggle mode never closes on a repeated trigger press.
-        return true;
-      }
-
-      if (openEvent && (typeof stickIfOpen === 'function' ? stickIfOpen() : stickIfOpen)) {
+        store.select('anchorElement') !== event.currentTarget ||
+        !toggle ||
         // Preserve hover/focus-opened popups until the matching click-like event closes them.
-        return !isClickLikeOpenEvent(openEvent.type);
-      }
-
-      // Otherwise, a repeated click toggles the popup closed.
-      return false;
+        (stickIfOpen && !!openEvent && !pressEventTypes.test(openEvent.type))
+      );
     }
 
-    return {
+    function isMouseIgnored() {
+      return getProps().ignoreMouse && isMouseLikePointerType(pointerType, true);
+    }
+
+    const reference: ElementProps['reference'] = {
       onPointerDown(event) {
         // Screen reader activations (Android TalkBack, desktop screen readers) report a
         // mouse-like `pointerType`, but `ignoreMouse` must not drop them: hover logic cannot
         // open for a virtual press since there is no real pointer movement to wait for.
-        // Virtual `touch` presses (iOS VoiceOver) keep their type so `touchOpenDelay` applies.
-        pointerTypeRef.current =
+        // Virtual `touch` presses (iOS VoiceOver) keep their type so `deferTouchOpen` applies.
+        pointerType =
           isMouseLikePointerType(event.pointerType, true) &&
           isVirtualPointerEvent(event.nativeEvent)
             ? 'virtual'
             : event.pointerType;
       },
       onMouseDown(event) {
-        const pointerType = pointerTypeRef.current;
-        const nativeEvent = event.nativeEvent;
-        const open = store.select('open');
-
         // Ignore all buttons except for the "main" button.
         // https://developer.mozilla.org/en-US/docs/Web/API/MouseEvent/button
-        if (
-          event.button !== 0 ||
-          eventOption === 'click' ||
-          (isMouseLikePointerType(pointerType, true) && ignoreMouse)
-        ) {
+        if (event.button !== 0 || !getProps().event?.startsWith('mousedown') || isMouseIgnored()) {
           return;
         }
 
-        const nextOpen = getNextOpen(
-          open,
-          event.currentTarget,
-          (openEventType) => openEventType === 'click' || openEventType === 'mousedown',
-        );
+        const { nativeEvent, currentTarget } = event;
+        const nextOpen = getNextOpen(event, /click|mousedown/);
 
         // Animations sometimes won't run on a typeable element if using a rAF.
-        // Focus is always set on these elements. For touch, we may delay opening.
+        // Focus is always set on these elements.
+        const target = getTarget(nativeEvent);
+        if (isTypeableElement(target)) {
+          prepareOpen(nativeEvent, target, nextOpen)();
+          return;
+        }
+
         // A screen reader press opens synchronously, so the popup's focus lands before the reader
         // re-syncs focus to its cursor, which would otherwise read as a stray move.
-        const target = getTarget(nativeEvent);
-        const isTypeable = isTypeableElement(target);
-
-        if (isTypeable || pointerType === 'virtual') {
-          // A virtual press may target a descendant of the trigger; the trigger is what opened.
-          const pressedElement = (isTypeable ? target : event.currentTarget) as HTMLElement;
-
+        if (pointerType === 'virtual') {
           // The reader only moves focus to its cursor after the press, so focus the trigger first.
           // Otherwise the popup records the previously focused element as where focus returns.
           // Like the browser's own mousedown focus, skip it when the default was prevented.
-          if (!open && !isTypeable && !event.defaultPrevented) {
-            pressedElement.focus({ preventScroll: true });
+          if (!store.select('open') && !event.defaultPrevented) {
+            (currentTarget as HTMLElement).focus({ preventScroll: true });
           }
-
-          setOpenWithTouchDelay(nextOpen, nativeEvent, pressedElement, pointerType);
+          prepareOpen(nativeEvent, currentTarget, nextOpen)();
           return;
         }
 
-        // Capture the currentTarget before the rAF.
-        // as React sets it to null after the event handler completes.
-        const eventCurrentTarget = event.currentTarget as HTMLElement;
-
         // Wait until focus is set on the element. This is an alternative to
         // `event.preventDefault()` to avoid :focus-visible from appearing when using a pointer.
-        frame.request(() => {
-          setOpenWithTouchDelay(nextOpen, nativeEvent, eventCurrentTarget, pointerType);
-        });
+        frame.request(prepareOpen(nativeEvent, currentTarget, nextOpen));
       },
       onClick(event) {
+        const { event: eventOption } = getProps();
+
         if (eventOption === 'mousedown-only') {
           return;
         }
 
-        const pointerType = pointerTypeRef.current;
-
         if (eventOption === 'mousedown' && pointerType) {
-          pointerTypeRef.current = undefined;
+          pointerType = undefined;
           return;
         }
 
-        if (isMouseLikePointerType(pointerType, true) && ignoreMouse) {
-          return;
+        if (!isMouseIgnored()) {
+          prepareOpen(
+            event.nativeEvent,
+            event.currentTarget,
+            getNextOpen(event, /click|mousedown|key(down|up)/),
+          )();
         }
-
-        const open = store.select('open');
-        const nextOpen = getNextOpen(
-          open,
-          event.currentTarget,
-          (openEventType) =>
-            openEventType === 'click' ||
-            openEventType === 'mousedown' ||
-            openEventType === 'keydown' ||
-            openEventType === 'keyup',
-        );
-        setOpenWithTouchDelay(
-          nextOpen,
-          event.nativeEvent,
-          event.currentTarget as HTMLElement,
-          pointerType,
-        );
       },
       onKeyDown() {
-        pointerTypeRef.current = undefined;
+        pointerType = undefined;
       },
     };
-  }, [
-    storeContext,
-    eventOption,
-    ignoreMouse,
-    reason,
-    store,
-    stickIfOpen,
-    toggle,
-    frame,
-    touchOpenTimeout,
-    touchOpenDelay,
-  ]);
 
-  return React.useMemo(() => (enabled ? { reference } : EMPTY_OBJECT), [enabled, reference]);
+    return { reference };
+  }, [store, getProps, frame, toggle]);
+
+  return props.enabled === false ? EMPTY_OBJECT : elementProps;
 }

@@ -34,20 +34,18 @@ export const TooltipRoot = fastComponent(function TooltipRoot<Payload>(
     children,
   } = props;
 
-  const { store, open, mounted, payload, transitionStatus } = usePopupRoot(
-    props,
-    (initialState, defaultPopupId) => new TooltipStore<Payload>(initialState, defaultPopupId),
-    { closeOnActiveTriggerUnmount: true, disabled },
-  );
-
-  const openState = store.useState('open');
-  const activeTriggerId = store.useState('activeTriggerId');
-
-  store.useSyncedValues({
+  const store = usePopupRoot(props, (initialState) => new TooltipStore<Payload>(initialState), {
     trackCursorAxis,
     disableHoverablePopup,
     disabled,
   });
+
+  const openState = store.useState('open');
+  const open = !disabled && openState;
+  const mounted = store.useState('mounted');
+  const payload = store.useState('payload');
+  const transitionStatus = store.useState('transitionStatus');
+  const activeTriggerId = store.useState('activeTriggerId');
 
   const isInstantPhase = store.useState('isInstantPhase');
   const instantType = store.useState('instantType');
@@ -110,6 +108,8 @@ export const TooltipRoot = fastComponent(function TooltipRoot<Payload>(
         ),
         children,
         payload,
+        open: !disabled && (props.open ?? openState),
+        mounted,
       })}
     </TooltipRootContext.Provider>
   );
@@ -225,7 +225,6 @@ function TooltipInteractions<Payload>({
 }) {
   const dismiss = useDismiss(store, {
     enabled: !disabled,
-    referencePress: () => store.select('closeOnClick'),
   });
   const clientPoint = useClientPoint(store, {
     enabled: !disabled && trackCursorAxis !== 'none',
@@ -233,10 +232,24 @@ function TooltipInteractions<Payload>({
   });
 
   // Active and inactive triggers share the same cursor-tracking and dismiss handlers.
-  const triggerProps = React.useMemo(
-    () => mergeProps(clientPoint.reference, dismiss.reference),
-    [clientPoint.reference, dismiss.reference],
-  );
+  const triggerProps = React.useMemo(() => {
+    function closeOnPress(event: React.SyntheticEvent) {
+      if (store.select('closeOnClick')) {
+        store.setOpen(
+          false,
+          createChangeEventDetails(REASONS.triggerPress, event.nativeEvent as MouseEvent),
+        );
+      }
+    }
+    return mergeProps(
+      clientPoint.reference,
+      dismiss.reference && {
+        ...dismiss.reference,
+        onPointerDown: closeOnPress,
+        onClick: closeOnPress,
+      },
+    );
+  }, [store, clientPoint.reference, dismiss.reference]);
   usePopupInteractionProps(store, {
     activeTriggerProps: triggerProps,
     inactiveTriggerProps: triggerProps,

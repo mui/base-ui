@@ -1,6 +1,5 @@
 'use client';
 import * as React from 'react';
-import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { fastComponentRef } from '@base-ui/utils/fastHooks';
 import { usePopoverRootContext } from '../root/PopoverRootContext';
 import { useButton } from '../../internals/use-button/useButton';
@@ -11,7 +10,6 @@ import {
 } from '../../utils/popups/popupStateMapping';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { CLICK_TRIGGER_IDENTIFIER } from '../../internals/constants';
-import { safePolygon } from '../../utils/popups/interactions/safePolygon';
 import { useClick } from '../../utils/popups/interactions/useClick';
 import { useHoverTriggerInteraction } from '../../utils/popups/interactions/useHoverTriggerInteraction';
 import { OPEN_DELAY } from '../utils/constants';
@@ -21,7 +19,7 @@ import { FocusGuard } from '../../utils/popups/focus/FocusGuard';
 import { useTriggerDataForwarding } from '../../utils/popups/popupStoreUtils';
 import { usePopupHandleStore } from '../../utils/popups/usePopupHandleStore';
 import { useTriggerFocusGuards } from '../../utils/popups/useTriggerFocusGuards';
-import { useOpenMethodTriggerProps } from '../../utils/popups/interactions/useOpenInteractionType';
+import { useOpenMethodTriggerProps } from '../../utils/popups/interactions/useOpenMethodTriggerProps';
 
 /**
  * A button that opens the popover.
@@ -58,7 +56,6 @@ export const PopoverTrigger = fastComponentRef(function PopoverTrigger(
   }
 
   const thisTriggerId = useBaseUiId(idProp);
-  const isTriggerActive = store.useState('isTriggerActive', thisTriggerId);
   const isOpenedByThisTrigger = store.useState('isOpenedByTrigger', thisTriggerId);
   const popupId = store.useState('triggerPopupId', thisTriggerId);
 
@@ -71,8 +68,6 @@ export const PopoverTrigger = fastComponentRef(function PopoverTrigger(
     {
       payload,
       disabled,
-      openOnHover,
-      closeDelay,
     },
   );
 
@@ -80,27 +75,19 @@ export const PopoverTrigger = fastComponentRef(function PopoverTrigger(
   const isTouchPressOpen = store.useState('isTouchPressOpen', openOnHover);
   const hasFocusGuards = store.useState('hasTriggerFocusGuards', thisTriggerId);
 
-  const hoverProps = useHoverTriggerInteraction(store, {
+  const hoverProps = useHoverTriggerInteraction(store, triggerElementRef, {
     enabled: !disabled && openOnHover && !isTouchPressOpen,
-    mouseOnly: true,
-    move: false,
-    handleClose: safePolygon(),
     restMs: delay,
-    delay: {
-      close: closeDelay,
-    },
-    triggerElementRef,
-    isActiveTrigger: isTriggerActive,
+    closeDelay,
   });
 
-  const getStickIfOpen = useStableCallback(() => store.context.stickIfOpen);
-  const click = useClick(store, { stickIfOpen: getStickIfOpen });
-  const interactionTypeProps = useOpenMethodTriggerProps(
-    () => store.select('open'),
-    (interactionType) => {
-      store.set('openMethod', interactionType);
+  const click = useClick(store, {
+    // Read when the press is handled.
+    get stickIfOpen() {
+      return Date.now() < store.context.stickyUntil;
     },
-  );
+  });
+  const interactionTypeProps = useOpenMethodTriggerProps(store);
 
   const rootTriggerProps = store.useState('triggerProps', isMountedByThisTrigger);
 

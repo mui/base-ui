@@ -3,9 +3,6 @@ import { act, fireEvent, flushMicrotasks, render, screen } from '@mui/internal-t
 import * as React from 'react';
 import { isJSDOM } from '#test-utils';
 import { useFloating } from '../../../../test/floating-ui-tests/useFloating';
-import { safePolygon } from './safePolygon';
-import { useHoverPopupInteraction } from './useHoverPopupInteraction';
-import { getHoverIntent } from './hoverIntent';
 import { useHoverTriggerInteraction } from './useHoverTriggerInteraction';
 import type { UseHoverTriggerInteractionProps } from './useHoverTriggerInteraction';
 import type { FloatingRootStore } from '../floating-root/FloatingRootStore';
@@ -13,27 +10,6 @@ import { REASONS } from '../../../internals/reasons';
 import { createChangeEventDetails } from '../../../internals/createBaseUIEventDetails';
 
 describe.skipIf(!isJSDOM)('useHoverTriggerInteraction', () => {
-  it('updates the handleClose options during render', () => {
-    let blockPointerEvents: boolean | undefined;
-
-    function App({ block }: { block: boolean }) {
-      const { context } = useFloating();
-      useHoverTriggerInteraction(context.rootStore, {
-        handleClose: safePolygon({ blockPointerEvents: block }),
-      });
-      const hoverIntent = getHoverIntent(context.rootStore);
-      blockPointerEvents = hoverIntent.handleCloseOptions?.blockPointerEvents;
-
-      return null;
-    }
-
-    const { rerender } = render(<App block={false} />);
-    expect(blockPointerEvents).toBe(false);
-
-    rerender(<App block />);
-    expect(blockPointerEvents).toBe(true);
-  });
-
   it('does not treat child target as inactive when handlers are on a wrapper', async () => {
     const onOpenChange = vi.fn();
 
@@ -48,12 +24,8 @@ describe.skipIf(!isJSDOM)('useHoverTriggerInteraction', () => {
         },
       });
 
-      const hoverProps = useHoverTriggerInteraction(context.rootStore, {
-        mouseOnly: true,
+      const hoverProps = useHoverTriggerInteraction(context.rootStore, triggerElementRef, {
         restMs: 100,
-        delay: { close: 0 },
-        move: false,
-        triggerElementRef,
       });
 
       return (
@@ -102,12 +74,8 @@ describe.skipIf(!isJSDOM)('useHoverTriggerInteraction', () => {
         },
       });
 
-      const hoverProps = useHoverTriggerInteraction(context.rootStore, {
-        mouseOnly: true,
+      const hoverProps = useHoverTriggerInteraction(context.rootStore, triggerElementRef, {
         restMs: 100,
-        delay: { close: 0 },
-        move: false,
-        triggerElementRef,
       });
 
       return (
@@ -176,70 +144,6 @@ describe.skipIf(!isJSDOM)('useHoverTriggerInteraction', () => {
     expect(screen.getByRole('tooltip')).toBeInTheDocument();
   });
 
-  it('treats disabled child trigger as inactive in wrapper fallback mode', async () => {
-    const onOpenChange = vi.fn();
-
-    function App() {
-      const [open, setOpen] = React.useState(true);
-      const triggerElementRef = React.useRef<Element | null>(null);
-      const { refs, context } = useFloating({
-        open,
-        onOpenChange(nextOpen, details) {
-          onOpenChange(nextOpen, details);
-          setOpen(nextOpen);
-        },
-      });
-
-      const hoverProps = useHoverTriggerInteraction(context.rootStore, {
-        mouseOnly: true,
-        restMs: 100,
-        delay: { close: 0 },
-        move: false,
-        triggerElementRef,
-      });
-
-      return (
-        <React.Fragment>
-          <button
-            data-testid="active-trigger"
-            ref={(node) => {
-              refs.setReference(node);
-              triggerElementRef.current = node;
-            }}
-          />
-          <div data-testid="inactive-wrapper" {...hoverProps}>
-            <button
-              data-testid="disabled-trigger"
-              data-trigger-disabled
-              ref={(node) => {
-                if (node) {
-                  context.rootStore.context.triggerElements.add('disabled-trigger', node);
-                }
-              }}
-            />
-          </div>
-          {open && <div role="tooltip" ref={refs.setFloating} />}
-        </React.Fragment>
-      );
-    }
-
-    render(<App />);
-
-    const activeTrigger = screen.getByTestId('active-trigger');
-    const wrapper = screen.getByTestId('inactive-wrapper');
-    const disabledTrigger = screen.getByTestId('disabled-trigger');
-
-    fireEvent.pointerEnter(activeTrigger, { pointerType: 'mouse' });
-    fireEvent.mouseEnter(activeTrigger);
-    fireEvent.pointerEnter(wrapper, { pointerType: 'mouse' });
-    fireEvent.mouseMove(disabledTrigger, { movementX: 10, movementY: 0 });
-
-    await flushMicrotasks();
-
-    expect(onOpenChange).toHaveBeenCalledTimes(1);
-    expect(screen.queryByRole('tooltip')).not.toBe(null);
-  });
-
   it('reopens immediately for same trigger in delegated wrapper mode during close transition', async () => {
     const onOpenChange = vi.fn();
     let closeFromHover: (() => void) | null = null;
@@ -269,11 +173,8 @@ describe.skipIf(!isJSDOM)('useHoverTriggerInteraction', () => {
         }
       ).transitionStatus = open ? undefined : 'ending';
 
-      const hoverProps = useHoverTriggerInteraction(context.rootStore, {
-        mouseOnly: true,
-        move: false,
-        delay: { open: 500, close: 0 },
-        triggerElementRef,
+      const hoverProps = useHoverTriggerInteraction(context.rootStore, triggerElementRef, {
+        delay: 500,
       });
 
       return (
@@ -333,11 +234,11 @@ describe.skipIf(!isJSDOM)('useHoverTriggerInteraction', () => {
       const [open, setOpen] = React.useState(false);
       const triggerElementRef = React.useRef<Element | null>(null);
       const { refs, context } = useFloating({ open, onOpenChange: setOpen });
-      const referenceProps = useHoverTriggerInteraction(context.rootStore, {
+      const referenceProps = useHoverTriggerInteraction(
+        context.rootStore,
         triggerElementRef,
-        ...props,
-      });
-      useHoverPopupInteraction(context.rootStore);
+        props,
+      );
 
       return (
         <React.Fragment>
@@ -372,7 +273,7 @@ describe.skipIf(!isJSDOM)('useHoverTriggerInteraction', () => {
     });
 
     it('closes when the pointer moves onto the floating element without safePolygon', async () => {
-      render(<App />);
+      render(<App disableSafePolygon />);
 
       fireEvent.mouseEnter(screen.getByRole('button'));
       await flushMicrotasks();
@@ -385,8 +286,8 @@ describe.skipIf(!isJSDOM)('useHoverTriggerInteraction', () => {
       expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
     });
 
-    describe('prop: delay', () => {
-      it('symmetric number', async () => {
+    describe('delays', () => {
+      it('opens after the delay', async () => {
         render(<App delay={1000} />);
 
         fireEvent.mouseEnter(screen.getByRole('button'));
@@ -404,26 +305,8 @@ describe.skipIf(!isJSDOM)('useHoverTriggerInteraction', () => {
         expect(screen.getByRole('tooltip')).toBeInTheDocument();
       });
 
-      it('open', async () => {
-        render(<App delay={{ open: 500 }} />);
-
-        fireEvent.mouseEnter(screen.getByRole('button'));
-
-        await act(async () => {
-          vi.advanceTimersByTime(499);
-        });
-
-        expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
-
-        await act(async () => {
-          vi.advanceTimersByTime(1);
-        });
-
-        expect(screen.getByRole('tooltip')).toBeInTheDocument();
-      });
-
-      it('close', async () => {
-        render(<App delay={{ close: 500 }} />);
+      it('closes after the close delay', async () => {
+        render(<App closeDelay={500} />);
 
         fireEvent.mouseEnter(screen.getByRole('button'));
         fireEvent.mouseLeave(screen.getByRole('button'));
@@ -441,8 +324,8 @@ describe.skipIf(!isJSDOM)('useHoverTriggerInteraction', () => {
         expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
       });
 
-      it('open with close 0', async () => {
-        render(<App delay={{ open: 500 }} />);
+      it('does not open when the pointer leaves before the delay', async () => {
+        render(<App delay={500} />);
 
         fireEvent.mouseEnter(screen.getByRole('button'));
 
@@ -459,8 +342,8 @@ describe.skipIf(!isJSDOM)('useHoverTriggerInteraction', () => {
         expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
       });
 
-      it('restMs + nullish open delay should respect restMs', async () => {
-        render(<App restMs={100} delay={{ close: 100 }} />);
+      it('does not open on enter when only restMs is set', async () => {
+        render(<App restMs={100} closeDelay={100} />);
 
         fireEvent.mouseEnter(screen.getByRole('button'));
 
@@ -473,7 +356,7 @@ describe.skipIf(!isJSDOM)('useHoverTriggerInteraction', () => {
     });
 
     it('restMs', async () => {
-      render(<App restMs={100} />);
+      render(<App restMs={100} isSubmenuTrigger />);
 
       const button = screen.getByRole('button');
 
@@ -510,7 +393,7 @@ describe.skipIf(!isJSDOM)('useHoverTriggerInteraction', () => {
     });
 
     it('restMs does not reset timer for minor mouse movement', async () => {
-      render(<App restMs={100} />);
+      render(<App restMs={100} isSubmenuTrigger />);
 
       const button = screen.getByRole('button');
 
@@ -551,9 +434,7 @@ describe.skipIf(!isJSDOM)('useHoverTriggerInteraction', () => {
             setOpen(nextOpen);
           },
         });
-        const referenceProps = useHoverTriggerInteraction(context.rootStore, {
-          triggerElementRef,
-        });
+        const referenceProps = useHoverTriggerInteraction(context.rootStore, triggerElementRef, {});
 
         return (
           <React.Fragment>

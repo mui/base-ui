@@ -9,23 +9,14 @@ export function isTargetInsideEnabledTrigger(
   target: EventTarget | null,
   triggerElements: PopupTriggerMap,
 ) {
-  if (!isElement(target)) {
-    return false;
-  }
-
-  const targetElement = target as Element;
-
-  if (triggerElements.hasElement(targetElement)) {
-    return !targetElement.hasAttribute(TooltipTriggerDataAttributes.triggerDisabled);
-  }
-
-  for (const [, trigger] of triggerElements.entries()) {
-    if (contains(trigger, targetElement)) {
-      return !trigger.hasAttribute(TooltipTriggerDataAttributes.triggerDisabled);
-    }
-  }
-
-  return false;
+  return (
+    isElement(target) &&
+    triggerElements.hasMatchingElement(
+      (trigger) =>
+        contains(trigger, target as Element) &&
+        !trigger.hasAttribute(TooltipTriggerDataAttributes.triggerDisabled),
+    )
+  );
 }
 
 export function isEventTargetWithin(event: Event, node: Node | null | undefined) {
@@ -48,10 +39,6 @@ export function isEventFromCurrentTarget(event: React.SyntheticEvent) {
     event.target === event.currentTarget ||
     isEventTargetWithin(event.nativeEvent, event.currentTarget)
   );
-}
-
-export function isRootElement(element: Element): boolean {
-  return element.matches('html,body');
 }
 
 export function isTypeableElement(element: unknown): boolean {

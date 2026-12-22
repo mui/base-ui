@@ -7,7 +7,7 @@ import { Menu } from '@base-ui/react/menu';
 import { Popover } from '@base-ui/react/popover';
 import { Select } from '@base-ui/react/select';
 import { Toast } from '@base-ui/react/toast';
-import { act, fireEvent, flushMicrotasks, waitFor, screen } from '@mui/internal-test-utils';
+import { act, flushMicrotasks, waitFor, screen } from '@mui/internal-test-utils';
 import {
   dialogPopupKeyTests,
   describeConformance,
@@ -117,7 +117,7 @@ describe('<Dialog.Popup />', () => {
     popupFocusConformanceTests({
       render,
       focusTrap: true,
-      restoreFocus: 'popup',
+      restoreFocus: true,
       // The current trigger defers screen reader focus by one frame.
       immediateScreenReaderFocus: false,
       createComponent: ({ children, open, onOpenChange, keepMounted, ...focusProps }) => (
@@ -139,7 +139,7 @@ describe('<Dialog.Popup />', () => {
     popupFocusConformanceTests({
       render,
       focusTrap: false,
-      restoreFocus: 'popup',
+      restoreFocus: true,
       // The current trigger defers screen reader focus by one frame.
       immediateScreenReaderFocus: false,
       createComponent: ({ children, open, onOpenChange, keepMounted, ...focusProps }) => (
@@ -153,43 +153,6 @@ describe('<Dialog.Popup />', () => {
           </Dialog.Portal>
         </Dialog.Root>
       ),
-    });
-
-    describe('Tab order of the popup content after focus leaves it', () => {
-      async function openWithInsideButton() {
-        await render(
-          <div>
-            <button data-testid="outside" />
-            <Dialog.Root modal={false} defaultOpen>
-              <Dialog.Portal>
-                <Dialog.Popup>
-                  <button data-testid="inside" />
-                </Dialog.Popup>
-              </Dialog.Portal>
-            </Dialog.Root>
-          </div>,
-        );
-        return screen.getByTestId('inside');
-      }
-
-      it('restores it when focus returns without a related target', async () => {
-        const inside = await openWithInsideButton();
-        fireEvent.focusOut(inside, { relatedTarget: screen.getByTestId('outside') });
-        expect(inside).toHaveAttribute('tabindex', '-1');
-
-        // As when a popup in a sibling portal returns focus after its focused element was removed.
-        fireEvent.focusIn(inside, { relatedTarget: null });
-
-        expect(inside).not.toHaveAttribute('tabindex');
-      });
-
-      it('keeps it when focus leaves without a related target', async () => {
-        const inside = await openWithInsideButton();
-
-        fireEvent.focusOut(inside, { relatedTarget: null });
-
-        expect(inside).not.toHaveAttribute('tabindex');
-      });
     });
   });
 

@@ -1,5 +1,6 @@
 'use client';
 import * as React from 'react';
+import { useContextCallback, useSyncedValues } from '@base-ui/utils/store';
 import { useControlled } from '@base-ui/utils/useControlled';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
@@ -61,6 +62,10 @@ export function SelectFilterDropdown(props: SelectFilterDropdownProps) {
       setQueryChanged(false);
     }
   }
+  // Settled before the next open, which navigates as soon as it commits.
+  if (!mounted && queryChanged) {
+    setQueryChanged(false);
+  }
 
   // The value a multiple select toggled while filtering, to highlight once the query clears.
   const toggledItemRef = React.useRef<{ value: unknown } | null>(null);
@@ -82,7 +87,7 @@ export function SelectFilterDropdown(props: SelectFilterDropdownProps) {
 
   // Like a combobox with its input in the popup, a multiple select clears the query when an item
   // is pressed.
-  store.useContextCallback('onItemToggle', (itemValue, eventDetails) => {
+  useContextCallback(store.context, 'onItemToggle', (itemValue, eventDetails) => {
     if (value.trim() === '') {
       return;
     }
@@ -106,7 +111,7 @@ export function SelectFilterDropdown(props: SelectFilterDropdownProps) {
     onValueChange: handleValueChange,
   });
 
-  store.useSyncedValue('navigateFromSelected', value === '' && !queryChanged);
+  useSyncedValues(store, { navigateFromSelected: value === '' && !queryChanged });
 
   useKeyboardOpenReset(store, open, keyboardOpen);
 

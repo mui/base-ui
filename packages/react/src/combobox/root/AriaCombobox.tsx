@@ -1,22 +1,23 @@
 'use client';
 import * as React from 'react';
+import { useContextCallback } from '@base-ui/utils/store';
 import { useControlled } from '@base-ui/utils/useControlled';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { useOnFirstRender } from '@base-ui/utils/useOnFirstRender';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
+import { useTimeout } from '@base-ui/utils/useTimeout';
 import { useMergedRefs } from '@base-ui/utils/useMergedRefs';
 import { useValueAsRef } from '@base-ui/utils/useValueAsRef';
 import { visuallyHiddenInput, visuallyHiddenInputPinned } from '@base-ui/utils/visuallyHidden';
 import { useRefWithInit } from '@base-ui/utils/useRefWithInit';
 import { EMPTY_ARRAY, EMPTY_OBJECT } from '@base-ui/utils/empty';
 import { activeElement, closest, contains, getTarget } from '@base-ui/utils/shadowDom';
-import { isHTMLElement } from '@floating-ui/utils/dom';
-import { getOverflowAncestors } from '@floating-ui/react-dom';
 import type { ElementProps } from '../../utils/popups/types';
 import { useDismiss } from '../../utils/popups/interactions/useDismiss';
-import { useSingleAnchorPopupRoot } from '../../utils/popups/popupRoot';
+import { PopupLifecycle, useOpenMethodReset, usePopupRoot } from '../../utils/popups/popupRoot';
 import { createInitialPopupStoreState, createPopupStoreContext } from '../../utils/popups/store';
 import { useListNavigation } from '../../utils/popups/interactions/useListNavigation';
+import { isTypeableCombobox } from '../../utils/popups/element';
 import { useClick } from '../../utils/popups/interactions/useClick';
 import { gridNavigation } from '../../utils/popups/interactions/gridNavigation';
 import {
@@ -46,8 +47,8 @@ import { useLabelableId } from '../../internals/labelable-provider/useLabelableI
 import { createCollatorItemFilter, matchesSelectedLabel } from './utils';
 import type { FilterItemToString } from './utils';
 import { useCoreFilter } from './utils/useFilter';
-import { useOpenInteractionType } from '../../utils/popups/interactions/useOpenInteractionType';
-import { isScrollableY } from '../../utils/scrollable';
+import { useOpenMethodTriggerProps } from '../../utils/popups/interactions/useOpenMethodTriggerProps';
+import { findScrollableAncestor, findScrollableTouchTarget } from '../../utils/scrollable';
 import type { BaseUIEvent, HTMLProps } from '../../internals/types';
 import { useValueChanged } from '../../internals/useValueChanged';
 import { NOOP } from '../../internals/noop';
@@ -376,7 +377,7 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
     },
   })).current;
 
-  const { store, open, transitionStatus } = useSingleAnchorPopupRoot(
+  const store = usePopupRoot(
     {
       open: openProp,
       defaultOpen,
@@ -387,10 +388,10 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
       onOpenChangeComplete: onOpenChangeCompleteProp,
       actionsRef: props.actionsRef,
     },
-    (initialState, defaultPopupId) =>
+    (initialState) =>
       new ComboboxStore(
         {
-          ...createInitialPopupStoreState(defaultPopupId),
+          ...createInitialPopupStoreState(),
           ...initialState,
           ...rootValues,
           labelId: undefined,
@@ -446,8 +447,12 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
         },
         selectors,
       ),
-    animatedPopupRef,
+    EMPTY_OBJECT,
   );
+  const openState = store.useState('open');
+  const open = openProp ?? openState;
+  const mounted = store.useState('mounted');
+  const transitionStatus = store.useState('transitionStatus');
 
   const isGrouped = isGroupedItems(items);
   const query = !open && closeQuery !== null ? closeQuery : String(inputValue).trim();
@@ -610,7 +615,8 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
 
   const triggerRef = useValueAsRef(triggerElement);
 
-  const { openMethod, triggerProps } = useOpenInteractionType(open);
+  const triggerProps = useOpenMethodTriggerProps(store);
+  useOpenMethodReset(store, open);
 
   const getStringifiedValueForForm = useStableCallback(() => fieldStringValue);
 
@@ -735,18 +741,15 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
           const list = store.state.listElement;
           if (!store.state.virtualized && list) {
             const popup = popupRef.current;
-            for (const ancestor of getOverflowAncestors(list.firstElementChild ?? list)) {
-              if (
-                !isHTMLElement(ancestor) ||
-                (popup ? !contains(popup, ancestor) : ancestor.getAttribute('role') === 'dialog')
-              ) {
-                break;
-              }
-
-              if (isScrollableY(ancestor)) {
-                ancestor.scrollTop = 0;
-                break;
-              }
+            const scroller = popup
+              ? findScrollableTouchTarget(list, popup)
+              : findScrollableAncestor(
+                  list,
+                  closest<HTMLElement>(list, '[role="dialog"]'),
+                  'vertical',
+                );
+            if (scroller) {
+              scroller.scrollTop = 0;
             }
           }
 
@@ -1352,6 +1355,13 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
   const ariaExpanded = expanded ? 'true' : 'false';
   const ariaControls = expanded ? listElement?.id : undefined;
 
+  const activeDescendant =
+    !disabled && expanded && activeIndex !== null ? `${id}-${activeIndex}` : undefined;
+  // The list names the active item too unless a typeable input anchors the popup.
+  const listOwnsActiveDescendant = !isTypeableCombobox(
+    store.interactions.useState('anchorElement'),
+  );
+
   const role: ElementProps = React.useMemo(() => {
     const isPlainInput = inputElement?.tagName === 'INPUT';
     // During SSR and initial hydration, the input ref is not available yet.
@@ -1370,6 +1380,10 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
         } as HTMLProps<HTMLInputElement>)
       : {};
 
+    if (activeDescendant) {
+      reference['aria-activedescendant'] = activeDescendant;
+    }
+
     if (shouldApplyAria) {
       reference.role = 'combobox';
       reference['aria-expanded'] = ariaExpanded;
@@ -1381,20 +1395,36 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
 
     return {
       reference,
-      floating: { role: 'presentation' },
+      floating: {
+        role: 'presentation',
+        'aria-activedescendant': listOwnsActiveDescendant ? activeDescendant : undefined,
+      },
     };
-  }, [inputElement, expanded, ariaExpanded, ariaHasPopup, ariaControls, autoComplete, readOnly]);
+  }, [
+    inputElement,
+    activeDescendant,
+    listOwnsActiveDescendant,
+    expanded,
+    ariaExpanded,
+    ariaHasPopup,
+    ariaControls,
+    autoComplete,
+    readOnly,
+  ]);
 
   // `readOnly` locks the value, not the interaction: the popup opens and can be browsed.
   // Value changes stay blocked in `ComboboxItem`, `ComboboxInput`'s keydown, `ComboboxTrigger`'s
   // typeahead, the clear/remove parts, and the hidden input's autofill handler.
+  const touchOpenTimeout = useTimeout();
   const click = useClick(store.interactions, {
     enabled: !disabled && openOnInputClick,
     event: 'mousedown-only',
     toggle: false,
     // Apply a small delay for touch to let mobile viewport/keyboard positioning settle.
     // This avoids top-bottom flip flickers if the preferred position is "top" when first tapping.
-    touchOpenDelay: inputInsidePopup ? 0 : 100,
+    deferTouchOpen: inputInsidePopup
+      ? undefined
+      : (openPopup) => touchOpenTimeout.start(100, openPopup),
     reason: REASONS.inputPress,
   });
 
@@ -1408,7 +1438,7 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
       touch: 'intentional',
     },
     // Without a popup, let the Escape key bubble the event up to other popups' handlers.
-    bubbles: inline ? true : undefined,
+    escapeKeyBubbles: inline,
     outsidePress(event) {
       const target = getTarget(event) as Element | null;
       return (
@@ -1422,7 +1452,6 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
 
   const listNavigation = useListNavigation(store.interactions, {
     enabled: !disabled,
-    id,
     listRef,
     activeIndex,
     selectedIndex,
@@ -1525,13 +1554,13 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
     };
   }, [listNavigation.item, id, selectionMode, disabled, readOnly, isItemEqualToValue]);
 
-  store.useContextCallback('handleUnmount', handleUnmount);
-  store.useContextCallback('setInputValue', setInputValue);
-  store.useContextCallback('setSelectedValue', setSelectedValue);
-  store.useContextCallback('setIndices', setIndices);
-  store.useContextCallback('handleSelection', handleSelection);
-  store.useContextCallback('forceMount', forceMount);
-  store.useContextCallback('requestSubmit', requestSubmit);
+  useContextCallback(store.context, 'handleUnmount', handleUnmount);
+  useContextCallback(store.context, 'setInputValue', setInputValue);
+  useContextCallback(store.context, 'setSelectedValue', setSelectedValue);
+  useContextCallback(store.context, 'setIndices', setIndices);
+  useContextCallback(store.context, 'handleSelection', handleSelection);
+  useContextCallback(store.context, 'forceMount', forceMount);
+  useContextCallback(store.context, 'requestSubmit', requestSubmit);
 
   const propBags = {
     popupProps,
@@ -1547,13 +1576,13 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
     store.update(propBags);
   });
 
-  const syncedValues = { ...rootValues, ...propBags, openMethod };
+  const syncedValues = { ...rootValues, ...propBags };
 
   useIsoLayoutEffect(() => {
     // `inputOwnsFormValue` is derived here rather than during render because `ComboboxInput`
     // writes it from a ref callback earlier in the same commit, and it has to land in this same
     // `update` so subscribers never observe an intermediate snapshot. That is also why
-    // `store.useSyncedValues` can't be used yet: it would need a second write. The dependencies
+    // `useSyncedValues` can't be used yet: it would need a second write. The dependencies
     // are derived from `syncedValues` so a newly synchronized field can't be forgotten here.
     store.update({
       ...syncedValues,
@@ -1721,6 +1750,7 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
           <ComboboxInputValueContext.Provider value={inputValue}>
             <ComboboxDisabledContext.Provider value={disabled}>
               {children}
+              {mounted && <PopupLifecycle store={store} open={open} popupRef={animatedPopupRef} />}
             </ComboboxDisabledContext.Provider>
           </ComboboxInputValueContext.Provider>
         </ComboboxDerivedItemsContext.Provider>
