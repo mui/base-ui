@@ -391,6 +391,72 @@ describe('ReactStore', () => {
     expect(output.textContent).toBe('two');
   });
 
+  it('keeps the committed selector arguments until a suspended render resumes', async () => {
+    const store = new ReactStore({ first: 'one', second: 'two' });
+    const select = (state: typeof store.state, key: keyof typeof state) => state[key];
+    const suspended = vi.fn();
+    let ready = false;
+    let resume!: () => void;
+    const pending = new Promise<void>((resolve) => {
+      resume = resolve;
+    });
+
+    const Value = fastComponent(function Value({ name }: { name: keyof typeof store.state }) {
+      const value = store.use(select, name);
+      if (name === 'second' && !ready) {
+        suspended();
+        throw pending;
+      }
+      return <output>{value}</output>;
+    });
+
+    const { setProps } = render(<Value name="first" />);
+    const output = screen.getByRole('status');
+    expect(output.textContent).toBe('one');
+
+    await act(async () => React.startTransition(() => setProps({ name: 'second' })));
+    expect(suspended).toHaveBeenCalled();
+    act(() => store.set('first', 'updated'));
+    expect(output.textContent).toBe('updated');
+
+    await act(async () => {
+      ready = true;
+      resume();
+    });
+    expect(output.textContent).toBe('two');
+    act(() => store.set('second', 'next'));
+    expect(output.textContent).toBe('next');
+  });
+
+  it.skipIf(!React.Activity)(
+    'shows store updates made while a fast component was hidden',
+    async () => {
+      const store = new ReactStore({ value: 'before' });
+      const selectValue = (state: typeof store.state) => state.value;
+      const Value = fastComponent(function Value() {
+        return <output>{store.use(selectValue)}</output>;
+      });
+
+      function App({ mode }: { mode: 'hidden' | 'visible' }) {
+        return (
+          <React.Activity mode={mode}>
+            <Value />
+          </React.Activity>
+        );
+      }
+
+      // A second render in Strict Mode can hide a stale first read on reveal.
+      const { setProps } = render(<App mode="visible" />, { strict: false });
+      expect(screen.getByRole('status').textContent).toBe('before');
+
+      await act(async () => setProps({ mode: 'hidden' }));
+      expect(screen.queryByRole('status')).toBe(null);
+      act(() => store.set('value', 'while hidden'));
+      await act(async () => setProps({ mode: 'visible' }));
+      expect(screen.getByRole('status').textContent).toBe('while hidden');
+    },
+  );
+
   it('moves between one and multiple stores in a fast component', () => {
     const first = new ReactStore({ value: 1 });
     const second = new ReactStore({ value: 2 });

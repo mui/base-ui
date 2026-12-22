@@ -60,64 +60,97 @@ function useStoreR19(
   return useSyncExternalStore(store.subscribe, getSelection, getSelection);
 }
 
+type StoreRead<Store = ReadonlyStore<unknown>> = {
+  store: Store;
+  selector: Function;
+  a1: unknown;
+  a2: unknown;
+  a3: unknown;
+  value: unknown;
+};
+
+/** @deprecated Retained for compatibility. Store subscriptions now capture their own reads. */
 export type StoreInstance = Instance & {
   syncIndex: number;
   syncTick: number;
-  syncHooks: {
-    store: any;
-    selector: Function;
-    a1: unknown;
-    a2: unknown;
-    a3: unknown;
-    value: unknown;
-  }[];
+  syncHooks: StoreRead<any>[];
   didChangeStore: boolean;
   subscribe: (onStoreChange: any) => () => void;
   getSnapshot: () => unknown;
 };
 
-register({
-  before(instance: StoreInstance) {
-    instance.syncIndex = 0;
+type CachedRead = StoreRead & { state: unknown };
 
-    if (!instance.didInitialize) {
-      instance.syncTick = 1;
-      instance.syncHooks = [];
-      instance.didChangeStore = true;
-      instance.getSnapshot = () => {
-        let didChange = false;
-        for (let i = 0; i < instance.syncHooks.length; i += 1) {
-          const hook = instance.syncHooks[i];
-          const value = hook.selector(hook.store.state, hook.a1, hook.a2, hook.a3);
-          if (!Object.is(hook.value, value)) {
-            didChange = true;
-            hook.value = value;
-          }
-        }
-        if (didChange) {
-          instance.syncTick += 1;
-        }
-        return instance.syncTick;
-      };
-    }
-  },
-  after(instance: StoreInstance) {
-    if (instance.syncHooks.length > 0) {
-      if (instance.didChangeStore) {
-        instance.didChangeStore = false;
-        instance.subscribe = (onStoreChange) => {
-          // Most components read several selectors from just one store.
-          const hooks = instance.syncHooks;
-          const first = hooks[0].store;
-          if (hooks.every((hook) => hook.store === first)) {
-            return first.subscribe(onStoreChange);
-          }
-          const stores = new Set<ReadonlyStore<unknown>>(hooks.map((hook) => hook.store));
-          return mergeCleanups(...Array.from(stores, (store) => store.subscribe(onStoreChange)));
-        };
+type StoreRender = Instance & {
+  index: number;
+  reads: CachedRead[];
+  batch: StoreBatch | undefined;
+};
+
+type StoreBatch = {
+  reads: CachedRead[];
+  subscribe: (notify: () => void) => () => void;
+  getSnapshot: () => object;
+};
+
+function createSubscribe(reads: CachedRead[], previous: StoreBatch | undefined) {
+  const first = reads[0].store;
+  if (reads.every((read) => read.store === first)) {
+    return first.subscribe;
+  }
+
+  if (previous && reads.every((read, index) => read.store === previous.reads[index].store)) {
+    return previous.subscribe;
+  }
+
+  const stores = new Set(reads.map((read) => read.store));
+  return (notify: () => void) =>
+    mergeCleanups(...Array.from(stores, (store) => store.subscribe(notify)));
+}
+
+function createBatch(reads: CachedRead[], previous: StoreBatch | undefined): StoreBatch {
+  const subscribe = createSubscribe(reads, previous);
+
+  // The committed listener must keep checking these reads even if another render
+  // has started collecting different ones on the same component instance.
+  let snapshot = {};
+  function getSnapshot() {
+    let changed = false;
+    for (const read of reads) {
+      const state = read.store.getSnapshot();
+      if (Object.is(state, read.state)) {
+        continue;
       }
+      const value = read.selector(state, read.a1, read.a2, read.a3);
+      read.state = state;
+      if (!Object.is(read.value, value)) {
+        read.value = value;
+        changed = true;
+      }
+    }
+    if (changed) {
+      snapshot = {};
+    }
+    return snapshot;
+  }
+
+  return { reads, subscribe, getSnapshot };
+}
+
+register({
+  before(instance: StoreRender) {
+    instance.index = 0;
+    instance.reads = instance.batch?.reads ?? [];
+  },
+  after(instance: StoreRender) {
+    const { reads } = instance;
+    if (reads.length > 0) {
+      if (!instance.batch || reads !== instance.batch.reads) {
+        instance.batch = createBatch(reads, instance.batch);
+      }
+      const { subscribe, getSnapshot } = instance.batch;
       // eslint-disable-next-line react-hooks/rules-of-hooks
-      useSyncExternalStore(instance.subscribe, instance.getSnapshot, instance.getSnapshot);
+      useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
     }
   },
 });
@@ -129,48 +162,42 @@ function useStoreFast(
   a2?: unknown,
   a3?: unknown,
 ): unknown {
-  const instance = getInstance() as StoreInstance | undefined;
+  const instance = getInstance() as StoreRender | undefined;
   if (!instance) {
     // eslint-disable-next-line react-hooks/rules-of-hooks
     return useStoreR19(store, selector, a1, a2, a3);
   }
 
-  const index = instance.syncIndex;
-  instance.syncIndex += 1;
-
-  let hook;
-  if (!instance.didInitialize) {
-    hook = {
-      store,
-      selector,
-      a1,
-      a2,
-      a3,
-      value: selector(store.getSnapshot(), a1, a2, a3),
-    };
-    instance.syncHooks.push(hook);
-  } else {
-    hook = instance.syncHooks[index];
+  const index = instance.index;
+  instance.index += 1;
+  const read = instance.reads[index];
+  const state = store.getSnapshot();
+  if (read) {
+    // The last render may have suspended before React subscribed to its stores.
+    // In that case the store can change without running this batch's getSnapshot.
     if (
-      hook.store !== store ||
-      hook.selector !== selector ||
-      !Object.is(hook.a1, a1) ||
-      !Object.is(hook.a2, a2) ||
-      !Object.is(hook.a3, a3)
+      read.store === store &&
+      read.selector === selector &&
+      Object.is(read.a1, a1) &&
+      Object.is(read.a2, a2) &&
+      Object.is(read.a3, a3) &&
+      Object.is(read.state, state)
     ) {
-      if (hook.store !== store) {
-        instance.didChangeStore = true;
-      }
-      hook.store = store;
-      hook.selector = selector;
-      hook.a1 = a1;
-      hook.a2 = a2;
-      hook.a3 = a3;
-      hook.value = selector(store.getSnapshot(), a1, a2, a3);
+      return read.value;
     }
+
+    // A previous render may still be subscribed. Copy the prefix, including its
+    // mutable selector caches, and collect the remaining reads from scratch.
+    const nextReads: CachedRead[] = [];
+    for (let i = 0; i < index; i += 1) {
+      nextReads.push({ ...instance.reads[i] });
+    }
+    instance.reads = nextReads;
   }
 
-  return hook.value;
+  const value = selector(state, a1, a2, a3);
+  instance.reads.push({ store, state, selector, a1, a2, a3, value });
+  return value;
 }
 
 function useStoreLegacy(

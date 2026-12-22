@@ -581,6 +581,54 @@ export function detachedTriggersConformanceTests(config: DetachedTriggersTestCon
           expectActiveTrigger(null);
         });
 
+        it('keeps the visible trigger in sync while a handle change suspends', async () => {
+          const first = createHandle();
+          const second = createHandle();
+          const load = vi.fn(() => new Promise<never>(() => {}));
+          const Pending = React.lazy(load);
+
+          function SwitchableTrigger() {
+            const [handle, setHandle] = React.useState(first);
+            return (
+              <React.Fragment>
+                <button onClick={() => React.startTransition(() => setHandle(second))}>
+                  Switch handle
+                </button>
+                <React.Suspense fallback="Loading">
+                  <Trigger
+                    {...triggerProps}
+                    handle={handle}
+                    id="trigger-1"
+                    data-testid="trigger-1"
+                    payload={1}
+                  >
+                    {handle === first ? 'First' : 'Second'}
+                  </Trigger>
+                  {handle === second && <Pending />}
+                </React.Suspense>
+              </React.Fragment>
+            );
+          }
+
+          await render(
+            <React.Fragment>
+              <Fixture mode="detached" handle={first} triggerCount={0} />
+              <Root handle={second} />
+              <SwitchableTrigger />
+            </React.Fragment>,
+          );
+
+          fireEvent.click(screen.getByText('Switch handle'));
+          expect(load).toHaveBeenCalled();
+          expect(getTrigger(1).textContent).toBe('First');
+          expectActiveTrigger(null, 1);
+
+          await act(async () => first.open('trigger-1'));
+          await waitForPopupOpen();
+          expectActiveTrigger(1, 1);
+          expect(screen.getByTestId('content').textContent).toBe('1');
+        });
+
         if (throwOnMissingTrigger) {
           it('throws when opened with an unregistered trigger id', async () => {
             const handle = createHandle();
