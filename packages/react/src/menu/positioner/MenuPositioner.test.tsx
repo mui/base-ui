@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, expect, vi, describe, it } from 'vitest';
 import * as React from 'react';
-import userEvent from '@testing-library/user-event';
 import { act, flushMicrotasks, screen, waitFor } from '@mui/internal-test-utils';
 import { ContextMenu } from '@base-ui/react/context-menu';
 import { Menu } from '@base-ui/react/menu';
@@ -558,36 +557,25 @@ describe('<Menu.Positioner />', () => {
         );
       }
 
-      await render(<TestComponent />);
-
+      const { user } = await render(<TestComponent />);
       const positioner = screen.getByTestId('positioner');
-      const anchorElement = screen.getByTestId('anchor');
-
-      const setUndefinedButton = screen.getByRole('button', { name: 'undefined' });
-      const setRefButton = screen.getByRole('button', { name: 'ref' });
+      const anchor = screen.getByTestId('anchor');
       const trigger = screen.getByRole('button', { name: 'trigger' });
 
-      let anchorRect = anchorElement.getBoundingClientRect();
-      await flushMicrotasks();
-      expect(positioner.style.getPropertyValue('transform')).toBe(
-        `translate(${anchorRect.left}px, ${anchorRect.bottom}px)`,
-      );
+      // Floating UI rounds the translation to device pixels. WebKit can lay out the
+      // buttons on a fractional baseline.
+      function expectBelow(element: HTMLElement) {
+        const { left, bottom } = element.getBoundingClientRect();
+        const rect = positioner.getBoundingClientRect();
+        expect(Math.abs(rect.left - left)).toBeLessThanOrEqual(1 / window.devicePixelRatio);
+        expect(Math.abs(rect.top - bottom)).toBeLessThanOrEqual(1 / window.devicePixelRatio);
+      }
 
-      await userEvent.click(setUndefinedButton);
-      await flushMicrotasks();
-
-      const triggerRect = trigger.getBoundingClientRect();
-      expect(positioner.style.getPropertyValue('transform')).toBe(
-        `translate(${Math.floor(triggerRect.left)}px, ${triggerRect.bottom}px)`,
-      );
-
-      await userEvent.click(setRefButton);
-      await flushMicrotasks();
-
-      anchorRect = anchorElement.getBoundingClientRect();
-      expect(positioner.style.getPropertyValue('transform')).toBe(
-        `translate(${anchorRect.left}px, ${anchorRect.bottom}px)`,
-      );
+      expectBelow(anchor);
+      await user.click(screen.getByRole('button', { name: 'undefined' }));
+      expectBelow(trigger);
+      await user.click(screen.getByRole('button', { name: 'ref' }));
+      expectBelow(anchor);
     });
   });
 
