@@ -391,6 +391,43 @@ describe('ReactStore', () => {
     expect(output.textContent).toBe('two');
   });
 
+  it('keeps the committed selector arguments until a suspended render resumes', async () => {
+    const store = new ReactStore({ first: 'one', second: 'two' });
+    const select = (state: typeof store.state, key: keyof typeof state) => state[key];
+    const suspended = vi.fn();
+    let ready = false;
+    let resume!: () => void;
+    const pending = new Promise<void>((resolve) => {
+      resume = resolve;
+    });
+
+    const Value = fastComponent(function Value({ name }: { name: keyof typeof store.state }) {
+      const value = store.use(select, name);
+      if (name === 'second' && !ready) {
+        suspended();
+        throw pending;
+      }
+      return <output>{value}</output>;
+    });
+
+    const { setProps } = render(<Value name="first" />);
+    const output = screen.getByRole('status');
+    expect(output.textContent).toBe('one');
+
+    await act(async () => React.startTransition(() => setProps({ name: 'second' })));
+    expect(suspended).toHaveBeenCalled();
+    act(() => store.set('first', 'updated'));
+    expect(output.textContent).toBe('updated');
+
+    await act(async () => {
+      ready = true;
+      resume();
+    });
+    expect(output.textContent).toBe('two');
+    act(() => store.set('second', 'next'));
+    expect(output.textContent).toBe('next');
+  });
+
   it('moves between one and multiple stores in a fast component', () => {
     const first = new ReactStore({ value: 1 });
     const second = new ReactStore({ value: 2 });

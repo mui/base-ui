@@ -60,64 +60,74 @@ function useStoreR19(
   return useSyncExternalStore(store.subscribe, getSelection, getSelection);
 }
 
+type StoreRead<Store = ReadonlyStore<unknown>> = {
+  store: Store;
+  selector: Function;
+  a1: unknown;
+  a2: unknown;
+  a3: unknown;
+  value: unknown;
+};
+
+/** @deprecated Retained for compatibility. Each render now owns its store reads. */
 export type StoreInstance = Instance & {
   syncIndex: number;
   syncTick: number;
-  syncHooks: {
-    store: any;
-    selector: Function;
-    a1: unknown;
-    a2: unknown;
-    a3: unknown;
-    value: unknown;
-  }[];
+  syncHooks: StoreRead<any>[];
   didChangeStore: boolean;
   subscribe: (onStoreChange: any) => () => void;
   getSnapshot: () => unknown;
 };
 
-register({
-  before(instance: StoreInstance) {
-    instance.syncIndex = 0;
+type StoreRender = Instance & {
+  reads: StoreRead[];
+};
 
-    if (!instance.didInitialize) {
-      instance.syncTick = 1;
-      instance.syncHooks = [];
-      instance.didChangeStore = true;
-      instance.getSnapshot = () => {
-        let didChange = false;
-        for (let i = 0; i < instance.syncHooks.length; i += 1) {
-          const hook = instance.syncHooks[i];
-          const value = hook.selector(hook.store.state, hook.a1, hook.a2, hook.a3);
-          if (!Object.is(hook.value, value)) {
-            didChange = true;
-            hook.value = value;
-          }
-        }
-        if (didChange) {
-          instance.syncTick += 1;
-        }
-        return instance.syncTick;
-      };
+function useStoreSubscriptions(reads: StoreRead[]) {
+  // Keep one dependency per read so the list stays the same length even when stores merge or split.
+  const stores = reads.map((read) => read.store);
+  const subscribe = React.useMemo(() => {
+    const first = stores[0];
+    if (stores.every((store) => store === first)) {
+      return first.subscribe;
     }
-  },
-  after(instance: StoreInstance) {
-    if (instance.syncHooks.length > 0) {
-      if (instance.didChangeStore) {
-        instance.didChangeStore = false;
-        instance.subscribe = (onStoreChange) => {
-          // Most components read several selectors from just one store.
-          const hooks = instance.syncHooks;
-          const first = hooks[0].store;
-          if (hooks.every((hook) => hook.store === first)) {
-            return first.subscribe(onStoreChange);
-          }
-          const stores = new Set<ReadonlyStore<unknown>>(hooks.map((hook) => hook.store));
-          return mergeCleanups(...Array.from(stores, (store) => store.subscribe(onStoreChange)));
-        };
+
+    const uniqueStores = new Set(stores);
+    return (notify: () => void) =>
+      mergeCleanups(...Array.from(uniqueStores, (store) => store.subscribe(notify)));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, stores);
+
+  // Keep the snapshot and its reads local to this render. A suspended render may
+  // select from a different store while React is still checking the committed one.
+  let snapshot = {};
+  function getSnapshot() {
+    let changed = false;
+    for (const read of reads) {
+      const value = read.selector(read.store.getSnapshot(), read.a1, read.a2, read.a3);
+      if (!Object.is(read.value, value)) {
+        read.value = value;
+        changed = true;
       }
+    }
+    if (changed) {
+      snapshot = {};
+    }
+    return snapshot;
+  }
+
+  useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
+}
+
+register({
+  before(instance: StoreRender) {
+    // Only collect reads on the instance. Never read it from a subscription callback.
+    instance.reads = [];
+  },
+  after(instance: StoreRender) {
+    if (instance.reads.length > 0) {
       // eslint-disable-next-line react-hooks/rules-of-hooks
-      useSyncExternalStore(instance.subscribe, instance.getSnapshot, instance.getSnapshot);
+      useStoreSubscriptions(instance.reads);
     }
   },
 });
@@ -129,48 +139,15 @@ function useStoreFast(
   a2?: unknown,
   a3?: unknown,
 ): unknown {
-  const instance = getInstance() as StoreInstance | undefined;
+  const instance = getInstance() as StoreRender | undefined;
   if (!instance) {
     // eslint-disable-next-line react-hooks/rules-of-hooks
     return useStoreR19(store, selector, a1, a2, a3);
   }
 
-  const index = instance.syncIndex;
-  instance.syncIndex += 1;
-
-  let hook;
-  if (!instance.didInitialize) {
-    hook = {
-      store,
-      selector,
-      a1,
-      a2,
-      a3,
-      value: selector(store.getSnapshot(), a1, a2, a3),
-    };
-    instance.syncHooks.push(hook);
-  } else {
-    hook = instance.syncHooks[index];
-    if (
-      hook.store !== store ||
-      hook.selector !== selector ||
-      !Object.is(hook.a1, a1) ||
-      !Object.is(hook.a2, a2) ||
-      !Object.is(hook.a3, a3)
-    ) {
-      if (hook.store !== store) {
-        instance.didChangeStore = true;
-      }
-      hook.store = store;
-      hook.selector = selector;
-      hook.a1 = a1;
-      hook.a2 = a2;
-      hook.a3 = a3;
-      hook.value = selector(store.getSnapshot(), a1, a2, a3);
-    }
-  }
-
-  return hook.value;
+  const value = selector(store.getSnapshot(), a1, a2, a3);
+  instance.reads.push({ store, selector, a1, a2, a3, value });
+  return value;
 }
 
 function useStoreLegacy(
