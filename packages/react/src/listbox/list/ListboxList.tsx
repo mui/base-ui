@@ -12,6 +12,7 @@ import { useDirection } from '../../internals/direction-context';
 import { TYPEAHEAD_RESET_MS } from '../../internals/constants';
 import { CompositeList } from '../../internals/composite/list/CompositeList';
 import { useTypeahead } from '../../utils/popups/interactions/useTypeahead';
+import { ListboxItemsContext } from '../root/ListboxItemsContext';
 import { useListboxRootContext } from '../root/ListboxRootContext';
 import { isEventFromCurrentTarget } from '../../utils/popups/element';
 import { resolveItemKeyPress, resolveListKeyCommand } from '../utils/listKeyCommand';
@@ -38,7 +39,7 @@ export const ListboxList = React.forwardRef(function ListboxList(
   const orientation = store.useState('orientation');
   const disabled = store.useState('disabled');
   const multiple = store.useState('multiple');
-  const items = store.useState('items');
+  const items = React.useContext(ListboxItemsContext);
   // With `items`, the list knows every item, including those that aren't rendered.
   const itemCount = items?.size;
   const activeItemRendered = store.useState('activeItemRendered');

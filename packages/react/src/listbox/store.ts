@@ -92,7 +92,6 @@ export const selectors = {
 
   isSelected: (state: State, itemValue: any) => getSelectedValueSet(state.value).has(itemValue),
 
-  items: (state: State) => state.items,
   activeItemRendered: (state: State) => state.activeItemRendered,
 
   orientation: (state: State) => state.orientation,

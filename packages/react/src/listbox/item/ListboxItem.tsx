@@ -17,6 +17,7 @@ import { useButton } from '../../internals/use-button';
 import { useCompositeListItem } from '../../internals/composite/list/useCompositeListItem';
 import { isEventFromCurrentTarget } from '../../utils/popups/element';
 import { isMacToggleKey } from '../utils/listKeyCommand';
+import { ListboxItemsContext } from '../root/ListboxItemsContext';
 import { useListboxRootContext } from '../root/ListboxRootContext';
 import { ListboxItemContext } from './ListboxItemContext';
 
@@ -43,7 +44,7 @@ export const ListboxItem = React.memo(
     } = componentProps;
 
     const store = useListboxRootContext();
-    const items = store.useState('items');
+    const items = React.useContext(ListboxItemsContext);
 
     // With `items`, the item's position comes from its value, since a virtualized list renders
     // only some of the items and their order in the DOM doesn't match their position.
@@ -85,18 +86,16 @@ export const ListboxItem = React.memo(
             'of `Listbox.createItems()`.',
         );
       }
-      // Checked after the commit against the root's current `items`, which this render may not
-      // have seen yet when the items and the data change together.
       // eslint-disable-next-line react-hooks/rules-of-hooks
       React.useEffect(() => {
-        if (store.state.items?.indexOf(itemValue) === -1) {
+        if (indexFromItems === -1) {
           error(
             `A <Listbox.Item> has the value ${String(itemValue)}, which is not in the \`items\` passed to ` +
               "<Listbox.Root>, so it can't be highlighted or selected. Give each <Listbox.Item> " +
               'the value of its item in `items`: the item itself, or what `getValue` returns for it.',
           );
         }
-      }, [items, itemValue, store]);
+      }, [indexFromItems, itemValue]);
     }
 
     const itemRef = React.useRef<HTMLDivElement | null>(null);

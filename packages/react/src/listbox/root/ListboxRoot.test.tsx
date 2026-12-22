@@ -4043,11 +4043,14 @@ describe('<Listbox.Root />', () => {
         follow?: boolean;
         /** Passes `names` as a plain array rather than a collection. */
         plain?: boolean;
+        /** Keys the items by position, so another item reuses an element when the data changes. */
+        indexKeys?: boolean;
       },
     ) {
       const {
         names = ALL_ITEMS,
         plain = false,
+        indexKeys = false,
         start: startProp = 0,
         follow = true,
         onItemHighlighted,
@@ -4083,8 +4086,8 @@ describe('<Listbox.Root />', () => {
             }}
           >
             <Listbox.List>
-              {rendered.map((item) => (
-                <Listbox.Item key={item} value={item}>
+              {rendered.map((item, index) => (
+                <Listbox.Item key={indexKeys ? start + index : item} value={item}>
                   {item}
                 </Listbox.Item>
               ))}
@@ -4094,6 +4097,46 @@ describe('<Listbox.Root />', () => {
         </div>
       );
     }
+
+    describe.each([
+      { name: 'their values', indexKeys: false },
+      { name: 'their positions', indexKeys: true },
+    ])('when the data changes along with rendered items keyed by $name', ({ indexKeys }) => {
+      it('does not log an error when both are in a new order', async () => {
+        const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+        const { setProps } = await render(<VirtualList indexKeys={indexKeys} />);
+
+        await setProps({ names: [...ALL_ITEMS].reverse() });
+
+        expect(screen.getAllByRole('option')[0]).toHaveTextContent('Item 99');
+        expect(screen.getAllByRole('option')[0]).toHaveAttribute('aria-posinset', '1');
+        expect(consoleErrorSpy.mock.calls).toEqual([]);
+      });
+
+      it('reports the highlighted item once, at its position in the new data', async () => {
+        const handleItemHighlighted = vi.fn();
+        const names = ['a', 'b', 'c', 'd', 'e'];
+        const { setProps } = await render(
+          <VirtualList
+            indexKeys={indexKeys}
+            names={names}
+            onItemHighlighted={handleItemHighlighted}
+          />,
+        );
+        await act(async () => screen.getByRole('option', { name: 'd' }).focus());
+        handleItemHighlighted.mockClear();
+
+        await setProps({ names: ['a', 'b', 'c', 'e'] });
+
+        expect(screen.getByRole('option', { name: 'e' })).toHaveFocus();
+        expect(
+          handleItemHighlighted.mock.calls.map(([itemValue, eventDetails]) => [
+            itemValue,
+            eventDetails.index,
+          ]),
+        ).toEqual([['e', 3]]);
+      });
+    });
 
     it('moves focus past the rendered items once the next item renders', async () => {
       const handleItemHighlighted = vi.fn();

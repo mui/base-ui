@@ -16,6 +16,7 @@ import type {
   ListboxItems,
   ListboxPrimitiveValue,
 } from '../items/createItems';
+import { ListboxItemsContext } from './ListboxItemsContext';
 import { ListboxRootContext } from './ListboxRootContext';
 import { ListboxStore } from '../store';
 import { getSelectedValueSet } from '../utils/listSelection';
@@ -122,10 +123,9 @@ export function ListboxRoot<Value, Multiple extends boolean | 'opt-in' | undefin
     activateOnFocus,
     orientation,
     disabled,
-    items,
   };
 
-  const store = useRefWithInit(() => new ListboxStore(rootState)).current;
+  const store = useRefWithInit(() => new ListboxStore({ ...rootState, items })).current;
 
   // Parts report the next selection as an array; convert it to the public shape.
   store.useContextCallback(
@@ -155,7 +155,23 @@ export function ListboxRoot<Value, Multiple extends boolean | 'opt-in' | undefin
     onItemHighlighted,
   });
 
-  return <ListboxRootContext.Provider value={store}>{children}</ListboxRootContext.Provider>;
+  return (
+    <ListboxRootContext.Provider value={store}>
+      <ListboxItemsContext.Provider value={items}>
+        <ListboxItemsSync store={store} items={items} />
+        {children}
+      </ListboxItemsContext.Provider>
+    </ListboxRootContext.Provider>
+  );
+}
+
+/**
+ * Passes `items` to the store. Rendered before the parts, so its layout effect runs before theirs,
+ * and the positions they register are looked up in the collection they rendered with.
+ */
+function ListboxItemsSync(props: { store: ListboxStore; items: ListboxItems | undefined }) {
+  props.store.useSyncedValue('items', props.items);
+  return null;
 }
 
 type ListboxInputValue<Value, Multiple extends boolean | 'opt-in' | undefined> = Multiple extends
