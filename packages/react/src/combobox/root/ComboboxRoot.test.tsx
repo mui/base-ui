@@ -12,6 +12,7 @@ import {
   reactMajor,
 } from '@mui/internal-test-utils';
 import {
+  hoverItem,
   createRenderer,
   hiddenInputSizeTests,
   hiddenInputTypeTests,
@@ -2190,6 +2191,7 @@ describe('<Combobox.Root />', () => {
           });
 
           // Deselecting must not jump the highlight (and scroll) to the other selected item.
+          await hoverItem(user, date);
           await user.click(date);
 
           await waitFor(() => {
@@ -2257,7 +2259,7 @@ describe('<Combobox.Root />', () => {
 
           const input = screen.getByTestId('input');
           const apple = await screen.findByRole('option', { name: 'apple' });
-          await user.hover(apple);
+          await hoverItem(user, apple);
 
           await waitFor(() => {
             expect(apple).toHaveAttribute('data-highlighted');
@@ -2300,7 +2302,7 @@ describe('<Combobox.Root />', () => {
 
           const input = screen.getByTestId('input');
           const apple = await screen.findByRole('option', { name: 'apple' });
-          await user.hover(apple);
+          await hoverItem(user, apple);
 
           await waitFor(() => {
             expect(apple).toHaveAttribute('data-highlighted');
@@ -2457,7 +2459,7 @@ describe('<Combobox.Root />', () => {
 
           await user.type(input, 'c');
           const cherry = await screen.findByRole('option', { name: 'cherry' });
-          fireEvent.mouseMove(cherry, { pointerType: 'mouse' });
+          fireEvent.mouseMove(cherry, { movementX: 1 });
           await waitFor(() => expect(cherry).toHaveAttribute('data-highlighted'));
           await act(async () => new Promise(requestAnimationFrame));
 
@@ -3636,6 +3638,7 @@ describe('<Combobox.Root />', () => {
         await waitFor(() => {
           expect(appleItem).toHaveAttribute('data-highlighted');
         });
+        await hoverItem(user, bananaItem);
         await user.click(bananaItem);
 
         await waitFor(() => {
@@ -7801,7 +7804,7 @@ describe('<Combobox.Root />', () => {
       const input = screen.getByTestId('input');
       await user.type(input, 'app');
       const apple = await screen.findByRole('option', { name: 'apple' });
-      fireEvent.mouseMove(apple, { pointerType: 'mouse' });
+      fireEvent.mouseMove(apple, { movementX: 1 });
       await waitFor(() => expect(apple).toHaveAttribute('data-highlighted'));
 
       const ariaMutations: MutationRecord[] = [];
@@ -8130,7 +8133,7 @@ describe('<Combobox.Root />', () => {
       const input = screen.getByTestId('input');
       await user.type(input, 'app');
       const apple = await screen.findByRole('option', { name: 'apple' });
-      fireEvent.mouseMove(apple, { pointerType: 'mouse' });
+      fireEvent.mouseMove(apple, { movementX: 1 });
       await waitFor(() => expect(apple).toHaveAttribute('data-highlighted'));
 
       // Press starts outside the item (drag-select), so the commit happens on mouseup.
@@ -9572,7 +9575,7 @@ describe('<Combobox.Root />', () => {
         // A later highlight must not consume a typed-input reset that should already be cleared.
         list.scrollTop = 40;
         const visibleOption = screen.getByRole('option', { name: 'beta-5' });
-        fireEvent.mouseMove(visibleOption, { pointerType: 'mouse' });
+        fireEvent.mouseMove(visibleOption, { movementX: 1 });
         await waitFor(() => {
           expect(visibleOption).toHaveAttribute('data-highlighted');
         });
@@ -9774,7 +9777,8 @@ describe('<Combobox.Root />', () => {
         const dialog = screen.getByTestId('dialog');
         const viewport = screen.getByTestId('viewport');
         await user.click(input);
-        dialog.scrollTop = 150;
+        // Keep the input visible so typing doesn't scroll the caret back into view.
+        dialog.scrollTop = 75;
         viewport.scrollTop = 40;
         const dialogScrollTop = dialog.scrollTop;
         expect(dialog.scrollTop).toBeGreaterThan(0);
@@ -9987,7 +9991,7 @@ describe('<Combobox.Root />', () => {
         await setProps({ results: ['a1', 'a2', 'a3'] });
 
         const option = screen.getByRole('option', { name: 'a3' });
-        await user.hover(option);
+        await hoverItem(user, option);
         expect(option).toHaveAttribute('data-highlighted');
       });
 
@@ -10582,13 +10586,13 @@ describe('<Combobox.Root />', () => {
       await user.keyboard('{ArrowDown}');
       await waitFor(() => expect(screen.getByRole('listbox')).not.toBe(null));
 
-      await user.hover(screen.getByRole('option', { name: 'JavaScript' }));
+      await hoverItem(user, screen.getByRole('option', { name: 'JavaScript' }));
       await user.click(screen.getByRole('option', { name: 'JavaScript' }));
-      await user.hover(screen.getByRole('option', { name: 'TypeScript' }));
+      await hoverItem(user, screen.getByRole('option', { name: 'TypeScript' }));
       await user.click(screen.getByRole('option', { name: 'TypeScript' }));
 
       const pythonOption = screen.getByRole('option', { name: 'Python' });
-      await user.hover(pythonOption);
+      await hoverItem(user, pythonOption);
       await user.click(pythonOption);
 
       await waitFor(() => {
@@ -10634,7 +10638,7 @@ describe('<Combobox.Root />', () => {
       await waitFor(() => expect(screen.getByRole('listbox')).not.toBe(null));
 
       const typeScriptOption = screen.getByRole('option', { name: 'TypeScript' });
-      await user.hover(typeScriptOption);
+      await hoverItem(user, typeScriptOption);
       await waitFor(() => {
         expect(input).toHaveAttribute('aria-activedescendant', typeScriptOption.id);
       });
@@ -10694,7 +10698,7 @@ describe('<Combobox.Root />', () => {
       await waitFor(() => expect(screen.getByRole('listbox')).not.toBe(null));
 
       const typeScriptOption = screen.getByRole('option', { name: 'TypeScript' });
-      await user.hover(typeScriptOption);
+      await hoverItem(user, typeScriptOption);
       await waitFor(() => {
         expect(input).toHaveAttribute('aria-activedescendant', typeScriptOption.id);
       });
@@ -11025,7 +11029,7 @@ describe('<Combobox.Root />', () => {
 
       await user.click(screen.getByTestId('input'));
       const option = await screen.findByRole('option', { name: 'b' });
-      const hoverEvent = new MouseEvent('mousemove', { bubbles: true });
+      const hoverEvent = new MouseEvent('mousemove', { bubbles: true, movementX: 1 });
       fireEvent(option, hoverEvent);
 
       await waitFor(() => {
@@ -11094,7 +11098,7 @@ describe('<Combobox.Root />', () => {
       const { user } = await render(<HighlightCombobox onItemHighlighted={onItemHighlighted} />);
       await highlightFirstWithKeyboard(user, onItemHighlighted);
 
-      fireEvent.mouseMove(screen.getByRole('option', { name: 'banana' }));
+      fireEvent.mouseMove(screen.getByRole('option', { name: 'banana' }), { movementX: 1 });
       await waitFor(() => {
         expect(onItemHighlighted).toHaveBeenLastCalledWith('banana', expect.anything());
       });
@@ -14348,7 +14352,7 @@ describe('<Combobox.Root />', () => {
       await setProps({ items: loadedItems });
 
       const canada = await screen.findByRole('option', { name: 'Canada' });
-      fireEvent.mouseMove(canada, { pointerType: 'mouse' });
+      fireEvent.mouseMove(canada, { movementX: 1 });
       await waitFor(() => expect(canada).toHaveAttribute('data-highlighted'));
       await user.keyboard('{ArrowDown}');
 
@@ -14427,7 +14431,7 @@ describe('<Combobox.Root />', () => {
       await setProps({ countries: loadedItems });
 
       const canada = await screen.findByRole('option', { name: 'Canada' });
-      fireEvent.mouseMove(canada, { pointerType: 'mouse' });
+      fireEvent.mouseMove(canada, { movementX: 1 });
       await waitFor(() => expect(canada).toHaveAttribute('data-highlighted'));
 
       await user.click(canada);
@@ -14465,7 +14469,7 @@ describe('<Combobox.Root />', () => {
       await user.click(input);
 
       const banana = screen.getByRole('option', { name: 'banana' });
-      fireEvent.mouseMove(banana, { pointerType: 'mouse' });
+      fireEvent.mouseMove(banana, { movementX: 1 });
 
       await waitFor(() => expect(banana).toHaveAttribute('data-highlighted'));
       expect(input.getAttribute('aria-activedescendant')).toBe(banana.id);
@@ -14495,7 +14499,7 @@ describe('<Combobox.Root />', () => {
       await user.click(input);
 
       const banana = screen.getByRole('option', { name: 'banana' });
-      fireEvent.mouseMove(banana, { pointerType: 'mouse' });
+      fireEvent.mouseMove(banana, { movementX: 1 });
 
       await waitFor(() => expect(input).not.toHaveAttribute('aria-activedescendant'));
       expect(banana).not.toHaveAttribute('data-highlighted');

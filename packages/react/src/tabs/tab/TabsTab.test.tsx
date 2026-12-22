@@ -109,7 +109,7 @@ describe('<Tabs.Tab />', () => {
           </Tabs.Root>,
         ),
       ).rejects.toThrow(
-        'Base UI: TabsListContext is missing. TabsList parts must be placed within <Tabs.List>.',
+        'TabsListContext is missing. TabsList parts must be placed within <Tabs.List>.',
       );
     } finally {
       errorSpy.mockRestore();

@@ -10,7 +10,7 @@ export function useComboboxItemContext() {
   const context = React.useContext(ComboboxItemContext);
   if (context === undefined) {
     throw new Error(
-      'Base UI: ComboboxItemContext is missing. ComboboxItem parts must be placed within <Combobox.Item>.',
+      'ComboboxItemContext is missing. ComboboxItem parts must be placed within <Combobox.Item>.',
     );
   }
   return context;

@@ -1,1 +1,1 @@
-import '@mui/internal-code-infra/eslint/base-ui-dom-deprecations';
+import '@mui/internal-code-infra-lint/eslint/base-ui-dom-deprecations';

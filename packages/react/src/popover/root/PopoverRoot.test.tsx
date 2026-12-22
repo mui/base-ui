@@ -20,6 +20,8 @@ import {
 import {
   createRenderer,
   enterWithMouse,
+  fireTouch,
+  waitSingleFrame,
   isJSDOM,
   isScrollLocked,
   popupConformanceTests,
@@ -785,17 +787,6 @@ describe('<Popover.Root />', () => {
 
     describe('nested menu interactions', () => {
       it('keeps the popover open when a nested menu opens via Enter using a shared container', async () => {
-        vi.spyOn(console, 'error').mockImplementation((...args) => {
-          if (args[0] === 'null') {
-            // a bug in vitest prints specific browser errors as "null"
-            // See https://github.com/vitest-dev/vitest/issues/9285
-            // TODO(@mui/base): debug why this test triggers "ResizeObserver loop completed with undelivered notifications"
-            // It seems related to @testing-library/user-event. Native vitest `userEvent` does not trigger it.
-            return;
-          }
-          console.error(...args);
-        });
-
         function Test() {
           const [dialogNode, setDialogNode] = React.useState<HTMLDialogElement | null>(null);
           const handleDialogRef = React.useCallback((node: HTMLDialogElement | null) => {
@@ -849,17 +840,6 @@ describe('<Popover.Root />', () => {
       });
 
       it('keeps the popover open when a nested menu opens via pointer using a shared container', async () => {
-        vi.spyOn(console, 'error').mockImplementation((...args) => {
-          if (args[0] === 'null') {
-            // a bug in vitest prints specific browser errors as "null"
-            // See https://github.com/vitest-dev/vitest/issues/9285
-            // TODO(@mui/base): debug why this test triggers "ResizeObserver loop completed with undelivered notifications"
-            // It seems related to @testing-library/user-event. Native vitest `userEvent` does not trigger it.
-            return;
-          }
-          console.error(...args);
-        });
-
         function Test() {
           const [dialogNode, setDialogNode] = React.useState<HTMLDialogElement | null>(null);
           const handleDialogRef = React.useCallback((node: HTMLDialogElement | null) => {
@@ -892,17 +872,27 @@ describe('<Popover.Root />', () => {
         }
 
         const { user } = await render(<Test />);
+        async function click(element: HTMLElement) {
+          if (isJSDOM) {
+            await user.click(element);
+          } else {
+            const { userEvent: browserUser } = await import('vitest/browser');
+            await act(() => browserUser.click(element));
+            // The popup schedules its opening frame when the click commits.
+            await act(waitSingleFrame);
+          }
+        }
 
         const popoverTrigger = screen.getByRole('button', { name: 'Toggle' });
-        await user.click(popoverTrigger);
+        await click(popoverTrigger);
         await screen.findByTestId('popover-popup');
 
         const nestedTrigger = await screen.findByRole('button', { name: 'Open nested' });
-        await user.click(nestedTrigger);
+        await click(nestedTrigger);
         await screen.findByTestId('menu-popup');
 
         const item = await screen.findByText('Item');
-        await user.click(item);
+        await click(item);
 
         await waitFor(() => {
           expect(screen.getByTestId('popover-popup')).not.toBe(null);
@@ -1515,6 +1505,12 @@ describe('<Popover.Root />', () => {
             </div>,
           );
 
+          // The popup takes focus asynchronously on open; let that settle so it can't move focus
+          // back off the trigger.
+          await waitFor(() => {
+            expect(screen.getByTestId('input-inside')).toHaveFocus();
+          });
+
           const trigger = screen.getByTestId('trigger');
           await act(async () => trigger.focus());
 
@@ -2001,7 +1997,15 @@ describe('<Popover.Root />', () => {
               rootProps={{ defaultOpen: true, modal: 'trap-focus' }}
               popupProps={{
                 children: showButton && (
-                  <button data-testid="remove" onPointerDown={() => setShowButton(false)}>
+                  <button
+                    data-testid="remove"
+                    onPointerDown={(event) => {
+                      // Otherwise the browser can focus the popup on mousedown even if
+                      // focus recovery is broken.
+                      event.preventDefault();
+                      setShowButton(false);
+                    }}
+                  >
                     Remove on pointer down
                   </button>
                 ),
@@ -2016,7 +2020,13 @@ describe('<Popover.Root />', () => {
         await waitFor(() => {
           expect(removeButton).toHaveFocus();
         });
-        fireEvent.pointerDown(removeButton);
+        // Exercise the browser's focus behavior when the press target disappears.
+        const { userEvent } = await import('vitest/browser');
+        // eslint-disable-next-line testing-library/no-unnecessary-act
+        await act(async () => {
+          await userEvent.click(removeButton);
+        });
+        expect(removeButton).not.toBeInTheDocument();
 
         const popup = screen.getByTestId('popover-popup');
         await waitFor(() => {
@@ -2599,6 +2609,103 @@ describe('<Popover.Root />', () => {
         });
       });
 
+      it('should add trigger focus guards when the last close part unmounts and remove them when one mounts', async () => {
+        const close = <Popover.Close key="1">Close</Popover.Close>;
+        const { setProps } = await render(
+          <TestPopover
+            rootProps={{ defaultOpen: true, modal: true }}
+            popupProps={{ children: [close, <Popover.Close key="2">Close 2</Popover.Close>] }}
+          />,
+        );
+
+        const trigger = screen.getByRole('button', { name: 'Toggle' });
+        expect(
+          trigger.previousElementSibling?.hasAttribute('data-base-ui-focus-guard') ?? false,
+        ).toBe(false);
+
+        await setProps({ popupProps: { children: close } });
+        expect(
+          trigger.previousElementSibling?.hasAttribute('data-base-ui-focus-guard') ?? false,
+        ).toBe(false);
+
+        await setProps({ popupProps: { children: null } });
+        expect(trigger.previousElementSibling).toHaveAttribute('data-base-ui-focus-guard');
+        expect(trigger.nextElementSibling).toHaveAttribute('data-base-ui-focus-guard');
+
+        await setProps({ popupProps: { children: close } });
+        expect(
+          trigger.previousElementSibling?.hasAttribute('data-base-ui-focus-guard') ?? false,
+        ).toBe(false);
+        expect(trigger.nextElementSibling?.hasAttribute('data-base-ui-focus-guard') ?? false).toBe(
+          false,
+        );
+      });
+
+      it('should render trigger focus guards when reopened after its close part was removed while closed', async () => {
+        const { setProps, user } = await render(
+          <TestPopover
+            rootProps={{ modal: true }}
+            popupProps={{ children: <Popover.Close>Close</Popover.Close> }}
+          />,
+        );
+
+        const trigger = screen.getByRole('button', { name: 'Toggle' });
+        await user.click(trigger);
+        await waitFor(() => {
+          expect(screen.queryByRole('dialog')).not.toBe(null);
+        });
+        expect(
+          trigger.previousElementSibling?.hasAttribute('data-base-ui-focus-guard') ?? false,
+        ).toBe(false);
+
+        await user.keyboard('[Escape]');
+        await waitFor(() => {
+          expect(screen.queryByRole('dialog')).toBe(null);
+        });
+
+        await setProps({ popupProps: { children: <input data-testid="input-inside" /> } });
+        await user.click(trigger);
+        await waitFor(() => {
+          expect(screen.queryByRole('dialog')).not.toBe(null);
+        });
+        expect(trigger.previousElementSibling).toHaveAttribute('data-base-ui-focus-guard');
+        expect(trigger.nextElementSibling).toHaveAttribute('data-base-ui-focus-guard');
+      });
+
+      it('should not render trigger focus guards while the popup is replaced by a fallback', async () => {
+        function getProps(loading: boolean, popupChildren: React.ReactNode): TestPopoverProps {
+          return {
+            rootProps: { defaultOpen: true, modal: true },
+            positionerProps: {
+              render: (props) => <div {...props}>{loading ? 'Loading' : props.children}</div>,
+            },
+            popupProps: { children: popupChildren },
+            afterTrigger: <button>After</button>,
+          };
+        }
+        const close = <Popover.Close>Close</Popover.Close>;
+        const { setProps, user } = await render(<TestPopover {...getProps(false, close)} />);
+
+        const trigger = screen.getByRole('button', { name: 'Toggle' });
+        expect(screen.queryByRole('dialog')).not.toBe(null);
+
+        await setProps(getProps(true, close));
+        expect(screen.queryByRole('dialog')).toBe(null);
+        expect(screen.getByTestId('positioner')).toHaveTextContent('Loading');
+        expect(
+          trigger.previousElementSibling?.hasAttribute('data-base-ui-focus-guard') ?? false,
+        ).toBe(false);
+
+        await act(async () => trigger.focus());
+        await user.tab();
+        expect(screen.getByRole('button', { name: 'After' })).toHaveFocus();
+
+        await setProps(getProps(false, <input />));
+        expect(screen.queryByRole('dialog')).not.toBe(null);
+        expect(trigger.previousElementSibling).toHaveAttribute('data-base-ui-focus-guard');
+        expect(trigger.nextElementSibling).toHaveAttribute('data-base-ui-focus-guard');
+      });
+
       it('should not render an internal backdrop when `false`', async () => {
         const { user } = await render(
           <div>
@@ -2923,42 +3030,14 @@ describe('<Popover.Root />', () => {
           const popoverPopup = screen.getByTestId('popover-popup');
           expect(popoverPopup).not.toBe(null);
 
-          await flushMicrotasks();
-
           const comboboxPopup = screen.getByTestId('combobox-popup');
           expect(comboboxPopup).not.toBe(null);
 
-          // Simulate touch scroll: touchstart + touchmove on the scrollable list
-          const touch1 = new Touch({
-            identifier: 1,
-            target: comboboxPopup,
-            clientX: 100,
-            clientY: 100,
-          });
-
-          fireEvent.touchStart(comboboxPopup, {
-            touches: [touch1],
-          });
-
-          // Wait for the markInsideReactTree timeout to finish
-          await new Promise((resolve) => {
-            setTimeout(resolve);
-          });
-
-          const touch2 = new Touch({
-            identifier: 1,
-            target: comboboxPopup,
-            clientX: 100,
-            clientY: 50,
-          });
-
-          fireEvent.touchMove(comboboxPopup, {
-            touches: [touch2],
-          });
-
-          fireEvent.touchEnd(comboboxPopup, {
-            changedTouches: [touch2],
-          });
+          fireTouch(comboboxPopup, 'touchstart', { identifier: 1, clientX: 100, clientY: 100 });
+          // Let the inside-press marker expire before scrolling.
+          await act(() => wait(0));
+          fireTouch(comboboxPopup, 'touchmove', { identifier: 1, clientX: 100, clientY: 50 });
+          fireTouch(comboboxPopup, 'touchend', { identifier: 1, clientX: 100, clientY: 50 });
 
           await flushMicrotasks();
 
@@ -3799,7 +3878,7 @@ describe('<Popover.Root />', () => {
       });
     });
 
-    it('currently closes a hover-opened popover when the pointer leaves it for a select popup opened inside it', async () => {
+    async function renderPopoverWithSelect() {
       await render(
         <Popover.Root>
           <Popover.Trigger openOnHover delay={0} closeDelay={0}>
@@ -3826,7 +3905,28 @@ describe('<Popover.Root />', () => {
           </Popover.Portal>
         </Popover.Root>,
       );
+    }
 
+    it.skipIf(isJSDOM)(
+      'keeps a hover-opened popover open during pointer selection in a nested Select',
+      async () => {
+        const { userEvent: user } = await import('vitest/browser');
+        await renderPopoverWithSelect();
+
+        await act(() => user.hover(screen.getByRole('button', { name: 'Popover' })));
+        const trigger = await screen.findByTestId('select-trigger');
+        await act(() => user.click(trigger));
+        const banana = await screen.findByRole('option', { name: 'Banana' });
+        await act(() => user.hover(banana));
+        expect(screen.getByTestId('popover-popup')).toBeVisible();
+        await act(() => user.click(banana));
+        expect(trigger).toHaveTextContent('banana');
+        expect(screen.getByTestId('popover-popup')).toBeVisible();
+      },
+    );
+
+    it('currently closes a hover-opened popover when entering a nested Select opened by a virtual click', async () => {
+      await renderPopoverWithSelect();
       openPopoverOnHover();
       const selectTrigger = screen.getByTestId('select-trigger');
       fireEvent.click(selectTrigger);
@@ -3841,11 +3941,9 @@ describe('<Popover.Root />', () => {
       });
       fireEvent.mouseEnter(selectPopup);
 
-      // A known limitation: a select reads its interaction data through its own store and doesn't
-      // join the popup tree, so its popup doesn't count as part of the popover.
-      await waitFor(() => {
-        expect(screen.queryByTestId('popover-popup')).toBe(null);
-      });
+      // Virtual activation skips the pointerdown inside the popover.
+      await flushMicrotasks();
+      expect(screen.queryByTestId('popover-popup')).toBe(null);
     });
 
     function renderPopoverWithMenuTriggers(onOpenChange?: Popover.Root.Props['onOpenChange']) {
@@ -4164,10 +4262,11 @@ describe('<Popover.Root />', () => {
 
       await user.click(screen.getByRole('button', { name: 'Child' }));
       await waitFor(() => {
-        expect(screen.getByTestId('child')).toBeVisible();
+        expect(screen.getByTestId('child')).toHaveFocus();
       });
       const insideParent = screen.getByRole('button', { name: 'Inside parent' });
       await act(async () => insideParent.focus());
+      expect(insideParent).toHaveFocus();
       expect(screen.getByTestId('child')).toBeVisible();
 
       await user.keyboard('{Escape}');

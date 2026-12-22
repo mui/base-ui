@@ -1,8 +1,8 @@
 import { expect, describe, it, vi } from 'vitest';
 import * as React from 'react';
-import { fireEvent, reactMajor, screen, waitFor } from '@mui/internal-test-utils';
+import { act, fireEvent, reactMajor, screen, waitFor } from '@mui/internal-test-utils';
 import { PasswordFieldPreview as PasswordField } from '@base-ui/react/password-field';
-import { createRenderer, describeConformance, isJSDOM } from '#test-utils';
+import { createRenderer, describeConformance, isJSDOM, waitSingleFrame } from '#test-utils';
 
 describe('<PasswordField.ToggleIndicator />', () => {
   const { render } = createRenderer();
@@ -19,7 +19,7 @@ describe('<PasswordField.ToggleIndicator />', () => {
 
     try {
       await expect(render(<PasswordField.ToggleIndicator />)).rejects.toThrow(
-        'Base UI: PasswordFieldRootContext is missing. PasswordField parts must be placed within <PasswordField.Root>.',
+        'PasswordFieldRootContext is missing. PasswordField parts must be placed within <PasswordField.Root>.',
       );
     } finally {
       errorSpy.mockRestore();
@@ -168,7 +168,7 @@ describe('<PasswordField.ToggleIndicator />', () => {
       });
     });
 
-    it('applies data-ending-style before unmount', async () => {
+    it('stays mounted until the exit animation finishes', async () => {
       globalThis.BASE_UI_ANIMATIONS_DISABLED = false;
 
       const style = `
@@ -179,7 +179,7 @@ describe('<PasswordField.ToggleIndicator />', () => {
         }
 
         .animation-test-indicator[data-ending-style] {
-          animation: test-anim 1ms;
+          animation: test-anim 1s paused;
         }
       `;
 
@@ -200,10 +200,21 @@ describe('<PasswordField.ToggleIndicator />', () => {
 
       expect(screen.getByTestId('indicator')).not.toHaveAttribute('data-ending-style');
 
-      // `user.click` can yield a frame, which is long enough for the 1ms animation to finish.
       fireEvent.click(screen.getByRole('button'));
 
-      expect(screen.getByTestId('indicator')).toHaveAttribute('data-ending-style');
+      const indicator = screen.getByTestId('indicator');
+      expect(indicator).toHaveAttribute('data-ending-style');
+
+      // Give the exit handler time to detect the paused animation.
+      await act(async () => {
+        await waitSingleFrame();
+        await waitSingleFrame();
+      });
+
+      expect(indicator).toBeInTheDocument();
+      const [animation] = indicator.getAnimations();
+      expect(animation.playState).toBe('paused');
+      animation.finish();
 
       await waitFor(() => {
         expect(screen.queryByTestId('indicator')).toBe(null);

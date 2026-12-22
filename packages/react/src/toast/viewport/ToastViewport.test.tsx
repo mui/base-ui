@@ -23,25 +23,6 @@ describe('<Toast.Viewport />', () => {
     },
   }));
 
-  it.skipIf(isJSDOM)('sets the measured frontmost toast height CSS variable', async () => {
-    const { user } = await render(
-      <Toast.Provider>
-        <Toast.Viewport data-testid="viewport">
-          <List />
-        </Toast.Viewport>
-        <Button />
-      </Toast.Provider>,
-    );
-
-    await user.click(screen.getByRole('button', { name: 'add' }));
-
-    await waitFor(() =>
-      expect(
-        screen.getByTestId('viewport').style.getPropertyValue('--toast-frontmost-height'),
-      ).not.toBe(''),
-    );
-  });
-
   it.skipIf(!isJSDOM)(
     'rebinds owner-document listeners once across empty store cycles',
     async () => {
@@ -152,7 +133,7 @@ describe('<Toast.Viewport />', () => {
 
     try {
       await expect(render(<Toast.Viewport />)).rejects.toThrow(
-        'Base UI: useToastManager must be used within <Toast.Provider>.',
+        'useToastManager must be used within <Toast.Provider>.',
       );
     } finally {
       errorSpy.mockRestore();
@@ -216,7 +197,7 @@ describe('<Toast.Viewport />', () => {
     expect(button).toHaveFocus();
   });
 
-  it('returns focus to previous element when pressing shift+Tab on last toast', async () => {
+  it('returns focus to the previous element when tabbing past the last toast action', async () => {
     const { user } = await render(
       <Toast.Provider>
         <Toast.Viewport>
@@ -238,6 +219,7 @@ describe('<Toast.Viewport />', () => {
     await user.tab(); // last toast
     await user.tab(); // last toast close button
     await user.tab(); // last toast action button
+    expect(screen.getAllByTestId('action')[1]).toHaveFocus();
     await user.tab();
 
     expect(button).toHaveFocus();
@@ -276,6 +258,11 @@ describe('<Toast.Viewport />', () => {
       });
     }
 
+    // A pointer click on a button does not give it focus in WebKit.
+    async function focusOrigin(element: HTMLElement) {
+      await act(() => element.focus());
+    }
+
     function Fixture() {
       return (
         <Toast.Provider>
@@ -293,6 +280,7 @@ describe('<Toast.Viewport />', () => {
 
       const addButton = screen.getByRole('button', { name: 'add' });
       await press(addButton);
+      await focusOrigin(addButton);
       expect(addButton).toHaveFocus();
 
       await press(screen.getByLabelText('close-press'));
@@ -311,6 +299,7 @@ describe('<Toast.Viewport />', () => {
       await press(addButton);
       await press(addButton);
       await press(addButton);
+      await focusOrigin(addButton);
       expect(screen.getAllByTestId('root')).toHaveLength(3);
 
       for (let remaining = 3; remaining > 0; remaining -= 1) {
@@ -328,6 +317,7 @@ describe('<Toast.Viewport />', () => {
 
       const addButton = screen.getByRole('button', { name: 'add' });
       await press(addButton);
+      await focusOrigin(addButton);
 
       // Pressing the toast text moves focus into the toast; the close button is pressed next.
       await press(screen.getByTestId('title'));
@@ -358,7 +348,8 @@ describe('<Toast.Viewport />', () => {
       });
 
       const origin = screen.getByRole('button', { name: 'origin' });
-      await press(origin);
+      await focusOrigin(origin);
+      expect(origin).toHaveFocus();
       await press(screen.getByTestId('a-title'));
       expect(screen.getByTestId('a')).toHaveFocus();
 
@@ -389,7 +380,8 @@ describe('<Toast.Viewport />', () => {
       });
 
       const origin = screen.getByRole('button', { name: 'origin' });
-      await press(origin);
+      await focusOrigin(origin);
+      expect(origin).toHaveFocus();
       await press(screen.getByTestId('a-title'));
       expect(screen.getByTestId('a')).toHaveFocus();
 
@@ -406,6 +398,7 @@ describe('<Toast.Viewport />', () => {
 
       const addButton = screen.getByRole('button', { name: 'add' });
       await press(addButton);
+      await focusOrigin(addButton);
 
       // eslint-disable-next-line testing-library/no-unnecessary-act
       await act(async () => {

@@ -5,7 +5,7 @@ import {
   createTestConfig,
   EXTENSION_TEST_FILE,
   EXTENSION_TS,
-} from '@mui/internal-code-infra/eslint';
+} from '@mui/internal-code-infra-lint/eslint';
 import { defineConfig, globalIgnores } from 'eslint/config';
 import * as path from 'node:path';
 import { fileURLToPath } from 'url';

@@ -2,7 +2,7 @@ import { afterEach, expect, vi, describe, it } from 'vitest';
 import * as React from 'react';
 import { Tabs } from '@base-ui/react/tabs';
 import { act, reactMajor, screen, waitFor } from '@mui/internal-test-utils';
-import { createRenderer, describeConformance, isJSDOM } from '#test-utils';
+import { createRenderer, describeConformance, isJSDOM, waitSingleFrame } from '#test-utils';
 
 describe('<Tabs.Panel />', () => {
   const { render } = createRenderer();
@@ -17,7 +17,7 @@ describe('<Tabs.Panel />', () => {
 
     try {
       await expect(render(<Tabs.Panel value="1" keepMounted />)).rejects.toThrow(
-        'Base UI: TabsRootContext is missing. Tabs parts must be placed within <Tabs.Root>.',
+        'TabsRootContext is missing. Tabs parts must be placed within <Tabs.Root>.',
       );
     } finally {
       errorSpy.mockRestore();
@@ -61,17 +61,27 @@ describe('<Tabs.Panel />', () => {
     });
   });
 
-  it('sets the panel index data attribute', async () => {
-    await render(
-      <Tabs.Root defaultValue="one">
-        <Tabs.List>
-          <Tabs.Tab value="one" />
-        </Tabs.List>
-        <Tabs.Panel value="one" data-testid="panel" />
-      </Tabs.Root>,
-    );
+  it('updates retained panel indices when a preceding panel is removed', async () => {
+    function Test({ showFirst }: { showFirst: boolean }) {
+      return (
+        <Tabs.Root defaultValue="two">
+          <Tabs.List>
+            {showFirst && <Tabs.Tab value="one" />}
+            <Tabs.Tab value="two" />
+          </Tabs.List>
+          {showFirst && <Tabs.Panel value="one" keepMounted data-testid="first" />}
+          <Tabs.Panel value="two" keepMounted data-testid="second" />
+        </Tabs.Root>
+      );
+    }
 
-    expect(screen.getByTestId('panel')).toHaveAttribute('data-index', '0');
+    const { setProps } = await render(<Test showFirst />);
+    const second = screen.getByTestId('second');
+    expect(screen.getByTestId('first')).toHaveAttribute('data-index', '0');
+    expect(second).toHaveAttribute('data-index', '1');
+
+    await setProps({ showFirst: false });
+    expect(second).toHaveAttribute('data-index', '0');
   });
 
   describe('Suspense integration', () => {
@@ -198,7 +208,7 @@ describe('<Tabs.Panel />', () => {
       expect(screen.getByTestId('panel-two')).not.toBeNull();
     });
 
-    it('applies data-ending-style before unmount', async () => {
+    it('keeps panel indices stable during exit and reindexes on unmount', async () => {
       globalThis.BASE_UI_ANIMATIONS_DISABLED = false;
 
       const style = `
@@ -209,7 +219,7 @@ describe('<Tabs.Panel />', () => {
         }
 
         .animation-test-panel[data-ending-style] {
-          animation: test-anim 100ms;
+          animation: test-anim 1s paused;
         }
       `;
 
@@ -225,22 +235,35 @@ describe('<Tabs.Panel />', () => {
             <Tabs.Panel className="animation-test-panel" data-testid="panel-one" value="one">
               Panel one
             </Tabs.Panel>
-            <Tabs.Panel value="two">Panel two</Tabs.Panel>
+            <Tabs.Panel data-testid="panel-two" value="two">
+              Panel two
+            </Tabs.Panel>
           </Tabs.Root>
         </div>,
       );
 
-      expect(screen.getByTestId('panel-one')).not.toBeNull();
+      const first = screen.getByTestId('panel-one');
+      expect(first).toHaveAttribute('data-index', '0');
 
       await user.click(screen.getByRole('tab', { name: 'Two' }));
 
-      await waitFor(() => {
-        expect(screen.queryByTestId('panel-one')).toHaveAttribute('data-ending-style');
+      const second = screen.getByTestId('panel-two');
+      // Give the exit handler time to detect the paused animation.
+      await act(async () => {
+        await waitSingleFrame();
+        await waitSingleFrame();
       });
 
-      await waitFor(() => {
-        expect(screen.queryByTestId('panel-one')).toBeNull();
-      });
+      expect(first).toBeInTheDocument();
+      expect(first).toHaveAttribute('data-ending-style');
+      expect(first).toHaveAttribute('data-index', '0');
+      expect(second).toHaveAttribute('data-index', '1');
+
+      const [animation] = first.getAnimations();
+      expect(animation.playState).toBe('paused');
+      animation.finish();
+      await waitFor(() => expect(second).toHaveAttribute('data-index', '0'));
+      expect(screen.queryByTestId('panel-one')).toBeNull();
     });
   });
 });

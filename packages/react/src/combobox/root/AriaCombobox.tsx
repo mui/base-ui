@@ -166,7 +166,7 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
 
   if (collection && typeof collection.label !== 'function') {
     throw new Error(
-      'Base UI: the `items` prop received an object that is not a collection, ' +
+      'the `items` prop received an object that is not a collection, ' +
         'so its items cannot be read. Pass an array of items, an array of groups with items, ' +
         'or the result of `createItems()`. ' +
         'See https://base-ui.com/react/components/combobox#createitems',
@@ -616,7 +616,6 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
 
   useRegisterFieldControl(
     inputInsidePopup ? triggerRef : inputRef,
-    id,
     fieldRawValue,
     getStringifiedValueForForm,
     !disabled,

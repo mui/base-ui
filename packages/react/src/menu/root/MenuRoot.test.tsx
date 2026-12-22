@@ -19,6 +19,7 @@ import { AlertDialog } from '@base-ui/react/alert-dialog';
 import { platform } from '@base-ui/utils/platform';
 import userEvent from '@testing-library/user-event';
 import {
+  hoverItem,
   createRenderer,
   enterWithMouse,
   isJSDOM,
@@ -1839,7 +1840,7 @@ describe('<Menu.Root />', () => {
           await user.click(button);
 
           const firstItem = await screen.findByTestId('item-1');
-          await user.hover(firstItem);
+          await hoverItem(user, firstItem);
 
           await waitFor(() => {
             expect(firstItem).toHaveFocus();
@@ -3598,7 +3599,7 @@ describe('<Menu.Root />', () => {
       );
 
       const item2 = screen.getByTestId('item-2');
-      fireEvent.mouseMove(item2);
+      fireEvent.mouseMove(item2, { movementX: 1 });
 
       await waitFor(() => {
         expect(item2).toHaveFocus();
@@ -3626,7 +3627,7 @@ describe('<Menu.Root />', () => {
       );
 
       const item2 = screen.getByTestId('item-2');
-      fireEvent.mouseMove(item2);
+      fireEvent.mouseMove(item2, { movementX: 1 });
 
       await flushMicrotasks();
 
@@ -4115,7 +4116,7 @@ describe('<Menu.Root />', () => {
 
       fireEvent.click(screen.getByRole('button', { name: 'Toggle' }));
       const item = await screen.findByRole('menuitem', { name: 'Two' });
-      const hoverEvent = new MouseEvent('mousemove', { bubbles: true });
+      const hoverEvent = new MouseEvent('mousemove', { bubbles: true, movementX: 1 });
       fireEvent(item, hoverEvent);
       await waitFor(() => {
         expect(onItemHighlighted).toHaveBeenLastCalledWith(item, expect.anything());
@@ -4244,7 +4245,7 @@ describe('<Menu.Root />', () => {
 
         await user.click(screen.getByRole('button', { name: 'Toggle' }));
         const one = await screen.findByRole('menuitem', { name: 'One' });
-        await user.hover(one);
+        await hoverItem(user, one);
         await waitFor(() => {
           expect(one).toHaveAttribute('data-highlighted');
         });

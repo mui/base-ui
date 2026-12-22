@@ -18,20 +18,29 @@ describe('shadow DOM utilities', () => {
     expect(contains(document, target)).toBe(true);
   });
 
-  it('finds focus starting inside a closed shadow root', () => {
-    const outerHost = document.body.appendChild(document.createElement('div'));
-    const root = outerHost.attachShadow({ mode: 'closed' });
-    const innerHost = root.appendChild(document.createElement('div'));
-    const input = innerHost
-      .attachShadow({ mode: 'open' })
-      .appendChild(document.createElement('input'));
+  describe('activeElement', () => {
+    it('follows open shadow roots from a document or an element in it', () => {
+      const host = document.body.appendChild(document.createElement('div'));
+      const root = host.attachShadow({ mode: 'open' });
+      const input = root.appendChild(document.createElement('input'));
+      input.focus();
 
-    expect(activeElement(root)).toBeNull();
+      expect(activeElement(document)).toBe(input);
+      expect(activeElement(host)).toBe(input);
+    });
 
-    input.focus();
+    it('starts inside a closed shadow root and follows nested open shadow roots', () => {
+      const host = document.body.appendChild(document.createElement('div'));
+      const root = host.attachShadow({ mode: 'closed' });
+      const innerHost = root.appendChild(document.createElement('div'));
+      const innerRoot = innerHost.attachShadow({ mode: 'open' });
+      const input = innerRoot.appendChild(document.createElement('input'));
 
-    expect(activeElement(document)).toBe(outerHost);
-    expect(activeElement(root)).toBe(input);
+      expect(activeElement(innerHost)).toBeNull();
+      input.focus();
+      expect(activeElement(document)).toBe(host);
+      expect(activeElement(innerHost)).toBe(input);
+    });
   });
 
   describe('closest', () => {

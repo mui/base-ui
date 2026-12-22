@@ -1,7 +1,6 @@
 'use client';
 import * as React from 'react';
-import { ownerDocument } from '@base-ui/utils/owner';
-import { isShadowRoot } from '@floating-ui/utils/dom';
+import { activeElement } from '@base-ui/utils/shadowDom';
 import { useButton } from '../../internals/use-button/useButton';
 import { useRenderElement } from '../../internals/useRenderElement';
 import type { BaseUIComponentProps, NativeButtonProps } from '../../internals/types';
@@ -61,16 +60,7 @@ export const PasswordFieldToggle = React.forwardRef(function PasswordFieldToggle
             return;
           }
 
-          // The input's own root reports its focus even inside a closed shadow root, which a
-          // traversal from the document can't enter.
-          const root = input.getRootNode();
-          /* eslint-disable @typescript-eslint/no-deprecated -- Read `.activeElement` directly to check the input's own root. */
-          const activeElement = isShadowRoot(root)
-            ? root.activeElement
-            : ownerDocument(input).activeElement;
-          /* eslint-enable @typescript-eslint/no-deprecated */
-
-          if (activeElement === input) {
+          if (activeElement(input) === input) {
             event.preventDefault();
           }
         },

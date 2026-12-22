@@ -1,5 +1,6 @@
 import { expect, describe, it, afterEach, beforeEach, vi } from 'vitest';
 import * as React from 'react';
+import { platform } from '@base-ui/utils/platform';
 import { Select } from '@base-ui/react/select';
 import { Toolbar } from '@base-ui/react/toolbar';
 import { DirectionProvider } from '@base-ui/react/direction-provider';
@@ -39,7 +40,7 @@ describe('<Select.Popup />', () => {
           </Select.Root>,
         ),
       ).rejects.toThrow(
-        'Base UI: SelectPositionerContext is missing. SelectPositioner parts must be placed within <Select.Positioner>.',
+        'SelectPositionerContext is missing. SelectPositioner parts must be placed within <Select.Positioner>.',
       );
     } finally {
       errorSpy.mockRestore();
@@ -1341,6 +1342,7 @@ describe('<Select.Popup />', () => {
      * the height-on-scroll behavior is reproducible instead of depending on the runner's window.
      */
     async function renderAligned(options: {
+      pinchZoomed?: boolean;
       viewportHeight: number;
       triggerTop: number;
       positionerHeight: number;
@@ -1363,6 +1365,9 @@ describe('<Select.Popup />', () => {
         uncontrolledOpen = false,
       } = options;
 
+      if (options.pinchZoomed) {
+        stubProperty(window.visualViewport!, 'scale', 1.5);
+      }
       stubProperty(docEl, 'clientHeight', viewportHeight);
       stubProperty(docEl, 'clientWidth', 400);
 
@@ -1444,9 +1449,11 @@ describe('<Select.Popup />', () => {
       const positioner = screen.getByTestId('positioner');
       const list = screen.getByTestId('list');
 
-      await waitFor(() => {
-        expect(positioner).toHaveAttribute('data-side', 'none');
-      });
+      if (!options.pinchZoomed) {
+        await waitFor(() => {
+          expect(positioner).toHaveAttribute('data-side', 'none');
+        });
+      }
 
       return {
         positioner,
@@ -1727,13 +1734,9 @@ describe('<Select.Popup />', () => {
       });
     });
 
-    it('ignores a pinch-zoomed visual viewport outside WebKit', async () => {
-      const { visualViewport } = window;
-      if (visualViewport) {
-        stubProperty(visualViewport, 'scale', 1.5);
-      }
-
+    it('falls back to popup alignment only in WebKit when pinch-zoomed', async () => {
       const { positioner } = await renderAligned({
+        pinchZoomed: true,
         viewportHeight: 720,
         triggerTop: 300,
         positionerHeight: 200,
@@ -1741,9 +1744,8 @@ describe('<Select.Popup />', () => {
         listClientHeight: 200,
       });
 
-      // Only WebKit mispositions pinch-zoomed popups, so other engines keep item alignment.
       await waitFor(() => {
-        expect(positioner).toHaveAttribute('data-side', 'none');
+        expect(positioner).toHaveAttribute('data-side', platform.engine.webkit ? 'bottom' : 'none');
       });
     });
 
