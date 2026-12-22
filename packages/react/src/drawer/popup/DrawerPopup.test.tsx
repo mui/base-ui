@@ -220,6 +220,26 @@ describe('<Drawer.Popup />', () => {
     });
   });
 
+  it('applies data-expanded only at the full-height snap point', async () => {
+    function App(props: { snapPoint: number }) {
+      return (
+        <Drawer.Root open snapPoints={[0.5, 1]} snapPoint={props.snapPoint}>
+          <Drawer.Portal>
+            <Drawer.Viewport>
+              <Drawer.Popup data-testid="popup" />
+            </Drawer.Viewport>
+          </Drawer.Portal>
+        </Drawer.Root>
+      );
+    }
+
+    const { rerender } = await render(<App snapPoint={0.5} />);
+    expect(screen.getByTestId('popup')).not.toHaveAttribute('data-expanded');
+
+    await rerender(<App snapPoint={1} />);
+    expect(screen.getByTestId('popup')).toHaveAttribute('data-expanded', '');
+  });
+
   it('applies a negative snap point offset to upward drawers', async () => {
     await render(
       <Drawer.Root
