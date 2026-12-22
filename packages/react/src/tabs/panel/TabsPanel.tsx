@@ -101,8 +101,7 @@ export const TabsPanel = React.forwardRef(function TabsPanel(
     return registerMountedTabPanel(value, id);
   }, [hidden, keepMounted, value, id, registerMountedTabPanel]);
 
-  const shouldRender = keepMounted || mounted;
-  if (!shouldRender) {
+  if (!keepMounted && !mounted) {
     return null;
   }
 

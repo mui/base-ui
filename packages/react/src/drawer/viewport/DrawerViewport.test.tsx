@@ -6,7 +6,7 @@ import { Drawer } from '@base-ui/react/drawer';
 import { Slider } from '@base-ui/react/slider';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { act, fireEvent, flushMicrotasks, screen, waitFor } from '@mui/internal-test-utils';
-import { createRenderer, describeConformance, firePointer, isJSDOM } from '#test-utils';
+import { fireTouch, createRenderer, describeConformance, firePointer, isJSDOM } from '#test-utils';
 import { useDialogRootContext } from '../../dialog/root/DialogRootContext';
 import { useDrawerProviderContext } from '../provider/DrawerProviderContext';
 import { useDrawerRootContext } from '../root/DrawerRootContext';
@@ -26,15 +26,7 @@ describe('<Drawer.Viewport />', () => {
   }));
 
   function createTouch(target: EventTarget, point: { clientX: number; clientY: number }) {
-    if (typeof Touch === 'function') {
-      return new Touch({
-        identifier: 1,
-        target,
-        ...point,
-      });
-    }
-
-    return point;
+    return { identifier: 1, target, ...point };
   }
 
   function setHeight(element: HTMLElement | null, value: number) {
@@ -239,7 +231,7 @@ describe('<Drawer.Viewport />', () => {
     document.elementFromPoint = () => popup;
 
     try {
-      fireEvent.touchStart(viewport, {
+      fireTouch(viewport, 'touchstart', {
         touches: [
           createTouch(viewport, {
             clientX: 0,
@@ -277,7 +269,7 @@ describe('<Drawer.Viewport />', () => {
     document.elementFromPoint = () => button;
 
     try {
-      fireEvent.touchStart(button, {
+      fireTouch(button, 'touchstart', {
         touches: [
           createTouch(button, {
             clientX: 0,
@@ -333,7 +325,7 @@ describe('<Drawer.Viewport />', () => {
       document.elementFromPoint = () => target;
       shadowRoot.elementFromPoint = () => ignored;
 
-      fireEvent.touchStart(ignored, {
+      fireTouch(ignored, 'touchstart', {
         touches: [createTouch(ignored, { clientX: 0, clientY: 0 })],
       });
 
@@ -341,12 +333,12 @@ describe('<Drawer.Viewport />', () => {
 
       expect(backdrop).not.toHaveAttribute('data-swiping');
 
-      fireEvent.touchEnd(ignored, {
+      fireTouch(ignored, 'touchend', {
         changedTouches: [createTouch(ignored, { clientX: 0, clientY: 0 })],
       });
       shadowRoot.elementFromPoint = () => target;
 
-      fireEvent.touchStart(target, {
+      fireTouch(target, 'touchstart', {
         touches: [createTouch(target, { clientX: 0, clientY: 0 })],
       });
 
@@ -392,11 +384,11 @@ describe('<Drawer.Viewport />', () => {
       // No `elementFromPoint` stubbing: a real document hit test retargets the popup content to
       // the shadow host, which fails the `contains()` check in the swipe `canStart` guard, so
       // this only engages when the hit test runs against the shadow root.
-      fireEvent.touchStart(popup, {
+      fireTouch(popup, 'touchstart', {
         touches: [createTouch(popup, { clientX: 100, clientY: 100 })],
       });
 
-      fireEvent.touchMove(popup, {
+      fireTouch(popup, 'touchmove', {
         touches: [createTouch(popup, { clientX: 100, clientY: 125 })],
       });
 
@@ -404,7 +396,7 @@ describe('<Drawer.Viewport />', () => {
         expect(backdrop).toHaveAttribute('data-swiping', '');
       });
 
-      fireEvent.touchEnd(popup, {
+      fireTouch(popup, 'touchend', {
         changedTouches: [createTouch(popup, { clientX: 100, clientY: 125 })],
       });
     } finally {
@@ -435,7 +427,7 @@ describe('<Drawer.Viewport />', () => {
     document.elementFromPoint = () => button;
 
     try {
-      fireEvent.touchStart(button, {
+      fireTouch(button, 'touchstart', {
         touches: [createTouch(button, { clientX: 0, clientY: 0 })],
       });
 
@@ -497,7 +489,7 @@ describe('<Drawer.Viewport />', () => {
     };
 
     try {
-      fireEvent.touchStart(button, {
+      fireTouch(button, 'touchstart', {
         touches: [
           createTouch(button, {
             clientX: 0,
@@ -506,7 +498,7 @@ describe('<Drawer.Viewport />', () => {
         ],
       });
 
-      fireEvent.touchMove(button, {
+      fireTouch(button, 'touchmove', {
         touches: [
           createTouch(button, {
             clientX: 0,
@@ -554,11 +546,11 @@ describe('<Drawer.Viewport />', () => {
     document.elementFromPoint = () => rect;
 
     try {
-      fireEvent.touchStart(rect, {
+      fireTouch(rect, 'touchstart', {
         touches: [createTouch(rect, { clientX: 0, clientY: 0 })],
       });
 
-      const prevented = !fireEvent.touchMove(rect, {
+      const prevented = !fireTouch(rect, 'touchmove', {
         touches: [createTouch(rect, { clientX: 0, clientY: 40 })],
       });
 
@@ -661,17 +653,17 @@ describe('<Drawer.Viewport />', () => {
     document.elementFromPoint = () => rect;
 
     try {
-      fireEvent.touchStart(rect, {
+      fireTouch(rect, 'touchstart', {
         touches: [createTouch(rect, { clientX: 0, clientY: 0 })],
       });
 
-      fireEvent.touchMove(rect, {
+      fireTouch(rect, 'touchmove', {
         touches: [createTouch(rect, { clientX: 0, clientY: 140 })],
       });
 
       expect(backdrop).toHaveAttribute('data-swiping', '');
 
-      fireEvent.touchEnd(rect, {
+      fireTouch(rect, 'touchend', {
         changedTouches: [createTouch(rect, { clientX: 0, clientY: 140 })],
       });
 
@@ -713,7 +705,7 @@ describe('<Drawer.Viewport />', () => {
     document.elementFromPoint = () => target;
 
     try {
-      fireEvent.touchStart(target, {
+      fireTouch(target, 'touchstart', {
         touches: [
           createTouch(target, {
             clientX: 0,
@@ -722,7 +714,7 @@ describe('<Drawer.Viewport />', () => {
         ],
       });
       fireEvent.pointerDown(target, { pointerType: 'touch' });
-      fireEvent.touchEnd(target, {
+      fireTouch(target, 'touchend', {
         changedTouches: [
           createTouch(target, {
             clientX: 0,
@@ -765,7 +757,7 @@ describe('<Drawer.Viewport />', () => {
     const target = screen.getByTestId('target');
     const backdrop = screen.getByTestId('backdrop');
 
-    fireEvent.touchStart(target, {
+    fireTouch(target, 'touchstart', {
       touches: [
         createTouch(target, {
           clientX: 0,
@@ -774,7 +766,7 @@ describe('<Drawer.Viewport />', () => {
       ],
     });
 
-    fireEvent.touchMove(target, {
+    fireTouch(target, 'touchmove', {
       touches: [
         createTouch(target, {
           clientX: 0,
@@ -783,7 +775,7 @@ describe('<Drawer.Viewport />', () => {
       ],
     });
 
-    fireEvent.touchEnd(target, {
+    fireTouch(target, 'touchend', {
       changedTouches: [
         createTouch(target, {
           clientX: 0,
@@ -811,7 +803,9 @@ describe('<Drawer.Viewport />', () => {
           <Drawer.Portal>
             <Drawer.Backdrop data-testid="backdrop" />
             <Drawer.Viewport>
-              <Drawer.Popup data-testid="popup">{children}</Drawer.Popup>
+              <Drawer.Popup data-testid="popup" style={{ width: 100, height: 100 }}>
+                {children}
+              </Drawer.Popup>
             </Drawer.Viewport>
           </Drawer.Portal>
         </Drawer.Root>,
@@ -823,11 +817,11 @@ describe('<Drawer.Viewport />', () => {
       document.elementFromPoint = () => target;
 
       try {
-        fireEvent.touchStart(target, {
+        fireTouch(target, 'touchstart', {
           touches: [createTouch(target, { clientX: 100, clientY: 100 })],
         });
         return points.map((point) =>
-          fireEvent.touchMove(target, { touches: [createTouch(target, point)] }),
+          fireTouch(target, 'touchmove', { touches: [createTouch(target, point)] }),
         );
       } finally {
         document.elementFromPoint = originalElementFromPoint;
@@ -835,7 +829,7 @@ describe('<Drawer.Viewport />', () => {
     }
 
     function endSwipe(target: HTMLElement, point: Point) {
-      fireEvent.touchEnd(target, { changedTouches: [createTouch(target, point)] });
+      fireTouch(target, 'touchend', { changedTouches: [createTouch(target, point)] });
     }
 
     it.each([
@@ -1031,7 +1025,7 @@ describe('<Drawer.Viewport />', () => {
     document.elementFromPoint = () => portaledPopup;
 
     try {
-      fireEvent.touchStart(portaledPopup, {
+      fireTouch(portaledPopup, 'touchstart', {
         touches: [
           createTouch(portaledPopup, {
             clientX: 0,
@@ -1047,6 +1041,157 @@ describe('<Drawer.Viewport />', () => {
       portaledPopup.dispatchEvent(touchMove);
 
       expect(touchMove.defaultPrevented).toBe(false);
+    } finally {
+      document.elementFromPoint = originalElementFromPoint;
+      portalContainer.remove();
+    }
+  });
+
+  it.each([{ pointerType: 'mouse' as const }, { pointerType: 'pen' as const }])(
+    'does not start a $pointerType swipe when dragging from a portaled descendant onto the drawer',
+    async ({ pointerType }) => {
+      const portalContainer = document.createElement('div');
+      document.body.append(portalContainer);
+      const handleOpenChange = vi.fn();
+
+      function PortaledPopup() {
+        return ReactDOM.createPortal(
+          <div data-testid="portaled-popup">Portaled popup</div>,
+          portalContainer,
+        );
+      }
+
+      await render(
+        <Drawer.Root open onOpenChange={handleOpenChange} swipeDirection="down">
+          <Drawer.Portal>
+            <Drawer.Backdrop data-testid="backdrop" />
+            <Drawer.Viewport data-testid="viewport">
+              <Drawer.Popup data-testid="popup">
+                <Drawer.Content>Content</Drawer.Content>
+                <PortaledPopup />
+              </Drawer.Popup>
+            </Drawer.Viewport>
+          </Drawer.Portal>
+        </Drawer.Root>,
+      );
+
+      const portaledPopup = screen.getByTestId('portaled-popup');
+      const popup = screen.getByTestId('popup');
+      const backdrop = screen.getByTestId('backdrop');
+      setHeight(popup, 200);
+
+      const originalElementFromPoint = document.elementFromPoint;
+      let currentElementAtPoint: Element = portaledPopup;
+      document.elementFromPoint = () => currentElementAtPoint;
+
+      try {
+        firePointer.down(portaledPopup, {
+          button: 0,
+          buttons: 1,
+          pointerId: 1,
+          pointerType,
+          clientX: 0,
+          clientY: 0,
+          timeStamp: 1000,
+        });
+
+        currentElementAtPoint = popup;
+
+        firePointer.move(popup, {
+          buttons: 1,
+          pointerId: 1,
+          pointerType,
+          clientX: 0,
+          clientY: 20,
+          timeStamp: 1020,
+        });
+        firePointer.move(popup, {
+          buttons: 1,
+          pointerId: 1,
+          pointerType,
+          clientX: 0,
+          clientY: 140,
+          timeStamp: 1040,
+        });
+
+        expect(backdrop).not.toHaveAttribute('data-swiping');
+
+        firePointer.up(popup, {
+          button: 0,
+          buttons: 0,
+          pointerId: 1,
+          pointerType,
+          clientX: 0,
+          clientY: 140,
+          timeStamp: 1060,
+        });
+
+        expect(handleOpenChange).not.toHaveBeenCalled();
+      } finally {
+        document.elementFromPoint = originalElementFromPoint;
+        portalContainer.remove();
+      }
+    },
+  );
+
+  it('does not ignore a touch swipe on the drawer after a pen pointerdown in a portaled descendant', async () => {
+    const portalContainer = document.createElement('div');
+    document.body.append(portalContainer);
+
+    function PortaledPopup() {
+      return ReactDOM.createPortal(
+        <div data-testid="portaled-popup">Portaled popup</div>,
+        portalContainer,
+      );
+    }
+
+    await render(
+      <Drawer.Root open swipeDirection="down">
+        <Drawer.Portal>
+          <Drawer.Backdrop data-testid="backdrop" />
+          <Drawer.Viewport data-testid="viewport">
+            <Drawer.Popup data-testid="popup">
+              <Drawer.Content>Content</Drawer.Content>
+              <PortaledPopup />
+            </Drawer.Popup>
+          </Drawer.Viewport>
+        </Drawer.Portal>
+      </Drawer.Root>,
+    );
+
+    const portaledPopup = screen.getByTestId('portaled-popup');
+    const popup = screen.getByTestId('popup');
+    const backdrop = screen.getByTestId('backdrop');
+
+    const originalElementFromPoint = document.elementFromPoint;
+    let currentElementAtPoint: Element = portaledPopup;
+    document.elementFromPoint = () => currentElementAtPoint;
+
+    try {
+      expect(backdrop).not.toHaveAttribute('data-swiping');
+
+      firePointer.down(portaledPopup, {
+        button: 0,
+        buttons: 1,
+        pointerId: 1,
+        pointerType: 'pen',
+        clientX: 0,
+        clientY: 0,
+        timeStamp: 1000,
+      });
+
+      currentElementAtPoint = popup;
+
+      fireTouch(popup, 'touchstart', {
+        touches: [
+          createTouch(popup, {
+            clientX: 0,
+            clientY: 0,
+          }),
+        ],
+      });
+
+      expect(backdrop).toHaveAttribute('data-swiping', '');
     } finally {
       document.elementFromPoint = originalElementFromPoint;
       portalContainer.remove();
@@ -1175,7 +1320,7 @@ describe('<Drawer.Viewport />', () => {
     document.elementFromPoint = () => target;
 
     try {
-      fireEvent.touchStart(target, {
+      fireTouch(target, 'touchstart', {
         touches: [
           createTouch(target, {
             clientX: 0,
@@ -1184,7 +1329,7 @@ describe('<Drawer.Viewport />', () => {
         ],
       });
 
-      fireEvent.touchMove(target, {
+      fireTouch(target, 'touchmove', {
         touches: [
           createTouch(target, {
             clientX: 0,
@@ -1197,7 +1342,7 @@ describe('<Drawer.Viewport />', () => {
 
       expect(backdrop).toHaveAttribute('data-swiping', '');
 
-      fireEvent.touchEnd(target, {
+      fireTouch(target, 'touchend', {
         changedTouches: [
           createTouch(target, {
             clientX: 0,
@@ -1276,7 +1421,7 @@ describe('<Drawer.Viewport />', () => {
     document.elementFromPoint = (_x, y) => (y < 100 ? viewport : popup);
 
     try {
-      fireEvent.touchStart(viewport, {
+      fireTouch(viewport, 'touchstart', {
         touches: [
           createTouch(viewport, {
             clientX: 0,
@@ -1285,7 +1430,7 @@ describe('<Drawer.Viewport />', () => {
         ],
       });
 
-      fireEvent.touchMove(viewport, {
+      fireTouch(viewport, 'touchmove', {
         touches: [
           createTouch(viewport, {
             clientX: 0,
@@ -1327,41 +1472,12 @@ describe('<Drawer.Viewport />', () => {
     document.elementFromPoint = (_x, y) => (y < 100 ? viewport : popup);
 
     try {
-      fireEvent.touchStart(viewport, {
-        touches: [
-          createTouch(viewport, {
-            clientX: 0,
-            clientY: 0,
-          }),
-        ],
-      });
-
-      fireEvent.touchMove(viewport, {
-        touches: [
-          createTouch(viewport, {
-            clientX: 0,
-            clientY: 120,
-          }),
-        ],
-      });
-
-      fireEvent.touchMove(viewport, {
-        touches: [
-          createTouch(viewport, {
-            clientX: 0,
-            clientY: 170,
-          }),
-        ],
-      });
-
-      fireEvent.touchEnd(viewport, {
-        changedTouches: [
-          createTouch(viewport, {
-            clientX: 0,
-            clientY: 170,
-          }),
-        ],
-      });
+      fireTouch(viewport, 'touchstart', { identifier: 1, clientX: 0, clientY: 0 });
+      fireTouch(viewport, 'touchmove', { identifier: 1, clientX: 0, clientY: 120 });
+      // The swipe starts when it enters the popup. Travel over half its
+      // 200px height from there so dismissal doesn't depend on velocity.
+      fireTouch(viewport, 'touchmove', { identifier: 1, clientX: 0, clientY: 240 });
+      fireTouch(viewport, 'touchend', { identifier: 1, clientX: 0, clientY: 240 });
 
       await flushMicrotasks();
     } finally {
@@ -1415,7 +1531,7 @@ describe('<Drawer.Viewport />', () => {
 
       fireEvent(button, pointerDownEvent);
 
-      fireEvent.touchStart(button, {
+      fireTouch(button, 'touchstart', {
         touches: [
           createTouch(button, {
             clientX: 0,
@@ -1428,7 +1544,7 @@ describe('<Drawer.Viewport />', () => {
 
       expect(backdrop).not.toHaveAttribute('data-swiping');
 
-      const prevented = fireEvent.touchMove(button, {
+      const prevented = fireTouch(button, 'touchmove', {
         touches: [
           createTouch(button, {
             clientX: 0,
@@ -1477,7 +1593,7 @@ describe('<Drawer.Viewport />', () => {
     document.elementFromPoint = () => childPopup;
 
     try {
-      fireEvent.touchStart(button, {
+      fireTouch(button, 'touchstart', {
         touches: [
           createTouch(button, {
             clientX: 0,
@@ -1492,7 +1608,7 @@ describe('<Drawer.Viewport />', () => {
       expect(childViewport).not.toHaveAttribute('data-nested-dialog-open');
       expect(parentPopup).not.toHaveAttribute('data-nested-drawer-swiping');
 
-      fireEvent.touchMove(button, {
+      fireTouch(button, 'touchmove', {
         touches: [
           createTouch(button, {
             clientX: 0,
@@ -1501,7 +1617,7 @@ describe('<Drawer.Viewport />', () => {
         ],
       });
 
-      fireEvent.touchMove(button, {
+      fireTouch(button, 'touchmove', {
         touches: [
           createTouch(button, {
             clientX: 0,
@@ -1550,7 +1666,7 @@ describe('<Drawer.Viewport />', () => {
     document.elementFromPoint = () => childPopup;
 
     try {
-      fireEvent.touchStart(button, {
+      fireTouch(button, 'touchstart', {
         touches: [
           createTouch(button, {
             clientX: 0,
@@ -1561,7 +1677,7 @@ describe('<Drawer.Viewport />', () => {
 
       await flushMicrotasks();
 
-      fireEvent.touchMove(button, {
+      fireTouch(button, 'touchmove', {
         touches: [
           createTouch(button, {
             clientX: 0,
@@ -1570,7 +1686,7 @@ describe('<Drawer.Viewport />', () => {
         ],
       });
 
-      fireEvent.touchMove(button, {
+      fireTouch(button, 'touchmove', {
         touches: [
           createTouch(button, {
             clientX: 0,
@@ -1583,7 +1699,7 @@ describe('<Drawer.Viewport />', () => {
 
       expect(parentPopup).toHaveAttribute('data-nested-drawer-swiping', '');
 
-      fireEvent.touchMove(button, {
+      fireTouch(button, 'touchmove', {
         touches: [
           createTouch(button, {
             clientX: 0,
@@ -1627,7 +1743,7 @@ describe('<Drawer.Viewport />', () => {
     Object.defineProperty(scroll, 'clientHeight', { value: 40, configurable: true });
     scroll.scrollTop = 0;
 
-    fireEvent.touchStart(scroll, {
+    fireTouch(scroll, 'touchstart', {
       touches: [
         createTouch(scroll, {
           clientX: 0,
@@ -1636,7 +1752,7 @@ describe('<Drawer.Viewport />', () => {
       ],
     });
 
-    const prevented = fireEvent.touchMove(scroll, {
+    const prevented = fireTouch(scroll, 'touchmove', {
       touches: [
         createTouch(scroll, {
           clientX: 0,
@@ -1675,7 +1791,7 @@ describe('<Drawer.Viewport />', () => {
     document.elementFromPoint = () => scroll;
 
     try {
-      fireEvent.touchStart(scroll, {
+      fireTouch(scroll, 'touchstart', {
         touches: [
           createTouch(scroll, {
             clientX: 0,
@@ -1731,7 +1847,7 @@ describe('<Drawer.Viewport />', () => {
     document.elementFromPoint = () => item;
 
     try {
-      fireEvent.touchStart(item, {
+      fireTouch(item, 'touchstart', {
         touches: [
           createTouch(item, {
             clientX: 0,
@@ -1817,8 +1933,8 @@ describe('<Drawer.Viewport />', () => {
         const clientX = rect.left + 20;
         const clientY = rect.top + 80;
 
-        fireEvent.touchStart(drag, { touches: [createTouch(drag, { clientX, clientY })] });
-        fireEvent.touchMove(drag, {
+        fireTouch(drag, 'touchstart', { touches: [createTouch(drag, { clientX, clientY })] });
+        fireTouch(drag, 'touchmove', {
           touches: [createTouch(drag, { clientX, clientY: clientY - 30 })],
         });
 
@@ -1826,7 +1942,7 @@ describe('<Drawer.Viewport />', () => {
           expect(backdrop).toHaveAttribute('data-swiping', '');
         });
 
-        fireEvent.touchEnd(drag, {
+        fireTouch(drag, 'touchend', {
           changedTouches: [createTouch(drag, { clientX, clientY: clientY - 30 })],
         });
       } finally {
@@ -1857,7 +1973,7 @@ describe('<Drawer.Viewport />', () => {
     document.elementFromPoint = () => popup;
 
     try {
-      fireEvent.touchStart(popup, {
+      fireTouch(popup, 'touchstart', {
         touches: [
           createTouch(popup, {
             clientX: 0,
@@ -1900,7 +2016,7 @@ describe('<Drawer.Viewport />', () => {
     const range = screen.getByTestId('range');
     const backdrop = screen.getByTestId('backdrop');
 
-    fireEvent.touchStart(range, {
+    fireTouch(range, 'touchstart', {
       touches: [
         createTouch(range, {
           clientX: 0,
@@ -1909,7 +2025,7 @@ describe('<Drawer.Viewport />', () => {
       ],
     });
 
-    const dispatched = fireEvent.touchMove(range, {
+    const dispatched = fireTouch(range, 'touchmove', {
       touches: [
         createTouch(range, {
           clientX: 20,
@@ -1948,7 +2064,7 @@ describe('<Drawer.Viewport />', () => {
     const sliderInput = screen.getByRole('slider');
     const backdrop = screen.getByTestId('backdrop');
 
-    fireEvent.touchStart(sliderInput, {
+    fireTouch(sliderInput, 'touchstart', {
       touches: [
         createTouch(sliderInput, {
           clientX: 0,
@@ -1957,7 +2073,7 @@ describe('<Drawer.Viewport />', () => {
       ],
     });
 
-    const dispatched = fireEvent.touchMove(sliderInput, {
+    const dispatched = fireTouch(sliderInput, 'touchmove', {
       touches: [
         createTouch(sliderInput, {
           clientX: 20,
@@ -1997,7 +2113,7 @@ describe('<Drawer.Viewport />', () => {
     document.elementFromPoint = () => popup;
 
     try {
-      fireEvent.touchStart(popup, {
+      fireTouch(popup, 'touchstart', {
         touches: [
           createTouch(popup, {
             clientX: 0,
@@ -2008,7 +2124,7 @@ describe('<Drawer.Viewport />', () => {
 
       expect(backdrop).not.toHaveAttribute('data-swiping');
 
-      const dispatched = fireEvent.touchMove(popup, {
+      const dispatched = fireTouch(popup, 'touchmove', {
         touches: [
           createTouch(popup, {
             clientX: 0,
@@ -2051,7 +2167,7 @@ describe('<Drawer.Viewport />', () => {
     document.elementFromPoint = () => popup;
 
     try {
-      fireEvent.touchStart(popup, {
+      fireTouch(popup, 'touchstart', {
         touches: [
           createTouch(popup, {
             clientX: 0,
@@ -2062,7 +2178,7 @@ describe('<Drawer.Viewport />', () => {
 
       expect(backdrop).not.toHaveAttribute('data-swiping');
 
-      const dispatched = fireEvent.touchMove(popup, {
+      const dispatched = fireTouch(popup, 'touchmove', {
         touches: [
           createTouch(popup, {
             clientX: 0,
@@ -2117,7 +2233,7 @@ describe('<Drawer.Viewport />', () => {
     document.elementFromPoint = () => popup;
 
     try {
-      fireEvent.touchStart(popup, {
+      fireTouch(popup, 'touchstart', {
         touches: [
           createTouch(popup, {
             clientX: 0,
@@ -2128,7 +2244,7 @@ describe('<Drawer.Viewport />', () => {
 
       expect(backdrop).not.toHaveAttribute('data-swiping');
 
-      const dispatched = fireEvent.touchMove(popup, {
+      const dispatched = fireTouch(popup, 'touchmove', {
         touches: [
           createTouch(popup, {
             clientX: 0,
@@ -2181,7 +2297,7 @@ describe('<Drawer.Viewport />', () => {
     document.elementFromPoint = () => popup;
 
     try {
-      fireEvent.touchStart(popup, {
+      fireTouch(popup, 'touchstart', {
         touches: [
           createTouch(popup, {
             clientX: 0,
@@ -2192,7 +2308,7 @@ describe('<Drawer.Viewport />', () => {
 
       expect(backdrop).not.toHaveAttribute('data-swiping');
 
-      const dispatched = fireEvent.touchMove(popup, {
+      const dispatched = fireTouch(popup, 'touchmove', {
         touches: [
           createTouch(popup, {
             clientX: 0,
@@ -2237,7 +2353,7 @@ describe('<Drawer.Viewport />', () => {
     Object.defineProperty(scroll, 'clientHeight', { value: 40, configurable: true });
     scroll.scrollTop = 0;
 
-    fireEvent.touchStart(scroll, {
+    fireTouch(scroll, 'touchstart', {
       touches: [
         createTouch(scroll, {
           clientX: 0,
@@ -2246,7 +2362,7 @@ describe('<Drawer.Viewport />', () => {
       ],
     });
 
-    const prevented = fireEvent.touchMove(scroll, {
+    const prevented = fireTouch(scroll, 'touchmove', {
       touches: [
         createTouch(scroll, {
           clientX: 0,
@@ -2281,7 +2397,7 @@ describe('<Drawer.Viewport />', () => {
     Object.defineProperty(scroll, 'clientHeight', { value: 40, configurable: true });
     scroll.scrollTop = 80;
 
-    fireEvent.touchStart(scroll, {
+    fireTouch(scroll, 'touchstart', {
       touches: [
         createTouch(scroll, {
           clientX: 0,
@@ -2290,7 +2406,7 @@ describe('<Drawer.Viewport />', () => {
       ],
     });
 
-    const moveAllowed = fireEvent.touchMove(scroll, {
+    const moveAllowed = fireTouch(scroll, 'touchmove', {
       touches: [
         createTouch(scroll, {
           clientX: 0,
@@ -2418,7 +2534,7 @@ describe('<Drawer.Viewport />', () => {
     Object.defineProperty(scroll, 'clientWidth', { value: 40, configurable: true });
     scroll.scrollLeft = 80;
 
-    fireEvent.touchStart(scroll, {
+    fireTouch(scroll, 'touchstart', {
       touches: [
         createTouch(scroll, {
           clientX: 40,
@@ -2427,7 +2543,7 @@ describe('<Drawer.Viewport />', () => {
       ],
     });
 
-    const moveAllowed = fireEvent.touchMove(scroll, {
+    const moveAllowed = fireTouch(scroll, 'touchmove', {
       touches: [
         createTouch(scroll, {
           clientX: 20,
@@ -2468,7 +2584,7 @@ describe('<Drawer.Viewport />', () => {
     document.elementFromPoint = () => scroll;
 
     try {
-      fireEvent.touchStart(scroll, {
+      fireTouch(scroll, 'touchstart', {
         touches: [
           createTouch(scroll, {
             clientX: 0,
@@ -2477,7 +2593,7 @@ describe('<Drawer.Viewport />', () => {
         ],
       });
 
-      const firstMovePrevented = fireEvent.touchMove(scroll, {
+      const firstMovePrevented = fireTouch(scroll, 'touchmove', {
         touches: [
           createTouch(scroll, {
             clientX: 0,
@@ -2491,7 +2607,7 @@ describe('<Drawer.Viewport />', () => {
 
       scroll.scrollTop = 0;
 
-      const secondMovePrevented = fireEvent.touchMove(scroll, {
+      const secondMovePrevented = fireTouch(scroll, 'touchmove', {
         touches: [
           createTouch(scroll, {
             clientX: 0,
@@ -2541,7 +2657,7 @@ describe('<Drawer.Viewport />', () => {
     document.elementFromPoint = () => scroll;
 
     try {
-      fireEvent.touchStart(scroll, {
+      fireTouch(scroll, 'touchstart', {
         touches: [
           createTouch(scroll, {
             clientX: 0,
@@ -2550,7 +2666,7 @@ describe('<Drawer.Viewport />', () => {
         ],
       });
 
-      fireEvent.touchMove(scroll, {
+      fireTouch(scroll, 'touchmove', {
         touches: [
           createTouch(scroll, {
             clientX: 0,
@@ -2561,7 +2677,7 @@ describe('<Drawer.Viewport />', () => {
 
       expect(backdrop).toHaveAttribute('data-swiping', '');
 
-      fireEvent.touchEnd(scroll, {
+      fireTouch(scroll, 'touchend', {
         changedTouches: [
           createTouch(scroll, {
             clientX: 0,
@@ -2570,6 +2686,67 @@ describe('<Drawer.Viewport />', () => {
         ],
       });
 
+      await flushMicrotasks();
+    } finally {
+      document.elementFromPoint = originalElementFromPoint;
+    }
+
+    expect(handleOpenChange).toHaveBeenCalledWith(
+      false,
+      expect.objectContaining({ reason: 'swipe' }),
+    );
+  });
+
+  it('dismisses from a top-edge scroll container on a fast flick after a held press', async () => {
+    const handleOpenChange = vi.fn();
+
+    await render(
+      <Drawer.Root open onOpenChange={handleOpenChange} swipeDirection="down">
+        <Drawer.Portal>
+          <Drawer.Backdrop data-testid="backdrop" />
+          <Drawer.Viewport>
+            <Drawer.Popup data-testid="popup">
+              <div data-testid="scroll" style={{ overflowY: 'auto', maxHeight: 40 }}>
+                <div style={{ height: 120 }}>Scrollable content</div>
+              </div>
+            </Drawer.Popup>
+          </Drawer.Viewport>
+        </Drawer.Portal>
+      </Drawer.Root>,
+    );
+
+    const scroll = screen.getByTestId('scroll');
+    const backdrop = screen.getByTestId('backdrop');
+    const popup = screen.getByTestId('popup');
+    Object.defineProperty(scroll, 'scrollHeight', { value: 120, configurable: true });
+    Object.defineProperty(scroll, 'clientHeight', { value: 40, configurable: true });
+    scroll.scrollTop = 0;
+
+    Object.defineProperty(popup, 'offsetHeight', { value: 300, configurable: true });
+
+    // `fireEvent` drops `timeStamp`, so build the events with their own.
+    function dispatchTouch(type: string, clientY: number, timeStamp: number) {
+      const touch = { identifier: 1, target: scroll, clientX: 0, clientY };
+      const event = new Event(type, { bubbles: true, cancelable: true });
+      Object.defineProperties(event, {
+        touches: { value: type === 'touchend' ? [] : [touch] },
+        changedTouches: { value: [touch] },
+        timeStamp: { value: timeStamp },
+      });
+      fireEvent(scroll, event);
+    }
+
+    const originalElementFromPoint = document.elementFromPoint;
+    document.elementFromPoint = () => scroll;
+
+    try {
+      // The finger rests for 200ms before a 50px flick, below half the 300px popup.
+      dispatchTouch('touchstart', 0, 1000);
+      dispatchTouch('touchmove', 25, 1200);
+      expect(backdrop).toHaveAttribute('data-swiping', '');
+
+      dispatchTouch('touchmove', 50, 1232);
+      dispatchTouch('touchend', 50, 1248);
       await flushMicrotasks();
     } finally {
       document.elementFromPoint = originalElementFromPoint;
@@ -2612,7 +2789,7 @@ describe('<Drawer.Viewport />', () => {
     document.elementFromPoint = () => scroll;
 
     try {
-      fireEvent.touchStart(scroll, {
+      fireTouch(scroll, 'touchstart', {
         touches: [
           createTouch(scroll, {
             clientX: 0,
@@ -2621,7 +2798,7 @@ describe('<Drawer.Viewport />', () => {
         ],
       });
 
-      fireEvent.touchMove(scroll, {
+      fireTouch(scroll, 'touchmove', {
         touches: [
           createTouch(scroll, {
             clientX: 0,
@@ -2632,7 +2809,7 @@ describe('<Drawer.Viewport />', () => {
 
       expect(backdrop).toHaveAttribute('data-swiping', '');
 
-      fireEvent.touchEnd(scroll, {
+      fireTouch(scroll, 'touchend', {
         changedTouches: [
           createTouch(scroll, {
             clientX: 0,
@@ -2683,7 +2860,7 @@ describe('<Drawer.Viewport />', () => {
     document.elementFromPoint = () => scroll;
 
     try {
-      fireEvent.touchStart(scroll, {
+      fireTouch(scroll, 'touchstart', {
         touches: [
           createTouch(scroll, {
             clientX: 0,
@@ -2692,7 +2869,7 @@ describe('<Drawer.Viewport />', () => {
         ],
       });
 
-      fireEvent.touchMove(scroll, {
+      fireTouch(scroll, 'touchmove', {
         touches: [
           createTouch(scroll, {
             clientX: 140,
@@ -2703,7 +2880,7 @@ describe('<Drawer.Viewport />', () => {
 
       expect(backdrop).toHaveAttribute('data-swiping', '');
 
-      fireEvent.touchEnd(scroll, {
+      fireTouch(scroll, 'touchend', {
         changedTouches: [
           createTouch(scroll, {
             clientX: 140,
@@ -2754,7 +2931,7 @@ describe('<Drawer.Viewport />', () => {
     document.elementFromPoint = () => scroll;
 
     try {
-      fireEvent.touchStart(scroll, {
+      fireTouch(scroll, 'touchstart', {
         touches: [
           createTouch(scroll, {
             clientX: 140,
@@ -2763,7 +2940,7 @@ describe('<Drawer.Viewport />', () => {
         ],
       });
 
-      fireEvent.touchMove(scroll, {
+      fireTouch(scroll, 'touchmove', {
         touches: [
           createTouch(scroll, {
             clientX: 0,
@@ -2774,7 +2951,7 @@ describe('<Drawer.Viewport />', () => {
 
       expect(backdrop).toHaveAttribute('data-swiping', '');
 
-      fireEvent.touchEnd(scroll, {
+      fireTouch(scroll, 'touchend', {
         changedTouches: [
           createTouch(scroll, {
             clientX: 0,
@@ -2848,24 +3025,24 @@ describe('<Drawer.Viewport />', () => {
       document.elementFromPoint = (_x, y) => (y >= 300 ? target : viewport);
 
       try {
-        fireEvent.touchStart(target, {
+        fireTouch(target, 'touchstart', {
           touches: [createTouch(target, { clientX: 100, clientY: 305 })],
         });
         expect(backdrop).not.toHaveAttribute('data-swiping');
 
-        fireEvent.touchMove(target, {
+        fireTouch(target, 'touchmove', {
           touches: [createTouch(target, { clientX: 100, clientY: 275 })],
         });
         expect(backdrop).toHaveAttribute('data-swiping');
 
-        fireEvent.touchMove(target, {
+        fireTouch(target, 'touchmove', {
           touches: [createTouch(target, { clientX: 100, clientY: 125 })],
         });
         expect(parseFloat(popup.style.getPropertyValue('--drawer-swipe-movement-y'))).toBeLessThan(
           0,
         );
 
-        fireEvent.touchEnd(target, {
+        fireTouch(target, 'touchend', {
           changedTouches: [createTouch(target, { clientX: 100, clientY: 125 })],
         });
         await flushMicrotasks();
@@ -2877,14 +3054,14 @@ describe('<Drawer.Viewport />', () => {
 
         // The next touch starts and stays outside; it must not inherit the previous eligibility.
         handleSnapPointChange.mockClear();
-        fireEvent.touchStart(viewport, {
+        fireTouch(viewport, 'touchstart', {
           touches: [createTouch(viewport, { clientX: 100, clientY: 275 })],
         });
-        fireEvent.touchMove(viewport, {
+        fireTouch(viewport, 'touchmove', {
           touches: [createTouch(viewport, { clientX: 100, clientY: 125 })],
         });
         expect(backdrop).not.toHaveAttribute('data-swiping');
-        fireEvent.touchEnd(viewport, {
+        fireTouch(viewport, 'touchend', {
           changedTouches: [createTouch(viewport, { clientX: 100, clientY: 125 })],
         });
         await flushMicrotasks();
@@ -2921,7 +3098,7 @@ describe('<Drawer.Viewport />', () => {
     document.elementFromPoint = () => scroll;
 
     try {
-      fireEvent.touchStart(scroll, {
+      fireTouch(scroll, 'touchstart', {
         touches: [
           createTouch(scroll, {
             clientX: 0,
@@ -2930,7 +3107,7 @@ describe('<Drawer.Viewport />', () => {
         ],
       });
 
-      fireEvent.touchMove(scroll, {
+      fireTouch(scroll, 'touchmove', {
         touches: [
           createTouch(scroll, {
             clientX: 20,
@@ -2971,24 +3148,24 @@ describe('<Drawer.Viewport />', () => {
     document.elementFromPoint = () => scroll;
 
     try {
-      fireEvent.touchStart(scroll, {
+      fireTouch(scroll, 'touchstart', {
         touches: [createTouch(scroll, { clientX: 100, clientY: 100 })],
       });
 
       // Below the axis-attribution slop the gesture cannot be claimed yet: preventing the first
       // cancelable touchmove on iOS cancels native scrolling for the entire gesture.
-      const firstMoveDispatched = fireEvent.touchMove(scroll, {
+      const firstMoveDispatched = fireTouch(scroll, 'touchmove', {
         touches: [createTouch(scroll, { clientX: 100, clientY: 97 })],
       });
       expect(firstMoveDispatched).toBe(true);
 
       // Past the slop on the cross axis, native vertical scrolling stays preserved.
-      const secondMoveDispatched = fireEvent.touchMove(scroll, {
+      const secondMoveDispatched = fireTouch(scroll, 'touchmove', {
         touches: [createTouch(scroll, { clientX: 100, clientY: 60 })],
       });
       expect(secondMoveDispatched).toBe(true);
 
-      fireEvent.touchEnd(scroll, {
+      fireTouch(scroll, 'touchend', {
         changedTouches: [createTouch(scroll, { clientX: 100, clientY: 60 })],
       });
 
@@ -3022,21 +3199,21 @@ describe('<Drawer.Viewport />', () => {
     document.elementFromPoint = () => scroll;
 
     try {
-      fireEvent.touchStart(scroll, {
+      fireTouch(scroll, 'touchstart', {
         touches: [createTouch(scroll, { clientX: 100, clientY: 100 })],
       });
 
-      const ambiguousMoveDispatched = fireEvent.touchMove(scroll, {
+      const ambiguousMoveDispatched = fireTouch(scroll, 'touchmove', {
         touches: [createTouch(scroll, { clientX: 103, clientY: 101 })],
       });
       expect(ambiguousMoveDispatched).toBe(true);
 
-      const drawerAxisMoveDispatched = fireEvent.touchMove(scroll, {
+      const drawerAxisMoveDispatched = fireTouch(scroll, 'touchmove', {
         touches: [createTouch(scroll, { clientX: 112, clientY: 101 })],
       });
       expect(drawerAxisMoveDispatched).toBe(false);
 
-      fireEvent.touchEnd(scroll, {
+      fireTouch(scroll, 'touchend', {
         changedTouches: [createTouch(scroll, { clientX: 112, clientY: 101 })],
       });
 
@@ -3070,11 +3247,11 @@ describe('<Drawer.Viewport />', () => {
     document.elementFromPoint = () => scroll;
 
     try {
-      fireEvent.touchStart(scroll, {
+      fireTouch(scroll, 'touchstart', {
         touches: [createTouch(scroll, { clientX: 100, clientY: 100 })],
       });
 
-      fireEvent.touchMove(scroll, {
+      fireTouch(scroll, 'touchmove', {
         touches: [createTouch(scroll, { clientX: 100, clientY: 97 })],
       });
 
@@ -3088,12 +3265,12 @@ describe('<Drawer.Viewport />', () => {
       scroll.dispatchEvent(nonCancelableMove);
 
       // Even a decisive drawer-axis move afterwards must not be claimed.
-      const drawerAxisMoveDispatched = fireEvent.touchMove(scroll, {
+      const drawerAxisMoveDispatched = fireTouch(scroll, 'touchmove', {
         touches: [createTouch(scroll, { clientX: 140, clientY: 96 })],
       });
       expect(drawerAxisMoveDispatched).toBe(true);
 
-      fireEvent.touchEnd(scroll, {
+      fireTouch(scroll, 'touchend', {
         changedTouches: [createTouch(scroll, { clientX: 140, clientY: 96 })],
       });
 
@@ -3128,14 +3305,14 @@ describe('<Drawer.Viewport />', () => {
     document.elementFromPoint = () => scroll;
 
     try {
-      fireEvent.touchStart(scroll, {
+      fireTouch(scroll, 'touchstart', {
         touches: [createTouch(scroll, { clientX: 100, clientY: 100 })],
       });
 
-      fireEvent.touchMove(scroll, {
+      fireTouch(scroll, 'touchmove', {
         touches: [createTouch(scroll, { clientX: 120, clientY: 100 })],
       });
-      fireEvent.touchMove(scroll, {
+      fireTouch(scroll, 'touchmove', {
         touches: [createTouch(scroll, { clientX: 150, clientY: 100 })],
       });
 
@@ -3143,7 +3320,7 @@ describe('<Drawer.Viewport />', () => {
 
       // The slop is measured from the touch origin, so a claimed drag that travels back inside it
       // must not be re-arbitrated: the popup has to keep following the finger.
-      const inSlopMoveDispatched = fireEvent.touchMove(scroll, {
+      const inSlopMoveDispatched = fireTouch(scroll, 'touchmove', {
         touches: [createTouch(scroll, { clientX: 103, clientY: 100 })],
       });
       expect(inSlopMoveDispatched).toBe(false);
@@ -3151,7 +3328,7 @@ describe('<Drawer.Viewport />', () => {
         Number.parseFloat(popup.style.getPropertyValue('--drawer-swipe-movement-x')),
       ).toBeLessThan(0);
 
-      fireEvent.touchEnd(scroll, {
+      fireTouch(scroll, 'touchend', {
         changedTouches: [createTouch(scroll, { clientX: 103, clientY: 100 })],
       });
 
@@ -3186,14 +3363,14 @@ describe('<Drawer.Viewport />', () => {
     document.elementFromPoint = () => scroll;
 
     try {
-      fireEvent.touchStart(scroll, {
+      fireTouch(scroll, 'touchstart', {
         touches: [createTouch(scroll, { clientX: 100, clientY: 100 })],
       });
 
-      fireEvent.touchMove(scroll, {
+      fireTouch(scroll, 'touchmove', {
         touches: [createTouch(scroll, { clientX: 150, clientY: 100 })],
       });
-      fireEvent.touchMove(scroll, {
+      fireTouch(scroll, 'touchmove', {
         touches: [createTouch(scroll, { clientX: 200, clientY: 100 })],
       });
 
@@ -3212,13 +3389,13 @@ describe('<Drawer.Viewport />', () => {
 
       expect(popup.style.getPropertyValue('--drawer-swipe-movement-x')).toBe('100px');
 
-      const laterMoveDispatched = fireEvent.touchMove(scroll, {
+      const laterMoveDispatched = fireTouch(scroll, 'touchmove', {
         touches: [createTouch(scroll, { clientX: 300, clientY: 100 })],
       });
       expect(laterMoveDispatched).toBe(false);
       expect(popup.style.getPropertyValue('--drawer-swipe-movement-x')).toBe('150px');
 
-      fireEvent.touchEnd(scroll, {
+      fireTouch(scroll, 'touchend', {
         changedTouches: [createTouch(scroll, { clientX: 300, clientY: 100 })],
       });
 
@@ -3254,7 +3431,7 @@ describe('<Drawer.Viewport />', () => {
     document.elementFromPoint = () => scroll;
 
     try {
-      fireEvent.touchStart(scroll, {
+      fireTouch(scroll, 'touchstart', {
         touches: [
           createTouch(scroll, {
             clientX: 0,
@@ -3263,7 +3440,7 @@ describe('<Drawer.Viewport />', () => {
         ],
       });
 
-      fireEvent.touchMove(scroll, {
+      fireTouch(scroll, 'touchmove', {
         touches: [
           createTouch(scroll, {
             clientX: 4,
@@ -3272,7 +3449,7 @@ describe('<Drawer.Viewport />', () => {
         ],
       });
 
-      fireEvent.touchMove(scroll, {
+      fireTouch(scroll, 'touchmove', {
         touches: [
           createTouch(scroll, {
             clientX: 4,
@@ -3320,7 +3497,7 @@ describe('<Drawer.Viewport />', () => {
       document.elementFromPoint = () => scroll;
 
       try {
-        fireEvent.touchStart(scroll, {
+        fireTouch(scroll, 'touchstart', {
           touches: [
             createTouch(scroll, {
               clientX: 40,
@@ -3329,7 +3506,7 @@ describe('<Drawer.Viewport />', () => {
           ],
         });
 
-        fireEvent.touchMove(scroll, {
+        fireTouch(scroll, 'touchmove', {
           touches: [
             createTouch(scroll, {
               clientX: 10,
@@ -3368,7 +3545,7 @@ describe('<Drawer.Viewport />', () => {
       const scroll = screen.getByTestId('scroll');
       const backdrop = screen.getByTestId('backdrop');
 
-      fireEvent.touchStart(scroll, {
+      fireTouch(scroll, 'touchstart', {
         touches: [
           createTouch(scroll, {
             clientX: 0,
@@ -3377,7 +3554,7 @@ describe('<Drawer.Viewport />', () => {
         ],
       });
 
-      const dispatched = fireEvent.touchMove(scroll, {
+      const dispatched = fireTouch(scroll, 'touchmove', {
         touches: [
           createTouch(scroll, {
             clientX: 0,
@@ -3414,7 +3591,7 @@ describe('<Drawer.Viewport />', () => {
       const scroll = screen.getByTestId('scroll');
       const backdrop = screen.getByTestId('backdrop');
 
-      fireEvent.touchStart(scroll, {
+      fireTouch(scroll, 'touchstart', {
         touches: [
           createTouch(scroll, {
             clientX: 0,
@@ -3423,7 +3600,7 @@ describe('<Drawer.Viewport />', () => {
         ],
       });
 
-      const dispatched = fireEvent.touchMove(scroll, {
+      const dispatched = fireTouch(scroll, 'touchmove', {
         touches: [
           createTouch(scroll, {
             clientX: 0,
@@ -3460,7 +3637,7 @@ describe('<Drawer.Viewport />', () => {
       const scroll = screen.getByTestId('scroll');
       const backdrop = screen.getByTestId('backdrop');
 
-      fireEvent.touchStart(scroll, {
+      fireTouch(scroll, 'touchstart', {
         touches: [
           createTouch(scroll, {
             clientX: 20,
@@ -3469,7 +3646,7 @@ describe('<Drawer.Viewport />', () => {
         ],
       });
 
-      const dispatched = fireEvent.touchMove(scroll, {
+      const dispatched = fireTouch(scroll, 'touchmove', {
         touches: [
           createTouch(scroll, {
             clientX: 0,
@@ -3506,7 +3683,7 @@ describe('<Drawer.Viewport />', () => {
       const scroll = screen.getByTestId('scroll');
       const backdrop = screen.getByTestId('backdrop');
 
-      fireEvent.touchStart(scroll, {
+      fireTouch(scroll, 'touchstart', {
         touches: [
           createTouch(scroll, {
             clientX: 20,
@@ -3515,7 +3692,7 @@ describe('<Drawer.Viewport />', () => {
         ],
       });
 
-      const dispatched = fireEvent.touchMove(scroll, {
+      const dispatched = fireTouch(scroll, 'touchmove', {
         touches: [
           createTouch(scroll, {
             clientX: 0,
@@ -3653,7 +3830,7 @@ describe('<Drawer.Viewport />', () => {
       </Drawer.Root>,
     );
 
-    fireEvent.touchStart(screen.getByTestId('viewport'), { touches: [] });
+    fireTouch(screen.getByTestId('viewport'), 'touchstart', { touches: [] });
     expect(screen.getByTestId('backdrop')).not.toHaveAttribute('data-swiping');
   });
 
@@ -4930,10 +5107,10 @@ describe('<Drawer.Viewport />', () => {
     document.elementFromPoint = () => popup;
 
     try {
-      fireEvent.touchStart(popup, {
+      fireTouch(popup, 'touchstart', {
         touches: [createTouch(popup, { clientX: 0, clientY: 100 })],
       });
-      fireEvent.touchMove(popup, {
+      fireTouch(popup, 'touchmove', {
         touches: [createTouch(popup, { clientX: 0, clientY: 140 })],
       });
 
@@ -4971,7 +5148,7 @@ describe('<Drawer.Viewport />', () => {
         popup.dispatchEvent(touchStart);
         await flushMicrotasks();
       });
-      fireEvent.touchMove(popup, {
+      fireTouch(popup, 'touchmove', {
         touches: [createTouch(popup, { clientX: 0, clientY: 140 })],
       });
       expect(screen.getByTestId('backdrop')).toHaveAttribute('data-swiping', '');
@@ -5105,7 +5282,7 @@ describe('<Drawer.Viewport />', () => {
     }
   });
 
-  it('publishes resting snap progress before descendant layout effects', async () => {
+  it('publishes resting snap progress before descendant passive effects', async () => {
     let snapPointPassiveEffectFlushed = false;
     let appliedBeforePassiveEffect: boolean | null = null;
 
@@ -5182,7 +5359,7 @@ describe('<Drawer.Viewport />', () => {
     }
   });
 
-  it('clears kept-mounted swipe state before descendant layout effects on reopen', async () => {
+  it('clears kept-mounted swipe state before descendant passive effects on reopen', async () => {
     let openPassiveEffectFlushed = false;
     let resetBeforePassiveEffect: boolean | null = null;
 
@@ -5239,7 +5416,7 @@ describe('<Drawer.Viewport />', () => {
     }
   });
 
-  it('clears nested progress before descendant layout effects when the child closes', async () => {
+  it('clears nested progress before descendant passive effects when the child closes', async () => {
     let closePassiveEffectFlushed = false;
     let clearedBeforePassiveEffect: boolean | null = null;
 
@@ -5431,7 +5608,7 @@ describe('<Drawer.Viewport />', () => {
     );
 
     const popup = screen.getByTestId('popup');
-    fireEvent.touchStart(popup, {
+    fireTouch(popup, 'touchstart', {
       touches: [createTouch(popup, { clientX: 0, clientY: 100 })],
     });
     const touchMove = new Event('touchmove', { bubbles: true, cancelable: true });
@@ -5439,7 +5616,7 @@ describe('<Drawer.Viewport />', () => {
       configurable: true,
       value: [
         createTouch(popup, { clientX: 0, clientY: 80 }),
-        createTouch(popup, { clientX: 20, clientY: 80 }),
+        { identifier: 2, target: popup, clientX: 20, clientY: 80 },
       ],
     });
 
@@ -5470,7 +5647,7 @@ describe('<Drawer.Viewport />', () => {
       clientHeight: { configurable: true, value: 100 },
       scrollHeight: { configurable: true, value: 200, writable: true },
     });
-    fireEvent.touchStart(scroll, {
+    fireTouch(scroll, 'touchstart', {
       touches: [createTouch(scroll, { clientX: 0, clientY: 100 })],
     });
     Object.defineProperty(scroll, 'scrollHeight', { configurable: true, value: 100 });
@@ -5517,10 +5694,10 @@ describe('<Drawer.Viewport />', () => {
       scrollHeight: { configurable: true, value: 300 },
     });
     scroll.scrollTop = 0;
-    fireEvent.touchStart(scroll, {
+    fireTouch(scroll, 'touchstart', {
       touches: [createTouch(scroll, { clientX: 0, clientY: 100 })],
     });
-    fireEvent.touchMove(scroll, {
+    fireTouch(scroll, 'touchmove', {
       touches: [createTouch(scroll, { clientX: 0, clientY: 120 })],
     });
     handleParentTouchMove.mockClear();
@@ -5537,7 +5714,7 @@ describe('<Drawer.Viewport />', () => {
 
     expect(handleParentTouchMove).not.toHaveBeenCalled();
 
-    const cancelableMove = fireEvent.touchMove(scroll, {
+    const cancelableMove = fireTouch(scroll, 'touchmove', {
       touches: [createTouch(scroll, { clientX: 0, clientY: 140 })],
     });
     expect(cancelableMove).toBe(false);
@@ -5563,7 +5740,7 @@ describe('<Drawer.Viewport />', () => {
       clientHeight: { configurable: true, value: 100 },
       scrollHeight: { configurable: true, value: 300 },
     });
-    fireEvent.touchStart(scroll, {
+    fireTouch(scroll, 'touchstart', {
       touches: [createTouch(scroll, { clientX: 0, clientY: 100 })],
     });
     const touchMove = createNativeTouchMove(scroll, { clientX: 0, clientY: 100 });

@@ -9,9 +9,7 @@ export const RadioRootContext = React.createContext<RadioRootContext | undefined
 export function useRadioRootContext() {
   const value = React.useContext(RadioRootContext);
   if (value === undefined) {
-    throw new Error(
-      'Base UI: RadioRootContext is missing. Radio parts must be placed within <Radio.Root>.',
-    );
+    throw new Error('RadioRootContext is missing. Radio parts must be placed within <Radio.Root>.');
   }
 
   return value;

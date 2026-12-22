@@ -2,7 +2,14 @@ import { expect, vi, describe, beforeEach, afterEach, it } from 'vitest';
 import * as React from 'react';
 import { Tooltip } from '@base-ui/react/tooltip';
 import { act, fireEvent, flushMicrotasks, screen, waitFor } from '@mui/internal-test-utils';
-import { createRenderer, isJSDOM, popupConformanceTests, resetBrowserPointer } from '#test-utils';
+import {
+  createRenderer,
+  isJSDOM,
+  popupConformanceTests,
+  resetBrowserPointer,
+  popupDismissConformanceTests,
+} from '#test-utils';
+import type { PopupTestConfig } from '#test-utils';
 import { useRefWithInit } from '@base-ui/utils/useRefWithInit';
 import { OPEN_DELAY } from '../utils/constants';
 import { REASONS } from '../../internals/reasons';
@@ -75,7 +82,7 @@ describe('<Tooltip.Root />', () => {
     expect(payloads.at(-1)).toBe('Second');
   });
 
-  popupConformanceTests({
+  const popupConfig: PopupTestConfig = {
     createComponent: (props) => (
       <Tooltip.Root {...props.root}>
         <Tooltip.Trigger {...props.trigger}>Open menu</Tooltip.Trigger>
@@ -88,6 +95,15 @@ describe('<Tooltip.Root />', () => {
     ),
     render,
     triggerMouseAction: 'hover',
+  };
+
+  popupConformanceTests(popupConfig);
+
+  popupDismissConformanceTests({
+    ...popupConfig,
+    outsidePressEvent: { mouse: 'sloppy', touch: 'sloppy' },
+    // Opening a tooltip closes any other open tooltip.
+    opensAlongsideOtherInstances: false,
   });
 
   it('marks the popup data-instant dismiss when Escape closes it', async () => {
@@ -281,8 +297,8 @@ describe('<Tooltip.Root />', () => {
             <TestTooltip
               rootProps={{
                 open,
-                onOpenChange: (nextOpen) => {
-                  handleChange(open);
+                onOpenChange: (nextOpen, details) => {
+                  handleChange(nextOpen, details);
                   setOpen(nextOpen);
                 },
               }}
@@ -309,8 +325,16 @@ describe('<Tooltip.Root />', () => {
 
         expect(screen.queryByText('Content')).toBe(null);
         expect(handleChange.mock.calls.length).toBe(2);
-        expect(handleChange.mock.calls[0][0]).toBe(false);
-        expect(handleChange.mock.calls[1][0]).toBe(true);
+        expect(handleChange).toHaveBeenNthCalledWith(
+          1,
+          true,
+          expect.objectContaining({ reason: REASONS.triggerHover, trigger }),
+        );
+        expect(handleChange).toHaveBeenNthCalledWith(
+          2,
+          false,
+          expect.objectContaining({ reason: REASONS.triggerHover, trigger }),
+        );
       });
 
       it('does not call onOpenChange again when the trigger is re-hovered while open', async () => {
@@ -324,7 +348,7 @@ describe('<Tooltip.Root />', () => {
               rootProps={{
                 open,
                 onOpenChange: (nextOpen) => {
-                  handleChange(open);
+                  handleChange(nextOpen);
                   setOpen(nextOpen);
                 },
               }}
@@ -356,8 +380,7 @@ describe('<Tooltip.Root />', () => {
         await flushMicrotasks();
 
         expect(screen.getByText('Content')).not.toBe(null);
-        expect(handleChange).toHaveBeenCalledTimes(1);
-        expect(handleChange).toHaveBeenNthCalledWith(1, false);
+        expect(handleChange).toHaveBeenCalledExactlyOnceWith(true);
       });
     });
 
@@ -380,19 +403,20 @@ describe('<Tooltip.Root />', () => {
     describe('prop: delay', () => {
       clock.withFakeTimers();
 
-      it('should open after rest delay', async () => {
+      it('restarts the rest delay when the pointer moves across the trigger', async () => {
         await render(<TestTooltip triggerProps={{ delay: 100 }} />);
 
         const trigger = screen.getByRole('button', { name: 'Toggle' });
 
         fireEvent.mouseEnter(trigger);
-        fireEvent.mouseMove(trigger);
-
+        fireEvent.mouseMove(trigger, { clientX: 10 });
+        clock.tick(60);
+        fireEvent.mouseMove(trigger, { clientX: 30, movementX: 20 });
+        clock.tick(99);
         await flushMicrotasks();
-
         expect(screen.queryByText('Content')).toBe(null);
 
-        clock.tick(100);
+        clock.tick(1);
 
         await flushMicrotasks();
 
@@ -1024,28 +1048,6 @@ describe('<Tooltip.Root />', () => {
     describe('dismissal', () => {
       clock.withFakeTimers();
 
-      it('should close when Escape is pressed', async () => {
-        const onOpenChange = vi.fn();
-        await render(
-          <TestTooltip
-            rootProps={{ defaultOpen: true, onOpenChange }}
-            triggerProps={{ delay: 0 }}
-          />,
-        );
-
-        expect(screen.getByText('Content')).not.toBe(null);
-
-        fireEvent.keyDown(document.body, { key: 'Escape' });
-
-        await flushMicrotasks();
-
-        expect(screen.queryByText('Content')).toBe(null);
-        expect(onOpenChange).toHaveBeenCalledWith(
-          false,
-          expect.objectContaining({ reason: REASONS.escapeKey }),
-        );
-      });
-
       it('should not open when the trigger was clicked before delay duration', async () => {
         await render(<TestTooltip />);
 
@@ -1124,6 +1126,28 @@ describe('<Tooltip.Root />', () => {
         fireEvent.click(trigger);
 
         expect(screen.queryByText('Content')).toBe(null);
+      });
+
+      it('closes on a pointerdown on the trigger, before its click', async () => {
+        const onOpenChange = vi.fn();
+        await render(<TestTooltip rootProps={{ onOpenChange }} />);
+
+        const trigger = screen.getByRole('button', { name: 'Toggle' });
+
+        fireEvent.pointerEnter(trigger, { pointerType: 'mouse' });
+        fireEvent.mouseEnter(trigger);
+        fireEvent.mouseMove(trigger);
+
+        clock.tick(OPEN_DELAY);
+
+        await flushMicrotasks();
+
+        expect(screen.queryByText('Content')).not.toBe(null);
+
+        fireEvent.pointerDown(trigger, { pointerType: 'mouse' });
+
+        expect(screen.queryByText('Content')).toBe(null);
+        expect(onOpenChange.mock.lastCall?.[1].reason).toBe(REASONS.triggerPress);
       });
 
       it('should not close when the trigger is clicked after delay duration and closeOnClick is false', async () => {

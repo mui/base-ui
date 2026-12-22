@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import * as React from 'react';
 import { Drawer } from '@base-ui/react/drawer';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
@@ -66,6 +66,25 @@ type SwipeOptions = {
   timeStepMs?: number;
   startTimeMs?: number;
 };
+
+// `fireEvent` drops `timeStamp`, and WebKit can't construct `Touch`, so build a plain event.
+async function dispatchTimedTouch(
+  target: Element,
+  type: 'touchstart' | 'touchmove' | 'touchend',
+  point: { clientX: number; clientY: number },
+  timeStamp: number,
+) {
+  const touch = { identifier: 1, target, ...point };
+  const event = new Event(type, { bubbles: true, cancelable: true });
+  Object.defineProperties(event, {
+    touches: { value: type === 'touchend' ? [] : [touch] },
+    changedTouches: { value: [touch] },
+    timeStamp: { value: timeStamp },
+  });
+  await act(async () => {
+    target.dispatchEvent(event);
+  });
+}
 
 function createTouch(target: EventTarget, point: { clientX: number; clientY: number }) {
   if (typeof Touch === 'function') {
@@ -292,6 +311,48 @@ function StoreProbe({ storeRef }: { storeRef: { current: DialogStore<unknown> | 
 
 describe('<Drawer.SwipeArea />', () => {
   const { render } = createRenderer();
+
+  // Properties register once per module instance, and only jsdom can load a fresh instance:
+  // `vi.resetModules` doesn't reload modules in browser mode. Registered properties also stay
+  // registered for the rest of a test file, so this has to run before any other drawer opens.
+  it.skipIf(!isJSDOM)(
+    'registers the swipe variables as the popup mounts when a swipe opens the drawer',
+    async () => {
+      const registerProperty = vi.fn();
+      vi.stubGlobal('CSS', { registerProperty });
+      onTestFinished(() => {
+        vi.unstubAllGlobals();
+      });
+
+      vi.resetModules();
+      const { Drawer: FreshDrawer } = await import('@base-ui/react/drawer');
+
+      let registeredAfterPopupLayoutEffects: number | undefined;
+      function LayoutEffectReader() {
+        useIsoLayoutEffect(() => {
+          // Strict Mode replays layout effects after the whole tree has mounted.
+          registeredAfterPopupLayoutEffects ??= registerProperty.mock.calls.length;
+        }, []);
+        return null;
+      }
+
+      await render(
+        <FreshDrawer.Root>
+          <FreshDrawer.SwipeArea data-testid="swipe-area" swipeDirection="left" />
+          <FreshDrawer.Portal>
+            <FreshDrawer.Viewport>
+              <FreshDrawer.Popup>Drawer</FreshDrawer.Popup>
+              <LayoutEffectReader />
+            </FreshDrawer.Viewport>
+          </FreshDrawer.Portal>
+        </FreshDrawer.Root>,
+      );
+
+      await swipeLeft(screen.getByTestId('swipe-area'), 120, 40);
+
+      expect(registeredAfterPopupLayoutEffects).toBe(5);
+    },
+  );
 
   describeConformance(<Drawer.SwipeArea />, () => ({
     refInstanceof: window.HTMLDivElement,
@@ -1604,6 +1665,208 @@ describe('<Drawer.SwipeArea />', () => {
 
     expect(swipeArea).toHaveAttribute('data-open', '');
   });
+
+  it.skipIf(isJSDOM).each([
+    { name: 'cancelable', cancelable: true },
+    { name: 'non-cancelable', cancelable: false },
+  ])(
+    'opens on a single $name touch move flick inside a cross-axis scroll container',
+    async ({ cancelable }) => {
+      await render(
+        <Drawer.Root>
+          <div data-testid="scroll" style={{ width: 200, overflowX: 'auto' }}>
+            <div style={{ width: 1000 }}>
+              <Drawer.SwipeArea data-testid="swipe-area" style={{ height: 200 }} />
+            </div>
+          </div>
+        </Drawer.Root>,
+      );
+
+      const scroll = screen.getByTestId('scroll');
+      const swipeArea = screen.getByTestId('swipe-area');
+
+      expect(scroll.scrollWidth).toBeGreaterThan(scroll.clientWidth);
+
+      fireEvent.touchStart(swipeArea, {
+        touches: [createTouch(swipeArea, { clientX: 10, clientY: 120 })],
+      });
+      fireEvent.touchMove(swipeArea, {
+        cancelable,
+        touches: [createTouch(swipeArea, { clientX: 10, clientY: 40 })],
+      });
+      fireEvent.touchEnd(swipeArea, {
+        changedTouches: [createTouch(swipeArea, { clientX: 10, clientY: 40 })],
+      });
+      await flushMicrotasks();
+
+      expect(swipeArea).toHaveAttribute('data-open', '');
+    },
+  );
+
+  it.skipIf(isJSDOM).each([
+    { name: 'a cross-axis scroll container', axis: 'x' },
+    { name: 'a scroll container at its edge', axis: 'y' },
+  ])('keeps the velocity of a single touch move flick inside $name', async ({ axis }) => {
+    const horizontal = axis === 'x';
+    await render(
+      <Drawer.Root>
+        <div
+          data-testid="scroll"
+          style={
+            horizontal ? { width: 200, overflowX: 'auto' } : { height: 200, overflowY: 'auto' }
+          }
+        >
+          <div style={horizontal ? { width: 1000 } : { height: 1000 }}>
+            <Drawer.SwipeArea
+              data-testid="swipe-area"
+              style={{ height: horizontal ? 200 : 1000 }}
+            />
+          </div>
+        </div>
+      </Drawer.Root>,
+    );
+
+    const scroll = screen.getByTestId('scroll');
+    const swipeArea = screen.getByTestId('swipe-area');
+    // Only the same-axis container can scroll to the edge the swipe leaves from.
+    scroll.scrollTop = scroll.scrollHeight;
+    expect(scroll.scrollTop > 0).toBe(!horizontal);
+
+    // A 20px flick stays below the 40px distance threshold, so only its velocity can open it.
+    await dispatchTimedTouch(swipeArea, 'touchstart', { clientX: 10, clientY: 150 }, 1);
+    await dispatchTimedTouch(swipeArea, 'touchmove', { clientX: 10, clientY: 130 }, 17);
+    expect(swipeArea).toHaveAttribute('data-open', '');
+
+    await dispatchTimedTouch(swipeArea, 'touchend', { clientX: 10, clientY: 130 }, 33);
+
+    expect(swipeArea).toHaveAttribute('data-open', '');
+  });
+
+  it.skipIf(isJSDOM).each([
+    { name: 'opens from the left edge', dir: 'rtl', scrollLeft: -800, dx: 20, open: true },
+    {
+      name: 'opens from the left edge with fractional content',
+      dir: 'rtl',
+      width: 999.5,
+      scrollLeft: -800,
+      tolerance: 1,
+      dx: 20,
+      open: true,
+    },
+    { name: 'opens from the right edge', dir: 'rtl', scrollLeft: 0, dx: -20, open: true },
+    {
+      name: 'stays closed at the opposite edge with 1px of overflow',
+      dir: 'rtl',
+      width: 201,
+      scrollLeft: 0,
+      dx: 20,
+      open: false,
+    },
+    { name: 'stays closed midway', dir: 'rtl', scrollLeft: -400, dx: 20, open: false },
+    {
+      name: 'opens at the left edge of a reversed row',
+      dir: 'rtl',
+      reverse: true,
+      scrollLeft: 0,
+      dx: 20,
+      open: true,
+    },
+    {
+      name: 'opens at the fractional right edge of a reversed row',
+      dir: 'rtl',
+      reverse: true,
+      // Chromium reports an 800px range but clamps scrollLeft to about 798.4px.
+      zoom: 1.25,
+      containerWidth: 200.4,
+      width: 999.5,
+      scrollLeft: 800,
+      tolerance: 2,
+      dx: -20,
+      open: true,
+    },
+    {
+      name: 'stays closed 2px before the right edge of a reversed row',
+      dir: 'rtl',
+      reverse: true,
+      scrollLeft: 798,
+      dx: -20,
+      open: false,
+    },
+    {
+      name: 'stays closed midway through a reversed row',
+      dir: 'rtl',
+      reverse: true,
+      scrollLeft: 400,
+      dx: -20,
+      open: false,
+    },
+    {
+      name: 'opens at the right edge of a reversed row',
+      dir: 'ltr',
+      reverse: true,
+      scrollLeft: 0,
+      dx: -20,
+      open: true,
+    },
+    {
+      name: 'stays closed midway through a reversed row',
+      dir: 'ltr',
+      reverse: true,
+      scrollLeft: -400,
+      dx: 20,
+      open: false,
+    },
+  ])(
+    '$name on a flick in a scroll container with dir="$dir"',
+    async ({
+      dir,
+      containerWidth = 200,
+      width = 1000,
+      reverse,
+      zoom,
+      scrollLeft,
+      tolerance = 0,
+      dx,
+      open,
+    }) => {
+      await render(
+        <Drawer.Root swipeDirection={dx > 0 ? 'left' : 'right'}>
+          <div
+            data-testid="scroll"
+            dir={dir}
+            style={{
+              width: containerWidth,
+              overflowX: 'auto',
+              display: reverse ? 'flex' : 'block',
+              zoom,
+              flexDirection: 'row-reverse',
+            }}
+          >
+            <div style={{ width, flexShrink: 0 }}>
+              <Drawer.SwipeArea data-testid="swipe-area" style={{ height: 200 }} />
+            </div>
+          </div>
+        </Drawer.Root>,
+      );
+
+      const scroll = screen.getByTestId('scroll');
+      const swipeArea = screen.getByTestId('swipe-area');
+      scroll.scrollLeft = scrollLeft;
+      expect(Math.abs(scroll.scrollLeft - scrollLeft)).toBeLessThanOrEqual(tolerance);
+      expect(swipeArea).not.toHaveAttribute('data-open');
+      expect(swipeArea.style.touchAction).toBe('pan-y');
+
+      const rect = scroll.getBoundingClientRect();
+      const x = rect.left + 100;
+      const y = rect.top + 100;
+      // A 20px flick stays below the 40px distance threshold, so only its velocity can open it.
+      await dispatchTimedTouch(swipeArea, 'touchstart', { clientX: x, clientY: y }, 1);
+      await dispatchTimedTouch(swipeArea, 'touchmove', { clientX: x + dx, clientY: y }, 17);
+      await dispatchTimedTouch(swipeArea, 'touchend', { clientX: x + dx, clientY: y }, 33);
+
+      expect(swipeArea.hasAttribute('data-open')).toBe(open);
+    },
+  );
 
   it('does not open on an in-place press-release without movement', async () => {
     const handleOpenChange = vi.fn();

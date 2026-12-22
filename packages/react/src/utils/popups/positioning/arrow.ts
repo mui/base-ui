@@ -1,91 +1,49 @@
-import type { Derivable, Middleware, Padding } from '@floating-ui/react-dom';
-import {
-  clamp,
-  evaluate,
-  getAlignment,
-  getAlignmentAxis,
-  getAxisLength,
-  getPaddingObject,
-} from '@floating-ui/utils';
-
-export interface ArrowOptions {
-  /**
-   * The arrow element to be positioned.
-   * @default undefined
-   */
-  element: any;
-  /**
-   * The padding between the arrow element and the floating element edges.
-   * Useful when the floating element has rounded corners.
-   * @default 0
-   */
-  padding?: Padding | undefined;
-}
+import type * as React from 'react';
+import type { Middleware } from '@floating-ui/react-dom';
+import { clamp, getAlignment, getAlignmentAxis, getAxisLength } from '@floating-ui/utils';
 
 /**
- * Fork of the original `arrow` middleware from Floating UI that always uses the floating element
- * as the arrow's offset parent.
+ * Based on Floating UI's arrow middleware. The floating element is always the
+ * offset parent, and the padding is the same on both ends of the axis.
+ * @see https://floating-ui.com/docs/arrow
  */
-export const baseArrow = (options: ArrowOptions | Derivable<ArrowOptions>): Middleware => ({
+export const arrow = (arrowRef: React.RefObject<Element | null>, padding: number): Middleware => ({
   name: 'arrow',
-  options,
+  options: padding,
   async fn(state) {
-    const { x, y, placement, rects, platform, elements, middlewareData } = state;
-    // Since `element` is required, we don't Partial<> the type.
-    const { element, padding = 0 } = evaluate(options, state) || {};
-
-    if (element == null) {
-      return {};
-    }
-
-    const paddingObject = getPaddingObject(padding);
-    const coords = { x, y };
+    const { placement, rects, platform, elements, middlewareData } = state;
+    const element = arrowRef.current;
     const axis = getAlignmentAxis(placement);
     const length = getAxisLength(axis);
-    const arrowDimensions = await platform.getDimensions(element);
-    const isYAxis = axis === 'y';
-    const minProp = isYAxis ? 'top' : 'left';
-    const maxProp = isYAxis ? 'bottom' : 'right';
-    const clientProp = isYAxis ? 'clientHeight' : 'clientWidth';
 
+    // Transform origin still needs the arrow position when no arrow is rendered.
+    // A zero-sized arrow without padding cannot displace a narrow anchor.
+    const dimensions = await (element && platform.getDimensions(element));
+    const arrowSize = dimensions?.[length] ?? 0;
     const endDiff =
-      rects.reference[length] + rects.reference[axis] - coords[axis] - rects.floating[length];
-    const startDiff = coords[axis] - rects.reference[axis];
-
-    const clientSize = elements.floating[clientProp] || rects.floating[length];
-
+      rects.reference[length] + rects.reference[axis] - state[axis] - rects.floating[length];
+    const startDiff = state[axis] - rects.reference[axis];
+    const clientSize =
+      elements.floating[axis === 'y' ? 'clientHeight' : 'clientWidth'] || rects.floating[length];
     const centerToReference = endDiff / 2 - startDiff / 2;
 
-    // If the padding is large enough that it causes the arrow to no longer be
-    // centered, modify the padding so that it is centered.
-    const largestPossiblePadding = clientSize / 2 - arrowDimensions[length] / 2 - 1;
-    const minPadding = Math.min(paddingObject[minProp], largestPossiblePadding);
-    const maxPadding = Math.min(paddingObject[maxProp], largestPossiblePadding);
+    // Limit the padding so the arrow can still be centered.
+    const half = clientSize / 2 - arrowSize / 2;
+    const min = Math.min(element ? padding : 0, half - 1);
+    const center = half + centerToReference;
+    const offset = clamp(min, center, clientSize - arrowSize - min);
 
-    // Make sure the arrow doesn't overflow the floating element if the center
-    // point is outside the floating element's bounds.
-    const min = minPadding;
-    const max = clientSize - arrowDimensions[length] - maxPadding;
-    const center = clientSize / 2 - arrowDimensions[length] / 2 + centerToReference;
-    const offset = clamp(min, center, max);
-
-    // If the reference is small enough that the arrow's padding causes it to
-    // to point to nothing for an aligned placement, adjust the offset of the
-    // floating element itself. To ensure `shift()` continues to take action,
-    // a single reset is performed when this is true.
+    // On an aligned placement, shift the popup if the arrow would miss a
+    // narrow anchor. Reset once so shift() can still constrain the popup.
     const shouldAddOffset =
       !middlewareData.arrow &&
       getAlignment(placement) != null &&
       center !== offset &&
-      rects.reference[length] / 2 -
-        (center < min ? minPadding : maxPadding) -
-        arrowDimensions[length] / 2 <
-        0;
-    // eslint-disable-next-line no-nested-ternary
-    const alignmentOffset = shouldAddOffset ? (center < min ? center - min : center - max) : 0;
+      rects.reference[length] / 2 - min - arrowSize / 2 < 0;
+    const alignmentOffset = shouldAddOffset ? center - offset : 0;
 
     return {
-      [axis]: coords[axis] + alignmentOffset,
+      [axis]: state[axis] + alignmentOffset,
       data: {
         [axis]: offset,
         centerOffset: center - offset - alignmentOffset,
@@ -95,21 +53,3 @@ export const baseArrow = (options: ArrowOptions | Derivable<ArrowOptions>): Midd
     };
   },
 });
-
-/**
- * Provides data to position an inner element of the floating element so that it
- * appears centered to the reference element.
- * This wraps the core `arrow` middleware to allow React refs as the element.
- * @see https://floating-ui.com/docs/arrow
- */
-export const arrow = (
-  options: ArrowOptions | Derivable<ArrowOptions>,
-  deps?: React.DependencyList,
-): Middleware => {
-  const { name, fn } = baseArrow(options);
-  return {
-    name,
-    fn,
-    options: [options, deps],
-  };
-};

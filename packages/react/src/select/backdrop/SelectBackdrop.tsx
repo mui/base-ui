@@ -29,7 +29,7 @@ export const SelectBackdrop = React.forwardRef(function SelectBackdrop(
     transitionStatus,
   };
 
-  const element = useRenderElement('div', componentProps, {
+  return useRenderElement('div', componentProps, {
     state,
     ref: forwardedRef,
     props: [
@@ -45,8 +45,6 @@ export const SelectBackdrop = React.forwardRef(function SelectBackdrop(
     ],
     stateAttributesMapping: popupTransitionStateMapping,
   });
-
-  return element;
 });
 
 export interface SelectBackdropState {

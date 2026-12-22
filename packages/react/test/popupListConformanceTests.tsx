@@ -4,6 +4,7 @@ import { act, fireEvent, screen, waitFor } from '@mui/internal-test-utils';
 import { Dialog } from '@base-ui/react/dialog';
 import type { createRenderer } from '#test-utils';
 import { isJSDOM } from '@base-ui/utils/testUtils';
+import { hoverItem } from './pointer';
 import { resetBrowserPointer } from './resetBrowserPointer';
 import { wait, waitSingleFrame } from './wait';
 
@@ -232,7 +233,7 @@ export function popupListConformanceTests(config: PopupListTestConfig) {
         const { user } = await renderList();
         await openWithMouse(user);
 
-        await user.hover(getItem(2));
+        await hoverItem(user, getItem(2));
 
         await waitFor(() => {
           expect(getHighlightedIndex()).toBe(2);
@@ -245,7 +246,7 @@ export function popupListConformanceTests(config: PopupListTestConfig) {
         const { user } = await renderList(spies.options);
         await openWithMouse(user);
 
-        await user.hover(getItem(1));
+        await hoverItem(user, getItem(1));
         await waitFor(() => {
           expect(getHighlightedIndex()).toBe(1);
         });
@@ -265,7 +266,7 @@ export function popupListConformanceTests(config: PopupListTestConfig) {
       it('continues keyboard navigation from the hovered item', async () => {
         const { user } = await renderList();
         await openWithMouse(user);
-        await user.hover(getItem(4));
+        await hoverItem(user, getItem(4));
         await waitFor(() => {
           expect(getHighlightedIndex()).toBe(4);
         });
@@ -282,7 +283,7 @@ export function popupListConformanceTests(config: PopupListTestConfig) {
         const spies = createSpies();
         const { user } = await renderList(spies.options);
         await openWithMouse(user);
-        await user.hover(getItem(6));
+        await hoverItem(user, getItem(6));
         await expectFocusOnItem(6);
 
         await user.keyboard('{Enter}');
@@ -300,7 +301,7 @@ export function popupListConformanceTests(config: PopupListTestConfig) {
         const start = await openWithKeyboard(user);
         await navigateTo(user, start, 3);
 
-        await user.hover(getItem(1));
+        await hoverItem(user, getItem(1));
 
         await waitFor(() => {
           expect(getHighlightedIndex()).toBe(1);
@@ -311,7 +312,7 @@ export function popupListConformanceTests(config: PopupListTestConfig) {
       it('keeps the highlight when a touch scroll starts on the highlighted item', async () => {
         const { user } = await renderList();
         await openWithMouse(user);
-        await user.hover(getItem(2));
+        await hoverItem(user, getItem(2));
         await waitFor(() => {
           expect(getHighlightedIndex()).toBe(2);
         });
@@ -329,6 +330,40 @@ export function popupListConformanceTests(config: PopupListTestConfig) {
         expect(getHighlightedIndex()).toBe(2);
       });
 
+      it('keeps the highlight when the pointer moves straight onto content inside another item', async () => {
+        const { user } = await renderList();
+        await openWithMouse(user);
+        await hoverItem(user, getItem(1));
+        await waitFor(() => {
+          expect(getHighlightedIndex()).toBe(1);
+        });
+
+        const nextItemContent = getItem(2).firstElementChild;
+        expect(nextItemContent).toBeInstanceOf(HTMLElement);
+        fireEvent.pointerLeave(getItem(1), {
+          pointerType: 'mouse',
+          relatedTarget: nextItemContent,
+        });
+        await settle();
+
+        expect(getHighlightedIndex()).toBe(1);
+      });
+
+      it('clears the highlight when the pointer leaves an item to outside the document', async () => {
+        const { user } = await renderList();
+        await openWithMouse(user);
+        await hoverItem(user, getItem(1));
+        await waitFor(() => {
+          expect(getHighlightedIndex()).toBe(1);
+        });
+
+        // React sets `relatedTarget` to `window` when the native one is null.
+        fireEvent.pointerLeave(getItem(1), { pointerType: 'mouse', relatedTarget: null });
+        await settle();
+
+        expect(getHighlightedIndex()).toBe(-1);
+      });
+
       it('does not activate a disabled item', async () => {
         const onItemClick = vi.fn();
         const onValueChange = vi.fn();
@@ -340,7 +375,7 @@ export function popupListConformanceTests(config: PopupListTestConfig) {
         await openWithMouse(user);
         expect(getItem(1)).toHaveAttribute('aria-disabled', 'true');
 
-        await user.hover(getItem(1));
+        await hoverItem(user, getItem(1));
         await user.keyboard('{Enter}');
         await settle();
 
@@ -393,6 +428,7 @@ export function popupListConformanceTests(config: PopupListTestConfig) {
           // Real browser input (vitest/browser) updates React state outside Testing Library's act.
           // eslint-disable-next-line testing-library/no-unnecessary-act
           await act(async () => {
+            await userEvent.hover(getItem(0));
             await userEvent.hover(getItem(1));
           });
           await waitFor(() => {
@@ -415,7 +451,7 @@ export function popupListConformanceTests(config: PopupListTestConfig) {
           expect(scroller.scrollTop).toBe(0);
 
           // Item 3 spans 90-120px, so only its top 10px are visible.
-          await user.hover(getItem(3));
+          await hoverItem(user, getItem(3));
           await waitFor(() => {
             expect(getHighlightedIndex()).toBe(3);
           });
@@ -427,7 +463,7 @@ export function popupListConformanceTests(config: PopupListTestConfig) {
             scroller.scrollTop = 45;
             await waitSingleFrame();
           });
-          await user.hover(getItem(1));
+          await hoverItem(user, getItem(1));
           await waitFor(() => {
             expect(getHighlightedIndex()).toBe(1);
           });
@@ -972,7 +1008,7 @@ export function popupListConformanceTests(config: PopupListTestConfig) {
         const spies = createSpies();
         const { user } = await renderList(spies.options);
         await openWithMouse(user);
-        await user.hover(getItem(1));
+        await hoverItem(user, getItem(1));
         await waitFor(() => {
           expect(getHighlightedIndex()).toBe(1);
         });

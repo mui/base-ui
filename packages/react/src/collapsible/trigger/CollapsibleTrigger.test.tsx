@@ -11,7 +11,7 @@ describe('<Collapsible.Trigger />', () => {
 
     try {
       await expect(render(<Collapsible.Trigger />)).rejects.toThrow(
-        'Base UI: CollapsibleRootContext is missing. Collapsible parts must be placed within <Collapsible.Root>.',
+        'CollapsibleRootContext is missing. Collapsible parts must be placed within <Collapsible.Root>.',
       );
     } finally {
       errorSpy.mockRestore();

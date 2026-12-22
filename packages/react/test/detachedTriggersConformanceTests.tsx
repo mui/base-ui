@@ -349,6 +349,32 @@ export function detachedTriggersConformanceTests(config: DetachedTriggersTestCon
             expectActiveTrigger(2);
           });
 
+          // The focus manager restarts for the new trigger without closing, so the return
+          // focus queued for the previous trigger must not run.
+          it.skipIf(!Close)(
+            'keeps focus in the popup when a controlled `triggerId` moves it to another trigger',
+            async () => {
+              const handle = getHandle();
+              const { setProps } = await render(
+                <Fixture
+                  mode={mode}
+                  handle={handle}
+                  rootProps={{ open: true, triggerId: 'trigger-1' }}
+                />,
+              );
+              await waitForContent('1');
+              const close = screen.getByText('Close popup');
+              await act(async () => close.focus());
+              expect(close).toHaveFocus();
+
+              await setProps({ mode, handle, rootProps: { open: true, triggerId: 'trigger-2' } });
+              await waitForContent('2');
+              await flushMicrotasks();
+
+              expect(close).toHaveFocus();
+            },
+          );
+
           it('opens initially with the payload of a non-first `defaultTriggerId`', async () => {
             await render(
               <Fixture

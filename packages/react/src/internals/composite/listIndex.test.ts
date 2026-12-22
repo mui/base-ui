@@ -1,6 +1,8 @@
-import { afterEach, describe, it, expect } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
+import type * as React from 'react';
 import type { ListStepOptions } from './listIndex';
 import {
+  getGridNavigatedIndex,
   getMaxListIndex,
   getMinListIndex,
   getNextListIndex,
@@ -140,5 +142,66 @@ describe('getNextListIndex', () => {
     expect(
       nextIndex(items(4), 0, { ...step, decrement: false, disabledIndices: [1, 2] }).index,
     ).toBe(3);
+  });
+});
+
+describe('getGridNavigatedIndex', () => {
+  function items(count: number) {
+    return Array.from({ length: count }, () =>
+      document.body.appendChild(document.createElement('div')),
+    );
+  }
+
+  function navigate(
+    list: HTMLElement[],
+    key: string,
+    prevIndex: number,
+    options: {
+      cols?: number;
+      rtl?: boolean;
+      loopFocus?: boolean;
+      disabledIndices?: number[];
+      onLoop?: (event: React.KeyboardEvent, prevIndex: number, nextIndex: number) => number;
+    } = {},
+  ) {
+    const { cols = 3, rtl = false, loopFocus = true, disabledIndices, onLoop } = options;
+    return getGridNavigatedIndex(list, {
+      event: {
+        key,
+        preventDefault: vi.fn(),
+        stopPropagation: vi.fn(),
+      } as unknown as React.KeyboardEvent,
+      orientation: 'both',
+      loopFocus,
+      onLoop,
+      rtl,
+      cols,
+      disabledIndices,
+      minIndex: 0,
+      maxIndex: list.length - 1,
+      prevIndex,
+    });
+  }
+
+  it('wraps horizontally within the same row in LTR and RTL, including ragged last rows', () => {
+    const list = items(5);
+
+    expect(navigate(list, 'ArrowRight', 2)).toBe(0);
+    expect(navigate(list, 'ArrowLeft', 0)).toBe(2);
+    expect(navigate(list, 'ArrowLeft', 2, { rtl: true })).toBe(0);
+    expect(navigate(list, 'ArrowRight', 0, { rtl: true })).toBe(2);
+    expect(navigate(list, 'ArrowRight', 4)).toBe(3);
+    expect(navigate(list, 'ArrowLeft', 3)).toBe(4);
+    expect(navigate(list, 'ArrowRight', 2, { loopFocus: false })).toBe(2);
+  });
+
+  it('wraps vertically across rows and invokes onLoop', () => {
+    const list = items(5);
+    const onLoop = vi.fn((_event, _prev, next) => next);
+
+    expect(navigate(list, 'ArrowUp', 1, { onLoop })).toBe(4);
+    expect(navigate(list, 'ArrowUp', 2, { onLoop })).toBe(2);
+    expect(navigate(list, 'ArrowDown', 4, { onLoop })).toBe(1);
+    expect(onLoop).toHaveBeenCalledTimes(3);
   });
 });

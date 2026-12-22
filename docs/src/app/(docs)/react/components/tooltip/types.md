@@ -440,9 +440,9 @@ before a root attaches (or after it unmounts) are ignored.
 
 **Properties:**
 
-| Property | Type      | Modifiers | Description                                                                                     |
-| :------- | :-------- | :-------- | :---------------------------------------------------------------------------------------------- |
-| isOpen   | `boolean` | readonly  | Whether the tooltip is currently open. Returns `false` while no root is attached to the handle. |
+| Property | Type      | Modifiers | Description                                                                                   |
+| :------- | :-------- | :-------- | :-------------------------------------------------------------------------------------------- |
+| isOpen   | `boolean` | readonly  | Whether the popup is currently open. Returns `false` while no root is attached to the handle. |
 
 **Methods:**
 
@@ -450,7 +450,8 @@ before a root attaches (or after it unmounts) are ignored.
 function open(triggerId: string): void;
 ```
 
-Opens the tooltip and associates it with the trigger with the given id.
+Opens the popup and associates it with the trigger with the given ID.
+If the handle's `open()` accepts null, passing it opens the popup without an associated trigger.
 
 This method should only be called in an event handler or an effect (not during rendering).
 
@@ -458,7 +459,7 @@ This method should only be called in an event handler or an effect (not during r
 function close(): void;
 ```
 
-Closes the tooltip.
+Closes the popup.
 
 This method should only be called in an event handler or an effect (not during rendering).
 
@@ -726,3 +727,17 @@ Maps `Canonical`: `Alias` — Use Canonical when its namespace is already import
 - `Tooltip.Provider.Props`: `TooltipProviderProps`
 - `Tooltip.Viewport.Props`: `TooltipViewportProps`
 - `Tooltip.Viewport.State`: `TooltipViewportState`
+
+## External Type Links
+
+Maps `Type`: `URL` — the docs of a built-in type the page references.
+
+- `Element`: <https://developer.mozilla.org/docs/Web/API/Element>
+- `Event`: <https://developer.mozilla.org/docs/Web/API/Event>
+- `FocusEvent`: <https://developer.mozilla.org/docs/Web/API/FocusEvent>
+- `HTMLElement`: <https://developer.mozilla.org/docs/Web/API/HTMLElement>
+- `KeyboardEvent`: <https://developer.mozilla.org/docs/Web/API/KeyboardEvent>
+- `MouseEvent`: <https://developer.mozilla.org/docs/Web/API/MouseEvent>
+- `PointerEvent`: <https://developer.mozilla.org/docs/Web/API/PointerEvent>
+- `ShadowRoot`: <https://developer.mozilla.org/docs/Web/API/ShadowRoot>
+- `TouchEvent`: <https://developer.mozilla.org/docs/Web/API/TouchEvent>
