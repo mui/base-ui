@@ -7,7 +7,7 @@ import { platform } from '@base-ui/utils/platform';
 
 const isWebKit = platform.engine.webkit;
 
-// TODO (@Janpot): Contribute https://github.com/testing-library/user-event/issues/903 and
+// TODO [testing-library/user-event#903]: Contribute https://github.com/testing-library/user-event/issues/903 and
 // rely on `user.pointer()` instead.
 let currentPos = { clientX: 0, clientY: 0 };
 

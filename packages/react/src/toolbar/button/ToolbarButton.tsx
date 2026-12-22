@@ -67,7 +67,7 @@ export const ToolbarButton = React.forwardRef(function ToolbarButton(
         // derive its own disabled state. For the default toolbar button, avoid
         // forwarding a React `disabled` prop so focusable disabled buttons remain
         // hoverable for interactions like tooltips.
-        // TODO: follow up after https://github.com/mui/base-ui/issues/1976#issuecomment-2916905663
+        // TODO [#1976]: follow up after https://github.com/mui/base-ui/issues/1976#issuecomment-2916905663
         render ? { disabled } : EMPTY_OBJECT,
         getButtonProps,
       ]}
