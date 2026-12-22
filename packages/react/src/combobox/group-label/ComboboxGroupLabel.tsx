@@ -1,9 +1,7 @@
 'use client';
 import * as React from 'react';
-import { NOOP } from '@base-ui/utils/empty';
-import { warn } from '@base-ui/utils/warn';
 import type { BaseUIComponentProps } from '../../internals/types';
-import { useRegisteredLabelId } from '../../utils/useRegisteredLabelId';
+import { useGroupLabelId } from '../../internals/virtualization/useGroupLabelId';
 import { useComboboxGroupContext } from '../group/ComboboxGroupContext';
 import { useVirtualizerGroupHeader } from '../../virtualizer/host';
 import { useRenderElement } from '../../internals/useRenderElement';
@@ -20,31 +18,10 @@ export const ComboboxGroupLabel = React.forwardRef(function ComboboxGroupLabel(
 ) {
   const { render, className, style, id: idProp, ...elementProps } = componentProps;
 
-  // Inside a virtualizer the group's wrapper is the virtualizer's, and it already references the
-  // id it hands the header; the label adopts that id rather than registering one of its own.
-  const virtualGroup = useVirtualizerGroupHeader();
-  const setLabelId = useComboboxGroupContext(virtualGroup != null);
-
-  const ownId = useRegisteredLabelId(
-    componentProps,
-    virtualGroup == null && setLabelId != null ? setLabelId : NOOP,
-  );
-  const id = virtualGroup?.id ?? ownId;
-
-  if (process.env.NODE_ENV !== 'production') {
-    // Only once the virtualizer's id exists: on React 17 it arrives after the first render.
-    if (
-      virtualGroup != null &&
-      virtualGroup.id != null &&
-      idProp != null &&
-      idProp !== virtualGroup.id
-    ) {
-      warn(
-        '<Combobox.GroupLabel> received an `id` prop that conflicts with the id provided by ' +
-          '<Virtualizer>. Remove the `id` prop from virtualized group labels.',
-      );
-    }
-  }
+  // Inside a virtualizer, no `<Combobox.Group>` surrounds the label.
+  const isVirtualized = useVirtualizerGroupHeader() != null;
+  const setLabelId = useComboboxGroupContext(isVirtualized);
+  const id = useGroupLabelId('Combobox', componentProps, setLabelId);
 
   const element = useRenderElement('div', componentProps, {
     ref: forwardedRef,

@@ -1,11 +1,10 @@
 'use client';
 import * as React from 'react';
-import { warn } from '@base-ui/utils/warn';
 import type { BaseUIComponentProps } from '../../internals/types';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { ComboboxGroupContext } from './ComboboxGroupContext';
 import { GroupCollectionContext } from '../collection/GroupCollectionContext';
-import { useVirtualizerGroupHeader, VirtualizerItemContext } from '../../virtualizer/host';
+import { useVirtualizedGroupWarning } from '../../internals/virtualization/useVirtualizedGroupWarning';
 import { useComboboxRootContext } from '../root/ComboboxRootContext';
 
 /**
@@ -25,20 +24,8 @@ export const ComboboxGroup = React.forwardRef(function ComboboxGroup(
 
   if (process.env.NODE_ENV !== 'production') {
     // The build-time environment never changes during a component's lifetime.
-    /* eslint-disable react-hooks/rules-of-hooks */
-    const virtualGroup = useVirtualizerGroupHeader();
-    // Read without `useVirtualizerItem`, which would count a group as an item part.
-    const virtualItem = React.useContext(VirtualizerItemContext);
-    React.useEffect(() => {
-      if (virtualGroup != null || virtualItem != null) {
-        warn(
-          `<${store.context.componentName}.Group> was rendered inside <Virtualizer>, which ` +
-            'wraps each group in its own `role="group"` element. Return only ' +
-            `<${store.context.componentName}.GroupLabel> from \`renderGroupHeader\`.`,
-        );
-      }
-    }, [store, virtualGroup, virtualItem]);
-    /* eslint-enable react-hooks/rules-of-hooks */
+    // eslint-disable-next-line react-hooks/rules-of-hooks
+    useVirtualizedGroupWarning(store.context.componentName);
   }
 
   const [labelId, setLabelId] = React.useState<string | undefined>();
