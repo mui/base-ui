@@ -223,21 +223,26 @@ describe('Listbox.createItems', () => {
     it('groups a grouped collection again from its items', () => {
       const items = createTracks(tracks)
         .groupBy((track) => track.album)
-        .groupBy((track) => track.id === 't2');
+        .groupBy((track) => (track.id === 't2' ? 'second' : 'rest'));
 
       expect(items.groups).toEqual([
-        { key: false, items: [tracks[0], tracks[2]] },
-        { key: true, items: [tracks[1]] },
+        { key: 'rest', items: [tracks[0], tracks[2]] },
+        { key: 'second', items: [tracks[1]] },
       ]);
     });
 
-    it('logs an error for a group key that is not a primitive', () => {
+    it.each([
+      { name: 'an object', key: { title: 'First' }, received: 'a value of type object' },
+      { name: 'null', key: null, received: 'null' },
+      { name: 'a boolean', key: true, received: 'a value of type boolean' },
+      { name: 'a bigint', key: BigInt(1), received: 'a value of type bigint' },
+    ])('logs an error for a group key that is $name', ({ key, received }) => {
       const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
       try {
-        createTracks(tracks).groupBy((track) => ({ title: track.album }) as unknown as string);
+        createTracks(tracks).groupBy(() => key as unknown as string);
 
         expect(consoleErrorSpy).toHaveBeenCalledWith(
-          expect.stringContaining('returned a value of type object'),
+          expect.stringContaining(`returned ${received} for an item`),
         );
       } finally {
         consoleErrorSpy.mockRestore();

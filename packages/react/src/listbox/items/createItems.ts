@@ -3,8 +3,6 @@ import { warn } from '@base-ui/utils/warn';
 
 export type ListboxPrimitiveValue = string | number | bigint | boolean;
 
-const PRIMITIVE_TYPES = new Set(['string', 'number', 'bigint', 'boolean']);
-
 export interface CreateListboxItemsOptions<Item, Key extends ListboxPrimitiveValue> {
   /**
    * Projects an item to the primitive value that identifies it. Each item must derive a unique
@@ -67,11 +65,12 @@ export declare class ListboxItemCollection<in out Item, in out Value> implements
   /**
    * Returns a collection of the same items by group. The function returns the key of the group
    * an item belongs to, such as the group's ID. Items with the same key are in the same group.
+   * The key is a string or a number, which React accepts as the `key` of the group's element.
    *
    * Groups are in the order their first items appear, and the items of a group are moved next to
    * each other, so the order of the items can differ from this collection's.
    */
-  groupBy<GroupKey extends ListboxPrimitiveValue>(
+  groupBy<GroupKey extends string | number>(
     getGroupKey: (item: Item) => GroupKey,
   ): ListboxGroupedItemCollection<Item, Value, GroupKey>;
 }
@@ -140,9 +139,7 @@ interface ListboxItemsObject<Item, Key extends ListboxPrimitiveValue>
   extends ListboxItems<Item, Key>, Iterable<Item> {
   length: number;
   at: (index: number) => Item;
-  groupBy: (
-    getGroupKey: (item: Item) => ListboxPrimitiveValue,
-  ) => ListboxGroupedItemsObject<Item, Key>;
+  groupBy: (getGroupKey: (item: Item) => string | number) => ListboxGroupedItemsObject<Item, Key>;
 }
 
 /** What a grouped collection is at runtime. */
@@ -150,7 +147,7 @@ interface ListboxGroupedItemsObject<
   Item,
   Key extends ListboxPrimitiveValue,
 > extends ListboxItemsObject<Item, Key> {
-  groups: readonly ListboxItemGroup<Item, ListboxPrimitiveValue>[];
+  groups: readonly ListboxItemGroup<Item, string | number>[];
 }
 
 function isValidIndex(index: number, length: number) {
@@ -160,7 +157,7 @@ function isValidIndex(index: number, length: number) {
 function createCollection<Item, Key extends ListboxPrimitiveValue>(
   source: readonly Item[],
   options: CreateListboxItemsOptions<Item, Key>,
-  groups: readonly ListboxItemGroup<Item, ListboxPrimitiveValue>[],
+  groups: readonly ListboxItemGroup<Item, string | number>[],
 ): ListboxGroupedItemsObject<Item, Key>;
 function createCollection<Item, Key extends ListboxPrimitiveValue>(
   source: readonly Item[],
@@ -170,7 +167,7 @@ function createCollection<Item, Key extends ListboxPrimitiveValue>(
 function createCollection<Item, Key extends ListboxPrimitiveValue>(
   source: readonly Item[],
   options: CreateListboxItemsOptions<Item, Key>,
-  groups?: readonly ListboxItemGroup<Item, ListboxPrimitiveValue>[],
+  groups?: readonly ListboxItemGroup<Item, string | number>[],
 ): ListboxItemsObject<Item, Key> {
   const { getValue, getLabel, isDisabled } = options;
 
@@ -251,19 +248,19 @@ function createCollection<Item, Key extends ListboxPrimitiveValue>(
       isDisabled != null && isInRange(index) ? isDisabled(source[index]) : false,
     groupBy(getGroupKey) {
       // A `Map` keeps the groups in the order their first items appear.
-      const itemsByGroup = new Map<ListboxPrimitiveValue, Item[]>();
+      const itemsByGroup = new Map<string | number, Item[]>();
       for (let index = 0; index < source.length; index += 1) {
         const item = source[index];
         const key = getGroupKey(item);
         if (process.env.NODE_ENV !== 'production') {
           const keyType = typeof key;
-          if (key === null || !PRIMITIVE_TYPES.has(keyType)) {
+          if (keyType !== 'string' && keyType !== 'number') {
             error(
               `The function passed to \`groupBy()\` of a Listbox collection returned ${
                 key === null ? 'null' : `a value of type ${keyType}`
-              } for an item, which is not a string, a number, a bigint or a boolean, so the ` +
-                "group has no key to render its heading's row with, and items that should " +
-                "share a group may not. Return the group's ID for every item.",
+              } for an item, which is not a string or a number, so React may not accept it as ` +
+                "the `key` of the group's element, and items that should share a group may not. " +
+                "Return a string or a number for every item, such as the group's ID.",
             );
           }
         }

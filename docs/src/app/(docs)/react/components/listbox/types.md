@@ -324,14 +324,15 @@ function indexOf(value: Value): number;
 Returns the index of the item with a value, or `-1` when there's none.
 
 ```typescript
-function groupBy(getGroupKey: (item: Item) => ListboxPrimitiveValue): {
-  groups: ListboxItemGroup<Item, ListboxPrimitiveValue>[];
+function groupBy(getGroupKey: (item: Item) => string | number): {
+  groups: ListboxItemGroup<Item, string | number>[];
   length: number;
 };
 ```
 
 Returns a collection of the same items by group. The function returns the key of the group
 an item belongs to, such as the group's ID. Items with the same key are in the same group.
+The key is a string or a number, which React accepts as the `key` of the group's element.
 
 Groups are in the order their first items appear, and the items of a group are moved next to
 each other, so the order of the items can differ from this collection's.
@@ -370,14 +371,15 @@ function indexOf(value: Value): number;
 Returns the index of the item with a value, or `-1` when there's none.
 
 ```typescript
-function groupBy(getGroupKey: (item: Item) => ListboxPrimitiveValue): {
-  groups: ListboxItemGroup<Item, ListboxPrimitiveValue>[];
+function groupBy(getGroupKey: (item: Item) => string | number): {
+  groups: ListboxItemGroup<Item, string | number>[];
   length: number;
 };
 ```
 
 Returns a collection of the same items by group. The function returns the key of the group
 an item belongs to, such as the group's ID. Items with the same key are in the same group.
+The key is a string or a number, which React accepts as the `key` of the group's element.
 
 Groups are in the order their first items appear, and the items of a group are moved next to
 each other, so the order of the items can differ from this collection's.

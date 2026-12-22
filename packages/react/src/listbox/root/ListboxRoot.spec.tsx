@@ -185,6 +185,13 @@ Listbox.createItems([{ id: 'a', name: 'Apple', kind: { label: 'Fruits' } }], {
   // @ts-expect-error -- return the group's ID instead of an object
 }).groupBy((fruit) => fruit.kind);
 
+// A group key is a valid React key.
+<Listbox.Group key={fruitGroup.key} />;
+// @ts-expect-error -- a group key is a string or a number
+fruits.groupBy((fruit) => fruit.id === 'a');
+// @ts-expect-error -- a group key is a string or a number
+fruits.groupBy(() => BigInt(1));
+
 // A grouped collection fits where a collection is expected.
 type FruitWithKind = { id: string; name: string; kindId: number };
 const asCollection: ListboxItemCollection<FruitWithKind, string> = groupedFruits;
