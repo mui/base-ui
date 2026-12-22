@@ -227,6 +227,34 @@ describe('<Dialog.Popup />', () => {
       },
     );
 
+    it('moves focus to the popup when `disablePointerDismissal` changes in the same update', async () => {
+      function App() {
+        const [saving, setSaving] = React.useState(false);
+        return (
+          <Dialog.Root defaultOpen disablePointerDismissal={saving}>
+            <Dialog.Portal>
+              <Dialog.Popup data-testid="popup">
+                {!saving && <button onClick={() => setSaving(true)}>Save</button>}
+              </Dialog.Popup>
+            </Dialog.Portal>
+          </Dialog.Root>
+        );
+      }
+
+      const { user } = await render(<App />);
+      const save = screen.getByText('Save');
+      await waitFor(() => {
+        expect(save).toHaveFocus();
+      });
+
+      await user.keyboard('{Enter}');
+
+      expect(save).not.toBeInTheDocument();
+      await waitFor(() => {
+        expect(screen.getByTestId('popup')).toHaveFocus();
+      });
+    });
+
     it('moves focus to a nested popup rendered inside the parent popup, not to the parent', async () => {
       function App() {
         const [container, setContainer] = React.useState<HTMLDivElement | null>(null);

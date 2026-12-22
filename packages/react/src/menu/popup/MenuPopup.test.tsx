@@ -360,6 +360,68 @@ describe('<Menu.Popup />', () => {
     },
   );
 
+  it.each([
+    { name: 'its trigger', wrapped: false },
+    { name: 'an element wrapping its trigger', wrapped: true },
+  ])(
+    'moves focus to the parent menu when an open submenu is removed with $name',
+    async ({ wrapped }) => {
+      function App() {
+        const [showSubmenu, setShowSubmenu] = React.useState(true);
+        const submenu = showSubmenu && (
+          <Menu.SubmenuRoot>
+            <Menu.SubmenuTrigger data-testid="submenu-trigger">More</Menu.SubmenuTrigger>
+            <Menu.Portal>
+              <Menu.Positioner>
+                <Menu.Popup>
+                  <Menu.Item
+                    data-testid="remove"
+                    closeOnClick={false}
+                    onClick={() => setShowSubmenu(false)}
+                  >
+                    Remove
+                  </Menu.Item>
+                </Menu.Popup>
+              </Menu.Positioner>
+            </Menu.Portal>
+          </Menu.SubmenuRoot>
+        );
+        return (
+          <Menu.Root defaultOpen>
+            <Menu.Portal>
+              <Menu.Positioner>
+                <Menu.Popup data-testid="menu">
+                  {wrapped && submenu ? <div>{submenu}</div> : submenu}
+                  <Menu.Item data-testid="item">Item</Menu.Item>
+                </Menu.Popup>
+              </Menu.Positioner>
+            </Menu.Portal>
+          </Menu.Root>
+        );
+      }
+
+      const { user } = await render(<App />);
+      const submenuTrigger = screen.getByTestId('submenu-trigger');
+      await act(async () => submenuTrigger.focus());
+      await user.keyboard('{ArrowRight}');
+      await waitFor(() => {
+        expect(screen.getByTestId('remove')).toHaveFocus();
+      });
+
+      await user.keyboard('{Enter}');
+
+      expect(submenuTrigger).not.toBeInTheDocument();
+      await waitFor(() => {
+        expect(screen.getByTestId('menu')).toHaveFocus();
+      });
+
+      await user.keyboard('{ArrowDown}');
+      await waitFor(() => {
+        expect(screen.getByTestId('item')).toHaveFocus();
+      });
+    },
+  );
+
   describe('prop: finalFocus', () => {
     it('receives the interaction type of the item press that closed the menu', async () => {
       const finalFocus = vi.fn(() => true);

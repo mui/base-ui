@@ -193,10 +193,13 @@ export const MenuPopupPlain = React.forwardRef(function MenuPopupPlain(
     if (parent.type === 'menubar' && store.select('lastOpenChangeReason') === REASONS.siblingOpen) {
       return false;
     }
-    // A submenu only returns focus to its own trigger. If that was removed with the parent's
-    // content, the default would fall back to an element outside the parent menu.
+    // A submenu only returns focus to its own trigger, or to the parent menu if the trigger was
+    // removed with it. The default would fall back to an element outside the parent menu, so skip
+    // it when the parent menu is gone too.
     if (parent.type === 'menu' && isHTMLElement(activeTriggerElement)) {
-      return activeTriggerElement;
+      return store.context.triggerElements.hasElement(activeTriggerElement)
+        ? activeTriggerElement
+        : parent.store.context.popupRef.current || false;
     }
     return returnFocusToTrigger;
   }

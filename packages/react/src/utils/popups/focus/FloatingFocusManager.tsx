@@ -235,10 +235,8 @@ export interface FloatingFocusManagerProps {
    */
   modal?: boolean | undefined;
   /**
-   * Determines whether `focusout` event listeners that control whether the
-   * floating element should be closed if the focus moves outside of it are
-   * attached to the reference and floating elements. This affects non-modal
-   * focus management.
+   * Determines whether the floating element closes when focus moves outside of it and its
+   * reference. This affects non-modal focus management. Lost focus is restored either way.
    * @default true
    */
   closeOnFocusOut?: boolean | undefined;
@@ -626,21 +624,27 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
     }
 
     // Firefox and Safari don't fire `focusout` when the focused element is removed.
-    let removalObserver: MutationObserver | undefined;
+    let stopObservingRemoval: (() => void) | undefined;
     if (floating && restoreFocus) {
-      // `autoFocus` and the initial focus can land before this effect runs.
-      trackFocusedElement(activeElement(doc));
-      removalObserver = new MutationObserver(() => {
+      const handleRemoval = () => {
         if (focusedElement && !focusedElement.isConnected) {
           focusedElement = null;
           restoreLostFocus();
         }
-      });
+      };
+      // `autoFocus` and the initial focus can land before this effect runs.
+      trackFocusedElement(activeElement(doc));
+      const removalObserver = new MutationObserver(handleRemoval);
       removalObserver.observe(floating, { childList: true, subtree: true });
+      stopObservingRemoval = () => {
+        // A dependency can change in the commit that removes the element, before the observer runs.
+        handleRemoval();
+        removalObserver.disconnect();
+      };
     }
 
     return mergeCleanups(
-      removalObserver && (() => removalObserver.disconnect()),
+      stopObservingRemoval,
       anchorElement && addEventListener(anchorElement, 'focusout', handleFocusOutside),
       anchorElement && addEventListener(anchorElement, 'pointerdown', handlePointerDown),
       floating && addEventListener(floating, 'focusin', handleFocusIn),
