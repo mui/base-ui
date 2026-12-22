@@ -849,6 +849,11 @@ describe('<Select.FilterProvider><Select.Root/></Select.FilterProvider>', () => 
       async ({ root }) => {
         const { user } = await render(<Test root={{ ...root, modal: false }} />);
         const input = screen.getByRole('searchbox', { name: 'Filter countries' });
+        // The popup focuses the input one frame after it opens. Wait for this focus, so that it
+        // does not move focus off the trigger later.
+        await waitFor(() => {
+          expect(input).toHaveFocus();
+        });
         const trigger = screen.getByTestId('trigger');
         await act(async () => trigger.focus());
         expect(trigger).toHaveFocus();

@@ -181,7 +181,7 @@ export const OTPFieldRoot = React.forwardRef(function OTPFieldRoot(
     }, [hasValidLength, inputCount, length]);
   }
 
-  useRegisterFieldControl(firstInputRef, id, value, undefined, !disabled, nameProp);
+  useRegisterFieldControl(firstInputRef, value, undefined, !disabled, nameProp);
 
   const focusInput = useStableCallback((index: number) => {
     const targetIndex = clamp(index, 0, Math.max(inputRefs.current.length - 1, 0));

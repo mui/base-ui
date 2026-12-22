@@ -73,16 +73,16 @@ export function useTreeRootProps(props: {
     disabledIndices: (index) =>
       !selectors.canItemBeFocused(store.state, typeaheadRows.current[index]),
     resetMs: TYPEAHEAD_RESET_MS,
-    onTyping: store.interaction.setTyping,
     onMatch: store.interaction.handleTypeaheadMatch,
   });
   useIsoLayoutEffect(
     () =>
       store.interaction.registerTypeahead({
         onKeyDown: typeahead.onKeyDown,
+        isTyping: typeahead.isTyping,
         endSession: typeahead.endSession,
       }),
-    [store, typeahead.onKeyDown, typeahead.endSession],
+    [store, typeahead.onKeyDown, typeahead.isTyping, typeahead.endSession],
   );
 
   const rootProps = {

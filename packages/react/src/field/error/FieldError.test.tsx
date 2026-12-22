@@ -1,6 +1,6 @@
 import { expect, describe, it, afterEach, vi } from 'vitest';
 import * as React from 'react';
-import { fireEvent, reactMajor, screen, waitFor } from '@mui/internal-test-utils';
+import { act, fireEvent, reactMajor, screen, waitFor } from '@mui/internal-test-utils';
 import { Field } from '@base-ui/react/field';
 import { Form } from '@base-ui/react/form';
 import { createRenderer, describeConformance, isJSDOM } from '#test-utils';
@@ -55,30 +55,35 @@ describe('<Field.Error />', () => {
   });
 
   describe('prop: match', () => {
-    it('should only render when `match` matches constraint validation', async () => {
+    it.skipIf(isJSDOM)('only renders the message for the failing constraint', async () => {
+      const { userEvent: user } = await import('vitest/browser');
       await render(
         <Form>
           <Field.Root>
             <Field.Control required minLength={2} />
-            <Field.Error match="valueMissing">Message</Field.Error>
+            <Field.Error match="valueMissing">Required</Field.Error>
+            <Field.Error match="tooShort">Too short</Field.Error>
           </Field.Root>
-          <button type="submit">submit</button>
+          <button type="submit">Submit</button>
         </Form>,
       );
 
-      expect(screen.queryByText('Message')).toBe(null);
-
-      fireEvent.click(screen.getByText('submit'));
-      expect(screen.queryByText('Message')).not.toBe(null);
-
       const input = screen.getByRole<HTMLInputElement>('textbox');
+      expect(screen.queryByText('Required')).toBe(null);
 
-      fireEvent.focus(input);
-      fireEvent.change(input, { target: { value: 'a' } });
-      expect(screen.queryByText('Message')).toBe(null);
+      fireEvent.click(screen.getByRole('button'));
+      expect(screen.getByText('Required')).toBeVisible();
+      expect(screen.queryByText('Too short')).toBe(null);
 
-      fireEvent.change(input, { target: { value: '' } });
-      expect(screen.queryByText('Message')).not.toBe(null);
+      // Only a user edit can trigger the browser's minLength constraint.
+      await act(() => user.type(input, 'a'));
+      expect(input.validity.tooShort).toBe(true);
+      expect(screen.queryByText('Required')).toBe(null);
+      expect(screen.getByText('Too short')).toBeVisible();
+
+      await act(() => user.keyboard('{Backspace}'));
+      expect(screen.getByText('Required')).toBeVisible();
+      expect(screen.queryByText('Too short')).toBe(null);
     });
 
     it('should show custom errors', async () => {

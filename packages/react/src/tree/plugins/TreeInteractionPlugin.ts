@@ -24,7 +24,7 @@ import {
   getPreviousNavigableItem,
 } from '../store/treeNavigation';
 
-type TreeTypeahead = Pick<UseTypeaheadReturnValue, 'onKeyDown' | 'endSession'>;
+type TreeTypeahead = Pick<UseTypeaheadReturnValue, 'onKeyDown' | 'isTyping' | 'endSession'>;
 
 function isPrintableKey(key: string): boolean {
   return key.length === 1 && !!key.match(/\S/);
@@ -34,8 +34,6 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
   declare private store: TreeStore<TreeMultiple | undefined, TItem>;
 
   private typeahead: TreeTypeahead | null = null;
-
-  private typing = false;
 
   private keyboardClick = false;
 
@@ -48,14 +46,9 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
     return () => {
       if (this.typeahead === typeahead) {
         this.typeahead = null;
-        this.typing = false;
       }
     };
   }
-
-  public readonly setTyping = (typing: boolean) => {
-    this.typing = typing;
-  };
 
   public readonly handleTypeaheadMatch = (index: number, event: React.KeyboardEvent) => {
     // The key did something, so it doesn't also trigger a shortcut outside the tree.
@@ -113,7 +106,7 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
     // ("New Folder") and falls through to it below. Ctrl+Space, and Shift+Space with multiple
     // selection, never type.
     const modifiedSpace = ctrlPressed || (event.shiftKey && multiple !== false);
-    if (macToggle || (key === ' ' && (modifiedSpace || !this.typing))) {
+    if (macToggle || (key === ' ' && (modifiedSpace || !this.typeahead?.isTyping()))) {
       this.activateItem(itemValue, event, ctrlPressed, macToggle);
       // Even on an item that can't be selected, so the page doesn't scroll.
       event.preventDefault();

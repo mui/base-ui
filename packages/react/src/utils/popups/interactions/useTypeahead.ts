@@ -8,10 +8,20 @@ import type { DisabledIndices } from '../../../internals/composite/listIndex';
 import { stopEvent } from '../event';
 
 export interface UseTypeaheadProps {
-  /** Called one index at a time, so a match near the active item doesn't read the other labels. */
+  /**
+   * Returns the label of the item at an index, or `null` when it has none. Labels are read one at
+   * a time, so a match near the active item doesn't read the rest.
+   */
   getLabel: (index: number) => string | null;
-  /** Each scan calls it before `getLabel`, so it can refresh the list that `getLabel` reads. */
+  /**
+   * Returns how many items there are. Each scan calls it before `getLabel`, so it can refresh the
+   * list that `getLabel` reads.
+   */
   getCount: () => number;
+  /**
+   * Returns the index of the active (focused or highlighted) item in the list. It's read when a
+   * key is pressed, so the active item doesn't have to be known during render.
+   */
   getActiveIndex: () => number | null;
   /**
    * Callback invoked with the matching index if found as the user types.
@@ -48,19 +58,35 @@ export interface UseTypeaheadProps {
    */
   selectedIndex?: number | null | undefined;
   /**
-   * Space is always stopped while the user is typing.
+   * Whether typing keys are stopped from reaching other handlers. Space is always stopped while
+   * the user is typing.
    * @default false
    */
   stopTypingKeys?: boolean | undefined;
 }
 
 export interface UseTypeaheadReturnValue {
+  /**
+   * Handles a key press, matching the typed string against the list.
+   */
   onKeyDown: (event: React.KeyboardEvent) => void;
+  /** Whether a key would continue an existing search. */
+  isTyping: () => boolean;
+  /**
+   * Ends the typing session, so the next key press starts a new search from the active item.
+   */
   endSession: () => void;
-  /** Unlike `endSession`, also forgets the last match. */
+  /**
+   * Ends the typing session and forgets the last match.
+   */
   reset: () => void;
 }
 
+/**
+ * Matches items as the user types. Keys typed in quick succession build one search, which
+ * starts from the item after the active one and resets after a pause. Typing the same letter
+ * again cycles through the items that start with it.
+ */
 export function useTypeahead(props: UseTypeaheadProps): UseTypeaheadReturnValue {
   const {
     getLabel,
@@ -81,6 +107,8 @@ export function useTypeahead(props: UseTypeaheadProps): UseTypeaheadReturnValue 
   const stringRef = React.useRef('');
   const prevIndexRef = React.useRef<number | null>(-1);
   const matchIndexRef = React.useRef<number | null>(null);
+
+  const isTyping = useStableCallback(() => stringRef.current !== '');
 
   const onKeyDown = useStableCallback((event: React.KeyboardEvent) => {
     function getElement(index: number) {
@@ -143,10 +171,8 @@ export function useTypeahead(props: UseTypeaheadProps): UseTypeaheadReturnValue 
       return;
     }
 
-    if (event.key !== ' ') {
-      if (stopTypingKeys) {
-        stopEvent(event);
-      }
+    if (stopTypingKeys && event.key !== ' ') {
+      stopEvent(event);
       onTyping?.(true);
     }
 
@@ -156,25 +182,9 @@ export function useTypeahead(props: UseTypeaheadProps): UseTypeaheadReturnValue 
       prevIndexRef.current = selectedIndex ?? getActiveIndex() ?? -1;
     }
 
-    // Bail out if the list contains a word like "llama" or "aaron". TODO:
-    // allow it in this case, too. Unavailable items are skipped while matching, so
-    // they must be ignored here as well — otherwise a hidden or disabled double-letter
-    // label would block rapid cycling through the available items.
-    // Only checked when the same letter is typed again, so the other keys don't read every label.
-    const allowRapidSuccessionOfFirstLetter = () => {
-      const count = getCount();
-      for (let index = 0; index < count; index += 1) {
-        const text = getLabel(index);
-        if (text && text[0]?.toLowerCase() === text[1]?.toLowerCase() && isItemAvailable(index)) {
-          return false;
-        }
-      }
-      return true;
-    };
-
-    // Allows the user to cycle through items that start with the same letter
-    // in rapid succession.
-    if (stringRef.current === event.key && allowRapidSuccessionOfFirstLetter()) {
+    // Cycle on a repeated letter unless the doubled prefix itself matches an available
+    // item. For example, "aa" finds Aaron, but Aaron doesn't prevent cycling with "bb".
+    if (stringRef.current === event.key && getMatchingIndex(event.key + event.key) === -1) {
       stringRef.current = '';
       prevIndexRef.current = matchIndexRef.current;
     }
@@ -222,5 +232,5 @@ export function useTypeahead(props: UseTypeaheadProps): UseTypeaheadReturnValue 
     }
   });
 
-  return { onKeyDown, endSession, reset };
+  return { onKeyDown, isTyping, endSession, reset };
 }

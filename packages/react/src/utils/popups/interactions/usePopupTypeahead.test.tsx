@@ -161,33 +161,24 @@ describe('usePopupTypeahead', () => {
     expect(onMatch.mock.lastCall?.[1].key).toBe('t');
   });
 
-  it('rapidly focuses list items when they start with the same letter', async () => {
-    const spy = vi.fn();
-    render(<Combobox onMatch={spy} />);
+  it('cycles through matching items and wraps when a letter is repeated', async () => {
+    const onMatch = vi.fn();
+    render(<Combobox onMatch={onMatch} />);
 
     await userEvent.click(screen.getByRole('combobox'));
+    await userEvent.keyboard('ttt');
 
-    await userEvent.keyboard('t');
-    expect(spy).toHaveBeenCalledWith(1);
-
-    await userEvent.keyboard('t');
-    expect(spy).toHaveBeenCalledWith(2);
-
-    await userEvent.keyboard('t');
-    expect(spy).toHaveBeenCalledWith(1);
+    expect(onMatch.mock.calls).toEqual([[1], [2], [1]]);
   });
 
-  it('bails out of rapid focus of first letter if the list contains a string that starts with two of the same letter', async () => {
-    const spy = vi.fn();
-    render(<Combobox onMatch={spy} list={['apple', 'aaron', 'apricot']} />);
+  it('matches a double-letter prefix when the same letter is typed twice', async () => {
+    const onMatch = vi.fn();
+    render(<Combobox onMatch={onMatch} list={['apple', 'apricot', 'aaron']} />);
 
     await userEvent.click(screen.getByRole('combobox'));
+    await userEvent.keyboard('aa');
 
-    await userEvent.keyboard('a');
-    expect(spy).toHaveBeenCalledWith(0);
-
-    await userEvent.keyboard('a');
-    expect(spy).toHaveBeenCalledWith(0);
+    expect(onMatch.mock.calls).toEqual([[0], [2]]);
   });
 
   it.each([false, true])(
@@ -236,13 +227,13 @@ describe('usePopupTypeahead', () => {
     },
   );
 
-  it('capslock characters continue to match', async () => {
+  it('matches a lowercase label when Caps Lock produces an uppercase key', async () => {
     const spy = vi.fn();
     render(<Combobox onMatch={spy} />);
 
     await userEvent.click(screen.getByRole('combobox'));
 
-    await userEvent.keyboard('{CapsLock}t');
+    await userEvent.keyboard('{CapsLock}T');
     expect(spy).toHaveBeenCalledWith(1);
   });
 

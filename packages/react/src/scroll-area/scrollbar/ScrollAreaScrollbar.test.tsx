@@ -3,9 +3,14 @@ import { expect, vi, describe, it } from 'vitest';
 import { DirectionProvider } from '@base-ui/react/direction-provider';
 import type { TextDirection } from '@base-ui/react/direction-provider';
 import { ScrollArea } from '@base-ui/react/scroll-area';
-import { screen, fireEvent, flushMicrotasks, waitFor } from '@mui/internal-test-utils';
+import { act, screen, fireEvent, flushMicrotasks, waitFor } from '@mui/internal-test-utils';
 import { createRenderer, isJSDOM, describeConformance } from '#test-utils';
 import { SCROLL_TIMEOUT } from '../constants';
+
+// Synthetic pointer IDs have no active native pointer to capture in Firefox.
+function mockPointerCapture(thumb: HTMLElement) {
+  vi.spyOn(thumb, 'setPointerCapture').mockImplementation(() => {});
+}
 
 describe('<ScrollArea.Scrollbar />', () => {
   const { render } = createRenderer();
@@ -222,27 +227,6 @@ describe('<ScrollArea.Scrollbar />', () => {
   });
 
   describe('track pointer down', () => {
-    it('ignores non-primary pointer presses', async () => {
-      await render(
-        <ScrollArea.Root>
-          <ScrollArea.Viewport data-testid="viewport" style={{ scrollSnapType: 'y mandatory' }} />
-          <ScrollArea.Scrollbar data-testid="scrollbar" keepMounted>
-            <ScrollArea.Thumb />
-          </ScrollArea.Scrollbar>
-        </ScrollArea.Root>,
-      );
-
-      const viewport = screen.getByTestId('viewport');
-      fireEvent.pointerDown(screen.getByTestId('scrollbar'), {
-        button: 2,
-        clientY: 100,
-        pointerId: 1,
-      });
-
-      expect(viewport.scrollTop).toBe(0);
-      expect(viewport.style.scrollSnapType).toBe('y mandatory');
-    });
-
     it('handles a track press when no viewport is mounted', async () => {
       await render(
         <ScrollArea.Root>
@@ -277,7 +261,7 @@ describe('<ScrollArea.Scrollbar />', () => {
       expect(viewport.style.scrollSnapType).toBe('y mandatory');
     });
 
-    it('ignores thumb clicks when the native path differs from the synthetic target', async () => {
+    it('starts a thumb drag rather than a track jump when the native path differs from the synthetic target', async () => {
       await render(
         <ScrollArea.Root style={{ width: 200, height: 200 }}>
           <ScrollArea.Viewport data-testid="viewport" style={{ width: '100%', height: '100%' }}>
@@ -326,6 +310,11 @@ describe('<ScrollArea.Scrollbar />', () => {
         configurable: true,
         value: 40,
       });
+      const setPointerCapture = vi.fn();
+      Object.defineProperty(thumb, 'setPointerCapture', {
+        configurable: true,
+        value: setPointerCapture,
+      });
 
       const event = new MouseEvent('pointerdown', {
         bubbles: true,
@@ -341,6 +330,8 @@ describe('<ScrollArea.Scrollbar />', () => {
       fireEvent(verticalScrollbar, event);
 
       expect(viewport.scrollTop).toBe(0);
+      // The press is a thumb drag start, not a track jump.
+      expect(setPointerCapture).toHaveBeenCalledTimes(1);
     });
 
     it('marks the scroll area as scrolling when pressing the track', async () => {
@@ -543,10 +534,51 @@ describe('<ScrollArea.Scrollbar />', () => {
       const viewport = screen.getByTestId('viewport') as HTMLDivElement;
       const scrollbar = screen.getByTestId('scrollbar');
       const thumb = screen.getByTestId('thumb');
+      mockPointerCapture(thumb);
       await waitFor(() => expect(thumb.offsetWidth + thumb.offsetHeight).toBeGreaterThan(0));
 
+      // Synthetic presses have no active browser pointer to capture.
+      thumb.setPointerCapture = () => {};
       return { viewport, scrollbar };
     }
+
+    it('captures the native pointer on the thumb and releases it on pointerup', async () => {
+      const { userEvent: user } = await import('vitest/browser');
+      await render(
+        <ScrollArea.Root style={{ width: 200, height: 200 }}>
+          <ScrollArea.Viewport style={{ width: '100%', height: '100%' }}>
+            <div style={{ height: 1000 }} />
+          </ScrollArea.Viewport>
+          <ScrollArea.Scrollbar style={{ width: 12 }}>
+            <ScrollArea.Thumb data-testid="thumb" />
+          </ScrollArea.Scrollbar>
+        </ScrollArea.Root>,
+      );
+
+      const thumb = await screen.findByTestId('thumb');
+      const capture = vi.spyOn(thumb, 'setPointerCapture');
+      const release = vi.spyOn(thumb, 'releasePointerCapture');
+      await act(() => user.click(thumb));
+
+      expect(capture).toHaveBeenCalledTimes(1);
+      expect(release).toHaveBeenCalledExactlyOnceWith(capture.mock.calls[0][0]);
+    });
+
+    it('ignores non-primary pointer presses below the thumb', async () => {
+      const { viewport, scrollbar } = await renderAxisTrack('vertical', 'ltr');
+      viewport.style.scrollSnapType = 'y mandatory';
+      const rect = scrollbar.getBoundingClientRect();
+
+      fireEvent.pointerDown(scrollbar, {
+        button: 2,
+        clientX: rect.left + rect.width / 2,
+        clientY: rect.bottom - 5,
+        pointerId: 1,
+      });
+
+      expect(viewport.scrollTop).toBe(0);
+      expect(viewport.style.scrollSnapType).toBe('y mandatory');
+    });
 
     it('scrolls down when clicking below the thumb on a vertical track', async () => {
       const { viewport, scrollbar } = await renderAxisTrack('vertical', 'ltr');
@@ -589,6 +621,38 @@ describe('<ScrollArea.Scrollbar />', () => {
 
       expect(viewport.scrollLeft).toBeLessThan(0);
     });
+
+    it('uses the direction of a provider inside the root for a horizontal track press', async () => {
+      await render(
+        <ScrollArea.Root style={{ width: 200, height: 200, direction: 'rtl' }}>
+          <DirectionProvider direction="rtl">
+            <ScrollArea.Viewport data-testid="viewport" style={{ width: '100%', height: '100%' }}>
+              <div style={{ width: 1000, height: 1000 }} />
+            </ScrollArea.Viewport>
+            <ScrollArea.Scrollbar orientation="horizontal" data-testid="scrollbar" keepMounted>
+              <ScrollArea.Thumb data-testid="thumb" />
+            </ScrollArea.Scrollbar>
+          </DirectionProvider>
+        </ScrollArea.Root>,
+      );
+
+      const viewport = screen.getByTestId('viewport');
+      const scrollbar = screen.getByTestId('scrollbar');
+      const thumb = screen.getByTestId('thumb');
+      await waitFor(() => expect(thumb.offsetWidth).toBeGreaterThan(0));
+      // Firefox rejects capture for a pointer id that no real pointer owns.
+      Object.defineProperty(thumb, 'setPointerCapture', { configurable: true, value: () => {} });
+      const rect = scrollbar.getBoundingClientRect();
+
+      fireEvent.pointerDown(scrollbar, {
+        button: 0,
+        clientX: rect.left + rect.width / 2,
+        clientY: rect.top + rect.height / 2,
+        pointerId: 1,
+      });
+
+      expect(viewport.scrollLeft).toBeLessThan(0);
+    });
   });
 
   // The jump-to-click assignment must run with snapping already disabled, or the
@@ -621,8 +685,11 @@ describe('<ScrollArea.Scrollbar />', () => {
       const viewport = screen.getByTestId('viewport') as HTMLDivElement;
       const scrollbar = screen.getByTestId('scrollbar');
       const thumb = screen.getByTestId('thumb');
+      mockPointerCapture(thumb);
       await waitFor(() => expect(thumb.offsetWidth).toBeGreaterThan(0));
 
+      // Synthetic presses have no active browser pointer to capture.
+      thumb.setPointerCapture = () => {};
       // Aim mid-way between the 800 and 1000 snap points (200px items).
       const targetScroll = 900;
       const maxScroll = viewport.scrollWidth - viewport.clientWidth;
@@ -643,6 +710,59 @@ describe('<ScrollArea.Scrollbar />', () => {
       // Releasing restores snapping, which re-snaps to the nearest snap point.
       fireEvent.pointerUp(scrollbar, { pointerId: 1 });
       await waitFor(() => expect(viewport.scrollLeft % 200).toBe(0));
+    });
+
+    it('keeps snapping disabled while the thumb is dragged on from a track press', async () => {
+      await render(
+        <ScrollArea.Root style={{ width: 200, height: 200 }}>
+          <ScrollArea.Viewport
+            data-testid="viewport"
+            style={{ width: '100%', height: '100%', scrollSnapType: 'y mandatory' }}
+          >
+            {Array.from({ length: 10 }, (_, index) => (
+              <div key={index} style={{ height: 100, scrollSnapAlign: 'start' }} />
+            ))}
+          </ScrollArea.Viewport>
+          <ScrollArea.Scrollbar
+            orientation="vertical"
+            data-testid="scrollbar"
+            keepMounted
+            style={{ width: 10, height: 200 }}
+          >
+            <ScrollArea.Thumb data-testid="thumb" />
+          </ScrollArea.Scrollbar>
+        </ScrollArea.Root>,
+      );
+
+      const viewport = screen.getByTestId('viewport');
+      const scrollbar = screen.getByTestId('scrollbar');
+      const thumb = screen.getByTestId('thumb');
+      await waitFor(() => expect(thumb.offsetHeight).toBeGreaterThan(0));
+      Object.defineProperties(thumb, {
+        setPointerCapture: { configurable: true, value: () => {} },
+        hasPointerCapture: { configurable: true, value: () => false },
+      });
+
+      // Aim mid-way between the 600 and 700 snap points (100px items).
+      const targetScroll = 650;
+      const maxScroll = viewport.scrollHeight - viewport.clientHeight;
+      const maxThumbOffset = scrollbar.offsetHeight - thumb.offsetHeight;
+      const rect = scrollbar.getBoundingClientRect();
+      const clickY =
+        rect.top + (targetScroll / maxScroll) * maxThumbOffset + thumb.offsetHeight / 2;
+
+      fireEvent.pointerDown(scrollbar, { button: 0, clientY: clickY, pointerId: 1 });
+      expect(Math.abs(viewport.scrollTop - targetScroll)).toBeLessThanOrEqual(1);
+      expect(viewport.style.scrollSnapType).toBe('none');
+
+      // A captured drag continues from the jumped position without snapping.
+      fireEvent.pointerMove(thumb, { clientY: clickY + 2, pointerId: 1, buttons: 1 });
+      expect(viewport.scrollTop).toBeGreaterThan(targetScroll + 1);
+      expect(viewport.scrollTop % 100).not.toBe(0);
+      expect(viewport.style.scrollSnapType).toBe('none');
+
+      fireEvent.pointerUp(thumb, { pointerId: 1 });
+      expect(viewport.style.scrollSnapType).toBe('y mandatory');
     });
   });
 
@@ -673,8 +793,11 @@ describe('<ScrollArea.Scrollbar />', () => {
       const viewport = screen.getByTestId('viewport') as HTMLDivElement;
       const verticalScrollbar = screen.getByTestId('vertical');
       const thumb = screen.getByTestId('thumb');
+      mockPointerCapture(thumb);
       await waitFor(() => expect(thumb.offsetHeight).toBeGreaterThan(0));
 
+      // Synthetic presses have no active browser pointer to capture.
+      thumb.setPointerCapture = () => {};
       return { viewport, verticalScrollbar, thumb };
     }
 

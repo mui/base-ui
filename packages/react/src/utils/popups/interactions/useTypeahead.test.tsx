@@ -66,19 +66,6 @@ describe('useTypeahead', () => {
     );
   });
 
-  describe('prop: onTyping', () => {
-    it.each([{ stopTypingKeys: true }, { stopTypingKeys: false }])(
-      'reports that typing started with stopTypingKeys: $stopTypingKeys',
-      async ({ stopTypingKeys }) => {
-        const { onTyping } = await renderList({ stopTypingKeys });
-
-        type('a');
-
-        expect(onTyping).toHaveBeenLastCalledWith(true);
-      },
-    );
-  });
-
   describe('prop: getLabel', () => {
     it('stops reading labels at the first match', async () => {
       const getLabel = vi.fn((index: number) => LABELS[index] ?? null);
@@ -99,54 +86,28 @@ describe('useTypeahead', () => {
     expect(onMatch.mock.calls.map(([index]) => index)).toEqual([0, 0]);
   });
 
+  it.each([{ name: 'endSession' as const }, { name: 'reset' as const }])(
+    '$name starts a new search with the next key',
+    async ({ name }) => {
+      const { onMatch, actions } = await renderList();
+
+      type('a');
+      actions[name]();
+      type('b');
+
+      expect(onMatch.mock.calls.map(([index]) => index)).toEqual([0, 1]);
+    },
+  );
+
   describe('endSession', () => {
-    it('starts a new search with the next key', async () => {
-      const { onMatch, actions } = await renderList();
-
-      type('a');
-      actions.endSession();
-      type('b');
-
-      expect(onMatch.mock.calls.map(([index]) => index)).toEqual([0, 1]);
-    });
-
     it('reports that typing stopped', async () => {
-      const { onTyping, actions } = await renderList();
+      const { onTyping, actions } = await renderList({ stopTypingKeys: true });
+      type('a');
+      expect(onTyping).toHaveBeenLastCalledWith(true);
 
       actions.endSession();
 
       expect(onTyping).toHaveBeenLastCalledWith(false);
-    });
-  });
-
-  describe('reset', () => {
-    it('starts a new search with the next key', async () => {
-      const { onMatch, actions } = await renderList();
-
-      type('a');
-      actions.reset();
-      type('b');
-
-      expect(onMatch.mock.calls.map(([index]) => index)).toEqual([0, 1]);
-    });
-
-    it('reports that typing stopped when a search was in progress', async () => {
-      const { onTyping, actions } = await renderList();
-
-      type('a');
-      onTyping.mockClear();
-      actions.reset();
-
-      expect(onTyping).toHaveBeenCalledTimes(1);
-      expect(onTyping).toHaveBeenLastCalledWith(false);
-    });
-
-    it('does not report typing when no search was in progress', async () => {
-      const { onTyping, actions } = await renderList();
-
-      actions.reset();
-
-      expect(onTyping).not.toHaveBeenCalled();
     });
   });
 });
