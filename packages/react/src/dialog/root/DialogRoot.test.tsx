@@ -1316,11 +1316,11 @@ describe('<Dialog.Root />', () => {
             }
 
             .animation-test-indicator.animation-a[data-open] {
-              animation: test-enter-a 50ms linear;
+              animation: test-enter-a 300ms linear;
             }
 
             .animation-test-indicator.animation-b[data-open] {
-              animation: test-enter-b 50ms linear;
+              animation: test-enter-b 300ms linear;
             }
           `;
 

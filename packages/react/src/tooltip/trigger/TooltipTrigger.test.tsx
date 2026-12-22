@@ -229,6 +229,10 @@ describe('<Tooltip.Trigger />', () => {
       await waitFor(() => {
         expect(screen.queryByTestId('popup')).not.toBe(null);
       });
+      // The opening transition ends on a later frame, which WebKit can run during the hover.
+      await waitFor(() => {
+        expect(screen.getByTestId('popup')).not.toHaveAttribute('data-starting-style');
+      });
       onOpenChange.mockClear();
 
       await user.hover(trigger);
