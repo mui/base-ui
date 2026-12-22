@@ -1,3 +1,4 @@
+import * as React from 'react';
 import { expect, vi, describe, it, beforeEach } from 'vitest';
 import { PreviewCard } from '@base-ui/react/preview-card';
 import { fireEvent, screen, waitFor } from '@mui/internal-test-utils';
@@ -26,6 +27,54 @@ describe('<PreviewCard.Trigger />', () => {
       errorSpy.mockRestore();
     }
   });
+
+  it.each([
+    { side: 'right', left: 200, top: 0, turnX: 50, turnY: 45 },
+    { side: 'bottom', left: 0, top: 160, turnX: 85, turnY: 10 },
+  ] as const)(
+    'keeps the preview when crossing a sibling toward a popup on the $side until the pointer turns away',
+    async ({ side, left, top, turnX, turnY }) => {
+      const handle = PreviewCard.createHandle<string>();
+      await render(
+        <React.Fragment>
+          <PreviewCard.Trigger handle={handle} payload="First" href="#" delay={0}>
+            One
+          </PreviewCard.Trigger>
+          <PreviewCard.Trigger handle={handle} payload="Second" href="#" delay={0}>
+            Two
+          </PreviewCard.Trigger>
+          <PreviewCard.Root handle={handle}>
+            {({ payload }) => (
+              <PreviewCard.Portal>
+                <PreviewCard.Positioner data-testid="positioner" side={side}>
+                  <PreviewCard.Popup data-testid="popup">{payload}</PreviewCard.Popup>
+                </PreviewCard.Positioner>
+              </PreviewCard.Portal>
+            )}
+          </PreviewCard.Root>
+        </React.Fragment>,
+      );
+      const first = screen.getByRole('link', { name: 'One' });
+      const second = screen.getByRole('link', { name: 'Two' });
+      fireEvent.mouseEnter(first, { clientX: 50, clientY: 10 });
+      const popup = await screen.findByTestId('popup');
+      expect(popup).toHaveTextContent('First');
+      vi.spyOn(screen.getByTestId('positioner'), 'getBoundingClientRect').mockReturnValue(
+        new DOMRect(left, top, 240, 200),
+      );
+
+      fireEvent.mouseMove(first, { clientX: 50, clientY: 10 });
+      fireEvent.mouseLeave(first, { relatedTarget: second, clientX: 70, clientY: 30 });
+      fireEvent.mouseEnter(second, { relatedTarget: first, clientX: 70, clientY: 30 });
+      fireEvent.mouseMove(second, { clientX: 80, clientY: 40 });
+      expect(popup).toHaveTextContent('First');
+
+      fireEvent.mouseMove(second, { clientX: turnX, clientY: turnY });
+      await waitFor(() => {
+        expect(popup).toHaveTextContent('Second');
+      });
+    },
+  );
 
   it('stays closed when focus returns to the trigger after leaving the window, once the card has unmounted', async () => {
     const { user } = await render(

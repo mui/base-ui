@@ -19,6 +19,7 @@ export interface UseHoverTriggerInteractionProps {
   restMs?: number | (() => number) | undefined;
   delay?: Delay | (() => Delay) | undefined;
   move?: boolean | undefined;
+  preserveTriggerOnApproach?: boolean | undefined;
   mouseOnly?: boolean | undefined;
   /**
    * Whether the hook controls the active trigger. When false, the props are
@@ -64,6 +65,7 @@ export function useHoverTriggerInteraction(
     mouseOnly = false,
     restMs = 0,
     move = true,
+    preserveTriggerOnApproach = false,
     triggerElementRef = EMPTY_REF,
     isActiveTrigger = true,
     getHandleCloseContext,
@@ -148,12 +150,34 @@ export function useHoverTriggerInteraction(
       getHandleCloseContext,
     };
 
+    const triggerElement = trigger;
+    let deferred = false;
+
     function onMouseEnter(event: MouseEvent) {
+      if (preserveTriggerOnApproach && intent.isHeadingToPopup(event, triggerElement)) {
+        // The pointer may have crossed a gap before entering this sibling.
+        intent.stopSafePolygon();
+        intent.cancelPendingOpen();
+        deferred = true;
+        return;
+      }
+
+      deferred = false;
       intent.onTriggerMouseEnter(event, options);
     }
 
+    function onMouseMove(event: MouseEvent) {
+      if (deferred && !intent.isHeadingToPopup(event, triggerElement)) {
+        onMouseEnter(event);
+      }
+      if (!deferred) {
+        intent.trackTrigger(event, triggerElement);
+      }
+    }
+
     function onMouseLeave(event: MouseEvent) {
-      intent.onTriggerMouseLeave(event, options);
+      intent.onTriggerMouseLeave(event, options, deferred);
+      deferred = false;
     }
 
     // Backup cancellation for Chrome's dropped `mouseleave` — see `guardStaleOpen`.
@@ -165,6 +189,7 @@ export function useHoverTriggerInteraction(
     }
 
     return mergeCleanups(
+      preserveTriggerOnApproach && addEventListener(trigger, 'mousemove', onMouseMove),
       move && addEventListener(trigger, 'mousemove', onMouseEnter, { once: true }),
       addEventListener(trigger, 'mouseenter', onMouseEnter),
       addEventListener(trigger, 'mouseleave', onMouseLeave),
@@ -179,6 +204,7 @@ export function useHoverTriggerInteraction(
     isActiveTrigger,
     mouseOnly,
     move,
+    preserveTriggerOnApproach,
     restMsRef,
     triggerElementRef,
     enabledRef,
