@@ -465,8 +465,10 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
 
     // Firefox and Safari omit focusout when the focused element is removed.
     const observer = new MutationObserver(() => {
-      if (focused?.isConnected === false) {
-        restoreLostFocus(focused);
+      const target = focused;
+      if (target?.isConnected === false) {
+        focused = null;
+        restoreLostFocus(target);
       }
     });
     observer.observe(floating, { childList: true, subtree: true });

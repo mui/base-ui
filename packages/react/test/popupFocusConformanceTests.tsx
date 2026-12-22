@@ -910,6 +910,30 @@ export function popupFocusConformanceTests(config: PopupFocusConformanceTestsCon
         expect(document.body).toHaveFocus();
       });
 
+      it('does not retry recovery after focus moved elsewhere during removal', async () => {
+        function App({ saved = false, children }: React.PropsWithChildren<{ saved?: boolean }>) {
+          return (
+            <React.Fragment>
+              <Test open content={saved ? children : <input autoFocus data-testid="field" />} />
+              {saved && <input autoFocus data-testid="next" />}
+            </React.Fragment>
+          );
+        }
+
+        const { rerender } = await render(<App />);
+        await waitFor(() => expect(screen.getByTestId('field')).toHaveFocus());
+
+        await rerender(<App saved />);
+        const next = screen.getByTestId('next');
+        expect(next).toHaveFocus();
+        await act(async () => next.blur());
+        expect(document.body).toHaveFocus();
+
+        await rerender(<App saved>Synced</App>);
+        expect(getPopup()).toHaveTextContent('Synced');
+        expect(document.body).toHaveFocus();
+      });
+
       // Focus moves to the popup right away and again on the next frame, as focus can be lost
       // twice when the removed element was the last one focused.
       it.skipIf(isJSDOM).each([
