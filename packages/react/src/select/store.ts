@@ -1,5 +1,5 @@
 import type { HTMLProps } from '../internals/types';
-import { compareItemEquality, findSelectionIndex } from '../internals/itemEquality';
+import { findSelectionIndex } from '../internals/itemEquality';
 import { hasNullItemLabel, stringifyAsValue } from '../internals/resolveValueLabel';
 import type { Group } from '../internals/resolveValueLabel';
 import { popupStoreSelectors } from '../utils/popups/store';
@@ -126,22 +126,6 @@ export const selectors = {
   isActiveWhileOpen: (state: State, index: number) =>
     popupStoreSelectors.open(state) && state.activeIndex === index,
 
-  isSelected: (state: State, itemValue: any) => {
-    const comparer = state.isItemEqualToValue;
-    const selectedValue = state.selectedValue;
-
-    if (state.selectionMode === 'multiple') {
-      return (
-        Array.isArray(selectedValue) &&
-        selectedValue.some((selectedItem) => compareItemEquality(itemValue, selectedItem, comparer))
-      );
-    }
-
-    // The value is the source of truth: a stale `selectedIndex` (e.g. the controlled
-    // value changes while the popup is open, where the index sync is deferred) must not
-    // keep a previously selected item marked as selected.
-    return compareItemEquality(itemValue, selectedValue, comparer);
-  },
   keyboardOpen: (state: State) => state.keyboardOpen,
   navigateFromSelected: (state: State) => state.navigateFromSelected,
   inputProps: (state: State) => state.inputProps,

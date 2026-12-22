@@ -61,11 +61,11 @@ import {
   isGroupedItems,
 } from '../../internals/resolveValueLabel';
 import {
+  areSelectionsEqual,
   compareItemEquality,
   defaultItemEquality,
   findItemIndex,
   findSelectionIndex,
-  isSelectedValueDirty,
   removeItem,
   selectedValueIncludes,
 } from '../../internals/itemEquality';
@@ -584,11 +584,11 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
     if (selectionMode === 'none') {
       return fieldRawValue;
     }
-    if (Array.isArray(selectedValue)) {
-      return selectedValue.map((value) => stringifyAsValue(value, itemToStringValue));
+    if (selectionMode === 'multiple' && Array.isArray(fieldRawValue)) {
+      return fieldRawValue.map((value) => stringifyAsValue(value, itemToStringValue));
     }
-    return stringifyAsValue(selectedValue, itemToStringValue);
-  }, [fieldRawValue, itemToStringValue, selectionMode, selectedValue]);
+    return stringifyAsValue(fieldRawValue, itemToStringValue);
+  }, [fieldRawValue, itemToStringValue, selectionMode]);
 
   const activeIndex = store.useState('activeIndex');
   const selectedIndex = store.useState('selectedIndex');
@@ -1310,7 +1310,9 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
     }
 
     clearErrors(name);
-    setDirty(isSelectedValueDirty(selectedValue, validityData.initialValue, isItemEqualToValue));
+    setDirty(
+      !areSelectionsEqual(selectedValue, validityData.initialValue, isItemEqualToValue, multiple),
+    );
 
     validation.change(selectedValue);
 
@@ -1459,9 +1461,7 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
         nextActiveIndex !== null &&
         lastHighlight.query !== null &&
         (Object.is(previousSelection, selectedValue) ||
-          (multiple
-            ? !isSelectedValueDirty(selectedValue, previousSelection, isItemEqualToValue)
-            : compareItemEquality(selectedValue, previousSelection, isItemEqualToValue)))
+          areSelectionsEqual(selectedValue, previousSelection, isItemEqualToValue, multiple))
       ) {
         return;
       }
@@ -1573,12 +1573,7 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
     [hasItems, filteredItems, flatFilteredValues],
   );
 
-  const serializedValue = React.useMemo(() => {
-    if (Array.isArray(fieldRawValue)) {
-      return '';
-    }
-    return stringifyAsValue(fieldRawValue, itemToStringValue);
-  }, [fieldRawValue, itemToStringValue]);
+  const serializedValue = multiple ? '' : fieldStringValue;
 
   const hasMultipleSelection = multiple && Array.isArray(selectedValue) && selectedValue.length > 0;
   // `multiple` submits through `hiddenInputs`, and the visible input owns the form value when
@@ -1587,24 +1582,14 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
   const hiddenInputName = hiddenInputOwnsValue ? name : undefined;
 
   const hiddenInputs = React.useMemo(() => {
-    if (!multiple || !Array.isArray(selectedValue) || !name) {
+    if (!multiple || !Array.isArray(fieldStringValue) || !name) {
       return null;
     }
 
-    return selectedValue.map((value: Value) => {
-      const currentSerializedValue = stringifyAsValue(value, itemToStringValue);
-      return (
-        <input
-          key={currentSerializedValue}
-          type="hidden"
-          form={form}
-          name={name}
-          value={currentSerializedValue}
-          disabled={disabled}
-        />
-      );
-    });
-  }, [multiple, selectedValue, form, name, itemToStringValue, disabled]);
+    return fieldStringValue.map((value) => (
+      <input key={value} type="hidden" form={form} name={name} value={value} disabled={disabled} />
+    ));
+  }, [multiple, fieldStringValue, form, name, disabled]);
 
   const children = (
     <React.Fragment>

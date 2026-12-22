@@ -1,5 +1,6 @@
 import type * as React from 'react';
 import type { InteractionType } from '@base-ui/utils/useEnhancedClickHandler';
+import { compareItemEquality } from '../../../internals/itemEquality';
 import type { Side } from '../../../internals/useAnchorPositioning';
 import { BasePopupStore, getPressPopupInstantType, popupStoreSelectors } from '../store';
 import type {
@@ -67,6 +68,21 @@ export const valuePopupSelectors = {
 
   selectedValue: (state: S) => state.selectedValue,
   selectionMode: (state: S) => state.selectionMode,
+  isSelected: (state: S, itemValue: any) => {
+    const { selectedValue, isItemEqualToValue } = state;
+
+    if (state.selectionMode === 'multiple') {
+      return (
+        Array.isArray(selectedValue) &&
+        selectedValue.some((item) => compareItemEquality(itemValue, item, isItemEqualToValue))
+      );
+    }
+
+    // The value is the source of truth: a stale `selectedIndex` (e.g. the controlled
+    // value changes while the popup is open, where the index sync is deferred) must not
+    // keep a previously selected item marked as selected.
+    return compareItemEquality(itemValue, selectedValue, isItemEqualToValue);
+  },
 
   forceMounted: (state: S) => state.forceMounted,
   openMethod: (state: S) => state.openMethod,

@@ -20,18 +20,19 @@ export function compareItemEquality<Item, Value>(
   return comparer(itemValue, selectedValue);
 }
 
-export function isSelectedValueDirty(
-  currentValue: unknown,
-  initialValue: unknown,
+export function areSelectionsEqual(
+  value: unknown,
+  otherValue: unknown,
   comparer: ItemEqualityComparer,
+  multiple: boolean,
 ): boolean {
-  if (Array.isArray(currentValue) && Array.isArray(initialValue)) {
-    return !areArraysEqual(currentValue, initialValue, (itemValue, initialItemValue) =>
-      compareItemEquality(itemValue, initialItemValue, comparer),
-    );
+  if (!multiple) {
+    return compareItemEquality(value, otherValue, comparer);
   }
 
-  return currentValue !== initialValue;
+  return Array.isArray(value) && Array.isArray(otherValue)
+    ? areArraysEqual(value, otherValue, (a, b) => compareItemEquality(a, b, comparer))
+    : Object.is(value, otherValue);
 }
 
 export function selectedValueIncludes<Item, Value>(

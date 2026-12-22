@@ -32,6 +32,7 @@ export const SelectValue = React.forwardRef(function SelectValue(
   const store = useSelectRootContext();
 
   const value = store.useState('selectedValue');
+  const multiple = store.useState('multiple');
   const items = store.useState('items');
   const itemToStringLabel = store.useState('itemToStringLabel');
   const hasSelectedValue = store.useState('hasSelectedValue');
@@ -51,7 +52,7 @@ export const SelectValue = React.forwardRef(function SelectValue(
     children = childrenProp;
   } else if (shouldCheckNullItemLabel && !hasNullLabel) {
     children = placeholder;
-  } else if (Array.isArray(value)) {
+  } else if (multiple && Array.isArray(value)) {
     children = resolveMultipleLabels(value, items, itemToStringLabel);
   } else {
     children = resolveSelectedLabel(value, items, itemToStringLabel);

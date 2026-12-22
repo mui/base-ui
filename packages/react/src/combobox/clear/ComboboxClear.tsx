@@ -47,19 +47,10 @@ export const ComboboxClear = React.forwardRef(function ComboboxClear(
   const comboboxDisabled = store.useState('disabled');
   const readOnly = store.useState('readOnly');
   const open = store.useState('open');
-  const selectedValue = store.useState('selectedValue');
-  const hasSelectionChips = store.useState('hasSelectionChips');
+  const hasSelectedValue = store.useState('hasSelectedValue');
 
   const inputValue = useComboboxInputValueContext();
-
-  let visible = false;
-  if (selectionMode === 'none') {
-    visible = inputValue !== '';
-  } else if (selectionMode === 'single') {
-    visible = selectedValue != null;
-  } else {
-    visible = hasSelectionChips;
-  }
+  const visible = selectionMode === 'none' ? inputValue !== '' : hasSelectedValue;
 
   const disabled = fieldDisabled || comboboxDisabled || disabledProp;
 
@@ -112,7 +103,7 @@ export const ComboboxClear = React.forwardRef(function ComboboxClear(
 
           if (selectionMode !== 'none') {
             store.context.setSelectedValue(
-              Array.isArray(selectedValue) ? [] : null,
+              selectionMode === 'multiple' ? [] : null,
               createChangeEventDetails(REASONS.clearPress, event.nativeEvent),
             );
             // A distinct object shape: `Store.update` iterates own keys, so passing an explicit

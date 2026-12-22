@@ -38,9 +38,9 @@ import { useFormContext } from '../../internals/form-context/FormContext';
 import { stringifyAsLabel, stringifyAsValue } from '../../internals/resolveValueLabel';
 import type { Group } from '../../internals/resolveValueLabel';
 import {
+  areSelectionsEqual,
   compareItemEquality,
   defaultItemEquality,
-  isSelectedValueDirty,
 } from '../../internals/itemEquality';
 import { useValueChanged } from '../../internals/useValueChanged';
 import { useOpenInteractionType } from '../../utils/popups/interactions/useOpenInteractionType';
@@ -281,7 +281,7 @@ export function SelectRootInternal<Value, Multiple extends boolean | undefined =
 
   useValueChanged(value, () => {
     clearErrors(name);
-    setDirty(isSelectedValueDirty(value, validityData.initialValue, isItemEqualToValue));
+    setDirty(!areSelectionsEqual(value, validityData.initialValue, isItemEqualToValue, multiple));
 
     validation.change(value);
   });

@@ -1,4 +1,4 @@
-import { expect, describe, it } from 'vitest';
+import { expect, describe, it, vi } from 'vitest';
 import { Combobox } from '@base-ui/react/combobox';
 import { Autocomplete } from '@base-ui/react/autocomplete';
 import { createRenderer, describeConformance, isJSDOM } from '#test-utils';
@@ -28,6 +28,20 @@ describe('<Combobox.Clear />', () => {
       </Combobox.Root>,
     );
     expect(screen.getByTestId('clear')).not.toBe(null);
+  });
+
+  it('clears an array-valued single selection to null', async () => {
+    const onValueChange = vi.fn();
+    const { user } = await render(
+      <Combobox.Root<number[]> defaultValue={[3, 4]} onValueChange={onValueChange}>
+        <Combobox.Input />
+        <Combobox.Clear data-testid="clear" />
+      </Combobox.Root>,
+    );
+
+    await user.click(screen.getByTestId('clear'));
+
+    expect(onValueChange).toHaveBeenCalledWith(null, expect.anything());
   });
 
   it('does not render without a value by default', async () => {

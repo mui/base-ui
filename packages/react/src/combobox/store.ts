@@ -1,5 +1,4 @@
 import type { HTMLProps } from '../internals/types';
-import { compareItemEquality } from '../internals/itemEquality';
 import { hasNullItemLabel } from '../internals/resolveValueLabel';
 import type { AriaCombobox } from './root/AriaCombobox';
 import type { AdaptiveOriginMiddleware } from '../utils/popups/positioning/adaptiveOriginConstants';
@@ -123,17 +122,6 @@ export const selectors = {
   },
 
   inline: (state: State) => state.inline,
-
-  isSelected: (state: State, itemValue: any) => {
-    const comparer = state.isItemEqualToValue;
-    const selectedValue = state.selectedValue;
-    if (Array.isArray(selectedValue)) {
-      return selectedValue.some((selectedItem) =>
-        compareItemEquality(itemValue, selectedItem, comparer),
-      );
-    }
-    return compareItemEquality(itemValue, selectedValue, comparer);
-  },
 
   listProps: (state: State) => state.listProps,
   inputProps: (state: State) => state.inputProps,
