@@ -347,34 +347,292 @@ describe('<Popover.Root />', () => {
     ignoresElementsAddedWhileOpen: true,
   });
 
-  it('returns focus to the trigger after a press on an element outside that is not focusable', async () => {
-    const { user } = await render(
-      <div>
-        <Popover.Root>
-          <Popover.Trigger>Open</Popover.Trigger>
+  describe('focus after an outside press', () => {
+    it.each([
+      { name: 'returns focus to the trigger', supported: true },
+      { name: 'leaves focus where the press put it', supported: false },
+    ])(
+      '$name when the browser supports focus({ preventScroll }): $supported',
+      async ({ supported }) => {
+        const originalFocus = HTMLElement.prototype.focus;
+        // Support is detected by whether `focus()` reads the `preventScroll` option.
+        const focus = vi
+          .spyOn(HTMLElement.prototype, 'focus')
+          .mockImplementation(function mockFocus(this: HTMLElement, options?: FocusOptions) {
+            if (supported) {
+              return originalFocus.call(this, { preventScroll: options?.preventScroll });
+            }
+            return originalFocus.call(this);
+          });
+        onTestFinished(() => focus.mockRestore());
+
+        const { user } = await render(
+          <div>
+            <Popover.Root>
+              <Popover.Trigger>Open</Popover.Trigger>
+              <Popover.Portal>
+                <Popover.Positioner>
+                  <Popover.Popup data-testid="popup">Content</Popover.Popup>
+                </Popover.Positioner>
+              </Popover.Portal>
+            </Popover.Root>
+            {/* Not focusable, so the press itself moves focus to the body. */}
+            <div data-testid="outside">Outside</div>
+          </div>,
+        );
+        const trigger = screen.getByRole('button', { name: 'Open' });
+
+        await user.click(trigger);
+        await waitFor(() => {
+          expect(screen.getByTestId('popup')).toContainElement(
+            document.activeElement as HTMLElement,
+          );
+        });
+
+        await user.click(screen.getByTestId('outside'));
+        await waitFor(() => {
+          expect(screen.queryByTestId('popup')).toBe(null);
+        });
+        await flushMicrotasks();
+
+        expect(document.activeElement === trigger).toBe(supported);
+      },
+    );
+  });
+
+  describe('non-modal presses and focus', () => {
+    function TestPopover(props: Popover.Root.Props) {
+      return (
+        <Popover.Root {...props}>
+          <Popover.Trigger data-testid="trigger">Open</Popover.Trigger>
           <Popover.Portal>
             <Popover.Positioner>
-              <Popover.Popup data-testid="popup">Content</Popover.Popup>
+              <Popover.Popup data-testid="popup">
+                <button data-testid="inside">Inside</button>
+                <Popover.Close>Close</Popover.Close>
+              </Popover.Popup>
             </Popover.Positioner>
           </Popover.Portal>
         </Popover.Root>
-        <div data-testid="outside">Outside</div>
-      </div>,
+      );
+    }
+
+    it.each([{ from: 'inside' }, { from: 'trigger' }])(
+      'reports an outside press on the click of a button outside with focus on the $from',
+      async ({ from }) => {
+        const onOpenChange = vi.fn();
+        const { user } = await render(
+          <React.Fragment>
+            <TestPopover defaultOpen onOpenChange={onOpenChange} />
+            <button data-testid="outside">Outside</button>
+          </React.Fragment>,
+        );
+        const outside = screen.getByTestId('outside');
+        await act(async () => screen.getByTestId(from).focus());
+
+        await user.pointer({ keys: '[MouseLeft>]', target: outside });
+        expect(onOpenChange).not.toHaveBeenCalled();
+        await user.pointer({ keys: '[/MouseLeft]', target: outside });
+
+        expect(onOpenChange).toHaveBeenCalledTimes(1);
+        expect(onOpenChange.mock.calls[0][0]).toBe(false);
+        expect(onOpenChange.mock.calls[0][1].reason).toBe(REASONS.outsidePress);
+        expect(onOpenChange.mock.calls[0][1].event.type).toBe('click');
+      },
     );
-    const trigger = screen.getByRole('button', { name: 'Open' });
 
-    await user.click(trigger);
-    await waitFor(() => {
-      expect(screen.getByTestId('popup')).toContainElement(document.activeElement as HTMLElement);
+    it('stays open when a press on its trigger is released outside', async () => {
+      const onOpenChange = vi.fn();
+      const { user } = await render(
+        <React.Fragment>
+          <TestPopover defaultOpen onOpenChange={onOpenChange} />
+          <button data-testid="outside">Outside</button>
+        </React.Fragment>,
+      );
+      const outside = screen.getByTestId('outside');
+
+      await user.pointer([
+        { keys: '[MouseLeft>]', target: screen.getByTestId('trigger') },
+        { keys: '[/MouseLeft]', target: outside },
+      ]);
+      expect(onOpenChange).not.toHaveBeenCalled();
+
+      await user.click(outside);
+      expect(onOpenChange).toHaveBeenCalledTimes(1);
     });
 
-    await user.click(screen.getByTestId('outside'));
-    await waitFor(() => {
+    it.each([
+      { target: 'an item', role: 'option' },
+      { target: 'its trigger', role: 'combobox' },
+    ])('closes on a press that opens a select and is released on $target', async ({ role }) => {
+      const { user } = await render(
+        <React.Fragment>
+          <TestPopover defaultOpen />
+          <Select.Root>
+            <Select.Trigger>Select</Select.Trigger>
+            <Select.Portal>
+              <Select.Positioner>
+                <Select.Popup>
+                  <Select.Item value="a">a</Select.Item>
+                </Select.Popup>
+              </Select.Positioner>
+            </Select.Portal>
+          </Select.Root>
+        </React.Fragment>,
+      );
+      const trigger = screen.getByRole('combobox');
+      await act(async () => screen.getByTestId('inside').focus());
+
+      await user.pointer({ keys: '[MouseLeft>]', target: trigger });
+      const option = await screen.findByRole('option');
+      expect(screen.getByTestId('popup')).toBeVisible();
+      await user.pointer({
+        keys: '[/MouseLeft]',
+        target: role === 'option' ? option : trigger,
+      });
+
+      await waitFor(() => {
+        expect(screen.queryByTestId('popup')).toBe(null);
+      });
+    });
+
+    it.each([
+      { closesWith: 'Escape', press: '[Escape]' },
+      { closesWith: 'its close button', press: '[Enter]' },
+    ])(
+      'returns focus to the trigger when $closesWith closes it after a canceled focus out',
+      async ({ press }) => {
+        const onFocusOut = vi.fn();
+        const { user } = await render(
+          <TestPopover
+            onOpenChange={(open, eventDetails) => {
+              if (eventDetails.reason === REASONS.focusOut) {
+                onFocusOut();
+                eventDetails.cancel();
+              }
+            }}
+          />,
+        );
+        const trigger = screen.getByTestId('trigger');
+        await user.click(trigger);
+        await waitFor(() => {
+          expect(screen.getByTestId('inside')).toHaveFocus();
+        });
+        const close = screen.getByText('Close');
+        await act(async () => close.focus());
+        await user.tab();
+        expect(onFocusOut).toHaveBeenCalledTimes(1);
+        await act(async () => close.focus());
+
+        await user.keyboard(press);
+
+        await waitFor(() => {
+          expect(trigger).toHaveFocus();
+        });
+        expect(screen.queryByTestId('popup')).toBe(null);
+      },
+    );
+
+    it('closes on an outside press that also closes a select nested in it', async () => {
+      const { user } = await render(
+        <Popover.Root defaultOpen>
+          <Popover.Portal>
+            <Popover.Positioner>
+              <Popover.Popup data-testid="popup">
+                <Select.Root>
+                  <Select.Trigger data-testid="select">Select</Select.Trigger>
+                  <Select.Portal>
+                    <Select.Positioner data-testid="select-positioner">
+                      <Select.Popup />
+                    </Select.Positioner>
+                  </Select.Portal>
+                </Select.Root>
+              </Popover.Popup>
+            </Popover.Positioner>
+          </Popover.Portal>
+        </Popover.Root>,
+      );
+      const trigger = screen.getByTestId('select');
+      await waitFor(() => {
+        expect(trigger).toHaveFocus();
+      });
+      await user.click(trigger);
+      await waitFor(() => {
+        expect(trigger).toHaveAttribute('aria-expanded', 'true');
+      });
+      const positioner = screen.getByTestId('select-positioner');
+      const backdrop = positioner.parentElement!.querySelector(
+        '[role="presentation"]:not([data-testid])',
+      )!;
+
+      // The backdrop is gone by the time the press ends on the page.
+      await user.pointer({ keys: '[MouseLeft>]', target: backdrop });
+      await user.pointer({ keys: '[/MouseLeft]', target: document.body });
+      fireEvent.click(document.body, { detail: 1 });
+
+      await waitFor(() => {
+        expect(screen.queryByTestId('popup')).toBe(null);
+      });
+    });
+
+    it('stays closed when the pointer moves on its trigger after Escape', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      onTestFinished(() => {
+        vi.useRealTimers();
+      });
+      await render(
+        <Popover.Root>
+          <Popover.Trigger openOnHover delay={100} data-testid="trigger" />
+          <Popover.Portal>
+            <Popover.Positioner>
+              <Popover.Popup data-testid="popup" />
+            </Popover.Positioner>
+          </Popover.Portal>
+        </Popover.Root>,
+      );
+      const trigger = screen.getByTestId('trigger');
+      const popupAfterDelay = async () => {
+        await act(async () => vi.advanceTimersByTime(200));
+        return screen.queryByTestId('popup');
+      };
+      enterWithMouse(trigger);
+      expect(await popupAfterDelay()).not.toBe(null);
+      fireEvent.keyDown(document.body, { key: 'Escape' });
+      await flushMicrotasks();
       expect(screen.queryByTestId('popup')).toBe(null);
-    });
-    await flushMicrotasks();
 
-    expect(trigger).toHaveFocus();
+      fireEvent.mouseMove(trigger, { movementX: 10, movementY: 10 });
+
+      expect(await popupAfterDelay()).toBe(null);
+    });
+
+    it('exposes a trigger that becomes the active one while focus is trapped', async () => {
+      const { user } = await render(
+        <Popover.Root modal="trap-focus">
+          <Popover.Trigger>First</Popover.Trigger>
+          <Popover.Trigger>Second</Popover.Trigger>
+          <Popover.Portal>
+            <Popover.Positioner>
+              <Popover.Popup>
+                <Popover.Close>Close</Popover.Close>
+              </Popover.Popup>
+            </Popover.Positioner>
+          </Popover.Portal>
+        </Popover.Root>,
+      );
+      const [first, second] = [screen.getByText('First'), screen.getByText('Second')];
+      await user.click(first);
+      await waitFor(() => {
+        expect(second).toBeInaccessible();
+      });
+
+      await user.click(second);
+
+      await waitFor(() => {
+        expect(second).not.toBeInaccessible();
+      });
+      expect(first).toBeInaccessible();
+    });
   });
 
   describe('dismissal across open sessions', () => {

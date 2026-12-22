@@ -11,12 +11,14 @@ import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { platform } from '@base-ui/utils/platform';
 import type { InteractionType } from '@base-ui/utils/useEnhancedClickHandler';
 import { useAnimationFrame } from '@base-ui/utils/useAnimationFrame';
+import { useTimeout } from '@base-ui/utils/useTimeout';
+import { NOOP } from '@base-ui/utils/empty';
 import { ownerDocument } from '@base-ui/utils/owner';
 import { activeElement, closest, contains, getTarget } from '@base-ui/utils/shadowDom';
 import { FocusGuard } from './FocusGuard';
 import { createAttribute } from '../createAttribute';
 import { getFloatingFocusElement, isTypeableElement } from '../element';
-import { isVirtualClick } from '../event';
+import { isVirtualClick, isVirtualPointerEvent } from '../event';
 import {
   disableFocusInside,
   enableFocusInside,
@@ -36,7 +38,7 @@ import { hideOthers } from './hideOthers';
 import { usePortalContext } from '../portal/FloatingPortal';
 import type { FloatingUIOpenChangeDetails } from '../../../internals/types';
 import { resolveRef } from '../../resolveRef';
-import { lastInteraction, pressTimeout } from '../interactions/useDismiss';
+import { focusManagedPopups, lastInteraction, pressTimeout } from '../interactions/useDismiss';
 
 function getInteractionType(event: Event): InteractionType {
   if ('touches' in event) {
@@ -62,9 +64,6 @@ function getInteractionType(event: Event): InteractionType {
  */
 let focusHistory: WeakRef<Element>[] = [];
 
-/** The portals of the open popups. */
-const openPopups = new Set<Element>();
-
 function recordFocus(element: Element | null) {
   if (element && element.localName !== 'body') {
     focusHistory = [...focusHistory.slice(-19), new WeakRef(element)];
@@ -80,7 +79,7 @@ function getRecordedFocus(mustBeReachable?: boolean) {
         mustBeReachable &&
         (closest(element, '[hidden]') ||
           // Outside an open popup, such as behind a modal.
-          Array.from(openPopups).some((popup) => !contains(popup, element)))
+          Array.from(focusManagedPopups).some((popup) => !contains(popup, element)))
       )
     ) {
       return element;
@@ -190,6 +189,21 @@ export interface FloatingFocusManagerProps {
   getInsideElements?: (() => Array<Element | null | undefined>) | undefined;
 }
 
+/**
+ * Chrome on Android and Samsung Internet don't support `preventScroll`.
+ * https://issues.chromium.org/issues/41453122
+ */
+function supportsPreventScroll(doc: Document) {
+  let isSupported = false;
+  doc.createElement('div').focus({
+    get preventScroll() {
+      isSupported = true;
+      return false;
+    },
+  });
+  return isSupported;
+}
+
 /** The innermost popup that recovers focus for each focused element. */
 const focusOwners = new WeakMap<Element, Element>();
 
@@ -221,6 +235,7 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
   const preventReturnFocusRef = React.useRef(false);
   const returnFocusJobRef = React.useRef<{ canceled: boolean } | null>(null);
   const restoreFocusFrame = useAnimationFrame();
+  const pressEndTimeout = useTimeout();
   const beforeContentGuardRef = React.useRef<HTMLSpanElement>(null);
   const afterContentGuardRef = React.useRef<HTMLSpanElement>(null);
   const beforeGuardMergedRef = useMergedRefs(beforeContentGuardRef, beforeContentFocusGuardRef);
@@ -301,6 +316,7 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
     const previousElement = activeElement(doc);
     // Only an explicit `null` interaction type represents a programmatic open.
     const preferPreviousElement = propsRef.current.openInteractionType === null;
+    let closedByPress = false;
 
     // Safari and Firefox on macOS don't focus a pressed button, so record the reference instead.
     recordFocus(
@@ -315,6 +331,17 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
     }: FloatingUIOpenChangeDetails) {
       if (!nextOpen) {
         closeTypeRef.current = getInteractionType(nativeEvent);
+        closedByPress = reason === REASONS.outsidePress;
+        if (reason !== REASONS.focusOut) {
+          // An earlier request that left the popup open can have set it. Returning focus after a
+          // press would scroll the page to the reference where that can't be prevented.
+          preventReturnFocusRef.current =
+            closedByPress &&
+            store.select('popupParentNodeId') == null &&
+            !isVirtualClick(nativeEvent as MouseEvent) &&
+            !isVirtualPointerEvent(nativeEvent as PointerEvent) &&
+            !supportsPreventScroll(doc);
+        }
       }
 
       // Focus guards transfer focus themselves; other close handlers may still need return focus.
@@ -348,7 +375,8 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
       const { returnFocus = true, getDefaultReturnFocus } = propsRef.current;
       const focusedElement = activeElement(doc);
       const canReturnFocus =
-        typeof returnFocus !== 'boolean' ||
+        // A press that focused another element keeps the focus there.
+        (typeof returnFocus !== 'boolean' && !closedByPress) ||
         focusedElement === doc.body ||
         isInside(focusedElement) ||
         store
@@ -435,6 +463,14 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
       focusOwners.set(focused, positionerElement!);
     }
 
+    function focusPopup() {
+      // The item that took the place of a removed one is highlighted, so it has to have focus.
+      (
+        popupElement!.querySelector<HTMLElement>('[data-highlighted][tabindex="0"]') ??
+        popupElement!
+      ).focus();
+    }
+
     function handleFocusLoss() {
       // A later removal of a blurred control must not pull focus back inside.
       const target = focused;
@@ -451,13 +487,13 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
           return;
         }
 
-        popupElement!.focus();
+        focusPopup();
 
         // The browser moves focus to an element removed on `pointerdown` right after this, which
         // loses it again. Focusing in the next frame wins, unless focus moved elsewhere.
         restoreFocusFrame.request(() => {
           if (store.select('open') && activeElement(doc) === doc.body) {
-            popupElement!.focus();
+            focusPopup();
           }
         });
       });
@@ -483,6 +519,9 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
       return undefined;
     }
 
+    const doc = ownerDocument(positionerElement);
+    let stopWaiting = NOOP;
+
     // Focus lost to the body, such as on a backdrop press, may be needed by a confirmation dialog
     // that opens next.
     function handleFocusOut(event: FocusEvent) {
@@ -491,14 +530,31 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
       }
     }
 
-    // Close when focus moves from the reference to an unrelated element. Focus guards handle focus
-    // leaving the popup, and `useDismiss` handles presses.
-    function handleReferenceFocusOut(event: FocusEvent) {
-      const relatedTarget = event.relatedTarget as Element | null;
-      if (!relatedTarget || pressTimeout.isStarted()) {
+    // Focus guards handle focus leaving the popup with the keyboard. `useDismiss` handles presses,
+    // but not one that ends without a click, such as a right click or a drag.
+    function handleFocusLeave(event: FocusEvent) {
+      if (!event.relatedTarget) {
         return;
       }
+      if (pressTimeout.isStarted()) {
+        stopWaiting();
+        const handlePressEnd = () => {
+          stopWaiting();
+          // The click follows in the same task.
+          pressEndTimeout.start(0, () => closeOnFocusLeave(event, activeElement(doc)));
+        };
+        stopWaiting = mergeCleanups(
+          addEventListener(doc, 'pointerup', handlePressEnd, true),
+          addEventListener(doc, 'pointercancel', handlePressEnd, true),
+          addEventListener(doc, 'contextmenu', handlePressEnd, true),
+        );
+      } else if (event.currentTarget === referenceElement) {
+        closeOnFocusLeave(event, event.relatedTarget as Element);
+      }
+    }
 
+    // Closes when focus moved to an unrelated element.
+    function closeOnFocusLeave(event: FocusEvent, relatedTarget: Element | null) {
       queueMicrotask(() => {
         const { closeOnFocusOut = true, nextFocusableElement } = propsRef.current;
         const tree = store.select('popupTree');
@@ -507,6 +563,7 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
         if (
           !closeOnFocusOut ||
           !store.select('open') ||
+          contains(referenceElement, relatedTarget) ||
           isInside(relatedTarget) ||
           contains(relatedTarget, positionerElement) ||
           relatedTarget === beforeGuardRef.current ||
@@ -539,10 +596,13 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
     }
 
     return mergeCleanups(
+      () => stopWaiting(),
+      pressEndTimeout.clear,
       modal && addEventListener(positionerElement, 'focusout', handleFocusOut),
+      !trapFocus && addEventListener(positionerElement, 'focusout', handleFocusLeave),
       !trapFocus &&
         referenceElement &&
-        addEventListener(referenceElement as HTMLElement, 'focusout', handleReferenceFocusOut),
+        addEventListener(referenceElement as HTMLElement, 'focusout', handleFocusLeave),
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
@@ -561,9 +621,9 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
     if (disabled || !open || !container) {
       return undefined;
     }
-    openPopups.add(container);
+    focusManagedPopups.add(container);
     return () => {
-      openPopups.delete(container);
+      focusManagedPopups.delete(container);
     };
   }, [disabled, open, portalNode, positionerElement]);
 
@@ -585,7 +645,15 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
         ...(getInsideElements?.() ?? []),
       ].filter((element) => element != null),
     );
-  }, [disabled, open, modal, positionerElement, portalNode, propsRef]);
+  }, [
+    disabled,
+    open,
+    modal,
+    positionerElement,
+    portalNode,
+    propsRef,
+    props.previousFocusableElement,
+  ]);
 
   // Safari may randomly scroll to the bottom of the page if an input inside a popup has focus
   // when the popup unmounts from the DOM.

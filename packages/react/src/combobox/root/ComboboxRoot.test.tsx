@@ -2543,6 +2543,46 @@ describe('<Combobox.Root />', () => {
       });
 
       it.skipIf(isJSDOM)(
+        'scrolls the viewport of the dialog it is in to the top when the query changes',
+        async () => {
+          const items = Array.from({ length: 80 }, (_, index) => `item-${index}`);
+          const { user } = await render(
+            <Dialog.Root defaultOpen>
+              <Dialog.Portal>
+                <Dialog.Viewport data-testid="viewport" style={{ height: 200, overflowY: 'auto' }}>
+                  <Dialog.Popup>
+                    <Combobox.Root items={items} inline open>
+                      <Combobox.Input data-testid="input" />
+                      <Combobox.List>
+                        {(item: string) => (
+                          <Combobox.Item key={item} value={item}>
+                            {item}
+                          </Combobox.Item>
+                        )}
+                      </Combobox.List>
+                    </Combobox.Root>
+                  </Dialog.Popup>
+                </Dialog.Viewport>
+              </Dialog.Portal>
+            </Dialog.Root>,
+          );
+          const input = screen.getByTestId('input');
+          const viewport = screen.getByTestId('viewport');
+          await waitFor(() => {
+            expect(input).toHaveFocus();
+          });
+          viewport.scrollTop = 90;
+          expect(viewport.scrollTop).toBe(90);
+
+          await user.keyboard('i');
+
+          await waitFor(() => {
+            expect(viewport.scrollTop).toBe(0);
+          });
+        },
+      );
+
+      it.skipIf(isJSDOM)(
         'scrolls to programmatic highlights after the filtered list changes',
         async () => {
           const items = Array.from(

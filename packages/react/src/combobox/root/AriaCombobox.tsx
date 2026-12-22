@@ -12,6 +12,7 @@ import { visuallyHiddenInput, visuallyHiddenInputPinned } from '@base-ui/utils/v
 import { useRefWithInit } from '@base-ui/utils/useRefWithInit';
 import { EMPTY_ARRAY, EMPTY_OBJECT } from '@base-ui/utils/empty';
 import { activeElement, closest, contains, getTarget } from '@base-ui/utils/shadowDom';
+import { isOverflowElement } from '@floating-ui/utils/dom';
 import type { ElementProps } from '../../utils/popups/types';
 import { useDismiss } from '../../utils/popups/interactions/useDismiss';
 import { PopupLifecycle, useOpenMethodReset, usePopupRoot } from '../../utils/popups/popupRoot';
@@ -741,11 +742,13 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
           const list = store.state.listElement;
           if (!store.state.virtualized && list) {
             const popup = popupRef.current;
+            const dialog = popup ? null : closest<HTMLElement>(list, '[role="dialog"]');
             const scroller = popup
               ? findScrollableTouchTarget(list, popup)
               : findScrollableAncestor(
                   list,
-                  closest<HTMLElement>(list, '[role="dialog"]'),
+                  // The viewport around a dialog scrolls it when the dialog itself doesn't.
+                  dialog && isOverflowElement(dialog) ? dialog : null,
                   'vertical',
                 );
             if (scroller) {

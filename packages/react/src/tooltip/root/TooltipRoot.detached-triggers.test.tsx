@@ -305,6 +305,37 @@ describe('<Tooltip.Root />', () => {
     });
   });
 
+  it('stays open when another trigger replaces the active one', async () => {
+    const onOpenChange = vi.fn();
+    function App({ copied = false }) {
+      return (
+        <Tooltip.Root onOpenChange={onOpenChange}>
+          {copied ? (
+            <Tooltip.Trigger key="copied">Copied</Tooltip.Trigger>
+          ) : (
+            <Tooltip.Trigger key="copy">Copy</Tooltip.Trigger>
+          )}
+          <Tooltip.Portal>
+            <Tooltip.Positioner>
+              <Tooltip.Popup data-testid="popup" />
+            </Tooltip.Positioner>
+          </Tooltip.Portal>
+        </Tooltip.Root>
+      );
+    }
+    const { setProps } = await render(<App />);
+    await act(async () => screen.getByText('Copy').focus());
+    expect(await screen.findByTestId('popup')).toBeVisible();
+    onOpenChange.mockClear();
+
+    await setProps({ copied: true });
+    await flushMicrotasks();
+
+    expect(onOpenChange).not.toHaveBeenCalled();
+    expect(screen.getByText('Copied')).toBeVisible();
+    expect(screen.getByTestId('popup')).toBeVisible();
+  });
+
   it('closes a cursor-tracking tooltip when an inactive trigger is pressed', async () => {
     const handle = Tooltip.createHandle();
 
@@ -443,7 +474,7 @@ describe('<Tooltip.Root />', () => {
       const trigger1 = screen.getByRole('button', { name: 'Trigger 1' });
       const trigger2 = screen.getByRole('button', { name: 'Trigger 2' });
 
-      // Focus handoff keeps the popup open across the switch, so `open`/`triggerCount` do not change.
+      // Focus handoff keeps the popup open across the switch, so `open` does not change.
       await act(async () => trigger1.focus());
       await flushMicrotasks();
       expect(screen.getByTestId('content').textContent).toBe('1');

@@ -108,6 +108,16 @@ describe('inlineRect', () => {
     expect(coordsRef.current).toBeUndefined();
   });
 
+  it('keeps stored coords on focus while open', () => {
+    const trigger = createTrigger([]);
+    const coords = { x: 1, y: 1, lineIndex: 0, element: trigger };
+    const coordsRef: React.MutableRefObject<InlineRectCoords | undefined> = { current: coords };
+
+    getInlineRectTriggerProps(coordsRef, true).onFocus?.({} as React.FocusEvent<Element>);
+
+    expect(coordsRef.current).toBe(coords);
+  });
+
   it('updates stored coords on mouse move while closed', () => {
     const trigger = createTrigger([
       { left: 0, top: 0, right: 10, bottom: 10, width: 10, height: 10 },

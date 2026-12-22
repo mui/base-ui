@@ -44,10 +44,30 @@ export function useStore(
     : undefined;
 
   // A component either is a `fastComponent` or isn't, so the hooks it calls stay the same.
-  return instance
-    ? readBatched(instance, store, selector, a1, a2, a3)
-    : // eslint-disable-next-line react-hooks/rules-of-hooks
-      useStoreSubscription(store, selector, a1, a2, a3);
+  /* eslint-disable react-hooks/rules-of-hooks */
+  if (instance) {
+    return readBatched(instance, store, selector, a1, a2, a3);
+  }
+  return canUseRawUseSyncExternalStore
+    ? useStoreR19(store, selector, a1, a2, a3)
+    : useStoreLegacy(store, selector, a1, a2, a3);
+  /* eslint-enable react-hooks/rules-of-hooks */
+}
+
+function useStoreR19(
+  store: ReadonlyStore<unknown>,
+  selector: Function,
+  a1?: unknown,
+  a2?: unknown,
+  a3?: unknown,
+): unknown {
+  // Stable, so React doesn't check the snapshot of every subscriber again in each commit.
+  const getSelection = React.useCallback(
+    () => selector(store.getSnapshot(), a1, a2, a3),
+    [store, selector, a1, a2, a3],
+  );
+
+  return useSyncExternalStore(store.subscribe, getSelection, getSelection);
 }
 
 export type StoreInstance = Instance & {
@@ -158,14 +178,15 @@ function readBatched(
   return hook.value;
 }
 
-function useStoreSubscription(
+function useStoreLegacy(
   store: ReadonlyStore<unknown>,
   selector: Function,
   a1?: unknown,
   a2?: unknown,
   a3?: unknown,
 ): unknown {
-  // React needs a stable selection for repeated reads of the same snapshot. Keep the cache local to this render so a new selector or new
+  // React 17 and 18 need a stable selection for repeated reads of the same
+  // snapshot. Keep the cache local to this render so a new selector or new
   // arguments take effect immediately, even if the store has not changed.
   const { getSnapshot } = store;
   let initialized = false;

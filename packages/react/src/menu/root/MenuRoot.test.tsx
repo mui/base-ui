@@ -2546,6 +2546,40 @@ describe('<Menu.Root />', () => {
         },
       );
 
+      it('leaves the page interactive when it moves to a trigger the pointer reached through the popup', async () => {
+        await render(
+          <Menu.Root>
+            <Menu.Trigger openOnHover delay={0}>
+              First
+            </Menu.Trigger>
+            <Menu.Trigger openOnHover delay={0}>
+              Second
+            </Menu.Trigger>
+            <Menu.Portal>
+              <Menu.Positioner data-testid="positioner">
+                <Menu.Popup />
+              </Menu.Positioner>
+            </Menu.Portal>
+          </Menu.Root>,
+        );
+        const [first, second] = [screen.getByText('First'), screen.getByText('Second')];
+        enterWithMouse(first);
+        const positioner = await screen.findByTestId('positioner');
+        await waitFor(() => {
+          expect(document.body.style.pointerEvents).toBe('none');
+        });
+        moveMouse(first, positioner);
+        expect(document.body.style.pointerEvents).toBe('');
+
+        moveMouse(positioner, second);
+        fireEvent.mouseMove(second);
+        await waitFor(() => {
+          expect(second).toHaveAttribute('data-popup-open');
+        });
+
+        expect(document.body.style.pointerEvents).toBe('');
+      });
+
       it('opens when the trigger is hovered and closes when it is no longer hovered', async () => {
         await render(<TestMenu triggerProps={{ openOnHover: true, delay: 0 }} />);
 
@@ -3920,6 +3954,50 @@ describe('<Menu.Root />', () => {
       await user.keyboard('{ArrowDown}'); // loops back to Add to Library
 
       expect(screen.queryByRole('menuitem', { name: 'Add to Library' })).toHaveFocus();
+    });
+
+    it('focuses the item that takes the place of a focused one that is removed', async () => {
+      function RecentFiles() {
+        const [files, setFiles] = React.useState(['a', 'b', 'c']);
+        return (
+          <Menu.Root>
+            <Menu.Trigger>Open</Menu.Trigger>
+            <Menu.Portal>
+              <Menu.Positioner>
+                <Menu.Popup>
+                  {files.map((file) => (
+                    <Menu.Item
+                      key={file}
+                      closeOnClick={false}
+                      onClick={() => setFiles(files.filter((other) => other !== file))}
+                    >
+                      {file}
+                    </Menu.Item>
+                  ))}
+                </Menu.Popup>
+              </Menu.Positioner>
+            </Menu.Portal>
+          </Menu.Root>
+        );
+      }
+
+      const { user } = await renderFakeTimers(<RecentFiles />);
+      await act(async () => screen.getByText('Open').focus());
+      await user.keyboard('[ArrowDown]');
+      await waitFor(() => {
+        expect(screen.getByText('a')).toHaveFocus();
+      });
+
+      await user.keyboard('[Enter]');
+
+      expect(screen.queryByText('a')).toBe(null);
+      await waitFor(() => {
+        expect(screen.getByText('b')).toHaveFocus();
+      });
+      expect(screen.getByText('b')).toHaveAttribute('data-highlighted');
+
+      await user.keyboard('[Enter]');
+      expect(screen.queryByText('b')).toBe(null);
     });
   });
 

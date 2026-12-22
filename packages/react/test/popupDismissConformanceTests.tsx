@@ -1099,6 +1099,24 @@ export function popupDismissConformanceTests(config: PopupDismissTestConfig) {
           },
         );
 
+        it('stays open when a second finger moves while the first one rests outside', async () => {
+          const { onOpenChange } = await renderOpen();
+          const outside = getOutsideTarget();
+          const first = startTouch(outside);
+          const second = { identifier: 2, target: outside, clientX: 100, clientY: 0 };
+          fireTouch(outside, 'touchstart', { touches: [first, second], changedTouches: [second] });
+
+          const moved = { ...second, clientX: 140 };
+          fireTouch(outside, 'touchmove', { touches: [first, moved], changedTouches: [moved] });
+          fireTouch(outside, 'touchend', { touches: [first], changedTouches: [moved] });
+          fireTouch(outside, 'touchend', { touches: [], changedTouches: [first] });
+          expect(onOpenChange).not.toHaveBeenCalled();
+
+          startTouch(outside);
+          moveTouch(outside, 12);
+          expectClosedWith(onOpenChange, REASONS.outsidePress);
+        });
+
         it('stays open when a touch that starts inside the popup moves away', async () => {
           const { onOpenChange } = await renderOpen();
           const popup = getPopup()!;

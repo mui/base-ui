@@ -150,8 +150,9 @@ export const ComboboxTrigger = React.forwardRef(function ComboboxTrigger(
     ref: [forwardedRef, buttonRef, triggerRef, setTriggerElement],
     state,
     props: [
-      triggerProps,
       triggerClickProps,
+      // Records how the popup opens before the press above opens it.
+      triggerProps,
       triggerTypeaheadProps,
       {
         id,

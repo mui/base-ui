@@ -7,7 +7,7 @@ export type {
 
 export type PhysicalSide = 'top' | 'right' | 'bottom' | 'left';
 export type Placement = PhysicalSide | `${PhysicalSide}-${'start' | 'end'}`;
-export type Padding = number | Partial<Record<PhysicalSide, number>>;
+export type Padding = number | Partial<Record<PhysicalSide, number | undefined>>;
 
 export interface Dimensions {
   width: number;

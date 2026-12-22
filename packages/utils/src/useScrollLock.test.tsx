@@ -33,6 +33,8 @@ describe.skipIf(isJSDOM)('useScrollLock with inset scrollbars', () => {
     // The page of the test runner fills the viewport.
     body.style.minHeight = '0';
     mockHtml('clientWidth', () => window.innerWidth - SCROLLBAR_SIZE);
+    // `scrollbar-gutter` replaces the scrollbar with as much space.
+    mockHtml('offsetWidth', () => window.innerWidth - SCROLLBAR_SIZE);
   });
 
   afterEach(() => {
@@ -85,6 +87,40 @@ describe.skipIf(isJSDOM)('useScrollLock with inset scrollbars', () => {
     });
 
     expect(body.style.overflow).toBe('');
+  });
+
+  it('keeps a gutter on both edges', async () => {
+    style.textContent = 'html { overflow-y: scroll; scrollbar-gutter: stable both-edges; }';
+    await render(<ScrollLock enabled />);
+
+    await waitFor(() => {
+      expect(html.style.overflow).toBe('hidden');
+    });
+    expect(html.style.scrollbarGutter).toBe('stable both-edges');
+  });
+
+  // Such as with `width: 100vw`, which leaves out the gutter in Chromium.
+  it('replaces the scrollbar of a page that its gutter makes narrower', async () => {
+    mockHtml('offsetWidth', () => (html.style.scrollbarGutter ? 985 : 1000));
+    style.textContent = 'html { overflow-y: scroll; }';
+    await render(<ScrollLock enabled />);
+
+    await waitFor(() => {
+      expect(html.style.overflow).toBe('hidden');
+    });
+    expect(body.style.overflow).toBe('');
+  });
+
+  // Safari gives the gutter the width of the system scrollbar.
+  it('keeps a custom scrollbar that is narrower than its gutter', async () => {
+    mockHtml('offsetWidth', () => (html.style.overflow === 'hidden' ? 985 : 992));
+    style.textContent = 'html { overflow-y: scroll; }';
+    await render(<ScrollLock enabled />);
+
+    await waitFor(() => {
+      expect(body.style.overflow).toBe('hidden');
+    });
+    expect(html.style.overflowY).toBe('scroll');
   });
 
   // The page widens when `scrollbar-gutter` doesn't replace its scrollbar.

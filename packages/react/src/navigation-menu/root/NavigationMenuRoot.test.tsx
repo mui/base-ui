@@ -1449,6 +1449,31 @@ describe('<NavigationMenu.Root />', () => {
       });
     });
 
+    it('closes on an outside press on content that was added while open', async () => {
+      const onValueChange = vi.fn();
+      const { user } = await render(<TestNavigationMenu onValueChange={onValueChange} />);
+      await user.click(screen.getByTestId('trigger-1'));
+      expect(await screen.findByTestId('popup-1')).toBeVisible();
+      // Such as the page a client-side navigation renders.
+      const page = document.body.appendChild(document.createElement('main'));
+
+      try {
+        // Without moving focus, which would close it too.
+        fireEvent.pointerDown(page, { pointerType: 'mouse' });
+        fireEvent.mouseDown(page);
+        fireEvent.pointerUp(page, { pointerType: 'mouse' });
+        fireEvent.mouseUp(page);
+        fireEvent.click(page, { detail: 1 });
+
+        await waitFor(() => {
+          expect(screen.queryByTestId('popup-1')).toBe(null);
+        });
+        expect(onValueChange.mock.lastCall?.[1].reason).toBe(REASONS.outsidePress);
+      } finally {
+        page.remove();
+      }
+    });
+
     it('does not close menu when clicking a different trigger with mouse', async () => {
       await render(<TestNavigationMenu />);
       const trigger1 = screen.getByTestId('trigger-1');
@@ -2643,6 +2668,56 @@ describe('<NavigationMenu.Root />', () => {
       expect(await screen.findByTestId('dialog-popup')).not.toBe(null);
       expect(screen.queryByTestId('popup-1')).not.toBe(null);
       expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    });
+
+    it('closes on leave after switching away from an item whose popup trigger was pressed', async () => {
+      await render(
+        <NavigationMenu.Root>
+          <NavigationMenu.List>
+            <NavigationMenu.Item value="item-1">
+              <NavigationMenu.Trigger data-testid="trigger-1" />
+              <NavigationMenu.Content>
+                <button data-testid="popup-trigger" aria-haspopup="dialog" />
+              </NavigationMenu.Content>
+            </NavigationMenu.Item>
+            <NavigationMenu.Item value="item-2">
+              <NavigationMenu.Trigger data-testid="trigger-2" />
+              <NavigationMenu.Content data-testid="popup-2" />
+            </NavigationMenu.Item>
+          </NavigationMenu.List>
+          <NavigationMenu.Portal>
+            <NavigationMenu.Positioner data-testid="positioner">
+              <NavigationMenu.Popup>
+                <NavigationMenu.Viewport />
+              </NavigationMenu.Popup>
+            </NavigationMenu.Positioner>
+          </NavigationMenu.Portal>
+        </NavigationMenu.Root>,
+      );
+      const trigger1 = screen.getByTestId('trigger-1');
+      const trigger2 = screen.getByTestId('trigger-2');
+      fireEvent.mouseEnter(trigger1);
+      fireEvent.mouseMove(trigger1);
+      clock.tick(OPEN_DELAY);
+      await flushMicrotasks();
+      const positioner = screen.getByTestId('positioner');
+      fireEvent.mouseLeave(trigger1, { relatedTarget: positioner });
+      fireEvent.mouseEnter(positioner);
+      fireEvent.pointerDown(screen.getByTestId('popup-trigger'), { pointerType: 'mouse' });
+
+      fireEvent.mouseLeave(positioner, { relatedTarget: trigger2 });
+      fireEvent.mouseEnter(trigger2);
+      fireEvent.mouseMove(trigger2);
+      clock.tick(OPEN_DELAY);
+      await flushMicrotasks();
+      expect(screen.getByTestId('popup-2')).toBeVisible();
+      fireEvent.mouseLeave(trigger2, { relatedTarget: positioner });
+      fireEvent.mouseEnter(positioner);
+      fireEvent.mouseLeave(positioner, { relatedTarget: document.body });
+      clock.tick(1000);
+      await flushMicrotasks();
+
+      expect(screen.queryByTestId('positioner')).toBe(null);
     });
 
     it('keeps the menu open when interacting with a nested dialog', async () => {

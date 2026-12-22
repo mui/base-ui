@@ -10,8 +10,6 @@ import type { PopupTriggerMap } from './popupTriggerMap';
 
 export type { ReferenceType };
 
-export type Delay = number | Partial<{ open: number; close: number }>;
-
 export interface PopupElements {
   floating: HTMLElement | null;
   domReference: Element | null;

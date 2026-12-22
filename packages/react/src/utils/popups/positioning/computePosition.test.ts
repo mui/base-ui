@@ -120,11 +120,11 @@ describe('computePosition', () => {
     });
 
     it('accepts a capped side once the positioner has been sized', async () => {
-      // 110px above the anchor and 100px below it.
+      // 150px above the anchor and 100px below it.
       const container = appendContainer(
-        'position: absolute; top: 0; left: 0; width: 300px; height: 230px; overflow: hidden;',
+        'position: absolute; top: 0; left: 0; width: 300px; height: 270px; overflow: hidden;',
       );
-      anchor.style.top = '110px';
+      anchor.style.top = '150px';
       container.append(anchor, positioner);
 
       // It fits exactly within the padding, but not within the extra pixels flip asks for.
@@ -132,7 +132,7 @@ describe('computePosition', () => {
       expect((await compute('bottom', 'center')).side).toBe('top');
 
       // The available size makes it that tall.
-      positioner.style.height = 'var(--available-height)';
+      positioner.style.height = 'min(98px, var(--available-height))';
       positioner.style.setProperty('--available-height', '90px');
       expect((await compute('bottom', 'center')).side).toBe('bottom');
       expect(positioner.offsetHeight).toBe(95);

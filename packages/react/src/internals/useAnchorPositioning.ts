@@ -232,7 +232,8 @@ export function useAnchorPositioning(
           collisionPadding.left,
         ]
       : [collisionPadding]),
-    ...(typeof collisionBoundary === 'object' &&
+    ...(collisionBoundary &&
+    typeof collisionBoundary === 'object' &&
     'width' in collisionBoundary &&
     !isElement(collisionBoundary)
       ? [

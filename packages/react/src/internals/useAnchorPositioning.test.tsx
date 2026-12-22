@@ -7,7 +7,10 @@ import { useAnchorPositioning, useFloatingRootStore } from './useAnchorPositioni
 import type { FloatingRootStore, UseAnchorPositioningParameters } from './useAnchorPositioning';
 
 function TestUseAnchorPositioning(
-  props: Pick<UseAnchorPositioningParameters, 'shift' | 'side' | 'collisionPadding'> & {
+  props: Pick<
+    UseAnchorPositioningParameters,
+    'shift' | 'side' | 'collisionPadding' | 'collisionBoundary' | 'sticky'
+  > & {
     anchorStyle: React.CSSProperties;
   },
 ) {
@@ -22,9 +25,10 @@ function TestUseAnchorPositioning(
     align: 'center',
     sideOffset: 0,
     alignOffset: 0,
-    collisionBoundary: 'clipping-ancestors',
+    collisionBoundary:
+      props.collisionBoundary === undefined ? 'clipping-ancestors' : props.collisionBoundary,
     collisionPadding: props.collisionPadding,
-    sticky: false,
+    sticky: props.sticky ?? false,
     arrowPadding: 5,
     disableAnchorTracking: false,
     collisionAvoidance: { fallbackAxisSide: 'none' },
@@ -330,6 +334,28 @@ describe('useAnchorPositioning', () => {
     );
 
     expect(screen.getByTestId('floating')).toBeVisible();
+  });
+
+  // Such as the element of a ref that isn't set yet.
+  it('accepts a missing collision boundary', async () => {
+    await render(
+      <TestUseAnchorPositioning
+        anchorStyle={{ left: 0, top: 100 }}
+        collisionBoundary={null as unknown as Element}
+      />,
+    );
+
+    expect(screen.getByTestId('floating')).toBeVisible();
+  });
+
+  it.skipIf(isJSDOM)('stays in view without its anchor when sticky', async () => {
+    const props = { anchorStyle: { left: 100, top: -100 }, side: 'top' } as const;
+    const { setProps } = await render(<TestUseAnchorPositioning {...props} />);
+    const floating = screen.getByTestId('floating');
+    expect(floating.getBoundingClientRect().bottom).toBeLessThan(0);
+
+    await setProps({ ...props, sticky: true });
+    expect(floating.getBoundingClientRect().top).toBe(5);
   });
 
   it.skipIf(isJSDOM)('detaches from the anchor when shift crosses the side axis', async () => {

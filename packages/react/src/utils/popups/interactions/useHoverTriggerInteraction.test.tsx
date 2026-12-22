@@ -115,7 +115,7 @@ describe.skipIf(!isJSDOM)('useHoverTriggerInteraction', () => {
     const child = screen.getByTestId('child');
 
     fireEvent.pointerEnter(wrapper, { pointerType: 'mouse' });
-    // Entering the active trigger clears `blockMouseMove`, so a misclassified move would reopen.
+    // The pointer can rest on the active trigger now, so a misclassified move would reopen.
     fireEvent.mouseEnter(trigger);
 
     const event = new MouseEvent('mousemove', { bubbles: true });

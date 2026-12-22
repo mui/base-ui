@@ -80,15 +80,16 @@ function preventInsetScroll(win: typeof window, html: HTMLElement, body: HTMLEle
     behavior: 'instant',
   };
   const scrollbarHeight = win.innerHeight - html.clientHeight;
-  const { offsetWidth } = html;
   const { scrollbarGutter } = win.getComputedStyle(html);
 
-  const restoreOverflow = setStyles(getViewportScroller(html, body), HIDDEN);
   const restoreGutter = setStyles(html, {
     scrollbarGutter: scrollbarGutter?.includes('both-edges') ? scrollbarGutter : 'stable',
   });
+  // Read with the gutter, as it makes `100vw` narrower.
+  const { offsetWidth } = html;
+  const restoreOverflow = setStyles(getViewportScroller(html, body), HIDDEN);
 
-  if (html.offsetWidth <= offsetWidth) {
+  if (html.offsetWidth === offsetWidth) {
     return () => {
       restoreGutter();
       restoreOverflow();
@@ -96,7 +97,8 @@ function preventInsetScroll(win: typeof window, html: HTMLElement, body: HTMLEle
   }
 
   // The gutter has no effect in older Safari versions, nor on custom scrollbars where the system
-  // ones are overlaid. Keep the scrollbars there, and scroll <body> to where the page was instead.
+  // ones are overlaid. Safari also gives it the width of the system scrollbar when a custom one is
+  // narrower. Keep the scrollbars there, and scroll <body> to where the page was instead.
   restoreOverflow();
 
   const { marginTop, marginBottom } = win.getComputedStyle(body);

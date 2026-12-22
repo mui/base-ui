@@ -86,7 +86,8 @@ function assignRef<I>(ref: InputRef<I>, instance: I | null) {
   if (typeof ref === 'function') {
     return ref(instance);
   }
-  if (ref) {
+  // React rejects a string ref itself, with an error that explains it.
+  if (ref && typeof ref === 'object') {
     (ref as React.RefObject<I | null>).current = instance;
   }
   return undefined;

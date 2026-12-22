@@ -187,9 +187,8 @@ describe('<Menu.Trigger />', () => {
       await user.hover(trigger);
       await screen.findByRole('menu', { hidden: false });
 
-      // The popup's dismissal listens for `mouseup` too, but in the capture phase.
       const mouseUpListener = addEventListenerSpy.mock.calls.find(
-        (call) => call[0] === 'mouseup' && call[2] !== true,
+        (call) => call[0] === 'mouseup',
       )?.[1];
       expect(mouseUpListener).toBeTypeOf('function');
 

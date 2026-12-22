@@ -28,8 +28,8 @@ interface PopupLayer {
    * whether the event is inside a layer above, and the return value adds this layer to that.
    */
   trackPress(event: PressEvent, isInsideAbove: boolean): boolean;
-  /** Runs at the target. Returns whether the event is inside the popup. */
-  press(event: PressEvent): boolean;
+  /** Runs at the target of a press outside the popup and the layers above. */
+  press(event: PressEvent): void;
   /** Returns whether the layer keeps the key from the ones below it. */
   escape(event: KeyboardEvent): boolean;
 }
@@ -43,6 +43,10 @@ type PressEvent = PointerEvent & TouchEvent;
  */
 const layers: PopupLayer[] = [];
 let openCount = 0;
+/** The `openCount` when the current press began. */
+let pressOpenCount = 0;
+/** The layers that were open before anything handled the current key press. */
+let escapeLayers: PopupLayer[] = [];
 
 const LISTENER_OPTIONS = { capture: true, passive: true };
 const CAPTURED_EVENTS = [
@@ -62,7 +66,10 @@ const compositionTimeout = new Timeout();
 export const pressTimeout = new Timeout();
 /** How the user last interacted with a document that has an open popup. */
 export const lastInteraction = { type: '' as InteractionType };
+/** The portals of the open popups that manage focus. */
+export const focusManagedPopups = new Set<Element>();
 
+/** Returns the layers of the document that the event is dispatched to, from the top down. */
 function getLayers(event: Event) {
   return layers.filter((layer) => layer.doc === event.currentTarget).reverse();
 }
@@ -71,15 +78,27 @@ function handlePress(event: Event) {
   if (event.type === 'keydown' || event.type === 'pointerdown') {
     lastInteraction.type = ((event as PointerEvent).pointerType as InteractionType) || 'keyboard';
     if (event.type === 'keydown') {
+      // A React root that is the document closes a popup before the listener below runs.
+      escapeLayers = getLayers(event);
       return;
     }
     pressTimeout.start(0, NOOP);
+    pressOpenCount = openCount;
   }
 
-  const openLayers = getLayers(event);
-  openLayers.reduce((isInside, layer) => layer.trackPress(event as PressEvent, isInside), false);
+  let isInside = false;
+  const pressedLayers: PopupLayer[] = [];
+  getLayers(event).forEach((layer) => {
+    isInside = layer.trackPress(event as PressEvent, isInside);
+    if (!isInside) {
+      // Parents decide before their children close, which can commit synchronously.
+      pressedLayers.unshift(layer);
+    }
+  });
 
   if (/touchstart|pointerup|pointercancel/.test(event.type)) {
+    // Focus that moves from here on, such as to a dialog that the click opens, isn't the press's.
+    pressTimeout.clear();
     return;
   }
 
@@ -89,14 +108,14 @@ function handlePress(event: Event) {
     unsubscribe();
     // If propagation stopped before the target, this runs on the next event of the type.
     if (currentEvent === event) {
-      openLayers.some((layer) => layer.press(event as PressEvent));
+      pressedLayers.forEach((layer) => layer.press(event as PressEvent));
     }
   });
 }
 
 function handleKeyDown(event: KeyboardEvent) {
   if (event.key === 'Escape') {
-    getLayers(event).some((layer) => layer.escape(event));
+    escapeLayers.some((layer) => layer.escape(event));
   }
 }
 
@@ -256,11 +275,15 @@ function createDismiss(
       return;
     }
 
-    if (event.changedTouches) {
-      const { clientX, clientY } = event.changedTouches[0];
-      const distance = Math.hypot(clientX - startX, clientY - startY);
-      hasSwiped = hasSwiped || distance > 5;
-      if (!pressedOutside || (type === 'touchmove' ? distance <= 10 : !hasSwiped)) {
+    if (event.touches) {
+      let isSwipe = hasSwiped;
+      if (type === 'touchmove') {
+        const { clientX, clientY } = event.touches[0];
+        const distance = Math.hypot(clientX - startX, clientY - startY);
+        hasSwiped = hasSwiped || distance > 5;
+        isSwipe = distance > 10;
+      }
+      if (!pressedOutside || !isSwipe) {
         return;
       }
       pressedOutside = false;
@@ -274,8 +297,9 @@ function createDismiss(
     if (
       path.includes(store.select('anchorElement')!) ||
       store.context.triggerElements.hasMatchingElement((trigger) => path.includes(trigger)) ||
-      // An element added to the page since the popup opened, such as a third-party widget.
-      (rootElement && !rootElements.has(rootElement)) ||
+      // An element added to the page since the popup opened, such as a third-party widget. Popups
+      // that don't manage focus, such as a navigation menu, can stay open while the page changes.
+      (focusManagedPopups.size && rootElement && !rootElements.has(rootElement)) ||
       isScrollbarPress(event, target) ||
       (outsidePress && !outsidePress(event))
     ) {
@@ -299,6 +323,10 @@ function createDismiss(
       onClickCapture: markInside,
       onMouseDownCapture: markInside,
       onPointerDownCapture: markInside,
+      // A tap on the backdrop of a portaled child removes it, so the tap ends on what was below.
+      onMouseUpCapture() {
+        pressedOutside = false;
+      },
       onTouchEndCapture: markInside,
       onTouchMoveCapture: markInside,
     },
@@ -319,7 +347,12 @@ function createDismiss(
       order,
       trackPress(event, isInsideAbove) {
         const { type, touches } = event;
-        const isInside = isInsideAbove || isEventTargetWithin(event, positionerElement);
+        const isInside =
+          isInsideAbove ||
+          // A popup that opened during the press, over its trigger, doesn't turn it into an inside
+          // press for the ones below.
+          ((type !== 'pointerup' || order <= pressOpenCount) &&
+            isEventTargetWithin(event, positionerElement));
         if (type === 'pointerdown' || type === 'touchstart') {
           isTouch = !!touches || event.pointerType === 'touch';
           // Only a primary press can produce a `click`.
@@ -343,11 +376,9 @@ function createDismiss(
         return isInside;
       },
       press(event) {
-        const isInside = isEventTargetWithin(event, positionerElement);
-        if (!isInside && insideEvent !== event && store.select('open')) {
+        if (insideEvent !== event && store.select('open')) {
           closeOnOutsidePress(event);
         }
-        return isInside;
       },
       escape(event) {
         closeOnEscape(event);
@@ -374,6 +405,7 @@ function createDismiss(
       if (!layers.some((other) => other.doc === doc)) {
         toggleListeners(doc, 'removeEventListener');
         compositionTimeout.clear();
+        escapeLayers = [];
       }
     };
   }

@@ -157,7 +157,10 @@ export function getInlineRectTriggerProps(
 
   return {
     onFocus() {
-      coordsRef.current = undefined;
+      // Closing with a press focuses the trigger while the card is still there.
+      if (!isOpen) {
+        coordsRef.current = undefined;
+      }
     },
     onMouseEnter: updateCoordsIfClosed,
     onMouseMove: updateCoordsIfClosed,

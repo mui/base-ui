@@ -1,10 +1,13 @@
 import { expect, vi, describe, beforeEach, afterEach, it } from 'vitest';
 import * as React from 'react';
+import { Popover } from '@base-ui/react/popover';
 import { Tooltip } from '@base-ui/react/tooltip';
 import { act, fireEvent, flushMicrotasks, screen, waitFor } from '@mui/internal-test-utils';
 import {
   createRenderer,
+  enterWithMouse,
   isJSDOM,
+  moveMouse,
   popupConformanceTests,
   resetBrowserPointer,
   popupDismissConformanceTests,
@@ -30,6 +33,45 @@ describe('<Tooltip.Root />', () => {
   });
 
   const { render, clock } = createRenderer();
+
+  it('closes inside a popover on leave while another popover nested there is open', async () => {
+    await render(
+      <Popover.Root defaultOpen>
+        <Popover.Portal>
+          <Popover.Positioner>
+            <Popover.Popup initialFocus={false}>
+              <Popover.Root defaultOpen>
+                <Popover.Portal>
+                  <Popover.Positioner>
+                    <Popover.Popup initialFocus={false} data-testid="nested" />
+                  </Popover.Positioner>
+                </Popover.Portal>
+              </Popover.Root>
+              <Tooltip.Root>
+                <Tooltip.Trigger delay={0} data-testid="trigger" />
+                <Tooltip.Portal>
+                  <Tooltip.Positioner>
+                    <Tooltip.Popup data-testid="tooltip" />
+                  </Tooltip.Positioner>
+                </Tooltip.Portal>
+              </Tooltip.Root>
+            </Popover.Popup>
+          </Popover.Positioner>
+        </Popover.Portal>
+      </Popover.Root>,
+    );
+    const trigger = screen.getByTestId('trigger');
+    enterWithMouse(trigger);
+    expect(await screen.findByTestId('tooltip')).toBeVisible();
+    expect(screen.getByTestId('nested')).toBeVisible();
+
+    moveMouse(trigger, document.body);
+    fireEvent.mouseMove(document.body, { clientX: 500, clientY: 500 });
+
+    await waitFor(() => {
+      expect(screen.queryByTestId('tooltip')).toBe(null);
+    });
+  });
 
   it('keeps the payload while a controlled reopen moves to another trigger', async () => {
     const handle = Tooltip.createHandle<string>();
@@ -3097,8 +3139,7 @@ describe('nested tooltips', () => {
     fireEvent.mouseEnter(innerTrigger);
     fireEvent.mouseOver(innerTrigger);
     // Repeated mouseMoves keep the safePolygon / mouseover path active, which
-    // calls `setOpen(true)` via `useHoverTriggerInteraction`'s onMouseMove
-    // handler — that path is now gated by `checkShouldOpen()`.
+    // could open the outer tooltip through its `mousemove` handler.
     fireEvent.mouseMove(innerTrigger, { clientX: 50, clientY: 10 });
     fireEvent.mouseMove(innerTrigger, { clientX: 51, clientY: 10 });
 

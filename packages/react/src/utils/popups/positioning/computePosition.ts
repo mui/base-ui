@@ -103,7 +103,7 @@ export async function computePosition(
   });
 
   const collision = {
-    boundary: collisionBoundary === 'clipping-ancestors' ? undefined : collisionBoundary,
+    boundary: (collisionBoundary !== 'clipping-ancestors' && collisionBoundary) || undefined,
     padding,
   };
 

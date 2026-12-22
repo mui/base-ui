@@ -80,6 +80,25 @@ describe('useSyncExternalStore with the React 17 fallback', () => {
     expect(screen.getByTestId('value')).toHaveTextContent('2');
   });
 
+  it('picks up a change that an ancestor makes in a layout effect', () => {
+    const store = createStore(1);
+    function Test() {
+      return (
+        <output data-testid="value">{useSyncExternalStore(store.subscribe, store.get)}</output>
+      );
+    }
+    function Parent() {
+      useIsoLayoutEffect(() => {
+        store.set(2);
+      }, []);
+      return <Test />;
+    }
+
+    // Strict Mode runs the layout effects again, which hides a missed change.
+    render(<Parent />, { strict: false });
+    expect(screen.getByTestId('value')).toHaveTextContent('2');
+  });
+
   it('reads the latest snapshot getter when notified', () => {
     const store = createStore<Record<string, number>>({ a: 1, b: 10 });
     function Test({ name }: { name: string }) {

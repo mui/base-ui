@@ -102,6 +102,10 @@ export interface HoverIntent {
    */
   unblock: () => void;
   /**
+   * Forgets a press inside the popup, which otherwise keeps it open until it closes another way.
+   */
+  forgetPress: () => void;
+  /**
    * Blocks pointer events if hovering opened the popup and its trigger asks for it.
    */
   blockForPopup: () => void;
@@ -129,6 +133,8 @@ function createHoverIntent(store: PopupInteractionStore): HoverIntent {
   // Closing the popup keeps rest detection off until a trigger is entered again.
   let canRest = false;
   let closedByHover = false;
+  // The pointer has completed its travel to the popup, so nothing needs blocking until it reopens.
+  let enteredPopup = false;
   let track: ((event: MouseEvent) => void) | undefined;
   let stopTracking = NOOP;
 
@@ -144,9 +150,7 @@ function createHoverIntent(store: PopupInteractionStore): HoverIntent {
     return interactedInside || openedBy(/click|mousedown/);
   }
 
-  function hasOpenChild() {
-    // A popup that doesn't register a node is kept open by the descendants of the one it's in.
-    const nodeId = store.select('popupNodeId') ?? store.select('popupParentNodeId');
+  function hasOpenChild(nodeId: string | null | undefined) {
     return !!nodeId && !!store.select('popupTree')?.descendants(nodeId).length;
   }
 
@@ -210,8 +214,13 @@ function createHoverIntent(store: PopupInteractionStore): HoverIntent {
   function attachPopup(positioner: HTMLElement) {
     let ignoreChildren = NOOP;
 
+    function hasOpenPopupInside() {
+      // A popup that doesn't register a node is kept open by the descendants of the one it's in.
+      return hasOpenChild(store.select('popupNodeId') ?? store.select('popupParentNodeId'));
+    }
+
     function closeAfterChild(event: MouseEvent) {
-      if (!hasOpenChild()) {
+      if (!hasOpenPopupInside()) {
         // Allow the `mouseenter` event to fire in case the child was closed because the pointer
         // moved into this popup.
         timeout.start(0, () => {
@@ -223,6 +232,7 @@ function createHoverIntent(store: PopupInteractionStore): HoverIntent {
 
     return mergeCleanups(
       addEventListener(positioner, 'mouseenter', () => {
+        enteredPopup = true;
         timeout.clear();
         unblock();
         ignoreChildren();
@@ -233,10 +243,11 @@ function createHoverIntent(store: PopupInteractionStore): HoverIntent {
         const options = activeOptions?.current;
 
         if (!options || options.enabled === false || options.closeOnPopupLeave?.() === false) {
+          unblock();
           return;
         }
 
-        if (tree && hasOpenChild()) {
+        if (tree && hasOpenPopupInside()) {
           ignoreChildren();
           tree.events.on('nodeHoverClose', closeAfterChild);
           ignoreChildren = () => tree.events.off('nodeHoverClose', closeAfterChild);
@@ -286,6 +297,7 @@ function createHoverIntent(store: PopupInteractionStore): HoverIntent {
     if (
       openPositioner &&
       openTrigger &&
+      !enteredPopup &&
       options?.enabled !== false &&
       options?.blockPointerEvents &&
       openedByHover()
@@ -302,6 +314,7 @@ function createHoverIntent(store: PopupInteractionStore): HoverIntent {
     if (positioner !== openPositioner || trigger !== openTrigger) {
       detachPopup();
       detachPopup = NOOP;
+      enteredPopup &&= positioner === openPositioner;
       openPositioner = positioner;
       openTrigger = trigger;
 
@@ -330,6 +343,9 @@ function createHoverIntent(store: PopupInteractionStore): HoverIntent {
       }
     },
     unblock,
+    forgetPress() {
+      interactedInside = false;
+    },
     block,
     blockForPopup,
 
@@ -413,7 +429,7 @@ function createHoverIntent(store: PopupInteractionStore): HoverIntent {
             event.clientX,
             event.clientY,
             timeout,
-            hasOpenChild,
+            () => hasOpenChild(store.select('popupNodeId')),
             () => {
               unblock();
               stop();

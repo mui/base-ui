@@ -782,6 +782,9 @@ export function popupFocusConformanceTests(config: PopupFocusConformanceTestsCon
           await findClickableClose();
           const outside = screen.getByTestId('outside-target');
 
+          await waitFor(() => {
+            expect(getPopup()).toContainElement(document.activeElement as HTMLElement);
+          });
           await act(async () => screen.getByTestId('inside-1').focus());
           await act(async () => outside.focus());
           expect(outside).toHaveFocus();
@@ -808,6 +811,36 @@ export function popupFocusConformanceTests(config: PopupFocusConformanceTestsCon
           });
         });
       }
+    });
+  }
+
+  // A combobox closes when the press begins, which is before the field gets focus.
+  if (focusTrap === false && triggerRole !== 'combobox') {
+    describe('presses on a field outside', () => {
+      it.each([
+        { button: 'left', keys: '[MouseLeft]' },
+        // Ends without a click.
+        { button: 'right', keys: '[MouseRight]' },
+      ])(
+        'closes on a $button click and leaves focus on the field instead of `finalFocus`',
+        async ({ keys }) => {
+          const { user } = await render(
+            <Test withPopupInputs popupProps={{ finalFocus: ({ outside }) => outside }} />,
+          );
+          await user.click(getTrigger());
+          await findClickableClose();
+          await act(async () => screen.getByTestId('inside-1').focus());
+          const field = screen.getByTestId('outside-before');
+
+          await user.pointer({ keys, target: field });
+          await waitFor(() => {
+            expectClosed();
+          });
+          await flushMicrotasks();
+
+          expect(field).toHaveFocus();
+        },
+      );
     });
   }
 

@@ -193,9 +193,12 @@ export const NavigationMenuTrigger = React.forwardRef(function NavigationMenuTri
     if (isActiveItem) {
       setFloatingRootStore(floatingRootStore);
       prevTriggerElementRef.current = triggerElement;
+      // The items share the popup, so this one also saw the presses in the content of the others.
+      hoverIntent.forgetPress();
     }
   }, [
     isActiveItem,
+    hoverIntent,
     floatingRootStore,
     setFloatingRootStore,
     prevTriggerElementRef,

@@ -581,7 +581,7 @@ export abstract class BasePopupStore<
    * parent alone: it drops the request and what the store keeps about it, such as why its
    * transition is instant.
    *
-   * @param rootState The state the Root owns. The prop an `open` prop that is set changes.
+   * @param rootState The state the Root owns. `openProp` is `undefined` when uncontrolled.
    */
   syncRoot(rootState: Partial<State>): void {
     const { openProp } = rootState;
@@ -699,7 +699,7 @@ export function getPressPopupInstantType(
 
 /**
  * Store members a detached handle-backed trigger reads or invokes for trigger registration and data
- * forwarding. `set`/`update` are included only for trigger-count and trigger-data bookkeeping; on a
+ * forwarding. `set`/`update` are included only for trigger bookkeeping; on a
  * detached (inert) store they are intentionally no-ops, so a write through them is not guaranteed to
  * be durable. Component handle-store views Pick these from their concrete store (preserving its
  * context and selectors) and add any component-specific trigger-invoked members such as `setOpen`.

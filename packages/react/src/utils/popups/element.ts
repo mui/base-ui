@@ -9,13 +9,17 @@ export function isTargetInsideEnabledTrigger(
   target: EventTarget | null,
   triggerElements: PopupTriggerMap,
 ) {
+  const isEnabled = (trigger: Element) =>
+    !trigger.hasAttribute(TooltipTriggerDataAttributes.triggerDisabled);
+
+  // The pointer usually enters a trigger itself, which is faster to find than what it's inside of.
   return (
     isElement(target) &&
-    triggerElements.hasMatchingElement(
-      (trigger) =>
-        contains(trigger, target as Element) &&
-        !trigger.hasAttribute(TooltipTriggerDataAttributes.triggerDisabled),
-    )
+    (triggerElements.hasElement(target)
+      ? isEnabled(target)
+      : triggerElements.hasMatchingElement(
+          (trigger) => contains(trigger, target) && isEnabled(trigger),
+        ))
   );
 }
 

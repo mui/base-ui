@@ -14,6 +14,7 @@ import { whenAnimationsFinished } from '../../internals/whenAnimationsFinished';
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import type { BaseUIChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
+import type { TransitionStatus } from '../../internals/useTransitionStatus';
 import { getOnlyTrigger } from './store';
 import type { PopupStoreState, PopupStoreContext, PopupStoreSelectors } from './store';
 
@@ -258,25 +259,41 @@ export const PopupLifecycle = fastComponent(function PopupLifecycle(props: Popup
   const isPopupAttached = store.useState('popupElement') != null;
 
   useIsoLayoutEffect(() => {
-    context.onTriggersChange = (lostTriggerId) => reconcileActiveTrigger(store, lostTriggerId);
+    const { triggerElements } = context;
+    let triggerCount = triggerElements.size;
+    context.onTriggersChange = (lostTriggerId) => {
+      reconcileActiveTrigger(store, lostTriggerId, triggerCount);
+      // The other triggers that changed in the same commit compare against the same count.
+      queueMicrotask(() => {
+        triggerCount = triggerElements.size;
+      });
+    };
     return () => {
       context.onTriggersChange = undefined;
     };
   }, [store, context]);
 
+  // Ends the enter transition through React state rather than directly in the store. A store change
+  // commits synchronously, before the frame paints, so Firefox would never render the starting
+  // style. React commits this state after the paint.
+  // See https://github.com/mui/base-ui/pull/3424
+  const [enteredStatus, setEnteredStatus] = React.useState<TransitionStatus>();
+
   useIsoLayoutEffect(() => {
     // A popup that reopens during its exit still has the status of the exit.
     if (!open || transitionStatus === undefined) {
+      setEnteredStatus(undefined);
       return undefined;
     }
 
-    const frame = AnimationFrame.request(() => {
-      // Avoid `flushSync` here due to Firefox.
-      // See https://github.com/mui/base-ui/pull/3424
+    if (enteredStatus === transitionStatus) {
       store.set('transitionStatus', undefined);
-    });
+      return undefined;
+    }
+
+    const frame = AnimationFrame.request(() => setEnteredStatus(transitionStatus));
     return () => AnimationFrame.cancel(frame);
-  }, [store, open, transitionStatus]);
+  }, [store, open, transitionStatus, enteredStatus]);
 
   React.useEffect(() => {
     if (isUnmountPrevented) {
@@ -299,10 +316,14 @@ export const PopupLifecycle = fastComponent(function PopupLifecycle(props: Popup
 /**
  * Associates an open popup with its only trigger when it has none, unless it was deliberately
  * opened without one. In stores that ask for it, closes the popup when its active
- * trigger has unregistered. Otherwise the active trigger stays the same, so the popup doesn't move
- * to another trigger while it's open.
+ * trigger has unregistered and no other one replaced it. Otherwise the active trigger stays the
+ * same, so the popup doesn't move to another trigger while it's open.
  */
-function reconcileActiveTrigger(store: PopupRootStore, lostTriggerId: string | undefined) {
+function reconcileActiveTrigger(
+  store: PopupRootStore,
+  lostTriggerId: string | undefined,
+  previousTriggerCount: number,
+) {
   const { triggerElements } = store.context;
   const activeTriggerId = store.select('activeTriggerId');
 
@@ -315,7 +336,8 @@ function reconcileActiveTrigger(store: PopupRootStore, lostTriggerId: string | u
   } else if (
     store.closesWithTrigger &&
     activeTriggerId === lostTriggerId &&
-    !triggerElements.getById(activeTriggerId)
+    !triggerElements.getById(activeTriggerId) &&
+    triggerElements.size < previousTriggerCount
   ) {
     const eventDetails = createChangeEventDetails(REASONS.none);
     store.setOpen(false, eventDetails);
