@@ -92,7 +92,7 @@ function resolveRenderFunctionProps<TagName extends IntrinsicTagName | undefined
 // The symbol React uses internally for lazy components
 // https://github.com/react/react/blob/a0566250b210499b4c5677f5ac2eedbd71d51a1b/packages/shared/ReactSymbols.js#L31
 //
-// TODO [react/react#32392]: delete once https://github.com/react/react/issues/32392 is fixed
+// TODO [react/react#32392]: delete along with `unwrapLazyRenderProp`
 const REACT_LAZY_TYPE = Symbol.for('react.lazy');
 const COMPONENT_IDENTIFIER_PATTERN = /^[A-Z][A-Za-z0-9$]*$/;
 const LOWERCASE_CHARACTER_PATTERN = /[a-z]/;
