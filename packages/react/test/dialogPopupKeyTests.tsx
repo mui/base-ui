@@ -7,6 +7,7 @@ import { Menu } from '@base-ui/react/menu';
 import { Toolbar } from '@base-ui/react/toolbar';
 import type { createRenderer } from '#test-utils';
 import { resetBrowserPointer } from './resetBrowserPointer';
+import { waitSingleFrame } from './wait';
 
 export function dialogPopupKeyTests(
   { Root, Portal, Viewport, Popup, Trigger }: typeof Dialog | typeof Drawer,
@@ -119,10 +120,13 @@ export function dialogPopupKeyTests(
       );
       const submenuTrigger = screen.getByRole('menuitem', { name: 'More' });
       const editor = screen.getByRole('textbox', { name: 'Editor' });
-      // Every popup moves focus when it opens, the innermost one last.
+      // Every popup moves focus in a frame of its own when it opens, in an order that depends on the
+      // React version.
       await waitFor(() => {
-        expect(screen.getByRole('dialog')).toContainElement(document.activeElement as HTMLElement);
+        expect(document.body).not.toHaveFocus();
       });
+      await act(() => waitSingleFrame());
+      await act(() => waitSingleFrame());
       await act(async () => editor.focus());
       expect(editor).toHaveFocus();
       expect(submenuTrigger).toHaveAttribute('aria-expanded', 'true');

@@ -764,6 +764,33 @@ export function popupFocusConformanceTests(config: PopupFocusConformanceTestsCon
           expect(getTrigger()).toHaveFocus();
         });
 
+        it('enters the popup from its end on Shift+Tab from the element after the trigger', async () => {
+          const { user } = await renderOpen();
+          const outside = screen.getByTestId('outside-target');
+
+          await act(async () => screen.getByTestId('inside-1').focus());
+          await act(async () => outside.focus());
+          expect(outside).toHaveFocus();
+          await user.tab({ shift: true });
+
+          expect(getPopup()).toContainElement(document.activeElement as HTMLElement);
+          expect(screen.getByTestId('inside-1')).not.toHaveFocus();
+        });
+
+        it('skips the popup at the place it is portaled to on Tab', async () => {
+          const { user } = await render(<Test withPopupInputs open />);
+          await findClickableClose();
+          const outside = screen.getByTestId('outside-target');
+
+          await act(async () => screen.getByTestId('inside-1').focus());
+          await act(async () => outside.focus());
+          expect(outside).toHaveFocus();
+          await user.tab();
+
+          expect(outside).not.toHaveFocus();
+          expect(getPopup()).not.toContainElement(document.activeElement as HTMLElement);
+        });
+
         it('closes and moves focus from the end of the popup to the element after the trigger on Tab', async () => {
           const { user } = await renderOpen();
 

@@ -5,6 +5,7 @@ import { isHTMLElement } from '@floating-ui/utils/dom';
 import { addEventListener } from '@base-ui/utils/addEventListener';
 import { mergeCleanups } from '@base-ui/utils/mergeCleanups';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
+import { useMergedRefs } from '@base-ui/utils/useMergedRefs';
 import { useValueAsRef } from '@base-ui/utils/useValueAsRef';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { platform } from '@base-ui/utils/platform';
@@ -15,7 +16,16 @@ import { activeElement, closest, contains, getTarget } from '@base-ui/utils/shad
 import { FocusGuard } from './FocusGuard';
 import { getFloatingFocusElement, isTypeableElement } from '../element';
 import { isVirtualClick } from '../event';
-import { tabbable, isOutsideEvent, isTabbable, getTabbableNearElement } from './tabbable';
+import {
+  disableFocusInside,
+  enableFocusInside,
+  getNextTabbable,
+  getPreviousTabbable,
+  getTabbableNearElement,
+  isOutsideEvent,
+  isTabbable,
+  tabbable,
+} from './tabbable';
 import { isElementVisible } from '../../../internals/composite/listIndex';
 import type { PopupInteractionStore } from '../types';
 import { createChangeEventDetails } from '../../../internals/createBaseUIEventDetails';
@@ -51,6 +61,9 @@ function getInteractionType(event: Event): InteractionType {
  */
 let focusHistory: WeakRef<Element>[] = [];
 
+/** The portals of the open popups. */
+const openPopups = new Set<Element>();
+
 function recordFocus(element: Element | null) {
   if (element && element.localName !== 'body') {
     focusHistory = [...focusHistory.slice(-19), new WeakRef(element)];
@@ -60,10 +73,14 @@ function recordFocus(element: Element | null) {
 function getRecordedFocus(mustBeReachable?: boolean) {
   for (let i = focusHistory.length - 1; i >= 0; i -= 1) {
     const element = focusHistory[i].deref();
-    // An open modal popup marks the elements outside it with `aria-hidden`.
     if (
       element?.isConnected &&
-      !(mustBeReachable && closest(element, '[hidden],[aria-hidden="true"]'))
+      !(
+        mustBeReachable &&
+        (closest(element, '[hidden]') ||
+          // Outside an open popup, such as behind a modal.
+          Array.from(openPopups).some((popup) => !contains(popup, element)))
+      )
     ) {
       return element;
     }
@@ -188,6 +205,7 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
     restoreFocus = false,
     modal = true,
     trapFocus = modal,
+    closeOnFocusOut = true,
     beforeContentFocusGuardRef,
   } = props;
 
@@ -195,13 +213,16 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
   const referenceElement = store.useState('anchorElement');
   const positionerElement = store.useState('positionerElement');
   const popupElement = getFloatingFocusElement(positionerElement);
-  const { portalNode, guardRef, setEnterPopup } = usePortalContext();
+  const { portalNode, beforeGuardRef, afterGuardRef, setGuardHandler } = usePortalContext();
 
   const propsRef = useValueAsRef(props);
   const closeTypeRef = React.useRef<InteractionType>('');
   const preventReturnFocusRef = React.useRef(false);
   const returnFocusJobRef = React.useRef<{ canceled: boolean } | null>(null);
   const restoreFocusFrame = useAnimationFrame();
+  const beforeContentGuardRef = React.useRef<HTMLSpanElement>(null);
+  const afterContentGuardRef = React.useRef<HTMLSpanElement>(null);
+  const beforeGuardMergedRef = useMergedRefs(beforeContentGuardRef, beforeContentFocusGuardRef);
 
   function isInside(element: Element | null) {
     const { getInsideElements } = propsRef.current;
@@ -487,7 +508,8 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
           !store.select('open') ||
           isInside(relatedTarget) ||
           contains(relatedTarget, positionerElement) ||
-          relatedTarget === guardRef.current ||
+          relatedTarget === beforeGuardRef.current ||
+          relatedTarget === afterGuardRef.current ||
           relatedTarget === nextFocusableElement?.current ||
           store.context.triggerElements.hasMatchingElement((trigger) =>
             contains(trigger, relatedTarget),
@@ -533,6 +555,17 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
     trapFocus,
   ]);
 
+  useIsoLayoutEffect(() => {
+    const container = portalNode ?? positionerElement;
+    if (disabled || !open || !container) {
+      return undefined;
+    }
+    openPopups.add(container);
+    return () => {
+      openPopups.delete(container);
+    };
+  }, [disabled, open, portalNode, positionerElement]);
+
   // Hide everything outside a modal popup from assistive technology while it is open.
   React.useEffect(() => {
     if (disabled || !open || !modal || !positionerElement) {
@@ -565,62 +598,80 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
     (elements[index && elements.length - 1] || popupElement)?.focus();
   }
 
-  // Tab reaches a non-modal popup from the guard at its place in the React tree.
-  const hasOutsideGuard = !disabled && !modal && open;
-  const enterPopup = useStableCallback((event: React.FocusEvent) => {
+  // Tab enters a non-modal popup from the guards at its place in the React tree, and leaves past
+  // them. Its content is out of the tab order while focus is elsewhere, as it would otherwise also
+  // be reached at the portal's place in the DOM.
+  const isFocusDisabledRef = React.useRef(false);
+  useIsoLayoutEffect(() => {
+    if (!portalNode || (modal && !disabled)) {
+      return undefined;
+    }
+
+    function setFocusDisabled(isFocusDisabled: boolean) {
+      if (isFocusDisabledRef.current !== isFocusDisabled) {
+        isFocusDisabledRef.current = isFocusDisabled;
+        (isFocusDisabled ? disableFocusInside : enableFocusInside)(portalNode!);
+      }
+    }
+
+    if (open && !disabled) {
+      setFocusDisabled(false);
+    }
+
+    // Captured, so that the content is tabbable again before the guards inside look for it.
+    return mergeCleanups(
+      addEventListener(portalNode, 'focusin', () => setFocusDisabled(false), true),
+      addEventListener(
+        portalNode,
+        'focusout',
+        (event) => {
+          if (event.relatedTarget && isOutsideEvent(event, portalNode!)) {
+            setFocusDisabled(true);
+          }
+        },
+        true,
+      ),
+    );
+  }, [disabled, modal, open, portalNode]);
+
+  const hasOutsideGuards = !disabled && !modal && open;
+  const handleOutsideGuardFocus = useStableCallback((event: React.FocusEvent, isAfter: boolean) => {
     if (isOutsideEvent(event, portalNode!)) {
-      // The tab stop before the popup is the guard inside its portal, which moves focus on.
-      getTabbableNearElement(popupElement, -1)?.focus();
+      (isAfter ? afterContentGuardRef : beforeContentGuardRef).current?.focus();
+      return;
+    }
+    (isAfter ? getNextTabbable : getPreviousTabbable)(referenceElement)?.focus();
+    if (isAfter && closeOnFocusOut) {
+      store.setOpen(false, createChangeEventDetails(REASONS.focusOut, event.nativeEvent));
     }
   });
   useIsoLayoutEffect(() => {
-    if (!hasOutsideGuard) {
+    if (!hasOutsideGuards) {
       return undefined;
     }
-    setEnterPopup(() => enterPopup);
-    return () => setEnterPopup(null);
-  }, [hasOutsideGuard, enterPopup, setEnterPopup]);
+    setGuardHandler(() => handleOutsideGuardFocus);
+    return () => setGuardHandler(null);
+  }, [hasOutsideGuards, handleOutsideGuardFocus, setGuardHandler]);
 
-  function leavePopup(direction: 1 | -1) {
-    const guard = guardRef.current;
-    // The next stop can be the guard of a parent popup, which lets focus out only when it comes
-    // from inside the parent's portal. This popup's own portal can be elsewhere.
-    guard?.focus();
-    // A popup that closed but stays mounted for its exit animation has no guard next to it, so
-    // continue the tab order from the reference.
-    getTabbableNearElement(guard || referenceElement, direction, positionerElement)?.focus();
-  }
-
-  function handleBeforeGuardFocus(event: React.FocusEvent) {
+  function handleContentGuardFocus(event: React.FocusEvent, isAfter: boolean) {
+    const direction = isAfter ? 1 : -1;
     if (modal) {
-      focusEdge(-1);
-    } else if (isOutsideEvent(event, portalNode!)) {
-      // Passes through to the guard after the popup when nothing inside it is tabbable.
-      getTabbableNearElement(event.currentTarget, 1)?.focus();
-    } else if (props.previousFocusableElement) {
-      (props.previousFocusableElement as HTMLElement).focus();
-    } else {
-      leavePopup(-1);
+      focusEdge(isAfter ? 0 : -1);
+      return;
     }
-  }
-
-  function handleAfterGuardFocus(event: React.FocusEvent) {
-    if (modal) {
-      focusEdge(0);
-    } else if (isOutsideEvent(event, portalNode!)) {
-      getTabbableNearElement(event.currentTarget, -1)?.focus();
-    } else {
-      const { closeOnFocusOut = true, nextFocusableElement } = props;
-      preventReturnFocusRef.current = closeOnFocusOut;
-      if (nextFocusableElement?.current) {
-        nextFocusableElement.current.focus();
-        return;
-      }
-      leavePopup(1);
-      if (closeOnFocusOut && open) {
-        store.setOpen(false, createChangeEventDetails(REASONS.focusOut, event.nativeEvent));
-      }
+    if (isOutsideEvent(event, portalNode!)) {
+      // Continues to the guard on the other side when nothing inside the popup is tabbable.
+      getTabbableNearElement(event.currentTarget, isAfter ? -1 : 1)?.focus();
+      return;
     }
+    preventReturnFocusRef.current = isAfter && closeOnFocusOut;
+    const target =
+      (isAfter ? props.nextFocusableElement?.current : props.previousFocusableElement) ||
+      (isAfter ? afterGuardRef : beforeGuardRef).current ||
+      // A popup that closed but stays mounted for its exit animation has no guards next to it, so
+      // continue the tab order from the reference.
+      getTabbableNearElement(referenceElement, direction, positionerElement);
+    (target as HTMLElement | null)?.focus();
   }
 
   const hasGuards = !disabled && (modal ? trapFocus : portalNode != null);
@@ -630,12 +681,18 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
       {hasGuards && (
         <FocusGuard
           data-type="inside"
-          ref={beforeContentFocusGuardRef}
-          onFocus={handleBeforeGuardFocus}
+          ref={beforeGuardMergedRef}
+          onFocus={(event) => handleContentGuardFocus(event, false)}
         />
       )}
       {children}
-      {hasGuards && <FocusGuard data-type="inside" onFocus={handleAfterGuardFocus} />}
+      {hasGuards && (
+        <FocusGuard
+          data-type="inside"
+          ref={afterContentGuardRef}
+          onFocus={(event) => handleContentGuardFocus(event, true)}
+        />
+      )}
     </React.Fragment>
   );
 }

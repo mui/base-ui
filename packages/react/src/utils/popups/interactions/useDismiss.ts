@@ -184,7 +184,7 @@ function createDismiss(
   let startX = 0;
   let startY = 0;
   let startTime = 0;
-  let rootElements: Set<EventTarget>;
+  let rootElements: WeakSet<EventTarget>;
 
   function closeOnEscape(event: React.KeyboardEvent<Element> | KeyboardEvent) {
     const { escapeKey = true, escapeKeyBubbles } = propsRef.current;
@@ -295,7 +295,7 @@ function createDismiss(
 
   function attach(positionerElement: HTMLElement, order: number) {
     const doc = positionerElement.ownerDocument;
-    rootElements = new Set(Array.from(doc.body.children));
+    rootElements = new WeakSet(Array.from(doc.body.children));
     pressedOutside = false;
     isTouch = false;
 

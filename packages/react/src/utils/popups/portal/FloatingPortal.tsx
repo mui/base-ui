@@ -14,13 +14,21 @@ import { ownerVisuallyHidden } from '../../../internals/constants';
 import type { BaseUIComponentProps } from '../../../internals/types';
 import { createFlushBeforePaint } from '../../../internals/createFlushBeforePaint';
 
+export type PortalGuardHandler = (event: React.FocusEvent, isAfter: boolean) => void;
+
 const PortalContext = React.createContext<{
   portalNode: HTMLElement | null;
-  /** The guard at the portal's place in the React tree, rendered while there is an `enterPopup`. */
-  guardRef: React.RefObject<HTMLSpanElement | null>;
-  /** Sets how the guard moves focus into a non-modal popup while it is open. */
-  setEnterPopup: React.Dispatch<React.SetStateAction<React.FocusEventHandler | null>>;
-}>({ portalNode: null, guardRef: { current: null }, setEnterPopup: NOOP });
+  /** The guards at the portal's place in the React tree, rendered while there is a handler. */
+  beforeGuardRef: React.RefObject<HTMLSpanElement | null>;
+  afterGuardRef: React.RefObject<HTMLSpanElement | null>;
+  /** Sets how the guards move focus into and past a non-modal popup while it is open. */
+  setGuardHandler: React.Dispatch<React.SetStateAction<PortalGuardHandler | null>>;
+}>({
+  portalNode: null,
+  beforeGuardRef: { current: null },
+  afterGuardRef: { current: null },
+  setGuardHandler: NOOP,
+});
 
 export const usePortalContext = () => React.useContext(PortalContext);
 
@@ -217,21 +225,31 @@ export const FloatingPortal = React.forwardRef(function FloatingPortal(
     children,
   });
 
-  const guardRef = React.useRef<HTMLSpanElement>(null);
-  const [enterPopup, setEnterPopup] = React.useState<React.FocusEventHandler | null>(null);
+  const beforeGuardRef = React.useRef<HTMLSpanElement>(null);
+  const afterGuardRef = React.useRef<HTMLSpanElement>(null);
+  const [guardHandler, setGuardHandler] = React.useState<PortalGuardHandler | null>(null);
 
   const portalContextValue = React.useMemo(
-    () => ({ portalNode, guardRef, setEnterPopup }),
+    () => ({ portalNode, beforeGuardRef, afterGuardRef, setGuardHandler }),
     [portalNode],
   );
 
   return (
     <PortalContext.Provider value={portalContextValue}>
       {portalSubtree}
-      {enterPopup && (
+      {guardHandler && (
         <React.Fragment>
-          <FocusGuard data-type="outside" ref={guardRef} onFocus={enterPopup} />
+          <FocusGuard
+            data-type="outside"
+            ref={beforeGuardRef}
+            onFocus={(event) => guardHandler(event, false)}
+          />
           <span role={portalOwnerRole} aria-owns={portalNodeId} style={ownerVisuallyHidden} />
+          <FocusGuard
+            data-type="outside"
+            ref={afterGuardRef}
+            onFocus={(event) => guardHandler(event, true)}
+          />
         </React.Fragment>
       )}
     </PortalContext.Provider>

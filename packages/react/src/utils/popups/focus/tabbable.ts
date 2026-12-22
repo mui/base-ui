@@ -130,16 +130,27 @@ export function getTabbableNearElement(
   }
 
   // The reference marks the position, even if it can't take focus.
-  const { body } = ownerDocument(referenceElement);
-  const tabStops: Element[] = tabbable(body);
   const list = appendDescendants(
-    body,
-    (element): element is FocusableElement =>
-      element === referenceElement || (tabStops.includes(element) && !contains(exclude, element)),
+    ownerDocument(referenceElement).body,
+    (element): element is FocusableElement => element === referenceElement || isFocusable(element),
     [],
   );
   const index = list.indexOf(referenceElement as FocusableElement);
-  return index < 0 ? null : list[(index + direction + list.length) % list.length];
+  if (index < 0) {
+    return null;
+  }
+
+  const elements = isFocusable(referenceElement)
+    ? list
+    : list.filter((element) => element !== referenceElement);
+  for (let offset = 1; offset < list.length; offset += 1) {
+    const element = list[(index + direction * offset + list.length) % list.length];
+    if (hasTabIndex(element) && !contains(exclude, element) && isRadioTabStop(element, elements)) {
+      return element;
+    }
+  }
+
+  return list[index];
 }
 
 export function isOutsideEvent(event: FocusEvent | React.FocusEvent, container?: Element) {
