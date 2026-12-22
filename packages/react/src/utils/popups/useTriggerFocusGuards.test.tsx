@@ -69,7 +69,7 @@ describe.skipIf(isJSDOM)('useTriggerFocusGuards', () => {
       await render(
         <div>
           <style>{`
-            .popup[data-ending-style] { animation: fade-out 200ms forwards; }
+            .popup[data-ending-style] { animation: fade-out 60s forwards; }
             @keyframes fade-out { to { opacity: 0; } }
           `}</style>
           <TestPopup className="popup" />
@@ -89,6 +89,11 @@ describe.skipIf(isJSDOM)('useTriggerFocusGuards', () => {
 
       const after = screen.getByTestId('after');
       expect(after).toHaveFocus();
+      // End the animation here, so slow key presses can't outlast it.
+      screen
+        .getByTestId('popup')
+        .getAnimations()
+        .forEach((animation) => animation.finish());
       await waitFor(() => {
         expect(screen.queryByTestId('popup')).toBe(null);
       });
@@ -184,7 +189,14 @@ describe.skipIf(isJSDOM)('useTriggerFocusGuards', () => {
             }
 
             return (
-              <div>
+              // Menu opens on mouse down, so the trigger must not move before the mouse up.
+              <div
+                style={{
+                  display: 'flex',
+                  flexDirection: direction === 'backward' ? 'row-reverse' : 'row',
+                  justifyContent: direction === 'backward' ? 'flex-end' : 'flex-start',
+                }}
+              >
                 {direction === 'backward' && controls.reverse()}
                 <TestPopup tabIndex={-1} open={open} onOpenChange={setOpen} />
                 {direction === 'forward' && controls}

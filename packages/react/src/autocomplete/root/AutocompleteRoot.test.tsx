@@ -1,7 +1,7 @@
 import { expect, vi, describe, beforeEach, it } from 'vitest';
 import * as React from 'react';
 import { act, fireEvent, flushMicrotasks, screen, waitFor } from '@mui/internal-test-utils';
-import { createFormDataSpy, createRenderer, isJSDOM } from '#test-utils';
+import { createFormDataSpy, createRenderer, hoverItem, isJSDOM } from '#test-utils';
 import { Autocomplete, AutocompleteSeparatorDataAttributes } from '@base-ui/react/autocomplete';
 import { Field } from '@base-ui/react/field';
 import { Form } from '@base-ui/react/form';
@@ -894,7 +894,7 @@ describe('<Autocomplete.Root />', () => {
         const input = screen.getByRole('combobox');
         await user.type(input, 'a');
         const avocado = screen.getByRole('option', { name: 'Avocado' });
-        await user.hover(avocado);
+        await hoverItem(user, avocado);
         expect(avocado).toHaveAttribute('data-highlighted');
         expect(input).toHaveValue('a');
         onItemHighlighted.mockClear();
@@ -1034,7 +1034,7 @@ describe('<Autocomplete.Root />', () => {
       );
 
       const option = screen.getByRole('option', { name: 'Apple' });
-      const hoverEvent = new MouseEvent('mousemove', { bubbles: true });
+      const hoverEvent = new MouseEvent('mousemove', { bubbles: true, movementX: 1 });
       fireEvent(option, hoverEvent);
       await waitFor(() => {
         expect(onItemHighlighted).toHaveBeenLastCalledWith(
@@ -1378,7 +1378,7 @@ describe('<Autocomplete.Root />', () => {
         input.focus();
       });
 
-      await user.hover(banana);
+      await hoverItem(user, banana);
 
       await waitFor(() => {
         expect(banana).toHaveAttribute('data-highlighted');
@@ -1614,7 +1614,7 @@ describe('<Autocomplete.Root />', () => {
       const apple = await screen.findByRole('option', { name: 'apple' });
       await waitFor(() => expect(apple).toHaveAttribute('data-highlighted'));
 
-      await user.hover(apple);
+      await hoverItem(user, apple);
 
       const outside = document.createElement('div');
       document.body.appendChild(outside);
@@ -1877,7 +1877,7 @@ describe('<Autocomplete.Root />', () => {
       const input = screen.getByRole<HTMLInputElement>('combobox');
 
       await user.type(input, 'a');
-      await user.hover(screen.getByRole('option', { name: 'apple' }));
+      await hoverItem(user, screen.getByRole('option', { name: 'apple' }));
       expect(screen.getByRole('option', { name: 'apple' })).toHaveAttribute('data-highlighted');
       expect(input.value).toBe('a');
 

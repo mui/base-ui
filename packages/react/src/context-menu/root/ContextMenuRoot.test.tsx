@@ -33,6 +33,9 @@ vi.mock('@base-ui/utils/platform', async () => {
 });
 
 describe('<ContextMenu.Root />', () => {
+  // A submenu can open early if its trigger mounts under the browser pointer.
+  beforeEach(resetBrowserPointer);
+
   beforeEach(() => {
     globalThis.BASE_UI_ANIMATIONS_DISABLED = true;
   });
@@ -47,9 +50,6 @@ describe('<ContextMenu.Root />', () => {
     clock.withFakeTimers();
 
     it('closes nested submenus when releasing the context menu pointer over an item', async () => {
-      // The submenu can open before user.hover if its trigger mounts under the browser pointer.
-      await resetBrowserPointer();
-
       const rootOnOpenChange = vi.fn();
       const submenuOnOpenChange = vi.fn();
 
