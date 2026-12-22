@@ -7,6 +7,7 @@ import { FlatListbox } from './_components/data-shapes/FlatListbox';
 import { FlatWithGroupsListbox } from './_components/data-shapes/FlatWithGroupsListbox';
 import { NestedListbox } from './_components/data-shapes/NestedListbox';
 import classes from './listbox-data-shapes.module.css';
+import { ExperimentHeader } from '../_components/ExperimentHeader';
 
 /** One listbox per shape of data, each in a file of its own. */
 
@@ -15,7 +16,9 @@ export default function ListboxDataShapesExperiment() {
 
   return (
     <div className={classes.Page}>
-      <h1 className={classes.Title}>Listbox data shapes</h1>
+      <ExperimentHeader title="Listbox data shapes">
+        Compare the same selection across item formats. Change the selection mode in the sidebar.
+      </ExperimentHeader>
       <div className={classes.Grid} key={String(settings.multiple)}>
         <RowTitle title="Flat" description="An array of tracks, no groups." />
         <Example demo={FlatListbox} settings={settings} />

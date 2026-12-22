@@ -1,7 +1,8 @@
 'use client';
 import { Drawer } from '@base-ui/react/drawer';
-import demoStyles from 'docs/src/app/(docs)/react/components/drawer/demos/virtual-keyboard-aware/css-modules/index.module.css';
+import demoStyles from '../../../(docs)/react/components/drawer/demos/virtual-keyboard-aware/css-modules/index.module.css';
 import styles from './virtual-keyboard-aware.module.css';
+import { ExperimentHeader } from '../_components/ExperimentHeader';
 
 interface DrawerField {
   label: string;
@@ -90,12 +91,9 @@ const examples: DrawerExample[] = [
 export default function DrawerVirtualKeyboardAwareExperiment() {
   return (
     <div className={styles.Root}>
-      <div className={styles.Header}>
-        <h1 className={styles.Title}>Drawer virtual keyboard aware</h1>
-        <p className={styles.Description}>
-          Compare keyboard-aware bottom sheets with different form lengths.
-        </p>
-      </div>
+      <ExperimentHeader title="Drawers and the on-screen keyboard">
+        Compare keyboard-aware bottom sheets with different form lengths.
+      </ExperimentHeader>
 
       <div className={styles.ExampleList}>
         {examples.map((example) => (
@@ -148,7 +146,7 @@ function SplitFooterExample(props: { example: DrawerExample }) {
     <Drawer.Popup className={demoStyles.Popup}>
       <div className={demoStyles.Header}>
         <div className={demoStyles.Handle} />
-        <div className={demoStyles.HeaderActions}>
+        <div className={`${demoStyles.HeaderActions} ${styles.HeaderActions}`}>
           <Drawer.Close className={`${demoStyles.Button} ${demoStyles.HeaderButton}`}>
             Cancel
           </Drawer.Close>

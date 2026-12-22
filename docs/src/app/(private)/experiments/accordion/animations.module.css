@@ -6,7 +6,7 @@
   --duration: 1000ms;
 }
 
-@keyframes slide-down {
+@keyframes slideDown {
   from {
     height: 0;
   }
@@ -16,7 +16,7 @@
   }
 }
 
-@keyframes slide-up {
+@keyframes slideUp {
   from {
     height: var(--accordion-panel-height);
   }
@@ -28,10 +28,10 @@
 
 .panel {
   &[data-open] {
-    animation: slide-down var(--duration) ease-out;
+    animation: slideDown var(--duration) ease-out;
   }
 
   &[data-closed] {
-    animation: slide-up var(--duration) ease-in;
+    animation: slideUp var(--duration) ease-in;
   }
 }

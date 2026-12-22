@@ -1,0 +1,38 @@
+.Container {
+  width: min(100%, 36rem);
+  font-size: 0.875rem;
+}
+
+.Heading {
+  padding-top: 0.75rem;
+  margin-bottom: 0.75rem;
+  border-top: 1px solid var(--color-ink);
+  font-weight: 700;
+}
+
+.Row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  margin-bottom: 2rem;
+  align-items: center;
+
+  & span {
+    font-family: var(--font-mono);
+  }
+
+  & input,
+  & button {
+    border: 1px solid var(--color-ink);
+    height: 2rem;
+    padding-inline: 0.75rem;
+  }
+
+  & button:hover {
+    background-color: var(--color-hover);
+  }
+
+  & input {
+    width: 7rem;
+  }
+}

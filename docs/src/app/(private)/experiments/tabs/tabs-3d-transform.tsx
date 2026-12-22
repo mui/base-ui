@@ -3,7 +3,10 @@ import * as React from 'react';
 import { Tabs } from '@base-ui/react/tabs';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { useTimeout } from '@base-ui/utils/useTimeout';
+import buttonStyles from '../_components/Button.module.css';
 import classes from './tabs-3d-transform.module.css';
+import overflowClasses from './tabs-overflow.module.css';
+import { ExperimentHeader } from '../_components/ExperimentHeader';
 
 const TABS = [
   {
@@ -55,36 +58,33 @@ export default function Tabs3DTransformExperiment() {
   });
 
   return (
-    <main className={classes.experiment}>
-      <header className={classes.header}>
-        <div>
-          <h1>Tabs indicator 3D transform</h1>
-          <p>
-            The active tab changes while the parent is rotated with perspective. The indicator
-            should remain aligned after the transform settles.
-          </p>
-        </div>
+    <div className={classes.experiment}>
+      <div className={classes.header}>
+        <ExperimentHeader title="Tab indicator under a 3D transform">
+          The active tab changes while the parent is rotated with perspective. The indicator should
+          remain aligned after the transform settles.
+        </ExperimentHeader>
 
         <div className={classes.controls}>
-          <button type="button" onClick={flip}>
+          <button className={buttonStyles.root} type="button" onClick={flip}>
             Flip
           </button>
-          <button type="button" onClick={switchTabDuringFlip}>
+          <button className={buttonStyles.root} type="button" onClick={switchTabDuringFlip}>
             Switch during flip
           </button>
-          <button type="button" onClick={switchTab}>
+          <button className={buttonStyles.root} type="button" onClick={switchTab}>
             Switch tab
           </button>
         </div>
-      </header>
+      </div>
 
       <section className={classes.stage}>
         <div className={classes.scene}>
           <div className={classes.card} data-rotated={rotated ? '' : undefined}>
             <Tabs.Root className={classes.tabs} value={value} onValueChange={setValue}>
-              <Tabs.List className={classes.list}>
+              <Tabs.List className={overflowClasses.list}>
                 {TABS.map((tab) => (
-                  <Tabs.Tab className={classes.tab} key={tab.value} value={tab.value}>
+                  <Tabs.Tab className={overflowClasses.tab} key={tab.value} value={tab.value}>
                     {tab.label}
                   </Tabs.Tab>
                 ))}
@@ -111,6 +111,6 @@ export default function Tabs3DTransformExperiment() {
           </div>
         </div>
       </section>
-    </main>
+    </div>
   );
 }

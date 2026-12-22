@@ -444,40 +444,45 @@ export default function PerformanceBenchmark(props: PerformanceBenchmarkProps) {
         </div>
         {measurementError && <p role="status">{measurementError}</p>}
 
-        <table className={styles.Table}>
-          <thead className={styles.TableHeader}>
-            <tr>
-              <th>Variant</th>
-              <th>Last (ms)</th>
-              <th>Samples</th>
-              <th>Avg (ms)</th>
-              <th>Std dev</th>
-              <th>Min</th>
-              <th>Max</th>
-            </tr>
-          </thead>
-          <tbody className={styles.TableBody}>
-            {variants.map((variant) => {
-              const variantResults = results[variant.key];
-              const samplesForStats = removeOutliersEnabled
-                ? removeOutliers(variantResults.rawSamples)
-                : variantResults.rawSamples;
-              const stats = samplesForStats.length > 0 ? computeStats(samplesForStats) : null;
-              const isActive = variant.key === (mountedKey ?? selectedKey);
-              return (
-                <tr key={variant.key} data-active={isActive ? '' : undefined}>
-                  <td>{variant.label}</td>
-                  <td>{variantResults.lastMs != null ? variantResults.lastMs.toFixed(1) : '—'}</td>
-                  <td>{stats ? stats.sampleCount : '—'}</td>
-                  <td>{stats ? stats.avg.toFixed(1) : '—'}</td>
-                  <td>{stats ? stats.stdDev.toFixed(2) : '—'}</td>
-                  <td>{stats ? stats.min.toFixed(1) : '—'}</td>
-                  <td>{stats ? stats.max.toFixed(1) : '—'}</td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+        <div className={styles.TableContainer}>
+          <p className={styles.ScrollHint}>Scroll horizontally to see all measurements.</p>
+          <table className={styles.Table}>
+            <thead className={styles.TableHeader}>
+              <tr>
+                <th>Variant</th>
+                <th>Last (ms)</th>
+                <th>Samples</th>
+                <th>Avg (ms)</th>
+                <th>Std dev</th>
+                <th>Min</th>
+                <th>Max</th>
+              </tr>
+            </thead>
+            <tbody className={styles.TableBody}>
+              {variants.map((variant) => {
+                const variantResults = results[variant.key];
+                const samplesForStats = removeOutliersEnabled
+                  ? removeOutliers(variantResults.rawSamples)
+                  : variantResults.rawSamples;
+                const stats = samplesForStats.length > 0 ? computeStats(samplesForStats) : null;
+                const isActive = variant.key === (mountedKey ?? selectedKey);
+                return (
+                  <tr key={variant.key} data-active={isActive ? '' : undefined}>
+                    <td>{variant.label}</td>
+                    <td>
+                      {variantResults.lastMs != null ? variantResults.lastMs.toFixed(1) : '—'}
+                    </td>
+                    <td>{stats ? stats.sampleCount : '—'}</td>
+                    <td>{stats ? stats.avg.toFixed(1) : '—'}</td>
+                    <td>{stats ? stats.stdDev.toFixed(2) : '—'}</td>
+                    <td>{stats ? stats.min.toFixed(1) : '—'}</td>
+                    <td>{stats ? stats.max.toFixed(1) : '—'}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       </div>
 
       <div ref={benchmarkRootRef} className={styles.VariantArea}>

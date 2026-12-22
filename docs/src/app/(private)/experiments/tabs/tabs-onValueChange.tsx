@@ -2,12 +2,12 @@
 import * as React from 'react';
 import clsx from 'clsx';
 import { Tabs } from '@base-ui/react/tabs';
-import '../../../../demo-data/theme/css-modules/theme.css';
 import { Button } from '../_components/Button';
 import { Input } from '../_components/Input';
 import { Switch } from '../_components/Switch';
 import classes from './tabs-onValueChange.module.css';
 import sharedTabsClasses from './tabs-basic.module.css';
+import { ExperimentHeader } from '../_components/ExperimentHeader';
 
 type TabId = 0 | 1 | 2;
 
@@ -90,14 +90,10 @@ export default function TabsRegressionExperiment() {
   return (
     <div className={classes.page}>
       <div className={classes.header}>
-        <div>
-          <h1 className={classes.title}>Tabs onValueChange</h1>
-          <p className={classes.description}>
-            Toggle tabs on and off, change the next <code>defaultValue</code>, then remount to test
-            fallback behavior manually. Switch panel mounting modes to check stale visibility and
-            remount behavior.
-          </p>
-        </div>
+        <ExperimentHeader title="Tabs onValueChange">
+          Toggle tabs, change <code>defaultValue</code> and remount. Compare the active panel with
+          the change log.
+        </ExperimentHeader>
         <div className={classes.summary}>
           <div>Mount key: {mountKey}</div>
           <div>Next defaultValue: {formatValue(parsedDefaultValue)}</div>
@@ -123,12 +119,8 @@ export default function TabsRegressionExperiment() {
               field becomes <code>undefined</code>, and any other text stays a string.
             </p>
             <div className={classes.buttonRow}>
-              <Button variant="text" onClick={handleRemount}>
-                Remount Tabs
-              </Button>
-              <Button variant="text" onClick={handleReset}>
-                Reset everything
-              </Button>
+              <Button onClick={handleRemount}>Remount Tabs</Button>
+              <Button onClick={handleReset}>Reset everything</Button>
             </div>
             <Switch
               label="Keep panels mounted"
@@ -169,20 +161,22 @@ export default function TabsRegressionExperiment() {
               defaultValue={appliedDefaultValue}
               onValueChange={handleValueChange}
             >
-              <Tabs.List className={sharedTabsClasses.list}>
-                {tabs.map((tab) =>
-                  tab.rendered ? (
-                    <Tabs.Tab
-                      key={tab.id}
-                      className={sharedTabsClasses.tab}
-                      value={tab.id}
-                      disabled={tab.disabled}
-                    >
-                      {tab.label}
-                    </Tabs.Tab>
-                  ) : null,
-                )}
-              </Tabs.List>
+              <div className={sharedTabsClasses.listViewport}>
+                <Tabs.List className={sharedTabsClasses.list}>
+                  {tabs.map((tab) =>
+                    tab.rendered ? (
+                      <Tabs.Tab
+                        key={tab.id}
+                        className={clsx(sharedTabsClasses.tab, classes.staticTab)}
+                        value={tab.id}
+                        disabled={tab.disabled}
+                      >
+                        {tab.label}
+                      </Tabs.Tab>
+                    ) : null,
+                  )}
+                </Tabs.List>
+              </div>
 
               {tabs.map((tab) => (
                 <Tabs.Panel
@@ -204,9 +198,7 @@ export default function TabsRegressionExperiment() {
           <div className={classes.logCard}>
             <div className={classes.logHeader}>
               <h2>onValueChange log</h2>
-              <Button variant="text" onClick={() => setEvents([])}>
-                Clear log
-              </Button>
+              <Button onClick={() => setEvents([])}>Clear log</Button>
             </div>
             {events.length === 0 ? (
               <p className={classes.emptyState}>No events yet.</p>

@@ -2,32 +2,39 @@
 import * as React from 'react';
 import { PasswordFieldPreview as PasswordField } from '@base-ui/react/password-field';
 import styles from './controlled-visibility.module.css';
+import { ExperimentHeader } from '../_components/ExperimentHeader';
 
 export default function PasswordFieldControlledVisibility() {
   const id = React.useId();
   const [revealed, setRevealed] = React.useState(false);
   return (
-    <PasswordField.Root id={id} revealed={revealed} onRevealedChange={setRevealed}>
-      <div className={styles.Field}>
-        <div className={styles.Character} data-revealed={revealed ? '' : undefined}>
-          <Character />
+    <React.Fragment>
+      <ExperimentHeader title="Password visibility">
+        Enter a password and toggle visibility. The character covers its eyes while the password is
+        hidden.
+      </ExperimentHeader>
+      <PasswordField.Root id={id} revealed={revealed} onRevealedChange={setRevealed}>
+        <div className={styles.Field}>
+          <div className={styles.Character} data-revealed={revealed ? '' : undefined}>
+            <Character />
+          </div>
+          <label htmlFor={id} className={styles.Label}>
+            Password
+          </label>
+          <PasswordField.Group className={styles.Group}>
+            <PasswordField.Input className={styles.Input} placeholder="Enter your password" />
+            <PasswordField.Toggle className={styles.Toggle} aria-label="Show password">
+              <PasswordField.ToggleIndicator className={styles.Icon} match="off">
+                <EyeOffIcon />
+              </PasswordField.ToggleIndicator>
+              <PasswordField.ToggleIndicator className={styles.Icon} match="on">
+                <EyeIcon />
+              </PasswordField.ToggleIndicator>
+            </PasswordField.Toggle>
+          </PasswordField.Group>
         </div>
-        <label htmlFor={id} className={styles.Label}>
-          Password
-        </label>
-        <PasswordField.Group className={styles.Group}>
-          <PasswordField.Input className={styles.Input} placeholder="Enter your password" />
-          <PasswordField.Toggle className={styles.Toggle} aria-label="Show password">
-            <PasswordField.ToggleIndicator className={styles.Icon} match="off">
-              <EyeOffIcon />
-            </PasswordField.ToggleIndicator>
-            <PasswordField.ToggleIndicator className={styles.Icon} match="on">
-              <EyeIcon />
-            </PasswordField.ToggleIndicator>
-          </PasswordField.Toggle>
-        </PasswordField.Group>
-      </div>
-    </PasswordField.Root>
+      </PasswordField.Root>
+    </React.Fragment>
   );
 }
 

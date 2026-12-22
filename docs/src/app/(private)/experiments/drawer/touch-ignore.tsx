@@ -2,7 +2,9 @@
 import * as React from 'react';
 import clsx from 'clsx';
 import { Drawer } from '@base-ui/react/drawer';
+import buttonStyles from '../_components/Button.module.css';
 import styles from './touch-ignore.module.css';
+import { ExperimentHeader } from '../_components/ExperimentHeader';
 
 type EventName =
   | 'plain div click'
@@ -30,16 +32,12 @@ export default function DrawerTouchIgnoreExperiment() {
 
   return (
     <div className={styles.Root}>
-      <div className={styles.Header}>
-        <h1 className={styles.Title}>Drawer touch ignore experiment</h1>
-        <p className={styles.Lead}>
-          Use this to compare touch behavior inside <code>Drawer.Content</code>. The plain div
-          should still participate in swipe-to-dismiss, the bare{' '}
-          <code>data-base-ui-swipe-ignore</code> div should preserve taps in every direction, and
-          the <code>x</code>/<code>y</code> variants should only block swipes along the matching
-          axis.
-        </p>
-      </div>
+      <ExperimentHeader title="Drawer touch handling">
+        Use this to compare touch behavior inside <code>Drawer.Content</code>. The plain div should
+        still participate in swipe-to-dismiss, the bare <code>data-base-ui-swipe-ignore</code> div
+        should preserve taps in every direction, and the <code>x</code>/<code>y</code> variants
+        should only block swipes along the matching axis.
+      </ExperimentHeader>
 
       <div className={styles.PanelGrid}>
         <div className={styles.InstructionsPanel}>
@@ -47,7 +45,7 @@ export default function DrawerTouchIgnoreExperiment() {
           <div className={styles.DirectionToggle}>
             <button
               type="button"
-              className={styles.DirectionButton}
+              className={buttonStyles.root}
               data-active={swipeDirection === 'down' ? '' : undefined}
               onClick={() => setSwipeDirection('down')}
             >
@@ -55,7 +53,7 @@ export default function DrawerTouchIgnoreExperiment() {
             </button>
             <button
               type="button"
-              className={styles.DirectionButton}
+              className={buttonStyles.root}
               data-active={swipeDirection === 'right' ? '' : undefined}
               onClick={() => setSwipeDirection('right')}
             >
@@ -114,7 +112,7 @@ export default function DrawerTouchIgnoreExperiment() {
           }
         }}
       >
-        <Drawer.Trigger className={styles.TriggerButton}>Open touch test drawer</Drawer.Trigger>
+        <Drawer.Trigger className={buttonStyles.root}>Open touch test drawer</Drawer.Trigger>
         <Drawer.Portal>
           <Drawer.Backdrop className={styles.Backdrop} />
           <Drawer.Viewport
@@ -141,10 +139,8 @@ export default function DrawerTouchIgnoreExperiment() {
                       recordEvent('plain div click');
                     }}
                   >
-                    <div className={clsx(styles.TileTitle, styles.TileTitleAmber)}>
-                      Plain div inside Drawer.Content
-                    </div>
-                    <div className={clsx(styles.TileDescription, styles.TileDescriptionAmber)}>
+                    <div className={styles.TileTitle}>Plain div inside Drawer.Content</div>
+                    <div className={styles.TileDescription}>
                       On touch, this area should still participate in swipe-to-dismiss.
                     </div>
                   </div>
@@ -159,10 +155,8 @@ export default function DrawerTouchIgnoreExperiment() {
                       recordEvent('ignored div click');
                     }}
                   >
-                    <div className={clsx(styles.TileTitle, styles.TileTitleEmerald)}>
-                      Div with data-base-ui-swipe-ignore
-                    </div>
-                    <div className={clsx(styles.TileDescription, styles.TileDescriptionEmerald)}>
+                    <div className={styles.TileTitle}>Div with data-base-ui-swipe-ignore</div>
+                    <div className={styles.TileDescription}>
                       Tapping here should preserve the click even on touch.
                     </div>
                   </div>
@@ -177,10 +171,10 @@ export default function DrawerTouchIgnoreExperiment() {
                       recordEvent('x-ignored div click');
                     }}
                   >
-                    <div className={clsx(styles.TileTitle, styles.TileTitleViolet)}>
+                    <div className={styles.TileTitle}>
                       Div with data-base-ui-swipe-ignore=&quot;x&quot;
                     </div>
-                    <div className={clsx(styles.TileDescription, styles.TileDescriptionViolet)}>
+                    <div className={styles.TileDescription}>
                       Only blocks horizontal swipes; vertical dismissal should still work from here.
                     </div>
                   </div>
@@ -195,10 +189,10 @@ export default function DrawerTouchIgnoreExperiment() {
                       recordEvent('y-ignored div click');
                     }}
                   >
-                    <div className={clsx(styles.TileTitle, styles.TileTitleRose)}>
+                    <div className={styles.TileTitle}>
                       Div with data-base-ui-swipe-ignore=&quot;y&quot;
                     </div>
-                    <div className={clsx(styles.TileDescription, styles.TileDescriptionRose)}>
+                    <div className={styles.TileDescription}>
                       Only blocks vertical swipes; horizontal dismissal should still work from here.
                     </div>
                   </div>
@@ -211,15 +205,15 @@ export default function DrawerTouchIgnoreExperiment() {
                       recordEvent('native button click');
                     }}
                   >
-                    <div className={clsx(styles.TileTitle, styles.TileTitleSky)}>Native button</div>
-                    <div className={clsx(styles.TileDescription, styles.TileDescriptionSky)}>
+                    <div className={styles.TileTitle}>Native button</div>
+                    <div className={styles.TileDescription}>
                       Control case to compare against the custom div targets.
                     </div>
                   </button>
                 </div>
 
                 <div className={styles.Actions}>
-                  <Drawer.Close className={styles.CloseButton}>Close</Drawer.Close>
+                  <Drawer.Close className={buttonStyles.root}>Close</Drawer.Close>
                 </div>
               </Drawer.Content>
             </Drawer.Popup>

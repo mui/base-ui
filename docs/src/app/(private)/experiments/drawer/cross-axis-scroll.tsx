@@ -3,6 +3,7 @@ import clsx from 'clsx';
 import heroStyles from 'docs/src/app/(docs)/react/components/drawer/demos/hero/css-modules/index.module.css';
 import positionStyles from 'docs/src/app/(docs)/react/components/drawer/demos/position/css-modules/index.module.css';
 import styles from './cross-axis-scroll.module.css';
+import { ExperimentHeader } from '../_components/ExperimentHeader';
 
 type SwipeDirection = 'left' | 'right' | 'up' | 'down';
 type OverflowAxis = 'x' | 'y';
@@ -68,11 +69,10 @@ const drawerCases: DrawerCase[] = [
 export default function DrawerCrossAxisScrollExperiment() {
   return (
     <div className={styles.Root}>
-      <h1 className={styles.Title}>Drawer cross-axis scroll matrix</h1>
-      <p className={styles.Description}>
+      <ExperimentHeader title="Scrolling across the drawer swipe direction">
         Open each case and test swipe-dismiss on the drawer axis and native scrolling on the
         overflow axis.
-      </p>
+      </ExperimentHeader>
 
       <div className={styles.Grid}>
         {drawerCases.map((testCase) => (

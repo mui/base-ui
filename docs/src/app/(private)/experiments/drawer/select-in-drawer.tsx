@@ -1,9 +1,12 @@
 'use client';
 import * as React from 'react';
+import { Check, ChevronsUpDown } from 'lucide-react';
 import { Drawer } from '@base-ui/react/drawer';
 import { Select } from '@base-ui/react/select';
-import drawerStyles from './drawer-controlled-opening.module.css';
-import selectStyles from '../long-select.module.css';
+import drawerStyles from '../../../(docs)/react/components/drawer/demos/position/css-modules/index.module.css';
+import styles from './drawer-controlled-opening.module.css';
+import selectStyles from '../select/long-list.module.css';
+import { ExperimentHeader } from '../_components/ExperimentHeader';
 
 const fonts = ['Sans-serif', 'Serif', 'Monospace', 'Cursive', 'Fantasy', 'System UI'];
 
@@ -15,8 +18,10 @@ function FontSelect() {
         data-testid="select-trigger"
         style={{ width: '100%' }}
       >
-        <Select.Value />
-        <Select.Icon className={selectStyles.SelectIcon}>▼</Select.Icon>
+        <Select.Value className={selectStyles.Value} />
+        <Select.Icon className={selectStyles.SelectIcon}>
+          <ChevronsUpDown size={14} aria-hidden />
+        </Select.Icon>
       </Select.Trigger>
       <Select.Portal>
         <Select.Positioner
@@ -28,6 +33,9 @@ function FontSelect() {
             <Select.List className={selectStyles.List}>
               {fonts.map((font) => (
                 <Select.Item key={font} className={selectStyles.Item} value={font}>
+                  <Select.ItemIndicator className={selectStyles.ItemIndicator}>
+                    <Check size={12} aria-hidden />
+                  </Select.ItemIndicator>
                   <Select.ItemText className={selectStyles.ItemText}>{font}</Select.ItemText>
                 </Select.Item>
               ))}
@@ -42,13 +50,16 @@ function FontSelect() {
 export default function SelectInDrawer() {
   return (
     <Drawer.Root>
+      <ExperimentHeader title="Select in a drawer">
+        Choose a font and press Escape with the list open. The drawer should stay open.
+      </ExperimentHeader>
       <Drawer.Trigger className={drawerStyles.Button} data-testid="drawer-trigger">
         Open bottom drawer
       </Drawer.Trigger>
       <Drawer.Portal>
         <Drawer.Backdrop className={drawerStyles.Backdrop} />
         <Drawer.Viewport className={drawerStyles.Viewport}>
-          <Drawer.Popup className={drawerStyles.Popup}>
+          <Drawer.Popup className={`${drawerStyles.Popup} ${styles.Popup}`}>
             <div className={drawerStyles.Handle} />
             <Drawer.Content className={drawerStyles.Content}>
               <Drawer.Title className={drawerStyles.Title}>Font settings</Drawer.Title>

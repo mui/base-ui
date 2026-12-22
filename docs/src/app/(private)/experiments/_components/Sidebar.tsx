@@ -8,29 +8,34 @@ import type { SettingsMetadata } from './SettingsPanel';
 import { SettingsPanel } from './SettingsPanel';
 
 export function Sidebar(props: SidebarProps) {
-  const { experimentPath, settingsMetadata, className, ...otherProps } = props;
+  const { current, experimentPath, settingsMetadata, className, ...otherProps } = props;
 
   return (
-    <div {...otherProps} className={clsx(classes.root, className)}>
-      {experimentPath && (
-        <React.Fragment>
-          {settingsMetadata && (
-            <SettingsPanel
-              className={classes.panel}
-              metadata={settingsMetadata}
-              renderAsPopup={false}
-            />
-          )}
-          <EditPanel className={classes.panel} experimentPath={experimentPath} />
-          <HideSidebar className={classes.panel} />
-        </React.Fragment>
-      )}
-      <ExperimentsList className={classes.panel} />
-    </div>
+    <aside {...otherProps} className={clsx(classes.root, className)}>
+      <div className={classes.header}>
+        <strong>Base UI experiments</strong>
+        <a href="#experiment-controls" className={classes.skip}>
+          Skip navigation
+        </a>
+        <HideSidebar />
+      </div>
+      <ExperimentsList current={current} />
+      <div id="experiment-controls" className={classes.controls}>
+        {settingsMetadata && (
+          <SettingsPanel
+            className={classes.settings}
+            metadata={settingsMetadata}
+            renderAsPopup={false}
+          />
+        )}
+        <EditPanel className={classes.edit} experimentPath={experimentPath} />
+      </div>
+    </aside>
   );
 }
 
-interface SidebarProps extends React.HTMLAttributes<HTMLDivElement> {
-  experimentPath?: string;
+interface SidebarProps extends React.HTMLAttributes<HTMLElement> {
+  current: string;
+  experimentPath: string;
   settingsMetadata?: SettingsMetadata<unknown>;
 }

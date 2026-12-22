@@ -1,0 +1,55 @@
+.Page {
+  display: grid;
+  gap: 1rem;
+  width: min(100%, 52rem);
+
+  & p {
+    color: var(--color-muted);
+    font-size: 0.875rem;
+  }
+}
+
+.Examples {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: 1rem;
+}
+
+.Option {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: max-content;
+  font-size: 0.875rem;
+
+  & input {
+    width: 1rem;
+    height: 1rem;
+  }
+}
+
+.Example {
+  display: grid;
+  justify-items: start;
+  grid-template-rows: auto 1fr auto;
+  gap: 0.75rem;
+  padding: 1rem;
+  border: 1px solid var(--color-line);
+}
+
+.Popup {
+  width: 14rem;
+  padding-block: 0.25rem;
+  max-height: var(--available-height);
+  overflow-y: auto;
+
+  & input {
+    display: block;
+    margin: 0 0.25rem 0.25rem;
+    width: calc(100% - 0.5rem);
+  }
+}
+
+.List {
+  outline: 0;
+}

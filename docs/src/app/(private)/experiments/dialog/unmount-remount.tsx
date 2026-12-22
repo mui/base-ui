@@ -2,8 +2,9 @@
 import * as React from 'react';
 import clsx from 'clsx';
 import { Dialog } from '@base-ui/react/dialog';
-import demoStyles from 'docs/src/app/(docs)/react/components/dialog/demos/hero/css-modules/index.module.css';
+import demoStyles from '../../../(docs)/react/components/dialog/demos/hero/css-modules/index.module.css';
 import styles from './dialog.module.css';
+import { ExperimentHeader } from '../_components/ExperimentHeader';
 
 const dialogHandle = Dialog.createHandle();
 
@@ -18,7 +19,10 @@ export default function DialogUnmountRemountExperiment() {
 
   return (
     <div className={styles.Page}>
-      <h1>Dialog unmount/remount with handle</h1>
+      <ExperimentHeader title="Remounting a dialog with a handle">
+        Open the dialog and choose “Unmount dialog subtree” inside it. The dialog should stay closed
+        when you remount it.
+      </ExperimentHeader>
 
       <div className={styles.Container}>
         <Dialog.Trigger
@@ -62,10 +66,6 @@ export default function DialogUnmountRemountExperiment() {
         <p>
           Mount state: {mounted ? 'mounted' : 'unmounted'} (mount #{mountCount})
         </p>
-        <p>
-          Open the dialog, press "Unmount dialog subtree" inside it, then remount it. The
-          module-scoped handle should not preserve the pre-unmount open state.
-        </p>
       </div>
 
       {mounted && <ReproDialog key={mountCount} onUnmount={() => setMounted(false)} />}
@@ -82,11 +82,13 @@ function ReproDialog(props: ReproDialogProps) {
     <Dialog.Root handle={dialogHandle}>
       <Dialog.Portal>
         <Dialog.Backdrop className={demoStyles.Backdrop} />
-        <Dialog.Popup className={demoStyles.Popup}>
-          <Dialog.Title className={demoStyles.Title}>Dialog with handle</Dialog.Title>
-          <Dialog.Description className={demoStyles.Description}>
-            This dialog is unmounted while open, then mounted again with the same handle.
-          </Dialog.Description>
+        <Dialog.Popup className={clsx(demoStyles.Popup, styles.Popup)}>
+          <div className={demoStyles.Intro}>
+            <Dialog.Title className={demoStyles.Title}>Dialog with handle</Dialog.Title>
+            <Dialog.Description className={demoStyles.Description}>
+              This dialog is unmounted while open, then mounted again with the same handle.
+            </Dialog.Description>
+          </div>
 
           <div className={styles.DialogSection}>
             <p>This simulates navigating away while a detached-trigger dialog is open.</p>
