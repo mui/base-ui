@@ -56,11 +56,12 @@ interface TestProps {
   onFinished: () => void;
   signal?: AbortSignal;
   batch?: boolean;
+  subtree?: boolean;
 }
 
-function Test({ getAnimations, onFinished, signal, batch }: TestProps) {
+function Test({ getAnimations, onFinished, signal, batch, subtree }: TestProps) {
   const ref = React.useRef<HTMLDivElement>(null);
-  const runOnceAnimationsFinish = useAnimationsFinished(ref, false, batch);
+  const runOnceAnimationsFinish = useAnimationsFinished(ref, false, batch, subtree);
 
   useIsoLayoutEffect(() => {
     if (ref.current) {
@@ -211,6 +212,72 @@ describe('useAnimationsFinished', () => {
     } finally {
       globalThis.BASE_UI_ANIMATIONS_DISABLED = animationsDisabled;
     }
+  });
+
+  describe('subtree', () => {
+    it.each([
+      { name: 'waits for', subtree: true, calls: 0 },
+      { name: 'does not wait for', subtree: false, calls: 1 },
+    ])(
+      '$name an animation that starts while the others run with subtree=$subtree',
+      async ({ subtree, calls }) => {
+        globalThis.BASE_UI_ANIMATIONS_DISABLED = false;
+        const first = createAnimation();
+        const late = createAnimation();
+        const onFinished = vi.fn();
+        let animations = [first.animation];
+        const getAnimations = vi.fn((_options?: GetAnimationsOptions) => animations);
+
+        await render(
+          <Test getAnimations={getAnimations} onFinished={onFinished} subtree={subtree} />,
+        );
+        await waitFor(() => expect(getAnimations).toHaveBeenCalled());
+        expect(getAnimations.mock.calls[0][0]?.subtree).toBe(subtree || undefined);
+        expect(onFinished).not.toHaveBeenCalled();
+
+        animations = [late.animation];
+        await act(async () => {
+          first.finish();
+          await flushMicrotasks();
+        });
+        expect(onFinished).toHaveBeenCalledTimes(calls);
+
+        animations = [];
+        await act(async () => {
+          late.finish();
+          await flushMicrotasks();
+        });
+        expect(onFinished).toHaveBeenCalledTimes(1);
+      },
+    );
+
+    it.each([
+      { name: 'an infinite animation', iterations: Infinity, playState: 'running' },
+      { name: 'a finished animation that fills forwards', iterations: 1, playState: 'finished' },
+    ] as const)('finishes while $name remains', async ({ iterations, playState }) => {
+      globalThis.BASE_UI_ANIMATIONS_DISABLED = false;
+      const remaining = createAnimation(iterations);
+      remaining.finish();
+      const onFinished = vi.fn();
+      let lookups = 0;
+
+      await render(
+        <Test
+          getAnimations={() => {
+            lookups += 1;
+            // Waiting for this animation again would look it up without end.
+            if (lookups > 10) {
+              throw new Error('The animations were looked up without end.');
+            }
+            return [{ ...remaining.animation, playState } as Animation];
+          }}
+          onFinished={onFinished}
+          subtree
+        />,
+      );
+
+      await waitFor(() => expect(onFinished).toHaveBeenCalledTimes(1));
+    });
   });
 
   it('batches opted-in callbacks that finish in the same microtask into a single commit', async () => {
