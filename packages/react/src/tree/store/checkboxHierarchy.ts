@@ -1,10 +1,10 @@
+import { EMPTY_ARRAY } from '@base-ui/utils/empty';
 import { createSelectorMemoized } from '@base-ui/utils/store';
 import type {
   TreeCheckboxSelectionPropagation,
   TreeItemMeta,
   TreeItemsState,
   TreeItemValue,
-  TreeParentKeyed,
   TreeState,
 } from './types';
 import { forEachDescendant } from '../utils/forEachDescendant';
@@ -48,7 +48,7 @@ interface CheckboxItemsChange {
  * only pauses interaction, so the checkboxes keep showing the selection, and
  * `setItemSelection()` and items changes still propagate in a disabled tree.
  */
-function isMetaCheckable(meta: TreeItemMeta | undefined): boolean {
+function isMetaCheckable(meta: TreeItemMeta | undefined): meta is TreeItemMeta {
   return meta != null && meta.selectable && !meta.resolvedDisabled;
 }
 
@@ -77,86 +77,58 @@ export function canPropagate({ descendants, parents }: TreeCheckboxSelectionProp
 }
 
 /**
+ * The number of checkable items of `itemValues` below each of their ancestors. It adds up the
+ * parents level by level, deepest first, so an ancestor is visited once however many items
+ * are below it.
+ */
+function countByAncestor(
+  itemMetaLookup: TreeState['itemMetaLookup'],
+  itemValues: Iterable<TreeItemValue>,
+): Map<TreeItemValue, number> {
+  const counts = new Map<TreeItemValue, number>();
+  const parentsByLevel: TreeItemValue[][] = [];
+  const addToParent = (meta: TreeItemMeta, amount: number) => {
+    const { parentValue } = meta;
+    if (parentValue === null) {
+      return;
+    }
+    const count = counts.get(parentValue);
+    if (count === undefined) {
+      const parentLevel = meta.level - 1;
+      parentsByLevel[parentLevel] ??= [];
+      parentsByLevel[parentLevel].push(parentValue);
+    }
+    counts.set(parentValue, (count ?? 0) + amount);
+  };
+  for (const itemValue of itemValues) {
+    const meta = itemMetaLookup.get(itemValue);
+    if (isMetaCheckable(meta)) {
+      addToParent(meta, 1);
+    }
+  }
+  for (let level = parentsByLevel.length - 1; level > 0; level -= 1) {
+    for (const parentValue of parentsByLevel[level] ?? EMPTY_ARRAY) {
+      addToParent(itemMetaLookup.get(parentValue)!, counts.get(parentValue)!);
+    }
+  }
+  return counts;
+}
+
+/**
  * The number of checkable descendants of each item. It only changes with the hierarchy or the
  * disabled state of items, so a disabled tree keeps it, and its checkboxes still show the
  * selection.
  */
 const getCheckableDescendantCounts = createSelectorMemoized(
-  (hierarchy: CheckboxHierarchy) => hierarchy.itemOrderedChildValuesLookup,
   (hierarchy: CheckboxHierarchy) => hierarchy.itemMetaLookup,
-  (childrenLookup, metaLookup): TreeParentKeyed<number> => {
-    const order: TreeItemValue[] = [];
-    forEachDescendant(childrenLookup, null, (itemValue) => {
-      order.push(itemValue);
-    });
-    // Backwards through the preorder, every subtree is totaled before its parent reads it.
-    const counts: TreeParentKeyed<number> = new Map();
-    for (let index = order.length - 1; index >= 0; index -= 1) {
-      const meta = metaLookup.get(order[index]);
-      if (meta != null) {
-        counts.set(
-          meta.parentValue,
-          (counts.get(meta.parentValue) ?? 0) +
-            (counts.get(meta.value) ?? 0) +
-            (isMetaCheckable(meta) ? 1 : 0),
-        );
-      }
-    }
-    return counts;
-  },
+  (itemMetaLookup) => countByAncestor(itemMetaLookup, itemMetaLookup.keys()),
 );
 
-/**
- * The number of selected checkable descendants of each item. The union of the paths from the
- * selected items to the root is aggregated, so shared paths are walked once.
- */
+/** The number of selected checkable descendants of each item. */
 const getSelectedDescendantCounts = createSelectorMemoized(
   (hierarchy: CheckboxHierarchy) => hierarchy.itemMetaLookup,
-  (itemMetaLookup, selection: ReadonlySet<TreeItemValue>): TreeParentKeyed<number> => {
-    const lookups = { itemMetaLookup };
-    const counts: TreeParentKeyed<number> = new Map();
-    const paths = new Map<
-      TreeItemValue,
-      { parentValue: TreeItemValue | null; selected: number; children: number; total: number }
-    >();
-    for (const itemValue of selection) {
-      if (!isMetaCheckable(getItemMeta(lookups, itemValue))) {
-        continue;
-      }
-      let id: TreeItemValue | null = itemValue;
-      while (id != null && !paths.has(id)) {
-        const parentValue = getParentValue(lookups, id);
-        paths.set(id, { parentValue, selected: 0, children: 0, total: 0 });
-        id = parentValue;
-      }
-      paths.get(itemValue)!.selected = 1;
-    }
-    for (const entry of paths.values()) {
-      if (entry.parentValue != null) {
-        paths.get(entry.parentValue)!.children += 1;
-      }
-    }
-    const pending: TreeItemValue[] = [];
-    for (const [id, entry] of paths) {
-      if (entry.children === 0) {
-        pending.push(id);
-      }
-    }
-    while (pending.length > 0) {
-      const id = pending.pop()!;
-      const entry = paths.get(id)!;
-      counts.set(id, entry.total);
-      if (entry.parentValue != null) {
-        const parent = paths.get(entry.parentValue)!;
-        parent.total += entry.total + entry.selected;
-        parent.children -= 1;
-        if (parent.children === 0) {
-          pending.push(entry.parentValue);
-        }
-      }
-    }
-    return counts;
-  },
+  (itemMetaLookup, selection: ReadonlySet<TreeItemValue>) =>
+    countByAncestor(itemMetaLookup, selection),
 );
 
 /**

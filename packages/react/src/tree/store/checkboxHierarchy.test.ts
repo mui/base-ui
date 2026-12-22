@@ -125,6 +125,22 @@ describe('getCheckboxStatus', () => {
       expected: 'checked',
     },
     {
+      name: 'a parent counts the selected items several levels below it',
+      items: [
+        {
+          value: 'p',
+          children: [
+            { value: 'a', children: [{ value: 'a1', children: [{ value: 'a11' }] }] },
+            { value: 'b' },
+          ],
+        },
+      ],
+      propagation: BOTH,
+      selection: ['a11'],
+      itemValue: 'p',
+      expected: 'indeterminate',
+    },
+    {
       name: 'a parent ignores its selected disabled children',
       items: family({ value: 'c1', disabled: true }, { value: 'c2' }),
       propagation: PARENTS,
