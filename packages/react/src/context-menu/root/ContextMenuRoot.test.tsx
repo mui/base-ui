@@ -14,6 +14,7 @@ import {
   isJSDOM,
   popupConformanceTests,
   popupDismissConformanceTests,
+  resetBrowserPointer,
 } from '#test-utils';
 import type { PopupTestConfig } from '#test-utils';
 import { REASONS } from '../../internals/reasons';
@@ -46,6 +47,9 @@ describe('<ContextMenu.Root />', () => {
     clock.withFakeTimers();
 
     it('closes nested submenus when releasing the context menu pointer over an item', async () => {
+      // The submenu can open before user.hover if its trigger mounts under the browser pointer.
+      await resetBrowserPointer();
+
       const rootOnOpenChange = vi.fn();
       const submenuOnOpenChange = vi.fn();
 
