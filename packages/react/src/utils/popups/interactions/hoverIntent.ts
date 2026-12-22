@@ -109,6 +109,11 @@ export interface HoverIntent {
    * Blocks pointer events if hovering opened the popup and its trigger asks for it.
    */
   blockForPopup: () => void;
+  /**
+   * Sets whether the intent handles the pointer entering and leaving the popup. When several stores
+   * share a popup, as in a navigation menu, only the one of the active trigger does.
+   */
+  setOwnsPopup: (ownsPopup: boolean) => void;
   createTriggerHandlers: (options: Latest<HoverTriggerOptions>) => HoverTriggerHandlers;
 }
 
@@ -120,7 +125,7 @@ function resolve<T>(value: T | (() => T)): T {
   return typeof value === 'function' ? (value as () => T)() : value;
 }
 
-function createHoverIntent(store: PopupInteractionStore): HoverIntent {
+function createHoverIntent(store: PopupInteractionStore, ownsPopup: boolean): HoverIntent {
   const { events, triggerElements } = store.context;
   // Runs the open delay, the close delay or the safe polygon's grace period.
   const timeout = new Timeout();
@@ -308,7 +313,7 @@ function createHoverIntent(store: PopupInteractionStore): HoverIntent {
 
   function syncPopup() {
     const open = store.select('open');
-    const positioner = open ? store.select('positionerElement') : null;
+    const positioner = open && ownsPopup ? store.select('positionerElement') : null;
     const trigger = store.select('anchorElement');
 
     if (positioner !== openPositioner || trigger !== openTrigger) {
@@ -348,6 +353,10 @@ function createHoverIntent(store: PopupInteractionStore): HoverIntent {
     },
     block,
     blockForPopup,
+    setOwnsPopup(nextOwnsPopup) {
+      ownsPopup = nextOwnsPopup;
+      syncPopup();
+    },
 
     createTriggerHandlers(options) {
       let entered = false;
@@ -516,10 +525,10 @@ export const hoverIntents = new WeakMap<PopupInteractionContext, HoverIntent>();
  * Returns what decides when hovering opens and closes the popup of a store, shared by all its
  * triggers and its popup. Created on first use.
  */
-export function getHoverIntent(store: PopupInteractionStore): HoverIntent {
+export function getHoverIntent(store: PopupInteractionStore, ownsPopup = true): HoverIntent {
   let intent = hoverIntents.get(store.context);
   if (!intent) {
-    intent = createHoverIntent(store);
+    intent = createHoverIntent(store, ownsPopup);
     hoverIntents.set(store.context, intent);
   }
   return intent;

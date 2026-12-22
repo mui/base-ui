@@ -985,6 +985,40 @@ export function popupDismissConformanceTests(config: PopupDismissTestConfig) {
           expectClosedWith(onOpenChange, REASONS.outsidePress);
         });
 
+        it('stays open on the rest of the tap that opened it', async () => {
+          const onOpenChange = vi.fn();
+
+          function OpenOnPress() {
+            const [open, setOpen] = React.useState(false);
+            return (
+              <React.Fragment>
+                <button data-testid="opener" onPointerDown={() => setOpen(true)} />
+                <Test root={{ open, onOpenChange }} />
+              </React.Fragment>
+            );
+          }
+
+          await render(<OpenOnPress />);
+          const opener = screen.getByTestId('opener');
+          fireEvent.pointerDown(opener, { pointerType: 'touch', button: 0 });
+          expect(getPopup()).toBeVisible();
+          const point = startTouch(opener);
+          fireEvent.pointerUp(opener, { pointerType: 'touch' });
+          fireTouch(opener, 'touchend', { touches: [], changedTouches: [point] });
+          // The popup now covers the opener.
+          const outside = getOutsideTarget();
+          fireEvent.mouseDown(outside);
+          fireEvent.mouseUp(outside);
+          fireEvent(
+            outside,
+            new PointerEvent('click', { bubbles: true, pointerType: 'touch', detail: 1 }),
+          );
+          expect(onOpenChange).not.toHaveBeenCalled();
+
+          tapOutside();
+          expectClosedWith(onOpenChange, REASONS.outsidePress);
+        });
+
         it.each([
           { name: 'scrolls', distance: 12 },
           { name: 'is canceled', distance: 0 },

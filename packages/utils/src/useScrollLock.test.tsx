@@ -123,6 +123,43 @@ describe.skipIf(isJSDOM)('useScrollLock with inset scrollbars', () => {
     expect(html.style.overflowY).toBe('scroll');
   });
 
+  // Its size doesn't depend on the scrollbar, so hiding the overflow is enough.
+  it('does not resize a <body> with a fixed width', async () => {
+    mockHtml('offsetWidth', () => (body.style.overflow === 'hidden' ? 985 : 992));
+    style.textContent = 'body { width: 600px; min-height: 5000px !important; }';
+    await render(<ScrollLock enabled />);
+
+    await waitFor(() => {
+      expect(body.style.overflow).toBe('hidden');
+    });
+    expect(body.style.position).toBe('');
+    expect(html.style.overflow).toBe('');
+  });
+
+  it('does not lock when it is disabled along with the lock of the page', async () => {
+    html.style.overflow = 'hidden';
+    const { setProps } = await render(<ScrollLock enabled />);
+    // The lock starts in a timeout.
+    await new Promise((resolve) => {
+      setTimeout(resolve);
+    });
+    expect(html.style.scrollbarGutter).toBe('');
+
+    const gutters: string[] = [];
+    const observer = new MutationObserver(() => gutters.push(html.style.scrollbarGutter));
+    observer.observe(html, { attributes: true });
+    const unlocked = setProps({ enabled: false });
+    html.style.overflow = '';
+    await unlocked;
+    await new Promise((resolve) => {
+      setTimeout(resolve);
+    });
+    observer.disconnect();
+
+    expect(gutters).not.toContain('stable');
+    expect(gutters.length).toBeGreaterThan(0);
+  });
+
   // The page widens when `scrollbar-gutter` doesn't replace its scrollbar.
   describe('where scrollbar-gutter has no effect', () => {
     beforeEach(() => {
@@ -155,6 +192,20 @@ describe.skipIf(isJSDOM)('useScrollLock with inset scrollbars', () => {
         expect(html.scrollTop).toBe(scrollTop);
       });
       expect(body.scrollTop).toBe(0);
+    });
+
+    it('fits a <body> with a minimum height into the viewport', async () => {
+      style.textContent = `
+        html { overflow-y: scroll; }
+        body { margin: 0; min-height: 5000px !important; }
+      `;
+      body.style.minHeight = '';
+      await render(<ScrollLock enabled />);
+
+      await waitFor(() => {
+        expect(body.style.overflow).toBe('hidden');
+      });
+      expect(body.style.minHeight).toBe('0px');
     });
 
     it.each([

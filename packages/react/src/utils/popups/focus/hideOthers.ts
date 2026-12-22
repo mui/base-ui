@@ -22,18 +22,28 @@ function getDocumentElement(element: Element) {
 export function hideOthers(insideElements: Element[]) {
   const { body } = ownerDocument(insideElements[0]);
   const hidden: Element[] = [];
-  const kept = insideElements.map(getDocumentElement).concat(
-    // `aria-live="off"` content is not a live region, so it is hidden like the rest of the page.
-    Array.from(body.querySelectorAll('[aria-live]:not([aria-live="off" i])')),
-  );
+  const kept = new Set(insideElements.map(getDocumentElement));
+  // `aria-live="off"` content is not a live region, so it is hidden like the rest of the page.
+  body
+    .querySelectorAll('[aria-live]:not([aria-live="off" i])')
+    .forEach((element) => kept.add(element));
+
+  const ancestors = new Set<Element>();
+  kept.forEach((element) => {
+    let parent = element.parentElement;
+    while (parent && !ancestors.has(parent)) {
+      ancestors.add(parent);
+      parent = parent.parentElement;
+    }
+  });
 
   function hideChildren(parent: Element) {
     Array.from(parent.children).forEach((node) => {
-      if (kept.includes(node) || node.localName === 'script') {
+      if (kept.has(node) || node.localName === 'script') {
         return;
       }
 
-      if (kept.some((element) => node.contains(element))) {
+      if (ancestors.has(node)) {
         hideChildren(node);
         return;
       }

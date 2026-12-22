@@ -385,6 +385,11 @@ export abstract class BasePopupStore<
   // Replaced on every open, so a close can tell whether the popup has opened again since.
   private openSession = {};
 
+  /**
+   * Whether the popup has opened, but no commit has mounted it yet. Cleared by `PopupLifecycle`.
+   */
+  isMountPending = false;
+
   // The `open` prop the store last applied, starting with the one it was created with.
   private appliedOpenProp = this.state.openProp;
 
@@ -420,11 +425,18 @@ export abstract class BasePopupStore<
         if (!next.mounted) {
           next.mounted = true;
           next.transitionStatus = 'starting';
+          this.isMountPending = true;
         }
       } else {
         next.transitionStatus = 'ending';
         next.openedWithoutTrigger = false;
       }
+    }
+
+    // A controlled `triggerId` decides which trigger owns the popup, not the one that requested it.
+    if (next.triggerIdProp != null) {
+      next.activeTriggerElement =
+        this.context.triggerElements.getById(next.triggerIdProp) ?? next.activeTriggerElement;
     }
 
     if (this.anchorsToActiveTrigger()) {
@@ -443,6 +455,12 @@ export abstract class BasePopupStore<
     }
 
     super.setState(newState);
+
+    // Nothing has rendered that could animate out.
+    if (!shown && this.isMountPending) {
+      this.isMountPending = false;
+      this.resetMounted();
+    }
   }
 
   /**
@@ -620,6 +638,11 @@ export abstract class BasePopupStore<
       return;
     }
 
+    this.resetMounted();
+    this.context.onOpenChangeComplete?.(false);
+  };
+
+  private resetMounted() {
     this.update({
       ...this.prepareUnmount(),
       mounted: false,
@@ -631,8 +654,7 @@ export abstract class BasePopupStore<
       // here means a request made since then: keep its trigger instead of clearing it.
       ...(!this.state.open && { activeTriggerId: null, activeTriggerElement: null }),
     } as Pick<State, keyof State>);
-    this.context.onOpenChangeComplete?.(false);
-  };
+  }
 
   /**
    * Runs the store's own cleanup once the popup has unmounted and returns the state to reset with

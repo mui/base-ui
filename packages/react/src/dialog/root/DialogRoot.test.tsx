@@ -1537,6 +1537,8 @@ describe('<Dialog.Root />', () => {
   it.skipIf(isJSDOM)('plays its enter transition when it has nothing to focus', async () => {
     globalThis.BASE_UI_ANIMATIONS_DISABLED = false;
     const onTransitionRun = vi.fn();
+    // React 18 doesn't have the event.
+    document.addEventListener('transitionrun', onTransitionRun, { once: true });
     const { user } = await render(
       <Dialog.Root>
         <style>
@@ -1545,9 +1547,7 @@ describe('<Dialog.Root />', () => {
         </style>
         <Dialog.Trigger>Open</Dialog.Trigger>
         <Dialog.Portal>
-          <Dialog.Popup className="enter-test" onTransitionRun={onTransitionRun}>
-            Loading
-          </Dialog.Popup>
+          <Dialog.Popup className="enter-test">Loading</Dialog.Popup>
         </Dialog.Portal>
       </Dialog.Root>,
     );

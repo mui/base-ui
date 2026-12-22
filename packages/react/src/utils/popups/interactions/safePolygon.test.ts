@@ -246,6 +246,34 @@ describe('safePolygon', () => {
     },
   );
 
+  it.each([
+    { name: 'closes at once', distance: 40, calls: 1 },
+    { name: 'waits', distance: 5, calls: 0 },
+  ])(
+    '$name when the pointer leaves $distance px beyond the floating element',
+    ({ distance, calls }) => {
+      const domReference = document.createElement('button');
+      const floating = document.createElement('div');
+      domReference.getBoundingClientRect = () => createRect(100, 100, 60, 30);
+      floating.getBoundingClientRect = () => createRect(100, 138, 160, 200);
+      const onClose = vi.fn();
+      const x = 100 - distance;
+      const y = 115;
+
+      const handler = createHandler({
+        domReference,
+        floating,
+        onClose,
+        tree: new PopupTreeRegistry(),
+        x,
+        y,
+      });
+      handler({ ...createMouseMoveEvent(x, y, domReference), type: 'mouseleave' });
+
+      expect(onClose).toHaveBeenCalledTimes(calls);
+    },
+  );
+
   it.each(['top', 'bottom', 'left', 'right'] as const)(
     'closes when moving away from corridor on %s placement',
     (placement) => {

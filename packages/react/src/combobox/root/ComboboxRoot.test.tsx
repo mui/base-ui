@@ -2,6 +2,7 @@ import { expect, vi, describe, beforeEach, it } from 'vitest';
 import * as React from 'react';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import * as ReactDOM from 'react-dom';
+import * as ReactDOMClient from 'react-dom/client';
 import {
   act,
   fireEvent,
@@ -1169,6 +1170,118 @@ describe('<Combobox.Root />', () => {
     expect(outside).toHaveAttribute('aria-hidden', 'true');
     expect(label).not.toHaveAttribute('aria-hidden');
     expect(input).toHaveAccessibleName('Fruit');
+  });
+
+  it('closes when Tab moves focus to a focusable label', async () => {
+    const { user } = await render(
+      <div>
+        <Combobox.Root items={['apple', 'banana']}>
+          <Combobox.Input id="fruit" />
+          <Combobox.Portal>
+            <Combobox.Positioner>
+              <Combobox.Popup data-testid="popup">
+                <Combobox.List>
+                  <Combobox.Item value="apple">apple</Combobox.Item>
+                </Combobox.List>
+              </Combobox.Popup>
+            </Combobox.Positioner>
+          </Combobox.Portal>
+        </Combobox.Root>
+        <label htmlFor="fruit" tabIndex={0} data-testid="label">
+          Fruit
+        </label>
+        <button data-testid="outside">Outside</button>
+      </div>,
+    );
+    await user.click(screen.getByRole('combobox'));
+    expect(await screen.findByTestId('popup')).toBeVisible();
+    await waitFor(() => {
+      expect(screen.getByTestId('outside')).toHaveAttribute('aria-hidden', 'true');
+    });
+
+    await user.tab();
+
+    expect(screen.getByTestId('label')).toHaveFocus();
+    await waitFor(() => {
+      expect(screen.queryByTestId('popup')).toBe(null);
+    });
+    expect(screen.getByTestId('outside')).not.toHaveAttribute('aria-hidden');
+  });
+
+  it('keeps an input that moves while open exposed to assistive technology', async () => {
+    function App(props: { moved?: boolean }) {
+      const input = <Combobox.Input />;
+      return (
+        <Combobox.Root items={['apple', 'banana']} open>
+          <div>{!props.moved && input}</div>
+          <div data-testid="new-place">{props.moved && input}</div>
+          <Combobox.Portal>
+            <Combobox.Positioner>
+              <Combobox.Popup>
+                <Combobox.List>
+                  <Combobox.Item value="apple">apple</Combobox.Item>
+                </Combobox.List>
+              </Combobox.Popup>
+            </Combobox.Positioner>
+          </Combobox.Portal>
+        </Combobox.Root>
+      );
+    }
+    const { setProps } = await render(<App />);
+    const newPlace = screen.getByTestId('new-place');
+    await waitFor(() => {
+      expect(newPlace).toHaveAttribute('aria-hidden', 'true');
+    });
+
+    await setProps({ moved: true });
+
+    await waitFor(() => {
+      expect(newPlace).not.toHaveAttribute('aria-hidden');
+    });
+    expect(screen.getByRole('combobox')).toBeVisible();
+  });
+
+  it('reports one Escape press once when React renders the document', async () => {
+    const iframe = document.body.appendChild(document.createElement('iframe'));
+    const doc = iframe.contentDocument!;
+    const root = ReactDOMClient.createRoot(doc);
+    const onOpenChange = vi.fn();
+
+    try {
+      // eslint-disable-next-line testing-library/no-unnecessary-act
+      await act(async () => {
+        root.render(
+          <html lang="en">
+            <head />
+            <body>
+              <Combobox.Root items={['apple', 'banana']} open onOpenChange={onOpenChange}>
+                <Combobox.Input />
+                <Combobox.Portal container={doc.body}>
+                  <Combobox.Positioner>
+                    <Combobox.Popup>
+                      <Combobox.List>
+                        <Combobox.Item value="apple">apple</Combobox.Item>
+                      </Combobox.List>
+                    </Combobox.Popup>
+                  </Combobox.Positioner>
+                </Combobox.Portal>
+              </Combobox.Root>
+            </body>
+          </html>,
+        );
+      });
+      const input = doc.querySelector('input')!;
+      input.focus();
+
+      fireEvent.keyDown(input, { key: 'Escape' });
+      expect(onOpenChange).toHaveBeenCalledTimes(1);
+
+      fireEvent.keyDown(input, { key: 'Escape' });
+      expect(onOpenChange).toHaveBeenCalledTimes(2);
+    } finally {
+      await act(async () => root.unmount());
+      iframe.remove();
+    }
   });
 
   it('dismisses the popup when clicking a plain wrapper around the input', async () => {

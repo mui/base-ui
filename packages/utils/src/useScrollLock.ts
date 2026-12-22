@@ -85,11 +85,12 @@ function preventInsetScroll(win: typeof window, html: HTMLElement, body: HTMLEle
   const restoreGutter = setStyles(html, {
     scrollbarGutter: scrollbarGutter?.includes('both-edges') ? scrollbarGutter : 'stable',
   });
+  const scroller = getViewportScroller(html, body);
   // Read with the gutter, as it makes `100vw` narrower.
-  const { offsetWidth } = html;
-  const restoreOverflow = setStyles(getViewportScroller(html, body), HIDDEN);
+  const { offsetWidth } = scroller;
+  const restoreOverflow = setStyles(scroller, HIDDEN);
 
-  if (html.offsetWidth === offsetWidth) {
+  if (scroller.offsetWidth === offsetWidth) {
     return () => {
       restoreGutter();
       restoreOverflow();
@@ -110,6 +111,7 @@ function preventInsetScroll(win: typeof window, html: HTMLElement, body: HTMLEle
     ...HIDDEN,
     position: 'relative',
     boxSizing: 'border-box',
+    minHeight: '0',
     height: `calc(100dvh - ${marginTop} - ${marginBottom} - ${Math.max(0, scrollbarHeight)}px)`,
   });
   body.scrollTo(position);
@@ -142,7 +144,11 @@ function lock(referenceElement: Element | null) {
   const observer = new win.MutationObserver(() => {
     if (!isPageLocked()) {
       observer.disconnect();
-      lock(referenceElement);
+      restore = null;
+      // The popup can close in the same task as the other lock clears.
+      if (lockCount > 0) {
+        lock(referenceElement);
+      }
     }
   });
 

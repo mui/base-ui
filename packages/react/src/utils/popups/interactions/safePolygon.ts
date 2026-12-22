@@ -128,6 +128,9 @@ export function safePolygon(
     if (
       landed ||
       isSlow ||
+      // Leaving far beyond the side of a larger floating element isn't heading for it.
+      (isFloatingLarger &&
+        Math.max(start - leaveCross, leaveCross - end) > Math.max(1, near - leaveMain) / 2) ||
       main < leaveMain - POLYGON_BUFFER ||
       main > far ||
       cross < getEdge(start, leaveCross < start) - POLYGON_BUFFER ||

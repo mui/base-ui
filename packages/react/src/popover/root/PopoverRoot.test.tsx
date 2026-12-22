@@ -1291,6 +1291,51 @@ describe('<Popover.Root />', () => {
       });
     });
 
+    it.skipIf(isJSDOM)(
+      'calls onOpenChangeComplete once a popup that is replaced while it opens has animated',
+      async () => {
+        globalThis.BASE_UI_ANIMATIONS_DISABLED = false;
+        const runningAnimations: number[] = [];
+        const getPopupAnimations = () => screen.getByTestId('popup').getAnimations();
+
+        function App(props: { popupKey: string }) {
+          return (
+            <Popover.Root
+              defaultOpen
+              onOpenChangeComplete={() => runningAnimations.push(getPopupAnimations().length)}
+            >
+              <style>
+                {`@keyframes popover-enter { from { opacity: 0; } }
+                  .popover-enter { animation: popover-enter 300ms; }`}
+              </style>
+              <Popover.Portal>
+                <Popover.Positioner>
+                  <Popover.Popup
+                    key={props.popupKey}
+                    className="popover-enter"
+                    data-testid="popup"
+                  />
+                </Popover.Positioner>
+              </Popover.Portal>
+            </Popover.Root>
+          );
+        }
+
+        const { setProps } = await render(<App popupKey="a" />);
+        await waitFor(() => {
+          expect(Number(getPopupAnimations()[0]?.currentTime)).toBeGreaterThan(50);
+        });
+        const popup = screen.getByTestId('popup');
+        await setProps({ popupKey: 'b' });
+        expect(screen.getByTestId('popup')).not.toBe(popup);
+        expect(runningAnimations).toEqual([]);
+
+        await waitFor(() => {
+          expect(runningAnimations).toEqual([0]);
+        });
+      },
+    );
+
     describe('hover close transitions', () => {
       it.skipIf(isJSDOM)(
         'reopens immediately when re-hovering the trigger during a hover close transition',

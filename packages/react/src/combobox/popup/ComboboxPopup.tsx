@@ -115,8 +115,7 @@ export const ComboboxPopup = React.forwardRef(function ComboboxPopup(
       getInsideElements={() => [
         store.context.startDismissRef.current,
         store.context.endDismissRef.current,
-        // The input's `<label>`s stay exposed so it keeps its accessible name.
-        ...(inputKeepsFocus ? [inputElement, ...(inputElement?.labels ?? [])] : []),
+        inputKeepsFocus ? inputElement : null,
       ]}
     >
       <React.Fragment>

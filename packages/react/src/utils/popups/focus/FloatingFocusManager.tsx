@@ -464,11 +464,10 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
     }
 
     function focusPopup() {
-      // The item that took the place of a removed one is highlighted, so it has to have focus.
-      (
-        popupElement!.querySelector<HTMLElement>('[data-highlighted][tabindex="0"]') ??
-        popupElement!
-      ).focus();
+      // The item that took the place of a removed one is highlighted, so it has to have focus. An
+      // item that was hidden instead is still highlighted, but can't take it.
+      const item = popupElement!.querySelector<HTMLElement>('[data-highlighted][tabindex="0"]');
+      (item && isElementVisible(item) ? item : popupElement!).focus();
     }
 
     function handleFocusLoss() {
@@ -530,8 +529,9 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
       }
     }
 
-    // Focus guards handle focus leaving the popup with the keyboard. `useDismiss` handles presses,
-    // but not one that ends without a click, such as a right click or a drag.
+    // Focus guards, which only a portaled popup has, handle focus leaving it with the keyboard.
+    // `useDismiss` handles presses, but not one that ends without a click, such as a right click or
+    // a drag.
     function handleFocusLeave(event: FocusEvent) {
       if (!event.relatedTarget) {
         return;
@@ -548,7 +548,7 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
           addEventListener(doc, 'pointercancel', handlePressEnd, true),
           addEventListener(doc, 'contextmenu', handlePressEnd, true),
         );
-      } else if (event.currentTarget === referenceElement) {
+      } else if (!portalNode || event.currentTarget === referenceElement) {
         closeOnFocusLeave(event, event.relatedTarget as Element);
       }
     }
@@ -634,6 +634,7 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
     }
 
     const { getInsideElements, previousFocusableElement } = propsRef.current;
+    const insideElements = getInsideElements?.() ?? [];
     return hideOthers(
       [
         positionerElement,
@@ -642,13 +643,18 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
         beforeContentGuardRef.current,
         afterContentGuardRef.current,
         previousFocusableElement,
-        ...(getInsideElements?.() ?? []),
+        ...insideElements,
+        // An input outside the popup keeps its accessible name.
+        ...insideElements.flatMap((element) =>
+          Array.from((element as HTMLInputElement | null | undefined)?.labels ?? []),
+        ),
       ].filter((element) => element != null),
     );
   }, [
     disabled,
     open,
     modal,
+    referenceElement,
     positionerElement,
     portalNode,
     propsRef,

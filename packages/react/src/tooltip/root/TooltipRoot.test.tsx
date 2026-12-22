@@ -174,6 +174,35 @@ describe('<Tooltip.Root />', () => {
     expect(screen.getByTestId('popup')).toHaveAttribute('data-instant', 'dismiss');
   });
 
+  it('closes when the trigger that replaced its own unmounts', async () => {
+    function App(props: { trigger?: string }) {
+      return (
+        <Tooltip.Root defaultOpen defaultTriggerId="a">
+          {props.trigger && (
+            <Tooltip.Trigger key={props.trigger} id={props.trigger}>
+              Trigger
+            </Tooltip.Trigger>
+          )}
+          <Tooltip.Portal>
+            <Tooltip.Positioner>
+              <Tooltip.Popup data-testid="popup" />
+            </Tooltip.Positioner>
+          </Tooltip.Portal>
+        </Tooltip.Root>
+      );
+    }
+    const { setProps } = await render(<App trigger="a" />);
+    await setProps({ trigger: 'b' });
+    await flushMicrotasks();
+    expect(screen.queryByTestId('popup')).not.toBe(null);
+
+    await setProps({ trigger: undefined });
+
+    await waitFor(() => {
+      expect(screen.queryByTestId('popup')).toBe(null);
+    });
+  });
+
   describe('trigger unmount during the open delay', () => {
     clock.withFakeTimers();
 

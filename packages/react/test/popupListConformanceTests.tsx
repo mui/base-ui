@@ -734,6 +734,25 @@ export function popupListConformanceTests(config: PopupListTestConfig) {
           },
         );
 
+        // Chromium only moves focus off a hidden element once it renders.
+        it.skipIf(isJSDOM || focusModel === 'virtual')(
+          'continues keyboard navigation after the focused item is hidden',
+          async () => {
+            const { user } = await renderList();
+            const item = getItem(await openWithKeyboard(user));
+            expect(item).toHaveFocus();
+
+            item.style.display = 'none';
+            await waitFor(() => {
+              expect(item).not.toHaveFocus();
+            });
+            await settle();
+
+            await user.keyboard('{End}');
+            await expectFocusOnItem(ITEMS.length - 1);
+          },
+        );
+
         it('moves to disabled ends with End and Home', async () => {
           const { user } = await renderList({
             disabledItems: [ITEMS[0], ITEMS[ITEMS.length - 1]],

@@ -152,7 +152,8 @@ export const NavigationMenuTrigger = React.forwardRef(function NavigationMenuTri
     nodeId,
   });
 
-  const hoverIntent = getHoverIntent(floatingRootStore);
+  // The List hands the popup over to the active trigger.
+  const hoverIntent = getHoverIntent(floatingRootStore, false);
   const shouldBlockSafePolygonPointerEvents = pointerType !== 'touch';
 
   React.useEffect(() => {

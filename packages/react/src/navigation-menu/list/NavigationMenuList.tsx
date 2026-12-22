@@ -1,7 +1,9 @@
 'use client';
 import * as React from 'react';
 import { EMPTY_OBJECT } from '@base-ui/utils/empty';
+import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { closest, getTarget } from '@base-ui/utils/shadowDom';
+import { getHoverIntent } from '../../utils/popups/interactions/hoverIntent';
 import { useDismiss } from '../../utils/popups/interactions/useDismiss';
 import type { BaseUIComponentProps, HTMLProps } from '../../internals/types';
 import { CompositeRoot } from '../../internals/composite/root/CompositeRoot';
@@ -29,6 +31,16 @@ export const NavigationMenuList = React.forwardRef(function NavigationMenuList(
   const fallbackStore = React.useMemo(() => getEmptyRootStore(), []);
   const store = floatingRootStore || fallbackStore;
   const interactionsEnabled = positionerElement != null || value == null;
+
+  useIsoLayoutEffect(() => {
+    if (!floatingRootStore) {
+      return undefined;
+    }
+    const hoverIntent = getHoverIntent(floatingRootStore);
+    hoverIntent.setOwnsPopup(true);
+    return () => hoverIntent.setOwnsPopup(false);
+  }, [floatingRootStore]);
+
   const dismiss = useDismiss(store, {
     enabled: interactionsEnabled,
     outsidePressEvent: 'intentional',

@@ -1474,6 +1474,60 @@ describe('<NavigationMenu.Root />', () => {
       }
     });
 
+    it('keeps one set of hover listeners on the popup when its items are replaced', async () => {
+      function App(props: { generation?: number }) {
+        return (
+          <NavigationMenu.Root defaultValue="a">
+            <NavigationMenu.List>
+              {['a', 'b', 'c'].map((value) => (
+                <NavigationMenu.Item key={`${value}${props.generation}`} value={value}>
+                  <NavigationMenu.Trigger>{value}</NavigationMenu.Trigger>
+                  <NavigationMenu.Content>{value} content</NavigationMenu.Content>
+                </NavigationMenu.Item>
+              ))}
+            </NavigationMenu.List>
+            <NavigationMenu.Portal keepMounted>
+              <NavigationMenu.Positioner ref={trackListeners} data-testid="positioner">
+                <NavigationMenu.Popup>
+                  <NavigationMenu.Viewport />
+                </NavigationMenu.Popup>
+              </NavigationMenu.Positioner>
+            </NavigationMenu.Portal>
+          </NavigationMenu.Root>
+        );
+      }
+      const listeners = new Set<unknown>();
+      function trackListeners(element: HTMLDivElement | null) {
+        if (!element || Object.hasOwn(element, 'addEventListener')) {
+          return;
+        }
+        const { addEventListener, removeEventListener } = element;
+        Object.assign(element, {
+          addEventListener(type: string, listener: EventListener, options?: boolean) {
+            if (type === 'mouseleave') {
+              listeners.add(listener);
+            }
+            addEventListener.call(element, type, listener, options);
+          },
+          removeEventListener(type: string, listener: EventListener, options?: boolean) {
+            listeners.delete(listener);
+            removeEventListener.call(element, type, listener, options);
+          },
+        });
+      }
+
+      const { setProps } = await render(<App generation={0} />);
+      expect(screen.getByTestId('positioner')).toBeVisible();
+      expect(listeners.size).toBe(1);
+
+      await setProps({ generation: 1 });
+      expect(listeners.size).toBe(1);
+
+      fireEvent.keyDown(document.body, { key: 'Escape' });
+      await flushMicrotasks();
+      expect(listeners.size).toBe(0);
+    });
+
     it('does not close menu when clicking a different trigger with mouse', async () => {
       await render(<TestNavigationMenu />);
       const trigger1 = screen.getByTestId('trigger-1');

@@ -194,10 +194,31 @@ describe('BasePopupStore', () => {
       store.syncRoot({ openProp: true });
       expect(store.state.mounted).toBe(true);
       expect(store.state.transitionStatus).toBe('starting');
+      // As `PopupLifecycle` does when it commits.
+      store.isMountPending = false;
 
       store.syncRoot({ openProp: false });
       expect(store.state.mounted).toBe(true);
       expect(store.state.transitionStatus).toBe('ending');
+    });
+
+    it('resets without completing a close when it closes before it is rendered', () => {
+      const onOpenChangeComplete = vi.fn();
+      const store = new TestPopupStore(() => {});
+      store.context.onOpenChangeComplete = onOpenChangeComplete;
+      const trigger = createConnectedButton();
+      store.context.triggerElements.add('trigger', trigger);
+
+      store.setOpen(true, createDetails(REASONS.triggerPress, trigger));
+      expect(store.state.mounted).toBe(true);
+      expect(store.state.activeTriggerElement).toBe(trigger);
+      store.setOpen(false, createDetails(REASONS.imperativeAction));
+
+      expect(store.state.mounted).toBe(false);
+      expect(store.state.transitionStatus).toBe(undefined);
+      expect(store.state.activeTriggerElement).toBe(null);
+      expect(store.state.extra).toBe(-1);
+      expect(onOpenChangeComplete).not.toHaveBeenCalled();
     });
 
     it('does not start a new enter phase when an exit is reversed', () => {

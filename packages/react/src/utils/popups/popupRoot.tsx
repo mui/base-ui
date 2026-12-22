@@ -83,6 +83,7 @@ type PopupRootStore = SelectorStore<
   PopupStoreSelectors
 > & {
   readonly closesWithTrigger?: boolean | undefined;
+  isMountPending: boolean;
   setOpen(
     open: boolean,
     eventDetails: BaseUIChangeEventDetails<typeof REASONS.imperativeAction | typeof REASONS.none>,
@@ -254,15 +255,22 @@ export const PopupLifecycle = fastComponent(function PopupLifecycle(props: Popup
   const transitionStatus = store.useState('transitionStatus');
   // Only matters while closing. A close that is still pending must not restart the open wait.
   const isUnmountPrevented = store.useState('preventUnmountingOnClose') && !open;
-  // The portal renders the popup a few commits after it mounts, so the waits below start over once
-  // it attaches.
-  const isPopupAttached = store.useState('popupElement') != null;
+  // The portal renders the popup a few commits after it mounts, and a `key` can replace it, so the
+  // waits below start over with each element.
+  const popupElement = store.useState('popupElement');
 
   useIsoLayoutEffect(() => {
+    store.isMountPending = false;
+
     const { triggerElements } = context;
     let triggerCount = triggerElements.size;
+    // An active trigger that another one replaced stays lost until the popup closes.
+    let lostActiveTriggerId: string | undefined;
     context.onTriggersChange = (lostTriggerId) => {
-      reconcileActiveTrigger(store, lostTriggerId, triggerCount);
+      if (lostTriggerId === store.select('activeTriggerId')) {
+        lostActiveTriggerId = lostTriggerId;
+      }
+      reconcileActiveTrigger(store, lostActiveTriggerId, triggerCount);
       // The other triggers that changed in the same commit compare against the same count.
       queueMicrotask(() => {
         triggerCount = triggerElements.size;
@@ -308,7 +316,7 @@ export const PopupLifecycle = fastComponent(function PopupLifecycle(props: Popup
       open,
     );
     return () => abortController.abort();
-  }, [store, context, open, isUnmountPrevented, popupRef, isPopupAttached]);
+  }, [store, context, open, isUnmountPrevented, popupRef, popupElement]);
 
   return null;
 });

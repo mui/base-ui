@@ -208,7 +208,10 @@ function createDismiss(
   propsRef: Readonly<React.RefObject<UseDismissProps>>,
 ) {
   let insideEvent: Event | undefined;
+  // Weak, as the store can outlive the elements of the event.
+  let escapeEvent: WeakRef<Event> | undefined;
   let pressedOutside = false;
+  let touchedOutside = false;
   let isTouch = false;
   let hasSwiped = false;
   let startX = 0;
@@ -230,12 +233,16 @@ function createDismiss(
       compositionTimeout.isStarted() ||
       native.isComposing ||
       native.keyCode === 229 ||
+      // Both React and the document deliver the event when the popup is still open, or when it
+      // unmounted without its `open` prop changing.
+      escapeEvent?.deref() === native ||
       (!escapeKeyBubbles &&
         store.select('popupTree')?.hasBlockingChild(store.select('popupNodeId')))
     ) {
       return;
     }
 
+    escapeEvent = new WeakRef(native);
     const eventDetails = createChangeEventDetails(REASONS.escapeKey, native);
     store.setOpen(false, eventDetails);
 
@@ -283,10 +290,10 @@ function createDismiss(
         hasSwiped = hasSwiped || distance > 5;
         isSwipe = distance > 10;
       }
-      if (!pressedOutside || !isSwipe) {
+      if (!touchedOutside || !isSwipe) {
         return;
       }
-      pressedOutside = false;
+      touchedOutside = false;
     }
 
     const path = event.composedPath();
@@ -339,6 +346,7 @@ function createDismiss(
     if (session !== order) {
       session = order;
       pressedOutside = false;
+      touchedOutside = false;
       isTouch = false;
     }
 
@@ -354,23 +362,20 @@ function createDismiss(
           ((type !== 'pointerup' || order <= pressOpenCount) &&
             isEventTargetWithin(event, positionerElement));
         if (type === 'pointerdown' || type === 'touchstart') {
+          const isOutside = !isInside && !isEventTargetWithin(event, store.select('anchorElement'));
           isTouch = !!touches || event.pointerType === 'touch';
-          // Only a primary press can produce a `click`.
-          pressedOutside =
-            !event.button &&
-            !isInside &&
-            !isEventTargetWithin(event, store.select('anchorElement'));
           startTime = Date.now();
           if (touches) {
             startX = touches[0]?.clientX;
             startY = touches[0]?.clientY;
             hasSwiped = false;
+            touchedOutside = isOutside;
+          } else {
+            // Not set on `touchstart`, which follows the `pointerdown` that may have opened the
+            // popup. Only a primary press can produce a `click`.
+            pressedOutside = !event.button && isOutside;
           }
-        } else if (
-          (type === 'pointerup' && isInside) ||
-          // Scrolling by touch cancels the pointer, but still dismisses.
-          (type === 'pointercancel' && !isTouch)
-        ) {
+        } else if (type === 'pointercancel' || (type === 'pointerup' && isInside)) {
           pressedOutside = false;
         }
         return isInside;
@@ -391,6 +396,7 @@ function createDismiss(
     function handleOpenChange(details: FloatingUIOpenChangeDetails) {
       if (!details.open) {
         pressedOutside = false;
+        touchedOutside = false;
       }
     }
 
@@ -401,6 +407,7 @@ function createDismiss(
 
     return () => {
       store.context.events.off('openChange', handleOpenChange);
+      insideEvent = undefined;
       layers.splice(layers.indexOf(layer), 1);
       if (!layers.some((other) => other.doc === doc)) {
         toggleListeners(doc, 'removeEventListener');
