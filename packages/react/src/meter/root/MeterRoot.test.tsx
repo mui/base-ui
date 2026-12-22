@@ -206,9 +206,15 @@ describe('<Meter.Root />', () => {
       },
       {
         label: 'value is NaN',
-        props: { value: Number.NaN },
-        ariaValueNow: '0',
+        props: { value: Number.NaN, min: 10, max: 20 },
+        ariaValueNow: '10',
         ariaValueText: formatPercent(0),
+      },
+      {
+        label: 'value is positive infinity',
+        props: { value: Number.POSITIVE_INFINITY, min: 10, max: 20 },
+        ariaValueNow: '20',
+        ariaValueText: formatPercent(1),
       },
     ] as const)(
       'normalizes aria attributes when $label',

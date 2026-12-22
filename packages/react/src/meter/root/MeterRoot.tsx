@@ -36,9 +36,8 @@ export const MeterRoot = React.forwardRef(function MeterRoot(
   const [labelId, setLabelId] = React.useState<string | undefined>();
   const formatLocale = useFormatLocale(locale);
 
-  // `clamp` handles infinity, but NaN needs an explicit fallback before normalizing range outputs.
-  const rawPercentage = valueToPercent(valueProp, min, max);
-  const percentageValue = clamp(Number.isNaN(rawPercentage) ? 0 : rawPercentage, 0, 100);
+  // Fall back to an empty indicator if the percentage is NaN, e.g. when value === min === max.
+  const percentageValue = clamp(valueToPercent(valueProp, min, max), 0, 100) || 0;
   const clampedValue = clamp(Number.isNaN(valueProp) ? min : valueProp, min, max);
 
   // Format the clamped value so visible and accessible text stay in sync with `aria-valuenow` and
