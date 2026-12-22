@@ -17,6 +17,8 @@ import {
   getPressPopupInstantType,
   popupStoreSelectors,
 } from '../../utils/popups/store';
+import type { InlineRectCoords } from '../../utils/popups/inlineRect';
+import { updateInlineRectCoords } from '../../utils/popups/inlineRect';
 import { PATIENT_CLICK_THRESHOLD } from '../../internals/constants';
 import type { AdaptiveOriginMiddleware } from '../../utils/popups/positioning/adaptiveOriginConstants';
 
@@ -43,6 +45,7 @@ type Context = PopupStoreContext<PopoverRoot.ChangeEventDetails> & {
   readonly beforeTriggerFocusGuardRef: React.RefObject<HTMLElement | null>;
   readonly beforeContentFocusGuardRef: React.RefObject<HTMLElement | null>;
   readonly stickIfOpenTimeout: Timeout;
+  readonly inlineRectCoordsRef: React.RefObject<InlineRectCoords | undefined>;
   // Only read when a trigger is pressed, so it isn't reactive state.
   stickIfOpen: boolean;
 };
@@ -136,6 +139,28 @@ export class PopoverStore<Payload> extends BasePopupStore<
       });
     }
 
+    const { inlineRectCoordsRef } = this.context;
+    const event = eventDetails.event;
+    if (!nextOpen) {
+      // Clear immediately so reopening before the close transition finishes
+      // captures coordinates for the newly hovered line.
+      inlineRectCoordsRef.current = undefined;
+    } else if (
+      eventDetails.reason === REASONS.triggerHover &&
+      eventDetails.trigger &&
+      event != null &&
+      'clientX' in event &&
+      'clientY' in event &&
+      inlineRectCoordsRef.current?.element !== eventDetails.trigger
+    ) {
+      updateInlineRectCoords(
+        inlineRectCoordsRef,
+        eventDetails.trigger,
+        event.clientX,
+        event.clientY,
+      );
+    }
+
     const instantType: State<Payload>['instantType'] =
       reason === REASONS.focusOut
         ? 'focus'
@@ -150,6 +175,7 @@ export class PopoverStore<Payload> extends BasePopupStore<
 
   protected prepareUnmount() {
     this.context.stickIfOpen = true;
+    this.context.inlineRectCoordsRef.current = undefined;
     return { openChangeReason: null };
   }
 }
@@ -204,5 +230,6 @@ function createInitialContext(): Context {
     beforeContentFocusGuardRef: React.createRef<HTMLElement>(),
     stickIfOpenTimeout: new Timeout(),
     stickIfOpen: true,
+    inlineRectCoordsRef: { current: undefined },
   };
 }
