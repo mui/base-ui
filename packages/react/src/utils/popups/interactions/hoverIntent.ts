@@ -238,6 +238,10 @@ class HoverIntent {
 
     const shouldOpen = !isOpen || isOverInactive;
     const open = () => {
+      // The trigger can replace or remove its element during the open delay.
+      if (triggerNode && !triggerNode.isConnected) {
+        return;
+      }
       if (options.shouldOpen()) {
         store.setOpen(true, createChangeEventDetails(REASONS.triggerHover, event, triggerNode));
       }
@@ -380,6 +384,11 @@ class HoverIntent {
       // A delayed hover open should not override a click-like open that happened
       // while the hover delay was pending.
       if (this.isClickLikeOpen()) {
+        return;
+      }
+
+      // The trigger can replace or remove its element during the rest delay.
+      if (!trigger.isConnected) {
         return;
       }
 
