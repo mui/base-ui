@@ -33,7 +33,6 @@ const PANTRY = ['Almond', 'Cashew', 'Hazelnut', 'Pecan', 'Walnut', 'Chia', 'Flax
 );
 const NUT_COUNT = 5;
 
-/** The pantry in two groups, split before the item at `split`. */
 function splitPantry(split: number) {
   const nuts = new Set(PANTRY.slice(0, split));
   return Tree.createItems(PANTRY).groupBy((item) => (nuts.has(item) ? 'Nuts' : 'Seeds'));
@@ -55,7 +54,6 @@ describeTree('<Tree.Group />', ({ renderElement, renderToString, parts }) => {
 
   function GroupedTree(props: {
     showBakeryLabel?: boolean;
-    /** Passes each group a copy of its items. */
     copyItems?: boolean;
     actionsRef?: React.RefObject<Tree.Root.Actions<Tree.DefaultItem> | null>;
     onItemsChange?: (items: Tree.DefaultItem[]) => void;
@@ -129,7 +127,6 @@ describeTree('<Tree.Group />', ({ renderElement, renderToString, parts }) => {
     expect(getItemByLabel('Bagels')).toHaveAttribute('aria-posinset', '2');
     expect(getItemByLabel('Vegetables')).toHaveAttribute('aria-posinset', '2');
     expect(getItemByLabel('Vegetables')).toHaveAttribute('aria-setsize', '2');
-    // Nested items count among their siblings.
     expect(getItemByLabel('Banana')).toHaveAttribute('aria-posinset', '2');
     expect(getItemByLabel('Banana')).toHaveAttribute('aria-setsize', '2');
     expect(getItemByLabel('Banana')).toHaveAttribute('aria-level', '2');
@@ -245,8 +242,7 @@ describeTree('<Tree.Group />', ({ renderElement, renderToString, parts }) => {
   });
 
   describe('with only some rows rendered', () => {
-    // Renders the first `rows` rows of each group. Like a virtualized list, it calls
-    // `useVisibleItems` as it renders some rows.
+    // Like a virtualized list, it calls `useVisibleItems` as it renders only some rows.
     function PantryRows(props: {
       groups: readonly Tree.ItemGroup<Tree.DefaultItem, string>[];
       rows: readonly number[];
@@ -308,7 +304,6 @@ describeTree('<Tree.Group />', ({ renderElement, renderToString, parts }) => {
     });
 
     it('hides while the filter hides all its items, whether its rows render or not', async () => {
-      // The nuts render none of their rows.
       const { setProps } = await renderElement(<PantryTree rows={[0, 2]} filter="" />);
       expect(screen.getByTestId('Nuts')).not.toHaveAttribute('hidden');
 
@@ -323,11 +318,8 @@ describeTree('<Tree.Group />', ({ renderElement, renderToString, parts }) => {
   });
 
   describe('in a virtualized tree', () => {
-    /** How many rows the window renders. */
     const WINDOW_SIZE = 3;
 
-    // Renders the rows of the items in view from `start`, in the groups they belong to. A
-    // group without a row in the window doesn't render.
     function WindowedRows(props: { start: number }) {
       const visibleItems = Tree.useVisibleItems<Tree.DefaultItem>();
       const rows = visibleItems.slice(props.start, props.start + WINDOW_SIZE);

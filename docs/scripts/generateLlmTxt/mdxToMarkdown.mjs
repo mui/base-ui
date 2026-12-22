@@ -179,7 +179,6 @@ function transformJsx() {
           }
 
           case 'KeyboardTable': {
-            // Keep the table and drop the wrapper, which only scopes its styles
             parent.children.splice(index, 1, ...(node.children ?? []));
             return [visit.SKIP, index];
           }

@@ -261,7 +261,6 @@ function FileRow({ item }: { item: FileItem }) {
   );
 }
 
-/** A copy of a folder row, pinned above the list while its descendants scroll under it. */
 function StickyRow(props: { item: FileItem; level: number; onClick: () => void }) {
   const { item, level, onClick } = props;
   return (

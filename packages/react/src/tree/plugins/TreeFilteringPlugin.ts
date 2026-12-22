@@ -24,17 +24,12 @@ const EMPTY_OVERRIDES: Omit<TreeFilterExpansionOverrides, 'session'> = {
 };
 
 interface TreeFilterResult {
-  /** Whether the filter changes the view. */
   active: boolean;
   mode: TreeFilterMode;
-  /** The exact matches in canonical preorder. */
   matchIds: readonly TreeItemValue[];
   matchSet: ReadonlySet<TreeItemValue>;
-  /** The `filteredItems` entries missing from the canonical items. Empty in production. */
   unknownMatchIds: readonly TreeItemValue[];
-  /** The matches with their ancestors and descendants, in `hide-non-matches` mode only. */
   retainedItemIds: ReadonlySet<TreeItemValue> | null;
-  /** The expandable items that are or contain a match. */
   expandedSet: ReadonlySet<TreeItemValue>;
 }
 
@@ -49,9 +44,8 @@ const INACTIVE_RESULT: TreeFilterResult = {
 };
 
 /**
- * The ids of the `filteredItems` entries, without duplicates, or `undefined`
- * without external filtering. The same ids keep the same array, so an inline
- * `filteredItems` neither matches the items again nor starts a new filter session.
+ * The same values keep the same array, so an inline `filteredItems` neither matches the items
+ * again nor starts a new filter session.
  */
 const externalMatchIdsSelector = createSelectorMemoizedWithOptions({
   memoizeOptions: {
@@ -99,7 +93,6 @@ const filterResultSelector = createSelectorMemoized(
     }
 
     const externalMatchSet = new Set(externalMatchIds);
-    // Only for the development warning.
     const unknownMatchIds =
       process.env.NODE_ENV !== 'production' && externalMatchIds !== undefined
         ? externalMatchIds.filter((id) => !metaLookup.has(id))
@@ -117,7 +110,6 @@ const filterResultSelector = createSelectorMemoized(
       ancestorMatches: boolean;
       entered: boolean;
       containsMatch: boolean;
-      /** Whether the item has children. */
       hasLoadedChildren: boolean;
       parent: VisitFrame | null;
     }
@@ -172,7 +164,6 @@ const filterResultSelector = createSelectorMemoized(
       if (retainedItemIds !== null && (ancestorMatches || containsMatch)) {
         retainedItemIds.add(itemValue);
       }
-      // A leaf has nothing to expand.
       if (containsMatch && frame.hasLoadedChildren) {
         expandedSet.add(itemValue);
       }
@@ -190,20 +181,15 @@ const filterResultSelector = createSelectorMemoized(
   },
 );
 
-/** A visible expansion change planned by {@link TreeFilteringPlugin.planItemsExpansion}. */
 interface TreeFilterExpansionPlan {
-  /** The items whose expansion model must also change. */
   modelItemIds: TreeItemValue[];
-  /** Writes the filter's part of the change. */
   apply: () => void;
 }
 
 /**
- * Identifies the current filter session: a new object whenever what decides the
- * matches changes, including when the same query is typed again after being
- * changed. That is the external matches when set, otherwise the query, and the
- * mode. The filter function is left out so an inline function does not discard
- * the user's expansion changes on every render.
+ * A new object for each filter session, including when the same query is typed again after being
+ * changed. The filter function is left out so an inline one doesn't discard the user's expansion
+ * changes on every render.
  */
 const filterSessionSelector = createSelectorMemoized(
   (state: TreeState) => externalMatchIdsSelector(state) ?? state.filterOptions?.query,
@@ -226,8 +212,6 @@ function projectExpansion(
   result: TreeFilterResult,
   overrides: ReadonlyMap<TreeItemValue, boolean>,
 ): ReadonlySet<TreeItemValue> {
-  // `collapse-non-matches` ignores the expansion model; the other modes add
-  // the filter's expansion to it.
   const modelDriven = result.mode !== 'collapse-non-matches';
   const base = modelDriven ? view.expandedSet : result.expandedSet;
   let expanded: Set<TreeItemValue> | null = null;
@@ -278,13 +262,7 @@ function projectHierarchy(view: TreeView, retained: ReadonlySet<TreeItemValue>):
   return { childrenLookup };
 }
 
-/**
- * Filters the tree for `Tree.FilterProvider`: matches items against the
- * `filterOptions` the provider syncs into the store, and projects the view that
- * presents them.
- */
 export class TreeFilteringPlugin<TItem = TreeDefaultItem> {
-  /** Adds filtering to a store. Installed by `Tree.FilterProvider`. */
   static install(store: TreeStore<any, any>) {
     if (store.filtering == null) {
       store.filtering = new TreeFilteringPlugin(store);
@@ -302,7 +280,6 @@ export class TreeFilteringPlugin<TItem = TreeDefaultItem> {
     output: TreeView;
   } | null = null;
 
-  /** The hierarchy of the last projection, which an expansion change keeps. */
   private hierarchy: {
     view: TreeView;
     retained: ReadonlySet<TreeItemValue>;
@@ -313,7 +290,6 @@ export class TreeFilteringPlugin<TItem = TreeDefaultItem> {
     this.store = store;
     store.set('viewTransform', this.transform);
 
-    // The `void`s below: store-lifetime subscriptions, like the store's own.
     if (process.env.NODE_ENV !== 'production') {
       void store.observe(
         (state) => filterResultSelector(state).unknownMatchIds,
@@ -372,10 +348,8 @@ export class TreeFilteringPlugin<TItem = TreeDefaultItem> {
 
   public isActive = (state: TreeState): boolean => filterResultSelector(state).active;
 
-  /** The current filter session, a new object whenever what decides the matches changes. */
   public getSession = filterSessionSelector;
 
-  /** The number of items matching the filter, or `null` while it is inactive. */
   public getMatchCount = (state: TreeState): number | null => {
     const result = filterResultSelector(state);
     return result.active ? result.matchIds.length : null;
@@ -384,21 +358,15 @@ export class TreeFilteringPlugin<TItem = TreeDefaultItem> {
   public isItemMatch = (state: TreeState, itemValue: TreeItemValue): boolean =>
     filterResultSelector(state).matchSet.has(itemValue);
 
-  /** Whether the filter is active and nothing matches it. */
   public hasNoMatches = (state: TreeState): boolean => {
     const result = filterResultSelector(state);
     return result.active && result.matchIds.length === 0;
   };
 
   /**
-   * Plans a user expansion change to the rows whose visible expansion the filter
-   * decides: filter-expanded rows, or any row in `collapse-non-matches` mode,
-   * which ignores the expansion model. The change is view state for the current
-   * filter session only, so it fires no callbacks. Call `apply` once the model
-   * change is accepted, so that a canceled change leaves the view as it was.
-   *
-   * @returns The items whose expansion model must also change, and `apply`, which
-   * writes the filter's part of the change.
+   * The filter's part of an expansion change only lives in the current filter session, so it fires
+   * no callbacks. `modelItemIds` are the items whose expansion model must also change. Call
+   * `apply` once that change is accepted, so that a canceled change leaves the view as it was.
    */
   public planItemsExpansion(
     itemValues: readonly TreeItemValue[],
@@ -479,7 +447,6 @@ export class TreeFilteringPlugin<TItem = TreeDefaultItem> {
     return { modelItemIds, apply };
   }
 
-  /** The first visible, focusable match from the start, or from the end for `'last'`. */
   public getFocusableMatch(state: TreeState, from: 'first' | 'last'): TreeItemValue | null {
     const { matchIds } = filterResultSelector(state);
     return from === 'first'
@@ -487,12 +454,6 @@ export class TreeFilteringPlugin<TItem = TreeDefaultItem> {
       : findFocusableMatch(state, matchIds, matchIds.length - 1, -1);
   }
 
-  /**
-   * Moves focus from the input into the tree: to the first or last match while
-   * filtering, otherwise to the row that holds the tree's tab stop.
-   *
-   * @returns Whether a row received focus.
-   */
   public focusTree(from: 'first' | 'last', event: KeyboardEvent): boolean {
     const { state } = this.store;
     // Some modes still show rows when nothing matches.
@@ -515,12 +476,7 @@ export class TreeFilteringPlugin<TItem = TreeDefaultItem> {
     };
   }
 
-  /**
-   * Moves focus to the input, with the caret at the end, so a character typed
-   * on a row continues the query.
-   *
-   * @returns Whether the input received focus.
-   */
+  /** The caret goes to the end, so a character typed on a row continues the query. */
   public focusInput(): boolean {
     const input = this.inputElement;
     if (input == null || input.disabled || input.readOnly) {
@@ -547,7 +503,6 @@ export class TreeFilteringPlugin<TItem = TreeDefaultItem> {
   }
 }
 
-/** The first match from `start`, stepping by `step`, that focus can move to. */
 function findFocusableMatch(
   state: TreeState,
   matchIds: readonly TreeItemValue[],

@@ -77,11 +77,6 @@ function TestTree({
   );
 }
 
-/**
- * An *uncontrolled* tree: `defaultItems` plus an `onItemsChange` spy. Mutations
- * apply to the store's own item state, so the rendered rows and the lookups
- * behind them are the assertion — not just the reported payload.
- */
 function UncontrolledTree({
   initialItems,
   actionsRef,
@@ -109,10 +104,6 @@ function UncontrolledTree({
   );
 }
 
-/**
- * Applies reported changes to a copy of `items` the way the `TreeItemChange` docs
- * describe: in order, each one relative to the items the previous ones left.
- */
 function applyChanges(items: readonly Item[], changes: readonly TreeItemChange<Item>[]): Item[] {
   const root: Item = { value: 'root', label: 'root', children: structuredClone([...items]) };
   const find = (id: string, parent: Item = root): [Item, Item] | null => {
@@ -154,7 +145,6 @@ function applyChanges(items: readonly Item[], changes: readonly TreeItemChange<I
   return root.children!;
 }
 
-/** Every rendered row's item id, in visual order. */
 function renderedItemIds(container: HTMLElement): string[] {
   return Array.from(container.querySelectorAll('[data-item-value]')).map((element) =>
     element.getAttribute('data-item-value')!,
@@ -440,7 +430,6 @@ describe('applyTransaction', () => {
     expect(actionsRef.current!.getChildValues(null)).toEqual(['a', 'b', 'c']);
     expect(actionsRef.current!.getChildValues('a')).toEqual(['a2', 'new']);
     expect(actionsRef.current!.getItemModel('a')).toBe(replacement);
-    // A child the replacement drops leaves the selection, one it keeps stays.
     expect([...actionsRef.current!.getSelectedValues()]).toEqual(['a2']);
 
     onItemsChange.mockClear();
@@ -710,7 +699,6 @@ describe('transaction.move', () => {
       <TestTree initialItems={ITEMS} actionsRef={actionsRef} onItemsChange={onItemsChange} />,
     );
 
-    // Reversed input (a selection stored in click order) must still land in tree order.
     await act(() =>
       actionsRef.current!.applyTransaction((transaction) =>
         transaction.move(['a3', 'a1'], { parentValue: 'b', index: 0 }),
@@ -838,8 +826,6 @@ describe('mutations against the live tree', () => {
     });
     expect(renderedItemIds(container)).toEqual(['a', 'a2', 'a3', 'b', 'b1', 'b2', 'c']);
 
-    // A parent model embeds its children, so `itemModelLookup['a']` still holds
-    // the pre-removal subtree. Renaming through it would splice `a1` back in.
     act(() => {
       actionsRef.current!.applyTransaction((transaction) =>
         transaction.update('a', { label: 'A renamed' }),
@@ -890,8 +876,6 @@ describe('mutations against the live tree', () => {
     });
 
     expect(renderedItemIds(container)).toEqual(['a', 'a1', 'a2', 'a3', 'a4', 'b', 'b1', 'b2', 'c']);
-    // The reported payload has to agree with what is rendered, or a consumer
-    // persisting it drops the item that is still on screen.
     const reported = onItemsChange.mock.calls.at(-1)![0] as Item[];
     expect(childValues(reported, 'a')).toEqual(['a1', 'a2', 'a3', 'a4']);
   });
@@ -907,8 +891,6 @@ describe('mutations against the live tree', () => {
       />,
     );
 
-    // `a1` already exists: the lookups refuse the duplicate, so the items array
-    // must refuse it too or the two describe different trees.
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     await act(() =>
       actionsRef.current!.applyTransaction((transaction) => {
@@ -1388,8 +1370,6 @@ describe('removal selection/expansion pruning', () => {
       });
     });
 
-    // Pruning used to write straight into store state, leaving a consumer
-    // mirroring the selection permanently out of date.
     expect(onSelectedValueChange).toHaveBeenCalledTimes(1);
     expect(onSelectedValueChange.mock.calls[0][0]).toEqual([]);
     expect(onExpandedValueChange).toHaveBeenCalledTimes(1);
@@ -1476,7 +1456,6 @@ describe('removal selection/expansion pruning', () => {
 
     expect(onSelectedValueChange).toHaveBeenCalledTimes(1);
     expect(onSelectedValueChange.mock.calls[0][0]).toEqual(['b1']);
-    // The prop still says `['a1', 'b1']`, and a controlled model is the parent's to move.
     expect(storeRef.current!.state.selectedValue).toEqual(['a1', 'b1']);
     expect(screen.getByTestId('item-b1')).toHaveAttribute('aria-selected', 'true');
   });
@@ -1625,8 +1604,6 @@ describe('lookups tolerate Object.prototype values', () => {
       </Tree.Root>,
     );
 
-    // Read without the type prefix of the keys, these ids would find the properties
-    // every object inherits, which crashed typeahead and the indent guide.
     expect(renderedItemIds(container)).toEqual(['constructor', 'toString', 'hasOwnProperty']);
 
     act(() => {
@@ -1836,7 +1813,6 @@ describe('onItemsChange details', () => {
 
     const d = { value: 'd', label: 'D' };
     const itemE = { value: 'e', label: 'E', children: [{ value: 'e1', label: 'E1' }] };
-    // Logged once per file: the duplicate's warning is asserted elsewhere.
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     await act(() =>
       actionsRef.current!.applyTransaction((transaction) => {

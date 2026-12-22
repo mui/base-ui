@@ -39,8 +39,6 @@ const items: Tree.DefaultItem[] = [
   { value: 'notes', label: 'Notes.txt' },
 ];
 
-// A leaf has no expansion trigger, so it takes the trigger's width to line up
-// with its expandable siblings.
 const ITEM_CLASS =
   'flex items-center gap-1 px-2 py-1 text-sm/[1.5] text-neutral-950 select-none dark:text-white ' +
   '[--leaf-offset:0rem] not-data-expandable:[--leaf-offset:1.5rem] ' +
@@ -66,7 +64,6 @@ const CHECKBOX_CLASS =
   'data-checked:bg-neutral-950 data-indeterminate:bg-neutral-950 ' +
   'dark:border-white dark:bg-neutral-950 dark:text-neutral-950 dark:data-checked:bg-white dark:data-indeterminate:bg-white';
 
-// `group` so the two icons below can react to the indicator's checked state.
 const INDICATOR_CLASS = 'group inline-flex items-center justify-center';
 
 export default function ExampleTreeCheckboxSelection() {

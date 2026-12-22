@@ -52,7 +52,6 @@ export default function ExampleTreeUpdatingItems() {
   const [selected, setSelected] = React.useState<Tree.ItemValue | null>('documents');
   // Screen readers don't see the tree change, so a status message confirms each action.
   const [status, setStatus] = React.useState('');
-  // Where each archived item was, so Unarchive can put it back.
   const origins = React.useRef(
     new Map<Tree.ItemValue, { parentValue: Tree.ItemValue | null; index: number }>(),
   );
@@ -71,7 +70,6 @@ export default function ExampleTreeUpdatingItems() {
     const inFolder = actions.getItemModel(selected)?.children != null;
     // @highlight-start
     void actions.applyTransaction((transaction) => {
-      // Inside the selected folder, or right after the selected file.
       transaction.add(file, inFolder ? { parentValue: selected } : { after: selected });
     });
     // @highlight-end
@@ -87,7 +85,7 @@ export default function ExampleTreeUpdatingItems() {
     if (actions == null || selected == null) {
       return;
     }
-    // The selected folder, or the folder of the selected file: `null` for the top level.
+    // `null` for the top level.
     const folderValue =
       actions.getItemModel(selected)?.children != null
         ? selected
@@ -135,7 +133,6 @@ export default function ExampleTreeUpdatingItems() {
     }
     const origin = origins.current.get(selected);
     origins.current.delete(selected);
-    // Back where it was, or to the root when that folder is gone or archived too.
     const restoresOrigin =
       origin != null &&
       (origin.parentValue == null ||
@@ -143,7 +140,6 @@ export default function ExampleTreeUpdatingItems() {
           !containsItem(archiveFolder?.children, origin.parentValue)));
     void actions.applyTransaction((transaction) => {
       transaction.move(selected, restoresOrigin ? origin : { parentValue: null });
-      // The Archive folder goes away with its last item.
       if (archiveFolder?.children?.every((item) => item.value === selected)) {
         transaction.remove('archive');
       }

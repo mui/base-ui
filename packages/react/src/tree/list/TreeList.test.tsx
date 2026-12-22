@@ -6,7 +6,6 @@ import { Tree } from '..';
 
 const { render } = createRenderer();
 
-// Measuring the rows and scrolling the list require browser layout.
 describe.skipIf(isJSDOM)('<Tree.List /> keyboard scroll-into-view', () => {
   const ROW_HEIGHT = 28;
   const VIEWPORT_HEIGHT = 200;
@@ -16,8 +15,6 @@ describe.skipIf(isJSDOM)('<Tree.List /> keyboard scroll-into-view', () => {
     label: string;
   }
 
-  // 100 rows at 28px = 2800px of content vs a 200px viewport, so only ~7 rows
-  // fit and keyboard navigation must scroll the container to keep focus visible.
   const ITEMS: Item[] = Array.from({ length: 100 }, (_, i) => ({
     value: `item${i}`,
     label: `Item ${i}`,
@@ -47,8 +44,7 @@ describe.skipIf(isJSDOM)('<Tree.List /> keyboard scroll-into-view', () => {
     return document.activeElement as HTMLElement;
   }
 
-  // Let the focus observer's scroll settle inside `act` so the fail-on-console
-  // act guard stays satisfied.
+  // Inside `act`, as the focus observer's scroll would trip the fail-on-console act guard.
   async function settle(frames = 2) {
     await act(async () => {
       for (let i = 0; i < frames; i += 1) {
@@ -118,7 +114,7 @@ describe.skipIf(isJSDOM)('<Tree.List /> keyboard scroll-into-view', () => {
     expect(rowIsWithinViewport(focusedRow(), scroller)).toBe(true);
   });
 
-  // Seven whole rows fit in the list. The second page ends at the edge of the tree.
+  // Seven whole rows fit in the list.
   it.each([
     { name: 'PageDown', start: 0, next: 7, edge: 9 },
     { name: 'PageUp', start: 9, next: 2, edge: 0 },
@@ -305,11 +301,8 @@ describe.skipIf(isJSDOM)('<Tree.List /> keyboard scroll-into-view', () => {
     expect(Math.abs(gap - SCROLL_MARGIN * SCALE)).toBeLessThan(1);
   });
 
-  // The scroll container is a plain `overflow: auto` list — not positioned, so
-  // it isn't the rows' `offsetParent`. When the whole tree sits far down the
-  // page, a row's `offsetParent`-relative offset is its page offset, which the
-  // focus scroll must NOT confuse for its offset within the container. Before
-  // the fix this jumped the list to the bottom the first time a row was focused.
+  // The list isn't positioned, so it isn't the rows' `offsetParent`: their offset is the one in
+  // the page, not the one in the list.
   describe('when the container is unpositioned and far down the page', () => {
     async function renderTreeFarDownThePage() {
       const view = await render(

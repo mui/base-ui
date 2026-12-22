@@ -118,8 +118,8 @@ function createCollection<TItem>(
     itemToChildren: getChildren,
   } = config;
   const source = data ?? EMPTY_ARRAY;
-  // The root builds its own index. Only walk the hierarchy here if the application
-  // reads the collection, and use an explicit stack for deeply nested trees.
+  // Built on the first read, since the root builds its own index. Iterative, for deeply nested
+  // trees.
   let index: { items: TItem[]; byValue: Map<TreeItemValue, number> } | undefined;
   function getIndex() {
     if (index === undefined) {
@@ -215,13 +215,12 @@ function createCollection<TItem>(
         reactKey: `${typeof key}:${String(key)}`,
         items,
       }));
-      // Preserve the input array when each group already occupies a contiguous range.
       const ordered = reordered ? groups.flatMap((group) => group.items) : data;
       return Object.assign(createCollection({ ...config, data: ordered }), { groups });
     },
   };
-  // Like Array.length, keep this getter out of enumeration. React's development
-  // profiler reads enumerable props on updates, which would build an unused index.
+  // React's development profiler reads enumerable props on updates, which would build an unused
+  // index.
   Object.defineProperty(collection, 'length', { enumerable: false });
   return collection;
 }

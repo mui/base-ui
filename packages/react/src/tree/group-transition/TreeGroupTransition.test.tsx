@@ -63,8 +63,7 @@ function AnimatedTree(props: {
 
 const SHADOW_INPUT_TAG = 'tree-test-shadow-input';
 
-// An input in the open shadow root of its host, set up as the host is created so the
-// input exists as soon as React mounts it.
+// The constructor creates the input, so it exists as soon as React mounts the host.
 if (typeof customElements !== 'undefined' && !customElements.get(SHADOW_INPUT_TAG)) {
   customElements.define(
     SHADOW_INPUT_TAG,
@@ -171,15 +170,10 @@ function PlainControlTree(props: { shadow?: boolean; onEdit?: (value: string) =>
   );
 }
 
-// The focus loss happens as the group-transition wrapper mounts/unmounts and
-// the focused row is re-parented between the list and the wrapper — a real CSS
-// transition and real focus tracking are only faithful in Chromium.
 describe.skipIf(isJSDOM)('<Tree.GroupTransition /> focus preservation', () => {
   let style: HTMLStyleElement;
 
   beforeEach(() => {
-    // The test setup disables animations globally; these tests need the real
-    // 500ms transition to observe the group mid-flight.
     globalThis.BASE_UI_ANIMATIONS_DISABLED = false;
     style = document.createElement('style');
     style.textContent = `
@@ -201,9 +195,8 @@ describe.skipIf(isJSDOM)('<Tree.GroupTransition /> focus preservation', () => {
   });
 
   /**
-   * Expands the parent row with a transition longer than any browser latency, so what the test
-   * does next lands while the group animates, and at its full height from the start, so its rows
-   * show right away. Returns the group once it's past its starting style.
+   * The transition outlasts any browser latency, so what the test does next lands while the group
+   * animates. The group has its full height from the start, so its rows show right away.
    */
   async function startSlowExpand() {
     style.textContent += '.TestGroupTransition { transition: height 60s steps(1, jump-start); }';
@@ -238,7 +231,6 @@ describe.skipIf(isJSDOM)('<Tree.GroupTransition /> focus preservation', () => {
       await waitSingleFrame();
       await waitSingleFrame();
     });
-    // Still mid-transition: the wrapper waits for the real animation to finish.
     expect(screen.getByTestId('gt-parent')).toBe(groupRef.current);
     await waitFor(() => expect(screen.queryByTestId('gt-parent')).toBeNull());
     expect(groupRef.current).toBe(null);
@@ -248,22 +240,17 @@ describe.skipIf(isJSDOM)('<Tree.GroupTransition /> focus preservation', () => {
     const actionsRef = React.createRef<Tree.Root.Actions>();
     await render(<AnimatedTree actionsRef={actionsRef} defaultExpandedValue={['parent']} />);
 
-    // Focus a child that is currently a top-level row of the list.
     const child = screen.getByTestId('item-child-2') as HTMLElement;
     await act(async () => {
       child.focus();
     });
     expect(document.activeElement).toBe(child);
 
-    // Collapse the parent programmatically (as e.g. a "collapse all" control
-    // would). The child is hidden and its row unmounts as the group animates
-    // out; before the fix this dropped focus to <body> and left `focusedItemValue`
-    // pointing at the now-hidden child, killing keyboard navigation.
     act(() => {
       actionsRef.current!.setItemExpansion('parent', false);
     });
-    // The collapse animates out. React 18 defers the work scheduled inside an
-    // async `act` until it resolves, so wait on the DOM rather than on frames.
+    // React 18 defers the work scheduled inside an async `act` until it resolves, so wait on the
+    // DOM rather than on frames.
     await waitFor(() =>
       expect(screen.getByTestId('gt-parent')).toHaveAttribute('data-ending-style'),
     );
@@ -298,16 +285,12 @@ describe.skipIf(isJSDOM)('<Tree.GroupTransition /> focus preservation', () => {
     const actionsRef = React.createRef<Tree.Root.Actions>();
     await render(<AnimatedTree actionsRef={actionsRef} />);
 
-    // Focus the collapsed parent, then expand it with the keyboard.
     const parent = screen.getByTestId('item-parent') as HTMLElement;
     await act(async () => {
       parent.focus();
     });
     fireEvent.keyDown(parent, { key: 'ArrowRight' });
 
-    // The children render inside the transition wrapper while the group animates
-    // in (500ms). Move focus into the first child while it still lives in the
-    // wrapper, then verify the store registered the focus.
     const gt = await screen.findByTestId('gt-parent');
     const child = screen.getByTestId('item-child-1') as HTMLElement;
     expect(gt.contains(child)).toBe(true);
@@ -317,9 +300,7 @@ describe.skipIf(isJSDOM)('<Tree.GroupTransition /> focus preservation', () => {
     expect(actionsRef.current!.getFocusedValue()).toBe('child-1');
     expect(gt).toHaveAttribute('data-expanding');
 
-    // When the animation completes the wrapper unmounts and the child remounts
-    // as a top-level row; before the fix its DOM node was destroyed and focus
-    // fell to <body>.
+    // The wrapper unmounts and the child remounts as a top-level row.
     await waitFor(() => expect(screen.queryByTestId('gt-parent')).toBeNull());
     expect(gt).not.toBeInTheDocument();
     expect(document.activeElement).toBe(screen.getByTestId('item-child-1'));
@@ -336,7 +317,6 @@ describe.skipIf(isJSDOM)('<Tree.GroupTransition /> focus preservation', () => {
     fireEvent.keyDown(parent, { key: 'ArrowDown' });
     const child = screen.getByTestId('row-child');
     fireEvent.keyDown(child, { key: 'ArrowRight' });
-    // The summary of the row, then its input.
     const summary = screen.getByRole('rowheader', { name: 'Child' });
     expect(summary).toHaveFocus();
     fireEvent.keyDown(summary, { key: 'ArrowRight' });
@@ -362,7 +342,6 @@ describe.skipIf(isJSDOM)('<Tree.GroupTransition /> focus preservation', () => {
     async ({ TestTree, shadow }) => {
       const { userEvent: browserUser } = await import('vitest/browser');
       await render(<TestTree shadow={shadow} />);
-      // The press waits until the input shows in the growing group.
       const group = await startSlowExpand();
       expect(contains(group, getRowInput(shadow))).toBe(true);
 
@@ -396,7 +375,6 @@ describe.skipIf(isJSDOM)('<Tree.GroupTransition /> focus preservation', () => {
       await finishExpand();
 
       const input = getRowInput(shadow);
-      // `toHaveFocus` doesn't look into shadow roots.
       expect(activeElement(document)).toBe(input);
       expect(input.value).toContain('X');
     },
@@ -501,7 +479,6 @@ describe.skipIf(isJSDOM)('<Tree.GroupTransition /> focus preservation', () => {
 
     expect(new FormData(form).get('done')).toBe('on');
 
-    // Changing the filter keeps this row visible.
     await setProps({ value: 'Child' });
     expect(new FormData(form).get('done')).toBe('on');
   });

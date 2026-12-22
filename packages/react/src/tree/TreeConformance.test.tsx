@@ -4,20 +4,11 @@ import { act } from '@mui/internal-test-utils';
 import { createRenderer, describeConformance } from '#test-utils';
 import { Tree } from '.';
 
-/**
- * Conformance for every rendering `Tree.*` part: `render`-prop merging, the
- * `className` callback, ref forwarding and prop spreading. One file rather than
- * one per part, because almost every part needs the same `Tree.Root` +
- * `Tree.List` + `Tree.Item` scaffolding around it.
- *
- * `Tree.Root`, `Tree.FilterProvider` and `Tree.ActionProvider` are absent on
- * purpose: they render no element of their own.
- */
-// A single root row, so a part rendered through the list callback appears
-// exactly once — conformance looks the element up by a shared test id.
+// `Tree.Root`, `Tree.FilterProvider` and `Tree.ActionProvider` are absent on purpose: they
+// render no element of their own.
 const ITEMS = [{ value: 'a', label: 'A', children: [{ value: 'a1', label: 'A1' }] }];
 
-/** The list callback that renders `node` for the one root row and nothing else. */
+/** Renders `node` once, as conformance looks the element up by a shared test id. */
 function onlyRootRow(node: React.ReactNode) {
   return (item: { value: string }) => (item.value === 'a' ? node : null);
 }
@@ -25,7 +16,6 @@ function onlyRootRow(node: React.ReactNode) {
 describe('Tree conformance', () => {
   const { render, clock } = createRenderer();
 
-  /** Render `node` as the only child of an item row. */
   function renderInItem(node: React.ReactNode, rootProps?: object) {
     return render(
       <Tree.Root items={ITEMS} {...rootProps}>
@@ -34,7 +24,6 @@ describe('Tree conformance', () => {
     );
   }
 
-  /** Render `node` after the summary of an item row, in a root with controls. */
   function renderInRow(node: React.ReactNode) {
     return render(
       <Tree.ActionProvider>
@@ -125,7 +114,6 @@ describe('Tree conformance', () => {
     describeConformance(<Tree.Empty />, () => ({
       refInstanceof: window.HTMLDivElement,
       render(node) {
-        // Rendered only when the tree has no items.
         return render(
           <Tree.Root items={[]}>
             <Tree.List>{() => null}</Tree.List>
@@ -163,7 +151,6 @@ describe('Tree conformance', () => {
       refInstanceof: window.HTMLButtonElement,
       button: true,
       render(node) {
-        // Rendered only while the query is not empty.
         return render(
           <Tree.FilterProvider defaultValue="a">
             <Tree.Root items={ITEMS}>{node}</Tree.Root>
@@ -237,8 +224,7 @@ describe('Tree conformance', () => {
     describeConformance(<Tree.ItemIndentGuide />, () => ({
       refInstanceof: window.HTMLSpanElement,
       testRenderPropWith: 'span',
-      // One guide per ancestor level, so a root row renders none: put it on the
-      // nested child instead.
+      // One guide per ancestor level, so a root row renders none.
       render(node) {
         return render(
           <Tree.Root items={ITEMS} defaultExpandedValue={['a']}>

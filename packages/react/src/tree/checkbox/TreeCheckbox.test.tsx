@@ -24,7 +24,6 @@ const FLAT_ITEMS: Tree.DefaultItem[] = [
 ];
 
 describeTree('<Tree.Checkbox />', ({ renderElement, parts }) => {
-  /** Renders each item with a checkbox, unless `checkbox` leaves it out. */
   function CheckboxTree(
     props: Omit<Tree.Root.Props<Tree.DefaultItem, boolean | 'opt-in'>, 'children'> & {
       checkbox?: (item: Tree.DefaultItem) => boolean;

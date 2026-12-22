@@ -23,20 +23,16 @@ export class TreeExpansionPlugin<TItem = TreeDefaultItem> {
   declare private store: TreeStore<TreeMultiple | undefined, TItem>;
 
   /**
-   * Mounted `Tree.GroupTransition` instances, counted per row item ID. Only
-   * a row that renders one animates its children: the list moves them into
-   * the transition, so animating any other row would hide them for good.
+   * Only a row that renders a `Tree.GroupTransition` animates its children: the list moves them
+   * into the transition, so animating any other row would hide them for good.
    */
   private groupTransitionCounts = new Map<TreeItemValue, number>();
 
-  /** The latest event whose expansion change called `eventDetails.allowPropagation()`. */
   private propagationAllowedEvent: Event | undefined = undefined;
 
   /**
-   * The expansion and `expandedValue`. A change to the expansion starts the transitions of
-   * the groups it expands or collapses once it takes effect: at once while uncontrolled, or
-   * once a controlled parent passes it back. Animating before would play a collapse the
-   * parent may never accept, leaving the children to snap back.
+   * Transitions start once a change takes effect. Animating before a controlled parent passes it
+   * back would play a collapse it may never accept, leaving the children to snap back.
    */
   declare public value: TreeControlledValue<
     readonly TreeItemValue[],
@@ -55,19 +51,14 @@ export class TreeExpansionPlugin<TItem = TreeDefaultItem> {
         }
       },
       write: (model, previous) => this.applyExpandedItems(previous, model),
-      // The expansion keeps the ids the tree doesn't have, such as an item to add, or one the
-      // filter leaves out, which must stay expanded once back. Only the ones a controlled
-      // parent passes are reported: a consumer storing the others would keep the ids of items
-      // it removed long ago.
+      // The expansion keeps the values the tree doesn't have, such as an item to add, which must
+      // stay expanded once back. Only the ones a controlled parent passes are reported: a consumer
+      // storing the others would keep the values of items it removed long ago.
       getKeptMissingValues: (state) =>
         state.expandedValueProp === undefined ? EMPTY_SET : selectors.expandedValueSet(state),
     });
   }
 
-  /**
-   * Registers a mounted `Tree.GroupTransition` rendered by the row of `itemValue`.
-   * Returns a dispose function to call on unmount.
-   */
   public registerGroupTransition = (itemValue: TreeItemValue): (() => void) => {
     const counts = this.groupTransitionCounts;
     counts.set(itemValue, (counts.get(itemValue) ?? 0) + 1);
@@ -139,10 +130,8 @@ export class TreeExpansionPlugin<TItem = TreeDefaultItem> {
     this.value.propose(next, reason, event, undefined, plan?.apply);
   }
 
-  /** Whether the expansion change caused by `event` called `eventDetails.allowPropagation()`. */
   public isPropagationAllowed = (event: Event): boolean => this.propagationAllowedEvent === event;
 
-  /** Toggles an item's expansion when it can be toggled. Returns whether it could. */
   public toggleItemExpansion = (
     itemValue: TreeItemValue,
     reason: TreeRootExpansionChangeEventReason,
@@ -155,12 +144,7 @@ export class TreeExpansionPlugin<TItem = TreeDefaultItem> {
     return true;
   };
 
-  /**
-   * Toggles an item together with its descendants, like Option-clicking a macOS
-   * disclosure triangle: a collapsed item expands with every descendant that can
-   * be toggled, and an expanded one collapses with them, so expanding it again
-   * later shows its children collapsed. Returns whether the item could be toggled.
-   */
+  /** Like Option-clicking a macOS disclosure triangle. */
   public toggleSubtreeExpansion = (
     itemValue: TreeItemValue,
     reason: TreeRootExpansionChangeEventReason,
@@ -177,7 +161,7 @@ export class TreeExpansionPlugin<TItem = TreeDefaultItem> {
     return true;
   };
 
-  /** Releases a group's rows, or keeps them mounted if a control received an interaction. */
+  /** `retain` keeps the wrapper of the rows mounted, once a control in them had an interaction. */
   public completeGroupTransition = (parentValue: TreeItemValue, retain = false) => {
     if (retain && this.store.state.groupTransitions.get(parentValue)?.type !== 'expanding') {
       return;
@@ -192,10 +176,9 @@ export class TreeExpansionPlugin<TItem = TreeDefaultItem> {
   };
 
   /**
-   * Ends the expand transitions that render the row of `itemValue`, so the row is in its
-   * final place before the keyboard moves focus to it or into it. Rows render inside
-   * the transition's wrapper and are replaced once it ends, which would move focus
-   * from a control back to its row and drop the unsaved value of an input.
+   * Puts the row in its final place before the keyboard moves focus to it or into it. Rows are
+   * replaced once the transition that wraps them ends, which would move focus from a control back
+   * to its row and drop the unsaved value of an input.
    * Call it from event handlers only: it renders the change synchronously.
    */
   public settleItem = (itemValue: TreeItemValue): void => {
@@ -222,7 +205,6 @@ export class TreeExpansionPlugin<TItem = TreeDefaultItem> {
       return;
     }
 
-    // While filtering, the siblings the filter hides stay as they are.
     const siblings = selectors.projectedItemOrderedChildValues(this.store.state, meta.parentValue);
     const candidates = siblings.filter(
       (child) =>
@@ -232,10 +214,6 @@ export class TreeExpansionPlugin<TItem = TreeDefaultItem> {
     this.changeExpansion(candidates, true, reason, event);
   };
 
-  /**
-   * Expands every expandable item, or, with `rootId`, the item and those of its
-   * descendants that can be toggled.
-   */
   public expandAll = (
     reason: TreeRootExpansionChangeEventReason,
     rootId?: TreeItemValue,
@@ -266,7 +244,6 @@ export class TreeExpansionPlugin<TItem = TreeDefaultItem> {
     );
   };
 
-  /** Collapses every item, or, with `rootId`, the item and its descendants. */
   public collapseAll = (
     reason: TreeRootExpansionChangeEventReason,
     rootId?: TreeItemValue,
@@ -287,7 +264,6 @@ export class TreeExpansionPlugin<TItem = TreeDefaultItem> {
     this.changeExpansion(subtree, false, reason, event);
   };
 
-  /** The item and its descendants, in tree order. */
   private getSubtreeIds(rootId: TreeItemValue): TreeItemValue[] {
     const ids = [rootId];
     forEachDescendant(this.store.state.itemOrderedChildValuesLookup, rootId, (itemValue) => {
@@ -307,11 +283,6 @@ export class TreeExpansionPlugin<TItem = TreeDefaultItem> {
       selectors.isItemExpandable(this.store.state, itemValue),
   };
 
-  /**
-   * Writes a new expansion model, with the transitions of whatever flipped
-   * between `oldExpanded` and it, whether the tree asked for it or a controlled
-   * parent drove it from the outside. A filtered view never animates.
-   */
   private applyExpandedItems(
     oldExpanded: readonly TreeItemValue[],
     newExpanded: readonly TreeItemValue[],
@@ -324,7 +295,6 @@ export class TreeExpansionPlugin<TItem = TreeDefaultItem> {
     });
   }
 
-  /** The `groupTransitions` with the transitions of a change started, or `null` when none starts. */
   private buildGroupTransitionsForChange(
     oldExpanded: readonly TreeItemValue[],
     newExpanded: readonly TreeItemValue[],
@@ -340,8 +310,6 @@ export class TreeExpansionPlugin<TItem = TreeDefaultItem> {
     const newSet = new Set(newExpanded);
     const expanding = newExpanded.filter((itemValue) => !oldSet.has(itemValue));
     const collapsing = oldExpanded.filter((itemValue) => !newSet.has(itemValue));
-    // Collected, then published once. Expanding K folders in one change used to
-    // issue K store-wide notifications, each re-rendering every subscribed row.
     const groups = new Map(state.groupTransitions);
     // Only the outermost group renders its rows, so a row that flips inside a
     // running group changes the rows of that group, rebuilt once at the end.
@@ -365,7 +333,6 @@ export class TreeExpansionPlugin<TItem = TreeDefaultItem> {
           groupsToRebuild.add(groupId);
           continue;
         }
-        // Only a row that renders a `Tree.GroupTransition` animates.
         if (covered.has(itemValue) || !this.groupTransitionCounts.has(itemValue)) {
           continue;
         }
@@ -408,11 +375,8 @@ export class TreeExpansionPlugin<TItem = TreeDefaultItem> {
   }
 
   /**
-   * Keeps the running transitions in line with the hierarchy after items change.
-   * An expanding group shows the current visible descendants of its parent; a
-   * collapsing group keeps the rows it hides that only its parent's collapse
-   * still hides, in their new order, but no row it did not show. A group that a
-   * move put inside another one is dropped, as only the outer group renders rows.
+   * A collapsing group never gains a row it didn't show. A group that a move put inside another
+   * one is dropped, as only the outer group renders rows.
    */
   public reconcileGroupTransitions = (): void => {
     const { state } = this.store;
@@ -463,9 +427,8 @@ export class TreeExpansionPlugin<TItem = TreeDefaultItem> {
   };
 
   /**
-   * The items among `itemValues` whose ancestors are all in `expandedSet`, in tree
-   * order. A single toggle reads its ancestors; a bulk change walks the visible
-   * rows once.
+   * In tree order. A single toggle reads its ancestors, and a bulk change walks the visible rows
+   * once.
    */
   private getVisibleItems(
     itemValues: readonly TreeItemValue[],

@@ -20,7 +20,6 @@ function Example(props: {
   items?: Tree.DefaultItem[] | Tree.ItemCollection<Tree.DefaultItem> | undefined;
   current?: string | undefined;
   onNavigate?: ((itemValue: Tree.ItemValue, event: React.MouseEvent) => void) | undefined;
-  /** Renders an Add button in a cell after the summary of each row. */
   controls?: boolean | undefined;
   root?:
     | {
@@ -340,7 +339,6 @@ describe('<Tree.LinkAction />', () => {
       doc.removeEventListener('click', handleClick);
     }
 
-    // Both keys click the link, which the disabled item prevents.
     expect(clicks).toEqual([true, true]);
     expect(onNavigate).not.toHaveBeenCalled();
   });
@@ -365,7 +363,6 @@ describe('<Tree.LinkAction />', () => {
         </Tree.ActionProvider>,
       );
       const link = screen.getByRole('link', { name: 'About' });
-      // Records whether the tree prevented the click, then keeps the page from navigating.
       const onClickReachedDocument = vi.fn();
       const doc = link.ownerDocument;
       function handleClick(event: MouseEvent) {

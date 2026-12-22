@@ -191,7 +191,6 @@ const namedColors = new Set([
   'yellowgreen',
 ]);
 
-// CSS system colors, which forced colors mode restricts the page to.
 const systemColors = new Set([
   'accentcolor',
   'accentcolortext',

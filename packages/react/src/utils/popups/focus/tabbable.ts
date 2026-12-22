@@ -8,7 +8,6 @@ export type FocusableElement = HTMLElement | SVGElement;
 const CANDIDATE_SELECTOR =
   'a[href],button,input,select,textarea,summary,details,iframe,object,embed,[tabindex],[contenteditable]:not([contenteditable="false"]),audio[controls],video[controls]';
 
-/** The parent of `element` in the composed tree: its slot, parent, or shadow host. */
 export function getComposedParentElement(element: Element) {
   const assignedSlot = (
     element as Element & {
@@ -89,9 +88,8 @@ function isVisibleInTabbableTree(element: Element, isAncestor: boolean) {
 }
 
 /**
- * The tab index of an element in the tab sequence. Browsers report `-1` for some elements
- * they tab to without a `tabindex`, such as `<details>` or an editable element, which count
- * as `0` here.
+ * Browsers report `-1` for some elements they tab to without a `tabindex`, such as `<details>`
+ * or an editable element, which count as `0` here.
  */
 export function getTabIndex(element: FocusableElement) {
   const tabIndex = element.tabIndex;
@@ -120,10 +118,6 @@ function getNamedRadioInput(element: FocusableElement) {
   return input.type === 'radio' && input.name !== '' ? input : null;
 }
 
-/**
- * Whether Tab reaches a radio among `candidates`: only the checked radio of a named group, or
- * its first one while none is checked. Other elements always count.
- */
 export function isTabbableRadio(element: FocusableElement, candidates: FocusableElement[]) {
   const input = getNamedRadioInput(element);
   if (!input) {
@@ -147,7 +141,6 @@ export function isTabbableRadio(element: FocusableElement, candidates: Focusable
   );
 }
 
-/** The children of `container` in the composed tree, through slots and open shadow roots. */
 export function getComposedChildren(container: ParentNode): Element[] {
   if (isHTMLElement(container) && getNodeName(container) === 'slot') {
     const assignedElements = (container as HTMLSlotElement).assignedElements({ flatten: true });
@@ -184,7 +177,7 @@ export function isTabbable(element: Element | null) {
   return isFocusableElement(element) && getTabIndex(element) >= 0;
 }
 
-/** The elements of `container` that focus can reach when shown and enabled, in composed order. */
+/** Includes hidden and disabled elements, unlike `focusable`. */
 export function getFocusableCandidates(container: Element) {
   const candidates: FocusableElement[] = [];
   appendDescendants(container, isFocusableCandidate, candidates);

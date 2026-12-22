@@ -24,7 +24,6 @@ import {
   getPreviousNavigableItem,
 } from '../store/treeNavigation';
 
-/** The part of the typeahead that the tree's key handler uses. */
 type TreeTypeahead = Pick<UseTypeaheadReturnValue, 'onKeyDown' | 'endSession'>;
 
 function isPrintableKey(key: string): boolean {
@@ -34,20 +33,16 @@ function isPrintableKey(key: string): boolean {
 export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
   declare private store: TreeStore<TreeMultiple | undefined, TItem>;
 
-  /** The typeahead of the element with the tree role, which `useTreeRootProps` sets up. */
   private typeahead: TreeTypeahead | null = null;
 
-  /** Whether a typeahead search is in progress, in which Space continues it. */
   private typing = false;
 
-  /** Whether the click a row is handling comes from Space or Enter. */
   private keyboardClick = false;
 
   constructor(store: TreeStore<TreeMultiple | undefined, TItem>) {
     this.store = store;
   }
 
-  /** Gives the tree the typeahead that its key handler sends typed keys to. */
   public registerTypeahead(typeahead: TreeTypeahead) {
     this.typeahead = typeahead;
     return () => {
@@ -58,12 +53,10 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
     };
   }
 
-  /** Called by the typeahead as a search starts and ends. */
   public readonly setTyping = (typing: boolean) => {
     this.typing = typing;
   };
 
-  /** Focuses the row in view at `index`, which the typed keys matched. */
   public readonly handleTypeaheadMatch = (index: number, event: React.KeyboardEvent) => {
     // The key did something, so it doesn't also trigger a shortcut outside the tree.
     stopEvent(event);
@@ -72,11 +65,6 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
     this.navigateTo(itemValue, event.nativeEvent);
   };
 
-  /**
-   * Handles a key pressed on the row of the focused item, or that the row handles for content
-   * inside it. `inRow` puts focus at the same place in the row a key moves to, such as the cell
-   * in the same column.
-   */
   private handleKeyDown(
     event: React.KeyboardEvent,
     itemValue: TreeItemValue,
@@ -115,18 +103,15 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
     const expandKey = isRtl ? 'ArrowLeft' : 'ArrowRight';
     const collapseKey = isRtl ? 'ArrowRight' : 'ArrowLeft';
 
-    // Ignore OS key auto-repeat for the activation keys so holding Space/Enter
-    // doesn't rapidly re-toggle selection or expansion. Navigation keys (arrows,
-    // typeahead) are intentionally left repeatable below.
+    // Ignore key auto-repeat so holding Space or Enter doesn't rapidly re-toggle the item.
     if (event.repeat && (key === ' ' || key === 'Enter' || macToggle)) {
       event.preventDefault();
       return;
     }
 
-    // Select the item when pressing "Space" — unless a typeahead is in progress,
-    // where an unmodified Space belongs to a multi-word label ("New Folder") and
-    // falls through to the typeahead branch below. Ctrl+Space, and Shift+Space with
-    // multiple selection, never type.
+    // While a typeahead is in progress, an unmodified Space belongs to a multi-word label
+    // ("New Folder") and falls through to it below. Ctrl+Space, and Shift+Space with multiple
+    // selection, never type.
     const modifiedSpace = ctrlPressed || (event.shiftKey && multiple !== false);
     if (macToggle || (key === ' ' && (modifiedSpace || !this.typing))) {
       this.activateItem(itemValue, event, ctrlPressed, macToggle);
@@ -154,7 +139,6 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
       );
       if (targetItem != null) {
         this.handleNavigationKey(targetItem, event, inRow);
-        // Shift extends the range from the item focus left.
         if (multiple && event.shiftKey) {
           this.store.selection.extendTo(
             targetItem,
@@ -211,7 +195,6 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
         this.store.state,
       );
       if (edgeItem != null) {
-        // The range skips the rows that can't be selected, the focused one included.
         if (!this.store.state.disabled && multiple && ctrlPressed && event.shiftKey) {
           this.store.selection.selectRangeTo(
             itemValue,
@@ -224,8 +207,6 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
       }
       event.preventDefault();
     } else if ((key === 'PageDown' || key === 'PageUp') && !ctrlPressed && !event.shiftKey) {
-      // Moves by as many rows as the scroll container shows, stopping at the
-      // first or last row.
       const pageSize = this.store.rows.getPageSize(itemValue);
       if (pageSize > 0) {
         const step = key === 'PageDown' ? getNextNavigableItem : getPreviousNavigableItem;
@@ -259,12 +240,7 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
       event.preventDefault();
     }
 
-    // A held Shift (used to type uppercase letters) must not disqualify a
-    // printable-character keypress. Only real modifier combos (ctrl/meta, and
-    // alt which is handled at the top of this method) are excluded.
-    //
-    // A Space reaches here only mid-query, where it is the separator in a
-    // multi-word label ("New Folder"); an idle Space was taken as selection above.
+    // Shift isn't excluded, as it types uppercase letters.
     else if (!ctrlPressed && (isPrintableKey(key) || key === ' ')) {
       // With a filter input, typing on a row continues the query instead: focus
       // moves before the key's default action, which then types into the input.
@@ -275,10 +251,6 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
     }
   }
 
-  /**
-   * Selects the item with Space or Enter, and returns whether it can be selected. As
-   * on a button, a keydown whose default was prevented doesn't activate it.
-   */
   private activateItem(
     itemValue: TreeItemValue,
     event: React.KeyboardEvent,
@@ -293,9 +265,8 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
     }
     event.preventDefault();
     const element = this.store.rows.getItemDOMElement(itemValue);
-    // While the list holds focus for a row that isn't rendered, the key acts on the item
-    // directly, as in Listbox: the row's handlers don't run. Handle the key on the list to
-    // opt out.
+    // The list holds focus for a row that isn't rendered: the key acts on the item directly, as
+    // in Listbox, and the row's handlers don't run.
     if (element == null) {
       this.store.focus.actOnItem(itemValue, event, () =>
         this.store.selection.press(
@@ -307,9 +278,8 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
       );
       return true;
     }
-    // Otherwise the key presses the row through its click, as on a button, so the
-    // item's `onClick` runs first and can call `preventBaseUIHandler()`. Option+Space
-    // toggles the row like a Cmd+click.
+    // The key presses the row through its click, as on a button, so the item's `onClick` runs
+    // first and can call `preventBaseUIHandler()`. Option+Space toggles the row like a Cmd+click.
     this.keyboardClick = true;
     try {
       dispatchClickWithModifiers(
@@ -339,7 +309,6 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
     this.navigateTo(itemValue, event.nativeEvent, inRow);
   }
 
-  /** Moves focus by keyboard, including typeahead and navigation from the filter input. */
   public navigateTo(itemValue: TreeItemValue, event: KeyboardEvent, inRow?: RowKey['inRow']) {
     const previous = this.store.state.focusedItemValue;
     this.store.focus.focusItem(itemValue, event, inRow);
@@ -358,10 +327,6 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
     return selectors.hasItem(this.store.state, itemValue) ? itemValue : null;
   }
 
-  /**
-   * Whether the event comes from interactive content of the row, such as the cell of a
-   * control, which owns it: it doesn't select, expand, or sort the item.
-   */
   private isEventFromInteractiveDescendant(event: React.SyntheticEvent): boolean {
     const target = getTarget(event.nativeEvent);
     return (
@@ -372,10 +337,7 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
     );
   }
 
-  /**
-   * Whether the event bubbled through the row from content rendered outside it,
-   * such as a portaled popup, which the row doesn't own.
-   */
+  /** React events bubble through the row from portaled content, such as a popup. */
   private isEventFromOutsideItem(event: React.SyntheticEvent): boolean {
     const target = getTarget(event.nativeEvent);
     return isElement(target) && !contains(event.currentTarget as Element, target);
@@ -396,14 +358,9 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
     }
     const itemDisabled = selectors.isItemDisabled(this.store.state, itemValue);
 
-    // `mousedown` fires before the native focus event, so record the press
-    // here. Setting it in `onClick` (which runs after focus) would be too late
-    // for `onItemHighlighted`. Native focus on a nested Tree control bubbles
-    // through the row too.
-    //
-    // Not for a disabled row: the press below is `preventDefault`ed, so no focus
-    // follows it, and the latched press would then be read by whatever moved
-    // focus next — tabbing to another row reported `pointer`.
+    // `mousedown` fires before the native focus event. `onClick` would be too late for
+    // `onItemHighlighted`. A press on a disabled row itself is prevented below, so no focus
+    // follows it, and the recorded press would be read by whatever moved focus next.
     if (!itemDisabled) {
       this.store.focus.recordPress(event.nativeEvent);
     }
@@ -414,23 +371,21 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
     if (itemDisabled && !selectors.canItemBeFocused(this.store.state, itemValue)) {
       event.preventDefault();
     }
-    // The control, or the label editor's input, owns its press, such as a
-    // shift-click selecting text.
+    // The control owns its press, such as a shift-click selecting text.
     if (fromInteractiveDescendant) {
       return;
     }
 
     const hasModifier = event.shiftKey || event.ctrlKey || event.metaKey;
 
-    // Prevent text selection when using modifier keys for multi-select.
-    // Also prevent default for disabled items to avoid browser focus.
+    // Prevents selecting text with a modifier press, and the browser from focusing a disabled
+    // item.
     if (hasModifier || itemDisabled) {
       event.preventDefault();
     }
 
-    // preventDefault above blocks the browser's native focus, so a modifier press
-    // focuses the row itself, as a plain press would. A disabled row takes no
-    // focus from a press, with or without a modifier.
+    // preventDefault above blocks the browser's native focus, so a modifier press focuses the row
+    // itself, as a plain press would.
     if (hasModifier && !itemDisabled) {
       const rootElement = this.store.context.rootRef.current;
       if (rootElement != null) {
@@ -446,7 +401,6 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
   public readonly rootEventHandlers = {
     onBlur: (event: React.FocusEvent) => {
       if (!contains(event.currentTarget, event.relatedTarget as Element | null)) {
-        // Typing after coming back starts a new search.
         this.typeahead?.endSession();
         this.store.focus.handleFocusLeave(event);
       }
@@ -483,11 +437,10 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
   };
 
   /**
-   * Handles the Expand and Collapse actions of TalkBack, which Chrome sends to a row as
-   * an Arrow Right or Arrow Left key press without focusing it, whatever the text
-   * direction. A key press from a keyboard goes to the focused element, so one on a
-   * row that doesn't have focus is such an action. On the focused row, the two can't
-   * be told apart, so the keys follow the text direction there.
+   * TalkBack's Expand and Collapse actions reach a row as an Arrow Right or Arrow Left key press
+   * that Chrome sends without focusing it, whatever the text direction. A keyboard's key press goes
+   * to the focused element, so one on a row that doesn't have focus is such an action. On the
+   * focused row, the two can't be told apart, so the keys follow the text direction there.
    */
   private handleExpansionAction(event: React.KeyboardEvent, target: Element): boolean {
     if (
@@ -552,7 +505,6 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
       REASONS.itemPress,
       event.nativeEvent,
     );
-    // A Shift or Ctrl/Cmd click edits the selection without also expanding the item.
     if (pressed && multiple && (event.shiftKey || ctrlKey)) {
       return;
     }
@@ -564,10 +516,6 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
     }
   };
 
-  /**
-   * Tells the row navigation which row rendered a popup whose keys bubble through it, as React
-   * events do through portals.
-   */
   private readonly handleItemKeyDown = (event: React.KeyboardEvent) => {
     if (!this.isEventFromOutsideItem(event)) {
       return;

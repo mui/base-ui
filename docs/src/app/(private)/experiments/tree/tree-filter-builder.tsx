@@ -116,7 +116,6 @@ function createFilterEditor(
   };
 
   const editor = {
-    /** Expands the groups of `node` that have no row yet, once they get one. */
     expandNewGroups(node: FilterNode) {
       const actions = actionsRef.current;
       getGroupIds(node)
@@ -214,8 +213,6 @@ export default function TreeFilterBuilder() {
 
   return (
     <div className={styles.Demo}>
-      {/* Enter in a value input submits the form. The selects and buttons keep Enter,
-          and the Tree leaves it to them. */}
       <form
         className={styles.Panel}
         aria-labelledby="filter-builder-title"
@@ -316,7 +313,6 @@ export default function TreeFilterBuilder() {
   );
 }
 
-// Keeps the rows out of the builder's renders, which every keystroke triggers.
 const FilterList = React.memo(function FilterList() {
   return (
     <Tree.List
@@ -492,7 +488,6 @@ function ConditionFields(props: {
       {column != null && operator?.operand === 'range' && (
         <span className={styles.Range}>
           <ValueInput type={column.type} label="From" {...getInputProps('value')} />
-          {/* Each value names itself, and the row is made of cells only. */}
           <span className={styles.Muted} aria-hidden="true">
             and
           </span>

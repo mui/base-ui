@@ -105,8 +105,8 @@ export interface UseLabelParameters {
    */
   focusControl?: ((event: React.MouseEvent, controlId: string | undefined) => void) | undefined;
   /**
-   * Whether the label also labels the control of an enclosing Field. Set to `false` for a
-   * component that isn't a Field control, so its label doesn't replace the Field's.
+   * Set to `false` for a component that isn't a Field control, so its label doesn't replace the
+   * label of an enclosing Field.
    * @default true
    */
   labelsFieldControl?: boolean | undefined;

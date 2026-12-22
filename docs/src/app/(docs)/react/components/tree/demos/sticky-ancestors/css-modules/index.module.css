@@ -20,8 +20,6 @@
   top: 0;
   inset-inline-start: 0;
   z-index: 1;
-  /* An opaque background hides the rows the pinned ones cover, and a hairline
-     under the deepest one reads as a boundary. */
   background: white;
   box-shadow: 0 1px 0 oklch(92.2% 0 0deg);
 

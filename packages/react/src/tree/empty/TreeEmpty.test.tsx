@@ -20,7 +20,6 @@ function EmptyTree(props: { items: Tree.DefaultItem[] }) {
   );
 }
 
-/** A tree whose list has a description of its own, and an optional filter. */
 function DescribedTree(props: { items: Tree.DefaultItem[]; describedBy?: string; query?: string }) {
   const tree = (
     <Tree.Root items={props.items}>
@@ -92,8 +91,7 @@ describe('<Tree.Empty />', () => {
     expect(screen.getByTestId('empty')).toHaveTextContent('Nothing here');
 
     await rerender(<EmptyTree items={ITEMS} />);
-    // The live region itself stays mounted — a `role="status"` added at the
-    // moment it fills is not reliably announced — but it empties out.
+    // A `role="status"` added as it fills isn't reliably announced, so it stays mounted.
     expect(screen.getByTestId('empty')).toBeEmptyDOMElement();
     expect(screen.getByTestId('empty')).toHaveAttribute('aria-live', 'polite');
   });

@@ -39,7 +39,6 @@ export const TreeItemExpansionTrigger = fastComponentRef(function TreeItemExpans
   const itemValue = useTreeItemContext();
   const expanded = store.useState('isItemExpanded', itemValue);
   const expandable = store.useState('isItemExpandable', itemValue);
-  // Match the row's behavior: a resolved-disabled item can't toggle expansion.
   const disabled = store.useState('isItemDisabled', itemValue) || disabledProp;
   const label = store.useState('itemLabel', itemValue);
 
@@ -69,10 +68,8 @@ export const TreeItemExpansionTrigger = fastComponentRef(function TreeItemExpans
       store.focus.focusItem(itemValue, event.nativeEvent);
     },
     onClick: (event: React.MouseEvent) => {
-      // Alt-click (Option-click on macOS) also toggles the descendants, as in
-      // VS Code. It has no keyboard equivalent on purpose: Finder's
-      // Option+Arrow would clash with Alt+Arrow keyboard reordering, and
-      // Alt+Left/Right navigates back and forward on Windows and Linux.
+      // No keyboard equivalent on purpose: Finder's Option+Arrow would clash with Alt+Arrow
+      // reordering, and Alt+Left/Right navigates back and forward on Windows and Linux.
       const toggle = event.altKey
         ? store.expansion.toggleSubtreeExpansion
         : store.expansion.toggleItemExpansion;
@@ -86,9 +83,8 @@ export const TreeItemExpansionTrigger = fastComponentRef(function TreeItemExpans
   // The label names what a press does, and the row carries `aria-expanded`.
   // Setting it here too would announce the state twice: "Collapse Documents, expanded".
   const action = expanded ? 'Collapse' : 'Expand';
-  // A row header takes its name from its content, labels included, and already shows
-  // the item's name. Repeating it here would make it "Expand Documents Documents".
-  // See `TreeSummary` for why the row header isn't named after the item alone.
+  // A row header takes its name from its content, labels included, and already shows the item's
+  // name. Repeating it here would make it "Expand Documents Documents".
   const ariaLabel = store.grid === undefined ? `${action} ${label}` : action;
   // Visible text names the button, and a different `aria-label` would hide it from
   // voice control users.
@@ -96,8 +92,6 @@ export const TreeItemExpansionTrigger = fastComponentRef(function TreeItemExpans
     (child) => typeof child === 'number' || (typeof child === 'string' && child.trim() !== ''),
   );
 
-  // Out of the tab order, as the row expands with the arrow keys, but a touch screen reader
-  // can still tap it.
   return useRenderElement('button', componentProps, {
     state,
     ref: [forwardedRef, buttonRef],

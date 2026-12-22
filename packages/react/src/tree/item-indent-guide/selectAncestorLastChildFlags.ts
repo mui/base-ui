@@ -6,20 +6,13 @@ import {
   selectors,
 } from '../store/selectors';
 
-// Cache flags only for rows that actually render an indent guide. Precomputing
-// one copied ancestor array for every item costs O(N * depth) memory on a deep
-// tree and the recursive DFS can overflow the call stack. The lookup identities
-// are immutable, so they also make safe weak cache keys for stable array values.
+// Cached only for the rows that render a guide: precomputing an ancestor array for every item
+// costs O(N * depth) memory. The lookups are immutable, so their identities are safe cache keys.
 const ancestorLastChildFlagsCache = new WeakMap<
   object,
   WeakMap<object, Map<TreeItemValue, boolean[]>>
 >();
 
-/**
- * Returns a boolean array of length `level - 1` for the given item.
- * Each entry indicates whether the ancestor at that depth is the last child of its parent,
- * for IDE-style guide line truncation.
- */
 export function selectAncestorLastChildFlags(
   state: TreeState,
   itemValue: TreeItemValue,

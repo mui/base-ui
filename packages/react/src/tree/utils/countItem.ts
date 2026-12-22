@@ -1,6 +1,5 @@
 import type { TreeItemValue } from '../store/types';
 
-/** Counts a part rendered for an item. Returns the cleanup that uncounts it. */
 export function countItem(
   counts: Map<TreeItemValue, number>,
   itemValue: TreeItemValue,

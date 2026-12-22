@@ -52,10 +52,8 @@ export const TreeClear = React.forwardRef(function TreeClear(
     props: [
       {
         'aria-label': hasTextChildren ? undefined : 'Clear filter',
-        // Escape and the input's own editing clear the query from the
-        // keyboard, so the button stays out of the tab order. It stays exposed
-        // to assistive technology for touch screen reader and voice control
-        // users, who have no Escape key.
+        // Out of the tab order, but exposed to assistive technology: touch screen reader and voice
+        // control users have no Escape key.
         tabIndex: -1,
         onMouseDown(event: React.MouseEvent) {
           // Keep focus in the input.

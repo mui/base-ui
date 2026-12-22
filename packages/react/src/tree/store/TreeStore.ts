@@ -28,9 +28,8 @@ import { buildItemsState } from './itemIndex';
 import { createTreeItemsSource } from './itemsSource';
 
 /**
- * How many accessor-driven rebuilds to tolerate before warning. High enough that a
- * handful of legitimate accessor swaps (a filter predicate changing, a locale
- * change) stay quiet; low enough that a per-render inline accessor trips it early.
+ * High enough to tolerate a few legitimate accessor swaps, low enough to catch a per-render inline
+ * accessor.
  */
 const ACCESSOR_REBUILD_WARNING_THRESHOLD = 20;
 
@@ -42,7 +41,6 @@ export class TreeStore<
 
   public itemMutation = new TreeItemMutationPlugin<TItem>(this);
 
-  /** Where the items come from: the parent that controls them, or the tree. */
   public itemsSource = createTreeItemsSource<TItem, TreeState<TItem>>(this, (effect) =>
     this.itemMutation.applyItemsEffect(effect),
   );
@@ -55,16 +53,13 @@ export class TreeStore<
 
   public focus = new TreeFocusPlugin<TItem>(this);
 
-  /** Installed by `Tree.FilterProvider`. */
+  // The plugins below are installed by the parts that need them, so Root-only bundles exclude them.
   public filtering: TreeFilteringPlugin<TItem> | undefined;
 
-  /** Installed by `Tree.ActionProvider`. */
   public grid: TreeGridPlugin<TItem> | undefined;
 
-  /** How the keyboard moves inside the rows: the grid's with `Tree.ActionProvider`. */
   public rowNavigation: TreeRowNavigation = PLAIN_ROW_NAVIGATION;
 
-  /** Installed lazily by `Tree.Status` so Root-only bundles exclude it. */
   public status: TreeStatusPlugin | undefined;
 
   public timeoutManager = new TimeoutManager();
@@ -134,19 +129,15 @@ export class TreeStore<
       selectors,
     );
 
-    // The `void`s below: these are store-lifetime subscriptions — the store
-    // subscribes to its own state, so the two die together and there is nothing
-    // to unsubscribe from.
-    // `itemsProp` and the collection descriptor arrive in one synchronized update, so
-    // the lookups are rebuilt once from the final pair.
+    // The store subscribes to its own state, so there is nothing to unsubscribe from. `itemsProp`
+    // and the collection are observed together, so the lookups are rebuilt once.
     void this.observe(selectors.itemsConfiguration, (next, previous) => {
       const nextItems = next.itemsProp ?? this.state.items;
       if (nextItems === this.state.items) {
         if (next.itemCollection === previous.itemCollection) {
           return;
         }
-        // A collection normally changes because its source data changed. That is
-        // the documented memoization pattern, not accessor churn.
+        // New source data is the documented memoization pattern, not accessor churn.
         if (next.itemCollection.data === previous.itemCollection.data) {
           this.warnOnAccessorChurn();
         }
@@ -154,15 +145,11 @@ export class TreeStore<
       this.itemsSource.receive(nextItems);
     });
 
-    // Moved and removed rows must leave the running group transitions, whether
-    // a mutation or a new `items` value changed the hierarchy.
     void this.observe(
       (state: TreeState<TItem>) => state.itemOrderedChildValuesLookup,
       this.expansion.reconcileGroupTransitions,
     );
 
-    // Controlled `expandedValue`/`selectedValue`: the plugins never write the value
-    // while the prop is set, so the prop drives it.
     void this.observe(
       (state: TreeState<TItem>) => state.expandedValueProp,
       this.expansion.value.handlePropChange,
@@ -184,7 +171,6 @@ export class TreeStore<
     };
   };
 
-  /** Starts accepting actions and tracking focus once `actionsRef` is set. */
   public layoutMountEffect = () => {
     const cleanupTransactions = this.itemMutation.mount();
     const cleanupFocus = this.focus.mount();
@@ -194,7 +180,6 @@ export class TreeStore<
     };
   };
 
-  /** An item-collection accessor change rebuilds every lookup — O(N) over the whole tree. */
   private accessorRebuildCount = 0;
 
   private warnOnAccessorChurn(): void {
@@ -239,7 +224,6 @@ export class TreeStore<
     ...this.focus.actions,
   };
 
-  /** Adds `delta` to an item's count in a counter lookup, dropping the entry at zero. */
   public updateItemCount(field: 'activeLinkCounts', itemValue: TreeItemValue, delta: number): void {
     const next = new Map(this.state[field]);
     const count = (next.get(itemValue) ?? 0) + delta;
@@ -251,7 +235,6 @@ export class TreeStore<
     this.set(field, next);
   }
 
-  /** Adds `delta` to a counter of mounted parts. */
   public updateCount(field: 'visibleItemsHookCount' | 'renderedTabStopCount', delta: number): void {
     this.set(field, this.state[field] + delta);
   }

@@ -25,8 +25,7 @@ export const TreeItem = fastComponentRef(function TreeItem(
   const { className, render, style, value: itemValue, ...elementProps } = componentProps;
 
   const store = useTreeRootContext();
-  // The `Tree.Checkbox` parts that show the item checked while the selection doesn't hold it.
-  // They mount after the row, so its first render, and the server's, can't know of them yet.
+  // Checkboxes mount after the row, so its first render, and the server's, can't know of them yet.
   const [checkedUnselectedCount, setCheckedUnselectedCount] = React.useState(0);
   const sharedItemResponse = useTreeItem({
     store,

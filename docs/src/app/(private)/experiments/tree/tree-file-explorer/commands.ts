@@ -1,8 +1,7 @@
 import type * as React from 'react';
 import { platform } from '@base-ui/utils/platform';
 
-// `Mod` is Ctrl, or Cmd on macOS. `item` commands need a target item. The Tree handles the
-// `tree` keys itself, so they're only listed in the shortcut help.
+// `item` commands need a target item. The Tree handles the keys of `tree` commands itself.
 export const COMMANDS = {
   cut: { label: 'Cut', keys: ['Mod+X'], item: true },
   copy: { label: 'Copy', keys: ['Mod+C'], item: true },

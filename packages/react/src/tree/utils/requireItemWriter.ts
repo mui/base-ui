@@ -9,7 +9,6 @@ export function requireItemWriter<Writer>(writer: Writer | undefined, operation:
   return writer;
 }
 
-/** Rebuilds `item` with `children` through the collection's `setChildren` writer. */
 export function writeItemChildren<TItem>(
   collection: InternalTreeItemCollection<TItem>,
   item: TItem,

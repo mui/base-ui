@@ -6,10 +6,7 @@ import { disableFocusInside, enableFocusInside } from '../../utils/popups/focus/
 import { useTreeRootContext } from '../root/TreeRootContext';
 import type { TreeGridPlugin } from './plugins/TreeGridPlugin';
 
-/**
- * Renders the list of a tree grid between the focus guards that Tab enters and leaves it
- * through. They sit outside the list, which only owns rows.
- */
+/** The guards sit outside the list, which only owns rows. */
 export function TreeGridFocusGuards(props: {
   grid: TreeGridPlugin<any>;
   disabled: boolean;

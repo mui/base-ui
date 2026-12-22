@@ -5,7 +5,6 @@ import { defaultRangeExtractor, useVirtualizer } from '@tanstack/react-virtual';
 import type { Range } from '@tanstack/react-virtual';
 import styles from './index.module.css';
 
-// The rows take this height too, so the virtualizer places them where they render.
 const ITEM_HEIGHT = 32;
 
 export default function ExampleTreeVirtualized() {
@@ -17,7 +16,6 @@ export default function ExampleTreeVirtualized() {
         items={items}
         defaultExpandedValue={folderValues}
         onItemHighlighted={(_, eventDetails) => {
-          // Scroll the highlighted item into view.
           if (eventDetails.reason !== 'pointer' && eventDetails.index !== -1) {
             virtualizerRef.current?.scrollToIndex(eventDetails.index);
           }
@@ -37,7 +35,6 @@ function VirtualizedList(props: { virtualizerRef: React.RefObject<Virtualizer | 
   const [focusedValue, setFocusedValue] = React.useState<Tree.ItemValue | null>(null);
 
   // Keep the focused item rendered, so it keeps focus when the list scrolls away from it.
-  // It's found by value, since expanding or collapsing the items above it moves it.
   const focusedIndex = React.useMemo(
     () => visibleItems.findIndex((item) => item.value === focusedValue),
     [visibleItems, focusedValue],
@@ -70,7 +67,7 @@ function VirtualizedList(props: { virtualizerRef: React.RefObject<Virtualizer | 
       <Tree.List
         ref={listRef}
         onBlur={(event) => {
-          // Focus left the list. When the window loses focus instead, the item keeps it.
+          // When the window loses focus, the item keeps it.
           if (
             !event.currentTarget.contains(event.relatedTarget) &&
             !event.currentTarget.contains(document.activeElement)
@@ -127,7 +124,6 @@ const items: Tree.DefaultItem[] = Array.from({ length: 100 }, (_, folderIndex) =
   };
 });
 
-// Every folder starts expanded, so 5,100 items are in view.
 const folderValues = items.map((item) => item.value);
 
 function ChevronIcon() {

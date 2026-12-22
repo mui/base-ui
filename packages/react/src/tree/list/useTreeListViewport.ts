@@ -6,11 +6,7 @@ import { scrollIntoContainersView } from '../utils/viewport';
 import { ITEM_SELECTOR } from '../utils/itemKey';
 import { useTreeRootContext } from '../root/TreeRootContext';
 
-/**
- * Attaches the viewport of the list, which brings a rendered row into view within
- * the nearest scroll container around the list, and within the outer ones while the
- * row has focus. A virtualized list scrolls to the rows it doesn't render itself.
- */
+/** Skips the rows that aren't rendered: a virtualized list scrolls to them itself. */
 export function useTreeListViewport(listRef: React.RefObject<HTMLElement | null>) {
   const store = useTreeRootContext();
 
@@ -22,8 +18,7 @@ export function useTreeListViewport(listRef: React.RefObject<HTMLElement | null>
     // A breakpoint can change which ancestors scroll along either axis without
     // rendering the list again. Resolve them when measuring or revealing a row.
     return store.rows.attachViewport({
-      // Rows can differ in height, so measure the row itself, or a rendered one while
-      // a virtualized list doesn't render it.
+      // Rows can differ in height, so only fall back to another one for a row that isn't rendered.
       getRowHeight: (itemValue) =>
         (
           store.rows.getItemDOMElement(itemValue) ??

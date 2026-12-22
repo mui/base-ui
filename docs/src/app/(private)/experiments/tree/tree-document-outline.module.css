@@ -142,7 +142,6 @@
   }
 }
 
-/* Only the block dims, so the controls that bring it back stay readable. */
 .Row[data-dimmed] .Block > :not(.ExpansionTrigger) {
   opacity: 0.45;
 }
@@ -249,10 +248,6 @@
   }
 }
 
-/*
- * Mouse users see the controls of the row they point at. They stay visible while the
- * row or one of its controls has focus, and while they show an active state.
- */
 @media (hover: hover) {
   .Row:not(:hover, :focus-within, [data-selected])
     .IconButton:not([aria-pressed='true'], [data-popup-open]) {

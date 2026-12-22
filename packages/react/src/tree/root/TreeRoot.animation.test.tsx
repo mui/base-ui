@@ -143,8 +143,6 @@ describeTree('Tree.List group transitions', ({ renderElement, parts }) => {
     expect(screen.getByTestId('item-cover-letter')).toBeInTheDocument();
   });
 
-  // The transition lifecycle needs a real CSS transition and `Element.getAnimations`,
-  // so it can only be exercised in Chromium.
   describe.skipIf(isJSDOM)('lifecycle', () => {
     let style: HTMLStyleElement;
 
@@ -198,7 +196,6 @@ describeTree('Tree.List group transitions', ({ renderElement, parts }) => {
 
       fireEvent.click(screen.getByTestId('trigger-documents'));
 
-      // The wrapper mounts with the expanding children retained inside it.
       const wrapper = screen.getByTestId('gt-documents');
       expect(wrapper).toHaveAttribute('data-parent-value', 'documents');
       expect(within(wrapper).getByTestId('item-resume')).toBeInTheDocument();
@@ -209,16 +206,12 @@ describeTree('Tree.List group transitions', ({ renderElement, parts }) => {
       expect(within(wrapper).queryByTestId('gt-resume')).toBeNull();
       expect(within(wrapper).queryByTestId('gt-cover-letter')).toBeNull();
 
-      // `--tree-group-transition-height` is set from the measured height.
       expect(wrapper.style.getPropertyValue('--tree-group-transition-height')).not.toBe('');
 
-      // Expanding starts at `data-starting-style` (height 0)...
       expect(wrapper).toHaveAttribute('data-starting-style');
-      // ...which is removed on the next frame to kick off the 0 → height transition.
       await act(waitSingleFrame);
       expect(wrapper).not.toHaveAttribute('data-starting-style');
 
-      // On completion the wrapper unmounts and the children render as flat siblings.
       await waitFor(() => expect(view.getItemRoot('resume').parentElement).toBe(view.getRoot()));
       expect(wrapper).not.toBeInTheDocument();
       expect(documentsItem).toHaveAttribute('aria-expanded', 'true');
@@ -347,7 +340,6 @@ describeTree('Tree.List group transitions', ({ renderElement, parts }) => {
       expect(wrapper.getBoundingClientRect().height).toBeCloseTo(halfway, 0);
       await act(waitSingleFrame);
       const [expand] = wrapper.getAnimations();
-      // Advancing the reversed transition should bring more of the group into view.
       expect(expand).toBeDefined();
       expand.currentTime = Number(expand.currentTime) + 1000;
       expect(wrapper.getBoundingClientRect().height).toBeGreaterThan(halfway);

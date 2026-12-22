@@ -40,7 +40,6 @@ describe('<Tree.ActionProvider />', () => {
       </Tree.List>
     );
 
-    // The shared `describeTree` suites cover a Tree.FilterProvider around Tree.ActionProvider.
     it('filters the rows of a treegrid with Tree.FilterProvider inside it', async () => {
       await render(
         <Tree.ActionProvider>
@@ -66,8 +65,6 @@ describe('<Tree.ActionProvider />', () => {
       expect(
         Array.from(row.children, (child) => child.getAttribute('role') ?? child.ariaHidden),
       ).toEqual(['true', 'rowheader', 'gridcell', 'gridcell']);
-      // The cells take their name from their content (label in name). A header with an
-      // expansion trigger includes the trigger's name, as in "Expand Documents".
       expect(screen.getByTestId('summary-music')).toHaveAccessibleName('Music');
       expect(screen.getAllByRole('gridcell', { name: 'Edit' })).toHaveLength(2);
       // The columns are always rendered, so they need no column metadata.
@@ -394,7 +391,6 @@ describe('<Tree.ActionProvider />', () => {
         { value: 'c', label: 'C', disabled: true },
         { value: 'd', label: 'D' },
       ];
-      // A has 2 controls, B 1, C 2 but is disabled, D 2, of which the first can't take focus.
       function ColumnTree(props: { itemFocusableWhenDisabled?: boolean }) {
         return (
           <Tree.ActionProvider>
@@ -470,7 +466,6 @@ describe('<Tree.ActionProvider />', () => {
         act(() => row.focus());
         press(row, 'ArrowRight');
         expect(summary).toHaveFocus();
-        // Shift leaves them to the browser.
         expect(fireEvent.keyDown(summary, { key: 'End', ctrlKey: true, shiftKey: true })).toBe(
           true,
         );
@@ -504,7 +499,6 @@ describe('<Tree.ActionProvider />', () => {
         { value: 'b', label: 'B' },
         { value: 'c', label: 'C' },
       ];
-      // B has no controls, so its summary spans the columns of the controls of A and C.
       function SpanningTree() {
         return (
           <Tree.ActionProvider>
@@ -628,7 +622,6 @@ describe('<Tree.ActionProvider />', () => {
       expect(fireEvent.keyDown(summary, { key: ' ', shiftKey: true })).toBe(true);
       expect(row).toHaveAttribute('aria-selected', 'false');
 
-      // Without Shift, it selects the row.
       press(summary, ' ');
       expect(row).toHaveAttribute('aria-selected', 'true');
     });
@@ -659,7 +652,6 @@ describe('<Tree.ActionProvider />', () => {
       expect(row).toHaveFocus();
       expect(onOpenChange).not.toHaveBeenCalled();
 
-      // Escape on the row is left to the dialog.
       press(row, 'Escape');
       expect(onOpenChange).toHaveBeenCalledWith(false, expect.anything());
     });
@@ -764,7 +756,7 @@ describe('<Tree.ActionProvider />', () => {
     });
 
     it('focuses the cell of a control that cannot take focus, and skips hidden cells', async () => {
-      // The control hidden from assistive technology isn't one.
+      // A control hidden from assistive technology doesn't count as one.
       const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
       await render(
         <SingleRowTree>
@@ -1038,7 +1030,6 @@ describe('<Tree.ActionProvider />', () => {
         return { scroller: screen.getByTestId('scroller'), row: screen.getByTestId('row-file-0') };
       }
 
-      // The wheel or the scrollbar scrolls without moving focus.
       function scrollAway(element: HTMLElement, scroller: HTMLElement) {
         scroller.scrollTop = 300;
         expect(isInScrollport(element, scroller)).toBe(false);
@@ -1159,7 +1150,6 @@ describe('<Tree.ActionProvider />', () => {
 
     const getButton = (name: string) => screen.getByRole('button', { name });
 
-    /** Focuses the last control of the documents row, from where Tab leaves its controls. */
     function focusLastDocumentsControl() {
       act(() => screen.getByTestId('tab-action-documents').focus());
     }
@@ -1559,7 +1549,6 @@ describe('<Tree.ActionProvider />', () => {
         await user.tab();
         expect(getButton('After')).toHaveFocus();
 
-        // A cell whose element can't take focus warns.
         vi.spyOn(console, 'warn').mockImplementation(() => {});
         await setProps({ editable: false, tabIndex: undefined });
         focusLastDocumentsControl();
@@ -1627,7 +1616,6 @@ describe('<Tree.ActionProvider />', () => {
       await user.tab();
       expect(screen.getByRole('button', { name: 'After' })).toHaveFocus();
 
-      // The arrows move between them too.
       act(() => sync.focus());
       press(sync, 'ArrowRight');
       expect(status).toHaveFocus();
@@ -1636,7 +1624,6 @@ describe('<Tree.ActionProvider />', () => {
       press(owner, 'ArrowLeft');
       expect(status).toHaveFocus();
 
-      // Down from the switch moves to the switch of the next row, whose controls Tab walks.
       act(() => sync.focus());
       press(sync, 'ArrowDown');
       expect(screen.getByRole('switch', { name: 'Sync Music' })).toHaveFocus();
@@ -1715,7 +1702,6 @@ describe('<Tree.ActionProvider />', () => {
         );
       }
 
-      /** Opens the popup of a row from its trigger, then presses Tab in it. */
       async function tabFromPopup(itemValue: string, role: string, user: User) {
         act(() => screen.getByTestId(`trigger-${itemValue}`).focus());
         await user.keyboard('{ArrowDown}');
@@ -1746,7 +1732,6 @@ describe('<Tree.ActionProvider />', () => {
           await waitFor(() => {
             expect(after).toHaveFocus();
           });
-          // The row keeps the tab stop.
           expect(screen.getByTestId('row-documents')).toHaveAttribute('tabindex', '0');
 
           // From the last row, the browser reaches the guard after the list.
@@ -1770,7 +1755,6 @@ describe('<Tree.ActionProvider />', () => {
         },
       );
 
-      /** Presses Tab or Shift+Tab, and lets the browser move focus itself. */
       async function browserTab(shift = false) {
         const { userEvent: browserUser } = await import('vitest/browser');
         await act(async () => {
@@ -1818,7 +1802,6 @@ describe('<Tree.ActionProvider />', () => {
         },
       );
 
-      /** Rows whose control opens a popup portaled at the end of the page, after the tree. */
       function PortalTree() {
         const [openItemId, setOpenItemId] = React.useState<string | null>(null);
         return (
@@ -1836,7 +1819,6 @@ describe('<Tree.ActionProvider />', () => {
                         </button>
                       </Tree.Action>
                       <Tree.Action>
-                        {/* Opens the popup without taking focus. */}
                         <button
                           type="button"
                           onMouseDown={(event) => event.preventDefault()}
@@ -1966,7 +1948,6 @@ describe('<Tree.ActionProvider />', () => {
       expect(summary).toHaveFocus();
       press(summary, 'ArrowRight');
       expect(action).toHaveFocus();
-      // The disabled control leaves the focus to its cell.
       press(action, 'ArrowRight');
       expect(unavailableCell).toHaveFocus();
       expect(unavailableCell).toHaveAttribute('aria-disabled', 'true');
@@ -1990,7 +1971,6 @@ describe('<Tree.ActionProvider />', () => {
       await user.keyboard('{Enter}');
       expect(onAction).toHaveBeenCalledWith('documents');
 
-      // The disabled control is out of the tab sequence.
       await user.tab();
       expect(screen.getByRole('button', { name: 'After' })).toHaveFocus();
     });
@@ -2514,7 +2494,6 @@ describe('<Tree.ActionProvider />', () => {
         await waitFor(() => {
           expect(screen.getByTestId('save-cell')).toHaveFocus();
         });
-        // Tab goes on from the cell, past the last control of its row.
         await pressTab();
         expect(screen.getByRole('button', { name: 'After' })).toHaveFocus();
       });
@@ -2636,9 +2615,6 @@ describe('<Tree.ActionProvider />', () => {
         { value: 'archive', label: 'Archive', children: [{ value: 'old', label: 'Old' }] },
       ];
 
-      // Each row has an actions menu whose items remove the row or move it into the
-      // collapsed Archive folder, and the page has a menu outside the tree that removes
-      // the first row.
       function MenuTree({ items = MENU_ITEMS }: { items?: MenuItem[] }) {
         const actionsRef = React.useRef<Tree.Root.Actions<MenuItem>>(null);
         return (
@@ -2805,7 +2781,6 @@ describe('<Tree.ActionProvider />', () => {
         act(() => row.blur());
         expect(document.body).toHaveFocus();
 
-        // A background update, such as new data, removes the row.
         await act(async () => {
           await actionsRef.current?.applyTransaction((transaction) =>
             transaction.remove('documents'),

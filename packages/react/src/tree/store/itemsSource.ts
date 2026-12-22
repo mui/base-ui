@@ -11,65 +11,38 @@ import { EMPTY_SET } from './selectors';
 import { getLookups, hasItem } from './itemLookups';
 import { areItemModelsEquivalent } from '../utils/areItemModelsEquivalent';
 
-/*
- * Where the items of the tree come from: the parent that controls `items`, or the
- * tree itself. Both prepare the items state the rows render, take edits, and
- * receive the items the parent passes. A parent that controls the items gets
- * each edit as a proposal, which takes effect once it passes the items back,
- * while the tree commits the edits of its own items at once. Either way, the
- * source hands what took effect to the tree, which updates the state that
- * follows the items, such as the selection.
- */
-
-/** The state the items source reads and writes. */
 export interface TreeItemsSourceState<TItem> extends TreeItemsState<TItem> {
   items: readonly TItem[];
-  /** The `items` prop, or `undefined` while the tree owns its items. */
   itemsProp: readonly TItem[] | undefined;
   itemCollection: InternalTreeItemCollection<TItem>;
   hasItemsChangeHandler: boolean;
 }
 
-/** The store of the items: the source reads its state and writes the items it installs. */
 interface TreeItemsSourceHost<TItem, State extends TreeItemsSourceState<TItem>> {
   readonly state: State;
   update(changes: Partial<TreeItemsSourceState<TItem>>): void;
 }
 
-/** What an items change that took effect did. */
 export interface TreeItemsEffect<State> {
-  /** The state with the items and their lookups, which the host doesn't hold yet after a commit. */
+  /** After a commit, the host doesn't hold this state yet. */
   state: State;
-  /** The items it removed, with their descendants. The items it added back don't count. */
+  /** Includes descendants, but not the items the change added back. */
   removedValues: ReadonlySet<TreeItemValue>;
-  /** The parents whose set of children it changed, found once read. */
+  /** Computed when first read, as only checkbox propagation needs it. */
   readonly changedParentValues: ReadonlySet<TreeItemValue>;
-  /** The hierarchy before the change, including the metadata of removed items. */
   previousItems: TreeItemsState;
 }
 
 export interface TreeItemsSource<TItem, State extends TreeItemsSourceState<TItem>> {
-  /**
-   * The lookups of controlled `items` read with `collection`. The root prepares them as it
-   * renders, so that its rows render them in the commit that passes them, and `receive()`
-   * installs the same lookups.
-   */
+  /** Called during render. `receive()` installs the same lookups afterwards. */
   prepare(
     items: readonly TItem[],
     collection: InternalTreeItemCollection<TItem>,
   ): TreeItemsState<TItem>;
-  /**
-   * Installs the items the host's props hold now, read with its collection: new controlled
-   * items, which settle the changes proposed to the parent, or the same items read with a new
-   * collection.
-   */
   receive(items: readonly TItem[]): void;
   /**
-   * Commits an edit, or proposes it to the parent that controls the items.
-   * `build` returns the edit of the state it applies to, or `null` when it changes nothing.
-   * `notify` reports a copy of its items to `onItemsChange`, and returns `false` when the
-   * change was canceled. It can submit another edit, which doesn't build on this one.
-   * Returns whether the edit was committed or proposed.
+   * `notify` returns `false` when the change was canceled. It can submit another edit, which
+   * doesn't build on this one. Returns whether the edit was committed or proposed.
    */
   submit(
     build: (base: State) => TreeItemsEdit<TItem> | null,
@@ -77,7 +50,6 @@ export interface TreeItemsSource<TItem, State extends TreeItemsSourceState<TItem
   ): boolean;
 }
 
-/** The items of a tree without an `items` prop: it commits their edits at once. */
 class OwnedItems<TItem, State extends TreeItemsSourceState<TItem>> implements Omit<
   TreeItemsSource<TItem, State>,
   'prepare'
@@ -123,27 +95,23 @@ class OwnedItems<TItem, State extends TreeItemsSourceState<TItem>> implements Om
 interface Proposal<TItem, State> {
   items: readonly TItem[];
   /**
-   * The state the proposal describes and the host's lookups when it was made. Only the latest
-   * proposal keeps them: earlier ones can still be accepted, but their lookups are rebuilt
-   * rather than reused.
+   * Only the latest proposal keeps it. The parent can still accept an earlier one, whose lookups
+   * are then rebuilt.
    */
   snapshot: { state: State; hostLookups: TreeItemsState<TItem> } | null;
-  /** The items this proposal and the ones it builds on removed. */
+  /** Like `readChangedParentValues`, includes the changes of the proposals this one builds on. */
   removedValues: ReadonlySet<TreeItemValue>;
-  /** Finds the parents whose children this proposal and the ones it builds on changed. */
   readChangedParentValues: () => ReadonlySet<TreeItemValue>;
 }
 
 /**
- * The items of a parent that controls them: each edit is proposed to `onItemsChange`, and takes
- * effect once the parent passes the items back. The edits made in one task build on each other,
- * and the parent can pass back any of them.
+ * An edit takes effect once the parent passes its items back. The edits made in one task build on
+ * each other, and the parent can pass back any of them.
  */
 class ControlledItems<TItem, State extends TreeItemsSourceState<TItem>> implements TreeItemsSource<
   TItem,
   State
 > {
-  /** The proposals the parent hasn't passed back yet, oldest first. */
   private proposals: Proposal<TItem, State>[] = [];
 
   /** The items `onItemsChange` is being told about, before their proposal is recorded. */
@@ -153,7 +121,6 @@ class ControlledItems<TItem, State extends TreeItemsSourceState<TItem>> implemen
   // Keep the batch open through those microtasks.
   private batch = Timeout.create();
 
-  /** The lookups `prepare()` returned last, with the items and collection they describe. */
   declare private prepared: {
     items: readonly TItem[];
     collection: InternalTreeItemCollection<TItem>;
@@ -165,7 +132,6 @@ class ControlledItems<TItem, State extends TreeItemsSourceState<TItem>> implemen
     private readonly apply: (effect: TreeItemsEffect<State>) => void,
   ) {
     const { state } = host;
-    // The lookups the host was created with, which the root prepares on its first render.
     this.prepared =
       state.itemsProp === undefined
         ? null
@@ -241,7 +207,6 @@ class ControlledItems<TItem, State extends TreeItemsSourceState<TItem>> implemen
     return true;
   }
 
-  /** Records a proposal of `edit`, made on `base`, the state of `latest` or the host's. */
   private propose(
     latest: Proposal<TItem, State> | null,
     base: State,
@@ -250,8 +215,8 @@ class ControlledItems<TItem, State extends TreeItemsSourceState<TItem>> implemen
     if (!this.batch.isStarted()) {
       this.batch.start(0, NOOP);
     }
-    // The proposal it was built on, unless `onItemsChange` settled it. A change proposed from
-    // `onItemsChange` is recorded before the one that called it, which doesn't build on it.
+    // `onItemsChange` can settle `latest`. A change it proposes is recorded before this one, which
+    // doesn't build on it.
     const chained = latest != null && this.proposals.includes(latest) ? latest : null;
     const removedValues = new Set(chained?.removedValues);
     edit.removedValues?.forEach((id) => removedValues.add(id));
@@ -264,7 +229,6 @@ class ControlledItems<TItem, State extends TreeItemsSourceState<TItem>> implemen
     });
     const previous = this.proposals.at(-1);
     if (previous != null) {
-      // Only the latest proposal is built on, or has its lookups reused.
       previous.snapshot = null;
     }
     this.proposals.push({
@@ -279,9 +243,7 @@ class ControlledItems<TItem, State extends TreeItemsSourceState<TItem>> implemen
   }
 
   /**
-   * The lookups of the latest proposal, the only one that keeps them, when `items` holds its
-   * top-level items, such as the copy `onItemsChange` received, the host's lookups are the ones
-   * it was made with, and `readers` are the ones it was built with.
+   * Compares the items rather than the arrays, as the parent can pass back the copy it received.
    */
   private getProposedLookups(
     items: readonly TItem[],
@@ -304,9 +266,6 @@ class ControlledItems<TItem, State extends TreeItemsSourceState<TItem>> implemen
     return getLookups(state);
   }
 
-  /**
-   * Settles the proposals against the items the host holds and applies the accepted edit.
-   */
   private settle(items: readonly TItem[], previousItems: TreeItemsState): void {
     const accepted = this.accept(items);
     if (accepted == null) {
@@ -324,9 +283,9 @@ class ControlledItems<TItem, State extends TreeItemsSourceState<TItem>> implemen
   }
 
   /**
-   * Settles the proposals against `items`: the latest proposal they match is accepted with the
-   * ones it builds on, the later ones stay pending, and the others are rejected. Returns `null`
-   * while `onItemsChange` passes back the items it is told about.
+   * Accepts the latest matching proposal with the ones it builds on. Returns `null` while
+   * `onItemsChange` passes back the items it is being told about, whose proposal isn't recorded
+   * yet.
    */
   private accept(
     items: readonly TItem[],
@@ -361,11 +320,7 @@ class ControlledItems<TItem, State extends TreeItemsSourceState<TItem>> implemen
   }
 }
 
-/**
- * Creates the source of the items in `host`, which hands each change that takes effect to
- * `apply`. The props of `host` tell whether the parent or the tree owns the items, except for
- * `prepare()`, which only the root calls, and only for controlled items.
- */
+/** The root only calls `prepare()` for controlled items. */
 export function createTreeItemsSource<TItem, State extends TreeItemsSourceState<TItem>>(
   host: TreeItemsSourceHost<TItem, State>,
   apply: (effect: TreeItemsEffect<State>) => void,
@@ -380,10 +335,6 @@ export function createTreeItemsSource<TItem, State extends TreeItemsSourceState<
   };
 }
 
-/**
- * An effect whose `changedParentValues` are found once read: the selection only reads them to
- * reconcile checkbox propagation.
- */
 function createEffect<State>(
   state: State,
   removedValues: ReadonlySet<TreeItemValue>,
@@ -400,7 +351,6 @@ function createEffect<State>(
   };
 }
 
-/** Calls `read` once, on the first call, and returns its result from then on. */
 function once<T>(read: () => T): () => T {
   let result: { value: T } | null = null;
   return () => {
@@ -409,7 +359,6 @@ function once<T>(read: () => T): () => T {
   };
 }
 
-/** Finds the parents whose set of children `edit` changed in `base`, once called. */
 function readEditedParentValues<TItem>(
   base: TreeItemsState<TItem>,
   edit: TreeItemsEdit<TItem>,
@@ -419,7 +368,6 @@ function readEditedParentValues<TItem>(
   return after == null ? () => EMPTY_SET : once(() => getChangedParentValues(before, after));
 }
 
-/** The values of `removedValues` that `state` doesn't hold, such as an item added back. */
 function getRemovedValues(
   removedValues: ReadonlySet<TreeItemValue> | undefined,
   state: TreeItemsState,
@@ -427,7 +375,6 @@ function getRemovedValues(
   if (removedValues == null) {
     return EMPTY_SET;
   }
-  // Copied only when an item came back.
   let removed: Set<TreeItemValue> | null = null;
   for (const id of removedValues) {
     if (hasItem(state, id)) {

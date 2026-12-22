@@ -40,7 +40,6 @@ export const TreeLinkAction = fastComponentRef(function TreeLinkAction(
   const grid = store.grid;
   const disabled = store.useState('isItemDisabled', itemValue);
 
-  // The active link's row takes the tab stop when no item is selected.
   useActiveLink(store, itemValue, active);
 
   const registerRef = React.useCallback(

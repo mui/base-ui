@@ -2,16 +2,10 @@ import { EMPTY_ARRAY } from '@base-ui/utils/empty';
 import type { TreeItemMeta, TreeItemsState, TreeItemValue } from './types';
 import { getChildrenIndexes } from '../utils/lookup';
 
-/*
- * The reads of the item lookups. Each takes only the lookups it reads, so the selectors and
- * the state modules they build on, such as the checkbox hierarchy, share them.
- */
-
 type MetaLookup = Pick<TreeItemsState, 'itemMetaLookup'>;
 
 type ChildrenLookup = Pick<TreeItemsState, 'itemOrderedChildValuesLookup'>;
 
-/** The lookups of a state, without the rest of it. */
 export function getLookups<TItem>(state: TreeItemsState<TItem>): TreeItemsState<TItem> {
   const { itemModelLookup, itemMetaLookup, itemOrderedChildValuesLookup } = state;
   return { itemModelLookup, itemMetaLookup, itemOrderedChildValuesLookup };
@@ -21,12 +15,10 @@ export function getItemMeta(state: MetaLookup, itemValue: TreeItemValue): TreeIt
   return state.itemMetaLookup.get(itemValue);
 }
 
-/** Whether the tree has an item with this value. */
 export function hasItem(state: MetaLookup, itemValue: TreeItemValue): boolean {
   return getItemMeta(state, itemValue) != null;
 }
 
-/** The value of the parent of an item, or `null` for a top-level item or an unknown one. */
 export function getParentValue(state: MetaLookup, itemValue: TreeItemValue): TreeItemValue | null {
   return getItemMeta(state, itemValue)?.parentValue ?? null;
 }
@@ -36,18 +28,14 @@ export function getItemLevel(state: MetaLookup, itemValue: TreeItemValue): numbe
 }
 
 /**
- * Whether the item *supports* selection at all, disabled or not.
- *
- * Distinct from `selectors.canItemBeSelected`, which also answers whether it can be selected
- * right now. WAI-ARIA requires every focusable item of a tree that supports selection to carry
- * `aria-selected`, including a disabled row (and every row while the whole tree is disabled) —
- * a selected row that goes disabled must keep announcing that it is selected.
+ * Whether the item supports selection, disabled or not, unlike `selectors.canItemBeSelected`.
+ * WAI-ARIA requires every focusable item of a tree that supports selection to carry
+ * `aria-selected`, even a disabled one.
  */
 export function isItemSelectionSupported(state: MetaLookup, itemValue: TreeItemValue): boolean {
   return getItemMeta(state, itemValue)?.selectable ?? false;
 }
 
-/** The children of an item, or the top-level items for `null`. */
 export function getChildValues(
   state: ChildrenLookup,
   parentValue: TreeItemValue | null,
@@ -55,7 +43,6 @@ export function getChildValues(
   return state.itemOrderedChildValuesLookup.get(parentValue) ?? EMPTY_ARRAY;
 }
 
-/** The index of an item among its siblings in a children lookup, or `-1`. */
 export function getSiblingIndex(
   childrenLookup: ReadonlyMap<TreeItemValue | null, readonly TreeItemValue[]>,
   meta: TreeItemMeta | undefined,
@@ -67,7 +54,6 @@ export function getSiblingIndex(
   return siblings == null ? -1 : (getChildrenIndexes(siblings).get(meta.value) ?? -1);
 }
 
-/** The index of an item among its siblings, or `-1` for an unknown one. */
 export function getItemIndex(state: MetaLookup & ChildrenLookup, itemValue: TreeItemValue): number {
   return getSiblingIndex(state.itemOrderedChildValuesLookup, getItemMeta(state, itemValue));
 }

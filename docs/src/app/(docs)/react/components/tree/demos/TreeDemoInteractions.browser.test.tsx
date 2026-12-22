@@ -30,7 +30,6 @@ const isJSDOM = window.navigator.userAgent.includes('jsdom');
 
 const getRow = (id: string) => document.querySelector<HTMLElement>(`[data-item-value="${id}"]`);
 
-/** Focuses the row of `itemValue`, then scrolls the list away from it with the wheel. */
 async function scrollAwayFrom(itemValue: string, scrollTop: number) {
   await waitFor(() => expect(getRow(itemValue)).not.toBe(null));
   const row = getRow(itemValue)!;
@@ -44,13 +43,11 @@ async function scrollAwayFrom(itemValue: string, scrollTop: number) {
   return { row, list };
 }
 
-/** Selects a range from Resume.pdf to Notes.txt. */
 function selectRange() {
   fireEvent.click(getRow('resume')!);
   fireEvent.click(getRow('notes')!, { shiftKey: true });
 }
 
-/** Checks Documents, which also checks the items inside it. */
 function checkDocuments() {
   fireEvent.click(getRow('documents')!);
 }
@@ -68,7 +65,7 @@ const VIRTUALIZED_DEMOS = [
 describe.skipIf(isJSDOM)('Tree demo interactions', () => {
   const { render } = createRenderer();
   // The docs page wraps each demo in `[data-demo]`, which undoes the Tailwind reset in
-  // CSS Modules demos, so layout assertions run against the page's styles.
+  // CSS Modules demos.
   const renderDemo = (demo: { name: string; Demo: React.ComponentType }) =>
     render(
       <div data-demo={demo.name}>
@@ -86,7 +83,6 @@ describe.skipIf(isJSDOM)('Tree demo interactions', () => {
       'aria-description',
       'Match',
     );
-    // An ancestor kept for context isn't a match.
     expect(screen.getByRole('treeitem', { name: 'Documents' })).not.toHaveAttribute(
       'aria-description',
     );
@@ -115,7 +111,6 @@ describe.skipIf(isJSDOM)('Tree demo interactions', () => {
       fireEvent.keyDown(done, { key: 'ArrowRight' });
       expect(remove).toHaveFocus();
 
-      // The arrows go back through every control.
       fireEvent.keyDown(remove, { key: 'ArrowLeft' });
       expect(done).toHaveFocus();
       fireEvent.keyDown(done, { key: 'ArrowLeft' });
@@ -125,7 +120,6 @@ describe.skipIf(isJSDOM)('Tree demo interactions', () => {
       expect(done).toHaveAttribute('aria-checked', 'true');
       fireEvent.click(done);
       expect(done).toHaveAttribute('aria-checked', 'false');
-      // Down stays in the column.
       fireEvent.keyDown(done, { key: 'ArrowDown' });
       expect(screen.getByRole('switch', { name: 'Mark Homepage copy as done' })).toHaveFocus();
 
@@ -164,7 +158,6 @@ describe.skipIf(isJSDOM)('Tree demo interactions', () => {
       expect(done).toHaveFocus();
 
       await user.keyboard('{ArrowDown}');
-      // The project has no controls, so its summary spans the row and takes focus.
       const project = screen.getByRole('row', { name: 'Mobile app' });
       const summary = within(project).getByRole('rowheader');
       expect(summary).toHaveFocus();
@@ -247,7 +240,6 @@ describe.skipIf(isJSDOM)('Tree demo interactions', () => {
       );
       expect(screen.getByRole('button', { name: 'Archive' })).toBeVisible();
 
-      // A folder whose files were all deleted still takes new files.
       fireEvent.click(screen.getByRole('treeitem', { name: 'Photos' }).querySelector('button')!);
       for (const name of ['Sunset.jpg', 'Beach.png']) {
         fireEvent.click(screen.getByRole('treeitem', { name }));
@@ -335,7 +327,6 @@ describe.skipIf(isJSDOM)('Tree demo interactions', () => {
         screen.getAllByRole('row').filter((item) => item.hasAttribute('aria-selected')),
       ).toEqual([]);
 
-      // The Add button of the row, then Down to the same button of the next row.
       await user.keyboard('{ArrowRight}');
       expect(screen.getByRole('button', { name: 'Add a page in Accessibility' })).toHaveFocus();
       await user.keyboard('{ArrowDown}');
@@ -377,7 +368,6 @@ describe.skipIf(isJSDOM)('Tree demo interactions', () => {
     async (demoCase) => {
       await renderDemo(demoCase);
       const list = screen.getByRole('tree');
-      // The pinned copies are aria-hidden, so they have no role to query.
       const overlay = () => list.parentElement!.querySelector('[aria-hidden]');
       const pinnedLabels = () => Array.from(overlay()?.children ?? [], (row) => row.textContent);
       const expectClearOfPinnedRows = (row: HTMLElement) => {
@@ -386,7 +376,6 @@ describe.skipIf(isJSDOM)('Tree demo interactions', () => {
         expect(row.getBoundingClientRect().top).toBeGreaterThanOrEqual(overlayBottom - 1);
       };
 
-      // Scrolls past the first rows of Level 3, so Level 1 to Level 3 are pinned.
       await act(async () => {
         list.scrollTop = 15 * 28 + 10;
       });
@@ -398,7 +387,6 @@ describe.skipIf(isJSDOM)('Tree demo interactions', () => {
       await waitFor(() => expect(pinnedLabels()).toEqual(['Level 1']));
       expectClearOfPinnedRows(level2);
 
-      // Focuses the fourth leaf of Level 3, then goes back up to Level 3 while it is pinned.
       await act(async () => {
         list.scrollTop = 15 * 28 + 10;
       });
@@ -428,7 +416,6 @@ describe.skipIf(isJSDOM)('Tree demo interactions', () => {
       await renderDemo(demoCase);
       const labelLeft = (row: HTMLElement, label: string) =>
         within(row).getByText(label).getBoundingClientRect().left;
-      // The first "Leaf 1" is a child of Level 1, as Level 2 is.
       const leaf = screen.getAllByRole('treeitem', { name: 'Leaf 1' })[0];
       const folder = screen.getByRole('treeitem', { name: 'Level 2' });
       expect(leaf).toHaveAttribute('aria-level', '2');
@@ -457,7 +444,6 @@ describe.skipIf(isJSDOM)('Tree demo interactions', () => {
     'keeps the focused row rendered once * expands the folders above it in the $name virtualized demo',
     async (demoCase) => {
       await renderDemo(demoCase);
-      // Collapse Folder 001 and Folder 002, so Folder 003 comes third.
       const collapse = async (id: string) => {
         const folder = getRow(id)!;
         await act(async () => folder.focus());
@@ -468,7 +454,6 @@ describe.skipIf(isJSDOM)('Tree demo interactions', () => {
       await collapse('folder-002');
       const { row } = await scrollAwayFrom('folder-003', 20000);
 
-      // Expanding them again moves Folder 003 down by 100 rows.
       fireEvent.keyDown(row, { key: '*' });
       await act(async () => {
         await new Promise((resolve) => {
@@ -492,7 +477,7 @@ describe.skipIf(isJSDOM)('Tree demo interactions', () => {
       );
       const { row } = await scrollAwayFrom('file-001-02', 5000);
 
-      // As the browser does when the window loses focus: the row keeps focus.
+      // As the browser does when the window loses focus.
       fireEvent.focusOut(row, { relatedTarget: null });
       await act(async () => {
         await new Promise((resolve) => {

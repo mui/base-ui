@@ -6,17 +6,10 @@ import { useAnimationFrame } from '@base-ui/utils/useAnimationFrame';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
 
 interface StickyAncestors<TItem> {
-  /** The ancestors to pin above the list, from the root down. */
   items: TItem[];
-  /** The width of the scrollbar, which the pinned rows keep clear of. */
   gutter: number;
 }
 
-/**
- * Finds the ancestors to pin above a list of rows of `rowHeight`: the ones of
- * the row each pinned ancestor covers. The pinned rows must start at the same
- * offset from the top of `scrollerRef` as the list.
- */
 export function useStickyAncestors<TItem>(
   actionsRef: React.RefObject<Tree.Root.Actions<TItem> | null>,
   scrollerRef: React.RefObject<HTMLElement | null>,
@@ -107,7 +100,6 @@ function getStickyIds(actions: Tree.Root.Actions<any>, scrollTop: number, rowHei
   }
 }
 
-/** The IDs of the items the list renders, in order. */
 function getRowIds(
   actions: Tree.Root.Actions<any>,
   parentValue: Tree.ItemValue | null = null,

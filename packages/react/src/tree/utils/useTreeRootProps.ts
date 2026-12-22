@@ -14,12 +14,6 @@ import { selectors } from '../store/selectors';
 import type { TreeItemValue } from '../store/types';
 import { useIsTreeEmpty } from './useIsTreeEmpty';
 
-/**
- * Returns the DOM props and ref that should be applied to the element
- * with `role="tree"`, or `role="treegrid"` with `Tree.ActionProvider`.
- *
- * @param props The list's `id`, `render` and `aria-describedby` props.
- */
 export function useTreeRootProps(props: {
   id?: string | undefined;
   render?: unknown;
@@ -39,8 +33,6 @@ export function useTreeRootProps(props: {
   const empty = useIsTreeEmpty();
   const labelId = useStore(store, (s) => s.labelId);
   const emptyId = useStore(store, (s) => s.emptyId);
-  // Focus can land on an empty list, which then reads the message of `Tree.Empty`, after the
-  // description it's given.
   const describedBy = joinIds(props['aria-describedby'], empty ? emptyId : undefined);
   // Not the tabbable id itself, so moving focus between rows does not
   // re-render the whole list.
@@ -64,10 +56,8 @@ export function useTreeRootProps(props: {
     tabIndex = -1;
   }
 
-  // The rows a typeahead scan reads. Each scan calls `getCount` first, which refreshes them.
+  // Each typeahead scan calls `getCount` first, which refreshes them.
   const typeaheadRows = React.useRef<readonly TreeItemValue[]>(EMPTY_ARRAY);
-  // Like Select, Menu and Listbox: keys typed in quick succession build one search through
-  // the rows in view, which resets after a pause. The tree's key handler sends it typed keys.
   const typeahead = useTypeahead({
     getLabel: (index) => selectors.itemLabel(store.state, typeaheadRows.current[index]),
     getCount: () => {
@@ -80,7 +70,6 @@ export function useTreeRootProps(props: {
         ? null
         : selectors.flatListIndex(store.state, focusedItemValue);
     },
-    // A disabled row matches while it stays focusable.
     disabledIndices: (index) =>
       !selectors.canItemBeFocused(store.state, typeaheadRows.current[index]),
     resetMs: TYPEAHEAD_RESET_MS,
@@ -103,8 +92,6 @@ export function useTreeRootProps(props: {
     'aria-describedby': describedBy,
     'aria-multiselectable': multiselectable || undefined,
     'aria-disabled': disabled || undefined,
-    // The roving tab stop normally lives on a row. The container takes it when
-    // there is no focusable row, or the row that has it isn't rendered.
     tabIndex,
     ...store.interaction.rootEventHandlers,
     ...store.focus.rootEventHandlers,
@@ -117,7 +104,6 @@ export function useTreeRootProps(props: {
   return { rootProps, rootRef, state: { disabled, empty } };
 }
 
-/** Joins lists of ids into one, without duplicates. */
 function joinIds(...lists: (string | undefined)[]): string | undefined {
   const ids = lists.flatMap((list) => list?.split(/\s+/).filter(Boolean) ?? []);
   return Array.from(new Set(ids)).join(' ') || undefined;

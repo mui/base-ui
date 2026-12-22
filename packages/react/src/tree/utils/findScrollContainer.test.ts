@@ -47,7 +47,6 @@ describe('findScrollContainer', () => {
   });
 
   it('returns the start element itself when it is scrollable', () => {
-    // The walk must include `start`, not skip to its parent.
     const outer = makeEl();
     const scrollable = makeEl({ overflowY: 'auto' });
     outer.appendChild(scrollable);
@@ -61,7 +60,7 @@ describe('findScrollContainer', () => {
     document.body.appendChild(el);
 
     const result = findScrollContainer(el, 'vertical');
-    // jsdom uses documentElement as the scrollingElement fallback.
+    // jsdom has no `document.scrollingElement`.
     expect(result === document.scrollingElement || result === document.documentElement).toBe(true);
   });
 

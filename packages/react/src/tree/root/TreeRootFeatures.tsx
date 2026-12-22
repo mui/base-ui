@@ -6,34 +6,17 @@ import type { TreeStore } from '../store/TreeStore';
 import type { TreeState } from '../store/types';
 import { TreeRootContext } from './TreeRootContext';
 
-/** The store state a provider wrapping the root controls. */
 export type TreeRootFeatureState = Pick<TreeState, 'filterOptions' | 'focusReturnsToLastItem'>;
 
-/**
- * What a provider wrapping the root adds to the tree, such as filtering or controls inside
- * items. Only the provider imports the feature's implementation, so trees that don't render
- * the provider don't bundle it.
- */
+/** Only the provider imports the feature's implementation, so trees without it don't bundle it. */
 export interface TreeRootFeature {
-  /** The provider's part name, such as `FilterProvider`, for its misplacement warnings. */
   name: string;
-  /**
-   * Adds the feature's plugin to the store, such as `store.filtering`. Runs when
-   * the root creates its store, so the first render already has the plugin.
-   */
   install?: ((store: TreeStore<any, any>) => void) | undefined;
-  /**
-   * The store state the feature reads, from the provider's props. The root applies
-   * it at creation, then synchronizes it in the same update as its own props, so
-   * the store never mixes new items with stale feature state.
-   */
+  /** Synced in the same update as the root's props, so new items never mix with stale state. */
   state?: TreeRootFeatureState | undefined;
 }
 
-/**
- * The features of the providers wrapping a root. Each root resets it, so a
- * tree nested in another tree's items doesn't inherit them.
- */
+/** Each root resets it, so a tree nested in another tree's items doesn't inherit the features. */
 export const TreeRootFeaturesContext = React.createContext<readonly TreeRootFeature[]>(EMPTY_ARRAY);
 
 function warnMisplacedProvider(name: string) {
@@ -44,10 +27,6 @@ function warnMisplacedProvider(name: string) {
   );
 }
 
-/**
- * Adds a feature to the `Tree.Root` it wraps, after the features of the providers
- * around it.
- */
 export function TreeRootFeatureProvider(props: TreeRootFeatureProvider.Props) {
   const { feature, children } = props;
   const parentFeatures = React.useContext(TreeRootFeaturesContext);
@@ -74,11 +53,7 @@ export namespace TreeRootFeatureProvider {
   }
 }
 
-/**
- * Warns about the providers between a root and its list. The root resets the
- * features it applies, so any feature a list still sees comes from a provider
- * rendered inside the root, where it configures nothing.
- */
+/** The root resets the features it applies, so any a list still sees is misplaced inside it. */
 export function useWarnMisplacedTreeRootFeatures() {
   const features = React.useContext(TreeRootFeaturesContext);
   React.useEffect(() => {

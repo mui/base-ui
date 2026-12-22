@@ -3,10 +3,6 @@ import { act, fireEvent } from '@mui/internal-test-utils';
 import { describeTree } from '#test-utils/describeTree';
 import type { TreeItemValue, TreeRootActions } from '../store/types';
 
-/**
- * All tests related to keyboard navigation (e.g.: expanding using "Enter" and "ArrowRight")
- * are located in the `TreeRoot.keyboard.test.tsx` file.
- */
 describeTree('TreeRoot - Expansion', ({ render }) => {
   describe('model props (expandedValue, defaultExpandedValue, onExpandedValueChange)', () => {
     it('should not expand items when no default state and no control state are defined', async () => {
@@ -150,12 +146,6 @@ describeTree('TreeRoot - Expansion', ({ render }) => {
     });
   });
 
-  // A controlled component must not mutate its own state; only the parent's
-  // prop should drive it. These tests interact under a STATIC controlled
-  // `expandedValue={[]}` prop (with handlers that never feed the change back):
-  // the intent is reported via `onExpandedValueChange`, but the item stays collapsed
-  // because the tree only writes `expandedValue` when the prop is uncontrolled
-  // (see `TreeControlledValue`), matching the Calendar/DateField `valueProp` pattern.
   describe('controlled mode', () => {
     it('should report the intended toggle when clicking the expansion trigger while controlled', async () => {
       const onExpandedValueChange = vi.fn();
@@ -185,7 +175,6 @@ describeTree('TreeRoot - Expansion', ({ render }) => {
         expandedValue: ['documents', 'notes'],
         onExpandedValueChange,
       });
-      // The parent filters the items itself.
       await view.setItems([{ value: 'notes', children: [{ value: 'todo' }] }]);
 
       fireEvent.click(view.getItemExpansionTrigger('notes')!);
@@ -224,7 +213,6 @@ describeTree('TreeRoot - Expansion', ({ render }) => {
 
       fireEvent.click(view.getItemExpansionTrigger('1')!);
 
-      // The parent never updated the prop, so it should stay collapsed.
       expect(view.isItemExpanded('1')).toBe(false);
       expect(view.getAllTreeItemIds()).toEqual(['1', '2']);
     });
@@ -429,9 +417,7 @@ describeTree('TreeRoot - Expansion', ({ render }) => {
 
       expect(view.isItemExpanded('1')).toBe(false);
       fireEvent.click(view.getItemExpansionTrigger('1')!);
-      // The item should be expanded (not toggled twice back to collapsed)
       expect(view.isItemExpanded('1')).toBe(true);
-      // onExpandedValueChange should only be called once
       expect(onExpandedValueChange.mock.calls.length).toBe(1);
     });
   });
@@ -588,7 +574,6 @@ describeTree('TreeRoot - Expansion', ({ render }) => {
         items: [{ value: '1', children: [{ value: '1.1' }] }, { value: '2' }],
       });
 
-      // Rapidly toggle expansion
       act(() => {
         view.actionsRef.current!.setItemExpansion('1', true);
       });

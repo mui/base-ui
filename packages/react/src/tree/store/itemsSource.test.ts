@@ -33,10 +33,6 @@ const ITEMS: Item[] = [
   },
 ];
 
-/**
- * The items source of a tree whose parent controls its items, or not, with a host that holds
- * what the store would. Each change that takes effect is recorded, and written to the host.
- */
 function createTree({ controlled }: { controlled: boolean }) {
   const effects: TreeItemsEffect<State>[] = [];
   let state: State = {
@@ -58,7 +54,6 @@ function createTree({ controlled }: { controlled: boolean }) {
     effects.push(effect);
     state = effect.state;
   });
-  /** Passes items to the `items` prop, as the store syncs a parent render. */
   const render = (items: readonly Item[], itemCollection = host.state.itemCollection) => {
     host.update({ itemsProp: items, itemCollection });
     source.receive(items);
@@ -66,10 +61,6 @@ function createTree({ controlled }: { controlled: boolean }) {
   return { host, source, effects, render };
 }
 
-/**
- * An edit that replaces the items with `transform(items)`, indexed by the real builder,
- * removing `removed`. Records the edits it builds.
- */
 function edit(transform: (items: readonly Item[]) => Item[], removed: string[] = []) {
   const built: TreeItemsEdit<Item>[] = [];
   const build = (base: State) => {
@@ -86,7 +77,6 @@ function edit(transform: (items: readonly Item[]) => Item[], removed: string[] =
   return Object.assign(build, { built });
 }
 
-/** Maps the item with `value`, at any depth. */
 function mapItem(items: readonly Item[], value: string, map: (item: Item) => Item): Item[] {
   return items.map((item) => {
     if (item.value === value) {
@@ -99,7 +89,6 @@ function mapItem(items: readonly Item[], value: string, map: (item: Item) => Ite
 const rename = (value: string, label: string) =>
   edit((items) => mapItem(items, value, (item) => ({ ...item, label })));
 
-/** Removes a child of a top-level item. */
 const removeChild = (parentValue: string, value: string) =>
   edit(
     (items) =>
@@ -114,7 +103,6 @@ const labels = (items: readonly Item[]) => items.map((item) => item.label);
 
 const byLabel = (a: Item, b: Item) => a.label.localeCompare(b.label);
 
-/** A parent that receives the items without passing them back yet. */
 function createParent() {
   const received: Item[][] = [];
   const notify = vi.fn((items: Item[]) => {
@@ -159,7 +147,6 @@ describe('createTreeItemsSource', () => {
       const { source, host, render } = createTree({ controlled: false });
       const items = [...ITEMS, { value: 'c', label: 'C' }];
 
-      // The root renders the `items` prop before the store holds it.
       const prepared = source.prepare(items, COLLECTION);
       render(items);
 

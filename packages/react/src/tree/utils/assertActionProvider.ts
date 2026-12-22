@@ -1,10 +1,6 @@
 import type { TreeStore } from '../store/TreeStore';
 import type { TreeGridPlugin } from '../grid/plugins/TreeGridPlugin';
 
-/**
- * Throws when a part that only items with controls render is placed in a root
- * without `Tree.ActionProvider`.
- */
 export function assertActionProvider(
   store: TreeStore<any, any>,
   part: string,

@@ -15,12 +15,10 @@ export { TreeEmpty as Empty } from './empty/TreeEmpty';
 export { TreeStatus as Status } from './status/TreeStatus';
 export { TreeItemIndentGuide as ItemIndentGuide } from './item-indent-guide/TreeItemIndentGuide';
 
-// Controls inside items. The provider is the only part that bundles the grid navigation.
 export { TreeActionProvider as ActionProvider } from './action-provider/TreeActionProvider';
 export { TreeAction as Action } from './action/TreeAction';
 export { TreeLinkAction as LinkAction } from './link-action/TreeLinkAction';
 
-// Filtering. The provider is the only part that bundles the filter implementation.
 export { TreeFilterProvider as FilterProvider } from './filter-provider/TreeFilterProvider';
 export { TreeInput as Input } from './input/TreeInput';
 export { TreeClear as Clear } from './clear/TreeClear';

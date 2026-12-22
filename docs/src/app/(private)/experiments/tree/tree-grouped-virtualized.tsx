@@ -5,16 +5,9 @@ import { useVirtualizer } from '@tanstack/react-virtual';
 
 import styles from './tree-grouped-virtualized.module.css';
 
-// The rows and the group labels take this height too, so the virtualizer places them where
-// they render.
+// Must match the height of the rows and the group labels in the CSS.
 const ROW_HEIGHT = 28;
 
-/**
- * A grouped tree, with and without controls, virtualized with `@tanstack/react-virtual`. The
- * virtual rows are the group labels and the items in view. The items are grouped with
- * `groupBy()`, so the positions count every item of the group, rendered or not, and each
- * group with a row in the window renders its label and those rows.
- */
 export default function TreeGroupedVirtualized() {
   return (
     <div className={styles.Page}>
@@ -158,12 +151,7 @@ function VirtualizedTreeWithControls(props: { windowRef: React.Ref<WindowHandle>
   };
 
   return (
-    <Tree.List
-      ref={tableRef}
-      className={styles.List}
-      // The group labels are rows too.
-      aria-rowcount={groupedWindow.rowCount}
-    >
+    <Tree.List ref={tableRef} className={styles.List} aria-rowcount={groupedWindow.rowCount}>
       <div
         role="presentation"
         className={styles.Content}
@@ -226,7 +214,6 @@ function VirtualizedTreeWithControls(props: { windowRef: React.Ref<WindowHandle>
 }
 
 interface WindowHandle {
-  /** Scrolls to the item at `index` among the items in view. */
   scrollToItem: (index: number) => void;
 }
 
@@ -239,10 +226,6 @@ type Group = Tree.ItemGroup<FileItem, string>;
 
 type Row = { group: Group; item: FileItem | null };
 
-/**
- * Virtualizes the group labels and the items in view, and returns the groups with a row
- * in the window, each with its rows there.
- */
 function useGroupedWindow(
   scrollRef: React.RefObject<HTMLDivElement | null>,
   windowRef: React.Ref<WindowHandle>,
@@ -250,10 +233,9 @@ function useGroupedWindow(
   const visibleItems = Tree.useVisibleItems<FileItem>();
 
   const layout = React.useMemo(() => {
-    // A label row (`item: null`) starts each group, before its first top-level item in view.
+    // A row with a `null` item is the label of its group.
     const rows: Row[] = [];
     const labelIndexes = new Map<Group, number>();
-    // The row of each item in view: its index plus the label rows before it.
     const itemRowIndexes: number[] = [];
     for (const item of visibleItems) {
       const group = GROUP_BY_KEY.get(item.group)!;
@@ -331,7 +313,6 @@ const WORDS = [
   'Zinnia',
 ];
 
-// 20 groups of 60 to 180 top-level items. Every tenth item is a folder of 5 files.
 const files = Array.from({ length: 20 }, (_, groupIndex) => {
   const number = String(groupIndex + 1).padStart(2, '0');
   const group = `Group ${number}`;

@@ -91,24 +91,19 @@ function TreeGroupTransitionInner(
   const [height, setHeight] = React.useState<number | undefined>(undefined);
   const isExpanding = animation === 'expanding';
 
-  // For collapsing: we start without data-ending-style (showing full height),
-  // then add it after a frame to trigger height → 0 transition.
-  // For expanding: we start with data-starting-style (height: 0),
-  // then remove it after a frame to trigger 0 → height transition.
+  // Expanding starts with `data-starting-style` (height 0) and collapsing without
+  // `data-ending-style` (full height). Flipping this a frame later triggers the transition.
   const [transitionReady, setTransitionReady] = React.useState(false);
 
   // Batched, so groups that finish together complete in one commit.
   const runOnceAnimationsFinish = useAnimationsFinished(panelRef, false, true);
 
-  // Re-measured when the group's rows change, not only on mount: lazily loaded
-  // children arriving (or a nested expand) mid-animation would otherwise
-  // animate to the height the group had before they existed.
+  // Re-measured when the group's rows change: lazily loaded children arriving mid-animation would
+  // otherwise animate to the height the group had before they existed.
   //
-  // `transitionReady` is deliberately *not* reset when `animation` flips: the
-  // reversal is driven by `useAnimationsFinished` cancelling the interrupted
-  // animation and re-arming on the new one, and forcing the starting style back
-  // mid-flight strands the group instead (see the reversal test in
-  // `TreeRoot.animation.test.tsx`).
+  // `transitionReady` is deliberately not reset when `animation` flips: `useAnimationsFinished`
+  // cancels the interrupted animation and re-arms on the new one, and forcing the starting style
+  // back mid-flight strands the group (see the reversal test in `TreeRoot.animation.test.tsx`).
   useIsoLayoutEffect(() => {
     if (retained) {
       // The next collapse starts a new transition on this same element.
@@ -123,7 +118,6 @@ function TreeGroupTransitionInner(
     setHeight(panel.scrollHeight);
   }, [context.children, animation, retained]);
 
-  // Trigger the transition on the frame after the height is measured.
   useIsoLayoutEffect(() => {
     if (height === undefined) {
       return undefined;
@@ -205,8 +199,7 @@ function TreeGroupTransitionInner(
             },
       },
       elementProps,
-      // Once the parent is collapsed, its exiting descendants must stop being
-      // available to Tab and assistive technology immediately.
+      // The parent is already collapsed, so Tab and screen readers must skip the exiting rows.
       isExpanding ? undefined : { 'aria-hidden': true, inert: inertValue(true) },
     ],
     stateAttributesMapping: retained

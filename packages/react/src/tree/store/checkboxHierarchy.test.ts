@@ -18,7 +18,6 @@ function buildHierarchy(
   return { ...buildItemsState(items, TEST_COLLECTION), checkboxSelectionPropagation: propagation };
 }
 
-/** A parent `p` with the children `c1` and `c2`, or the ones given. */
 function family(...children: TestItem[]): TestItem[] {
   return [
     { value: 'p', children: children.length > 0 ? children : [{ value: 'c1' }, { value: 'c2' }] },
@@ -390,9 +389,7 @@ describe('reconcileCheckboxSelection', () => {
     after: TestItem[];
     propagation: TreeCheckboxSelectionPropagation;
     selection: TreeItemValue[];
-    /** The parents the change touched, which default to the ones whose children differ. */
     changedParents?: TreeItemValue[];
-    /** Whether the items render a checkbox. */
     checkboxItems?: boolean;
   }) {
     const previousItems = buildItemsState(before, TEST_COLLECTION);
@@ -586,7 +583,6 @@ describe('reconcileCheckboxSelection', () => {
     expect(reconcile(change)).toEqual(expected);
   });
 
-  // The reconcile and the checkbox status must agree on which descendants count.
   it.each<{ name: string; children: TestItem[]; selection: TreeItemValue[]; checked: boolean }>([
     {
       name: 'all its children are selected',

@@ -8,10 +8,6 @@ import { describeTree } from '#test-utils/describeTree';
 import type { DescribeTreeRendererUtils } from '#test-utils/describeTree';
 import type { Tree } from '..';
 
-/**
- * All tests related to keyboard navigation (e.g.: type-ahead when using `props.itemFocusableWhenDisabled`)
- * are located in the `TreeRoot.keyboard.test.tsx` file.
- */
 describeTree('TreeRoot - Focus', ({ render, renderElement, parts, controls }) => {
   describe('basic behavior', () => {
     it('should allow to focus an item', async () => {
@@ -177,7 +173,6 @@ describeTree('TreeRoot - Focus', ({ render, renderElement, parts, controls }) =>
 
         expect(view.getItemRoot('1').tabIndex).toBe(-1);
         expect(view.getItemRoot('2').tabIndex).toBe(-1);
-        // Focusable, but out of the tab order.
         expect(view.getRoot()).toHaveAttribute('tabindex', '-1');
         expect(document.activeElement).toBe(view.getRoot());
       });
@@ -214,7 +209,6 @@ describeTree('TreeRoot - Focus', ({ render, renderElement, parts, controls }) =>
         view.getItemRoot('1').focus();
       });
 
-      // The focused row is the active element and is the only tabbable row.
       expect(view.getItemRoot('1')).toHaveFocus();
       expect(view.getItemRoot('1').tabIndex).toBe(0);
       expect(view.getItemRoot('2').tabIndex).toBe(-1);
@@ -222,7 +216,6 @@ describeTree('TreeRoot - Focus', ({ render, renderElement, parts, controls }) =>
 
       fireEvent.keyDown(view.getItemRoot('1'), { key: 'ArrowDown' });
 
-      // After moving, tabbability follows the real focus onto the new row.
       expect(view.getItemRoot('2')).toHaveFocus();
       expect(view.getItemRoot('2').tabIndex).toBe(0);
       expect(view.getItemRoot('1').tabIndex).toBe(-1);
@@ -440,12 +433,9 @@ describeTree('TreeRoot - Focus', ({ render, renderElement, parts, controls }) =>
         },
       ];
 
-      // The tree has a change once the parent passes it back. A parent given
-      // `expandedValue` ignores the expansion changes.
       function ControlledTree(props: {
         actionsRef: React.RefObject<Tree.Root.Actions | null>;
         onPress: (actions: Tree.Root.Actions, parent: ControlledTreeParent) => void;
-        /** Called after the parent took the new value. */
         onItemsChange?: ((actions: Tree.Root.Actions) => void) | undefined;
         onExpandedValueChange?: ((actions: Tree.Root.Actions) => void) | undefined;
         expandedValue?: Tree.ItemValue[] | undefined;
@@ -583,7 +573,6 @@ describeTree('TreeRoot - Focus', ({ render, renderElement, parts, controls }) =>
         const button = screen.getByRole('button', { name: 'Press' });
         await view.user.click(button);
 
-        // The parent expands another item instead, then the item later.
         await view.setProps({ expandedValue: ['1'] });
         await view.setProps({ expandedValue: ['1', '2'] });
 
@@ -675,7 +664,6 @@ describeTree('TreeRoot - Focus', ({ render, renderElement, parts, controls }) =>
           );
           act(() => view.getItemRoot('2').focus());
 
-          // The parent ignores the change, then expands the item after the user acted again.
           act(() => {
             actionsRef.current!.setItemExpansion('2', true);
             actionsRef.current!.focusItem('2.1');
@@ -741,7 +729,6 @@ describeTree('TreeRoot - Focus', ({ render, renderElement, parts, controls }) =>
         { value: '2', label: 'Two' },
       ];
 
-      // Renders item 2 only once `showLast` is set, so its focus waits for it.
       function LateTree(props: {
         showLast: boolean;
         showButton?: boolean | undefined;
@@ -771,7 +758,6 @@ describeTree('TreeRoot - Focus', ({ render, renderElement, parts, controls }) =>
 
       const getOutside = () => screen.getByRole('button', { name: 'Outside' });
 
-      // Asks to focus item 2 while item 1 or the button outside has focus.
       async function renderLateTree(from: 'row' | 'outside' = 'row') {
         const actionsRef = React.createRef<Tree.Root.Actions>();
         const onItemHighlighted = vi.fn();
@@ -913,7 +899,6 @@ describeTree('TreeRoot - Focus', ({ render, renderElement, parts, controls }) =>
       expect(onItemHighlighted.mock.calls.length).toBe(1);
       expect(onItemHighlighted.mock.calls.at(-1)![0]).toBe('1');
       expect(onItemHighlighted.mock.calls.at(-1)![1]).toHaveProperty('reason', 'none');
-      // The focus event itself, as nothing in the tree moved focus.
       expect(onItemHighlighted.mock.calls.at(-1)![1].event).toBeInstanceOf(FocusEvent);
     });
 
@@ -991,9 +976,8 @@ describeTree('TreeRoot - Focus', ({ render, renderElement, parts, controls }) =>
     });
 
     it('should not report pointer after a prevented press on a disabled item', async () => {
-      // The press is latched on mousedown, before the disabled handling
-      // prevents focus from moving at all. Nothing reset it, so the *next* focus
-      // — a Tab to a different row — reported `pointer`.
+      // The press is latched on mousedown, before the disabled handling prevents focus from
+      // moving. If nothing resets it, the next focus reports `pointer`.
       const onItemHighlighted = vi.fn();
 
       const view = await render({
@@ -1096,8 +1080,6 @@ describeTree('TreeRoot - Focus', ({ render, renderElement, parts, controls }) =>
 
   describe('expansion trigger', () => {
     it('should keep focus on the treeitem when the chevron is pressed', async () => {
-      // The chevron has `tabIndex={-1}`: a native button takes focus on
-      // pointerdown, which parked DOM focus outside the roving tab order.
       const view = await render({
         items: [{ value: '1', children: [{ value: '1.1' }] }],
       });
@@ -1175,9 +1157,6 @@ describeTree('TreeRoot - Focus', ({ render, renderElement, parts, controls }) =>
     });
 
     it('should move focus to a neighbour when the focused item is removed', async () => {
-      // Recovery works out the neighbour from the id that was focused, so
-      // clearing `focusedItemValue` as part of the removal left it nothing to work
-      // from and focus fell to `<body>`.
       const view = await render({
         uncontrolled: true,
         items: [{ value: '1' }, { value: '2' }, { value: '3' }],
@@ -1203,7 +1182,6 @@ describeTree('TreeRoot - Focus', ({ render, renderElement, parts, controls }) =>
   });
 
   describe('itemFocusableWhenDisabled prop', () => {
-    // A press never focuses a disabled row, with or without a modifier.
     it.each([
       {
         name: 'not focus a disabled row',
@@ -1360,7 +1338,6 @@ describeTree('TreeRoot - Focus', ({ render, renderElement, parts, controls }) =>
       });
     }
 
-    // Moves focus to a button outside the tree, removed when the test ends.
     function focusOutside(root: HTMLElement) {
       const doc = ownerDocument(root);
       const outside = doc.createElement('button');

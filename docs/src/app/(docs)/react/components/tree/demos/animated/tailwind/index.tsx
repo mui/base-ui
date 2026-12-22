@@ -11,8 +11,6 @@ const items: Tree.DefaultItem[] = Array.from({ length: 3 }, (_, index) => ({
   })),
 }));
 
-// A leaf has no expansion trigger, so it takes the trigger's width to line up
-// with its expandable siblings.
 const ITEM_CLASS =
   'flex items-center gap-1 py-1 pe-2 text-sm/[1.5] text-neutral-950 select-none dark:text-white ' +
   'ps-[calc(0.5rem+1.5rem*(var(--tree-item-level)-1)+var(--leaf-offset))] ' +

@@ -184,7 +184,6 @@ describe('<Tree.ItemExpansionTrigger />', () => {
       expect(onExpandedValueChange.mock.calls[0][0]).toEqual(['a2', 'b']);
       expect(screen.queryByRole('treeitem', { name: 'A1' })).toBeNull();
 
-      // The disabled child stays expanded when its parent reopens.
       fireEvent.click(screen.getByTestId('trigger-a'));
       expect(screen.getByRole('treeitem', { name: 'A1' })).toBeVisible();
       expect(screen.queryByRole('treeitem', { name: 'A1X' })).toBeNull();

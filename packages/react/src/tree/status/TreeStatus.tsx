@@ -32,10 +32,6 @@ function getSelectedCountMessage(count: number) {
   return count === 1 ? '1 item selected.' : `${count} items selected.`;
 }
 
-/**
- * The default message of a change. Empty for what a mounted `Tree.Empty` announces:
- * a filter without matches.
- */
 function getStatusMessage(change: TreeStatusChange | null, hasEmpty: boolean) {
   switch (change?.type) {
     case 'filter':

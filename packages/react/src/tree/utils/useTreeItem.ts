@@ -11,20 +11,12 @@ import { selectors } from '../store/selectors';
 import * as TreeItemCssVars from '../item/TreeItemCssVars';
 import { TreeRowsContext } from '../list/TreeRowsContext';
 
-/**
- * State and DOM registration for TreeItem.
- *
- * Handles:
- * - Subscribing to shared store selectors.
- * - Computing shared element props (role, aria-expanded, tabIndex, etc.).
- */
 export function useTreeItem(parameters: UseTreeItemParameters): UseTreeItemReturnValue {
   const { store, itemValue, checkedUnselected } = parameters;
   // A function child only renders the rows in view, or animating out of it.
   // Plain children render every item, so each one hides itself out of view.
   const renderedByList = React.useContext(TreeRowsContext) === store;
-  // Keep one snapshot per row instead of nesting memoized selectors. Store
-  // notifications still check the values, but unchanged rows retain their snapshot.
+  // Runs on every store notification: an unchanged row keeps its snapshot and doesn't render.
   const selectItemState = React.useMemo(() => {
     const readState = (state: TreeState) => ({
       hidden: !renderedByList && !selectors.isItemVisible(state, itemValue),
@@ -98,7 +90,6 @@ export function useTreeItem(parameters: UseTreeItemParameters): UseTreeItemRetur
     rendersVisibleItems,
   } = useStore(store, selectItemState);
 
-  // A virtualized list takes the tab stop while the row that has it isn't rendered.
   const rendersTabStop = rendersVisibleItems && isDefaultFocusable && !hidden;
   useIsoLayoutEffect(() => {
     if (!rendersTabStop) {
@@ -110,8 +101,7 @@ export function useTreeItem(parameters: UseTreeItemParameters): UseTreeItemRetur
 
   const elementRef = React.useRef<HTMLElement | null>(null);
   const unregisterRef = React.useRef<(() => void) | null>(null);
-  // Registers the element as it attaches. Keeping it in state instead would render
-  // every new row twice.
+  // Registered in the ref: keeping the element in state instead would render every new row twice.
   const ref = React.useCallback(
     (element: HTMLElement | null) => {
       const previousElement = elementRef.current;
@@ -169,17 +159,13 @@ export function useTreeItem(parameters: UseTreeItemParameters): UseTreeItemRetur
   const props: React.HTMLAttributes<HTMLElement> = {
     ...store.interaction.itemEventHandlers,
     role: isGrid ? 'row' : 'treeitem',
-    // Per WAI-ARIA, when selection is supported, all focusable rows must have
-    // aria-selected set to true or false — a disabled row included, and a
-    // *selected* disabled row above all. Only a row that cannot be selected at all
-    // (`isItemSelectionDisabled`) omits it.
+    // Per WAI-ARIA, when selection is supported, every focusable row sets `aria-selected`, even a
+    // disabled one. Only a row that can't be selected at all omits it.
     // A checked item is announced as selected, as a press on it would deselect it.
-    // A partly checked item is announced as not selected, on purpose: exposing that mixed state
-    // (`aria-checked="mixed"`) is out of scope for simplicity, so only its checkbox shows it.
+    // A partly checked one is announced as not selected on purpose: exposing `aria-checked="mixed"`
+    // is out of scope for simplicity, so only its checkbox shows it.
     'aria-selected': selectionSupported ? selected || checkedUnselected : undefined,
-    // A tree row otherwise derives its name from every descendant,
-    // including control labels. Naming it from the item model keeps row
-    // focus concise while each control retains its own accessible name.
+    // Otherwise, every descendant would name the row, including the labels of its controls.
     'aria-label': ariaLabel,
     'aria-expanded': expandable ? expanded : undefined,
     'aria-level': level,
@@ -199,9 +185,6 @@ export function useTreeItem(parameters: UseTreeItemParameters): UseTreeItemRetur
   };
 }
 
-/**
- * Base state shared by all tree item components.
- */
 export interface TreeItemBaseState {
   /**
    * The value of the item.
@@ -240,10 +223,6 @@ export interface TreeItemBaseState {
 interface UseTreeItemParameters {
   store: TreeStore<any, any>;
   itemValue: TreeItemValue;
-  /**
-   * Whether a `Tree.Checkbox` of the row shows the item checked while the selection doesn't
-   * hold it, as a parent whose descendants are all selected.
-   */
   checkedUnselected: boolean;
 }
 
@@ -252,6 +231,5 @@ interface UseTreeItemReturnValue {
   state: TreeItemBaseState;
   props: React.HTMLAttributes<HTMLElement>;
   selected: boolean;
-  /** Whether the item renders nothing, because it's a plain child of the list and out of view. */
   hidden: boolean;
 }

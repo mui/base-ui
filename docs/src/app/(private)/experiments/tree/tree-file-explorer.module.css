@@ -1,7 +1,6 @@
 .Explorer,
 .Menu,
 .Help {
-  /* `--bg` is a solid color so the pinned rows hide the rows they cover. */
   --bg: white;
   --fg: oklch(14.5% 0 0deg);
   --muted: oklch(55.6% 0 0deg);

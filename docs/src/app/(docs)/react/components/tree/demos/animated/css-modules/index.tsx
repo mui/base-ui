@@ -27,6 +27,7 @@ export default function ExampleTreeAnimated() {
                 <span className={styles.Label}>{item.label}</span>
               </Tree.Summary>
             </Tree.Item>
+            {/* The wrapper the tree inserts around a group while it expands or collapses. */}
             {/* @highlight-start */}
             <Tree.GroupTransition className={styles.GroupTransition} />
             {/* @highlight-end */}

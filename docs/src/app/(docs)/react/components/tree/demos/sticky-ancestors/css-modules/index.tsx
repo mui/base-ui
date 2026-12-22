@@ -3,6 +3,7 @@ import * as React from 'react';
 import { Tree } from '@base-ui/react/tree';
 import styles from './index.module.css';
 
+// Must match the height of the rows.
 const ITEM_HEIGHT = 28;
 
 export default function ExampleStickyAncestorsTree() {
@@ -63,10 +64,6 @@ export default function ExampleStickyAncestorsTree() {
   );
 }
 
-/**
- * Finds the ancestors to pin above a list of rows of `rowHeight`: the ones of
- * the row each pinned ancestor covers.
- */
 function useStickyAncestors(
   actionsRef: React.RefObject<Tree.Root.Actions | null>,
   scrollerRef: React.RefObject<HTMLElement | null>,
@@ -90,7 +87,6 @@ function useStickyAncestors(
         return;
       }
       const items = actions.getItemModels(getStickyValues(actions, scroller.scrollTop, rowHeight));
-      // Keeps the scrollbar clear of the pinned rows.
       const gutter = scroller.offsetWidth - scroller.clientWidth;
       setSticky((previous) =>
         previous.gutter === gutter &&
@@ -164,7 +160,6 @@ function getStickyValues(actions: Tree.Root.Actions, scrollTop: number, rowHeigh
   }
 }
 
-/** The values of the items the list renders, in order. */
 function getRowValues(
   actions: Tree.Root.Actions,
   parentValue: Tree.ItemValue | null = null,
@@ -223,7 +218,6 @@ function FolderIcon() {
   );
 }
 
-// A single deep chain so sticky is visible on first scroll.
 function generateItems(): Tree.DefaultItem[] {
   const levels = 6;
   const leavesPerLevel = 6;

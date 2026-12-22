@@ -12,11 +12,7 @@ import type { TreeStatusChange } from '../status/TreeStatus';
  */
 export type TreeItemValue = string | number;
 
-/**
- * Whether multiple items can be selected, and how selecting an item affects the selection:
- * `false` for single selection, `true` to toggle each item independently, and `'opt-in'` to
- * move the selection to an item unless a modifier key is held.
- */
+/** `'opt-in'` moves the selection to an item unless a modifier key is held. */
 export type TreeMultiple = boolean | 'opt-in';
 
 /** How a filtered tree shows the items that don't match. */
@@ -31,18 +27,12 @@ export type TreeFilterMode = 'hide-non-matches' | 'collapse-non-matches' | 'expa
  */
 export type TreeFilterFunction<TItem> = (text: string, query: string, item: TItem) => boolean;
 
-/**
- * Conditional type that narrows the selected value type based on the `multiple` prop.
- */
 export type TreeSelectedValueType<
   Multiple extends TreeMultiple | undefined,
   TValue extends TreeItemValue = TreeItemValue,
 > = Multiple extends true | 'opt-in' ? readonly TValue[] : TValue;
 
-/**
- * The value `onSelectedValueChange` receives: the shape of `TreeSelectedValueType`, with
- * mutable arrays the tree doesn't keep.
- */
+/** Mutable arrays, as the tree doesn't keep the ones it reports. */
 export type TreeSelectedValueChangeType<
   Multiple extends TreeMultiple | undefined,
   TValue extends TreeItemValue = TreeItemValue,
@@ -71,19 +61,13 @@ export interface TreeDefaultItem<TValue extends TreeItemValue = TreeItemValue> {
   disabled?: boolean | undefined;
 }
 
-/**
- * Internal metadata about an item, derived from the items prop processing.
- */
 export interface TreeItemMeta {
   value: TreeItemValue;
   parentValue: TreeItemValue | null;
   level: number;
   expandable: boolean;
   disabled: boolean;
-  /**
-   * Pre-computed disabled state that accounts for ancestor disabled states.
-   * `true` when either the item itself or any of its ancestors is disabled.
-   */
+  /** Whether the item or one of its ancestors is disabled. */
   resolvedDisabled: boolean;
   selectable: boolean;
   label: string;
@@ -107,29 +91,17 @@ export interface TreeCheckboxSelectionPropagation {
 }
 
 /**
- * A lookup by item value. A `Map` rather than an object, whose keys would coerce `1` and `'1'`
- * to the same one, and which is slower to read and much slower to copy with many items.
+ * A `Map`, since object keys would coerce `1` and `'1'` to the same one, and an object is slower to
+ * read and much slower to copy with many items.
  */
 export type TreeItemKeyed<V> = Map<TreeItemValue, V>;
 
 /** A lookup by parent, where `null` is the parent of the top-level items. */
 export type TreeParentKeyed<V> = Map<TreeItemValue | null, V>;
 
-/**
- * The computed lookup tables derived from the items prop and accessor functions.
- */
 export interface TreeItemsState<TItem = any> {
-  /**
-   * Maps each item to its full item model.
-   */
   itemModelLookup: TreeItemKeyed<TItem>;
-  /**
-   * Maps each item to its computed metadata (level, parent, disabled, etc.).
-   */
   itemMetaLookup: TreeItemKeyed<TreeItemMeta>;
-  /**
-   * Maps each item to the values of its children, in order, and `null` to the top-level items.
-   */
   itemOrderedChildValuesLookup: TreeParentKeyed<TreeItemValue[]>;
 }
 
@@ -179,16 +151,13 @@ export interface TreeTransitionGroup {
   childValues: TreeItemValue[];
 }
 
-/** The filter inputs `Tree.FilterProvider` passes to the store. */
 export interface TreeFilterOptions<TItem = any> {
-  /** The trimmed query. */
   query: string;
   filter: TreeFilterFunction<TItem> | null;
   filteredItems: readonly TItem[] | undefined;
   mode: TreeFilterMode;
 }
 
-/** Expansion changes the user made while filtering, applied over the filter-forced expansion. */
 export interface TreeFilterExpansionOverrides {
   /** The filter session the overrides belong to; they are ignored once the filter inputs change. */
   session: object;
@@ -199,25 +168,19 @@ export interface TreeFilterExpansionOverrides {
 }
 
 /**
- * The hierarchy as the tree presents it. Features that change the presentation
- * without changing the items, such as filtering, derive it from the canonical
- * lookups with a {@link TreeViewTransform}.
+ * The hierarchy as the tree presents it, which features such as filtering derive from the items
+ * with a {@link TreeViewTransform}.
  */
 export interface TreeView {
-  /** Maps each parent to its presented children, in order. */
   childrenLookup: TreeParentKeyed<TreeItemValue[]>;
-  /** The expanded items as presented. */
   expandedSet: ReadonlySet<TreeItemValue>;
-  /**
-   * Whether the view departs from the canonical hierarchy. Group transitions
-   * assume the canonical hierarchy, so they pause while it does.
-   */
+  /** Group transitions assume the canonical hierarchy, so they pause while this is `true`. */
   transformed: boolean;
 }
 
 /**
- * Derives a view from the previous one. Must return the same object while its
- * inputs are unchanged so the selectors derived from the view stay memoized.
+ * Must return the same object while its inputs are unchanged, so the selectors derived from the
+ * view stay memoized.
  */
 export type TreeViewTransform = (state: TreeState, view: TreeView) => TreeView;
 
@@ -377,139 +340,52 @@ export interface TreeRootItemsChangeEventDetails<
   changes: TreeItemChange<TItem>[];
 }
 
-/**
- * The full store state for the Tree component.
- */
 export interface TreeState<TItem = any> extends TreeItemsState<TItem> {
-  /**
-   * Whether the entire tree is disabled
-   */
   disabled: boolean;
-  /**
-   * The item models the tree renders from.
-   */
   items: readonly TItem[];
-  /**
-   * The raw `items` prop; `undefined` when the tree is uncontrolled. See
-   * `expandedValueProp` — a mutation commits `items` internally only while this
-   * is `undefined`, so a controlled tree that does not feed a change back stays
-   * exactly as its parent rendered it.
-   */
   itemsProp: readonly TItem[] | undefined;
-  /** The active normalized collection descriptor, tracked by identity. */
   itemCollection: InternalTreeItemCollection<TItem>;
-  /** Derives the presented view; installed by `Tree.FilterProvider`. */
   viewTransform: TreeViewTransform | undefined;
-  /** The filter inputs; `undefined` until `Tree.FilterProvider` installs filtering. */
   filterOptions?: TreeFilterOptions<TItem> | undefined;
-  /**
-   * Whether focus that comes back into the tree returns to the item it left, as in the APG
-   * grid pattern, rather than to the default tab stop, as in the APG tree view pattern.
-   * Set by `Tree.ActionProvider`.
-   */
   focusReturnsToLastItem?: boolean | undefined;
-  /** Expansion changes the user made during the current filter session. */
   filterExpansionOverrides?: TreeFilterExpansionOverrides | undefined;
-  /** The id of the rendered list, published for `Tree.Input` to reference. */
   listId?: string | undefined;
-  /** The id of `Tree.Label`, which names the list. */
   labelId?: string | undefined;
-  /** The id of `Tree.Empty`, which describes the list while the tree is empty. */
   emptyId?: string | undefined;
-  /**
-   * The values of the currently expanded items.
-   */
   expandedValue: readonly TreeItemValue[];
-  /**
-   * The controlled `expandedValue` prop, or `undefined` when uncontrolled.
-   * Internal expansion state is only mutated when this is `undefined`; otherwise
-   * the prop drives `expandedValue` (synced via an observer in the store).
-   */
   expandedValueProp: readonly TreeItemValue[] | undefined;
-  /**
-   * Whether clicking anywhere on an item row toggles expansion
-   */
   expandOnClick: boolean;
-  /**
-   * The minimum time between two commits of `applyTransaction()`, in milliseconds.
-   */
+  /** In milliseconds. */
   transactionThrottle: number;
-  /**
-   * Currently selected items.
-   * - `TreeItemValue | null` with single selection
-   * - `TreeItemValue[]` with multiple selection
-   */
   selectedValue: TreeItemValue | null | readonly TreeItemValue[];
-  /**
-   * The controlled `selectedValue` prop, or `undefined` when uncontrolled.
-   * Internal selection state is only mutated when this is `undefined`; otherwise
-   * the prop drives `selectedValue` (synced via an observer in the store).
-   */
   selectedValueProp: TreeItemValue | null | readonly TreeItemValue[] | undefined;
-  /**
-   * Whether multiple items can be selected, and how a press affects the selection.
-   */
   multiple: TreeMultiple;
-  /** Whether selection follows keyboard navigation. */
   activateOnFocus: boolean;
-  /**
-   * How checking an item, with its checkbox or `setItemSelection()`, propagates through the
-   * hierarchy.
-   */
   checkboxSelectionPropagation: TreeCheckboxSelectionPropagation;
-  /**
-   * The value of the currently focused item, or null
-   */
   focusedItemValue: TreeItemValue | null;
-  /**
-   * The item that held focus when focus last left the tree. When it leaves the view
-   * with the focus, such as with a menu opened from it, focus comes back to it or to
-   * the row that replaced it.
-   */
+  /** The item that held focus when focus last left the tree. */
   lastFocusedItemValue: TreeItemValue | null;
-  /**
-   * Whether disabled items can receive focus. Nothing in a disabled tree can.
-   */
   itemFocusableWhenDisabled: boolean;
-  /**
-   * The layout direction of the tree
-   */
   direction: 'ltr' | 'rtl';
-  /** The groups whose transition wrapper still renders their children. */
   groupTransitions: TreeItemKeyed<TreeTransitionGroup>;
-  /** How many active `Tree.LinkAction` parts each item renders. */
   activeLinkCounts: TreeItemKeyed<number>;
-  /**
-   * The most cells a rendered row has, with `Tree.ActionProvider`, so a group label spans
-   * them all.
-   */
   maxCellCount: number;
   /**
-   * Whether the consumer passed `onItemsChange`. The store's context always holds
-   * a stable wrapper for it, so checking that would never tell a supplied handler
-   * from an absent one — which is what the controlled-`items` warning needs.
+   * The store's context always holds a stable `onItemsChange` wrapper, so only this tells whether
+   * the consumer passed one.
    */
   hasItemsChangeHandler: boolean;
-  /** The latest change `Tree.Status` announces. */
   statusChange: TreeStatusChange | null;
-  /** How many `Tree.Empty` parts are mounted, which announce that nothing matches instead of `Tree.Status`. */
   emptyCount?: number | undefined;
   /**
-   * How many components call `useVisibleItems`. While one does, the rows rendered can be a
-   * part of the items in view, such as in a virtualized list, so the list holds focus for a
-   * row that isn't rendered.
+   * While a component calls `useVisibleItems`, such as in a virtualized list, a row in view may not
+   * be rendered, so the list holds focus for it.
    */
   visibleItemsHookCount: number;
-  /**
-   * How many rows of the item with the tab stop are mounted. Only counted while a component
-   * calls `useVisibleItems`.
-   */
+  /** Only counted while a component calls `useVisibleItems`. */
   renderedTabStopCount: number;
 }
 
-/**
- * Non-reactive context values stored alongside state in the TreeStore.
- */
 export interface TreeStoreContext<TItem> {
   rootRef: React.RefObject<HTMLElement | null>;
   onExpandedValueChange:
@@ -528,10 +404,6 @@ export interface TreeStoreContext<TItem> {
     ((items: TItem[], eventDetails: TreeRootItemsChangeEventDetails<TItem>) => void) | undefined;
 }
 
-/**
- * Keys from TreeState that have default values applied by TreeRoot.
- * TreeStoreParameters picks them as required; TreeRootProps makes them optional again.
- */
 export type TreeStateDefaultedKeys =
   | 'disabled'
   | 'expandOnClick'
@@ -545,26 +417,8 @@ export interface TreeStoreParameters<
   TItem = TreeDefaultItem,
   TValue extends TreeItemValue = TreeItemValue,
 > extends Pick<TreeState<TItem>, TreeStateDefaultedKeys> {
-  /** The active normalized collection descriptor. */
   itemCollection: InternalTreeItemCollection<TItem>;
-  /**
-   * The items to render.
-   * Each item must have a unique identifier.
-   *
-   * Controlled: the component renders exactly what is passed and never changes it on
-   * its own. Anything that would modify the model, such as the `actionsRef`
-   * mutation methods, reports
-   * through `onItemsChange`, and only shows up once the new items come back in
-   * through this prop.
-   *
-   * To let the component own the items, use the `defaultItems` prop instead.
-   */
   items?: readonly TItem[] | undefined;
-  /**
-   * The items that are initially rendered.
-   *
-   * To render a controlled component, use the `items` prop instead.
-   */
   defaultItems?: readonly TItem[] | undefined;
   /**
    * The values of the expanded items.
@@ -658,13 +512,7 @@ export interface TreeStoreParameters<
   onItemHighlighted?:
     | ((itemValue: TValue | undefined, eventDetails: TreeRootHighlightEventDetails) => void)
     | undefined;
-  /**
-   * The direction of the tree layout.
-   */
   direction: 'ltr' | 'rtl';
-  /**
-   * A ref to the root element of the tree.
-   */
   rootRef: React.RefObject<HTMLElement | null>;
   /**
    * Event handler called when `actionsRef.applyTransaction()` adds, removes, moves, or updates
@@ -695,7 +543,6 @@ export interface TreeRootActions<TItem = TreeDefaultItem> {
   getSelectedValues: () => Set<TreeItemValue>;
   /** Returns the item models for the given values, skipping the values the tree doesn't have. */
   getItemModels: (itemValues: Iterable<TreeItemValue>) => TItem[];
-  // --- Queries ---
   /**
    * Returns the zero-based index of an item among its siblings.
    * Returns `-1` when the item isn't in the tree.
@@ -745,7 +592,6 @@ export interface TreeRootActions<TItem = TreeDefaultItem> {
    */
   isItemSelected: (itemValue: TreeItemValue) => boolean;
 
-  // --- Mutations ---
   /**
    * Applies item changes as a single change, which `onItemsChange` reports once.
    * The callback records `add`, `set`, `update`, `move`, and `remove` operations on the
@@ -771,7 +617,6 @@ export interface TreeRootActions<TItem = TreeDefaultItem> {
    */
   flushTransactions: () => void;
 
-  // --- Expansion / selection / focus ---
   /**
    * Expands every expandable item.
    */

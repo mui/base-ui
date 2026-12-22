@@ -25,7 +25,6 @@ export function CollapseAllIcon() {
   );
 }
 
-// Shared file page silhouette used as a base for most icons
 const FILE_PATH = 'M4.5 1H10l3.5 3.5V14a1 1 0 01-1 1h-8a1 1 0 01-1-1V2a1 1 0 011-1z';
 const FOLD_PATH = 'M10 1v2.5a1 1 0 001 1h2.5';
 

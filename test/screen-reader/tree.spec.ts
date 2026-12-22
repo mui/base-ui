@@ -96,7 +96,6 @@ test('announces the selection count without repeating the state of the item', as
   await screenReader.press('ArrowDown');
   await waitForPhrase(screenReader, /resume/i);
 
-  // The reader announces the new state of the row, so the status adds nothing.
   await screenReader.clearSpokenPhraseLog();
   await screenReader.press('Space');
   await expect(page.getByRole('treeitem', { name: 'Resume' })).toHaveAttribute(
@@ -114,8 +113,8 @@ test('announces the selection count without repeating the state of the item', as
   await screenReader.press('Space');
   await waitForPhrase(screenReader, /3 items selected/i);
 
-  // Unchecking deselects the parent too. The status counts what is left without naming
-  // Resume, which would sound as if it had just been selected.
+  // Unchecking deselects the parent too. Naming Resume would sound as if it had just been
+  // selected.
   await screenReader.clearSpokenPhraseLog();
   await screenReader.press('Space');
   expect(await waitForPhrase(screenReader, /1 item selected/i)).not.toMatch(/resume/i);

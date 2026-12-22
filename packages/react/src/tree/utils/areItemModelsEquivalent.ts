@@ -7,13 +7,12 @@ function isObject(value: unknown): value is Fields {
   return typeof value === 'object' && value !== null;
 }
 
-/** Whether `value` has no prototype, or `Object.prototype`. */
 function isPlainObject(value: object): boolean {
   const prototype = Object.getPrototypeOf(value);
   return prototype === null || prototype === Object.prototype;
 }
 
-/** The time of a date, or `null` for an object that only inherits from `Date.prototype`. */
+/** `null` for an object that only inherits from `Date.prototype`. */
 function getDateTime(value: object): number | null {
   try {
     return Date.prototype.getTime.call(value);
@@ -22,7 +21,6 @@ function getDateTime(value: object): number | null {
   }
 }
 
-/** Whether two objects are both arrays, or dates of the same time, rather than subclass instances. */
 function isSameArrayOrDateKind(a: object, b: object): boolean {
   const prototype = Object.getPrototypeOf(a);
   if (prototype !== Object.getPrototypeOf(b)) {
@@ -39,14 +37,9 @@ function isSameArrayOrDateKind(a: object, b: object): boolean {
 }
 
 /**
- * Whether two item lists hold the same items, as an equivalent copy does.
- * Items are paired by their place in the hierarchy and must agree on what the
- * collection reads from them (id, label, disabled states and children), then on
- * their own fields. A field that refers to an item, such as its parent, must
- * refer to the item paired with it. Other field values that are plain objects,
- * arrays or dates are compared by content, including symbol and
- * non-enumerable keys; other objects, such as instances of a class or of a
- * subclass of `Array` or `Date`, whose state can be private, by identity.
+ * Items are paired by their place in the hierarchy, and a field that refers to an item, such as
+ * its parent, must refer to the item paired with it. Instances of a class, or of a subclass of
+ * `Array` or `Date`, are compared by identity, as their state can be private.
  * Iterative, because a hierarchy can be deeper than the call stack.
  */
 export function areItemModelsEquivalent<TItem>(
@@ -62,8 +55,6 @@ export function areItemModelsEquivalent<TItem>(
   }
 
   const values: Array<[Fields, Fields]> = [];
-  // Compares the primitive fields and queues the object ones, skipping the
-  // fields that hold `childrenA` and `childrenB`.
   const pushFields = (a: Fields, b: Fields, childrenA?: unknown, childrenB?: unknown) => {
     // A key set to `undefined` matches a missing one, as a serialized copy omits it.
     for (const key of Reflect.ownKeys(a)) {
@@ -156,8 +147,6 @@ export function areItemModelsEquivalent<TItem>(
     if (!(isPlainObject(a) && isPlainObject(b)) && !isSameArrayOrDateKind(a, b)) {
       return false;
     }
-    // The own keys of an array include its elements and length, besides any
-    // field set on it, as on a date.
     if (isFirstComparison(a, b) && !pushFields(a, b)) {
       return false;
     }

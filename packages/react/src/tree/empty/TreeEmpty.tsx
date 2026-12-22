@@ -8,7 +8,6 @@ import { useInitialLiveRegionTextMutation } from '../../internals/useInitialLive
 import { useTreeRootContext } from '../root/TreeRootContext';
 import { useIsTreeEmpty } from '../utils/useIsTreeEmpty';
 
-// Keeps the layout of the children of `Tree.Empty`, which it wraps.
 const MESSAGE_STYLE: React.CSSProperties = { display: 'contents' };
 
 /**
@@ -39,7 +38,6 @@ export const TreeEmpty = React.forwardRef(function TreeEmpty(
     };
   }, [store]);
 
-  // While the tree is empty, focus can land on the list itself, which reads this message.
   const messageId = useBaseUiId();
   store.useSyncedValueWithCleanup('emptyId', messageId);
 

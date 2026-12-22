@@ -67,7 +67,6 @@ function FilterableTree(props: { query: string }) {
   );
 }
 
-// Items for the trees with controls.
 const controlItems: Tree.DefaultItem[] = [
   {
     value: 'documents',
@@ -99,7 +98,6 @@ async function expectNoAxeViolations(container: HTMLElement) {
   expect(results.violations.map(formatViolation)).toEqual([]);
 }
 
-// Each test checks that the tree reached the state under test before running axe on it.
 describe.skipIf(isJSDOM)('Tree axe checks', () => {
   const { render } = createRenderer();
 
@@ -188,7 +186,6 @@ describe.skipIf(isJSDOM)('Tree axe checks', () => {
 describe.skipIf(isJSDOM)('Tree with ActionProvider axe checks', () => {
   const { render } = createRenderer();
 
-  // A row owns only its cells: the checkbox outside them is hidden from assistive technology.
   it('summaries, links and controls', async () => {
     const { container } = await render(
       <Tree.ActionProvider>

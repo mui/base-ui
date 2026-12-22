@@ -90,7 +90,6 @@ describeTree('Tree actionsRef', ({ render }) => {
 
       expect(view.actionsRef.current!.getItemIndex('a')).toBe(0);
       expect(view.actionsRef.current!.getItemIndex('c')).toBe(2);
-      // Sibling index, not a flat-list index.
       expect(view.actionsRef.current!.getItemIndex('a2')).toBe(1);
     });
   });

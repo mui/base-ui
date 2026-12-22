@@ -11,11 +11,6 @@ interface FileItem {
 
 const list = <Tree.List>{() => null}</Tree.List>;
 
-// ---------------------------------------------------------------------------
-// Direct use keeps the narrow inference
-// ---------------------------------------------------------------------------
-
-// Without `multiple`, selection is the single-select scalar shape.
 <Tree.Root
   items={[] as FileItem[]}
   onSelectedValueChange={(selected) => {
@@ -25,7 +20,6 @@ const list = <Tree.List>{() => null}</Tree.List>;
   {list}
 </Tree.Root>;
 
-// With `multiple` it is the array shape, whether items toggle or opt in.
 <Tree.Root
   items={[] as FileItem[]}
   multiple
@@ -46,7 +40,6 @@ const list = <Tree.List>{() => null}</Tree.List>;
   {list}
 </Tree.Root>;
 
-// With `multiple`, `null` selects nothing, as with Select, and the handler still receives an array.
 function NullableMultipleTree() {
   const [selectedValue, setSelectedItems] = React.useState<Tree.ItemValue[] | null>(null);
   return (
@@ -69,7 +62,6 @@ void NullableMultipleTree;
   {list}
 </Tree.Root>;
 
-// A dynamic boolean accepts either selection shape, and handlers stay contextually typed.
 function DynamicMultipleTree(props: {
   multiple: boolean;
   selectedValue: Tree.ItemValue[] | Tree.ItemValue | null;
@@ -89,7 +81,6 @@ function DynamicMultipleTree(props: {
 }
 void DynamicMultipleTree;
 
-// An optional boolean forwarded by a wrapper behaves the same.
 function OptionalMultipleTree(props: {
   multiple?: boolean;
   selectedValue: Tree.ItemValue[] | Tree.ItemValue | null;
@@ -109,7 +100,6 @@ function OptionalMultipleTree(props: {
 }
 void OptionalMultipleTree;
 
-// So does a value that switches between single and opt-in selection.
 function OptInOrSingleTree(props: {
   enabled: boolean;
   selectedValue: Tree.ItemValue[] | Tree.ItemValue | null;
@@ -153,7 +143,6 @@ function StateSetterHandlers() {
 }
 void StateSetterHandlers;
 
-// The item model flows into collection accessors and render callbacks.
 const standardCollection = Tree.createItems([] as readonly FileItem[] | undefined);
 expectType<FileItem, ReturnType<typeof standardCollection.at>>(standardCollection.at(0));
 expectType<string, ReturnType<typeof standardCollection.getValue>>(
@@ -287,7 +276,6 @@ const asCollection: Tree.ItemCollection<CustomItem, number> = grouped;
     expectType<number | undefined, typeof value>(value);
   }}
 />;
-// A wrapper can specify only the item type and handle either kind of ID.
 <Tree.Root<CustomItem> items={customCollection} />;
 <Tree.Root<CustomItem> defaultItems={groupedCollection} />;
 // @ts-expect-error A collection may produce values outside the declared range.
@@ -337,7 +325,7 @@ const standardItemWithDisabled: Tree.DefaultItem = {
 };
 void standardItemWithDisabled;
 
-// @ts-expect-error Root item accessors were replaced by Tree.createItems().
+// @ts-expect-error Item accessors go to Tree.createItems(), not to the root.
 <Tree.Root items={[] as FileItem[]} itemToId={(item: FileItem) => item.value}>
   {list}
 </Tree.Root>;
@@ -360,11 +348,6 @@ type RemovedRootAccessorKeys = AssertNever<
 >;
 void (null! as RemovedRootAccessorKeys);
 
-// ---------------------------------------------------------------------------
-// Wrappers pass the modes they accept as the type argument
-// ---------------------------------------------------------------------------
-
-// As with `Select.Root.Props`, the alias defaults to single selection.
 function FileTree(props: Tree.Root.Props<FileItem>) {
   return <Tree.Root {...props} />;
 }
@@ -415,11 +398,6 @@ function OptInFileTree(props: Tree.Root.Props<FileItem, 'opt-in'>) {
   {list}
 </Tree.Root>;
 
-// ---------------------------------------------------------------------------
-// Parts type the item as `any`, so renderers annotate it
-// ---------------------------------------------------------------------------
-
-// An unannotated parameter is `any`.
 <Tree.Root items={[] as FileItem[]}>
   <Tree.List>
     {(item) => {
@@ -428,10 +406,6 @@ function OptInFileTree(props: Tree.Root.Props<FileItem, 'opt-in'>) {
     }}
   </Tree.List>
 </Tree.Root>;
-
-// ---------------------------------------------------------------------------
-// The root and the list render without children
-// ---------------------------------------------------------------------------
 
 <Tree.Root items={[] as FileItem[]} />;
 

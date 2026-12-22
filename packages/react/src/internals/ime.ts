@@ -5,7 +5,6 @@ import { platform } from '@base-ui/utils/platform';
 /**
  * Holds the text of an input while an IME composes it, so `onCommit` gets it once when the
  * composition ends rather than on every intermediate change.
- * The input shows `value` while it isn't `null`.
  */
 export function useImeComposition(
   onCommit: (value: string, event: React.SyntheticEvent<HTMLInputElement>) => void,
@@ -34,7 +33,6 @@ export function useImeComposition(
       setValue(event.currentTarget.value);
     },
     onCompositionEnd(event) {
-      // Without a held composition, every change was already committed.
       if (!composingRef.current) {
         return;
       }
@@ -52,18 +50,14 @@ export function useImeComposition(
 }
 
 export interface UseImeCompositionReturnValue {
-  /**
-   * The text being composed, which the input shows in place of its value.
-   * `null` outside a composition.
-   */
+  /** The text the input shows in place of its value, or `null` outside a composition. */
   value: string | null;
   onCompositionStart: (event: React.CompositionEvent<HTMLInputElement>) => void;
   onCompositionEnd: (event: React.CompositionEvent<HTMLInputElement>) => void;
-  /** Commits the change, or holds it during a composition. */
   onChange: (event: React.ChangeEvent<HTMLInputElement>) => void;
   /**
-   * Holds the text of a change made during a composition, for inputs that commit changes
-   * themselves. Returns `true` when it did, in which case the change must not be committed.
+   * For inputs that commit changes themselves: returns `true` during a composition, when the
+   * change must not be committed.
    */
   bufferChange: (event: React.ChangeEvent<HTMLInputElement>) => boolean;
 }

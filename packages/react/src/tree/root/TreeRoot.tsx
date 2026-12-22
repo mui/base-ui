@@ -45,34 +45,27 @@ export function TreeRoot<
   Multiple extends boolean | 'opt-in' | undefined = false,
   TValue extends TreeItemValue = TreeItemValue,
 >(componentProps: TreeRoot.Props<TItem, Multiple, TValue>): React.JSX.Element {
-  // The public props narrow values to the collection's IDs and selection to the current mode.
-  // The store handles both kinds of ID and every selection mode.
+  // The store handles both kinds of ID and every selection mode, which the public props narrow.
   const resolvedProps = componentProps as unknown as TreeRoot.Props<TItem, TreeMultiple>;
   const {
-    // Data
     disabled = false,
     items,
     defaultItems,
     children,
-    // Expansion
     expandedValue,
     defaultExpandedValue,
     expandOnClick = false,
     onExpandedValueChange,
     transactionThrottle = 0,
-    // Selection
     selectedValue,
     defaultSelectedValue,
     onSelectedValueChange,
     multiple = false as TreeMultiple,
     activateOnFocus = false,
     checkboxSelectionPropagation,
-    // Focus
     itemFocusableWhenDisabled = true,
     onItemHighlighted,
-    // Actions
     actionsRef,
-    // Items mutation
     onItemsChange,
   } = resolvedProps;
 
@@ -82,9 +75,8 @@ export function TreeRoot<
     () => normalizeTreeItemCollection(itemsInput),
     [itemsInput],
   );
-  // `defaultItems` only seeds the initial items, so an uncontrolled tree ignores
-  // later data identities (an inline array would otherwise rebuild every lookup
-  // on each parent render). Accessor changes still apply.
+  // `defaultItems` only seeds the initial items, so ignore later data identities: an inline
+  // array would otherwise rebuild every lookup on each parent render. Accessors still apply.
   const uncontrolledCollection = React.useMemo(
     () => inputCollection,
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -123,7 +115,6 @@ export function TreeRoot<
     }
   }
 
-  // With multiple selection, `null` selects nothing, so the tree stores it as `[]`.
   const selectedValueProp = multiple && selectedValue === null ? EMPTY_ARRAY : selectedValue;
 
   const rootRef = React.useRef<HTMLElement>(null);
@@ -230,10 +221,6 @@ export interface TreeRootState {
   disabled: boolean;
 }
 
-/**
- * Keys that are required on TreeStoreParameters but optional on
- * TreeRootProps because TreeRoot provides defaults.
- */
 type TreeRootDefaultedKeys = TreeStateDefaultedKeys;
 
 /**

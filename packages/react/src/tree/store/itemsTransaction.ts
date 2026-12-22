@@ -24,10 +24,6 @@ import {
 } from './itemIndex';
 import type { TreeItemsEdit } from './itemIndex';
 
-/**
- * An operation of an items change. The ID of an inserted item is read when the
- * operation is recorded.
- */
 export type TreeItemsOperation<TItem> =
   | {
       type: 'add' | 'set';
@@ -39,9 +35,6 @@ export type TreeItemsOperation<TItem> =
   | { type: 'move'; itemValues: readonly TreeItemValue[]; position: TreeItemPosition }
   | { type: 'remove'; itemValue: TreeItemValue };
 
-/**
- * Calls `callback` with a transaction and returns the operations it recorded, in call order.
- */
 export function recordItemsTransaction<TItem>(
   callback: (transaction: TreeItemTransaction<TItem>) => void,
   itemToValue: (item: TItem) => TreeItemValue,
@@ -86,14 +79,9 @@ export function recordItemsTransaction<TItem>(
 }
 
 export interface TreeTransactionResult<TItem> {
-  /** The items change, or `null` when no operation changed anything. */
   edit: TreeItemsEdit<TItem> | null;
 }
 
-/**
- * Applies the operations of a transaction to `state`, in order, as a single edit.
- * Each operation applies to the items as the previous ones left them.
- */
 export function getTransactionEdit<TItem>(
   state: TreeState<TItem>,
   operations: readonly TreeItemsOperation<TItem>[],
@@ -109,9 +97,8 @@ function applyOperations<TItem>(
   const changes: TreeItemChange<TItem>[] = [];
   const removedValues = new Set<TreeItemValue>();
   for (let index = 0; index < operations.length;) {
-    // Each edit copies the items and the children lists it changes, so consecutive
-    // insertions next to each other, removals, replacements, and moves within a
-    // parent are applied as one.
+    // Each edit copies the items and the children lists it changes, so runs of similar operations
+    // are applied as one.
     const run = getRunEdit(next, operations, index);
     const edit = run?.edit ?? getOperationEdit(next, operations[index]);
     const end = index + (run?.length ?? 1);
@@ -148,11 +135,8 @@ function applyOperations<TItem>(
 }
 
 /**
- * The edit of the operations from `start` that apply as one: removals in a row,
- * model replacements in a row, moves in a row within one parent, or insertions
- * in a row that each land right after the previous one. Returns
- * `null` for a single operation, or a run that skips an item, which then applies
- * one operation at a time.
+ * Returns `null` for a single operation, or a run that skips an item, which then applies one
+ * operation at a time.
  */
 function getRunEdit<TItem>(
   state: TreeState<TItem>,
@@ -236,9 +220,7 @@ function getRunEdit<TItem>(
 }
 
 /**
- * The edit of the `update` and `set` operations from `start` that replace models
- * of items the tree has, keeping their IDs and children. The run stops before an
- * operation on an ancestor of an item it replaces, which would rebuild the
+ * The run stops before an operation on an ancestor of an item it replaces, which would rebuild the
  * ancestor from the children it had before the run.
  */
 function getReplacementRunEdit<TItem>(
@@ -272,7 +254,6 @@ function getReplacementRunEdit<TItem>(
     } else {
       item = operation.item;
     }
-    // An operation that changes the ID or the children applies on its own.
     if (itemToValue(item) !== itemValue || itemToChildren(item) !== itemToChildren(current)) {
       break;
     }
@@ -296,11 +277,6 @@ function getReplacementRunEdit<TItem>(
   return edit == null ? null : { edit, length: end - start };
 }
 
-/**
- * The edit of the `move` operations from `start` that reorder the children of
- * one parent, applied to a copy of its list of children. The run stops before a
- * move that places items elsewhere or takes one from another parent.
- */
 function getMoveRunEdit<TItem>(
   state: TreeState<TItem>,
   operations: readonly TreeItemsOperation<TItem>[],
@@ -338,7 +314,7 @@ function getMoveRunEdit<TItem>(
     if (index == null || positions == null) {
       break;
     }
-    // As in `getMoveEdit`: the removal of the moved items before the target shifts it down.
+    // Removing the moved items before the target shifts it down.
     let adjustedIndex = index;
     for (const position of positions) {
       if (position < index) {
@@ -374,10 +350,6 @@ function getMoveRunEdit<TItem>(
   };
 }
 
-/**
- * The index a position points to among `childValues`, the children of `parentValue`,
- * or `null` when it points to another parent or to an item the tree doesn't have.
- */
 function resolveIndexAmongChildren(
   state: TreeState,
   position: TreeItemPosition | undefined,
@@ -402,10 +374,6 @@ function resolveIndexAmongChildren(
   return childValues.indexOf(referenceId) + (before ? 0 : 1);
 }
 
-/**
- * The positions among `childValues`, in order, of the items with the given values, or
- * `null` when one of them isn't a child of `parentValue`. Unknown values are skipped.
- */
 function getChildPositions(
   state: TreeState,
   itemValues: readonly TreeItemValue[],
@@ -435,7 +403,7 @@ function getChildPositions(
   return positions;
 }
 
-/** Whether a patch leaves every field of `current` as it is. Symbol keys count too, as the spread copies them. */
+/** Symbol keys count too, as the spread copies them. */
 function isNoopPatch<TItem>(current: TItem, patch: Partial<TItem>): boolean {
   return Reflect.ownKeys(patch).every(
     (key) =>
@@ -517,7 +485,6 @@ function getOperationEdit<TItem>(
       return null;
     }
     const { patch } = operation;
-    // A patch that changes no field leaves the model as it is, so it doesn't notify.
     if (isNoopPatch(current, patch)) {
       return null;
     }
@@ -549,7 +516,6 @@ function getOperationEdit<TItem>(
     return null;
   }
 
-  // The tree already holds this model, so sending it again changes nothing.
   return current === operation.item
     ? null
     : getReplacement(state, operation.itemValue, operation.item);
@@ -583,10 +549,9 @@ function getReplacement<TItem>(
 }
 
 /**
- * The destination a position points to, or `null` when it references an item the tree doesn't have.
- * Unlike a data grid, which can append a row whose reference is unknown, this skips the operation:
- * in a tree the end of the root is usually the wrong level, and a consumer saving
- * `onItemsChange` would persist the item there.
+ * An operation with an unknown reference is skipped rather than applied at the end of the root, as
+ * a data grid would: that is usually the wrong level, and a consumer saving `onItemsChange` would
+ * persist the item there.
  */
 function resolvePosition(
   state: TreeState,

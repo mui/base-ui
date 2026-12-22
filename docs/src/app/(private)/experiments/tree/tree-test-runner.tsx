@@ -72,15 +72,10 @@ const STATUS_LABELS: Record<TestStatus, string> = {
   skipped: 'Skipped',
 };
 
-/**
- * A test explorer modeled on Playwright's UI mode, whose results stream in from
- * a fake runner: a baseline for how the tree copes with frequent updates.
- */
 export default function TreeTestRunner() {
   const { settings } = useExperimentSettings<Settings>();
   const testCount = toInteger(settings.tests, 1, 100_000, 2000);
 
-  // A new suite or result storage starts over.
   return (
     <TestRunnerSession
       key={`${testCount}:${settings.results}`}

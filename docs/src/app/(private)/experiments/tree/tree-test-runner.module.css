@@ -221,7 +221,6 @@
 
 .Item {
   --indent: 1rem;
-  /* Leaves have no expansion trigger: offset them by its width plus the gap. */
   --leaf-offset: 0rem;
 
   display: flex;

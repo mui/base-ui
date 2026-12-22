@@ -15,7 +15,6 @@
   }
 }
 
-/* Animation wrapper inserted during expand/collapse */
 .GroupTransition {
   height: var(--tree-group-transition-height);
   transition: height 200ms ease-out;

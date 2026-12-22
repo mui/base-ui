@@ -38,7 +38,6 @@ export const TreeList = React.forwardRef(function TreeList(
 
   const listRef = React.useRef<HTMLDivElement | null>(null);
 
-  // Keeps the focused row in view.
   useTreeListViewport(listRef);
 
   if (process.env.NODE_ENV !== 'production') {
@@ -110,10 +109,6 @@ const selectNoItems = (): readonly TreeItemValue[] => EMPTY_ARRAY;
 const selectItemsToRender = (state: TreeState): readonly TreeItemValue[] =>
   selectors.rendersVisibleItems(state) ? EMPTY_ARRAY : selectors.flatList(state);
 
-/**
- * Reports an item in view that the plain children of the list don't render, as
- * keyboard navigation can't move focus to it.
- */
 function useUnrenderedItemsCheck(
   listRef: React.RefObject<HTMLElement | null>,
   plainChildren: boolean,

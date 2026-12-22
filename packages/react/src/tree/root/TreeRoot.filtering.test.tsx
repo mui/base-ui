@@ -43,7 +43,6 @@ describeTree('TreeRoot - Filtering', ({ render, renderElement, parts }) => {
     await view.setProps({ filterValue: '' });
     expect(view.getAllTreeItemIds()).toEqual(['projects', 'documents', 'notes', 'readme']);
 
-    // The filter's forced expansion is not written to the uncontrolled model.
     await view.setProps({ filterValue: ' OLD ' });
     expect(view.getAllTreeItemIds()).toEqual(['projects', 'archive', 'old']);
     await view.setProps({ filterValue: '' });

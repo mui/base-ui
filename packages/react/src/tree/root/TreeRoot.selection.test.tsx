@@ -7,10 +7,6 @@ import type {
 } from '#test-utils/describeTree';
 import type { TreeDefaultItem, TreeItemTransaction, TreeRootActions } from '../store/types';
 
-/**
- * All tests related to keyboard navigation (e.g.: selection using "Space")
- * are located in the `TreeRoot.keyboard.test.tsx` file.
- */
 describeTree('TreeRoot - Selection', ({ render }) => {
   describe('model props (selectedValue, defaultSelectedValue, onSelectedValueChange)', () => {
     it('should start and reverse a controlled keyboard range from an empty selection', async () => {
@@ -345,7 +341,6 @@ describeTree('TreeRoot - Selection', ({ render }) => {
         await view.actionsRef.current!.applyTransaction((transaction) => transaction.remove('1'));
       });
 
-      // The parent renders again, with a copy of the selection it had.
       await view.setProps({ selectedValue: ['1'] });
       act(() => view.actionsRef.current!.setItemSelection('2', true));
 
@@ -557,13 +552,6 @@ describeTree('TreeRoot - Selection', ({ render }) => {
     });
   });
 
-  // A controlled component must not mutate its own state; only the parent's
-  // prop should drive it. These tests interact under a STATIC controlled
-  // `selectedValue` prop (with a `vi.fn()` handler that never feeds the change
-  // back): the intent is reported via `onSelectedValueChange`, but the selection
-  // stays put because the tree only writes `selectedValue` when the prop is
-  // uncontrolled (see `TreeControlledValue`), matching the Calendar/DateField
-  // `valueProp` pattern.
   describe('controlled mode', () => {
     describe('single selection', () => {
       it('should report the intended selection but keep the controlled value when clicking another item', async () => {
@@ -582,7 +570,6 @@ describeTree('TreeRoot - Selection', ({ render }) => {
         expect(onSelectedValueChange.mock.calls.length).toBe(1);
         expect(onSelectedValueChange.mock.calls.at(-1)![0]).toEqual('2');
         expect(onSelectedValueChange.mock.calls.at(-1)![1]).toHaveProperty('reason', 'item-press');
-        // The parent never updated the prop, so nothing should change.
         expect(view.getSelectedTreeItems()).toEqual(['1']);
       });
     });
@@ -624,7 +611,6 @@ describeTree('TreeRoot - Selection', ({ render }) => {
         await view.setProps({ selectedValue: null });
         expect(view.getSelectedTreeItems()).toEqual([]);
 
-        // Deselecting an item that isn't selected leaves an empty selection as it is.
         act(() => {
           view.actionsRef.current!.setItemSelection('1', false);
         });
@@ -698,7 +684,6 @@ describeTree('TreeRoot - Selection', ({ render }) => {
         await acceptLastChange();
         fireEvent.click(view.getItemRoot('5'), { ctrlKey: true });
         await acceptLastChange();
-        // A parent re-render that copies the selection.
         await view.setProps({ selectedValue: ['1', '5'] });
         fireEvent.click(view.getItemRoot('3'), { shiftKey: true });
 
@@ -1035,7 +1020,6 @@ describeTree('TreeRoot - Selection', ({ render }) => {
 
         fireEvent.click(view.getItemRoot('3'));
         fireEvent.click(view.getItemRoot('4'), { shiftKey: true });
-        // Deselects and selects the anchor again, which leaves the selection of the range.
         fireEvent.click(view.getItemRoot('3'));
         fireEvent.click(view.getItemRoot('3'));
         expect(view.getSelectedTreeItems()).toEqual(['3', '4']);
@@ -1079,8 +1063,6 @@ describeTree('TreeRoot - Selection', ({ render }) => {
           defaultSelectedValue: ['1'],
         });
 
-        // Nothing set a range anchor, so without the fallback to the current
-        // selection this Shift+Click did nothing at all.
         fireEvent.click(view.getItemRoot('3'), { shiftKey: true });
         expect(view.getSelectedTreeItems()).toEqual(['1', '2', '3']);
       });
@@ -1100,9 +1082,7 @@ describeTree('TreeRoot - Selection', ({ render }) => {
         fireEvent.click(view.getItemRoot('1'));
         fireEvent.click(view.getItemRoot('3'), { shiftKey: true });
 
-        // `checkboxSelectionPropagation` is on by default but a range doesn't
-        // propagate: it covers the rows the user dragged over, not the subtree
-        // hidden under a collapsed folder.
+        // `checkboxSelectionPropagation` is on by default, but a range doesn't propagate.
         expect(onSelectedValueChange.mock.calls.at(-1)![0]).toEqual(['1', '2', '3']);
       });
 
@@ -1363,7 +1343,6 @@ describeTree('TreeRoot - Selection', ({ render }) => {
         expect(view.getItemCheckbox('1.1')).toHaveAttribute('data-indeterminate');
         expect(view.getItemCheckbox('1')).toHaveAttribute('data-indeterminate');
 
-        // Use expansion trigger to collapse/expand without toggling selection
         fireEvent.click(view.getItemExpansionTrigger('1')!);
         fireEvent.click(view.getItemExpansionTrigger('2')!);
 
@@ -1527,8 +1506,7 @@ describeTree('TreeRoot - Selection', ({ render }) => {
           defaultSelectedValue: ['1'],
         });
 
-        // A disabled row still supports selection: dropping the attribute would
-        // stop screen readers announcing that it is selected.
+        // Without the attribute, screen readers wouldn't announce that the row is selected.
         expect(view.getItemRoot('1')).toHaveAttribute('aria-selected', 'true');
         expect(view.getItemRoot('2')).toHaveAttribute('aria-selected', 'false');
       });
@@ -2008,7 +1986,6 @@ describeTree('TreeRoot - Selection', ({ render }) => {
         view.actionsRef.current!.applyTransaction((transaction) => transaction.remove('b'));
       });
 
-      // Selecting another item must not re-introduce the removed 'b'.
       fireEvent.click(view.getItemRoot('c'), { ctrlKey: true });
       const lastPayload = onSelectedValueChange.mock.calls.at(-1)![0] as string[];
       expect(lastPayload).not.toContain('b');
@@ -2060,7 +2037,6 @@ describeTree('TreeRoot - Selection', ({ render }) => {
       fireEvent.click(view.getItemRoot(4), { shiftKey: true });
       expect(onSelectedValueChange.mock.calls.at(-1)![0]).toEqual([2, 3, 4]);
 
-      // Shift+Click on a different target should replace the old range
       fireEvent.click(view.getItemRoot(1), { shiftKey: true });
       expect(onSelectedValueChange.mock.calls.at(-1)![0]).toEqual([1, 2]);
     });
@@ -2081,20 +2057,15 @@ describeTree('TreeRoot - Selection', ({ render }) => {
           onSelectedValueChange,
         });
 
-        // Expand B and select its child B1 — this sets the Shift anchor to B1.
         fireEvent.click(view.getItemExpansionTrigger('B')!);
         fireEvent.click(view.getItemRoot('B1'));
         expect(view.isItemSelected('B1')).toBe(true);
 
-        // Collapse B so the anchor (B1) is no longer in the visible flat list.
         fireEvent.click(view.getItemExpansionTrigger('B')!);
         expect(view.isItemExpanded('B')).toBe(false);
 
-        // Shift+Click a visible sibling. This previously threw an "Invalid range"
-        // error from the visible-only range walk reaching a hidden endpoint.
         fireEvent.click(view.getItemRoot('A'), { shiftKey: true });
 
-        // Without a shown anchor or selected row, the range starts at the first row.
         expect(onSelectedValueChange.mock.calls.at(-1)![0]).toEqual(expected);
       },
     );
@@ -2112,8 +2083,6 @@ describeTree('TreeRoot - Selection', ({ render }) => {
       expect(view.isItemSelected('1')).toBe(true);
       expect(onSelectedValueChange).toHaveBeenCalledTimes(1);
 
-      // Clicking the already-selected item leaves the model unchanged, so no
-      // redundant onSelectedValueChange should fire.
       fireEvent.click(view.getItemRoot('1'));
       expect(onSelectedValueChange).toHaveBeenCalledTimes(1);
     });

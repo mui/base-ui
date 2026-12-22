@@ -27,7 +27,6 @@ export const TreeLabel = React.forwardRef(function TreeLabel(
   const pressEventRef = React.useRef<PointerEvent | null>(null);
 
   const labelProps = useLabel({
-    // The `render` element's id wins over the generated one, so the tree references it instead.
     id: resolveRenderedId({ render }, undefined),
     setLabelId(nextLabelId) {
       const labelId =
@@ -40,7 +39,7 @@ export const TreeLabel = React.forwardRef(function TreeLabel(
       // A click without a press, such as from assistive technology, has no pointer behind it.
       const pressEvent = event.detail > 0 ? pressEventRef.current : null;
       pressEventRef.current = null;
-      // A disabled tree has no tab stop. Without a row to hold it, the container does.
+      // Without a row to hold the tab stop, the container does.
       if (!store.state.disabled && !store.focus.focusTabStop(pressEvent ?? event.nativeEvent)) {
         const rootElement = store.context.rootRef.current;
         if (rootElement != null) {

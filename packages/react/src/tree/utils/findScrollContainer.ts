@@ -21,12 +21,6 @@ function scrollsAlong(element: HTMLElement, axis: ScrollAxis): boolean {
   return rootStyle.overflowX !== 'visible' || rootStyle.overflowY !== 'visible';
 }
 
-/**
- * Walks up the DOM from `start` and returns the nearest ancestor that
- * reports an `overflow` of `auto` / `scroll` along `axis`, crossing
- * shadow-root boundaries. Falls back to the document's scrolling element if
- * none is found.
- */
 export function findScrollContainer(start: HTMLElement, axis: ScrollAxis): HTMLElement {
   const doc = ownerDocument(start);
   let current: HTMLElement | null = start;
@@ -40,10 +34,6 @@ export function findScrollContainer(start: HTMLElement, axis: ScrollAxis): HTMLE
   return (doc.scrollingElement as HTMLElement | null) ?? doc.documentElement;
 }
 
-/**
- * The scroll containers along `axis` around `start`, from the nearest one out
- * to the document's scrolling element.
- */
 export function findScrollContainers(start: HTMLElement, axis: ScrollAxis): HTMLElement[] {
   let container = findScrollContainer(start, axis);
   const containers = [container];

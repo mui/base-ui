@@ -13,11 +13,6 @@ const COLLECTION = createStandardTreeItemCollection<{ value: string }>(undefined
 type Model = readonly TreeItemValue[];
 type Callback = (model: TreeItemValue[], details: BaseUIChangeEventDetails<string>) => void;
 
-/**
- * A value on the items `a`, `b` and `c`, which a parent controls when `controlled`. The parent
- * passes a prop with `pass`, as its render does. `keptMissingValues` are the values without an
- * item that the tree reports, all of them by default, as for a selection.
- */
 function setup({
   value = [] as Model,
   controlled = false,
@@ -56,18 +51,15 @@ function setup({
     controlledValue,
     changes,
     getValue: () => state.selectedValue as Model,
-    /** The models the callback received. */
     getReports: () => callback.mock.calls.map(([model]) => model),
     getReasons: () => callback.mock.calls.map(([, details]) => details.reason),
     propose(model: Model, payload?: string) {
       controlledValue.propose(model, REASONS.itemPress, undefined, payload);
     },
-    /** The parent passes a prop. */
     pass(prop: Model) {
       state = { ...state, selectedValueProp: prop };
       controlledValue.handlePropChange(prop);
     },
-    /** Removes items, as a transaction does. */
     remove(...removedValues: TreeItemValue[]) {
       const pruning = controlledValue.prune(new Set(removedValues), state);
       items = items.filter((itemValue) => !removedValues.includes(itemValue));
@@ -124,7 +116,7 @@ describe('TreeControlledValue', () => {
     });
 
     it('writes a change to values the parent is not told about without reporting it', () => {
-      // As for the expansion: the values without an item are only reported while the parent passes them.
+      // Expansion only reports the values without an item while the parent passes them.
       const tree = setup({ keptMissingValues: EMPTY_SET });
 
       tree.propose(['added-later'], 'anchor');
@@ -246,7 +238,6 @@ describe('TreeControlledValue', () => {
     });
 
     it('keeps the values without an item that the parent passes in a report', () => {
-      // As for the expansion, which only reports these while the parent passes them.
       const tree = setup({
         value: ['a', 'filtered-out'],
         controlled: true,
@@ -274,7 +265,6 @@ describe('TreeControlledValue', () => {
       const tree = setup({ value: ['a', 'b'], controlled: true });
 
       tree.remove('a');
-      // The parent hasn't passed the value without `a` yet.
       tree.propose(['a', 'b', 'c']);
 
       expect(tree.getValue()).toEqual(['a', 'b']);
@@ -294,7 +284,6 @@ describe('TreeControlledValue', () => {
       const tree = setup({ value: ['a', 'b'], controlled: true });
 
       tree.remove('a');
-      // The parent renders again, with a copy of the value it had.
       tree.pass(['a', 'b']);
       tree.propose(['a', 'b', 'c']);
 
@@ -306,7 +295,6 @@ describe('TreeControlledValue', () => {
 
       tree.remove('a');
       tree.pass(['b']);
-      // Such as an item added in the same handler, which renders later.
       tree.propose(['b', 'a']);
 
       expect(tree.getReports()).toEqual([['b'], ['b', 'a']]);

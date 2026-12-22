@@ -36,10 +36,8 @@ export const TreeCheckbox = fastComponentRef(function TreeCheckbox(
   const checked = status === 'checked';
   const indeterminate = status === 'indeterminate';
 
-  // The item selects like a checkbox while it renders one.
   useIsoLayoutEffect(() => store.rows.registerCheckbox(itemValue), [store, itemValue]);
 
-  // The row announces what the checkbox shows, which its descendants can make checked.
   const checkedUnselected = checked && !selected;
   useIsoLayoutEffect(() => {
     if (!checkedUnselected) {
@@ -61,8 +59,7 @@ export const TreeCheckbox = fastComponentRef(function TreeCheckbox(
       {
         'aria-hidden': true,
         onClick(event: React.MouseEvent) {
-          // Pressed here, not by the item's click, so it doesn't also expand with `expandOnClick`.
-          // The item's own click would press it a second time.
+          // Pressed here, not by the item's click, which would also expand it with `expandOnClick`.
           event.stopPropagation();
           store.selection.press(
             itemValue,

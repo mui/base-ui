@@ -33,7 +33,6 @@
     color: white;
   }
 
-  /* A page without subpages has no expansion trigger, so it takes the trigger's width. */
   &:not([data-expandable]) {
     padding-inline-start: calc(
       0.25rem + var(--indent) * (var(--tree-item-level) - 1) + var(--trigger-width)
@@ -169,7 +168,6 @@
     color: oklch(70.8% 0 0deg);
   }
 
-  /* With a mouse, the actions show on the row under the pointer or with focus. */
   @media (hover: hover) {
     opacity: 0;
 

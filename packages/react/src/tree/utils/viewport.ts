@@ -3,44 +3,29 @@ import { activeElement, contains } from '@base-ui/utils/shadowDom';
 import type { TreeItemValue } from '../store/types';
 import { getVerticalScale } from './getVerticalScale';
 
-/**
- * The geometry of the mounted list, which the tree brings rows into view with.
- */
 export interface TreeViewport {
-  /** The height of the row of `itemValue`, or `0` while it can't be measured. */
+  /** `0` while the row can't be measured. */
   getRowHeight: (itemValue: TreeItemValue) => number;
-  /** The height of the scroll container's visible area. */
   getScrollportHeight: () => number;
-  /** Scrolls the row of `itemValue` into view along the vertical axis. */
   scrollToItem: (itemValue: TreeItemValue) => void;
-  /** Scrolls an element inside a row, such as a control, into view along both axes. */
   scrollElementIntoView: (element: HTMLElement) => void;
 }
 
-/** How many rows of `rowHeight` fit in `height`: at least one, or `0` while unmeasured. */
 export function getRowsPerPage(height: number, rowHeight: number): number {
   return rowHeight > 0 ? Math.max(1, Math.floor(height / rowHeight)) : 0;
 }
 
-/** Whether `element` is the document's scroller, whose scroll events fire on the document. */
 export function isDocumentScroller(element: Element): boolean {
   const doc = ownerDocument(element);
   return element === doc.scrollingElement || element === doc.documentElement;
 }
 
 /**
- * Scrolls `container` just far enough along one axis for `element` to be
- * visible, aligning it with the nearest edge.
+ * Reads live bounding rects rather than the `offsetParent` chain, so it stays correct when the
+ * container isn't positioned, or when scroll containers between it and `element` are scrolled.
  *
- * It reads live bounding rects rather than walking the `offsetParent` chain, so
- * it stays correct when the container isn't positioned and when inner scroll
- * containers between it and `element` are scrolled. The page scroller's
- * scrollport is the viewport.
- *
- * `pending` is how far, in client pixels, inner containers are still going to
- * move `element` toward the start: a smooth scroll hasn't moved it yet.
- * Returns how far this call is still going to move `element` toward the start,
- * beyond what its live position already reflects.
+ * `pending` and the returned value are how far, in client pixels, smooth scrolls are still going to
+ * move `element` toward the start: its live position doesn't reflect it yet.
  */
 export function scrollIntoContainerView(
   container: HTMLElement,
@@ -70,7 +55,6 @@ export function scrollIntoContainerView(
     (parseFloat(vertical ? styles.scrollPaddingTop : styles.scrollPaddingLeft) || 0) * scale;
   const paddingEnd =
     (parseFloat(vertical ? styles.scrollPaddingBottom : styles.scrollPaddingRight) || 0) * scale;
-  // The scrollport excludes the container's borders and scrollbars.
   let scrollportStart: number;
   if (isPage) {
     scrollportStart = 0;
@@ -104,9 +88,8 @@ export function scrollIntoContainerView(
     marginEnd -
     (scrollportEnd - paddingEnd);
 
-  // Align with the nearest edge, as native `scrollIntoView` "nearest" does: when one
-  // edge is out of view, an element that fits aligns that edge, and one larger than
-  // the visible band aligns the other, so the part already in view stays.
+  // As native `scrollIntoView` "nearest" does, an element larger than the visible band aligns its
+  // other edge, so the part already in view stays.
   const larger = endGap > startGap;
   let delta = 0;
   if (startGap < 0 && endGap <= 0) {
@@ -117,9 +100,8 @@ export function scrollIntoContainerView(
   if (delta === 0) {
     return 0;
   }
-  // Under `scroll-behavior: smooth` the assignment animates, so the target is
-  // computed, clamped to the scroll range, and compared with the position read
-  // back: an immediate scroll leaves nothing pending.
+  // Under `scroll-behavior: smooth` the assignment animates, so compare the clamped target with
+  // the position read back: an immediate scroll leaves nothing pending.
   const scrollSize = vertical
     ? container.scrollHeight - scrollportBox.clientHeight
     : container.scrollWidth - scrollportBox.clientWidth;
@@ -139,10 +121,8 @@ export function scrollIntoContainerView(
 }
 
 /**
- * Scrolls `containers`, nearest first, just far enough along one axis for
- * `element` to be visible. The outer ones, such as the page, only scroll while
- * focus is inside `element`: a tree whose own scroll container runs past the
- * window would otherwise leave the focused row off screen.
+ * `containers` go from the nearest one out. The outer ones, such as the page, only scroll for the
+ * focused row: a tree whose own container runs past the window would otherwise leave it off screen.
  */
 export function scrollIntoContainersView(
   containers: HTMLElement[],

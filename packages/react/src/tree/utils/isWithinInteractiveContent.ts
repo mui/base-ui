@@ -25,7 +25,6 @@ const INTERACTIVE_ROLES = new Set([
   'treegrid',
 ]);
 
-/** Whether `node` owns its interaction. A label does when its control is inside `row`. */
 function isInteractiveElement(node: Element, row: Element): boolean {
   const win = ownerWindow(node);
   if (
@@ -34,9 +33,7 @@ function isInteractiveElement(node: Element, row: Element): boolean {
     node instanceof win.HTMLSelectElement ||
     node instanceof win.HTMLTextAreaElement
   ) {
-    // Disabled controls still own pointer interaction. Treating them as row
-    // content would select or expand the item when their descendants receive a
-    // browser event.
+    // Disabled ones too: an event on one of their descendants must not select or expand the item.
     return true;
   }
   if (node instanceof win.HTMLLabelElement) {
@@ -59,10 +56,6 @@ function isInteractiveElement(node: Element, row: Element): boolean {
   );
 }
 
-/**
- * Whether `target` is inside interactive content of `row`, which owns the events it
- * receives. `isOwner` also claims the event, for example for a registered control.
- */
 export function isWithinInteractiveContent(
   target: Element,
   row: Element,

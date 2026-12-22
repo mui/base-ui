@@ -26,10 +26,6 @@ export async function navigateToItem(
   return navigateToItem(screenReader, name, step + 1);
 }
 
-/**
- * Opens an e2e fixture and moves the reader into it. The speech log starts empty, so only what
- * the test causes is in it, not what settling into the page had the reader say.
- */
 export async function openFixture(
   page: Page,
   screenReader: ScreenReaderPlaywright,
@@ -37,9 +33,8 @@ export async function openFixture(
 ): Promise<void> {
   await page.goto(`/e2e-fixtures/${fixture}#no-dev`);
   await page.locator('[data-testid="testcase"]:not([aria-busy="true"])').waitFor();
-  // Tab starts from a button before the fixture, as from the previous control of a real page.
-  // Guidepup moves NVDA to the top of the page, which can also move focus there: the button
-  // takes it rather than the fixture's first control, which a roving tab stop would remember.
+  // Guidepup moves NVDA to the top of the page, which can also move focus there. This button
+  // takes it instead of the fixture's first control, which a roving tab stop would remember.
   await page.evaluate(() => {
     const start = document.createElement('button');
     start.id = 'screen-reader-start';
@@ -67,7 +62,6 @@ export async function openFixture(
   await screenReader.clearSpokenPhraseLog();
 }
 
-/** What the reader has said, for a failure to show instead of only what it did not say. */
 async function describeSpeech(screenReader: ScreenReaderPlaywright): Promise<string> {
   const log = await screenReader.spokenPhraseLog();
 
@@ -86,11 +80,8 @@ async function findPhrase(
   return log.find((phrase) => pattern.test(phrase));
 }
 
-/**
- * Returns the first entry of the speech log that matches the pattern, or throws. Reading the log
- * waits for the actions in flight. Guidepup adds one entry when an action ends, holding all the
- * speech of that action, so the log doesn't change between actions and isn't polled.
- */
+// Guidepup adds one entry when an action ends, holding all the speech of that action, so the log
+// doesn't change between actions and isn't polled.
 export async function waitForPhrase(
   screenReader: ScreenReaderPlaywright,
   pattern: RegExp,
@@ -106,10 +97,6 @@ export async function waitForPhrase(
   return phrase;
 }
 
-/**
- * Tabs until the reader announces the item, the way a user reaches a row: the tree's roving
- * tabindex makes one row a tab stop.
- */
 export async function tabToItem(
   screenReader: ScreenReaderPlaywright,
   name: RegExp,

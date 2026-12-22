@@ -1,10 +1,7 @@
 import { areArraysEqual } from '@base-ui/utils/areArraysEqual';
 import type { TreeItemValue } from '../store/types';
 
-/**
- * Whether two lists of unique ids hold the same ids, whatever their order. Anything
- * other than two arrays, such as a single selected id, only matches itself.
- */
+/** Ignores the order, and expects each list to hold unique ids. */
 export function haveSameMembers(
   a: readonly TreeItemValue[] | TreeItemValue | null | undefined,
   b: readonly TreeItemValue[] | TreeItemValue | null | undefined,

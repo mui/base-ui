@@ -27,9 +27,8 @@ import {
 export const EMPTY_SET: ReadonlySet<never> = new Set<never>();
 
 /**
- * Reads a value once per state object. States are immutable, so it can't go stale. Every row
- * reads these on every store notification, and this skips the checks `createSelectorMemoized`
- * runs on each read.
+ * Every row reads these on every store notification, and this skips the checks
+ * `createSelectorMemoized` runs on each read. States are immutable, so a value can't go stale.
  */
 function readOncePerState<Value>(read: (state: TreeState) => Value): (state: TreeState) => Value {
   const values = new WeakMap<TreeState, { value: Value }>();
@@ -43,7 +42,6 @@ function readOncePerState<Value>(read: (state: TreeState) => Value): (state: Tre
   };
 }
 
-/** The normalized collection is the single source of item accessors. */
 const itemAccessorsSelector = (state: TreeState) => state.itemCollection;
 /** Controlled `items` always publish a prop (an unloaded collection yields an empty array). */
 const isItemsControlledSelector = (state: TreeState): boolean => state.itemsProp !== undefined;
@@ -53,10 +51,6 @@ const itemsConfigurationSelector = createSelectorMemoized(
   (itemsProp, itemCollection) => ({ itemsProp, itemCollection }),
 );
 
-/**
- * All lookup selectors read directly from state.
- * Lookups are initialized by buildItemsState() and updated incrementally by mutations.
- */
 export const itemMetaLookupSelector = (state: TreeState) => state.itemMetaLookup;
 
 const itemModelLookupSelector = (state: TreeState) => state.itemModelLookup;
@@ -87,7 +81,6 @@ const canonicalViewSelector = createSelectorMemoized(
   }),
 );
 
-/** The hierarchy as presented: the canonical lookups passed through the installed view transform. */
 const viewSelector = readOncePerState((state): TreeView => {
   const view = canonicalViewSelector(state);
   return state.viewTransform === undefined ? view : state.viewTransform(state, view);
@@ -113,7 +106,6 @@ const projectedItemIndexSelector = (state: TreeState, itemValue: TreeItemValue):
 const isItemExpandedSelector = (state: TreeState, itemValue: TreeItemValue): boolean =>
   effectiveExpandedItemsSetSelector(state).has(itemValue);
 
-/** Converts a raw selectedValue value to a plain array. */
 export function normalizeSelectedItems(
   raw: TreeItemValue | null | readonly TreeItemValue[],
 ): TreeItemValue[] {
@@ -126,10 +118,7 @@ export function normalizeSelectedItems(
   return [];
 }
 
-/**
- * Omit items that no longer support selection. Keep disabled items and IDs
- * that are missing, for example when the app filters the items itself.
- */
+/** Keeps disabled items, and missing IDs, such as the ones of items the app filters out itself. */
 export function getSelectedValues(state: TreeState, model = state.selectedValue): TreeItemValue[] {
   return normalizeSelectedItems(model).filter((id) => getItemMeta(state, id)?.selectable !== false);
 }
@@ -155,10 +144,6 @@ const checkboxSelectionStatusSelector = (
 const isItemFocusedSelector = (state: TreeState, itemValue: TreeItemValue): boolean =>
   state.focusedItemValue === itemValue;
 
-/**
- * Whether an item can take focus while the tree is enabled. `focusableWhenDisabled`
- * only applies to disabled items.
- */
 function isMetaFocusable(
   meta: TreeItemMeta | undefined,
   focusableWhenDisabled: boolean,
@@ -166,15 +151,11 @@ function isMetaFocusable(
   return meta != null && (focusableWhenDisabled || !meta.resolvedDisabled);
 }
 
-/**
- * Whether an item can take focus. Nothing in a disabled tree can, as in a disabled
- * RadioGroup or ToggleGroup.
- */
+/** Nothing in a disabled tree can take focus, as in a disabled RadioGroup or ToggleGroup. */
 const canItemBeFocusedSelector = (state: TreeState, itemValue: TreeItemValue): boolean =>
   !state.disabled &&
   isMetaFocusable(itemMetaLookupSelector(state).get(itemValue), state.itemFocusableWhenDisabled);
 
-/** Whether `parentValue` and every ancestor above it are in `expandedSet`. */
 export function areAncestorsExpanded(
   metaLookup: TreeItemKeyed<TreeItemMeta>,
   parentValue: TreeItemValue | null,
@@ -188,11 +169,7 @@ export function areAncestorsExpanded(
   return true;
 }
 
-/**
- * Whether an item belongs to a view: kept by it, and with every ancestor
- * expanded. A transform keeps every ancestor of an item it keeps, so the item's
- * own sibling index tells.
- */
+/** A view transform keeps every ancestor of an item it keeps, so the item's own index tells. */
 function isMetaInView(
   view: TreeView,
   metaLookup: TreeItemKeyed<TreeItemMeta>,
@@ -204,7 +181,6 @@ function isMetaInView(
   );
 }
 
-/** Whether focus can move to an item while the tree is enabled: it is in the view and focusable. */
 function isMetaFocusTarget(
   view: TreeView,
   metaLookup: TreeItemKeyed<TreeItemMeta>,
@@ -214,14 +190,12 @@ function isMetaFocusTarget(
   return isMetaFocusable(meta, focusableWhenDisabled) && isMetaInView(view, metaLookup, meta);
 }
 
-/** Whether an item belongs to the current projected, effectively expanded view. */
 const isItemVisibleSelector = (state: TreeState, itemValue: TreeItemValue): boolean => {
   const metaLookup = itemMetaLookupSelector(state);
   const meta = metaLookup.get(itemValue);
   return meta != null && isMetaInView(viewSelector(state), metaLookup, meta);
 };
 
-/** Whether focus can move to the item: it is visible and focusable. */
 const isItemFocusTargetSelector = (state: TreeState, itemValue: TreeItemValue): boolean =>
   isItemVisibleSelector(state, itemValue) && canItemBeFocusedSelector(state, itemValue);
 
@@ -234,17 +208,12 @@ export const flatListSelector = createSelectorMemoized(
 
 const flatListIndexLookupSelector = createSelectorMemoized(flatListSelector, buildChildrenIndexes);
 
-/** The models of the items in view, in order. */
 const visibleItemModelsSelector = createSelectorMemoized(
   flatListSelector,
   itemModelLookupSelector,
   (flatList, modelLookup): any[] => flatList.map((itemValue) => modelLookup.get(itemValue)),
 );
 
-/**
- * The selected row that comes first in the view, whatever the order of the selection.
- * With `isEligible`, the first one it accepts.
- */
 function firstSelectedRow(
   state: TreeState,
   isEligible?: (itemValue: TreeItemValue) => boolean,
@@ -273,9 +242,8 @@ function firstSelectedRow(
 }
 
 /**
- * The default tab stop: the first selected row, then the row linking to the current page,
- * as in the APG navigation tree view, then the first row. Every row reads it, so it is
- * computed once per state.
+ * The first selected row, then the row linking to the current page, as in the APG navigation tree
+ * view, then the first row.
  */
 const defaultFocusableItemIdSelector = createSelectorMemoized(
   (state: TreeState): TreeItemValue | null => {
@@ -301,7 +269,6 @@ const defaultFocusableItemIdSelector = createSelectorMemoized(
   },
 );
 
-/** Selects the item `getItemId` returns while it can take focus, or `null`. */
 function createFocusTargetIdSelector(getItemId: (state: TreeState) => TreeItemValue | null) {
   return createSelectorMemoized(
     getItemId,
@@ -321,19 +288,13 @@ const focusedTabbableItemIdSelector = createFocusTargetIdSelector(
 );
 
 /**
- * In a tree grid, the row focus left the tree from, where it comes back, as the APG grid
- * pattern asks. A tree view sends it to the default instead, as the APG tree view pattern
- * asks.
+ * The APG grid pattern returns focus to the row it left, and the APG tree view pattern to the
+ * default tab stop.
  */
 const returningTabbableItemIdSelector = createFocusTargetIdSelector((state) =>
   state.focusReturnsToLastItem ? state.lastFocusedItemValue : null,
 );
 
-/**
- * The item that carries the roving `tabIndex={0}`: the focused one while it is still
- * focusable, else, in a tree grid, the one focus left, else the default. Nothing in a
- * disabled tree can take focus, so it has no tab stop.
- */
 const tabbableItemValueSelector = readOncePerState((state): TreeItemValue | null =>
   state.disabled
     ? null
@@ -345,7 +306,6 @@ const tabbableItemValueSelector = readOncePerState((state): TreeItemValue | null
 const isItemDefaultFocusableSelector = (state: TreeState, itemValue: TreeItemValue): boolean =>
   tabbableItemValueSelector(state) === itemValue;
 
-/** With grouped data, the index of the group of each top-level item. */
 const itemGroupIndexesSelector = createSelectorMemoized(
   itemAccessorsSelector,
   ({ groups, itemToValue }): ReadonlyMap<TreeItemValue, number> | undefined => {
@@ -362,10 +322,7 @@ const itemGroupIndexesSelector = createSelectorMemoized(
   },
 );
 
-/**
- * With grouped data, the index of each top-level item the view shows among the ones of its
- * group, and how many each group shows.
- */
+/** With grouped data, a top-level item is positioned and counted within its group. */
 const rootItemSetsSelector = createSelectorMemoized(
   (state: TreeState) => projectedItemOrderedChildValuesSelector(state, null),
   itemGroupIndexesSelector,
@@ -409,9 +366,8 @@ const itemPositionInSetSelector = (state: TreeState, itemValue: TreeItemValue): 
 const rendersVisibleItemsSelector = (state: TreeState): boolean => state.visibleItemsHookCount > 0;
 
 /**
- * An object that changes with anything a row reads, except which rows are focused, selected or
- * hold the tab stop. While it stays the same, a row only has to check these three. The view
- * changes with the matches of the filter.
+ * Changes with anything a row reads, except which rows are focused, selected or hold the tab stop.
+ * While it stays the same, a row only checks these three.
  */
 const rowSourceSelector = readOncePerState(
   createSelectorMemoized(
@@ -424,17 +380,13 @@ const rowSourceSelector = readOncePerState(
   ),
 );
 
-/** With grouped data, the index of each group by its `items` array. */
 const groupIndexByItemsSelector = createSelectorMemoized(
   itemAccessorsSelector,
   ({ groups }): ReadonlyMap<readonly unknown[], number> | undefined =>
     groups === undefined ? undefined : new Map(groups.map((group, index) => [group.items, index])),
 );
 
-/**
- * The index of the group whose items a `Tree.Group` receives, or `-1`. A copy of the items
- * finds the group of its first item.
- */
+/** A copy of a group's `items` is found by its first item. */
 function getGroupIndex(state: TreeState, items: readonly unknown[] | undefined): number {
   const { groups, itemToValue } = itemAccessorsSelector(state);
   if (groups === undefined || items === undefined) {
@@ -481,8 +433,8 @@ const rowsWithGroupTransitionsSelector = createSelectorMemoized(
   },
 );
 
-// All collections in a tree share this pass. A top-level item starts a run of
-// rows in its group, including any descendants in a transition wrapper.
+// A top-level item starts a run of rows in its group, including any descendants in a transition
+// wrapper.
 const groupRowsSelector = createSelectorMemoized(
   rowsWithGroupTransitionsSelector,
   itemGroupIndexesSelector,
@@ -531,7 +483,6 @@ export const selectors = {
   itemModel: (state: TreeState, itemValue: TreeItemValue) =>
     itemModelLookupSelector(state).get(itemValue),
   itemOrderedChildValues: getChildValues,
-  /** The children the view shows, without the ones the filter hides. */
   projectedItemOrderedChildValues: projectedItemOrderedChildValuesSelector,
   itemIndex: getItemIndex,
   itemParentValue: getParentValue,
@@ -546,7 +497,6 @@ export const selectors = {
   isItemExpandable: (state: TreeState, itemValue: TreeItemValue): boolean =>
     itemMetaLookupSelector(state).get(itemValue)?.expandable ?? false,
   flatList: flatListSelector,
-  /** The sibling after an item in the projected view, or `undefined` for the last one. */
   projectedNextSiblingValue: (
     state: TreeState,
     itemValue: TreeItemValue,
@@ -568,14 +518,9 @@ export const selectors = {
       ? rowsWithGroupTransitionsSelector(state)
       : (groupRowsSelector(state)[getGroupIndex(state, items)] ?? EMPTY_ARRAY),
   visibleItemModels: visibleItemModelsSelector,
-  /**
-   * Whether a component renders the items in view itself with `useVisibleItems`, such as a
-   * virtualized list, so a row in view may not be rendered.
-   */
   rendersVisibleItems: rendersVisibleItemsSelector,
   rowSource: rowSourceSelector,
   isViewTransformed: (state: TreeState): boolean => viewSelector(state).transformed,
-  /** Whether the filter hides the item, as opposed to a collapsed ancestor. */
   isItemFilteredOut: (state: TreeState, itemValue: TreeItemValue): boolean =>
     viewSelector(state).transformed && projectedItemIndexSelector(state, itemValue) === -1,
   selectedValueSet: selectedItemsSetSelector,
@@ -591,7 +536,6 @@ export const selectors = {
   maxCellCount: (state: TreeState): number => state.maxCellCount,
   itemSiblingsCount: itemSiblingsCountSelector,
   itemPositionInSet: itemPositionInSetSelector,
-  /** Whether the filter hides every item of the group whose items a `Tree.Group` receives. */
   isGroupHidden: (state: TreeState, items: readonly unknown[] | undefined): boolean => {
     const groupIndex = getGroupIndex(state, items);
     return (
@@ -600,7 +544,6 @@ export const selectors = {
       !rootItemSetsSelector(state)!.sizes.has(groupIndex)
     );
   },
-  /** Whether the tree has items, and they aren't grouped. */
   hasUngroupedItems: (state: TreeState): boolean =>
     state.itemCollection.groups === undefined && state.items.length > 0,
   itemLabel: (state: TreeState, itemValue: TreeItemValue): string =>

@@ -8,19 +8,15 @@ import type { BaseUIRenderResult } from '../createRenderer';
 import { Tree } from '../../src/tree';
 import type { TreeDefaultItem, TreeItemValue, TreeRootActions } from '../../src/tree/store/types';
 
-/** The parts of a kind, for tests that render their own tree. */
 interface DescribeTreeParts {
   Root: typeof Tree.Root;
   List: typeof Tree.List;
-  /** A `Tree.Item` with its content in a `Tree.Summary`. */
   Item: React.ComponentType<Tree.Item.Props>;
-  /** An `Item` that renders a `Tree.Checkbox` before its summary. */
   CheckboxItem: React.ComponentType<Tree.Item.Props>;
 }
 
 interface TreeKindAdapter {
   name: 'Tree' | 'Tree with ActionProvider';
-  /** Whether the root is wrapped in `Tree.ActionProvider`, so its items are rows of cells. */
   controls: boolean;
   parts: DescribeTreeParts;
   roles: { root: string; item: string; group: string };
@@ -90,11 +86,8 @@ export interface DescribeTreeRendererUtils {
   getAllTreeItemIds: () => string[];
   getFocusedValue: () => string | null;
   getItemRoot: (id: TreeItemValue) => HTMLElement;
-  /** The item whose accessible name is `label`. */
   getItemByLabel: (label: string) => HTMLElement;
-  /** The `Tree.Group` whose accessible name is `label`. */
   getGroupByLabel: (label: string) => HTMLElement;
-  /** The `Tree.Checkbox` of an item, whose data attributes show its checked state. */
   getItemCheckbox: (id: TreeItemValue) => HTMLElement;
   getItemExpansionTrigger: (id: TreeItemValue) => HTMLElement | null;
   getItemText: (id: TreeItemValue) => HTMLElement | null;
@@ -111,9 +104,8 @@ export interface DescribeTreeRendererReturnValue extends DescribeTreeRendererUti
 }
 
 /**
- * Renders the tree. `filterValue`, `filter`, `filteredItems`, and `filterMode`
- * wrap it in a controlled `Tree.FilterProvider` (as `value`, `filter`,
- * `filteredItems`, and `mode`) when any of them is passed to the first render.
+ * Passing `filterValue`, `filter`, `filteredItems` or `filterMode` to the first render wraps the
+ * tree in a controlled `Tree.FilterProvider`.
  */
 type DescribeTreeRenderer = (params: {
   items: readonly DescribeTreeItem[];
@@ -121,7 +113,6 @@ type DescribeTreeRenderer = (params: {
   [key: string]: any;
 }) => Promise<DescribeTreeRendererReturnValue>;
 
-/** Renders a tree built from `parts`. */
 type DescribeTreeElementRenderer = (
   element: Parameters<ReturnType<typeof createRenderer>['render']>[0],
 ) => Promise<BaseUIRenderResult & DescribeTreeRendererUtils>;
@@ -144,13 +135,8 @@ function getUtils(result: BaseUIRenderResult, kind: TreeKindAdapter): DescribeTr
       (item) => (item as HTMLElement).dataset.itemValue!,
     );
 
-  /**
-   * The item that really holds DOM focus.
-   *
-   * Deliberately *not* read from `data-highlighted`: that is store state, and
-   * resolving it first let a bug that moves the store without moving focus pass
-   * every suite built on this helper.
-   */
+  // Read from DOM focus rather than `data-highlighted`, which is store state: a bug that moves the
+  // store without moving focus would go unnoticed.
   const getFocusedValue = () => {
     const active = activeElement(ownerDocument(result.container));
     if (!active || active.getAttribute('role') !== roles.item) {
@@ -218,13 +204,11 @@ function getUtils(result: BaseUIRenderResult, kind: TreeKindAdapter): DescribeTr
   };
 }
 
-/** Registers the suite once for a plain `Tree`, and once for one wrapped in `Tree.ActionProvider`. */
 export function describeTree(
   message: string,
   testRunner: (params: {
     render: DescribeTreeRenderer;
     renderElement: DescribeTreeElementRenderer;
-    /** Renders the element to a string, as on the server, into a container in the document. */
     renderToString: ReturnType<typeof createRenderer>['renderToString'];
     parts: DescribeTreeParts;
     /** Whether the root is wrapped in `Tree.ActionProvider`, so its items are rows of cells. */
@@ -235,15 +219,6 @@ export function describeTree(
     const { render: baseRender, renderToString } = createRenderer();
     const { parts } = kind;
 
-    /**
-     * A root wired up the way a real controlled consumer is: it renders the
-     * `items` it is given, and feeds every reported change straight back in.
-     *
-     * The harness has to do this because `items` is a controlled prop — a tree that
-     * is handed `items` and no `onItemsChange` deliberately refuses to change itself,
-     * which would make every mutation test here silently assert nothing. `setItems`
-     * (i.e. `setProps`) still drives the tree from the outside, and wins.
-     */
     function FilterableTreeRoot(props: any) {
       const { filterValue, filter, filteredItems, filterMode, ...other } = props;
       // Decided once: adding the provider later would remount the tree.
@@ -272,6 +247,8 @@ export function describeTree(
         setItems(itemsProp);
       }, [itemsProp]);
 
+      // A tree with `items` and no `onItemsChange` drops its own changes, so a test that changes
+      // the items would assert nothing.
       const handleItemsChange = React.useCallback(
         (nextItems: any, details: any) => {
           setItems(nextItems);
@@ -285,10 +262,8 @@ export function describeTree(
         [items, collectionOptions],
       );
 
-      // `uncontrolled: true` renders `defaultItems` instead, so a test can exercise
-      // the path where the tree owns the model and applies its own incremental
-      // lookup updates — the controlled round-trip rebuilds them wholesale and would
-      // hide anything wrong with those updates.
+      // The tree owns the model and applies its own incremental lookup updates. The controlled
+      // round-trip rebuilds the lookups, which would hide anything wrong with those updates.
       if (uncontrolled) {
         const defaultTreeItems = collectionOptions
           ? Tree.createItems(itemsProp, collectionOptions)
@@ -325,7 +300,6 @@ export function describeTree(
           ...(item.children ? { children: convertItems(item.children) } : {}),
         }));
 
-      // When a custom getItemChildren is provided, pass items as-is
       const treeItems = customItemToChildren ? (items as any) : convertItems(items);
 
       const usesCustomItemModel = [
@@ -378,9 +352,8 @@ export function describeTree(
           await result.setProps({
             items: customItemToChildren ? (newItems as any) : convertItems(newItems),
           });
-          // Flush requestAnimationFrame callbacks scheduled during the render
-          // (e.g., focus management moves focus when the focused item is removed).
-          // In browser mode, act() does not flush rAF callbacks automatically.
+          // Focus moves in an animation frame when the focused item is removed, and `act()` doesn't
+          // flush those in browser mode.
           await act(async () => {
             await new Promise<void>((resolve) => {
               requestAnimationFrame(() => resolve());

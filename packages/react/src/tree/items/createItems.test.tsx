@@ -120,7 +120,6 @@ describe('Tree.createItems', () => {
 
     act(() => screen.getByTestId('parent').focus());
     fireEvent.keyDown(screen.getByTestId('parent'), { key: 'ArrowDown' });
-    // Disabled items stay focusable by default.
     expect(screen.getByTestId('disabled')).toHaveFocus();
     fireEvent.keyDown(screen.getByTestId('disabled'), { key: 'ArrowDown' });
     expect(screen.getByTestId('selection-disabled')).toHaveFocus();

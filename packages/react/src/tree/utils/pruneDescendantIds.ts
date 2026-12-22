@@ -1,13 +1,8 @@
 import type { TreeItemValue, TreeState } from '../store/types';
 import { getItemIndex, getParentValue } from '../store/itemLookups';
 
-/** The lookups the walks read. A `TreeState` has them. */
 type ItemLookups = Pick<TreeState, 'itemMetaLookup' | 'itemOrderedChildValuesLookup'>;
 
-/**
- * Given a set of item IDs, removes any item whose ancestor is also in the set.
- * This keeps only the topmost items, pruning dominated descendants.
- */
 export function pruneDescendantIds(
   itemValues: ReadonlySet<TreeItemValue>,
   state: Pick<ItemLookups, 'itemMetaLookup'>,
@@ -21,7 +16,6 @@ export function pruneDescendantIds(
   return result;
 }
 
-/** Whether `itemValue` or one of its ancestors is in `rootIds`. */
 export function isInSubtreeOf(
   state: Pick<ItemLookups, 'itemMetaLookup'>,
   itemValue: TreeItemValue | null,
@@ -35,11 +29,7 @@ export function isInSubtreeOf(
   return false;
 }
 
-/**
- * The ancestors of `itemValues` in the hierarchy `state` describes: the only
- * models a walk towards those items has to enter. Adds them to `ancestorValues`,
- * whose items' ancestors it doesn't walk again.
- */
+/** Doesn't walk the ancestors of the ids that `ancestorValues` already holds. */
 export function collectAncestorIds(
   state: Pick<ItemLookups, 'itemMetaLookup'>,
   itemValues: Iterable<TreeItemValue>,
@@ -57,7 +47,6 @@ export function collectAncestorIds(
   return ancestorValues;
 }
 
-/** The `index` among the children of `parentValue` once `itemValues` leave them. */
 export function getIndexAfterRemoval(
   state: ItemLookups,
   itemValues: readonly TreeItemValue[],

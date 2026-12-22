@@ -1,4 +1,3 @@
-/* The rows share the columns of the list, so their controls line up. */
 .List {
   box-sizing: border-box;
   display: grid;
@@ -91,7 +90,6 @@
   margin-inline-start: calc(var(--indent) * (var(--tree-item-level) - 1));
   padding-inline-start: var(--leaf-offset);
 
-  /* The only cell of a row without controls. */
   &[data-spanning] {
     grid-column: 1 / -1;
   }

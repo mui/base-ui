@@ -121,7 +121,6 @@
   }
 }
 
-/* The lines are placed against the item, so the wrapper takes no room in the row. */
 .IndentGuide {
   display: contents;
 

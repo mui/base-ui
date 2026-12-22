@@ -6,10 +6,6 @@ export interface ColumnDefinition {
   id: string;
   label: string;
   type: ColumnType;
-  /**
-   * The values offered by the column's set filter.
-   * Columns with a set filter gain the `is any of` and `is none of` operators.
-   */
   setValues?: readonly string[];
 }
 
@@ -58,7 +54,6 @@ export interface FilterCondition {
 export type FilterNode = FilterGroup | FilterCondition;
 
 export interface ConditionError {
-  /** The control holding the invalid input. */
   field: 'column' | 'operator' | 'value' | 'valueTo' | 'values';
   message: string;
 }
@@ -173,9 +168,6 @@ export function duplicateNode(node: FilterNode): FilterNode {
 
 export const ROOT_ID = 'root';
 
-/**
- * Returns why a condition can't be applied, or `null` when it is complete.
- */
 export function getConditionError(condition: FilterCondition): ConditionError | null {
   const column = getColumn(condition.column);
   if (column == null) {
@@ -236,7 +228,6 @@ export function isFilterValid(node: FilterNode): boolean {
 }
 
 /**
- * Formats a condition like the Advanced Filter input: `[Country] is any of ("Australia", "Canada")`.
  * Row labels use the `plain` form, since screen readers and typeahead read the brackets and quotes.
  */
 export function formatCondition(condition: FilterCondition, plain = false): string {
@@ -270,10 +261,6 @@ export function getNodeLabel(node: FilterNode): string {
   return node.kind === 'group' ? `${node.join} group` : formatCondition(node, true).trim();
 }
 
-/**
- * Formats the whole model, wrapping nested groups that combine several conditions in parentheses.
- * Empty groups are skipped.
- */
 export function formatFilter(node: FilterNode, nested = false): string {
   if (node.kind === 'condition') {
     return formatCondition(node);

@@ -31,7 +31,6 @@ const NESTED_ITEMS: Tree.DefaultItem[] = [
   { value: 'bread', label: 'Bread' },
 ];
 
-/** The items, with a child under `itemValue`, so it can expand. */
 function withChild(itemValue: string): Tree.DefaultItem[] {
   return ITEMS.map((item) =>
     item.value === itemValue
@@ -40,24 +39,19 @@ function withChild(itemValue: string): Tree.DefaultItem[] {
   );
 }
 
-/** How many rows the window renders. */
 const WINDOW_SIZE = 3;
 
 interface WindowHandle {
   scrollTo: (start: number) => void;
-  /**
-   * Brings the index into the window, as a virtualizer's `scrollToIndex()` does,
-   * which clamps it to the count it rendered.
-   */
+  /** Clamps the index to the rendered count, as a virtualizer's `scrollToIndex()` does. */
   scrollToIndex: (index: number) => void;
 }
 
-/** Whether the rows have a checkbox, or the items whose rows have one. */
+/** An array holds the items whose rows have a checkbox. */
 type Checkbox = boolean | readonly string[];
 
 const getButton = (name: string) => screen.getByRole('button', { name });
 
-/** The props of a windowed tree whose rows link to their page, and can't be selected. */
 function withLinks(onLinkClick: React.MouseEventHandler<HTMLAnchorElement>) {
   return {
     defaultItems: Tree.createItems(ITEMS, {
@@ -73,22 +67,16 @@ function withLinks(onLinkClick: React.MouseEventHandler<HTMLAnchorElement>) {
   };
 }
 
-/** Renders an Edit button after the summary of each row. */
 const renderEditButton = (item: Tree.DefaultItem) => (
   <button type="button">Edit {item.label}</button>
 );
 
-/** Renders a cell with an Edit button after the summary of each row. */
 const renderEditControl = (item: Tree.DefaultItem) => (
   <Tree.Action>
     <button type="button">Edit {item.label}</button>
   </Tree.Action>
 );
 
-/**
- * Renders a cell with a field after the summary of each row. The field is the control of the
- * cell, and its Clear button, out of the tab order as in a combobox, one of its other elements.
- */
 const renderClearableFieldControl = (item: Tree.DefaultItem) => (
   <Tree.Action>
     <input aria-label={`Tag ${item.label}`} />
@@ -99,10 +87,8 @@ const renderClearableFieldControl = (item: Tree.DefaultItem) => (
 );
 
 describeTree('TreeRoot - Virtualization', ({ renderElement, parts, controls }) => {
-  // In a cell with the action provider.
   const renderRowEditButton = controls ? renderEditControl : renderEditButton;
 
-  // Renders the rows of the items in view from `start`, like a virtualizer.
   function WindowedItems(props: {
     initialStart: number;
     windowRef: React.Ref<WindowHandle> | undefined;
@@ -149,18 +135,13 @@ describeTree('TreeRoot - Virtualization', ({ renderElement, parts, controls }) =
   function WindowedTree(
     props: Partial<Tree.Root.Props<Tree.DefaultItem, boolean | 'opt-in'>> & {
       initialStart?: number;
-      /** Whether the window moves to the item that `onItemHighlighted` reports. */
       autoScroll?: boolean;
-      /** Whether the rows have a checkbox, or the items whose rows have one. */
       checkbox?: Checkbox;
       onItemClick?: Tree.Item.Props['onClick'];
-      /** Renders the content of the summary of each row, such as its link. */
       renderSummary?: (item: Tree.DefaultItem) => React.ReactNode;
-      /** Renders the cells after the summary of each row. */
       renderControls?: (item: Tree.DefaultItem) => React.ReactNode;
       onListKeyDown?: Tree.List.Props['onKeyDown'];
       windowRef?: React.RefObject<WindowHandle | null>;
-      /** Filters the tree with a `Tree.Input` holding this query. */
       filterQuery?: string;
     },
   ) {
@@ -238,7 +219,7 @@ describeTree('TreeRoot - Virtualization', ({ renderElement, parts, controls }) =
     };
   }
 
-  /** Moves focus from Cherry, the last rendered row, to Date, which the list holds focus for. */
+  /** Date isn't rendered, so the list holds focus for it. */
   async function renderHoldingTree(props: React.ComponentProps<typeof WindowedTree> = {}) {
     const view = await renderWindowedTree({ autoScroll: false, ...props });
     act(() => view.getItemRoot('cherry').focus());
@@ -249,7 +230,6 @@ describeTree('TreeRoot - Virtualization', ({ renderElement, parts, controls }) =
     return view;
   }
 
-  /** Focuses the row of `itemValue`, then scrolls it away, so the list holds focus for it. */
   async function renderScrolledAway(
     itemValue = 'banana',
     props: React.ComponentProps<typeof WindowedTree> = {},
@@ -490,7 +470,6 @@ describeTree('TreeRoot - Virtualization', ({ renderElement, parts, controls }) =
         defaultSelectedValue: ['apple'],
         onSelectedValueChange,
       });
-      // Focus moved to Date without moving the selection, as on a rendered checkbox item.
       expect(onSelectedValueChange).not.toHaveBeenCalled();
 
       fireEvent.keyDown(view.getRoot(), { key: ' ' });
@@ -781,7 +760,6 @@ describeTree('TreeRoot - Virtualization', ({ renderElement, parts, controls }) =
       await view.scrollTo(5);
       expect(view.getRoot()).toHaveFocus();
 
-      // The parent doesn't pass the expansion back, so the item stays hidden.
       act(() => {
         view.actions.setItemExpansion('lemon', true);
         view.actions.focusItem('lemon-seed');
@@ -827,7 +805,6 @@ describeTree('TreeRoot - Virtualization', ({ renderElement, parts, controls }) =
     {
       name: 'that never rendered',
       itemValue: 'date',
-      // The window that renders the row.
       start: 1,
       render: (props: React.ComponentProps<typeof WindowedTree>) => renderHoldingTree(props),
     },

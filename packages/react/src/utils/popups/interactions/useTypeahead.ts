@@ -8,20 +8,10 @@ import type { DisabledIndices } from '../../../internals/composite/listIndex';
 import { stopEvent } from '../event';
 
 export interface UseTypeaheadProps {
-  /**
-   * Returns the label of the item at an index, or `null` when it has none. Labels are read one at
-   * a time, so a match near the active item doesn't read the rest.
-   */
+  /** Called one index at a time, so a match near the active item doesn't read the other labels. */
   getLabel: (index: number) => string | null;
-  /**
-   * Returns how many items there are. Each scan calls it before `getLabel`, so it can
-   * refresh the list that `getLabel` reads.
-   */
+  /** Each scan calls it before `getLabel`, so it can refresh the list that `getLabel` reads. */
   getCount: () => number;
-  /**
-   * Returns the index of the active (focused or highlighted) item in the list. It's read when a
-   * key is pressed, so the active item doesn't have to be known during render.
-   */
   getActiveIndex: () => number | null;
   /**
    * Callback invoked with the matching index if found as the user types.
@@ -58,33 +48,19 @@ export interface UseTypeaheadProps {
    */
   selectedIndex?: number | null | undefined;
   /**
-   * Whether typing keys are stopped from reaching other handlers. Space is always stopped while
-   * the user is typing.
+   * Space is always stopped while the user is typing.
    * @default false
    */
   stopTypingKeys?: boolean | undefined;
 }
 
 export interface UseTypeaheadReturnValue {
-  /**
-   * Handles a key press, matching the typed string against the list.
-   */
   onKeyDown: (event: React.KeyboardEvent) => void;
-  /**
-   * Ends the typing session, so the next key press starts a new search from the active item.
-   */
   endSession: () => void;
-  /**
-   * Ends the typing session and forgets the last match.
-   */
+  /** Unlike `endSession`, also forgets the last match. */
   reset: () => void;
 }
 
-/**
- * Matches items as the user types. Keys typed in quick succession build one search, which
- * starts from the item after the active one and resets after a pause. Typing the same letter
- * again cycles through the items that start with it.
- */
 export function useTypeahead(props: UseTypeaheadProps): UseTypeaheadReturnValue {
   const {
     getLabel,

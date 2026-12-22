@@ -20,8 +20,6 @@ function build(items: readonly TestItem[]) {
 
 describe('buildItemsState', () => {
   it('does not report items for values named after inherited object properties', () => {
-    // `constructor` and `toString` are ordinary file and node names. A plain object would
-    // read the properties every object inherits.
     const state = build([{ value: 'a', label: 'a' }]);
 
     for (const inherited of ['constructor', 'toString', 'valueOf', 'hasOwnProperty']) {
@@ -35,8 +33,7 @@ describe('buildItemsState', () => {
   it('indexes an item whose value is __proto__', () => {
     const state = build([{ value: '__proto__', label: 'proto' }]);
 
-    // Assigning `__proto__` to a plain object would set its prototype rather than add an
-    // entry.
+    // Assigning `__proto__` to a plain object would set its prototype rather than add an entry.
     const entry = state.itemMetaLookup.get('__proto__');
     expect(entry?.value).toBe('__proto__');
   });
@@ -172,7 +169,6 @@ describe('item index edits', () => {
     } as unknown as TreeState<Item>;
   }
 
-  /** What the tree reads from the index, without the lookups' representation. */
   function read(state: TreeState<Item>) {
     const entries = Array.from(state.itemMetaLookup.values()).map(
       (meta) =>
@@ -289,7 +285,6 @@ describe('item index edits', () => {
       },
     },
   ])('derives the same index as a rebuild after a transaction that $name', ({ record }) => {
-    // A rejected replacement warns.
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     const state = makeState(ITEMS);
     const before = read(state);
@@ -363,8 +358,6 @@ describe('item index edits', () => {
   });
 
   describe('items with a repeated value', () => {
-    // The index keeps the first item with an ID, in tree order, and skips the
-    // later one along with its descendants.
     const REPEATED: Item[] = [
       { value: 'x', label: 'X' },
       {

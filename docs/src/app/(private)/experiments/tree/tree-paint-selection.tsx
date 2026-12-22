@@ -11,11 +11,6 @@ import styles from './tree-paint-selection.module.css';
 type Actions = Tree.Root.Actions;
 
 /**
- * Paint selection built on the public Tree API: press a checkbox with a mouse or
- * pen, then drag across other checkboxes to give them the state the first one
- * toggles to. Dragging back restores the checkboxes painted after the one the
- * pointer returns to. Touch keeps scrolling.
- *
  * The list is flat: in a hierarchy, checking a folder also checks its contents,
  * so painting across nested rows would keep fighting the selection propagation.
  */
@@ -43,11 +38,6 @@ export default function TreePaintSelection() {
   );
 }
 
-/**
- * Returns the `onPointerDown` handler of a `Tree.List` that paints the checkboxes
- * of its rows. Each painted checkbox goes through `actionsRef.setItemSelection()`,
- * so it calls `onSelectedValueChange` on its own.
- */
 function usePaintSelection(actionsRef: React.RefObject<Actions | null>) {
   const cleanupRef = React.useRef<(() => void) | null>(null);
   React.useEffect(() => () => cleanupRef.current?.(), []);
@@ -75,11 +65,8 @@ function usePaintSelection(actionsRef: React.RefObject<Actions | null>) {
 
     const doc = ownerDocument(list);
     const { pointerId } = event;
-    // Every painted checkbox takes the state the first one toggles to.
     const checked = !first.checkbox.hasAttribute('data-checked');
-    // Retraced checkboxes return to their state from before the gesture.
     const original = actions.getSelectedValues();
-    // The painted items, in the order the pointer crossed them.
     const trail: Tree.ItemValue[] = [];
     const origin = { x: event.clientX, y: event.clientY };
     let previous = origin;
@@ -138,7 +125,6 @@ function usePaintSelection(actionsRef: React.RefObject<Actions | null>) {
         return;
       }
       removeGestureListeners();
-      // A press that didn't paint leaves its click to toggle the checkbox.
       if (!painting) {
         cleanup();
       }
@@ -178,7 +164,6 @@ function usePaintSelection(actionsRef: React.RefObject<Actions | null>) {
   };
 }
 
-/** The enabled checkbox of a row of `list` that contains `target`. */
 function findCheckbox(list: HTMLElement, target: Element | null) {
   const checkbox = closest<HTMLElement>(target, '[data-paint-checkbox]');
   const row = closest<HTMLElement>(checkbox, '[role="treeitem"]');

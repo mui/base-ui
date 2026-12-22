@@ -5,37 +5,26 @@ import { countItem } from '../utils/countItem';
 import { getRowsPerPage } from '../utils/viewport';
 import type { TreeViewport } from '../utils/viewport';
 
-/**
- * The rendered rows: their elements, which of them render a `Tree.Checkbox`, and the list
- * that scrolls them into view.
- */
 export class TreeRowsPlugin<TItem = TreeDefaultItem> {
   declare private store: TreeStore<TreeMultiple | undefined, TItem>;
 
   private elements = new Map<TreeItemValue, HTMLElement>();
 
-  /** The number of mounted `Tree.Checkbox` parts, keyed by item. */
   private checkboxCounts = new Map<TreeItemValue, number>();
 
-  /**
-   * Whether a `Tree.Checkbox` has ever mounted. It stays set while none is mounted, such
-   * as while the filter matches nothing.
-   */
+  /** Stays `true` while none is mounted, such as while the filter matches nothing. */
   private rendersCheckboxes = false;
 
   /**
-   * Whether the rows that unmounted rendered a `Tree.Checkbox`, so a row scrolled out of a
-   * virtualized list keeps acting as it rendered, in a tree that renders checkboxes on some
-   * rows only.
+   * Whether each unmounted row had a checkbox, so a row scrolled out of a virtualized list keeps
+   * acting as it rendered.
    */
   private unmountedCheckboxes = new Map<TreeItemValue, boolean>();
 
-  /** The mounted list. */
   private viewport: TreeViewport | null = null;
 
   constructor(store: TreeStore<TreeMultiple | undefined, TItem>) {
     this.store = store;
-    // Forgets the items removed while unmounted.
     void store.observe(selectors.itemMetaLookup, (lookup) => {
       for (const itemValue of this.unmountedCheckboxes.keys()) {
         if (!lookup.has(itemValue)) {
@@ -49,12 +38,11 @@ export class TreeRowsPlugin<TItem = TreeDefaultItem> {
     return this.elements.get(itemValue) ?? null;
   }
 
-  /** Whether the row of the item is rendered, or was before it unmounted. */
   public hasRendered(itemValue: TreeItemValue): boolean {
     return this.getRenderedCheckbox(itemValue) !== undefined;
   }
 
-  /** Whether the row renders a checkbox, or did when it last rendered. */
+  /** `undefined` for a row that never rendered. */
   private getRenderedCheckbox(itemValue: TreeItemValue): boolean | undefined {
     return this.elements.has(itemValue)
       ? this.checkboxCounts.has(itemValue)
@@ -100,7 +88,6 @@ export class TreeRowsPlugin<TItem = TreeDefaultItem> {
     return true;
   }
 
-  /** Counts a `Tree.Checkbox` of an item's row. Returns the cleanup that uncounts it. */
   public registerCheckbox(itemValue: TreeItemValue): () => void {
     this.rendersCheckboxes = true;
     return countItem(this.checkboxCounts, itemValue);
@@ -111,8 +98,7 @@ export class TreeRowsPlugin<TItem = TreeDefaultItem> {
     this.unmountedCheckboxes.delete(itemValue);
     return () => {
       if (this.elements.get(itemValue) === element) {
-        // Read before the row's checkbox, which unmounts after it, uncounts itself. An item
-        // already removed isn't kept.
+        // Read before the row's checkbox, which unmounts after it, uncounts itself.
         if (selectors.hasItem(this.store.state, itemValue)) {
           this.unmountedCheckboxes.set(itemValue, this.checkboxCounts.has(itemValue));
         }
@@ -121,10 +107,7 @@ export class TreeRowsPlugin<TItem = TreeDefaultItem> {
     };
   }
 
-  /**
-   * @internal Attaches the mounted list, which keeps the focused row in view
-   * until the returned function detaches it.
-   */
+  /** @internal */
   public attachViewport(viewport: TreeViewport): () => void {
     this.viewport = viewport;
     const unobserve = this.store.observe(
@@ -143,23 +126,15 @@ export class TreeRowsPlugin<TItem = TreeDefaultItem> {
     };
   }
 
-  /**
-   * Scrolls the row of an item into view. The browser's focus scrolling is
-   * suppressed, as it would also scroll every ancestor horizontally.
-   */
   public revealItem(itemValue: TreeItemValue): void {
     this.viewport?.scrollToItem(itemValue);
   }
 
-  /** Scrolls an element inside a row, such as a control, into view along both axes. */
   public revealElement(element: HTMLElement): void {
     this.viewport?.scrollElementIntoView(element);
   }
 
-  /**
-   * How many rows from the row of `itemValue` fit in the list: at least one, or `0`
-   * while rows can't be measured.
-   */
+  /** `0` while rows can't be measured. */
   public getPageSize(itemValue: TreeItemValue): number {
     const viewport = this.viewport;
     return viewport == null

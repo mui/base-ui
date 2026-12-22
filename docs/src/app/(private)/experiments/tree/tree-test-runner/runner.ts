@@ -24,33 +24,26 @@ export interface RunSummary {
 }
 
 export interface RunnerStats {
-  /** Result changes. */
   results: number;
-  /** Batches of result changes, each notified to the subscribers at once. */
   updates: number;
-  /** Time spent applying the batches and rendering them, in ms. */
   handlingTime: number;
 }
 
 interface Worker {
   timeout: Timeout;
-  /** The tests of the file the worker is running. */
   job: readonly string[] | null;
   position: number;
 }
 
 /**
- * Runs a fake suite the way Playwright does: each worker runs the tests of one
- * file at a time, and each finished test is reported in its own task, like a
- * message from the test server.
+ * Like in Playwright, each worker runs the tests of one file at a time, and each finished test is
+ * reported in its own task.
  */
 export class TestRunner {
   public stats: RunnerStats = createStats();
 
-  /** The stats of the latest run. */
   public runStats: RunnerStats = createStats();
 
-  /** Increments when a run starts. */
   public runId = 0;
 
   public runStartedAt = 0;
@@ -67,7 +60,7 @@ export class TestRunner {
 
   private readonly results = new Map<string, TestResult>();
 
-  /** The status counts of each group's tests. The `null` key counts the whole suite. */
+  /** The `null` key counts the whole suite. */
   private readonly counts = new Map<string | null, StatusCounts>();
 
   declare private items: TestItem[];
@@ -88,10 +81,6 @@ export class TestRunner {
 
   private readonly summaryFrame = AnimationFrame.create();
 
-  /**
-   * @param storeResultsInModels Whether to copy each result into the item
-   * models, rebuilding the models on the path to the root.
-   */
   constructor(
     private readonly suite: Suite,
     private readonly storeResultsInModels: boolean,
@@ -119,7 +108,6 @@ export class TestRunner {
     return listen(this.itemListeners.get(itemValue)!, listener);
   };
 
-  /** The summary changes at most once per frame. */
   public subscribeToSummary = (listener: () => void) => listen(this.summaryListeners, listener);
 
   public getItems = () => this.items;
@@ -324,11 +312,6 @@ function getGroupStatus(counts: StatusCounts): TestStatus {
   return GROUP_STATUS_PRIORITY.find((status) => counts[status] > 0) ?? 'idle';
 }
 
-/**
- * Copies the changed results into the models, the way an immutable store
- * would: the changed models and their ancestors are replaced, every other
- * model keeps its identity.
- */
 function applyResults(
   items: TestItem[],
   changed: Set<string>,

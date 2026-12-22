@@ -5,23 +5,20 @@ import styles from '../tree-test-runner.module.css';
 import type { RunnerStats, TestRunner } from './runner';
 
 interface PerformanceTotals extends RunnerStats {
-  /** The measured period, in ms. */
   elapsed: number;
   frames: number;
   slowestFrame: number;
   longTaskTime: number;
-  /** Commits of the profiled tree, and their render time in ms. Development builds only. */
   renders: number;
   renderTime: number;
 }
 
 interface PerformanceSample {
   lastSecond: PerformanceTotals;
-  /** `null` until the first run starts. */
   run: PerformanceTotals | null;
 }
 
-/** Whether the browser reports long tasks. Chromium only. */
+/** Only Chromium reports long tasks. */
 function supportsLongTasks() {
   return (
     typeof PerformanceObserver !== 'undefined' &&
@@ -29,10 +26,6 @@ function supportsLongTasks() {
   );
 }
 
-/**
- * Measures the main thread for the last second and for the latest run: frame
- * rate, long tasks, and the render time of a `React.Profiler`.
- */
 export class PerformanceRecorder {
   private lastSecond = createTotals();
 
@@ -52,7 +45,6 @@ export class PerformanceRecorder {
     this.runnerStatsAtSecondStart = { ...runner.stats };
   }
 
-  /** Starts measuring the frames and long tasks. Returns a function that stops it. */
   public start() {
     const onFrame = () => {
       const now = performance.now();
@@ -86,7 +78,6 @@ export class PerformanceRecorder {
     };
   }
 
-  /** The `onRender` callback of the `React.Profiler` around the tree. */
   public recordRender: React.ProfilerOnRenderCallback = (
     _id,
     _phase,
@@ -101,7 +92,6 @@ export class PerformanceRecorder {
     }
   };
 
-  /** Returns the totals since the previous sample, and of the latest run. */
   public sample(): PerformanceSample {
     const now = performance.now();
     const { stats } = this.runner;
@@ -220,7 +210,6 @@ function perSecond(count: number, totals: PerformanceTotals) {
   return totals.elapsed > 0 ? Math.round((count * 1000) / totals.elapsed) : 0;
 }
 
-/** A time spent during the period, with its share of the period. */
 function formatShare(time: number, totals: PerformanceTotals) {
   const share = totals.elapsed > 0 ? Math.round((time / totals.elapsed) * 100) : 0;
   return `${Math.round(time)} ms (${share}%)`;

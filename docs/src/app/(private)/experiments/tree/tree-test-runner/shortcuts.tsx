@@ -4,7 +4,6 @@ import { ownerDocument } from '@base-ui/utils/owner';
 import { platform } from '@base-ui/utils/platform';
 import styles from '../tree-test-runner.module.css';
 
-// `Mod` is Command on macOS and Ctrl elsewhere.
 export const SHORTCUTS = {
   runAll: { label: 'Run all tests', keys: ['F5'] },
   stop: { label: 'Stop', keys: ['Shift+F5'] },

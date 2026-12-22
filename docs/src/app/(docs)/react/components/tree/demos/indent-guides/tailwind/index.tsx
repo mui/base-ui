@@ -40,7 +40,6 @@ const ITEM_CLASS =
   'border-s-2 border-transparent data-selected:border-neutral-950 dark:data-selected:border-white ' +
   'forced-colors:border-[color:Canvas] forced-colors:data-selected:border-[color:Highlight]';
 
-// The lines are placed against the item, so the wrapper takes no room in the row.
 // Each line sits under the center of its ancestor's expansion trigger.
 const INDENT_GUIDE_CLASS =
   'contents [&>span]:absolute [&>span]:inset-y-0 ' +

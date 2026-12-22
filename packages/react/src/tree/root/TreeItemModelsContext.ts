@@ -3,8 +3,7 @@ import * as React from 'react';
 import type { TreeItemKeyed } from '../store/types';
 
 /**
- * The models of the controlled `items` the root renders, by value, or `null` when the
- * items are uncontrolled. The store only gets them in a layout effect, after the rows
- * render, so the rows read them here to render the new models in the same commit.
+ * The models of controlled `items`, which reach the store after the rows render.
+ * `null` for uncontrolled items.
  */
 export const TreeItemModelsContext = React.createContext<TreeItemKeyed<any> | null>(null);

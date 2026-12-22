@@ -3,7 +3,6 @@ import { Tree } from '..';
 
 const list = <Tree.List aria-label="Files">{() => null}</Tree.List>;
 
-// The provider leaves the root's inference alone.
 <Tree.ActionProvider>
   <Tree.Root
     items={[]}
@@ -16,7 +15,6 @@ const list = <Tree.List aria-label="Files">{() => null}</Tree.List>;
   </Tree.Root>
 </Tree.ActionProvider>;
 
-// It combines with the filter provider, in either order.
 <Tree.FilterProvider>
   <Tree.ActionProvider>
     <Tree.Root items={[]}>{list}</Tree.Root>

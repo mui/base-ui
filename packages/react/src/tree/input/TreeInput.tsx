@@ -122,7 +122,6 @@ export interface TreeInputState {
   disabled: boolean;
 }
 
-// The input isn't a form control: it renders its own `form` and submits no value.
 export interface TreeInputProps extends Omit<
   BaseUIComponentProps<'input', TreeInputState>,
   'name' | 'form'

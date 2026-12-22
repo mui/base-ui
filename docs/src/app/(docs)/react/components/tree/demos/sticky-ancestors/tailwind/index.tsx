@@ -2,9 +2,9 @@
 import * as React from 'react';
 import { Tree } from '@base-ui/react/tree';
 
+// Must match the height of the rows.
 const ITEM_HEIGHT = 28;
 
-// A fixed row height, matching `ITEM_HEIGHT`.
 const ITEM_CLASS =
   'box-border flex h-7 items-center gap-2 pe-2 leading-[1.5] select-none ' +
   'ps-[calc(0.5rem+1.25rem*(var(--tree-item-level)-1)+var(--leaf-offset))] ' +
@@ -26,8 +26,6 @@ const SUMMARY_CLASS = 'flex min-w-0 flex-1 items-center gap-2';
 
 const LABEL_CLASS = 'min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap';
 
-// An opaque background hides the rows the pinned ones cover, and a hairline
-// under the deepest one reads as a boundary.
 const STICKY_CLASS =
   'absolute top-0 start-0 z-1 bg-white text-inherit shadow-[0_1px_0_var(--color-neutral-200)] ' +
   'dark:bg-neutral-950 dark:shadow-[0_1px_0_var(--color-neutral-700)]';
@@ -90,10 +88,6 @@ export default function ExampleStickyAncestorsTree() {
   );
 }
 
-/**
- * Finds the ancestors to pin above a list of rows of `rowHeight`: the ones of
- * the row each pinned ancestor covers.
- */
 function useStickyAncestors(
   actionsRef: React.RefObject<Tree.Root.Actions | null>,
   scrollerRef: React.RefObject<HTMLElement | null>,
@@ -117,7 +111,6 @@ function useStickyAncestors(
         return;
       }
       const items = actions.getItemModels(getStickyValues(actions, scroller.scrollTop, rowHeight));
-      // Keeps the scrollbar clear of the pinned rows.
       const gutter = scroller.offsetWidth - scroller.clientWidth;
       setSticky((previous) =>
         previous.gutter === gutter &&
@@ -191,7 +184,6 @@ function getStickyValues(actions: Tree.Root.Actions, scrollTop: number, rowHeigh
   }
 }
 
-/** The values of the items the list renders, in order. */
 function getRowValues(
   actions: Tree.Root.Actions,
   parentValue: Tree.ItemValue | null = null,
@@ -250,7 +242,6 @@ function FolderIcon() {
   );
 }
 
-// A single deep chain so sticky is visible on first scroll.
 function generateItems(): Tree.DefaultItem[] {
   const levels = 6;
   const leavesPerLevel = 6;

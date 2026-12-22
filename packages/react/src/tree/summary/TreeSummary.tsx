@@ -47,8 +47,7 @@ export const TreeSummary = fastComponentRef(function TreeSummary(
     labelCheckRef = useLabelCheck(store, itemValue);
   }
 
-  // Whether the row renders `Tree.Action` cells. Assumed until the row mounted, so a row
-  // with controls renders once.
+  // Assumed until the row mounted, so a row with controls renders once.
   const [hasControls, setHasControls] = React.useState(true);
   useIsoLayoutEffect(() => {
     if (grid == null) {
@@ -72,12 +71,10 @@ export const TreeSummary = fastComponentRef(function TreeSummary(
   const element = useRenderElement('div', componentProps, {
     state,
     ref: [forwardedRef, registerRef, labelCheckRef],
-    // Like the row, a rowheader names the item. Its name comes from its content, so it keeps
-    // the visible text of the item (label in name). The expansion trigger is part of that
-    // content, so an expandable row's header reads "Expand Documents". An `aria-label` with the
-    // item's label fixes that in NVDA and JAWS, but VoiceOver then reads the label and the
-    // content: "Documents Expand Documents Documents". Hiding the trigger instead would leave
-    // touch screen readers no way to expand the row.
+    // A row header takes its name from its content, expansion trigger included: "Expand Documents".
+    // An `aria-label` with the item's label fixes that in NVDA and JAWS, but VoiceOver reads both:
+    // "Documents Expand Documents Documents". Hiding the trigger instead would leave touch screen
+    // readers no way to expand the row.
     props: [
       grid == null
         ? undefined
@@ -91,10 +88,6 @@ export const TreeSummary = fastComponentRef(function TreeSummary(
 
 const normalizeText = (text: string) => text.replace(/\s+/g, ' ').trim().toLowerCase();
 
-/**
- * Warns when the summary doesn't show the item's label, which names its row: speech
- * input users say what they see to reach it.
- */
 function useLabelCheck(
   store: TreeStore<any, any>,
   itemValue: TreeItemValue,
@@ -103,7 +96,6 @@ function useLabelCheck(
   const elementRef = React.useRef<HTMLDivElement | null>(null);
   React.useEffect(() => {
     const text = normalizeText(elementRef.current?.textContent ?? '');
-    // An empty summary, such as one that renders an icon only, has nothing to compare.
     if (text !== '' && label !== '' && !text.includes(normalizeText(label))) {
       warn(
         `The <Tree.Summary> of the item ${JSON.stringify(itemValue)} doesn't show its label "${label}".`,

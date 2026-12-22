@@ -38,7 +38,6 @@ const items = Tree.createItems(pages, {
 
 let pageCount = 0;
 
-// A page without subpages has no expansion trigger, so it takes the trigger's width.
 const ROW_CLASS =
   'flex items-center gap-0.5 py-0.5 pe-1 ps-[calc(0.25rem+1rem*(var(--tree-item-level)-1))] ' +
   'not-data-expandable:ps-[calc(0.25rem+1rem*(var(--tree-item-level)-1)+1.5rem)] ' +
@@ -64,7 +63,6 @@ const LINK_CLASS =
   'focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-neutral-950 ' +
   'dark:focus-visible:outline-white';
 
-// With a mouse, the actions show on the row under the pointer or with focus.
 const ACTION_CLASS =
   'inline-flex size-6 shrink-0 items-center justify-center border-none bg-transparent p-0 ' +
   'text-neutral-500 dark:text-neutral-400 [&_svg]:size-3.5 ' +

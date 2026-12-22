@@ -32,7 +32,6 @@ type Actions = Tree.Root.Actions<Block>;
 
 type Command = 'toggleHidden' | 'toggleLocked' | 'moveUp' | 'moveDown' | 'duplicate' | 'remove';
 
-/** Where a block sits in the page, derived from the blocks on each change. */
 interface BlockPosition {
   block: Block;
   parentValue: Tree.ItemValue | null;
@@ -297,7 +296,6 @@ function BlockRow({ block }: { block: Block }) {
         </button>
       </Tree.Action>
       <Tree.Action className={styles.Cell}>
-        {/* Stays focusable while disabled, so the keyboard keeps its place after a move. */}
         <Button
           focusableWhenDisabled
           className={styles.IconButton}

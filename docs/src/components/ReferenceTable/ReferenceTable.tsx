@@ -52,8 +52,7 @@ function CallableReturnValue({ name, data }: { name: string; data: CallableData[
   return (
     <div className="ReferenceBlock">
       <SectionHeading>Return value</SectionHeading>
-      {/* `toArray` keys the nodes: the rendered type arrives as a list of tokens
-          once the payload is deserialized on the client, and React wants keys. */}
+      {/* On the client, the type arrives as a list of tokens, which React wants keyed. */}
       {React.Children.toArray(data.type)}
       {data.detailedType && <CodeBlock.Root>{data.detailedType}</CodeBlock.Root>}
     </div>

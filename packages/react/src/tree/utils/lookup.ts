@@ -11,7 +11,6 @@ export function buildChildrenIndexes(childrenIds: readonly TreeItemValue[]): Tre
 // Children arrays are replaced, never mutated, once a lookup holds them.
 const childrenIndexesCache = new WeakMap<readonly TreeItemValue[], TreeItemKeyed<number>>();
 
-/** The index of each id among `childrenIds`, built once per array. */
 export function getChildrenIndexes(childrenIds: readonly TreeItemValue[]): TreeItemKeyed<number> {
   let indexes = childrenIndexesCache.get(childrenIds);
   if (indexes === undefined) {

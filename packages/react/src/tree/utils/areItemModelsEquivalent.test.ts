@@ -5,8 +5,6 @@ import { areItemModelsEquivalent } from './areItemModelsEquivalent';
 const readers = createStandardTreeItemCollection<any>(undefined);
 
 describe('areItemModelsEquivalent', () => {
-  // Model metadata may link objects in any shape. The hierarchy compared through
-  // `children` stays acyclic, but the metadata must not keep the walk going.
   it('compares cyclic metadata that pairs one object with several copies', () => {
     const actual: Record<string, unknown> = { value: 'x' };
     actual.next = actual;

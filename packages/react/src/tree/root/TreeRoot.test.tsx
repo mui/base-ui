@@ -47,7 +47,7 @@ describeTree('TreeRoot - Items', ({ render, renderElement, parts }) => {
       await view.setItems([{ value: '1' }, { value: '3' }, { value: '2' }]);
       expect(view.getAllTreeItemIds()).toEqual(['1', '3', '2']);
 
-      // Check if the internal state is updated by running a range selection
+      // A range selection reads the updated indexes.
       fireEvent.click(view.getItemRoot('1'));
       fireEvent.click(view.getItemRoot('3'), { shiftKey: true });
       expect(onSelectedValueChange.mock.calls.at(-1)![0]).toEqual(['1', '3']);
@@ -59,8 +59,6 @@ describeTree('TreeRoot - Items', ({ render, renderElement, parts }) => {
         defaultExpandedValue: ['1'],
       });
 
-      // An empty `children` array is a common shape for a childless node, so the
-      // item is a leaf and is not expandable.
       expect(view.getItemRoot('1')).not.toHaveAttribute('aria-expanded');
     });
 
@@ -159,15 +157,9 @@ describeTree('TreeRoot - Items', ({ render, renderElement, parts }) => {
 
   describe('transaction.move', () => {
     it('keeps the moved item under its new parent when an ancestor is renamed', async () => {
-      // Parent models embed their children, so after a move every ancestor of the
-      // old and new positions is a different object. A rename reads the model of
-      // the item it renames — from a stale lookup that still listed the moved
-      // child, which put it back where it came from while it also sat in its
-      // new home.
       const view = await render({
-        // Uncontrolled: the tree owns the model and patches its lookups in place.
-        // A controlled parent feeds the new items back, which rebuilds every
-        // lookup and would hide the stale entries entirely.
+        // A controlled parent feeds the new items back, which rebuilds every lookup and would
+        // hide a stale entry.
         uncontrolled: true,
         items: [
           { value: 'A', children: [{ value: 'a1' }] },
@@ -187,9 +179,7 @@ describeTree('TreeRoot - Items', ({ render, renderElement, parts }) => {
         );
       });
 
-      // The item *models* are what goes wrong: the lookups already recorded the
-      // move, but the rename rebuilt the tree from A's pre-move model, so `a1`
-      // came back as A's child while also remaining under B.
+      // A rename that reads a stale model of A would put `a1` back under A as well.
       const a = view.actionsRef.current!.getItemModel('A') as { children?: { value: string }[] };
       const b = view.actionsRef.current!.getItemModel('B') as { children?: { value: string }[] };
       expect((a.children ?? []).map((child) => child.value)).toEqual([]);
@@ -198,9 +188,7 @@ describeTree('TreeRoot - Items', ({ render, renderElement, parts }) => {
     });
 
     it('is a no-op when the destination parent no longer exists', async () => {
-      // An async update can drop the destination between a drop resolving and the
-      // move running. The insertion then finds nowhere to put the items and the
-      // already-pruned tree became the result — the items simply vanished.
+      // An async update can drop the destination between a drop resolving and the move running.
       const view = await render({
         uncontrolled: true,
         items: [{ value: 'A', children: [{ value: 'a1' }] }, { value: 'B' }],
@@ -402,7 +390,6 @@ describeTree('TreeRoot - Items', ({ render, renderElement, parts }) => {
 
   describe('deep trees', () => {
     it('should render and navigate a tree with depth 100', async () => {
-      // Build a deeply nested tree: 1 → 1.1 → 1.1.1 → ... (100 levels)
       function buildDeepTree(depth: number): any {
         if (depth === 0) {
           return { value: `d${depth}` };
@@ -412,7 +399,6 @@ describeTree('TreeRoot - Items', ({ render, renderElement, parts }) => {
 
       const items = [buildDeepTree(100)];
 
-      // Expand all so all items are visible
       const expandedValue: string[] = [];
       for (let i = 100; i > 0; i -= 1) {
         expandedValue.push(`d${i}`);
@@ -452,13 +438,11 @@ describeTree('TreeRoot - Items', ({ render, renderElement, parts }) => {
         defaultExpandedValue: ['1'],
       });
 
-      // Root level: 2 items
       expect(view.getItemRoot('1')).toHaveAttribute('aria-setsize', '2');
       expect(view.getItemRoot('1')).toHaveAttribute('aria-posinset', '1');
       expect(view.getItemRoot('2')).toHaveAttribute('aria-setsize', '2');
       expect(view.getItemRoot('2')).toHaveAttribute('aria-posinset', '2');
 
-      // Nested level: 3 items
       expect(view.getItemRoot('1.1')).toHaveAttribute('aria-setsize', '3');
       expect(view.getItemRoot('1.1')).toHaveAttribute('aria-posinset', '1');
       expect(view.getItemRoot('1.3')).toHaveAttribute('aria-posinset', '3');
@@ -476,7 +460,6 @@ describeTree('TreeRoot - Items', ({ render, renderElement, parts }) => {
       const item11 = view.getItemRoot('1.1');
       const item111 = view.getItemRoot('1.1.1');
 
-      // All items should be siblings in flat structure
       expect(item1.parentElement).toBe(item11.parentElement);
       expect(item11.parentElement).toBe(item111.parentElement);
     });
@@ -529,7 +512,6 @@ describeTree('TreeRoot - Items', ({ render, renderElement, parts }) => {
         items: [{ value: 0 }, { value: 1 }],
       });
 
-      // Sanity check: both items rendered with the expected ids.
       expect(view.getItemRoot(0)).toBeTruthy();
       expect(view.getItemRoot(1)).toBeTruthy();
 

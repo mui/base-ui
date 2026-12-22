@@ -15,8 +15,7 @@ vi.mock('@base-ui/utils/platform', async () => {
   return { platform: { ...actual.platform, os: { ...actual.platform.os, mac: false } } };
 });
 
-// Keys typed after a pause start a new search. Call under fake timers, which the
-// shared test setup restores after each test.
+// Call under fake timers, which the shared test setup restores after each test.
 function waitForSearchReset() {
   act(() => {
     vi.advanceTimersByTime(TYPEAHEAD_RESET_MS);
@@ -30,7 +29,6 @@ describeTree('TreeRoot - Keyboard', ({ render, renderElement, parts }) => {
       disabled: true,
       itemFocusableWhenDisabled: true,
     });
-    // Focus a row from code: it is still a focusable element, out of the tab order.
     act(() => view.getItemRoot('1').focus());
     fireEvent.keyDown(view.getItemRoot('1'), { key: 'ArrowDown' });
 
@@ -544,7 +542,6 @@ describeTree('TreeRoot - Keyboard', ({ render, renderElement, parts }) => {
     });
 
     describe('key: PageDown', () => {
-      // jsdom has no layout to measure a page with.
       it.skipIf(isJSDOM)(
         'should move the focus by the rows the window shows when the page scrolls through the body',
         async () => {
@@ -850,7 +847,6 @@ describeTree('TreeRoot - Keyboard', ({ render, renderElement, parts }) => {
           });
           fireEvent.keyDown(view.getItemRoot('1'), { key: 'ArrowDown', shiftKey: true });
 
-          // Focus still moves, but selection must not accumulate a multi range.
           expect(view.getFocusedValue()).toBe('2');
           expect(onSelectedValueChange).not.toHaveBeenCalled();
           expect(view.getSelectedTreeItems()).toEqual(['1']);
@@ -946,10 +942,8 @@ describeTree('TreeRoot - Keyboard', ({ render, renderElement, parts }) => {
           act(() => {
             view.getItemRoot('1').focus();
           });
-          // Initial press selects the item.
           fireEvent.keyDown(view.getItemRoot('1'), { key: ' ' });
           expect(view.isItemSelected('1')).toBe(true);
-          // OS auto-repeat while the key is held must not flip it back off.
           fireEvent.keyDown(view.getItemRoot('1'), { key: ' ', repeat: true });
           expect(view.isItemSelected('1')).toBe(true);
           fireEvent.keyDown(view.getItemRoot('1'), { key: ' ', repeat: true });
@@ -1156,7 +1150,6 @@ describeTree('TreeRoot - Keyboard', ({ render, renderElement, parts }) => {
           fireEvent.keyDown(view.getItemRoot('3'), { key: 'ArrowUp', shiftKey: true });
           expect(view.getSelectedTreeItems()).toEqual(['1', '2', '3', '4', '5']);
 
-          // The range leaves the item selected before it as it shrinks back past it.
           fireEvent.keyDown(view.getItemRoot('2'), { key: 'ArrowDown', shiftKey: true });
           fireEvent.keyDown(view.getItemRoot('3'), { key: 'ArrowDown', shiftKey: true });
           fireEvent.keyDown(view.getItemRoot('4'), { key: 'ArrowDown', shiftKey: true });
@@ -1642,7 +1635,6 @@ describeTree('TreeRoot - Keyboard', ({ render, renderElement, parts }) => {
           act(() => {
             view.getItemRoot('1').focus();
           });
-          // An enclosing popup closes on an Escape that reaches it.
           const notPrevented = fireEvent.keyDown(view.getItemRoot('1'), { key: 'Escape' });
           document.removeEventListener('keydown', onDocumentKeyDown);
           expect(notPrevented).toBe(true);
@@ -1905,7 +1897,6 @@ describeTree('TreeRoot - Keyboard', ({ render, renderElement, parts }) => {
       fireEvent.keyDown(view.getItemRoot('2'), { key: 'e' });
       fireEvent.keyDown(view.getItemRoot('2'), { key: 'w' });
       expect(view.getFocusedValue()).toBe('2');
-      // Mid-query the Space belongs to the label, not to selection.
       fireEvent.keyDown(view.getItemRoot('2'), { key: ' ' });
       expect(view.getFocusedValue()).toBe('3');
       fireEvent.keyDown(view.getItemRoot('3'), { key: 'f' });
@@ -1947,7 +1938,6 @@ describeTree('TreeRoot - Keyboard', ({ render, renderElement, parts }) => {
       });
       fireEvent.keyDown(view.getItemRoot('1'), { key: 'b' });
       expect(view.getFocusedValue()).toBe('2');
-      // The trigger expands the row and focuses it without selecting it.
       await view.user.click(view.getItemExpansionTrigger('1')!);
       expect(view.getFocusedValue()).toBe('1');
       expect(view.getSelectedTreeItems()).toEqual([]);
@@ -2021,8 +2011,7 @@ describeTree('TreeRoot - Keyboard', ({ render, renderElement, parts }) => {
       act(() => {
         view.getItemRoot('1').focus();
       });
-      // Each key is a search of its own. Timers are real while the items change, as
-      // the tree recovers focus on the next frame.
+      // Timers are real while the items change, as the tree recovers focus on the next frame.
       vi.useFakeTimers();
       fireEvent.keyDown(view.getItemRoot('1'), { key: '4' });
       expect(view.getFocusedValue()).toBe('4');
@@ -2082,7 +2071,6 @@ describeTree('TreeRoot - Keyboard', ({ render, renderElement, parts }) => {
       });
       expect(view.getFocusedValue()).toBe('1');
 
-      // Holding Shift to type a capital letter must not disable type-ahead.
       fireEvent.keyDown(view.getItemRoot('1'), { key: 't', shiftKey: true });
       expect(view.getFocusedValue()).toBe('2');
     });
@@ -2371,7 +2359,6 @@ describeTree('TreeRoot - Keyboard', ({ render, renderElement, parts }) => {
     });
   });
 
-  // These render their own tree inside a DirectionProvider.
   describe('RTL', () => {
     function RTLTree(props: { items: any[]; defaultExpandedValue?: string[] }) {
       return (

@@ -9,7 +9,6 @@ interface Item {
   children?: Item[];
 }
 
-// Preorder of this tree: a, a1, a2, a3, b, b1, c
 const ITEMS: Item[] = [
   { value: 'a', children: [{ value: 'a1' }, { value: 'a2' }, { value: 'a3' }] },
   { value: 'b', children: [{ value: 'b1' }] },

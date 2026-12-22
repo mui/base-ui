@@ -25,7 +25,6 @@ const items: Task[] = [
   },
 ];
 
-// The rows share the columns of the list, so their controls line up.
 const ROW_CLASS =
   'col-span-full grid grid-cols-subgrid items-center gap-2 px-2 py-1 select-none text-sm/[1.5] text-neutral-950 ' +
   '[--leaf-offset:0rem] not-data-expandable:[--leaf-offset:1.75rem] ' +

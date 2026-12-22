@@ -48,10 +48,6 @@ function hasExcludedAncestor(element: HTMLElement, container: HTMLElement): bool
   return false;
 }
 
-/**
- * Whether `element` or an ancestor below `container` is hidden from assistive technology,
- * such as the focus guards of an open popup.
- */
 export function isHiddenFromAssistiveTechnology(element: Element, container: Element): boolean {
   for (
     let current: Element | null = element;
@@ -65,10 +61,6 @@ export function isHiddenFromAssistiveTechnology(element: Element, container: Ele
   return false;
 }
 
-/**
- * Whether a registered row control can receive focus: it is still in the row, not
- * natively disabled (including through a disabled `<fieldset>`), and not hidden.
- */
 export function isControlFocusable(element: HTMLElement, container: HTMLElement): boolean {
   return (
     element.isConnected &&
@@ -78,11 +70,7 @@ export function isControlFocusable(element: HTMLElement, container: HTMLElement)
   );
 }
 
-/**
- * Visits the elements of the composed tree of `container` depth-first, following
- * open shadow roots and slot assignment, which is the order Tab visits them in.
- * Stops once `visit` returns `true`.
- */
+/** Follows open shadow roots and slot assignment, the order Tab visits the elements in. */
 function walkComposedTree(container: ParentNode, visit: (element: Element) => boolean | void) {
   const visited = new Set<Element>();
   const walk = (parent: ParentNode): boolean => {
@@ -99,7 +87,6 @@ function walkComposedTree(container: ParentNode, visit: (element: Element) => bo
   walk(container);
 }
 
-/** Orders `items` by where their element appears in the composed tree of `container`. */
 export function sortInComposedOrder<T extends { element: Element }>(
   container: HTMLElement,
   items: T[],

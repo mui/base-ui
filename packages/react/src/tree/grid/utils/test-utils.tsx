@@ -36,8 +36,6 @@ export const FLAT_ITEMS: Item[] = [
 ];
 
 /**
- * Renders `ITEMS` with a checkbox, a summary holding an expansion trigger, and two
- * controls in each row: Edit and Info.
  * @internal
  */
 export function TestTree(props: {
@@ -88,16 +86,12 @@ export function TestTree(props: {
 }
 
 /**
- * Renders `children`, such as `Tree.Action` parts, after the summary of the first of
- * two leaf rows.
  * @internal
  */
 export function SingleRowTree(props: {
   children: React.ReactNode;
-  /** Renders in the summary of the first row, after its label. */
   summary?: React.ReactNode;
   direction?: 'ltr' | 'rtl' | undefined;
-  /** Disables the first row. */
   itemDisabled?: boolean | undefined;
   root?: Pick<Tree.Root.Props, 'disabled' | 'itemFocusableWhenDisabled'> | undefined;
 }) {

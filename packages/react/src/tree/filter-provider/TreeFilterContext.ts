@@ -13,10 +13,6 @@ export interface TreeFilterContext {
 // input on every keystroke.
 export const TreeFilterContext = React.createContext<TreeFilterContext | null>(null);
 
-/**
- * Returns the query and the filtering plugin of the tree a filter part renders
- * in, throwing when the tree is not wrapped in a filter provider.
- */
 export function useTreeFilterPart(part: string) {
   const store = useTreeRootContext();
   const context = React.useContext(TreeFilterContext);

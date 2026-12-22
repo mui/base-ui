@@ -23,37 +23,24 @@ import {
 import { sortIdsByTreeOrder } from '../utils/sortIdsByTreeOrder';
 import { writeItemChildren } from '../utils/requireItemWriter';
 
-/*
- * The item index: the items and the lookups derived from them. It is built
- * once from the items, then each edit derives the next items and lookups from
- * the current ones, with the same result as building them again.
- */
+// Each edit must give the same items and lookups as building them again from its items.
 
-/** An items change: the next items, and how the index of the state it was made on changes. */
 export interface TreeItemsEdit<TItem> {
   items: readonly TItem[];
-  /** The lookups that differ from the ones of the state the edit was made on. */
+  /** A lookup left out is the same as in the state the edit was made on. */
   lookups: Partial<TreeItemsState<TItem>>;
-  /** The changes, in the order they applied. */
   changes: TreeItemChange<TItem>[];
-  /**
-   * The removed items and their descendants. Once the change takes effect, selection and
-   * expansion forget the ones the items don't hold, such as an item added back.
-   */
+  /** Includes descendants, and can hold an item that a later operation added back. */
   removedValues?: ReadonlySet<TreeItemValue> | undefined;
 }
 
 /**
- * The lookups an edit of the transaction being applied copied, which its later
- * edits write in place instead of copying the whole lookup again. Outside a
- * transaction, every edit copies the lookups it changes.
+ * The lookups the current transaction copied, which its later edits write in place instead of
+ * copying again.
  */
 let draftLookups: WeakSet<object> | null = null;
 
-/**
- * Applies the edits of a transaction, each writing into the lookups the previous
- * ones copied. The lookups `apply` returns must not be written once it returns.
- */
+/** The lookups `apply` returns must not be written once it returns. */
 export function withDraftLookups<T>(apply: () => T): T {
   const previous = draftLookups;
   draftLookups = new WeakSet();
@@ -64,7 +51,6 @@ export function withDraftLookups<T>(apply: () => T): T {
   }
 }
 
-/** Copies a lookup for an edit to write into, unless the transaction already copied it. */
 function copyLookup<Key, Value>(lookup: Map<Key, Value>): Map<Key, Value> {
   if (draftLookups?.has(lookup)) {
     return lookup;
@@ -75,9 +61,8 @@ function copyLookup<Key, Value>(lookup: Map<Key, Value>): Map<Key, Value> {
 }
 
 /**
- * The items whose set of children differs between two children lookups. The root isn't an
- * item, so it doesn't count. Selection follows membership, so a reorder doesn't count, and
- * neither does an edit that rebuilds the children of an item without changing them.
+ * Selection follows membership, so a reorder doesn't count. Neither does the root, which isn't an
+ * item.
  */
 export function getChangedParentValues(
   previous: TreeItemsState['itemOrderedChildValuesLookup'],
@@ -100,12 +85,10 @@ export function getChangedParentValues(
   return changed;
 }
 
-/** Whether an item can be expanded: it has inline children. */
 function deriveExpandable<TItem>(item: TItem, readers: TreeItemReaders<TItem>): boolean {
   return (readers.itemToChildren(item)?.length ?? 0) > 0;
 }
 
-/** Removes items the tree has, along with their descendants. */
 export function getRemovalEdit<TItem>(
   state: TreeState<TItem>,
   itemValues: ReadonlySet<TreeItemValue>,
@@ -130,10 +113,6 @@ export function getRemovalEdit<TItem>(
   };
 }
 
-/**
- * Inserts items, along with their descendants, at a position. Returns `null`
- * when every item has an id the tree already holds.
- */
 export function getInsertionEdit<TItem>(
   state: TreeState<TItem>,
   items: readonly TItem[],
@@ -164,27 +143,18 @@ export function getInsertionEdit<TItem>(
   };
 }
 
-/**
- * Moves items, along with their descendants, keeping their tree order. Returns
- * `null` when no known item moves, the destination is unknown or inside a moved
- * item, or every item already sits at the position.
- */
 export function getMoveEdit<TItem>(
   state: TreeState<TItem>,
   itemValues: Iterable<TreeItemValue>,
   newParentId: TreeItemValue | null,
   newIndex: number,
 ): TreeItemsEdit<TItem> | null {
-  // Prune descendants: keep only topmost items (skip items whose ancestor is also in the set).
-  // Filter out unknown items first.
   const knownIds = new Set<TreeItemValue>();
   for (const id of itemValues) {
     if (selectors.itemMeta(state, id) != null) {
       knownIds.add(id);
     }
   }
-  // Sort into the tree's current preorder so the destination preserves the
-  // items' visual order, not the caller's set-iteration order.
   const prunedIds = sortIdsByTreeOrder(pruneDescendantIds(knownIds, state), state);
 
   if (prunedIds.length === 0) {
@@ -193,16 +163,12 @@ export function getMoveEdit<TItem>(
 
   const prunedIdSet = new Set(prunedIds);
 
-  // The destination must still exist. An async update can remove it between
-  // the move resolving it and this running, and `insertItemModels` silently
-  // finds nowhere to put the items — leaving the *pruned* tree as the result,
-  // so the moved items disappear from the render and from consumer data.
+  // `insertItemModels` silently finds nowhere to put the items under an unknown parent, which would
+  // drop them.
   if (newParentId != null && selectors.itemMeta(state, newParentId) == null) {
     return null;
   }
 
-  // Reject moves that would create a cycle: the destination parent cannot be
-  // one of the moved items, nor sit inside any moved subtree.
   for (let id = newParentId; id != null; id = selectors.itemParentValue(state, id)) {
     if (prunedIdSet.has(id)) {
       if (process.env.NODE_ENV !== 'production') {
@@ -216,7 +182,6 @@ export function getMoveEdit<TItem>(
     }
   }
 
-  // The removal of the moved siblings before the target shifts it down.
   const adjustedIndex = getIndexAfterRemoval(state, prunedIds, newParentId, newIndex);
 
   if (
@@ -263,12 +228,7 @@ export function getMoveEdit<TItem>(
   };
 }
 
-/**
- * Puts the children of `parentValue` in the order of `childValues`, which holds the
- * same items, such as after a run of `move` operations within the parent. The
- * list of children is copied, and each ancestor rebuilt, once for all of them.
- * @param changes The changes the reorder reports, in the order they were made.
- */
+/** `childValues` must hold the current children of `parentValue`, in their new order. */
 export function getReorderEdit<TItem>(
   state: TreeState<TItem>,
   parentValue: TreeItemValue | null,
@@ -297,14 +257,6 @@ export function getReorderEdit<TItem>(
   };
 }
 
-/**
- * Replaces an item with another model of the same ID, keeping its position, and
- * rebuilds every ancestor, since a parent model embeds its children. The
- * metadata is read back from the new models, as any accessor can derive from
- * what changed. New children replace the item's subtree.
- * Returns `null` when the item is unknown, or a new child repeats an ID the tree
- * holds outside the subtree.
- */
 export function getItemReplacementEdit<TItem>(
   state: TreeState<TItem>,
   itemValue: TreeItemValue,
@@ -345,14 +297,7 @@ export function getItemReplacementEdit<TItem>(
   };
 }
 
-/**
- * Replaces the models of items whose children stay the same, such as with a run
- * of `update` operations. Each changed list of children is copied, and each
- * ancestor rebuilt, once for all of them. Returns `null` when an item is
- * missing from the models of its parent.
- * @param replacements The new model of each item.
- * @param changes The changes the replacements report, in the order they were made.
- */
+/** Each replacement must keep the value and the children of its item. */
 export function getItemsReplacementEdit<TItem>(
   state: TreeState<TItem>,
   replacements: ReadonlyMap<TreeItemValue, TItem>,
@@ -360,7 +305,6 @@ export function getItemsReplacementEdit<TItem>(
 ): TreeItemsEdit<TItem> | null {
   const { itemCollection } = state;
   const targetIds = Array.from(replacements.keys());
-  // A target can also be the ancestor of another one, and is rebuilt once.
   const rebuiltIds = collectAncestorIds(state, targetIds);
   targetIds.forEach((itemValue) => rebuiltIds.add(itemValue));
   // Deepest first, so a parent is rebuilt once every changed child is in place.
@@ -404,7 +348,6 @@ export function getItemsReplacementEdit<TItem>(
   };
 }
 
-/** Copy every lookup of an items state, for a mutation to write into. */
 function cloneItemsState<TItem>(state: TreeItemsState<TItem>): TreeItemsState<TItem> {
   return {
     itemModelLookup: copyLookup(state.itemModelLookup),
@@ -413,10 +356,6 @@ function cloneItemsState<TItem>(state: TreeItemsState<TItem>): TreeItemsState<TI
   };
 }
 
-/**
- * Populate lookup tables for a set of sibling items and their descendants.
- * Returns the IDs of the siblings, and whether an item repeated an ID.
- */
 function populateLookups<TItem>(
   siblings: readonly TItem[],
   parentValue: TreeItemValue | null,
@@ -457,9 +396,8 @@ function populateLookups<TItem>(
     frame.index += 1;
     const itemValue = accessors.itemToValue(item);
 
-    // Skip duplicate ids. A repeated id would be pushed twice into the ordered
-    // children lookup, silently duplicating it in the flat list and breaking
-    // navigation, so the duplicate (and its subtree) is ignored entirely.
+    // A repeated ID would show twice in the flat list and break navigation, so the duplicate is
+    // skipped with its subtree.
     if (lookups.itemMetaLookup.has(itemValue)) {
       hasDuplicates = true;
       if (process.env.NODE_ENV !== 'production') {
@@ -469,8 +407,7 @@ function populateLookups<TItem>(
     }
 
     const children = accessors.itemToChildren(item);
-    // Treat `children: []` as a leaf: an empty array is a common shape for a
-    // childless node, so only inline children make an item expandable.
+    // An empty array is a common shape for a childless node.
     const expandable = children != null && children.length > 0;
 
     frame.orderedChildrenIds.push(itemValue);
@@ -505,12 +442,8 @@ function populateLookups<TItem>(
   return { childValues: rootFrame.orderedChildrenIds, hasDuplicates };
 }
 
-/** The `items` arrays that repeat an ID. Their index skips each item after the first. */
 const itemsWithDuplicateIds = new WeakSet<readonly unknown[]>();
 
-/**
- * Builds the index of `items`.
- */
 export function buildItemsState<TItem = TreeDefaultItem>(
   items: readonly TItem[],
   accessors: TreeItemReaders<TItem>,
@@ -529,10 +462,8 @@ export function buildItemsState<TItem = TreeDefaultItem>(
 }
 
 /**
- * Drops the items the index skipped for repeating an ID, along with their
- * descendants, so that the items of an edit index the same way when rebuilt.
- * Otherwise, removing or moving the first item with an ID would let a rebuild
- * find the next one.
+ * Drops the items the index skipped for repeating an ID. Otherwise, removing or moving the first
+ * item with an ID would let a rebuild find the next one.
  */
 export function withoutDuplicateItems<TItem>(state: TreeState<TItem>): TreeState<TItem> {
   // Dropping a nested item rebuilds its parent, which needs `setChildren`. Without
@@ -567,18 +498,12 @@ export function withoutDuplicateItems<TItem>(state: TreeState<TItem>): TreeState
 }
 
 /**
- * The items whose whole subtree has ids the tree does not hold yet. Accepting a
- * parent whose descendant collides would put that duplicate in source data
- * while the lookup builder skips it, making model and metadata lookups disagree.
+ * Checks whole subtrees: a colliding descendant would land in the items while the index skips it.
  */
 function filterInsertableItems<TItem>(items: readonly TItem[], state: TreeState<TItem>): TItem[] {
   return items.filter(createInsertableItemFilter((id) => state.itemMetaLookup.has(id), state));
 }
 
-/**
- * Returns whether an item can join the new children of `parentValue`, whose current
- * subtree they replace: its ids are new to the tree or come from that subtree.
- */
 function createSubtreeReplacementFilter<TItem>(
   state: TreeState<TItem>,
   parentValue: TreeItemValue | null,
@@ -593,10 +518,7 @@ function createSubtreeReplacementFilter<TItem>(
   );
 }
 
-/**
- * Returns whether an item's whole subtree has ids that are neither taken nor held
- * by an item it accepted before, for items considered one after the other.
- */
+/** Stateful: the IDs of an item it accepts count as taken for the next ones. */
 export function createInsertableItemFilter<TItem>(
   isTaken: (itemValue: TreeItemValue) => boolean,
   state: TreeState<TItem>,
@@ -629,10 +551,6 @@ export function createInsertableItemFilter<TItem>(
   };
 }
 
-/**
- * Derives the `expandable` flag of the parents whose children an edit changed,
- * from their final models, as `buildItemsState` would.
- */
 function refreshExpandable<TItem>(
   lookups: Partial<TreeItemsState<TItem>>,
   state: TreeState<TItem>,
@@ -662,10 +580,6 @@ function refreshExpandable<TItem>(
   return copied ? { ...lookups, itemMetaLookup: metaLookup } : lookups;
 }
 
-/**
- * Update `resolvedDisabled` for all descendants of the given item.
- * The item itself must already have its `resolvedDisabled` set correctly.
- */
 function cascadeResolvedDisabled(
   metaLookup: TreeItemKeyed<TreeItemMeta>,
   childrenLookup: ReadonlyMap<TreeItemValue | null, readonly TreeItemValue[]>,
@@ -689,10 +603,6 @@ function cascadeResolvedDisabled(
   }
 }
 
-/**
- * Remove items and their descendants from all lookup tables. Returns the new
- * lookups, the ids removed from them, and the surviving parents that lost children.
- */
 function removeItemsFromLookups<TItem>(
   itemValues: Iterable<TreeItemValue>,
   state: TreeState<TItem>,
@@ -743,7 +653,6 @@ function removeItemsFromLookups<TItem>(
   return { lookups, removedValues: allIdsToRemove, parentValues: affectedParentIds };
 }
 
-/** Add items and their descendants to lookups the mutation owns. */
 function addItemsToLookups<TItem>(
   items: readonly TItem[],
   parentValue: TreeItemValue | null,
@@ -772,11 +681,6 @@ function addItemsToLookups<TItem>(
   }
 }
 
-/**
- * Move items in the lookup tables: remove from old parents, add to new parent,
- * and update parentValue/level for moved subtrees. Returns the lookups and the
- * parents whose children changed.
- */
 function moveItemsInLookups(
   itemValues: TreeItemValue[],
   newParentId: TreeItemValue | null,
@@ -819,7 +723,6 @@ function moveItemsInLookups(
   );
 
   if (!staysUnderSameParent) {
-    // Update parentValue, level, and resolvedDisabled for moved items and their descendants
     const newParentResolvedDisabled = newParentMeta?.resolvedDisabled ?? false;
 
     const pending = itemValues.map((id) => ({
@@ -854,7 +757,6 @@ function moveItemsInLookups(
 
   affectedOldParentIds.add(newParentId);
   return {
-    // itemModelLookup doesn't change for moves
     lookups: { itemMetaLookup, itemOrderedChildValuesLookup },
     parentValues: affectedOldParentIds,
   };
@@ -874,11 +776,6 @@ function removeItemModels<TItem>(
   );
 }
 
-/**
- * Removes the models `isRemoved` returns `true` for, with their descendants,
- * in tree order, and rebuilds their ancestors.
- * @param isBranch Whether the walk enters the children of an item.
- */
 function filterItemModels<TItem>(
   state: TreeState<TItem>,
   isRemoved: (itemValue: TreeItemValue) => boolean,
@@ -934,8 +831,8 @@ function filterItemModels<TItem>(
 }
 
 /**
- * Replaces a model in `items`, then copies its ancestor path. The path is read
- * from `state`, so `items` must keep the target's ancestors where `state` has them.
+ * Reads the ancestor path from `state`, so `items` must keep the target's ancestors where `state`
+ * has them.
  */
 function findAndTransformItem<TItem>(
   state: TreeState<TItem>,
@@ -1016,10 +913,8 @@ function insertItemModels<TItem>(
 }
 
 /**
- * Writes the models a mutation rebuilt into the model lookup, then re-derives
- * their metadata: an item a writer changed, and the ancestors that got new
- * children, since an accessor can read the children, such as a label with a
- * child count. Lookups the mutation already copied are written in place.
+ * The metadata of rebuilt ancestors is derived again too, since an accessor can read the children,
+ * such as a label with a child count.
  */
 function withChangedModels<TItem>(
   lookups: Partial<TreeItemsState<TItem>>,
@@ -1068,10 +963,7 @@ function withChangedModels<TItem>(
   return { ...lookups, itemModelLookup, itemMetaLookup };
 }
 
-/**
- * A copy of `array` with `values` inserted at `index`. Unlike a spread into
- * `splice()`, it accepts more values than a call accepts arguments.
- */
+/** Unlike a spread into `splice()`, it accepts more values than a call accepts arguments. */
 export function insertAt<T>(array: readonly T[], index: number, values: readonly T[]): T[] {
   return array.slice(0, index).concat(values, array.slice(index));
 }

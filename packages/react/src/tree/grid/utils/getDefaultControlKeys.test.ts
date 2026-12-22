@@ -5,7 +5,6 @@ import {
   getDefaultControlKeys,
 } from './getDefaultControlKeys';
 
-/** Parses `html` into a container, and returns the element marked `data-target`. */
 function target(html: string) {
   const container = document.createElement('div');
   container.innerHTML = html;

@@ -13,15 +13,13 @@ export interface TestItem {
   kind: 'folder' | 'file' | 'describe' | 'test';
   /** `path:line`, or the path for folders and files. */
   location: string;
-  /** Marked with `test.skip()`: reported as skipped without running. */
   skip?: boolean;
   result: TestResult;
   children?: TestItem[];
 }
 
-/** What a test does when it runs, drawn once so every run of a suite behaves the same. */
+/** Drawn once, so every run of a suite behaves the same. */
 export interface TestProfile {
-  /** Multiplies the average duration, between 0.2 and 1.8. */
   durationFactor: number;
   /** The test fails when this is below the failure rate. */
   failureDraw: number;
@@ -33,10 +31,9 @@ export interface Suite {
   /** The initial model of every node. Only the results change afterwards. */
   nodes: Map<string, TestItem>;
   parentValues: Map<string, string | null>;
-  /** The file each test belongs to, to run a file's tests on one worker. */
   fileIds: Map<string, string>;
   profiles: Map<string, TestProfile>;
-  /** Every node ID, in tree order. */
+  /** In tree order. */
   nodeIds: string[];
   /** In tree order. */
   testIds: string[];
@@ -77,10 +74,6 @@ const ERRORS = [
 ];
 const SKIP_RATE = 0.03;
 
-/**
- * Generates a suite of `testCount` tests, grouped into folders, spec files and
- * `describe` blocks. The same count always generates the same suite.
- */
 export function createSuite(testCount: number): Suite {
   const random = createRandom(testCount);
   const pick = <T>(values: readonly T[]) => values[Math.floor(random() * values.length)];
@@ -199,7 +192,6 @@ export function getAncestorValues(suite: Suite, nodeId: string): string[] {
   return ancestorValues;
 }
 
-/** The test IDs of a node's subtree, in tree order. */
 export function getTestIds(suite: Suite, nodeId: string): string[] {
   const testIds: string[] = [];
   const visit = (node: TestItem) => {

@@ -3,9 +3,8 @@ import type { TreeItemValue, TreeState } from './types';
 import { selectors } from './selectors';
 
 /**
- * The first focusable row of the visible list from `start`, stepping by `step`.
- * An item that can't take focus has descendants that can't either, so the rows
- * of its subtree are skipped at once.
+ * An item that can't take focus has descendants that can't either, so its subtree is skipped at
+ * once.
  */
 function findFocusableRow(state: TreeState, start: number, step: 1 | -1): TreeItemValue | null {
   const flatList = selectors.flatList(state);
@@ -28,7 +27,6 @@ function findFocusableRow(state: TreeState, start: number, step: 1 | -1): TreeIt
   return null;
 }
 
-/** The index of the row after the visible subtree of `itemValue`. */
 function getIndexAfterSubtree(state: TreeState, itemValue: TreeItemValue): number {
   // The rows of a subtree are contiguous, followed by the next sibling of its
   // root or of the closest ancestor that has one.
@@ -45,7 +43,6 @@ function getIndexAfterSubtree(state: TreeState, itemValue: TreeItemValue): numbe
   return selectors.flatList(state).length;
 }
 
-/** The outermost of `itemValue` and its ancestors that can't take focus. */
 function getOutermostUnfocusable(state: TreeState, itemValue: TreeItemValue): TreeItemValue {
   let outermost = itemValue;
   for (
@@ -82,7 +79,6 @@ export function getLastNavigableItem(state: TreeState): TreeItemValue | null {
   return findFocusableRow(state, selectors.flatList(state).length - 1, -1);
 }
 
-/** The first focusable child of an expanded item. */
 export function getFirstNavigableChild(
   state: TreeState,
   itemValue: TreeItemValue,

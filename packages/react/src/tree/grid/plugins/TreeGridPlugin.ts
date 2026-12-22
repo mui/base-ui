@@ -34,7 +34,6 @@ import { getDefaultControlKeys } from '../utils/getDefaultControlKeys';
 import type { ControlKeys } from '../utils/getDefaultControlKeys';
 import { TreeGridFocusGuards } from '../TreeGridFocusGuards';
 
-/** A cell of a row: its `Tree.Summary`, or one of its `Tree.Action` parts. */
 interface Cell {
   itemValue: TreeItemValue;
   element: HTMLElement;
@@ -43,12 +42,10 @@ interface Cell {
 
 /** A place the arrows stop at in a row: at most one per cell. */
 interface Stop {
-  /** What takes focus: the link of the summary, the control of a cell, or the cell itself. */
   element: HTMLElement;
   cell: Cell;
 }
 
-/** The cells and stops of a row, read once per key press. */
 interface RowLayout {
   /** The cells in composed order, hidden ones included, so columns line up across rows. */
   cells: Cell[];
@@ -59,10 +56,8 @@ const EMPTY_LAYOUT: RowLayout = { cells: [], stops: [] };
 
 const FOCUS_GUARD_ATTRIBUTE = createAttribute('focus-guard');
 
-/** The keys a cell can move focus with, besides Space and Enter, which can act on its row. */
 const NAVIGATION_KEYS = new Set([...COMPOSITE_KEYS, 'Escape']);
 
-// A control swapped while it has focus leaves its cell, or the shadow root it's in.
 const FOCUSED_CELL_OBSERVER_OPTIONS: MutationObserverInit = { childList: true, subtree: true };
 
 const DISABLED_OBSERVER_OPTIONS: MutationObserverInit = {
@@ -74,12 +69,6 @@ const DISABLED_OBSERVER_OPTIONS: MutationObserverInit = {
 /** The grids sending focus past their guards, so unavailable grids can't pass it in a loop. */
 let gridsPassingFocus: Set<TreeGridPlugin<any>> | null = null;
 
-/**
- * Whether a horizontal arrow moves the caret of a text field instead of leaving
- * it: the field has a selection, or its caret is away from the edge the arrow
- * moves toward. Inputs without a selection API, such as `email` and `number`,
- * never keep it.
- */
 function keepsHorizontalArrow(element: Element, key: string): boolean {
   if (element.localName !== 'input' && element.localName !== 'textarea') {
     return false;
@@ -88,7 +77,6 @@ function keepsHorizontalArrow(element: Element, key: string): boolean {
   if (selectionStart == null) {
     return false;
   }
-  // A selection, or a caret inside the text, keeps either arrow.
   if (selectionStart !== selectionEnd || (selectionStart > 0 && selectionStart < value.length)) {
     return true;
   }
@@ -98,13 +86,7 @@ function keepsHorizontalArrow(element: Element, key: string): boolean {
   return forward ? selectionStart < value.length : selectionStart > 0;
 }
 
-/**
- * Lets the keyboard reach the cells of the rows, for `Tree.ActionProvider`, as in the
- * tree grid pattern: the arrows move between a row and the stops of its cells, Up and
- * Down stay in the column, and each control keeps the keys it uses.
- */
 export class TreeGridPlugin<TItem = TreeDefaultItem> implements TreeRowNavigation {
-  /** Adds the grid navigation to a store. Installed by `Tree.ActionProvider`. */
   static install(store: TreeStore<any, any>) {
     const grid = new TreeGridPlugin(store);
     store.grid = grid;
@@ -113,56 +95,41 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> implements TreeRowNavigatio
 
   declare private store: TreeStore<TreeMultiple | undefined, TItem>;
 
-  /** The cells registered by `Tree.Summary` and `Tree.Action`, keyed by item. */
   private cells = new Map<TreeItemValue, Set<Cell>>();
 
   private cellsByElement = new WeakMap<Element, Cell>();
 
-  /** The links registered by `Tree.LinkAction`, keyed by item. */
   private links = new Map<TreeItemValue, Set<HTMLElement>>();
 
   /** The number of rows with each number of cells. Index 0, never counted, is the floor. */
   private rowsByCellCount: number[] = [0];
 
-  /** The summaries that follow whether their row has controls, keyed by item. */
   private rowListeners = new Map<TreeItemValue, Set<() => void>>();
 
   /**
-   * The column Up and Down move in, while focus stays on the stop they moved to. A summary
-   * that spans its row covers every column, so the next move goes on in the column it
-   * started from.
+   * A summary that spans its row covers every column, so the next Up or Down goes on in the column
+   * it started from.
    */
   private verticalColumn: { element: Element; column: number } | null = null;
 
-  /** The control of a `Tree.Action` cell, or the link of a summary, that has focus. */
   private focusedControl: { cell: Cell; element: Element } | null = null;
 
-  /** The cell focus left the grid from, where Tab brings it back. */
   private lastFocusedCell: { itemValue: TreeItemValue; column: number } | null = null;
 
-  /** Watches the cell of `focusedControl`, so focus lost with its control comes back. */
   private focusedCellObserver: MutationObserver | null = null;
 
   /** Whether the grid itself moves focus to a guard, which the guard then leaves to the browser. */
   private passingGuard = false;
 
-  /**
-   * A Tab pressed in a popup opened from a row, until the browser moved focus for it, and the
-   * row whose popup it is, when known.
-   */
+  /** A Tab pressed in a popup opened from a row, until the browser moved focus for it. */
   private popupTab: { backward: boolean; itemValue: TreeItemValue | null } | null = null;
 
-  /** A keydown from a popup, and the row that rendered the popup, which it bubbled through. */
   private popupKeyDown: { event: Event; itemValue: TreeItemValue } | null = null;
 
   constructor(store: TreeStore<TreeMultiple | undefined, TItem>) {
     this.store = store;
   }
 
-  /**
-   * Registers a cell of an item's row. Returns the cleanup that unregisters it, to run from
-   * a ref cleanup.
-   */
   public registerCell = (
     itemValue: TreeItemValue,
     element: HTMLElement,
@@ -202,7 +169,6 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> implements TreeRowNavigatio
     };
   };
 
-  /** Registers the link of an item's summary. Returns the cleanup that unregisters it. */
   public registerLink = (itemValue: TreeItemValue, element: HTMLElement): (() => void) => {
     const itemLinks = addToRegistry(this.links, itemValue, element);
     return () => {
@@ -211,21 +177,13 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> implements TreeRowNavigatio
     };
   };
 
-  /**
-   * React detaches a ref before it removes the node, so a cell or link that unmounts
-   * or swaps its element (a retry button whose error cleared) still contains focus here.
-   * Once the node is gone, focus falls to the document body, so it goes back to the row.
-   */
+  /** React detaches a ref before it removes the node, so focus is still in the element here. */
   private recoverFocusFrom(itemValue: TreeItemValue, element: HTMLElement) {
     if (contains(element, activeElement(ownerDocument(element)))) {
       this.store.focus.recoverFocusFromRemovedControl(itemValue);
     }
   }
 
-  /**
-   * Moves a row from `previous` to `next` cells, and keeps the most cells a rendered row has
-   * in the store.
-   */
   private updateCellCount(previous: number, next: number) {
     const rowsByCount = this.rowsByCellCount;
     if (previous > 0) {
@@ -244,7 +202,6 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> implements TreeRowNavigatio
     }
   }
 
-  /** Whether the row of an item renders `Tree.Action` cells. */
   public hasControls(itemValue: TreeItemValue): boolean {
     for (const cell of this.cells.get(itemValue) ?? EMPTY_ARRAY) {
       if (cell.kind === 'control') {
@@ -254,20 +211,12 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> implements TreeRowNavigatio
     return false;
   }
 
-  /**
-   * Calls `listener` when the row of an item may have gained or lost its controls: as one
-   * registers or unregisters, and once the row mounted with all its cells. Returns the
-   * cleanup that unsubscribes it.
-   */
   public subscribeToRow = (itemValue: TreeItemValue, listener: () => void): (() => void) => {
     const listeners = addToRegistry(this.rowListeners, itemValue, listener);
     return () => removeFromRegistry(this.rowListeners, itemValue, listeners, listener);
   };
 
-  /**
-   * Called as the row of an item mounts, after its cells registered, so its summary reads
-   * them all at once.
-   */
+  /** Runs after the cells of the row registered, so its summary reads them all at once. */
   public handleRowMount(itemValue: TreeItemValue) {
     this.notifyRow(itemValue);
   }
@@ -276,10 +225,6 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> implements TreeRowNavigatio
     this.rowListeners.get(itemValue)?.forEach((listener) => listener());
   }
 
-  /**
-   * Whether the summary of a row spans every column: it's the only cell of its row, in a
-   * grid whose rows have several.
-   */
   private spansRow(cells: Cell[]): boolean {
     return (
       this.store.state.maxCellCount > 1 &&
@@ -288,18 +233,11 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> implements TreeRowNavigatio
     );
   }
 
-  /**
-   * Whether an element, a control's cell, owns the events it receives instead of its row. A
-   * link does as interactive content.
-   */
+  /** A link isn't included: it owns its events as interactive content. */
   public ownsEvents(element: Element): boolean {
     return this.cellsByElement.get(element)?.kind === 'control';
   }
 
-  /**
-   * Warns in development when an item's row doesn't render exactly one summary, or its
-   * summary renders several links.
-   */
   public warnAboutCells(itemValue: TreeItemValue) {
     if (process.env.NODE_ENV === 'production') {
       return;
@@ -331,12 +269,10 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> implements TreeRowNavigatio
     }
   }
 
-  /** Warns in development when a `Tree.Action` cell doesn't hold exactly one control. */
   private warnAboutControls(cell: HTMLElement) {
     const elements = getCellElements(cell);
     // Natively disabled controls count: they can't take focus, but they're still the control.
     const controls = elements.filter((element) => isInTabOrder(element, elements)).length;
-    // An empty cell keeps the columns of its row aligned with the other rows.
     const empty = cell.childElementCount === 0 && (cell.textContent ?? '').trim() === '';
     if (elements.length === 0 && !empty) {
       warn(
@@ -353,15 +289,9 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> implements TreeRowNavigatio
     }
   }
 
-  // ---------------------------------------------------------------------------
-  // Controls
-  // ---------------------------------------------------------------------------
-
   /**
-   * The control of a `Tree.Action` cell: the first element that can take focus and is in
-   * the tab order, which skips hidden inputs, the inner elements of widgets such as a
-   * combobox, and the unchecked radios of a group. Else the first element that can take
-   * focus. A wrapper between the cell and its row can hide it too.
+   * Prefers an element in the tab order, which skips hidden inputs, the inner elements of widgets
+   * such as a combobox, and the unchecked radios of a group.
    */
   private getControl(cell: HTMLElement, itemElement: HTMLElement): HTMLElement | null {
     const elements = getCellElements(cell).filter((element) =>
@@ -371,11 +301,8 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> implements TreeRowNavigatio
   }
 
   /**
-   * Tracks focus moving into a row. Returns whether it passed the focus on instead.
-   *
    * A control can swap its element without its cell rendering again, such as a retry button
-   * replaced by a spinner, and the focus it had then goes to what replaced it. A control or
-   * link that can no longer take focus gives it back to its cell.
+   * replaced by a spinner, and the focus it had then goes to what replaced it.
    */
   public handleFocus(target: Element): boolean {
     this.unwatchFocusedControl();
@@ -445,9 +372,8 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> implements TreeRowNavigatio
   }
 
   /**
-   * Focus that Tab in a popup opened from a row moves to another row leaves the grid instead.
-   * The popup moves it past its trigger in the page, which can be the controls of the next
-   * row, since every row keeps its controls in the tab order. Returns whether it moved focus.
+   * A popup moves Tab past its trigger in the page, which can be to the controls of the next row,
+   * since every row keeps its controls in the tab order. That focus leaves the grid instead.
    */
   private passFocusFromPopup(target: Element): boolean {
     const tab = this.popupTab;
@@ -485,11 +411,6 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> implements TreeRowNavigatio
     }
   };
 
-  // ---------------------------------------------------------------------------
-  // Layout
-  // ---------------------------------------------------------------------------
-
-  /** The registered cell that contains `node`, if any. */
   private findCell(node: Node | null): Cell | undefined {
     for (
       let current = getOwnerElement(node);
@@ -504,7 +425,6 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> implements TreeRowNavigatio
     return undefined;
   }
 
-  /** The cells of a row in composed order. */
   private getCells(itemValue: TreeItemValue, itemElement: HTMLElement): Cell[] {
     const itemCells = this.cells.get(itemValue);
     if (itemCells == null) {
@@ -517,11 +437,10 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> implements TreeRowNavigatio
   }
 
   /**
-   * The cells and stops of an item's row. The summary stops at its link, or, in a row that
-   * has controls or that it spans, at itself, so the keyboard reads the name in its column.
-   * A control cell stops at its control, or at itself while it has none that can take focus,
-   * so the columns stay aligned. A disabled row has stops too: it disables its own actions,
-   * not its controls, which the keyboard reaches as a pointer does.
+   * The summary stops at itself in a row that has controls or that it spans, so the keyboard reads
+   * the name in its column. A control cell without a control that can take focus stops at itself,
+   * so the columns stay aligned. A disabled row has stops too: it disables its own actions, not its
+   * controls, which the keyboard reaches as a pointer does.
    */
   private getLayout(
     itemValue: TreeItemValue,
@@ -553,10 +472,6 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> implements TreeRowNavigatio
     return { cells, stops };
   }
 
-  /**
-   * The link of an item's summary that can take focus, which Enter on the row follows.
-   * `summary` limits it to the link of that summary.
-   */
   private getLink(
     itemValue: TreeItemValue,
     itemElement = this.store.rows.getItemDOMElement(itemValue),
@@ -578,11 +493,7 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> implements TreeRowNavigatio
     return null;
   }
 
-  /**
-   * Remembers the column of the cell focus is in: focus goes back to the element at the same
-   * place in the row rendered again only in that column, as the row may render other content
-   * before it, or else to the cell in that column, as a cell can't take focus once it lost it.
-   */
+  /** The new row can render other content before the element, so its place alone isn't enough. */
   public rememberFocus(
     itemValue: TreeItemValue,
     row: HTMLElement,
@@ -599,17 +510,13 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> implements TreeRowNavigatio
     };
   }
 
-  /** Remembers the cell of `target` as focus leaves the grid from the row of `itemValue`. */
   public handleFocusLeave(itemValue: TreeItemValue, target: Element) {
     const itemElement = this.store.rows.getItemDOMElement(itemValue);
     const column = itemElement == null ? -1 : this.getColumn(itemValue, target, itemElement);
     this.lastFocusedCell = column === -1 ? null : { itemValue, column };
   }
 
-  /**
-   * Focuses the cell focus left the grid from, while its row still has the tab stop, as the
-   * APG grid pattern asks. Returns whether it did.
-   */
+  /** Tab goes back to the cell focus left the grid from, as the APG grid pattern asks. */
   private focusLastFocusedCell(): boolean {
     const cell = this.lastFocusedCell;
     if (cell == null || selectors.tabbableItemValue(this.store.state) !== cell.itemValue) {
@@ -623,17 +530,11 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> implements TreeRowNavigatio
     return this.focusCellAt(cell.itemValue, cell.column);
   }
 
-  /** The column of the cell that contains `element` in its row, or `-1`. */
   private getColumn(itemValue: TreeItemValue, element: Element, itemElement: HTMLElement): number {
     const cell = this.findCell(element);
     return cell == null ? -1 : this.getCells(itemValue, itemElement).indexOf(cell);
   }
 
-  // ---------------------------------------------------------------------------
-  // Focus
-  // ---------------------------------------------------------------------------
-
-  /** Focuses a stop, and brings it into view (see `TreeFocusPlugin.focusElement`). */
   private focusStop(stop: Stop, event?: Event) {
     const element = stop.element;
     if (element === stop.cell.element) {
@@ -703,7 +604,6 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> implements TreeRowNavigatio
     this.store.focus.focusElement(element, event);
   }
 
-  /** Focuses the stop of a cell. Returns whether it has one. */
   private focusCellStop(cell: Cell): boolean {
     const stop = this.getLayout(cell.itemValue).stops.find((candidate) => candidate.cell === cell);
     if (stop == null) {
@@ -713,7 +613,6 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> implements TreeRowNavigatio
     return true;
   }
 
-  /** Focuses the stop of the cell in `column` of an item's row. Returns whether it has one. */
   private focusCellAt(itemValue: TreeItemValue, column: number, event?: Event): boolean {
     const stop = this.getStopAt(itemValue, column);
     if (stop == null) {
@@ -723,7 +622,6 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> implements TreeRowNavigatio
     return true;
   }
 
-  /** The stop of the cell in `column` of an item's row, which a summary spanning it covers. */
   private getStopAt(itemValue: TreeItemValue, column: number): Stop | undefined {
     const layout = this.getSettledLayout(itemValue);
     let cell = layout.cells[column];
@@ -733,25 +631,11 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> implements TreeRowNavigatio
     return cell == null ? undefined : layout.stops.find((candidate) => candidate.cell === cell);
   }
 
-  /**
-   * The layout of a row the keyboard moves into. The keyboard can move faster than a group
-   * expands: the row is put in its final place first, so it keeps focus once the transition
-   * ends.
-   */
   private getSettledLayout(itemValue: TreeItemValue): RowLayout {
     this.store.expansion.settleItem(itemValue);
     return this.getLayout(itemValue);
   }
 
-  // ---------------------------------------------------------------------------
-  // Keys
-  // ---------------------------------------------------------------------------
-
-  /**
-   * Tab moves through the focused row, then out of the grid, and out of the list that holds
-   * focus. The keys pressed in a cell move through the stops of the row (see
-   * `handleCellKeyDown`).
-   */
   public handleKeyDown(
     event: React.KeyboardEvent,
     itemValue: TreeItemValue | null,
@@ -770,10 +654,6 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> implements TreeRowNavigatio
     return this.handleCellKeyDown(event, itemValue, row, target);
   }
 
-  /**
-   * Arrow Right on a row focuses its first stop. The cells register as the row renders, so it
-   * waits for a row that isn't rendered.
-   */
   public enter(itemValue: TreeItemValue, event: React.KeyboardEvent, fallback: () => void) {
     this.actOnCells(itemValue, event, () => {
       const stops = this.getSettledLayout(itemValue).stops;
@@ -785,10 +665,6 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> implements TreeRowNavigatio
     });
   }
 
-  /**
-   * Enter on a row follows the link of its summary, as on a link that has focus itself, with
-   * the modifiers held.
-   */
   public followLink(itemValue: TreeItemValue, event: React.KeyboardEvent) {
     // A disabled item doesn't follow it, nor does a row that never rendered, whose link the
     // user hasn't seen.
@@ -807,15 +683,10 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> implements TreeRowNavigatio
     });
   }
 
-  /**
-   * Runs `action`, which a key applies to the cells of the row of the item the keyboard is on.
-   * While the list holds focus for a row that isn't rendered, the row takes focus once it
-   * renders, with its cells, and `action` runs then.
-   */
+  /** For a row that isn't rendered, `action` runs once it renders and takes focus. */
   private actOnCells(itemValue: TreeItemValue, event: React.KeyboardEvent, action: () => void) {
     if (this.store.rows.getItemDOMElement(itemValue) == null) {
       event.preventDefault();
-      // Runs as the row renders, once it took focus.
       this.store.focus.focusItem(itemValue, event.nativeEvent, () => {
         action();
         return false;
@@ -825,11 +696,6 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> implements TreeRowNavigatio
     }
   }
 
-  /**
-   * Keys pressed inside a cell. A control keeps every key it uses, and the other navigation keys
-   * move through the stops of the row, or to another row in the same column. Modified keys stay
-   * with the control and the browser, except Ctrl+Home and Ctrl+End.
-   */
   private handleCellKeyDown(
     event: React.KeyboardEvent,
     itemValue: TreeItemValue,
@@ -873,7 +739,6 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> implements TreeRowNavigatio
         return ROW_KEY;
       }
       if (focus === 'link' && key === ' ') {
-        // Holding Space follows the link once, as the row ignores repeated keys.
         if (!event.repeat) {
           element.click();
         }
@@ -898,7 +763,6 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> implements TreeRowNavigatio
     ) {
       return null;
     }
-    // The keys the focused element keeps: none for a cell, a link, or a disabled control.
     const available = focus === 'control' && !disabledFocusable;
     const keys: ControlKeys = available
       ? getDefaultControlKeys(element, cell.element)
@@ -907,12 +771,9 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> implements TreeRowNavigatio
     switch (key) {
       case 'ArrowLeft':
       case 'ArrowRight': {
-        // A text field keeps the arrow that moves its caret.
         if (keys.horizontal === 'control' || (available && keepsHorizontalArrow(element, key))) {
           return null;
         }
-        // Bounded: backward from the first stop returns to the row, forward from the last one
-        // stays put.
         const stops = this.getLayout(itemValue, itemElement).stops;
         const index = stops.findIndex((stop) => stop.cell === cell);
         if (key === forwardKey) {
@@ -928,7 +789,6 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> implements TreeRowNavigatio
       }
       case 'ArrowDown':
       case 'ArrowUp':
-        // The row moves to the next or previous row, in the same column.
         return keys.vertical === 'control'
           ? null
           : this.keepColumn(itemValue, itemElement, element, cell);
@@ -937,7 +797,6 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> implements TreeRowNavigatio
         if (keys.homeEnd === 'control') {
           return null;
         }
-        // Ctrl+Home and Ctrl+End move to the first or last row, in the same column.
         if (columnEdgeKey) {
           return this.keepColumn(itemValue, itemElement, element, cell);
         }
@@ -968,12 +827,6 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> implements TreeRowNavigatio
     return null;
   }
 
-  /**
-   * Hands a key that moves to another row, pressed on `element` in `cell`, back to the row,
-   * which focuses the stop in the same column of the row it moves to, or that row when it has
-   * none there. The column is the one of the cell, or the one the last move came from while
-   * focus stays where it moved to.
-   */
   private keepColumn(
     itemValue: TreeItemValue,
     itemElement: HTMLElement,
@@ -999,25 +852,17 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> implements TreeRowNavigatio
     };
   }
 
-  // ---------------------------------------------------------------------------
-  // Tab sequence
-  // ---------------------------------------------------------------------------
-  // The controls of every row stay in the tab order, so the tree moves Tab itself: through
-  // the focused row (see `handleKeyDown`), then out of the grid. The guards `Tree.List`
-  // renders around the grid send the focus Tab brings in to the tab stop.
+  // The controls of every row stay in the tab order, so the tree moves Tab itself: through the
+  // focused row, then out of the grid. The guards `Tree.List` renders around the grid send the
+  // focus Tab brings in to the tab stop.
 
-  /** Renders the guards around the list. Here, so a tree without controls doesn't bundle them. */
+  /** On the plugin, so a tree without controls doesn't bundle them. */
   public readonly FocusGuards = TreeGridFocusGuards;
 
   public readonly beforeGuardRef: React.RefObject<HTMLElement | null> = { current: null };
 
   public readonly afterGuardRef: React.RefObject<HTMLElement | null> = { current: null };
 
-  /**
-   * Follows Tab and Shift+Tab pressed in a popup: it keeps its own tab order, but the focus it
-   * moves to another row goes past the grid (see `passFocusFromPopup`). The row that rendered
-   * the popup sees the key first.
-   */
   public handlePopupKeyDown(event: React.KeyboardEvent, itemValue: TreeItemValue | null) {
     if (itemValue != null) {
       this.popupKeyDown = { event: event.nativeEvent, itemValue };
@@ -1037,14 +882,9 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> implements TreeRowNavigatio
     });
   }
 
-  /**
-   * Moves Tab and Shift+Tab pressed on `target` in the focused row through the row, then out
-   * of the grid. Returns whether it handled the key.
-   */
   private moveTab(event: React.KeyboardEvent, row: HTMLElement, target: Element): boolean {
     const backward = event.shiftKey;
     const next = getAdjacentTabbable(row, target, backward);
-    // Shift+Tab from the first control returns to the row.
     const destination = next ?? (backward && target !== row ? row : null);
     if (destination == null) {
       return this.leave(backward);
@@ -1054,10 +894,7 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> implements TreeRowNavigatio
     return true;
   }
 
-  /**
-   * Focuses the guard on one side of the grid, from where the browser's Tab moves on to the
-   * element before or after the tree.
-   */
+  /** The browser's own Tab then moves on from the guard, past the tree. */
   private leave(backward: boolean): boolean {
     const guard = (backward ? this.beforeGuardRef : this.afterGuardRef).current;
     if (guard == null) {
@@ -1073,9 +910,8 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> implements TreeRowNavigatio
   }
 
   /**
-   * Focus that reaches a guard from outside the tree enters it at the cell it left the tree
-   * from, or else at the tab stop. Focus from inside, which the browser or a popup moved
-   * without the tree, goes on past the tree.
+   * Focus from inside, which the browser or a popup moved without the tree, goes on past the
+   * tree.
    */
   public handleGuardFocus = (event: React.FocusEvent) => {
     const root = this.store.context.rootRef.current;
@@ -1091,7 +927,6 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> implements TreeRowNavigatio
       this.focusPast(before, root);
       return;
     }
-    // Focus coming back from a popup returns to the row that opened it.
     const popupItemId = popupTab?.itemValue;
     if (popupItemId != null && selectors.isItemFocusTarget(this.store.state, popupItemId)) {
       this.store.focus.focusItem(popupItemId);
@@ -1109,7 +944,6 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> implements TreeRowNavigatio
     }
   };
 
-  /** Focuses the element the tab order reaches past the guard on one side of the grid. */
   private focusPast(before: boolean, root: HTMLElement) {
     if (gridsPassingFocus?.has(this)) {
       return;
@@ -1133,7 +967,6 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> implements TreeRowNavigatio
   }
 }
 
-/** Whether a key is a Tab or Shift+Tab that the tree moves. */
 function isTabMove(event: React.KeyboardEvent): boolean {
   return (
     event.key === 'Tab' &&
@@ -1145,10 +978,6 @@ function isTabMove(event: React.KeyboardEvent): boolean {
   );
 }
 
-/**
- * The element Tab or Shift+Tab reaches from `active` in its row, in the row's tab order, or
- * `null` past its first or last one.
- */
 function getAdjacentTabbable(
   row: HTMLElement,
   active: Element,
@@ -1172,15 +1001,10 @@ function getAdjacentTabbable(
   return elements[nextIndex] ?? null;
 }
 
-/** Whether Tab reaches `element`, among the other `elements` of its cell. */
 function isInTabOrder(element: HTMLElement, elements: HTMLElement[]): boolean {
   return getTabIndex(element) >= 0 && isTabbableRadio(element, elements);
 }
 
-/**
- * The elements of a `Tree.Action` cell that focus can reach when shown and enabled, except
- * the ones hidden from assistive technology, such as the focus guards of an open popup.
- */
 function getCellElements(cell: HTMLElement): HTMLElement[] {
   return getFocusableCandidates(cell).filter(
     (element): element is HTMLElement =>
@@ -1190,7 +1014,6 @@ function getCellElements(cell: HTMLElement): HTMLElement[] {
   );
 }
 
-/** The element itself, the host of a shadow root, or the parent of another node. */
 function getOwnerElement(node: Node | null): Element | null {
   if (isShadowRoot(node)) {
     return node.host;

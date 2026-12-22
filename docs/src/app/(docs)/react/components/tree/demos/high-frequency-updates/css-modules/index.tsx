@@ -29,7 +29,6 @@ export default function ExampleTreeHighFrequencyUpdates() {
   const actionsRef = React.useRef<Tree.Root.Actions<Service>>(null);
   const [liveUpdates, setLiveUpdates] = React.useState(false);
 
-  // For demo purposes, change the traffic of random services on an interval.
   React.useEffect(() => {
     if (!liveUpdates) {
       return undefined;

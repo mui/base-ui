@@ -3,7 +3,6 @@ import { mergeConfig, defineProject } from 'vitest/config';
 // eslint-disable-next-line import/no-relative-packages
 import sharedConfig from '../vitest.shared.mts';
 
-// Browser tests of the docs demos. The `docs` project runs in Node, so it excludes them.
 export default mergeConfig(
   sharedConfig,
   defineProject({

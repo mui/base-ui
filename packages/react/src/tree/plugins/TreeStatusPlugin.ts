@@ -6,17 +6,10 @@ import type { TreeStatusChange, TreeStatusSelectionChange } from '../status/Tree
 import { getSelectedValues, selectors } from '../store/selectors';
 import type { SelectionModel } from './TreeSelectionPlugin';
 
-/** How long the number of matches waits for the query to settle before it's announced. */
 export const FILTER_ANNOUNCEMENT_DELAY = 500;
 
 const FILTER_ANNOUNCEMENT_TIMEOUT = 'status-filter-announcement';
 
-/**
- * Describes a selection change: names the item when a single one is selected or
- * deselected, or when a change that replaces the selection leaves it the only one
- * selected, and counts the selected items in multiple selection, unless the change
- * only selects the first item or deselects the last one.
- */
 function getSelectionChange(
   state: TreeState,
   previousModel: SelectionModel,
@@ -48,12 +41,7 @@ function getSelectionChange(
   return { type: 'selection', item: namedItem, count: hasCount ? selected.length : null };
 }
 
-/**
- * Records the latest change `Tree.Status` announces. Installed by `Tree.Status`,
- * and only listens while one is mounted.
- */
 export class TreeStatusPlugin {
-  /** Adds the status announcements to a store. Installed by `Tree.Status`. */
   static install(store: TreeStore<any, any>): TreeStatusPlugin {
     store.status ??= new TreeStatusPlugin(store);
     return store.status;
@@ -65,7 +53,6 @@ export class TreeStatusPlugin {
 
   constructor(private readonly store: TreeStore<any, any>) {}
 
-  /** Counts a mounted `Tree.Status`, listening while there is one. Returns the disposer. */
   public enable = (): (() => void) => {
     this.mountedCount += 1;
     if (this.mountedCount === 1) {
@@ -88,9 +75,8 @@ export class TreeStatusPlugin {
   };
 
   /**
-   * Announces a selection the user made with a press or a key once it takes effect, such as
-   * once a controlled parent passes it back. A change made through `actionsRef` has its own
-   * feedback, and one that follows a change to the items would talk over it.
+   * A change made through `actionsRef` has its own feedback, and one that follows a change to the
+   * items would talk over it.
    */
   private handleSelectionChange = ({
     value,
@@ -125,7 +111,6 @@ export class TreeStatusPlugin {
             this.setChange(null);
             return;
           }
-          // Waits for the user to stop typing, so that only the final count is announced.
           store.timeoutManager.start(FILTER_ANNOUNCEMENT_TIMEOUT, FILTER_ANNOUNCEMENT_DELAY, () => {
             const matchCount = store.filtering!.getMatchCount(store.state);
             this.setChange(matchCount == null ? null : { type: 'filter', matchCount });

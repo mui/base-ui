@@ -1,7 +1,4 @@
-/**
- * How much a CSS transform scales the element vertically: rects are in viewport
- * pixels, while its own metrics and `scrollTop` are in its pixels.
- */
+/** A CSS transform scales rects, but not the element's own metrics and `scrollTop`. */
 export function getVerticalScale(
   element: HTMLElement,
   rect: DOMRect = element.getBoundingClientRect(),

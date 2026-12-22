@@ -61,14 +61,12 @@ export declare class TreeGroupedItemCollection<
 }
 
 /**
- * The members behind a `TreeItemCollection`. The package doesn't export it, but the built
- * types of other modules reference it, so `stripInternal` must keep it.
+ * The package doesn't export it, but the built types of other modules reference it, so
+ * `stripInternal` must keep it.
  */
 export interface InternalTreeItemCollection<TItem = any> {
   readonly [TREE_ITEM_COLLECTION]: true;
-  /** The top-level items, without their groups. */
   readonly data: readonly TItem[] | undefined;
-  /** The groups returned by `groupBy()`, if any. */
   readonly groups?: readonly TreeItemGroup<TItem>[] | undefined;
   readonly itemToValue: (item: TItem) => TreeItemValue;
   readonly itemToStringLabel: (item: TItem) => string;
@@ -78,7 +76,7 @@ export interface InternalTreeItemCollection<TItem = any> {
   readonly setItemChildren: ((item: TItem, children: readonly TItem[]) => TItem) | undefined;
 }
 
-/** The members that read an item. Lookups built with them go stale when one changes. */
+/** Lookups built with these members go stale when one changes. */
 export const ITEM_READER_KEYS = [
   'itemToValue',
   'itemToStringLabel',

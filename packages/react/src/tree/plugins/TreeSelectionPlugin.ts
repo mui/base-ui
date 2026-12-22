@@ -21,25 +21,21 @@ import { TreeControlledValue } from '../store/controlledValue';
 import { forEachDescendant } from '../utils/forEachDescendant';
 import { haveSameMembers } from '../utils/haveSameMembers';
 
-/** Which modifiers a press was made with. */
 export interface PressModifiers {
   shiftKey?: boolean | undefined;
   /** Ctrl, or Cmd on macOS. */
   ctrlKey?: boolean | undefined;
 }
 
-/** The anchor a change sets once committed, and the item that has focus then. */
+/** `focus` is the item that had focus when the anchor was last set or kept. */
 interface SelectionAnchor {
   itemValue: TreeItemValue | null;
   focus: TreeItemValue | null;
-  /** The range the change selects from `itemValue`. */
   range?: SelectionRange | undefined;
 }
 
 interface SelectionRange {
-  /** The selection the range adds to. */
   baseline: readonly TreeItemValue[];
-  /** The selection with the range. */
   result: readonly TreeItemValue[];
 }
 
@@ -48,15 +44,11 @@ const NO_ANCHOR: SelectionAnchor = { itemValue: null, focus: null };
 export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
   declare private store: TreeStore<TreeMultiple | undefined, TItem>;
 
-  /**
-   * The last pressed or selected item, which a Shift+press extends a range from, with the
-   * item that had focus when it was last set or kept.
-   */
   private anchor: SelectionAnchor = NO_ANCHOR;
 
   /**
-   * The selection and `selectedValue`. A change carries the anchor it sets once it takes
-   * effect: at once while uncontrolled, or once a controlled parent passes it back.
+   * A change carries the anchor it sets once it takes effect, which can wait for a controlled
+   * parent to pass it back.
    */
   declare public value: TreeControlledValue<
     SelectionModel,
@@ -81,7 +73,6 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
       // The app can leave selected items out of the items, such as when it filters them itself.
       getKeptMissingValues: () => null,
     });
-    // For the lifetime of the store, like the value itself.
     void this.value.subscribe(({ proposal }) => {
       if (proposal == null) {
         // The parent replaced the selection. An anchor from the previous one would make the
@@ -94,12 +85,7 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
     });
   }
 
-  /**
-   * Selects or deselects an item, or toggles it when `selected` is `undefined`. With
-   * multiple selection, the rest of the selection stays as it is. With `propagate`, as
-   * for a checkbox, the change spreads through the hierarchy following
-   * `checkboxSelectionPropagation`.
-   */
+  /** Toggles the item when `selected` is `undefined`. */
   public setItemSelected = (
     itemValue: TreeItemValue,
     selected: boolean | undefined,
@@ -117,7 +103,6 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
       });
     } else {
       const select = selected ?? !selectors.isItemSelected(state, itemValue);
-      // Deselecting another item than the selected one leaves the selection as it is.
       if (!select && state.selectedValue !== itemValue) {
         return;
       }
@@ -127,19 +112,7 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
     this.value.propose(newSelected, reason, event, { itemValue, focus: itemValue });
   };
 
-  /**
-   * A click, tap, or Space/Enter on an item, as the APG selection models describe:
-   * - Shift+press selects the range from the anchor. With `multiple`, the range adds to the
-   *   selection, and with `multiple="opt-in"`, it replaces the selection unless Ctrl/Cmd is
-   *   held too.
-   * - `multiple` toggles the item on every press, and `multiple="opt-in"` does with Ctrl/Cmd.
-   * - Otherwise, the press makes the item the selection.
-   *
-   * A press on a checkbox toggles its item in every mode, and only that press
-   * propagates through the hierarchy.
-   *
-   * Returns `false` when the item can't be selected, and the press does nothing.
-   */
+  /** A click, tap, or Space/Enter on an item, as the APG selection models describe. */
   public press = (
     itemValue: TreeItemValue,
     modifiers: PressModifiers,
@@ -151,7 +124,6 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
     }
     const { shiftKey = false, ctrlKey = false } = modifiers;
     const { multiple } = this.store.state;
-    // Also known for a row that isn't rendered, such as in a virtualized list.
     const toggle = this.store.rows.isCheckboxItem(itemValue);
 
     if (shiftKey && multiple) {
@@ -183,7 +155,6 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
     return true;
   };
 
-  /** Makes the item reached by keyboard navigation the selection. */
   public moveTo = (
     itemValue: TreeItemValue,
     reason: TreeRootSelectionChangeEventReason,
@@ -206,10 +177,6 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
     this.value.propose(selection, reason, event, { itemValue, focus: itemValue });
   };
 
-  /**
-   * Selects the range from the anchor to an item as focus moves to it from `focusedItemValue`,
-   * so the range grows and shrinks as focus moves.
-   */
   public extendTo = (
     itemValue: TreeItemValue,
     focusedItemValue: TreeItemValue,
@@ -225,10 +192,7 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
     this.selectRange(anchor ?? focusedItemValue, itemValue, anchor != null, reason, event);
   };
 
-  /**
-   * Adds the rows from `itemValue` to `edgeItemId`, such as the first or last row, to the selection.
-   * With `multiple`, the range starts at `itemValue`, so a Shift+Arrow key can shrink it back.
-   */
+  /** With `multiple`, the range starts at `itemValue`, so a Shift+Arrow key can shrink it back. */
   public selectRangeTo = (
     itemValue: TreeItemValue,
     edgeItemId: TreeItemValue,
@@ -246,7 +210,6 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
     }
   };
 
-  /** Converts an uncontrolled selection to the shape of a new `multiple` value. */
   public handleMultipleChange = (multiple: TreeMultiple) => {
     const { selectedValue, selectedValueProp } = this.store.state;
     if (selectedValueProp !== undefined) {
@@ -264,11 +227,6 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
     }
   };
 
-  /**
-   * Selects every item, in tree order, including the ones under collapsed parents. While
-   * filtering, selects the items the filter shows. As with any change that replaces the
-   * selection, selected items that users can't deselect stay selected.
-   */
   public selectAll = (reason: TreeRootSelectionChangeEventReason, event?: Event) => {
     const state = this.store.state;
     if (state.disabled || !state.multiple) {
@@ -297,26 +255,17 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
     return selectors.flatListIndex(this.store.state, itemValue) !== -1;
   }
 
-  /** The anchor, or `null` when there's none or its row isn't shown, such as under a collapsed parent. */
   private resolveAnchor(): TreeItemValue | null {
     const { itemValue } = this.anchor;
     return itemValue != null && this.isItemRendered(itemValue) ? itemValue : null;
   }
 
-  /**
-   * Where a range starts when nothing was pressed or selected before it, such as with a
-   * selection from `defaultSelectedValue`: the first selected row, or the first row.
-   */
   private getDefaultAnchor(): TreeItemValue | null {
     const state = this.store.state;
     return selectors.firstSelectedRow(state) ?? getFirstNavigableItem(state);
   }
 
-  /**
-   * Replaces the selection with `itemValues`. Selected items that users can't deselect stay
-   * selected while disabled or hidden by the filter. Unknown IDs and items that
-   * no longer support selection are dropped.
-   */
+  /** Keeps the selected items that users can't deselect: disabled, or hidden by the filter. */
   private replaceWith(itemValues: TreeItemValue[]): TreeItemValue[] {
     const state = this.store.state;
     const kept = normalizeSelectedItems(state.selectedValue).filter(
@@ -331,7 +280,6 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
     return [...itemValues, ...kept.filter((id) => !replacement.has(id))];
   }
 
-  /** The rows between two rows that can be selected, in tree order. */
   private selectableRowsBetween(from: TreeItemValue, to: TreeItemValue): TreeItemValue[] {
     const state = this.store.state;
     const flatList = selectors.flatList(state);
@@ -349,7 +297,6 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
     return rows;
   }
 
-  /** Adds the rows between two rows to `baseline`, which is the selection by default. */
   private addRange(
     from: TreeItemValue,
     to: TreeItemValue,
@@ -358,10 +305,7 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
     return [...new Set([...baseline, ...this.selectableRowsBetween(from, to)])];
   }
 
-  /**
-   * Selects the range from `anchor` to `itemValue`, keeping `anchor` for the next range.
-   * `continued` tells whether `anchor` is the current anchor, whose last range this one replaces.
-   */
+  /** With `continued`, `anchor` is the current anchor, whose last range this one replaces. */
   private selectRange(
     anchor: TreeItemValue,
     itemValue: TreeItemValue,
@@ -379,11 +323,9 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
   }
 
   /**
-   * The selection a range adds to. With `multiple="opt-in"`, ranges replace the selection. With
-   * `multiple`, a range that continues the last one starts over from its baseline while that range
-   * is still the selection, so it can grow or shrink without deselecting the items selected before
-   * it. Any other range adds to the selection, such as after a press, Ctrl+A, or once focus moved
-   * without Shift.
+   * With `multiple`, a range that continues the last one starts over from its baseline while that
+   * range is still the selection, so it can grow or shrink without deselecting the items selected
+   * before it.
    */
   private getRangeBaseline(continued: boolean): readonly TreeItemValue[] {
     const { multiple, selectedValue } = this.store.state;
@@ -401,9 +343,6 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
     getSelectedValues: () => new Set(getSelectedValues(this.store.state)),
     isItemSelected: (itemValue: TreeItemValue) =>
       selectors.isItemSelected(this.store.state, itemValue),
-    // Toggle this one item: in multiple mode the action must leave the rest of
-    // the selection alone. Single mode has nothing to keep — selecting one item
-    // there does replace the selection.
     setItemSelection: (itemValue: TreeItemValue, selected: boolean) =>
       this.value.run(() => {
         // An unknown id may be an item added in the same handler, which renders later.

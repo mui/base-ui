@@ -1,12 +1,8 @@
 import type { TreeItemValue } from '../store/types';
 
 /**
- * Visits the descendants of `parentValue` (the root when `null`) in pre-order, without recursion,
- * so arbitrarily deep trees cannot overflow the call stack.
- * The children of an item are skipped when `shouldDescend` returns `false` for it.
- * The walk stops as soon as `visit` returns `false`.
- *
- * @returns `false` when `visit` stopped the walk, `true` otherwise.
+ * Walks in pre-order, without recursion, so arbitrarily deep trees can't overflow the call stack.
+ * The walk stops as soon as `visit` returns `false`, and then returns `false` too.
  */
 export function forEachDescendant(
   childrenLookup: ReadonlyMap<TreeItemValue | null, readonly TreeItemValue[]>,
@@ -38,7 +34,6 @@ export function forEachDescendant(
   return true;
 }
 
-/** The descendants of `parentValue` (the root when `null`) that show while `expandedSet` holds the expanded items, in order. */
 export function getVisibleDescendants(
   childrenLookup: ReadonlyMap<TreeItemValue | null, readonly TreeItemValue[]>,
   parentValue: TreeItemValue | null,

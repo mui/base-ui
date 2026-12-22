@@ -25,16 +25,13 @@ export class TreeItemMutationPlugin<TItem> {
 
   private mounted = false;
 
-  /** Transactions that share the next commit when the throttle window ends. */
   private throttled: PendingTransaction<TItem>[] = [];
 
-  /** When the last transaction committed, which starts a `transactionThrottle` window. */
   private lastTransactionTime = -Infinity;
 
   /**
-   * The transactions that `onItemsChange` of an uncontrolled tree starts, held until the
-   * change that called it commits. Applied first, they would be built on the items before
-   * it, and the change would then be dropped.
+   * The transactions started from `onItemsChange` of an uncontrolled tree, held until that change
+   * commits. Applied first, they would be built on the items before it, and it would be dropped.
    */
   private heldTransactions: PendingTransaction<TItem>[] | null = null;
 
@@ -53,12 +50,6 @@ export class TreeItemMutationPlugin<TItem> {
     };
   }
 
-  /**
-   * Applies the operations a callback records as a single items change, or adds
-   * them to the batch of the current `transactionThrottle` window.
-   * With a custom item model, an operation that edits a nested position requires
-   * `setChildren` in `Tree.createItems()` to rebuild the ancestors.
-   */
   public applyTransaction = (
     callback: (transaction: TreeItemTransaction<TItem>) => void,
   ): Promise<boolean> => {
@@ -76,7 +67,6 @@ export class TreeItemMutationPlugin<TItem> {
     });
   };
 
-  /** A nested edit re-enters here after the outer edit opens its throttle window. */
   private scheduleTransaction(transaction: PendingTransaction<TItem>): void {
     if (!this.mounted || transaction.operations.length === 0) {
       transaction.resolve(false);
@@ -99,7 +89,6 @@ export class TreeItemMutationPlugin<TItem> {
     return this.store.state.transactionThrottle - (performance.now() - this.lastTransactionTime);
   }
 
-  /** Commits the throttled transactions when their window ends. */
   private flushWhenDue = (): void => {
     const remaining = this.getRemainingWindow();
     if (remaining > 0) {
@@ -109,7 +98,6 @@ export class TreeItemMutationPlugin<TItem> {
     }
   };
 
-  /** Commits the throttled transactions waiting for their window to end. */
   public flushTransactions = (): void => {
     this.store.timeoutManager.clear('transaction-throttle');
     const batch = this.throttled;
@@ -139,7 +127,6 @@ export class TreeItemMutationPlugin<TItem> {
     }
   };
 
-  /** Reports an items change to `onItemsChange`. Returns whether it wasn't canceled. */
   private notifyItemsChange = (items: TItem[], edit: TreeItemsEdit<TItem>): boolean => {
     const details = createChangeEventDetails(REASONS.imperativeAction, undefined, undefined, {
       changes: edit.changes,
@@ -149,15 +136,9 @@ export class TreeItemMutationPlugin<TItem> {
   };
 
   /**
-   * @internal Applies an items change that took effect, in the order the plugins rely on:
-   * drops the removed items from the expansion and the selection, writes the state, reports
-   * the pruned models, then applies checkbox propagation again around the parents whose
-   * children changed.
-   *
-   * `focusedItemValue` deliberately keeps pointing at a removed item. The
-   * focus-recovery subscriber (see `TreeFocusPlugin.mount`)
-   * needs it to work out which neighbour to move to, and clears it itself when
-   * there is none. Clearing it here ran first and left focus on `<body>`.
+   * @internal `focusedItemValue` deliberately keeps pointing at a removed item: the focus-recovery
+   * subscriber (see `TreeFocusPlugin.mount`) needs it to find the neighbor to move to, and clears
+   * it itself when there is none.
    */
   public applyItemsEffect(effect: TreeItemsEffect<TreeState<TItem>>): void {
     const { state: nextState, removedValues } = effect;
@@ -195,10 +176,6 @@ export class TreeItemMutationPlugin<TItem> {
   };
 }
 
-/**
- * The edit of a transaction's operations. The top-level items of a grouped tree belong to its
- * groups, so an edit can't add, move, or remove them.
- */
 function getGroupedTransactionEdit<TItem>(
   state: TreeState<TItem>,
   operations: readonly TreeItemsOperation<TItem>[],

@@ -40,7 +40,6 @@ function renderRow(item: Item) {
   );
 }
 
-/** Names the item too, which the default message leaves to the screen reader. */
 function NamedStatus() {
   return (
     <Tree.Status data-testid="status">
@@ -313,7 +312,6 @@ describe('<Tree.Status />', () => {
       fireEvent.click(screen.getByTestId('invoice-q2'), { shiftKey: true });
       expect(status.textContent).toBe('2 items selected.');
 
-      // The range from Invoice Q1 now goes up to Documents instead of down to Invoice Q2.
       fireEvent.click(screen.getByTestId('documents'), { shiftKey: true });
       expect(screen.getByTestId('documents')).toHaveAttribute('aria-selected', 'true');
       expect(screen.getByTestId('invoice-q2')).toHaveAttribute('aria-selected', 'false');
@@ -341,7 +339,6 @@ describe('<Tree.Status />', () => {
           <NamedStatus />
         </Tree.Root>,
       );
-      // The app filters the items itself.
       await view.setProps({ items: [ITEMS[1]] });
 
       fireEvent.click(screen.getByTestId('notes'));
@@ -428,8 +425,6 @@ describe('<Tree.Status />', () => {
       }
       await render(<ControlledTree />);
 
-      // The parent never applies the proposal of the click, but applies the same
-      // selection once it comes from `actionsRef`.
       fireEvent.click(screen.getByTestId('notes'));
       await act(async () => actionsRef.current!.setItemSelection('notes', true));
       await act(async () => applySelection());

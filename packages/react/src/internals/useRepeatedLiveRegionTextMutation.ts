@@ -7,11 +7,9 @@ function removeMarkers(text: string) {
 }
 
 /**
- * Makes a live region announce a new message whose text repeats the previous one, such as
- * "1 result." for two queries in a row. Screen readers only announce a live region when its
- * text changes, so this adds or removes an invisible Word Joiner at the end of its text.
+ * Screen readers only announce a live region when its text changes, so this adds or removes an
+ * invisible Word Joiner at the end of a message that repeats the previous one.
  *
- * @param rootRef The live region.
  * @param announcement Changes with each new message, even when its text is the same.
  */
 export function useRepeatedLiveRegionTextMutation(
