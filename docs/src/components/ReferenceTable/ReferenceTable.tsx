@@ -52,7 +52,8 @@ function CallableReturnValue({ name, data }: { name: string; data: CallableData[
   return (
     <div className="ReferenceBlock">
       <SectionHeading>Return value</SectionHeading>
-      {data.type}
+      {/* On the client, the type arrives as a list of tokens, which React wants keyed. */}
+      {React.Children.toArray(data.type)}
       {data.detailedType && <CodeBlock.Root>{data.detailedType}</CodeBlock.Root>}
     </div>
   );

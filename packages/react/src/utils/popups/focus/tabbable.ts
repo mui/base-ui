@@ -8,7 +8,7 @@ export type FocusableElement = HTMLElement | SVGElement;
 const CANDIDATE_SELECTOR =
   'a[href],button,input,select,textarea,summary,details,iframe,object,embed,[tabindex],[contenteditable]:not([contenteditable="false"]),audio[controls],video[controls]';
 
-function getParentElement(element: Element) {
+export function getComposedParentElement(element: Element) {
   const assignedSlot = (
     element as Element & {
       assignedSlot?: HTMLSlotElement | null | undefined;
@@ -30,7 +30,7 @@ function getDetailsSummary(details: Element) {
   return Array.from(details.children).find((child) => getNodeName(child) === 'summary');
 }
 
-function isFocusableCandidate(element: Element | null): element is FocusableElement {
+export function isFocusableCandidate(element: Element | null): element is FocusableElement {
   const nodeName = element ? getNodeName(element) : '';
 
   return (
@@ -50,7 +50,11 @@ function isFocusableElement(element: Element | null): element is FocusableElemen
     return false;
   }
 
-  for (let current: Element | null = element; current; current = getParentElement(current)) {
+  for (
+    let current: Element | null = element;
+    current;
+    current = getComposedParentElement(current)
+  ) {
     const isAncestor = current !== element;
     const isSlot = getNodeName(current) === 'slot';
 
@@ -83,9 +87,14 @@ function isVisibleInTabbableTree(element: Element, isAncestor: boolean) {
   return styles.display !== 'none';
 }
 
-function getTabIndex(element: FocusableElement) {
+/**
+ * Browsers report `-1` for some elements they tab to without a `tabindex`, such as `<details>`
+ * or an editable element, which count as `0` here.
+ */
+export function getTabIndex(element: FocusableElement) {
   const tabIndex = element.tabIndex;
-  if (tabIndex < 0) {
+  // Browsers ignore an invalid `tabindex`, as if it were missing.
+  if (tabIndex < 0 && Number.isNaN(parseInt(element.getAttribute('tabindex') ?? '', 10))) {
     const nodeName = getNodeName(element);
     if (
       nodeName === 'details' ||
@@ -109,7 +118,7 @@ function getNamedRadioInput(element: FocusableElement) {
   return input.type === 'radio' && input.name !== '' ? input : null;
 }
 
-function isTabbableRadio(element: FocusableElement, candidates: FocusableElement[]) {
+export function isTabbableRadio(element: FocusableElement, candidates: FocusableElement[]) {
   const input = getNamedRadioInput(element);
   if (!input) {
     return true;
@@ -132,7 +141,7 @@ function isTabbableRadio(element: FocusableElement, candidates: FocusableElement
   );
 }
 
-function getComposedChildren(container: ParentNode): Element[] {
+export function getComposedChildren(container: ParentNode): Element[] {
   if (isHTMLElement(container) && getNodeName(container) === 'slot') {
     const assignedElements = (container as HTMLSlotElement).assignedElements({ flatten: true });
     if (assignedElements.length > 0) {
@@ -168,10 +177,15 @@ export function isTabbable(element: Element | null) {
   return isFocusableElement(element) && getTabIndex(element) >= 0;
 }
 
-export function focusable(container: Element) {
+/** Includes hidden and disabled elements, unlike `focusable`. */
+export function getFocusableCandidates(container: Element) {
   const candidates: FocusableElement[] = [];
   appendDescendants(container, isFocusableCandidate, candidates);
-  return candidates.filter(isFocusableElement);
+  return candidates;
+}
+
+export function focusable(container: Element) {
+  return getFocusableCandidates(container).filter(isFocusableElement);
 }
 
 export function tabbable(container: Element) {
