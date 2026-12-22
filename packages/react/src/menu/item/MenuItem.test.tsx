@@ -431,7 +431,7 @@ describe('<Menu.Item />', () => {
       const handleKeyDown = vi.fn();
       const handleKeyUp = vi.fn();
 
-      await render(
+      const { user } = await render(
         <Menu.Root open>
           <Menu.Portal>
             <Menu.Positioner>
@@ -454,18 +454,11 @@ describe('<Menu.Item />', () => {
       await act(() => item.focus());
       expect(item).toHaveFocus();
 
-      fireEvent.keyDown(item, { key: 'Enter' });
-      expect(handleKeyDown.mock.calls.length).toBe(0);
-      expect(handleClick.mock.calls.length).toBe(0);
-
-      fireEvent.keyUp(item, { key: 'Space' });
-      expect(handleKeyUp.mock.calls.length).toBe(0);
-      expect(handleClick.mock.calls.length).toBe(0);
-
-      fireEvent.click(item);
-      expect(handleKeyDown.mock.calls.length).toBe(0);
-      expect(handleKeyUp.mock.calls.length).toBe(0);
-      expect(handleClick.mock.calls.length).toBe(0);
+      await user.keyboard('[Enter][Space]');
+      await user.click(item);
+      expect(handleKeyDown).not.toHaveBeenCalled();
+      expect(handleKeyUp).not.toHaveBeenCalled();
+      expect(handleClick).not.toHaveBeenCalled();
     });
 
     it('skips a natively disabled item during keyboard navigation', async () => {

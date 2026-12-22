@@ -1,12 +1,14 @@
 import * as React from 'react';
-import { expect, describe, it, vi } from 'vitest';
+import { expect, describe, it, vi, beforeEach } from 'vitest';
 import { act, fireEvent, screen, waitFor } from '@mui/internal-test-utils';
-import userEvent from '@testing-library/user-event';
 import { useRefWithInit } from '@base-ui/utils/useRefWithInit';
 import { Menu } from '@base-ui/react/menu';
-import { createRenderer, isJSDOM } from '#test-utils';
+import { createRenderer, isJSDOM, resetBrowserPointer, waitSingleFrame } from '#test-utils';
 
 describe('<Menu.FilterProvider><Menu.Root/></Menu.FilterProvider>', () => {
+  // The input takes focus on mouseenter if it opens under the real browser pointer.
+  beforeEach(resetBrowserPointer);
+
   const { render } = createRenderer();
 
   function FilterableMenu(props: {
@@ -217,6 +219,8 @@ describe('<Menu.FilterProvider><Menu.Root/></Menu.FilterProvider>', () => {
       />,
     );
 
+    const input = screen.getByRole('searchbox', { name: 'Filter actions' });
+    await waitFor(() => expect(input).toHaveFocus());
     const submenuTrigger = screen.getByRole('menuitem', { name: 'Move to' });
     expect(submenuTrigger).toHaveAttribute('aria-haspopup', 'menu');
 
@@ -227,7 +231,6 @@ describe('<Menu.FilterProvider><Menu.Root/></Menu.FilterProvider>', () => {
     expect(screen.getAllByRole('searchbox')).toHaveLength(1);
 
     // The trigger is still an item of the filterable parent list, so the parent query hides it.
-    const input = screen.getByRole('searchbox', { name: 'Filter actions' });
     await act(async () => {
       input.focus();
     });
@@ -505,21 +508,22 @@ describe('<Menu.FilterProvider><Menu.Root/></Menu.FilterProvider>', () => {
     it('returns focus to the input as soon as the pointer closes the submenu', async () => {
       globalThis.BASE_UI_ANIMATIONS_DISABLED = false;
       await render(<PlainSubmenuMenu />);
+      const input = screen.getByRole('searchbox', { name: 'Filter actions' });
+      await waitFor(() => expect(input).toHaveFocus());
 
-      // The bare instance skips user-event's pointer-events check, which a popup opened by hover
-      // fails while it transitions in.
-      await userEvent.hover(screen.getByRole('menuitem', { name: 'Share' }));
+      const { userEvent: browserUser } = await import('vitest/browser');
+      await act(() => browserUser.hover(screen.getByRole('menuitem', { name: 'Share' })));
       const email = await screen.findByRole('menuitem', { name: 'Email' });
-      await userEvent.hover(email);
+      await act(() => browserUser.hover(email));
       await waitFor(() => {
         expect(email).toHaveFocus();
       });
 
-      await userEvent.hover(screen.getByRole('menuitem', { name: 'Rename' }));
+      await act(() => browserUser.hover(screen.getByRole('menuitem', { name: 'Rename' })));
       await waitFor(() => {
         expect(screen.getByTestId('submenu')).toHaveAttribute('data-ending-style');
       });
-      expect(screen.getByRole('searchbox', { name: 'Filter actions' })).toHaveFocus();
+      expect(input).toHaveFocus();
     });
   });
 
@@ -555,6 +559,7 @@ describe('<Menu.FilterProvider><Menu.Root/></Menu.FilterProvider>', () => {
       await user.hover(trigger);
       const input = await screen.findByRole('searchbox', { name: 'Filter actions' });
       // A hover open shows the popup without moving focus off the trigger.
+      await act(() => waitSingleFrame());
       expect(trigger).toHaveFocus();
       return { trigger, input };
     }
@@ -933,6 +938,8 @@ describe('<Menu.FilterProvider><Menu.Root/></Menu.FilterProvider>', () => {
 });
 
 describe('independent menu focus inside a filterable menu', () => {
+  beforeEach(resetBrowserPointer);
+
   const { render } = createRenderer();
 
   it('returns to its own trigger on Shift+Tab', async () => {

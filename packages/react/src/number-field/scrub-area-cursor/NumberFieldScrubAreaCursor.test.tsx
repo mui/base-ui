@@ -37,10 +37,12 @@ describe.skipIf(isWebKit)('<NumberField.ScrubAreaCursor />', () => {
   it('has presentation role', async () => {
     await render(
       <NumberField.Root>
-        <NumberField.ScrubArea />
+        <NumberFieldScrubAreaContext.Provider value={defaultScrubAreaContext}>
+          <NumberField.ScrubAreaCursor data-testid="cursor" />
+        </NumberFieldScrubAreaContext.Provider>
       </NumberField.Root>,
     );
-    expect(screen.queryByRole('presentation')).not.toBe(null);
+    expect(screen.getByTestId('cursor')).toHaveAttribute('role', 'presentation');
   });
 
   it('throws a descriptive error when rendered outside <NumberField.ScrubArea>', async () => {

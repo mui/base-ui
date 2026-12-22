@@ -1,5 +1,6 @@
 'use client';
 import * as React from 'react';
+import { isHTMLElement } from '@floating-ui/utils/dom';
 import type { InteractionType } from '@base-ui/utils/useEnhancedClickHandler';
 import { FloatingFocusManager } from '../../utils/popups/focus/FloatingFocusManager';
 import { useHoverPopupInteraction } from '../../utils/popups/interactions/useHoverPopupInteraction';
@@ -60,7 +61,6 @@ export const MenuPopupPlain = React.forwardRef(function MenuPopupPlain(
   const instantType = store.useState('instantType');
   const activeTriggerElement = store.useState('activeTriggerElement');
   const parent = store.useState('parent');
-  const lastOpenChangeReason = store.useState('lastOpenChangeReason');
   const rootId = store.useState('rootId');
   const floatingTreeRoot = store.useState('popupTree');
   const closeDelay = store.useState('closeDelay');
@@ -171,14 +171,28 @@ export const MenuPopupPlain = React.forwardRef(function MenuPopupPlain(
     ],
   });
 
-  const returnFocus =
-    parent.type === undefined ||
-    isContextMenu ||
-    activeTriggerElement != null ||
-    (parent.type === 'menubar' && lastOpenChangeReason !== REASONS.outsidePress);
+  function getDefaultReturnFocus() {
+    if (parent.type === 'menubar') {
+      // The menu that opened takes focus. Returning it to this trigger can reopen this menu.
+      const reason = store.select('lastOpenChangeReason');
+      if (reason === REASONS.siblingOpen) {
+        return false;
+      }
+      return activeTriggerElement != null || reason !== REASONS.outsidePress;
+    }
 
-  // Internal defaults rather than consumer targets, so focus that already moved is respected.
-  const dynamicReturnFocus = submenuRootContext?.getReturnElement ?? parentVirtualFocusRef;
+    if (parent.type === 'menu') {
+      // The trigger can disappear with the submenu or before its exit transition ends.
+      if (parentVirtualFocusRef?.current) {
+        return parentVirtualFocusRef.current;
+      }
+      if (isHTMLElement(activeTriggerElement) && activeTriggerElement.isConnected) {
+        return submenuRootContext?.getReturnElement?.() ?? activeTriggerElement;
+      }
+      return parent.store.select('listElement') ?? parent.store.context.popupRef.current ?? false;
+    }
+    return true;
+  }
 
   return (
     <FloatingFocusManager
@@ -186,8 +200,8 @@ export const MenuPopupPlain = React.forwardRef(function MenuPopupPlain(
       openInteractionType={openMethod}
       modal={isContextMenu}
       disabled={!mounted}
-      returnFocus={finalFocus ?? dynamicReturnFocus ?? returnFocus}
-      explicitReturnFocus={finalFocus === undefined && dynamicReturnFocus ? false : undefined}
+      returnFocus={finalFocus}
+      getDefaultReturnFocus={finalFocus === undefined ? getDefaultReturnFocus : undefined}
       initialFocus={initialFocus}
       restoreFocus
       getInsideElements={

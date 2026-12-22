@@ -13,7 +13,7 @@ import { EMPTY_ARRAY, EMPTY_OBJECT } from '@base-ui/utils/empty';
 import { useClick } from '../../utils/popups/interactions/useClick';
 import { useDismiss } from '../../utils/popups/interactions/useDismiss';
 import { useListNavigation } from '../../utils/popups/interactions/useListNavigation';
-import { useTypeahead } from '../../utils/popups/interactions/useTypeahead';
+import { usePopupTypeahead } from '../../utils/popups/interactions/usePopupTypeahead';
 import {
   SelectDisabledContext,
   SelectRootContext,
@@ -267,14 +267,7 @@ export function SelectRootInternal<Value, Multiple extends boolean | undefined =
   const controlRef = useValueAsRef(triggerElement);
   const getStringifiedValueForForm = useStableCallback(() => fieldStringValue);
 
-  useRegisterFieldControl(
-    controlRef,
-    generatedId,
-    value,
-    getStringifiedValueForForm,
-    !disabled,
-    nameProp,
-  );
+  useRegisterFieldControl(controlRef, value, getStringifiedValueForForm, !disabled, nameProp);
 
   // Mirror the `hasSelectedValue` store selector so the Field's filled state agrees with the
   // trigger/value placeholder semantics (a value serializing to `''` counts as empty).
@@ -402,7 +395,7 @@ export function SelectRootInternal<Value, Multiple extends boolean | undefined =
     focusItemOnHover: highlightItemOnHover,
   });
 
-  const typeahead = useTypeahead(store, {
+  const typeahead = usePopupTypeahead(store, {
     // Typeahead on an open popup only moves the highlight, so it remains available while
     // `readOnly`. The closed-trigger variant commits a value instead, so it doesn't. In an open
     // filterable select the input owns typing, so typeahead would race the filter query.
