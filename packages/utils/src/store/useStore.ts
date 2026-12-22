@@ -69,7 +69,7 @@ type StoreRead<Store = ReadonlyStore<unknown>> = {
   value: unknown;
 };
 
-/** @deprecated Retained for compatibility. Each render now owns its store reads. */
+/** @deprecated Retained for compatibility. Store subscriptions now capture their own reads. */
 export type StoreInstance = Instance & {
   syncIndex: number;
   syncTick: number;
@@ -79,32 +79,50 @@ export type StoreInstance = Instance & {
   getSnapshot: () => unknown;
 };
 
+type CachedRead = StoreRead & { state: unknown };
+
 type StoreRender = Instance & {
-  reads: StoreRead[];
+  index: number;
+  reads: CachedRead[];
+  batch: StoreBatch | undefined;
 };
 
-function useStoreSubscriptions(reads: StoreRead[]) {
-  // Keep one dependency per read so the list stays the same length even when stores merge or split.
-  const stores = reads.map((read) => read.store);
-  const subscribe = React.useMemo(() => {
-    const first = stores[0];
-    if (stores.every((store) => store === first)) {
-      return first.subscribe;
-    }
+type StoreBatch = {
+  reads: CachedRead[];
+  subscribe: (notify: () => void) => () => void;
+  getSnapshot: () => object;
+};
 
-    const uniqueStores = new Set(stores);
-    return (notify: () => void) =>
-      mergeCleanups(...Array.from(uniqueStores, (store) => store.subscribe(notify)));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, stores);
+function createSubscribe(reads: CachedRead[], previous: StoreBatch | undefined) {
+  const first = reads[0].store;
+  if (reads.every((read) => read.store === first)) {
+    return first.subscribe;
+  }
 
-  // Keep the snapshot and its reads local to this render. A suspended render may
-  // select from a different store while React is still checking the committed one.
+  if (previous && reads.every((read, index) => read.store === previous.reads[index].store)) {
+    return previous.subscribe;
+  }
+
+  const stores = new Set(reads.map((read) => read.store));
+  return (notify: () => void) =>
+    mergeCleanups(...Array.from(stores, (store) => store.subscribe(notify)));
+}
+
+function createBatch(reads: CachedRead[], previous: StoreBatch | undefined): StoreBatch {
+  const subscribe = createSubscribe(reads, previous);
+
+  // The committed listener must keep checking these reads even if another render
+  // has started collecting different ones on the same component instance.
   let snapshot = {};
   function getSnapshot() {
     let changed = false;
     for (const read of reads) {
-      const value = read.selector(read.store.getSnapshot(), read.a1, read.a2, read.a3);
+      const state = read.store.getSnapshot();
+      if (Object.is(state, read.state)) {
+        continue;
+      }
+      const value = read.selector(state, read.a1, read.a2, read.a3);
+      read.state = state;
       if (!Object.is(read.value, value)) {
         read.value = value;
         changed = true;
@@ -116,18 +134,23 @@ function useStoreSubscriptions(reads: StoreRead[]) {
     return snapshot;
   }
 
-  useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
+  return { reads, subscribe, getSnapshot };
 }
 
 register({
   before(instance: StoreRender) {
-    // Only collect reads on the instance. Never read it from a subscription callback.
-    instance.reads = [];
+    instance.index = 0;
+    instance.reads = instance.batch?.reads ?? [];
   },
   after(instance: StoreRender) {
-    if (instance.reads.length > 0) {
+    const { reads } = instance;
+    if (reads.length > 0) {
+      if (!instance.batch || reads !== instance.batch.reads) {
+        instance.batch = createBatch(reads, instance.batch);
+      }
+      const { subscribe, getSnapshot } = instance.batch;
       // eslint-disable-next-line react-hooks/rules-of-hooks
-      useStoreSubscriptions(instance.reads);
+      useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
     }
   },
 });
@@ -145,8 +168,35 @@ function useStoreFast(
     return useStoreR19(store, selector, a1, a2, a3);
   }
 
-  const value = selector(store.getSnapshot(), a1, a2, a3);
-  instance.reads.push({ store, selector, a1, a2, a3, value });
+  const index = instance.index;
+  instance.index += 1;
+  const read = instance.reads[index];
+  const state = store.getSnapshot();
+  if (read) {
+    // The last render may have suspended before React subscribed to its stores.
+    // In that case the store can change without running this batch's getSnapshot.
+    if (
+      read.store === store &&
+      read.selector === selector &&
+      Object.is(read.a1, a1) &&
+      Object.is(read.a2, a2) &&
+      Object.is(read.a3, a3) &&
+      Object.is(read.state, state)
+    ) {
+      return read.value;
+    }
+
+    // A previous render may still be subscribed. Copy the prefix, including its
+    // mutable selector caches, and collect the remaining reads from scratch.
+    const nextReads: CachedRead[] = [];
+    for (let i = 0; i < index; i += 1) {
+      nextReads.push({ ...instance.reads[i] });
+    }
+    instance.reads = nextReads;
+  }
+
+  const value = selector(state, a1, a2, a3);
+  instance.reads.push({ store, state, selector, a1, a2, a3, value });
   return value;
 }
 

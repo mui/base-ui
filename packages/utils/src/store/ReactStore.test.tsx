@@ -428,6 +428,35 @@ describe('ReactStore', () => {
     expect(output.textContent).toBe('next');
   });
 
+  it.skipIf(!React.Activity)(
+    'shows store updates made while a fast component was hidden',
+    async () => {
+      const store = new ReactStore({ value: 'before' });
+      const selectValue = (state: typeof store.state) => state.value;
+      const Value = fastComponent(function Value() {
+        return <output>{store.use(selectValue)}</output>;
+      });
+
+      function App({ mode }: { mode: 'hidden' | 'visible' }) {
+        return (
+          <React.Activity mode={mode}>
+            <Value />
+          </React.Activity>
+        );
+      }
+
+      // A second render in Strict Mode can hide a stale first read on reveal.
+      const { setProps } = render(<App mode="visible" />, { strict: false });
+      expect(screen.getByRole('status').textContent).toBe('before');
+
+      await act(async () => setProps({ mode: 'hidden' }));
+      expect(screen.queryByRole('status')).toBe(null);
+      act(() => store.set('value', 'while hidden'));
+      await act(async () => setProps({ mode: 'visible' }));
+      expect(screen.getByRole('status').textContent).toBe('while hidden');
+    },
+  );
+
   it('moves between one and multiple stores in a fast component', () => {
     const first = new ReactStore({ value: 1 });
     const second = new ReactStore({ value: 2 });
