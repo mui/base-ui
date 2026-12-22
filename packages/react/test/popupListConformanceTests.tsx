@@ -683,6 +683,21 @@ export function popupListConformanceTests(config: PopupListTestConfig) {
         expect(onSubmit).not.toHaveBeenCalled();
       });
 
+      it.skipIf(focusModel !== 'dom')(
+        'continues navigation from an item focused by another control',
+        async () => {
+          const { user } = await renderList();
+          await openWithKeyboard(user);
+          expect(getItem(0)).toHaveFocus();
+
+          await act(() => getItem(2).focus());
+          expect(getItem(2)).toHaveFocus();
+          expect(getHighlightedIndex()).toBe(2);
+          await user.keyboard('{ArrowDown}');
+          await waitFor(() => expect(getItem(3)).toHaveFocus());
+        },
+      );
+
       it('stops on a disabled item while navigating', async () => {
         const { user } = await renderList({ disabledItems: [ITEMS[2]] });
         const start = await openWithKeyboard(user);
@@ -701,6 +716,20 @@ export function popupListConformanceTests(config: PopupListTestConfig) {
       });
 
       if (homeEnd) {
+        it('keeps handled Home and End keys out of the parent keyboard handler', async () => {
+          const parent = vi.fn();
+          const { user } = await renderList({
+            wrap: (node) => <div onKeyDown={parent}>{node}</div>,
+          });
+          await openWithKeyboard(user);
+          parent.mockClear();
+          await user.keyboard('{End}{Home}');
+          expect(parent).not.toHaveBeenCalled();
+
+          await user.keyboard('{F2}');
+          expect(parent).toHaveBeenCalledTimes(1);
+        });
+
         it('moves the highlight to the last and first items with End and Home', async () => {
           const { user } = await renderList();
           await openWithKeyboard(user);

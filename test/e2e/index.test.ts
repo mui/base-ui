@@ -2,6 +2,7 @@ import { describe, it, beforeAll, afterAll } from 'vitest';
 import type { Page, Browser } from '@playwright/test';
 import { chromium, expect } from '@playwright/test';
 import '@mui/internal-test-utils/initPlaywrightMatchers';
+import { describePopupInteractions } from './popupInteractions';
 
 const BASE_URL = 'http://localhost:5173';
 
@@ -46,6 +47,7 @@ describe('e2e', () => {
   async function renderFixture(fixturePath: string) {
     await page.goto(`${BASE_URL}/e2e-fixtures/${fixturePath}#no-dev`);
     await page.waitForSelector('[data-testid="testcase"]:not([aria-busy="true"])');
+    return page;
   }
 
   beforeAll(async function beforeHook() {
@@ -64,6 +66,8 @@ describe('e2e', () => {
   afterAll(async () => {
     await browser.close();
   });
+
+  describePopupInteractions(renderFixture);
 
   describe('<Field />', () => {
     describe('validationMode=onChange', () => {

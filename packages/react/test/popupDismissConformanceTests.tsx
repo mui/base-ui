@@ -467,6 +467,20 @@ export function popupDismissConformanceTests(config: PopupDismissTestConfig) {
           layout: 'horizontal',
           offset: [50, 95],
         },
+        {
+          name: 'closes',
+          on: 'the right border of a clipped element',
+          layout: 'vertical',
+          overflow: 'hidden',
+          offset: [95, 50],
+        },
+        {
+          name: 'closes',
+          on: 'the bottom border of an element with visible overflow',
+          layout: 'horizontal',
+          overflow: 'visible',
+          offset: [50, 95],
+        },
         { name: 'closes', on: 'the content beside a vertical scrollbar', layout: 'vertical' },
         {
           name: 'closes',
@@ -490,12 +504,12 @@ export function popupDismissConformanceTests(config: PopupDismissTestConfig) {
         overflow?: string;
         offset?: [number, number];
       }>)(
-        '$name on a press on $on of a scrolling outside element',
+        '$name on a press on $on outside the popup',
         async ({
           name,
           layout,
-          direction = 'ltr',
           overflow = 'auto',
+          direction = 'ltr',
           offset: [offsetX, offsetY] = [50, 50],
         }) => {
           const { onOpenChange } = await renderOpen();
@@ -620,6 +634,29 @@ export function popupDismissConformanceTests(config: PopupDismissTestConfig) {
             expect(onOpenChange).not.toHaveBeenCalled();
           } finally {
             added.remove();
+          }
+        },
+      );
+
+      it.skipIf(!ignoresElementsAddedWhileOpen || getCustomOutsideTarget !== undefined)(
+        'distinguishes new content in an existing page section from an injected widget',
+        async () => {
+          const { onOpenChange } = await renderOpen();
+          const widget = document.body.appendChild(document.createElement('div'));
+          try {
+            const widgetContent = widget.appendChild(document.createElement('span'));
+            const pageContent = getOutsideTarget().appendChild(document.createElement('span'));
+
+            clickMouse(widgetContent);
+            await flushMicrotasks();
+            expect(onOpenChange).not.toHaveBeenCalled();
+            expect(getPopup()).toBeVisible();
+
+            clickMouse(pageContent);
+            await flushMicrotasks();
+            expectClosedWith(onOpenChange, REASONS.outsidePress);
+          } finally {
+            widget.remove();
           }
         },
       );

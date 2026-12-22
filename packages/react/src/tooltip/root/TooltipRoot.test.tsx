@@ -267,12 +267,12 @@ describe('<Tooltip.Root />', () => {
     describe('uncontrolled open', () => {
       clock.withFakeTimers();
 
-      it('should open when the trigger is hovered', async () => {
+      it.each([{ name: 'mouse' }, { name: 'pen' }])('opens on $name hover', async ({ name }) => {
         await render(<TestTooltip />);
 
         const trigger = screen.getByRole('button', { name: 'Toggle' });
 
-        fireEvent.pointerDown(trigger, { pointerType: 'mouse' });
+        fireEvent.pointerDown(trigger, { pointerType: name });
         fireEvent.mouseEnter(trigger);
         fireEvent.mouseMove(trigger);
 
@@ -497,6 +497,25 @@ describe('<Tooltip.Root />', () => {
 
     describe('prop: closeDelay', () => {
       clock.withFakeTimers();
+
+      it('cancels the delayed close when the pointer returns to the trigger', async () => {
+        await render(<TestTooltip triggerProps={{ delay: 0, closeDelay: 100 }} />);
+        const trigger = screen.getByRole('button', { name: 'Toggle' });
+        fireEvent.mouseEnter(trigger);
+        await flushMicrotasks();
+        const popup = screen.getByText('Content');
+        fireEvent.mouseLeave(trigger);
+        clock.tick(50);
+        expect(popup).toBeVisible();
+
+        fireEvent.mouseEnter(trigger);
+        clock.tick(100);
+        expect(popup).toBeVisible();
+
+        fireEvent.mouseLeave(trigger);
+        clock.tick(100);
+        expect(screen.queryByText('Content')).toBe(null);
+      });
 
       it('should close after delay', async () => {
         await render(<TestTooltip triggerProps={{ closeDelay: 100 }} />);

@@ -540,8 +540,9 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
         stopWaiting();
         const handlePressEnd = () => {
           stopWaiting();
-          // The click follows in the same task.
-          pressEndTimeout.start(0, () => closeOnFocusLeave(event, activeElement(doc)));
+          // The click follows in the same task, and can move focus to a popup that it opens.
+          const pressedElement = activeElement(doc);
+          pressEndTimeout.start(0, () => closeOnFocusLeave(event, pressedElement));
         };
         stopWaiting = mergeCleanups(
           addEventListener(doc, 'pointerup', handlePressEnd, true),

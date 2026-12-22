@@ -317,6 +317,40 @@ describe('<Combobox.Root />', () => {
     listEnd: 'escape',
   });
 
+  it('exposes the active option only on the input and clears it when the mounted list closes', async () => {
+    const { user } = await render(
+      <Combobox.Root defaultOpen items={['Apple', 'Pear']}>
+        <Combobox.Input />
+        <Combobox.Portal keepMounted>
+          <Combobox.Positioner>
+            <Combobox.Popup data-testid="popup">
+              <Combobox.List>
+                {(value: string) => (
+                  <Combobox.Item key={value} value={value}>
+                    {value}
+                  </Combobox.Item>
+                )}
+              </Combobox.List>
+            </Combobox.Popup>
+          </Combobox.Positioner>
+        </Combobox.Portal>
+      </Combobox.Root>,
+    );
+
+    const input = screen.getByRole('combobox');
+    await act(async () => input.focus());
+    await user.keyboard('{ArrowDown}');
+    const option = await screen.findByRole('option', { name: 'Apple' });
+    await waitFor(() => expect(input).toHaveAttribute('aria-activedescendant', option.id));
+    expect(screen.getByTestId('popup')).not.toHaveAttribute('aria-activedescendant');
+    expect(screen.getByRole('listbox')).not.toHaveAttribute('aria-activedescendant');
+
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(input).toHaveAttribute('aria-expanded', 'false'));
+    expect(option).toBeInTheDocument();
+    expect(input).not.toHaveAttribute('aria-activedescendant');
+  });
+
   describe('IME composition', () => {
     // Browsers report keyCode 229 for every keydown an IME handles, including the committing Enter.
     it('does not select the highlighted item with an Enter that commits IME text', async () => {

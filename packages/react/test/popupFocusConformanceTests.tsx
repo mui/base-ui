@@ -471,32 +471,36 @@ export function popupFocusConformanceTests(config: PopupFocusConformanceTestsCon
       },
     );
 
-    it('focuses the first tabbable element inside a target that is not focusable', async () => {
-      function WrapperTest() {
-        const wrapperRef = React.useRef<HTMLDivElement>(null);
-        return (
-          <div>
-            {createComponent({
-              'data-testid': 'popup',
-              initialFocus: undefined,
-              finalFocus: wrapperRef,
-              children: <input data-testid="inside-1" />,
-            })}
-            <div ref={wrapperRef}>
-              <button>Wrapper target</button>
-            </div>
+    it.each([
+      { name: 'the first tabbable child', withChild: true },
+      { name: 'the container itself when it has no tabbable children', withChild: false },
+    ])('returns focus to $name', async ({ withChild }) => {
+      const target = React.createRef<HTMLDivElement>();
+      const { user } = await render(
+        <div>
+          {createComponent({
+            'data-testid': 'popup',
+            initialFocus: undefined,
+            finalFocus: target,
+            children: <input data-testid="inside-1" />,
+          })}
+          <div ref={target} tabIndex={withChild ? undefined : -1}>
+            {withChild && <button type="button">Wrapper target</button>}
           </div>
-        );
-      }
-      const { user } = await render(<WrapperTest />);
+        </div>,
+      );
 
       await user.click(getTrigger());
       await findClickableClose();
       await act(async () => screen.getByTestId('inside-1').focus());
+      expect(screen.getByTestId('inside-1')).toHaveFocus();
       await closeWithPointer(user);
 
       await waitFor(() => {
-        expect(screen.getByRole('button', { name: 'Wrapper target' })).toHaveFocus();
+        const expected = withChild
+          ? screen.getByRole('button', { name: 'Wrapper target' })
+          : target.current;
+        expect(expected).toHaveFocus();
       });
     });
 

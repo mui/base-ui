@@ -347,6 +347,55 @@ describe('safePolygon', () => {
     },
   );
 
+  function createHorizontalGap(triggerHeight: number, popupHeight: number) {
+    const domReference = document.createElement('button');
+    const floating = document.createElement('div');
+    domReference.getBoundingClientRect = () => createRect(0, 0, 100, triggerHeight);
+    floating.getBoundingClientRect = () => createRect(120, 0, 100, popupHeight);
+    const onClose = vi.fn();
+    const handler = createHandler({
+      domReference,
+      floating,
+      onClose,
+      tree: new PopupTreeRegistry(),
+      x: 100,
+      y: 15,
+    });
+    return { floating, onClose, handler };
+  }
+
+  it.each([
+    { name: 'taller popup', triggerHeight: 30, popupHeight: 200 },
+    { name: 'taller trigger', triggerHeight: 200, popupHeight: 30 },
+  ])(
+    'limits the return path to the smaller element with a $name',
+    ({ triggerHeight, popupHeight }) => {
+      const { floating, onClose, handler } = createHorizontalGap(triggerHeight, popupHeight);
+
+      handler(createMouseMoveEvent(125, 15, floating));
+      // After landing, the shared strip stays safe on the way back. Moving
+      // beyond the shorter edge should close even within the approach polygon.
+      handler(createMouseMoveEvent(110, 15));
+      vi.advanceTimersByTime(100);
+      expect(onClose).not.toHaveBeenCalled();
+
+      handler(createMouseMoveEvent(110, 60));
+      expect(onClose).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it('cancels a pending diagonal close when the pointer lands inside the popup', () => {
+    const { floating, onClose, handler } = createHorizontalGap(30, 200);
+    handler(createMouseMoveEvent(110, 80));
+    vi.advanceTimersByTime(10);
+    handler(createMouseMoveEvent(125, 85, floating));
+    vi.advanceTimersByTime(100);
+    expect(onClose).not.toHaveBeenCalled();
+
+    handler(createMouseMoveEvent(230, 85));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
   it('resets traversal state for a new handler invocation', () => {
     const domReference = document.createElement('button');
     const floating = document.createElement('div');

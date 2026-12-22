@@ -324,6 +324,20 @@ describe('<Menu.Root />', () => {
       });
     });
 
+    it.skipIf(isJSDOM)(
+      'focuses the first item when a virtual pointer enters without a pointerdown',
+      async () => {
+        await render(<TestMenu />);
+        const trigger = screen.getByTestId('trigger');
+        fireEvent.pointerEnter(trigger, { pointerType: 'touch', width: 0, height: 0 });
+        fireEvent.mouseDown(trigger, { detail: 1 });
+        fireEvent.mouseUp(trigger, { detail: 1 });
+        fireEvent.click(trigger, { detail: 1 });
+
+        await waitFor(() => expect(screen.getByRole('menuitem', { name: 'One' })).toHaveFocus());
+      },
+    );
+
     it.skipIf(isJSDOM).each([
       { name: 'a zero-size press', init: { width: 0, height: 0 } },
       { name: "Chrome's 1x1 pressureless press", init: { width: 1, height: 1, pressure: 0 } },
@@ -1266,6 +1280,9 @@ describe('<Menu.Root />', () => {
         expect(menuPortalId).not.toBe('');
         expect(owner).toHaveAttribute('aria-owns', menuPortalId);
         expect(owner).not.toHaveAttribute('role');
+        // Clipping the owner's overflow also clips the owned menu for Voice Control.
+        expect(owner).toHaveStyle({ clipPath: 'inset(50%)', position: 'fixed' });
+        expect(owner).not.toHaveStyle({ overflow: 'hidden' });
       });
 
       it('renders submenu portal ownership as an allowed menu child', async () => {
@@ -4139,6 +4156,40 @@ describe('<Menu.Root />', () => {
         </Menu.Root>
       );
     }
+
+    it('ignores late mouse movement over an item after the menu has closed', async () => {
+      const onItemHighlighted = vi.fn();
+      const { user } = await render(
+        <Menu.Root defaultOpen onItemHighlighted={onItemHighlighted}>
+          <Menu.Trigger>Actions</Menu.Trigger>
+          <Menu.Portal keepMounted>
+            <Menu.Positioner>
+              <Menu.Popup>
+                <Menu.Item>One</Menu.Item>
+                <Menu.Item>Two</Menu.Item>
+              </Menu.Popup>
+            </Menu.Positioner>
+          </Menu.Portal>
+        </Menu.Root>,
+      );
+
+      const one = screen.getByText('One');
+      const two = screen.getByText('Two');
+      fireEvent.mouseMove(one, { movementX: 1 });
+      await waitFor(() => expect(one).toHaveAttribute('data-highlighted'));
+      expect(onItemHighlighted).toHaveBeenCalled();
+      await user.keyboard('{Escape}');
+      await waitFor(() =>
+        expect(screen.getByText('Actions')).toHaveAttribute('aria-expanded', 'false'),
+      );
+      expect(two).toBeInTheDocument();
+      onItemHighlighted.mockClear();
+
+      fireEvent.mouseMove(two, { movementX: 1 });
+      await flushMicrotasks();
+      expect(onItemHighlighted).not.toHaveBeenCalled();
+      expect(two).not.toHaveAttribute('data-highlighted');
+    });
 
     it('passes the keydown event for keyboard highlights', async () => {
       const onItemHighlighted = vi.fn();

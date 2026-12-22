@@ -559,6 +559,39 @@ describe('<Dialog.Root />', () => {
     });
 
     describe('prop: disablePointerDismissal', () => {
+      it('uses the latest pointer dismissal setting without reopening', async () => {
+        const onOpenChange = vi.fn();
+        function App({ blocked }: { blocked: boolean }) {
+          return (
+            <div data-testid="outside">
+              <TestDialog
+                rootProps={{
+                  defaultOpen: true,
+                  modal: false,
+                  disablePointerDismissal: blocked,
+                  onOpenChange,
+                }}
+              />
+            </div>
+          );
+        }
+
+        const { setProps, user } = await render(<App blocked={false} />);
+        const popup = screen.getByRole('dialog');
+        const outside = screen.getByTestId('outside');
+        await setProps({ blocked: true });
+        await user.click(outside);
+        expect(onOpenChange).not.toHaveBeenCalled();
+        expect(popup).toBeVisible();
+
+        await setProps({ blocked: false });
+        await user.click(outside);
+        expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(
+          false,
+          expect.objectContaining({ reason: 'outside-press' }),
+        );
+      });
+
       it.each([
         { disablePointerDismissal: true, expectDismissed: false, outcome: 'does not close' },
         { disablePointerDismissal: false, expectDismissed: true, outcome: 'closes' },
