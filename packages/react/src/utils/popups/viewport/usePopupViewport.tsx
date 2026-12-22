@@ -9,6 +9,8 @@ import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { ownerDocument } from '@base-ui/utils/owner';
 import type { ReactStore } from '@base-ui/utils/store';
 import type { Dimensions } from '@floating-ui/react-dom';
+import type { BaseUIComponentProps } from '../../../internals/types';
+import { useRenderElement } from '../../../internals/useRenderElement';
 import { useAnimationsFinished } from '../../../internals/useAnimationsFinished';
 import type { StateAttributesMapping } from '../../../internals/getStateAttributesProps';
 import { usePopupAutoResize } from './usePopupAutoResize';
@@ -18,7 +20,7 @@ import { adaptiveOrigin } from '../positioning/adaptiveOriginMiddleware';
 import * as CommonPopupCssVars from './CommonPopupCssVars';
 import * as CommonViewportDataAttributes from './CommonViewportDataAttributes';
 
-export const popupViewportStateMapping: StateAttributesMapping<{
+const popupViewportStateMapping: StateAttributesMapping<{
   activationDirection: string | undefined;
 }> = {
   activationDirection: (value) =>
@@ -29,7 +31,7 @@ export const popupViewportStateMapping: StateAttributesMapping<{
       : null,
 };
 
-export interface PopupViewportState {
+interface PopupViewportState<InstantType> {
   /**
    * Direction from which the popup was activated, used for directional animations.
    */
@@ -38,42 +40,28 @@ export interface PopupViewportState {
    * Whether the viewport is currently transitioning between contents.
    */
   transitioning: boolean;
+  /**
+   * Present if animations should be instant.
+   */
+  instant: InstantType;
 }
 
 type PopupViewportStore = Pick<ReactStore<any, any, any>, 'useState' | 'set'>;
 
-export interface UsePopupViewportParameters {
-  /**
-   * Popup store instance for accessing shared popup state.
-   */
-  store: PopupViewportStore;
-  /**
-   * Side of the positioner relative to the trigger.
-   */
-  side: Side;
-  /**
-   * Viewport children to render in the current container.
-   */
-  children?: React.ReactNode;
-}
-
-export interface UsePopupViewportResult {
-  /**
-   * The viewport children wrapped in current/previous containers as needed.
-   */
-  children: React.ReactNode;
-  /**
-   * Viewport state used for data attributes and render prop styling.
-   */
-  state: PopupViewportState;
-}
-
 /**
- * Builds morphing viewport containers for popups that animate between trigger-based content.
+ * Renders the `Viewport` part of popups that animate between trigger-based content.
  * Handles previous-content snapshots, auto-resize, and state attributes for transitions.
+ *
+ * @param store Popup store instance for accessing shared popup state.
+ * @param side Side of the positioner relative to the trigger.
  */
-export function usePopupViewport(parameters: UsePopupViewportParameters): UsePopupViewportResult {
-  const { store, side, children } = parameters;
+export function usePopupViewport<InstantType extends string | undefined>(
+  store: PopupViewportStore,
+  side: Side,
+  componentProps: BaseUIComponentProps<'div', PopupViewportState<InstantType>>,
+  forwardedRef: React.ForwardedRef<HTMLDivElement>,
+) {
+  const { render, className, style, children, ...elementProps } = componentProps;
 
   const direction = useDirection();
 
@@ -288,12 +276,18 @@ export function usePopupViewport(parameters: UsePopupViewportParameters): UsePop
     direction,
   });
 
-  const state: PopupViewportState = {
+  const state: PopupViewportState<InstantType> = {
     activationDirection: getActivationDirection(newTriggerOffset),
     transitioning: isTransitioning,
+    instant: store.useState('instantType'),
   };
 
-  return { children: childrenToRender, state };
+  return useRenderElement('div', componentProps, {
+    state,
+    ref: forwardedRef,
+    props: [elementProps, { children: childrenToRender }],
+    stateAttributesMapping: popupViewportStateMapping,
+  });
 }
 
 export type Offset = {
