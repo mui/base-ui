@@ -402,7 +402,12 @@ function createHoverIntent(store: PopupInteractionStore, ownsPopup: boolean): Ho
             activeOptions = previousOptions;
           }
         } else if (!isOpen && delay) {
-          timeout.start(delay, () => open(event, trigger));
+          timeout.start(delay, () => {
+            // The keyboard or a press may have opened it in the meantime.
+            if (!store.select('open')) {
+              open(event, trigger);
+            }
+          });
         } else if (!isOpen && !resolve(restMs)) {
           open(event, trigger);
         }

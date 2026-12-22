@@ -538,11 +538,17 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
       }
       if (pressTimeout.isStarted()) {
         stopWaiting();
+        const { openEvent } = store.context;
         const handlePressEnd = () => {
-          stopWaiting();
-          // The click follows in the same task, and can move focus to a popup that it opens.
-          const pressedElement = activeElement(doc);
-          pressEndTimeout.start(0, () => closeOnFocusLeave(event, pressedElement));
+          const focusedElement = activeElement(doc);
+          pressEndTimeout.start(0, () => {
+            stopWaiting();
+            // The click can remove the button it pressed, such as one that goes to the next step, or
+            // open the popup again.
+            if (focusedElement?.isConnected && store.context.openEvent === openEvent) {
+              closeOnFocusLeave(event, focusedElement);
+            }
+          });
         };
         stopWaiting = mergeCleanups(
           addEventListener(doc, 'pointerup', handlePressEnd, true),

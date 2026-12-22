@@ -304,9 +304,13 @@ function createDismiss(
     if (
       path.includes(store.select('anchorElement')!) ||
       store.context.triggerElements.hasMatchingElement((trigger) => path.includes(trigger)) ||
-      // An element added to the page since the popup opened, such as a third-party widget. Popups
-      // that don't manage focus, such as a navigation menu, can stay open while the page changes.
-      (focusManagedPopups.size && rootElement && !rootElements.has(rootElement)) ||
+      // An element added to the page since the popup opened, such as a third-party widget, but not
+      // a modal popup, whose backdrop is inert. Popups that don't manage focus, such as a
+      // navigation menu, can stay open while the page changes.
+      (focusManagedPopups.size &&
+        rootElement &&
+        !rootElements.has(rootElement) &&
+        !(rootElement as Element).querySelector('[data-base-ui-inert]')) ||
       isScrollbarPress(event, target) ||
       (outsidePress && !outsidePress(event))
     ) {
