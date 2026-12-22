@@ -9,6 +9,7 @@ import {
   isJSDOM,
   resetBrowserPointer,
   wait,
+  waitSingleFrame,
 } from '#test-utils';
 import { act, fireEvent, screen, waitFor, within } from '@mui/internal-test-utils';
 import { List, Button } from '../utils/test-utils';
@@ -255,6 +256,11 @@ describe('<Toast.Viewport />', () => {
       // eslint-disable-next-line testing-library/no-unnecessary-act
       await act(async () => {
         await userEvent.click(element);
+      });
+      // A toast that lands under the resting pointer gets a hover event on a following frame.
+      await act(async () => {
+        await waitSingleFrame();
+        await waitSingleFrame();
       });
     }
 
@@ -2049,7 +2055,7 @@ describe('<Toast.Viewport />', () => {
       const manager = Toast.createToastManager();
 
       await render(
-        <Toast.Provider toastManager={manager} timeout={300}>
+        <Toast.Provider toastManager={manager} timeout={1500}>
           <Toast.Viewport>
             <TitleList />
           </Toast.Viewport>
@@ -2069,7 +2075,7 @@ describe('<Toast.Viewport />', () => {
       expect(screen.getByTestId('toast')).toHaveFocus();
 
       await act(async () => {
-        await wait(600);
+        await wait(1800);
       });
 
       expect(screen.getByTestId('toast')).toBeInTheDocument();
@@ -2083,7 +2089,7 @@ describe('<Toast.Viewport />', () => {
       const manager = Toast.createToastManager();
 
       await render(
-        <Toast.Provider toastManager={manager} timeout={300}>
+        <Toast.Provider toastManager={manager} timeout={1500}>
           <Toast.Viewport data-testid="viewport">
             <TitleList />
           </Toast.Viewport>
@@ -2121,7 +2127,7 @@ describe('<Toast.Viewport />', () => {
       expect(document.hasFocus()).toBe(true);
 
       await act(async () => {
-        await wait(600);
+        await wait(1800);
       });
 
       expect(screen.getByTestId('toast')).toBeInTheDocument();
