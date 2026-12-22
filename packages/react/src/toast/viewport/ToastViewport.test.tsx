@@ -2055,7 +2055,7 @@ describe('<Toast.Viewport />', () => {
       const manager = Toast.createToastManager();
 
       await render(
-        <Toast.Provider toastManager={manager} timeout={1500}>
+        <Toast.Provider toastManager={manager} timeout={0}>
           <Toast.Viewport>
             <TitleList />
           </Toast.Viewport>
@@ -2063,19 +2063,27 @@ describe('<Toast.Viewport />', () => {
       );
 
       await act(async () => {
-        manager.add({ id: 'toast', title: 'title' });
+        manager.add({ id: 'hovered', title: 'hovered' });
+      });
+      // eslint-disable-next-line testing-library/no-unnecessary-act
+      await act(async () => {
+        await userEvent.hover(screen.getByTestId('hovered-title'));
+      });
+      // Add the timed toast once hovered, so a slow pointer action can't outlast its timer.
+      await act(async () => {
+        manager.add({ id: 'toast', title: 'title', timeout: 300 });
       });
       expect(document.activeElement).toBe(document.body);
 
       // Real browser input (vitest/browser) updates React state outside Testing Library's act.
       // eslint-disable-next-line testing-library/no-unnecessary-act
       await act(async () => {
-        await userEvent.click(screen.getByTestId('toast-title'));
+        await userEvent.click(screen.getByTestId('hovered-title'));
       });
-      expect(screen.getByTestId('toast')).toHaveFocus();
+      expect(screen.getByTestId('hovered')).toHaveFocus();
 
       await act(async () => {
-        await wait(1800);
+        await wait(600);
       });
 
       expect(screen.getByTestId('toast')).toBeInTheDocument();
@@ -2089,7 +2097,7 @@ describe('<Toast.Viewport />', () => {
       const manager = Toast.createToastManager();
 
       await render(
-        <Toast.Provider toastManager={manager} timeout={1500}>
+        <Toast.Provider toastManager={manager} timeout={0}>
           <Toast.Viewport data-testid="viewport">
             <TitleList />
           </Toast.Viewport>
@@ -2097,14 +2105,17 @@ describe('<Toast.Viewport />', () => {
       );
 
       await act(async () => {
-        manager.add({ id: 'toast', title: 'title' });
+        manager.add({ id: 'hovered', title: 'hovered' });
       });
 
       // eslint-disable-next-line testing-library/no-unnecessary-act
       await act(async () => {
-        await userEvent.hover(screen.getByTestId('toast'));
+        await userEvent.hover(screen.getByTestId('hovered'));
       });
       expect(screen.getByTestId('viewport')).toHaveAttribute('data-expanded');
+      await act(async () => {
+        manager.add({ id: 'toast', title: 'title', timeout: 300 });
+      });
 
       // Focusing an element in the parent frame blurs this window for real.
       const parentInput = window.parent.document.createElement('input');
@@ -2127,7 +2138,7 @@ describe('<Toast.Viewport />', () => {
       expect(document.hasFocus()).toBe(true);
 
       await act(async () => {
-        await wait(1800);
+        await wait(600);
       });
 
       expect(screen.getByTestId('toast')).toBeInTheDocument();
