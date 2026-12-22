@@ -66,6 +66,30 @@ describe('<Combobox.Popup />', () => {
     });
   });
 
+  it('passes `keyboard` to `initialFocus` when the trigger opens it with the keyboard', async () => {
+    const initialFocus = vi.fn();
+    const { user } = await render(
+      <Combobox.Root items={['Apple']}>
+        <Combobox.Trigger data-testid="trigger" />
+        <Combobox.Portal>
+          <Combobox.Positioner>
+            <Combobox.Popup initialFocus={initialFocus}>
+              <Combobox.Input />
+            </Combobox.Popup>
+          </Combobox.Positioner>
+        </Combobox.Portal>
+      </Combobox.Root>,
+    );
+    await act(async () => screen.getByTestId('trigger').focus());
+
+    await user.keyboard('[Enter]');
+
+    await waitFor(() => {
+      expect(initialFocus).toHaveBeenCalled();
+    });
+    expect(initialFocus.mock.calls).toEqual([['keyboard']]);
+  });
+
   it('exposes open state via data attributes mapping', async () => {
     await render(
       <Combobox.Root defaultOpen>

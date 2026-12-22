@@ -1,8 +1,8 @@
 import { expect, describe, beforeEach, it, vi } from 'vitest';
 import * as React from 'react';
 import { Tooltip } from '@base-ui/react/tooltip';
-import { act, screen, fireEvent, flushMicrotasks } from '@mui/internal-test-utils';
-import { advanceReactClock, createRenderer, resetBrowserPointer } from '#test-utils';
+import { act, screen, fireEvent, flushMicrotasks, waitFor } from '@mui/internal-test-utils';
+import { advanceReactClock, createRenderer, isJSDOM, resetBrowserPointer } from '#test-utils';
 import { OPEN_DELAY } from '../utils/constants';
 
 describe('<Tooltip.Provider />', () => {
@@ -10,7 +10,7 @@ describe('<Tooltip.Provider />', () => {
   // an earlier test would open a tooltip the fake clock never accounts for.
   beforeEach(resetBrowserPointer);
 
-  const { render, clock } = createRenderer();
+  const { render, clock, renderToString } = createRenderer();
 
   async function tick(ms: number) {
     await advanceReactClock(clock, ms);
@@ -56,6 +56,89 @@ describe('<Tooltip.Provider />', () => {
     await user.hover(other);
     expect(other).toHaveAttribute('data-popup-open');
     expect(second).toHaveAttribute('data-popup-open');
+  });
+
+  it.skipIf(!isJSDOM)(
+    'preserves the server trigger when a sibling opens during Suspense hydration',
+    async () => {
+      let pending = false;
+      let resume!: () => void;
+      const gate = new Promise<void>((resolve) => {
+        resume = resolve;
+      });
+
+      function DelayedTooltip() {
+        if (pending) {
+          throw gate;
+        }
+        return (
+          <Tooltip.Root>
+            <Tooltip.Trigger>Two</Tooltip.Trigger>
+          </Tooltip.Root>
+        );
+      }
+
+      const { hydrate } = renderToString(
+        <Tooltip.Provider delay={0}>
+          <Tooltip.Root>
+            <Tooltip.Trigger>One</Tooltip.Trigger>
+          </Tooltip.Root>
+          <React.Suspense fallback="Loading">
+            <DelayedTooltip />
+          </React.Suspense>
+        </Tooltip.Provider>,
+      );
+      const second = screen.getByText('Two');
+      pending = true;
+      hydrate();
+      const first = screen.getByText('One');
+      try {
+        fireEvent.mouseEnter(first);
+        expect(first).toHaveAttribute('data-popup-open');
+      } finally {
+        pending = false;
+        await act(async () => {
+          resume();
+          await gate;
+        });
+      }
+
+      expect(screen.getByText('Two')).toBe(second);
+      fireEvent.mouseEnter(second);
+      await waitFor(() => expect(second).toHaveAttribute('data-popup-open'));
+      expect(first).not.toHaveAttribute('data-popup-open');
+    },
+  );
+
+  it('uses the latest close handler when another tooltip takes over', async () => {
+    const first = vi.fn();
+    const latest = vi.fn();
+    function Group({ onOpenChange }: { onOpenChange: Tooltip.Root.Props['onOpenChange'] }) {
+      return (
+        <Tooltip.Provider delay={0}>
+          <Tooltip.Root onOpenChange={onOpenChange}>
+            <Tooltip.Trigger>One</Tooltip.Trigger>
+          </Tooltip.Root>
+          <Tooltip.Root>
+            <Tooltip.Trigger>Two</Tooltip.Trigger>
+          </Tooltip.Root>
+        </Tooltip.Provider>
+      );
+    }
+
+    const { setProps } = await render(<Group onOpenChange={first} />);
+    const one = screen.getByText('One');
+    const two = screen.getByText('Two');
+    fireEvent.mouseEnter(one);
+    expect(one).toHaveAttribute('data-popup-open');
+    expect(first).toHaveBeenCalledTimes(1);
+
+    await setProps({ onOpenChange: latest });
+    fireEvent.mouseEnter(two);
+    expect(two).toHaveAttribute('data-popup-open');
+    expect(one).not.toHaveAttribute('data-popup-open');
+    expect(first).toHaveBeenCalledTimes(1);
+    expect(latest).toHaveBeenCalledExactlyOnceWith(false, expect.anything());
   });
 
   it('does not re-render an unrelated trigger when another tooltip takes over the group', async () => {

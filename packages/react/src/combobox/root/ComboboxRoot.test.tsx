@@ -320,6 +320,40 @@ describe('<Combobox.Root />', () => {
     listEnd: 'escape',
   });
 
+  it('exposes the active option only on the input and clears it when the mounted list closes', async () => {
+    const { user } = await render(
+      <Combobox.Root defaultOpen items={['Apple', 'Pear']}>
+        <Combobox.Input />
+        <Combobox.Portal keepMounted>
+          <Combobox.Positioner>
+            <Combobox.Popup data-testid="popup">
+              <Combobox.List>
+                {(value: string) => (
+                  <Combobox.Item key={value} value={value}>
+                    {value}
+                  </Combobox.Item>
+                )}
+              </Combobox.List>
+            </Combobox.Popup>
+          </Combobox.Positioner>
+        </Combobox.Portal>
+      </Combobox.Root>,
+    );
+
+    const input = screen.getByRole('combobox');
+    await act(async () => input.focus());
+    await user.keyboard('{ArrowDown}');
+    const option = await screen.findByRole('option', { name: 'Apple' });
+    await waitFor(() => expect(input).toHaveAttribute('aria-activedescendant', option.id));
+    expect(screen.getByTestId('popup')).not.toHaveAttribute('aria-activedescendant');
+    expect(screen.getByRole('listbox')).not.toHaveAttribute('aria-activedescendant');
+
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(input).toHaveAttribute('aria-expanded', 'false'));
+    expect(option).toBeInTheDocument();
+    expect(input).not.toHaveAttribute('aria-activedescendant');
+  });
+
   describe('IME composition', () => {
     // Browsers report keyCode 229 for every keydown an IME handles, including the committing Enter.
     it('does not select the highlighted item with an Enter that commits IME text', async () => {
@@ -2545,6 +2579,46 @@ describe('<Combobox.Root />', () => {
         await waitFor(() => expect(banana).toHaveAttribute('data-highlighted'));
         expect(input).toHaveAttribute('aria-activedescendant', banana.id);
       });
+
+      it.skipIf(isJSDOM)(
+        'scrolls the viewport of the dialog it is in to the top when the query changes',
+        async () => {
+          const items = Array.from({ length: 80 }, (_, index) => `item-${index}`);
+          const { user } = await render(
+            <Dialog.Root defaultOpen>
+              <Dialog.Portal>
+                <Dialog.Viewport data-testid="viewport" style={{ height: 200, overflowY: 'auto' }}>
+                  <Dialog.Popup>
+                    <Combobox.Root items={items} inline open>
+                      <Combobox.Input data-testid="input" />
+                      <Combobox.List>
+                        {(item: string) => (
+                          <Combobox.Item key={item} value={item}>
+                            {item}
+                          </Combobox.Item>
+                        )}
+                      </Combobox.List>
+                    </Combobox.Root>
+                  </Dialog.Popup>
+                </Dialog.Viewport>
+              </Dialog.Portal>
+            </Dialog.Root>,
+          );
+          const input = screen.getByTestId('input');
+          const viewport = screen.getByTestId('viewport');
+          await waitFor(() => {
+            expect(input).toHaveFocus();
+          });
+          viewport.scrollTop = 90;
+          expect(viewport.scrollTop).toBe(90);
+
+          await user.keyboard('i');
+
+          await waitFor(() => {
+            expect(viewport.scrollTop).toBe(0);
+          });
+        },
+      );
 
       it.skipIf(isJSDOM)(
         'scrolls to programmatic highlights after the filtered list changes',

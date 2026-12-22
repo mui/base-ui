@@ -84,6 +84,100 @@ describe('<Tooltip.Trigger />', () => {
     expect(screen.getByText('Content')).not.toBe(null);
   });
 
+  it('allows focus to open a dismissed tooltip again after the pointer leaves', async () => {
+    const { user } = await render(
+      <Tooltip.Root>
+        <Tooltip.Trigger>Help</Tooltip.Trigger>
+      </Tooltip.Root>,
+    );
+    const trigger = screen.getByText('Help');
+    await user.keyboard('{Tab}');
+    expect(trigger).toHaveAttribute('data-popup-open');
+    await user.keyboard('{Escape}');
+    expect(trigger).toHaveFocus();
+    expect(trigger).not.toHaveAttribute('data-popup-open');
+
+    // Focus restoration alone must not reopen the dismissed tooltip.
+    fireEvent.focus(trigger);
+    expect(trigger).not.toHaveAttribute('data-popup-open');
+    fireEvent.mouseLeave(trigger);
+    fireEvent.focus(trigger);
+    expect(trigger).toHaveAttribute('data-popup-open');
+  });
+
+  it('removes its window blur listener when disabled', async () => {
+    const add = vi.spyOn(window, 'addEventListener');
+    const remove = vi.spyOn(window, 'removeEventListener');
+    const { setProps } = await render(
+      <Tooltip.Root>
+        <Tooltip.Trigger>Help</Tooltip.Trigger>
+      </Tooltip.Root>,
+    );
+    const blur = add.mock.calls.filter(([type]) => type === 'blur').at(-1)?.[1];
+    expect(blur).toBeTypeOf('function');
+
+    remove.mockClear();
+    await setProps({ disabled: true });
+    expect(remove.mock.calls.some(([type, listener]) => type === 'blur' && listener === blur)).toBe(
+      true,
+    );
+  });
+
+  it('stops tracking the pointer when Escape interrupts travel to the tooltip', async () => {
+    const { user } = await render(
+      <Tooltip.Root>
+        <Tooltip.Trigger delay={0} closeDelay={1000}>
+          Help
+        </Tooltip.Trigger>
+        <Tooltip.Portal>
+          <Tooltip.Positioner side="bottom" sideOffset={20}>
+            <Tooltip.Popup>Details</Tooltip.Popup>
+          </Tooltip.Positioner>
+        </Tooltip.Portal>
+      </Tooltip.Root>,
+    );
+    const trigger = screen.getByText('Help');
+    await user.hover(trigger);
+    const popup = await screen.findByText('Details');
+    const add = vi.spyOn(document, 'addEventListener');
+    const remove = vi.spyOn(document, 'removeEventListener');
+    const rect = trigger.getBoundingClientRect();
+    fireEvent.mouseLeave(trigger, {
+      clientX: rect.left + rect.width / 2,
+      clientY: rect.bottom,
+      relatedTarget: popup,
+    });
+    const listener = add.mock.calls.find(([type]) => type === 'mousemove')?.[1];
+    expect(listener).toBeTypeOf('function');
+    expect(remove).not.toHaveBeenCalledWith('mousemove', listener);
+    expect(popup).toBeVisible();
+
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByText('Details')).toBe(null));
+    expect(remove).toHaveBeenCalledWith('mousemove', listener);
+  });
+
+  it('opens from a shape inside an SVG trigger and closes when leaving the SVG', async () => {
+    const { user } = await render(
+      <Tooltip.Root>
+        <Tooltip.Trigger render={<svg />} delay={0} closeDelay={0}>
+          <circle data-testid="point" cx="10" cy="10" r="8" />
+        </Tooltip.Trigger>
+        <Tooltip.Portal>
+          <Tooltip.Positioner>
+            <Tooltip.Popup>Point</Tooltip.Popup>
+          </Tooltip.Positioner>
+        </Tooltip.Portal>
+      </Tooltip.Root>,
+    );
+
+    const point = screen.getByTestId('point');
+    await user.hover(point);
+    expect(await screen.findByText('Point')).toBeVisible();
+    await user.unhover(point);
+    await waitFor(() => expect(screen.queryByText('Point')).toBe(null));
+  });
+
   it('opens when the rendered trigger element has its own id', async () => {
     const { user } = await render(
       <Tooltip.Root>
@@ -142,6 +236,42 @@ describe('<Tooltip.Trigger />', () => {
       await waitFor(() => {
         expect(screen.getByTestId('popup')).not.toBe(null);
       });
+    },
+  );
+
+  it.skipIf(isJSDOM)(
+    'keeps a focused tooltip open on window blur but closes on a real focus transfer',
+    async () => {
+      const { user } = await render(
+        <React.Fragment>
+          <Tooltip.Root>
+            <Tooltip.Trigger>Help</Tooltip.Trigger>
+            <Tooltip.Portal>
+              <Tooltip.Positioner>
+                <Tooltip.Popup>Details</Tooltip.Popup>
+              </Tooltip.Positioner>
+            </Tooltip.Portal>
+          </Tooltip.Root>
+          <button type="button">Next</button>
+        </React.Fragment>,
+      );
+
+      const trigger = screen.getByText('Help');
+      await user.keyboard('{Tab}');
+      expect(trigger).toHaveFocus();
+      expect(await screen.findByText('Details')).toBeVisible();
+
+      fireEvent.blur(trigger);
+      fireEvent.blur(window);
+      await wait(0);
+      expect(trigger).toHaveFocus();
+      expect(screen.getByText('Details')).toBeVisible();
+
+      fireEvent.focus(window);
+      fireEvent.focus(trigger);
+      await user.keyboard('{Tab}');
+      expect(screen.getByText('Next')).toHaveFocus();
+      await waitFor(() => expect(screen.queryByText('Details')).toBe(null));
     },
   );
 
