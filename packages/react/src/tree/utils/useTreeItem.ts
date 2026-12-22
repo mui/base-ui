@@ -43,12 +43,32 @@ export function useTreeItem(parameters: UseTreeItemParameters): UseTreeItemRetur
       rendersVisibleItems: selectors.rendersVisibleItems(state),
     });
     let previousState: TreeState | undefined;
+    let previousSource: object | undefined;
     let previous: ReturnType<typeof readState> | undefined;
     return (state: TreeState) => {
       if (state === previousState) {
         return previous!;
       }
       previousState = state;
+      const source = selectors.rowSource(state);
+      if (previous !== undefined && source === previousSource) {
+        if (previous.hidden) {
+          return previous;
+        }
+        // Moving the focus or selecting items notifies every row, and changes a few.
+        const focused = selectors.isItemFocused(state, itemValue);
+        const isDefaultFocusable = selectors.isItemDefaultFocusable(state, itemValue);
+        const selected = selectors.isItemSelected(state, itemValue);
+        if (
+          focused !== previous.focused ||
+          isDefaultFocusable !== previous.isDefaultFocusable ||
+          selected !== previous.selected
+        ) {
+          previous = { ...previous, focused, isDefaultFocusable, selected };
+        }
+        return previous;
+      }
+      previousSource = source;
       // A hidden item renders nothing, so its state can wait until it's back in view.
       if (previous?.hidden && !selectors.isItemVisible(state, itemValue)) {
         return previous;

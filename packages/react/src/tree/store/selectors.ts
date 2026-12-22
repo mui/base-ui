@@ -26,6 +26,23 @@ import {
 
 export const EMPTY_SET: ReadonlySet<never> = new Set<never>();
 
+/**
+ * Reads a value once per state object. States are immutable, so it can't go stale. Every row
+ * reads these on every store notification, and this skips the checks `createSelectorMemoized`
+ * runs on each read.
+ */
+function readOncePerState<Value>(read: (state: TreeState) => Value): (state: TreeState) => Value {
+  const values = new WeakMap<TreeState, { value: Value }>();
+  return (state) => {
+    let entry = values.get(state);
+    if (entry === undefined) {
+      entry = { value: read(state) };
+      values.set(state, entry);
+    }
+    return entry.value;
+  };
+}
+
 /** The normalized collection is the single source of item accessors. */
 const itemAccessorsSelector = (state: TreeState) => state.itemCollection;
 /** Controlled `items` always publish a prop (an unloaded collection yields an empty array). */
@@ -70,25 +87,11 @@ const canonicalViewSelector = createSelectorMemoized(
   }),
 );
 
-// Row-level selectors read the view several times per row on every store
-// notification. Caching it per state object skips re-running each transform's
-// memoization checks after the first read; states are immutable, so the cache
-// cannot go stale.
-const viewCache = new WeakMap<TreeState, TreeView>();
-
 /** The hierarchy as presented: the canonical lookups passed through the installed view transform. */
-function viewSelector(state: TreeState): TreeView {
-  const { viewTransform } = state;
-  if (viewTransform === undefined) {
-    return canonicalViewSelector(state);
-  }
-  let view = viewCache.get(state);
-  if (view === undefined) {
-    view = viewTransform(state, canonicalViewSelector(state));
-    viewCache.set(state, view);
-  }
-  return view;
-}
+const viewSelector = readOncePerState((state): TreeView => {
+  const view = canonicalViewSelector(state);
+  return state.viewTransform === undefined ? view : state.viewTransform(state, view);
+});
 
 export const effectiveExpandedItemsSetSelector = (state: TreeState): ReadonlySet<TreeItemValue> =>
   viewSelector(state).expandedSet;
@@ -131,9 +134,11 @@ export function getSelectedValues(state: TreeState, model = state.selectedValue)
   return normalizeSelectedItems(model).filter((id) => getItemMeta(state, id)?.selectable !== false);
 }
 
-const selectedItemsSetSelector = createSelectorMemoized(
-  (state: TreeState) => state.selectedValue,
-  (raw): ReadonlySet<TreeItemValue> => new Set(normalizeSelectedItems(raw)),
+const selectedItemsSetSelector = readOncePerState(
+  createSelectorMemoized(
+    (state: TreeState) => state.selectedValue,
+    (raw): ReadonlySet<TreeItemValue> => new Set(normalizeSelectedItems(raw)),
+  ),
 );
 
 const canItemBeSelectedSelector = (state: TreeState, itemValue: TreeItemValue): boolean =>
@@ -329,12 +334,13 @@ const returningTabbableItemIdSelector = createFocusTargetIdSelector((state) =>
  * focusable, else, in a tree grid, the one focus left, else the default. Nothing in a
  * disabled tree can take focus, so it has no tab stop.
  */
-const tabbableItemValueSelector = (state: TreeState): TreeItemValue | null =>
+const tabbableItemValueSelector = readOncePerState((state): TreeItemValue | null =>
   state.disabled
     ? null
     : (focusedTabbableItemIdSelector(state) ??
       returningTabbableItemIdSelector(state) ??
-      defaultFocusableItemIdSelector(state));
+      defaultFocusableItemIdSelector(state)),
+);
 
 const isItemDefaultFocusableSelector = (state: TreeState, itemValue: TreeItemValue): boolean =>
   tabbableItemValueSelector(state) === itemValue;
@@ -399,6 +405,24 @@ const itemPositionInSetSelector = (state: TreeState, itemValue: TreeItemValue): 
       : (sets.indexes.get(itemValue) ?? -1);
   return Math.max(index, 0) + 1;
 };
+
+const rendersVisibleItemsSelector = (state: TreeState): boolean => state.visibleItemsHookCount > 0;
+
+/**
+ * An object that changes with anything a row reads, except which rows are focused, selected or
+ * hold the tab stop. While it stays the same, a row only has to check these three. The view
+ * changes with the matches of the filter.
+ */
+const rowSourceSelector = readOncePerState(
+  createSelectorMemoized(
+    itemMetaLookupSelector,
+    viewSelector,
+    itemAccessorsSelector,
+    (state: TreeState) => state.disabled,
+    rendersVisibleItemsSelector,
+    () => ({}),
+  ),
+);
 
 /** With grouped data, the index of each group by its `items` array. */
 const groupIndexByItemsSelector = createSelectorMemoized(
@@ -548,7 +572,8 @@ export const selectors = {
    * Whether a component renders the items in view itself with `useVisibleItems`, such as a
    * virtualized list, so a row in view may not be rendered.
    */
-  rendersVisibleItems: (state: TreeState): boolean => state.visibleItemsHookCount > 0,
+  rendersVisibleItems: rendersVisibleItemsSelector,
+  rowSource: rowSourceSelector,
   isViewTransformed: (state: TreeState): boolean => viewSelector(state).transformed,
   /** Whether the filter hides the item, as opposed to a collapsed ancestor. */
   isItemFilteredOut: (state: TreeState, itemValue: TreeItemValue): boolean =>

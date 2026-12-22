@@ -247,6 +247,17 @@ describeTree('TreeRoot - Items', ({ render, renderElement, parts }) => {
       expect(view.getItemRoot('1.1')).toHaveAttribute('aria-disabled', 'true');
       expect(view.getItemRoot('1.1.1')).toHaveAttribute('aria-disabled', 'true');
     });
+
+    it('should update the rendered rows when the tree becomes disabled and enabled again', async () => {
+      const view = await render({ items: [{ value: '1' }, { value: '2' }] });
+      expect(view.getItemRoot('2')).not.toHaveAttribute('aria-disabled');
+
+      await view.setProps({ disabled: true });
+      expect(view.getItemRoot('2')).toHaveAttribute('aria-disabled', 'true');
+
+      await view.setProps({ disabled: false });
+      expect(view.getItemRoot('2')).not.toHaveAttribute('aria-disabled');
+    });
   });
 
   describe('API methods', () => {

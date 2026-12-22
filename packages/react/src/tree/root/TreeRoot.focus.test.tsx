@@ -26,6 +26,20 @@ describeTree('TreeRoot - Focus', ({ render, renderElement, parts, controls }) =>
       expect(view.actionsRef.current!.getFocusedValue()).toBe('1');
     });
 
+    it('should highlight the row holding the tab stop only while it has focus', async () => {
+      const view = await render({ items: [{ value: '1' }, { value: '2' }] });
+      const row = view.getItemRoot('1');
+      expect(row).toHaveAttribute('tabindex', '0');
+      expect(row).not.toHaveAttribute('data-highlighted');
+
+      act(() => row.focus());
+      expect(row).toHaveAttribute('data-highlighted');
+
+      act(() => row.blur());
+      expect(row).toHaveAttribute('tabindex', '0');
+      expect(row).not.toHaveAttribute('data-highlighted');
+    });
+
     it('should move DOM focus to a modifier-clicked item', async () => {
       const view = await render({
         items: [{ value: '1' }, { value: '2' }, { value: '3' }],
