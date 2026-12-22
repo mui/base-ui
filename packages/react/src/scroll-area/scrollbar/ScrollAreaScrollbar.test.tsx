@@ -594,6 +594,23 @@ describe('<ScrollArea.Scrollbar />', () => {
       expect(viewport.scrollTop).toBeGreaterThan(0);
     });
 
+    it('scrolls to the start when a track press centers the thumb at zero', async () => {
+      const { viewport, scrollbar } = await renderAxisTrack('vertical', 'ltr');
+      const thumb = screen.getByTestId('thumb');
+      viewport.scrollTop = 400;
+      expect(viewport.scrollTop).toBe(400);
+
+      const rect = scrollbar.getBoundingClientRect();
+      fireEvent.pointerDown(scrollbar, {
+        button: 0,
+        clientX: rect.left + rect.width / 2,
+        clientY: rect.top + thumb.offsetHeight / 2,
+        pointerId: 1,
+      });
+
+      expect(viewport.scrollTop).toBe(0);
+    });
+
     it('scrolls right when clicking the end of a horizontal LTR track', async () => {
       const { viewport, scrollbar } = await renderAxisTrack('horizontal', 'ltr');
       const rect = scrollbar.getBoundingClientRect();
