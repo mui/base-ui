@@ -174,7 +174,7 @@ describe('item index edits', () => {
 
   /** What the tree reads from the index, without the lookups' representation. */
   function read(state: TreeState<Item>) {
-    const entries = Object.values(state.itemMetaLookup).map(
+    const entries = Array.from(state.itemMetaLookup.values()).map(
       (meta) =>
         [
           String(meta.value),
