@@ -1,8 +1,8 @@
 import { expect, vi, describe, it } from 'vitest';
 import * as React from 'react';
-import { screen, act, fireEvent, ignoreActWarnings, reactMajor } from '@mui/internal-test-utils';
+import { screen, act, fireEvent, waitFor, reactMajor } from '@mui/internal-test-utils';
 import { NumberField } from '@base-ui/react/number-field';
-import { createRenderer, describeConformance, isJSDOM, wait, pasteText } from '#test-utils';
+import { createRenderer, describeConformance, isJSDOM, pasteText, fireTouch } from '#test-utils';
 import { platform } from '@base-ui/utils/platform';
 
 const isWebKit = platform.engine.webkit;
@@ -36,7 +36,7 @@ function createPointerMoveEvent({ movementX = 0, movementY = 0 }) {
 }
 
 describe('<NumberField.ScrubArea />', () => {
-  const { render } = createRenderer();
+  const { render, clock } = createRenderer();
 
   describeConformance(<NumberField.ScrubArea />, () => ({
     refInstanceof: window.HTMLSpanElement,
@@ -55,11 +55,8 @@ describe('<NumberField.ScrubArea />', () => {
   });
 
   describe('touch input', () => {
-    function createTouch(target: EventTarget) {
-      if (typeof Touch === 'function') {
-        return new Touch({ identifier: 1, target, clientX: 0, clientY: 0 });
-      }
-      return { clientX: 0, clientY: 0 };
+    function createTouch(identifier: number) {
+      return { identifier, clientX: 0, clientY: 0 };
     }
 
     async function renderScrubArea() {
@@ -74,16 +71,16 @@ describe('<NumberField.ScrubArea />', () => {
 
     it('blocks scrolling for a single-touch scrub', async () => {
       const { scrubArea } = await renderScrubArea();
-      const notCanceled = fireEvent.touchStart(scrubArea, {
-        touches: [createTouch(scrubArea)],
+      const notCanceled = fireTouch(scrubArea, 'touchstart', {
+        touches: [createTouch(1)],
       });
       expect(notCanceled).toBe(false);
     });
 
     it('leaves multi-touch gestures such as pinch-zoom to the browser', async () => {
       const { scrubArea } = await renderScrubArea();
-      const notCanceled = fireEvent.touchStart(scrubArea, {
-        touches: [createTouch(scrubArea), createTouch(scrubArea)],
+      const notCanceled = fireTouch(scrubArea, 'touchstart', {
+        touches: [createTouch(1), createTouch(2)],
       });
       expect(notCanceled).toBe(true);
     });
@@ -269,9 +266,12 @@ describe('<NumberField.ScrubArea />', () => {
         window.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
       });
 
+      // Firefox releases pointer lock after pointerup.
+      await waitFor(() =>
+        expect(removeEventListener).toHaveBeenCalledWith('pointerup', pointerUpListener?.[1], true),
+      );
       expect(root).not.toHaveAttribute('data-scrubbing');
       expect(screen.queryByTestId('cursor')).toBe(null);
-      expect(removeEventListener).toHaveBeenCalledWith('pointerup', pointerUpListener?.[1], true);
       expect(removeEventListener).toHaveBeenCalledWith(
         'pointermove',
         pointerMoveListener?.[1],
@@ -382,7 +382,7 @@ describe('<NumberField.ScrubArea />', () => {
       window.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
     });
 
-    expect(onValueCommitted.mock.calls.length).toBe(1);
+    await waitFor(() => expect(onValueCommitted).toHaveBeenCalledTimes(1));
 
     const lastChange = onValueChange.mock.lastCall?.[0];
     const committed = onValueCommitted.mock.calls[0][0];
@@ -427,7 +427,7 @@ describe('<NumberField.ScrubArea />', () => {
     });
 
     expect(onValueChange.mock.calls.map((call) => call[0])).toEqual([7]);
-    expect(onValueCommitted.mock.calls.map((call) => call[0])).toEqual([7]);
+    await waitFor(() => expect(onValueCommitted.mock.calls.map((call) => call[0])).toEqual([7]));
   });
 
   it.each([
@@ -477,7 +477,7 @@ describe('<NumberField.ScrubArea />', () => {
         window.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
       });
 
-      expect(onValueCommitted.mock.calls.map((call) => call[0])).toEqual([10]);
+      await waitFor(() => expect(onValueCommitted.mock.calls.map((call) => call[0])).toEqual([10]));
     },
   );
 
@@ -528,7 +528,7 @@ describe('<NumberField.ScrubArea />', () => {
     });
 
     expect(input).toHaveValue('10');
-    expect(onValueCommitted.mock.calls.map((call) => call[0])).toEqual([10]);
+    await waitFor(() => expect(onValueCommitted.mock.calls.map((call) => call[0])).toEqual([10]));
   });
 
   it('commits the last applied step on release when a later step is canceled', async () => {
@@ -567,7 +567,7 @@ describe('<NumberField.ScrubArea />', () => {
       window.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
     });
 
-    expect(onValueCommitted.mock.calls.map((call) => call[0])).toEqual([3]);
+    await waitFor(() => expect(onValueCommitted.mock.calls.map((call) => call[0])).toEqual([3]));
   });
 
   it('commits once when a canceled scrub is followed by blurring the typed text', async () => {
@@ -605,7 +605,7 @@ describe('<NumberField.ScrubArea />', () => {
     });
 
     expect(input).toHaveValue('10');
-    expect(onValueCommitted.mock.calls.map((call) => call[0])).toEqual([10]);
+    await waitFor(() => expect(onValueCommitted.mock.calls.map((call) => call[0])).toEqual([10]));
 
     await act(async () => input.blur());
 
@@ -660,7 +660,7 @@ describe('<NumberField.ScrubArea />', () => {
       await act(async () => {
         window.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
       });
-      expect(onValueCommitted.mock.calls.map((call) => call[0])).toEqual([3]);
+      await waitFor(() => expect(onValueCommitted.mock.calls.map((call) => call[0])).toEqual([3]));
 
       fireEvent.click(screen.getByRole('button', { name: 'Set 10' }));
       expect(input).toHaveValue('10');
@@ -676,7 +676,7 @@ describe('<NumberField.ScrubArea />', () => {
       });
 
       expect(input).toHaveValue('10');
-      expect(onValueCommitted.mock.calls.map((call) => call[0])).toEqual([10]);
+      await waitFor(() => expect(onValueCommitted.mock.calls.map((call) => call[0])).toEqual([10]));
     },
   );
 
@@ -963,30 +963,34 @@ describe('<NumberField.ScrubArea />', () => {
     });
   });
 
-  it('should fire onClick once when clicked without scrubbing', async () => {
-    const handleClick = vi.fn();
+  describe('native clicks', () => {
+    clock.withFakeTimers();
 
-    await render(
-      <NumberField.Root defaultValue={0}>
-        <NumberField.ScrubArea
-          data-testid="scrub-area"
-          onClick={handleClick}
-          style={{ display: 'inline-block', width: 100, height: 40 }}
-        >
-          <NumberField.ScrubAreaCursor />
-        </NumberField.ScrubArea>
-        <NumberField.Input />
-      </NumberField.Root>,
-    );
+    it('should fire onClick once when clicked without scrubbing', async () => {
+      const handleClick = vi.fn();
 
-    // Real browser input, so the native click and the synthesized one can both happen.
-    ignoreActWarnings();
-    const { userEvent } = await import('vitest/browser');
-    await userEvent.click(screen.getByTestId('scrub-area'));
-    // The synthesized click is deferred by one task (20ms in Firefox).
-    await wait(50);
+      await render(
+        <NumberField.Root defaultValue={0}>
+          <NumberField.ScrubArea
+            data-testid="scrub-area"
+            onClick={handleClick}
+            style={{ display: 'inline-block', width: 100, height: 40 }}
+          >
+            <NumberField.ScrubAreaCursor />
+          </NumberField.ScrubArea>
+          <NumberField.Input />
+        </NumberField.Root>,
+      );
 
-    expect(handleClick).toHaveBeenCalledTimes(1);
+      // Real browser input, so the native click and the synthesized one can both happen.
+      const { userEvent: browserUser } = await import('vitest/browser');
+      await act(() => browserUser.click(screen.getByTestId('scrub-area')));
+      // Firefox defers pointer release, which in turn schedules the fallback click.
+      clock.runToLast();
+      clock.runToLast();
+
+      expect(handleClick).toHaveBeenCalledTimes(1);
+    });
   });
 
   it('should fire onClick on child elements', async () => {

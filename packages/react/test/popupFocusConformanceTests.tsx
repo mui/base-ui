@@ -874,6 +874,66 @@ export function popupFocusConformanceTests(config: PopupFocusConformanceTestsCon
         return view;
       }
 
+      it('leaves focus alone when a previously blurred control is removed', async () => {
+        const { rerender } = await render(
+          <Test open content={<input autoFocus data-testid="field" />} />,
+        );
+        const field = screen.getByTestId('field');
+        await waitFor(() => expect(field).toHaveFocus());
+        await act(async () => field.blur());
+        expect(document.body).toHaveFocus();
+
+        await rerender(<Test open />);
+
+        expect(field).not.toBeInTheDocument();
+        expect(document.body).toHaveFocus();
+      });
+
+      it('leaves focus alone on content updates after an outside input is removed', async () => {
+        function App({ ready }: { ready: boolean }) {
+          return (
+            <React.Fragment>
+              {!ready && <input autoFocus data-testid="field" />}
+              <Test open popupProps={{ initialFocus: false }} content={ready && <p>Ready</p>} />
+            </React.Fragment>
+          );
+        }
+
+        const { rerender } = await render(<App ready={false} />);
+        const field = screen.getByTestId('field');
+        expect(field).toHaveFocus();
+
+        await rerender(<App ready />);
+
+        expect(field).not.toBeInTheDocument();
+        expect(getPopup()).toHaveTextContent('Ready');
+        expect(document.body).toHaveFocus();
+      });
+
+      it('does not retry recovery after focus moved elsewhere during removal', async () => {
+        function App({ saved = false, children }: React.PropsWithChildren<{ saved?: boolean }>) {
+          return (
+            <React.Fragment>
+              <Test open content={saved ? children : <input autoFocus data-testid="field" />} />
+              {saved && <input autoFocus data-testid="next" />}
+            </React.Fragment>
+          );
+        }
+
+        const { rerender } = await render(<App />);
+        await waitFor(() => expect(screen.getByTestId('field')).toHaveFocus());
+
+        await rerender(<App saved />);
+        const next = screen.getByTestId('next');
+        expect(next).toHaveFocus();
+        await act(async () => next.blur());
+        expect(document.body).toHaveFocus();
+
+        await rerender(<App saved>Synced</App>);
+        expect(getPopup()).toHaveTextContent('Synced');
+        expect(document.body).toHaveFocus();
+      });
+
       // Focus moves to the popup right away and again on the next frame, as focus can be lost
       // twice when the removed element was the last one focused.
       it.skipIf(isJSDOM).each([

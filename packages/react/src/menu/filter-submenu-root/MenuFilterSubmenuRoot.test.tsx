@@ -692,6 +692,14 @@ describe('closing a filtered submenu from the keyboard', () => {
     return props.filterable ? <Menu.FilterProvider>{submenu}</Menu.FilterProvider> : submenu;
   }
 
+  // Mounting precedes the focus handoff. Until then ArrowLeft goes to the parent.
+  async function waitForSubmenuFocus(filterable: boolean) {
+    const child = filterable
+      ? await screen.findByRole('searchbox', { name: 'Filter child actions' })
+      : await screen.findByRole('menuitem', { name: 'Child' });
+    await waitFor(() => expect(child).toHaveFocus());
+  }
+
   it.each([
     { parentFilterable: false, submenuFilterable: true },
     { parentFilterable: true, submenuFilterable: false },
@@ -733,7 +741,7 @@ describe('closing a filtered submenu from the keyboard', () => {
       });
 
       await user.keyboard('[ArrowDown]');
-      await screen.findByTestId('submenu');
+      await waitForSubmenuFocus(submenuFilterable);
       await user.keyboard('[ArrowLeft]');
 
       await waitFor(() => {
@@ -776,7 +784,7 @@ describe('closing a filtered submenu from the keyboard', () => {
       });
 
       await user.keyboard('[ArrowDown]');
-      await screen.findByTestId('submenu');
+      await waitForSubmenuFocus(submenuFilterable);
       await user.keyboard('[ArrowLeft]');
 
       await waitFor(() => {
@@ -829,7 +837,7 @@ describe('closing a filtered submenu from the keyboard', () => {
 
       await user.keyboard('[ArrowDown]');
       await waitFor(() => {
-        expect(shadowRoot.querySelector('[data-testid="submenu"]')).not.toBe(null);
+        expect(shadowRoot.activeElement).toHaveAttribute('role', 'menuitem');
       });
       await user.keyboard('[ArrowLeft]');
 

@@ -2,7 +2,7 @@ import { expect, describe, it } from 'vitest';
 import * as React from 'react';
 import * as ReactDOM from 'react-dom';
 import { Toast } from '@base-ui/react/toast';
-import { act, screen, fireEvent, waitFor } from '@mui/internal-test-utils';
+import { act, screen, fireEvent, waitFor, within } from '@mui/internal-test-utils';
 import { createRenderer, describeConformance, isJSDOM } from '#test-utils';
 import type { ToastManagerAddOptions } from '../useToastManager';
 import { List, Button } from '../utils/test-utils';
@@ -13,6 +13,14 @@ const toast: Toast.Root.ToastObject = {
   title: 'Toast title',
 };
 
+// Synthetic pointer IDs are not active in the browser. Keep explicit capture spies intact.
+function pressToast(element: HTMLElement, init: PointerEventInit) {
+  if (!Object.prototype.hasOwnProperty.call(element, 'setPointerCapture')) {
+    element.setPointerCapture = () => {};
+  }
+  fireEvent.pointerDown(element, init);
+}
+
 function simulateSwipe(
   element: HTMLElement,
   startX: number,
@@ -22,7 +30,7 @@ function simulateSwipe(
   releaseTarget: HTMLElement | Document = element,
   releaseType: 'pointerup' | 'pointercancel' = 'pointerup',
 ) {
-  fireEvent.pointerDown(element, {
+  pressToast(element, {
     clientX: startX,
     clientY: startY,
     button: 0,
@@ -94,20 +102,52 @@ describe('<Toast.Root />', () => {
     });
   });
 
-  it('sets the vertical offset CSS variable', async () => {
-    const { user } = await render(
-      <Toast.Provider>
-        <Toast.Viewport>
-          <List />
-        </Toast.Viewport>
-        <Button />
-      </Toast.Provider>,
-    );
+  it.skipIf(isJSDOM)(
+    'updates stack offsets and frontmost height on resize and dismissal',
+    async () => {
+      function Stack() {
+        const { toasts } = Toast.useToastManager();
+        return toasts.map((item) => (
+          <Toast.Root key={item.id} toast={item} data-testid="root">
+            <Toast.Content data-testid="content" style={{ height: Number(item.title) }} />
+          </Toast.Root>
+        ));
+      }
 
-    await user.click(screen.getByRole('button', { name: 'add' }));
+      const manager = Toast.createToastManager();
+      await render(
+        <Toast.Provider toastManager={manager} timeout={0}>
+          <Toast.Viewport data-testid="viewport">
+            <Stack />
+          </Toast.Viewport>
+        </Toast.Provider>,
+      );
 
-    expect(screen.getByTestId('root').style.getPropertyValue('--toast-offset-y')).not.toBe('');
-  });
+      await act(async () => {
+        manager.add({ title: '20' });
+        manager.add({ title: '30' });
+        manager.add({ id: 'front', title: '40' });
+      });
+
+      const viewport = screen.getByTestId('viewport');
+      function getOffsets() {
+        return screen
+          .getAllByTestId('root')
+          .map((element) => element.style.getPropertyValue('--toast-offset-y'));
+      }
+      expect(getOffsets()).toEqual(['0px', '40px', '70px']);
+      expect(viewport.style.getPropertyValue('--toast-frontmost-height')).toBe('40px');
+
+      const [front] = screen.getAllByTestId('root');
+      within(front).getByTestId('content').style.height = '50px';
+      await waitFor(() => expect(getOffsets()).toEqual(['0px', '50px', '80px']));
+      expect(viewport.style.getPropertyValue('--toast-frontmost-height')).toBe('50px');
+
+      await act(() => manager.close('front'));
+      await waitFor(() => expect(getOffsets()).toEqual(['0px', '30px']));
+      expect(viewport.style.getPropertyValue('--toast-frontmost-height')).toBe('30px');
+    },
+  );
 
   it('keeps dynamic title and description ids synchronized with mounted label parts', async () => {
     function App() {
@@ -906,7 +946,7 @@ describe('<Toast.Root />', () => {
         value: () => {},
       });
 
-      fireEvent.pointerDown(toastElement, {
+      pressToast(toastElement, {
         clientX: 100,
         clientY: 100,
         button: 0,
@@ -1086,7 +1126,7 @@ describe('<Toast.Root />', () => {
 
       const toastElement = screen.getByTestId('toast-root');
 
-      fireEvent.pointerDown(toastElement, { clientX: 100, clientY: 100, button: 0, pointerId: 1 });
+      pressToast(toastElement, { clientX: 100, clientY: 100, button: 0, pointerId: 1 });
       fireEvent.pointerMove(toastElement, {
         clientX: 100,
         clientY: 99,
@@ -1133,7 +1173,7 @@ describe('<Toast.Root />', () => {
 
       const toastElement = screen.getByTestId('toast-root');
 
-      fireEvent.pointerDown(toastElement, { clientX: 100, clientY: 100, button: 0, pointerId: 1 });
+      pressToast(toastElement, { clientX: 100, clientY: 100, button: 0, pointerId: 1 });
       fireEvent.pointerMove(toastElement, {
         clientX: 101,
         clientY: 100,
@@ -1176,7 +1216,7 @@ describe('<Toast.Root />', () => {
 
       const toastElement = screen.getByTestId('toast-root');
 
-      fireEvent.pointerDown(toastElement, { clientX: 100, clientY: 100, button: 0, pointerId: 1 });
+      pressToast(toastElement, { clientX: 100, clientY: 100, button: 0, pointerId: 1 });
       fireEvent.pointerMove(toastElement, { clientX: 100, clientY: 100, pointerId: 1 });
 
       // Mostly sideways, so the gesture locks to the horizontal axis.
@@ -1217,7 +1257,7 @@ describe('<Toast.Root />', () => {
 
       const toastElement = screen.getByTestId('toast-root');
 
-      fireEvent.pointerDown(toastElement, { clientX: 100, clientY: 100, button: 0, pointerId: 1 });
+      pressToast(toastElement, { clientX: 100, clientY: 100, button: 0, pointerId: 1 });
       fireEvent.pointerMove(toastElement, { clientX: 100, clientY: 100, pointerId: 1 });
 
       // Mostly upright, so the gesture locks to the vertical axis.
@@ -1256,7 +1296,7 @@ describe('<Toast.Root />', () => {
 
       const toastElement = screen.getByTestId('toast-root');
 
-      fireEvent.pointerDown(toastElement, { clientX: 100, clientY: 100, button: 2, pointerId: 1 });
+      pressToast(toastElement, { clientX: 100, clientY: 100, button: 2, pointerId: 1 });
 
       expect(toastElement).not.toHaveAttribute('data-swiping');
 
@@ -1280,7 +1320,7 @@ describe('<Toast.Root />', () => {
 
       const toastElement = screen.getByTestId('toast-root');
 
-      fireEvent.pointerDown(toastElement, { clientX: 100, clientY: 100, button: 0, pointerId: 1 });
+      pressToast(toastElement, { clientX: 100, clientY: 100, button: 0, pointerId: 1 });
 
       expect(toastElement.getAttribute('data-swiping')).toBe('');
     });
@@ -1432,7 +1472,7 @@ describe('<Toast.Root />', () => {
       toastElement.dispatchEvent(beforeSwipeEvent);
       expect(beforeSwipeEvent.defaultPrevented).toBe(false);
 
-      fireEvent.pointerDown(toastElement, {
+      pressToast(toastElement, {
         clientX: 100,
         clientY: 100,
         button: 0,
@@ -1599,7 +1639,7 @@ describe('<Toast.Root />', () => {
 
       const toastElement = screen.getByTestId('toast-root');
 
-      fireEvent.pointerDown(toastElement, {
+      pressToast(toastElement, {
         clientX: 100,
         clientY: 100,
         button: 0,
