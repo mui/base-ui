@@ -1,7 +1,6 @@
 'use client';
 import * as React from 'react';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
-import { ownerDocument } from '@base-ui/utils/owner';
 import { useBaseUiId } from '../useBaseUiId';
 
 export function useAriaLabelledBy(
@@ -19,15 +18,6 @@ export function useAriaLabelledBy(
   const hasAriaLabel = Boolean(ariaLabel?.trim());
   const implicitLabelId = hasAriaLabel ? undefined : labelId;
   const ariaLabelledBy = explicitAriaLabelledBy ?? implicitLabelId ?? fallbackAriaLabelledBy;
-
-  // WebKit keeps returning the old `labels` after the control's `id` changes. Setting `for` on any
-  // label, even a detached one, clears that cache. Cleanups run before every control's next lookup.
-  useIsoLayoutEffect(() => {
-    const doc = ownerDocument(labelSourceRef.current);
-    return () => {
-      doc.createElement('label').htmlFor = '';
-    };
-  }, [labelSourceId, labelSourceRef]);
 
   // Fallback for <span> controls labelled by wrapping/sibling native <label>.
   // Run after every commit so DOM association changes (e.g. label mount/unmount)
