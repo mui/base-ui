@@ -41,7 +41,9 @@ export const TreeCheckboxIndicator = React.forwardRef(function TreeCheckboxIndic
 
   useOpenChangeComplete({
     batch: true,
-    enabled: !visible,
+    // An indicator that isn't mounted has no animation to wait for. Most rows are unchecked,
+    // so each of them would start and abort a wait.
+    enabled: !visible && mounted,
     open: visible,
     ref: indicatorRef,
     onComplete() {

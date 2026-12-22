@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { act, screen } from '@mui/internal-test-utils';
+import { act, screen, waitFor } from '@mui/internal-test-utils';
 import { createRenderer } from '#test-utils';
 import { Tree } from '..';
 
@@ -34,7 +34,7 @@ function CheckboxTree(props: { keepMounted?: boolean | undefined; select?: strin
         <Tree.List>
           {(item) => (
             <Tree.Item value={item.value}>
-              <Tree.Checkbox>
+              <Tree.Checkbox data-testid={`checkbox-${item.value}`}>
                 <Tree.CheckboxIndicator
                   keepMounted={props.keepMounted}
                   data-testid={`indicator-${item.value}`}
@@ -53,13 +53,17 @@ describe('<Tree.CheckboxIndicator />', () => {
   const { render } = createRenderer();
 
   it('mounts only while the item is checked', async () => {
-    await render(<CheckboxTree />);
+    const { user } = await render(<CheckboxTree />);
     expect(screen.queryByTestId('indicator-a')).toBe(null);
 
     act(() => screen.getByTestId('select').click());
 
     expect(screen.getByTestId('indicator-a')).toBeInTheDocument();
     expect(screen.getByTestId('indicator-a')).toHaveAttribute('aria-hidden', 'true');
+
+    await user.click(screen.getByTestId('checkbox-a'));
+
+    await waitFor(() => expect(screen.queryByTestId('indicator-a')).toBe(null));
   });
 
   it('stays mounted with keepMounted, carrying the checked state as an attribute', async () => {
