@@ -222,28 +222,9 @@ describe('<Menubar />', () => {
       const { render: vbrRender, cleanup } = await import('vitest-browser-react');
       onTestFinished(() => cleanup());
       await vbrRender(
-        <Menubar>
-          <Menu.Root onOpenChange={(open, details) => onFileOpenChange(open, details.reason)}>
-            <Menu.Trigger data-testid="file-trigger">File</Menu.Trigger>
-            <Menu.Portal>
-              <Menu.Positioner data-testid="file-menu">
-                <Menu.Popup>
-                  <Menu.Item>Open</Menu.Item>
-                </Menu.Popup>
-              </Menu.Positioner>
-            </Menu.Portal>
-          </Menu.Root>
-          <Menu.Root>
-            <Menu.Trigger data-testid="edit-trigger">Edit</Menu.Trigger>
-            <Menu.Portal>
-              <Menu.Positioner data-testid="edit-menu">
-                <Menu.Popup>
-                  <Menu.Item>Copy</Menu.Item>
-                </Menu.Popup>
-              </Menu.Positioner>
-            </Menu.Portal>
-          </Menu.Root>
-        </Menubar>,
+        <ContainedTriggerMenubar
+          onFileOpenChange={(open, details) => onFileOpenChange(open, details.reason)}
+        />,
       );
 
       screen.getByTestId('file-trigger').focus();
@@ -1406,10 +1387,13 @@ describe('<Menubar />', () => {
   });
 });
 
-function ContainedTriggerMenubar(props: Menubar.Props) {
+function ContainedTriggerMenubar({
+  onFileOpenChange,
+  ...props
+}: Menubar.Props & { onFileOpenChange?: Menu.Root.Props['onOpenChange'] }) {
   return (
     <Menubar {...props} style={{ maxWidth: '25vw', display: 'flex' }}>
-      <Menu.Root>
+      <Menu.Root onOpenChange={onFileOpenChange}>
         <Menu.Trigger data-testid="file-trigger">File</Menu.Trigger>
         <Menu.Portal>
           <Menu.Positioner data-testid="file-menu">
