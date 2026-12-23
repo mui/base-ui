@@ -176,7 +176,8 @@ function preventScrollInsetScrollbars(win: typeof window, html: HTMLElement, bod
 }
 
 function lock(referenceElement: Element | null) {
-  if (lockCount === 0) {
+  // Applying a lock can run code that replaces its owner, which schedules another one.
+  if (lockCount === 0 || restore) {
     return;
   }
 

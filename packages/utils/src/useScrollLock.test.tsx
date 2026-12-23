@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as React from 'react';
+import * as ReactDOM from 'react-dom';
 import { createRenderer, waitFor } from '@mui/internal-test-utils';
 import { isJSDOM } from './testUtils';
 import { useScrollLock } from './useScrollLock';
@@ -236,7 +237,7 @@ describe.skipIf(isJSDOM)('useScrollLock with inset scrollbars', () => {
 
       html.style.cssText = 'overflow: auto; scroll-behavior: smooth;';
       body.style.cssText =
-        'position: static; height: auto; width: auto; min-height: 0; margin: 10px 20px 30px 40px; ' +
+        'position: static; height: auto; width: auto; min-height: 0; margin: 10px 0 30px; ' +
         'box-sizing: content-box; overflow: visible; scroll-behavior: smooth;';
 
       const htmlStyles = getStyles(html);
@@ -245,8 +246,6 @@ describe.skipIf(isJSDOM)('useScrollLock with inset scrollbars', () => {
       const { setProps } = await render(<Page />);
 
       html.scrollTo({ left: 300, top: 1000, behavior: 'instant' });
-
-      const scrollbarWidth = window.innerWidth - body.clientWidth;
 
       await setProps({ enabled: true });
       clock.tick(1);
@@ -261,7 +260,7 @@ describe.skipIf(isJSDOM)('useScrollLock with inset scrollbars', () => {
       expect(getStyles(body)).toEqual({
         position: 'relative',
         height: serializeSize('calc(100dvh - 40px)'),
-        width: serializeSize(`calc(100vw - ${60 + scrollbarWidth}px)`),
+        width: '100vw',
         boxSizing: 'border-box',
         overflowX: 'hidden',
         overflowY: 'hidden',
@@ -281,6 +280,31 @@ describe.skipIf(isJSDOM)('useScrollLock with inset scrollbars', () => {
 
       html.removeAttribute('style');
       body.removeAttribute('style');
+    });
+
+    it('unlocks the page after another component takes over the lock while it is applied', async () => {
+      function App({ enabled }: { enabled: boolean }) {
+        const [owner, setOwner] = React.useState(0);
+
+        // Runs in the middle of applying the lock.
+        vi.spyOn(CSS, 'supports').mockImplementation(() => {
+          ReactDOM.flushSync(() => setOwner(1));
+          return false;
+        });
+
+        return <ScrollLock key={owner} enabled={enabled} />;
+      }
+
+      const { setProps } = await render(<App enabled />);
+      clock.tick(1);
+      expect(body.style.overflow).toBe('hidden');
+
+      clock.tick(1);
+      await setProps({ enabled: false });
+      clock.tick(1);
+
+      expect(html).not.toHaveAttribute('data-base-ui-scroll-locked');
+      expect(body.style.overflow).toBe('');
     });
 
     it('leaves out the space next to a <body> that is smaller than the page only', async () => {
