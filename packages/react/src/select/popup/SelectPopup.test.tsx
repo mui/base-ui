@@ -235,24 +235,24 @@ describe('<Select.Popup />', () => {
     expect(popupElement!.style.getPropertyValue('translate')).toBe('1px 2px');
   });
 
-  it.skipIf(isJSDOM)('keeps alignItemWithTrigger active at browser zoom', async () => {
+  it.skipIf(isJSDOM)('aligns the selected item near the right edge at 80% CSS zoom', async () => {
     const docEl = document.documentElement;
     const previousZoom = docEl.style.zoom;
 
     try {
-      docEl.style.zoom = '0.9';
+      docEl.style.zoom = '0.8';
 
       await render(
-        <div style={{ paddingTop: 100, paddingLeft: 10 }}>
+        <div style={{ position: 'fixed', top: 100, right: 40 }}>
           <Select.Root open defaultValue="css-modules">
-            <Select.Trigger data-testid="trigger" style={{ width: 108, height: 30 }}>
-              <Select.Value />
+            <Select.Trigger style={{ display: 'flex', width: 160, height: 30 }}>
+              <Select.Value data-testid="value" />
             </Select.Trigger>
             <Select.Portal>
               <Select.Positioner data-testid="positioner">
-                <Select.Popup data-testid="popup" style={{ maxHeight: 'none' }}>
+                <Select.Popup style={{ minWidth: 'var(--anchor-width)' }}>
                   <Select.Item value="css-modules">
-                    <Select.ItemText>CSS Modules</Select.ItemText>
+                    <Select.ItemText data-testid="item-text">CSS Modules</Select.ItemText>
                   </Select.Item>
                   <Select.Item value="tailwind-v4">
                     <Select.ItemText>Tailwind v4</Select.ItemText>
@@ -264,13 +264,68 @@ describe('<Select.Popup />', () => {
         </div>,
       );
 
+      const value = screen.getByTestId('value');
+      const itemText = screen.getByTestId('item-text');
       await waitFor(() => {
-        expect(screen.getByTestId('positioner')).toHaveAttribute('data-side', 'none');
+        expect(
+          Math.abs(value.getBoundingClientRect().left - itemText.getBoundingClientRect().left),
+        ).toBeLessThan(1);
       });
+      expect(screen.getByTestId('positioner')).toHaveAttribute('data-side', 'none');
     } finally {
       docEl.style.zoom = previousZoom;
     }
   });
+
+  it.skipIf(isJSDOM)(
+    'aligns a tall popup and keeps it within the viewport while scrolling at 150% CSS zoom',
+    async () => {
+      const docEl = document.documentElement;
+      const previousZoom = docEl.style.zoom;
+
+      try {
+        docEl.style.zoom = '1.5';
+        await render(
+          <Select.Root open defaultValue="first">
+            <Select.Trigger style={{ position: 'fixed', top: 120, left: 40, height: 32 }}>
+              First
+            </Select.Trigger>
+            <Select.Portal>
+              <Select.Positioner data-testid="positioner">
+                <Select.Popup data-testid="popup">
+                  <Select.Item value="first">First</Select.Item>
+                  <Select.Item value="second" style={{ height: '200vh' }}>
+                    Second
+                  </Select.Item>
+                </Select.Popup>
+              </Select.Positioner>
+            </Select.Portal>
+          </Select.Root>,
+        );
+
+        const trigger = screen.getByRole('combobox');
+        const positioner = screen.getByTestId('positioner');
+        const popup = screen.getByTestId('popup');
+        await waitFor(() => {
+          expect(
+            Math.abs(positioner.getBoundingClientRect().top - trigger.getBoundingClientRect().top),
+          ).toBeLessThan(1);
+        });
+        expect(positioner).toHaveAttribute('data-side', 'none');
+
+        const initialHeight = positioner.getBoundingClientRect().height;
+        popup.scrollTop = popup.scrollHeight;
+        fireEvent.scroll(popup);
+
+        await waitFor(() => {
+          expect(positioner.getBoundingClientRect().height).toBeGreaterThan(initialHeight);
+        });
+        expect(positioner.getBoundingClientRect().top).toBeGreaterThanOrEqual(0);
+      } finally {
+        docEl.style.zoom = previousZoom;
+      }
+    },
+  );
 
   it.skipIf(isJSDOM)(
     'paints the popup aligned with the trigger from its first frame when nothing is selected',
