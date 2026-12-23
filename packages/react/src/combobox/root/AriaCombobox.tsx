@@ -13,7 +13,7 @@ import { warn } from '@base-ui/utils/warn';
 import { EMPTY_ARRAY, EMPTY_OBJECT } from '@base-ui/utils/empty';
 import { activeElement, closest, contains, getTarget } from '@base-ui/utils/shadowDom';
 import { isHTMLElement } from '@floating-ui/utils/dom';
-import { getOverflowAncestors } from '@floating-ui/react-dom';
+import { getOverflowAncestors } from '@floating-ui/dom';
 import type { ElementProps } from '../../utils/popups/types';
 import { useDismiss } from '../../utils/popups/interactions/useDismiss';
 import { useSingleAnchorPopupRoot } from '../../utils/popups/popupRoot';
@@ -634,16 +634,16 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
     return stringifyAsValue(selectedValue, itemToStringValue);
   }, [fieldRawValue, itemToStringValue, selectionMode, selectedValue]);
 
-  const activeIndex = store.useState('activeIndex');
-  const selectedIndex = store.useState('selectedIndex');
+  const activeIndex = store.useField('activeIndex');
+  const selectedIndex = store.useField('selectedIndex');
   const positionerElement = store.useState('positionerElement');
-  const listElement = store.useState('listElement');
-  const triggerElement = store.useState('triggerElement');
-  const inputElement = store.useState('inputElement');
-  const inputGroupElement = store.useState('inputGroupElement');
-  const inline = store.useState('inline');
-  const inputInsidePopup = store.useState('inputInsidePopup');
-  const inputOwnsFormValue = store.useState('inputOwnsFormValue');
+  const listElement = store.useField('listElement');
+  const triggerElement = store.useField('triggerElement');
+  const inputElement = store.useField('inputElement');
+  const inputGroupElement = store.useField('inputGroupElement');
+  const inline = store.useField('inline');
+  const inputInsidePopup = store.useField('inputInsidePopup');
+  const inputOwnsFormValue = store.useField('inputOwnsFormValue');
   const inputTracksSelection = single && !hasInputValue && !inputInsidePopup;
   const syncLabelOnItemsChange = inputTracksSelection && !queryChangedAfterOpen;
   // An items refresh can also replace an uncontrolled input's text with the new selected label.
@@ -1476,7 +1476,7 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
       touch: 'intentional',
     },
     // Without a popup, let the Escape key bubble the event up to other popups' handlers.
-    bubbles: inline ? true : undefined,
+    escapeKeyBubbles: inline,
     outsidePress(event) {
       const target = getTarget(event) as Element | null;
       return (

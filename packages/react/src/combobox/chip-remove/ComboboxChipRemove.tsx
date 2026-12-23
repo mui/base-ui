@@ -33,10 +33,10 @@ export const ComboboxChipRemove = React.forwardRef(function ComboboxChipRemove(
   const store = useComboboxRootContext();
   const index = useComboboxChipContext();
 
-  const comboboxDisabled = store.useState('disabled');
-  const readOnly = store.useState('readOnly');
-  const selectedValue = store.useState('selectedValue');
-  const isItemEqualToValue = store.useState('isItemEqualToValue');
+  const comboboxDisabled = store.useField('disabled');
+  const readOnly = store.useField('readOnly');
+  const selectedValue = store.useField('selectedValue');
+  const isItemEqualToValue = store.useField('isItemEqualToValue');
 
   const disabled = comboboxDisabled || disabledProp;
 

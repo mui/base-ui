@@ -24,7 +24,7 @@ export const ListboxLabel = React.forwardRef(function ListboxLabel(
   delete elementPropsWithoutId.id;
 
   const store = useListboxRootContext();
-  const rootId = store.useState('id');
+  const rootId = store.useField('id');
 
   const defaultLabelId = getDefaultLabelId(rootId);
 

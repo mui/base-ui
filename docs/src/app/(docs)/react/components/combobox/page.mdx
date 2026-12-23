@@ -302,7 +302,7 @@ import { Virtualizer } from '@base-ui/react/virtualizer';
   <Virtualizer getItemKey={(item) => item.id}>
     {(item) => <Combobox.Item value={item}>{item.name}</Combobox.Item>}
   </Virtualizer>
-</Combobox.List>
+</Combobox.List>;
 ```
 
 The virtualizer is the scroll container, so constrain its height or maximum height. The `--total-size` CSS variable contains the estimated or measured height of the virtual content, including the virtualizer's own block padding, and can be combined with `--available-height` from `<Combobox.Positioner>`:

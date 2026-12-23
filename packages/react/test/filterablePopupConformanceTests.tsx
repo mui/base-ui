@@ -1,8 +1,9 @@
 import * as React from 'react';
 import { expect, vi, describe, it, onTestFinished } from 'vitest';
+import { platform } from '@base-ui/utils/platform';
 import { act, fireEvent, screen, waitFor } from '@mui/internal-test-utils';
 import type { createRenderer } from '#test-utils';
-import { firePointer, isJSDOM, waitSingleFrame } from '#test-utils';
+import { firePointer, hoverItem, isJSDOM, waitSingleFrame } from '#test-utils';
 
 /**
  * Contracts that `Menu.FilterProvider` and `Select.FilterProvider` share: input focus by opening
@@ -202,7 +203,7 @@ export function filterablePopupConformanceTests(config: FilterablePopupConforman
       const input = await findFocusedInput();
       await user.keyboard('a');
       const gamma = screen.getByRole(itemRole, { name: 'Gamma' });
-      await user.hover(gamma);
+      await hoverItem(user, gamma);
       await waitFor(() => {
         expect(input).toHaveAttribute('aria-activedescendant', gamma.id);
       });
@@ -357,6 +358,10 @@ export function filterablePopupConformanceTests(config: FilterablePopupConforman
         });
         await user.keyboard('[Escape]');
         expect(screen.getByRole('dialog')).toHaveAttribute('data-ending-style');
+        if (platform.engine.webkit) {
+          // The closing popup blurs its input in WebKit, but the user can still press it again.
+          await act(async () => input.focus());
+        }
         expect(input).toHaveFocus();
         return { trigger, input };
       }

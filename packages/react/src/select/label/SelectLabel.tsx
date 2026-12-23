@@ -28,8 +28,8 @@ export const SelectLabel = React.forwardRef(function SelectLabel(
   const fieldRootContext = useFieldRootContext();
   const store = useSelectRootContext();
 
-  const triggerElement = store.useState('triggerElement');
-  const rootId = store.useState('id');
+  const triggerElement = store.useField('triggerElement');
+  const rootId = store.useField('id');
   const defaultLabelId = getDefaultLabelId(rootId);
 
   const setLabelId = useStoreIdSetter(store, 'labelId');

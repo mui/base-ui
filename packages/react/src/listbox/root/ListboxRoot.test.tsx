@@ -1,4 +1,4 @@
-import { expect, vi, describe, it, onTestFinished } from 'vitest';
+import { beforeAll, expect, vi, describe, it, onTestFinished } from 'vitest';
 import * as React from 'react';
 import * as ReactDOM from 'react-dom';
 import { ListboxPreview as Listbox } from '@base-ui/react/listbox';
@@ -17,6 +17,8 @@ vi.mock('@base-ui/utils/platform', async () => {
 });
 
 describe('<Listbox.Root />', () => {
+  beforeAll(resetBrowserPointer);
+
   const { render } = createRenderer();
   const multipleModes = [
     { name: 'multiple', multiple: true },

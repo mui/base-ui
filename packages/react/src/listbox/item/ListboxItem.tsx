@@ -70,7 +70,7 @@ export const ListboxItem = React.memo(
       metadata,
     });
 
-    const rootDisabled = store.useState('disabled');
+    const rootDisabled = store.useField('disabled');
     const active = store.useState('isActive', itemValue);
     const highlighted = store.useState('isHighlighted', itemValue);
     const selected = store.useState('isSelected', itemValue);

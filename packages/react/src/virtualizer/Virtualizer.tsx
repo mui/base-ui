@@ -1946,6 +1946,8 @@ export interface VirtualizerBaseProps<Value> extends Omit<
    * @default what the host declares, or `'set'`
    */
   itemAria?: VirtualizerItemAria | undefined;
+  // The union is inside the array because TypeScript then infers `Value` from the items of a group
+  // before the group itself. In a union of two arrays, 7.1 picks the group.
   /**
    * The collection to virtualize: a flat array of items, or an array of groups, each an object
    * with an `items` array. A grouped collection also needs `renderGroupHeader`.
@@ -1954,7 +1956,7 @@ export interface VirtualizerBaseProps<Value> extends Omit<
    * publishes them — a list that supports virtualization, such as `<Combobox.List>`, or a
    * component of your own that implements the host contract.
    */
-  items?: readonly Value[] | ReadonlyArray<VirtualizerGroup<Value>> | undefined;
+  items?: ReadonlyArray<Value | VirtualizerGroup<Value>> | undefined;
   /**
    * Renders the header of a group in a grouped collection: exactly one element carrying the
    * group's name. The third argument holds the `id` the group is labeled by, to spread onto

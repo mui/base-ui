@@ -124,7 +124,7 @@ export const MenuComponent = React.forwardRef<
     ignoreMouse: isNested,
   });
   const focus = useFocus(context.rootStore, { enabled: openOnFocus });
-  const dismiss = useDismiss(context.rootStore, { bubbles: true });
+  const dismiss = useDismiss(context.rootStore, { escapeKeyBubbles: true });
   const listNavigation = useListNavigation(context.rootStore, {
     listRef: elementsRef,
     activeIndex,

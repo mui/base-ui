@@ -59,34 +59,12 @@ type S = ValuePopupState;
 
 export const valuePopupSelectors = {
   ...popupStoreSelectors,
-  id: (state: S) => state.id,
-  labelId: (state: S) => state.labelId,
 
-  itemToStringLabel: (state: S) => state.itemToStringLabel,
-  isItemEqualToValue: (state: S) => state.isItemEqualToValue,
-
-  selectedValue: (state: S) => state.selectedValue,
-  selectionMode: (state: S) => state.selectionMode,
-
-  forceMounted: (state: S) => state.forceMounted,
-  openMethod: (state: S) => state.openMethod,
-  instantType: (state: S) => state.instantType,
-
-  activeIndex: (state: S) => state.activeIndex,
-  selectedIndex: (state: S) => state.selectedIndex,
   isActive: (state: S, index: number) => state.activeIndex === index,
 
-  triggerElement: (state: S) => state.triggerElement,
-  listElement: (state: S) => state.listElement,
-  popupSide: (state: S) => state.popupSide,
   // The popup anchors to the element the Root keeps in `anchorElement` rather than to the element
   // that opened it.
   anchor: (state: S) => state.anchorOverride ?? state.anchorElement,
-
-  disabled: (state: S) => state.disabled,
-  readOnly: (state: S) => state.readOnly,
-  required: (state: S) => state.required,
-  modal: (state: S) => state.modal,
 };
 
 /**

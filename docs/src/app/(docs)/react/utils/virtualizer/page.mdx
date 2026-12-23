@@ -18,7 +18,7 @@ import { Virtualizer } from '@base-ui/react/virtualizer';
   <Virtualizer>
     {(item) => <Combobox.Item value={item}>{item}</Combobox.Item>}
   </Virtualizer>
-</Combobox.List>
+</Combobox.List>;
 ```
 
 `<Virtualizer>` renders a window of the visible and overscanned items instead of the whole collection, and connects to the surrounding list so that keyboard navigation, scrolling, selection, and accessibility metadata keep working for items that are not mounted.

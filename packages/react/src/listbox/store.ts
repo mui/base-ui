@@ -91,18 +91,10 @@ function getHighlightedValue(state: State) {
 }
 
 export const selectors = {
-  id: (state: State) => state.id,
-  labelId: (state: State) => state.labelId,
-  multiple: (state: State) => state.multiple,
-
-  value: (state: State) => state.value,
-
   isActive: (state: State, itemValue: any) => Object.is(state.activeValue, itemValue),
   isHighlighted: (state: State, itemValue: any) => Object.is(getHighlightedValue(state), itemValue),
 
   isSelected: (state: State, itemValue: any) => getSelectedValueSet(state.value).has(itemValue),
-
-  activeItemRendered: (state: State) => state.activeItemRendered,
 
   /**
    * The position in `items` of the item that focus is on, rendered or not, or `null`. Takes the
@@ -112,10 +104,6 @@ export const selectors = {
     const index = state.focusInside && items ? items.indexOf(state.activeValue) : -1;
     return index === -1 ? null : index;
   },
-
-  orientation: (state: State) => state.orientation,
-
-  disabled: (state: State) => state.disabled,
 };
 
 export class ListboxStore extends ReactStore<Readonly<State>, Context, typeof selectors> {

@@ -196,7 +196,8 @@ Then run `pnpm test:screen-reader`. The compatible screen reader assets are inst
 automatically before the test.
 
 GitHub Actions runs the same cross-platform test with NVDA and Chrome on a Windows Server 2025
-runner.
+runner every night, and on pull requests that change these tests or their fixtures. To run it on another
+branch, start the "Screen reader" workflow from the Actions tab.
 
 ##### Development
 

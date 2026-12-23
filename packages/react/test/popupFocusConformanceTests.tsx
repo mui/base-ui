@@ -16,12 +16,14 @@ export function popupFocusConformanceTests(config: PopupFocusConformanceTestsCon
     render,
     createComponent,
     initialFocus: testInitialFocus = true,
+    defaultInitialFocus = 'content',
     triggerRole = 'button',
     alwaysMounted = false,
     mouseCloseType = 'mouse',
     focusTrap,
     restoreFocus,
     immediateScreenReaderFocus = true,
+    openWith = 'click',
   } = config;
 
   function Test(props: {
@@ -70,9 +72,17 @@ export function popupFocusConformanceTests(config: PopupFocusConformanceTestsCon
   const getTrigger = () =>
     triggerRole === 'combobox'
       ? screen.getAllByRole('combobox')[0]
-      : screen.getByRole('button', { name: 'Open' });
+      : screen.getByRole(triggerRole, { name: 'Open' });
 
   const getPopup = () => screen.getByTestId('popup');
+
+  async function openPopup(user: Awaited<ReturnType<typeof render>>['user']) {
+    if (openWith === 'contextmenu') {
+      await user.pointer({ keys: '[MouseRight]', target: getTrigger() });
+    } else {
+      await user.click(getTrigger());
+    }
+  }
 
   function expectClosed() {
     if (alwaysMounted) {
@@ -100,7 +110,7 @@ export function popupFocusConformanceTests(config: PopupFocusConformanceTestsCon
   // Adapters can skip this known limitation of the current implementation without
   // requiring an implementation that fixes it to fail. A screen reader press can't be detected
   // under jsdom.
-  it.skipIf(isJSDOM || !immediateScreenReaderFocus)(
+  it.skipIf(isJSDOM || !immediateScreenReaderFocus || openWith !== 'click')(
     'moves focus into the popup right away when a screen reader press opens it',
     async () => {
       await render(<Test withPopupInputs />);
@@ -118,38 +128,45 @@ export function popupFocusConformanceTests(config: PopupFocusConformanceTestsCon
 
   if (testInitialFocus) {
     describe('prop: initialFocus', () => {
-      it('focuses the first focusable element by default', async () => {
+      // The element the popup focuses on open when `initialFocus` isn't set.
+      const getDefaultFocused = () =>
+        defaultInitialFocus === 'popup' ? getPopup() : screen.getByTestId('inside-1');
+
+      it(`focuses the ${defaultInitialFocus === 'popup' ? 'popup' : 'first focusable element'} by default`, async () => {
         const { user } = await render(<Test withPopupInputs />);
 
-        await user.click(getTrigger());
+        await openPopup(user);
         await waitFor(() => {
-          expect(screen.getByTestId('inside-1')).toHaveFocus();
+          expect(getDefaultFocused()).toHaveFocus();
         });
       });
 
-      it('focuses the checked radio of a named group by default', async () => {
-        const { user } = await render(
-          <Test
-            content={
-              <React.Fragment>
-                <input type="radio" name="group" value="one" data-testid="radio-one" />
-                <input
-                  type="radio"
-                  name="group"
-                  value="two"
-                  data-testid="radio-two"
-                  defaultChecked
-                />
-              </React.Fragment>
-            }
-          />,
-        );
+      it.skipIf(defaultInitialFocus === 'popup')(
+        'focuses the checked radio of a named group by default',
+        async () => {
+          const { user } = await render(
+            <Test
+              content={
+                <React.Fragment>
+                  <input type="radio" name="group" value="one" data-testid="radio-one" />
+                  <input
+                    type="radio"
+                    name="group"
+                    value="two"
+                    data-testid="radio-two"
+                    defaultChecked
+                  />
+                </React.Fragment>
+              }
+            />,
+          );
 
-        await user.click(getTrigger());
-        await waitFor(() => {
-          expect(screen.getByTestId('radio-two')).toHaveFocus();
-        });
-      });
+          await openPopup(user);
+          await waitFor(() => {
+            expect(screen.getByTestId('radio-two')).toHaveFocus();
+          });
+        },
+      );
 
       it('focuses an element with autoFocus by default', async () => {
         const { user } = await render(
@@ -163,7 +180,7 @@ export function popupFocusConformanceTests(config: PopupFocusConformanceTestsCon
           />,
         );
 
-        await user.click(getTrigger());
+        await openPopup(user);
         await waitFor(() => {
           expect(screen.getByTestId('auto')).toHaveFocus();
         });
@@ -185,10 +202,10 @@ export function popupFocusConformanceTests(config: PopupFocusConformanceTestsCon
         pressTrigger();
         await flushMicrotasks();
         expect(screen.getByTestId('inside-1')).toBeVisible();
-        expect(screen.getByTestId('inside-1')).not.toHaveFocus();
+        expect(getPopup()).not.toContainElement(document.activeElement as HTMLElement);
 
         await runFrames();
-        expect(screen.getByTestId('inside-1')).toHaveFocus();
+        expect(getDefaultFocused()).toHaveFocus();
       });
 
       // Focusing an input would open the virtual keyboard.
@@ -208,7 +225,7 @@ export function popupFocusConformanceTests(config: PopupFocusConformanceTestsCon
           <Test withPopupInputs popupProps={{ initialFocus: ({ inside }) => inside }} />,
         );
 
-        await user.click(getTrigger());
+        await openPopup(user);
         await waitFor(() => {
           expect(screen.getByTestId('inside-2')).toHaveFocus();
         });
@@ -239,7 +256,7 @@ export function popupFocusConformanceTests(config: PopupFocusConformanceTestsCon
             />,
           );
 
-          await user.click(getTrigger());
+          await openPopup(user);
           await waitFor(() => {
             expect(screen.getByTestId(focused)).toHaveFocus();
           });
@@ -253,7 +270,7 @@ export function popupFocusConformanceTests(config: PopupFocusConformanceTestsCon
         );
 
         const trigger = getTrigger();
-        await user.click(trigger);
+        await openPopup(user);
         await screen.findByText('Close');
         await act(() => waitSingleFrame());
 
@@ -279,7 +296,7 @@ export function popupFocusConformanceTests(config: PopupFocusConformanceTestsCon
 
         const trigger = getTrigger();
 
-        await user.click(trigger);
+        await openPopup(user);
         await waitFor(() => {
           expect(initialFocusSpy).toHaveBeenLastCalledWith('mouse');
         });
@@ -327,7 +344,7 @@ export function popupFocusConformanceTests(config: PopupFocusConformanceTestsCon
           />,
         );
 
-        await user.click(getTrigger());
+        await openPopup(user);
         await waitFor(() => {
           expect(screen.getByTestId('inside-2')).toHaveFocus();
         });
@@ -350,7 +367,7 @@ export function popupFocusConformanceTests(config: PopupFocusConformanceTestsCon
           popupProps={{ finalFocus: () => () => screen.getByTestId('outside-before') }}
         />,
       );
-      await user.click(getTrigger());
+      await openPopup(user);
       await findClickableClose();
       const inside = screen.getByTestId('inside-1');
       await act(async () => inside.focus());
@@ -385,7 +402,7 @@ export function popupFocusConformanceTests(config: PopupFocusConformanceTestsCon
       }
       const { user } = await render(<ControlledTest />);
       const trigger = getTrigger();
-      await user.click(trigger);
+      await openPopup(user);
       await findClickableClose();
       const popup = getPopup();
       await act(async () => screen.getByTestId('inside-1').focus());
@@ -418,7 +435,7 @@ export function popupFocusConformanceTests(config: PopupFocusConformanceTestsCon
     it('focuses the trigger by default', async () => {
       const { user } = await render(<Test />);
 
-      await user.click(getTrigger());
+      await openPopup(user);
       await closeWithPointer(user);
 
       await waitFor(() => {
@@ -429,7 +446,7 @@ export function popupFocusConformanceTests(config: PopupFocusConformanceTestsCon
     it('focuses the element of a ref', async () => {
       const { user } = await render(<Test popupProps={{ finalFocus: ({ outside }) => outside }} />);
 
-      await user.click(getTrigger());
+      await openPopup(user);
       await closeWithPointer(user);
 
       await waitFor(() => {
@@ -461,7 +478,7 @@ export function popupFocusConformanceTests(config: PopupFocusConformanceTestsCon
           />,
         );
 
-        await user.click(getTrigger());
+        await openPopup(user);
         await closeWithPointer(user);
 
         await waitFor(() => {
@@ -471,32 +488,36 @@ export function popupFocusConformanceTests(config: PopupFocusConformanceTestsCon
       },
     );
 
-    it('focuses the first tabbable element inside a target that is not focusable', async () => {
-      function WrapperTest() {
-        const wrapperRef = React.useRef<HTMLDivElement>(null);
-        return (
-          <div>
-            {createComponent({
-              'data-testid': 'popup',
-              initialFocus: undefined,
-              finalFocus: wrapperRef,
-              children: <input data-testid="inside-1" />,
-            })}
-            <div ref={wrapperRef}>
-              <button>Wrapper target</button>
-            </div>
+    it.each([
+      { name: 'the first tabbable child', withChild: true },
+      { name: 'the container itself when it has no tabbable children', withChild: false },
+    ])('returns focus to $name', async ({ withChild }) => {
+      const target = React.createRef<HTMLDivElement>();
+      const { user } = await render(
+        <div>
+          {createComponent({
+            'data-testid': 'popup',
+            initialFocus: undefined,
+            finalFocus: target,
+            children: <input data-testid="inside-1" />,
+          })}
+          <div ref={target} tabIndex={withChild ? undefined : -1}>
+            {withChild && <button type="button">Wrapper target</button>}
           </div>
-        );
-      }
-      const { user } = await render(<WrapperTest />);
+        </div>,
+      );
 
-      await user.click(getTrigger());
+      await openPopup(user);
       await findClickableClose();
       await act(async () => screen.getByTestId('inside-1').focus());
+      expect(screen.getByTestId('inside-1')).toHaveFocus();
       await closeWithPointer(user);
 
       await waitFor(() => {
-        expect(screen.getByRole('button', { name: 'Wrapper target' })).toHaveFocus();
+        const expected = withChild
+          ? screen.getByRole('button', { name: 'Wrapper target' })
+          : target.current;
+        expect(expected).toHaveFocus();
       });
     });
 
@@ -508,7 +529,7 @@ export function popupFocusConformanceTests(config: PopupFocusConformanceTestsCon
         <Test withPopupInputs popupProps={{ finalFocus: () => () => result }} />,
       );
 
-      await user.click(getTrigger());
+      await openPopup(user);
       await findClickableClose();
       await act(async () => screen.getByTestId('inside-1').focus());
       await closeWithPointer(user);
@@ -533,7 +554,7 @@ export function popupFocusConformanceTests(config: PopupFocusConformanceTestsCon
         />,
       );
 
-      await user.click(getTrigger());
+      await openPopup(user);
       await closeWithPointer(user);
 
       await waitFor(() => {
@@ -550,7 +571,7 @@ export function popupFocusConformanceTests(config: PopupFocusConformanceTestsCon
       async ({ closeWith, focusVisible }) => {
         const { user } = await render(<Test withPopupInputs />);
         const trigger = getTrigger();
-        await user.click(trigger);
+        await openPopup(user);
         await findClickableClose();
         await act(async () => screen.getByTestId('inside-1').focus());
         const focusSpy = vi.spyOn(trigger, 'focus');
@@ -571,7 +592,7 @@ export function popupFocusConformanceTests(config: PopupFocusConformanceTestsCon
     it('does not scroll the page to the trigger it returns focus to', async () => {
       const { user } = await render(<Test withPopupInputs />);
       const trigger = getTrigger();
-      await user.click(trigger);
+      await openPopup(user);
       await findClickableClose();
       await act(async () => screen.getByTestId('inside-1').focus());
       const focusSpy = vi.spyOn(trigger, 'focus');
@@ -587,7 +608,7 @@ export function popupFocusConformanceTests(config: PopupFocusConformanceTestsCon
     it('does not move focus when `false`', async () => {
       const { user } = await render(<Test popupProps={{ finalFocus: false }} />);
 
-      await user.click(getTrigger());
+      await openPopup(user);
       // Focus must have moved into the popup before the close for the result to mean anything.
       await waitFor(() => {
         expect(getPopup()).toContainElement(document.activeElement as HTMLElement);
@@ -627,7 +648,7 @@ export function popupFocusConformanceTests(config: PopupFocusConformanceTestsCon
       async ({ pointerType, detail, closeType }) => {
         const finalFocusSpy = vi.fn();
         const { user } = await render(<Test popupProps={{ finalFocus: () => finalFocusSpy }} />);
-        await user.click(getTrigger());
+        await openPopup(user);
         const close = await findClickableClose();
 
         fireEvent.pointerDown(close, { pointerType });
@@ -661,7 +682,7 @@ export function popupFocusConformanceTests(config: PopupFocusConformanceTestsCon
 
       const trigger = getTrigger();
 
-      await user.click(trigger);
+      await openPopup(user);
       // user-event's synthetic clicks carry no pointer type, so the mouse press is dispatched
       // directly.
       const close = await findClickableClose();
@@ -675,7 +696,7 @@ export function popupFocusConformanceTests(config: PopupFocusConformanceTestsCon
       });
       expect(finalFocusSpy).toHaveBeenNthCalledWith(1, mouseCloseType);
 
-      await user.click(trigger);
+      await openPopup(user);
       await screen.findByText('Close');
       await act(() => waitSingleFrame());
       await user.keyboard('[Escape]');
@@ -691,7 +712,7 @@ export function popupFocusConformanceTests(config: PopupFocusConformanceTestsCon
     describe('Tab order', () => {
       async function renderOpen() {
         const view = await render(<Test withPopupInputs popupProps={{ initialFocus: false }} />);
-        await view.user.click(getTrigger());
+        await openPopup(view.user);
         await findClickableClose();
         return view;
       }
@@ -709,12 +730,28 @@ export function popupFocusConformanceTests(config: PopupFocusConformanceTestsCon
           expect(close).toHaveFocus();
         });
 
+        it('wraps focus within the same frame as the Tab', async () => {
+          const { user } = await renderOpen();
+          const close = screen.getByText('Close');
+          await act(async () => close.focus());
+          const runFrames = holdFrames();
+
+          try {
+            await user.tab();
+            expect(screen.getByTestId('inside-1')).toHaveFocus();
+            await user.tab({ shift: true });
+            expect(close).toHaveFocus();
+          } finally {
+            await runFrames();
+          }
+        });
+
         it('hides the content outside the popup from assistive technology while open', async () => {
           const { user } = await render(<Test />);
           const outside = screen.getByTestId('outside-target');
           expect(isHiddenFromAssistiveTechnology(outside)).toBe(false);
 
-          await user.click(getTrigger());
+          await openPopup(user);
           await findClickableClose();
           expect(isHiddenFromAssistiveTechnology(outside)).toBe(true);
 
@@ -723,6 +760,35 @@ export function popupFocusConformanceTests(config: PopupFocusConformanceTestsCon
             expectClosed();
           });
           expect(isHiddenFromAssistiveTechnology(outside)).toBe(false);
+        });
+
+        it.each([
+          {
+            name: 'content hidden before the popup opened',
+            attribute: 'aria-hidden',
+            value: 'true',
+          },
+          { name: 'content with aria-live="off"', attribute: 'aria-live', value: 'off' },
+        ])('hides $name while open and restores it on close', async ({ attribute, value }) => {
+          const { user } = await render(
+            <div>
+              <div data-testid="other" {...{ [attribute]: value }} />
+              <Test />
+            </div>,
+          );
+          const other = screen.getByTestId('other');
+          const hiddenBefore = other.getAttribute('aria-hidden');
+
+          await openPopup(user);
+          await findClickableClose();
+          expect(isHiddenFromAssistiveTechnology(other)).toBe(true);
+
+          await user.keyboard('[Escape]');
+          await waitFor(() => {
+            expectClosed();
+          });
+          expect(other.getAttribute('aria-hidden')).toBe(hiddenBefore);
+          expect(isHiddenFromAssistiveTechnology(screen.getByTestId('outside-target'))).toBe(false);
         });
 
         it('keeps live regions outside the popup exposed to assistive technology while open', async () => {
@@ -762,6 +828,36 @@ export function popupFocusConformanceTests(config: PopupFocusConformanceTestsCon
           await user.tab({ shift: true });
 
           expect(getTrigger()).toHaveFocus();
+        });
+
+        it('enters the popup from its end on Shift+Tab from the element after the trigger', async () => {
+          const { user } = await renderOpen();
+          const outside = screen.getByTestId('outside-target');
+
+          await act(async () => screen.getByTestId('inside-1').focus());
+          await act(async () => outside.focus());
+          expect(outside).toHaveFocus();
+          await user.tab({ shift: true });
+
+          const controls = getPopup().querySelectorAll('input, button');
+          expect(controls[controls.length - 1]).toHaveFocus();
+        });
+
+        it('skips the popup at the place it is portaled to on Tab', async () => {
+          const { user } = await render(<Test withPopupInputs open />);
+          await findClickableClose();
+          const outside = screen.getByTestId('outside-target');
+
+          await waitFor(() => {
+            expect(getPopup()).toContainElement(document.activeElement as HTMLElement);
+          });
+          await act(async () => screen.getByTestId('inside-1').focus());
+          await act(async () => outside.focus());
+          expect(outside).toHaveFocus();
+          await user.tab();
+
+          expect(outside).not.toHaveFocus();
+          expect(getPopup()).not.toContainElement(document.activeElement as HTMLElement);
         });
 
         it('closes and moves focus from the end of the popup to the element after the trigger on Tab', async () => {
@@ -807,7 +903,7 @@ export function popupFocusConformanceTests(config: PopupFocusConformanceTestsCon
             }
           />,
         );
-        await view.user.click(getTrigger());
+        await openPopup(view.user);
         const remove = await screen.findByText('Remove');
         await waitFor(() => {
           expect(getComputedStyle(remove).pointerEvents).not.toBe('none');
@@ -864,7 +960,7 @@ export function popupFocusConformanceTests(config: PopupFocusConformanceTestsCon
             }
           />,
         );
-        await view.user.click(getTrigger());
+        await openPopup(view.user);
         const remove = await screen.findByText('Remove');
         await waitFor(() => {
           expect(getComputedStyle(remove).pointerEvents).not.toBe('none');
@@ -967,7 +1063,7 @@ export function popupFocusConformanceTests(config: PopupFocusConformanceTestsCon
         'moves focus to the popup when the focused element inside it is removed',
         async () => {
           const { user } = await render(<Test content={<RemovedOnClick />} />);
-          await user.click(getTrigger());
+          await openPopup(user);
           const remove = await screen.findByText('Remove');
           await waitFor(() => {
             expect(getComputedStyle(remove).pointerEvents).not.toBe('none');
@@ -1065,11 +1161,17 @@ export interface PopupFocusConformanceTestsConfig {
    */
   initialFocus?: boolean;
   /**
-   * The role of the trigger. A `button` trigger must be labeled "Open"; a `combobox` trigger must
-   * come before any other `combobox`.
+   * What the popup focuses on open when `initialFocus` isn't set: its first tabbable element
+   * (`'content'`), or the popup itself (`'popup'`).
+   * @default 'content'
+   */
+  defaultInitialFocus?: 'content' | 'popup';
+  /**
+   * The role of the trigger. A `combobox` trigger must come before any other `combobox`; other
+   * triggers must be labeled "Open".
    * @default 'button'
    */
-  triggerRole?: 'button' | 'combobox';
+  triggerRole?: 'button' | 'combobox' | 'menuitem';
   /**
    * Whether the popup stays mounted (inaccessible) after it closes.
    * @default false
@@ -1091,6 +1193,11 @@ export interface PopupFocusConformanceTestsConfig {
    * (`'popup'`), or a tabbable element inside it (`'tabbable'`). Leave it unset to skip these tests.
    */
   restoreFocus?: 'popup' | 'tabbable';
+  /**
+   * How the trigger opens the popup: a click, or a right-click that opens a context menu.
+   * @default 'click'
+   */
+  openWith?: 'click' | 'contextmenu';
   /**
    * Whether the implementation focuses immediately after a screen reader press.
    * Set to false only for an implementation with this known limitation.

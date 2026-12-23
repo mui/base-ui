@@ -87,8 +87,8 @@ function ComboboxItemInner(props: ComboboxItemInnerProps) {
     disabled: rootDisabled,
     readOnly,
     isItemEqualToValue,
-  } = store.useState('itemRoot');
-  const isValueDisabled = store.useState('isValueDisabled');
+  } = store.useField('itemRoot');
+  const isValueDisabled = store.useField('isValueDisabled');
 
   const selectable = selectionMode !== 'none';
   const index = explicitIndex ?? (virtualized ? (indexFromFilter ?? -1) : listItem.index);
@@ -254,7 +254,7 @@ function ComboboxItemVirtualizedIndex(props: {
   const { componentProps, forwardedRef } = props;
 
   const store = useComboboxRootContext();
-  const isItemEqualToValue = store.useState('isItemEqualToValue');
+  const isItemEqualToValue = store.useField('isItemEqualToValue');
   const { flatFilteredValues } = useComboboxDerivedItemsContext();
 
   const lookupValue = componentProps.value ?? null;
@@ -284,7 +284,7 @@ export const ComboboxItem = React.memo(
     forwardedRef: React.ForwardedRef<HTMLDivElement>,
   ) {
     const store = useComboboxRootContext();
-    const externallyVirtualized = store.useState('externallyVirtualized');
+    const externallyVirtualized = store.useField('externallyVirtualized');
     const virtualItem = useVirtualizerItem();
 
     // External virtualization and whether an item provides an explicit `index` must be stable

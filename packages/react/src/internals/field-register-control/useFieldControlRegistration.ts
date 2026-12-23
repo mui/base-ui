@@ -92,9 +92,15 @@ export function useFieldControlRegistration(params: UseFieldControlRegistrationP
     const registration = registrationRef.current;
     if (registration) {
       setRegisteredFieldName(name ? undefined : registration.name);
+    }
+  }, [name, setRegisteredFieldName]);
+
+  useIsoLayoutEffect(() => {
+    const registration = registrationRef.current;
+    if (registration) {
       refreshRegistration(registration);
     }
-  }, [invalid, name, refreshRegistration, setRegisteredFieldName, validityData]);
+  }, [invalid, name, refreshRegistration, validityData]);
 
   useIsoLayoutEffect(() => {
     return () => {

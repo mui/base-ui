@@ -43,7 +43,7 @@ export interface UseListBindingParameters<Item> {
    * The collection to window, flat or grouped, when the virtualizer is given one directly. Takes
    * precedence over a surrounding host's collection.
    */
-  items: ReadonlyArray<Item> | ReadonlyArray<VirtualizerGroup<Item>> | undefined;
+  items: ReadonlyArray<Item | VirtualizerGroup<Item>> | undefined;
   hostState: VirtualizerHostState | undefined;
   /**
    * Renders a group's header. Without it a grouped collection is windowed as its flat items.

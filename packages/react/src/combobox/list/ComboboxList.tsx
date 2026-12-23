@@ -34,17 +34,17 @@ export const ComboboxList = React.forwardRef(function ComboboxList(
   const hasPositionerContext = Boolean(useComboboxPositionerContext(true));
   const { filteredItems, flatFilteredItems, hasItems } = useComboboxDerivedItemsContext();
 
-  const selectionMode = store.useState('selectionMode');
-  const grid = store.useState('grid');
-  const readOnly = store.useState('readOnly');
-  const listProps = store.useState('listProps');
-  const externallyVirtualized = store.useState('externallyVirtualized');
-  const forceMounted = store.useState('forceMounted');
+  const selectionMode = store.useField('selectionMode');
+  const grid = store.useField('grid');
+  const readOnly = store.useField('readOnly');
+  const listProps = store.useField('listProps');
+  const externallyVirtualized = store.useField('externallyVirtualized');
+  const forceMounted = store.useField('forceMounted');
   // `listProps` already carries `aria-activedescendant`, so this component re-renders on every
   // highlight change regardless. Reading the virtualizer's state here adds no extra renders.
-  const activeIndex = store.useState('activeIndex');
-  const highlightType = store.useState('highlightType');
-  const renderAllRows = store.useState('renderAllRows');
+  const activeIndex = store.useField('activeIndex');
+  const highlightType = store.useField('highlightType');
+  const renderAllRows = store.useField('renderAllRows');
   const { componentName } = store.context;
 
   const multiple = selectionMode === 'multiple';

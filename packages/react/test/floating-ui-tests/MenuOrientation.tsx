@@ -115,7 +115,7 @@ export const MenuComponent = React.forwardRef<
     toggle: !isNested || !allowHover,
     ignoreMouse: isNested,
   });
-  const dismiss = useDismiss(context.rootStore, { bubbles: true });
+  const dismiss = useDismiss(context.rootStore, { escapeKeyBubbles: true });
   const listNavigation = useListNavigation(context.rootStore, {
     listRef: elementsRef,
     activeIndex,
