@@ -195,7 +195,6 @@ export class SelectStore extends ValuePopupStore<
   protected prepareUnmount() {
     return {
       activeIndex: null,
-      openMethod: null,
       scrollUpArrowVisible: false,
       scrollDownArrowVisible: false,
     };

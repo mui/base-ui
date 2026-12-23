@@ -38,7 +38,7 @@ type MenuContextType = {
   isOpen: boolean;
   setIsOpen: React.Dispatch<React.SetStateAction<boolean>>;
   parent: MenuContextType | null;
-  orientation: 'vertical' | 'horizontal' | 'both';
+  orientation: 'vertical' | 'horizontal';
 };
 
 const MenuContext = React.createContext<MenuContextType>({
@@ -58,7 +58,7 @@ interface MenuProps {
   nested?: boolean;
   children?: React.ReactNode;
   keepMounted?: boolean;
-  orientation?: 'vertical' | 'horizontal' | 'both';
+  orientation?: 'vertical' | 'horizontal';
   grid?: boolean;
 }
 
@@ -67,7 +67,7 @@ export const MenuComponent = React.forwardRef<
   HTMLButtonElement,
   MenuProps & React.HTMLProps<HTMLButtonElement>
 >(function Menu(
-  { children, label, keepMounted = false, grid, orientation: orientationOption, ...props },
+  { children, label, keepMounted = false, grid, orientation = 'vertical', ...props },
   forwardedRef,
 ) {
   const [isOpen, setIsOpen] = React.useState(false);
@@ -82,7 +82,6 @@ export const MenuComponent = React.forwardRef<
   const nodeId = usePopupNodeId();
   const parentId = usePopupParentNodeId();
   const isNested = parentId != null;
-  const orientation = orientationOption ?? (grid ? 'both' : 'vertical');
 
   const parent = React.useContext(MenuContext);
   const item = useCompositeListItem();
@@ -120,6 +119,7 @@ export const MenuComponent = React.forwardRef<
     listRef: elementsRef,
     activeIndex,
     nested: isNested,
+    parentOrientation: parent.orientation,
     onNavigate: setActiveIndex,
     orientation,
     grid: grid ? gridNavigation : undefined,

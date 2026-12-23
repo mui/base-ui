@@ -39,6 +39,7 @@ type MenuContextType = {
   isOpen: boolean;
   setIsOpen: React.Dispatch<React.SetStateAction<boolean>>;
   parent: MenuContextType | null;
+  orientation: 'vertical' | 'horizontal';
 };
 
 const MenuContext = React.createContext<MenuContextType>({
@@ -50,6 +51,7 @@ const MenuContext = React.createContext<MenuContextType>({
   isOpen: false,
   setIsOpen: () => {},
   parent: null,
+  orientation: 'vertical',
 });
 
 interface MenuProps {
@@ -57,7 +59,7 @@ interface MenuProps {
   nested?: boolean;
   children?: React.ReactNode;
   keepMounted?: boolean;
-  orientation?: 'vertical' | 'horizontal' | 'both';
+  orientation?: 'vertical' | 'horizontal';
   grid?: boolean;
   openOnFocus?: boolean;
 }
@@ -72,7 +74,7 @@ export const MenuComponent = React.forwardRef<
     label,
     keepMounted = false,
     grid,
-    orientation: orientationOption,
+    orientation = 'vertical',
     openOnFocus = false,
     ...props
   },
@@ -90,7 +92,6 @@ export const MenuComponent = React.forwardRef<
   const nodeId = usePopupNodeId();
   const parentId = usePopupParentNodeId();
   const isNested = parentId != null;
-  const orientation = orientationOption ?? (grid ? 'both' : 'vertical');
 
   const parent = React.useContext(MenuContext);
   const item = useCompositeListItem();
@@ -129,6 +130,7 @@ export const MenuComponent = React.forwardRef<
     listRef: elementsRef,
     activeIndex,
     nested: isNested,
+    parentOrientation: parent.orientation,
     onNavigate: setActiveIndex,
     orientation,
     grid: grid ? gridNavigation : undefined,
@@ -261,6 +263,7 @@ export const MenuComponent = React.forwardRef<
           isOpen,
           setIsOpen,
           parent,
+          orientation,
         }}
       >
         <CompositeList elementsRef={elementsRef} labelsRef={labelsRef}>
@@ -402,7 +405,7 @@ export function Main() {
           <Menu label="Copy as" keepMounted>
             <MenuItem label="Text" />
             <MenuItem label="Video" />
-            <Menu label="Image" keepMounted grid orientation="horizontal">
+            <Menu label="Image" keepMounted grid>
               <MenuItem label=".png" />
               <MenuItem label=".jpg" />
               <MenuItem label=".svg" />
