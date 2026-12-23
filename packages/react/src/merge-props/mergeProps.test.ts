@@ -447,6 +447,25 @@ describe('mergeProps', () => {
   });
 
   it.each([
+    { name: 'first', merge: (props: any) => mergeProps<'button'>(props, { id: 'other' }) },
+    { name: 'last', merge: (props: any) => mergeProps<'button'>({ id: 'other' }, props) },
+    { name: 'only', merge: (props: any) => mergeProps<'button'>(undefined, props) },
+  ])('reads a getter once on the $name props', ({ merge }) => {
+    const onClick = vi.fn();
+    const read = vi.fn(() => (read.mock.calls.length === 1 ? onClick : undefined));
+    const mergedProps = merge({
+      get onClick() {
+        return read();
+      },
+    });
+
+    mergedProps.onClick?.({ nativeEvent: new MouseEvent('click') } as any);
+
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(onClick).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
     { name: 'mergeProps', merge: () => mergeProps(undefined, undefined) },
     { name: 'mergePropsN', merge: () => mergePropsN([]) },
   ])('returns a new object from $name when there is nothing to merge', ({ merge }) => {

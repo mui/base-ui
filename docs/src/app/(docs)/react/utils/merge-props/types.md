@@ -77,6 +77,10 @@ type ReturnValue = WithBaseUIEvent<React.ComponentPropsWithRef<ElementType>>;
 Merges an arbitrary number of React props using the same logic as [`mergeProps`](#mergeprops).
 This function accepts an array of props instead of individual arguments.
 
+This has slightly lower performance than [`mergeProps`](#mergeprops) due to accepting an array
+instead of a fixed number of arguments. Prefer [`mergeProps`](#mergeprops) when merging 5 or
+fewer prop sets for better performance.
+
 **Parameters:**
 
 | Parameter | Type                        | Default | Description              |
