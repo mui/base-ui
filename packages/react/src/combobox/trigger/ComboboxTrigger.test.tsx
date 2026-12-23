@@ -1041,6 +1041,47 @@ describe('<Combobox.Trigger />', () => {
       expect(trigger).toHaveAttribute('aria-expanded', 'false');
     });
 
+    it.each([
+      { name: 'opens with Space right after typing', keys: 'b ', value: 'banana', open: true },
+      {
+        name: 'continues the search with Space while a label matches with it',
+        keys: 'new j',
+        value: 'new jersey',
+        open: false,
+      },
+    ])('$name', async ({ keys, value, open }) => {
+      const { user } = await render(
+        <Combobox.Root items={['apple', 'banana', 'new york', 'new jersey']}>
+          <Combobox.Trigger data-testid="trigger">
+            <Combobox.Value />
+          </Combobox.Trigger>
+          <Combobox.Portal>
+            <Combobox.Positioner>
+              <Combobox.Popup>
+                <Combobox.Input />
+                <Combobox.List>
+                  {(item: string) => (
+                    <Combobox.Item key={item} value={item}>
+                      {item}
+                    </Combobox.Item>
+                  )}
+                </Combobox.List>
+              </Combobox.Popup>
+            </Combobox.Positioner>
+          </Combobox.Portal>
+        </Combobox.Root>,
+      );
+
+      const trigger = screen.getByTestId('trigger');
+      await act(async () => trigger.focus());
+      expect(trigger).toHaveAttribute('aria-expanded', 'false');
+
+      await user.keyboard(keys);
+
+      expect(trigger).toHaveTextContent(value);
+      expect(trigger).toHaveAttribute('aria-expanded', String(open));
+    });
+
     it.each([false, true])(
       'selects item when typing after the popup has been opened and closed (items prop, strict: %s)',
       async (strict) => {

@@ -52,7 +52,6 @@ export function useMenuItemCommonProps(params: UseMenuItemCommonPropsParameters)
     isSubmenuTrigger && rootContext.parent.type === 'menu' ? rootContext.parent.store : store;
   const ariaSelected = listStore.useState('webkitAriaSelected', highlighted);
   const nodeId = listStore.useState('popupNodeId');
-  const typingRef = listStore.context.typingRef;
 
   const menuEvents = getMenuTreeEvents(store.useState('popupTree'));
   const highlightedWhileOpen = store.useState('highlightedWhileOpen', highlighted);
@@ -67,11 +66,6 @@ export function useMenuItemCommonProps(params: UseMenuItemCommonPropsParameters)
     'aria-selected': ariaSelected,
     // Real focus stays on the input or list that owns virtual navigation.
     onMouseDown: virtualFocus ? preventMouseDownDefault : undefined,
-    onKeyDown(event: React.KeyboardEvent) {
-      if (event.key === ' ' && typingRef.current) {
-        event.preventDefault();
-      }
-    },
     onMouseMove(event: React.MouseEvent) {
       if (!nodeId) {
         return;

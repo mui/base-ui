@@ -207,7 +207,7 @@ describe('<Menu.RadioItem />', () => {
     );
 
     it.skipIf(isJSDOM)(
-      'does not select when Space is pressed during an active typeahead session',
+      'selects with the first Space that is not part of the typed label',
       async () => {
         const onValueChange = vi.fn();
         const { user } = await render(
@@ -237,11 +237,12 @@ describe('<Menu.RadioItem />', () => {
           expect(itemTwo).toHaveFocus();
         });
 
-        await user.keyboard('[Space]');
+        expect(onValueChange).not.toHaveBeenCalled();
+
         await user.keyboard('[Space]');
 
-        expect(onValueChange.mock.calls.length > 0).toBe(false);
-        expect(itemTwo).toHaveAttribute('aria-checked', 'false');
+        expect(onValueChange).toHaveBeenCalledTimes(1);
+        expect(itemTwo).toHaveAttribute('aria-checked', 'true');
       },
     );
 

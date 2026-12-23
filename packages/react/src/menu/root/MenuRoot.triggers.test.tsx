@@ -568,7 +568,7 @@ describe('<Menu.Root />', () => {
         );
 
         it.skipIf(isJSDOM)(
-          'does not open a submenu when pressing Space during a typeahead session',
+          'opens a submenu with the first Space that is not part of the typed label',
           async () => {
             const { user } = await render(
               <TestMenu
@@ -604,11 +604,10 @@ describe('<Menu.Root />', () => {
               expect(submenuTrigger).toHaveFocus();
             });
 
-            await user.keyboard('[Space]');
             expect(screen.queryByTestId('submenu')).toBe(null);
 
             await user.keyboard('[Space]');
-            expect(screen.queryByTestId('submenu')).toBe(null);
+            expect(screen.queryByTestId('submenu')).not.toBe(null);
           },
         );
 

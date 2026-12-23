@@ -4,6 +4,7 @@ import { act, fireEvent, screen, waitFor } from '@mui/internal-test-utils';
 import { Dialog } from '@base-ui/react/dialog';
 import type { createRenderer } from '#test-utils';
 import { isJSDOM } from '@base-ui/utils/testUtils';
+import { TYPEAHEAD_RESET_MS } from '../src/internals/constants';
 import { hoverItem } from './pointer';
 import { resetBrowserPointer } from './resetBrowserPointer';
 import { wait, waitSingleFrame } from './wait';
@@ -855,7 +856,7 @@ export function popupListConformanceTests(config: PopupListTestConfig) {
           });
         });
 
-        it('activates an item reached with the arrow keys after a search that stopped matching', async () => {
+        it('activates the match with Space right after typing its first letter', async () => {
           const spies = createSpies();
           const { user } = await renderList({
             ...spies.options,
@@ -868,18 +869,55 @@ export function popupListConformanceTests(config: PopupListTestConfig) {
           await waitFor(() => {
             expect(getHighlightedText()).toBe('Bravo');
           });
-
-          // Typed into the search, which no item matches anymore.
-          await user.keyboard(' ');
           expect(spies.activated).toEqual([]);
-          await user.keyboard('{ArrowDown}');
-          await waitFor(() => {
-            expect(getHighlightedText()).toBe('Charlie');
-          });
+
           await user.keyboard(' ');
 
           await waitForClosed();
-          expect(spies.activated).toEqual(['Charlie']);
+          expect(spies.activated).toEqual(['Bravo']);
+        });
+
+        it('searches with Space instead of activating while a label matches with it', async () => {
+          const spies = createSpies();
+          const { user } = await renderList({
+            ...spies.options,
+            items: ['Open', 'New file', 'New window'],
+          });
+          await focusTrigger();
+          await user.keyboard('{ArrowDown}');
+          await waitForOpen();
+
+          await user.keyboard('new w');
+
+          await waitFor(() => {
+            expect(getHighlightedText()).toBe('New window');
+          });
+          expect(spies.activated).toEqual([]);
+        });
+
+        it('activates an item reached with the arrow keys while a label matches with Space', async () => {
+          const spies = createSpies();
+          const { user } = await renderList({
+            ...spies.options,
+            items: ['Open', 'New file', 'New window'],
+          });
+          await focusTrigger();
+          await user.keyboard('{ArrowDown}');
+          await waitForOpen();
+
+          await user.keyboard('new');
+          await waitFor(() => {
+            expect(getHighlightedText()).toBe('New file');
+          });
+
+          await user.keyboard('{ArrowDown}');
+          await waitFor(() => {
+            expect(getHighlightedText()).toBe('New window');
+          });
+
+          await user.keyboard(' ');
+          await waitForClosed();
+          expect(spies.activated).toEqual(['New window']);
         });
 
         it('starts a new typeahead search after a pause', async () => {
@@ -896,7 +934,7 @@ export function popupListConformanceTests(config: PopupListTestConfig) {
 
           // Longer than the typeahead reset delay, so `c` is a new search and not `bc`.
           await act(async () => {
-            await wait(1000);
+            await wait(TYPEAHEAD_RESET_MS + 50);
           });
           await user.keyboard('c');
 

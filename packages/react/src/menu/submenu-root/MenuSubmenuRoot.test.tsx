@@ -1,5 +1,7 @@
-import { beforeEach, describe } from 'vitest';
+import * as React from 'react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Menu } from '@base-ui/react/menu';
+import { act, screen, waitFor } from '@mui/internal-test-utils';
 import {
   createRenderer,
   popupConformanceTests,
@@ -58,5 +60,50 @@ describe('<Menu.SubmenuRoot />', () => {
     // Each instance opens its own parent menu, which takes focus and so closes the submenu of the
     // other one.
     opensAlongsideOtherInstances: false,
+  });
+
+  it('activates an item with Space while the parent menu could continue its search with it', async () => {
+    const onClick = vi.fn();
+
+    function App() {
+      const parentPopupRef = React.useRef<HTMLDivElement>(null);
+
+      return (
+        <Menu.Root open>
+          <Menu.Portal>
+            <Menu.Positioner>
+              <Menu.Popup ref={parentPopupRef}>
+                <Menu.SubmenuRoot>
+                  <Menu.SubmenuTrigger>Add to playlist</Menu.SubmenuTrigger>
+                  <Menu.Portal container={parentPopupRef}>
+                    <Menu.Positioner>
+                      <Menu.Popup>
+                        <Menu.Item onClick={onClick}>Favorites</Menu.Item>
+                      </Menu.Popup>
+                    </Menu.Positioner>
+                  </Menu.Portal>
+                </Menu.SubmenuRoot>
+              </Menu.Popup>
+            </Menu.Positioner>
+          </Menu.Portal>
+        </Menu.Root>
+      );
+    }
+
+    const { user } = await render(<App />);
+    const submenuTrigger = screen.getByRole('menuitem', { name: 'Add to playlist' });
+    await act(async () => submenuTrigger.focus());
+
+    await user.keyboard('add');
+    await user.keyboard('[ArrowRight]');
+
+    const item = await screen.findByRole('menuitem', { name: 'Favorites' });
+    await waitFor(() => {
+      expect(item).toHaveFocus();
+    });
+    expect(onClick).not.toHaveBeenCalled();
+
+    await user.keyboard('[Space]');
+    expect(onClick).toHaveBeenCalledTimes(1);
   });
 });
