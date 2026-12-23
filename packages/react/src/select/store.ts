@@ -66,7 +66,6 @@ export type SelectStoreContext = ValuePopupContext<SelectRoot.OpenChangeEventDet
   readonly scrollHandlerRef: React.RefObject<((element: HTMLDivElement) => void) | null>;
   readonly scrollArrowsMountedCountRef: React.RefObject<number>;
   readonly valueRef: React.RefObject<HTMLSpanElement | null>;
-  readonly typingRef: React.RefObject<boolean>;
   readonly selectionRef: React.RefObject<{
     allowUnselectedMouseUp: boolean;
     allowSelectedMouseUp: boolean;

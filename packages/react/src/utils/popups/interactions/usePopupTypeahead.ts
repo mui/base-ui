@@ -1,7 +1,6 @@
 'use client';
 import * as React from 'react';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
-import { EMPTY_OBJECT } from '@base-ui/utils/empty';
 import { contains } from '@base-ui/utils/shadowDom';
 import type { ElementProps, PopupInteractionStore } from '../types';
 import { useTypeahead } from './useTypeahead';
@@ -57,7 +56,7 @@ export function usePopupTypeahead(
 
   useIsoLayoutEffect(() => {
     if (open || selectedIndex === null) {
-      typeahead.reset();
+      typeahead.endSession();
     }
   }, [open, selectedIndex, typeahead]);
 
@@ -77,8 +76,25 @@ export function usePopupTypeahead(
       },
     };
 
-    return { reference: sharedProps, floating: sharedProps };
+    return {
+      reference: sharedProps,
+      floating: sharedProps,
+      item: {
+        // Items skip Space when its default is already prevented, so decide before they handle it.
+        // This is on the items because the popup also gets keys from the submenus inside it.
+        onKeyDownCapture(event: React.KeyboardEvent) {
+          if (typeahead.isSearchSpace(event)) {
+            event.preventDefault();
+          } else if (event.key === ' ') {
+            // An item that activates keeps the key from the handler that ends the session.
+            typeahead.endSession();
+          }
+        },
+      },
+    };
   }, [store, typeahead]);
 
-  return enabled ? elementProps : EMPTY_OBJECT;
+  // The items keep their props, so enabling typeahead doesn't re-render all of them. They have no
+  // effect without a search.
+  return enabled ? elementProps : { item: elementProps.item };
 }

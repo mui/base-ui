@@ -13,7 +13,6 @@ import { useListNavigation } from '../../utils/popups/interactions/useListNaviga
 import { usePopupTypeahead } from '../../utils/popups/interactions/usePopupTypeahead';
 import { MenuDisabledContext, MenuRootContext, useMenuRootContext } from './MenuRootContext';
 import { MenubarContext } from '../../menubar/MenubarContext';
-import { TYPEAHEAD_RESET_MS } from '../../internals/constants';
 import { useDirection } from '../../internals/direction-context/DirectionContext';
 import { useOpenInteractionType } from '../../utils/popups/interactions/useOpenInteractionType';
 import { createGenericEventDetails } from '../../internals/createBaseUIEventDetails';
@@ -345,14 +344,10 @@ export const MenuRootInternal = fastComponent(function MenuRootInternal<Payload>
     listRef: store.context.itemLabels,
     elementsRef: store.context.itemDomElements,
     activeIndex,
-    resetMs: TYPEAHEAD_RESET_MS,
     onMatch: (index, event) => {
       if (open && index !== activeIndex) {
         store.setActiveIndex(index, REASONS.keyboard, event.nativeEvent);
       }
-    },
-    onTyping(typing) {
-      store.context.typingRef.current = typing;
     },
   });
 
@@ -474,7 +469,10 @@ export const MenuRootInternal = fastComponent(function MenuRootInternal<Payload>
     [parent.type, store, typeahead.floating, listNavigation.floating, dismiss.floating],
   );
 
-  const itemProps = listNavigation.item ?? EMPTY_OBJECT;
+  const itemProps = React.useMemo(
+    () => mergeProps(typeahead.item, listNavigation.item),
+    [typeahead.item, listNavigation.item],
+  );
 
   usePopupInteractionProps(store, {
     activeTriggerProps,

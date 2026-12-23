@@ -73,7 +73,6 @@ export type State<Payload> = PopupStoreState<Payload> & {
 
 type Context = PopupStoreContext<MenuRoot.ChangeEventDetails> & {
   readonly popupRef: React.RefObject<HTMLElement | null>;
-  readonly typingRef: React.RefObject<boolean>;
   readonly itemDomElements: React.RefObject<(HTMLElement | null)[]>;
   readonly itemLabels: React.RefObject<(string | null)[]>;
   /** Why the next `activeIndex` write happens, consumed by `onItemHighlighted` on commit. */
@@ -405,7 +404,6 @@ export function createNullMenuStore<Payload>(): MenuHandleStore<Payload> {
 function createInitialContext(): Context {
   return {
     ...createPopupStoreContext(),
-    typingRef: { current: false },
     itemDomElements: { current: [] },
     itemLabels: { current: [] },
     highlightReason: 'none',
