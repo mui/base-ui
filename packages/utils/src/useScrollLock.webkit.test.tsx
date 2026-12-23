@@ -51,11 +51,15 @@ describe.skipIf(isJSDOM)('useScrollLock in WebKit', () => {
     );
     vi.spyOn(window.visualViewport!, 'scale', 'get').mockReturnValue(2);
     vi.spyOn(mockedPlatform.engine, 'webkit', 'get').mockReturnValue(false);
+
     const { unmount } = render(<Lock />);
     clock.tick(1);
+
     expect(document.body.style.overflowY).toBe('hidden');
+
     unmount();
     clock.tick(1);
+
     expect(document.body.style.overflowY).toBe('');
   });
 
@@ -64,12 +68,16 @@ describe.skipIf(isJSDOM)('useScrollLock in WebKit', () => {
       window.innerWidth - 12,
     );
     vi.spyOn(mockedPlatform.os, 'ios', 'get').mockReturnValue(true);
+
     const { unmount } = render(<Lock />);
     clock.tick(1);
+
     expect(document.body.style.overflowY).toBe('hidden');
     expect(document.documentElement.style.scrollbarGutter).toBe('');
+
     unmount();
     clock.tick(1);
+
     expect(document.body.style.overflowY).toBe('');
   });
 

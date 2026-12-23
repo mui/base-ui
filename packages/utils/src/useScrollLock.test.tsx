@@ -8,6 +8,7 @@ const SCROLLBAR_SIZE = 15;
 
 function ScrollLock(props: { enabled: boolean; referenceElement?: Element | null }) {
   useScrollLock(props.enabled, props.referenceElement);
+
   return null;
 }
 
@@ -165,6 +166,7 @@ describe.skipIf(isJSDOM)('useScrollLock with inset scrollbars', () => {
 
     function getStyles({ style: styles }: HTMLElement) {
       const { position, height, width, boxSizing, overflowX, overflowY, scrollBehavior } = styles;
+
       return { position, height, width, boxSizing, overflowX, overflowY, scrollBehavior };
     }
 
@@ -172,26 +174,32 @@ describe.skipIf(isJSDOM)('useScrollLock with inset scrollbars', () => {
     function serializeSize(size: string) {
       const element = document.createElement('div');
       element.style.width = size;
+
       return element.style.width;
     }
 
     // Reports what the lock changes, even if it changes it back right away.
     function observePage() {
       const observer = new MutationObserver(() => {});
+
       observer.observe(html, { attributes: true });
       observer.observe(body, { attributes: true });
+
       return observer;
     }
 
     it('only hides the overflow when scrollbars take no space', async () => {
       mockHtml('clientWidth', () => window.innerWidth);
+
       const { setProps } = await render(<ScrollLock enabled />);
       clock.tick(1);
+
       expect(body.style.overflow).toBe('hidden');
       expect(html.style.scrollbarGutter).toBe('');
 
       await setProps({ enabled: false });
       clock.tick(1);
+
       expect(body.style.overflow).toBe('');
     });
 
@@ -200,14 +208,17 @@ describe.skipIf(isJSDOM)('useScrollLock with inset scrollbars', () => {
         html.style.overflowY === 'hidden' && html.style.scrollbarGutter !== 'stable' ? 1000 : 985,
       );
       style.textContent = 'html { overflow-y: scroll; }';
+
       const { setProps } = await render(<ScrollLock enabled />);
       clock.tick(1);
+
       expect(html.style.overflow).toBe('hidden');
       expect(html.style.scrollbarGutter).toBe('stable');
       expect(body.style.overflow).toBe('');
 
       await setProps({ enabled: false });
       clock.tick(1);
+
       expect(html.style.overflow).toBe('');
       expect(html.style.scrollbarGutter).toBe('');
     });
@@ -215,19 +226,24 @@ describe.skipIf(isJSDOM)('useScrollLock with inset scrollbars', () => {
     it('scrolls <body> instead of the page without a gutter and restores both', async () => {
       vi.spyOn(CSS, 'supports').mockReturnValue(false);
       style.textContent = '.content { width: 3000px; height: 4000px; }';
+
       html.style.cssText = 'overflow: auto; scroll-behavior: smooth;';
       body.style.cssText =
         'position: static; height: auto; width: auto; min-height: 0; margin: 10px 20px 30px 40px; ' +
         'box-sizing: content-box; overflow: visible; scroll-behavior: smooth;';
+
       const htmlStyles = getStyles(html);
       const bodyStyles = getStyles(body);
 
       const { setProps } = await render(<Page />);
+
       html.scrollTo({ left: 300, top: 1000, behavior: 'instant' });
+
       const scrollbarWidth = window.innerWidth - body.clientWidth;
 
       await setProps({ enabled: true });
       clock.tick(1);
+
       expect(html).toHaveAttribute('data-base-ui-scroll-locked');
       expect(getStyles(html)).toEqual({
         ...htmlStyles,
@@ -249,6 +265,7 @@ describe.skipIf(isJSDOM)('useScrollLock with inset scrollbars', () => {
 
       await setProps({ enabled: false });
       clock.tick(1);
+
       expect(html).not.toHaveAttribute('data-base-ui-scroll-locked');
       expect(getStyles(html)).toEqual(htmlStyles);
       expect(getStyles(body)).toEqual(bodyStyles);
@@ -262,13 +279,16 @@ describe.skipIf(isJSDOM)('useScrollLock with inset scrollbars', () => {
     it('leaves out the space next to a <body> that is smaller than the page only', async () => {
       vi.spyOn(CSS, 'supports').mockReturnValue(false);
       style.textContent = `body { margin: 0; width: ${window.innerWidth * 2}px; height: 100px; }`;
+
       const { setProps } = await render(<ScrollLock enabled />);
       clock.tick(1);
+
       expect(body.style.width).toBe('100vw');
       expect(body.style.height).toBe(serializeSize(`calc(100dvh - ${window.innerHeight - 100}px)`));
 
       await setProps({ enabled: false });
       clock.tick(1);
+
       expect(body.style.width).toBe('');
     });
 
@@ -282,15 +302,19 @@ describe.skipIf(isJSDOM)('useScrollLock with inset scrollbars', () => {
       async ({ selector, property, other }) => {
         vi.spyOn(CSS, 'supports').mockReturnValue(false);
         mockHtml('scrollWidth', () => html.clientWidth);
+
         const cssProperty = property === 'overflowX' ? 'overflow-x' : 'overflow-y';
         style.textContent = `body { margin: 0; } ${selector} { ${cssProperty}: scroll; }`;
+
         const { setProps } = await render(<ScrollLock enabled />);
         clock.tick(1);
+
         expect(html.style[property]).toBe('scroll');
         expect(html.style[other]).toBe('hidden');
 
         await setProps({ enabled: false });
         clock.tick(1);
+
         expect(html.style[property]).toBe('');
       },
     );
@@ -298,18 +322,24 @@ describe.skipIf(isJSDOM)('useScrollLock with inset scrollbars', () => {
     it('unlocks on a resize until the next frame and keeps the styles set meanwhile', async () => {
       const { setProps } = await render(<ScrollLock enabled />);
       clock.tick(1);
+
       expect(body.style.overflow).toBe('hidden');
 
       window.dispatchEvent(new Event('resize'));
+
       expect(body.style.overflow).toBe('');
+
       body.style.overflowX = 'clip';
 
       clock.tick(20);
+
       expect(body.style.overflow).toBe('hidden');
 
       await setProps({ enabled: false });
       clock.tick(1);
+
       expect(body.style.overflowX).toBe('clip');
+
       body.style.overflowX = '';
     });
 
@@ -325,32 +355,41 @@ describe.skipIf(isJSDOM)('useScrollLock with inset scrollbars', () => {
 
       const { setProps } = await render(<Locks second={false} />);
       clock.tick(1);
+
       expect(body.style.overflow).toBe('hidden');
 
       const observer = observePage();
+
       await setProps({ second: true });
       clock.tick(1);
+
       expect(observer.takeRecords()).toHaveLength(0);
       expect(body.style.overflow).toBe('hidden');
 
       await setProps({ second: null });
       clock.tick(1);
+
       expect(observer.takeRecords().length).toBeGreaterThan(0);
       expect(body.style.overflow).toBe('');
+
       observer.disconnect();
     });
 
     it('does not touch the page when it is disabled right away', async () => {
       const { setProps } = await render(<ScrollLock enabled={false} />);
       const observer = observePage();
+
       await setProps({ enabled: true });
       await setProps({ enabled: false });
       clock.tick(1);
+
       expect(observer.takeRecords()).toHaveLength(0);
 
       await setProps({ enabled: true });
       clock.tick(1);
+
       expect(observer.takeRecords().length).toBeGreaterThan(0);
+
       await setProps({ enabled: false });
       clock.tick(1);
       observer.disconnect();
@@ -362,50 +401,68 @@ describe.skipIf(isJSDOM)('useScrollLock with inset scrollbars', () => {
     ])('locks once an attribute of $name stops locking the page', async ({ element }) => {
       style.textContent = '[data-locked] { overflow: clip; }';
       element.setAttribute('data-locked', '');
+
       const observer = observePage();
+
       const { setProps } = await render(<ScrollLock enabled />);
       clock.tick(1);
+
       expect(observer.takeRecords()).toHaveLength(0);
+
       observer.disconnect();
 
       element.removeAttribute('data-locked');
+
       // Mutation observers run in a microtask.
       await Promise.resolve();
+
       expect(body.style.overflow).toBe('hidden');
 
       await setProps({ enabled: false });
       clock.tick(1);
+
       expect(body.style.overflow).toBe('');
     });
 
     it('locks when it is enabled again as the page unlocks', async () => {
       html.style.overflow = 'hidden';
+
       const { setProps } = await render(<ScrollLock enabled />);
       clock.tick(1);
 
       await setProps({ enabled: false });
       html.style.overflow = '';
+
       // Mutation observers run in a microtask.
       await Promise.resolve();
+
       await setProps({ enabled: true });
       clock.tick(1);
+
       expect(body.style.overflow).toBe('hidden');
 
       await setProps({ enabled: false });
       clock.tick(1);
+
       expect(body.style.overflow).toBe('');
     });
 
     it('stops waiting for the lock of the page when it is disabled', async () => {
       html.style.overflow = 'hidden';
+
       const { setProps } = await render(<ScrollLock enabled />);
       clock.tick(1);
 
       const disconnect = vi.spyOn(MutationObserver.prototype, 'disconnect');
+
       await setProps({ enabled: false });
+
       expect(disconnect).not.toHaveBeenCalled();
+
       clock.tick(1);
+
       expect(disconnect).toHaveBeenCalledTimes(1);
+
       html.style.overflow = '';
     });
 
@@ -424,13 +481,16 @@ describe.skipIf(isJSDOM)('useScrollLock with inset scrollbars', () => {
 
       it('locks the document of an element that is set after it is enabled', async () => {
         const { setProps } = await render(<ScrollLock enabled referenceElement={null} />);
+
         await setProps({ referenceElement: iframeBody });
         clock.tick(1);
+
         expect(iframeBody.style.overflow).toBe('hidden');
         expect(body.style.overflow).toBe('');
 
         await setProps({ enabled: false });
         clock.tick(1);
+
         expect(iframeBody.style.overflow).toBe('');
       });
 
@@ -446,13 +506,16 @@ describe.skipIf(isJSDOM)('useScrollLock with inset scrollbars', () => {
 
         // Strict effects would lock and unlock each of them in turn.
         const { setProps } = await render(<Locks enabled={false} />);
+
         await setProps({ enabled: true });
         clock.tick(1);
+
         expect(body.style.overflow).toBe('hidden');
         expect(iframeBody.style.overflow).toBe('');
 
         await setProps({ enabled: false });
         clock.tick(1);
+
         expect(body.style.overflow).toBe('');
       });
     });

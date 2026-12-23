@@ -27,9 +27,11 @@ function getViewportScroller(html: HTMLElement, body: HTMLElement) {
  */
 function saveStyles({ style }: HTMLElement, styles: Styles) {
   const values: Styles = {};
+
   (Object.keys(styles) as Array<'width'>).forEach((property) => {
     values[property] = style[property];
   });
+
   return () => {
     Object.assign(style, values);
   };
@@ -98,6 +100,7 @@ function preventScrollInsetScrollbars(win: typeof window, html: HTMLElement, bod
           ? 'scroll'
           : 'hidden',
     };
+
     const bodyLock = {
       position: 'relative',
       height:
@@ -110,6 +113,7 @@ function preventScrollInsetScrollbars(win: typeof window, html: HTMLElement, bod
 
     const restoreHtml = saveStyles(html, htmlLock);
     const restoreBody = saveStyles(body, bodyLock);
+
     const scroller = getViewportScroller(html, body);
     const updateGutterOnly = supportsStableScrollbarGutter(html, scroller);
 
@@ -124,8 +128,10 @@ function preventScrollInsetScrollbars(win: typeof window, html: HTMLElement, bod
     } else {
       Object.assign(html.style, htmlLock);
       Object.assign(body.style, bodyLock);
+
       body.scrollTop = scrollTop;
       body.scrollLeft = scrollLeft;
+
       html.setAttribute('data-base-ui-scroll-locked', '');
       html.style.scrollBehavior = 'unset';
     }
@@ -137,6 +143,7 @@ function preventScrollInsetScrollbars(win: typeof window, html: HTMLElement, bod
       if (!updateGutterOnly) {
         html.scrollTop = scrollTop;
         html.scrollLeft = scrollLeft;
+
         html.removeAttribute('data-base-ui-scroll-locked');
         html.style.scrollBehavior = scrollBehavior;
       }
@@ -144,9 +151,11 @@ function preventScrollInsetScrollbars(win: typeof window, html: HTMLElement, bod
   }
 
   let unlockScroll = lockScroll();
+
   const resizeFrame = AnimationFrame.create();
   const unsubscribeResize = addEventListener(win, 'resize', () => {
     unlockScroll();
+
     resizeFrame.request(() => {
       unlockScroll = lockScroll();
     });
@@ -155,6 +164,7 @@ function preventScrollInsetScrollbars(win: typeof window, html: HTMLElement, bod
   return () => {
     resizeFrame.cancel();
     unlockScroll();
+
     // Sometimes this cleanup can run after test teardown because it is called
     // in a `setTimeout(fn, 0)`. Guard the returned cleanup to avoid calling
     // `removeEventListener` when it is no longer available in tests.
@@ -197,6 +207,7 @@ function lock(referenceElement: Element | null) {
     observer.observe(body, options);
 
     restore = () => observer.disconnect();
+
     return;
   }
 
@@ -212,6 +223,7 @@ function lock(referenceElement: Element | null) {
     // But if <body> has an `overflow` style (like `overflow-x: hidden`), we need to lock it
     // instead, as sticky elements shift otherwise.
     const scroller = getViewportScroller(html, body);
+
     restore = saveStyles(scroller, HIDDEN_OVERFLOW);
     Object.assign(scroller.style, HIDDEN_OVERFLOW);
   } else {
@@ -228,6 +240,7 @@ function unlock() {
 
 function release() {
   lockCount -= 1;
+
   if (lockCount === 0 && restore) {
     timeout.start(0, unlock);
   }
@@ -246,9 +259,11 @@ export function useScrollLock(enabled: boolean = true, referenceElement: Element
     }
 
     lockCount += 1;
+
     if (lockCount === 1 && !restore) {
       timeout.start(0, () => lock(referenceElement));
     }
+
     return release;
   }, [enabled, referenceElement]);
 }
