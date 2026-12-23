@@ -22,26 +22,16 @@ import {
   resetBrowserPointer,
   wait,
   waitSingleFrame,
+  setApplePlatform,
 } from '#test-utils';
 
-const platformOverride = vi.hoisted(() => ({ apple: undefined as boolean | undefined }));
-
 // Mainline tests assert the non-WebKit path; MenuFilterRoot.webkit.test.tsx covers its compatibility state.
-vi.mock('@base-ui/utils/platform', async () => {
-  const actual =
-    await vi.importActual<typeof import('@base-ui/utils/platform')>('@base-ui/utils/platform');
-
-  return {
-    platform: {
-      ...actual.platform,
-      os: Object.defineProperty({ ...actual.platform.os }, 'apple', {
-        get: () => platformOverride.apple ?? actual.platform.os.apple,
-      }),
-      engine: { ...actual.platform.engine, webkit: false },
-      screenReader: { ...actual.platform.screenReader, voiceOver: false },
-    },
-  };
-});
+vi.mock('@base-ui/utils/platform', async (importOriginal) =>
+  (await import('../../../test/platformMock')).mockPlatform(importOriginal, {
+    engine: { webkit: false },
+    screenReader: { voiceOver: false },
+  }),
+);
 
 describe('<Menu.FilterProvider><Menu.Root/></Menu.FilterProvider>', () => {
   beforeEach(resetBrowserPointer);
@@ -95,9 +85,7 @@ describe('<Menu.FilterProvider><Menu.Root/></Menu.FilterProvider>', () => {
   filterablePopupConformanceTests({
     render,
     itemRole: 'menuitem',
-    setApplePlatform: (apple) => {
-      platformOverride.apple = apple;
-    },
+    platformMocked: true,
     createComponent: (props) => (
       <Menu.FilterProvider {...props.providerProps}>
         <Menu.Root {...props.rootProps}>
@@ -3545,11 +3533,11 @@ describe('<Menu.FilterProvider><Menu.Root/></Menu.FilterProvider>', () => {
 
     describe('Ctrl+N and Ctrl+P', () => {
       afterEach(() => {
-        platformOverride.apple = undefined;
+        setApplePlatform(undefined);
       });
 
       it('moves the highlight while the input has a query on Apple platforms', async () => {
-        platformOverride.apple = true;
+        setApplePlatform(true);
         const { user } = await render(<KeyboardNavigationMenu />);
         const input = await openWithKeyboard(user);
 
@@ -3576,7 +3564,7 @@ describe('<Menu.FilterProvider><Menu.Root/></Menu.FilterProvider>', () => {
       });
 
       it('enters a horizontal list at its first item from a query on Apple platforms', async () => {
-        platformOverride.apple = true;
+        setApplePlatform(true);
         const { user } = await render(
           <Menu.FilterProvider>
             <Menu.Root orientation="horizontal">

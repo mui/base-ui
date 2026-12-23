@@ -9,6 +9,7 @@ import {
   pressWithTouch,
   resetBrowserPointer,
   wait,
+  setApplePlatform,
 } from '#test-utils';
 import { platform } from '@base-ui/utils/platform';
 import { Menubar } from '@base-ui/react/menubar';
@@ -16,22 +17,9 @@ import { DirectionProvider } from '@base-ui/react/direction-provider';
 import { Menu } from '@base-ui/react/menu';
 import { useRefWithInit } from '@base-ui/utils/useRefWithInit';
 
-const platformOverride = vi.hoisted(() => ({ apple: undefined as boolean | undefined }));
-
-vi.mock('@base-ui/utils/platform', async () => {
-  const actual =
-    await vi.importActual<typeof import('@base-ui/utils/platform')>('@base-ui/utils/platform');
-
-  return {
-    ...actual,
-    platform: {
-      ...actual.platform,
-      os: Object.defineProperty({ ...actual.platform.os }, 'apple', {
-        get: () => platformOverride.apple ?? actual.platform.os.apple,
-      }),
-    },
-  };
-});
+vi.mock('@base-ui/utils/platform', async (importOriginal) =>
+  (await import('../../test/platformMock')).mockPlatform(importOriginal),
+);
 
 describe('<Menubar />', () => {
   beforeEach(async () => {
@@ -480,7 +468,19 @@ describe('<Menubar />', () => {
     { name: 'contained triggers', Component: ContainedTriggerMenubar },
     { name: 'multiple contained triggers', Component: MultipleContainedTriggersMenubar },
   ])('vertical menubar with $name', ({ Component: TestMenubar }) => {
-    it('moves between triggers with the main-axis arrow keys when vertical', async () => {
+    it.each([
+      { name: 'the main-axis arrow keys', forward: '[ArrowDown]', backward: '[ArrowUp]' },
+      {
+        name: 'Ctrl+N and Ctrl+P on Apple platforms',
+        forward: '{Control>}n{/Control}',
+        backward: '{Control>}p{/Control}',
+        apple: true,
+      },
+    ])('moves between triggers with $name when vertical', async ({ forward, backward, apple }) => {
+      setApplePlatform(apple);
+      onTestFinished(() => {
+        setApplePlatform(undefined);
+      });
       const { user } = await render(<TestMenubar orientation="vertical" />);
 
       const firstTrigger = screen.getByTestId('file-trigger');
@@ -488,9 +488,14 @@ describe('<Menubar />', () => {
         firstTrigger.focus();
       });
 
-      await user.keyboard('[ArrowDown]');
+      await user.keyboard(forward);
 
       expect(screen.getByTestId('edit-trigger')).toHaveFocus();
+      expect(screen.queryByRole('menu')).toBe(null);
+
+      await user.keyboard(backward);
+
+      expect(firstTrigger).toHaveFocus();
       expect(screen.queryByRole('menu')).toBe(null);
     });
 
@@ -1764,7 +1769,7 @@ describe('Ctrl+N in a menubar', () => {
   });
 
   afterEach(() => {
-    platformOverride.apple = undefined;
+    setApplePlatform(undefined);
   });
 
   async function renderAndFocusTrigger() {
@@ -1789,7 +1794,7 @@ describe('Ctrl+N in a menubar', () => {
   }
 
   it('opens a menu on its first item on Apple platforms', async () => {
-    platformOverride.apple = true;
+    setApplePlatform(true);
     const { user } = await renderAndFocusTrigger();
 
     await user.keyboard('{Control>}n{/Control}');
@@ -1800,7 +1805,7 @@ describe('Ctrl+N in a menubar', () => {
   });
 
   it('does not open a menu on other platforms', async () => {
-    platformOverride.apple = false;
+    setApplePlatform(false);
     const { user } = await renderAndFocusTrigger();
 
     await user.keyboard('{Control>}n{/Control}');

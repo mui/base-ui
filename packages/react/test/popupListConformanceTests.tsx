@@ -4,6 +4,7 @@ import { act, fireEvent, screen, waitFor } from '@mui/internal-test-utils';
 import { Dialog } from '@base-ui/react/dialog';
 import type { createRenderer } from '#test-utils';
 import { isJSDOM } from '@base-ui/utils/testUtils';
+import { setApplePlatform } from './platformMock';
 import { hoverItem } from './pointer';
 import { resetBrowserPointer } from './resetBrowserPointer';
 import { wait, waitSingleFrame } from './wait';
@@ -34,7 +35,7 @@ export function popupListConformanceTests(config: PopupListTestConfig) {
     triggerClickCloses = true,
     keyboardOpenHighlights = true,
     listEnd,
-    setApplePlatform,
+    platformMocked = false,
   } = config;
 
   function buildList(options: RenderListOptions): RenderedElement {
@@ -154,7 +155,7 @@ export function popupListConformanceTests(config: PopupListTestConfig) {
   }
 
   /** Opens with an arrow key, then presses it again if the opening doesn't highlight an item. */
-  async function openWithArrow(user: User, key: '{ArrowDown}' | '{ArrowUp}') {
+  async function openWithArrow(user: User, key: string) {
     await focusTrigger();
     await user.keyboard(key);
     await waitForOpen();
@@ -921,31 +922,35 @@ export function popupListConformanceTests(config: PopupListTestConfig) {
       });
     });
 
-    describe.skipIf(setApplePlatform == null)('Ctrl+N and Ctrl+P', () => {
+    describe.skipIf(!platformMocked)('Ctrl+N and Ctrl+P', () => {
+      const onShortcut = keyboardOpenHighlights ? 'with' : 'after opening with';
+
       afterEach(() => {
-        setApplePlatform?.(undefined);
+        setApplePlatform(undefined);
       });
 
       it.each([
-        { key: 'n', edge: 'first', index: 0 },
-        { key: 'p', edge: 'last', index: ITEMS.length - 1 },
-      ])('opens on the $edge item with Ctrl+$key on Apple platforms', async ({ key, index }) => {
-        setApplePlatform?.(true);
-        const { user } = await renderList();
-        await focusTrigger();
-        expect(getTrigger()).toHaveAttribute('aria-expanded', 'false');
+        { key: 'N', edge: 'first', index: 0 },
+        { key: 'P', edge: 'last', index: ITEMS.length - 1 },
+      ])(
+        `opens on the $edge item ${onShortcut} Ctrl+$key on Apple platforms`,
+        async ({ key, index }) => {
+          setApplePlatform(true);
+          const { user } = await renderList();
+          await focusTrigger();
+          expect(getTrigger()).toHaveAttribute('aria-expanded', 'false');
 
-        await user.keyboard(`{Control>}${key}{/Control}`);
-        await waitForOpen();
+          await openWithArrow(user, `{Control>}${key.toLowerCase()}{/Control}`);
 
-        await waitFor(() => {
-          expect(getHighlightedIndex()).toBe(index);
-        });
-        await expectFocusOnItem(index);
-      });
+          await waitFor(() => {
+            expect(getHighlightedIndex()).toBe(index);
+          });
+          await expectFocusOnItem(index);
+        },
+      );
 
       it('moves the highlight one item at a time with Ctrl+N and Ctrl+P on Apple platforms', async () => {
-        setApplePlatform?.(true);
+        setApplePlatform(true);
         const { user } = await renderList();
         const start = await openWithKeyboard(user);
 
@@ -963,7 +968,7 @@ export function popupListConformanceTests(config: PopupListTestConfig) {
       });
 
       it('ignores Ctrl+N and Ctrl+P on other platforms', async () => {
-        setApplePlatform?.(false);
+        setApplePlatform(false);
         const { user } = await renderList();
         await focusTrigger();
 
@@ -1297,8 +1302,9 @@ export interface PopupListTestConfig {
    */
   listEnd: 'wrap' | 'stop' | 'escape';
   /**
-   * Overrides the `platform.os.apple` flag, or restores it with `undefined`. The test file
-   * mocks `@base-ui/utils/platform` so the flag can change. Ctrl+N and Ctrl+P are tested when set.
+   * Whether the test file mocks `@base-ui/utils/platform` with `mockPlatform`, which lets the
+   * suite test Ctrl+N and Ctrl+P on Apple platforms.
+   * @default false
    */
-  setApplePlatform?: ((apple: boolean | undefined) => void) | undefined;
+  platformMocked?: boolean | undefined;
 }

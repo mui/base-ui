@@ -1,27 +1,16 @@
 import * as React from 'react';
 import { screen, waitFor } from '@mui/internal-test-utils';
 import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { createRenderer, resetBrowserPointer } from '#test-utils';
+import { createRenderer, resetBrowserPointer, setApplePlatform } from '#test-utils';
 import { Menu } from '@base-ui/react/menu';
 import { Select } from '@base-ui/react/select';
 
-const platformOverride = vi.hoisted(() => ({ apple: undefined as boolean | undefined }));
-
 // Kept in a separate file so the module mock doesn't leak into other tests.
-vi.mock('@base-ui/utils/platform', async () => {
-  const actual =
-    await vi.importActual<typeof import('@base-ui/utils/platform')>('@base-ui/utils/platform');
-
-  return {
-    platform: {
-      ...actual.platform,
-      engine: { ...actual.platform.engine, webkit: true },
-      os: Object.defineProperty({ ...actual.platform.os }, 'apple', {
-        get: () => platformOverride.apple ?? actual.platform.os.apple,
-      }),
-    },
-  };
-});
+vi.mock('@base-ui/utils/platform', async (importOriginal) =>
+  (await import('../../../test/platformMock')).mockPlatform(importOriginal, {
+    engine: { webkit: true },
+  }),
+);
 
 function SelectTest() {
   return (
@@ -69,7 +58,7 @@ describe('FilterDropdownInput (WebKit)', () => {
   beforeEach(resetBrowserPointer);
 
   afterEach(() => {
-    platformOverride.apple = undefined;
+    setApplePlatform(undefined);
   });
 
   const { render } = createRenderer();
@@ -82,7 +71,7 @@ describe('FilterDropdownInput (WebKit)', () => {
   ])(
     '$name: passes focus through the popup when $key returns to the input',
     async ({ Component, keys }) => {
-      platformOverride.apple = true;
+      setApplePlatform(true);
       const { user } = await render(<Component />);
       const input = screen.getByRole('searchbox', { name: 'Filter' });
       await waitFor(() => {

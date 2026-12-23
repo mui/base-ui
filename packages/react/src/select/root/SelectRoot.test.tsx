@@ -29,23 +29,6 @@ import { REASONS } from '../../internals/reasons';
 import { useSelectRootContext } from './SelectRootContext';
 import { hiddenInputTypeTests } from '../../../test/hiddenInputTypeTests';
 
-const platformOverride = vi.hoisted(() => ({ apple: undefined as boolean | undefined }));
-
-vi.mock('@base-ui/utils/platform', async () => {
-  const actual =
-    await vi.importActual<typeof import('@base-ui/utils/platform')>('@base-ui/utils/platform');
-
-  return {
-    ...actual,
-    platform: {
-      ...actual.platform,
-      os: Object.defineProperty({ ...actual.platform.os }, 'apple', {
-        get: () => platformOverride.apple ?? actual.platform.os.apple,
-      }),
-    },
-  };
-});
-
 describe('<Select.Root />', () => {
   beforeEach(() => {
     globalThis.BASE_UI_ANIMATIONS_DISABLED = true;

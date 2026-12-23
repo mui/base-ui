@@ -1,19 +1,15 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { platform } from '@base-ui/utils/platform';
+import { setApplePlatform } from '#test-utils';
 import { getNavigationKey, isVirtualPointerEvent } from './event';
 
 // The predicate short-circuits under jsdom, so pin the shape checks with the flag off.
-vi.mock('@base-ui/utils/platform', async () => {
-  const actual =
-    await vi.importActual<typeof import('@base-ui/utils/platform')>('@base-ui/utils/platform');
-  return {
-    platform: {
-      ...actual.platform,
-      env: { ...actual.platform.env, jsdom: false },
-      os: { ...actual.platform.os, android: false, apple: false },
-    },
-  };
-});
+vi.mock('@base-ui/utils/platform', async (importOriginal) =>
+  (await import('../../../test/platformMock')).mockPlatform(importOriginal, {
+    env: { jsdom: false },
+    os: { android: false },
+  }),
+);
 
 function pointerEvent(overrides: Partial<PointerEvent>): PointerEvent {
   return {
@@ -78,14 +74,13 @@ describe('getNavigationKey', () => {
     } as KeyboardEvent;
   }
 
-  function onApple(run: () => void) {
-    Object.defineProperty(platform.os, 'apple', { value: true, configurable: true });
-    try {
-      run();
-    } finally {
-      Object.defineProperty(platform.os, 'apple', { value: false, configurable: true });
-    }
-  }
+  beforeEach(() => {
+    setApplePlatform(true);
+  });
+
+  afterEach(() => {
+    setApplePlatform(undefined);
+  });
 
   it.each([
     { name: 'Ctrl+N', init: { key: 'n', code: 'KeyN' }, expected: 'ArrowDown' },
@@ -105,18 +100,15 @@ describe('getNavigationKey', () => {
     { name: 'Ctrl+Alt+N', init: { key: 'n', code: 'KeyN', altKey: true }, expected: 'n' },
     { name: 'Ctrl+Cmd+N', init: { key: 'n', code: 'KeyN', metaKey: true }, expected: 'n' },
   ])('maps $name to $expected on Apple platforms', ({ init, expected }) => {
-    onApple(() => {
-      expect(getNavigationKey(keyEvent({ ctrlKey: true, ...init }))).toBe(expected);
-    });
+    expect(getNavigationKey(keyEvent({ ctrlKey: true, ...init }))).toBe(expected);
   });
 
   it('leaves N without Ctrl alone on Apple platforms', () => {
-    onApple(() => {
-      expect(getNavigationKey(keyEvent({ key: 'n', code: 'KeyN' }))).toBe('n');
-    });
+    expect(getNavigationKey(keyEvent({ key: 'n', code: 'KeyN' }))).toBe('n');
   });
 
   it('leaves Ctrl+N alone on other platforms', () => {
+    setApplePlatform(false);
     expect(getNavigationKey(keyEvent({ key: 'n', code: 'KeyN', ctrlKey: true }))).toBe('n');
   });
 });

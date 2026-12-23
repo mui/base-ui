@@ -17,6 +17,7 @@ import {
   hiddenInputSizeTests,
   isJSDOM,
   isScrollLocked,
+  setApplePlatform,
 } from '#test-utils';
 import { Combobox, ComboboxSeparatorDataAttributes } from '@base-ui/react/combobox';
 import { Autocomplete } from '@base-ui/react/autocomplete';
@@ -151,22 +152,9 @@ function isElementOrAncestorInert(element: HTMLElement) {
   return false;
 }
 
-const platformOverride = vi.hoisted(() => ({ apple: undefined as boolean | undefined }));
-
-vi.mock('@base-ui/utils/platform', async () => {
-  const actual =
-    await vi.importActual<typeof import('@base-ui/utils/platform')>('@base-ui/utils/platform');
-
-  return {
-    ...actual,
-    platform: {
-      ...actual.platform,
-      os: Object.defineProperty({ ...actual.platform.os }, 'apple', {
-        get: () => platformOverride.apple ?? actual.platform.os.apple,
-      }),
-    },
-  };
-});
+vi.mock('@base-ui/utils/platform', async (importOriginal) =>
+  (await import('../../../test/platformMock')).mockPlatform(importOriginal),
+);
 
 describe('<Combobox.Root />', () => {
   beforeEach(() => {
@@ -4440,7 +4428,7 @@ describe('<Combobox.Root />', () => {
 
   describe('Ctrl+N and Ctrl+P', () => {
     afterEach(() => {
-      platformOverride.apple = undefined;
+      setApplePlatform(undefined);
     });
 
     function TestCombobox(props: Combobox.Root.Props<string>) {
@@ -4466,7 +4454,7 @@ describe('<Combobox.Root />', () => {
     }
 
     it('reports a keyboard highlight after the pointer moved over the list', async () => {
-      platformOverride.apple = true;
+      setApplePlatform(true);
       const onItemHighlighted = vi.fn();
       const { user } = await render(
         <TestCombobox defaultOpen onItemHighlighted={onItemHighlighted} />,
@@ -4485,7 +4473,7 @@ describe('<Combobox.Root />', () => {
     });
 
     it('opens from the trigger and moves focus to the input on Apple platforms', async () => {
-      platformOverride.apple = true;
+      setApplePlatform(true);
       const { user } = await render(<TestCombobox />);
       const input = screen.getByTestId('input');
       await act(async () => screen.getByTestId('trigger').focus());
@@ -4500,7 +4488,7 @@ describe('<Combobox.Root />', () => {
     });
 
     it('moves between rows in grid mode on Apple platforms', async () => {
-      platformOverride.apple = true;
+      setApplePlatform(true);
       const onItemHighlighted = vi.fn();
       const { user } = await render(
         <Combobox.Root grid onItemHighlighted={onItemHighlighted} defaultOpen>

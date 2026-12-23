@@ -3,25 +3,20 @@ import * as React from 'react';
 import * as ReactDOM from 'react-dom';
 import { act, fireEvent, screen, waitFor, within } from '@mui/internal-test-utils';
 import { Menu } from '@base-ui/react/menu';
-import { createRenderer, isJSDOM, resetBrowserPointer, waitSingleFrame } from '#test-utils';
-
-const platformOverride = vi.hoisted(() => ({ apple: undefined as boolean | undefined }));
+import {
+  createRenderer,
+  isJSDOM,
+  resetBrowserPointer,
+  waitSingleFrame,
+  setApplePlatform,
+} from '#test-utils';
 
 // The submenu trigger's VoiceOver branch is covered separately; keep the mainline deterministic.
-vi.mock('@base-ui/utils/platform', async () => {
-  const actual =
-    await vi.importActual<typeof import('@base-ui/utils/platform')>('@base-ui/utils/platform');
-
-  return {
-    platform: {
-      ...actual.platform,
-      os: Object.defineProperty({ ...actual.platform.os }, 'apple', {
-        get: () => platformOverride.apple ?? actual.platform.os.apple,
-      }),
-      screenReader: { ...actual.platform.screenReader, voiceOver: false },
-    },
-  };
-});
+vi.mock('@base-ui/utils/platform', async (importOriginal) =>
+  (await import('../../../test/platformMock')).mockPlatform(importOriginal, {
+    screenReader: { voiceOver: false },
+  }),
+);
 
 describe('<Menu.FilterProvider><Menu.SubmenuRoot/></Menu.FilterProvider>', () => {
   beforeEach(resetBrowserPointer);
@@ -861,11 +856,11 @@ describe('Ctrl+N and Ctrl+P on Apple platforms', () => {
   const { render } = createRenderer();
 
   beforeEach(() => {
-    platformOverride.apple = true;
+    setApplePlatform(true);
   });
 
   afterEach(() => {
-    platformOverride.apple = undefined;
+    setApplePlatform(undefined);
   });
 
   function Submenu(props: {
@@ -890,9 +885,9 @@ describe('Ctrl+N and Ctrl+P on Apple platforms', () => {
     return props.filterable ? <Menu.FilterProvider>{submenu}</Menu.FilterProvider> : submenu;
   }
 
-  it.each([false, true])(
-    'opens a filterable submenu of a horizontal parent with Ctrl+N (filterable parent: %s)',
-    async (parentFilterable) => {
+  it.each([{ parentFilterable: false }, { parentFilterable: true }])(
+    'opens a filterable submenu of a horizontal parent with Ctrl+N (filterable parent: $parentFilterable)',
+    async ({ parentFilterable }) => {
       const menu = (
         <Menu.Root orientation="horizontal">
           <Menu.Trigger>Actions</Menu.Trigger>
@@ -987,9 +982,9 @@ describe('Ctrl+N and Ctrl+P on Apple platforms', () => {
     },
   );
 
-  it.each([false, true])(
-    'moves the parent highlight past a closed filterable submenu trigger with Ctrl+N (filterable parent: %s)',
-    async (parentFilterable) => {
+  it.each([{ parentFilterable: false }, { parentFilterable: true }])(
+    'moves the parent highlight past a closed filterable submenu trigger with Ctrl+N (filterable parent: $parentFilterable)',
+    async ({ parentFilterable }) => {
       const menu = (
         <Menu.Root>
           <Menu.Trigger>Actions</Menu.Trigger>

@@ -11,25 +11,13 @@ import {
   hoverItem,
   isJSDOM,
   resetBrowserPointer,
+  setApplePlatform,
 } from '#test-utils';
 import { REASONS } from '../../internals/reasons';
 
-const platformOverride = vi.hoisted(() => ({ apple: undefined as boolean | undefined }));
-
-vi.mock('@base-ui/utils/platform', async () => {
-  const actual =
-    await vi.importActual<typeof import('@base-ui/utils/platform')>('@base-ui/utils/platform');
-
-  return {
-    ...actual,
-    platform: {
-      ...actual.platform,
-      os: Object.defineProperty({ ...actual.platform.os }, 'apple', {
-        get: () => platformOverride.apple ?? actual.platform.os.apple,
-      }),
-    },
-  };
-});
+vi.mock('@base-ui/utils/platform', async (importOriginal) =>
+  (await import('../../../test/platformMock')).mockPlatform(importOriginal),
+);
 
 const countries = [
   { value: 'au', label: 'Australia' },
@@ -86,9 +74,7 @@ describe('<Select.FilterProvider><Select.Root/></Select.FilterProvider>', () => 
   filterablePopupConformanceTests({
     render,
     itemRole: 'option',
-    setApplePlatform: (apple) => {
-      platformOverride.apple = apple;
-    },
+    platformMocked: true,
     createComponent: (props) => (
       <Select.FilterProvider {...props.providerProps}>
         <Select.Root {...props.rootProps}>
@@ -1583,9 +1569,9 @@ describe('<Select.FilterProvider><Select.Root/></Select.FilterProvider>', () => 
     });
 
     it('moves the highlight in place with Ctrl+N and Ctrl+P on Apple platforms', async () => {
-      platformOverride.apple = true;
+      setApplePlatform(true);
       onTestFinished(() => {
-        platformOverride.apple = undefined;
+        setApplePlatform(undefined);
       });
       const { user, list } = await focusList();
       expect(list).not.toHaveAttribute('aria-activedescendant');
@@ -1603,6 +1589,42 @@ describe('<Select.FilterProvider><Select.Root/></Select.FilterProvider>', () => 
         'aria-activedescendant',
         screen.getByRole('option', { name: 'Australia' }).id,
       );
+    });
+
+    it.each([
+      { platform: 'Apple platforms', apple: true },
+      { platform: 'other platforms', apple: false },
+    ])('hands Ctrl+Space to the input instead of selecting on $platform', async ({ apple }) => {
+      setApplePlatform(apple);
+      onTestFinished(() => {
+        setApplePlatform(undefined);
+      });
+      const onValueChange = vi.fn();
+      const { user, input, list } = await focusList({ onValueChange });
+      await user.keyboard('[ArrowDown]');
+      expect(list).toHaveAttribute(
+        'aria-activedescendant',
+        screen.getByRole('option', { name: 'Australia' }).id,
+      );
+
+      await user.keyboard('{Control>} {/Control}');
+
+      expect(onValueChange).not.toHaveBeenCalled();
+      expect(screen.getByRole('listbox')).toBeVisible();
+      expect(input).toHaveFocus();
+    });
+
+    it('hands focus to the input when Control is pressed on its own on other platforms', async () => {
+      setApplePlatform(false);
+      onTestFinished(() => {
+        setApplePlatform(undefined);
+      });
+      const { user, input, list } = await focusList();
+      expect(list).toHaveFocus();
+
+      await user.keyboard('{Control}');
+
+      expect(input).toHaveFocus();
     });
 
     it('selects the highlighted option with Enter', async () => {

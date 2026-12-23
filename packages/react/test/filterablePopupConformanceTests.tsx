@@ -4,6 +4,7 @@ import { platform } from '@base-ui/utils/platform';
 import { act, fireEvent, screen, waitFor } from '@mui/internal-test-utils';
 import type { createRenderer } from '#test-utils';
 import { firePointer, hoverItem, isJSDOM, waitSingleFrame } from '#test-utils';
+import { setApplePlatform } from './platformMock';
 
 /**
  * Contracts that `Menu.FilterProvider` and `Select.FilterProvider` share: input focus by opening
@@ -15,7 +16,7 @@ import { firePointer, hoverItem, isJSDOM, waitSingleFrame } from '#test-utils';
  * input labelled "Filter", and the items "Alpha", "Beta", and "Gamma".
  */
 export function filterablePopupConformanceTests(config: FilterablePopupConformanceTestsConfig) {
-  const { render, createComponent, itemRole, setApplePlatform } = config;
+  const { render, createComponent, itemRole, platformMocked = false } = config;
   const listRole = itemRole === 'option' ? 'listbox' : 'menu';
 
   function ControlledTest(props: FilterablePopupTestProps & { open: boolean | undefined }) {
@@ -451,9 +452,9 @@ export function filterablePopupConformanceTests(config: FilterablePopupConforman
       });
     });
 
-    describe.skipIf(setApplePlatform == null)('Ctrl+N and Ctrl+P', () => {
+    describe.skipIf(!platformMocked)('Ctrl+N and Ctrl+P', () => {
       afterEach(() => {
-        setApplePlatform?.(undefined);
+        setApplePlatform(undefined);
       });
 
       async function openWithKeyboard(user: Awaited<ReturnType<typeof render>>['user']) {
@@ -470,7 +471,7 @@ export function filterablePopupConformanceTests(config: FilterablePopupConforman
       }
 
       it('moves the highlight one item at a time from the input on Apple platforms', async () => {
-        setApplePlatform?.(true);
+        setApplePlatform(true);
         const { user } = await render(createComponent({}));
         const input = await openWithKeyboard(user);
 
@@ -494,7 +495,7 @@ export function filterablePopupConformanceTests(config: FilterablePopupConforman
       });
 
       it('moves focus to the input and highlights once for Ctrl+N on the trigger on Apple platforms', async () => {
-        setApplePlatform?.(true);
+        setApplePlatform(true);
         const { user } = await render(createComponent({ rootProps: { modal: false } }));
         const input = await openAndRefocusTrigger(user);
 
@@ -508,7 +509,7 @@ export function filterablePopupConformanceTests(config: FilterablePopupConforman
       });
 
       it('ignores Ctrl+N in the input on other platforms', async () => {
-        setApplePlatform?.(false);
+        setApplePlatform(false);
         const { user } = await render(createComponent({}));
         const input = await openWithKeyboard(user);
 
@@ -547,8 +548,9 @@ export interface FilterablePopupConformanceTestsConfig {
   createComponent: (props: FilterablePopupTestProps) => React.JSX.Element;
   itemRole: 'menuitem' | 'option';
   /**
-   * Overrides the `platform.os.apple` flag, or restores it with `undefined`. The test file
-   * mocks `@base-ui/utils/platform` so the flag can change. Ctrl+N and Ctrl+P are tested when set.
+   * Whether the test file mocks `@base-ui/utils/platform` with `mockPlatform`, which lets the
+   * suite test Ctrl+N and Ctrl+P on Apple platforms.
+   * @default false
    */
-  setApplePlatform?: ((apple: boolean | undefined) => void) | undefined;
+  platformMocked?: boolean | undefined;
 }

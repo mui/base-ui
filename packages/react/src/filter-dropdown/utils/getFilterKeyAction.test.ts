@@ -1,24 +1,12 @@
 import { expect, describe, it, vi, afterEach } from 'vitest';
 import type * as React from 'react';
+import { setApplePlatform } from '#test-utils';
 import { getFilterKeyAction } from './getFilterKeyAction';
 import type { FilterKeyAction } from './getFilterKeyAction';
 
-const platformOverride = vi.hoisted(() => ({ apple: undefined as boolean | undefined }));
-
-vi.mock('@base-ui/utils/platform', async () => {
-  const actual =
-    await vi.importActual<typeof import('@base-ui/utils/platform')>('@base-ui/utils/platform');
-
-  return {
-    ...actual,
-    platform: {
-      ...actual.platform,
-      os: Object.defineProperty({ ...actual.platform.os }, 'apple', {
-        get: () => platformOverride.apple ?? actual.platform.os.apple,
-      }),
-    },
-  };
-});
+vi.mock('@base-ui/utils/platform', async (importOriginal) =>
+  (await import('../../../test/platformMock')).mockPlatform(importOriginal),
+);
 
 function key(value: string, init: Partial<React.KeyboardEvent> = {}) {
   return {
@@ -162,7 +150,7 @@ describe('getFilterKeyAction', () => {
 
   describe('Ctrl+N and Ctrl+P', () => {
     afterEach(() => {
-      platformOverride.apple = undefined;
+      setApplePlatform(undefined);
     });
 
     const context = {
@@ -172,12 +160,16 @@ describe('getFilterKeyAction', () => {
       caretAtEnd: false,
     };
 
-    it.each<[string, React.KeyboardEvent, FilterKeyAction]>([
-      ['Ctrl+N', key('n', { ctrlKey: true }), 'navigate'],
-      ['Ctrl+P', key('p', { ctrlKey: true }), 'navigate'],
-      ['Ctrl+Shift+N', key('N', { ctrlKey: true, shiftKey: true }), 'edit'],
-    ])('vertical on Apple platforms: %s in a non-empty input', (_, event, expected) => {
-      platformOverride.apple = true;
+    it.each<{ name: string; event: React.KeyboardEvent; expected: FilterKeyAction }>([
+      { name: 'Ctrl+N', event: key('n', { ctrlKey: true }), expected: 'navigate' },
+      { name: 'Ctrl+P', event: key('p', { ctrlKey: true }), expected: 'navigate' },
+      {
+        name: 'Ctrl+Shift+N',
+        event: key('N', { ctrlKey: true, shiftKey: true }),
+        expected: 'edit',
+      },
+    ])('vertical on Apple platforms: $name in a non-empty input', ({ event, expected }) => {
+      setApplePlatform(true);
       expect(
         getFilterKeyAction(event, {
           ...context,
@@ -189,7 +181,7 @@ describe('getFilterKeyAction', () => {
     });
 
     it('horizontal on Apple platforms: Ctrl+N without a highlight enters the list', () => {
-      platformOverride.apple = true;
+      setApplePlatform(true);
       expect(
         getFilterKeyAction(key('n', { ctrlKey: true }), {
           ...context,
@@ -201,7 +193,7 @@ describe('getFilterKeyAction', () => {
     });
 
     it('edits on other platforms', () => {
-      platformOverride.apple = false;
+      setApplePlatform(false);
       expect(
         getFilterKeyAction(key('n', { ctrlKey: true }), {
           ...context,

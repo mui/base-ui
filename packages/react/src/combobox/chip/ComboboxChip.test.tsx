@@ -2,25 +2,12 @@ import { afterEach, expect, vi, describe, it } from 'vitest';
 import * as React from 'react';
 import { Combobox } from '@base-ui/react/combobox';
 import { DirectionProvider } from '@base-ui/react/direction-provider';
-import { createRenderer, describeConformance } from '#test-utils';
+import { createRenderer, describeConformance, setApplePlatform } from '#test-utils';
 import { act, screen, waitFor } from '@mui/internal-test-utils';
 
-const platformOverride = vi.hoisted(() => ({ apple: undefined as boolean | undefined }));
-
-vi.mock('@base-ui/utils/platform', async () => {
-  const actual =
-    await vi.importActual<typeof import('@base-ui/utils/platform')>('@base-ui/utils/platform');
-
-  return {
-    ...actual,
-    platform: {
-      ...actual.platform,
-      os: Object.defineProperty({ ...actual.platform.os }, 'apple', {
-        get: () => platformOverride.apple ?? actual.platform.os.apple,
-      }),
-    },
-  };
-});
+vi.mock('@base-ui/utils/platform', async (importOriginal) =>
+  (await import('../../../test/platformMock')).mockPlatform(importOriginal),
+);
 
 describe('<Combobox.Chip />', () => {
   const { render } = createRenderer();
@@ -402,7 +389,7 @@ describe('<Combobox.Chip />', () => {
 
     describe('reopening from a chip', () => {
       afterEach(() => {
-        platformOverride.apple = undefined;
+        setApplePlatform(undefined);
       });
 
       function Test() {
@@ -443,7 +430,7 @@ describe('<Combobox.Chip />', () => {
         { name: 'Ctrl+N on Apple platforms', keys: '{Control>}n{/Control}', apple: true },
         { name: 'Ctrl+P on Apple platforms', keys: '{Control>}p{/Control}', apple: true },
       ])('focuses a conditional input when reopening with $name', async ({ keys, apple }) => {
-        platformOverride.apple = apple;
+        setApplePlatform(apple);
         const { user } = await focusChipWhileClosed();
 
         await user.keyboard(keys);
@@ -452,7 +439,7 @@ describe('<Combobox.Chip />', () => {
       });
 
       it('does not reopen with Ctrl+N on other platforms', async () => {
-        platformOverride.apple = false;
+        setApplePlatform(false);
         const { user, chip } = await focusChipWhileClosed();
 
         await user.keyboard('{Control>}n{/Control}');

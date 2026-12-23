@@ -3,7 +3,7 @@ import * as React from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { flushMicrotasks } from '@mui/internal-test-utils';
-import { isJSDOM, useTestInteractions } from '#test-utils';
+import { isJSDOM, useTestInteractions, setApplePlatform } from '#test-utils';
 import { useClick } from './useClick';
 import { useDismiss } from './useDismiss';
 import { useListNavigation } from './useListNavigation';
@@ -17,22 +17,9 @@ import { Main as ListboxFocus } from '../../../../test/floating-ui-tests/Listbox
 import { Main as NestedMenu } from '../../../../test/floating-ui-tests/Menu';
 import { HorizontalMenu } from '../../../../test/floating-ui-tests/MenuOrientation';
 
-const platformOverride = vi.hoisted(() => ({ apple: undefined as boolean | undefined }));
-
-vi.mock('@base-ui/utils/platform', async () => {
-  const actual =
-    await vi.importActual<typeof import('@base-ui/utils/platform')>('@base-ui/utils/platform');
-
-  return {
-    ...actual,
-    platform: {
-      ...actual.platform,
-      os: Object.defineProperty({ ...actual.platform.os }, 'apple', {
-        get: () => platformOverride.apple ?? actual.platform.os.apple,
-      }),
-    },
-  };
-});
+vi.mock('@base-ui/utils/platform', async (importOriginal) =>
+  (await import('../../../../test/platformMock')).mockPlatform(importOriginal),
+);
 
 /* eslint-disable testing-library/no-unnecessary-act */
 
@@ -459,12 +446,12 @@ describe('useListNavigation', () => {
 
   describe('Ctrl+N and Ctrl+P', () => {
     afterEach(() => {
-      platformOverride.apple = undefined;
+      setApplePlatform(undefined);
     });
 
     describe('on Apple platforms', () => {
       beforeEach(() => {
-        platformOverride.apple = true;
+        setApplePlatform(true);
       });
 
       it('opens on Ctrl+N and focuses the first item', async () => {
@@ -513,7 +500,7 @@ describe('useListNavigation', () => {
     });
 
     it('is ignored on other platforms', async () => {
-      platformOverride.apple = false;
+      setApplePlatform(false);
       render(<App />);
 
       fireEvent.keyDown(screen.getByRole('button'), { key: 'n', code: 'KeyN', ctrlKey: true });

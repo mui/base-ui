@@ -1,4 +1,4 @@
-import { describe, beforeEach } from 'vitest';
+import { describe, beforeEach, vi } from 'vitest';
 import { Menu } from '@base-ui/react/menu';
 import {
   createRenderer,
@@ -8,6 +8,10 @@ import {
 } from '#test-utils';
 import type { PopupTestConfig } from '#test-utils';
 import { popupListConformanceTests } from '../../../test/popupListConformanceTests';
+
+vi.mock('@base-ui/utils/platform', async (importOriginal) =>
+  (await import('../../../test/platformMock')).mockPlatform(importOriginal),
+);
 
 describe('<Menu.Root />', () => {
   beforeEach(resetBrowserPointer);
@@ -102,5 +106,6 @@ describe('<Menu.Root />', () => {
     render,
     itemRole: 'menuitem',
     listEnd: 'wrap',
+    platformMocked: true,
   });
 });

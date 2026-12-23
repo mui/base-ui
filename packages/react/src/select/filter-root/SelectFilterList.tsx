@@ -1,6 +1,7 @@
 'use client';
 import * as React from 'react';
 import { ownerDocument } from '@base-ui/utils/owner';
+import { platform } from '@base-ui/utils/platform';
 import { activeElement, contains, getTarget } from '@base-ui/utils/shadowDom';
 import { useMergedRefs } from '@base-ui/utils/useMergedRefs';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
@@ -70,23 +71,26 @@ export const SelectFilterList = React.forwardRef(function SelectFilterList(
     // standalone listbox, until the highlight steps back out to the input.
     if (getTarget(event.nativeEvent) === event.currentTarget) {
       const key = getNavigationKey(event);
-      // Control on its own starts the Ctrl+N and Ctrl+P chords, which navigate in place too.
-      if (key === 'Control') {
+      // On Apple platforms, Control on its own starts the Ctrl+N and Ctrl+P chords, which
+      // navigate in place too. Other Ctrl chords go to the input like any other key.
+      if (key === 'Control' && platform.os.apple) {
         return;
       }
-      if (key === 'ArrowDown' || key === 'ArrowUp' || key === 'Home' || key === 'End') {
-        event.stopPropagation();
-        store.state.inputProps.onKeyDown?.(event as React.KeyboardEvent<any>);
-        if (store.state.activeIndex === null) {
-          refocusOwner(owner);
+      if (key !== event.key || !event.ctrlKey) {
+        if (key === 'ArrowDown' || key === 'ArrowUp' || key === 'Home' || key === 'End') {
+          event.stopPropagation();
+          store.state.inputProps.onKeyDown?.(event as React.KeyboardEvent<any>);
+          if (store.state.activeIndex === null) {
+            refocusOwner(owner);
+          }
+          return;
         }
-        return;
-      }
-      const activeItem = store.state.highlightedItem;
-      if ((key === 'Enter' || key === ' ') && activeItem) {
-        event.preventDefault();
-        dispatchClickWithModifiers(activeItem, event);
-        return;
+        const activeItem = store.state.highlightedItem;
+        if ((key === 'Enter' || key === ' ') && activeItem) {
+          event.preventDefault();
+          dispatchClickWithModifiers(activeItem, event);
+          return;
+        }
       }
     }
 
