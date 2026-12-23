@@ -4,6 +4,7 @@ import { act, fireEvent, screen, waitFor } from '@mui/internal-test-utils';
 import { Dialog } from '@base-ui/react/dialog';
 import type { createRenderer } from '#test-utils';
 import { isJSDOM } from '@base-ui/utils/testUtils';
+import { TYPEAHEAD_RESET_MS } from '../src/internals/constants';
 import { hoverItem } from './pointer';
 import { resetBrowserPointer } from './resetBrowserPointer';
 import { wait, waitSingleFrame } from './wait';
@@ -896,7 +897,7 @@ export function popupListConformanceTests(config: PopupListTestConfig) {
 
           // Longer than the typeahead reset delay, so `c` is a new search and not `bc`.
           await act(async () => {
-            await wait(1000);
+            await wait(TYPEAHEAD_RESET_MS + 50);
           });
           await user.keyboard('c');
 

@@ -2,6 +2,7 @@ import { expect, vi, describe, it } from 'vitest';
 import * as React from 'react';
 import { fireEvent, screen } from '@mui/internal-test-utils';
 import { createRenderer } from '#test-utils';
+import { TYPEAHEAD_RESET_MS } from '../../../internals/constants';
 import { useTypeahead } from './useTypeahead';
 import type { UseTypeaheadProps, UseTypeaheadReturnValue } from './useTypeahead';
 
@@ -151,24 +152,40 @@ describe('useTypeahead', () => {
     });
   });
 
-  describe('reset', () => {
+  describe('search timeout', () => {
     const { clock, render: renderWithClock } = createRenderer();
     clock.withFakeTimers();
+
+    it.each([
+      { name: 'continues the search', delay: 999, expectedIndex: 0 },
+      { name: 'starts a new search', delay: 1000, expectedIndex: 1 },
+    ])('$name after $delay ms', async ({ delay, expectedIndex }) => {
+      const onMatch = vi.fn();
+      await renderWithClock(<List actionsRef={React.createRef()} onMatch={onMatch} />);
+
+      type('a');
+      expect(onMatch).toHaveBeenCalledWith(0, expect.anything());
+      clock.tick(delay);
+      type('b');
+
+      // "ab" still matches the first label, whereas "b" alone matches the second.
+      expect(onMatch.mock.calls.map(([index]) => index)).toEqual([0, expectedIndex]);
+    });
 
     it('cancels the pending end of a search that matched nothing', async () => {
       const onTyping = vi.fn();
       const actionsRef = React.createRef<UseTypeaheadReturnValue>();
-      await renderWithClock(<List actionsRef={actionsRef} onTyping={onTyping} />);
+      await renderWithClock(<List actionsRef={actionsRef} onTyping={onTyping} onMatch={vi.fn()} />);
 
       type('x');
       expect(onTyping).toHaveBeenCalledTimes(1);
-      clock.tick(750);
+      clock.tick(TYPEAHEAD_RESET_MS);
       expect(onTyping).toHaveBeenCalledTimes(2);
 
       type('x');
       expect(onTyping).toHaveBeenCalledTimes(3);
       actionsRef.current!.reset();
-      clock.tick(750);
+      clock.tick(TYPEAHEAD_RESET_MS);
       expect(onTyping).toHaveBeenCalledTimes(3);
     });
   });

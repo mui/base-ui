@@ -12,7 +12,6 @@ import { useListNavigation } from '../../utils/popups/interactions/useListNaviga
 import { usePopupTypeahead } from '../../utils/popups/interactions/usePopupTypeahead';
 import { MenuDisabledContext, MenuRootContext, useMenuRootContext } from './MenuRootContext';
 import { MenubarContext } from '../../menubar/MenubarContext';
-import { TYPEAHEAD_RESET_MS } from '../../internals/constants';
 import { useDirection } from '../../internals/direction-context/DirectionContext';
 import { useOpenInteractionType } from '../../utils/popups/interactions/useOpenInteractionType';
 import { createGenericEventDetails } from '../../internals/createBaseUIEventDetails';
@@ -365,26 +364,20 @@ export const MenuRootInternal = fastComponent(function MenuRootInternal<Payload>
     resetOnPointerLeave,
   });
 
-  const onTyping = React.useCallback(
-    (nextTyping: boolean) => {
-      store.context.typingRef.current = nextTyping;
-    },
-    [store],
-  );
-
   const typeahead = usePopupTypeahead(store, {
     // Under virtual focus the input owns typing, so typeahead would race the filter query.
     enabled: !disabled && !virtualFocus,
     listRef: store.context.itemLabels,
     elementsRef: store.context.itemDomElements,
     activeIndex,
-    resetMs: TYPEAHEAD_RESET_MS,
     onMatch: (index, event) => {
       if (open && index !== activeIndex) {
         store.setActiveIndex(index, REASONS.keyboard, event.nativeEvent);
       }
     },
-    onTyping,
+    onTyping(typing) {
+      store.context.typingRef.current = typing;
+    },
   });
 
   const onItemHighlighted = useStableCallback(onItemHighlightedProp);

@@ -9,7 +9,6 @@ import type { BaseUIComponentProps, BaseUIEvent, HTMLProps } from '../../interna
 import { useRenderElement } from '../../internals/useRenderElement';
 import { makeEventPreventable } from '../../merge-props';
 import { useDirection } from '../../internals/direction-context';
-import { TYPEAHEAD_RESET_MS } from '../../internals/constants';
 import { CompositeList } from '../../internals/composite/list/CompositeList';
 import { useTypeahead } from '../../utils/popups/interactions/useTypeahead';
 import { useListboxRootContext } from '../root/ListboxRootContext';
@@ -53,7 +52,6 @@ export const ListboxList = React.forwardRef(function ListboxList(
     getCount: () => store.getCount(),
     elementsRef,
     getActiveIndex: () => store.state.activeIndex,
-    resetMs: TYPEAHEAD_RESET_MS,
     onMatch(index, event) {
       event.preventDefault();
       matchedItemRef.current = elementsRef.current[index];

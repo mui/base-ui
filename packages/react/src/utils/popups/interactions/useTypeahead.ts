@@ -7,6 +7,7 @@ import type { Timeout } from '@base-ui/utils/useTimeout';
 import { EMPTY_ARRAY } from '@base-ui/utils/empty';
 import { isListIndexDisabled } from '../../../internals/composite/listIndex';
 import type { DisabledIndices } from '../../../internals/composite/listIndex';
+import { TYPEAHEAD_RESET_MS } from '../../../internals/constants';
 import { stopEvent } from '../event';
 
 export interface UseTypeaheadProps {
@@ -20,14 +21,14 @@ export interface UseTypeaheadProps {
    */
   getCount: () => number;
   /**
-   * Returns the index of the active (focused or highlighted) item in the list. It's read when a
-   * key is pressed, so the active item doesn't have to be known during render.
+   * Returns the index after which a new search begins. Read on keydown so the index
+   * doesn't have to be known during render.
    */
   getActiveIndex: () => number | null;
   /**
    * Callback invoked with the matching index if found as the user types.
    */
-  onMatch?: ((index: number, event: React.KeyboardEvent) => void) | undefined;
+  onMatch: (index: number, event: React.KeyboardEvent) => void;
   /**
    * Optional list of item elements, by index.
    * When an element exists for an index, typeahead skips it if it is hidden by
@@ -49,16 +50,6 @@ export interface UseTypeaheadProps {
    */
   onTyping?: ((isTyping: boolean) => void) | undefined;
   /**
-   * The number of milliseconds to wait before resetting the typed string.
-   * @default 750
-   */
-  resetMs?: number | undefined;
-  /**
-   * The index of the selected item in the list, if available.
-   * @default null
-   */
-  selectedIndex?: number | null | undefined;
-  /**
    * Whether typing keys are stopped from reaching other handlers. Space is always stopped while
    * the user is typing.
    * @default false
@@ -74,7 +65,7 @@ export interface UseTypeaheadReturnValue {
   /** Whether a key would continue an existing search. */
   isTyping: () => boolean;
   /**
-   * Ends the typing session, so the next key press starts a new search from the active item.
+   * Ends the typing session, so the next key press starts a new search.
    */
   endSession: () => void;
   /**
@@ -84,9 +75,8 @@ export interface UseTypeaheadReturnValue {
 }
 
 /**
- * Matches items as the user types. Keys typed in quick succession build one search, which
- * starts from the item after the active one and resets after a pause. Typing the same letter
- * again cycles through the items that start with it.
+ * Matches items as the user types. The search resets after a one-second pause.
+ * Typing the same letter again cycles through the items that start with it.
  */
 export function useTypeahead(props: UseTypeaheadProps): UseTypeaheadReturnValue {
   const timeout = useTimeout();
@@ -99,7 +89,7 @@ function createTypeahead(
   getProps: () => UseTypeaheadProps,
 ): UseTypeaheadReturnValue {
   let search = '';
-  // Where the current search starts, after the item that was active when it began.
+  // Keep the starting point as the highlight moves during a search.
   let startIndex = 0;
   let matchIndex = 0;
 
@@ -133,7 +123,7 @@ function createTypeahead(
 
   return {
     onKeyDown(event) {
-      const { getActiveIndex, onMatch, resetMs = 750, selectedIndex, stopTypingKeys } = getProps();
+      const { getActiveIndex, onMatch, stopTypingKeys } = getProps();
       const { key } = event;
       const isSpace = key === ' ';
 
@@ -164,7 +154,7 @@ function createTypeahead(
       }
 
       if (!search) {
-        startIndex = (selectedIndex ?? getActiveIndex() ?? -1) + 1;
+        startIndex = (getActiveIndex() ?? -1) + 1;
       } else if (search === key && getMatchingIndex(key + key, 0) === -1) {
         // Cycle on a repeated letter unless the doubled prefix itself matches an available
         // item. For example, "aa" finds Aaron, but Aaron doesn't prevent cycling with "bb".
@@ -173,11 +163,11 @@ function createTypeahead(
       }
 
       search += key;
-      timeout.start(resetMs, endSession);
+      timeout.start(TYPEAHEAD_RESET_MS, endSession);
 
       const index = getMatchingIndex(search, startIndex);
       if (index !== -1) {
-        onMatch?.(index, event);
+        onMatch(index, event);
         matchIndex = index;
       } else if (!isSpace) {
         search = '';

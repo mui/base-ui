@@ -16,6 +16,11 @@ export interface UsePopupTypeaheadProps extends Omit<
    */
   activeIndex: number | null;
   /**
+   * The selected item takes precedence over the active item when starting a search.
+   * @default null
+   */
+  selectedIndex?: number | null | undefined;
+  /**
    * A ref which contains all strings of the list items, by index.
    */
   listRef: React.RefObject<Array<string | null>>;
@@ -30,7 +35,7 @@ export interface UsePopupTypeaheadProps extends Omit<
 /**
  * Typeahead for a popup and its trigger. While the popup is open, typing keys don't reach other
  * handlers. The typing session continues while focus moves between the trigger and the popup, and
- * resets when the popup opens or closes.
+ * resets when the popup opens. A closed trigger can continue a search as its selection changes.
  * @see https://floating-ui.com/docs/useTypeahead
  */
 export function usePopupTypeahead(
@@ -42,7 +47,7 @@ export function usePopupTypeahead(
 
   const typeahead = useTypeahead({
     ...props,
-    getActiveIndex: () => activeIndex,
+    getActiveIndex: () => selectedIndex ?? activeIndex,
     getLabel: (index) => listRef.current[index],
     getCount: () => listRef.current.length,
     stopTypingKeys: open,

@@ -1,6 +1,7 @@
 'use client';
 import c from 'clsx';
 import * as React from 'react';
+import { NOOP } from '@base-ui/utils/empty';
 import { useMergedRefsN } from '@base-ui/utils/useMergedRefs';
 import { useTestInteractions } from '#test-utils';
 import { autoUpdate, flip, offset, shift } from '@floating-ui/react-dom';
@@ -137,7 +138,7 @@ export const MenuComponent = React.forwardRef<
   });
   const typeahead = usePopupTypeahead(context.rootStore, {
     listRef: labelsRef,
-    onMatch: isOpen ? setActiveIndex : undefined,
+    onMatch: isOpen ? setActiveIndex : NOOP,
     activeIndex,
   });
 
