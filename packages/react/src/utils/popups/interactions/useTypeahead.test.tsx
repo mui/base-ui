@@ -126,6 +126,19 @@ describe('useTypeahead', () => {
     },
   );
 
+  it('continues an unmatched search after a navigation key', async () => {
+    const { onTyping, actions } = await renderList({ stopTypingKeys: true });
+
+    type('b');
+    type(' ');
+    expect(actions.isTyping()).toBe(true);
+    expect(onTyping).toHaveBeenLastCalledWith(true);
+
+    type('ArrowDown');
+    expect(onTyping).toHaveBeenLastCalledWith(false);
+    expect(actions.isTyping()).toBe(true);
+  });
+
   describe('endSession', () => {
     it('reports that typing stopped', async () => {
       const { onTyping, actions } = await renderList({ stopTypingKeys: true });
@@ -135,6 +148,44 @@ describe('useTypeahead', () => {
       actions.endSession();
 
       expect(onTyping).toHaveBeenLastCalledWith(false);
+    });
+  });
+
+  describe('search timeout', () => {
+    const { clock, render: renderWithClock } = createRenderer();
+    clock.withFakeTimers();
+
+    it.each([
+      { name: 'continues the search', delay: 749, expectedIndex: 0 },
+      { name: 'starts a new search', delay: 750, expectedIndex: 1 },
+    ])('$name after $delay ms', async ({ delay, expectedIndex }) => {
+      const onMatch = vi.fn();
+      await renderWithClock(<List actionsRef={React.createRef()} onMatch={onMatch} />);
+
+      type('a');
+      expect(onMatch).toHaveBeenCalledWith(0, expect.anything());
+      clock.tick(delay);
+      type('b');
+
+      // "ab" still matches the first label, whereas "b" alone matches the second.
+      expect(onMatch.mock.calls.map(([index]) => index)).toEqual([0, expectedIndex]);
+    });
+
+    it('cancels the pending end of a search that matched nothing', async () => {
+      const onTyping = vi.fn();
+      const actionsRef = React.createRef<UseTypeaheadReturnValue>();
+      await renderWithClock(<List actionsRef={actionsRef} onTyping={onTyping} onMatch={vi.fn()} />);
+
+      type('x');
+      expect(onTyping).toHaveBeenCalledTimes(1);
+      clock.tick(750);
+      expect(onTyping).toHaveBeenCalledTimes(2);
+
+      type('x');
+      expect(onTyping).toHaveBeenCalledTimes(3);
+      actionsRef.current!.reset();
+      clock.tick(750);
+      expect(onTyping).toHaveBeenCalledTimes(3);
     });
   });
 });

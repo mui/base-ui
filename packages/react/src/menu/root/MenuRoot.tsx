@@ -366,13 +366,6 @@ export const MenuRootInternal = fastComponent(function MenuRootInternal<Payload>
     resetOnPointerLeave,
   });
 
-  const onTyping = React.useCallback(
-    (nextTyping: boolean) => {
-      store.context.typingRef.current = nextTyping;
-    },
-    [store],
-  );
-
   const typeahead = usePopupTypeahead(store, {
     // Under virtual focus the input owns typing, so typeahead would race the filter query.
     enabled: !disabled && !virtualFocus,
@@ -385,7 +378,9 @@ export const MenuRootInternal = fastComponent(function MenuRootInternal<Payload>
         store.setActiveIndex(index, REASONS.keyboard, event.nativeEvent);
       }
     },
-    onTyping,
+    onTyping(typing) {
+      store.context.typingRef.current = typing;
+    },
   });
 
   const onItemHighlighted = useStableCallback(onItemHighlightedProp);
