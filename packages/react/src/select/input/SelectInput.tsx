@@ -26,7 +26,7 @@ export const SelectInput = React.forwardRef(function SelectInput(
   const store = useSelectRootContext();
   const value = useFilterDropdownValueContext();
 
-  const { onKeyDown, ...navigationProps } = store.useState('inputProps');
+  const { onKeyDown, ...navigationProps } = store.useField('inputProps');
   const activeItemId = store.useState('highlightedItemId');
 
   const handleKeyDown = useSelectFilterKeyDown(value !== '');

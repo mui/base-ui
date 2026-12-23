@@ -72,11 +72,11 @@ export const SelectPositioner = React.forwardRef(function SelectPositioner(
 
   const open = store.useState('open');
   const mounted = store.useState('mounted');
-  const modal = store.useState('modal');
-  const openMethod = store.useState('openMethod');
-  const instantType = store.useState('instantType');
+  const modal = store.useField('modal');
+  const openMethod = store.useField('openMethod');
+  const instantType = store.useField('instantType');
   const positionerElement = store.useState('positionerElement');
-  const triggerElement = store.useState('triggerElement');
+  const triggerElement = store.useField('triggerElement');
   const transitionStatus = store.useState('transitionStatus');
 
   const [controlledAlignItemWithTrigger, setControlledAlignItemWithTrigger] =

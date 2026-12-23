@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import * as React from 'react';
 import { fireEvent, flushMicrotasks, screen } from '@mui/internal-test-utils';
-import { createRenderer, firePointer, isJSDOM } from '#test-utils';
+import { createRenderer, firePointer, fireTouch, isJSDOM } from '#test-utils';
 import { useSwipeDismiss } from './useSwipeDismiss';
 
 function SwipeBox() {
@@ -29,18 +29,6 @@ function SwipeProgressBox({ onProgress }: { onProgress: (progress: number) => vo
   return (
     <div data-testid="progress" ref={ref} style={swipe.getDragStyles()} {...swipe.pointerProps} />
   );
-}
-
-function createTouch(target: EventTarget, point: { clientX: number; clientY: number }) {
-  if (typeof Touch === 'function') {
-    return new Touch({
-      identifier: 1,
-      target,
-      ...point,
-    });
-  }
-
-  return point;
 }
 
 describe('useSwipeDismiss', () => {
@@ -174,12 +162,8 @@ describe('useSwipeDismiss', () => {
       expect(body.scrollHeight).toBeGreaterThan(body.clientHeight);
 
       const element = screen.getByTestId('el');
-      fireEvent.touchStart(element, {
-        touches: [createTouch(element, { clientX: 50, clientY: 300 })],
-      });
-      fireEvent.touchMove(element, {
-        touches: [createTouch(element, { clientX: 50, clientY: 260 })],
-      });
+      fireTouch(element, 'touchstart', { identifier: 1, clientX: 50, clientY: 300 });
+      fireTouch(element, 'touchmove', { identifier: 1, clientX: 50, clientY: 260 });
 
       expect(onSwipeStart).toHaveBeenCalledTimes(1);
     } finally {
@@ -243,12 +227,8 @@ describe('useSwipeDismiss', () => {
         expect(scroll.scrollWidth).toBeGreaterThan(scroll.clientWidth);
         expect(scroll.scrollLeft).toBeGreaterThan(0);
 
-        fireEvent.touchStart(scroll, {
-          touches: [createTouch(scroll, { clientX: 50, clientY: 300 })],
-        });
-        fireEvent.touchMove(scroll, {
-          touches: [createTouch(scroll, { clientX: 90, clientY: 300 })],
-        });
+        fireTouch(scroll, 'touchstart', { identifier: 1, clientX: 50, clientY: 300 });
+        fireTouch(scroll, 'touchmove', { identifier: 1, clientX: 90, clientY: 300 });
 
         expect(onSwipeStart).not.toHaveBeenCalled();
       } finally {
@@ -297,9 +277,9 @@ describe('useSwipeDismiss', () => {
 
     function touchScroll(scroll: HTMLElement, points: Array<{ clientX: number; clientY: number }>) {
       const [startPoint, ...movePoints] = points;
-      fireEvent.touchStart(scroll, { touches: [createTouch(scroll, startPoint)] });
+      fireTouch(scroll, 'touchstart', { identifier: 1, ...startPoint });
       movePoints.forEach((point) => {
-        fireEvent.touchMove(scroll, { touches: [createTouch(scroll, point)] });
+        fireTouch(scroll, 'touchmove', { identifier: 1, ...point });
       });
     }
 
@@ -308,18 +288,12 @@ describe('useSwipeDismiss', () => {
       await render(<TouchSwipeBox scrollAxis="x" onSwipeStart={onSwipeStart} />);
       const scroll = screen.getByTestId('scroll');
 
-      fireEvent.touchStart(scroll, {
-        touches: [createTouch(scroll, { clientX: 100, clientY: 100 })],
-      });
-      fireEvent.touchMove(scroll, {
-        touches: [createTouch(scroll, { clientX: 101, clientY: 103 })],
-      });
+      fireTouch(scroll, 'touchstart', { identifier: 1, clientX: 100, clientY: 100 });
+      fireTouch(scroll, 'touchmove', { identifier: 1, clientX: 101, clientY: 103 });
 
       expect(onSwipeStart).not.toHaveBeenCalled();
 
-      fireEvent.touchMove(scroll, {
-        touches: [createTouch(scroll, { clientX: 101, clientY: 120 })],
-      });
+      fireTouch(scroll, 'touchmove', { identifier: 1, clientX: 101, clientY: 120 });
 
       expect(onSwipeStart).toHaveBeenCalledTimes(1);
     });
@@ -345,15 +319,11 @@ describe('useSwipeDismiss', () => {
 
       expect(scroll.scrollTop).toBe(0);
 
-      fireEvent.touchStart(scroll, {
-        touches: [createTouch(scroll, { clientX: 100, clientY: 100 })],
-      });
+      fireTouch(scroll, 'touchstart', { identifier: 1, clientX: 100, clientY: 100 });
 
       expect(onSwipeStart).not.toHaveBeenCalled();
 
-      fireEvent.touchMove(scroll, {
-        touches: [createTouch(scroll, { clientX: 100, clientY: 130 })],
-      });
+      fireTouch(scroll, 'touchmove', { identifier: 1, clientX: 100, clientY: 130 });
 
       expect(onSwipeStart).toHaveBeenCalledTimes(1);
     });
@@ -1391,36 +1361,15 @@ describe('useSwipeDismiss', () => {
       Object.defineProperty(scroll, 'clientHeight', { value: 40, configurable: true });
     }
 
-    fireEvent.touchStart(root, {
-      touches: [
-        createTouch(root, {
-          clientX: 0,
-          clientY: 0,
-        }),
-      ],
-    });
+    fireTouch(root, 'touchstart', { identifier: 1, clientX: 0, clientY: 0 });
 
     await flushMicrotasks();
 
-    fireEvent.touchMove(root, {
-      touches: [
-        createTouch(root, {
-          clientX: 0,
-          clientY: 20,
-        }),
-      ],
-    });
+    fireTouch(root, 'touchmove', { identifier: 1, clientX: 0, clientY: 20 });
 
     await flushMicrotasks();
 
-    fireEvent.touchEnd(scroll, {
-      changedTouches: [
-        createTouch(scroll, {
-          clientX: 0,
-          clientY: 20,
-        }),
-      ],
-    });
+    fireTouch(scroll, 'touchend', { identifier: 1, clientX: 0, clientY: 20 });
 
     await flushMicrotasks();
 

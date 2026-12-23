@@ -73,7 +73,7 @@ function AsyncItemsCombobox() {
 
 function SelectedIndexProbe() {
   const store = useComboboxRootContext();
-  const selectedIndex = store.useState('selectedIndex');
+  const selectedIndex = store.useField('selectedIndex');
 
   return (
     <div data-testid="selected-index">{selectedIndex === null ? 'null' : `${selectedIndex}`}</div>
@@ -87,7 +87,7 @@ function getHiddenControl() {
 
 function ActiveIndexProbe() {
   const store = useComboboxRootContext();
-  const activeIndex = store.useState('activeIndex');
+  const activeIndex = store.useField('activeIndex');
 
   return <div data-testid="active-index">{activeIndex === null ? 'null' : `${activeIndex}`}</div>;
 }
@@ -318,6 +318,106 @@ describe('<Combobox.Root />', () => {
     modal: false,
     triggerClickCloses: false,
     listEnd: 'escape',
+  });
+
+  it('exposes the active option only on the input and clears it when the mounted list closes', async () => {
+    const { user } = await render(
+      <Combobox.Root defaultOpen items={['Apple', 'Pear']}>
+        <Combobox.Input />
+        <Combobox.Portal keepMounted>
+          <Combobox.Positioner>
+            <Combobox.Popup data-testid="popup">
+              <Combobox.List>
+                {(value: string) => (
+                  <Combobox.Item key={value} value={value}>
+                    {value}
+                  </Combobox.Item>
+                )}
+              </Combobox.List>
+            </Combobox.Popup>
+          </Combobox.Positioner>
+        </Combobox.Portal>
+      </Combobox.Root>,
+    );
+
+    const input = screen.getByRole('combobox');
+    await act(async () => input.focus());
+    await user.keyboard('{ArrowDown}');
+    const option = await screen.findByRole('option', { name: 'Apple' });
+    await waitFor(() => expect(input).toHaveAttribute('aria-activedescendant', option.id));
+    expect(screen.getByTestId('popup')).not.toHaveAttribute('aria-activedescendant');
+    expect(screen.getByRole('listbox')).not.toHaveAttribute('aria-activedescendant');
+
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(input).toHaveAttribute('aria-expanded', 'false'));
+    expect(option).toBeInTheDocument();
+    expect(input).not.toHaveAttribute('aria-activedescendant');
+  });
+
+  describe('prop: modal', () => {
+    const modalConfig: PopupTestConfig = {
+      ...popupConfig,
+      createComponent: (props) => (
+        <Combobox.Root {...props.root} modal>
+          <Combobox.Input {...props.trigger} />
+          <Combobox.Portal {...props.portal}>
+            <Combobox.Positioner>
+              <Combobox.Popup>
+                <Combobox.List {...props.popup}>
+                  <Combobox.Item value="item">Item</Combobox.Item>
+                </Combobox.List>
+              </Combobox.Popup>
+            </Combobox.Positioner>
+          </Combobox.Portal>
+        </Combobox.Root>
+      ),
+      modal: true,
+    };
+
+    popupConformanceTests(modalConfig);
+
+    popupDismissConformanceTests({
+      ...modalConfig,
+      outsidePressEvent: { mouse: 'sloppy', touch: 'intentional' },
+      ignoresElementsAddedWhileOpen: true,
+    });
+
+    popupListConformanceTests({
+      createComponent: ({ root, items, disabledItems, scrollerStyle, itemStyle, onItemClick }) => (
+        <Combobox.Root items={items} modal {...root}>
+          <Combobox.Input data-testid="trigger" />
+          <Combobox.Portal>
+            <Combobox.Positioner>
+              <Combobox.Popup data-testid="popup">
+                <Combobox.List data-testid="scroller" style={scrollerStyle}>
+                  {(item: string) => (
+                    <Combobox.Item
+                      key={item}
+                      value={item}
+                      disabled={disabledItems.includes(item)}
+                      style={itemStyle}
+                      onClick={onItemClick}
+                    >
+                      <span>{item}</span>
+                    </Combobox.Item>
+                  )}
+                </Combobox.List>
+              </Combobox.Popup>
+            </Combobox.Positioner>
+          </Combobox.Portal>
+        </Combobox.Root>
+      ),
+      render,
+      itemRole: 'option',
+      focusModel: 'virtual',
+      homeEnd: false,
+      selectable: true,
+      enterSpaceOpen: false,
+      typeahead: false,
+      modal: true,
+      triggerClickCloses: false,
+      listEnd: 'escape',
+    });
   });
 
   describe('IME composition', () => {
@@ -2545,6 +2645,46 @@ describe('<Combobox.Root />', () => {
         await waitFor(() => expect(banana).toHaveAttribute('data-highlighted'));
         expect(input).toHaveAttribute('aria-activedescendant', banana.id);
       });
+
+      it.skipIf(isJSDOM)(
+        'scrolls the viewport of the dialog it is in to the top when the query changes',
+        async () => {
+          const items = Array.from({ length: 80 }, (_, index) => `item-${index}`);
+          const { user } = await render(
+            <Dialog.Root defaultOpen>
+              <Dialog.Portal>
+                <Dialog.Viewport data-testid="viewport" style={{ height: 200, overflowY: 'auto' }}>
+                  <Dialog.Popup>
+                    <Combobox.Root items={items} inline open>
+                      <Combobox.Input data-testid="input" />
+                      <Combobox.List>
+                        {(item: string) => (
+                          <Combobox.Item key={item} value={item}>
+                            {item}
+                          </Combobox.Item>
+                        )}
+                      </Combobox.List>
+                    </Combobox.Root>
+                  </Dialog.Popup>
+                </Dialog.Viewport>
+              </Dialog.Portal>
+            </Dialog.Root>,
+          );
+          const input = screen.getByTestId('input');
+          const viewport = screen.getByTestId('viewport');
+          await waitFor(() => {
+            expect(input).toHaveFocus();
+          });
+          viewport.scrollTop = 90;
+          expect(viewport.scrollTop).toBe(90);
+
+          await user.keyboard('i');
+
+          await waitFor(() => {
+            expect(viewport.scrollTop).toBe(0);
+          });
+        },
+      );
 
       it.skipIf(isJSDOM)(
         'scrolls to programmatic highlights after the filtered list changes',

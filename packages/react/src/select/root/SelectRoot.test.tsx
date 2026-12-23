@@ -1623,6 +1623,37 @@ describe('<Select.Root />', () => {
     expect(trigger).toHaveTextContent('a');
   });
 
+  it('closes when Tab leaves a popup that has no portal', async () => {
+    const { user } = await render(
+      <div>
+        <Select.Root defaultValue="a">
+          <Select.Trigger data-testid="trigger">
+            <Select.Value />
+          </Select.Trigger>
+          <Select.Positioner>
+            <Select.Popup data-testid="popup">
+              <Select.Item value="a">a</Select.Item>
+              <Select.Item value="b">b</Select.Item>
+            </Select.Popup>
+          </Select.Positioner>
+        </Select.Root>
+        <input data-testid="next" />
+      </div>,
+    );
+    await user.click(screen.getByTestId('trigger'));
+    const item = await screen.findByRole('option', { name: 'a' });
+    await waitFor(() => {
+      expect(item).toHaveFocus();
+    });
+
+    await user.tab();
+
+    expect(screen.getByTestId('next')).toHaveFocus();
+    await waitFor(() => {
+      expect(screen.getByTestId('trigger')).toHaveAttribute('aria-expanded', 'false');
+    });
+  });
+
   it('redirects focus to the trigger when the hidden input is focused', async () => {
     await render(
       <Select.Root name="select">

@@ -13,6 +13,7 @@ export function fireTouch(
   target: Node,
   type: 'touchstart' | 'touchmove' | 'touchend' | 'touchcancel',
   init: Contact | TouchLists,
+  { cancelable = type !== 'touchcancel' }: { cancelable?: boolean } = {},
 ) {
   const ended = type === 'touchend' || type === 'touchcancel';
   const lists = 'identifier' in init ? { changedTouches: [init] } : init;
@@ -22,7 +23,7 @@ export function fireTouch(
   const touches = active.map(withTarget);
   const event = new Event(type, {
     bubbles: true,
-    cancelable: type !== 'touchcancel',
+    cancelable,
     composed: true,
   });
   return fireEvent(

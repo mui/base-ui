@@ -9,6 +9,8 @@ import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { ownerDocument } from '@base-ui/utils/owner';
 import type { ReactStore } from '@base-ui/utils/store';
 import type { Dimensions } from '@floating-ui/react-dom';
+import type { PopupStoreSelectors, PopupStoreState } from '../store';
+import type { AdaptiveOriginMiddleware } from '../positioning/adaptiveOriginConstants';
 import { useAnimationsFinished } from '../../../internals/useAnimationsFinished';
 import type { StateAttributesMapping } from '../../../internals/getStateAttributesProps';
 import { usePopupAutoResize } from './usePopupAutoResize';
@@ -40,7 +42,14 @@ export interface PopupViewportState {
   transitioning: boolean;
 }
 
-type PopupViewportStore = Pick<ReactStore<any, any, any>, 'useState' | 'set'>;
+type PopupViewportStore = Pick<
+  ReactStore<
+    PopupStoreState<unknown> & { adaptiveOrigin: AdaptiveOriginMiddleware | undefined },
+    unknown,
+    PopupStoreSelectors
+  >,
+  'useState' | 'set'
+>;
 
 export interface UsePopupViewportParameters {
   /**

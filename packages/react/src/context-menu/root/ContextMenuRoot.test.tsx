@@ -14,6 +14,8 @@ import {
   isJSDOM,
   popupConformanceTests,
   popupDismissConformanceTests,
+  popupFocusConformanceTests,
+  portalConformanceTests,
   resetBrowserPointer,
 } from '#test-utils';
 import type { PopupTestConfig } from '#test-utils';
@@ -33,6 +35,9 @@ vi.mock('@base-ui/utils/platform', async () => {
 });
 
 describe('<ContextMenu.Root />', () => {
+  // A submenu can open early if its trigger mounts under the browser pointer.
+  beforeEach(resetBrowserPointer);
+
   beforeEach(() => {
     globalThis.BASE_UI_ANIMATIONS_DISABLED = true;
   });
@@ -47,9 +52,6 @@ describe('<ContextMenu.Root />', () => {
     clock.withFakeTimers();
 
     it('closes nested submenus when releasing the context menu pointer over an item', async () => {
-      // The submenu can open before user.hover if its trigger mounts under the browser pointer.
-      await resetBrowserPointer();
-
       const rootOnOpenChange = vi.fn();
       const submenuOnOpenChange = vi.fn();
 
@@ -525,5 +527,46 @@ describe('<ContextMenu.Root />', () => {
     ignoresElementsAddedWhileOpen: true,
     // Right-clicking elsewhere closes the open context menu before another one opens.
     opensAlongsideOtherInstances: false,
+  });
+
+  popupFocusConformanceTests({
+    render,
+    openWith: 'contextmenu',
+    initialFocus: false,
+    restoreFocus: 'tabbable',
+    createComponent: ({
+      children,
+      finalFocus,
+      open,
+      onOpenChange,
+      keepMounted,
+      'data-testid': testId,
+    }) => (
+      <ContextMenu.Root open={open} onOpenChange={onOpenChange}>
+        {/* Focus returns to the trigger, so it must be focusable. */}
+        <ContextMenu.Trigger render={<button type="button" />}>Open</ContextMenu.Trigger>
+        <ContextMenu.Portal keepMounted={keepMounted}>
+          <ContextMenu.Positioner>
+            <ContextMenu.Popup data-testid={testId} finalFocus={finalFocus}>
+              {children}
+              <ContextMenu.Item>Close</ContextMenu.Item>
+            </ContextMenu.Popup>
+          </ContextMenu.Positioner>
+        </ContextMenu.Portal>
+      </ContextMenu.Root>
+    ),
+  });
+
+  portalConformanceTests({
+    render,
+    createComponent: (props) => (
+      <ContextMenu.Root open>
+        <ContextMenu.Portal {...props.portal}>
+          <ContextMenu.Positioner>
+            <ContextMenu.Popup data-testid="popup">{props.children}</ContextMenu.Popup>
+          </ContextMenu.Positioner>
+        </ContextMenu.Portal>
+      </ContextMenu.Root>
+    ),
   });
 });

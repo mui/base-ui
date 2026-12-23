@@ -22,11 +22,11 @@ export const DialogPopup = React.forwardRef(function DialogPopup(
   const store = useDialogRootContext();
 
   const mounted = store.useState('mounted');
-  const nestedOpenDialogCount = store.useState('nestedOpenDialogCount');
+  const nestedOpenDialogCount = store.useField('nestedOpenDialogCount');
 
   const state: DialogPopupState = {
     open: store.useState('open'),
-    nested: store.useState('nested'),
+    nested: store.useField('nested'),
     transitionStatus: store.useState('transitionStatus'),
     nestedDialogOpen: nestedOpenDialogCount > 0,
   };

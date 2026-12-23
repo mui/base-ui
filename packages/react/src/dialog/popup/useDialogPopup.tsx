@@ -50,12 +50,12 @@ export function useDialogPopup<State extends { open: boolean }>(
   const element = useRenderElement('div', componentProps, {
     state,
     props: [
-      store.useState('popupProps'),
+      store.useField('popupProps'),
       {
         id: idProp ?? defaultPopupId,
-        'aria-labelledby': store.useState('titleElementId'),
-        'aria-describedby': store.useState('descriptionElementId'),
-        role: store.useState('role'),
+        'aria-labelledby': store.useField('titleElementId'),
+        'aria-describedby': store.useField('descriptionElementId'),
+        role: store.useField('role'),
         ...FOCUSABLE_POPUP_PROPS,
         hidden: !mounted,
         onKeyDown: useDialogPopupKeyDown(),
@@ -70,12 +70,12 @@ export function useDialogPopup<State extends { open: boolean }>(
   return (
     <FloatingFocusManager
       store={store}
-      openInteractionType={store.useState('openMethod')}
+      openInteractionType={store.useField('openMethod')}
       disabled={!mounted}
-      closeOnFocusOut={!store.useState('disablePointerDismissal')}
+      closeOnFocusOut={!store.useField('disablePointerDismissal')}
       initialFocus={initialFocus}
       returnFocus={finalFocus}
-      modal={store.useState('modal') !== false}
+      modal={store.useField('modal') !== false}
       restoreFocus="popup"
     >
       {element}

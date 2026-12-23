@@ -105,7 +105,7 @@ export const DrawerPopup = React.forwardRef(function DrawerPopup(
   } = useDrawerRootContext();
 
   const mounted = store.useState('mounted');
-  const nestedOpenDrawerCount = store.useState('nestedOpenDrawerCount');
+  const nestedOpenDrawerCount = store.useField('nestedOpenDrawerCount');
   const transitionStatus = store.useState('transitionStatus');
   const open = store.useState('open');
 
@@ -255,7 +255,7 @@ export const DrawerPopup = React.forwardRef(function DrawerPopup(
 
   const state: DrawerPopupState = {
     open,
-    nested: store.useState('nested'),
+    nested: store.useField('nested'),
     transitionStatus,
     expanded: activeSnapPoint === 1,
     nestedDrawerOpen,

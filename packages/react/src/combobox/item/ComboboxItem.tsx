@@ -64,7 +64,7 @@ function ComboboxItemInner(props: ComboboxItemInnerProps) {
     disabled: rootDisabled,
     readOnly,
     isItemEqualToValue,
-  } = store.useState('itemRoot');
+  } = store.useField('itemRoot');
 
   const disabled = rootDisabled || disabledProp;
   const selectable = selectionMode !== 'none';
@@ -222,7 +222,7 @@ function ComboboxItemVirtualizedIndex(props: {
   const { componentProps, forwardedRef } = props;
 
   const store = useComboboxRootContext();
-  const isItemEqualToValue = store.useState('isItemEqualToValue');
+  const isItemEqualToValue = store.useField('isItemEqualToValue');
   const { flatFilteredValues } = useComboboxDerivedItemsContext();
 
   const lookupValue = componentProps.value ?? null;
@@ -251,7 +251,7 @@ export const ComboboxItem = React.memo(
     forwardedRef: React.ForwardedRef<HTMLDivElement>,
   ) {
     const store = useComboboxRootContext();
-    const virtualized = store.useState('virtualized');
+    const virtualized = store.useField('virtualized');
 
     // `virtualized` (and whether an item provides an explicit `index`) must be stable for an
     // item's lifetime: the two branches return different component types, so flipping it at

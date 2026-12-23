@@ -28,10 +28,10 @@ export const SelectScrollArrow = React.forwardRef(function SelectScrollArrow(
   const store = useSelectRootContext();
   const { side } = useSelectPositionerContext();
 
-  const visibleSelector = isUp ? 'scrollUpArrowVisible' : 'scrollDownArrowVisible';
+  const visibleField = isUp ? 'scrollUpArrowVisible' : 'scrollDownArrowVisible';
 
-  const stateVisible = store.useState(visibleSelector);
-  const openMethod = store.useState('openMethod');
+  const stateVisible = store.useField(visibleField);
+  const openMethod = store.useField('openMethod');
 
   // Scroll arrows are disabled for touch modality as they are a hover-only element.
   const visible = stateVisible && openMethod !== 'touch';

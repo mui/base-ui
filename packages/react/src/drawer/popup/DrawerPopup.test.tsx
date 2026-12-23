@@ -6,7 +6,13 @@ import { Drawer } from '@base-ui/react/drawer';
 import { SafeReact } from '@base-ui/utils/safeReact';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { act, screen, waitFor } from '@mui/internal-test-utils';
-import { dialogPopupKeyTests, createRenderer, describeConformance, isJSDOM } from '#test-utils';
+import {
+  dialogPopupKeyTests,
+  createRenderer,
+  describeConformance,
+  isJSDOM,
+  popupFocusConformanceTests,
+} from '#test-utils';
 import { useDialogRootContext } from '../../dialog/root/DialogRootContext';
 import { useDrawerRootContext } from '../root/DrawerRootContext';
 
@@ -31,6 +37,35 @@ describe('<Drawer.Popup />', () => {
   const { render } = createRenderer();
 
   dialogPopupKeyTests(Drawer, render);
+
+  describe.each([
+    { name: 'modal', modal: true, focusTrap: true },
+    { name: 'modal="trap-focus"', modal: 'trap-focus', focusTrap: true },
+    { name: 'non-modal', modal: false, focusTrap: false },
+  ] as const)('$name', ({ modal, focusTrap }) => {
+    popupFocusConformanceTests({
+      render,
+      focusTrap,
+      restoreFocus: 'popup',
+      defaultInitialFocus: 'popup',
+      // The current trigger defers screen reader focus by one frame.
+      immediateScreenReaderFocus: false,
+      createComponent: ({ children, open, onOpenChange, keepMounted, ...focusProps }) => (
+        <Drawer.Root open={open} onOpenChange={onOpenChange} modal={modal}>
+          <Drawer.Trigger>Open</Drawer.Trigger>
+          <Drawer.Portal keepMounted={keepMounted}>
+            {modal === true && <Drawer.Backdrop />}
+            <Drawer.Viewport>
+              <Drawer.Popup {...focusProps}>
+                {children}
+                <Drawer.Close>Close</Drawer.Close>
+              </Drawer.Popup>
+            </Drawer.Viewport>
+          </Drawer.Portal>
+        </Drawer.Root>
+      ),
+    });
+  });
 
   describeConformance(<Drawer.Popup />, () => ({
     refInstanceof: window.HTMLDivElement,
@@ -121,37 +156,6 @@ describe('<Drawer.Popup />', () => {
       expect(screen.getByTestId('popup')).toHaveFocus();
     });
     expect(screen.getByTestId('popup-input')).not.toHaveFocus();
-  });
-
-  it('honors explicit focus targets when opening and closing the drawer', async () => {
-    const initialFocus = React.createRef<HTMLInputElement>();
-    const finalFocus = React.createRef<HTMLButtonElement>();
-    const { user } = await render(
-      <React.Fragment>
-        <button ref={finalFocus}>Next</button>
-        <Drawer.Root>
-          <Drawer.Trigger>Open</Drawer.Trigger>
-          <Drawer.Portal>
-            <Drawer.Viewport>
-              <Drawer.Popup initialFocus={initialFocus} finalFocus={finalFocus}>
-                <Drawer.Close>Close</Drawer.Close>
-                <input ref={initialFocus} />
-              </Drawer.Popup>
-            </Drawer.Viewport>
-          </Drawer.Portal>
-        </Drawer.Root>
-      </React.Fragment>,
-    );
-
-    await user.click(screen.getByRole('button', { name: 'Open' }));
-    await waitFor(() => {
-      expect(initialFocus.current).toHaveFocus();
-    });
-
-    await user.click(screen.getByRole('button', { name: 'Close' }));
-    await waitFor(() => {
-      expect(finalFocus.current).toHaveFocus();
-    });
   });
 
   it('leaves focus on the trigger when initial focus is disabled', async () => {

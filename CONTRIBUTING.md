@@ -173,8 +173,8 @@ You can narrow the scope of tests run with `pnpm test:jsdom <ComponentName>`.
 
 #### ci/circleci: Browser tests
 
-This runs the unit tests in Chromium (via Playwright).
-You can narrow the scope of tests run with `pnpm test:chromium <ComponentName>`.
+This runs the unit tests in Chromium, Firefox and WebKit (via Playwright), with a separate job for each browser.
+You can narrow the scope of tests run with `pnpm test:chromium <ComponentName>`, `pnpm test:firefox <ComponentName>` or `pnpm test:webkit <ComponentName>`.
 
 #### ci/circleci: Regression tests
 

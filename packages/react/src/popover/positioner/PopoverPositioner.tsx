@@ -37,10 +37,10 @@ export const PopoverPositioner = React.forwardRef(function PopoverPositioner(
     keepMounted,
   });
 
-  const openReason = store.useState('openChangeReason');
+  const openReason = store.useField('openChangeReason');
   const triggerElement = store.useState('activeTriggerElement');
-  const modal = store.useState('modal');
-  const openMethod = store.useState('openMethod');
+  const modal = store.useField('modal');
+  const openMethod = store.useField('openMethod');
   const positionerElement = store.useState('positionerElement');
   const domReference = store.useState('anchorElement');
 

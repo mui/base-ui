@@ -24,10 +24,10 @@ export const SelectFilterPopup = React.forwardRef(function SelectFilterPopup(
   const { virtualPressRef } = useSelectFilterNavigationContext();
   const { labelId: fieldLabelId } = useLabelableContext();
 
-  const id = store.useState('id');
-  const labelId = store.useState('labelId');
-  const triggerElement = store.useState('triggerElement');
-  const openMethod = store.useState('openMethod');
+  const id = store.useField('id');
+  const labelId = store.useField('labelId');
+  const triggerElement = store.useField('triggerElement');
+  const openMethod = store.useField('openMethod');
 
   // A select's list is always vertical.
   const interactionProps = useFilterDropdownPopup('vertical', 'Select');

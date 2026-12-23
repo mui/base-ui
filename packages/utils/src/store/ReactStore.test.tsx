@@ -16,6 +16,19 @@ function useStableStore<State extends object>(initial: State) {
 describe('ReactStore', () => {
   const { render } = createRenderer();
 
+  it('useField subscribes to a field and switches fields on rerender', async () => {
+    const store = new ReactStore({ first: 'one', second: 'two' });
+    function Value({ field }: { field: 'first' | 'second' }) {
+      return <span data-testid="value">{store.useField(field)}</span>;
+    }
+    const { rerender } = await render(<Value field="first" />);
+    expect(screen.getByTestId('value')).toHaveTextContent('one');
+    await rerender(<Value field="second" />);
+    expect(screen.getByTestId('value')).toHaveTextContent('two');
+    await act(async () => store.set('second', 'updated'));
+    expect(screen.getByTestId('value')).toHaveTextContent('updated');
+  });
+
   it('create() constructs a fully wired ReactStore instance', () => {
     const store = ReactStore.create({ value: 1, label: 'a' });
 

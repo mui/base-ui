@@ -222,6 +222,36 @@ describe('<Menu.Root />', () => {
     ignoresElementsAddedWhileOpen: true,
   });
 
+  describe('prop: openOnHover', () => {
+    const hoverConfig: PopupTestConfig = {
+      ...popupConfig,
+      createComponent: (props) => (
+        <Menu.Root {...props.root}>
+          <Menu.Trigger openOnHover {...props.trigger}>
+            Open menu
+          </Menu.Trigger>
+          <Menu.Portal {...props.portal}>
+            <Menu.Positioner>
+              <Menu.Popup {...props.popup}>
+                <Menu.Item>Item</Menu.Item>
+              </Menu.Popup>
+            </Menu.Positioner>
+          </Menu.Portal>
+        </Menu.Root>
+      ),
+      triggerMouseAction: 'hover',
+      modal: false,
+    };
+
+    popupConformanceTests(hoverConfig);
+
+    popupDismissConformanceTests({
+      ...hoverConfig,
+      outsidePressEvent: { mouse: 'sloppy', touch: 'sloppy' },
+      ignoresElementsAddedWhileOpen: true,
+    });
+  });
+
   describe.skipIf(isJSDOM)('hover opening', () => {
     it('stays open while the pointer crosses the gap from the trigger to the popup', async () => {
       await render(
@@ -323,6 +353,20 @@ describe('<Menu.Root />', () => {
         expect(screen.getByRole('menuitem', { name: 'One' })).toHaveFocus();
       });
     });
+
+    it.skipIf(isJSDOM)(
+      'focuses the first item when a virtual pointer enters without a pointerdown',
+      async () => {
+        await render(<TestMenu />);
+        const trigger = screen.getByTestId('trigger');
+        fireEvent.pointerEnter(trigger, { pointerType: 'touch', width: 0, height: 0 });
+        fireEvent.mouseDown(trigger, { detail: 1 });
+        fireEvent.mouseUp(trigger, { detail: 1 });
+        fireEvent.click(trigger, { detail: 1 });
+
+        await waitFor(() => expect(screen.getByRole('menuitem', { name: 'One' })).toHaveFocus());
+      },
+    );
 
     it.skipIf(isJSDOM).each([
       { name: 'a zero-size press', init: { width: 0, height: 0 } },
@@ -1266,6 +1310,9 @@ describe('<Menu.Root />', () => {
         expect(menuPortalId).not.toBe('');
         expect(owner).toHaveAttribute('aria-owns', menuPortalId);
         expect(owner).not.toHaveAttribute('role');
+        // Clipping the owner's overflow also clips the owned menu for Voice Control.
+        expect(owner).toHaveStyle({ clipPath: 'inset(50%)', position: 'fixed' });
+        expect(owner).not.toHaveStyle({ overflow: 'hidden' });
       });
 
       it('renders submenu portal ownership as an allowed menu child', async () => {
@@ -2064,6 +2111,38 @@ describe('<Menu.Root />', () => {
 
         expect(screen.queryByRole('menu', { hidden: false })).toBe(null);
       });
+
+      it('closes the parent menu when the Escape key is pressed while focus is outside the menus if `closeParentOnEsc=true`', async () => {
+        const { user } = await render(<TestMenu submenuProps={{ closeParentOnEsc: true }} />);
+
+        await act(async () => {
+          screen.getByRole('button', { name: 'Toggle' }).focus();
+        });
+        await user.keyboard('[ArrowDown]');
+        await waitFor(() => {
+          expect(screen.getByTestId('item-1')).toHaveFocus();
+        });
+        await user.keyboard('[ArrowDown][ArrowDown][ArrowDown]');
+        await waitFor(() => {
+          expect(screen.getByTestId('submenu-trigger')).toHaveFocus();
+        });
+        await user.keyboard('[ArrowRight]');
+        await waitFor(() => {
+          expect(screen.getByTestId('item-4_1')).toHaveFocus();
+        });
+
+        await act(async () => {
+          screen.getByTestId('item-4_1').blur();
+        });
+        expect(document.activeElement).toBe(document.body);
+
+        await user.keyboard('[Escape]');
+
+        await waitFor(() => {
+          expect(screen.queryByTestId('menu')).toBe(null);
+        });
+        expect(screen.queryByTestId('submenu')).toBe(null);
+      });
     });
 
     describe('prop: modal', () => {
@@ -2545,6 +2624,40 @@ describe('<Menu.Root />', () => {
           expect(screen.queryByTestId('submenu')).not.toBe(null);
         },
       );
+
+      it('leaves the page interactive when it moves to a trigger the pointer reached through the popup', async () => {
+        await render(
+          <Menu.Root>
+            <Menu.Trigger openOnHover delay={0}>
+              First
+            </Menu.Trigger>
+            <Menu.Trigger openOnHover delay={0}>
+              Second
+            </Menu.Trigger>
+            <Menu.Portal>
+              <Menu.Positioner data-testid="positioner">
+                <Menu.Popup />
+              </Menu.Positioner>
+            </Menu.Portal>
+          </Menu.Root>,
+        );
+        const [first, second] = [screen.getByText('First'), screen.getByText('Second')];
+        enterWithMouse(first);
+        const positioner = await screen.findByTestId('positioner');
+        await waitFor(() => {
+          expect(document.body.style.pointerEvents).toBe('none');
+        });
+        moveMouse(first, positioner);
+        expect(document.body.style.pointerEvents).toBe('');
+
+        moveMouse(positioner, second);
+        fireEvent.mouseMove(second);
+        await waitFor(() => {
+          expect(second).toHaveAttribute('data-popup-open');
+        });
+
+        expect(document.body.style.pointerEvents).toBe('');
+      });
 
       it('opens when the trigger is hovered and closes when it is no longer hovered', async () => {
         await render(<TestMenu triggerProps={{ openOnHover: true, delay: 0 }} />);
@@ -3921,6 +4034,50 @@ describe('<Menu.Root />', () => {
 
       expect(screen.queryByRole('menuitem', { name: 'Add to Library' })).toHaveFocus();
     });
+
+    it('focuses the item that takes the place of a focused one that is removed', async () => {
+      function RecentFiles() {
+        const [files, setFiles] = React.useState(['a', 'b', 'c']);
+        return (
+          <Menu.Root>
+            <Menu.Trigger>Open</Menu.Trigger>
+            <Menu.Portal>
+              <Menu.Positioner>
+                <Menu.Popup>
+                  {files.map((file) => (
+                    <Menu.Item
+                      key={file}
+                      closeOnClick={false}
+                      onClick={() => setFiles(files.filter((other) => other !== file))}
+                    >
+                      {file}
+                    </Menu.Item>
+                  ))}
+                </Menu.Popup>
+              </Menu.Positioner>
+            </Menu.Portal>
+          </Menu.Root>
+        );
+      }
+
+      const { user } = await renderFakeTimers(<RecentFiles />);
+      await act(async () => screen.getByText('Open').focus());
+      await user.keyboard('[ArrowDown]');
+      await waitFor(() => {
+        expect(screen.getByText('a')).toHaveFocus();
+      });
+
+      await user.keyboard('[Enter]');
+
+      expect(screen.queryByText('a')).toBe(null);
+      await waitFor(() => {
+        expect(screen.getByText('b')).toHaveFocus();
+      });
+      expect(screen.getByText('b')).toHaveAttribute('data-highlighted');
+
+      await user.keyboard('[Enter]');
+      expect(screen.queryByText('b')).toBe(null);
+    });
   });
 
   describe('when the trigger is removed together with its open popup', () => {
@@ -4061,6 +4218,40 @@ describe('<Menu.Root />', () => {
         </Menu.Root>
       );
     }
+
+    it('ignores late mouse movement over an item after the menu has closed', async () => {
+      const onItemHighlighted = vi.fn();
+      const { user } = await render(
+        <Menu.Root defaultOpen onItemHighlighted={onItemHighlighted}>
+          <Menu.Trigger>Actions</Menu.Trigger>
+          <Menu.Portal keepMounted>
+            <Menu.Positioner>
+              <Menu.Popup>
+                <Menu.Item>One</Menu.Item>
+                <Menu.Item>Two</Menu.Item>
+              </Menu.Popup>
+            </Menu.Positioner>
+          </Menu.Portal>
+        </Menu.Root>,
+      );
+
+      const one = screen.getByText('One');
+      const two = screen.getByText('Two');
+      fireEvent.mouseMove(one, { movementX: 1 });
+      await waitFor(() => expect(one).toHaveAttribute('data-highlighted'));
+      expect(onItemHighlighted).toHaveBeenCalled();
+      await user.keyboard('{Escape}');
+      await waitFor(() =>
+        expect(screen.getByText('Actions')).toHaveAttribute('aria-expanded', 'false'),
+      );
+      expect(two).toBeInTheDocument();
+      onItemHighlighted.mockClear();
+
+      fireEvent.mouseMove(two, { movementX: 1 });
+      await flushMicrotasks();
+      expect(onItemHighlighted).not.toHaveBeenCalled();
+      expect(two).not.toHaveAttribute('data-highlighted');
+    });
 
     it('passes the keydown event for keyboard highlights', async () => {
       const onItemHighlighted = vi.fn();

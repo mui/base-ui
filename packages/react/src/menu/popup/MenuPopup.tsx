@@ -56,19 +56,19 @@ export const MenuPopupPlain = React.forwardRef(function MenuPopupPlain(
 
   const open = store.useState('open');
   const transitionStatus = store.useState('transitionStatus');
-  const popupProps = store.useState('popupProps');
+  const popupProps = store.useField('popupProps');
   const mounted = store.useState('mounted');
   const instantType = store.useState('instantType');
   const activeTriggerElement = store.useState('activeTriggerElement');
-  const parent = store.useState('parent');
+  const parent = store.useField('parent');
   const rootId = store.useState('rootId');
   const floatingTreeRoot = store.useState('popupTree');
-  const closeDelay = store.useState('closeDelay');
-  const hoverEnabled = store.useState('hoverEnabled');
+  const closeDelay = store.useField('closeDelay');
+  const hoverEnabled = store.useField('hoverEnabled');
   const disabled = store.useState('disabled');
-  const openMethod = store.useState('openMethod');
+  const openMethod = store.useField('openMethod');
   const activeTriggerId = store.useState('activeTriggerId');
-  const listElement = store.useState('listElement');
+  const listElement = store.useField('listElement');
 
   const [id, registerIdRef] = useRenderedId(componentProps, generatedPopupId, setRenderedPopupId);
 
@@ -197,7 +197,7 @@ export const MenuPopupPlain = React.forwardRef(function MenuPopupPlain(
       if (isHTMLElement(activeTriggerElement) && activeTriggerElement.isConnected) {
         return submenuRootContext?.getReturnElement?.() ?? activeTriggerElement;
       }
-      return parent.store.select('listElement') ?? parent.store.context.popupRef.current ?? false;
+      return parent.store.state.listElement ?? parent.store.context.popupRef.current ?? false;
     }
     return true;
   }

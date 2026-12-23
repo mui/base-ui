@@ -347,6 +347,90 @@ describe('<Popover.Root />', () => {
     ignoresElementsAddedWhileOpen: true,
   });
 
+  // A modal popover traps focus only once a `<Popover.Close>` is rendered inside it.
+  describe.each([
+    { name: 'modal', closePart: true },
+    { name: 'modal without a close part', closePart: false },
+  ])('$name', ({ closePart }) => {
+    const modalConfig: PopupTestConfig = {
+      ...popupConfig,
+      createComponent: (props) => (
+        <Popover.Root {...props.root} modal>
+          <Popover.Trigger {...props.trigger}>Open menu</Popover.Trigger>
+          <Popover.Portal {...props.portal}>
+            <Popover.Positioner>
+              <Popover.Popup {...props.popup}>
+                Content
+                {closePart && <Popover.Close>Close</Popover.Close>}
+              </Popover.Popup>
+            </Popover.Positioner>
+          </Popover.Portal>
+        </Popover.Root>
+      ),
+      modal: true,
+    };
+
+    popupConformanceTests(modalConfig);
+
+    popupDismissConformanceTests({
+      ...modalConfig,
+      outsidePressEvent: { mouse: 'intentional', touch: 'sloppy' },
+      // A modal popover only closes on presses that land on its backdrop.
+      getOutsideTarget: () => document.querySelector('[role="presentation"]')!,
+      stacksWithOtherInstances: false,
+    });
+  });
+
+  describe('modal="trap-focus"', () => {
+    popupDismissConformanceTests({
+      ...popupConfig,
+      createComponent: (props) => (
+        <Popover.Root {...props.root} modal="trap-focus">
+          <Popover.Trigger {...props.trigger}>Open menu</Popover.Trigger>
+          <Popover.Portal {...props.portal}>
+            <Popover.Positioner>
+              <Popover.Popup {...props.popup}>
+                Content
+                <Popover.Close>Close</Popover.Close>
+              </Popover.Popup>
+            </Popover.Positioner>
+          </Popover.Portal>
+        </Popover.Root>
+      ),
+      // Pressing outside removes `aria-hidden` from the page right away, so it doesn't wait for a
+      // click.
+      outsidePressEvent: { mouse: 'sloppy', touch: 'sloppy' },
+      ignoresElementsAddedWhileOpen: true,
+    });
+  });
+
+  describe('prop: openOnHover', () => {
+    const hoverConfig: PopupTestConfig = {
+      ...popupConfig,
+      createComponent: (props) => (
+        <Popover.Root {...props.root}>
+          <Popover.Trigger openOnHover {...props.trigger}>
+            Open menu
+          </Popover.Trigger>
+          <Popover.Portal {...props.portal}>
+            <Popover.Positioner>
+              <Popover.Popup {...props.popup}>Content</Popover.Popup>
+            </Popover.Positioner>
+          </Popover.Portal>
+        </Popover.Root>
+      ),
+      triggerMouseAction: 'hover',
+    };
+
+    popupConformanceTests(hoverConfig);
+
+    popupDismissConformanceTests({
+      ...hoverConfig,
+      outsidePressEvent: { mouse: 'intentional', touch: 'sloppy' },
+      ignoresElementsAddedWhileOpen: true,
+    });
+  });
+
   describe('focus after an outside press', () => {
     it.each([
       { name: 'returns focus to the trigger', supported: true },
@@ -398,6 +482,164 @@ describe('<Popover.Root />', () => {
         expect(document.activeElement === trigger).toBe(supported);
       },
     );
+  });
+
+  describe('non-modal presses and focus', () => {
+    function TestPopover(props: Popover.Root.Props) {
+      return (
+        <Popover.Root {...props}>
+          <Popover.Trigger data-testid="trigger">Open</Popover.Trigger>
+          <Popover.Portal>
+            <Popover.Positioner>
+              <Popover.Popup data-testid="popup">
+                <button data-testid="inside">Inside</button>
+                <Popover.Close>Close</Popover.Close>
+              </Popover.Popup>
+            </Popover.Positioner>
+          </Popover.Portal>
+        </Popover.Root>
+      );
+    }
+
+    it.each([
+      { closesWith: 'Escape', press: '[Escape]' },
+      { closesWith: 'its close button', press: '[Enter]' },
+    ])(
+      'returns focus to the trigger when $closesWith closes it after a canceled focus out',
+      async ({ press }) => {
+        const onFocusOut = vi.fn();
+        const { user } = await render(
+          <TestPopover
+            onOpenChange={(open, eventDetails) => {
+              if (eventDetails.reason === REASONS.focusOut) {
+                onFocusOut();
+                eventDetails.cancel();
+              }
+            }}
+          />,
+        );
+        const trigger = screen.getByTestId('trigger');
+        await user.click(trigger);
+        await waitFor(() => {
+          expect(screen.getByTestId('inside')).toHaveFocus();
+        });
+        const close = screen.getByText('Close');
+        await act(async () => close.focus());
+        await user.tab();
+        expect(onFocusOut).toHaveBeenCalledTimes(1);
+        await act(async () => close.focus());
+
+        await user.keyboard(press);
+
+        await waitFor(() => {
+          expect(trigger).toHaveFocus();
+        });
+        expect(screen.queryByTestId('popup')).toBe(null);
+      },
+    );
+
+    it('closes on an outside press that also closes a select nested in it', async () => {
+      const { user } = await render(
+        <Popover.Root defaultOpen>
+          <Popover.Portal>
+            <Popover.Positioner>
+              <Popover.Popup data-testid="popup">
+                <Select.Root>
+                  <Select.Trigger data-testid="select">Select</Select.Trigger>
+                  <Select.Portal>
+                    <Select.Positioner data-testid="select-positioner">
+                      <Select.Popup />
+                    </Select.Positioner>
+                  </Select.Portal>
+                </Select.Root>
+              </Popover.Popup>
+            </Popover.Positioner>
+          </Popover.Portal>
+        </Popover.Root>,
+      );
+      const trigger = screen.getByTestId('select');
+      await waitFor(() => {
+        expect(trigger).toHaveFocus();
+      });
+      await user.click(trigger);
+      await waitFor(() => {
+        expect(trigger).toHaveAttribute('aria-expanded', 'true');
+      });
+      const positioner = screen.getByTestId('select-positioner');
+      const backdrop = positioner.parentElement!.querySelector(
+        '[role="presentation"]:not([data-testid])',
+      )!;
+
+      // The backdrop is gone by the time the press ends on the page.
+      await user.pointer({ keys: '[MouseLeft>]', target: backdrop });
+      expect(backdrop).not.toBeInTheDocument();
+      expect(screen.getByTestId('popup')).toBeVisible();
+      await user.pointer({ keys: '[/MouseLeft]', target: document.body });
+      fireEvent.click(document.body, { detail: 1 });
+
+      await waitFor(() => {
+        expect(screen.queryByTestId('popup')).toBe(null);
+      });
+    });
+
+    it('stays closed when the pointer moves on its trigger after Escape', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      onTestFinished(() => {
+        vi.useRealTimers();
+      });
+      await render(
+        <Popover.Root>
+          <Popover.Trigger openOnHover delay={100} data-testid="trigger" />
+          <Popover.Portal>
+            <Popover.Positioner>
+              <Popover.Popup data-testid="popup" />
+            </Popover.Positioner>
+          </Popover.Portal>
+        </Popover.Root>,
+      );
+      const trigger = screen.getByTestId('trigger');
+      const popupAfterDelay = async () => {
+        await act(async () => vi.advanceTimersByTime(200));
+        return screen.queryByTestId('popup');
+      };
+      enterWithMouse(trigger);
+      expect(await popupAfterDelay()).not.toBe(null);
+      fireEvent.keyDown(document.body, { key: 'Escape' });
+      await flushMicrotasks();
+      expect(screen.queryByTestId('popup')).toBe(null);
+
+      fireEvent.mouseMove(trigger, { movementX: 10, movementY: 10 });
+
+      expect(await popupAfterDelay()).toBe(null);
+    });
+
+    it('exposes a trigger that becomes the active one while focus is trapped', async () => {
+      const { user } = await render(
+        <Popover.Root modal="trap-focus">
+          <Popover.Trigger>First</Popover.Trigger>
+          <Popover.Trigger>Second</Popover.Trigger>
+          <Popover.Portal>
+            <Popover.Positioner>
+              <Popover.Popup>
+                <Popover.Close>Close</Popover.Close>
+              </Popover.Popup>
+            </Popover.Positioner>
+          </Popover.Portal>
+        </Popover.Root>,
+      );
+      const [first, second] = [screen.getByText('First'), screen.getByText('Second')];
+      await user.click(first);
+      await waitFor(() => {
+        expect(second).toBeInaccessible();
+      });
+
+      await user.click(second);
+
+      await waitFor(() => {
+        expect(second).not.toBeInaccessible();
+      });
+      expect(first).toBeInaccessible();
+    });
   });
 
   describe('dismissal across open sessions', () => {
@@ -1055,6 +1297,51 @@ describe('<Popover.Root />', () => {
         expect(screen.queryByText('Content')).toBe(null);
       });
     });
+
+    it.skipIf(isJSDOM)(
+      'calls onOpenChangeComplete once a popup that is replaced while it opens has animated',
+      async () => {
+        globalThis.BASE_UI_ANIMATIONS_DISABLED = false;
+        const runningAnimations: number[] = [];
+        const getPopupAnimations = () => screen.getByTestId('popup').getAnimations();
+
+        function App(props: { popupKey: string }) {
+          return (
+            <Popover.Root
+              defaultOpen
+              onOpenChangeComplete={() => runningAnimations.push(getPopupAnimations().length)}
+            >
+              <style>
+                {`@keyframes popover-enter { from { opacity: 0; } }
+                  .popover-enter { animation: popover-enter 300ms; }`}
+              </style>
+              <Popover.Portal>
+                <Popover.Positioner>
+                  <Popover.Popup
+                    key={props.popupKey}
+                    className="popover-enter"
+                    data-testid="popup"
+                  />
+                </Popover.Positioner>
+              </Popover.Portal>
+            </Popover.Root>
+          );
+        }
+
+        const { setProps } = await render(<App popupKey="a" />);
+        await waitFor(() => {
+          expect(Number(getPopupAnimations()[0]?.currentTime)).toBeGreaterThan(50);
+        });
+        const popup = screen.getByTestId('popup');
+        await setProps({ popupKey: 'b' });
+        expect(screen.getByTestId('popup')).not.toBe(popup);
+        expect(runningAnimations).toEqual([]);
+
+        await waitFor(() => {
+          expect(runningAnimations).toEqual([0]);
+        });
+      },
+    );
 
     describe('hover close transitions', () => {
       it.skipIf(isJSDOM)(
@@ -1814,6 +2101,7 @@ describe('<Popover.Root />', () => {
         await flushMicrotasks();
 
         expect(screen.queryByRole('dialog')).toBe(null);
+        expect(outside).toHaveFocus();
       });
 
       it.skipIf(isJSDOM)(
@@ -4025,9 +4313,9 @@ describe('<Popover.Root />', () => {
       function Membership({ level }: { level: number }) {
         const store = usePopoverRootContext();
         stores[level] ??= {
-          tree: store.select('popupTree'),
-          nodeId: store.select('popupNodeId'),
-          parentNodeId: store.select('popupParentNodeId'),
+          tree: store.state.popupTree,
+          nodeId: store.state.popupNodeId,
+          parentNodeId: store.state.popupParentNodeId,
         };
         return null;
       }

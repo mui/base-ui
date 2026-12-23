@@ -695,6 +695,48 @@ export function popupConformanceTests(config: PopupTestConfig) {
         expect(onOpenChangeComplete.mock.calls).toEqual([[true], [false]]);
       });
 
+      it('is called once on open when a close kept mounted is controlled later', async () => {
+        const onOpenChangeComplete = vi.fn();
+        const actionsRef = React.createRef<{ close: () => void; unmount: () => void }>();
+        let close = () => {};
+
+        function App() {
+          const [open, setOpen] = React.useState(true);
+          close = () => setOpen(false);
+          return prepareComponent({
+            root: {
+              actionsRef,
+              open,
+              onOpenChange: (nextOpen, eventDetails) => {
+                if (!nextOpen) {
+                  eventDetails.preventUnmountOnClose();
+                }
+              },
+              onOpenChangeComplete,
+            },
+          });
+        }
+
+        const { user } = await render(<App />, NON_STRICT);
+        await waitFor(() => {
+          expect(onOpenChangeComplete.mock.calls).toEqual([[true]]);
+        });
+
+        await user.keyboard('[Escape]');
+        await act(() => wait(50));
+        await act(async () => close());
+        await act(() => wait(50));
+        expect(getPopup()).not.toBe(null);
+        expect(onOpenChangeComplete.mock.calls).toEqual([[true]]);
+
+        await act(async () => actionsRef.current!.unmount());
+
+        await waitFor(() => {
+          expect(onOpenChangeComplete).toHaveBeenLastCalledWith(false);
+        });
+        expect(onOpenChangeComplete.mock.calls).toEqual([[true], [false]]);
+      });
+
       if (exitAnimation) {
         const animationName = `anim-${randomStringValue()}`;
         const className = `open-change-complete-${animationName}`;
@@ -771,7 +813,9 @@ export function popupConformanceTests(config: PopupTestConfig) {
           await waitFor(() => {
             expect(getPopup()).toHaveAttribute('data-ending-style');
           });
-          await wait(400);
+          await act(async () => {
+            await wait(400);
+          });
 
           expect(onOpenChangeComplete).not.toHaveBeenCalledWith(false);
           expect(getPopup()).not.toBe(null);
@@ -1003,7 +1047,7 @@ interface PopupProps {
 
 interface PortalProps {
   keepMounted?: boolean;
-  container?: HTMLElement | ShadowRoot | React.RefObject<HTMLElement | ShadowRoot | null>;
+  container?: HTMLElement | ShadowRoot | null | React.RefObject<HTMLElement | ShadowRoot | null>;
 }
 
 interface TestedComponentProps {

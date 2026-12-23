@@ -6,15 +6,20 @@ import {
   describeConformance,
   isJSDOM,
   isScrollLocked,
+  popupConformanceTests,
+  popupDismissConformanceTests,
+  popupFocusConformanceTests,
   pressWithTouch,
   resetBrowserPointer,
   wait,
 } from '#test-utils';
 import { platform } from '@base-ui/utils/platform';
+import type { PopupTestConfig } from '#test-utils';
 import { Menubar } from '@base-ui/react/menubar';
 import { DirectionProvider } from '@base-ui/react/direction-provider';
 import { Menu } from '@base-ui/react/menu';
 import { useRefWithInit } from '@base-ui/utils/useRefWithInit';
+import { REASONS } from '../internals/reasons';
 
 describe('<Menubar />', () => {
   beforeEach(async () => {
@@ -1392,7 +1397,7 @@ function ContainedTriggerMenubar({
   ...props
 }: Menubar.Props & { onFileOpenChange?: Menu.Root.Props['onOpenChange'] }) {
   return (
-    <Menubar {...props} style={{ maxWidth: '25vw', display: 'flex' }}>
+    <Menubar {...props} style={{ width: 'max-content', display: 'flex' }}>
       <Menu.Root onOpenChange={onFileOpenChange}>
         <Menu.Trigger data-testid="file-trigger">File</Menu.Trigger>
         <Menu.Portal>
@@ -1647,7 +1652,7 @@ function DetachedTriggerMenubar(props: Menubar.Props) {
 
   return (
     <React.Fragment>
-      <Menubar {...props} style={{ maxWidth: '25vw', display: 'flex' }}>
+      <Menubar {...props} style={{ width: 'max-content', display: 'flex' }}>
         {Object.entries(menuContents).map(([key, menuDef]) => (
           <Menu.Trigger
             handle={testMenuHandle}
@@ -1666,7 +1671,7 @@ function DetachedTriggerMenubar(props: Menubar.Props) {
 
 function MultipleContainedTriggersMenubar(props: Menubar.Props) {
   return (
-    <Menubar {...props} style={{ maxWidth: '25vw', display: 'flex' }}>
+    <Menubar {...props} style={{ width: 'max-content', display: 'flex' }}>
       <DynamicMenu>
         {Object.entries(menuContents).map(([key, menuDef]) => (
           <Menu.Trigger payload={menuDef} key={key} data-testid={menuDef.triggerTestId}>
@@ -1737,4 +1742,81 @@ describe('filterable menubar menus', () => {
       );
     },
   );
+});
+
+describe('<Menubar /> menus', () => {
+  const { render } = createRenderer();
+
+  beforeEach(async () => {
+    await resetBrowserPointer();
+    globalThis.BASE_UI_ANIMATIONS_DISABLED = true;
+  });
+
+  // Focus returning to a menubar trigger asks to reopen its menu, so the popup tests keep focus
+  // where it is when the menu closes.
+  const popupConfig: PopupTestConfig = {
+    createComponent: (props) => (
+      <Menubar>
+        <Menu.Root {...props.root}>
+          <Menu.Trigger {...props.trigger}>Open menu</Menu.Trigger>
+          <Menu.Portal {...props.portal}>
+            <Menu.Positioner>
+              <Menu.Popup finalFocus={false} {...props.popup}>
+                <Menu.Item>Item</Menu.Item>
+              </Menu.Popup>
+            </Menu.Positioner>
+          </Menu.Portal>
+        </Menu.Root>
+      </Menubar>
+    ),
+    render,
+    triggerMouseAction: 'click',
+    expectedPopupRole: 'menu',
+    modal: true,
+  };
+
+  popupConformanceTests(popupConfig);
+
+  popupDismissConformanceTests({
+    ...popupConfig,
+    outsidePressEvent: { mouse: 'sloppy', touch: 'sloppy' },
+    ignoresElementsAddedWhileOpen: true,
+  });
+
+  popupFocusConformanceTests({
+    render,
+    initialFocus: false,
+    triggerRole: 'menuitem',
+    restoreFocus: 'tabbable',
+    createComponent: ({
+      children,
+      finalFocus,
+      open,
+      onOpenChange,
+      keepMounted,
+      'data-testid': testId,
+    }) => (
+      <Menubar>
+        <Menu.Root
+          open={open}
+          // Focus returning to a menubar trigger asks to reopen its menu, which the parent ignores.
+          onOpenChange={(nextOpen, details) => {
+            if (details.reason !== REASONS.triggerFocus) {
+              onOpenChange?.(nextOpen);
+            }
+          }}
+        >
+          <Menu.Trigger>Open</Menu.Trigger>
+          <Menu.Portal keepMounted={keepMounted}>
+            <Menu.Positioner>
+              <Menu.Popup data-testid={testId} finalFocus={finalFocus}>
+                {children}
+                <Menu.Item>Close</Menu.Item>
+              </Menu.Popup>
+            </Menu.Positioner>
+          </Menu.Portal>
+        </Menu.Root>
+      </Menubar>
+    ),
+  });
 });
