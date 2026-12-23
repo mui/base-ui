@@ -215,9 +215,9 @@ Renders a `<div>` element.
 
 **Popup CSS Variables:**
 
-| Variable           | Type     | Description                                   |
-| :----------------- | :------- | :-------------------------------------------- |
-| `--nested-dialogs` | `number` | Indicates how many dialogs are nested within. |
+| Variable           | Type     | Description                                                        |
+| :----------------- | :------- | :----------------------------------------------------------------- |
+| `--nested-dialogs` | `number` | How many levels of open nested dialogs are stacked above this one. |
 
 ### Popup.Props
 
@@ -449,7 +449,7 @@ CSS variables of [Popup](#popup).
 ```typescript
 declare namespace AlertDialogPopupCssVariables {
   /**
-   * Indicates how many dialogs are nested within.
+   * How many levels of open nested dialogs are stacked above this one.
    * @type number
    */
   const nestedDialogs: '--nested-dialogs';

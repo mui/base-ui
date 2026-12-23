@@ -1,5 +1,5 @@
 /**
- * The number of nested drawers that are currently open.
+ * How many levels of open nested drawers are stacked above this one.
  * @type {number}
  */
 export const nestedDrawers = '--nested-drawers';
