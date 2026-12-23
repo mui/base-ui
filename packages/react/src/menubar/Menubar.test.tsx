@@ -9,12 +9,17 @@ import {
   pressWithTouch,
   resetBrowserPointer,
   wait,
+  setApplePlatform,
 } from '#test-utils';
 import { platform } from '@base-ui/utils/platform';
 import { Menubar } from '@base-ui/react/menubar';
 import { DirectionProvider } from '@base-ui/react/direction-provider';
 import { Menu } from '@base-ui/react/menu';
 import { useRefWithInit } from '@base-ui/utils/useRefWithInit';
+
+vi.mock('@base-ui/utils/platform', async (importOriginal) =>
+  (await import('../../test/platformMock')).mockPlatform(importOriginal),
+);
 
 describe('<Menubar />', () => {
   beforeEach(async () => {
@@ -463,7 +468,19 @@ describe('<Menubar />', () => {
     { name: 'contained triggers', Component: ContainedTriggerMenubar },
     { name: 'multiple contained triggers', Component: MultipleContainedTriggersMenubar },
   ])('vertical menubar with $name', ({ Component: TestMenubar }) => {
-    it('moves between triggers with the main-axis arrow keys when vertical', async () => {
+    it.each([
+      { name: 'the main-axis arrow keys', forward: '[ArrowDown]', backward: '[ArrowUp]' },
+      {
+        name: 'Ctrl+N and Ctrl+P on Apple platforms',
+        forward: '{Control>}n{/Control}',
+        backward: '{Control>}p{/Control}',
+        apple: true,
+      },
+    ])('moves between triggers with $name when vertical', async ({ forward, backward, apple }) => {
+      setApplePlatform(apple);
+      onTestFinished(() => {
+        setApplePlatform(undefined);
+      });
       const { user } = await render(<TestMenubar orientation="vertical" />);
 
       const firstTrigger = screen.getByTestId('file-trigger');
@@ -471,9 +488,14 @@ describe('<Menubar />', () => {
         firstTrigger.focus();
       });
 
-      await user.keyboard('[ArrowDown]');
+      await user.keyboard(forward);
 
       expect(screen.getByTestId('edit-trigger')).toHaveFocus();
+      expect(screen.queryByRole('menu')).toBe(null);
+
+      await user.keyboard(backward);
+
+      expect(firstTrigger).toHaveFocus();
       expect(screen.queryByRole('menu')).toBe(null);
     });
 
@@ -1737,4 +1759,60 @@ describe('filterable menubar menus', () => {
       );
     },
   );
+});
+
+describe('Ctrl+N in a menubar', () => {
+  const { render } = createRenderer();
+
+  beforeEach(() => {
+    globalThis.BASE_UI_ANIMATIONS_DISABLED = true;
+  });
+
+  afterEach(() => {
+    setApplePlatform(undefined);
+  });
+
+  async function renderAndFocusTrigger() {
+    const view = await render(
+      <Menubar>
+        <Menu.Root>
+          <Menu.Trigger>File</Menu.Trigger>
+          <Menu.Portal>
+            <Menu.Positioner>
+              <Menu.Popup>
+                <Menu.Item>New</Menu.Item>
+                <Menu.Item>Open</Menu.Item>
+              </Menu.Popup>
+            </Menu.Positioner>
+          </Menu.Portal>
+        </Menu.Root>
+      </Menubar>,
+    );
+    await act(async () => screen.getByRole('menuitem', { name: 'File' }).focus());
+    expect(screen.queryByRole('menu')).toBe(null);
+    return view;
+  }
+
+  it('opens a menu on its first item on Apple platforms', async () => {
+    setApplePlatform(true);
+    const { user } = await renderAndFocusTrigger();
+
+    await user.keyboard('{Control>}n{/Control}');
+
+    await waitFor(() => {
+      expect(screen.getByRole('menuitem', { name: 'New' })).toHaveFocus();
+    });
+  });
+
+  it('does not open a menu on other platforms', async () => {
+    setApplePlatform(false);
+    const { user } = await renderAndFocusTrigger();
+
+    await user.keyboard('{Control>}n{/Control}');
+    await act(async () => {
+      await wait(50);
+    });
+
+    expect(screen.queryByRole('menu')).toBe(null);
+  });
 });

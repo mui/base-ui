@@ -1,4 +1,4 @@
-import { expect, vi, describe, beforeEach, it } from 'vitest';
+import { expect, vi, describe, beforeEach, afterEach, it } from 'vitest';
 import * as React from 'react';
 import {
   act,
@@ -22,21 +22,16 @@ import {
   resetBrowserPointer,
   wait,
   waitSingleFrame,
+  setApplePlatform,
 } from '#test-utils';
 
 // Mainline tests assert the non-WebKit path; MenuFilterRoot.webkit.test.tsx covers its compatibility state.
-vi.mock('@base-ui/utils/platform', async () => {
-  const actual =
-    await vi.importActual<typeof import('@base-ui/utils/platform')>('@base-ui/utils/platform');
-
-  return {
-    platform: {
-      ...actual.platform,
-      engine: { ...actual.platform.engine, webkit: false },
-      screenReader: { ...actual.platform.screenReader, voiceOver: false },
-    },
-  };
-});
+vi.mock('@base-ui/utils/platform', async (importOriginal) =>
+  (await import('../../../test/platformMock')).mockPlatform(importOriginal, {
+    engine: { webkit: false },
+    screenReader: { voiceOver: false },
+  }),
+);
 
 describe('<Menu.FilterProvider><Menu.Root/></Menu.FilterProvider>', () => {
   beforeEach(resetBrowserPointer);
@@ -90,6 +85,7 @@ describe('<Menu.FilterProvider><Menu.Root/></Menu.FilterProvider>', () => {
   filterablePopupConformanceTests({
     render,
     itemRole: 'menuitem',
+    platformMocked: true,
     createComponent: (props) => (
       <Menu.FilterProvider {...props.providerProps}>
         <Menu.Root {...props.rootProps}>
@@ -3534,6 +3530,78 @@ describe('<Menu.FilterProvider><Menu.Root/></Menu.FilterProvider>', () => {
       });
       return input;
     }
+
+    describe('Ctrl+N and Ctrl+P', () => {
+      afterEach(() => {
+        setApplePlatform(undefined);
+      });
+
+      it('moves the highlight while the input has a query on Apple platforms', async () => {
+        setApplePlatform(true);
+        const { user } = await render(<KeyboardNavigationMenu />);
+        const input = await openWithKeyboard(user);
+
+        // Typing clears the highlight.
+        await user.keyboard('e');
+        await waitFor(() => {
+          expect(input).not.toHaveAttribute('aria-activedescendant');
+        });
+
+        await user.keyboard('{Control>}n{/Control}');
+        await waitFor(() => {
+          expect(screen.getByRole('menuitem', { name: 'Rename' })).toHaveAttribute(
+            'data-highlighted',
+          );
+        });
+
+        await user.keyboard('{Control>}n{/Control}');
+        await waitFor(() => {
+          expect(screen.getByRole('menuitem', { name: 'Duplicate' })).toHaveAttribute(
+            'data-highlighted',
+          );
+        });
+        expect(input).toHaveValue('e');
+      });
+
+      it('enters a horizontal list at its first item from a query on Apple platforms', async () => {
+        setApplePlatform(true);
+        const { user } = await render(
+          <Menu.FilterProvider>
+            <Menu.Root orientation="horizontal">
+              <Menu.Trigger>Actions</Menu.Trigger>
+              <Menu.Portal>
+                <Menu.Positioner>
+                  <Menu.Popup>
+                    <Menu.Input aria-label="Filter actions" />
+                    <Menu.List>
+                      <Menu.Item>Rename</Menu.Item>
+                      <Menu.Item>Duplicate</Menu.Item>
+                      <Menu.Item>Delete</Menu.Item>
+                    </Menu.List>
+                  </Menu.Popup>
+                </Menu.Positioner>
+              </Menu.Portal>
+            </Menu.Root>
+          </Menu.FilterProvider>,
+        );
+        const input = await openWithKeyboard(user);
+
+        await user.keyboard('e');
+        await waitFor(() => {
+          expect(input).not.toHaveAttribute('aria-activedescendant');
+        });
+
+        await user.keyboard('{Control>}n{/Control}');
+
+        await waitFor(() => {
+          expect(input).toHaveAttribute(
+            'aria-activedescendant',
+            screen.getByRole('menuitem', { name: 'Rename' }).id,
+          );
+        });
+        expect(input).toHaveValue('e');
+      });
+    });
 
     it('walks the list with the arrow keys and releases the highlight at the end', async () => {
       const { user } = await render(<KeyboardNavigationMenu />);

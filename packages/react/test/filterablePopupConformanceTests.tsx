@@ -1,9 +1,10 @@
 import * as React from 'react';
-import { expect, vi, describe, it, onTestFinished } from 'vitest';
+import { afterEach, expect, vi, describe, it, onTestFinished } from 'vitest';
 import { platform } from '@base-ui/utils/platform';
 import { act, fireEvent, screen, waitFor } from '@mui/internal-test-utils';
 import type { createRenderer } from '#test-utils';
 import { firePointer, hoverItem, isJSDOM, waitSingleFrame } from '#test-utils';
+import { setApplePlatform } from './platformMock';
 
 /**
  * Contracts that `Menu.FilterProvider` and `Select.FilterProvider` share: input focus by opening
@@ -15,7 +16,7 @@ import { firePointer, hoverItem, isJSDOM, waitSingleFrame } from '#test-utils';
  * input labelled "Filter", and the items "Alpha", "Beta", and "Gamma".
  */
 export function filterablePopupConformanceTests(config: FilterablePopupConformanceTestsConfig) {
-  const { render, createComponent, itemRole } = config;
+  const { render, createComponent, itemRole, platformMocked = false } = config;
   const listRole = itemRole === 'option' ? 'listbox' : 'menu';
 
   function ControlledTest(props: FilterablePopupTestProps & { open: boolean | undefined }) {
@@ -68,6 +69,16 @@ export function filterablePopupConformanceTests(config: FilterablePopupConforman
     await waitFor(() => {
       expect(input).toHaveFocus();
     });
+    return input;
+  }
+
+  async function openAndRefocusTrigger(user: Awaited<ReturnType<typeof render>>['user']) {
+    await user.click(screen.getByTestId('trigger'));
+    const input = await findFocusedInput();
+    const trigger = screen.getByTestId('trigger');
+    await act(async () => trigger.focus());
+    expect(trigger).toHaveFocus();
+    expect(input).not.toHaveAttribute('aria-activedescendant');
     return input;
   }
 
@@ -416,16 +427,6 @@ export function filterablePopupConformanceTests(config: FilterablePopupConforman
     });
 
     describe('trigger relay', () => {
-      async function openAndRefocusTrigger(user: Awaited<ReturnType<typeof render>>['user']) {
-        await user.click(screen.getByTestId('trigger'));
-        const input = await findFocusedInput();
-        const trigger = screen.getByTestId('trigger');
-        await act(async () => trigger.focus());
-        expect(trigger).toHaveFocus();
-        expect(input).not.toHaveAttribute('aria-activedescendant');
-        return input;
-      }
-
       it('moves focus to the input and highlights once for an arrow key on the trigger', async () => {
         const { user } = await render(createComponent({ rootProps: { modal: false } }));
         const input = await openAndRefocusTrigger(user);
@@ -448,6 +449,77 @@ export function filterablePopupConformanceTests(config: FilterablePopupConforman
         expect(input).toHaveFocus();
         expect(input).toHaveValue('b');
         expect(screen.getAllByRole(itemRole).map((item) => item.textContent)).toEqual(['Beta']);
+      });
+    });
+
+    describe.skipIf(!platformMocked)('Ctrl+N and Ctrl+P', () => {
+      afterEach(() => {
+        setApplePlatform(undefined);
+      });
+
+      async function openWithKeyboard(user: Awaited<ReturnType<typeof render>>['user']) {
+        await act(async () => screen.getByTestId('trigger').focus());
+        await user.keyboard('[ArrowDown]');
+        const input = await findFocusedInput();
+        await waitFor(() => {
+          expect(input).toHaveAttribute(
+            'aria-activedescendant',
+            screen.getByRole(itemRole, { name: 'Alpha' }).id,
+          );
+        });
+        return input;
+      }
+
+      it('moves the highlight one item at a time from the input on Apple platforms', async () => {
+        setApplePlatform(true);
+        const { user } = await render(createComponent({}));
+        const input = await openWithKeyboard(user);
+
+        await user.keyboard('{Control>}n{/Control}');
+        await waitFor(() => {
+          expect(input).toHaveAttribute(
+            'aria-activedescendant',
+            screen.getByRole(itemRole, { name: 'Beta' }).id,
+          );
+        });
+
+        await user.keyboard('{Control>}p{/Control}');
+        await waitFor(() => {
+          expect(input).toHaveAttribute(
+            'aria-activedescendant',
+            screen.getByRole(itemRole, { name: 'Alpha' }).id,
+          );
+        });
+        expect(input).toHaveFocus();
+        expect(input).toHaveValue('');
+      });
+
+      it('moves focus to the input and highlights once for Ctrl+N on the trigger on Apple platforms', async () => {
+        setApplePlatform(true);
+        const { user } = await render(createComponent({ rootProps: { modal: false } }));
+        const input = await openAndRefocusTrigger(user);
+
+        await user.keyboard('{Control>}n{/Control}');
+
+        expect(input).toHaveFocus();
+        expect(input).toHaveAttribute(
+          'aria-activedescendant',
+          screen.getByRole(itemRole, { name: 'Alpha' }).id,
+        );
+      });
+
+      it('ignores Ctrl+N in the input on other platforms', async () => {
+        setApplePlatform(false);
+        const { user } = await render(createComponent({}));
+        const input = await openWithKeyboard(user);
+
+        await user.keyboard('{Control>}n{/Control}');
+        await waitSingleFrame();
+
+        expect(input).toHaveAttribute(
+          'aria-activedescendant',
+          screen.getByRole(itemRole, { name: 'Alpha' }).id,
+        );
       });
     });
   });
@@ -475,4 +547,10 @@ export interface FilterablePopupConformanceTestsConfig {
   render: ReturnType<typeof createRenderer>['render'];
   createComponent: (props: FilterablePopupTestProps) => React.JSX.Element;
   itemRole: 'menuitem' | 'option';
+  /**
+   * Whether the test file mocks `@base-ui/utils/platform` with `mockPlatform`, which lets the
+   * suite test Ctrl+N and Ctrl+P on Apple platforms.
+   * @default false
+   */
+  platformMocked?: boolean | undefined;
 }

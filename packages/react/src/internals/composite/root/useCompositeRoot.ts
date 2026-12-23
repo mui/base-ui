@@ -71,6 +71,11 @@ export interface UseCompositeRootParameters {
    * @default []
    */
   modifierKeys?: ModifierKey[] | undefined;
+  /**
+   * Maps a keyboard event to the key that navigation handles, such as a shortcut that acts as
+   * an arrow key. A mapped key navigates even with its modifier keys pressed.
+   */
+  getNavigationKey?: ((event: React.KeyboardEvent) => string) | undefined;
 }
 
 export function useCompositeRoot(params: UseCompositeRootParameters) {
@@ -87,6 +92,7 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
     stopEventPropagation,
     disabledIndices,
     modifierKeys = EMPTY_ARRAY,
+    getNavigationKey,
   } = params;
 
   const [internalHighlightedIndex, internalSetHighlightedIndex] = React.useState(0);
@@ -237,12 +243,13 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
   // Stable so that `relayKeyboardEvent` does not invalidate identity-sensitive
   // consumers (the `CompositeRootContext` value and trigger data forwarding).
   const onKeyDown = useStableCallback((event: React.KeyboardEvent) => {
-    const isHomeOrEnd = event.key === HOME || event.key === END;
-    if (!COMPOSITE_KEYS.has(event.key) || (!enableHomeAndEndKeys && isHomeOrEnd)) {
+    const key = getNavigationKey ? getNavigationKey(event) : event.key;
+    const isHomeOrEnd = key === HOME || key === END;
+    if (!COMPOSITE_KEYS.has(key) || (!enableHomeAndEndKeys && isHomeOrEnd)) {
       return;
     }
 
-    if (isModifierKeySet(event, modifierKeys)) {
+    if (key === event.key && isModifierKeySet(event, modifierKeys)) {
       return;
     }
 
@@ -269,11 +276,11 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
         return;
       }
       // 2 - arrow-ing forward and not in the last position of the text
-      if (event.key !== backwardKey && selectionStart < textContent.length) {
+      if (key !== backwardKey && selectionStart < textContent.length) {
         return;
       }
       // 3 -arrow-ing backward and not in the first position of the text
-      if (event.key !== forwardKey && selectionStart > 0) {
+      if (key !== forwardKey && selectionStart > 0) {
         return;
       }
     }
@@ -298,16 +305,16 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
     }
 
     const isForwardKey =
-      (orientation !== 'vertical' && event.key === horizontalForwardKey) ||
-      (orientation !== 'horizontal' && event.key === ARROW_DOWN);
+      (orientation !== 'vertical' && key === horizontalForwardKey) ||
+      (orientation !== 'horizontal' && key === ARROW_DOWN);
     const isBackwardKey =
-      (orientation !== 'vertical' && event.key === horizontalBackwardKey) ||
-      (orientation !== 'horizontal' && event.key === ARROW_UP);
+      (orientation !== 'vertical' && key === horizontalBackwardKey) ||
+      (orientation !== 'horizontal' && key === ARROW_UP);
 
     if (enableHomeAndEndKeys) {
-      if (event.key === HOME) {
+      if (key === HOME) {
         nextIndex = minIndex;
-      } else if (event.key === END) {
+      } else if (key === END) {
         nextIndex = maxIndex;
       }
     }

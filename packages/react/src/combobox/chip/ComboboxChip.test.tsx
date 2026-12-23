@@ -1,9 +1,13 @@
-import { expect, vi, describe, it } from 'vitest';
+import { afterEach, expect, vi, describe, it } from 'vitest';
 import * as React from 'react';
 import { Combobox } from '@base-ui/react/combobox';
 import { DirectionProvider } from '@base-ui/react/direction-provider';
-import { createRenderer, describeConformance } from '#test-utils';
+import { createRenderer, describeConformance, setApplePlatform } from '#test-utils';
 import { act, screen, waitFor } from '@mui/internal-test-utils';
+
+vi.mock('@base-ui/utils/platform', async (importOriginal) =>
+  (await import('../../../test/platformMock')).mockPlatform(importOriginal),
+);
 
 describe('<Combobox.Chip />', () => {
   const { render } = createRenderer();
@@ -383,45 +387,67 @@ describe('<Combobox.Chip />', () => {
       expect(input).toHaveFocus();
     });
 
-    it.each(['ArrowDown', 'ArrowUp'])(
-      'focuses a conditional input when reopening from a chip with %s',
-      async (key) => {
-        function Test() {
-          const [open, setOpen] = React.useState(true);
+    describe('reopening from a chip', () => {
+      afterEach(() => {
+        setApplePlatform(undefined);
+      });
 
-          return (
-            <Combobox.Root multiple defaultValue={['apple']} open={open} onOpenChange={setOpen}>
-              <Combobox.Chips>
-                <Combobox.Chip data-testid="chip">apple</Combobox.Chip>
-                {open && <Combobox.Input />}
-              </Combobox.Chips>
-              <Combobox.Portal>
-                <Combobox.Positioner>
-                  <Combobox.Popup>
-                    <Combobox.List>
-                      <Combobox.Item value="banana">banana</Combobox.Item>
-                    </Combobox.List>
-                  </Combobox.Popup>
-                </Combobox.Positioner>
-              </Combobox.Portal>
-            </Combobox.Root>
-          );
-        }
+      function Test() {
+        const [open, setOpen] = React.useState(true);
 
-        const { user } = await render(<Test />);
+        return (
+          <Combobox.Root multiple defaultValue={['apple']} open={open} onOpenChange={setOpen}>
+            <Combobox.Chips>
+              <Combobox.Chip data-testid="chip">apple</Combobox.Chip>
+              {open && <Combobox.Input />}
+            </Combobox.Chips>
+            <Combobox.Portal>
+              <Combobox.Positioner>
+                <Combobox.Popup>
+                  <Combobox.List>
+                    <Combobox.Item value="banana">banana</Combobox.Item>
+                  </Combobox.List>
+                </Combobox.Popup>
+              </Combobox.Positioner>
+            </Combobox.Portal>
+          </Combobox.Root>
+        );
+      }
+
+      async function focusChipWhileClosed() {
+        const view = await render(<Test />);
         const chip = screen.getByTestId('chip');
-
-        await user.click(screen.getByRole('combobox'));
-        await user.keyboard('{ArrowLeft}');
-
+        await view.user.click(screen.getByRole('combobox'));
+        await view.user.keyboard('{ArrowLeft}');
         await waitFor(() => expect(screen.queryByRole('combobox')).toBe(null));
         expect(chip).toHaveFocus();
+        return { ...view, chip };
+      }
 
-        await user.keyboard(`{${key}}`);
+      it.each([
+        { name: 'ArrowDown', keys: '{ArrowDown}', apple: undefined },
+        { name: 'ArrowUp', keys: '{ArrowUp}', apple: undefined },
+        { name: 'Ctrl+N on Apple platforms', keys: '{Control>}n{/Control}', apple: true },
+        { name: 'Ctrl+P on Apple platforms', keys: '{Control>}p{/Control}', apple: true },
+      ])('focuses a conditional input when reopening with $name', async ({ keys, apple }) => {
+        setApplePlatform(apple);
+        const { user } = await focusChipWhileClosed();
+
+        await user.keyboard(keys);
 
         expect(screen.getByRole('combobox')).toHaveFocus();
-      },
-    );
+      });
+
+      it('does not reopen with Ctrl+N on other platforms', async () => {
+        setApplePlatform(false);
+        const { user, chip } = await focusChipWhileClosed();
+
+        await user.keyboard('{Control>}n{/Control}');
+
+        expect(screen.queryByRole('combobox')).toBe(null);
+        expect(chip).toHaveFocus();
+      });
+    });
 
     it('leaves focus on a chip for modified printable keys', async () => {
       const { user } = await render(

@@ -62,6 +62,33 @@ export function isClickLikeEvent(event: Event | React.SyntheticEvent) {
   return type === 'click' || type === 'mousedown' || type === 'keydown' || type === 'keyup';
 }
 
+/**
+ * Returns the key that list navigation should handle for a keyboard event.
+ * On Apple platforms, Ctrl+N and Ctrl+P move down and up a line in native text fields and menus,
+ * so they map to ArrowDown and ArrowUp.
+ */
+export function getNavigationKey(event: KeyboardEvent | React.KeyboardEvent): string {
+  if (!platform.os.apple || !event.ctrlKey || event.shiftKey || event.altKey || event.metaKey) {
+    return event.key;
+  }
+
+  const { key, code } = event;
+  // Use the layout's character so Dvorak and similar layouts match the labelled key. Layouts
+  // without Latin letters fall back to the physical key; punctuation and special keys never do.
+  let letter = key.toLowerCase();
+  if (!/^[a-z]$/.test(letter)) {
+    letter = /^\p{L}$/u.test(key) && code.startsWith('Key') ? code.slice(3).toLowerCase() : '';
+  }
+
+  if (letter === 'n') {
+    return 'ArrowDown';
+  }
+  if (letter === 'p') {
+    return 'ArrowUp';
+  }
+  return key;
+}
+
 // WebKit fires zero-delta `mousemove`/`pointermove` events when the list scrolls
 // beneath a stationary pointer, moving the highlight during keyboard navigation.
 // https://github.com/mui/base-ui/issues/4002

@@ -12,6 +12,7 @@ import { MenubarContext } from './MenubarContext';
 import type { MenubarProviderValue } from './MenubarContext';
 import { MenubarTrigger } from './MenubarTrigger';
 import { CompositeRoot } from '../internals/composite/root/CompositeRoot';
+import { getNavigationKey } from '../utils/popups/event';
 import { useBaseUiId } from '../internals/useBaseUiId';
 import { getMenuTreeEvents } from '../menu/utils/menuTreeEvents';
 import type { MenuNodeOpenChangeDetails } from '../menu/utils/menuTreeEvents';
@@ -95,6 +96,7 @@ export const Menubar = React.forwardRef(function Menubar(
             orientation={orientation}
             loopFocus={loopFocus}
             enableHomeAndEndKeys
+            getNavigationKey={getNavigationKey}
             highlightItemOnHover={hasSubmenuOpen}
           />
         </MenubarContent>

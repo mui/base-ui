@@ -35,6 +35,7 @@ export function CompositeRoot<Metadata extends {}, State extends Record<string, 
     rootRef,
     disabledIndices,
     modifierKeys,
+    getNavigationKey,
     highlightItemOnHover = false,
     tag = 'div',
     ...elementProps
@@ -63,6 +64,7 @@ export function CompositeRoot<Metadata extends {}, State extends Record<string, 
     direction,
     disabledIndices,
     modifierKeys,
+    getNavigationKey,
   });
 
   const element = useRenderElement(tag, componentProps, {
@@ -135,6 +137,7 @@ export interface CompositeRootProps<Metadata, State extends Record<string, any>>
   rootRef?: React.RefObject<HTMLElement | null> | undefined;
   disabledIndices?: number[] | undefined;
   modifierKeys?: ModifierKey[] | undefined;
+  getNavigationKey?: ((event: React.KeyboardEvent) => string) | undefined;
   highlightItemOnHover?: boolean | undefined;
 }
 

@@ -1,4 +1,4 @@
-import { expect, vi, describe, beforeEach, it } from 'vitest';
+import { expect, vi, describe, beforeEach, it, afterEach } from 'vitest';
 import * as React from 'react';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import * as ReactDOM from 'react-dom';
@@ -17,6 +17,7 @@ import {
   hiddenInputSizeTests,
   isJSDOM,
   isScrollLocked,
+  setApplePlatform,
 } from '#test-utils';
 import { Combobox, ComboboxSeparatorDataAttributes } from '@base-ui/react/combobox';
 import { Autocomplete } from '@base-ui/react/autocomplete';
@@ -150,6 +151,10 @@ function isElementOrAncestorInert(element: HTMLElement) {
   }
   return false;
 }
+
+vi.mock('@base-ui/utils/platform', async (importOriginal) =>
+  (await import('../../../test/platformMock')).mockPlatform(importOriginal),
+);
 
 describe('<Combobox.Root />', () => {
   beforeEach(() => {
@@ -4418,6 +4423,105 @@ describe('<Combobox.Root />', () => {
       expect(screen.getByRole('option', { name: 'Cherry' })).toHaveAttribute('data-highlighted');
       await user.keyboard('{Enter}');
       expect(onValueChange.mock.lastCall?.[0]).toBe('Cherry');
+    });
+  });
+
+  describe('Ctrl+N and Ctrl+P', () => {
+    afterEach(() => {
+      setApplePlatform(undefined);
+    });
+
+    function TestCombobox(props: Combobox.Root.Props<string>) {
+      return (
+        <Combobox.Root items={['apple', 'banana', 'cherry']} {...props}>
+          <Combobox.Input data-testid="input" />
+          <Combobox.Trigger data-testid="trigger">Open</Combobox.Trigger>
+          <Combobox.Portal>
+            <Combobox.Positioner>
+              <Combobox.Popup>
+                <Combobox.List>
+                  {(item: string) => (
+                    <Combobox.Item key={item} value={item}>
+                      {item}
+                    </Combobox.Item>
+                  )}
+                </Combobox.List>
+              </Combobox.Popup>
+            </Combobox.Positioner>
+          </Combobox.Portal>
+        </Combobox.Root>
+      );
+    }
+
+    it('reports a keyboard highlight after the pointer moved over the list', async () => {
+      setApplePlatform(true);
+      const onItemHighlighted = vi.fn();
+      const { user } = await render(
+        <TestCombobox defaultOpen onItemHighlighted={onItemHighlighted} />,
+      );
+
+      const input = screen.getByTestId('input');
+      await act(async () => input.focus());
+
+      fireEvent.pointerMove(screen.getByRole('listbox'));
+      await user.keyboard('{Control>}n{/Control}');
+
+      await waitFor(() => {
+        expect(onItemHighlighted.mock.lastCall?.[0]).toBe('apple');
+      });
+      expect(onItemHighlighted.mock.lastCall?.[1].reason).toBe('keyboard');
+    });
+
+    it('opens from the trigger and moves focus to the input on Apple platforms', async () => {
+      setApplePlatform(true);
+      const { user } = await render(<TestCombobox />);
+      const input = screen.getByTestId('input');
+      await act(async () => screen.getByTestId('trigger').focus());
+      expect(input).toHaveAttribute('aria-expanded', 'false');
+
+      await user.keyboard('{Control>}n{/Control}');
+
+      await waitFor(() => {
+        expect(input).toHaveAttribute('aria-expanded', 'true');
+      });
+      expect(input).toHaveFocus();
+    });
+
+    it('moves between rows in grid mode on Apple platforms', async () => {
+      setApplePlatform(true);
+      const onItemHighlighted = vi.fn();
+      const { user } = await render(
+        <Combobox.Root grid onItemHighlighted={onItemHighlighted} defaultOpen>
+          <Combobox.Input data-testid="input" />
+          <Combobox.Portal>
+            <Combobox.Positioner>
+              <Combobox.Popup>
+                <Combobox.List>
+                  <Combobox.Row>
+                    <Combobox.Item value="1">1</Combobox.Item>
+                    <Combobox.Item value="2">2</Combobox.Item>
+                  </Combobox.Row>
+                  <Combobox.Row>
+                    <Combobox.Item value="3">3</Combobox.Item>
+                    <Combobox.Item value="4">4</Combobox.Item>
+                  </Combobox.Row>
+                </Combobox.List>
+              </Combobox.Popup>
+            </Combobox.Positioner>
+          </Combobox.Portal>
+        </Combobox.Root>,
+      );
+
+      await act(async () => screen.getByTestId('input').focus());
+
+      await user.keyboard('{Control>}n{/Control}');
+      await waitFor(() => expect(onItemHighlighted.mock.lastCall?.[0]).toBe('1'));
+
+      await user.keyboard('{Control>}n{/Control}');
+      await waitFor(() => expect(onItemHighlighted.mock.lastCall?.[0]).toBe('3'));
+
+      await user.keyboard('{Control>}p{/Control}');
+      await waitFor(() => expect(onItemHighlighted.mock.lastCall?.[0]).toBe('1'));
     });
   });
 

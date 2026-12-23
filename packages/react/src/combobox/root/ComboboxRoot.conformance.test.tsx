@@ -1,9 +1,13 @@
-import { describe, beforeEach } from 'vitest';
+import { describe, beforeEach, vi } from 'vitest';
 import { createRenderer, popupConformanceTests, popupDismissConformanceTests } from '#test-utils';
 import type { PopupTestConfig } from '#test-utils';
 import { Combobox } from '@base-ui/react/combobox';
 import { REASONS } from '../../internals/reasons';
 import { popupListConformanceTests } from '../../../test/popupListConformanceTests';
+
+vi.mock('@base-ui/utils/platform', async (importOriginal) =>
+  (await import('../../../test/platformMock')).mockPlatform(importOriginal),
+);
 
 describe('<Combobox.Root />', () => {
   beforeEach(() => {
@@ -79,6 +83,7 @@ describe('<Combobox.Root />', () => {
     modal: false,
     triggerClickCloses: false,
     listEnd: 'escape',
+    platformMocked: true,
   });
 
   describe('prop: modal', () => {

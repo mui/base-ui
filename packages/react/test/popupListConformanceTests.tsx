@@ -1,9 +1,10 @@
 import * as React from 'react';
-import { expect, vi, describe, it } from 'vitest';
+import { afterEach, expect, vi, describe, it } from 'vitest';
 import { act, fireEvent, screen, waitFor } from '@mui/internal-test-utils';
 import { Dialog } from '@base-ui/react/dialog';
 import type { createRenderer } from '#test-utils';
 import { isJSDOM } from '@base-ui/utils/testUtils';
+import { setApplePlatform } from './platformMock';
 import { hoverItem } from './pointer';
 import { resetBrowserPointer } from './resetBrowserPointer';
 import { wait, waitSingleFrame } from './wait';
@@ -34,6 +35,7 @@ export function popupListConformanceTests(config: PopupListTestConfig) {
     triggerClickCloses = true,
     keyboardOpenHighlights = true,
     listEnd,
+    platformMocked = false,
   } = config;
 
   function buildList(options: RenderListOptions): RenderedElement {
@@ -153,7 +155,7 @@ export function popupListConformanceTests(config: PopupListTestConfig) {
   }
 
   /** Opens with an arrow key, then presses it again if the opening doesn't highlight an item. */
-  async function openWithArrow(user: User, key: '{ArrowDown}' | '{ArrowUp}') {
+  async function openWithArrow(user: User, key: string) {
     await focusTrigger();
     await user.keyboard(key);
     await waitForOpen();
@@ -920,6 +922,64 @@ export function popupListConformanceTests(config: PopupListTestConfig) {
       });
     });
 
+    describe.skipIf(!platformMocked)('Ctrl+N and Ctrl+P', () => {
+      const onShortcut = keyboardOpenHighlights ? 'with' : 'after opening with';
+
+      afterEach(() => {
+        setApplePlatform(undefined);
+      });
+
+      it.each([
+        { key: 'N', edge: 'first', index: 0 },
+        { key: 'P', edge: 'last', index: ITEMS.length - 1 },
+      ])(
+        `opens on the $edge item ${onShortcut} Ctrl+$key on Apple platforms`,
+        async ({ key, index }) => {
+          setApplePlatform(true);
+          const { user } = await renderList();
+          await focusTrigger();
+          expect(getTrigger()).toHaveAttribute('aria-expanded', 'false');
+
+          await openWithArrow(user, `{Control>}${key.toLowerCase()}{/Control}`);
+
+          await waitFor(() => {
+            expect(getHighlightedIndex()).toBe(index);
+          });
+          await expectFocusOnItem(index);
+        },
+      );
+
+      it('moves the highlight one item at a time with Ctrl+N and Ctrl+P on Apple platforms', async () => {
+        setApplePlatform(true);
+        const { user } = await renderList();
+        const start = await openWithKeyboard(user);
+
+        await user.keyboard('{Control>}n{/Control}');
+        await waitFor(() => {
+          expect(getHighlightedIndex()).toBe(start + 1);
+        });
+        await expectFocusOnItem(start + 1);
+
+        await user.keyboard('{Control>}p{/Control}');
+        await waitFor(() => {
+          expect(getHighlightedIndex()).toBe(start);
+        });
+        await expectFocusOnItem(start);
+      });
+
+      it('ignores Ctrl+N and Ctrl+P on other platforms', async () => {
+        setApplePlatform(false);
+        const { user } = await renderList();
+        await focusTrigger();
+
+        await user.keyboard('{Control>}n{/Control}');
+        await user.keyboard('{Control>}p{/Control}');
+        await settle();
+
+        expect(getTrigger()).toHaveAttribute('aria-expanded', 'false');
+      });
+    });
+
     describe('list boundaries', () => {
       const pastEndVerb = { wrap: 'wraps', stop: 'stops', escape: 'leaves the list' }[listEnd];
 
@@ -1241,4 +1301,10 @@ export interface PopupListTestConfig {
    * or `escape` the list, clearing the highlight.
    */
   listEnd: 'wrap' | 'stop' | 'escape';
+  /**
+   * Whether the test file mocks `@base-ui/utils/platform` with `mockPlatform`, which lets the
+   * suite test Ctrl+N and Ctrl+P on Apple platforms.
+   * @default false
+   */
+  platformMocked?: boolean | undefined;
 }

@@ -3,7 +3,7 @@ import type * as React from 'react';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { getFilterKeyAction } from '../../filter-dropdown/utils/getFilterKeyAction';
 import { isMainOrientationKey } from '../../utils/popups/interactions/useListNavigation';
-import { stopEvent } from '../../utils/popups/event';
+import { getNavigationKey, stopEvent } from '../../utils/popups/event';
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
 import { dispatchClickWithModifiers } from '../../utils/dispatchClickWithModifiers';
@@ -42,7 +42,7 @@ export function useSelectFilterKeyDown(hasValue: boolean) {
         }
         break;
       case 'navigate':
-        if (isMainOrientationKey(event.key, 'vertical')) {
+        if (isMainOrientationKey(getNavigationKey(event), 'vertical')) {
           // Keep the same event from reaching the popup's list navigation and moving the virtual
           // cursor a second time.
           event.stopPropagation();
