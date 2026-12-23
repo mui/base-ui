@@ -313,7 +313,7 @@ export const MenuRootInternal = fastComponent(function MenuRootInternal<Payload>
 
   const dismiss = useDismiss(store, {
     enabled: !disabled,
-    bubbles: { escapeKey: closeParentOnEsc && parent.type === 'menu' },
+    escapeKeyBubbles: closeParentOnEsc && parent.type === 'menu',
     outsidePress() {
       if (
         parent.type !== 'context-menu' ||

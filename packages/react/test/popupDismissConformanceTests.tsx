@@ -861,6 +861,19 @@ export function popupDismissConformanceTests(config: PopupDismissTestConfig) {
           expectClosedWith(onOpenChange, REASONS.outsidePress);
         });
 
+        it('closes on a new outside press after a drag out that ended without a click', async () => {
+          const { onOpenChange } = await renderOpen();
+          const outside = getOutsideTarget();
+
+          pressMouse(getInsideTarget());
+          fireEvent.pointerUp(outside, { pointerType: 'mouse' });
+          fireEvent.mouseUp(outside);
+          expect(onOpenChange).not.toHaveBeenCalled();
+
+          clickMouse(outside);
+          expectClosedWith(onOpenChange, REASONS.outsidePress);
+        });
+
         it('closes on an outside click after a right-click inside the popup', async () => {
           const { onOpenChange } = await renderOpen();
           const inside = getInsideTarget();
@@ -1210,6 +1223,30 @@ export function popupDismissConformanceTests(config: PopupDismissTestConfig) {
               startTouch(outside);
               vi.advanceTimersByTime(heldFor);
               fireEvent.mouseDown(outside);
+            } finally {
+              vi.useRealTimers();
+            }
+
+            expect(onOpenChange).toHaveBeenCalledTimes(closes ? 1 : 0);
+          },
+        );
+
+        it.each([
+          { name: 'closes', heldFor: 999, closes: true },
+          { name: 'stays open', heldFor: 1000, closes: false },
+        ])(
+          '$name when an outside touch that moved 7 px ends after $heldFor ms',
+          async ({ heldFor, closes }) => {
+            const { onOpenChange } = await renderOpen();
+            const outside = getOutsideTarget();
+            vi.useFakeTimers();
+
+            try {
+              startTouch(outside);
+              const moved = moveTouch(outside, 7);
+              vi.advanceTimersByTime(heldFor);
+              expect(onOpenChange).not.toHaveBeenCalled();
+              fireTouch(outside, 'touchend', { touches: [], changedTouches: [moved] });
             } finally {
               vi.useRealTimers();
             }

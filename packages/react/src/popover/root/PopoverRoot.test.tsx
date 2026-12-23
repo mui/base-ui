@@ -510,6 +510,31 @@ describe('<Popover.Root />', () => {
     });
   });
 
+  it('does not close when another of its triggers is pressed', async () => {
+    const onOpenChange = vi.fn();
+    const { user } = await render(
+      <Popover.Root onOpenChange={onOpenChange}>
+        <Popover.Trigger>First</Popover.Trigger>
+        <Popover.Trigger>Second</Popover.Trigger>
+        <Popover.Portal>
+          <Popover.Positioner>
+            <Popover.Popup data-testid="popup">Content</Popover.Popup>
+          </Popover.Positioner>
+        </Popover.Portal>
+      </Popover.Root>,
+    );
+    await user.click(screen.getByRole('button', { name: 'First' }));
+    expect(screen.getByTestId('popup')).toBeVisible();
+    onOpenChange.mockClear();
+
+    await user.click(screen.getByRole('button', { name: 'Second' }));
+
+    expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(
+      true,
+      expect.objectContaining({ reason: REASONS.triggerPress }),
+    );
+  });
+
   describe('dismissal across open sessions', () => {
     it.each([
       { name: 'controlled updates', controlled: true, batched: false },

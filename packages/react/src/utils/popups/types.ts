@@ -111,15 +111,10 @@ export interface PopupInteractionContext {
    */
   insideReactTree?: boolean | undefined;
   /**
-   * Whether an Escape key press bubbles to the parent popup. Written by `useDismiss` and never
-   * cleared.
+   * Whether an Escape key press bubbles to the parent popup. Written by `useDismiss` once its
+   * dismissal is enabled, and never cleared.
    */
   escapeKeyBubbles?: boolean | undefined;
-  /**
-   * Whether an outside press bubbles to the parent popup. Written by `useDismiss` and never
-   * cleared.
-   */
-  outsidePressBubbles?: boolean | undefined;
 }
 
 /**
