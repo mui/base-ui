@@ -68,9 +68,9 @@
   "devDependencies": {
     "@arethetypeswrong/cli": "0.18.6",
     "@base-ui/monorepo-tests": "workspace:*",
-    "@guidepup/guidepup": "0.41.0",
-    "@guidepup/playwright": "0.22.0",
-    "@guidepup/setup": "0.30.0",
+    "@guidepup/guidepup": "0.40.0",
+    "@guidepup/playwright": "0.21.0",
+    "@guidepup/setup": "0.29.3",
     "@microsoft/api-extractor": "7.61.1",
     "@mui/internal-code-infra": "0.1.1-canary.58",
     "@mui/internal-netlify-cache": "0.1.1-canary.3",

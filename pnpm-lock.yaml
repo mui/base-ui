@@ -217,14 +217,14 @@ importers:
         specifier: workspace:*
         version: link:test
       '@guidepup/guidepup':
-        specifier: 0.41.0
-        version: 0.41.0(supports-color@11.0.0)
+        specifier: 0.40.0
+        version: 0.40.0(supports-color@11.0.0)
       '@guidepup/playwright':
-        specifier: 0.22.0
-        version: 0.22.0(@guidepup/guidepup@0.41.0(supports-color@11.0.0))(@playwright/test@1.66.1)
+        specifier: 0.21.0
+        version: 0.21.0(@guidepup/guidepup@0.40.0(supports-color@11.0.0))(@playwright/test@1.66.1)
       '@guidepup/setup':
-        specifier: 0.30.0
-        version: 0.30.0
+        specifier: 0.29.3
+        version: 0.29.3
       '@microsoft/api-extractor':
         specifier: 7.61.1
         version: 7.61.1(@types/node@22.20.8)
@@ -1868,20 +1868,17 @@ packages:
     resolution: {integrity: sha512-GmzA9ckNokPypTg10pgpeHNQe7ph+iIKKmhKu3Ob9ANkswreCx7R3cKmY781K8QK3AqVL3xVh9A42JvIAbkkSA==}
     engines: {node: ^20.17.0 || >=22.9.0}
 
-  '@guidepup/guidepup@0.41.0':
-    resolution: {integrity: sha512-rv6R3X2RwygRaF/FmvHWRjNFNClKWSajIKKGAJPryZ4Uh4lzWX2PcUP3FsWQpH/PXcRoFAaArMhnaLAWcO2TEw==}
-    engines: {node: '>=24'}
+  '@guidepup/guidepup@0.40.0':
+    resolution: {integrity: sha512-Rnrs6FCOa+v9q2jMyXeBTOHNIaMv3lCcE8Uq1HN8JIymbqpx59wct3VRyvhQYIStqW7uhmSjHiFE8ERCV3cc0w==}
 
-  '@guidepup/playwright@0.22.0':
-    resolution: {integrity: sha512-Hl9s5WIROeXoWc9dB/WfN/0JkpZaBEuTs3IP5EUDXSRoKik0DVxvcbuiGfrcYfmWzewPIpM6ApIalOfobjg4DQ==}
-    engines: {node: '>=24'}
+  '@guidepup/playwright@0.21.0':
+    resolution: {integrity: sha512-1sXOcSgfTz8pNEfGWcpeihmc6I+jr9CTbBnwypLlFHlHxDA5im3dJk6QJp8GBhh31K/VOtiwZ3/ZZy6hDYxi5w==}
     peerDependencies:
-      '@guidepup/guidepup': '>=0.40.0'
+      '@guidepup/guidepup': '>=0.38.0'
       '@playwright/test': '>=1.62.1'
 
-  '@guidepup/setup@0.30.0':
-    resolution: {integrity: sha512-mmc3hDyRVp+Sa+4vfKOYNcUSebTVKW4YRO4ZVbQi1atjJlKgnHHPtIPp298d42/LrDVAL8J3nCl6PEN4sYIdCQ==}
-    engines: {node: '>=24'}
+  '@guidepup/setup@0.29.3':
+    resolution: {integrity: sha512-p5rPR0e2aaFNsfod+YpHLm/7BAQ7bZm7c44Dq4Hxe72+890kiWUEYr998eCYPeTxWbVb9Pr9cl7lRAIjnuDkKQ==}
     hasBin: true
 
   '@html-validate/stylish@6.2.0':
@@ -10921,7 +10918,7 @@ snapshots:
 
   '@gar/promise-retry@1.0.3': {}
 
-  '@guidepup/guidepup@0.41.0(supports-color@11.0.0)':
+  '@guidepup/guidepup@0.40.0(supports-color@11.0.0)':
     dependencies:
       dbus-native: 0.15.2
       debug: 4.4.3(supports-color@11.0.0)
@@ -10929,12 +10926,12 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@guidepup/playwright@0.22.0(@guidepup/guidepup@0.41.0(supports-color@11.0.0))(@playwright/test@1.66.1)':
+  '@guidepup/playwright@0.21.0(@guidepup/guidepup@0.40.0(supports-color@11.0.0))(@playwright/test@1.66.1)':
     dependencies:
-      '@guidepup/guidepup': 0.41.0(supports-color@11.0.0)
+      '@guidepup/guidepup': 0.40.0(supports-color@11.0.0)
       '@playwright/test': 1.66.1
 
-  '@guidepup/setup@0.30.0':
+  '@guidepup/setup@0.29.3':
     dependencies:
       chalk: 4.1.2
       commander: 15.1.0
