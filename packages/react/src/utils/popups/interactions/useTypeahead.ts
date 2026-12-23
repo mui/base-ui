@@ -7,7 +7,6 @@ import type { Timeout } from '@base-ui/utils/useTimeout';
 import { EMPTY_ARRAY } from '@base-ui/utils/empty';
 import { isListIndexDisabled } from '../../../internals/composite/listIndex';
 import type { DisabledIndices } from '../../../internals/composite/listIndex';
-import { TYPEAHEAD_RESET_MS } from '../../../internals/constants';
 import { stopEvent } from '../event';
 
 export interface UseTypeaheadProps {
@@ -50,6 +49,11 @@ export interface UseTypeaheadProps {
    */
   onTyping?: ((isTyping: boolean) => void) | undefined;
   /**
+   * The number of milliseconds to wait before resetting the typed string.
+   * @default 750
+   */
+  resetMs?: number | undefined;
+  /**
    * Whether typing keys are stopped from reaching other handlers. Space is always stopped while
    * the user is typing.
    * @default false
@@ -75,12 +79,13 @@ export interface UseTypeaheadReturnValue {
 }
 
 /**
- * Matches items as the user types. The search resets after a one-second pause.
+ * Matches items as the user types. The search resets after a pause.
  * Typing the same letter again cycles through the items that start with it.
  */
 export function useTypeahead(props: UseTypeaheadProps): UseTypeaheadReturnValue {
   const timeout = useTimeout();
   const getProps = useStableCallback(() => props);
+
   return useRefWithInit(() => createTypeahead(timeout, getProps)).current;
 }
 
@@ -89,6 +94,7 @@ function createTypeahead(
   getProps: () => UseTypeaheadProps,
 ): UseTypeaheadReturnValue {
   let search = '';
+
   // Keep the starting point as the highlight moves during a search.
   let startIndex = 0;
   let matchIndex = 0;
@@ -99,6 +105,7 @@ function createTypeahead(
 
   function getMatchingIndex(string: string, start: number) {
     const { getCount, getLabel, elementsRef, disabledIndices = EMPTY_ARRAY } = getProps();
+
     const count = getCount();
     const lowerString = string.toLowerCase();
 
@@ -112,6 +119,7 @@ function createTypeahead(
         return index;
       }
     }
+
     return -1;
   }
 
@@ -123,7 +131,8 @@ function createTypeahead(
 
   return {
     onKeyDown(event) {
-      const { getActiveIndex, onMatch, stopTypingKeys } = getProps();
+      const { getActiveIndex, onMatch, resetMs = 750, stopTypingKeys } = getProps();
+
       const { key } = event;
       const isSpace = key === ' ';
 
@@ -163,9 +172,10 @@ function createTypeahead(
       }
 
       search += key;
-      timeout.start(TYPEAHEAD_RESET_MS, endSession);
+      timeout.start(resetMs, endSession);
 
       const index = getMatchingIndex(search, startIndex);
+
       if (index !== -1) {
         onMatch(index, event);
         matchIndex = index;
@@ -174,11 +184,15 @@ function createTypeahead(
         setTyping(false);
       }
     },
+
     isTyping: () => search !== '',
+
     endSession,
+
     reset() {
       timeout.clear();
       matchIndex = 0;
+
       if (search) {
         endSession();
       }

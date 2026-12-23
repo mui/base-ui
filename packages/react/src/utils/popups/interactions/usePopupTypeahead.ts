@@ -43,6 +43,7 @@ export function usePopupTypeahead(
   props: UsePopupTypeaheadProps,
 ): ElementProps {
   const { listRef, activeIndex, enabled = true, selectedIndex = null } = props;
+
   const open = store.useState('open');
 
   const typeahead = useTypeahead({
@@ -64,6 +65,7 @@ export function usePopupTypeahead(
       onKeyDown: typeahead.onKeyDown,
       onBlur(event: React.FocusEvent) {
         const next = event.relatedTarget as Element | null;
+
         // Keep the session if focus moves within the composite (reference <-> floating).
         if (
           !contains(store.select('anchorElement'), next) &&
@@ -73,6 +75,7 @@ export function usePopupTypeahead(
         }
       },
     };
+
     return { reference: sharedProps, floating: sharedProps };
   }, [store, typeahead]);
 

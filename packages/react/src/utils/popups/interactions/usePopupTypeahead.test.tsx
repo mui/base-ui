@@ -4,7 +4,6 @@ import { act, render, screen } from '@testing-library/react';
 import { userEvent as baseUserEvent } from '@testing-library/user-event';
 
 import { useTestInteractions } from '#test-utils';
-import { TYPEAHEAD_RESET_MS } from '../../../internals/constants';
 import { useClick } from './useClick';
 import { usePopupTypeahead } from './usePopupTypeahead';
 import { useFloating } from '../../../../test/floating-ui-tests/useFloating';
@@ -217,21 +216,21 @@ describe('usePopupTypeahead', () => {
       await userEvent.keyboard('y');
       expect(spy).not.toHaveBeenCalled();
 
-      vi.advanceTimersByTime(TYPEAHEAD_RESET_MS);
+      vi.advanceTimersByTime(750);
 
       await userEvent.keyboard('t');
       await userEvent.keyboard('o');
       await userEvent.keyboard('y');
       expect(spy).toHaveBeenCalledWith(1);
 
-      vi.advanceTimersByTime(TYPEAHEAD_RESET_MS);
+      vi.advanceTimersByTime(750);
 
       await userEvent.keyboard('t');
       await userEvent.keyboard('o');
       await userEvent.keyboard('y');
       expect(spy).toHaveBeenCalledWith(2);
 
-      vi.advanceTimersByTime(TYPEAHEAD_RESET_MS);
+      vi.advanceTimersByTime(750);
 
       await userEvent.keyboard('t');
       await userEvent.keyboard('o');
@@ -338,7 +337,7 @@ describe('usePopupTypeahead', () => {
     expect(spy).toHaveBeenCalledTimes(1);
     expect(spy).toHaveBeenCalledWith(true);
 
-    vi.advanceTimersByTime(TYPEAHEAD_RESET_MS);
+    vi.advanceTimersByTime(750);
     expect(spy).toHaveBeenCalledTimes(2);
     expect(spy).toHaveBeenCalledWith(false);
   });
@@ -356,7 +355,7 @@ describe('usePopupTypeahead', () => {
     rerender(<Combobox open={false} onTyping={spy} />);
     expect(spy.mock.calls).toEqual([[true], [false]]);
 
-    vi.advanceTimersByTime(TYPEAHEAD_RESET_MS);
+    vi.advanceTimersByTime(750);
     expect(spy.mock.calls).toEqual([[true], [false]]);
 
     rerender(<Combobox open onTyping={spy} />);

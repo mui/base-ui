@@ -2,7 +2,6 @@ import { expect, vi, describe, it } from 'vitest';
 import * as React from 'react';
 import { fireEvent, screen } from '@mui/internal-test-utils';
 import { createRenderer } from '#test-utils';
-import { TYPEAHEAD_RESET_MS } from '../../../internals/constants';
 import { useTypeahead } from './useTypeahead';
 import type { UseTypeaheadProps, UseTypeaheadReturnValue } from './useTypeahead';
 
@@ -157,8 +156,8 @@ describe('useTypeahead', () => {
     clock.withFakeTimers();
 
     it.each([
-      { name: 'continues the search', delay: 999, expectedIndex: 0 },
-      { name: 'starts a new search', delay: 1000, expectedIndex: 1 },
+      { name: 'continues the search', delay: 749, expectedIndex: 0 },
+      { name: 'starts a new search', delay: 750, expectedIndex: 1 },
     ])('$name after $delay ms', async ({ delay, expectedIndex }) => {
       const onMatch = vi.fn();
       await renderWithClock(<List actionsRef={React.createRef()} onMatch={onMatch} />);
@@ -179,13 +178,13 @@ describe('useTypeahead', () => {
 
       type('x');
       expect(onTyping).toHaveBeenCalledTimes(1);
-      clock.tick(TYPEAHEAD_RESET_MS);
+      clock.tick(750);
       expect(onTyping).toHaveBeenCalledTimes(2);
 
       type('x');
       expect(onTyping).toHaveBeenCalledTimes(3);
       actionsRef.current!.reset();
-      clock.tick(TYPEAHEAD_RESET_MS);
+      clock.tick(750);
       expect(onTyping).toHaveBeenCalledTimes(3);
     });
   });
