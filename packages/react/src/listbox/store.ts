@@ -61,20 +61,9 @@ export function getHighlightedIndex(state: State) {
 }
 
 export const selectors = {
-  id: (state: State) => state.id,
-  labelId: (state: State) => state.labelId,
-  multiple: (state: State) => state.multiple,
-
-  value: (state: State) => state.value,
-
   isActive: (state: State, index: number) => state.activeIndex === index,
   isHighlighted: (state: State, index: number) => getHighlightedIndex(state) === index,
-
   isSelected: (state: State, itemValue: any) => getSelectedValueSet(state.value).has(itemValue),
-
-  orientation: (state: State) => state.orientation,
-
-  disabled: (state: State) => state.disabled,
 };
 
 export class ListboxStore extends ReactStore<Readonly<State>, Context, typeof selectors> {
