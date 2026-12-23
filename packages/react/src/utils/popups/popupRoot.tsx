@@ -409,13 +409,12 @@ export function useImplicitActiveTrigger<State extends PopupStoreState<unknown>>
     const currentTriggerId = store.select('activeTriggerId') || null;
     let triggerElement = currentTriggerId ? triggerElements.getById(currentTriggerId) : undefined;
 
-    if (!triggerElement) {
+    if (
+      !triggerElement &&
+      (currentTriggerId || (triggerCount === 1 && !store.state.openedWithoutTrigger))
+    ) {
       for (const [id, element] of triggerElements.entries()) {
-        if (
-          currentTriggerId
-            ? element === store.state.activeTriggerElement
-            : triggerCount === 1 && !store.state.openedWithoutTrigger
-        ) {
+        if (!currentTriggerId || element === store.state.activeTriggerElement) {
           stateUpdates.activeTriggerId = id;
           triggerElement = element;
           break;
