@@ -1,5 +1,6 @@
 'use client';
 import * as React from 'react';
+import { useSyncedValues } from '@base-ui/utils/store';
 import { fastComponent } from '@base-ui/utils/fastHooks';
 import { EMPTY_OBJECT } from '@base-ui/utils/empty';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
@@ -43,7 +44,7 @@ export const TooltipRoot = fastComponent(function TooltipRoot<Payload>(
   const openState = store.useState('open');
   const activeTriggerId = store.useState('activeTriggerId');
 
-  store.useSyncedValues({
+  useSyncedValues(store, {
     trackCursorAxis,
     disableHoverablePopup,
     disabled,

@@ -246,6 +246,25 @@ describe('ReactStore', () => {
     expect(store.state.node).toBe(undefined);
   });
 
+  it('useContextCallback keeps one reference that calls the latest function', () => {
+    const store = new ReactStore<{ value: number }, { onChange?: () => string }>({ value: 1 });
+    function Test({ onChange }: { onChange?: () => string }) {
+      store.useContextCallback('onChange', onChange);
+      return null;
+    }
+
+    const { setProps } = render(<Test onChange={() => 'first'} />);
+    const { onChange } = store.context;
+    expect(onChange?.()).toBe('first');
+
+    setProps({ onChange: () => 'second' });
+    expect(store.context.onChange).toBe(onChange);
+    expect(onChange?.()).toBe('second');
+
+    setProps({ onChange: undefined });
+    expect(onChange?.()).toBe(undefined);
+  });
+
   it('useStateSetter returns a stable callback that updates the store state', () => {
     type ElementState = { element: HTMLDivElement | null };
     let store!: ReactStore<ElementState>;

@@ -1,5 +1,6 @@
 'use client';
 import * as React from 'react';
+import { useContextCallback, useSyncedValues } from '@base-ui/utils/store';
 import { visuallyHiddenInput, visuallyHiddenInputPinned } from '@base-ui/utils/visuallyHidden';
 import { useMergedRefs } from '@base-ui/utils/useMergedRefs';
 import { useOnFirstRender } from '@base-ui/utils/useOnFirstRender';
@@ -426,10 +427,9 @@ export function SelectRootInternal<Value, Multiple extends boolean | undefined =
 
   // In a filterable select the input holds real focus, so it takes the navigation's reference
   // props too.
-  store.useSyncedValue(
-    'inputProps',
-    filterable ? (listNavigation.reference ?? EMPTY_OBJECT) : EMPTY_OBJECT,
-  );
+  useSyncedValues(store, {
+    inputProps: filterable ? (listNavigation.reference ?? EMPTY_OBJECT) : EMPTY_OBJECT,
+  });
 
   // `Select.Trigger` applies the id itself from the store, so it's deliberately not merged here.
   const mergedTriggerProps = React.useMemo(
@@ -470,10 +470,10 @@ export function SelectRootInternal<Value, Multiple extends boolean | undefined =
     [itemProps, multiple, disabled, readOnly, isItemEqualToValue],
   );
 
-  store.useContextCallback('isItemEqualToValue', isItemEqualToValue);
-  store.useContextCallback('setValue', setValue);
-  store.useContextCallback('handleScrollArrowVisibility', handleScrollArrowVisibility);
-  store.useContextCallback('syncHighlight', syncHighlight);
+  useContextCallback(store.context, 'isItemEqualToValue', isItemEqualToValue);
+  useContextCallback(store.context, 'setValue', setValue);
+  useContextCallback(store.context, 'handleScrollArrowVisibility', handleScrollArrowVisibility);
+  useContextCallback(store.context, 'syncHighlight', syncHighlight);
 
   // The prop bags must be in the store before the parts render. `useSyncedValues` writes in a
   // layout effect, after all descendants have rendered.
@@ -485,7 +485,7 @@ export function SelectRootInternal<Value, Multiple extends boolean | undefined =
     });
   });
 
-  store.useSyncedValues({
+  useSyncedValues(store, {
     id: generatedId,
     modal,
     selectionMode: multiple ? 'multiple' : 'single',

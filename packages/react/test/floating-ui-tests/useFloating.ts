@@ -1,5 +1,6 @@
 'use client';
 import * as React from 'react';
+import { useSyncedValues } from '@base-ui/utils/store';
 import { isElement } from '@floating-ui/utils/dom';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { useFloatingRootStore } from '../../src/utils/popups/floating-root/useFloatingRootStore';
@@ -65,11 +66,10 @@ export function useFloating(
   const syncedFloatingElement =
     localFloatingElement === undefined ? store.state.positionerElement : localFloatingElement;
 
-  store.useSyncedValue(
-    'anchorElement',
-    localDomReference === undefined ? anchorElement : localDomReferenceElement,
-  );
-  store.useSyncedValue('positionerElement', syncedFloatingElement);
+  useSyncedValues(store, {
+    anchorElement: localDomReference === undefined ? anchorElement : localDomReferenceElement,
+    positionerElement: syncedFloatingElement,
+  });
 
   const floating = useBaseUIFloating({ ...options, rootStore: store });
   const baseRefs = floating.refs;
