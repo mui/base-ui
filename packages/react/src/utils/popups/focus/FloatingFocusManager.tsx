@@ -271,6 +271,7 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
   const propsRef = useValueAsRef(props);
   const openRef = useValueAsRef(open);
 
+  const outsidePressTargetRef = React.useRef<Element | null>(null);
   const preventReturnFocusRef = React.useRef(false);
   const pointerDownOutsideRef = React.useRef(false);
   const closeTypeRef = React.useRef<InteractionType>('');
@@ -671,6 +672,7 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
       return;
     }
 
+    outsidePressTargetRef.current = null;
     closeTypeRef.current = '';
     lastInteractionTypeRef.current = '';
 
@@ -756,6 +758,8 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
       triggerElement,
     }: FloatingUIOpenChangeDetails) {
       if (!nextOpen) {
+        outsidePressTargetRef.current =
+          reason === REASONS.outsidePress ? (getTarget(nativeEvent) as Element) : null;
         closeTypeRef.current = getEventType(nativeEvent, lastInteractionTypeRef.current);
       }
 
@@ -827,6 +831,11 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
       const resolvedTarget =
         typeof consumerTarget === 'object' ? resolveRef(consumerTarget) : consumerTarget;
 
+      const pressed = outsidePressTargetRef.current;
+      const preferExplicitTarget =
+        resolvedTarget != null &&
+        typeof resolvedTarget === 'object' &&
+        (!pressed || activeEl === domReference || !isTabbable(activeEl));
       const defaultReturnElement = getDefaultReturnElement();
       const defaultReturnPortal = closest(defaultReturnElement, '[data-base-ui-portal]');
       const floatingPortal = closest(floating, '[data-base-ui-portal]');
@@ -838,6 +847,7 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
       queueMicrotask(() => {
         if (pendingReturnFocusRef.current === job) {
           pendingReturnFocusRef.current = null;
+          outsidePressTargetRef.current = null;
         }
 
         const isPrevented = preventReturnFocusRef.current;
@@ -851,7 +861,7 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
           job.cancelled ||
           isPrevented ||
           !returnFocus ||
-          (getDefaultReturnFocus && hasFocusMoved)
+          (hasFocusMoved && (!preferExplicitTarget || pressed))
         ) {
           return;
         }
@@ -889,7 +899,7 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
           // If the focus moved somewhere else after mount, avoid returning focus
           // since it likely entered a different element which should be
           // respected: https://github.com/floating-ui/floating-ui/issues/2607
-          (typeof returnFocus !== 'boolean' ||
+          (preferExplicitTarget ||
             elToFocus === activeEl ||
             activeEl === doc.body ||
             // The focused element was removed with the popup's portal.
