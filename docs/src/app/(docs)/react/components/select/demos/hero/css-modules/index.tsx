@@ -14,9 +14,9 @@ export default function ExampleSelect() {
   return (
     <div className={styles.Field}>
       <Select.Root items={apples}>
-        <Select.Label className={styles.Label}>Apple</Select.Label>
+        <Select.Label className={styles.Label}>Apple variety</Select.Label>
         <Select.Trigger className={styles.Select}>
-          <Select.Value className={styles.Value} placeholder="Select apple" />
+          <Select.Value className={styles.Value} placeholder="Choose an apple variety" />
           <Select.Icon>
             <CaretUpDownIcon />
           </Select.Icon>
