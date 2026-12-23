@@ -62,6 +62,16 @@ function PortalContent(props: { node: HTMLElement | null; children: React.ReactN
   return node && node !== staleNode ? ReactDOM.createPortal(props.children, node) : null;
 }
 
+function restoreFocusInside(
+  portalNode: HTMLElement | null,
+  focusInsideDisabledRef: React.RefObject<boolean>,
+) {
+  if (portalNode && focusInsideDisabledRef.current) {
+    enableFocusInside(portalNode);
+    focusInsideDisabledRef.current = false;
+  }
+}
+
 export interface UseFloatingPortalNodeProps {
   ref?: React.Ref<HTMLDivElement> | undefined;
   container?:
@@ -251,8 +261,7 @@ export const FloatingPortal = React.forwardRef(function FloatingPortal(
   const modal = focusManagerState?.modal;
   const open = focusManagerState?.open;
 
-  const shouldRenderGuards =
-    !!focusManagerState && !focusManagerState.modal && focusManagerState.open && !!portalNode;
+  const shouldRenderGuards = open && !modal && portalNode;
 
   // https://codesandbox.io/s/tabbable-portal-f4tng?file=/src/TabbablePortal.tsx
   React.useEffect(() => {
@@ -264,19 +273,16 @@ export const FloatingPortal = React.forwardRef(function FloatingPortal(
     // portal has already been focused, either by tabbing into a focus trap
     // element outside or using the mouse.
     function onFocus(event: FocusEvent) {
-      if (!portalNode || !isOutsideEvent(event)) {
+      if (!isOutsideEvent(event)) {
         return;
       }
 
       if (event.type === 'focusin') {
         // Focus can also arrive without a related target, such as when a popup in a sibling
         // portal returns focus after its focused element was removed.
-        if (focusInsideDisabledRef.current) {
-          enableFocusInside(portalNode);
-          focusInsideDisabledRef.current = false;
-        }
+        restoreFocusInside(portalNode, focusInsideDisabledRef);
       } else if (event.relatedTarget) {
-        disableFocusInside(portalNode);
+        disableFocusInside(portalNode!);
         focusInsideDisabledRef.current = true;
       }
     }
@@ -290,13 +296,10 @@ export const FloatingPortal = React.forwardRef(function FloatingPortal(
   }, [portalNode, modal]);
 
   useIsoLayoutEffect(() => {
-    if (!portalNode || open !== true || !focusInsideDisabledRef.current) {
-      return;
+    if (open) {
+      // Restore tabbability before the focus manager's queued focus-on-open step runs.
+      restoreFocusInside(portalNode, focusInsideDisabledRef);
     }
-
-    // Restore tabbability before the focus manager's queued focus-on-open step runs.
-    enableFocusInside(portalNode);
-    focusInsideDisabledRef.current = false;
   }, [open, portalNode]);
 
   const portalContextValue = React.useMemo(
@@ -311,48 +314,37 @@ export const FloatingPortal = React.forwardRef(function FloatingPortal(
     [portalNode],
   );
 
+  function handleGuardFocus(event: React.FocusEvent, isAfter: boolean) {
+    if (isOutsideEvent(event, portalNode!)) {
+      (isAfter ? afterInsideRef : beforeInsideRef).current?.focus();
+      return;
+    }
+
+    const { domReference, closeOnFocusOut, onOpenChange } = focusManagerState!;
+    (isAfter ? getNextTabbable : getPreviousTabbable)(domReference)?.focus();
+
+    if (isAfter && closeOnFocusOut) {
+      onOpenChange(false, createChangeEventDetails(REASONS.focusOut, event.nativeEvent));
+    }
+  }
+
   return (
     <PortalContext.Provider value={portalContextValue}>
       {portalSubtree}
       {shouldRenderGuards && (
-        <FocusGuard
-          data-type="outside"
-          ref={beforeOutsideRef}
-          onFocus={(event) => {
-            if (isOutsideEvent(event, portalNode)) {
-              beforeInsideRef.current?.focus();
-            } else {
-              const domReference = focusManagerState.domReference;
-              const prevTabbable = getPreviousTabbable(domReference);
-              prevTabbable?.focus();
-            }
-          }}
-        />
-      )}
-      {shouldRenderGuards && (
-        <span role={portalOwnerRole} aria-owns={portalNodeId} style={ownerVisuallyHidden} />
-      )}
-      {shouldRenderGuards && (
-        <FocusGuard
-          data-type="outside"
-          ref={afterOutsideRef}
-          onFocus={(event) => {
-            if (isOutsideEvent(event, portalNode)) {
-              afterInsideRef.current?.focus();
-            } else {
-              const domReference = focusManagerState.domReference;
-              const nextTabbable = getNextTabbable(domReference);
-              nextTabbable?.focus();
-
-              if (focusManagerState.closeOnFocusOut) {
-                focusManagerState.onOpenChange(
-                  false,
-                  createChangeEventDetails(REASONS.focusOut, event.nativeEvent),
-                );
-              }
-            }
-          }}
-        />
+        <React.Fragment>
+          <FocusGuard
+            data-type="outside"
+            ref={beforeOutsideRef}
+            onFocus={(event) => handleGuardFocus(event, false)}
+          />
+          <span role={portalOwnerRole} aria-owns={portalNodeId} style={ownerVisuallyHidden} />
+          <FocusGuard
+            data-type="outside"
+            ref={afterOutsideRef}
+            onFocus={(event) => handleGuardFocus(event, true)}
+          />
+        </React.Fragment>
       )}
     </PortalContext.Provider>
   );

@@ -1,6 +1,7 @@
 // Modified to add conditional `aria-hidden` support:
 // https://github.com/theKashey/aria-hidden/blob/9220c8f4a4fd35f63bee5510a9f41a37264382d4/src/index.ts
 import { getNodeName, isShadowRoot } from '@floating-ui/utils/dom';
+import { mergeCleanups } from '@base-ui/utils/mergeCleanups';
 import { ownerDocument } from '@base-ui/utils/owner';
 
 type Undo = () => void;
@@ -10,12 +11,10 @@ interface MarkOthersOptions {
   mark?: boolean | undefined;
 }
 
-const markerName = 'data-base-ui-inert';
-
-let ariaHiddenCounterMap = new WeakMap<Element, number>();
-let uncontrolledElementsSet = new WeakSet<Element>();
-let markerCounterMap = new WeakMap<Element, number>();
-let lockCount = 0;
+const ariaHiddenCounts = new WeakMap<Element, number>();
+const markerCounts = new WeakMap<Element, number>();
+// Elements that the page hides itself.
+const uncontrolledElements = new WeakSet<Element>();
 
 function unwrapHost(node: Node | null): Element | null {
   if (!node) {
@@ -25,154 +24,103 @@ function unwrapHost(node: Node | null): Element | null {
   return isShadowRoot(node) ? node.host : unwrapHost(node.parentNode);
 }
 
-const correctElements = (parent: HTMLElement, targets: Element[]): Element[] =>
-  targets
-    .map((target) => {
-      if (parent.contains(target)) {
-        return target;
-      }
+function correctElements(parent: Element, targets: Iterable<Element>) {
+  return Array.from(targets, (target) =>
+    parent.contains(target) ? target : unwrapHost(target),
+  ).filter((target): target is Element => parent.contains(target));
+}
 
-      const correctedTarget = unwrapHost(target);
-
-      if (parent.contains(correctedTarget)) {
-        return correctedTarget;
-      }
-
-      return null;
-    })
-    .filter((x): x is Element => x != null);
-
-const buildKeepSet = (targets: Element[]): Set<Node> => {
+function getOutsideElements(root: Element, avoidElements: Element[]) {
+  const outside: Element[] = [];
   const keep = new Set<Node>();
+  const stopElements = new Set(avoidElements);
 
-  targets.forEach((target) => {
-    let node: Node | null = target;
+  avoidElements.forEach((element) => {
+    let node: Node | null = element;
     while (node && !keep.has(node)) {
       keep.add(node);
       node = node.parentNode;
     }
   });
 
-  return keep;
-};
-
-const collectOutsideElements = (
-  root: HTMLElement,
-  keepElements: Set<Node>,
-  stopElements: Set<Node>,
-): Element[] => {
-  const outside: Element[] = [];
-
-  const walk = (parent: Element | null) => {
-    if (!parent || stopElements.has(parent)) {
+  function walk(parent: Element) {
+    if (stopElements.has(parent)) {
       return;
     }
 
-    Array.from(parent.children).forEach((node: Element) => {
+    Array.from(parent.children).forEach((node) => {
       if (getNodeName(node) === 'script') {
         return;
       }
 
-      if (keepElements.has(node)) {
+      if (keep.has(node)) {
         walk(node);
       } else {
         outside.push(node);
       }
     });
-  };
+  }
 
   walk(root);
 
   return outside;
-};
+}
+
+function hold(
+  elements: Element[],
+  counts: WeakMap<Element, number>,
+  attribute: string,
+  value: string,
+): Undo {
+  elements.forEach((element) => {
+    const count = counts.get(element) || 0;
+    const currentValue = element.getAttribute(attribute);
+
+    counts.set(element, count + 1);
+
+    if (currentValue === null || currentValue === 'false') {
+      element.setAttribute(attribute, value);
+    } else if (!count && value) {
+      uncontrolledElements.add(element);
+    }
+  });
+
+  return () => {
+    elements.forEach((element) => {
+      const count = counts.get(element)! - 1;
+      counts.set(element, count);
+
+      // Only `aria-hidden` has a value.
+      if (!count && !(value && uncontrolledElements.delete(element))) {
+        element.removeAttribute(attribute);
+      }
+    });
+  };
+}
 
 export function markOthers(
   uncorrectedAvoidElements: Element[],
   options: MarkOthersOptions = {},
 ): Undo {
   const { ariaHidden = false, mark = true } = options;
-  const body = ownerDocument(uncorrectedAvoidElements[0]).body;
+  const { body } = ownerDocument(uncorrectedAvoidElements[0]);
   const avoidElements = correctElements(body, uncorrectedAvoidElements);
-  const markerTargets = mark
-    ? collectOutsideElements(body, buildKeepSet(avoidElements), new Set<Node>(avoidElements))
-    : [];
-  const hiddenElements: Element[] = [];
-  const markedElements: Element[] = [];
 
-  if (ariaHidden) {
-    // `aria-live="off"` content is not a live region, so it is hidden like the rest of the page.
-    const ariaLiveElements = correctElements(
-      body,
-      Array.from(body.querySelectorAll('[aria-live]:not([aria-live="off" i])')),
-    );
-    const controlElements = avoidElements.concat(ariaLiveElements);
-    const controlTargets = collectOutsideElements(
-      body,
-      buildKeepSet(controlElements),
-      new Set<Node>(controlElements),
-    );
-
-    controlTargets.forEach((node) => {
-      const attr = node.getAttribute('aria-hidden');
-      const alreadyHidden = attr !== null && attr !== 'false';
-      const counterValue = (ariaHiddenCounterMap.get(node) || 0) + 1;
-
-      ariaHiddenCounterMap.set(node, counterValue);
-      hiddenElements.push(node);
-
-      if (counterValue === 1 && alreadyHidden) {
-        uncontrolledElementsSet.add(node);
-      }
-
-      if (!alreadyHidden) {
-        node.setAttribute('aria-hidden', 'true');
-      }
-    });
-  }
-
-  markerTargets.forEach((node) => {
-    const markerValue = (markerCounterMap.get(node) || 0) + 1;
-
-    markerCounterMap.set(node, markerValue);
-    markedElements.push(node);
-
-    if (markerValue === 1) {
-      node.setAttribute(markerName, '');
-    }
-  });
-
-  lockCount += 1;
-
-  return () => {
-    hiddenElements.forEach((element) => {
-      const counterValue = (ariaHiddenCounterMap.get(element) || 0) - 1;
-      ariaHiddenCounterMap.set(element, counterValue);
-
-      if (!counterValue) {
-        if (!uncontrolledElementsSet.has(element)) {
-          element.removeAttribute('aria-hidden');
-        }
-
-        uncontrolledElementsSet.delete(element);
-      }
-    });
-
-    markedElements.forEach((element) => {
-      const markerValue = (markerCounterMap.get(element) || 0) - 1;
-
-      markerCounterMap.set(element, markerValue);
-
-      if (!markerValue) {
-        element.removeAttribute(markerName);
-      }
-    });
-
-    lockCount -= 1;
-
-    if (!lockCount) {
-      ariaHiddenCounterMap = new WeakMap();
-      uncontrolledElementsSet = new WeakSet();
-      markerCounterMap = new WeakMap();
-    }
-  };
+  return mergeCleanups(
+    mark && hold(getOutsideElements(body, avoidElements), markerCounts, 'data-base-ui-inert', ''),
+    ariaHidden &&
+      hold(
+        getOutsideElements(
+          body,
+          avoidElements.concat(
+            // `aria-live="off"` content is not a live region, so it is hidden like the rest of the
+            // page.
+            correctElements(body, body.querySelectorAll('[aria-live]:not([aria-live="off" i])')),
+          ),
+        ),
+        ariaHiddenCounts,
+        'aria-hidden',
+        'true',
+      ),
+  );
 }
