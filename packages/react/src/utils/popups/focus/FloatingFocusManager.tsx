@@ -849,7 +849,11 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
         : elementFocusedBeforeOpen,
     );
 
+    let closedByOutsidePress = false;
+
     function onOpenChangeLocal(details: FloatingUIOpenChangeDetails) {
+      closedByOutsidePress = details.reason === REASONS.outsidePress;
+
       if (!details.open) {
         closeTypeRef.current = getEventType(details.nativeEvent, lastInteractionTypeRef.current);
       }
@@ -926,10 +930,23 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
       const consumerTarget = typeof value === 'function' ? value(closeType) : value;
       const resolvedTarget =
         typeof consumerTarget === 'object' ? resolveRef(consumerTarget) : consumerTarget;
+
       const defaultReturnElement = getDefaultReturnElement();
-      const defaultReturnPortal = closest(defaultReturnElement, `[${createAttribute('portal')}]`);
-      const floatingPortal = closest(floating, `[${createAttribute('portal')}]`);
+      const portalSelector = `[${createAttribute('portal')}]`;
+      const defaultReturnPortal = closest(defaultReturnElement, portalSelector);
+      const activePortal = closest(activeEl, portalSelector);
+      const floatingPortal = closest(floating, portalSelector);
       const isFocusInsidePortal = contains(floatingPortal, activeEl);
+
+      // An element the consumer asked for takes focus even if it moved elsewhere, unless the press
+      // that closed the popup moved it to another control or into another popup.
+      const hasExplicitTarget =
+        resolvedTarget != null &&
+        typeof resolvedTarget === 'object' &&
+        !(
+          closedByOutsidePress &&
+          (isTabbable(activeEl) || (activePortal && activePortal !== defaultReturnPortal))
+        );
 
       const job = { cancelled: false };
       pendingReturnFocusRef.current = job;
@@ -968,7 +985,6 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
             ? getPreviouslyFocusedElement(true) || null
             : null;
         }
-        const hasExplicitReturnFocus = typeof value !== 'boolean';
 
         if (
           value &&
@@ -977,7 +993,7 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
           // If the focus moved somewhere else after mount, avoid returning focus
           // since it likely entered a different element which should be
           // respected: https://github.com/floating-ui/floating-ui/issues/2607
-          (hasExplicitReturnFocus ||
+          (hasExplicitTarget ||
             tabbableReturnElement === activeEl ||
             activeEl === doc.body ||
             // The focused element was removed with the popup's portal.
