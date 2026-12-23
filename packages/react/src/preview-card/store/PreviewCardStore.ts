@@ -19,11 +19,11 @@ import { REASONS } from '../../internals/reasons';
 import { NullStore } from '../../utils/popups/NullStore';
 import { CLOSE_DELAY } from '../utils/constants';
 import { selectAdaptiveOrigin } from '../../utils/popups/positioning/adaptiveOriginConstants';
-import type { AdaptiveOriginMiddleware } from '../../utils/popups/positioning/adaptiveOriginConstants';
+import type { AdaptiveOrigin } from '../../utils/popups/positioning/types';
 
 export type State<Payload> = PopupStoreState<Payload> & {
   instantType: 'dismiss' | 'focus' | undefined;
-  adaptiveOrigin: AdaptiveOriginMiddleware | undefined;
+  adaptiveOrigin: AdaptiveOrigin | undefined;
   closeDelay: number;
 };
 

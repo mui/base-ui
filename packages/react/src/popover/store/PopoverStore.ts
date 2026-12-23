@@ -19,7 +19,7 @@ import {
 } from '../../utils/popups/store';
 import { PATIENT_CLICK_THRESHOLD } from '../../internals/constants';
 import { selectAdaptiveOrigin } from '../../utils/popups/positioning/adaptiveOriginConstants';
-import type { AdaptiveOriginMiddleware } from '../../utils/popups/positioning/adaptiveOriginConstants';
+import type { AdaptiveOrigin } from '../../utils/popups/positioning/types';
 
 export type State<Payload> = PopupStoreState<Payload> & {
   disabled: boolean;
@@ -36,7 +36,7 @@ export type State<Payload> = PopupStoreState<Payload> & {
   descriptionElementId: string | undefined;
   openOnHover: boolean;
   closeDelay: number;
-  adaptiveOrigin: AdaptiveOriginMiddleware | undefined;
+  adaptiveOrigin: AdaptiveOrigin | undefined;
 };
 
 type Context = PopupStoreContext<PopoverRoot.ChangeEventDetails> & {

@@ -10,7 +10,7 @@ import type { PopupNodeType } from '../../utils/popups/tree/PopupTreeRegistry';
 import type { HTMLProps } from '../../internals/types';
 import { NullStore } from '../../utils/popups/NullStore';
 import { selectAdaptiveOrigin } from '../../utils/popups/positioning/adaptiveOriginConstants';
-import type { AdaptiveOriginMiddleware } from '../../utils/popups/positioning/adaptiveOriginConstants';
+import type { AdaptiveOrigin } from '../../utils/popups/positioning/types';
 import { REASONS } from '../../internals/reasons';
 import type {
   PopupStoreContext,
@@ -66,7 +66,7 @@ export type State<Payload> = PopupStoreState<Payload> & {
   itemProps: HTMLProps;
   closeDelay: number;
   keyboardEventRelay: ((event: React.KeyboardEvent<any>) => void) | undefined;
-  adaptiveOrigin: AdaptiveOriginMiddleware | undefined;
+  adaptiveOrigin: AdaptiveOrigin | undefined;
 };
 
 type Context = PopupStoreContext<MenuRoot.ChangeEventDetails> & {

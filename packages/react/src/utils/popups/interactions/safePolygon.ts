@@ -1,7 +1,7 @@
 import { isElement } from '@floating-ui/utils/dom';
 import { Timeout } from '@base-ui/utils/useTimeout';
 import { contains, getTarget } from '@base-ui/utils/shadowDom';
-import type { Rect, Side } from '@floating-ui/react-dom';
+import type { Rect, Side } from '@floating-ui/utils';
 import type { HandleClose, HandleCloseOptions } from './useHoverShared';
 
 const CURSOR_SPEED_THRESHOLD = 0.1;
