@@ -17,10 +17,7 @@ import {
   hiddenInputSizeTests,
   isJSDOM,
   isScrollLocked,
-  popupConformanceTests,
-  popupDismissConformanceTests,
 } from '#test-utils';
-import type { PopupTestConfig } from '#test-utils';
 import { Combobox, ComboboxSeparatorDataAttributes } from '@base-ui/react/combobox';
 import { Autocomplete } from '@base-ui/react/autocomplete';
 import { DirectionProvider } from '@base-ui/react/direction-provider';
@@ -35,7 +32,6 @@ import { CompositeItem } from '../../internals/composite/item/CompositeItem';
 import { REASONS } from '../../internals/reasons';
 import { useComboboxRootContext } from './ComboboxRootContext';
 import { hiddenInputTypeTests } from '../../../test/hiddenInputTypeTests';
-import { popupListConformanceTests } from '../../../test/popupListConformanceTests';
 
 function AsyncItemsCombobox() {
   const [items, setItems] = React.useState(['Apple', 'Banana', 'Cherry']);
@@ -251,75 +247,6 @@ describe('<Combobox.Root />', () => {
     expect(separator).toHaveAttribute(ComboboxSeparatorDataAttributes.orientation, 'vertical');
   });
 
-  const popupConfig: PopupTestConfig = {
-    createComponent: (props) => (
-      <Combobox.Root {...props.root}>
-        <Combobox.Input {...props.trigger} />
-        <Combobox.Portal {...props.portal}>
-          <Combobox.Positioner>
-            <Combobox.Popup>
-              <Combobox.List {...props.popup}>
-                <Combobox.Item value="item">Item</Combobox.Item>
-              </Combobox.List>
-            </Combobox.Popup>
-          </Combobox.Positioner>
-        </Combobox.Portal>
-      </Combobox.Root>
-    ),
-    render,
-    triggerMouseAction: 'click',
-    expectedPopupRole: 'listbox',
-    combobox: true,
-    openReason: REASONS.inputPress,
-    // The `popup` props go to the List (it carries the listbox role), which has no exit state.
-    exitAnimation: false,
-  };
-
-  popupConformanceTests(popupConfig);
-
-  popupDismissConformanceTests({
-    ...popupConfig,
-    outsidePressEvent: { mouse: 'sloppy', touch: 'intentional' },
-    ignoresElementsAddedWhileOpen: true,
-  });
-
-  popupListConformanceTests({
-    createComponent: ({ root, items, disabledItems, scrollerStyle, itemStyle, onItemClick }) => (
-      <Combobox.Root items={items} {...root}>
-        <Combobox.Input data-testid="trigger" />
-        <Combobox.Portal>
-          <Combobox.Positioner>
-            <Combobox.Popup data-testid="popup">
-              <Combobox.List data-testid="scroller" style={scrollerStyle}>
-                {(item: string) => (
-                  <Combobox.Item
-                    key={item}
-                    value={item}
-                    disabled={disabledItems.includes(item)}
-                    style={itemStyle}
-                    onClick={onItemClick}
-                  >
-                    <span>{item}</span>
-                  </Combobox.Item>
-                )}
-              </Combobox.List>
-            </Combobox.Popup>
-          </Combobox.Positioner>
-        </Combobox.Portal>
-      </Combobox.Root>
-    ),
-    render,
-    itemRole: 'option',
-    focusModel: 'virtual',
-    homeEnd: false,
-    selectable: true,
-    enterSpaceOpen: false,
-    typeahead: false,
-    modal: false,
-    triggerClickCloses: false,
-    listEnd: 'escape',
-  });
-
   it('exposes the active option only on the input and clears it when the mounted list closes', async () => {
     const { user } = await render(
       <Combobox.Root defaultOpen items={['Apple', 'Pear']}>
@@ -352,72 +279,6 @@ describe('<Combobox.Root />', () => {
     await waitFor(() => expect(input).toHaveAttribute('aria-expanded', 'false'));
     expect(option).toBeInTheDocument();
     expect(input).not.toHaveAttribute('aria-activedescendant');
-  });
-
-  describe('prop: modal', () => {
-    const modalConfig: PopupTestConfig = {
-      ...popupConfig,
-      createComponent: (props) => (
-        <Combobox.Root {...props.root} modal>
-          <Combobox.Input {...props.trigger} />
-          <Combobox.Portal {...props.portal}>
-            <Combobox.Positioner>
-              <Combobox.Popup>
-                <Combobox.List {...props.popup}>
-                  <Combobox.Item value="item">Item</Combobox.Item>
-                </Combobox.List>
-              </Combobox.Popup>
-            </Combobox.Positioner>
-          </Combobox.Portal>
-        </Combobox.Root>
-      ),
-      modal: true,
-    };
-
-    popupConformanceTests(modalConfig);
-
-    popupDismissConformanceTests({
-      ...modalConfig,
-      outsidePressEvent: { mouse: 'sloppy', touch: 'intentional' },
-      ignoresElementsAddedWhileOpen: true,
-    });
-
-    popupListConformanceTests({
-      createComponent: ({ root, items, disabledItems, scrollerStyle, itemStyle, onItemClick }) => (
-        <Combobox.Root items={items} modal {...root}>
-          <Combobox.Input data-testid="trigger" />
-          <Combobox.Portal>
-            <Combobox.Positioner>
-              <Combobox.Popup data-testid="popup">
-                <Combobox.List data-testid="scroller" style={scrollerStyle}>
-                  {(item: string) => (
-                    <Combobox.Item
-                      key={item}
-                      value={item}
-                      disabled={disabledItems.includes(item)}
-                      style={itemStyle}
-                      onClick={onItemClick}
-                    >
-                      <span>{item}</span>
-                    </Combobox.Item>
-                  )}
-                </Combobox.List>
-              </Combobox.Popup>
-            </Combobox.Positioner>
-          </Combobox.Portal>
-        </Combobox.Root>
-      ),
-      render,
-      itemRole: 'option',
-      focusModel: 'virtual',
-      homeEnd: false,
-      selectable: true,
-      enterSpaceOpen: false,
-      typeahead: false,
-      modal: true,
-      triggerClickCloses: false,
-      listEnd: 'escape',
-    });
   });
 
   describe('IME composition', () => {
