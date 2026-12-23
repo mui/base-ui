@@ -206,6 +206,27 @@ export function positionerConformanceTests(config: PositionerTestConfig) {
       expect(screen.getByTestId('positioner')).toHaveAttribute('data-side', defaultSide);
     });
 
+    it('exposes the size of the anchor and the space beside it', async () => {
+      const top = 200;
+      const collisionPadding = 10;
+      await render(
+        <div style={{ position: 'fixed', top, left: 200 }}>
+          {prepareComponent({ positioner: { side: 'bottom', sideOffset: 8, collisionPadding } })}
+        </div>,
+      );
+
+      const { style } = screen.getByTestId('positioner');
+      const { clientWidth, clientHeight } = document.documentElement;
+      expect(style.getPropertyValue('--anchor-width')).toBe(`${anchorWidth}px`);
+      expect(style.getPropertyValue('--anchor-height')).toBe(`${anchorHeight}px`);
+      expect(style.getPropertyValue('--available-width')).toBe(
+        `${clientWidth - collisionPadding * 2}px`,
+      );
+      expect(style.getPropertyValue('--available-height')).toBe(
+        `${clientHeight - top - anchorHeight - 8 - collisionPadding}px`,
+      );
+    });
+
     it('marks the anchor hidden while a scrolling ancestor clips it', async () => {
       await render(
         <div data-testid="scroller" style={{ height: 60, overflow: 'auto' }}>

@@ -1,4 +1,4 @@
-import { expect, vi, describe, beforeEach, it } from 'vitest';
+import { expect, vi, describe, beforeEach, afterEach, it } from 'vitest';
 import * as React from 'react';
 import { platform } from '@floating-ui/react-dom';
 import { screen, waitFor } from '@mui/internal-test-utils';
@@ -50,6 +50,54 @@ function TestUseAnchorPositioning(
     <React.Fragment>
       <div ref={anchorRef}>anchor</div>
       <div ref={positioning.refs.setFloating}>floating</div>
+    </React.Fragment>
+  );
+}
+
+function TestEdge(
+  props: Pick<
+    UseAnchorPositioningParameters,
+    'shift' | 'side' | 'collisionPadding' | 'collisionBoundary' | 'sticky'
+  > & { anchorStyle: React.CSSProperties },
+) {
+  const {
+    anchorStyle,
+    side = 'bottom',
+    collisionPadding = 5,
+    collisionBoundary = 'clipping-ancestors',
+    sticky = false,
+    shift,
+  } = props;
+  const anchorRef = React.useRef<HTMLDivElement>(null);
+
+  const rootStore = useFloatingRootStore({});
+  const positioning = useAnchorPositioning({
+    anchor: anchorRef,
+    mounted: true,
+    positionMethod: 'fixed',
+    side,
+    align: 'center',
+    sideOffset: 0,
+    alignOffset: 0,
+    collisionBoundary,
+    collisionPadding,
+    sticky,
+    arrowPadding: 5,
+    disableAnchorTracking: false,
+    keepMounted: false,
+    collisionAvoidance: { fallbackAxisSide: 'none' },
+    shift,
+    interactionStore: rootStore,
+  });
+
+  return (
+    <React.Fragment>
+      <div ref={anchorRef} style={{ position: 'fixed', width: 40, height: 20, ...anchorStyle }} />
+      <div
+        ref={positioning.refs.setFloating}
+        data-testid="floating"
+        style={{ ...positioning.positionerStyles, width: 200, height: 50 }}
+      />
     </React.Fragment>
   );
 }
@@ -265,6 +313,89 @@ describe('useAnchorPositioning', () => {
 
     expect(shiftSpy.mock.calls[0]?.[0].rootBoundary).toBe('layoutViewport');
     expect(shiftSpy.mock.calls[0]?.[0].crossAxis).toBe(crossAxis);
+  });
+
+  describe('at the edge of the viewport', () => {
+    const getRect = () => screen.getByTestId('floating').getBoundingClientRect();
+
+    it.skipIf(isJSDOM)('applies padding to each side on its own', async () => {
+      const { setProps } = await render(
+        <TestEdge anchorStyle={{ left: 0, top: 100 }} collisionPadding={{ top: 3, left: 12 }} />,
+      );
+      await waitFor(() => {
+        expect(getRect().left).toBe(12);
+      });
+
+      await setProps({ anchorStyle: { right: 0, top: 100 }, collisionPadding: { right: 4 } });
+      window.dispatchEvent(new Event('resize'));
+      await waitFor(() => {
+        expect(getRect().right).toBe(document.documentElement.clientWidth - 4);
+      });
+    });
+
+    it('accepts padding with properties that cannot be serialized', async () => {
+      const collisionPadding: { left: number; self?: unknown; id: bigint } = {
+        left: 12,
+        id: BigInt(1),
+      };
+      collisionPadding.self = collisionPadding;
+
+      await render(
+        <TestEdge anchorStyle={{ left: 0, top: 100 }} collisionPadding={collisionPadding} />,
+      );
+
+      expect(screen.getByTestId('floating')).toBeVisible();
+    });
+
+    it.skipIf(isJSDOM).each([
+      { name: 'stays in view without its anchor when sticky', detached: { sticky: true } },
+      {
+        name: 'detaches from the anchor when shift crosses the side axis',
+        detached: { shift: { crossAxis: true } },
+      },
+    ])('$name', async ({ detached }) => {
+      const props = { anchorStyle: { left: 100, top: -100 }, side: 'top' } as const;
+      const { setProps } = await render(<TestEdge {...props} />);
+      await waitFor(() => {
+        expect(getRect().bottom).toBeLessThan(0);
+      });
+
+      await setProps({ ...props, ...detached });
+      await waitFor(() => {
+        expect(getRect().top).toBe(5);
+      });
+    });
+
+    describe.skipIf(isJSDOM)('while pinch-zoomed', () => {
+      afterEach(() => {
+        vi.unstubAllGlobals();
+      });
+
+      it.each([
+        { name: 'the visual viewport by default', shift: undefined, left: 45 },
+        {
+          name: 'the layout viewport when configured',
+          shift: { rootBoundary: 'layoutViewport' } as const,
+          left: 5,
+        },
+      ])('shifts within $name', async ({ shift, left }) => {
+        // Zoomed in and panned 40px to the right.
+        const zoomed = Object.assign(new EventTarget(), {
+          width: 300,
+          height: 300,
+          offsetLeft: 40,
+          offsetTop: 0,
+          scale: 2,
+        });
+        vi.stubGlobal('visualViewport', zoomed);
+
+        await render(<TestEdge anchorStyle={{ left: 10, top: 100 }} shift={shift} />);
+
+        await waitFor(() => {
+          expect(getRect().left).toBe(left);
+        });
+      });
+    });
   });
 
   it.skipIf(isJSDOM)('locks a flipped alignment after the popup shrinks', async () => {
