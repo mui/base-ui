@@ -1,5 +1,5 @@
 import { contains } from '@base-ui/utils/shadowDom';
-import type { ExtendedElements, PopupInteractionContext } from '../types';
+import type { PopupElements, PopupInteractionContext } from '../types';
 import { createEventEmitter } from '../createEventEmitter';
 import type { EventEmitter } from '../createEventEmitter';
 
@@ -32,7 +32,7 @@ type PopupNodeInteraction = Pick<
  */
 export interface PopupNodeSnapshot {
   open: boolean;
-  elements: Pick<ExtendedElements, 'floating' | 'domReference'>;
+  elements: Pick<PopupElements, 'floating' | 'domReference'>;
   rootStore: { context: PopupNodeInteraction };
 }
 

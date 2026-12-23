@@ -390,18 +390,19 @@ before a root attaches (or after it unmounts) are ignored.
 **Methods:**
 
 ```typescript
-function open(triggerId: string | null): void;
-```
-
-Opens the popup, optionally associating it with a trigger.
-
-Call it in an event handler or an effect, not during rendering.
-
-```typescript
 function openWithPayload(payload: Payload): void;
 ```
 
 Opens the popup with the given payload, without associating it with any trigger.
+
+Call it in an event handler or an effect, not during rendering.
+
+```typescript
+function open(triggerId: string | null): void;
+```
+
+Opens the popup and associates it with the trigger with the given ID.
+If the handle's `open()` accepts `null`, passing it opens the popup without an associated trigger.
 
 Call it in an event handler or an effect, not during rendering.
 

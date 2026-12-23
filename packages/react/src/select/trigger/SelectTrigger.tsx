@@ -1,10 +1,11 @@
 'use client';
 import * as React from 'react';
+import { addEventListener } from '@base-ui/utils/addEventListener';
 import { ownerDocument } from '@base-ui/utils/owner';
 import { useTimeout } from '@base-ui/utils/useTimeout';
 import { useValueAsRef } from '@base-ui/utils/useValueAsRef';
 import { contains, getTarget } from '@base-ui/utils/shadowDom';
-import { useSelectRootContext } from '../root/SelectRootContext';
+import { useSelectDisabledContext, useSelectRootContext } from '../root/SelectRootContext';
 import type { BaseUIComponentProps, HTMLProps, NativeButtonProps } from '../../internals/types';
 import { useFieldRootContext } from '../../internals/field-root-context/FieldRootContext';
 import { useSetFieldFocused } from '../../internals/field-root-context/useSetFieldFocused';
@@ -20,6 +21,7 @@ import { useButton } from '../../internals/use-button';
 import type { FieldRootState } from '../../field/root/FieldRoot';
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
+import { NOOP } from '../../internals/noop';
 import { useLabelableId } from '../../internals/labelable-provider/useLabelableId';
 import { resolveAriaLabelledBy } from '../../utils/resolveAriaLabelledBy';
 import type { Side } from '../../internals/useAnchorPositioning';
@@ -65,20 +67,20 @@ export const SelectTrigger = React.forwardRef(function SelectTrigger(
   } = useFieldRootContext();
   const { labelId: fieldLabelId } = useLabelableContext();
   const store = useSelectRootContext();
-  const readOnly = store.useState('readOnly');
-  const required = store.useState('required');
-  const selectDisabled = store.useState('disabled');
+  const readOnly = store.useField('readOnly');
+  const required = store.useField('required');
+  const selectDisabled = useSelectDisabledContext();
   const disabled = fieldDisabled || selectDisabled || disabledProp;
 
   const open = store.useState('open');
   const mounted = store.useState('mounted');
-  const value = store.useState('selectedValue');
+  const value = store.useField('selectedValue');
   const triggerProps = store.useState('triggerProps', true);
   const positionerElement = store.useState('positionerElement');
-  const listElement = store.useState('listElement');
-  const popupSideValue = store.useState('popupSide');
-  const rootId = store.useState('id');
-  const selectLabelId = store.useState('labelId');
+  const listElement = store.useField('listElement');
+  const popupSideValue = store.useField('popupSide');
+  const rootId = store.useField('id');
+  const selectLabelId = store.useField('labelId');
   const hasSelectedValue = store.useState('hasSelectedValue');
   const popupSide = mounted && positionerElement ? popupSideValue : null;
 
@@ -101,6 +103,7 @@ export const SelectTrigger = React.forwardRef(function SelectTrigger(
 
   const timeoutFocus = useTimeout();
   const selectedDelayTimeout = useTimeout();
+  const removeMouseUpListenerRef = React.useRef<() => void>(NOOP);
 
   React.useEffect(() => {
     if (open) {
@@ -115,6 +118,7 @@ export const SelectTrigger = React.forwardRef(function SelectTrigger(
 
       return () => {
         selectedDelayTimeout.clear();
+        removeMouseUpListenerRef.current();
       };
     }
 
@@ -202,7 +206,10 @@ export const SelectTrigger = React.forwardRef(function SelectTrigger(
           store.setOpen(false, createChangeEventDetails(REASONS.cancelOpen, mouseEvent));
         }
 
-        doc.addEventListener('mouseup', handleMouseUp, { once: true });
+        removeMouseUpListenerRef.current();
+        removeMouseUpListenerRef.current = addEventListener(doc, 'mouseup', handleMouseUp, {
+          once: true,
+        });
       },
     },
     filterTriggerProps,

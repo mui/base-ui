@@ -17,16 +17,8 @@ export const ScrollAreaThumb = React.forwardRef(function ScrollAreaThumb(
 ) {
   const { render, className, style, ...elementProps } = componentProps;
 
-  const {
-    thumbYRef,
-    thumbXRef,
-    handlePointerDown,
-    handlePointerMove,
-    handlePointerUp,
-    scrollingX,
-    scrollingY,
-    hasMeasuredScrollbar,
-  } = useScrollAreaRootContext();
+  const { thumbYRef, thumbXRef, handlePointerUp, scrollingX, scrollingY, hasMeasuredScrollbar } =
+    useScrollAreaRootContext();
 
   const orientation = useScrollAreaScrollbarContext();
   const vertical = orientation === 'vertical';
@@ -41,8 +33,8 @@ export const ScrollAreaThumb = React.forwardRef(function ScrollAreaThumb(
     state,
     props: [
       {
-        onPointerDown: handlePointerDown,
-        onPointerMove: handlePointerMove,
+        // The thumb holds pointer capture, so the release lands here. Handling it on the thumb as
+        // well as the scrollbar ends the drag even when a consumer stops it from bubbling.
         onPointerUp: handlePointerUp,
         onPointerCancel: handlePointerUp,
         style: {

@@ -1,7 +1,12 @@
 import { expect, describe, it, vi } from 'vitest';
 import * as React from 'react';
 import { Combobox } from '@base-ui/react/combobox';
-import { createRenderer, describeConformance, isJSDOM } from '#test-utils';
+import {
+  createRenderer,
+  describeConformance,
+  isJSDOM,
+  popupFocusConformanceTests,
+} from '#test-utils';
 import { act, fireEvent, screen, waitFor } from '@mui/internal-test-utils';
 
 describe('<Combobox.Popup />', () => {
@@ -19,6 +24,71 @@ describe('<Combobox.Popup />', () => {
       );
     },
   }));
+
+  // With the input outside the popup, focus stays on the input: see `ComboboxRoot.test.tsx`.
+  describe('input inside the popup', () => {
+    popupFocusConformanceTests({
+      render,
+      triggerRole: 'combobox',
+      // The input inside the popup takes focus on open: see `ComboboxRoot.test.tsx`.
+      initialFocus: false,
+      // Focusing the trigger mounts the list so typeahead works while closed.
+      alwaysMounted: true,
+      focusTrap: false,
+      createComponent: ({
+        children,
+        open,
+        onOpenChange,
+        keepMounted,
+        initialFocus,
+        finalFocus,
+        'data-testid': testId,
+      }) => (
+        <Combobox.Root open={open} onOpenChange={onOpenChange}>
+          <Combobox.Trigger>Open</Combobox.Trigger>
+          <Combobox.Portal keepMounted={keepMounted}>
+            <Combobox.Positioner>
+              <Combobox.Popup
+                data-testid={testId}
+                initialFocus={initialFocus}
+                finalFocus={finalFocus}
+              >
+                {children}
+                <Combobox.Input aria-label="Filter" />
+                <Combobox.List>
+                  <Combobox.Item value="close">Close</Combobox.Item>
+                </Combobox.List>
+              </Combobox.Popup>
+            </Combobox.Positioner>
+          </Combobox.Portal>
+        </Combobox.Root>
+      ),
+    });
+  });
+
+  it('passes `keyboard` to `initialFocus` when the trigger opens it with the keyboard', async () => {
+    const initialFocus = vi.fn();
+    const { user } = await render(
+      <Combobox.Root items={['Apple']}>
+        <Combobox.Trigger data-testid="trigger" />
+        <Combobox.Portal>
+          <Combobox.Positioner>
+            <Combobox.Popup initialFocus={initialFocus}>
+              <Combobox.Input />
+            </Combobox.Popup>
+          </Combobox.Positioner>
+        </Combobox.Portal>
+      </Combobox.Root>,
+    );
+    await act(async () => screen.getByTestId('trigger').focus());
+
+    await user.keyboard('[Enter]');
+
+    await waitFor(() => {
+      expect(initialFocus).toHaveBeenCalled();
+    });
+    expect(initialFocus.mock.calls).toEqual([['keyboard']]);
+  });
 
   it('exposes open state via data attributes mapping', async () => {
     await render(
@@ -52,6 +122,39 @@ describe('<Combobox.Popup />', () => {
     await waitFor(() => {
       expect(popup).toHaveAttribute('role', 'presentation');
     });
+  });
+
+  it('keeps the outside input and its label exposed to assistive technology while hiding the page', async () => {
+    const { user } = await render(
+      <div>
+        <button type="button">Other</button>
+        <label htmlFor="fruit">Fruit</label>
+        <Combobox.Root items={['Apple']}>
+          <Combobox.Input id="fruit" />
+          <Combobox.Portal>
+            <Combobox.Positioner>
+              <Combobox.Popup data-testid="popup" />
+            </Combobox.Positioner>
+          </Combobox.Portal>
+        </Combobox.Root>
+      </div>,
+    );
+    const other = screen.getByText('Other');
+    expect(other).not.toBeInaccessible();
+
+    await user.click(screen.getByRole('combobox'));
+    await screen.findByTestId('popup');
+    await waitFor(() => {
+      expect(other).toBeInaccessible();
+    });
+    expect(screen.getByRole('combobox', { name: 'Fruit' })).toBeVisible();
+    expect(screen.getByText('Fruit')).not.toBeInaccessible();
+
+    await user.keyboard('{Escape}');
+    await waitFor(() => {
+      expect(screen.queryByTestId('popup')).toBe(null);
+    });
+    expect(other).not.toBeInaccessible();
   });
 
   it('sets role to dialog when input renders inside the popup', async () => {

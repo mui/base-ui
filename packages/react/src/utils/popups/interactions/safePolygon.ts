@@ -1,10 +1,8 @@
 import { isElement } from '@floating-ui/utils/dom';
 import { Timeout } from '@base-ui/utils/useTimeout';
 import { contains, getTarget } from '@base-ui/utils/shadowDom';
-import type { Rect, Side } from '@floating-ui/react-dom';
+import type { Rect, Side } from '@floating-ui/utils';
 import type { HandleClose, HandleCloseOptions } from './useHoverShared';
-
-/* eslint-disable no-nested-ternary */
 
 const CURSOR_SPEED_THRESHOLD = 0.1;
 const CURSOR_SPEED_THRESHOLD_SQUARED = CURSOR_SPEED_THRESHOLD * CURSOR_SPEED_THRESHOLD;
@@ -33,25 +31,13 @@ function isPointInQuadrilateral(
   x4: number,
   y4: number,
 ) {
-  let isInsideValue = false;
-
-  if (hasIntersectingEdge(pointX, pointY, x1, y1, x2, y2)) {
-    isInsideValue = !isInsideValue;
-  }
-
-  if (hasIntersectingEdge(pointX, pointY, x2, y2, x3, y3)) {
-    isInsideValue = !isInsideValue;
-  }
-
-  if (hasIntersectingEdge(pointX, pointY, x3, y3, x4, y4)) {
-    isInsideValue = !isInsideValue;
-  }
-
-  if (hasIntersectingEdge(pointX, pointY, x4, y4, x1, y1)) {
-    isInsideValue = !isInsideValue;
-  }
-
-  return isInsideValue;
+  // The point is inside when it crosses an odd number of edges.
+  return (
+    ((hasIntersectingEdge(pointX, pointY, x1, y1, x2, y2) !==
+      hasIntersectingEdge(pointX, pointY, x2, y2, x3, y3)) !==
+      hasIntersectingEdge(pointX, pointY, x3, y3, x4, y4)) !==
+    hasIntersectingEdge(pointX, pointY, x4, y4, x1, y1)
+  );
 }
 
 function isInsideRect(pointX: number, pointY: number, rect: Rect) {
@@ -120,11 +106,6 @@ export function safePolygon(options: SafePolygonOptions = {}) {
       return distanceSquared < thresholdSquared;
     }
 
-    function close() {
-      timeout.clear();
-      onClose();
-    }
-
     return function onMouseMove(event: MouseEvent) {
       timeout.clear();
 
@@ -169,7 +150,8 @@ export function safePolygon(options: SafePolygonOptions = {}) {
 
       function closeIfNoOpenChild() {
         if (!hasOpenChildNode()) {
-          close();
+          timeout.clear();
+          onClose();
         }
       }
 
@@ -180,14 +162,14 @@ export function safePolygon(options: SafePolygonOptions = {}) {
 
       const refRect = domReference.getBoundingClientRect();
       const rect = floating.getBoundingClientRect();
-      const cursorLeaveFromRight = x > rect.right - rect.width / 2;
-      const cursorLeaveFromBottom = y > rect.bottom - rect.height / 2;
-      const isFloatingWider = rect.width > refRect.width;
-      const isFloatingTaller = rect.height > refRect.height;
-      const left = (isFloatingWider ? refRect : rect).left;
-      const right = (isFloatingWider ? refRect : rect).right;
-      const top = (isFloatingTaller ? refRect : rect).top;
-      const bottom = (isFloatingTaller ? refRect : rect).bottom;
+      const isVertical = side === 'top' || side === 'bottom';
+      const isBefore = side === 'top' || side === 'left';
+      const leadingRect = isBefore ? rect : refRect;
+      const trailingRect = isBefore ? refRect : rect;
+      const isFloatingLarger = isVertical
+        ? rect.width > refRect.width
+        : rect.height > refRect.height;
+      const narrowerRect = isFloatingLarger ? refRect : rect;
 
       // If the pointer is leaving from the opposite side, the "buffer" logic
       // creates a point where the floating element remains open, but should be
@@ -208,51 +190,23 @@ export function safePolygon(options: SafePolygonOptions = {}) {
       // which can start beyond the ref element's edge, traversing back and
       // forth from the ref to the floating element can cause it to close. This
       // ensures it always remains open in that case.
-      let isInsideTroughRect = false;
-
-      switch (side) {
-        case 'top':
-          isInsideTroughRect = isInsideAxisAlignedRect(
+      const isInsideTroughRect = isVertical
+        ? isInsideAxisAlignedRect(
             clientX,
             clientY,
-            left,
-            refRect.top + 1,
-            right,
-            rect.bottom - 1,
-          );
-          break;
-        case 'bottom':
-          isInsideTroughRect = isInsideAxisAlignedRect(
+            narrowerRect.left,
+            leadingRect.bottom - 1,
+            narrowerRect.right,
+            trailingRect.top + 1,
+          )
+        : isInsideAxisAlignedRect(
             clientX,
             clientY,
-            left,
-            rect.top + 1,
-            right,
-            refRect.bottom - 1,
+            leadingRect.right - 1,
+            narrowerRect.bottom,
+            trailingRect.left + 1,
+            narrowerRect.top,
           );
-          break;
-        case 'left':
-          isInsideTroughRect = isInsideAxisAlignedRect(
-            clientX,
-            clientY,
-            rect.right - 1,
-            bottom,
-            refRect.left + 1,
-            top,
-          );
-          break;
-        case 'right':
-          isInsideTroughRect = isInsideAxisAlignedRect(
-            clientX,
-            clientY,
-            refRect.right - 1,
-            bottom,
-            rect.left + 1,
-            top,
-          );
-          break;
-        default:
-      }
 
       if (isInsideTroughRect) {
         return undefined;
@@ -268,167 +222,56 @@ export function safePolygon(options: SafePolygonOptions = {}) {
         return undefined;
       }
 
-      let isInsidePolygon = false;
+      // The polygon runs from two points next to where the cursor left the reference element to
+      // the edge of the floating element that faces it. The same shape is built along the axis
+      // the floating element is placed on.
+      const cursorLeaveFromEnd = isVertical
+        ? x > rect.right - rect.width / 2
+        : y > rect.bottom - rect.height / 2;
+      const cursorCross = isVertical ? x : y;
+      const cursorMain = isVertical ? y : x;
+      const cursorOffset = isFloatingLarger ? POLYGON_BUFFER / 2 : POLYGON_BUFFER * 4;
+      const cursorPointOne =
+        isFloatingLarger || cursorLeaveFromEnd
+          ? cursorCross + cursorOffset
+          : cursorCross - cursorOffset;
+      const cursorPointTwo =
+        !isFloatingLarger && cursorLeaveFromEnd
+          ? cursorCross + cursorOffset
+          : cursorCross - cursorOffset;
+      const cursorPoint = isBefore ? cursorMain + POLYGON_BUFFER + 1 : cursorMain - POLYGON_BUFFER;
+      const rectStart = isVertical ? rect.top : rect.left;
+      const rectEnd = isVertical ? rect.bottom : rect.right;
+      const nearEdge = isBefore ? rectEnd - POLYGON_BUFFER : rectStart + POLYGON_BUFFER;
+      const farEdge = isBefore ? rectStart : rectEnd;
+      const commonStart = cursorLeaveFromEnd || isFloatingLarger ? nearEdge : farEdge;
+      const commonEnd = cursorLeaveFromEnd && !isFloatingLarger ? farEdge : nearEdge;
 
-      switch (side) {
-        case 'top': {
-          const cursorXOffset = isFloatingWider ? POLYGON_BUFFER / 2 : POLYGON_BUFFER * 4;
-          const cursorPointOneX = isFloatingWider
-            ? x + cursorXOffset
-            : cursorLeaveFromRight
-              ? x + cursorXOffset
-              : x - cursorXOffset;
-          const cursorPointTwoX = isFloatingWider
-            ? x - cursorXOffset
-            : cursorLeaveFromRight
-              ? x + cursorXOffset
-              : x - cursorXOffset;
-          const cursorPointY = y + POLYGON_BUFFER + 1;
-
-          const commonYLeft = cursorLeaveFromRight
-            ? rect.bottom - POLYGON_BUFFER
-            : isFloatingWider
-              ? rect.bottom - POLYGON_BUFFER
-              : rect.top;
-          const commonYRight = cursorLeaveFromRight
-            ? isFloatingWider
-              ? rect.bottom - POLYGON_BUFFER
-              : rect.top
-            : rect.bottom - POLYGON_BUFFER;
-
-          isInsidePolygon = isPointInQuadrilateral(
+      const isInsidePolygon = isVertical
+        ? isPointInQuadrilateral(
             clientX,
             clientY,
-            cursorPointOneX,
-            cursorPointY,
-            cursorPointTwoX,
-            cursorPointY,
+            cursorPointOne,
+            cursorPoint,
+            cursorPointTwo,
+            cursorPoint,
             rect.left,
-            commonYLeft,
+            commonStart,
             rect.right,
-            commonYRight,
-          );
-          break;
-        }
-        case 'bottom': {
-          const cursorXOffset = isFloatingWider ? POLYGON_BUFFER / 2 : POLYGON_BUFFER * 4;
-          const cursorPointOneX = isFloatingWider
-            ? x + cursorXOffset
-            : cursorLeaveFromRight
-              ? x + cursorXOffset
-              : x - cursorXOffset;
-          const cursorPointTwoX = isFloatingWider
-            ? x - cursorXOffset
-            : cursorLeaveFromRight
-              ? x + cursorXOffset
-              : x - cursorXOffset;
-          const cursorPointY = y - POLYGON_BUFFER;
-
-          const commonYLeft = cursorLeaveFromRight
-            ? rect.top + POLYGON_BUFFER
-            : isFloatingWider
-              ? rect.top + POLYGON_BUFFER
-              : rect.bottom;
-          const commonYRight = cursorLeaveFromRight
-            ? isFloatingWider
-              ? rect.top + POLYGON_BUFFER
-              : rect.bottom
-            : rect.top + POLYGON_BUFFER;
-
-          isInsidePolygon = isPointInQuadrilateral(
+            commonEnd,
+          )
+        : isPointInQuadrilateral(
             clientX,
             clientY,
-            cursorPointOneX,
-            cursorPointY,
-            cursorPointTwoX,
-            cursorPointY,
-            rect.left,
-            commonYLeft,
-            rect.right,
-            commonYRight,
-          );
-          break;
-        }
-        case 'left': {
-          const cursorYOffset = isFloatingTaller ? POLYGON_BUFFER / 2 : POLYGON_BUFFER * 4;
-          const cursorPointOneY = isFloatingTaller
-            ? y + cursorYOffset
-            : cursorLeaveFromBottom
-              ? y + cursorYOffset
-              : y - cursorYOffset;
-          const cursorPointTwoY = isFloatingTaller
-            ? y - cursorYOffset
-            : cursorLeaveFromBottom
-              ? y + cursorYOffset
-              : y - cursorYOffset;
-          const cursorPointX = x + POLYGON_BUFFER + 1;
-
-          const commonXTop = cursorLeaveFromBottom
-            ? rect.right - POLYGON_BUFFER
-            : isFloatingTaller
-              ? rect.right - POLYGON_BUFFER
-              : rect.left;
-          const commonXBottom = cursorLeaveFromBottom
-            ? isFloatingTaller
-              ? rect.right - POLYGON_BUFFER
-              : rect.left
-            : rect.right - POLYGON_BUFFER;
-
-          isInsidePolygon = isPointInQuadrilateral(
-            clientX,
-            clientY,
-            commonXTop,
+            cursorPoint,
+            cursorPointOne,
+            cursorPoint,
+            cursorPointTwo,
+            commonStart,
             rect.top,
-            commonXBottom,
-            rect.bottom,
-            cursorPointX,
-            cursorPointOneY,
-            cursorPointX,
-            cursorPointTwoY,
-          );
-          break;
-        }
-        case 'right': {
-          const cursorYOffset = isFloatingTaller ? POLYGON_BUFFER / 2 : POLYGON_BUFFER * 4;
-          const cursorPointOneY = isFloatingTaller
-            ? y + cursorYOffset
-            : cursorLeaveFromBottom
-              ? y + cursorYOffset
-              : y - cursorYOffset;
-          const cursorPointTwoY = isFloatingTaller
-            ? y - cursorYOffset
-            : cursorLeaveFromBottom
-              ? y + cursorYOffset
-              : y - cursorYOffset;
-          const cursorPointX = x - POLYGON_BUFFER;
-
-          const commonXTop = cursorLeaveFromBottom
-            ? rect.left + POLYGON_BUFFER
-            : isFloatingTaller
-              ? rect.left + POLYGON_BUFFER
-              : rect.right;
-          const commonXBottom = cursorLeaveFromBottom
-            ? isFloatingTaller
-              ? rect.left + POLYGON_BUFFER
-              : rect.right
-            : rect.left + POLYGON_BUFFER;
-
-          isInsidePolygon = isPointInQuadrilateral(
-            clientX,
-            clientY,
-            cursorPointX,
-            cursorPointOneY,
-            cursorPointX,
-            cursorPointTwoY,
-            commonXTop,
-            rect.top,
-            commonXBottom,
+            commonEnd,
             rect.bottom,
           );
-          break;
-        }
-        default:
-      }
 
       if (!isInsidePolygon) {
         closeIfNoOpenChild();

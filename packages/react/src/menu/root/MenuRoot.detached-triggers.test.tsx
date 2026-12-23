@@ -4,7 +4,13 @@ import { act, fireEvent, ignoreActWarnings, screen, waitFor } from '@mui/interna
 import { Menu } from '@base-ui/react/menu';
 import { Popover } from '@base-ui/react/popover';
 import { StoreInspector } from '@base-ui/utils/store';
-import { createRenderer, detachedTriggersConformanceTests, isJSDOM, wait } from '#test-utils';
+import {
+  createRenderer,
+  detachedTriggersConformanceTests,
+  isJSDOM,
+  resetBrowserPointer,
+  wait,
+} from '#test-utils';
 import type { MenuStore } from '../store/MenuStore';
 import { useMenuRootContext } from './MenuRootContext';
 import { usePopoverRootContext } from '../../popover/root/PopoverRootContext';
@@ -31,6 +37,9 @@ describe('<MenuRoot />', () => {
   });
 
   describe.skipIf(isJSDOM)('multiple detached triggers', () => {
+    // A real pointer resting over the first trigger can switch the menu back during synthetic hover.
+    beforeEach(resetBrowserPointer);
+
     type NumberPayload = { payload: number | undefined };
 
     /**
@@ -146,18 +155,18 @@ describe('<MenuRoot />', () => {
       instantsWhileEnding.length = 0;
 
       return {
-        ...utils,
-        trigger1,
-        trigger2,
+        // The safe polygon can disable hit testing on the trigger during the handoff.
+        // Move to the body without requiring the previous target to still be interactive.
+        leaveTrigger: () => utils.user.pointer({ target: document.body }),
         instantsWhileEnding,
         popup: screen.getByTestId('popup'),
       };
     }
 
     it('does not apply the trigger-change instant to a hover close after switching triggers', async () => {
-      const { user, trigger2, popup, instantsWhileEnding } = await renderHoverDetachedTriggers();
+      const { leaveTrigger, popup, instantsWhileEnding } = await renderHoverDetachedTriggers();
 
-      await user.unhover(trigger2);
+      await leaveTrigger();
       await waitFor(() => {
         expect(popup).toHaveAttribute('data-ending-style');
       });
@@ -301,7 +310,7 @@ describe('<MenuRoot />', () => {
     });
 
     it('does not restore the trigger-change instant after a hover close has started', async () => {
-      const { user, trigger2, popup } = await renderHoverDetachedTriggers({
+      const { leaveTrigger, popup } = await renderHoverDetachedTriggers({
         settleTriggerChange: false,
       });
 
@@ -311,7 +320,7 @@ describe('<MenuRoot />', () => {
       });
       const switchAnimations = positioner.getAnimations();
 
-      await user.unhover(trigger2);
+      await leaveTrigger();
       await waitFor(() => {
         expect(popup).toHaveAttribute('data-ending-style');
       });
@@ -708,6 +717,32 @@ describe('<MenuRoot />', () => {
     });
   });
 
+  describe('prop: disabled', () => {
+    it('reads its own root, not an enclosing Menu.Root', async () => {
+      const handle = Menu.createHandle();
+
+      function App({ outerDisabled }: { outerDisabled: boolean }) {
+        return (
+          <React.Fragment>
+            <Menu.Root disabled={outerDisabled}>
+              <Menu.Trigger>Outer</Menu.Trigger>
+              <Menu.Trigger handle={handle}>Detached</Menu.Trigger>
+            </Menu.Root>
+            <Menu.Root handle={handle} disabled={!outerDisabled} />
+          </React.Fragment>
+        );
+      }
+
+      const { setProps } = await render(<App outerDisabled />);
+      expect(screen.getByRole('button', { name: 'Outer' })).toBeDisabled();
+      expect(screen.getByRole('button', { name: 'Detached' })).not.toBeDisabled();
+
+      await setProps({ outerDisabled: false });
+      expect(screen.getByRole('button', { name: 'Outer' })).not.toBeDisabled();
+      expect(screen.getByRole('button', { name: 'Detached' })).toBeDisabled();
+    });
+  });
+
   describe('triggers in different popovers', () => {
     function renderMenuAcrossPopovers() {
       const handle = Menu.createHandle();
@@ -781,7 +816,7 @@ describe('<MenuRoot />', () => {
       const popoverNodeIds: Record<string, string | undefined> = {};
       let menuStore: MenuStore<unknown> | undefined;
       function CapturePopoverNodeId({ name }: { name: string }) {
-        popoverNodeIds[name] = usePopoverRootContext().select('popupNodeId');
+        popoverNodeIds[name] = usePopoverRootContext().state.popupNodeId;
         return null;
       }
       function CaptureMenuStore() {
@@ -828,7 +863,7 @@ describe('<MenuRoot />', () => {
       });
       expect(menuStore!.select('popupParentNodeId')).toBe(popoverNodeIds.second);
       const tree = menuStore!.select('popupTree');
-      expect(tree.getNode(menuStore!.select('popupNodeId'))?.parentId).toBe(popoverNodeIds.second);
+      expect(tree.getNode(menuStore!.state.popupNodeId)?.parentId).toBe(popoverNodeIds.second);
     });
 
     it('closes the whole menu from a submenu item after the menu moved to another popover', async () => {

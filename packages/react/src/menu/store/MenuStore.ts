@@ -1,5 +1,6 @@
+'use client';
 import * as React from 'react';
-import { EMPTY_OBJECT, NOOP } from '@base-ui/utils/empty';
+import { EMPTY_OBJECT } from '@base-ui/utils/empty';
 import { platform } from '@base-ui/utils/platform';
 import { Timeout } from '@base-ui/utils/useTimeout';
 import type { InteractionType } from '@base-ui/utils/useEnhancedClickHandler';
@@ -8,7 +9,8 @@ import { PopupTreeRegistry } from '../../utils/popups/tree/PopupTreeRegistry';
 import type { PopupNodeType } from '../../utils/popups/tree/PopupTreeRegistry';
 import type { HTMLProps } from '../../internals/types';
 import { NullStore } from '../../utils/popups/NullStore';
-import type { AdaptiveOriginMiddleware } from '../../utils/popups/positioning/adaptiveOriginConstants';
+import { selectAdaptiveOrigin } from '../../utils/popups/positioning/adaptiveOriginConstants';
+import type { AdaptiveOrigin } from '../../utils/popups/positioning/types';
 import { REASONS } from '../../internals/reasons';
 import type {
   PopupStoreContext,
@@ -64,7 +66,7 @@ export type State<Payload> = PopupStoreState<Payload> & {
   itemProps: HTMLProps;
   closeDelay: number;
   keyboardEventRelay: ((event: React.KeyboardEvent<any>) => void) | undefined;
-  adaptiveOrigin: AdaptiveOriginMiddleware | undefined;
+  adaptiveOrigin: AdaptiveOrigin | undefined;
 };
 
 type Context = PopupStoreContext<MenuRoot.ChangeEventDetails> & {
@@ -116,6 +118,7 @@ export interface MenuCommittedOpenState {
 
 const selectors = {
   ...popupStoreSelectors,
+  adaptiveOrigin: selectAdaptiveOrigin,
   disabled: (state: State<unknown>) =>
     state.parent.type === 'menubar'
       ? state.parent.context.disabled || state.disabled
@@ -123,12 +126,7 @@ const selectors = {
   modal: (state: State<unknown>) =>
     (state.parent.type === undefined || state.parent.type === 'context-menu') &&
     (state.modal ?? true),
-  openMethod: (state: State<unknown>) => state.openMethod,
-  keyboardOpen: (state: State<unknown>) => state.keyboardOpen,
 
-  allowMouseEnter: (state: State<unknown>) => state.allowMouseEnter,
-  highlightItemOnHover: (state: State<unknown>) => state.highlightItemOnHover,
-  parent: (state: State<unknown>) => state.parent,
   rootId: (state: State<unknown>): string | undefined => {
     if (state.parent.type === 'menu') {
       return state.parent.store.select('rootId');
@@ -136,15 +134,11 @@ const selectors = {
 
     return state.parent.type !== undefined ? state.parent.context.rootId : state.rootId;
   },
-  activeIndex: (state: State<unknown>) => state.activeIndex,
-  listElement: (state: State<unknown>) => state.listElement,
   /** The trigger's `aria-controls`: the list when one holds the `menu` role, else the popup. */
   triggerControlsId: (state: State<unknown>, triggerId: string | undefined) => {
     const popupId = popupStoreSelectors.triggerPopupId(state, triggerId);
     return popupId ? state.listElement?.id || popupId : undefined;
   },
-  filterTriggerProps: (state: State<unknown>) => state.filterTriggerProps,
-  inputProps: (state: State<unknown>) => state.inputProps,
   // `aria-selected` is invalid on `menuitem`, but Safari VoiceOver needs it for arrow-key
   // navigation. Limit it to WebKit while the input has focus so normal VoiceOver navigation
   // does not encounter the invalid attribute.
@@ -154,7 +148,6 @@ const selectors = {
   isActive: (state: State<unknown>, itemIndex: number) => state.activeIndex === itemIndex,
   highlightedWhileOpen: (state: State<unknown>, highlighted: boolean) =>
     highlighted && popupStoreSelectors.open(state),
-  hoverEnabled: (state: State<unknown>) => state.hoverEnabled,
   // `trigger-change` describes a popup moving between triggers, which only has
   // meaning while it is open. Dropping it once closed keeps a late or stale
   // restoration from marking a closing popup instant and skipping its exit
@@ -176,10 +169,6 @@ const selectors = {
     state.activeTriggerElement && state.triggerParentNodeId !== undefined
       ? state.triggerParentNodeId
       : state.popupParentNodeId,
-  itemProps: (state: State<unknown>) => state.itemProps,
-  closeDelay: (state: State<unknown>) => state.closeDelay,
-  adaptiveOrigin: (state: State<unknown>): AdaptiveOriginMiddleware | undefined =>
-    state.adaptiveOrigin,
   keyboardEventRelay: (state: State<unknown>): React.KeyboardEventHandler<any> | undefined => {
     if (state.keyboardEventRelay) {
       return state.keyboardEventRelay;
@@ -217,13 +206,16 @@ export class MenuStore<Payload> extends BasePopupStore<
 
     // Share the mouse-up trigger ref of the parent menu, if any. This observes the store's own
     // state, so the subscription lives exactly as long as the store and needs no cleanup.
-    void this.observe('parent', (parent) => {
-      if (parent.type === 'menu') {
-        this.context.allowMouseUpTriggerRef = parent.store.context.allowMouseUpTriggerRef;
-      } else if (parent.type !== undefined) {
-        this.context.allowMouseUpTriggerRef = parent.context.allowMouseUpTriggerRef;
-      }
-    });
+    void this.observe(
+      (state) => state.parent,
+      (parent) => {
+        if (parent.type === 'menu') {
+          this.context.allowMouseUpTriggerRef = parent.store.context.allowMouseUpTriggerRef;
+        } else if (parent.type !== undefined) {
+          this.context.allowMouseUpTriggerRef = parent.context.allowMouseUpTriggerRef;
+        }
+      },
+    );
   }
 
   /**
@@ -408,17 +400,16 @@ export class MenuStore<Payload> extends BasePopupStore<
 /**
  * Creates the inert fallback store used by detached handle-backed triggers while no `Menu.Root` is
  * attached. It preserves a menu-specific trigger registry in context so detached triggers can
- * register before migrating to the live root store. `setOpen` is a no-op (matching the inert
- * reads/writes of `NullStore`), so a trigger can hand the store to focus-guard helpers that expect
+ * register before migrating to the live root store. `NullStore` supplies the no-op `setOpen`
+ * alongside inert reads/writes, so a trigger can hand the store to focus-guard helpers that expect
  * `setOpen` without it ever taking effect while detached.
  */
 export function createNullMenuStore<Payload>(): MenuHandleStore<Payload> {
-  const store = new NullStore<Readonly<State<Payload>>, Context, Selectors>(
-    Object.freeze(createInitialState<Payload>()),
-    Object.freeze(createInitialContext()),
+  return new NullStore<Readonly<State<Payload>>, Context, Selectors>(
+    createInitialState<Payload>(),
+    createInitialContext(),
     selectors,
   );
-  return Object.assign(store, { setOpen: NOOP });
 }
 
 function createInitialContext(): Context {

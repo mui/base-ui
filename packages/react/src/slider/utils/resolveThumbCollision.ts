@@ -25,17 +25,10 @@ export function resolveThumbCollision(
   minStepsBetweenValues: number,
 ): ResolveThumbCollisionResult {
   const activeValues = currentValues ?? values;
-  const range = activeValues.length > 1;
 
-  if (!range) {
-    return {
-      value: nextValue,
-      thumbIndex: 0,
-      didSwap: false,
-    };
+  if (activeValues.length < 2) {
+    return { value: nextValue, thumbIndex: 0, didSwap: false };
   }
-
-  const minValueDifference = step * minStepsBetweenValues;
 
   // `push` does its own copy/bounds/rounding pass in `getPushedThumbValues`, so it must not
   // pay for the neighbor-clamp setup below (this is the hottest path — `push` is the default).
@@ -56,6 +49,7 @@ export function resolveThumbCollision(
   }
 
   // Shared by `swap` and `none`.
+  const minValueDifference = step * minStepsBetweenValues;
   const candidateValues = activeValues.slice();
   const previousNeighbor = candidateValues[pressedIndex - 1];
   const nextNeighbor = candidateValues[pressedIndex + 1];

@@ -1,15 +1,14 @@
 'use client';
 import * as React from 'react';
-import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import type { FieldRootState } from '../root/FieldRoot';
 import { useFieldRootContext } from '../../internals/field-root-context/FieldRootContext';
-import { useLabelableContext } from '../../internals/labelable-provider/LabelableContext';
 import { fieldValidityMapping } from '../../internals/field-constants/constants';
 import type { BaseUIComponentProps } from '../../internals/types';
 import { useBaseUiId } from '../../internals/useBaseUiId';
 import { resolveRenderedId } from '../../internals/resolveRenderedId';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { useFieldItemContext } from '../item/FieldItemContext';
+import { useFieldMessageId } from '../utils/useFieldMessageId';
 
 /**
  * A paragraph with additional information about the field.
@@ -28,24 +27,13 @@ export const FieldDescription = React.forwardRef(function FieldDescription(
 
   const fieldRootContext = useFieldRootContext(false);
   const fieldItemContext = useFieldItemContext();
-  const { setMessageIds } = useLabelableContext();
 
   const state: FieldDescriptionState = {
     ...fieldRootContext.state,
     disabled: fieldRootContext.disabled || fieldItemContext.disabled,
   };
 
-  useIsoLayoutEffect(() => {
-    if (!id) {
-      return undefined;
-    }
-
-    setMessageIds((v) => v.concat(id));
-
-    return () => {
-      setMessageIds((v) => v.filter((item) => item !== id));
-    };
-  }, [id, setMessageIds]);
+  useFieldMessageId(id);
 
   const element = useRenderElement('p', componentProps, {
     ref: forwardedRef,

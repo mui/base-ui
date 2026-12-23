@@ -1,9 +1,7 @@
-import type { Placement } from '@floating-ui/react-dom';
+import type { Placement } from '@floating-ui/utils';
 import { isMouseLikePointerType } from '../event';
-import type { ExtendedElements } from '../types';
+import type { PopupElements } from '../types';
 import type { PopupTreeRegistry } from '../tree/PopupTreeRegistry';
-
-export { isTargetInsideEnabledTrigger as isInsideEnabledTrigger } from '../element';
 
 export interface HandleCloseOptions {
   blockPointerEvents?: boolean | undefined;
@@ -14,11 +12,10 @@ export interface HandleCloseContext {
   x: number | null;
   y: number | null;
   placement: Placement | null;
-  elements: Pick<ExtendedElements, 'domReference' | 'floating'>;
+  elements: Pick<PopupElements, 'domReference' | 'floating'>;
   onClose: () => void;
   nodeId?: string | undefined;
   tree?: PopupTreeRegistry | null | undefined;
-  leave?: boolean | undefined;
 }
 
 export type HandleCloseContextBase = Omit<

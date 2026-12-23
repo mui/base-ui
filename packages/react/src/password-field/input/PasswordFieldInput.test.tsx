@@ -5,7 +5,8 @@ import { PasswordFieldPreview as PasswordField } from '@base-ui/react/password-f
 import { Field } from '@base-ui/react/field';
 import { Input } from '@base-ui/react/input';
 import { Form } from '@base-ui/react/form';
-import { createRenderer, describeConformance, fieldControlConformanceTests } from '#test-utils';
+import { createRenderer, describeConformance } from '#test-utils';
+import { fieldControlConformanceTests } from '../../../test/fieldControlConformanceTests';
 
 function queryHideNativeRevealStyle() {
   return (

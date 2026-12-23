@@ -6,7 +6,14 @@ import { Dialog } from '@base-ui/react/dialog';
 import { DirectionProvider } from '@base-ui/react/direction-provider';
 import type { TextDirection } from '@base-ui/react/direction-provider';
 import { Popover } from '@base-ui/react/popover';
-import { createRenderer, describeConformance, isJSDOM } from '#test-utils';
+import { PreviewCard } from '@base-ui/react/preview-card';
+import {
+  createRenderer,
+  describeConformance,
+  isJSDOM,
+  popupDismissConformanceTests,
+} from '#test-utils';
+import { REASONS } from '../../internals/reasons';
 import { PATIENT_CLICK_THRESHOLD } from '../../internals/constants';
 import { OPEN_DELAY } from '../utils/constants';
 
@@ -213,7 +220,7 @@ function TestNestedNavigationMenu(props: NavigationMenu.Root.Props = {}) {
 
           <NavigationMenu.Content data-testid="popup-1">
             <NavigationMenu.Link href="#link-1">Link 1</NavigationMenu.Link>
-            <NavigationMenu.Root>
+            <NavigationMenu.Root data-testid="nested-root">
               <NavigationMenu.List>
                 <NavigationMenu.Item value="nested-item-1">
                   <NavigationMenu.Trigger data-testid="nested-trigger-1">
@@ -1447,6 +1454,85 @@ describe('<NavigationMenu.Root />', () => {
       });
     });
 
+    it('closes on an outside press on content that was added while open', async () => {
+      const onValueChange = vi.fn();
+      const { user } = await render(<TestNavigationMenu onValueChange={onValueChange} />);
+      await user.click(screen.getByTestId('trigger-1'));
+      expect(await screen.findByTestId('popup-1')).toBeVisible();
+      // Such as the page a client-side navigation renders.
+      const page = document.body.appendChild(document.createElement('main'));
+
+      try {
+        // Without moving focus, which would close it too.
+        fireEvent.pointerDown(page, { pointerType: 'mouse' });
+        fireEvent.mouseDown(page);
+        fireEvent.pointerUp(page, { pointerType: 'mouse' });
+        fireEvent.mouseUp(page);
+        fireEvent.click(page, { detail: 1 });
+
+        await waitFor(() => {
+          expect(screen.queryByTestId('popup-1')).toBe(null);
+        });
+        expect(onValueChange.mock.lastCall?.[1].reason).toBe(REASONS.outsidePress);
+      } finally {
+        page.remove();
+      }
+    });
+
+    it('keeps one set of hover listeners on the popup when its items are replaced', async () => {
+      function App(props: { generation?: number }) {
+        return (
+          <NavigationMenu.Root defaultValue="a">
+            <NavigationMenu.List>
+              {['a', 'b', 'c'].map((value) => (
+                <NavigationMenu.Item key={`${value}${props.generation}`} value={value}>
+                  <NavigationMenu.Trigger>{value}</NavigationMenu.Trigger>
+                  <NavigationMenu.Content>{value} content</NavigationMenu.Content>
+                </NavigationMenu.Item>
+              ))}
+            </NavigationMenu.List>
+            <NavigationMenu.Portal keepMounted>
+              <NavigationMenu.Positioner ref={trackListeners} data-testid="positioner">
+                <NavigationMenu.Popup>
+                  <NavigationMenu.Viewport />
+                </NavigationMenu.Popup>
+              </NavigationMenu.Positioner>
+            </NavigationMenu.Portal>
+          </NavigationMenu.Root>
+        );
+      }
+      const listeners = new Set<unknown>();
+      function trackListeners(element: HTMLDivElement | null) {
+        if (!element || Object.hasOwn(element, 'addEventListener')) {
+          return;
+        }
+        const { addEventListener, removeEventListener } = element;
+        Object.assign(element, {
+          addEventListener(type: string, listener: EventListener, options?: boolean) {
+            if (type === 'mouseleave') {
+              listeners.add(listener);
+            }
+            addEventListener.call(element, type, listener, options);
+          },
+          removeEventListener(type: string, listener: EventListener, options?: boolean) {
+            listeners.delete(listener);
+            removeEventListener.call(element, type, listener, options);
+          },
+        });
+      }
+
+      const { setProps } = await render(<App generation={0} />);
+      expect(screen.getByTestId('positioner')).toBeVisible();
+      expect(listeners.size).toBe(1);
+
+      await setProps({ generation: 1 });
+      expect(listeners.size).toBe(1);
+
+      fireEvent.keyDown(document.body, { key: 'Escape' });
+      await flushMicrotasks();
+      expect(listeners.size).toBe(0);
+    });
+
     it('does not close menu when clicking a different trigger with mouse', async () => {
       await render(<TestNavigationMenu />);
       const trigger1 = screen.getByTestId('trigger-1');
@@ -1562,6 +1648,26 @@ describe('<NavigationMenu.Root />', () => {
       });
       expect(trigger).toHaveAttribute('aria-expanded', 'false');
       expect(trigger).not.toHaveFocus();
+    });
+
+    it('does not reclaim focus when blurring the open trigger leaves focus on the body', async () => {
+      const onValueChange = vi.fn();
+      const { user } = await render(<TestNavigationMenu onValueChange={onValueChange} />);
+      const trigger = screen.getByTestId('trigger-1');
+      await user.click(trigger);
+      expect(trigger).toHaveFocus();
+      expect(trigger).toHaveAttribute('aria-expanded', 'true');
+
+      await act(() => trigger.blur());
+      await flushMicrotasks();
+
+      expect(onValueChange).toHaveBeenLastCalledWith(
+        null,
+        expect.objectContaining({ reason: REASONS.focusOut }),
+      );
+      expect(trigger).toHaveAttribute('aria-expanded', 'false');
+      expect(screen.queryByTestId('popup-1')).toBe(null);
+      expect(document.body).toHaveFocus();
     });
 
     it('does not restore focus to the trigger when focus moves outside', async () => {
@@ -2557,6 +2663,49 @@ describe('<NavigationMenu.Root />', () => {
     });
   });
 
+  describe('inside another popup', () => {
+    it.each([
+      { name: 'Popover', Container: Popover, trigger: <Popover.Trigger>Open</Popover.Trigger> },
+      {
+        name: 'PreviewCard',
+        Container: PreviewCard,
+        trigger: <PreviewCard.Trigger href="#preview">Preview</PreviewCard.Trigger>,
+      },
+    ])(
+      'renders a navigation landmark with working links inside $name',
+      async ({ Container, trigger }) => {
+        const onClick = vi.fn((event: React.MouseEvent) => event.preventDefault());
+        const { user } = await render(
+          <Container.Root defaultOpen>
+            {trigger}
+            <Container.Portal>
+              <Container.Positioner>
+                <Container.Popup>
+                  <NavigationMenu.Root>
+                    <NavigationMenu.List>
+                      <NavigationMenu.Item>
+                        <NavigationMenu.Link href="#destination" onClick={onClick}>
+                          Destination
+                        </NavigationMenu.Link>
+                      </NavigationMenu.Item>
+                    </NavigationMenu.List>
+                  </NavigationMenu.Root>
+                </Container.Popup>
+              </Container.Positioner>
+            </Container.Portal>
+          </Container.Root>,
+        );
+
+        const nav = screen.getByRole('navigation');
+        expect(nav.tagName).toBe('NAV');
+        const link = within(nav).getByRole('link', { name: 'Destination' });
+        expect(link).toHaveAttribute('href', '#destination');
+        await user.click(link);
+        expect(onClick).toHaveBeenCalledTimes(1);
+      },
+    );
+  });
+
   describe('nested popups', () => {
     it('keeps a hover-open menu open when pointerdown happens on a nested dialog trigger', async () => {
       const { user } = await render(<TestNavigationMenuWithDialog />);
@@ -2578,6 +2727,56 @@ describe('<NavigationMenu.Root />', () => {
       expect(await screen.findByTestId('dialog-popup')).not.toBe(null);
       expect(screen.queryByTestId('popup-1')).not.toBe(null);
       expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    });
+
+    it('closes on leave after switching away from an item whose popup trigger was pressed', async () => {
+      await render(
+        <NavigationMenu.Root>
+          <NavigationMenu.List>
+            <NavigationMenu.Item value="item-1">
+              <NavigationMenu.Trigger data-testid="trigger-1" />
+              <NavigationMenu.Content>
+                <button data-testid="popup-trigger" aria-haspopup="dialog" />
+              </NavigationMenu.Content>
+            </NavigationMenu.Item>
+            <NavigationMenu.Item value="item-2">
+              <NavigationMenu.Trigger data-testid="trigger-2" />
+              <NavigationMenu.Content data-testid="popup-2" />
+            </NavigationMenu.Item>
+          </NavigationMenu.List>
+          <NavigationMenu.Portal>
+            <NavigationMenu.Positioner data-testid="positioner">
+              <NavigationMenu.Popup>
+                <NavigationMenu.Viewport />
+              </NavigationMenu.Popup>
+            </NavigationMenu.Positioner>
+          </NavigationMenu.Portal>
+        </NavigationMenu.Root>,
+      );
+      const trigger1 = screen.getByTestId('trigger-1');
+      const trigger2 = screen.getByTestId('trigger-2');
+      fireEvent.mouseEnter(trigger1);
+      fireEvent.mouseMove(trigger1);
+      clock.tick(OPEN_DELAY);
+      await flushMicrotasks();
+      const positioner = screen.getByTestId('positioner');
+      fireEvent.mouseLeave(trigger1, { relatedTarget: positioner });
+      fireEvent.mouseEnter(positioner);
+      fireEvent.pointerDown(screen.getByTestId('popup-trigger'), { pointerType: 'mouse' });
+
+      fireEvent.mouseLeave(positioner, { relatedTarget: trigger2 });
+      fireEvent.mouseEnter(trigger2);
+      fireEvent.mouseMove(trigger2);
+      clock.tick(OPEN_DELAY);
+      await flushMicrotasks();
+      expect(screen.getByTestId('popup-2')).toBeVisible();
+      fireEvent.mouseLeave(trigger2, { relatedTarget: positioner });
+      fireEvent.mouseEnter(positioner);
+      fireEvent.mouseLeave(positioner, { relatedTarget: document.body });
+      clock.tick(1000);
+      await flushMicrotasks();
+
+      expect(screen.queryByTestId('positioner')).toBe(null);
     });
 
     it('keeps the menu open when interacting with a nested dialog', async () => {
@@ -2630,7 +2829,7 @@ describe('<NavigationMenu.Root />', () => {
   });
 
   describe('nested menus', () => {
-    it('opens nested menu on hover and stays open when hovering over nested popup', async () => {
+    it('renders a nested menu as a div and keeps it open on hover', async () => {
       await render(<TestNestedNavigationMenu />);
       const trigger1 = screen.getByTestId('trigger-1');
 
@@ -2642,6 +2841,7 @@ describe('<NavigationMenu.Root />', () => {
       const popup1 = screen.getByTestId('popup-1');
       expect(popup1).not.toBe(null);
       expect(trigger1).toHaveAttribute('aria-expanded', 'true');
+      expect(within(popup1).getByTestId('nested-root').tagName).toBe('DIV');
 
       const nestedTrigger1 = within(popup1).getByTestId('nested-trigger-1');
 
@@ -3684,6 +3884,11 @@ describe('<NavigationMenu.Root />', () => {
 
           const popupRoot = screen.getByTestId('popup-root');
           const positioner = screen.getByTestId('positioner');
+          // Content changes while the popup is still starting size it to the content directly,
+          // so the mid-transition update below must happen after the popup has opened.
+          await waitFor(() => {
+            expect(popupRoot).not.toHaveAttribute('data-starting-style');
+          });
           const animations = mockAnimations(popupRoot);
 
           const popupWidth = 250;
@@ -3892,6 +4097,11 @@ describe('<NavigationMenu.Root />', () => {
               positionerWidth: '500px',
               positionerHeight: '180px',
             });
+          });
+
+          // The previous content hides once its exit finishes, which updates its state.
+          await waitFor(() => {
+            expect(screen.getByText('Product panel')).not.toBeVisible();
           });
         } finally {
           globalThis.BASE_UI_ANIMATIONS_DISABLED = previousAnimationsDisabled;
@@ -4308,5 +4518,45 @@ describe('initial open', () => {
     clock.tick(0);
     await flushMicrotasks();
     expect(positioner).not.toHaveAttribute('data-instant');
+  });
+});
+
+// The other tests of the root run on a fake clock.
+describe('<NavigationMenu.Root /> dismissal', () => {
+  const { render } = createRenderer();
+
+  const getValue = (open: boolean) => (open ? 'item' : null);
+
+  popupDismissConformanceTests({
+    // The suite drives one item through the root's open state; `value` is what opens it.
+    createComponent: ({ root = {}, portal, trigger, popup }) => (
+      <NavigationMenu.Root
+        value={root.open === undefined ? undefined : getValue(root.open)}
+        defaultValue={root.defaultOpen ? 'item' : undefined}
+        onValueChange={(value, eventDetails) => root.onOpenChange?.(value != null, eventDetails)}
+      >
+        <NavigationMenu.List>
+          <NavigationMenu.Item value="item">
+            <NavigationMenu.Trigger {...trigger}>Item</NavigationMenu.Trigger>
+            <NavigationMenu.Content>Content</NavigationMenu.Content>
+          </NavigationMenu.Item>
+        </NavigationMenu.List>
+        <NavigationMenu.Portal {...portal}>
+          <NavigationMenu.Positioner>
+            <NavigationMenu.Popup {...popup}>
+              <NavigationMenu.Viewport />
+            </NavigationMenu.Popup>
+          </NavigationMenu.Positioner>
+        </NavigationMenu.Portal>
+      </NavigationMenu.Root>
+    ),
+    render,
+    triggerMouseAction: 'click',
+    outsidePressEvent: { mouse: 'intentional', touch: 'intentional' },
+    // Its change details don't name the trigger.
+    reportsTrigger: false,
+    dismissesBeforeMount: false,
+    // Presses are tracked through the content, not the popup element around it.
+    getInsideTarget: () => screen.getByText('Content'),
   });
 });

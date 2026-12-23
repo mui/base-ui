@@ -132,6 +132,18 @@ describe('<Avatar.Image />', () => {
     expect(screen.queryByText('JD')).toBe(null);
   });
 
+  it('uses anonymous CORS for an empty crossOrigin on the loading probe', async () => {
+    const imageMock = installImageMock();
+
+    await render(
+      <Avatar.Root>
+        <Avatar.Image crossOrigin="" src="avatar.png" />
+      </Avatar.Root>,
+    );
+
+    expect(imageMock.images[0].crossOrigin).toBe('anonymous');
+  });
+
   it.skipIf(!isJSDOM)('passes responsive image props to the loading probe', async () => {
     const imageMock = installImageMock();
 
