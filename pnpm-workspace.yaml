@@ -51,8 +51,12 @@ overrides:
   # via lerna -> pacote/libnpmpublish; also picks up the fixed @sigstore/core and @sigstore/verify.
   # Capped below 5, whose engines.node excludes the Node 24.14 line CI runs on.
   sigstore: '^5.0.3'
-  # lerna pins 7.5.11 (GHSA-23hp-3jrh-7fpw, -vmf3-w455-68vh, -w8wr-v893-vjvp)
-  tar: '^7.5.24'
+  # Lerna pins tar 7.5.22. Its dependency pacote expects tar 7 streams for packing
+  # and extraction. Our release scripts use pnpm for those operations.
+  # Remove once Lerna and its dependencies resolve tar 8 without this override.
+  # https://github.com/lerna/lerna/pull/4672
+  # https://github.com/npm/pacote/pull/561
+  tar: '^8.1.10'
   # via @vitest/browser (GHSA-96hv-2xvq-fx4p)
   ws: '^8.23.4'
 engineStrict: true
