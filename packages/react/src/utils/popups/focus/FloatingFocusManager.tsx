@@ -849,7 +849,11 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
         : elementFocusedBeforeOpen,
     );
 
+    let closedByOutsidePress = false;
+
     function onOpenChangeLocal(details: FloatingUIOpenChangeDetails) {
+      closedByOutsidePress = details.reason === REASONS.outsidePress;
+
       if (!details.open) {
         closeTypeRef.current = getEventType(details.nativeEvent, lastInteractionTypeRef.current);
       }
@@ -926,6 +930,13 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
       const consumerTarget = typeof value === 'function' ? value(closeType) : value;
       const resolvedTarget =
         typeof consumerTarget === 'object' ? resolveRef(consumerTarget) : consumerTarget;
+      // An element the consumer asked for takes focus even if it moved elsewhere, except from a
+      // control that was pressed to close the popup.
+      const hasExplicitTarget =
+        resolvedTarget != null &&
+        typeof resolvedTarget === 'object' &&
+        !(closedByOutsidePress && isTabbable(activeEl));
+
       const defaultReturnElement = getDefaultReturnElement();
       const defaultReturnPortal = closest(defaultReturnElement, `[${createAttribute('portal')}]`);
       const floatingPortal = closest(floating, `[${createAttribute('portal')}]`);
@@ -968,7 +979,6 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
             ? getPreviouslyFocusedElement(true) || null
             : null;
         }
-        const hasExplicitReturnFocus = typeof value !== 'boolean';
 
         if (
           value &&
@@ -977,7 +987,7 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
           // If the focus moved somewhere else after mount, avoid returning focus
           // since it likely entered a different element which should be
           // respected: https://github.com/floating-ui/floating-ui/issues/2607
-          (hasExplicitReturnFocus ||
+          (hasExplicitTarget ||
             tabbableReturnElement === activeEl ||
             activeEl === doc.body ||
             // The focused element was removed with the popup's portal.

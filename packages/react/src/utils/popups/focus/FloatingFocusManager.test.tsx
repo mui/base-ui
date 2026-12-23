@@ -1,9 +1,13 @@
 import { expect, describe, it } from 'vitest';
 import * as React from 'react';
-import { act, screen, waitFor } from '@mui/internal-test-utils';
+import { act, flushMicrotasks, screen, waitFor } from '@mui/internal-test-utils';
+import { Combobox } from '@base-ui/react/combobox';
 import { Dialog } from '@base-ui/react/dialog';
+import { Menu } from '@base-ui/react/menu';
+import { Menubar } from '@base-ui/react/menubar';
 import { Popover } from '@base-ui/react/popover';
-import { createRenderer } from '#test-utils';
+import { Select } from '@base-ui/react/select';
+import { createRenderer, isJSDOM } from '#test-utils';
 
 const POPUPS = [
   { name: 'Dialog', Popup: Dialog, Positioner: Dialog.Viewport },
@@ -72,5 +76,232 @@ describe('FloatingFocusManager', () => {
       });
       expect(screen.getByTestId('inside')).not.toBeInaccessible();
     });
+  });
+
+  describe('finalFocus when focus moved out of the popup before it closed', () => {
+    type FinalFocus = Dialog.Popup.Props['finalFocus'];
+
+    const finalRef = React.createRef<HTMLButtonElement>();
+    const emptyRef = React.createRef<HTMLButtonElement>();
+
+    const DEFAULT_TARGETS = [
+      { name: '() => true', finalFocus: () => true },
+      { name: '() => null', finalFocus: () => null },
+      { name: 'an empty ref', finalFocus: emptyRef },
+    ];
+    const EXPLICIT_TARGETS = [
+      { name: 'a ref', finalFocus: finalRef },
+      { name: 'a function that returns an element', finalFocus: () => finalRef.current },
+    ];
+
+    const PRESSED_POPUPS = [
+      {
+        component: 'Menu',
+        renderPopup: (finalFocus: FinalFocus) => (
+          <Menu.Root defaultOpen modal={false}>
+            <Menu.Trigger data-testid="trigger">Open</Menu.Trigger>
+            <Menu.Portal>
+              <Menu.Positioner>
+                <Menu.Popup data-testid="popup" finalFocus={finalFocus}>
+                  <Menu.Item>One</Menu.Item>
+                </Menu.Popup>
+              </Menu.Positioner>
+            </Menu.Portal>
+          </Menu.Root>
+        ),
+      },
+      {
+        component: 'Select',
+        renderPopup: (finalFocus: FinalFocus) => (
+          <Select.Root defaultOpen modal={false}>
+            <Select.Trigger data-testid="trigger">Open</Select.Trigger>
+            <Select.Portal>
+              <Select.Positioner>
+                <Select.Popup data-testid="popup" finalFocus={finalFocus}>
+                  <Select.Item value="one">One</Select.Item>
+                </Select.Popup>
+              </Select.Positioner>
+            </Select.Portal>
+          </Select.Root>
+        ),
+      },
+      {
+        component: 'Combobox',
+        renderPopup: (finalFocus: FinalFocus) => (
+          <Combobox.Root defaultOpen>
+            <Combobox.Trigger data-testid="trigger">Open</Combobox.Trigger>
+            <Combobox.Portal>
+              <Combobox.Positioner>
+                <Combobox.Popup data-testid="popup" finalFocus={finalFocus}>
+                  <Combobox.Input />
+                </Combobox.Popup>
+              </Combobox.Positioner>
+            </Combobox.Portal>
+          </Combobox.Root>
+        ),
+      },
+    ];
+
+    async function pressOutside(popup: React.ReactNode, testId: string) {
+      // The popup unmounts after the press has moved focus, rather than during its `pointerdown`.
+      globalThis.BASE_UI_ANIMATIONS_DISABLED = false;
+
+      const { user } = await render(
+        <div tabIndex={-1} data-testid="container">
+          {popup}
+          <input data-testid="field" />
+          <button type="button" ref={finalRef} data-testid="final" />
+        </div>,
+      );
+
+      await waitFor(() => {
+        expect(screen.getByTestId('popup')).toContainElement(document.activeElement as HTMLElement);
+      });
+
+      await user.click(screen.getByTestId(testId));
+      await waitFor(() => {
+        expect(screen.queryByTestId('popup')).toBe(null);
+      });
+      await flushMicrotasks();
+    }
+
+    // jsdom has no animations to wait for, so the popup unmounts before the press moves focus.
+    describe.skipIf(isJSDOM).each(PRESSED_POPUPS)('in a $component', ({ renderPopup }) => {
+      it.each([...DEFAULT_TARGETS, ...EXPLICIT_TARGETS])(
+        'leaves focus on a field pressed outside with $name',
+        async ({ finalFocus }) => {
+          await pressOutside(renderPopup(finalFocus), 'field');
+
+          expect(screen.getByTestId('field')).toHaveFocus();
+        },
+      );
+
+      it.each(EXPLICIT_TARGETS)(
+        'moves focus when the press landed on a container that is not a control with $name',
+        async ({ finalFocus }) => {
+          await pressOutside(renderPopup(finalFocus), 'container');
+
+          expect(screen.getByTestId('final')).toHaveFocus();
+        },
+      );
+    });
+
+    it.each([
+      ...DEFAULT_TARGETS.map((target) => ({ ...target, expected: 'field' })),
+      ...EXPLICIT_TARGETS.map((target) => ({ ...target, expected: 'final' })),
+    ])(
+      'ends on the $expected with $name when nothing was pressed',
+      async ({ finalFocus, expected }) => {
+        function App({ open }: { open: boolean }) {
+          return (
+            <React.Fragment>
+              <Dialog.Root open={open} modal={false} disablePointerDismissal>
+                <Dialog.Trigger>Open</Dialog.Trigger>
+                <Dialog.Portal>
+                  <Dialog.Popup finalFocus={finalFocus} />
+                </Dialog.Portal>
+              </Dialog.Root>
+              <input data-testid="field" />
+              <button type="button" ref={finalRef} data-testid="final" />
+            </React.Fragment>
+          );
+        }
+
+        const { rerender } = await render(<App open />);
+        await waitFor(() => {
+          expect(screen.getByRole('dialog')).toHaveFocus();
+        });
+
+        await act(async () => screen.getByTestId('field').focus());
+        expect(screen.getByTestId('field')).toHaveFocus();
+
+        await rerender(<App open={false} />);
+        await flushMicrotasks();
+
+        expect(screen.queryByRole('dialog')).toBe(null);
+        expect(screen.getByTestId(expected)).toHaveFocus();
+      },
+    );
+
+    it.each([...DEFAULT_TARGETS, ...EXPLICIT_TARGETS])(
+      'does not close another popover opened by keyboard with $name',
+      async ({ finalFocus }) => {
+        const { user } = await render(
+          <React.Fragment>
+            <Popover.Root defaultOpen>
+              <Popover.Trigger>First</Popover.Trigger>
+              <Popover.Portal>
+                <Popover.Positioner>
+                  <Popover.Popup data-testid="first" finalFocus={finalFocus} />
+                </Popover.Positioner>
+              </Popover.Portal>
+            </Popover.Root>
+            <Popover.Root>
+              <Popover.Trigger>Second</Popover.Trigger>
+              <Popover.Portal>
+                <Popover.Positioner>
+                  <Popover.Popup data-testid="second" />
+                </Popover.Positioner>
+              </Popover.Portal>
+            </Popover.Root>
+            <button type="button" ref={finalRef} />
+          </React.Fragment>,
+        );
+
+        await waitFor(() => {
+          expect(screen.getByTestId('first')).toHaveFocus();
+        });
+
+        await act(async () => screen.getByText('Second').focus());
+        await user.keyboard('{Enter}');
+
+        await waitFor(() => {
+          expect(screen.queryByTestId('first')).toBe(null);
+        });
+        await waitFor(() => {
+          expect(screen.getByTestId('second')).toHaveFocus();
+        });
+      },
+    );
+
+    it.each(DEFAULT_TARGETS)(
+      'moves to the next menu of a menubar with the arrow keys with $name',
+      async ({ finalFocus }) => {
+        const { user } = await render(
+          <Menubar>
+            {['File', 'Edit'].map((label) => (
+              <Menu.Root key={label}>
+                <Menu.Trigger>{label}</Menu.Trigger>
+                <Menu.Portal>
+                  <Menu.Positioner>
+                    <Menu.Popup data-testid={`${label} popup`} finalFocus={finalFocus}>
+                      <Menu.Item>{`${label} item`}</Menu.Item>
+                    </Menu.Popup>
+                  </Menu.Positioner>
+                </Menu.Portal>
+              </Menu.Root>
+            ))}
+          </Menubar>,
+        );
+
+        await user.click(screen.getByText('File'));
+        await waitFor(() => {
+          expect(screen.getByTestId('File popup')).toContainElement(
+            document.activeElement as HTMLElement,
+          );
+        });
+
+        await user.keyboard('{ArrowRight}');
+        await waitFor(() => {
+          expect(screen.queryByTestId('File popup')).toBe(null);
+        });
+
+        await waitFor(() => {
+          expect(screen.getByTestId('Edit popup')).toContainElement(
+            document.activeElement as HTMLElement,
+          );
+        });
+      },
+    );
   });
 });
