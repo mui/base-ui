@@ -59,39 +59,23 @@ export function usePopupAutoResize(parameters: UsePopupAutoResizeParameters) {
     // Measure the rendered size to enable transitions:
     setPopupCssSize(popupElement, 'auto');
 
-    const restorePopupPosition = overrideElementStyle(popupElement, 'position', 'static');
-    const restorePopupTransform = overrideElementStyle(popupElement, 'transform', 'none');
-    const restorePopupScale = overrideElementStyle(popupElement, 'scale', '1');
+    const restorePopupOverrides = applyElementStyles(popupElement, {
+      position: 'static',
+      transform: 'none',
+      scale: '1',
+    });
     const restorePositionerAvailableSize = applyElementStyles(positionerElement, {
       [CommonPositionerCssVars.availableWidth]: 'max-content',
       [CommonPositionerCssVars.availableHeight]: 'max-content',
     });
 
     function restoreMeasurementOverrides() {
-      restorePopupPosition();
-      restorePopupTransform();
+      restorePopupOverrides();
       restorePositionerAvailableSize();
-      restorePopupScale();
     }
 
     onMeasureLayout();
 
-    // Initial render (for each time the popup opens).
-    if (committedDimensionsRef.current === null) {
-      setPositionerCssSize(positionerElement, 'max-content');
-
-      const dimensions = getCssDimensions(popupElement);
-
-      committedDimensionsRef.current = dimensions;
-
-      setPositionerCssSize(positionerElement, dimensions);
-      restoreMeasurementOverrides();
-      onMeasureLayoutComplete(null);
-
-      return restoreAnchoringStyles;
-    }
-
-    // Subsequent renders while open (when `content` changes).
     setPositionerCssSize(positionerElement, 'max-content');
 
     const previousDimensions = committedDimensionsRef.current;
@@ -100,6 +84,16 @@ export function usePopupAutoResize(parameters: UsePopupAutoResizeParameters) {
     // Commit immediately so future content changes have a stable previous size.
     committedDimensionsRef.current = newDimensions;
 
+    // Initial render (for each time the popup opens).
+    if (previousDimensions === null) {
+      setPositionerCssSize(positionerElement, newDimensions);
+      restoreMeasurementOverrides();
+      onMeasureLayoutComplete(null);
+
+      return restoreAnchoringStyles;
+    }
+
+    // Subsequent renders while open (when `content` changes).
     setPopupCssSize(popupElement, previousDimensions);
     restoreMeasurementOverrides();
     onMeasureLayoutComplete(previousDimensions);

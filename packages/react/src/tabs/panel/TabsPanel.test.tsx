@@ -266,4 +266,27 @@ describe('<Tabs.Panel />', () => {
       expect(screen.queryByTestId('panel-one')).toBeNull();
     });
   });
+
+  it('does not invoke the render prop while an inactive panel is unmounted', async () => {
+    const renderPanel = vi.fn((props: React.HTMLAttributes<HTMLDivElement>) => <div {...props} />);
+    const { user } = await render(
+      <Tabs.Root defaultValue="one">
+        <Tabs.List>
+          <Tabs.Tab value="one">One</Tabs.Tab>
+          <Tabs.Tab value="two">Two</Tabs.Tab>
+        </Tabs.List>
+        <Tabs.Panel value="one">Panel one</Tabs.Panel>
+        <Tabs.Panel value="two" render={(props) => renderPanel(props)}>
+          Panel two
+        </Tabs.Panel>
+      </Tabs.Root>,
+    );
+
+    expect(renderPanel).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole('tab', { name: 'Two' }));
+
+    expect(renderPanel).toHaveBeenCalled();
+    expect(screen.getByText('Panel two')).toBeInTheDocument();
+  });
 });
