@@ -4,7 +4,6 @@ import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { createGenericEventDetails } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
-import { getHighlightedIndex } from '../store';
 import type { ListboxStore } from '../store';
 import type { ListboxRoot } from '../root/ListboxRoot';
 
@@ -42,27 +41,20 @@ export function useHighlightChangeNotifier<Value>(params: {
   // A layout effect, so a highlight made by a layout effect outside the listbox is reported. The
   // highlighted item is tracked without a listener too, so one added later starts from it.
   useIsoLayoutEffect(() => {
-    // `settled` is `false` while rendered items may be registering, when the highlighted position
-    // can briefly have no item.
-    function report(settled: boolean) {
-      let index = getHighlightedIndex(store.state) ?? -1;
-      const last = lastReportedRef.current;
-      // The collection can change before focus follows the item to its new index.
-      // Wait for registration to settle before reporting a new value at the same index.
-      if (!settled && index === last.index) {
+    // `again` reports an item that was already reported.
+    function report(again = false) {
+      const highlightedIndex = store.getHighlightedIndex();
+      // The highlighted item isn't in the list yet, such as while it registers. It's reported
+      // once it is.
+      if (highlightedIndex === null && store.hasHighlightedValue()) {
         return;
       }
-      if (index !== -1 && !store.hasItemAt(index)) {
-        if (!settled) {
-          return;
-        }
-        // The tab stop stays on a position after its item is removed, but nothing is highlighted.
-        index = -1;
-      }
+      const index = highlightedIndex ?? -1;
       const value = store.getValueAt(index);
-      // The item at a position can change without the position changing, so the value is compared
-      // too.
-      if (index === last.index && Object.is(value, last.value)) {
+      const last = lastReportedRef.current;
+      // An item keeps its value when items are added or removed before it, so the position is
+      // compared too.
+      if (!again && index === last.index && Object.is(value, last.value)) {
         return;
       }
       lastReportedRef.current = { index, value };
@@ -70,9 +62,12 @@ export function useHighlightChangeNotifier<Value>(params: {
     }
 
     // An item highlighted earlier in this commit, such as by a layout effect inside the listbox.
-    report(true);
-    store.context.reportHighlightedItem = () => report(true);
-    const unsubscribe = store.subscribe(() => report(false));
+    report();
+    store.context.reportHighlightedItem = report;
+    // Several items that swap values in one commit change the highlighted item's position one by
+    // one, so only a change of the highlighted item is reported here. The store reports a new
+    // position itself once the items have settled.
+    const unsubscribe = store.subscribeToHighlightedValue(() => report());
     return () => {
       unsubscribe();
       store.context.reportHighlightedItem = undefined;

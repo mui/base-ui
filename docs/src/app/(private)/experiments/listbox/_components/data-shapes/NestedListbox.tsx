@@ -5,7 +5,7 @@ import { nestedAlbums } from './data';
 import { TrackItem } from './TrackItem';
 import type { DemoProps } from './DemoProps';
 
-// Nested data, rendered straight from the albums.
+// Nested data. Every track is rendered, straight from the albums.
 export function NestedListbox(props: DemoProps) {
   return (
     <Listbox.Root {...props}>

@@ -13,7 +13,9 @@ export interface ListKeyContext {
   rtl: boolean;
   /** The index of the item that holds the tab stop. */
   currentIndex: number | null;
-  /** How many items the list has. */
+  /** Whether the list has focus itself, such as while the item that holds the tab stop isn't rendered. */
+  listFocused: boolean;
+  /** How many items the list has, including those that aren't rendered. */
   count: number;
   multiple: boolean | 'opt-in';
   activateOnFocus: boolean;
@@ -52,6 +54,24 @@ export function isMacToggleKey(key: ListKey, context: Pick<ListKeyContext, 'mult
 }
 
 /**
+ * Resolves a key press to the modifiers it presses the focused item with, or `null` when the key
+ * doesn't press it. Used when the item can't handle the key itself, because it isn't rendered.
+ */
+export function resolveItemKeyPress(
+  key: ListKey,
+  context: Pick<ListKeyContext, 'multiple' | 'mac'>,
+): { shiftKey: boolean; ctrlKey: boolean } | null {
+  if (isMacToggleKey(key, context)) {
+    return { shiftKey: key.shiftKey, ctrlKey: true };
+  }
+  // An item's button presses on these keys whatever modifiers are held, so the list does too.
+  if (key.key === ' ' || key.key === 'Enter') {
+    return { shiftKey: key.shiftKey, ctrlKey: key.ctrlKey || key.metaKey };
+  }
+  return null;
+}
+
+/**
  * Resolves a key press on the list to what it does, following the APG listbox pattern.
  * Returns `null` for keys that the list doesn't handle.
  */
@@ -80,7 +100,8 @@ export function resolveListKeyCommand(
       return null;
     }
 
-    if (index === fromIndex) {
+    // When the list has focus, the item at `fromIndex` doesn't, so focus still moves to it.
+    if (index === fromIndex && !context.listFocused) {
       return { type: 'none' };
     }
     return { type: 'move', index, focusOnly: false };
