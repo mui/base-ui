@@ -63,6 +63,7 @@ export async function computePosition(
   initialAlign: Align,
   isRtl: boolean,
   params: UseAnchorPositioningParameters,
+  isCurrent: () => boolean,
 ): Promise<ComputedPosition> {
   const {
     side: sideParam = 'bottom',
@@ -171,6 +172,10 @@ export async function computePosition(
       size({
         ...collision,
         apply({ availableWidth, availableHeight, rects }) {
+          // A slower pass can finish after a newer position has already been applied.
+          if (!isCurrent()) {
+            return;
+          }
           const { x: left, y: top, width, height } = rects.reference;
           style.setProperty(CommonPositionerCssVars.availableWidth, `${availableWidth}px`);
           style.setProperty(CommonPositionerCssVars.availableHeight, `${availableHeight}px`);
@@ -271,10 +276,12 @@ export async function computePosition(
     sideOrigin = `${anchorY + height / 2 - y}px`;
   }
 
-  style.setProperty(
-    CommonPositionerCssVars.transformOrigin,
-    isVertical ? `${crossOrigin} ${sideOrigin}` : `${sideOrigin} ${crossOrigin}`,
-  );
+  if (isCurrent()) {
+    style.setProperty(
+      CommonPositionerCssVars.transformOrigin,
+      isVertical ? `${crossOrigin} ${sideOrigin}` : `${sideOrigin} ${crossOrigin}`,
+    );
+  }
 
   const left = round(x);
   const top = round(y);

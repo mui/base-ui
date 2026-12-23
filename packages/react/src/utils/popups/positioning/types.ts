@@ -1,3 +1,5 @@
+import type { Dimensions, Side as PhysicalSide } from '@floating-ui/dom';
+
 export type {
   Align,
   Boundary,
@@ -5,40 +7,14 @@ export type {
   Side,
 } from '../../../internals/useAnchorPositioning';
 
-export type PhysicalSide = 'top' | 'right' | 'bottom' | 'left';
-export type Placement = PhysicalSide | `${PhysicalSide}-${'start' | 'end'}`;
-export type Padding = number | Partial<Record<PhysicalSide, number | undefined>>;
-
-export interface Dimensions {
-  width: number;
-  height: number;
-}
-
-export interface Rect extends Dimensions {
-  x: number;
-  y: number;
-}
-
-export interface ClientRectObject extends Rect {
-  top: number;
-  left: number;
-  right: number;
-  bottom: number;
-}
-
-/**
- * An anchor that isn't an element, such as the cursor position.
- */
-export interface VirtualElement {
-  getBoundingClientRect(): ClientRectObject;
-  getClientRects?: (() => Array<ClientRectObject> | DOMRectList) | undefined;
-  /**
-   * The element the rect belongs to. Positioning tracks its scroll containers and clipping.
-   */
-  contextElement?: Element | undefined;
-}
-
-export type ReferenceType = Element | VirtualElement;
+export type { Dimensions, PhysicalSide };
+export type {
+  Padding,
+  Placement,
+  Rect,
+  ReferenceElement as ReferenceType,
+  VirtualElement,
+} from '@floating-ui/dom';
 
 /**
  * The styles that place the positioner.

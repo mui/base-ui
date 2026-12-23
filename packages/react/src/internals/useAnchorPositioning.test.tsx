@@ -4,47 +4,37 @@ import * as ReactDOM from 'react-dom';
 import { act, screen, waitFor } from '@mui/internal-test-utils';
 import { createRenderer, isJSDOM, wait } from '#test-utils';
 import { useAnchorPositioning, useFloatingRootStore } from './useAnchorPositioning';
-import type { FloatingRootStore, UseAnchorPositioningParameters } from './useAnchorPositioning';
+import type {
+  FloatingRootStore,
+  UseAnchorPositioningParameters,
+  UseAnchorPositioningSharedParameters,
+} from './useAnchorPositioning';
 
 function TestUseAnchorPositioning(
-  props: Pick<
-    UseAnchorPositioningParameters,
-    'shift' | 'side' | 'collisionPadding' | 'collisionBoundary' | 'sticky'
-  > & {
-    anchorStyle: React.CSSProperties;
-  },
+  props: UseAnchorPositioningSharedParameters &
+    Pick<UseAnchorPositioningParameters, 'shift'> & {
+      anchorStyle: React.CSSProperties;
+    },
 ) {
+  const { anchorStyle, ...params } = props;
   const anchorRef = React.useRef<HTMLDivElement>(null);
-
   const rootStore = useFloatingRootStore({});
   const positioning = useAnchorPositioning({
     anchor: anchorRef,
     mounted: true,
     positionMethod: 'fixed',
-    side: props.side ?? 'bottom',
-    align: 'center',
-    sideOffset: 0,
-    alignOffset: 0,
-    collisionBoundary:
-      props.collisionBoundary === undefined ? 'clipping-ancestors' : props.collisionBoundary,
-    collisionPadding: props.collisionPadding,
-    sticky: props.sticky ?? false,
-    arrowPadding: 5,
-    disableAnchorTracking: false,
     collisionAvoidance: { fallbackAxisSide: 'none' },
-    shift: props.shift,
     interactionStore: rootStore,
+    ...params,
   });
 
   return (
     <React.Fragment>
-      <div
-        ref={anchorRef}
-        style={{ position: 'fixed', width: 40, height: 20, ...props.anchorStyle }}
-      />
+      <div ref={anchorRef} style={{ position: 'fixed', width: 40, height: 20, ...anchorStyle }} />
       <div
         ref={rootStore.useStateSetter('positionerElement')}
         data-testid="floating"
+        data-side={positioning.side}
         style={{ ...positioning.positionerStyles, width: 200, height: 50 }}
       />
     </React.Fragment>
@@ -268,6 +258,84 @@ describe('useAnchorPositioning', () => {
       trigger.remove();
       positioner.remove();
     }
+  });
+
+  describe.skipIf(isJSDOM)('position updates', () => {
+    const anchorStyle = { left: 200, bottom: 70 };
+
+    it.each([
+      { name: 'numeric', callback: false },
+      { name: 'callback', callback: true },
+    ])('uses the latest $name offset when an earlier update flips', async ({ callback }) => {
+      let setGap!: (gap: number) => void;
+      // The first update changes both offsets. Only the side offset changes again.
+      function App() {
+        const [gap, setValue] = React.useState(20);
+        setGap = setValue;
+        return (
+          <TestUseAnchorPositioning
+            anchorStyle={anchorStyle}
+            disableAnchorTracking
+            sideOffset={callback ? () => gap : gap}
+            alignOffset={gap === 20 ? 0 : 10}
+          />
+        );
+      }
+
+      await render(<App />);
+      const floating = screen.getByTestId('floating');
+      expect(floating).toHaveAttribute('data-side', 'top');
+
+      // Let the first calculation start. It has to flip, so it finishes after the second.
+      await act(async () => {
+        ReactDOM.flushSync(() => setGap(25));
+        await Promise.resolve();
+        ReactDOM.flushSync(() => setGap(5));
+      });
+
+      expect(floating).toHaveAttribute('data-side', 'bottom');
+      expect(floating.getBoundingClientRect().top).toBe(window.innerHeight - 65);
+      expect(floating.style.getPropertyValue('--available-height')).toBe('60px');
+      expect(floating.style.getPropertyValue('--transform-origin')).toBe('90px -5px');
+    });
+
+    it('resets the position and origin when a callback offset becomes zero', async () => {
+      const { setProps } = await render(
+        <TestUseAnchorPositioning
+          anchorStyle={anchorStyle}
+          disableAnchorTracking
+          sideOffset={() => 10}
+        />,
+      );
+      const floating = screen.getByTestId('floating');
+      expect(floating.getBoundingClientRect().top).toBe(window.innerHeight - 60);
+      expect(floating.style.getPropertyValue('--transform-origin')).toBe('100px -10px');
+
+      await setProps({ sideOffset: 0 });
+
+      expect(floating.getBoundingClientRect().top).toBe(window.innerHeight - 70);
+      expect(floating.style.getPropertyValue('--transform-origin')).toBe('100px 0px');
+    });
+
+    it('switches anchors and offsets together with tracking disabled', async () => {
+      const anchor = { getBoundingClientRect: () => new DOMRect(200, 100, 80, 20) };
+      const { setProps } = await render(
+        <TestUseAnchorPositioning
+          anchorStyle={anchorStyle}
+          disableAnchorTracking
+          sideOffset={25}
+        />,
+      );
+      const floating = screen.getByTestId('floating');
+      expect(floating).toHaveAttribute('data-side', 'top');
+      expect(floating.style.getPropertyValue('--anchor-width')).toBe('40px');
+
+      await setProps({ anchor, sideOffset: 30 });
+
+      expect(floating).toHaveAttribute('data-side', 'bottom');
+      expect(floating.getBoundingClientRect().top).toBe(150);
+      expect(floating.style.getPropertyValue('--anchor-width')).toBe('80px');
+    });
   });
 
   it.skipIf(isJSDOM)('follows padding whose sides are getters', async () => {

@@ -43,12 +43,21 @@ describe('computePosition', () => {
       ,
       ,
       transform,
-    ] = await computePosition(anchor, positioner, arrow, side, align, false, {
+    ] = await computePosition(
+      anchor,
+      positioner,
+      arrow,
       side,
       align,
-      collisionAvoidance: { fallbackAxisSide: 'none' },
-      ...params,
-    } as UseAnchorPositioningParameters);
+      false,
+      {
+        side,
+        align,
+        collisionAvoidance: { fallbackAxisSide: 'none' },
+        ...params,
+      } as UseAnchorPositioningParameters,
+      () => true,
+    );
     return {
       side: renderedSide,
       align: renderedAlign,

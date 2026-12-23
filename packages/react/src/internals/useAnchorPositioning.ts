@@ -151,11 +151,11 @@ export function useAnchorPositioning(
   // The placement a lazily flipped popup stays on.
   const lockedRef = React.useRef<ComputedPosition | null>(null);
 
-  const requestRef = React.useRef<object | null>(null);
+  const requestIdRef = React.useRef(0);
 
   const isActive = mounted && reference != null && positioner != null;
 
-  const compute = useStableCallback(async (request: object) => {
+  const compute = useStableCallback(async (isCurrent: () => boolean) => {
     if (!isActive) {
       return;
     }
@@ -164,10 +164,19 @@ export function useAnchorPositioning(
     const locksAlign = lazyFlip === 'placement';
     const side = locked ? locked[0] : requestedSide;
     const align = locked && locksAlign ? locked[1] : alignParam;
-    const next = await computePosition(reference, positioner, arrow, side, align, isRtl, params);
+    const next = await computePosition(
+      reference,
+      positioner,
+      arrow,
+      side,
+      align,
+      isRtl,
+      params,
+      isCurrent,
+    );
 
     // A newer request, or closing the popup, supersedes this one.
-    if (requestRef.current !== request) {
+    if (!isCurrent()) {
       return;
     }
 
@@ -188,11 +197,12 @@ export function useAnchorPositioning(
 
   // Everything that changes in the same task is positioned once.
   const update = React.useCallback(() => {
-    const request = {};
-    requestRef.current = request;
+    requestIdRef.current += 1;
+    const requestId = requestIdRef.current;
+    const isCurrent = () => requestIdRef.current === requestId;
     queueMicrotask(() => {
-      if (requestRef.current === request) {
-        void compute(request);
+      if (isCurrent()) {
+        void compute(isCurrent);
       }
     });
   }, [compute]);
@@ -205,8 +215,8 @@ export function useAnchorPositioning(
     }
   }, [mounted, store]);
 
-  // Inline objects are compared by the values positioning reads. Offset functions are called on
-  // every update, so a new function alone changes nothing.
+  // Compare inline objects by value. A new offset callback can change the position even when
+  // the previous calculation is still in flight.
   const inputs: unknown[] = [
     isActive,
     reference,
@@ -216,8 +226,8 @@ export function useAnchorPositioning(
     alignParam,
     isRtl,
     positionMethod,
-    typeof sideOffset === 'function' || sideOffset,
-    typeof alignOffset === 'function' || alignOffset,
+    sideOffset,
+    alignOffset,
     sticky,
     arrowPadding,
     adaptiveOrigin,
@@ -269,7 +279,7 @@ export function useAnchorPositioning(
 
     return () => {
       stop();
-      requestRef.current = null;
+      requestIdRef.current += 1;
     };
   }, [isActive, reference, positioner, disableAnchorTracking, update]);
 
