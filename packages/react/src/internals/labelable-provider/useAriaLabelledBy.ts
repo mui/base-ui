@@ -7,8 +7,8 @@ import { useBaseUiId } from '../useBaseUiId';
 let labelCount = 0;
 
 /**
- * @param labelSourceId The `id` set by the consumer, not a generated one. Without it, only wrapping
- * and adjacent labels are found.
+ * @param labelSourceId The control's `id`, if the consumer can know it because they set it or can
+ * read it from a ref. Without it, only wrapping and adjacent labels are found.
  */
 export function useAriaLabelledBy(
   explicitAriaLabelledBy: string | undefined,
@@ -19,7 +19,6 @@ export function useAriaLabelledBy(
   ariaLabel?: string,
 ) {
   const [fallbackAriaLabelledBy, setFallbackAriaLabelledBy] = React.useState<string | undefined>();
-  const labelRef = React.useRef<HTMLLabelElement | undefined>(undefined);
 
   const generatedLabelId = useBaseUiId();
   // A non-blank `aria-label` wins over any associated label, as it does on native inputs.
@@ -35,8 +34,7 @@ export function useAriaLabelledBy(
     const label =
       explicitAriaLabelledBy || labelId || hasAriaLabel || !enableFallback
         ? undefined
-        : findAssociatedLabel(labelSourceRef.current, labelRef.current, Boolean(labelSourceId));
-    labelRef.current = label;
+        : findAssociatedLabel(labelSourceRef.current, Boolean(labelSourceId));
 
     if (label && !label.id && generatedLabelId) {
       // The label keeps this id when it moves to another control, so each one must be unique.
@@ -54,11 +52,7 @@ export function useAriaLabelledBy(
 }
 
 // Avoids `input.labels`, which is slow in Chromium and can be stale in WebKit.
-function findAssociatedLabel(
-  input: HTMLElement | null,
-  previousLabel: HTMLLabelElement | undefined,
-  hasExplicitId: boolean,
-) {
+function findAssociatedLabel(input: HTMLElement | null, hasKnownId: boolean) {
   if (!input) {
     return undefined;
   }
@@ -78,13 +72,9 @@ function findAssociatedLabel(
     return next;
   }
 
-  // Skip the search while the last label still applies.
-  if (previousLabel?.control === input) {
-    return previousLabel;
-  }
-
-  // A label can't know a generated id, so don't search the document for one on every commit.
-  if (!hasExplicitId) {
+  // A label can't point at an id its consumer doesn't know, so don't search the document for one on
+  // every commit.
+  if (!hasKnownId) {
     return undefined;
   }
 

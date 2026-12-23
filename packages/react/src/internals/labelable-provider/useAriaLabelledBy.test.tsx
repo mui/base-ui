@@ -2,6 +2,8 @@ import * as React from 'react';
 import * as ReactDOM from 'react-dom';
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, screen } from '@mui/internal-test-utils';
+import { Checkbox } from '@base-ui/react/checkbox';
+import { Radio } from '@base-ui/react/radio';
 import { Switch } from '@base-ui/react/switch';
 import { createRenderer } from '#test-utils';
 
@@ -129,6 +131,59 @@ describe('useAriaLabelledBy', () => {
     expect(screen.getByTestId('a')).toHaveAccessibleName('Second');
     expect(screen.getByTestId('b')).toHaveAccessibleName('First');
   });
+
+  it('uses the first of several distant labels when one is prepended', async () => {
+    function App() {
+      const [prepended, setPrepended] = React.useState(false);
+      return (
+        <div>
+          {prepended && <label htmlFor="email">Email alerts</label>}
+          <label htmlFor="email">Optional</label>
+          <div>
+            <Switch.Root id="email" />
+          </div>
+          <button type="button" onClick={() => setPrepended(true)}>
+            Prepend
+          </button>
+        </div>
+      );
+    }
+
+    await render(<App />);
+    const control = screen.getByRole('switch');
+    expect(control).toHaveAccessibleName('Optional');
+
+    fireEvent.click(screen.getByRole('button'));
+    expect(control).toHaveAccessibleName('Email alerts');
+  });
+
+  it.each([
+    { name: 'Checkbox', Component: Checkbox.Root, role: 'checkbox', props: {} },
+    { name: 'Radio', Component: Radio.Root, role: 'radio', props: { value: 'a' } },
+    { name: 'Switch', Component: Switch.Root, role: 'switch', props: {} },
+  ])(
+    'finds a distant label for a generated id read from the inputRef of $name',
+    async ({ Component, role, props }) => {
+      const Control = Component as React.ComponentType<{
+        inputRef: React.Ref<HTMLInputElement>;
+      }>;
+
+      function App() {
+        const [input, setInput] = React.useState<HTMLInputElement | null>(null);
+        return (
+          <div>
+            <label htmlFor={input?.id}>Wi-Fi</label>
+            <div>
+              <Control {...props} inputRef={setInput} />
+            </div>
+          </div>
+        );
+      }
+
+      await render(<App />);
+      expect(screen.getByRole(role)).toHaveAccessibleName('Wi-Fi');
+    },
+  );
 
   it('keeps names distinct when a label moves to a new control and its old control gets another', async () => {
     function App({ items }: { items: string[] }) {

@@ -115,7 +115,8 @@ export const SwitchRoot = React.forwardRef(function SwitchRoot(
     labelId,
     inputRef,
     !nativeButton,
-    idProp,
+    // The generated id is reachable through `inputRef`, so a label can point at it.
+    externalInputRef ? controlId : idProp,
     resolveRenderedAriaLabel(componentProps),
   );
 
