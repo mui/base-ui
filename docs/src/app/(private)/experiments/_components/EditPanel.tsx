@@ -1,10 +1,12 @@
 import * as React from 'react';
+import clsx from 'clsx';
 import { fileURLToPath } from 'node:url';
 import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { basename, dirname, extname, resolve } from 'node:path';
 import type { DemoFile } from 'docs/src/blocks/Demo';
 import { SandboxLink } from './SandboxLink';
+import buttonClasses from './Button.module.css';
 
 /**
  * Looks for local imports in the file content and resolves them to absolute paths.
@@ -117,6 +119,17 @@ function resolveImportedFile(filePath: string, preferTs: boolean): string {
 
 const currentDirectory = dirname(fileURLToPath(import.meta.url));
 
+/**
+ * Builds a URL that opens a local file in VS Code.
+ *
+ * @param filePath Absolute path to the file.
+ */
+function getVSCodeUrl(filePath: string): string {
+  const normalizedPath = filePath.replaceAll('\\', '/');
+  const absolutePath = normalizedPath.startsWith('/') ? normalizedPath : `/${normalizedPath}`;
+  return `vscode://file${encodeURI(absolutePath)}`;
+}
+
 export async function EditPanel(props: EditPanelProps) {
   const { experimentPath, ...otherProps } = props;
 
@@ -128,6 +141,14 @@ export async function EditPanel(props: EditPanelProps) {
   return (
     <div {...otherProps}>
       <h2>Edit</h2>
+      {process.env.NODE_ENV !== 'production' && (
+        <a
+          href={getVSCodeUrl(experimentPath)}
+          className={clsx(buttonClasses.root, buttonClasses.text, buttonClasses.fullWidth)}
+        >
+          Open in VS Code
+        </a>
+      )}
       <SandboxLink files={dependencies}>Open in CodeSandbox ({experimentPath})</SandboxLink>
     </div>
   );

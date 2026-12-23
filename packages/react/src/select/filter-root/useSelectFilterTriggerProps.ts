@@ -33,7 +33,7 @@ export function useSelectFilterTriggerProps(): HTMLProps {
       },
       onKeyDown(event: BaseUIEvent<React.KeyboardEvent<HTMLElement>>) {
         const focusOwner = focusOwnerRef.current;
-        if (!store.state.open || !focusOwner) {
+        if (!store.select('open') || !focusOwner) {
           return;
         }
 

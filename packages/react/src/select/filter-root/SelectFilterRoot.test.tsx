@@ -1,5 +1,6 @@
 import * as React from 'react';
 import { expect, vi, describe, beforeEach, it, onTestFinished } from 'vitest';
+import { platform } from '@base-ui/utils/platform';
 import { act, fireEvent, ignoreActWarnings, screen, waitFor } from '@mui/internal-test-utils';
 import { Select } from '@base-ui/react/select';
 import { Field } from '@base-ui/react/field';
@@ -7,6 +8,7 @@ import { Dialog } from '@base-ui/react/dialog';
 import {
   createRenderer,
   filterablePopupConformanceTests,
+  hoverItem,
   isJSDOM,
   resetBrowserPointer,
 } from '#test-utils';
@@ -667,30 +669,36 @@ describe('<Select.FilterProvider><Select.Root/></Select.FilterProvider>', () => 
       expect(input).toHaveValue(' ');
     });
 
-    it('keeps the toggled item highlighted after the query clears', async () => {
-      const { user } = await render(<Test root={{ defaultOpen: true, multiple: true }} />);
-      const input = screen.getByRole('searchbox', { name: 'Filter countries' });
-      await waitFor(() => {
-        expect(input).toHaveFocus();
-      });
+    it.each([
+      { name: 'uncontrolled', root: { defaultOpen: true } },
+      { name: 'controlled', root: { open: true } },
+    ])(
+      'keeps the toggled item highlighted after the query clears when `open` is $name',
+      async ({ root }) => {
+        const { user } = await render(<Test root={{ ...root, multiple: true }} />);
+        const input = screen.getByRole('searchbox', { name: 'Filter countries' });
+        await waitFor(() => {
+          expect(input).toHaveFocus();
+        });
 
-      await user.keyboard('ger');
-      await user.keyboard('[ArrowDown]');
-      expect(input).toHaveAttribute(
-        'aria-activedescendant',
-        screen.getByRole('option', { name: 'Germany' }).id,
-      );
-
-      await user.keyboard('[Enter]');
-      expect(input).toHaveValue('');
-      expect(screen.getAllByRole('option')).toHaveLength(4);
-      await waitFor(() => {
+        await user.keyboard('ger');
+        await user.keyboard('[ArrowDown]');
         expect(input).toHaveAttribute(
           'aria-activedescendant',
           screen.getByRole('option', { name: 'Germany' }).id,
         );
-      });
-    });
+
+        await user.keyboard('[Enter]');
+        expect(input).toHaveValue('');
+        expect(screen.getAllByRole('option')).toHaveLength(4);
+        await waitFor(() => {
+          expect(input).toHaveAttribute(
+            'aria-activedescendant',
+            screen.getByRole('option', { name: 'Germany' }).id,
+          );
+        });
+      },
+    );
 
     it('keeps a toggled null item highlighted after the query clears', async () => {
       const { user } = await render(
@@ -814,6 +822,74 @@ describe('<Select.FilterProvider><Select.Root/></Select.FilterProvider>', () => 
       );
       expect(screen.getByRole('option', { name: 'Australia' })).toHaveAttribute('data-highlighted');
     });
+
+    it.each([
+      { name: 'initially open', initialOpen: true },
+      { name: 'opened by the parent', initialOpen: false },
+    ])(
+      'selects the highlighted option with Enter when `open` is controlled and $name',
+      async ({ initialOpen }) => {
+        function ControlledTest() {
+          const [open, setOpen] = React.useState(initialOpen);
+          return (
+            <React.Fragment>
+              <button type="button" onClick={() => setOpen(true)}>
+                Open externally
+              </button>
+              <Test root={{ open, onOpenChange: setOpen }} provider={{ autoHighlight: 'always' }} />
+            </React.Fragment>
+          );
+        }
+
+        const { user } = await render(<ControlledTest />);
+        if (!initialOpen) {
+          await user.click(screen.getByRole('button', { name: 'Open externally' }));
+        }
+
+        const input = await screen.findByRole('searchbox', { name: 'Filter countries' });
+        const australia = screen.getByRole('option', { name: 'Australia' });
+        await waitFor(() => {
+          expect(input).toHaveFocus();
+        });
+        await waitFor(() => {
+          expect(input).toHaveAttribute('aria-activedescendant', australia.id);
+        });
+        expect(australia).toHaveAttribute('aria-selected', 'false');
+        expect(screen.getByTestId('value').textContent).toBe('');
+
+        await user.keyboard('[Enter]');
+
+        expect(screen.getByTestId('value').textContent).toBe('Australia');
+      },
+    );
+
+    it.each([
+      { name: 'uncontrolled', root: { defaultOpen: true } },
+      { name: 'controlled', root: { open: true } },
+    ])(
+      'relays ArrowDown on the open trigger to the input when `open` is $name',
+      async ({ root }) => {
+        const { user } = await render(<Test root={{ ...root, modal: false }} />);
+        const input = screen.getByRole('searchbox', { name: 'Filter countries' });
+        // The popup focuses the input one frame after it opens. Wait for this focus, so that it
+        // does not move focus off the trigger later.
+        await waitFor(() => {
+          expect(input).toHaveFocus();
+        });
+        const trigger = screen.getByTestId('trigger');
+        await act(async () => trigger.focus());
+        expect(trigger).toHaveFocus();
+        expect(input).not.toHaveAttribute('aria-activedescendant');
+
+        await user.keyboard('[ArrowDown]');
+
+        expect(input).toHaveFocus();
+        expect(input).toHaveAttribute(
+          'aria-activedescendant',
+          screen.getByRole('option', { name: 'Australia' }).id,
+        );
+      },
+    );
 
     it('highlights the selected option when opened with the keyboard', async () => {
       const { user } = await render(<Test root={{ defaultValue: 'de' }} />);
@@ -1073,7 +1149,7 @@ describe('<Select.FilterProvider><Select.Root/></Select.FilterProvider>', () => 
       });
       await user.keyboard('[ArrowDown]');
       const japan = screen.getByRole('option', { name: 'Japan' });
-      await user.hover(japan);
+      await hoverItem(user, japan);
       await waitFor(() => {
         expect(japan).toHaveAttribute('data-highlighted');
       });
@@ -1395,6 +1471,10 @@ describe('<Select.FilterProvider><Select.Root/></Select.FilterProvider>', () => 
         await waitFor(() => {
           expect(screen.getByRole('dialog')).toHaveAttribute('data-ending-style');
         });
+        if (platform.engine.webkit) {
+          // The closing popup blurs its input in WebKit, but the user can still press it again.
+          await act(async () => input.focus());
+        }
         expect(input).toHaveFocus();
 
         await user.keyboard('j');

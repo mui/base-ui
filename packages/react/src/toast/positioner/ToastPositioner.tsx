@@ -85,7 +85,6 @@ export const ToastPositioner = React.forwardRef(function ToastPositioner(
     sticky,
     arrowPadding,
     disableAnchorTracking,
-    keepMounted: true,
     collisionAvoidance,
   });
 

@@ -1,6 +1,4 @@
 import * as React from 'react';
-import { ownerDocument } from '@base-ui/utils/owner';
-import { activeElement } from '@base-ui/utils/shadowDom';
 import type { UserEvent } from '@testing-library/user-event';
 import { expect, vi, describe, it, afterEach, beforeEach } from 'vitest';
 import {
@@ -12,7 +10,7 @@ import {
   waitFor,
 } from '@mui/internal-test-utils';
 import type { createRenderer } from '#test-utils';
-import { enterWithMouse, isJSDOM, wait } from '#test-utils';
+import { enterWithMouse, isJSDOM, tapWithTouch, wait, waitSingleFrame } from '#test-utils';
 import { REASONS } from '../src/internals/reasons';
 
 // StrictMode replays effects in development, which reports an instant open completion twice.
@@ -29,7 +27,9 @@ export function popupConformanceTests(config: PopupTestConfig) {
     alwaysMounted,
     combobox = false,
     exitAnimation = true,
-    openReason = triggerMouseAction === 'click' ? REASONS.triggerPress : REASONS.triggerHover,
+    openReason = triggerMouseAction === 'hover' ? REASONS.triggerHover : REASONS.triggerPress,
+    reportsTrigger = true,
+    modal = false,
   } = config;
 
   const prepareComponent = (props: TestedComponentProps) => {
@@ -52,64 +52,18 @@ export function popupConformanceTests(config: PopupTestConfig) {
     const trigger = getTrigger();
     if (triggerMouseAction === 'click') {
       await user.click(trigger);
+    } else if (triggerMouseAction === 'contextmenu') {
+      fireEvent.contextMenu(trigger, { button: 2, clientX: 10, clientY: 10 });
+      await flushMicrotasks();
     } else {
       enterWithMouse(trigger);
       await flushMicrotasks();
     }
   };
 
-  // Popups that stay mounted after opening are hidden instead of removed when they close.
-  const expectPopupClosed = () => {
-    if (alwaysMounted) {
-      expect(getPopup()).toBeInaccessible();
-    } else {
-      expect(getPopup()).toBe(null);
-    }
-  };
+  const expectPopupClosed = createExpectPopupClosed(alwaysMounted);
 
   describe('Popup conformance', () => {
-    describe('IME dismissal', () => {
-      it('dismisses after a composition is dropped without compositionend', async () => {
-        const handleOpenChange = vi.fn();
-        const { user } = await render(
-          prepareComponent({ root: { defaultOpen: true, onOpenChange: handleOpenChange } }),
-        );
-        const popup = getPopup()!;
-        expect(popup).toBeVisible();
-
-        fireEvent.compositionStart(popup);
-        await user.keyboard('[Escape]');
-
-        await waitFor(expectPopupClosed);
-        expect(handleOpenChange).toHaveBeenCalledWith(
-          false,
-          expect.objectContaining({ reason: REASONS.escapeKey }),
-        );
-      });
-
-      it.each([
-        { name: 'isComposing', isComposing: true, keyCode: 27 },
-        { name: 'keyCode 229', isComposing: false, keyCode: 229 },
-      ])('preserves the popup for an IME Escape identified by $name', async (event) => {
-        const handleOpenChange = vi.fn();
-        await render(
-          prepareComponent({ root: { defaultOpen: true, onOpenChange: handleOpenChange } }),
-        );
-        const popup = getPopup()!;
-        expect(popup).toBeVisible();
-
-        fireEvent.keyDown(activeElement(ownerDocument(popup))!, {
-          key: 'Escape',
-          isComposing: event.isComposing,
-          keyCode: event.keyCode,
-        });
-        await flushMicrotasks();
-
-        expect(popup).toBeVisible();
-        expect(handleOpenChange).not.toHaveBeenCalled();
-      });
-    });
-
     describe('controlled mode', () => {
       it('opens the popup with the `open` prop', async () => {
         const { rerender } = await render(prepareComponent({ root: { open: false } }));
@@ -186,7 +140,10 @@ export function popupConformanceTests(config: PopupTestConfig) {
         expect(handleOpenChange).toHaveBeenNthCalledWith(
           1,
           true,
-          expect.objectContaining({ reason: openReason, trigger: getTrigger() }),
+          expect.objectContaining({
+            reason: openReason,
+            trigger: reportsTrigger ? getTrigger() : undefined,
+          }),
         );
 
         await user.keyboard('[Escape]');
@@ -195,7 +152,10 @@ export function popupConformanceTests(config: PopupTestConfig) {
         expect(handleOpenChange).toHaveBeenNthCalledWith(
           2,
           false,
-          expect.objectContaining({ reason: REASONS.escapeKey, trigger: getTrigger() }),
+          expect.objectContaining({
+            reason: REASONS.escapeKey,
+            trigger: reportsTrigger ? getTrigger() : undefined,
+          }),
         );
       });
 
@@ -301,10 +261,11 @@ export function popupConformanceTests(config: PopupTestConfig) {
             }),
           );
 
+          vi.useFakeTimers();
           enterWithMouse(getTrigger());
           await act(async () => {
             actionsRef.current!.close();
-            await wait(200);
+            await vi.advanceTimersByTimeAsync(200);
           });
 
           expect(handleOpenChange).not.toHaveBeenCalled();
@@ -333,10 +294,11 @@ export function popupConformanceTests(config: PopupTestConfig) {
           expect(getPopup()).not.toHaveAttribute('data-open');
           handleOpenChange.mockClear();
 
+          vi.useFakeTimers();
           enterWithMouse(getTrigger());
           await act(async () => {
             actionsRef.current!.close();
-            await wait(200);
+            await vi.advanceTimersByTimeAsync(200);
           });
 
           expect(handleOpenChange).not.toHaveBeenCalled();
@@ -364,9 +326,10 @@ export function popupConformanceTests(config: PopupTestConfig) {
           expect(getPopup()).not.toHaveAttribute('data-open');
           handleOpenChange.mockClear();
 
+          vi.useFakeTimers();
           enterWithMouse(getTrigger());
           await act(async () => {
-            await wait(200);
+            await vi.advanceTimersByTimeAsync(200);
           });
 
           expect(handleOpenChange).toHaveBeenCalledWith(true, expect.anything());
@@ -383,10 +346,11 @@ export function popupConformanceTests(config: PopupTestConfig) {
           );
           const trigger = getTrigger();
 
+          vi.useFakeTimers();
           enterWithMouse(trigger);
           fireEvent.mouseLeave(trigger);
           await act(async () => {
-            await wait(200);
+            await vi.advanceTimersByTimeAsync(200);
           });
 
           expect(handleOpenChange).not.toHaveBeenCalled();
@@ -402,9 +366,10 @@ export function popupConformanceTests(config: PopupTestConfig) {
             }),
           );
 
+          vi.useFakeTimers();
           enterWithMouse(getTrigger());
           await act(async () => {
-            await wait(200);
+            await vi.advanceTimersByTimeAsync(200);
           });
 
           expect(handleOpenChange).toHaveBeenCalledWith(true, expect.anything());
@@ -464,6 +429,7 @@ export function popupConformanceTests(config: PopupTestConfig) {
         async ({ closes, synchronous }) => {
           const onOpenChangeComplete = vi.fn();
           const handleClose = vi.fn();
+          let finishAwaiting = () => {};
 
           function App() {
             const [open, setOpen] = React.useState(true);
@@ -486,7 +452,9 @@ export function popupConformanceTests(config: PopupTestConfig) {
                   if (synchronous) {
                     eventDetails.preventUnmountOnClose();
                   }
-                  await wait(50);
+                  await new Promise<void>((resolve) => {
+                    finishAwaiting = resolve;
+                  });
                   if (!synchronous) {
                     eventDetails.preventUnmountOnClose();
                   }
@@ -504,12 +472,11 @@ export function popupConformanceTests(config: PopupTestConfig) {
             await user.keyboard('[Escape]');
           }
           expect(handleClose).toHaveBeenCalledTimes(closes);
+          await act(async () => finishAwaiting());
           await waitFor(() => {
             expect(getTrigger()).not.toHaveAttribute('data-popup-open');
           });
-          await act(async () => {
-            await wait(100);
-          });
+          await flushFrames();
 
           expect(onOpenChangeComplete).not.toHaveBeenCalledWith(false);
           expect(getPopup()).not.toBe(null);
@@ -560,6 +527,51 @@ export function popupConformanceTests(config: PopupTestConfig) {
         expect(recorder.nodes.size).toBe(1);
       });
     });
+
+    if (triggerMouseAction === 'click') {
+      describe('touch', () => {
+        it('opens on a tap on the trigger', async () => {
+          const handleOpenChange = vi.fn();
+          await render(prepareComponent({ root: { onOpenChange: handleOpenChange } }));
+
+          tapWithTouch(getTrigger());
+          await waitFor(() => {
+            expect(getPopup()).toBeVisible();
+          });
+          expect(handleOpenChange).toHaveBeenLastCalledWith(
+            true,
+            expect.objectContaining({ reason: openReason }),
+          );
+        });
+
+        // Tapping a combobox input keeps its popup open, as a click does.
+        it.skipIf(combobox)('closes on another tap on the trigger', async () => {
+          await render(prepareComponent({}));
+          tapWithTouch(getTrigger());
+          await waitFor(() => {
+            expect(getPopup()).toBeVisible();
+          });
+
+          tapWithTouch(getTrigger());
+
+          await waitFor(expectPopupClosed);
+        });
+
+        it.skipIf(!modal)('covers the page with a backdrop when a tap opens it', async () => {
+          await render(prepareComponent({}));
+
+          tapWithTouch(getTrigger());
+          await waitFor(() => {
+            expect(getPopup()).toBeVisible();
+          });
+
+          const backdrops = Array.from(
+            document.querySelectorAll<HTMLElement>('[role="presentation"]'),
+          );
+          expect(backdrops.some((element) => element.style.position === 'fixed')).toBe(true);
+        });
+      });
+    }
 
     if (expectedPopupRole || triggerMouseAction === 'click') {
       describe('ARIA attributes', () => {
@@ -690,6 +702,48 @@ export function popupConformanceTests(config: PopupTestConfig) {
         expect(onOpenChangeComplete.mock.calls).toEqual([[true], [false]]);
       });
 
+      it('is called once on open when a close kept mounted is controlled later', async () => {
+        const onOpenChangeComplete = vi.fn();
+        const actionsRef = React.createRef<{ close: () => void; unmount: () => void }>();
+        let close = () => {};
+
+        function App() {
+          const [open, setOpen] = React.useState(true);
+          close = () => setOpen(false);
+          return prepareComponent({
+            root: {
+              actionsRef,
+              open,
+              onOpenChange: (nextOpen, eventDetails) => {
+                if (!nextOpen) {
+                  eventDetails.preventUnmountOnClose();
+                }
+              },
+              onOpenChangeComplete,
+            },
+          });
+        }
+
+        const { user } = await render(<App />, NON_STRICT);
+        await waitFor(() => {
+          expect(onOpenChangeComplete.mock.calls).toEqual([[true]]);
+        });
+
+        await user.keyboard('[Escape]');
+        await act(() => wait(50));
+        await act(async () => close());
+        await act(() => wait(50));
+        expect(getPopup()).not.toBe(null);
+        expect(onOpenChangeComplete.mock.calls).toEqual([[true]]);
+
+        await act(async () => actionsRef.current!.unmount());
+
+        await waitFor(() => {
+          expect(onOpenChangeComplete).toHaveBeenLastCalledWith(false);
+        });
+        expect(onOpenChangeComplete.mock.calls).toEqual([[true], [false]]);
+      });
+
       if (exitAnimation) {
         const animationName = `anim-${randomStringValue()}`;
         const className = `open-change-complete-${animationName}`;
@@ -711,11 +765,11 @@ export function popupConformanceTests(config: PopupTestConfig) {
             }
 
             .${className}[data-open] {
-              animation: ${animationName}-enter 200ms;
+              animation: ${animationName}-enter 10s;
             }
 
             .${className}[data-ending-style] {
-              animation: ${animationName}-exit 200ms;
+              animation: ${animationName}-exit 10s;
             }
           `;
 
@@ -736,6 +790,12 @@ export function popupConformanceTests(config: PopupTestConfig) {
             .getAnimations()
             .some((animation) => animation.playState === 'running');
 
+        const finishAnimations = () => {
+          getPopup()!
+            .getAnimations()
+            .forEach((animation) => animation.finish());
+        };
+
         it('is not called on close when onOpenChange prevents unmounting after an await', async () => {
           globalThis.BASE_UI_ANIMATIONS_DISABLED = false;
           const onOpenChangeComplete = vi.fn();
@@ -743,7 +803,7 @@ export function popupConformanceTests(config: PopupTestConfig) {
             <div>
               <style>
                 {`@keyframes ${animationName}-exit { to { opacity: 0; } }
-                  .${className}[data-ending-style] { animation: ${animationName}-exit 200ms; }`}
+                  .${className}[data-ending-style] { animation: ${animationName}-exit 10s; }`}
               </style>
               {prepareComponent({
                 root: {
@@ -766,7 +826,9 @@ export function popupConformanceTests(config: PopupTestConfig) {
           await waitFor(() => {
             expect(getPopup()).toHaveAttribute('data-ending-style');
           });
-          await wait(400);
+          expect(isAnimating()).toBe(true);
+          finishAnimations();
+          await flushFrames();
 
           expect(onOpenChangeComplete).not.toHaveBeenCalledWith(false);
           expect(getPopup()).not.toBe(null);
@@ -786,6 +848,7 @@ export function popupConformanceTests(config: PopupTestConfig) {
           // Read synchronously after the check above: the animation is still running.
           expect(onOpenChangeComplete).not.toHaveBeenCalled();
 
+          finishAnimations();
           await waitFor(() => {
             expect(onOpenChangeComplete).toHaveBeenCalled();
           });
@@ -798,6 +861,7 @@ export function popupConformanceTests(config: PopupTestConfig) {
           const { setProps } = await render(
             <AnimatedPopup open onOpenChangeComplete={onOpenChangeComplete} />,
           );
+          finishAnimations();
           await waitFor(() => {
             expect(onOpenChangeComplete).toHaveBeenCalled();
           });
@@ -812,6 +876,7 @@ export function popupConformanceTests(config: PopupTestConfig) {
           });
           expect(onOpenChangeComplete).not.toHaveBeenCalled();
 
+          finishAnimations();
           await waitFor(expectPopupClosed);
           expect(onOpenChangeComplete.mock.calls).toEqual([[false]]);
         });
@@ -856,7 +921,7 @@ export function popupConformanceTests(config: PopupTestConfig) {
             }
 
             .animation-test-popup-${animationName}[data-ending-style] {
-              animation: ${animationName} 150ms;
+              animation: ${animationName} 10s;
             }
           `;
 
@@ -887,6 +952,9 @@ export function popupConformanceTests(config: PopupTestConfig) {
           expect(getPopup()).not.toBeInaccessible();
 
           // ...and is hidden once it finishes.
+          getPopup()!
+            .getAnimations()
+            .forEach((animation) => animation.finish());
           await waitFor(() => {
             expect(getPopup()).toBeInaccessible();
           });
@@ -896,12 +964,31 @@ export function popupConformanceTests(config: PopupTestConfig) {
   });
 }
 
+// Long enough for a close without an exit animation to complete.
+async function flushFrames() {
+  await act(async () => {
+    await waitSingleFrame();
+    await waitSingleFrame();
+  });
+}
+
 function getTrigger() {
   return screen.getByTestId('trigger');
 }
 
-function getPopup() {
+export function getPopup() {
   return screen.queryByTestId('popup');
+}
+
+// Popups that stay mounted after opening are hidden instead of removed when they close.
+export function createExpectPopupClosed(alwaysMounted: PopupTestConfig['alwaysMounted']) {
+  return () => {
+    if (alwaysMounted) {
+      expect(getPopup()).toBeInaccessible();
+    } else {
+      expect(getPopup()).toBe(null);
+    }
+  };
 }
 
 export interface PopupTestConfig {
@@ -913,7 +1000,7 @@ export interface PopupTestConfig {
   /**
    * How the popup is triggered.
    */
-  triggerMouseAction: 'click' | 'hover';
+  triggerMouseAction: 'click' | 'hover' | 'contextmenu';
   /**
    * Render function returned from `createRenderer`.
    */
@@ -931,6 +1018,11 @@ export interface PopupTestConfig {
    */
   alwaysMounted?: 'only-after-open';
   /**
+   * Whether the popup is modal by default, covering the page with a backdrop while open.
+   * @default false
+   */
+  modal?: boolean;
+  /**
    * Whether the popup is a combobox.
    */
   combobox?: boolean;
@@ -940,19 +1032,26 @@ export interface PopupTestConfig {
    */
   exitAnimation?: boolean;
   /**
+   * Whether `onOpenChange` details name the trigger. A context menu trigger is an area rather than
+   * a popup trigger, so its details don't.
+   * @default true
+   */
+  reportsTrigger?: boolean;
+  /**
    * The `reason` passed to `onOpenChange` when the trigger opens the popup.
-   * @default 'trigger-press' for click triggers, 'trigger-hover' for hover triggers
+   * @default 'trigger-hover' for hover triggers, 'trigger-press' otherwise
    */
   openReason?: string;
 }
 
 interface OpenChangeEventDetails {
   reason: string;
+  event: Event;
   cancel: () => void;
   preventUnmountOnClose: () => void;
 }
 
-interface RootProps {
+export interface RootProps {
   actionsRef?: React.RefObject<{ close: () => void; unmount: () => void } | null>;
   open?: boolean;
   defaultOpen?: boolean;
@@ -975,6 +1074,7 @@ interface PopupProps {
 
 interface PortalProps {
   keepMounted?: boolean;
+  container?: HTMLElement | ShadowRoot | null | React.RefObject<HTMLElement | ShadowRoot | null>;
 }
 
 interface TestedComponentProps {

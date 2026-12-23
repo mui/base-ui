@@ -50,8 +50,9 @@ export type State = ValuePopupState & {
   /** The values of the mounted items in list order, as the list last published them. */
   itemValues: readonly unknown[];
   /**
-   * The value `selectedIndex` locates. It follows `selectedValue` while closed. While open it
-   * only moves when the list publishes new items, so selecting an item doesn't move navigation.
+   * The value `selectedIndex` locates. It follows `selectedValue` while closed and opening. Once
+   * open it only moves when the list publishes new items, so selecting an item doesn't move
+   * navigation.
    */
   selectionAnchor: unknown;
 };
@@ -104,10 +105,8 @@ export type SelectStoreContext = ValuePopupContext<SelectRoot.OpenChangeEventDet
 
 export const selectors = {
   ...valuePopupSelectors,
-  items: (state: State) => state.items,
   hasNullItemLabel: (state: State, enabled: boolean) => enabled && hasNullItemLabel(state.items),
   multiple: (state: State) => state.selectionMode === 'multiple',
-  highlightItemOnHover: (state: State) => state.highlightItemOnHover,
 
   hasSelectedValue: (state: State) => {
     const { selectedValue, itemToStringValue } = state;
@@ -141,17 +140,7 @@ export const selectors = {
     // keep a previously selected item marked as selected.
     return compareItemEquality(itemValue, selectedValue, comparer);
   },
-  keyboardOpen: (state: State) => state.keyboardOpen,
-  navigateFromSelected: (state: State) => state.navigateFromSelected,
-  inputProps: (state: State) => state.inputProps,
   highlightedItemId: (state: State) => state.highlightedItem?.id || undefined,
-
-  itemRoot: (state: State) => state.itemRoot,
-
-  scrollUpArrowVisible: (state: State) => state.scrollUpArrowVisible,
-  scrollDownArrowVisible: (state: State) => state.scrollDownArrowVisible,
-
-  hasScrollArrows: (state: State) => state.hasScrollArrows,
 };
 
 export class SelectStore extends ValuePopupStore<
@@ -168,7 +157,13 @@ export class SelectStore extends ValuePopupStore<
   // update that changes them, so every reader in a commit sees one consistent index.
   override setState(newState: Readonly<State>): void {
     const previous = this.state;
-    const selectionAnchor: unknown = popupStoreSelectors.open(newState)
+    // A value set as the popup opens, such as from `onOpenChange`, can land a render after it, so
+    // the anchor freezes only once the open transition settles. A reopen during the exit
+    // animation goes from `'ending'` straight to settled, without `'starting'`.
+    const hasOpenTransitionSettled =
+      popupStoreSelectors.open(newState) &&
+      popupStoreSelectors.transitionStatus(newState) === undefined;
+    const selectionAnchor: unknown = hasOpenTransitionSettled
       ? newState.selectionAnchor
       : newState.selectedValue;
     const selectionInputsUnchanged =

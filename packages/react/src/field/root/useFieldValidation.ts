@@ -8,6 +8,7 @@ import { useLabelableContext } from '../../internals/labelable-provider/Labelabl
 import { mergeProps } from '../../merge-props';
 import { DEFAULT_VALIDITY_STATE } from '../../internals/field-constants/constants';
 import { useFormContext } from '../../internals/form-context/FormContext';
+import type { FieldRegistration } from '../../internals/form-context/FormContext';
 import type { Form } from '../../form';
 import { getCombinedFieldValidityData } from '../utils/getCombinedFieldValidityData';
 import type { HTMLProps } from '../../internals/types';
@@ -83,7 +84,7 @@ function getNativeErrors(element: HTMLInputElement | null): string[] {
 export function useFieldValidation(
   params: UseFieldValidationParameters,
 ): UseFieldValidationReturnValue {
-  const { elementRef, formRef } = useFormContext();
+  const { elementRef } = useFormContext();
 
   const {
     setValidityData,
@@ -95,10 +96,10 @@ export function useFieldValidation(
     state,
     shouldValidateOnChange,
     validationMode,
-    registeredFieldIdRef,
+    field: { fields, key: fieldKey },
   } = params;
 
-  const { controlId, getDescriptionProps } = useLabelableContext();
+  const { getDescriptionProps } = useLabelableContext();
 
   const timeout = useTimeout();
   const inputRef = React.useRef<HTMLInputElement | null>(null);
@@ -155,14 +156,12 @@ export function useFieldValidation(
         initialValue: validityData.initialValue,
       };
 
-      // Ids are only registered when non-empty, so `''` never matches a field.
-      const fieldId = registeredFieldIdRef.current ?? controlId ?? '';
-      const currentFieldData = formRef.current.fields.get(fieldId);
+      const currentFieldData = fields.get(fieldKey);
       if (currentFieldData) {
-        formRef.current.fields.set(fieldId, {
-          ...currentFieldData,
-          validityData: getCombinedFieldValidityData(nextValidityData, externalInvalid),
-        });
+        currentFieldData.validityData = getCombinedFieldValidityData(
+          nextValidityData,
+          externalInvalid,
+        );
       }
 
       setValidityData(nextValidityData);
@@ -244,7 +243,7 @@ export function useFieldValidation(
       // - validating on change, or
       // - native constraint validations passed, custom validity check is next
       const formValues: Form.Values = {};
-      formRef.current.fields.forEach((field) => {
+      fields.forEach((field) => {
         if (field.name) {
           formValues[field.name] = field.getValue();
         }
@@ -358,7 +357,7 @@ export interface UseFieldValidationParameters {
   state: FieldRootState;
   shouldValidateOnChange: () => boolean;
   validationMode: Form.ValidationMode;
-  registeredFieldIdRef: React.RefObject<string | undefined>;
+  field: FieldRegistration;
 }
 
 export interface UseFieldValidationReturnValue {

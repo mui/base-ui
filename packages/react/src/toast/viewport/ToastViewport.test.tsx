@@ -1,4 +1,4 @@
-import { expect, vi, describe, it } from 'vitest';
+import { beforeAll, expect, vi, describe, it } from 'vitest';
 import * as React from 'react';
 import * as ReactDOM from 'react-dom';
 import type { UserEvent } from '@testing-library/user-event';
@@ -9,11 +9,14 @@ import {
   isJSDOM,
   resetBrowserPointer,
   wait,
+  waitSingleFrame,
 } from '#test-utils';
 import { act, fireEvent, screen, waitFor, within } from '@mui/internal-test-utils';
 import { List, Button } from '../utils/test-utils';
 
 describe('<Toast.Viewport />', () => {
+  beforeAll(resetBrowserPointer);
+
   const { render } = createRenderer();
 
   describeConformance(<Toast.Viewport />, () => ({
@@ -22,25 +25,6 @@ describe('<Toast.Viewport />', () => {
       return render(<Toast.Provider>{node}</Toast.Provider>);
     },
   }));
-
-  it.skipIf(isJSDOM)('sets the measured frontmost toast height CSS variable', async () => {
-    const { user } = await render(
-      <Toast.Provider>
-        <Toast.Viewport data-testid="viewport">
-          <List />
-        </Toast.Viewport>
-        <Button />
-      </Toast.Provider>,
-    );
-
-    await user.click(screen.getByRole('button', { name: 'add' }));
-
-    await waitFor(() =>
-      expect(
-        screen.getByTestId('viewport').style.getPropertyValue('--toast-frontmost-height'),
-      ).not.toBe(''),
-    );
-  });
 
   it.skipIf(!isJSDOM)(
     'rebinds owner-document listeners once across empty store cycles',
@@ -152,7 +136,7 @@ describe('<Toast.Viewport />', () => {
 
     try {
       await expect(render(<Toast.Viewport />)).rejects.toThrow(
-        'Base UI: useToastManager must be used within <Toast.Provider>.',
+        'useToastManager must be used within <Toast.Provider>.',
       );
     } finally {
       errorSpy.mockRestore();
@@ -216,7 +200,7 @@ describe('<Toast.Viewport />', () => {
     expect(button).toHaveFocus();
   });
 
-  it('returns focus to previous element when pressing shift+Tab on last toast', async () => {
+  it('returns focus to the previous element when tabbing past the last toast action', async () => {
     const { user } = await render(
       <Toast.Provider>
         <Toast.Viewport>
@@ -238,6 +222,7 @@ describe('<Toast.Viewport />', () => {
     await user.tab(); // last toast
     await user.tab(); // last toast close button
     await user.tab(); // last toast action button
+    expect(screen.getAllByTestId('action')[1]).toHaveFocus();
     await user.tab();
 
     expect(button).toHaveFocus();
@@ -274,6 +259,16 @@ describe('<Toast.Viewport />', () => {
       await act(async () => {
         await userEvent.click(element);
       });
+      // A toast that lands under the resting pointer gets a hover event on a following frame.
+      await act(async () => {
+        await waitSingleFrame();
+        await waitSingleFrame();
+      });
+    }
+
+    // A pointer click on a button does not give it focus in WebKit.
+    async function focusOrigin(element: HTMLElement) {
+      await act(() => element.focus());
     }
 
     function Fixture() {
@@ -293,6 +288,7 @@ describe('<Toast.Viewport />', () => {
 
       const addButton = screen.getByRole('button', { name: 'add' });
       await press(addButton);
+      await focusOrigin(addButton);
       expect(addButton).toHaveFocus();
 
       await press(screen.getByLabelText('close-press'));
@@ -311,6 +307,7 @@ describe('<Toast.Viewport />', () => {
       await press(addButton);
       await press(addButton);
       await press(addButton);
+      await focusOrigin(addButton);
       expect(screen.getAllByTestId('root')).toHaveLength(3);
 
       for (let remaining = 3; remaining > 0; remaining -= 1) {
@@ -328,6 +325,7 @@ describe('<Toast.Viewport />', () => {
 
       const addButton = screen.getByRole('button', { name: 'add' });
       await press(addButton);
+      await focusOrigin(addButton);
 
       // Pressing the toast text moves focus into the toast; the close button is pressed next.
       await press(screen.getByTestId('title'));
@@ -358,7 +356,8 @@ describe('<Toast.Viewport />', () => {
       });
 
       const origin = screen.getByRole('button', { name: 'origin' });
-      await press(origin);
+      await focusOrigin(origin);
+      expect(origin).toHaveFocus();
       await press(screen.getByTestId('a-title'));
       expect(screen.getByTestId('a')).toHaveFocus();
 
@@ -389,7 +388,8 @@ describe('<Toast.Viewport />', () => {
       });
 
       const origin = screen.getByRole('button', { name: 'origin' });
-      await press(origin);
+      await focusOrigin(origin);
+      expect(origin).toHaveFocus();
       await press(screen.getByTestId('a-title'));
       expect(screen.getByTestId('a')).toHaveFocus();
 
@@ -406,6 +406,7 @@ describe('<Toast.Viewport />', () => {
 
       const addButton = screen.getByRole('button', { name: 'add' });
       await press(addButton);
+      await focusOrigin(addButton);
 
       // eslint-disable-next-line testing-library/no-unnecessary-act
       await act(async () => {
@@ -2056,7 +2057,7 @@ describe('<Toast.Viewport />', () => {
       const manager = Toast.createToastManager();
 
       await render(
-        <Toast.Provider toastManager={manager} timeout={300}>
+        <Toast.Provider toastManager={manager} timeout={0}>
           <Toast.Viewport>
             <TitleList />
           </Toast.Viewport>
@@ -2064,16 +2065,24 @@ describe('<Toast.Viewport />', () => {
       );
 
       await act(async () => {
-        manager.add({ id: 'toast', title: 'title' });
+        manager.add({ id: 'hovered', title: 'hovered' });
+      });
+      // eslint-disable-next-line testing-library/no-unnecessary-act
+      await act(async () => {
+        await userEvent.hover(screen.getByTestId('hovered-title'));
+      });
+      // Add the timed toast once hovered, so a slow pointer action can't outlast its timer.
+      await act(async () => {
+        manager.add({ id: 'toast', title: 'title', timeout: 300 });
       });
       expect(document.activeElement).toBe(document.body);
 
       // Real browser input (vitest/browser) updates React state outside Testing Library's act.
       // eslint-disable-next-line testing-library/no-unnecessary-act
       await act(async () => {
-        await userEvent.click(screen.getByTestId('toast-title'));
+        await userEvent.click(screen.getByTestId('hovered-title'));
       });
-      expect(screen.getByTestId('toast')).toHaveFocus();
+      expect(screen.getByTestId('hovered')).toHaveFocus();
 
       await act(async () => {
         await wait(600);
@@ -2090,7 +2099,7 @@ describe('<Toast.Viewport />', () => {
       const manager = Toast.createToastManager();
 
       await render(
-        <Toast.Provider toastManager={manager} timeout={300}>
+        <Toast.Provider toastManager={manager} timeout={0}>
           <Toast.Viewport data-testid="viewport">
             <TitleList />
           </Toast.Viewport>
@@ -2098,14 +2107,17 @@ describe('<Toast.Viewport />', () => {
       );
 
       await act(async () => {
-        manager.add({ id: 'toast', title: 'title' });
+        manager.add({ id: 'hovered', title: 'hovered' });
       });
 
       // eslint-disable-next-line testing-library/no-unnecessary-act
       await act(async () => {
-        await userEvent.hover(screen.getByTestId('toast'));
+        await userEvent.hover(screen.getByTestId('hovered'));
       });
       expect(screen.getByTestId('viewport')).toHaveAttribute('data-expanded');
+      await act(async () => {
+        manager.add({ id: 'toast', title: 'title', timeout: 300 });
+      });
 
       // Focusing an element in the parent frame blurs this window for real.
       const parentInput = window.parent.document.createElement('input');

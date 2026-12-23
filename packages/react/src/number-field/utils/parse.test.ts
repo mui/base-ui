@@ -25,6 +25,12 @@ describe('NumberField parse', () => {
       { name: 'one alternate decimal', text: '1.5', value: 1.5 },
       { name: 'an ambiguous three-digit fraction', text: '1.234', value: 1.234 },
       { name: 'repeated groups', text: '1.234.567', value: 1234567 },
+      { name: 'a group and native decimal', text: '1.234,5', value: 1234.5 },
+      { name: 'a comma group and dot decimal', text: '1,234.56', value: 1234.56 },
+      { name: 'a comma group and zero dot fraction', text: '100,000.00', value: 100000 },
+      { name: 'a native decimal followed by a period', text: '12,50.', value: 12.5 },
+      { name: 'a short native fraction followed by a period', text: '0,5.', value: 0.5 },
+      { name: 'comma groups and dot decimal', text: '1,234,567.89', value: 1234567.89 },
     ])('reads $name with grouping disabled in de-DE', ({ text, value }) => {
       expect(parseNumber(text, 'de-DE', { useGrouping: false })).toBe(value);
     });
@@ -42,6 +48,7 @@ describe('NumberField parse', () => {
         { name: 'a single thousands group', text: '12.345', expected: 12345 },
         { name: 'multiple thousands groups', text: '1.234.567', expected: 1234567 },
         { name: 'a group and native decimal', text: '12.345,67', expected: 12345.67 },
+        { name: 'a comma group and dot decimal', text: '12,345.67', expected: 12345.67 },
       ])('reads $name', ({ text, expected }) => {
         expect(parseNumber(`${text} ${label}`, 'de-DE', { ...format, useGrouping: false })).toBe(
           expected,
@@ -667,18 +674,8 @@ describe('NumberField parse', () => {
 
     const digitMaps = new Map<string, Map<string, string>>();
 
-    // The number the text shows, or `undefined` for text that can't be read back by design: a
-    // compact suffix (`1.2K`) or a number written as words
-    function getDisplayedNumber(formatter: Intl.NumberFormat, value: number) {
-      const parts = formatter.formatToParts(value);
-      if (
-        parts.some((part) => part.type === 'compact') ||
-        !parts.some((part) => part.type === 'integer')
-      ) {
-        return undefined;
-      }
-
-      const { numberingSystem, style } = formatter.resolvedOptions();
+    function getDigitMap(formatter: Intl.NumberFormat) {
+      const { numberingSystem } = formatter.resolvedOptions();
       let digits = digitMaps.get(numberingSystem);
       if (!digits) {
         const digitFormatter = new Intl.NumberFormat('en', { numberingSystem, useGrouping: false });
@@ -686,6 +683,26 @@ describe('NumberField parse', () => {
           Array.from({ length: 10 }, (_, digit) => [digitFormatter.format(digit), String(digit)]),
         );
         digitMaps.set(numberingSystem, digits);
+      }
+      return digits;
+    }
+
+    function joinParts(parts: Intl.NumberFormatPart[]) {
+      return parts.map((part) => part.value).join('');
+    }
+
+    // The number the text shows, or `undefined` for text that can't be read back by design: a
+    // compact suffix (`1.2K`) or a number written as words
+    function getDisplayedNumber(
+      parts: Intl.NumberFormatPart[],
+      digits: Map<string, string>,
+      style: Intl.NumberFormatOptions['style'],
+    ) {
+      if (
+        parts.some((part) => part.type === 'compact') ||
+        !parts.some((part) => part.type === 'integer')
+      ) {
+        return undefined;
       }
 
       let isNegative = false;
@@ -830,6 +847,7 @@ describe('NumberField parse', () => {
       'reads grouped clipboard amounts across display formats ($name)',
       ({ locale }) => {
         const failures: string[] = [];
+        const ordinary = new Intl.NumberFormat(locale, { useGrouping: true });
 
         for (const format of FORMATS) {
           // A spreadsheet can supply standard notation even when the field uses compact or
@@ -839,17 +857,20 @@ describe('NumberField parse', () => {
           ];
           // Currency and ordinary numbers can use different punctuation in the same locale.
           if (format.style === 'currency') {
-            clipboards.push(new Intl.NumberFormat(locale, { useGrouping: true }));
+            clipboards.push(ordinary);
           }
 
           for (const clipboard of clipboards) {
+            const digits = getDigitMap(clipboard);
+            const style = clipboard === ordinary ? 'decimal' : format.style;
             const values =
               format.style === 'percent'
                 ? [9.99, 10, 12.34, -12.34, 123456789.125, -123456789.125]
                 : [123456789.125, -123456789.125];
             for (const value of values) {
-              const input = clipboard.format(value);
-              const expected = getDisplayedNumber(clipboard, value);
+              const parts = clipboard.formatToParts(value);
+              const input = joinParts(parts);
+              const expected = getDisplayedNumber(parts, digits, style);
               for (const display of [format, { ...format, useGrouping: false }]) {
                 const parsed = parseNumber(input, locale, display);
                 if (parsed !== expected) {
@@ -873,17 +894,19 @@ describe('NumberField parse', () => {
 
         FORMATS.forEach((format) => {
           const formatter = new Intl.NumberFormat(locale, format);
+          const digits = getDigitMap(formatter);
 
           VALUES.forEach((value) => {
-            const expected = getDisplayedNumber(formatter, value);
+            const parts = formatter.formatToParts(value);
+            const expected = getDisplayedNumber(parts, digits, format.style);
             if (expected === undefined) {
               return;
             }
 
-            const text = formatter.format(value);
+            const text = joinParts(parts);
             const inputs: Array<[string, number]> = [[text, expected]];
             // A typed minus sign negates a positive value, unless the text already shows a sign
-            const hasSign = formatter.formatToParts(value).some((part) => part.type === 'plusSign');
+            const hasSign = parts.some((part) => part.type === 'plusSign');
             if (value > 0 && !hasSign) {
               inputs.push([`-${text}`, -expected], [`${text}-`, -expected]);
             }

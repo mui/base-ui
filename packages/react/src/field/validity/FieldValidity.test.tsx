@@ -1,11 +1,46 @@
-import { expect, vi, describe, it } from 'vitest';
+import * as React from 'react';
+import { beforeAll, expect, vi, describe, it } from 'vitest';
 import { act, fireEvent, screen } from '@mui/internal-test-utils';
 import { Field } from '@base-ui/react/field';
 import { Form } from '@base-ui/react/form';
-import { createRenderer, isJSDOM } from '#test-utils';
+import { createRenderer, isJSDOM, resetBrowserPointer } from '#test-utils';
 
 describe('<Field.Validity />', () => {
+  beforeAll(resetBrowserPointer);
+
   const { render } = createRenderer();
+
+  it('preserves validity identity through focus and blur until validity changes', async () => {
+    const renderChild = vi.fn();
+    const Child = React.memo(function Child({ state }: { state: Field.Validity.State }) {
+      renderChild(state);
+      return null;
+    });
+
+    const { user } = await render(
+      <Form>
+        <Field.Root>
+          <Field.Control required />
+          <Field.Validity>{(state) => <Child state={state} />}</Field.Validity>
+        </Field.Root>
+        <button type="submit">Submit</button>
+      </Form>,
+    );
+
+    const initial = renderChild.mock.lastCall?.[0];
+    expect(initial.validity.valueMissing).toBe(false);
+    const renders = renderChild.mock.calls.length;
+    const input = screen.getByRole('textbox');
+    await user.tab();
+    expect(input).toHaveFocus();
+    await user.tab();
+    expect(input).toHaveAttribute('data-touched');
+    expect(renderChild).toHaveBeenCalledTimes(renders);
+
+    await user.keyboard('{Enter}');
+    expect(renderChild.mock.lastCall?.[0]).not.toBe(initial);
+    expect(renderChild.mock.lastCall?.[0].validity.valueMissing).toBe(true);
+  });
 
   it.each([{ validationMode: 'onBlur' as const }, { validationMode: 'onSubmit' as const }])(
     'surfaces valueMissing immediately after a stale custom error in $validationMode mode',

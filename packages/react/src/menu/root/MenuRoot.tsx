@@ -9,10 +9,9 @@ import { fastComponent } from '@base-ui/utils/fastHooks';
 import { PopupTreeContext } from '../../utils/popups/tree/PopupTree';
 import { useDismiss } from '../../utils/popups/interactions/useDismiss';
 import { useListNavigation } from '../../utils/popups/interactions/useListNavigation';
-import { useTypeahead } from '../../utils/popups/interactions/useTypeahead';
+import { usePopupTypeahead } from '../../utils/popups/interactions/usePopupTypeahead';
 import { MenuDisabledContext, MenuRootContext, useMenuRootContext } from './MenuRootContext';
-import type { MenubarContext } from '../../menubar/MenubarContext';
-import { useMenubarContext } from '../../menubar/MenubarContext';
+import { MenubarContext } from '../../menubar/MenubarContext';
 import { TYPEAHEAD_RESET_MS } from '../../internals/constants';
 import { useDirection } from '../../internals/direction-context/DirectionContext';
 import { useOpenInteractionType } from '../../utils/popups/interactions/useOpenInteractionType';
@@ -65,7 +64,7 @@ export const MenuRootInternal = fastComponent(function MenuRootInternal<Payload>
 
   const contextMenuContext = useContextMenuRootContext(true);
   const parentMenuRootContext = useMenuRootContext(true);
-  const menubarContext = useMenubarContext(true);
+  const menubarContext = React.useContext(MenubarContext);
 
   // Depend on the stable pieces rather than the parent context object, so a parent context
   // invalidation doesn't cascade into every descendant root's context.
@@ -81,10 +80,7 @@ export const MenuRootInternal = fastComponent(function MenuRootInternal<Payload>
     }
 
     if (menubarContext) {
-      return {
-        type: 'menubar',
-        context: menubarContext,
-      };
+      return menubarContext.parent;
     }
 
     // Ensure this is not a Menu nested inside ContextMenu.Trigger.
@@ -159,11 +155,11 @@ export const MenuRootInternal = fastComponent(function MenuRootInternal<Payload>
 
   const activeTriggerElement = store.useState('activeTriggerElement');
   const positionerElement = store.useState('positionerElement');
-  const hoverEnabled = store.useState('hoverEnabled');
+  const hoverEnabled = store.useField('hoverEnabled');
   const disabled = store.useState('disabled');
-  const parent = store.useState('parent');
-  const activeIndex = store.useState('activeIndex');
-  const keyboardOpen = store.useState('keyboardOpen');
+  const parent = store.useField('parent');
+  const activeIndex = store.useField('activeIndex');
+  const keyboardOpen = store.useField('keyboardOpen');
 
   const allowOutsidePressDismissalRef = React.useRef(parent.type !== 'context-menu');
   const allowOutsidePressDismissalTimeout = useTimeout();
@@ -375,7 +371,7 @@ export const MenuRootInternal = fastComponent(function MenuRootInternal<Payload>
     [store],
   );
 
-  const typeahead = useTypeahead(store, {
+  const typeahead = usePopupTypeahead(store, {
     // Under virtual focus the input owns typing, so typeahead would race the filter query.
     enabled: !disabled && !virtualFocus,
     listRef: store.context.itemLabels,
@@ -508,7 +504,7 @@ export const MenuRootInternal = fastComponent(function MenuRootInternal<Payload>
             }
           },
           onClick() {
-            if (store.select('hoverEnabled')) {
+            if (store.state.hoverEnabled) {
               store.set('hoverEnabled', false);
             }
           },

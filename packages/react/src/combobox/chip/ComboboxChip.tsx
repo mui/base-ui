@@ -29,9 +29,9 @@ export const ComboboxChip = React.forwardRef(function ComboboxChip(
   const chipsRef = useComboboxChipsContext()!;
   const direction = useDirection();
 
-  const disabled = store.useState('disabled');
-  const readOnly = store.useState('readOnly');
-  const selectedValue = store.useState('selectedValue');
+  const disabled = store.useField('disabled');
+  const readOnly = store.useField('readOnly');
+  const selectedValue = store.useField('selectedValue');
 
   const { ref, index } = useCompositeListItem();
 
@@ -89,6 +89,7 @@ export const ComboboxChip = React.forwardRef(function ComboboxChip(
 
   const state: ComboboxChipState = {
     disabled,
+    readOnly,
   };
 
   const element = useRenderElement('div', componentProps, {
@@ -98,7 +99,6 @@ export const ComboboxChip = React.forwardRef(function ComboboxChip(
       {
         tabIndex: -1,
         'aria-disabled': disabled || undefined,
-        'aria-readonly': readOnly || undefined,
         onKeyDown(event) {
           if (disabled || readOnly) {
             return;
@@ -125,6 +125,10 @@ export interface ComboboxChipState {
    * Whether the component should ignore user interaction.
    */
   disabled: boolean;
+  /**
+   * Whether the user should be unable to remove the chip.
+   */
+  readOnly: boolean;
 }
 
 export interface ComboboxChipProps extends BaseUIComponentProps<'div', ComboboxChipState> {}

@@ -994,7 +994,7 @@ describe('<OTPField.Input />', () => {
 
     try {
       await expect(render(<OTPField.Input />)).rejects.toThrow(
-        'Base UI: OTPFieldRootContext is missing. OTPField parts must be placed within <OTPField.Root>.',
+        'OTPFieldRootContext is missing. OTPField parts must be placed within <OTPField.Root>.',
       );
     } finally {
       errorSpy.mockRestore();

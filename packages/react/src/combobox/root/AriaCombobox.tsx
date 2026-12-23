@@ -11,7 +11,7 @@ import { useRefWithInit } from '@base-ui/utils/useRefWithInit';
 import { EMPTY_ARRAY, EMPTY_OBJECT } from '@base-ui/utils/empty';
 import { activeElement, closest, contains, getTarget } from '@base-ui/utils/shadowDom';
 import { isHTMLElement } from '@floating-ui/utils/dom';
-import { getOverflowAncestors } from '@floating-ui/react-dom';
+import { getOverflowAncestors } from '@floating-ui/dom';
 import type { ElementProps } from '../../utils/popups/types';
 import { useDismiss } from '../../utils/popups/interactions/useDismiss';
 import { useSingleAnchorPopupRoot } from '../../utils/popups/popupRoot';
@@ -166,7 +166,7 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
 
   if (collection && typeof collection.label !== 'function') {
     throw new Error(
-      'Base UI: the `items` prop received an object that is not a collection, ' +
+      'the `items` prop received an object that is not a collection, ' +
         'so its items cannot be read. Pass an array of items, an array of groups with items, ' +
         'or the result of `createItems()`. ' +
         'See https://base-ui.com/react/components/combobox#createitems',
@@ -590,16 +590,16 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
     return stringifyAsValue(selectedValue, itemToStringValue);
   }, [fieldRawValue, itemToStringValue, selectionMode, selectedValue]);
 
-  const activeIndex = store.useState('activeIndex');
-  const selectedIndex = store.useState('selectedIndex');
+  const activeIndex = store.useField('activeIndex');
+  const selectedIndex = store.useField('selectedIndex');
   const positionerElement = store.useState('positionerElement');
-  const listElement = store.useState('listElement');
-  const triggerElement = store.useState('triggerElement');
-  const inputElement = store.useState('inputElement');
-  const inputGroupElement = store.useState('inputGroupElement');
-  const inline = store.useState('inline');
-  const inputInsidePopup = store.useState('inputInsidePopup');
-  const inputOwnsFormValue = store.useState('inputOwnsFormValue');
+  const listElement = store.useField('listElement');
+  const triggerElement = store.useField('triggerElement');
+  const inputElement = store.useField('inputElement');
+  const inputGroupElement = store.useField('inputGroupElement');
+  const inline = store.useField('inline');
+  const inputInsidePopup = store.useField('inputInsidePopup');
+  const inputOwnsFormValue = store.useField('inputOwnsFormValue');
   const inputTracksSelection = single && !hasInputValue && !inputInsidePopup;
   const syncLabelOnItemsChange = inputTracksSelection && !queryChangedAfterOpen;
   // An items refresh can also replace an uncontrolled input's text with the new selected label.
@@ -616,7 +616,6 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
 
   useRegisterFieldControl(
     inputInsidePopup ? triggerRef : inputRef,
-    id,
     fieldRawValue,
     getStringifiedValueForForm,
     !disabled,
@@ -1582,8 +1581,10 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
   }, [fieldRawValue, itemToStringValue]);
 
   const hasMultipleSelection = multiple && Array.isArray(selectedValue) && selectedValue.length > 0;
-  const hiddenInputName =
-    multiple || (selectionMode === 'none' && inputOwnsFormValue) ? undefined : name;
+  // `multiple` submits through `hiddenInputs`, and the visible input owns the form value when
+  // it's outside the popup in `none` mode.
+  const hiddenInputOwnsValue = !multiple && !(selectionMode === 'none' && inputOwnsFormValue);
+  const hiddenInputName = hiddenInputOwnsValue ? name : undefined;
 
   const hiddenInputs = React.useMemo(() => {
     if (!multiple || !Array.isArray(selectedValue) || !name) {
@@ -1621,8 +1622,16 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
           },
           // Handle browser autofill.
           onChange(event: React.ChangeEvent<HTMLInputElement>) {
-            // Workaround for https://github.com/react/react/issues/9023
-            if (event.nativeEvent.defaultPrevented || disabled || readOnly) {
+            if (
+              // Browsers autofill the visible input directly when it owns the form value, but can
+              // classify this nameless one as another field (such as the next address line).
+              // Autofill only writes a single scalar value, so `multiple` ignores it.
+              !hiddenInputOwnsValue ||
+              // Workaround for https://github.com/react/react/issues/9023
+              event.nativeEvent.defaultPrevented ||
+              disabled ||
+              readOnly
+            ) {
               return;
             }
 
@@ -1638,11 +1647,6 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
               );
 
             function handleChange() {
-              // Browser autofill only writes a single scalar value.
-              if (multiple) {
-                return;
-              }
-
               if (selectionMode === 'none') {
                 setInputValue(nextValue, details);
                 return;

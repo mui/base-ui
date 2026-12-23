@@ -4,6 +4,7 @@ import { act, fireEvent, screen, waitFor } from '@mui/internal-test-utils';
 import { Dialog } from '@base-ui/react/dialog';
 import type { createRenderer } from '#test-utils';
 import { isJSDOM } from '@base-ui/utils/testUtils';
+import { hoverItem } from './pointer';
 import { resetBrowserPointer } from './resetBrowserPointer';
 import { wait, waitSingleFrame } from './wait';
 
@@ -31,6 +32,7 @@ export function popupListConformanceTests(config: PopupListTestConfig) {
     typeahead = true,
     modal = true,
     triggerClickCloses = true,
+    keyboardOpenHighlights = true,
     listEnd,
     setApplePlatform,
   } = config;
@@ -151,10 +153,19 @@ export function popupListConformanceTests(config: PopupListTestConfig) {
     await waitForOpen();
   }
 
-  async function openWithKeyboard(user: User) {
+  /** Opens with an arrow key, then presses it again if the opening doesn't highlight an item. */
+  async function openWithArrow(user: User, key: '{ArrowDown}' | '{ArrowUp}') {
     await focusTrigger();
-    await user.keyboard('{ArrowDown}');
+    await user.keyboard(key);
     await waitForOpen();
+    if (!keyboardOpenHighlights) {
+      await expectNoHighlight();
+      await user.keyboard(key);
+    }
+  }
+
+  async function openWithKeyboard(user: User) {
+    await openWithArrow(user, '{ArrowDown}');
     await waitFor(() => {
       expect(getHighlightedIndex()).not.toBe(-1);
     });
@@ -233,7 +244,7 @@ export function popupListConformanceTests(config: PopupListTestConfig) {
         const { user } = await renderList();
         await openWithMouse(user);
 
-        await user.hover(getItem(2));
+        await hoverItem(user, getItem(2));
 
         await waitFor(() => {
           expect(getHighlightedIndex()).toBe(2);
@@ -246,7 +257,7 @@ export function popupListConformanceTests(config: PopupListTestConfig) {
         const { user } = await renderList(spies.options);
         await openWithMouse(user);
 
-        await user.hover(getItem(1));
+        await hoverItem(user, getItem(1));
         await waitFor(() => {
           expect(getHighlightedIndex()).toBe(1);
         });
@@ -266,7 +277,7 @@ export function popupListConformanceTests(config: PopupListTestConfig) {
       it('continues keyboard navigation from the hovered item', async () => {
         const { user } = await renderList();
         await openWithMouse(user);
-        await user.hover(getItem(4));
+        await hoverItem(user, getItem(4));
         await waitFor(() => {
           expect(getHighlightedIndex()).toBe(4);
         });
@@ -283,7 +294,7 @@ export function popupListConformanceTests(config: PopupListTestConfig) {
         const spies = createSpies();
         const { user } = await renderList(spies.options);
         await openWithMouse(user);
-        await user.hover(getItem(6));
+        await hoverItem(user, getItem(6));
         await expectFocusOnItem(6);
 
         await user.keyboard('{Enter}');
@@ -301,7 +312,7 @@ export function popupListConformanceTests(config: PopupListTestConfig) {
         const start = await openWithKeyboard(user);
         await navigateTo(user, start, 3);
 
-        await user.hover(getItem(1));
+        await hoverItem(user, getItem(1));
 
         await waitFor(() => {
           expect(getHighlightedIndex()).toBe(1);
@@ -312,7 +323,7 @@ export function popupListConformanceTests(config: PopupListTestConfig) {
       it('keeps the highlight when a touch scroll starts on the highlighted item', async () => {
         const { user } = await renderList();
         await openWithMouse(user);
-        await user.hover(getItem(2));
+        await hoverItem(user, getItem(2));
         await waitFor(() => {
           expect(getHighlightedIndex()).toBe(2);
         });
@@ -333,7 +344,7 @@ export function popupListConformanceTests(config: PopupListTestConfig) {
       it('keeps the highlight when the pointer moves straight onto content inside another item', async () => {
         const { user } = await renderList();
         await openWithMouse(user);
-        await user.hover(getItem(1));
+        await hoverItem(user, getItem(1));
         await waitFor(() => {
           expect(getHighlightedIndex()).toBe(1);
         });
@@ -352,7 +363,7 @@ export function popupListConformanceTests(config: PopupListTestConfig) {
       it('clears the highlight when the pointer leaves an item to outside the document', async () => {
         const { user } = await renderList();
         await openWithMouse(user);
-        await user.hover(getItem(1));
+        await hoverItem(user, getItem(1));
         await waitFor(() => {
           expect(getHighlightedIndex()).toBe(1);
         });
@@ -375,7 +386,7 @@ export function popupListConformanceTests(config: PopupListTestConfig) {
         await openWithMouse(user);
         expect(getItem(1)).toHaveAttribute('aria-disabled', 'true');
 
-        await user.hover(getItem(1));
+        await hoverItem(user, getItem(1));
         await user.keyboard('{Enter}');
         await settle();
 
@@ -428,6 +439,7 @@ export function popupListConformanceTests(config: PopupListTestConfig) {
           // Real browser input (vitest/browser) updates React state outside Testing Library's act.
           // eslint-disable-next-line testing-library/no-unnecessary-act
           await act(async () => {
+            await userEvent.hover(getItem(0));
             await userEvent.hover(getItem(1));
           });
           await waitFor(() => {
@@ -450,7 +462,7 @@ export function popupListConformanceTests(config: PopupListTestConfig) {
           expect(scroller.scrollTop).toBe(0);
 
           // Item 3 spans 90-120px, so only its top 10px are visible.
-          await user.hover(getItem(3));
+          await hoverItem(user, getItem(3));
           await waitFor(() => {
             expect(getHighlightedIndex()).toBe(3);
           });
@@ -462,7 +474,7 @@ export function popupListConformanceTests(config: PopupListTestConfig) {
             scroller.scrollTop = 45;
             await waitSingleFrame();
           });
-          await user.hover(getItem(1));
+          await hoverItem(user, getItem(1));
           await waitFor(() => {
             expect(getHighlightedIndex()).toBe(1);
           });
@@ -487,12 +499,13 @@ export function popupListConformanceTests(config: PopupListTestConfig) {
         await expectFocusOnItem(0);
       });
 
-      it('opens on the first item with ArrowDown', async () => {
-        const { user } = await renderList();
-        await focusTrigger();
+      // Without a highlight on opening, the next press of the same key highlights the item.
+      const onArrow = keyboardOpenHighlights ? 'with' : 'after opening with';
 
-        await user.keyboard('{ArrowDown}');
-        await waitForOpen();
+      it(`opens on the first item ${onArrow} ArrowDown`, async () => {
+        const { user } = await renderList();
+
+        await openWithArrow(user, '{ArrowDown}');
 
         await waitFor(() => {
           expect(getHighlightedIndex()).toBe(0);
@@ -500,12 +513,10 @@ export function popupListConformanceTests(config: PopupListTestConfig) {
         await expectFocusOnItem(0);
       });
 
-      it('opens on the last item with ArrowUp', async () => {
+      it(`opens on the last item ${onArrow} ArrowUp`, async () => {
         const { user } = await renderList();
-        await focusTrigger();
 
-        await user.keyboard('{ArrowUp}');
-        await waitForOpen();
+        await openWithArrow(user, '{ArrowUp}');
 
         await waitFor(() => {
           expect(getHighlightedIndex()).toBe(ITEMS.length - 1);
@@ -513,19 +524,18 @@ export function popupListConformanceTests(config: PopupListTestConfig) {
         await expectFocusOnItem(ITEMS.length - 1);
       });
 
-      it.skipIf(isJSDOM)('scrolls the last item into view when opening with ArrowUp', async () => {
+      it.skipIf(isJSDOM)(`scrolls the last item into view ${onArrow} ArrowUp`, async () => {
         const { user } = await renderList();
-        await focusTrigger();
 
-        await user.keyboard('{ArrowUp}');
-        await waitForOpen();
+        await openWithArrow(user, '{ArrowUp}');
 
         await waitFor(() => {
           expect(isFullyVisible(getItem(ITEMS.length - 1))).toBe(true);
         });
       });
 
-      it('opens past a disabled first item', async () => {
+      // Otherwise the press after opening navigates, which stops on a disabled item.
+      it.skipIf(!keyboardOpenHighlights)('opens past a disabled first item', async () => {
         const { user } = await renderList({ disabledItems: [ITEMS[0]] });
 
         const start = await openWithKeyboard(user);
@@ -682,6 +692,21 @@ export function popupListConformanceTests(config: PopupListTestConfig) {
         expect(onSubmit).not.toHaveBeenCalled();
       });
 
+      it.skipIf(focusModel !== 'dom')(
+        'continues navigation from an item focused by another control',
+        async () => {
+          const { user } = await renderList();
+          await openWithKeyboard(user);
+          expect(getItem(0)).toHaveFocus();
+
+          await act(() => getItem(2).focus());
+          expect(getItem(2)).toHaveFocus();
+          expect(getHighlightedIndex()).toBe(2);
+          await user.keyboard('{ArrowDown}');
+          await waitFor(() => expect(getItem(3)).toHaveFocus());
+        },
+      );
+
       it('stops on a disabled item while navigating', async () => {
         const { user } = await renderList({ disabledItems: [ITEMS[2]] });
         const start = await openWithKeyboard(user);
@@ -700,6 +725,20 @@ export function popupListConformanceTests(config: PopupListTestConfig) {
       });
 
       if (homeEnd) {
+        it('keeps handled Home and End keys out of the parent keyboard handler', async () => {
+          const parent = vi.fn();
+          const { user } = await renderList({
+            wrap: (node) => <div onKeyDown={parent}>{node}</div>,
+          });
+          await openWithKeyboard(user);
+          parent.mockClear();
+          await user.keyboard('{End}{Home}');
+          expect(parent).not.toHaveBeenCalled();
+
+          await user.keyboard('{F2}');
+          expect(parent).toHaveBeenCalledTimes(1);
+        });
+
         it('moves the highlight to the last and first items with End and Home', async () => {
           const { user } = await renderList();
           await openWithKeyboard(user);
@@ -730,6 +769,25 @@ export function popupListConformanceTests(config: PopupListTestConfig) {
             await waitFor(() => {
               expect(isFullyVisible(getItem(0))).toBe(true);
             });
+          },
+        );
+
+        // Chromium only moves focus off a hidden element once it renders.
+        it.skipIf(isJSDOM || focusModel === 'virtual')(
+          'continues keyboard navigation after the focused item is hidden',
+          async () => {
+            const { user } = await renderList();
+            const item = getItem(await openWithKeyboard(user));
+            expect(item).toHaveFocus();
+
+            item.style.display = 'none';
+            await waitFor(() => {
+              expect(item).not.toHaveFocus();
+            });
+            await settle();
+
+            await user.keyboard('{End}');
+            await expectFocusOnItem(ITEMS.length - 1);
           },
         );
 
@@ -796,6 +854,33 @@ export function popupListConformanceTests(config: PopupListTestConfig) {
           await waitFor(() => {
             expect(isFullyVisible(getItem(9))).toBe(true);
           });
+        });
+
+        it('activates an item reached with the arrow keys after a search that stopped matching', async () => {
+          const spies = createSpies();
+          const { user } = await renderList({
+            ...spies.options,
+            items: ['Alpha', 'Bravo', 'Charlie'],
+          });
+          await focusTrigger();
+          await user.keyboard('{ArrowDown}');
+          await waitForOpen();
+          await user.keyboard('b');
+          await waitFor(() => {
+            expect(getHighlightedText()).toBe('Bravo');
+          });
+
+          // Typed into the search, which no item matches anymore.
+          await user.keyboard(' ');
+          expect(spies.activated).toEqual([]);
+          await user.keyboard('{ArrowDown}');
+          await waitFor(() => {
+            expect(getHighlightedText()).toBe('Charlie');
+          });
+          await user.keyboard(' ');
+
+          await waitForClosed();
+          expect(spies.activated).toEqual(['Charlie']);
         });
 
         it('starts a new typeahead search after a pause', async () => {
@@ -913,9 +998,7 @@ export function popupListConformanceTests(config: PopupListTestConfig) {
 
       it(`${pastEndVerb} past the last item`, async () => {
         const { user } = await renderList();
-        await focusTrigger();
-        await user.keyboard('{ArrowUp}');
-        await waitForOpen();
+        await openWithArrow(user, '{ArrowUp}');
         await waitFor(() => {
           expect(getHighlightedIndex()).toBe(ITEMS.length - 1);
         });
@@ -938,9 +1021,7 @@ export function popupListConformanceTests(config: PopupListTestConfig) {
         'scrolls the first item into view when wrapping past the last item',
         async () => {
           const { user } = await renderList();
-          await focusTrigger();
-          await user.keyboard('{ArrowUp}');
-          await waitForOpen();
+          await openWithArrow(user, '{ArrowUp}');
           await waitFor(() => {
             expect(getHighlightedIndex()).toBe(ITEMS.length - 1);
           });
@@ -1061,7 +1142,7 @@ export function popupListConformanceTests(config: PopupListTestConfig) {
         const spies = createSpies();
         const { user } = await renderList(spies.options);
         await openWithMouse(user);
-        await user.hover(getItem(1));
+        await hoverItem(user, getItem(1));
         await waitFor(() => {
           expect(getHighlightedIndex()).toBe(1);
         });
@@ -1204,6 +1285,12 @@ export interface PopupListTestConfig {
    * @default true
    */
   triggerClickCloses?: boolean;
+  /**
+   * Whether opening with an arrow key highlights the first or last item. When `false`, the next
+   * press of the same key does.
+   * @default true
+   */
+  keyboardOpenHighlights?: boolean;
   /**
    * What the arrow keys do past the first or last item: `wrap` to the other end, `stop` there,
    * or `escape` the list, clearing the highlight.

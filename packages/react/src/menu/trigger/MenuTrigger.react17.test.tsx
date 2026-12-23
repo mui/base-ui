@@ -1,7 +1,7 @@
-import { expect, vi, describe, it } from 'vitest';
+import { expect, vi, describe, it, beforeEach } from 'vitest';
 import { Menu } from '@base-ui/react/menu';
 import { screen, waitFor } from '@mui/internal-test-utils';
-import { createRenderer } from '#test-utils';
+import { createRenderer, resetBrowserPointer, waitSingleFrame } from '#test-utils';
 
 vi.mock('@base-ui/utils/safeReact', async (importOriginal) => {
   const original = await importOriginal<typeof import('@base-ui/utils/safeReact')>();
@@ -17,6 +17,9 @@ vi.mock('@base-ui/utils/safeReact', async (importOriginal) => {
 // The id fallback assigns the id after the first commit, which must not remount the trigger.
 describe('<Menu.Trigger /> with the React 17 id fallback', () => {
   const { render, renderToString } = createRenderer();
+
+  // The trigger renders in the top-left corner, where the browser pointer may rest.
+  beforeEach(resetBrowserPointer);
 
   function TestMenu() {
     return (
@@ -61,12 +64,17 @@ describe('<Menu.Trigger /> with the React 17 id fallback', () => {
       expect(trigger.id).toMatch(/^base-ui-\d+$/);
     });
     expect(screen.getByRole('button', { name: 'Actions' })).toBe(trigger);
+    // Chromium hovers whatever renders under the pointer on the next frame.
+    await waitSingleFrame();
+    await waitSingleFrame();
     expect(screen.queryByRole('menu')).toBe(null);
 
     await user.hover(trigger);
 
-    await waitFor(() => {
-      expect(screen.queryByRole('menu')).not.toBe(null);
-    });
+    const menu = await screen.findByRole('menu', { name: 'Actions' });
+    expect(menu).toHaveAttribute('aria-labelledby', trigger.id);
+    const portal = menu.closest('[data-base-ui-portal]');
+    expect(portal?.id).toMatch(/^base-ui-\d+$/);
+    expect(document.querySelector('[aria-owns]')).toHaveAttribute('aria-owns', portal?.id);
   });
 });
