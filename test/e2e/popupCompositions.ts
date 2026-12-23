@@ -339,6 +339,8 @@ export function describePopupCompositions(
         const item = (name: string) => page.getByRole('menuitem', { name, exact: true });
         await page.getByText('File', { exact: true }).press('Enter');
         await expect(item('New')).toBeFocused();
+        // Keys pressed within milliseconds of opening can move to the next menu instead.
+        await page.waitForTimeout(SETTLE_TIME);
         await page.keyboard.press('ArrowDown');
         await expect(item('Export')).toBeFocused();
         await page.keyboard.press(options.next);
