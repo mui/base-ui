@@ -142,17 +142,11 @@ describe('FloatingFocusManager', () => {
       },
     ];
 
-    async function pressOutside(popup: React.ReactNode, testId: string) {
+    async function pressOutside(element: React.ReactElement<{}>, testId: string) {
       // The popup unmounts after the press has moved focus, rather than during its `pointerdown`.
       globalThis.BASE_UI_ANIMATIONS_DISABLED = false;
 
-      const { user } = await render(
-        <div tabIndex={-1} data-testid="container">
-          {popup}
-          <input data-testid="field" />
-          <button type="button" ref={finalRef} data-testid="final" />
-        </div>,
-      );
+      const { user } = await render(element);
 
       await waitFor(() => {
         expect(screen.getByTestId('popup')).toContainElement(document.activeElement as HTMLElement);
@@ -165,12 +159,21 @@ describe('FloatingFocusManager', () => {
       await flushMicrotasks();
     }
 
+    const finalButton = <button type="button" ref={finalRef} data-testid="final" />;
+
     // jsdom has no animations to wait for, so the popup unmounts before the press moves focus.
     describe.skipIf(isJSDOM).each(PRESSED_POPUPS)('in a $component', ({ renderPopup }) => {
       it.each([...DEFAULT_TARGETS, ...EXPLICIT_TARGETS])(
         'leaves focus on a field pressed outside with $name',
         async ({ finalFocus }) => {
-          await pressOutside(renderPopup(finalFocus), 'field');
+          await pressOutside(
+            <React.Fragment>
+              {renderPopup(finalFocus)}
+              <input data-testid="field" />
+              {finalButton}
+            </React.Fragment>,
+            'field',
+          );
 
           expect(screen.getByTestId('field')).toHaveFocus();
         },
@@ -179,7 +182,96 @@ describe('FloatingFocusManager', () => {
       it.each(EXPLICIT_TARGETS)(
         'moves focus when the press landed on a container that is not a control with $name',
         async ({ finalFocus }) => {
-          await pressOutside(renderPopup(finalFocus), 'container');
+          await pressOutside(
+            <div tabIndex={-1} data-testid="container">
+              {renderPopup(finalFocus)}
+              {finalButton}
+            </div>,
+            'container',
+          );
+
+          expect(screen.getByTestId('final')).toHaveFocus();
+        },
+      );
+    });
+
+    describe.skipIf(isJSDOM)('when an outside press closes the popup', () => {
+      const [{ renderPopup: renderMenu }] = PRESSED_POPUPS;
+
+      const text = <p data-testid="text">Plain text</p>;
+
+      const OTHER_POPUPS = [
+        {
+          component: 'Menu',
+          other: (
+            <Menu.Root modal={false}>
+              <Menu.Trigger data-testid="other trigger">Other</Menu.Trigger>
+              <Menu.Portal>
+                <Menu.Positioner>
+                  <Menu.Popup data-testid="other popup">
+                    <Menu.Item>One</Menu.Item>
+                  </Menu.Popup>
+                </Menu.Positioner>
+              </Menu.Portal>
+            </Menu.Root>
+          ),
+        },
+        {
+          component: 'Select without items',
+          other: (
+            <Select.Root modal={false}>
+              <Select.Trigger data-testid="other trigger">Other</Select.Trigger>
+              <Select.Portal>
+                <Select.Positioner>
+                  <Select.Popup data-testid="other popup">No items</Select.Popup>
+                </Select.Positioner>
+              </Select.Portal>
+            </Select.Root>
+          ),
+        },
+      ];
+
+      it.each(
+        OTHER_POPUPS.flatMap((popup) =>
+          EXPLICIT_TARGETS.map((target) => ({ ...popup, ...target })),
+        ),
+      )(
+        'leaves focus in a $component that the press opened with $name',
+        async ({ other, finalFocus }) => {
+          await pressOutside(
+            <React.Fragment>
+              <style>
+                {`[data-testid='popup'] { transition: opacity 150ms; }
+                  [data-testid='popup'][data-ending-style] { opacity: 0; }`}
+              </style>
+              {renderMenu(finalFocus)}
+              <div style={{ marginTop: 100 }}>{other}</div>
+              {finalButton}
+            </React.Fragment>,
+            'other trigger',
+          );
+
+          expect(screen.getByTestId('other popup')).toContainElement(
+            document.activeElement as HTMLElement,
+          );
+        },
+      );
+
+      it.each(EXPLICIT_TARGETS)(
+        'moves focus when the press landed on the dialog around the popup with $name',
+        async ({ finalFocus }) => {
+          await pressOutside(
+            <Dialog.Root defaultOpen>
+              <Dialog.Portal>
+                <Dialog.Popup>
+                  {renderMenu(finalFocus)}
+                  {text}
+                  {finalButton}
+                </Dialog.Popup>
+              </Dialog.Portal>
+            </Dialog.Root>,
+            'text',
+          );
 
           expect(screen.getByTestId('final')).toHaveFocus();
         },

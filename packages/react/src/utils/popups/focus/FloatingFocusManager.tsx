@@ -930,17 +930,23 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
       const consumerTarget = typeof value === 'function' ? value(closeType) : value;
       const resolvedTarget =
         typeof consumerTarget === 'object' ? resolveRef(consumerTarget) : consumerTarget;
-      // An element the consumer asked for takes focus even if it moved elsewhere, except from a
-      // control that was pressed to close the popup.
+
+      const defaultReturnElement = getDefaultReturnElement();
+      const portalSelector = `[${createAttribute('portal')}]`;
+      const defaultReturnPortal = closest(defaultReturnElement, portalSelector);
+      const activePortal = closest(activeEl, portalSelector);
+      const floatingPortal = closest(floating, portalSelector);
+      const isFocusInsidePortal = contains(floatingPortal, activeEl);
+
+      // An element the consumer asked for takes focus even if it moved elsewhere, unless the press
+      // that closed the popup moved it to another control or into another popup.
       const hasExplicitTarget =
         resolvedTarget != null &&
         typeof resolvedTarget === 'object' &&
-        !(closedByOutsidePress && isTabbable(activeEl));
-
-      const defaultReturnElement = getDefaultReturnElement();
-      const defaultReturnPortal = closest(defaultReturnElement, `[${createAttribute('portal')}]`);
-      const floatingPortal = closest(floating, `[${createAttribute('portal')}]`);
-      const isFocusInsidePortal = contains(floatingPortal, activeEl);
+        !(
+          closedByOutsidePress &&
+          (isTabbable(activeEl) || (activePortal && activePortal !== defaultReturnPortal))
+        );
 
       const job = { cancelled: false };
       pendingReturnFocusRef.current = job;
