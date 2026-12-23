@@ -1,12 +1,20 @@
 import { expect, vi, describe, beforeEach, it } from 'vitest';
 import * as React from 'react';
 import { act, fireEvent, flushMicrotasks, screen, waitFor } from '@mui/internal-test-utils';
-import { createFormDataSpy, createRenderer, hoverItem, isJSDOM } from '#test-utils';
+import {
+  createFormDataSpy,
+  createRenderer,
+  hoverItem,
+  isJSDOM,
+  popupFocusConformanceTests,
+  positionerConformanceTests,
+} from '#test-utils';
 import { Autocomplete, AutocompleteSeparatorDataAttributes } from '@base-ui/react/autocomplete';
 import { Field } from '@base-ui/react/field';
 import { Form } from '@base-ui/react/form';
 import { Input } from '@base-ui/react/input';
 import { REASONS } from '../../internals/reasons';
+import { portalConformanceTests } from '../../../test/portalConformanceTests';
 
 describe('<Autocomplete.Root />', () => {
   beforeEach(() => {
@@ -14,6 +22,75 @@ describe('<Autocomplete.Root />', () => {
   });
 
   const { render, renderToString } = createRenderer();
+
+  // Only an input inside the popup moves focus: with the input outside, focus stays on it.
+  describe('input inside the popup', () => {
+    popupFocusConformanceTests({
+      render,
+      triggerRole: 'combobox',
+      // The input inside the popup takes focus on open.
+      initialFocus: false,
+      // Focusing the trigger mounts the list so typeahead works while closed.
+      alwaysMounted: true,
+      focusTrap: false,
+      createComponent: ({
+        children,
+        open,
+        onOpenChange,
+        keepMounted,
+        initialFocus,
+        finalFocus,
+        'data-testid': testId,
+      }) => (
+        <Autocomplete.Root open={open} onOpenChange={onOpenChange}>
+          <Autocomplete.Trigger>Open</Autocomplete.Trigger>
+          <Autocomplete.Portal keepMounted={keepMounted}>
+            <Autocomplete.Positioner>
+              <Autocomplete.Popup
+                data-testid={testId}
+                initialFocus={initialFocus}
+                finalFocus={finalFocus}
+              >
+                {children}
+                <Autocomplete.Input aria-label="Filter" />
+                <Autocomplete.List>
+                  <Autocomplete.Item value="close">Close</Autocomplete.Item>
+                </Autocomplete.List>
+              </Autocomplete.Popup>
+            </Autocomplete.Positioner>
+          </Autocomplete.Portal>
+        </Autocomplete.Root>
+      ),
+    });
+  });
+
+  portalConformanceTests({
+    render,
+    createComponent: (props) => (
+      <Autocomplete.Root open>
+        <Autocomplete.Portal {...props.portal}>
+          <Autocomplete.Positioner>
+            <Autocomplete.Popup data-testid="popup">{props.children}</Autocomplete.Popup>
+          </Autocomplete.Positioner>
+        </Autocomplete.Portal>
+      </Autocomplete.Root>
+    ),
+  });
+
+  positionerConformanceTests({
+    render,
+    stableState: false,
+    createComponent: ({ root, trigger, positioner, popup }) => (
+      <Autocomplete.Root {...root}>
+        <Autocomplete.Input {...trigger} />
+        <Autocomplete.Portal>
+          <Autocomplete.Positioner {...positioner}>
+            <Autocomplete.Popup {...popup}>Popup</Autocomplete.Popup>
+          </Autocomplete.Positioner>
+        </Autocomplete.Portal>
+      </Autocomplete.Root>
+    ),
+  });
 
   it('exposes the orientation attribute rendered by Separator', async () => {
     await render(<Autocomplete.Separator orientation="vertical" />);

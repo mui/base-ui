@@ -4,7 +4,7 @@ import { DirectionProvider } from '@base-ui/react/direction-provider';
 import type { TextDirection } from '@base-ui/react/direction-provider';
 import { ScrollArea } from '@base-ui/react/scroll-area';
 import { act, screen, fireEvent, flushMicrotasks, waitFor } from '@mui/internal-test-utils';
-import { createRenderer, isJSDOM, describeConformance } from '#test-utils';
+import { createRenderer, isJSDOM, describeConformance, resetBrowserPointer } from '#test-utils';
 import { SCROLL_TIMEOUT } from '../constants';
 
 // Synthetic pointer IDs have no active native pointer to capture in Firefox.
@@ -543,6 +543,7 @@ describe('<ScrollArea.Scrollbar />', () => {
     }
 
     it('captures the native pointer on the thumb and releases it on pointerup', async () => {
+      await resetBrowserPointer();
       const { userEvent: user } = await import('vitest/browser');
       await render(
         <ScrollArea.Root style={{ width: 200, height: 200 }}>

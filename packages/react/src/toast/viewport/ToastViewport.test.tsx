@@ -1,4 +1,4 @@
-import { expect, vi, describe, it } from 'vitest';
+import { beforeAll, expect, vi, describe, it } from 'vitest';
 import * as React from 'react';
 import * as ReactDOM from 'react-dom';
 import type { UserEvent } from '@testing-library/user-event';
@@ -15,6 +15,8 @@ import { act, fireEvent, screen, waitFor, within } from '@mui/internal-test-util
 import { List, Button } from '../utils/test-utils';
 
 describe('<Toast.Viewport />', () => {
+  beforeAll(resetBrowserPointer);
+
   const { render } = createRenderer();
 
   describeConformance(<Toast.Viewport />, () => ({

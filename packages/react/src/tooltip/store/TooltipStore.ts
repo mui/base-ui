@@ -5,7 +5,8 @@ import type { TooltipRoot } from '../root/TooltipRoot';
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
 import { NullStore } from '../../utils/popups/NullStore';
-import type { AdaptiveOriginMiddleware } from '../../utils/popups/positioning/adaptiveOriginConstants';
+import { selectAdaptiveOrigin } from '../../utils/popups/positioning/adaptiveOriginConstants';
+import type { AdaptiveOrigin } from '../../utils/popups/positioning/types';
 import { dispatchOpenChange } from '../../utils/popups/floating-root/dispatchOpenChange';
 import type {
   PopupStoreContext,
@@ -29,7 +30,7 @@ export type State<Payload> = PopupStoreState<Payload> & {
   openChangeReason: TooltipRoot.ChangeEventReason | null;
   closeOnClick: boolean;
   closeDelay: number;
-  adaptiveOrigin: AdaptiveOriginMiddleware | undefined;
+  adaptiveOrigin: AdaptiveOrigin | undefined;
 };
 
 export type Context = PopupStoreContext<TooltipRoot.ChangeEventDetails> & {
@@ -38,7 +39,7 @@ export type Context = PopupStoreContext<TooltipRoot.ChangeEventDetails> & {
 
 const selectors = {
   ...popupStoreSelectors,
-  disabled: (state: State<unknown>) => state.disabled,
+  adaptiveOrigin: selectAdaptiveOrigin,
   instantType: (state: State<unknown>) => {
     // Skip transitions between adjacent tooltips. On exit only a sibling opening should
     // override the interaction's own instant type.
@@ -48,17 +49,11 @@ const selectors = {
         : state.isInstantPhase;
     return instant ? 'delay' : state.instantType;
   },
-  trackCursorAxis: (state: State<unknown>) => state.trackCursorAxis,
-  disableHoverablePopup: (state: State<unknown>) => state.disableHoverablePopup,
   lastOpenChangeReason: (state: State<unknown>) => state.openChangeReason,
-  closeOnClick: (state: State<unknown>) => state.closeOnClick,
   // Active and inactive trigger props are the same object, so a constant for triggers that discard
   // them keeps those triggers from re-rendering when the props change.
   appliedTriggerProps: (state: State<unknown>, apply: boolean) =>
     apply ? state.activeTriggerProps : undefined,
-  closeDelay: (state: State<unknown>) => state.closeDelay,
-  adaptiveOrigin: (state: State<unknown>): AdaptiveOriginMiddleware | undefined =>
-    state.adaptiveOrigin,
 };
 
 type Selectors = typeof selectors;

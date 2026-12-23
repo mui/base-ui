@@ -1,4 +1,5 @@
 import * as React from 'react';
+import * as ReactDOM from 'react-dom';
 import { ownerDocument } from '@base-ui/utils/owner';
 import { activeElement } from '@base-ui/utils/shadowDom';
 import { expect, vi, describe, it } from 'vitest';
@@ -26,18 +27,24 @@ export function popupDismissConformanceTests(config: PopupDismissTestConfig) {
     alwaysMounted,
     outsidePressEvent,
     getOutsideTarget: getCustomOutsideTarget,
+    getInsideTarget = () => getPopup()!,
     ignoresElementsAddedWhileOpen = false,
     opensAlongsideOtherInstances = true,
     stacksWithOtherInstances = true,
     triggerMouseAction,
     reportsTrigger = true,
+    dismissesBeforeMount = true,
+    swipeGesture = false,
   } = config;
   // A context menu that opens without a right-click ignores outside presses for a moment, so it's
   // opened the way users open it.
   const opensWithRightClick = triggerMouseAction === 'contextmenu';
   const getOutsideTarget = getCustomOutsideTarget ?? (() => screen.getByTestId('outside'));
 
-  function Test(props: { root: RootProps; portal?: { container: ShadowRoot } }) {
+  function Test(props: {
+    root: RootProps;
+    portal?: { container: HTMLElement | ShadowRoot | null };
+  }) {
     return (
       <div>
         {createComponent({
@@ -132,6 +139,23 @@ export function popupDismissConformanceTests(config: PopupDismissTestConfig) {
       key: 'Escape',
     });
 
+  /** Presses Escape on the body, after focus settles, so only document listeners receive it. */
+  async function pressEscapeWithNothingFocused() {
+    // Let focus moves scheduled by an opening or closing popup run first, so they don't undo the
+    // blur.
+    await act(async () => {
+      await waitSingleFrame();
+      await waitSingleFrame();
+    });
+    await act(async () => {
+      (activeElement(document) as HTMLElement | null)?.blur();
+    });
+    expect(document.body).toHaveFocus();
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    // Focus returns to the trigger in a microtask after the close.
+    await flushMicrotasks();
+  }
+
   describe('Popup dismiss conformance', () => {
     describe('Escape key', () => {
       it('prevents the default action of the Escape key that closes it', async () => {
@@ -158,6 +182,15 @@ export function popupDismissConformanceTests(config: PopupDismissTestConfig) {
         expect(onOpenChange.mock.calls[0][1].event).toBe(event);
       });
 
+      it('closes on an Escape that reaches the document while nothing is focused', async () => {
+        const { onOpenChange } = await renderOpen();
+
+        await pressEscapeWithNothingFocused();
+
+        expectClosedWith(onOpenChange, REASONS.escapeKey);
+        await waitFor(expectPopupClosed);
+      });
+
       it('keeps the default action of an Escape key whose close is canceled', async () => {
         const { onOpenChange } = await renderOpen({
           onOpenChange: (open, eventDetails) => eventDetails.cancel(),
@@ -172,6 +205,22 @@ export function popupDismissConformanceTests(config: PopupDismissTestConfig) {
       });
     });
 
+    it.skipIf(opensWithRightClick || !dismissesBeforeMount)(
+      'reports an Escape while the portal has no container yet',
+      async () => {
+        const onOpenChange = vi.fn();
+        await render(
+          <Test root={{ defaultOpen: true, onOpenChange }} portal={{ container: null }} />,
+        );
+        expect(getPopup()).toBe(null);
+
+        // A parent popup can have focus.
+        fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
+
+        expectClosedWith(onOpenChange, REASONS.escapeKey);
+      },
+    );
+
     it.skipIf(!opensAlongsideOtherInstances).each(OPENING_ORDERS)(
       'closes only the later of two instances opened in $order on Escape, and the earlier on the next',
       async ({ reversed }) => {
@@ -183,6 +232,20 @@ export function popupDismissConformanceTests(config: PopupDismissTestConfig) {
         await flushMicrotasks();
 
         fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
+        expectClosedWith(onEarlierOpenChange, REASONS.escapeKey);
+      },
+    );
+
+    it.skipIf(!opensAlongsideOtherInstances).each(OPENING_ORDERS)(
+      'closes only the later of two instances opened in $order on an Escape that reaches the document while nothing is focused, and the earlier on the next',
+      async ({ reversed }) => {
+        const { onEarlierOpenChange, onLaterOpenChange } = await renderTwoOpen({ reversed });
+
+        await pressEscapeWithNothingFocused();
+        expectClosedWith(onLaterOpenChange, REASONS.escapeKey);
+        expect(onEarlierOpenChange).not.toHaveBeenCalled();
+
+        await pressEscapeWithNothingFocused();
         expectClosedWith(onEarlierOpenChange, REASONS.escapeKey);
       },
     );
@@ -312,7 +375,7 @@ export function popupDismissConformanceTests(config: PopupDismissTestConfig) {
       it('stays open on a click inside the popup', async () => {
         const { onOpenChange } = await renderOpen();
 
-        clickMouse(getPopup()!);
+        clickMouse(getInsideTarget());
         await flushMicrotasks();
 
         expect(onOpenChange).not.toHaveBeenCalled();
@@ -332,6 +395,78 @@ export function popupDismissConformanceTests(config: PopupDismissTestConfig) {
         expectClosedWith(onOpenChange, REASONS.outsidePress);
       });
 
+      it.skipIf(opensWithRightClick || getCustomOutsideTarget !== undefined)(
+        'does not throw when an ancestor unmounts it during an outside press',
+        async () => {
+          const onError = vi.fn((event: ErrorEvent) => event.preventDefault());
+
+          function App() {
+            const [mounted, setMounted] = React.useState(true);
+            const unmount = () => ReactDOM.flushSync(() => setMounted(false));
+            return (
+              <div
+                onPointerDownCapture={mouse === 'sloppy' ? unmount : undefined}
+                onClickCapture={mouse === 'sloppy' ? undefined : unmount}
+              >
+                {mounted && <Test root={{ defaultOpen: true }} />}
+                <div data-testid="sibling" />
+              </div>
+            );
+          }
+
+          await render(<App />);
+          expect(getPopup()).toBeVisible();
+          window.addEventListener('error', onError);
+          try {
+            clickMouse(screen.getByTestId('sibling'));
+          } finally {
+            window.removeEventListener('error', onError);
+          }
+
+          expect(getPopup()).toBe(null);
+          expect(onError).not.toHaveBeenCalled();
+        },
+      );
+
+      it.skipIf(mouse !== 'intentional')(
+        'closes on an outside press that moves its portal to another container',
+        async () => {
+          const onOpenChange = vi.fn();
+          const containers = [document.createElement('div'), document.createElement('div')];
+          document.body.append(...containers);
+
+          function App() {
+            const [index, setIndex] = React.useState(0);
+            return (
+              <div onPointerDown={() => ReactDOM.flushSync(() => setIndex(1))}>
+                <Test
+                  root={{ defaultOpen: true, onOpenChange }}
+                  portal={{ container: containers[index] }}
+                />
+              </div>
+            );
+          }
+
+          try {
+            await render(<App />);
+            expect(containers[0]).toContainElement(getPopup());
+
+            fireEvent.pointerDown(getOutsideTarget(), { pointerType: 'mouse', button: 0 });
+            expect(containers[1]).toContainElement(getPopup());
+            // A backdrop moves along, so it's another element now.
+            const outside = getOutsideTarget();
+            fireEvent.mouseDown(outside);
+            fireEvent.pointerUp(outside, { pointerType: 'mouse' });
+            fireEvent.mouseUp(outside);
+            fireEvent.click(outside, { detail: 1 });
+
+            expectClosedWith(onOpenChange, REASONS.outsidePress);
+          } finally {
+            containers.forEach((container) => container.remove());
+          }
+        },
+      );
+
       it.skipIf(mouse !== 'intentional')(
         'stays open on a click inside after an outside click is stopped before its target',
         async () => {
@@ -347,7 +482,7 @@ export function popupDismissConformanceTests(config: PopupDismissTestConfig) {
           expect(onOpenChange).not.toHaveBeenCalled();
 
           // This click bubbles to the body, where the stopped click was headed.
-          clickMouse(getPopup()!);
+          clickMouse(getInsideTarget());
           await flushMicrotasks();
 
           expect(onOpenChange).not.toHaveBeenCalled();
@@ -376,6 +511,20 @@ export function popupDismissConformanceTests(config: PopupDismissTestConfig) {
           layout: 'horizontal',
           offset: [50, 95],
         },
+        {
+          name: 'closes',
+          on: 'the right border of a clipped element',
+          layout: 'vertical',
+          overflow: 'hidden',
+          offset: [95, 50],
+        },
+        {
+          name: 'closes',
+          on: 'the bottom border of an element with visible overflow',
+          layout: 'horizontal',
+          overflow: 'visible',
+          offset: [50, 95],
+        },
         { name: 'closes', on: 'the content beside a vertical scrollbar', layout: 'vertical' },
         {
           name: 'closes',
@@ -384,20 +533,34 @@ export function popupDismissConformanceTests(config: PopupDismissTestConfig) {
           direction: 'rtl',
         },
         { name: 'closes', on: 'the content above a horizontal scrollbar', layout: 'horizontal' },
+        {
+          name: 'closes',
+          on: 'the border beside visible overflow',
+          layout: 'vertical',
+          overflow: 'visible',
+          offset: [95, 50],
+        },
       ] as Array<{
         name: string;
         on: string;
         layout: keyof typeof SCROLLBAR_LAYOUTS;
         direction?: 'ltr' | 'rtl';
+        overflow?: string;
         offset?: [number, number];
       }>)(
-        '$name on a press on $on of a scrolling outside element',
-        async ({ name, layout, direction = 'ltr', offset: [offsetX, offsetY] = [50, 50] }) => {
+        '$name on a press on $on outside the popup',
+        async ({
+          name,
+          layout,
+          overflow = 'auto',
+          direction = 'ltr',
+          offset: [offsetX, offsetY] = [50, 50],
+        }) => {
           const { onOpenChange } = await renderOpen();
           const outside = getOutsideTarget() as HTMLElement;
           const { clientWidth, clientHeight, scrollWidth, scrollHeight } =
             SCROLLBAR_LAYOUTS[layout];
-          outside.style.overflowX = 'auto';
+          outside.style.overflow = overflow;
           outside.style.direction = direction;
           Object.defineProperties(outside, {
             clientWidth: { value: clientWidth },
@@ -471,7 +634,7 @@ export function popupDismissConformanceTests(config: PopupDismissTestConfig) {
         }
       });
 
-      it('registers its document touch listeners as passive', async () => {
+      it.skipIf(swipeGesture)('registers its document touch listeners as passive', async () => {
         const addEventListener = vi.spyOn(document, 'addEventListener');
         await renderOpen();
 
@@ -519,6 +682,29 @@ export function popupDismissConformanceTests(config: PopupDismissTestConfig) {
         },
       );
 
+      it.skipIf(!ignoresElementsAddedWhileOpen || getCustomOutsideTarget !== undefined)(
+        'distinguishes new content in an existing page section from an injected widget',
+        async () => {
+          const { onOpenChange } = await renderOpen();
+          const widget = document.body.appendChild(document.createElement('div'));
+          try {
+            const widgetContent = widget.appendChild(document.createElement('span'));
+            const pageContent = getOutsideTarget().appendChild(document.createElement('span'));
+
+            clickMouse(widgetContent);
+            await flushMicrotasks();
+            expect(onOpenChange).not.toHaveBeenCalled();
+            expect(getPopup()).toBeVisible();
+
+            clickMouse(pageContent);
+            await flushMicrotasks();
+            expectClosedWith(onOpenChange, REASONS.outsidePress);
+          } finally {
+            widget.remove();
+          }
+        },
+      );
+
       it.skipIf(!opensAlongsideOtherInstances || !stacksWithOtherInstances).each(
         OPENING_ORDERS.flatMap(({ order, reversed }) => [
           {
@@ -549,8 +735,12 @@ export function popupDismissConformanceTests(config: PopupDismissTestConfig) {
         },
       );
 
+      // A swipe gesture claims a touch that moves inside its popup.
       describe.skipIf(
-        !opensAlongsideOtherInstances || !stacksWithOtherInstances || touch !== 'sloppy',
+        !opensAlongsideOtherInstances ||
+          !stacksWithOtherInstances ||
+          touch !== 'sloppy' ||
+          swipeGesture,
       )('touch ownership in a shared portal container', () => {
         it.each(
           OPENING_ORDERS.flatMap(({ order, reversed }) =>
@@ -631,7 +821,7 @@ export function popupDismissConformanceTests(config: PopupDismissTestConfig) {
           const { onOpenChange } = await renderOpen();
           const outside = getOutsideTarget();
 
-          pressMouse(getPopup()!);
+          pressMouse(getInsideTarget());
           fireEvent.pointerUp(outside, { pointerType: 'mouse' });
           fireEvent.mouseUp(outside);
           // The browser fires the click on the common ancestor of the press and release targets.
@@ -647,8 +837,8 @@ export function popupDismissConformanceTests(config: PopupDismissTestConfig) {
           const outside = getOutsideTarget();
 
           pressMouse(outside);
-          fireEvent.pointerUp(getPopup()!, { pointerType: 'mouse' });
-          fireEvent.mouseUp(getPopup()!);
+          fireEvent.pointerUp(getInsideTarget(), { pointerType: 'mouse' });
+          fireEvent.mouseUp(getInsideTarget());
           fireEvent.click(document.body, { detail: 1 });
           expect(onOpenChange).not.toHaveBeenCalled();
 
@@ -660,10 +850,10 @@ export function popupDismissConformanceTests(config: PopupDismissTestConfig) {
           const { onOpenChange } = await renderOpen();
           const outside = getOutsideTarget();
 
-          pressMouse(getPopup()!);
+          pressMouse(getInsideTarget());
           fireEvent.mouseUp(outside);
           // Clicks inside neither close nor use up the ignored click.
-          fireEvent.click(getPopup()!);
+          fireEvent.click(getInsideTarget());
           fireEvent.click(outside);
           expect(onOpenChange).not.toHaveBeenCalled();
 
@@ -673,12 +863,12 @@ export function popupDismissConformanceTests(config: PopupDismissTestConfig) {
 
         it('closes on an outside click after a right-click inside the popup', async () => {
           const { onOpenChange } = await renderOpen();
-          const popup = getPopup()!;
+          const inside = getInsideTarget();
 
           // On macOS the native context menu opens on the press and takes its release.
-          fireEvent.pointerDown(popup, { pointerType: 'mouse', button: 2 });
-          fireEvent.mouseDown(popup, { button: 2 });
-          fireEvent.contextMenu(popup, { button: 2 });
+          fireEvent.pointerDown(inside, { pointerType: 'mouse', button: 2 });
+          fireEvent.mouseDown(inside, { button: 2 });
+          fireEvent.contextMenu(inside, { button: 2 });
           await flushMicrotasks();
           expect(onOpenChange).not.toHaveBeenCalled();
 
@@ -731,7 +921,7 @@ export function popupDismissConformanceTests(config: PopupDismissTestConfig) {
           async ({ pointerType, pressInsideFirst }) => {
             const { onOpenChange } = await renderOpen();
             if (pressInsideFirst) {
-              clickMouse(getPopup()!);
+              clickMouse(getInsideTarget());
             }
             const click = new MouseEvent('click', { bubbles: true, detail: 0 });
             if (pointerType) {
@@ -758,8 +948,8 @@ export function popupDismissConformanceTests(config: PopupDismissTestConfig) {
           // Such as a scrubber, which may lock the pointer so that no click follows.
           async function renderWithPreventedPress() {
             const view = await renderOpen();
-            getPopup()!.addEventListener('pointerdown', (event) => event.preventDefault());
-            pressMouse(getPopup()!);
+            getInsideTarget().addEventListener('pointerdown', (event) => event.preventDefault());
+            pressMouse(getInsideTarget());
             return view;
           }
 
@@ -878,6 +1068,40 @@ export function popupDismissConformanceTests(config: PopupDismissTestConfig) {
           expectClosedWith(onOpenChange, REASONS.outsidePress);
         });
 
+        it('stays open on the rest of the tap that opened it', async () => {
+          const onOpenChange = vi.fn();
+
+          function OpenOnPress() {
+            const [open, setOpen] = React.useState(false);
+            return (
+              <React.Fragment>
+                <button data-testid="opener" onPointerDown={() => setOpen(true)} />
+                <Test root={{ open, onOpenChange }} />
+              </React.Fragment>
+            );
+          }
+
+          await render(<OpenOnPress />);
+          const opener = screen.getByTestId('opener');
+          fireEvent.pointerDown(opener, { pointerType: 'touch', button: 0 });
+          expect(getPopup()).toBeVisible();
+          const point = startTouch(opener);
+          fireEvent.pointerUp(opener, { pointerType: 'touch' });
+          fireTouch(opener, 'touchend', { touches: [], changedTouches: [point] });
+          // The popup now covers the opener.
+          const outside = getOutsideTarget();
+          fireEvent.mouseDown(outside);
+          fireEvent.mouseUp(outside);
+          fireEvent(
+            outside,
+            new PointerEvent('click', { bubbles: true, pointerType: 'touch', detail: 1 }),
+          );
+          expect(onOpenChange).not.toHaveBeenCalled();
+
+          tapOutside();
+          expectClosedWith(onOpenChange, REASONS.outsidePress);
+        });
+
         it.each([
           { name: 'scrolls', distance: 12 },
           { name: 'is canceled', distance: 0 },
@@ -950,8 +1174,10 @@ export function popupDismissConformanceTests(config: PopupDismissTestConfig) {
             fireTouch(outside, 'touchend', { touches: [], changedTouches: [moved] });
             expect(onOpenChange).not.toHaveBeenCalled();
 
-            startTouch(outside);
-            moveTouch(outside, 12);
+            // A backdrop target is replaced when the popup reopens.
+            const reopenedOutside = getOutsideTarget();
+            startTouch(reopenedOutside);
+            moveTouch(reopenedOutside, 12);
             expectClosedWith(onOpenChange, REASONS.outsidePress);
           },
         );
@@ -992,12 +1218,30 @@ export function popupDismissConformanceTests(config: PopupDismissTestConfig) {
           },
         );
 
+        it('stays open when a second finger moves while the first one rests outside', async () => {
+          const { onOpenChange } = await renderOpen();
+          const outside = getOutsideTarget();
+          const first = startTouch(outside);
+          const second = { identifier: 2, target: outside, clientX: 100, clientY: 0 };
+          fireTouch(outside, 'touchstart', { touches: [first, second], changedTouches: [second] });
+
+          const moved = { ...second, clientX: 140 };
+          fireTouch(outside, 'touchmove', { touches: [first, moved], changedTouches: [moved] });
+          fireTouch(outside, 'touchend', { touches: [first], changedTouches: [moved] });
+          fireTouch(outside, 'touchend', { touches: [], changedTouches: [first] });
+          expect(onOpenChange).not.toHaveBeenCalled();
+
+          startTouch(outside);
+          moveTouch(outside, 12);
+          expectClosedWith(onOpenChange, REASONS.outsidePress);
+        });
+
         it('stays open when a touch that starts inside the popup moves away', async () => {
           const { onOpenChange } = await renderOpen();
-          const popup = getPopup()!;
+          const inside = getInsideTarget();
 
-          startTouch(popup);
-          moveTouch(popup, 12);
+          startTouch(inside);
+          moveTouch(inside, 12);
 
           expect(onOpenChange).not.toHaveBeenCalled();
         });
@@ -1043,11 +1287,28 @@ export interface PopupDismissTestConfig extends Pick<
    */
   getOutsideTarget?: () => Element;
   /**
+   * The element a press inside the popup lands on.
+   * @default the element receiving the `popup` props
+   */
+  getInsideTarget?: () => Element;
+  /**
    * Whether a press on an element added to the page while the popup is open, such as a
    * third-party widget, is ignored.
    * @default false
    */
   ignoresElementsAddedWhileOpen?: boolean;
+  /**
+   * Whether a touch that moves inside the popup drives a swipe gesture, which claims the move
+   * rather than dismissing other popups, and cancels its scrolling through a document listener
+   * that isn't passive.
+   * @default false
+   */
+  swipeGesture?: boolean;
+  /**
+   * Whether Escape dismisses an open popup whose portal hasn't rendered it yet.
+   * @default true
+   */
+  dismissesBeforeMount?: boolean;
   /**
    * Whether an instance can open while another one is open.
    * @default true

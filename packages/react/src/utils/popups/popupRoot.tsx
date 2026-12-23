@@ -14,7 +14,6 @@ import type {
   PopupStoreState,
   PopupStoreContext,
   PopupStoreSelectors,
-  popupStoreSelectors,
   PopupTriggerDataStore,
 } from './store';
 
@@ -69,14 +68,16 @@ export interface UsePopupRootOptions {
   ownsTreeNode?: boolean | undefined;
 }
 
+// Shared roots must honor each component's selectors when subscribing.
+type SharedRootStore<State extends PopupStoreState<unknown>> = Omit<
+  ReactStore<State, PopupStoreContext<never>, PopupStoreSelectors>,
+  'useField'
+>;
+
 /**
  * The popup store members a popup Root relies on.
  */
-type PopupRootStore = ReactStore<
-  PopupStoreState<unknown>,
-  PopupStoreContext<never>,
-  PopupStoreSelectors
-> & {
+type PopupRootStore = SharedRootStore<PopupStoreState<unknown>> & {
   setOpen(
     open: boolean,
     eventDetails: BaseUIChangeEventDetails<typeof REASONS.imperativeAction | typeof REASONS.none>,
@@ -508,7 +509,7 @@ export function useImplicitActiveTrigger<State extends PopupStoreState<unknown>>
  */
 function useOpenStateTransitions<State extends PopupStoreState<unknown>>(
   open: boolean,
-  store: ReactStore<State, PopupStoreContext<never>, typeof popupStoreSelectors> & {
+  store: SharedRootStore<State> & {
     applyOpenProp(openProp: boolean | undefined): void;
     resetOnUnmount(): void;
   },
@@ -556,7 +557,7 @@ export function usePopupRootSync<
   State extends PopupStoreState<unknown> & {
     openMethod: InteractionType | null;
   },
->(store: ReactStore<State, PopupStoreContext<never>, typeof popupStoreSelectors>, open: boolean) {
+>(store: SharedRootStore<State>, open: boolean) {
   useIsoLayoutEffect(() => {
     if (!open) {
       store.set('openMethod', null);

@@ -63,6 +63,7 @@ export interface FloatingRootStoreContext extends PopupInteractionContext {
     ((open: boolean, eventDetails: BaseUIChangeEventDetails<string>) => void) | undefined;
 }
 
+// The keys the interaction hooks read through `PopupInteractionStore`.
 const selectors = {
   open: (state: FloatingRootState) => state.open,
   transitionStatus: (state: FloatingRootState) => state.transitionStatus,

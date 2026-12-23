@@ -58,20 +58,20 @@ export const PopoverPopup = React.forwardRef(function PopoverPopup(
   });
 
   const open = store.useState('open');
-  const openMethod = store.useState('openMethod');
+  const openMethod = store.useField('openMethod');
   const instantType = store.useState('instantType');
   const transitionStatus = store.useState('transitionStatus');
-  const popupProps = store.useState('popupProps');
-  const titleId = store.useState('titleElementId');
-  const descriptionId = store.useState('descriptionElementId');
+  const popupProps = store.useField('popupProps');
+  const titleId = store.useField('titleElementId');
+  const descriptionId = store.useField('descriptionElementId');
   const mounted = store.useState('mounted');
   const isFocusManagerModal = store.useState('isFocusManagerModal');
   const isFocusManagerSuspended = store.useState('isFocusManagerSuspended');
   const activeTriggerElement = store.useState('activeTriggerElement');
   const defaultPopupId = store.useState('defaultPopupId');
-  const disabled = store.useState('disabled');
-  const openOnHover = store.useState('openOnHover');
-  const closeDelay = store.useState('closeDelay');
+  const disabled = store.useField('disabled');
+  const openOnHover = store.useField('openOnHover');
+  const closeDelay = store.useField('closeDelay');
 
   useOpenChangeComplete({
     open,

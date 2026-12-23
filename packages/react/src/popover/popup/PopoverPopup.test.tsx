@@ -4,15 +4,130 @@ import { Popover } from '@base-ui/react/popover';
 import { Toolbar } from '@base-ui/react/toolbar';
 import { act, fireEvent, flushMicrotasks, screen, waitFor, within } from '@mui/internal-test-utils';
 import userEvent from '@testing-library/user-event';
+import { platform } from '@base-ui/utils/platform';
 import {
   createRenderer,
   describeConformance,
   isJSDOM,
   popupFocusConformanceTests,
 } from '#test-utils';
+import { ClosePartContext } from '../utils/closePart';
+
+// Closes the popover like `<Popover.Close>`, but doesn't count as one, as a custom close button
+// wouldn't.
+function UnregisteredClose(props: Popover.Close.Props) {
+  return (
+    <ClosePartContext.Provider value={undefined}>
+      <Popover.Close {...props} />
+    </ClosePartContext.Provider>
+  );
+}
 
 describe('<Popover.Popup />', () => {
   const { render, clock } = createRenderer();
+
+  it('allows focus on the parent popup itself but dismisses the child on focus in another parent field', async () => {
+    const { user } = await render(
+      <Popover.Root defaultOpen>
+        <Popover.Trigger>Parent trigger</Popover.Trigger>
+        <Popover.Portal>
+          <Popover.Positioner>
+            <Popover.Popup data-testid="parent">
+              <input aria-label="Parent field" />
+              <Popover.Root>
+                <Popover.Trigger>More</Popover.Trigger>
+                <Popover.Portal>
+                  <Popover.Positioner>
+                    <Popover.Popup initialFocus={false}>
+                      <input aria-label="Child field" />
+                    </Popover.Popup>
+                  </Popover.Positioner>
+                </Popover.Portal>
+              </Popover.Root>
+            </Popover.Popup>
+          </Popover.Positioner>
+        </Popover.Portal>
+      </Popover.Root>,
+    );
+    const parent = screen.getByTestId('parent');
+    const sibling = screen.getByLabelText('Parent field');
+    const more = screen.getByText('More');
+    await act(async () => more.focus());
+    await user.keyboard('{Enter}');
+    const child = await screen.findByLabelText('Child field');
+    expect(more).toHaveFocus();
+    expect(screen.getByRole('textbox', { name: 'Parent field' })).toBe(sibling);
+
+    await act(async () => parent.focus());
+    expect(parent).toHaveFocus();
+    expect(child).toBeVisible();
+
+    await act(async () => more.focus());
+    expect(more).toHaveFocus();
+    await act(async () => sibling.focus());
+    await waitFor(() => expect(screen.queryByLabelText('Child field')).toBe(null));
+    expect(sibling).toHaveFocus();
+    expect(parent).toBeVisible();
+  });
+
+  it('restores trigger focus on Escape after an earlier Tab moved focus outside', async () => {
+    const { user } = await render(
+      <React.Fragment>
+        <Popover.Root>
+          <Popover.Trigger>Open</Popover.Trigger>
+          <Popover.Portal keepMounted>
+            <Popover.Positioner>
+              <Popover.Popup>
+                <input aria-label="Inside" />
+              </Popover.Popup>
+            </Popover.Positioner>
+          </Popover.Portal>
+        </Popover.Root>
+        <input aria-label="Outside" />
+      </React.Fragment>,
+    );
+
+    const trigger = screen.getByText('Open');
+    await user.click(trigger);
+    const inside = screen.getByLabelText('Inside');
+    await waitFor(() => expect(inside).toHaveFocus());
+    const outside = screen.getByLabelText('Outside');
+    await user.keyboard('{Tab}');
+    await waitFor(() => expect(trigger).toHaveAttribute('aria-expanded', 'false'));
+    expect(outside).toHaveFocus();
+
+    await user.click(trigger);
+    await waitFor(() => expect(inside).toHaveFocus());
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(trigger).toHaveFocus());
+  });
+
+  // The Linux WebKit build used in CI scrolls despite `preventScroll`. WebKit on macOS doesn't.
+  it.skipIf(isJSDOM || platform.engine.webkit)(
+    'focuses a popup with no tabbable children without scrolling its container',
+    async () => {
+      const { user } = await render(
+        <Popover.Root>
+          <Popover.Trigger>Open</Popover.Trigger>
+          <Popover.Portal>
+            <Popover.Positioner>
+              <div data-testid="scroller" style={{ height: 60, overflow: 'auto' }}>
+                <div style={{ height: 300 }} />
+                <Popover.Popup>Details</Popover.Popup>
+              </div>
+            </Popover.Positioner>
+          </Popover.Portal>
+        </Popover.Root>,
+      );
+
+      await user.click(screen.getByText('Open'));
+      const popup = await screen.findByText('Details');
+      const scroller = screen.getByTestId('scroller');
+      await waitFor(() => expect(popup).toHaveFocus());
+      expect(scroller.scrollHeight).toBeGreaterThan(scroller.clientHeight);
+      expect(scroller.scrollTop).toBe(0);
+    },
+  );
 
   describeConformance(<Popover.Popup />, () => ({
     refInstanceof: window.HTMLDivElement,
@@ -98,12 +213,15 @@ describe('<Popover.Popup />', () => {
   });
 
   describe.each([
-    { name: 'non-modal', modal: false },
-    { name: 'modal', modal: true },
-  ])('$name', ({ modal }) => {
+    { name: 'non-modal', modal: false, focusTrap: false, closePart: true },
+    { name: 'modal', modal: true, focusTrap: true, closePart: true },
+    { name: 'modal="trap-focus"', modal: 'trap-focus', focusTrap: true, closePart: true },
+    // Focus is trapped only once a `<Popover.Close>` is rendered inside the popup.
+    { name: 'modal without a close part', modal: true, focusTrap: false, closePart: false },
+  ] as const)('$name', ({ modal, focusTrap, closePart }) => {
     popupFocusConformanceTests({
       render,
-      focusTrap: modal,
+      focusTrap,
       restoreFocus: 'popup',
       // The current trigger defers screen reader focus by one frame.
       immediateScreenReaderFocus: false,
@@ -114,7 +232,11 @@ describe('<Popover.Popup />', () => {
             <Popover.Positioner>
               <Popover.Popup {...focusProps}>
                 {children}
-                <Popover.Close>Close</Popover.Close>
+                {closePart ? (
+                  <Popover.Close>Close</Popover.Close>
+                ) : (
+                  <UnregisteredClose>Close</UnregisteredClose>
+                )}
               </Popover.Popup>
             </Popover.Positioner>
           </Popover.Portal>
@@ -170,7 +292,85 @@ describe('<Popover.Popup />', () => {
     });
   });
 
+  describe('prop: tabIndex', () => {
+    it('keeps a tabIndex set on the popup', async () => {
+      const { user } = await render(
+        <Popover.Root>
+          <Popover.Trigger>Open</Popover.Trigger>
+          <Popover.Portal>
+            <Popover.Positioner>
+              <Popover.Popup data-testid="popup" tabIndex={0}>
+                <button>Inside</button>
+              </Popover.Popup>
+            </Popover.Positioner>
+          </Popover.Portal>
+        </Popover.Root>,
+      );
+
+      await user.click(screen.getByText('Open'));
+      await waitFor(() => {
+        expect(screen.getByText('Inside')).toHaveFocus();
+      });
+
+      expect(screen.getByTestId('popup')).toHaveAttribute('tabindex', '0');
+    });
+
+    it.each([
+      { name: 'in the Tab order while nothing inside it is tabbable', tabbable: false },
+      { name: 'out of the Tab order while something inside it is tabbable', tabbable: true },
+    ])('keeps a popup without a tabIndex $name', async ({ tabbable }) => {
+      const { user } = await render(
+        <Popover.Root>
+          <Popover.Trigger>Open</Popover.Trigger>
+          <Popover.Portal>
+            <Popover.Positioner>
+              <Popover.Popup data-testid="popup" tabIndex={undefined} initialFocus={false}>
+                {tabbable ? <button>Inside</button> : 'Text'}
+              </Popover.Popup>
+            </Popover.Positioner>
+          </Popover.Portal>
+        </Popover.Root>,
+      );
+      const trigger = screen.getByText('Open');
+      await user.click(trigger);
+      const popup = await screen.findByTestId('popup');
+      expect(trigger).toHaveFocus();
+
+      expect(popup).toHaveAttribute('tabindex', tabbable ? '-1' : '0');
+      await user.tab();
+      expect(tabbable ? screen.getByText('Inside') : popup).toHaveFocus();
+    });
+  });
+
   describe('Tab order', () => {
+    it('continues past a popup with nothing tabbable when tabbing from its trigger', async () => {
+      const { user } = await render(
+        <div>
+          <Popover.Root>
+            <Popover.Trigger>Open</Popover.Trigger>
+            <Popover.Portal>
+              <Popover.Positioner>
+                <Popover.Popup data-testid="popup">Content</Popover.Popup>
+              </Popover.Positioner>
+            </Popover.Portal>
+          </Popover.Root>
+          <button>After</button>
+        </div>,
+      );
+      const trigger = screen.getByRole('button', { name: 'Open' });
+      await user.click(trigger);
+      await waitFor(() => {
+        expect(screen.getByTestId('popup')).toHaveFocus();
+      });
+      await act(async () => trigger.focus());
+      expect(screen.getByTestId('popup')).toBeInTheDocument();
+
+      await user.tab();
+
+      expect(screen.getByRole('button', { name: 'After' })).toHaveFocus();
+      expect(screen.queryByTestId('popup')).toBe(null);
+    });
+
     it('skips the content of a closed keepMounted popup', async () => {
       function App() {
         const container = React.useRef<HTMLDivElement>(null);

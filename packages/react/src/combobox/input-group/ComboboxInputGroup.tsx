@@ -27,10 +27,10 @@ export const ComboboxInputGroup = React.forwardRef(function ComboboxInputGroup(
   const store = useComboboxRootContext();
 
   const open = store.useState('open');
-  const comboboxDisabled = store.useState('disabled');
-  const readOnly = store.useState('readOnly');
+  const comboboxDisabled = store.useField('disabled');
+  const readOnly = store.useField('readOnly');
   const hasSelectedValue = store.useState('hasSelectedValue');
-  const selectionMode = store.useState('selectionMode');
+  const selectionMode = store.useField('selectionMode');
 
   const popupSide = usePopupSide(store);
   const disabled = comboboxDisabled;

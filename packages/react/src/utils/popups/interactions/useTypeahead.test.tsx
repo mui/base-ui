@@ -77,6 +77,33 @@ describe('useTypeahead', () => {
     });
   });
 
+  it.each([
+    { name: 'Control', event: { key: 'a', ctrlKey: true } },
+    { name: 'Command', event: { key: 'a', metaKey: true } },
+    { name: 'Alt', event: { key: 'a', altKey: true } },
+    { name: 'a function key', event: { key: 'F2' } },
+  ])('ignores $name without consuming the next letter', async ({ event }) => {
+    const { onMatch, onTyping } = await renderList({ stopTypingKeys: true });
+    const list = screen.getByRole('listbox');
+    list.focus();
+    expect(fireEvent.keyDown(list, event)).toBe(true);
+    expect(onTyping).not.toHaveBeenCalled();
+    expect(onMatch).not.toHaveBeenCalled();
+
+    type('b');
+    expect(onMatch).toHaveBeenCalledWith(1, expect.anything());
+  });
+
+  it('keeps the original item index when searching past an unlabeled item', async () => {
+    const { onMatch } = await renderList({
+      getLabel: (index) => (index === 0 ? null : LABELS[index]),
+    });
+
+    type('b');
+
+    expect(onMatch).toHaveBeenCalledWith(1, expect.anything());
+  });
+
   it('adds keys typed in quick succession to one search', async () => {
     const { onMatch } = await renderList();
 

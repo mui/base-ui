@@ -10,7 +10,14 @@ import {
   screen,
   waitFor,
 } from '@mui/internal-test-utils';
-import { createRenderer, describeConformance, firePointer, fireTouch, isJSDOM } from '#test-utils';
+import {
+  createRenderer,
+  describeConformance,
+  firePointer,
+  fireTouch,
+  isJSDOM,
+  resetBrowserPointer,
+} from '#test-utils';
 import { useDrawerProviderContext } from '../provider/DrawerProviderContext';
 import type { DrawerProviderContext } from '../provider/DrawerProviderContext';
 import { useDialogRootContext } from '../../dialog/root/DialogRootContext';
@@ -1079,6 +1086,7 @@ describe('<Drawer.SwipeArea />', () => {
       // low-level input cannot produce that shape directly, so the `pointerdown` is stopped at
       // the window — ahead of document capture — and only the trusted `click` flows through.
       ignoreActWarnings();
+      await resetBrowserPointer();
       const { userEvent: user } = await import('vitest/browser');
       const { render: vbrRender, cleanup } = await import('vitest-browser-react');
 

@@ -269,6 +269,49 @@ describe('<Menu.SubmenuTrigger />', () => {
     },
   }));
 
+  it.skipIf(isJSDOM).each([
+    { name: 'nested portals', getContainer: () => undefined },
+    { name: 'portals that share a container', getContainer: () => document.body },
+  ])(
+    'moves focus past the menus when tabbing from the trigger of a hover-opened submenu with $name',
+    async ({ getContainer }) => {
+      const { user } = await render(
+        <div>
+          <Menu.Root>
+            <Menu.Trigger>Actions</Menu.Trigger>
+            <Menu.Portal container={getContainer()}>
+              <Menu.Positioner>
+                <Menu.Popup>
+                  <Menu.SubmenuRoot>
+                    <Menu.SubmenuTrigger>More</Menu.SubmenuTrigger>
+                    <Menu.Portal container={getContainer()}>
+                      <Menu.Positioner>
+                        <Menu.Popup data-testid="submenu">
+                          <Menu.Item>Nested</Menu.Item>
+                        </Menu.Popup>
+                      </Menu.Positioner>
+                    </Menu.Portal>
+                  </Menu.SubmenuRoot>
+                </Menu.Popup>
+              </Menu.Positioner>
+            </Menu.Portal>
+          </Menu.Root>
+          <button>After</button>
+        </div>,
+      );
+      await user.click(screen.getByRole('button', { name: 'Actions' }));
+      const submenuTrigger = await screen.findByRole('menuitem', { name: 'More' });
+      await user.hover(submenuTrigger);
+      await screen.findByTestId('submenu');
+      expect(submenuTrigger).toHaveFocus();
+
+      await user.tab();
+
+      expect(screen.getByRole('button', { name: 'After' })).toHaveFocus();
+      expect(screen.queryByRole('menu')).toBe(null);
+    },
+  );
+
   it('follows a submenu trigger id change', async () => {
     const storeRef: { current: MenuStore<unknown> | null } = { current: null };
 

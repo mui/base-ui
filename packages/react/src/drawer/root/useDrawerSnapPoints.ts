@@ -85,7 +85,7 @@ export function closestSnapPointIndex(values: number[], target: number): number 
 export function useDrawerSnapPoints() {
   const store = useDialogRootContext();
   const { snapPoints, activeSnapPoint, setActiveSnapPoint, popupHeight } = useDrawerRootContext();
-  const viewportElement = store.useState('viewportElement');
+  const viewportElement = store.useField('viewportElement');
 
   const [viewportHeight, setViewportHeight] = React.useState(0);
   const [rootFontSize, setRootFontSize] = React.useState(16);

@@ -71,8 +71,10 @@ describe('<Menu.Trigger /> with the React 17 id fallback', () => {
 
     await user.hover(trigger);
 
-    await waitFor(() => {
-      expect(screen.queryByRole('menu')).not.toBe(null);
-    });
+    const menu = await screen.findByRole('menu', { name: 'Actions' });
+    expect(menu).toHaveAttribute('aria-labelledby', trigger.id);
+    const portal = menu.closest('[data-base-ui-portal]');
+    expect(portal?.id).toMatch(/^base-ui-\d+$/);
+    expect(document.querySelector('[aria-owns]')).toHaveAttribute('aria-owns', portal?.id);
   });
 });

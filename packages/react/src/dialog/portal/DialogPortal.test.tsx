@@ -1,8 +1,9 @@
 import { expect, vi, describe, it } from 'vitest';
 import * as React from 'react';
 import { Dialog } from '@base-ui/react/dialog';
-import { createRenderer, describeConformance, portalConformanceTests } from '#test-utils';
+import { createRenderer, describeConformance } from '#test-utils';
 import { screen } from '@mui/internal-test-utils';
+import { portalConformanceTests } from '../../../test/portalConformanceTests';
 
 describe('<Dialog.Portal />', () => {
   const { render } = createRenderer();
