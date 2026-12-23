@@ -7,8 +7,6 @@ type PropsOf<T extends React.ElementType> = WithBaseUIEvent<React.ComponentProps
 type InputProps<T extends React.ElementType> =
   PropsOf<T> | ((otherProps: PropsOf<T>) => PropsOf<T>) | undefined;
 
-const EMPTY_PROPS = {};
-
 /* eslint-disable id-denylist */
 /**
  * Merges multiple sets of React props. It follows the Object.assign pattern where the rightmost object's fields overwrite
@@ -59,27 +57,7 @@ export function mergeProps<T extends ElementType>(
 ): PropsOf<T>;
 export function mergeProps<T extends ElementType>(a: InputProps<T>, b: InputProps<T>): PropsOf<T>;
 export function mergeProps(a: any, b: any, c?: any, d?: any, e?: any) {
-  if (!c && !d && !e && !a) {
-    return createInitialMergedProps(b);
-  }
-
-  // We need to mutably own `merged`.
-  let merged = createInitialMergedProps(a);
-
-  if (b) {
-    merged = mergeInto(merged, b);
-  }
-  if (c) {
-    merged = mergeInto(merged, c);
-  }
-  if (d) {
-    merged = mergeInto(merged, d);
-  }
-  if (e) {
-    merged = mergeInto(merged, e);
-  }
-
-  return merged;
+  return mergePropsN([a, b, c, d, e]);
 }
 /* eslint-enable id-denylist */
 
@@ -87,98 +65,52 @@ export function mergeProps(a: any, b: any, c?: any, d?: any, e?: any) {
  * Merges an arbitrary number of React props using the same logic as {@link mergeProps}.
  * This function accepts an array of props instead of individual arguments.
  *
- * This has slightly lower performance than {@link mergeProps} due to accepting an array
- * instead of a fixed number of arguments. Prefer {@link mergeProps} when merging 5 or
- * fewer prop sets for better performance.
- *
  * @param props Array of props to merge.
  * @returns The merged props.
  * @see mergeProps
  * @public
  */
 export function mergePropsN<T extends ElementType>(props: InputProps<T>[]): PropsOf<T> {
-  if (props.length === 0) {
-    return EMPTY_PROPS as PropsOf<T>;
-  }
-  if (props.length === 1) {
-    return createInitialMergedProps(props[0]) as PropsOf<T>;
-  }
+  let merged: Record<string, any> | undefined;
 
-  // We need to mutably own `merged`.
-  let merged = createInitialMergedProps(props[0]);
-
-  for (let i = 1; i < props.length; i += 1) {
-    merged = mergeInto(merged, props[i]);
-  }
-
-  return merged as PropsOf<T>;
-}
-
-function createInitialMergedProps<T extends ElementType>(inputProps: InputProps<T>) {
-  if (isPropsGetter(inputProps)) {
-    // Getter-returned handlers intentionally keep their existing semantics.
-    return { ...inputProps(EMPTY_PROPS as PropsOf<T>) };
-  }
-
-  const copiedProps = { ...inputProps } as Record<string, any>;
-
-  // `copiedProps` is our fresh own-object copy, so iterating with `for...in` is safe here.
-  // eslint-disable-next-line guard-for-in
-  for (const propName in copiedProps) {
-    const propValue = copiedProps[propName];
-    if (isEventHandler(propName, propValue)) {
-      copiedProps[propName] = wrapEventHandler(propValue);
+  for (let i = 0; i < props.length; i += 1) {
+    const inputProps = props[i];
+    if (typeof inputProps === 'function') {
+      // Getter-returned handlers intentionally keep their existing semantics.
+      merged = merged ? inputProps(merged as PropsOf<T>) : { ...inputProps({} as PropsOf<T>) };
+    } else if (inputProps) {
+      merged = mergeInto(merged, inputProps);
     }
   }
 
-  return copiedProps;
-}
-
-function mergeInto<T extends ElementType>(merged: Record<string, any>, inputProps: InputProps<T>) {
-  if (isPropsGetter(inputProps)) {
-    return inputProps(merged as PropsOf<T>);
-  }
-  return mutablyMergeInto(merged, inputProps);
+  return (merged ?? {}) as PropsOf<T>;
 }
 
 /**
- * Merges two sets of props. In case of conflicts, the external props take precedence.
+ * Merges `props` into `previous`, which is mutated, or into a new object when there is none.
  */
-function mutablyMergeInto<T extends ElementType>(
-  mergedProps: Record<string, any>,
-  externalProps: React.ComponentPropsWithRef<T> | undefined,
-) {
-  if (!externalProps) {
-    return mergedProps;
-  }
+function mergeInto(previous: Record<string, any> | undefined, props: Record<string, any>) {
+  // Copying the first props at once is much faster than adding them one by one.
+  const merged = previous ?? { ...props };
 
   // eslint-disable-next-line guard-for-in
-  for (const propName in externalProps) {
-    const externalPropValue = externalProps[propName];
+  for (const propName in props) {
+    const value = props[propName];
 
-    switch (propName) {
-      case 'style': {
-        mergedProps[propName] = mergeObjects(
-          mergedProps.style as React.CSSProperties | undefined,
-          externalPropValue as React.CSSProperties | undefined,
-        );
-        break;
-      }
-      case 'className': {
-        mergedProps[propName] = mergeClassNames(mergedProps.className, externalPropValue as string);
-        break;
-      }
-      default: {
-        if (isEventHandler(propName, externalPropValue)) {
-          mergedProps[propName] = wrapEventHandler(externalPropValue, mergedProps[propName]);
-        } else {
-          mergedProps[propName] = externalPropValue;
-        }
+    if (isEventHandler(propName, value)) {
+      merged[propName] = wrapEventHandler(value, previous?.[propName]);
+    } else if (previous) {
+      if (propName === 'style') {
+        merged.style = mergeObjects(previous.style, value);
+      } else if (propName === 'className') {
+        merged.className = mergeClassNames(previous.className, value);
+      } else {
+        merged[propName] = value;
       }
     }
   }
 
-  return mergedProps;
+  return merged;
 }
 
 function isEventHandler(key: string, value: unknown) {
@@ -193,12 +125,6 @@ function isEventHandler(key: string, value: unknown) {
     code <= 90 /* Z */ &&
     (typeof value === 'function' || typeof value === 'undefined')
   );
-}
-
-function isPropsGetter<T extends React.ComponentType>(
-  inputProps: InputProps<T>,
-): inputProps is (props: PropsOf<T>) => PropsOf<T> {
-  return typeof inputProps === 'function';
 }
 
 function wrapEventHandler(handler: Function | undefined, previousHandler?: Function) {

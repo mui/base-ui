@@ -278,6 +278,64 @@ describe('useButton', () => {
     );
   });
 
+  describe('disabled attributes', () => {
+    // [native, composite, focusableWhenDisabled] => [disabled, aria-disabled, tabindex]
+    it.each([
+      { native: true, composite: false, focusable: undefined, expected: ['', null, '0'] },
+      { native: true, composite: false, focusable: false, expected: ['', null, '0'] },
+      { native: true, composite: false, focusable: true, expected: [null, 'true', '0'] },
+      { native: true, composite: true, focusable: undefined, expected: ['', 'true', null] },
+      { native: true, composite: true, focusable: false, expected: ['', null, null] },
+      { native: true, composite: true, focusable: true, expected: [null, 'true', null] },
+      { native: false, composite: false, focusable: undefined, expected: [null, 'true', '-1'] },
+      { native: false, composite: false, focusable: false, expected: [null, 'true', '-1'] },
+      { native: false, composite: false, focusable: true, expected: [null, 'true', '0'] },
+      { native: false, composite: true, focusable: undefined, expected: [null, 'true', null] },
+      { native: false, composite: true, focusable: false, expected: [null, 'true', null] },
+      { native: false, composite: true, focusable: true, expected: [null, 'true', null] },
+    ])(
+      'sets them with native=$native, composite=$composite, focusableWhenDisabled=$focusable',
+      async ({ native, composite, focusable, expected }) => {
+        function TestButton() {
+          const { getButtonProps, buttonRef } = useButton({
+            disabled: true,
+            native,
+            composite,
+            focusableWhenDisabled: focusable,
+          });
+          const Tag = native ? 'button' : 'span';
+          return <Tag ref={buttonRef as React.Ref<any>} {...getButtonProps()} />;
+        }
+
+        await render(<TestButton />);
+
+        const button = screen.getByRole('button');
+        expect(
+          ['disabled', 'aria-disabled', 'tabindex'].map((name) => button.getAttribute(name)),
+        ).toEqual(expected);
+      },
+    );
+
+    it('removes the attribute when a focusable composite button becomes disabled', async () => {
+      function TestButton({ disabled = false }) {
+        const { getButtonProps, buttonRef } = useButton({
+          disabled,
+          focusableWhenDisabled: true,
+          composite: true,
+        });
+        return <button ref={buttonRef} {...getButtonProps({ disabled })} />;
+      }
+      const { setProps } = await render(<TestButton />);
+      const button = screen.getByRole('button');
+      expect(button).not.toHaveAttribute('aria-disabled', 'true');
+
+      await setProps({ disabled: true });
+
+      expect(button).toHaveAttribute('aria-disabled', 'true');
+      expect(button).not.toHaveAttribute('disabled');
+    });
+  });
+
   describe('param: tabIndex', () => {
     it('returns tabIndex in getButtonProps when host component is BUTTON', async () => {
       function TestButton() {

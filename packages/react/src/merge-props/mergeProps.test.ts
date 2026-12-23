@@ -429,6 +429,47 @@ describe('mergeProps', () => {
     expect(mergedProps.title).toBe('internal title 1');
   });
 
+  it('does not mutate the props it merges', () => {
+    const handler = () => {};
+    const first = { className: 'a', style: { color: 'red' }, onClick: handler };
+    const second = { className: 'b', style: { color: 'blue' }, onClick: handler, id: 'second' };
+
+    const mergedProps = mergeProps<'button'>(first, second);
+
+    expect(mergedProps.className).toBe('b a');
+    expect(first).toEqual({ className: 'a', style: { color: 'red' }, onClick: handler });
+    expect(second).toEqual({
+      className: 'b',
+      style: { color: 'blue' },
+      onClick: handler,
+      id: 'second',
+    });
+  });
+
+  it.each([
+    { name: 'mergeProps', merge: () => mergeProps(undefined, undefined) },
+    { name: 'mergePropsN', merge: () => mergePropsN([]) },
+  ])('returns a new object from $name when there is nothing to merge', ({ merge }) => {
+    expect(merge()).toEqual({});
+    expect(merge()).not.toBe(merge());
+  });
+
+  it('skips undefined props between the ones it merges', () => {
+    const calls: string[] = [];
+    const mergedProps = mergeProps<'button'>(
+      undefined,
+      { className: 'a', onClick: () => calls.push('first') },
+      undefined,
+      { className: 'b', onClick: () => calls.push('second') },
+      undefined,
+    );
+
+    mergedProps.onClick?.({ nativeEvent: new MouseEvent('click') } as any);
+
+    expect(mergedProps.className).toBe('b a');
+    expect(calls).toEqual(['second', 'first']);
+  });
+
   it('sets baseUIHandlerPrevented to true after calling preventBaseUIHandler()', () => {
     let observedFlag: boolean | undefined;
 
@@ -527,6 +568,16 @@ describe('mergeProps', () => {
       expect(shared).toEqual({
         className: 'base',
       });
+    });
+
+    it('merges into the result of a props getter that is not first', () => {
+      const result = mergeProps<'button'>(
+        { id: 'first', title: 'first' },
+        (props) => ({ id: props.id, className: 'getter' }),
+        { className: 'last' },
+      );
+
+      expect(result).toEqual({ id: 'first', className: 'last getter' });
     });
 
     it('accepts the result of the props getter', () => {
