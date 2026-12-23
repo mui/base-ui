@@ -612,6 +612,29 @@ describe('ReactStore', () => {
       expect(calls).toHaveLength(2); // No new calls after unsubscribe
     });
 
+    it('calls the named selector with only the state', () => {
+      type SelectionState = { ids: ReadonlySet<string> };
+      const selectionSelectors = {
+        selected: (state: SelectionState, ...ids: string[]) =>
+          ids.length > 0 ? ids.some((id) => state.ids.has(id)) : state.ids.size > 0,
+      };
+      const store = new ReactStore<
+        SelectionState,
+        Record<string, never>,
+        typeof selectionSelectors
+      >({ ids: new Set() }, undefined, selectionSelectors);
+      const calls: boolean[] = [];
+
+      store.observe('selected', (newValue: boolean) => {
+        calls.push(newValue);
+      });
+      expect(calls).toEqual([false]);
+
+      store.set('ids', new Set(['a']));
+
+      expect(calls).toEqual([false, true]);
+    });
+
     it('supports multiple observers on the same selector', () => {
       const store = new ReactStore<CounterState, Record<string, never>, typeof selectors>(
         { count: 5, multiplier: 3 },

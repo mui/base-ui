@@ -66,10 +66,11 @@ export function useFloating(
   const syncedFloatingElement =
     localFloatingElement === undefined ? store.state.positionerElement : localFloatingElement;
 
+  // Synced separately, so that a new positioner doesn't write back an outdated anchor.
   useSyncedValues(store, {
     anchorElement: localDomReference === undefined ? anchorElement : localDomReferenceElement,
-    positionerElement: syncedFloatingElement,
   });
+  useSyncedValues(store, { positionerElement: syncedFloatingElement });
 
   const floating = useBaseUIFloating({ ...options, rootStore: store });
   const baseRefs = floating.refs;

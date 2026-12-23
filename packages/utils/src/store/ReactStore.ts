@@ -124,8 +124,7 @@ export class ReactStore<
     if (typeof selector === 'function') {
       selectFn = selector;
     } else {
-      // Listeners run while `state` is the state they are notified of, so both read the same value.
-      selectFn = () => (this.select as Function)(selector);
+      selectFn = this.selectors![selector];
     }
 
     let prevValue = selectFn(this.state);

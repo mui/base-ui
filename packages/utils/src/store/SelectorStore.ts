@@ -39,7 +39,8 @@ export class SelectorStore<
    */
   declare readonly context: Context;
 
-  declare private selectors: Selectors | undefined;
+  // Loosely typed, so that stores with different states stay assignable to each other.
+  declare protected selectors: Record<keyof Selectors, (...args: any[]) => any> | undefined;
 
   /** Gets the current value from the store using a selector with the provided key.
    * To read a state field directly, use `store.state[key]`.
