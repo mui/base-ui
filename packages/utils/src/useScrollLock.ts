@@ -200,12 +200,8 @@ function lock(referenceElement: Element | null) {
     return;
   }
 
-  // On iOS, only hide the overflow. Before iOS 26.4, this doesn't lock the page while the browser's
-  // toolbar is collapsed. Anything stronger must be researched extensively before being enabled to
-  // ensure it doesn't cause the following issues:
-  // - Textboxes must scroll into view when focused, nor cause a glitchy scroll animation.
-  // - The navbar must not force itself into view and cause layout shift.
-  // - Scroll containers must not flicker upon closing a popup when it has an exit animation.
+  // Hiding the overflow is enough on iOS. Before 26.4, the page still scrolls while the browser's
+  // toolbar is collapsed.
   if (
     platform.os.ios ||
     typeof document === 'undefined' ||
