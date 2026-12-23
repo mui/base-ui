@@ -49,7 +49,7 @@ export const TooltipRoot = fastComponent(function TooltipRoot<Payload>(
     disabled,
   });
 
-  const isInstantPhase = store.useState('isInstantPhase');
+  const isInstantPhase = store.useField('isInstantPhase');
   const instantType = store.useState('instantType');
   const lastOpenChangeReason = store.useState('lastOpenChangeReason');
 
@@ -225,15 +225,14 @@ function TooltipInteractions<Payload>({
 }) {
   const dismiss = useDismiss(store, {
     enabled: !disabled,
-    referencePress: () => store.select('closeOnClick'),
+    referencePress: () => store.state.closeOnClick,
   });
   const clientPoint = useClientPoint(store, {
     enabled: !disabled && trackCursorAxis !== 'none',
     axis: trackCursorAxis === 'none' ? undefined : trackCursorAxis,
   });
 
-  // Both hooks return `trigger: reference` (same object identity), so the active and
-  // inactive trigger props can never differ. `useClientPoint` has no floating-side props.
+  // Active and inactive triggers share the same cursor-tracking and dismiss handlers.
   const triggerProps = React.useMemo(
     () => mergeProps(clientPoint.reference, dismiss.reference),
     [clientPoint.reference, dismiss.reference],

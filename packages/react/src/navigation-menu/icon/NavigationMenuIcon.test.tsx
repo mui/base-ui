@@ -26,9 +26,7 @@ describe('<NavigationMenu.Icon />', () => {
             <NavigationMenu.Icon />
           </NavigationMenu.Root>,
         ),
-      ).rejects.toThrow(
-        'Base UI: NavigationMenuItem parts must be used within a <NavigationMenu.Item>.',
-      );
+      ).rejects.toThrow('NavigationMenuItem parts must be used within a <NavigationMenu.Item>.');
     } finally {
       errorSpy.mockRestore();
     }

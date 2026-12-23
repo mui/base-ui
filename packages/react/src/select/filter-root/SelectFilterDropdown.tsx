@@ -39,10 +39,10 @@ export function SelectFilterDropdown(props: SelectFilterDropdownProps) {
 
   const open = store.useState('open');
   const mounted = store.useState('mounted');
-  const disabled = store.useState('disabled');
-  const keyboardOpen = store.useState('keyboardOpen');
-  const id = store.useState('id');
-  const triggerElement = store.useState('triggerElement');
+  const disabled = store.useField('disabled');
+  const keyboardOpen = store.useField('keyboardOpen');
+  const id = store.useField('id');
+  const triggerElement = store.useField('triggerElement');
 
   const [value, setValue] = useControlled({
     controlled: valueProp,
@@ -126,7 +126,7 @@ export function SelectFilterDropdown(props: SelectFilterDropdownProps) {
     // The options that the clear mounts publish their indexes in follow-up commits, each of
     // which resets the positional highlight, so restore it once React's cascade has finished.
     queueMicrotask(() => {
-      if (!store.state.open) {
+      if (!store.select('open')) {
         return;
       }
       const index = findItemIndex(

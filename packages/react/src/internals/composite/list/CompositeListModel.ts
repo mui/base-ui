@@ -22,7 +22,7 @@ export interface CompositeListModelParameters<Metadata> {
   elementsRef: React.RefObject<Array<HTMLElement | null>>;
   /**
    * A ref to the list of element labels, ordered by their index.
-   * `useTypeahead`'s `listRef` prop.
+   * `usePopupTypeahead`'s `listRef` prop.
    */
   labelsRef?: React.RefObject<Array<string | null>> | undefined;
   onMapChange?: ((newMap: Map<Element, CompositeMetadata<Metadata>>) => void) | undefined;
@@ -166,11 +166,13 @@ export class CompositeListModel<Metadata> {
   /**
    * Disconnects the observer and empties the refs. The registrations are kept and the list marked
    * dirty: React 18 Strict Mode replays effects without replaying callback refs, so a replayed
-   * mount rebuilds the refs and observation from them.
+   * mount rebuilds the refs and observation from them. The snapshot is dropped so the replayed
+   * flush publishes the map again to owners that emptied what they derived from it.
    */
   dispose() {
     this.#disconnectObserver();
     this.#clearRefs();
+    this.#items = null;
     this.dirty = true;
   }
 

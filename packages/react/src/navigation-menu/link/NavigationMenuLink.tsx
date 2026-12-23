@@ -1,12 +1,8 @@
 'use client';
 import * as React from 'react';
-import { usePopupTree } from '../../utils/popups/tree/PopupTree';
 import type { BaseUIComponentProps, HTMLProps } from '../../internals/types';
-import {
-  useNavigationMenuRootContext,
-  useNavigationMenuTreeContext,
-} from '../root/NavigationMenuRootContext';
-import { isOutsideMenuEvent } from '../utils/isOutsideMenuEvent';
+import { useNavigationMenuRootContext } from '../root/NavigationMenuRootContext';
+import { useFocusOutClose } from '../utils/useFocusOutClose';
 import { CompositeItem } from '../../internals/composite/item/CompositeItem';
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
@@ -30,13 +26,10 @@ export const NavigationMenuLink = React.forwardRef(function NavigationMenuLink(
     ...elementProps
   } = componentProps;
 
-  const { setValue, popupElement, positionerElement, rootRef } = useNavigationMenuRootContext();
-  const nodeId = useNavigationMenuTreeContext();
-  const tree = usePopupTree();
+  const { setValue } = useNavigationMenuRootContext();
+  const handleBlur = useFocusOutClose();
 
-  const state: NavigationMenuLinkState = {
-    active,
-  };
+  const state: NavigationMenuLinkState = { active };
 
   const defaultProps: HTMLProps = {
     'aria-current': active ? 'page' : undefined,
@@ -46,21 +39,7 @@ export const NavigationMenuLink = React.forwardRef(function NavigationMenuLink(
         setValue(null, createChangeEventDetails(REASONS.linkPress, event.nativeEvent));
       }
     },
-    onBlur(event) {
-      if (
-        positionerElement &&
-        popupElement &&
-        isOutsideMenuEvent(
-          {
-            currentTarget: event.currentTarget,
-            relatedTarget: event.relatedTarget as HTMLElement | null,
-          },
-          { popupElement, rootRef, tree, nodeId },
-        )
-      ) {
-        setValue(null, createChangeEventDetails(REASONS.focusOut, event.nativeEvent));
-      }
-    },
+    onBlur: handleBlur,
   };
 
   return (

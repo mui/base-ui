@@ -95,12 +95,11 @@ export const TabsTab = React.forwardRef(function TabsTab(
     // If focus is currently within the tabs list, don't override the roving
     // focus highlight. This keeps keyboard navigation relative to the focused
     // item after an external/asynchronous selection change.
-    const listElement = tabsListElement;
-    if (listElement != null) {
-      const activeEl = activeElement(ownerDocument(listElement));
-      if (activeEl && contains(listElement, activeEl)) {
-        return;
-      }
+    if (
+      tabsListElement != null &&
+      contains(tabsListElement, activeElement(ownerDocument(tabsListElement)))
+    ) {
+      return;
     }
 
     // Don't highlight disabled tabs to prevent them from interfering with keyboard navigation.
@@ -118,8 +117,9 @@ export const TabsTab = React.forwardRef(function TabsTab(
 
   const tabPanelId = getTabPanelIdByValue(value);
 
-  const isPressingRef = React.useRef(false);
-  const isMainButtonRef = React.useRef(false);
+  // Secondary presses (context menu, middle click) may focus the tab, but
+  // must not activate it with `activateOnFocus`.
+  const isSecondaryPressRef = React.useRef(false);
 
   // Both callers guard on `!active`, so the current value is never re-committed.
   function activate(event: React.SyntheticEvent) {
@@ -144,11 +144,7 @@ export const TabsTab = React.forwardRef(function TabsTab(
       return;
     }
 
-    if (
-      activateOnFocus &&
-      (!isPressingRef.current || // keyboard or touch focus
-        isMainButtonRef.current) // main mouse button focus
-    ) {
+    if (activateOnFocus && !isSecondaryPressRef.current) {
       activate(event);
     }
   }
@@ -158,18 +154,14 @@ export const TabsTab = React.forwardRef(function TabsTab(
       return;
     }
 
-    isPressingRef.current = true;
-    // Secondary presses (context menu, middle click) may focus the tab, but
-    // must not activate it with `activateOnFocus`.
-    isMainButtonRef.current = event.button === 0;
+    isSecondaryPressRef.current = event.button !== 0;
 
     // Registered for every button so a secondary press doesn't leave the tab
     // stuck in the pressing state, which would suppress later focus activation.
     const doc = ownerDocument(event.currentTarget);
 
     function handlePointerEnd() {
-      isPressingRef.current = false;
-      isMainButtonRef.current = false;
+      isSecondaryPressRef.current = false;
       doc.removeEventListener('pointerup', handlePointerEnd);
       doc.removeEventListener('pointercancel', handlePointerEnd);
     }

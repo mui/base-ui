@@ -8,7 +8,7 @@ import type { BaseUIComponentProps } from '../../internals/types';
 import type { TransitionStatus } from '../../internals/useTransitionStatus';
 import { useDialogPortalContext } from '../portal/DialogPortalContext';
 import { useOpenChangeComplete } from '../../internals/useOpenChangeComplete';
-import { COMPOSITE_KEYS } from '../../internals/composite/composite';
+import { useDialogPopupKeyDown } from './useDialogPopupKeyDown';
 import {
   FOCUSABLE_POPUP_PROPS,
   createDefaultInitialFocus,
@@ -37,19 +37,20 @@ export const DialogPopup = React.forwardRef(function DialogPopup(
   } = componentProps;
 
   const store = useDialogRootContext();
+  const onKeyDown = useDialogPopupKeyDown();
 
-  const descriptionElementId = store.useState('descriptionElementId');
-  const disablePointerDismissal = store.useState('disablePointerDismissal');
-  const rootPopupProps = store.useState('popupProps');
-  const modal = store.useState('modal');
+  const descriptionElementId = store.useField('descriptionElementId');
+  const disablePointerDismissal = store.useField('disablePointerDismissal');
+  const rootPopupProps = store.useField('popupProps');
+  const modal = store.useField('modal');
   const mounted = store.useState('mounted');
-  const nested = store.useState('nested');
-  const nestedOpenDialogCount = store.useState('nestedOpenDialogCount');
+  const nested = store.useField('nested');
+  const nestedOpenDialogCount = store.useField('nestedOpenDialogCount');
   const open = store.useState('open');
-  const openMethod = store.useState('openMethod');
-  const titleElementId = store.useState('titleElementId');
+  const openMethod = store.useField('openMethod');
+  const titleElementId = store.useField('titleElementId');
   const transitionStatus = store.useState('transitionStatus');
-  const role = store.useState('role');
+  const role = store.useField('role');
   const defaultPopupId = store.useState('defaultPopupId');
 
   useDialogPortalContext();
@@ -89,11 +90,7 @@ export const DialogPopup = React.forwardRef(function DialogPopup(
         role,
         ...FOCUSABLE_POPUP_PROPS,
         hidden: !mounted,
-        onKeyDown(event: React.KeyboardEvent) {
-          if (COMPOSITE_KEYS.has(event.key)) {
-            event.stopPropagation();
-          }
-        },
+        onKeyDown,
         style: {
           [DialogPopupCssVars.nestedDialogs]: nestedOpenDialogCount,
         } as React.CSSProperties,

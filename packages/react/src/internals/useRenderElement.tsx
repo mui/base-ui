@@ -100,17 +100,21 @@ const LOWERCASE_CHARACTER_PATTERN = /[a-z]/;
 // Workaround for https://github.com/react/react/issues/32392
 // The Flight client hands over a lazy wrapper in place of a render element created in a
 // Server Component. The wrapper exposes no `.props` or `.ref`, so it must be unwrapped
-// before those are read. This works because the toArray() logic unwraps the lazy
-// element type in
-// https://github.com/react/react/blob/a0566250b210499b4c5677f5ac2eedbd71d51a1b/packages/react/src/ReactChildren.js#L186
+// before those are read. Children.forEach() unwraps it and passes the element on as-is,
+// whereas toArray() also rekeys it (`null` becomes `.0`). Whether Flight defers an element
+// depends on the payload, so the same element can arrive wrapped on one render and plain
+// on the next, and a changed key remounts its subtree.
 export function unwrapLazyRenderProp<Render>(render: Render): Render {
   // `$$typeof` is a React internal, absent from the public element types.
   if ((render as { $$typeof?: symbol | undefined } | undefined)?.$$typeof !== REACT_LAZY_TYPE) {
     return render;
   }
+  let unwrapped: unknown;
+  React.Children.forEach(render as React.ReactNode, (child) => {
+    unwrapped ??= child;
+  });
   // Keep the wrapper unless it unwraps to an element, so an invalid render prop is still
   // reported as one instead of silently falling back to the default element.
-  const unwrapped = React.Children.toArray(render as React.ReactNode)[0];
   return React.isValidElement(unwrapped) ? (unwrapped as Render) : render;
 }
 

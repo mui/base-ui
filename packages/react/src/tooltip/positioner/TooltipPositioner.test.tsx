@@ -45,7 +45,7 @@ describe('<Tooltip.Positioner />', () => {
 
     try {
       await expect(render(<Tooltip.Positioner />)).rejects.toThrow(
-        'Base UI: TooltipRootContext is missing. Tooltip parts must be placed within <Tooltip.Root>.',
+        'TooltipRootContext is missing. Tooltip parts must be placed within <Tooltip.Root>.',
       );
     } finally {
       errorSpy.mockRestore();
@@ -62,7 +62,7 @@ describe('<Tooltip.Positioner />', () => {
             <Tooltip.Positioner />
           </Tooltip.Root>,
         ),
-      ).rejects.toThrow('Base UI: <Tooltip.Portal> is missing.');
+      ).rejects.toThrow('<Tooltip.Portal> is missing.');
     } finally {
       errorSpy.mockRestore();
     }

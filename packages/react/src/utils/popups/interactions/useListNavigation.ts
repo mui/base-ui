@@ -5,7 +5,6 @@ import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { ownerDocument } from '@base-ui/utils/owner';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { useValueAsRef } from '@base-ui/utils/useValueAsRef';
-import { platform } from '@base-ui/utils/platform';
 import { activeElement, contains, getTarget } from '@base-ui/utils/shadowDom';
 import { isElement, isHTMLElement } from '@floating-ui/utils/dom';
 import { createChangeEventDetails } from '../../../internals/createBaseUIEventDetails';
@@ -21,14 +20,12 @@ import type { gridNavigation } from './gridNavigation';
 import { ARROW_DOWN, ARROW_LEFT, ARROW_RIGHT, ARROW_UP } from '../constants';
 import { getFloatingFocusElement, isTypeableCombobox, isTypeableElement } from '../element';
 import { enqueueFocus } from '../focus/enqueueFocus';
-import { isVirtualClick, isVirtualPointerEvent, stopEvent } from '../event';
-
-// WebKit fires zero-delta `mousemove`/`pointermove` events when the list scrolls
-// beneath a stationary pointer, moving the highlight during keyboard navigation.
-// https://github.com/mui/base-ui/issues/4002
-function isStationaryWebKitPointer(event: React.MouseEvent | React.PointerEvent) {
-  return platform.engine.webkit && event.movementX === 0 && event.movementY === 0;
-}
+import {
+  isStationaryWebKitPointer,
+  isVirtualClick,
+  isVirtualPointerEvent,
+  stopEvent,
+} from '../event';
 
 function doSwitch(
   orientation: UseListNavigationProps['orientation'],
@@ -336,11 +333,7 @@ export function useListNavigation(
       runFocus(initialItem);
     }
 
-    const scheduler = forceSyncFocusRef.current
-      ? (callback: () => void) => callback()
-      : (callback: () => void) => focusFrame.request(callback);
-
-    scheduler(() => {
+    const focusWaitedItem = () => {
       const waitedItem = listRef.current[indexRef.current] || initialItem;
 
       if (!waitedItem) {
@@ -351,16 +344,18 @@ export function useListNavigation(
         runFocus(waitedItem);
       }
 
-      const shouldScrollIntoView =
-        // eslint-disable-next-line @typescript-eslint/no-use-before-define
-        item && (forceScrollIntoView || !isPointerModalityRef.current);
-
-      if (shouldScrollIntoView) {
+      if (forceScrollIntoView || !isPointerModalityRef.current) {
         // JSDOM doesn't support `.scrollIntoView()` but it's widely supported
         // by all browsers.
         waitedItem.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
       }
-    });
+    };
+
+    if (forceSyncFocusRef.current) {
+      focusWaitedItem();
+    } else {
+      focusFrame.request(focusWaitedItem);
+    }
   });
 
   useIsoLayoutEffect(() => {
@@ -438,7 +433,7 @@ export function useListNavigation(
       if (
         (!previousOpenRef.current || !previousMountedRef.current) &&
         focusItemOnOpenRef.current &&
-        (keyRef.current != null || (focusItemOnOpenRef.current === true && keyRef.current == null))
+        (keyRef.current != null || focusItemOnOpenRef.current === true)
       ) {
         let runs = 0;
         const waitForListPopulated = () => {
@@ -446,11 +441,10 @@ export function useListNavigation(
             // Avoid letting the browser paint if possible on the first try,
             // otherwise use rAF. Don't try more than twice, since something
             // is wrong otherwise.
-            if (runs < 2) {
-              const scheduler = runs
-                ? (callback: () => void) => waitForListPopulatedFrame.request(callback)
-                : queueMicrotask;
-              scheduler(waitForListPopulated);
+            if (runs === 0) {
+              queueMicrotask(waitForListPopulated);
+            } else if (runs === 1) {
+              waitForListPopulatedFrame.request(waitForListPopulated);
             }
             runs += 1;
           } else {

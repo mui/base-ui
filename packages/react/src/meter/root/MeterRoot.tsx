@@ -45,17 +45,14 @@ export const MeterRoot = React.forwardRef(function MeterRoot(
   // the indicator fill. The raw value remains available as the second `getAriaValueText` argument.
   const formattedValue = formatRangeValue(clampedValue, percentageValue, formatLocale, format);
 
-  let ariaValuetext = formattedValue;
-  if (getAriaValueText) {
-    ariaValuetext = getAriaValueText(formattedValue, valueProp);
-  }
-
   const defaultProps: HTMLProps = {
     'aria-labelledby': labelId,
     'aria-valuemax': max,
     'aria-valuemin': min,
     'aria-valuenow': clampedValue,
-    'aria-valuetext': ariaValuetext,
+    'aria-valuetext': getAriaValueText
+      ? getAriaValueText(formattedValue, valueProp)
+      : formattedValue,
     role: 'meter',
     children: (
       <React.Fragment>

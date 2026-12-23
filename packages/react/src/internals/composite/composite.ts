@@ -1,4 +1,9 @@
-import { getComputedStyle, isHTMLElement } from '@floating-ui/utils/dom';
+import {
+  getComputedStyle,
+  getParentNode,
+  isHTMLElement,
+  isLastTraversableNode,
+} from '@floating-ui/utils/dom';
 import type { TextDirection } from '../direction-context/DirectionContext';
 
 export { stopEvent } from '../../utils/popups/event';
@@ -77,7 +82,7 @@ function getScrollTarget(
   const clientSize = scrollContainer[`client${size}` as const];
 
   if (enabled && clientSize < scrollContainer[`scroll${size}` as const]) {
-    const offset = getOffset(scrollContainer, element, isHorizontal ? 'left' : 'top');
+    const offset = getLayoutOffset(element, scrollContainer)[isHorizontal ? 'left' : 'top'];
     const containerStyles = getComputedStyle(scrollContainer);
     const elementStyles = getComputedStyle(element);
     const paddingStart = parseFloat(containerStyles[`scrollPadding${start}` as const]) || 0;
@@ -100,18 +105,47 @@ function getScrollTarget(
   return scroll;
 }
 
-function getOffset(ancestor: HTMLElement, element: HTMLElement, side: 'left' | 'top') {
-  const propName = side === 'left' ? 'offsetLeft' : 'offsetTop';
+/**
+ * The element's layout offset from the ancestor's padding box. Measures both from the top of their
+ * `offsetParent` chains, so it works whether or not the ancestor is positioned.
+ */
+export function getLayoutOffset(element: HTMLElement, ancestor: HTMLElement) {
+  const elementOffset = getCumulativeOffset(element);
+  const ancestorOffset = getCumulativeOffset(ancestor);
 
-  let result = 0;
+  let left = elementOffset.left - ancestorOffset.left - ancestor.clientLeft;
+  let top = elementOffset.top - ancestorOffset.top - ancestor.clientTop;
 
-  while (element.offsetParent) {
-    result += element[propName];
-    if (element.offsetParent === ancestor) {
-      break;
-    }
-    element = element.offsetParent as HTMLElement;
+  // Layout offsets ignore scrolling, so subtract the scroll of containers between the element and
+  // the ancestor (`getParentNode` crosses shadow boundaries). The ancestor's own scroll is left
+  // out: the element scrolls along with it.
+  let node: Node | null = getParentNode(element);
+  while (isHTMLElement(node) && node !== ancestor && !isLastTraversableNode(node)) {
+    left -= node.scrollLeft;
+    top -= node.scrollTop;
+    node = getParentNode(node);
   }
 
-  return result;
+  return { left, top };
+}
+
+function getCumulativeOffset(element: HTMLElement) {
+  let left = 0;
+  let top = 0;
+  let currentElement: HTMLElement | null = element;
+
+  while (currentElement != null) {
+    left += currentElement.offsetLeft;
+    top += currentElement.offsetTop;
+
+    const offsetParent = currentElement.offsetParent as HTMLElement | null;
+    if (offsetParent != null) {
+      left += offsetParent.clientLeft;
+      top += offsetParent.clientTop;
+    }
+
+    currentElement = offsetParent;
+  }
+
+  return { left, top };
 }

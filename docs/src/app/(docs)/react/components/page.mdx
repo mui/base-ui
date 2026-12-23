@@ -18,6 +18,7 @@
 - Fieldset - ([Outline](#fieldset), [Contents](./fieldset/page.mdx))
 - Form - ([Outline](#form), [Contents](./form/page.mdx))
 - Input - ([Outline](#input), [Contents](./input/page.mdx))
+- Listbox [Preview] - ([Outline](#listbox), [Contents](./listbox/page.mdx))
 - Menu - ([Outline](#menu), [Contents](./menu/page.mdx))
 - Menubar - ([Outline](#menubar), [Contents](./menubar/page.mdx))
 - Meter - ([Outline](#meter), [Contents](./meter/page.mdx))
@@ -479,6 +480,7 @@ An input combined with a list of predefined items to select.
     - Data Attributes: data-disabled, data-ending-style, data-popup-open, data-starting-style, data-visible
   - Combobox - List
     - Props: children, className, render, style
+    - Data Attributes: data-empty
   - Combobox - Portal
     - Props: className, container, keepMounted, render, style
   - Combobox - Backdrop
@@ -518,11 +520,13 @@ An input combined with a list of predefined items to select.
     - Props: className, render, style
   - Combobox - Chip
     - Props: className, render, style
+    - Data Attributes: data-disabled, data-readonly
   - Combobox - ChipRemove
     - Props: className, nativeButton, render, style
+    - Data Attributes: data-disabled
   - Combobox - ItemIndicator
     - Props: children, className, keepMounted, render, style
-    - Data Attributes: data-ending-style, data-starting-style
+    - Data Attributes: data-ending-style, data-selected, data-starting-style
   - Combobox - createItems
     - Parameters: data, options
   - Combobox - InputGroup
@@ -908,6 +912,56 @@ A native input element that automatically works with [Field](/react/components/f
 </details>
 
 [Read more](./input/page.mdx)
+
+## Listbox
+
+An always-visible list for selecting one or more options.
+
+<details>
+
+<summary>Outline</summary>
+
+- Keywords: React Listbox Component, Listbox, Option List, Multi Select, Accessible Listbox, Headless React Components, Base UI
+- Sections:
+  - Usage guidelines
+  - Anatomy
+  - Examples
+    - Labeling a listbox
+    - Typed wrapper component
+    - Multiple selection
+    - Opt-in multiple selection
+    - Grouped
+  - API reference
+    - Root
+    - Label
+    - List
+    - Item
+    - ItemIndicator
+    - Group
+    - GroupLabel
+- Exports:
+  - Listbox - Root
+    - Props: activateOnFocus, children, defaultValue, disabled, multiple, onItemHighlighted, onValueChange, orientation, value
+  - Listbox - List
+    - Props: className, render, style
+    - Data Attributes: data-disabled, data-orientation
+  - Listbox - Item
+    - Props: children, className, disabled, label, nativeButton, render, style, value
+    - Data Attributes: data-disabled, data-highlighted, data-selected
+  - Listbox - Group
+    - Props: className, render, style
+  - Listbox - GroupLabel
+    - Props: className, render, style
+  - Listbox - Label
+    - Props: className, render, style
+  - Listbox - ItemIndicator
+    - Props: children, className, keepMounted, render, style
+    - Data Attributes: data-ending-style, data-selected, data-starting-style
+- Types: ListboxPreview.Group.Props, ListboxPreview.Group.State, ListboxPreview.GroupLabel.Props, ListboxPreview.GroupLabel.State, ListboxPreview.Item.Props, ListboxPreview.Item.State, ListboxPreview.ItemIndicator.Props, ListboxPreview.ItemIndicator.State, ListboxPreview.Label.Props, ListboxPreview.Label.State, ListboxPreview.List.Props, ListboxPreview.List.State, ListboxPreview.Root.ChangeEventDetails, ListboxPreview.Root.ChangeEventReason, ListboxPreview.Root.HighlightEventDetails, ListboxPreview.Root.HighlightEventReason, ListboxPreview.Root.Props, ListboxPreview.Root.State
+
+</details>
+
+[Read more](./listbox/page.mdx)
 
 ## Menu
 
@@ -1530,6 +1584,7 @@ A native scroll container with custom scrollbars.
 
 - Keywords: React Scroll Area, Custom Scrollbars, Custom Scroll, Scrollbar, Styled Scrollbar, Virtual Scroll, Scroll Area Component, Overflow Container, Scrollable Region, Scrollable Content, Overflow Scroll, Gradient Scroll Fade, Scrollable Container, Headless React Components, Base UI
 - Sections:
+  - Usage guidelines
   - Anatomy
   - Examples
     - Both scrollbars
@@ -1673,7 +1728,7 @@ A common form component for choosing a predefined value in a dropdown menu.
     - Props: className, render, style
   - Select - ItemIndicator
     - Props: children, className, keepMounted, render, style
-    - Data Attributes: data-ending-style, data-starting-style
+    - Data Attributes: data-ending-style, data-selected, data-starting-style
   - Select - ScrollUpArrow
     - Props: className, keepMounted, render, style
     - Data Attributes: data-direction, data-ending-style, data-side, data-starting-style, data-visible

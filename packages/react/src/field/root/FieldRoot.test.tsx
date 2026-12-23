@@ -568,6 +568,49 @@ describe('<Field.Root />', () => {
   });
 
   describe('prop: validate', () => {
+    it.each([
+      { name: 'one React root', separate: false },
+      { name: 'separate React roots', separate: true },
+    ])('isolates standalone validators in $name across mounts', async ({ separate }) => {
+      const validate = vi.fn(() => null);
+      const local = (
+        <form>
+          <Field.Root name="local" validationMode="onBlur" validate={validate}>
+            <Field.Control defaultValue="one" />
+          </Field.Root>
+        </form>
+      );
+      const other = (
+        <form>
+          <Field.Root name="other">
+            <Field.Control defaultValue="two" />
+          </Field.Root>
+          <Field.Root name="local">
+            <Field.Control defaultValue="three" />
+          </Field.Root>
+        </form>
+      );
+      const { rerender } = await render(
+        <React.Fragment>
+          {local}
+          {!separate && other}
+        </React.Fragment>,
+      );
+      const second = separate ? await render(other) : null;
+      const control = screen.getByDisplayValue('one');
+      fireEvent.blur(control);
+      expect(validate).toHaveBeenCalledExactlyOnceWith('one', { local: 'one' });
+
+      if (second) {
+        await second.unmount();
+      } else {
+        await rerender(<React.Fragment>{local}</React.Fragment>);
+      }
+      fireEvent.change(control, { target: { value: 'four' } });
+      fireEvent.blur(control);
+      expect(validate).toHaveBeenLastCalledWith('four', { local: 'four' });
+    });
+
     it('when not in <Form> the function does not run by default', async () => {
       const validateSpy = vi.fn(() => 'error');
       await render(

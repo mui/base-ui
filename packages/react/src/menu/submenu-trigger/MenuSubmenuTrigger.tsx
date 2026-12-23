@@ -48,7 +48,7 @@ const MenuSubmenuTriggerPlain = React.forwardRef(function MenuSubmenuTriggerPlai
 
   const context = useMenuRootContext(true);
   if (context?.parent.type !== 'menu') {
-    throw new Error('Base UI: <Menu.SubmenuTrigger> must be placed in <Menu.SubmenuRoot>.');
+    throw new Error('<Menu.SubmenuTrigger> must be placed in <Menu.SubmenuRoot>.');
   }
 
   // Throws when the trigger isn't rendered inside a parent menu's positioner.
@@ -145,34 +145,19 @@ const MenuSubmenuTriggerPlain = React.forwardRef(function MenuSubmenuTriggerPlai
     });
   }
 
-  const itemProps = parentMenuStore.useState('itemProps');
+  const itemProps = parentMenuStore.useField('itemProps');
   const highlighted = parentMenuStore.useState('isActive', listItem.index);
-
-  const itemMetadata = React.useMemo(
-    () => ({
-      type: 'submenu-trigger' as const,
-      setActive(event: MouseEvent) {
-        if (parentMenuStore.select('highlightItemOnHover')) {
-          parentMenuStore.setActiveIndex(listItem.index, REASONS.pointer, event);
-        }
-      },
-    }),
-    [parentMenuStore, listItem.index],
-  );
 
   const { getItemProps, itemRef } = useMenuItem({
     closeOnClick: false,
     disabled,
     highlighted,
     id: thisTriggerId,
-    store,
-    typingRef: parentMenuStore.context.typingRef,
     nativeButton,
-    itemMetadata,
-    nodeId: parentMenuStore.useState('popupNodeId'),
+    isSubmenuTrigger: true,
   });
 
-  const hoverEnabled = store.useState('hoverEnabled');
+  const hoverEnabled = store.useField('hoverEnabled');
 
   const hoverProps = useHoverTriggerInteraction(store, {
     enabled: hoverEnabled && openOnHover && !disabled,
@@ -181,7 +166,7 @@ const MenuSubmenuTriggerPlain = React.forwardRef(function MenuSubmenuTriggerPlai
     move: true,
     restMs: delay,
     delay: { open: delay, close: closeDelay },
-    shouldOpen: delay > 0 ? () => parentMenuStore.select('allowMouseEnter') : undefined,
+    shouldOpen: delay > 0 ? () => parentMenuStore.state.allowMouseEnter : undefined,
     triggerElementRef,
     // Chrome can drop the trigger's `mouseleave` during a fast pointer sweep,
     // leaving a stale submenu open (see #5152) — cancel from `mouseout` too.
@@ -208,7 +193,7 @@ const MenuSubmenuTriggerPlain = React.forwardRef(function MenuSubmenuTriggerPlai
 
   const state: MenuSubmenuTriggerState = { disabled, highlighted, open };
 
-  const openMethod = store.useState('openMethod');
+  const openMethod = store.useField('openMethod');
   const lastOpenChangeReason = store.useState('lastOpenChangeReason');
   // Arrow keys open the submenu through list navigation without dispatching a click, so
   // `openMethod` stays null there; Enter and Space do dispatch one and report `keyboard`.
@@ -219,10 +204,17 @@ const MenuSubmenuTriggerPlain = React.forwardRef(function MenuSubmenuTriggerPlai
     ? { onKeyDown: submenuRootContext.onTriggerKeyDown }
     : undefined;
 
-  const element = useRenderElement('div', componentProps, {
+  return useRenderElement('div', componentProps, {
     state,
     stateAttributesMapping: triggerOpenStateMapping,
     props: [
+      {
+        onMouseEnter(event) {
+          if (parentMenuStore.state.highlightItemOnHover) {
+            parentMenuStore.setActiveIndex(listItem.index, REASONS.pointer, event.nativeEvent);
+          }
+        },
+      },
       localInteractionProps,
       hoverProps,
       rootTriggerProps,
@@ -262,8 +254,6 @@ const MenuSubmenuTriggerPlain = React.forwardRef(function MenuSubmenuTriggerPlai
     ],
     ref: [forwardedRef, listItem.ref, itemRef, registerTrigger, handleTriggerElementRef],
   });
-
-  return element;
 });
 
 /**
