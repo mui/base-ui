@@ -233,12 +233,12 @@ const demoMenu = Menu.createHandle<{ items: string[] }>();
 </Menu.Trigger>
 
 <Menu.Root handle={demoMenu}>
-  {({ payload }) => (
+  {({ payload }) => ( // @highlight-text "payload"
     <Menu.Portal>
       <Menu.Positioner>
         <Menu.Popup>
           <Menu.Viewport>
-            {(payload?.items ?? []).map((item) => (
+            {(payload?.items ?? []).map((item) => ( // @highlight-text "payload"
               <Menu.Item key={item}>{item}</Menu.Item>
             ))}
           </Menu.Viewport>
@@ -252,7 +252,7 @@ const demoMenu = Menu.createHandle<{ items: string[] }>();
 ### Controlled mode with multiple triggers
 
 Control a menu's open state externally with the `open` and `onOpenChange` props on `<Menu.Root>`.
-When more than one trigger can open the menu, track the active trigger with the `triggerId` prop on `<Menu.Root>` and matching `id` props on each `<Menu.Trigger>`.
+Base UI tracks which trigger the user activates. To choose a trigger programmatically, give `<Menu.Trigger>` an `id` and pass that ID to `triggerId` on `<Menu.Root>`.
 The `onOpenChange` callback receives `eventDetails`, which includes the DOM element that initiated the change, so you can update your `triggerId` state when the user activates a different trigger.
 
 import { DemoMenuDetachedTriggersControlled } from './demos/detached-triggers-controlled';
@@ -275,7 +275,7 @@ This includes animating position, size, and content.
 #### Position and Size
 
 To animate the menu's position, transition `transform` on `<Menu.Positioner>`.
-When you use `<Menu.Viewport>`, include `left`, `right`, `top`, and `bottom` in the transition too. The positioner uses these properties to stay aligned as the popup changes size.
+When you use `<Menu.Viewport>`, transition `left`, `right`, `top`, and `bottom` instead. The positioner uses these properties in place of `transform` to stay aligned as the popup changes size.
 
 To animate size changes between triggers, wrap the content in `<Menu.Viewport>`. Set the positioner's width and height to `var(--positioner-width)` and `var(--positioner-height)`. On the popup, use `var(--popup-width, auto)` and `var(--popup-height, auto)` and transition `width` and `height`.
 

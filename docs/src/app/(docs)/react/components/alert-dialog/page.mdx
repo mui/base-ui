@@ -100,11 +100,11 @@ const demoAlertDialog = AlertDialog.createHandle<{ message: string }>();
 </AlertDialog.Trigger>
 
 <AlertDialog.Root handle={demoAlertDialog}>
-  {({ payload }) => (
+  {({ payload }) => ( // @highlight-text "payload"
     <AlertDialog.Portal>
       <AlertDialog.Popup>
         <AlertDialog.Title>Alert dialog</AlertDialog.Title>
-        {payload !== undefined && (
+        {payload !== undefined && ( // @highlight-text "payload"
           <AlertDialog.Description>
             Confirming {payload.message} {/* @highlight-text "payload" */}
           </AlertDialog.Description>

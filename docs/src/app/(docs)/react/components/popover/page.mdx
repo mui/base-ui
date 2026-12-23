@@ -115,12 +115,12 @@ const demoPopover = Popover.createHandle<{ text: string }>();
 </Popover.Trigger>
 
 <Popover.Root handle={demoPopover}>
-  {({ payload }) => (
+  {({ payload }) => ( // @highlight-text "payload"
     <Popover.Portal>
       <Popover.Positioner sideOffset={8}>
         <Popover.Popup>
           <Popover.Title>Popover</Popover.Title>
-          {payload !== undefined && (
+          {payload !== undefined && ( // @highlight-text "payload"
             <Popover.Description>
               This has been opened by {payload.text} {/* @highlight-text "payload" */}
             </Popover.Description>
@@ -154,7 +154,7 @@ This includes animating its position, size, and content.
 #### Position and Size
 
 To animate the popover's position, transition `transform` on `<Popover.Positioner>`.
-When you use `<Popover.Viewport>`, include `left`, `right`, `top`, and `bottom` in the transition too. The positioner uses these properties to stay aligned as the popup changes size.
+When you use `<Popover.Viewport>`, transition `left`, `right`, `top`, and `bottom` instead. The positioner uses these properties in place of `transform` to stay aligned as the popup changes size.
 
 To animate size changes between triggers, wrap the content in `<Popover.Viewport>`. Set the positioner's width and height to `var(--positioner-width)` and `var(--positioner-height)`. On the popup, use `var(--popup-width, auto)` and `var(--popup-height, auto)` and transition `width` and `height`.
 

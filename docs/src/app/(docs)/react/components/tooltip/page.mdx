@@ -136,11 +136,11 @@ const demoTooltip = Tooltip.createHandle<{ text: string }>();
 </Tooltip.Trigger>
 
 <Tooltip.Root handle={demoTooltip}>
-  {({ payload }) => (
+  {({ payload }) => ( // @highlight-text "payload"
     <Tooltip.Portal>
       <Tooltip.Positioner sideOffset={8}>
         <Tooltip.Popup>
-          {payload !== undefined && (
+          {payload !== undefined && ( // @highlight-text "payload"
             <span>
               Tooltip opened by {payload.text} {/* @highlight-text "payload" */}
             </span>
@@ -173,7 +173,7 @@ This includes animating its position, size, and content.
 #### Position and Size
 
 To animate the tooltip's position, transition `transform` on `<Tooltip.Positioner>`.
-When you use `<Tooltip.Viewport>`, include `left`, `right`, `top`, and `bottom` in the transition too. The positioner uses these properties to stay aligned as the popup changes size.
+When you use `<Tooltip.Viewport>`, transition `left`, `right`, `top`, and `bottom` instead. The positioner uses these properties in place of `transform` to stay aligned as the popup changes size.
 
 To animate size changes between triggers, wrap the content in `<Tooltip.Viewport>`. Set the positioner's width and height to `var(--positioner-width)` and `var(--positioner-height)`. On the popup, use `var(--popup-width, auto)` and `var(--popup-height, auto)` and transition `width` and `height`.
 

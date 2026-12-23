@@ -335,6 +335,8 @@ type ComboboxInputState = {
   listEmpty: boolean;
   /** Whether the component should ignore user edits. */
   readOnly: boolean;
+  /** Whether the combobox is required. */
+  required: boolean;
   /** Whether the component should ignore user interaction. */
   disabled: boolean;
   /** Whether the field has been touched. */
