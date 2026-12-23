@@ -341,6 +341,40 @@ describe('<Popover.Popup />', () => {
       expect(tabbable ? screen.getByText('Inside') : popup).toHaveFocus();
     });
 
+    it.each([{ tabbable: false }, { tabbable: true }])(
+      'does not rewrite an unchanged tabindex when focus leaves the trigger with tabbable=$tabbable',
+      async ({ tabbable }) => {
+        const { user } = await render(
+          <Popover.Root>
+            <Popover.Trigger>Open</Popover.Trigger>
+            <Popover.Portal>
+              <Popover.Positioner>
+                <Popover.Popup data-testid="popup" tabIndex={undefined} initialFocus={false}>
+                  {tabbable ? <button>Inside</button> : 'Text'}
+                </Popover.Popup>
+              </Popover.Positioner>
+            </Popover.Portal>
+          </Popover.Root>,
+        );
+
+        const trigger = screen.getByText('Open');
+        await user.click(trigger);
+        const popup = await screen.findByTestId('popup');
+        expect(trigger).toHaveFocus();
+        expect(popup).toHaveAttribute('tabindex', tabbable ? '-1' : '0');
+
+        const onWrite = vi.fn();
+        const observer = new MutationObserver(onWrite);
+        observer.observe(popup, { attributeFilter: ['tabindex', 'data-tabindex'] });
+
+        await act(async () => trigger.blur());
+        await flushMicrotasks();
+        observer.disconnect();
+
+        expect(onWrite).not.toHaveBeenCalled();
+      },
+    );
+
     it('does not add a tabIndex when the role is not a dialog', async () => {
       await render(
         <Popover.Root defaultOpen>

@@ -119,8 +119,12 @@ function handleTabIndex(floatingFocusElement: HTMLElement) {
       element.getAttribute('data-tabindex')?.startsWith('-') === false,
   );
 
-  if (hasTabbableContent || tabIndex !== '0') {
-    const nextTabIndex = hasTabbableContent ? '-1' : '0';
+  const nextTabIndex = hasTabbableContent ? '-1' : '0';
+
+  if (
+    tabIndex !== nextTabIndex ||
+    floatingFocusElement.getAttribute('data-tabindex') !== nextTabIndex
+  ) {
     floatingFocusElement.setAttribute('tabindex', nextTabIndex);
     floatingFocusElement.setAttribute('data-tabindex', nextTabIndex);
   }

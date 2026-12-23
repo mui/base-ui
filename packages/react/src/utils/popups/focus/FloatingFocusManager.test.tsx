@@ -13,7 +13,7 @@ const POPUPS = [
 ];
 
 describe('FloatingFocusManager', () => {
-  const { render } = createRenderer();
+  const { render, clock } = createRenderer();
 
   // Moves focus and lets the popup react to it.
   async function focus(element: HTMLElement) {
@@ -654,49 +654,52 @@ describe('FloatingFocusManager', () => {
   });
 
   describe('focus moving out of a non-modal popup and its trigger', () => {
-    it.each([
-      { name: 'its own trigger', trigger: 'Open' },
-      { name: 'the trigger of another popup', trigger: 'Other' },
-    ])(
-      'does not close it when a press on $name moves focus to the element around the trigger',
-      async ({ trigger }) => {
-        // Safari does not focus buttons when pressing them.
-        await render(
-          <div tabIndex={-1} data-testid="around">
-            <Popover.Root defaultOpen>
-              <Popover.Trigger>Open</Popover.Trigger>
-              <Popover.Portal>
-                <Popover.Positioner>
-                  <Popover.Popup />
-                </Popover.Positioner>
-              </Popover.Portal>
-            </Popover.Root>
-            <Popover.Root>
-              <Popover.Trigger>Other</Popover.Trigger>
-            </Popover.Root>
-          </div>,
-        );
+    describe('during a press', () => {
+      clock.withFakeTimers();
 
-        const popup = screen.getByRole('dialog');
-        await waitFor(() => {
+      it.each([
+        { name: 'its own trigger', trigger: 'Open' },
+        { name: 'the trigger of another popup', trigger: 'Other' },
+      ])(
+        'does not close it when a press on $name moves focus to the element around the trigger',
+        async ({ trigger }) => {
+          // Safari does not focus buttons when pressing them.
+          await render(
+            <div tabIndex={-1} data-testid="around">
+              <Popover.Root defaultOpen>
+                <Popover.Trigger>Open</Popover.Trigger>
+                <Popover.Portal>
+                  <Popover.Positioner>
+                    <Popover.Popup />
+                  </Popover.Positioner>
+                </Popover.Portal>
+              </Popover.Root>
+              <Popover.Root>
+                <Popover.Trigger>Other</Popover.Trigger>
+              </Popover.Root>
+            </div>,
+          );
+
+          const popup = screen.getByRole('dialog');
+          clock.runAll();
+          await flushMicrotasks();
           expect(popup).toHaveFocus();
-        });
 
-        await focus(screen.getByText('Open'));
+          await focus(screen.getByText('Open'));
 
-        fireEvent.pointerDown(screen.getByText(trigger), { pointerType: 'mouse' });
-        await focus(screen.getByTestId('around'));
-        expect(popup).toBeInTheDocument();
+          fireEvent.pointerDown(screen.getByText(trigger), { pointerType: 'mouse' });
+          await focus(screen.getByTestId('around'));
+          expect(popup).toBeInTheDocument();
 
-        await act(() => waitSingleFrame());
-        await focus(screen.getByText('Open'));
-        await focus(screen.getByTestId('around'));
+          // The press is over once its timer has run.
+          clock.runAll();
+          await focus(screen.getByText('Open'));
+          await focus(screen.getByTestId('around'));
 
-        await waitFor(() => {
           expect(popup).not.toBeInTheDocument();
-        });
-      },
-    );
+        },
+      );
+    });
 
     it('keeps a nested popup open when focus moves to the trigger of its parent', async () => {
       const { user } = await render(
@@ -734,9 +737,7 @@ describe('FloatingFocusManager', () => {
       await focus(screen.getByText('Nested'));
       await focus(screen.getByTestId('outside'));
 
-      await waitFor(() => {
-        expect(nested).not.toBeInTheDocument();
-      });
+      expect(nested).not.toBeInTheDocument();
     });
 
     it.each([
