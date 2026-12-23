@@ -325,10 +325,10 @@ function createHoverIntent(store: PopupInteractionStore) {
 
             if (
               !restMs ||
-              (!isOverInactive &&
-                (isOpen ||
-                  // Minor movement doesn't restart rest detection.
-                  (restPending && event.movementX ** 2 + event.movementY ** 2 < 2)))
+              (isOpen
+                ? !isOverInactive
+                : // Minor movement doesn't restart rest detection.
+                  restPending && event.movementX ** 2 + event.movementY ** 2 < 2)
             ) {
               return;
             }

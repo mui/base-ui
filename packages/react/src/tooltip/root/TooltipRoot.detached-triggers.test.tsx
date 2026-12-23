@@ -195,6 +195,7 @@ describe('<Tooltip.Root />', () => {
     Viewport: Tooltip.Viewport,
     // Keeps the real browser pointer from hovering the triggers; the suite dispatches the events.
     triggerProps: { delay: 0, style: { pointerEvents: 'none' } },
+    hoverTriggerProps: {},
     openInteractions: ['hover', 'focus'],
     ariaExpanded: false,
     throwOnMissingTrigger: true,
