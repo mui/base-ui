@@ -34,6 +34,7 @@ export function detachedTriggersConformanceTests(config: DetachedTriggersTestCon
     Viewport,
     Close,
     triggerProps,
+    hoverTriggerProps,
     openInteractions,
     ariaExpanded,
     throwOnMissingTrigger,
@@ -271,6 +272,63 @@ export function detachedTriggersConformanceTests(config: DetachedTriggersTestCon
               }
             },
           );
+
+          describe.skipIf(!hoverTriggerProps)('while the pointer trembles', () => {
+            const delay = 100;
+
+            async function tremble(trigger: HTMLElement) {
+              fireEvent.mouseEnter(trigger);
+
+              // Moves by 1px more often than the open delay, for longer than the open delay.
+              for (let i = 0; i < 10; i += 1) {
+                fireEvent.mouseMove(trigger, { movementX: i % 2 ? -1 : 1, movementY: 0 });
+                // eslint-disable-next-line no-await-in-loop
+                await act(async () => {
+                  await new Promise((resolve) => {
+                    setTimeout(resolve, 30);
+                  });
+                });
+              }
+            }
+
+            it('opens on the first hover', async () => {
+              await render(
+                <Fixture
+                  mode={mode}
+                  handle={getHandle()}
+                  triggerProps={{ ...hoverTriggerProps, delay }}
+                />,
+              );
+              expect(screen.queryByTestId('popup')).toBe(null);
+
+              await tremble(getTrigger(1));
+              expect(screen.queryByTestId('popup')).not.toBe(null);
+              expectActiveTrigger(1);
+            });
+
+            it('opens with another trigger after closing', async () => {
+              await render(
+                <Fixture
+                  mode={mode}
+                  handle={getHandle()}
+                  triggerProps={{ ...hoverTriggerProps, delay, closeDelay: 0 }}
+                />,
+              );
+              const trigger1 = getTrigger(1);
+
+              fireEvent.mouseEnter(trigger1);
+              fireEvent.mouseMove(trigger1, { movementX: 10, movementY: 0 });
+              await waitForContent('1');
+              expectActiveTrigger(1);
+
+              fireEvent.mouseLeave(trigger1, { relatedTarget: document.body });
+              await waitFor(() => expect(screen.queryByTestId('popup')).toBe(null));
+
+              await tremble(getTrigger(2));
+              expect(screen.queryByTestId('popup')).not.toBe(null);
+              expectActiveTrigger(2);
+            });
+          });
 
           it('sets the payload of the active trigger and renders content based on it', async () => {
             const { user } = await render(<Fixture mode={mode} handle={getHandle()} />);
@@ -945,6 +1003,11 @@ export interface DetachedTriggersTestConfig {
    * Props applied to every trigger, e.g. `{ href: '#', delay: 0 }`.
    */
   triggerProps?: Record<string, unknown>;
+  /**
+   * Props that make a trigger open the popup on hover, e.g. `{ openOnHover: true }`. Omit for
+   * popups that can't open on hover.
+   */
+  hoverTriggerProps?: Record<string, unknown>;
   /**
    * Interactions that open the popup from a trigger. The first one is the primary interaction.
    */

@@ -52,6 +52,7 @@ describe('<PreviewCard.Root />', () => {
     Viewport: PreviewCard.Viewport,
     // Keeps the real browser pointer from hovering the triggers; the suite dispatches the events.
     triggerProps: { href: '#', delay: 0, closeDelay: 0, style: { pointerEvents: 'none' } },
+    hoverTriggerProps: {},
     openInteractions: ['hover', 'focus'],
     ariaExpanded: false,
     throwOnMissingTrigger: true,
