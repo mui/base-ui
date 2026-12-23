@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { expect, vi, describe, it } from 'vitest';
+import { beforeAll, expect, vi, describe, it } from 'vitest';
 import {
   act,
   fireEvent,
@@ -14,10 +14,18 @@ import { Popover } from '@base-ui/react/popover';
 import { Toggle } from '@base-ui/react/toggle';
 import { ToggleGroup } from '@base-ui/react/toggle-group';
 import { Toolbar } from '@base-ui/react/toolbar';
-import { describeConformance, createRenderer, isJSDOM, waitSingleFrame } from '#test-utils';
+import {
+  describeConformance,
+  createRenderer,
+  isJSDOM,
+  waitSingleFrame,
+  resetBrowserPointer,
+} from '#test-utils';
 import { PATIENT_CLICK_THRESHOLD } from '../../internals/constants';
 
 describe('<Menu.Trigger />', () => {
+  beforeAll(resetBrowserPointer);
+
   const { render } = createRenderer();
 
   describeConformance(<Menu.Trigger />, () => ({

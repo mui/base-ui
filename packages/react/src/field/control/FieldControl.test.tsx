@@ -1,12 +1,14 @@
 import * as React from 'react';
-import { expect, vi, describe, it } from 'vitest';
+import { beforeAll, expect, vi, describe, it } from 'vitest';
 import { act, fireEvent, flushMicrotasks, screen, waitFor } from '@mui/internal-test-utils';
 import { Field } from '@base-ui/react/field';
 import { Form } from '@base-ui/react/form';
-import { createRenderer, describeConformance, isJSDOM } from '#test-utils';
+import { createRenderer, describeConformance, isJSDOM, resetBrowserPointer } from '#test-utils';
 import { fieldControlConformanceTests } from '../../../test/fieldControlConformanceTests';
 
 describe('<Field.Control />', () => {
+  beforeAll(resetBrowserPointer);
+
   const { render, renderToString } = createRenderer();
   const { render: renderNonStrict } = createRenderer({ strict: false });
 

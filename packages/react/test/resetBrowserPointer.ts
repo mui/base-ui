@@ -48,6 +48,9 @@ if (!isJSDOM) {
  * previous call in this file parked it. Waiting for a frame then keeps what the move also does:
  * starting the test right after a frame, so popups that move focus on the next one do it at a
  * predictable point.
+ *
+ * Call it before a file's first real browser input, too. On a busy machine, that `click` or `keyboard`
+ * can otherwise be sent to the iframe of the previous file, and fail with "Frame was detached".
  */
 export async function resetBrowserPointer() {
   if (isJSDOM) {
