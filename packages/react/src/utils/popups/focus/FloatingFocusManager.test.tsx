@@ -1,9 +1,11 @@
-import { expect, describe, it } from 'vitest';
+import { expect, describe, it, vi } from 'vitest';
 import * as React from 'react';
-import { act, screen, waitFor } from '@mui/internal-test-utils';
+import { act, fireEvent, flushMicrotasks, screen, waitFor } from '@mui/internal-test-utils';
+import { Combobox } from '@base-ui/react/combobox';
 import { Dialog } from '@base-ui/react/dialog';
+import { Menu } from '@base-ui/react/menu';
 import { Popover } from '@base-ui/react/popover';
-import { createRenderer } from '#test-utils';
+import { createRenderer, waitSingleFrame } from '#test-utils';
 
 const POPUPS = [
   { name: 'Dialog', Popup: Dialog, Positioner: Dialog.Viewport },
@@ -11,7 +13,31 @@ const POPUPS = [
 ];
 
 describe('FloatingFocusManager', () => {
-  const { render } = createRenderer();
+  const { render, clock } = createRenderer();
+
+  // Moves focus and lets the popup react to it.
+  async function focus(element: HTMLElement) {
+    await act(async () => element.focus());
+    await flushMicrotasks();
+    expect(element).toHaveFocus();
+  }
+
+  function TestDialog({
+    name,
+    children,
+    ...rootProps
+  }: Dialog.Root.Props & { name: string; children?: React.ReactNode }) {
+    return (
+      <Dialog.Root {...rootProps}>
+        <Dialog.Portal>
+          <Dialog.Popup aria-label={name}>
+            <input data-testid={`in ${name}`} />
+            {children}
+          </Dialog.Popup>
+        </Dialog.Portal>
+      </Dialog.Root>
+    );
+  }
 
   describe.each(POPUPS)('in a $name', ({ Popup, Positioner }) => {
     function Test(props: {
@@ -43,6 +69,7 @@ describe('FloatingFocusManager', () => {
       async ({ modal }) => {
         const { rerender } = await render(<Test open modal={false} keepMounted />);
         const inside = screen.getByTestId('inside');
+
         await waitFor(() => {
           expect(inside).toHaveFocus();
         });
@@ -50,6 +77,7 @@ describe('FloatingFocusManager', () => {
 
         await act(async () => screen.getByTestId('outside').focus());
         expect(inside.tabIndex).toBe(-1);
+
         await rerender(<Test open={false} modal={false} keepMounted />);
         await rerender(<Test open={false} modal={modal} keepMounted />);
         await rerender(<Test open modal={modal} keepMounted />);
@@ -70,7 +98,864 @@ describe('FloatingFocusManager', () => {
       await waitFor(() => {
         expect(screen.getByTestId('beside')).toBeInaccessible();
       });
+
       expect(screen.getByTestId('inside')).not.toBeInaccessible();
     });
+  });
+
+  describe('initial focus', () => {
+    it('passes an empty interaction type when the popup opens without an interaction', async () => {
+      const initialFocus = vi.fn(() => true);
+
+      function App({ open }: { open: boolean }) {
+        return (
+          <Dialog.Root open={open}>
+            <Dialog.Portal>
+              <Dialog.Popup initialFocus={initialFocus} />
+            </Dialog.Portal>
+          </Dialog.Root>
+        );
+      }
+
+      const { rerender } = await render(<App open={false} />);
+      await rerender(<App open />);
+
+      await waitFor(() => {
+        expect(screen.getByRole('dialog')).toHaveFocus();
+      });
+
+      expect(initialFocus.mock.calls).toEqual([['']]);
+    });
+
+    it('does not move focus into a kept-mounted popup that closed before the next frame', async () => {
+      const initialFocus = vi.fn(() => true);
+
+      function App({ open }: { open: boolean }) {
+        return (
+          <Dialog.Root open={open}>
+            <Dialog.Portal keepMounted>
+              <Dialog.Popup initialFocus={initialFocus} finalFocus={false}>
+                <input data-testid="inside" />
+              </Dialog.Popup>
+            </Dialog.Portal>
+          </Dialog.Root>
+        );
+      }
+
+      const { rerender } = await render(<App open={false} />);
+      const focusSpy = vi.spyOn(screen.getByTestId('inside'), 'focus');
+
+      const frames: FrameRequestCallback[] = [];
+      vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) =>
+        frames.push(callback),
+      );
+
+      await rerender(<App open />);
+      expect(initialFocus).toHaveBeenCalledTimes(1);
+
+      await rerender(<App open={false} />);
+      await act(async () => frames.forEach((callback) => callback(0)));
+
+      expect(focusSpy).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      { name: 'an element inside the popup', content: <input />, preventScroll: false },
+      { name: 'the popup itself', content: 'Text', preventScroll: true },
+    ])('focuses $name with preventScroll=$preventScroll', async ({ content, preventScroll }) => {
+      const focusSpy = vi.spyOn(HTMLElement.prototype, 'focus');
+
+      await render(
+        <Dialog.Root open>
+          <Dialog.Portal>
+            <Dialog.Popup>{content}</Dialog.Popup>
+          </Dialog.Portal>
+        </Dialog.Root>,
+      );
+
+      await waitFor(() => {
+        expect(screen.getByRole('dialog')).toContainElement(document.activeElement as HTMLElement);
+      });
+
+      expect(focusSpy.mock.lastCall?.[0]?.preventScroll).toBe(preventScroll);
+    });
+  });
+
+  describe('return focus', () => {
+    it('goes past removed triggers to the newest remaining element', async () => {
+      function App({ first, second }: { first: boolean; second: boolean }) {
+        return (
+          <React.Fragment>
+            <button type="button" data-testid="outside" />
+            <TestDialog name="first" open={first} />
+            <TestDialog name="second" open={second} />
+          </React.Fragment>
+        );
+      }
+
+      const { rerender } = await render(<App first={false} second={false} />);
+      await focus(screen.getByTestId('outside'));
+
+      await rerender(<App first second={false} />);
+      await waitFor(() => {
+        expect(screen.getByTestId('in first')).toHaveFocus();
+      });
+
+      await rerender(<App first second />);
+      await waitFor(() => {
+        expect(screen.getByTestId('in second')).toHaveFocus();
+      });
+
+      // Removes the input that had focus when the second dialog opened.
+      await rerender(<App first={false} second />);
+      await waitFor(() => {
+        expect(screen.queryByTestId('in first')).toBe(null);
+      });
+
+      await focus(screen.getByTestId('in second'));
+
+      await rerender(<App first={false} second={false} />);
+
+      await waitFor(() => {
+        expect(screen.getByTestId('outside')).toHaveFocus();
+      });
+    });
+
+    it.each([
+      { modal: true, expected: 'in first' },
+      { modal: false, expected: 'outside' },
+    ])(
+      'goes to $expected after a dialog opened from the body over a dialog with modal=$modal',
+      async ({ modal, expected }) => {
+        function App({ first, second }: { first: boolean; second: boolean }) {
+          return (
+            <React.Fragment>
+              <button type="button" data-testid="outside" />
+              <TestDialog name="first" open={first} modal={modal}>
+                <TestDialog name="second" open={second} />
+              </TestDialog>
+            </React.Fragment>
+          );
+        }
+
+        const { rerender } = await render(<App first={false} second={false} />);
+        await focus(screen.getByTestId('outside'));
+
+        await rerender(<App first second={false} />);
+        const input = await screen.findByTestId('in first');
+        await waitFor(() => {
+          expect(input).toHaveFocus();
+        });
+
+        // Such as when pressing the backdrop.
+        await act(async () => input.blur());
+        expect(document.body).toHaveFocus();
+
+        await rerender(<App first second />);
+        await waitFor(() => {
+          expect(screen.getByTestId('in second')).toHaveFocus();
+        });
+
+        await rerender(<App first second={false} />);
+
+        await waitFor(() => {
+          expect(screen.getByTestId(expected)).toHaveFocus();
+        });
+      },
+    );
+
+    it('goes past the hidden items of nested menus to the element focused before them', async () => {
+      function App({ menu, submenu, dialog }: Record<'menu' | 'submenu' | 'dialog', boolean>) {
+        return (
+          <React.Fragment>
+            <Menu.Root open={menu}>
+              <Menu.Trigger>Open</Menu.Trigger>
+              <Menu.Portal keepMounted>
+                <Menu.Positioner>
+                  <Menu.Popup finalFocus={false}>
+                    <Menu.SubmenuRoot open={submenu}>
+                      <Menu.SubmenuTrigger>More</Menu.SubmenuTrigger>
+                      <Menu.Portal keepMounted>
+                        <Menu.Positioner>
+                          <Menu.Popup finalFocus={false}>
+                            <Menu.Item>Item</Menu.Item>
+                          </Menu.Popup>
+                        </Menu.Positioner>
+                      </Menu.Portal>
+                    </Menu.SubmenuRoot>
+                  </Menu.Popup>
+                </Menu.Positioner>
+              </Menu.Portal>
+            </Menu.Root>
+            <TestDialog name="dialog" open={dialog} />
+          </React.Fragment>
+        );
+      }
+
+      const { rerender } = await render(<App menu={false} submenu={false} dialog={false} />);
+      const trigger = screen.getByText('Open');
+      await focus(trigger);
+
+      await rerender(<App menu submenu={false} dialog={false} />);
+      await act(() => waitSingleFrame());
+      await focus(screen.getByText('More'));
+
+      await rerender(<App menu submenu dialog={false} />);
+      await act(() => waitSingleFrame());
+      await focus(screen.getByText('Item'));
+
+      await rerender(<App menu={false} submenu={false} dialog />);
+      await waitFor(() => {
+        expect(screen.getByTestId('in dialog')).toHaveFocus();
+      });
+
+      await rerender(<App menu={false} submenu={false} dialog={false} />);
+
+      await waitFor(() => {
+        expect(trigger).toHaveFocus();
+      });
+    });
+
+    it('leaves focus on an element that autofocuses as the popup unmounts when its trigger is hidden', async () => {
+      function App({ first, second, done }: Record<'first' | 'second' | 'done', boolean>) {
+        return (
+          <React.Fragment>
+            <button type="button" data-testid="outside" />
+            <TestDialog name="first" open={first} />
+            <div hidden={done}>
+              <button type="button" data-testid="opener" />
+            </div>
+            {second && <TestDialog name="second" open />}
+            {done && <input autoFocus data-testid="next" />}
+          </React.Fragment>
+        );
+      }
+
+      const { rerender } = await render(<App first={false} second={false} done={false} />);
+
+      // Leaves an earlier element to fall back to.
+      await focus(screen.getByTestId('outside'));
+
+      await rerender(<App first second={false} done={false} />);
+      await rerender(<App first={false} second={false} done={false} />);
+
+      await focus(screen.getByTestId('opener'));
+      await rerender(<App first={false} second done={false} />);
+      await waitFor(() => {
+        expect(screen.getByTestId('in second')).toHaveFocus();
+      });
+
+      await rerender(<App first={false} second={false} done />);
+      await flushMicrotasks();
+
+      expect(screen.getByTestId('next')).toHaveFocus();
+    });
+
+    it('moves focus from an element beside the popup in its portal to the trigger', async () => {
+      function App({ open }: { open: boolean }) {
+        return (
+          <Dialog.Root open={open} modal="trap-focus">
+            <Dialog.Trigger>Open</Dialog.Trigger>
+            <Dialog.Portal>
+              <Dialog.Popup />
+              <button type="button" data-testid="beside" />
+            </Dialog.Portal>
+          </Dialog.Root>
+        );
+      }
+
+      const { rerender } = await render(<App open />);
+      await waitFor(() => {
+        expect(screen.getByRole('dialog')).toHaveFocus();
+      });
+
+      await focus(screen.getByTestId('beside'));
+
+      await rerender(<App open={false} />);
+
+      await waitFor(() => {
+        expect(screen.getByText('Open')).toHaveFocus();
+      });
+    });
+
+    it('moves focus from a popup nested in a kept-mounted one to the trigger when both close', async () => {
+      function App({ open }: { open: boolean }) {
+        const [container, setContainer] = React.useState<HTMLElement | null>(null);
+        return (
+          <React.Fragment>
+            <div ref={setContainer} />
+            <Popover.Root open={open}>
+              <Popover.Trigger>Open</Popover.Trigger>
+              <Popover.Portal keepMounted>
+                <Popover.Positioner>
+                  <Popover.Popup>
+                    <Popover.Root open={open}>
+                      <Popover.Portal keepMounted container={container}>
+                        <Popover.Positioner>
+                          <Popover.Popup finalFocus={false}>
+                            <input data-testid="nested" />
+                          </Popover.Popup>
+                        </Popover.Positioner>
+                      </Popover.Portal>
+                    </Popover.Root>
+                  </Popover.Popup>
+                </Popover.Positioner>
+              </Popover.Portal>
+            </Popover.Root>
+          </React.Fragment>
+        );
+      }
+
+      const { rerender } = await render(<App open />);
+      await act(() => waitSingleFrame());
+      await focus(screen.getByTestId('nested'));
+
+      await rerender(<App open={false} />);
+
+      await waitFor(() => {
+        expect(screen.getByText('Open')).toHaveFocus();
+      });
+    });
+
+    it.each([
+      { name: 'an explicit finalFocus', explicit: true, expected: 'final' },
+      { name: 'the default finalFocus', explicit: false, expected: 'outside' },
+    ])(
+      'ends on $expected with $name when focus is outside the popup as it closes',
+      async ({ explicit, expected }) => {
+        const finalRef = React.createRef<HTMLButtonElement>();
+
+        function App({ open }: { open: boolean }) {
+          return (
+            <React.Fragment>
+              <Dialog.Root open={open} modal={false} disablePointerDismissal>
+                <Dialog.Trigger>Open</Dialog.Trigger>
+                <Dialog.Portal>
+                  <Dialog.Popup finalFocus={explicit ? finalRef : undefined} />
+                </Dialog.Portal>
+              </Dialog.Root>
+              <button type="button" data-testid="final" ref={finalRef} />
+              <button type="button" data-testid="outside" />
+            </React.Fragment>
+          );
+        }
+
+        const { rerender } = await render(<App open />);
+        await waitFor(() => {
+          expect(screen.getByRole('dialog')).toHaveFocus();
+        });
+
+        await focus(screen.getByTestId('outside'));
+
+        await rerender(<App open={false} />);
+        await flushMicrotasks();
+
+        expect(screen.getByTestId(expected)).toHaveFocus();
+      },
+    );
+
+    it('focuses an explicit finalFocus over an element that autofocuses as the popup unmounts', async () => {
+      const finalRef = React.createRef<HTMLButtonElement>();
+
+      function App({ done }: { done: boolean }) {
+        return (
+          <React.Fragment>
+            {!done && (
+              <Dialog.Root open>
+                <Dialog.Portal>
+                  <Dialog.Popup finalFocus={finalRef} />
+                </Dialog.Portal>
+              </Dialog.Root>
+            )}
+            <button type="button" data-testid="final" ref={finalRef} />
+            {done && <input autoFocus />}
+          </React.Fragment>
+        );
+      }
+
+      const { rerender } = await render(<App done={false} />);
+      await waitFor(() => {
+        expect(screen.getByRole('dialog')).toHaveFocus();
+      });
+
+      await rerender(<App done />);
+
+      await waitFor(() => {
+        expect(screen.getByTestId('final')).toHaveFocus();
+      });
+    });
+
+    it('ignores finalFocus when moving focus outside closes the popup', async () => {
+      const finalRef = React.createRef<HTMLButtonElement>();
+
+      await render(
+        <React.Fragment>
+          <Popover.Root defaultOpen>
+            <Popover.Trigger>Open</Popover.Trigger>
+            <Popover.Portal>
+              <Popover.Positioner>
+                <Popover.Popup finalFocus={finalRef} />
+              </Popover.Positioner>
+            </Popover.Portal>
+          </Popover.Root>
+          <button type="button" ref={finalRef} />
+          <button type="button" data-testid="outside" />
+        </React.Fragment>,
+      );
+
+      await waitFor(() => {
+        expect(screen.getByRole('dialog')).toHaveFocus();
+      });
+
+      await focus(screen.getByText('Open'));
+      await focus(screen.getByTestId('outside'));
+      await waitFor(() => {
+        expect(screen.queryByRole('dialog')).toBe(null);
+      });
+      await flushMicrotasks();
+
+      expect(screen.getByTestId('outside')).toHaveFocus();
+    });
+
+    it('does not happen when the active trigger changes while the popup is open', async () => {
+      function App({ triggerId }: { triggerId: string }) {
+        return (
+          <Popover.Root open triggerId={triggerId}>
+            <Popover.Trigger id="one">One</Popover.Trigger>
+            <Popover.Trigger id="two">Two</Popover.Trigger>
+            <Popover.Portal>
+              <Popover.Positioner>
+                <Popover.Popup>
+                  <input data-testid="first" />
+                  <input data-testid="last" />
+                </Popover.Popup>
+              </Popover.Positioner>
+            </Popover.Portal>
+          </Popover.Root>
+        );
+      }
+
+      const { rerender } = await render(<App triggerId="one" />);
+      await waitFor(() => {
+        expect(screen.getByTestId('first')).toHaveFocus();
+      });
+
+      await focus(screen.getByTestId('last'));
+
+      await rerender(<App triggerId="two" />);
+      expect(screen.getByText('Two')).toHaveAttribute('data-popup-open');
+      await flushMicrotasks();
+
+      expect(screen.getByTestId('last')).toHaveFocus();
+    });
+
+    it('still happens after Tab moved focus out of a dialog that stayed open', async () => {
+      const { user } = await render(
+        <React.Fragment>
+          <Dialog.Root modal={false} disablePointerDismissal>
+            <Dialog.Trigger>Open</Dialog.Trigger>
+            <Dialog.Portal>
+              <Dialog.Popup>
+                <input data-testid="inside" />
+              </Dialog.Popup>
+            </Dialog.Portal>
+          </Dialog.Root>
+          <button type="button" data-testid="outside" />
+        </React.Fragment>,
+      );
+
+      await user.click(screen.getByText('Open'));
+      const inside = await screen.findByTestId('inside');
+      await waitFor(() => {
+        expect(inside).toHaveFocus();
+      });
+
+      await user.tab();
+      expect(screen.getByTestId('outside')).toHaveFocus();
+      expect(inside).toBeVisible();
+
+      await focus(inside);
+
+      await user.keyboard('{Escape}');
+
+      await waitFor(() => {
+        expect(screen.getByText('Open')).toHaveFocus();
+      });
+    });
+  });
+
+  describe('close type', () => {
+    async function renderKeptMounted() {
+      const finalFocus = vi.fn(() => false);
+      const { user } = await render(
+        <Popover.Root>
+          <Popover.Trigger>Open</Popover.Trigger>
+          <Popover.Portal keepMounted>
+            <Popover.Positioner>
+              <Popover.Popup finalFocus={finalFocus}>
+                <Popover.Close>Close</Popover.Close>
+              </Popover.Popup>
+            </Popover.Positioner>
+          </Popover.Portal>
+        </Popover.Root>,
+      );
+
+      await user.click(screen.getByText('Open'));
+      await act(() => waitSingleFrame());
+
+      return { user, finalFocus };
+    }
+
+    // `MouseEvent` clicks have no pointer type.
+    const click = (detail: number) =>
+      fireEvent(
+        screen.getByText('Close'),
+        new MouseEvent('click', { bubbles: true, cancelable: true, detail }),
+      );
+
+    it.each([
+      { name: 'mouse for a click with a click count', detail: 1, expected: 'mouse' },
+      { name: 'keyboard for a click without a click count', detail: 0, expected: 'keyboard' },
+    ])('is $name when nothing was pressed since the popup opened', async ({ detail, expected }) => {
+      const { finalFocus } = await renderKeptMounted();
+
+      click(detail);
+      await flushMicrotasks();
+
+      expect(finalFocus.mock.calls).toEqual([[expected]]);
+    });
+
+    it('is keyboard for a click after a key press that followed a mouse press', async () => {
+      const { finalFocus } = await renderKeptMounted();
+
+      fireEvent.pointerDown(screen.getByText('Close'), { pointerType: 'mouse' });
+      fireEvent.keyDown(screen.getByText('Close'), { key: 'Enter' });
+      click(1);
+      await flushMicrotasks();
+
+      expect(finalFocus.mock.calls).toEqual([['keyboard']]);
+    });
+
+    it('does not depend on a press made the last time the popup was open', async () => {
+      const { user, finalFocus } = await renderKeptMounted();
+
+      fireEvent.pointerDown(screen.getByText('Close'), { pointerType: 'touch' });
+      click(1);
+      await flushMicrotasks();
+      expect(finalFocus.mock.calls).toEqual([['touch']]);
+
+      await user.click(screen.getByText('Open'));
+      await act(() => waitSingleFrame());
+      click(1);
+      await flushMicrotasks();
+
+      expect(finalFocus.mock.calls).toEqual([['touch'], ['mouse']]);
+    });
+  });
+
+  describe('focus moving out of a non-modal popup and its trigger', () => {
+    describe('during a press', () => {
+      clock.withFakeTimers();
+
+      it.each([
+        { name: 'its own trigger', trigger: 'Open' },
+        { name: 'the trigger of another popup', trigger: 'Other' },
+      ])(
+        'does not close it when a press on $name moves focus to the element around the trigger',
+        async ({ trigger }) => {
+          // Safari does not focus buttons when pressing them.
+          await render(
+            <div tabIndex={-1} data-testid="around">
+              <Popover.Root defaultOpen>
+                <Popover.Trigger>Open</Popover.Trigger>
+                <Popover.Portal>
+                  <Popover.Positioner>
+                    <Popover.Popup />
+                  </Popover.Positioner>
+                </Popover.Portal>
+              </Popover.Root>
+              <Popover.Root>
+                <Popover.Trigger>Other</Popover.Trigger>
+              </Popover.Root>
+            </div>,
+          );
+
+          const popup = screen.getByRole('dialog');
+          clock.runAll();
+          await flushMicrotasks();
+          expect(popup).toHaveFocus();
+
+          await focus(screen.getByText('Open'));
+
+          fireEvent.pointerDown(screen.getByText(trigger), { pointerType: 'mouse' });
+          await focus(screen.getByTestId('around'));
+          expect(popup).toBeInTheDocument();
+
+          // The press is over once its timer has run.
+          clock.runAll();
+          await focus(screen.getByText('Open'));
+          await focus(screen.getByTestId('around'));
+
+          expect(popup).not.toBeInTheDocument();
+        },
+      );
+    });
+
+    it('keeps a nested popup open when focus moves to the trigger of its parent', async () => {
+      const { user } = await render(
+        <React.Fragment>
+          <Popover.Root defaultOpen>
+            <Popover.Trigger>Open</Popover.Trigger>
+            <Popover.Portal>
+              <Popover.Positioner>
+                <Popover.Popup>
+                  <Popover.Root>
+                    <Popover.Trigger>Nested</Popover.Trigger>
+                    <Popover.Portal>
+                      <Popover.Positioner>
+                        <Popover.Popup data-testid="nested" initialFocus={false} />
+                      </Popover.Positioner>
+                    </Popover.Portal>
+                  </Popover.Root>
+                </Popover.Popup>
+              </Popover.Positioner>
+            </Popover.Portal>
+          </Popover.Root>
+          <button type="button" data-testid="outside" />
+        </React.Fragment>,
+      );
+
+      await act(() => waitSingleFrame());
+      await focus(screen.getByText('Nested'));
+      await user.keyboard('{Enter}');
+      const nested = await screen.findByTestId('nested');
+      expect(screen.getByText('Nested')).toHaveFocus();
+
+      await focus(screen.getByText('Open'));
+      expect(nested).toBeInTheDocument();
+
+      await focus(screen.getByText('Nested'));
+      await focus(screen.getByTestId('outside'));
+
+      expect(nested).not.toBeInTheDocument();
+    });
+
+    it.each([
+      { name: 'keeps it open', nestedOpen: true },
+      { name: 'closes it', nestedOpen: false },
+    ])(
+      '$name when focus moves to the outside trigger of a nested popup with open=$nestedOpen',
+      async ({ nestedOpen }) => {
+        const handle = Popover.createHandle();
+
+        await render(
+          <React.Fragment>
+            <Popover.Root defaultOpen>
+              <Popover.Trigger>Open</Popover.Trigger>
+              <Popover.Portal>
+                <Popover.Positioner>
+                  <Popover.Popup data-testid="popup">
+                    <input />
+                    <Popover.Root handle={handle} open={nestedOpen} triggerId="nested">
+                      <Popover.Portal keepMounted>
+                        <Popover.Positioner>
+                          <Popover.Popup initialFocus={false} />
+                        </Popover.Positioner>
+                      </Popover.Portal>
+                    </Popover.Root>
+                  </Popover.Popup>
+                </Popover.Positioner>
+              </Popover.Portal>
+            </Popover.Root>
+            <Popover.Trigger handle={handle} id="nested">
+              Nested
+            </Popover.Trigger>
+          </React.Fragment>,
+        );
+
+        await act(() => waitSingleFrame());
+        await focus(screen.getByText('Open'));
+        expect(screen.getByTestId('popup')).toBeVisible();
+
+        await focus(screen.getByText('Nested'));
+
+        expect(screen.queryByTestId('popup') !== null).toBe(nestedOpen);
+      },
+    );
+
+    it('keeps a dialog open when Shift+Tab moves focus from its start to the trigger', async () => {
+      const { user } = await render(
+        <Dialog.Root modal={false}>
+          <Dialog.Trigger>Open</Dialog.Trigger>
+          <Dialog.Portal>
+            <Dialog.Popup>
+              <input data-testid="inside" />
+            </Dialog.Popup>
+          </Dialog.Portal>
+        </Dialog.Root>,
+      );
+
+      await user.click(screen.getByText('Open'));
+      const inside = await screen.findByTestId('inside');
+      await waitFor(() => {
+        expect(inside).toHaveFocus();
+      });
+
+      await user.tab({ shift: true });
+      await flushMicrotasks();
+
+      expect(screen.getByText('Open')).toHaveFocus();
+      expect(screen.getByText('Open')).toHaveAttribute('data-popup-open');
+    });
+  });
+
+  it.each([
+    { name: 'stops', from: 'inside', to: 'of', allowed: false },
+    { name: 'allows', from: 'outside', to: 'outside', allowed: true },
+  ])(
+    '$name Tab $to a modal popup with nothing tabbable when focus is $from it',
+    async ({ from, allowed }) => {
+      await render(
+        <React.Fragment>
+          <button type="button" data-testid="outside" />
+          <Dialog.Root open>
+            <Dialog.Portal>
+              <Dialog.Popup />
+            </Dialog.Portal>
+          </Dialog.Root>
+        </React.Fragment>,
+      );
+
+      const popup = screen.getByRole('dialog');
+      await waitFor(() => {
+        expect(popup).toHaveFocus();
+      });
+
+      const target = from === 'inside' ? popup : screen.getByTestId('outside');
+      await focus(target);
+
+      // `fireEvent` returns whether the default action is allowed.
+      expect(fireEvent.keyDown(target, { key: 'Tab' })).toBe(allowed);
+    },
+  );
+
+  it('allows Tab in a modal popup with nothing tabbable when its combobox trigger keeps focus', async () => {
+    await render(
+      <Popover.Root open modal>
+        <Popover.Trigger
+          nativeButton={false}
+          render={<input role="combobox" aria-controls="popup" aria-expanded />}
+        />
+        <Popover.Portal>
+          <Popover.Positioner>
+            <Popover.Popup id="popup" initialFocus={false}>
+              <Popover.Close disabled />
+            </Popover.Popup>
+          </Popover.Positioner>
+        </Popover.Portal>
+      </Popover.Root>,
+    );
+
+    const popup = screen.getByRole('dialog');
+    await focus(popup);
+
+    expect(fireEvent.keyDown(popup, { key: 'Tab' })).toBe(true);
+  });
+
+  it('does not move focus when the focused element inside a combobox popup is removed', async () => {
+    function App({ removed }: { removed: boolean }) {
+      return (
+        <Combobox.Root defaultOpen items={['One']}>
+          <Combobox.Trigger>Open</Combobox.Trigger>
+          <Combobox.Portal>
+            <Combobox.Positioner>
+              <Combobox.Popup data-testid="popup">
+                <Combobox.Input />
+                {!removed && <button type="button">Clear</button>}
+              </Combobox.Popup>
+            </Combobox.Positioner>
+          </Combobox.Portal>
+        </Combobox.Root>
+      );
+    }
+
+    const { rerender } = await render(<App removed={false} />);
+    await act(() => waitSingleFrame());
+    await focus(screen.getByText('Clear'));
+
+    await rerender(<App removed />);
+    await flushMicrotasks();
+
+    expect(screen.queryByText('Clear')).toBe(null);
+    expect(document.body).toHaveFocus();
+  });
+
+  it('does not hide the page for a combobox trigger when focus moves into a non-modal popup', async () => {
+    await render(
+      <React.Fragment>
+        <button type="button" data-testid="outside" />
+        <Popover.Root defaultOpen>
+          <Popover.Trigger
+            nativeButton={false}
+            render={<input role="combobox" aria-controls="popup" aria-expanded />}
+          />
+          <Popover.Portal>
+            <Popover.Positioner>
+              <Popover.Popup id="popup" />
+            </Popover.Positioner>
+          </Popover.Portal>
+        </Popover.Root>
+      </React.Fragment>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByRole('dialog')).toHaveFocus();
+    });
+    expect(screen.getByTestId('outside')).not.toBeInaccessible();
+  });
+
+  it('hides the page but not a combobox trigger that keeps focus, also while a modal popup nested in its popup is open', async () => {
+    const app = (nestedOpen: boolean) => (
+      <React.Fragment>
+        <button type="button" data-testid="outside" />
+        <Popover.Root defaultOpen>
+          <Popover.Trigger
+            nativeButton={false}
+            render={<input role="combobox" aria-controls="popup" aria-expanded />}
+          />
+          <Popover.Portal>
+            <Popover.Positioner>
+              <Popover.Popup id="popup" initialFocus={false}>
+                <Popover.Root open={nestedOpen} modal>
+                  <Popover.Portal>
+                    <Popover.Positioner>
+                      <Popover.Popup>
+                        <Popover.Close>Close</Popover.Close>
+                      </Popover.Popup>
+                    </Popover.Positioner>
+                  </Popover.Portal>
+                </Popover.Root>
+              </Popover.Popup>
+            </Popover.Positioner>
+          </Popover.Portal>
+        </Popover.Root>
+      </React.Fragment>
+    );
+
+    const { rerender } = await render(app(false));
+    await waitFor(() => {
+      expect(screen.getByTestId('outside')).toBeInaccessible();
+    });
+
+    const trigger = document.querySelector('input[role="combobox"]');
+    expect(trigger).not.toBeInaccessible();
+
+    await rerender(app(true));
+    await waitFor(() => {
+      expect(screen.getByText('Close')).toHaveFocus();
+    });
+
+    expect(screen.getByTestId('outside')).toBeInaccessible();
+    expect(trigger).not.toBeInaccessible();
   });
 });

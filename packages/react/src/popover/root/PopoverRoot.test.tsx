@@ -301,11 +301,12 @@ describe('<Popover.Root />', () => {
 
   describe('focus after an outside press', () => {
     it.each([
-      { name: 'returns focus to the trigger', supported: true },
-      { name: 'leaves focus where the press put it', supported: false },
+      { name: 'returns focus to the trigger', supported: true, nested: false },
+      { name: 'leaves focus where the press put it', supported: false, nested: false },
+      { name: 'returns focus to a trigger inside a popup', supported: false, nested: true },
     ])(
       '$name when the browser supports focus({ preventScroll }): $supported',
-      async ({ supported }) => {
+      async ({ supported, nested }) => {
         const originalFocus = HTMLElement.prototype.focus;
         // Support is detected by whether `focus()` reads the `preventScroll` option.
         const focus = vi
@@ -318,16 +319,30 @@ describe('<Popover.Root />', () => {
           });
         onTestFinished(() => focus.mockRestore());
 
+        const popover = (
+          <Popover.Root>
+            <Popover.Trigger>Open</Popover.Trigger>
+            <Popover.Portal>
+              <Popover.Positioner>
+                <Popover.Popup data-testid="popup">Content</Popover.Popup>
+              </Popover.Positioner>
+            </Popover.Portal>
+          </Popover.Root>
+        );
+
         const { user } = await render(
           <div>
-            <Popover.Root>
-              <Popover.Trigger>Open</Popover.Trigger>
-              <Popover.Portal>
-                <Popover.Positioner>
-                  <Popover.Popup data-testid="popup">Content</Popover.Popup>
-                </Popover.Positioner>
-              </Popover.Portal>
-            </Popover.Root>
+            {nested ? (
+              <Popover.Root open>
+                <Popover.Portal>
+                  <Popover.Positioner>
+                    <Popover.Popup>{popover}</Popover.Popup>
+                  </Popover.Positioner>
+                </Popover.Portal>
+              </Popover.Root>
+            ) : (
+              popover
+            )}
             {/* Not focusable, so the press itself moves focus to the body. */}
             <div data-testid="outside">Outside</div>
           </div>,
@@ -347,7 +362,7 @@ describe('<Popover.Root />', () => {
         });
         await flushMicrotasks();
 
-        expect(document.activeElement === trigger).toBe(supported);
+        expect(document.activeElement === trigger).toBe(supported || nested);
       },
     );
   });
@@ -1837,5 +1852,51 @@ describe('<Popover.Root />', () => {
         expect(screen.queryByTestId('parent')).toBe(null);
       });
     });
+  });
+
+  it('stays closed when a press on the trigger replaces the popup with a focused input', async () => {
+    const onOpenChange = vi.fn();
+
+    function App() {
+      const [open, setOpen] = React.useState(false);
+      const [editing, setEditing] = React.useState(false);
+
+      return (
+        <Popover.Root
+          open={open}
+          onOpenChange={(nextOpen, details) => {
+            setOpen(nextOpen);
+            onOpenChange(nextOpen, details.reason);
+          }}
+        >
+          <Popover.Trigger onPointerDown={() => setEditing(open)}>Edit</Popover.Trigger>
+          {editing ? (
+            <input autoFocus />
+          ) : (
+            <Popover.Portal>
+              <Popover.Positioner>
+                <Popover.Popup initialFocus={false}>Content</Popover.Popup>
+              </Popover.Positioner>
+            </Popover.Portal>
+          )}
+        </Popover.Root>
+      );
+    }
+
+    const { user } = await render(<App />);
+    const trigger = screen.getByRole('button', { name: 'Edit' });
+
+    await user.click(trigger);
+    expect(screen.getByText('Content')).toBeVisible();
+    expect(trigger).toHaveFocus();
+
+    await user.click(trigger);
+
+    expect(screen.queryByText('Content')).toBe(null);
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    expect(onOpenChange.mock.calls).toEqual([
+      [true, 'trigger-press'],
+      [false, 'trigger-press'],
+    ]);
   });
 });

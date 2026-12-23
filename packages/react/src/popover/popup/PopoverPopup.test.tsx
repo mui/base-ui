@@ -340,6 +340,94 @@ describe('<Popover.Popup />', () => {
       await user.tab();
       expect(tabbable ? screen.getByText('Inside') : popup).toHaveFocus();
     });
+
+    it.each([{ tabbable: false }, { tabbable: true }])(
+      'does not rewrite an unchanged tabindex when focus leaves the trigger with tabbable=$tabbable',
+      async ({ tabbable }) => {
+        const { user } = await render(
+          <Popover.Root>
+            <Popover.Trigger>Open</Popover.Trigger>
+            <Popover.Portal>
+              <Popover.Positioner>
+                <Popover.Popup data-testid="popup" tabIndex={undefined} initialFocus={false}>
+                  {tabbable ? <button>Inside</button> : 'Text'}
+                </Popover.Popup>
+              </Popover.Positioner>
+            </Popover.Portal>
+          </Popover.Root>,
+        );
+
+        const trigger = screen.getByText('Open');
+        await user.click(trigger);
+        const popup = await screen.findByTestId('popup');
+        expect(trigger).toHaveFocus();
+        expect(popup).toHaveAttribute('tabindex', tabbable ? '-1' : '0');
+
+        const onWrite = vi.fn();
+        const observer = new MutationObserver(onWrite);
+        observer.observe(popup, { attributeFilter: ['tabindex', 'data-tabindex'] });
+
+        await act(async () => trigger.blur());
+        await flushMicrotasks();
+        observer.disconnect();
+
+        expect(onWrite).not.toHaveBeenCalled();
+      },
+    );
+
+    it('does not add a tabIndex when the role is not a dialog', async () => {
+      await render(
+        <Popover.Root defaultOpen>
+          <Popover.Portal>
+            <Popover.Positioner>
+              <Popover.Popup role="listbox" tabIndex={undefined} />
+            </Popover.Positioner>
+          </Popover.Portal>
+        </Popover.Root>,
+      );
+
+      expect(screen.getByRole('listbox')).not.toHaveAttribute('tabindex');
+    });
+
+    it('takes a popup without a tabIndex out of the Tab order once something inside it became tabbable', async () => {
+      function App({ tabbable }: { tabbable: boolean }) {
+        return (
+          <Popover.Root>
+            <Popover.Trigger>Open</Popover.Trigger>
+            <Popover.Portal>
+              <Popover.Positioner>
+                <Popover.Popup data-testid="popup" tabIndex={undefined} initialFocus={false}>
+                  {tabbable ? <button>Inside</button> : 'Text'}
+                </Popover.Popup>
+              </Popover.Positioner>
+            </Popover.Portal>
+          </Popover.Root>
+        );
+      }
+
+      const { user, rerender } = await render(<App tabbable={false} />);
+      const trigger = screen.getByText('Open');
+
+      await user.click(trigger);
+      const popup = await screen.findByTestId('popup');
+      expect(popup).toHaveAttribute('tabindex', '0');
+
+      await rerender(<App tabbable />);
+
+      // The next time focus leaves the trigger.
+      await act(async () => trigger.blur());
+      await flushMicrotasks();
+      expect(popup).toHaveAttribute('tabindex', '-1');
+
+      // Its content leaves the Tab order while focus is on the trigger, but is still tabbable.
+      await act(async () => screen.getByText('Inside').focus());
+      await act(async () => trigger.focus());
+      expect(screen.getByText('Inside')).toHaveAttribute('tabindex', '-1');
+
+      await act(async () => trigger.blur());
+      await flushMicrotasks();
+      expect(popup).toHaveAttribute('tabindex', '-1');
+    });
   });
 
   describe('Tab order', () => {
