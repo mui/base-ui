@@ -100,11 +100,6 @@ export interface PopupInteractionContext {
    */
   positioning?: FloatingPositioningData | undefined;
   /**
-   * The popup's list navigation orientation, which nested lists read from their parent. Written by
-   * `useListNavigation`.
-   */
-  orientation?: 'vertical' | 'horizontal' | 'both' | undefined;
-  /**
    * Whether the current event passed through the popup's React tree, such as from a portaled
    * child, so native listeners that see it as outside ignore it. Set by `useDismiss` and the focus
    * manager, and cleared on the next tick.

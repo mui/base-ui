@@ -18,6 +18,7 @@ import { useSingleAnchorPopupRoot } from '../../utils/popups/popupRoot';
 import { createInitialPopupStoreState, createPopupStoreContext } from '../../utils/popups/store';
 import { useListNavigation } from '../../utils/popups/interactions/useListNavigation';
 import { useClick } from '../../utils/popups/interactions/useClick';
+import { isTypeableCombobox } from '../../utils/popups/element';
 import { gridNavigation } from '../../utils/popups/interactions/gridNavigation';
 import {
   createChangeEventDetails,
@@ -1352,6 +1353,13 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
   const ariaExpanded = expanded ? 'true' : 'false';
   const ariaControls = expanded ? listElement?.id : undefined;
 
+  const activeDescendant =
+    !disabled && expanded && activeIndex !== null ? `${id}-${activeIndex}` : undefined;
+  // The list names the active item too unless a typeable input anchors the popup.
+  const listOwnsActiveDescendant = !isTypeableCombobox(
+    store.interactions.useState('anchorElement'),
+  );
+
   const role: ElementProps = React.useMemo(() => {
     const isPlainInput = inputElement?.tagName === 'INPUT';
     // During SSR and initial hydration, the input ref is not available yet.
@@ -1370,6 +1378,10 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
         } as HTMLProps<HTMLInputElement>)
       : {};
 
+    if (activeDescendant) {
+      reference['aria-activedescendant'] = activeDescendant;
+    }
+
     if (shouldApplyAria) {
       reference.role = 'combobox';
       reference['aria-expanded'] = ariaExpanded;
@@ -1381,9 +1393,22 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
 
     return {
       reference,
-      floating: { role: 'presentation' },
+      floating: {
+        role: 'presentation',
+        'aria-activedescendant': listOwnsActiveDescendant ? activeDescendant : undefined,
+      },
     };
-  }, [inputElement, expanded, ariaExpanded, ariaHasPopup, ariaControls, autoComplete, readOnly]);
+  }, [
+    inputElement,
+    activeDescendant,
+    listOwnsActiveDescendant,
+    expanded,
+    ariaExpanded,
+    ariaHasPopup,
+    ariaControls,
+    autoComplete,
+    readOnly,
+  ]);
 
   // `readOnly` locks the value, not the interaction: the popup opens and can be browsed.
   // Value changes stay blocked in `ComboboxItem`, `ComboboxInput`'s keydown, `ComboboxTrigger`'s
@@ -1422,7 +1447,6 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
 
   const listNavigation = useListNavigation(store.interactions, {
     enabled: !disabled,
-    id,
     listRef,
     activeIndex,
     selectedIndex,

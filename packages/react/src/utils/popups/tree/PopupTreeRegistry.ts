@@ -18,7 +18,7 @@ export type PopupTreeEvents = EventEmitter<PopupTreeEventMap>;
 /**
  * What a popup tree member shares with the other members about its interactions.
  */
-type PopupNodeInteraction = Pick<PopupInteractionContext, 'orientation' | 'escapeKeyBubbles'>;
+type PopupNodeInteraction = Pick<PopupInteractionContext, 'escapeKeyBubbles'>;
 
 /**
  * What a popup tree member publishes about itself for the other members: whether it is open, its

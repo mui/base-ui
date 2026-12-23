@@ -336,7 +336,8 @@ export const MenuRootInternal = fastComponent(function MenuRootInternal<Payload>
     activeIndex,
     virtual: virtualFocus,
     nested: hasParentList,
-    parentOrientation: parent.type === 'menubar' ? parent.context.orientation : undefined,
+    parentOrientation:
+      parent.type === 'menubar' ? parent.context.orientation : parentMenuRootContext?.orientation,
     loopFocus,
     // Filtered menus keep DOM focus on the input, while keyboard and virtual opens initially
     // highlight an item as ordinary menus do. The input stays in the arrow-key loop unless the
@@ -437,20 +438,19 @@ export const MenuRootInternal = fastComponent(function MenuRootInternal<Payload>
   }, [activeIndex, syncHighlightedItem]);
 
   // Under virtual focus an element inside the popup holds real focus, so it takes the
-  // navigation's reference props (`aria-activedescendant` and the key handling) and the trigger
-  // keeps only the props that open the menu.
+  // navigation's reference props and the trigger keeps only the props that open the menu.
   const openTriggerProps = React.useMemo(() => {
     if (!virtualFocus) {
       return listNavigation.reference;
     }
-    if (!listNavigation.trigger) {
+    if (!listNavigation.reference) {
       return EMPTY_OBJECT;
     }
     // Focusing the trigger while the menu is open must not seed the virtual highlight. This can
     // happen before a pointer press closes the menu in Safari.
-    const { onFocus, ...rest } = listNavigation.trigger;
+    const { onFocus, ...rest } = listNavigation.reference;
     return rest;
-  }, [virtualFocus, listNavigation.reference, listNavigation.trigger]);
+  }, [virtualFocus, listNavigation.reference]);
 
   store.useSyncedValue(
     'inputProps',
@@ -477,13 +477,13 @@ export const MenuRootInternal = fastComponent(function MenuRootInternal<Payload>
   }, [store, typeahead.reference, openTriggerProps, dismiss.reference, interactionTypeProps, open]);
 
   const inactiveTriggerProps = React.useMemo(() => {
-    const mergedProps = mergeProps(listNavigation.trigger, dismiss.trigger, interactionTypeProps);
+    const mergedProps = mergeProps(listNavigation.reference, dismiss.trigger, interactionTypeProps);
 
     mergedProps['aria-haspopup'] = 'menu';
     mergedProps['aria-expanded'] = false;
 
     return mergedProps;
-  }, [listNavigation.trigger, dismiss.trigger, interactionTypeProps]);
+  }, [listNavigation.reference, dismiss.trigger, interactionTypeProps]);
 
   // The initial render has no store subscribers yet. Seed these props before triggers render so
   // the synchronization effect below doesn't make every trigger render twice in the first commit.
