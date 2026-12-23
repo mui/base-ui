@@ -1392,7 +1392,7 @@ function ContainedTriggerMenubar({
   ...props
 }: Menubar.Props & { onFileOpenChange?: Menu.Root.Props['onOpenChange'] }) {
   return (
-    <Menubar {...props} style={{ maxWidth: '25vw', display: 'flex' }}>
+    <Menubar {...props} style={{ width: 'max-content', display: 'flex' }}>
       <Menu.Root onOpenChange={onFileOpenChange}>
         <Menu.Trigger data-testid="file-trigger">File</Menu.Trigger>
         <Menu.Portal>
@@ -1647,7 +1647,7 @@ function DetachedTriggerMenubar(props: Menubar.Props) {
 
   return (
     <React.Fragment>
-      <Menubar {...props} style={{ maxWidth: '25vw', display: 'flex' }}>
+      <Menubar {...props} style={{ width: 'max-content', display: 'flex' }}>
         {Object.entries(menuContents).map(([key, menuDef]) => (
           <Menu.Trigger
             handle={testMenuHandle}
@@ -1666,7 +1666,7 @@ function DetachedTriggerMenubar(props: Menubar.Props) {
 
 function MultipleContainedTriggersMenubar(props: Menubar.Props) {
   return (
-    <Menubar {...props} style={{ maxWidth: '25vw', display: 'flex' }}>
+    <Menubar {...props} style={{ width: 'max-content', display: 'flex' }}>
       <DynamicMenu>
         {Object.entries(menuContents).map(([key, menuDef]) => (
           <Menu.Trigger payload={menuDef} key={key} data-testid={menuDef.triggerTestId}>

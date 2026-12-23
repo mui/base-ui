@@ -13,7 +13,7 @@ import type {
 } from '../../internals/useAnchorPositioning';
 import type { BaseUIComponentProps } from '../../internals/types';
 import { CompositeList } from '../../internals/composite/list/CompositeList';
-import { InternalBackdrop } from '../../utils/popups/InternalBackdrop';
+import { AnchoredBackdrop } from '../../utils/popups/AnchoredBackdrop';
 import { useMenuPortalContext } from '../portal/MenuPortalContext';
 import { DROPDOWN_COLLISION_AVOIDANCE, POPUP_COLLISION_AVOIDANCE } from '../../internals/constants';
 import { useContextMenuRootContext } from '../../context-menu/root/ContextMenuRootContext';
@@ -36,14 +36,14 @@ export const MenuPositioner = React.forwardRef(function MenuPositioner(
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
   const { store, virtualFocus, syncHighlightedItem } = useMenuRootContext();
-  const keepMounted = useMenuPortalContext();
+  useMenuPortalContext();
   const contextMenuContext = useContextMenuRootContext(true);
 
-  const parent = store.useState('parent');
+  const parent = store.useField('parent');
   const floatingTreeRoot = store.useState('popupTree');
   const menuEvents = getMenuTreeEvents(floatingTreeRoot);
   const modal = store.useState('modal');
-  const openMethod = store.useState('openMethod');
+  const openMethod = store.useField('openMethod');
   const triggerElement = store.useState('activeTriggerElement');
   const positionerElement = store.useState('positionerElement');
   const lastOpenChangeReason = store.useState('lastOpenChangeReason');
@@ -80,7 +80,6 @@ export const MenuPositioner = React.forwardRef(function MenuPositioner(
     mounted,
   } = usePopupPositioner(store, componentProps, {
     forwardedRef,
-    keepMounted,
     positioning: {
       anchor,
       collisionAvoidance,
@@ -166,7 +165,7 @@ export const MenuPositioner = React.forwardRef(function MenuPositioner(
       }
 
       if (event.target && triggerElement && triggerElement !== event.target) {
-        const delay = store.select('closeDelay');
+        const delay = store.state.closeDelay;
         if (delay > 0) {
           if (!closeTimeout.isStarted()) {
             closeTimeout.start(delay, () => {
@@ -229,7 +228,7 @@ export const MenuPositioner = React.forwardRef(function MenuPositioner(
   return (
     <MenuPositionerContext.Provider value={positioner}>
       {mounted && isModal && (
-        <InternalBackdrop
+        <AnchoredBackdrop
           ref={parent.type === 'context-menu' ? parent.context.internalBackdropRef : null}
           inert={inertValue(!open)}
           cutout={backdropCutout}

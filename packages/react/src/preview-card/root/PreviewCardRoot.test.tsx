@@ -26,6 +26,35 @@ describe('<PreviewCard.Root />', () => {
 
   const { render, clock } = createRenderer();
 
+  it('closes when the trigger that replaced its own unmounts', async () => {
+    function App(props: { trigger?: string }) {
+      return (
+        <PreviewCard.Root defaultOpen defaultTriggerId="a">
+          {props.trigger && (
+            <PreviewCard.Trigger key={props.trigger} id={props.trigger}>
+              Trigger
+            </PreviewCard.Trigger>
+          )}
+          <PreviewCard.Portal>
+            <PreviewCard.Positioner>
+              <PreviewCard.Popup data-testid="popup" />
+            </PreviewCard.Positioner>
+          </PreviewCard.Portal>
+        </PreviewCard.Root>
+      );
+    }
+    const { setProps } = await render(<App trigger="a" />);
+    await setProps({ trigger: 'b' });
+    await flushMicrotasks();
+    expect(screen.queryByTestId('popup')).not.toBe(null);
+
+    await setProps({ trigger: undefined });
+
+    await waitFor(() => {
+      expect(screen.queryByTestId('popup')).toBe(null);
+    });
+  });
+
   it('keeps the payload while a controlled reopen moves to another trigger', async () => {
     const handle = PreviewCard.createHandle<string>();
     const payloads: Array<string | undefined> = [];

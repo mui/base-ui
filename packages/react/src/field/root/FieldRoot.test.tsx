@@ -64,6 +64,21 @@ describe('<Field.Root />', () => {
     render,
   }));
 
+  it('mounts with at most one follow-up commit', async () => {
+    const phases: string[] = [];
+
+    await renderNonStrict(
+      <React.Profiler id="field" onRender={(_, phase) => phases.push(phase)}>
+        <Field.Root>
+          <Field.Control />
+        </Field.Root>
+      </React.Profiler>,
+    );
+
+    expect(phases[0]).toBe('mount');
+    expect(phases.length).toBeLessThanOrEqual(2);
+  });
+
   it('updates label association when replacing one control with another', async () => {
     function TestCase() {
       const [showB, setShowB] = React.useState(false);
