@@ -8,7 +8,14 @@ import { PreviewCard } from '@base-ui/react/preview-card';
 import { Select } from '@base-ui/react/select';
 import { Tooltip } from '@base-ui/react/tooltip';
 import { act, fireEvent, flushMicrotasks, screen, waitFor } from '@mui/internal-test-utils';
-import { createRenderer, enterWithMouse, isJSDOM, resetBrowserPointer, wait } from '#test-utils';
+import {
+  createRenderer,
+  enterWithMouse,
+  fireTouch,
+  isJSDOM,
+  resetBrowserPointer,
+  wait,
+} from '#test-utils';
 import { REASONS } from '../../internals/reasons';
 import type { PopupTreeRegistry } from '../../utils/popups/tree/PopupTreeRegistry';
 import { usePopoverRootContext } from './PopoverRootContext';
@@ -507,6 +514,62 @@ describe('<Popover.Root />', () => {
         expect(second).not.toBeInaccessible();
       });
       expect(first).toBeInaccessible();
+    });
+  });
+
+  it('does not close when another of its triggers is pressed', async () => {
+    const onOpenChange = vi.fn();
+    const { user } = await render(
+      <Popover.Root onOpenChange={onOpenChange}>
+        <Popover.Trigger>First</Popover.Trigger>
+        <Popover.Trigger>Second</Popover.Trigger>
+        <Popover.Portal>
+          <Popover.Positioner>
+            <Popover.Popup data-testid="popup">Content</Popover.Popup>
+          </Popover.Positioner>
+        </Popover.Portal>
+      </Popover.Root>,
+    );
+    await user.click(screen.getByRole('button', { name: 'First' }));
+    expect(screen.getByTestId('popup')).toBeVisible();
+    onOpenChange.mockClear();
+
+    await user.click(screen.getByRole('button', { name: 'Second' }));
+
+    expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(
+      true,
+      expect.objectContaining({ reason: REASONS.triggerPress }),
+    );
+  });
+
+  describe('a held outside touch', () => {
+    clock.withFakeTimers();
+
+    it.each([
+      { name: 'closes', held: 900, calls: 1 },
+      { name: 'stays open', held: 1000, calls: 0 },
+    ])('$name when a touch that moved slightly ends after $held ms', async ({ held, calls }) => {
+      const onOpenChange = vi.fn();
+      await render(
+        <Popover.Root defaultOpen onOpenChange={onOpenChange}>
+          <Popover.Portal>
+            <Popover.Positioner>
+              <Popover.Popup data-testid="popup">Content</Popover.Popup>
+            </Popover.Positioner>
+          </Popover.Portal>
+        </Popover.Root>,
+      );
+      expect(screen.getByTestId('popup')).toBeVisible();
+
+      const start = { identifier: 1, target: document.body, clientX: 0, clientY: 0 };
+      const moved = { ...start, clientY: 7 };
+      fireTouch(document.body, 'touchstart', { touches: [start], changedTouches: [start] });
+      fireTouch(document.body, 'touchmove', { touches: [moved], changedTouches: [moved] });
+      clock.tick(held);
+      expect(onOpenChange).not.toHaveBeenCalled();
+      fireTouch(document.body, 'touchend', { touches: [], changedTouches: [moved] });
+
+      expect(onOpenChange).toHaveBeenCalledTimes(calls);
     });
   });
 

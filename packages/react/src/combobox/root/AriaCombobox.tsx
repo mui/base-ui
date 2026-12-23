@@ -1408,7 +1408,7 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
       touch: 'intentional',
     },
     // Without a popup, let the Escape key bubble the event up to other popups' handlers.
-    bubbles: inline ? true : undefined,
+    escapeKeyBubbles: inline,
     outsidePress(event) {
       const target = getTarget(event) as Element | null;
       return (

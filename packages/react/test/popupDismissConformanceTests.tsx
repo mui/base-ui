@@ -861,6 +861,19 @@ export function popupDismissConformanceTests(config: PopupDismissTestConfig) {
           expectClosedWith(onOpenChange, REASONS.outsidePress);
         });
 
+        it('closes on a new outside press after a drag out that ended without a click', async () => {
+          const { onOpenChange } = await renderOpen();
+          const outside = getOutsideTarget();
+
+          pressMouse(getInsideTarget());
+          fireEvent.pointerUp(outside, { pointerType: 'mouse' });
+          fireEvent.mouseUp(outside);
+          expect(onOpenChange).not.toHaveBeenCalled();
+
+          clickMouse(outside);
+          expectClosedWith(onOpenChange, REASONS.outsidePress);
+        });
+
         it('closes on an outside click after a right-click inside the popup', async () => {
           const { onOpenChange } = await renderOpen();
           const inside = getInsideTarget();

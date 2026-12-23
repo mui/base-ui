@@ -225,7 +225,6 @@ function TooltipInteractions<Payload>({
 }) {
   const dismiss = useDismiss(store, {
     enabled: !disabled,
-    referencePress: () => store.state.closeOnClick,
   });
   const clientPoint = useClientPoint(store, {
     enabled: !disabled && trackCursorAxis !== 'none',
@@ -233,10 +232,22 @@ function TooltipInteractions<Payload>({
   });
 
   // Active and inactive triggers share the same cursor-tracking and dismiss handlers.
-  const triggerProps = React.useMemo(
-    () => mergeProps(clientPoint.reference, dismiss.reference),
-    [clientPoint.reference, dismiss.reference],
-  );
+  const triggerProps = React.useMemo(() => {
+    function closeOnPress(event: React.PointerEvent | React.MouseEvent) {
+      if (store.state.closeOnClick) {
+        store.setOpen(false, createChangeEventDetails(REASONS.triggerPress, event.nativeEvent));
+      }
+    }
+
+    return mergeProps(
+      clientPoint.reference,
+      dismiss.reference && {
+        ...dismiss.reference,
+        onPointerDown: closeOnPress,
+        onClick: closeOnPress,
+      },
+    );
+  }, [store, clientPoint.reference, dismiss.reference]);
   usePopupInteractionProps(store, {
     activeTriggerProps: triggerProps,
     inactiveTriggerProps: triggerProps,

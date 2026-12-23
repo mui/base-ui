@@ -18,10 +18,7 @@ export type PopupTreeEvents = EventEmitter<PopupTreeEventMap>;
 /**
  * What a popup tree member shares with the other members about its interactions.
  */
-type PopupNodeInteraction = Pick<
-  PopupInteractionContext,
-  'orientation' | 'escapeKeyBubbles' | 'outsidePressBubbles'
->;
+type PopupNodeInteraction = Pick<PopupInteractionContext, 'orientation' | 'escapeKeyBubbles'>;
 
 /**
  * What a popup tree member publishes about itself for the other members: whether it is open, its
@@ -102,14 +99,15 @@ export class PopupTreeRegistry {
   }
 
   /**
-   * Whether an open descendant of a node keeps the dismissal its `bubbleKey` names from bubbling up
-   * to it.
+   * Whether an open descendant of a node keeps a dismissal from bubbling up to it. One whose own
+   * dismissal is disabled keeps every kind, and the others keep the Escape key unless they let it
+   * bubble.
    */
-  public hasBlockingChild(
-    id: string | undefined,
-    bubbleKey: 'escapeKeyBubbles' | 'outsidePressBubbles',
-  ) {
-    return this.descendants(id).some((child) => !child.context!.rootStore.context[bubbleKey]);
+  public hasBlockingChild(id: string | undefined, isEscapeKey = false) {
+    return this.descendants(id).some((child) => {
+      const { escapeKeyBubbles } = child.context!.rootStore.context;
+      return isEscapeKey ? !escapeKeyBubbles : escapeKeyBubbles === undefined;
+    });
   }
 
   /**
