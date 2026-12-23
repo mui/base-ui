@@ -2,7 +2,7 @@ import * as React from 'react';
 import * as ReactDOM from 'react-dom';
 import { ownerDocument } from '@base-ui/utils/owner';
 import { activeElement } from '@base-ui/utils/shadowDom';
-import { expect, vi, describe, it } from 'vitest';
+import { afterEach, expect, vi, describe, it } from 'vitest';
 import { act, fireEvent, flushMicrotasks, screen, waitFor } from '@mui/internal-test-utils';
 import { wait, waitSingleFrame, fireTouch } from '#test-utils';
 import { createExpectPopupClosed, getPopup } from './popupConformanceTests';
@@ -380,6 +380,69 @@ export function popupDismissConformanceTests(config: PopupDismissTestConfig) {
 
         expect(onOpenChange).not.toHaveBeenCalled();
         expect(getPopup()).toBeVisible();
+      });
+
+      describe('same-origin iframes', () => {
+        const frames: HTMLIFrameElement[] = [];
+
+        afterEach(() => {
+          frames.splice(0).forEach((frame) => frame.remove());
+        });
+
+        async function addFrame(parent: Element) {
+          const frame = parent.ownerDocument.createElement('iframe');
+          frames.push(frame);
+          const loaded = new Promise((resolve) => {
+            frame.addEventListener('load', resolve, { once: true });
+          });
+          parent.append(frame);
+          await loaded;
+          return frame;
+        }
+
+        function addFrameButton(frame: HTMLIFrameElement) {
+          const doc = frame.contentDocument!;
+          const button = doc.createElement('button');
+          doc.body.append(button);
+          return button;
+        }
+
+        it.skipIf(getCustomOutsideTarget !== undefined).each([
+          { name: 'on the page before it opened', addWhileOpen: false },
+          { name: 'added to the page while open', addWhileOpen: true },
+        ])('closes on a click inside an iframe $name', async ({ addWhileOpen }) => {
+          const frameBefore = addWhileOpen ? null : await addFrame(document.body);
+          const { onOpenChange } = await renderOpen();
+          const frame = frameBefore ?? (await addFrame(getOutsideTarget()));
+
+          clickMouse(addFrameButton(frame));
+
+          expectClosedWith(onOpenChange, REASONS.outsidePress);
+        });
+
+        it.skipIf(getCustomOutsideTarget !== undefined)(
+          'closes on a click inside an iframe nested in another iframe',
+          async () => {
+            const { onOpenChange } = await renderOpen();
+            const frame = await addFrame(getOutsideTarget());
+            const nestedFrame = await addFrame(frame.contentDocument!.body);
+
+            clickMouse(addFrameButton(nestedFrame));
+
+            expectClosedWith(onOpenChange, REASONS.outsidePress);
+          },
+        );
+
+        it('stays open on a click inside an iframe that the popup contains', async () => {
+          const { onOpenChange } = await renderOpen();
+          const frame = await addFrame(getInsideTarget());
+
+          clickMouse(addFrameButton(frame));
+          await flushMicrotasks();
+
+          expect(onOpenChange).not.toHaveBeenCalled();
+          expect(getPopup()).toBeVisible();
+        });
       });
 
       it('closes on an outside press that a listener on its target stops', async () => {
