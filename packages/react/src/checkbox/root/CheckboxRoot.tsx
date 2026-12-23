@@ -163,7 +163,8 @@ export const CheckboxRoot = React.forwardRef(function CheckboxRoot(
     labelId,
     inputRef,
     !nativeButton,
-    controlId,
+    // The generated id is reachable through `inputRef`, so a label can point at it.
+    inputRefProp ? controlId : idProp,
     resolveRenderedAriaLabel(componentProps),
   );
 

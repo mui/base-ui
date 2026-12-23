@@ -1,6 +1,5 @@
 import { expect, vi, describe, it } from 'vitest';
 import * as React from 'react';
-import { platform } from '@base-ui/utils/platform';
 import { act, fireEvent, screen, waitFor } from '@mui/internal-test-utils';
 import { Switch } from '@base-ui/react/switch';
 import {
@@ -150,44 +149,40 @@ describe('<Switch.Root />', () => {
       expect(screen.getByRole('switch')).toHaveAttribute('aria-labelledby', label.id);
     });
 
-    // WebKit keeps returning the old `input.labels` after the input's `id` changes.
-    it.skipIf(platform.engine.webkit)(
-      'updates fallback `aria-labelledby` when the hidden input id changes',
-      async () => {
-        function TestCase() {
-          const [id, setId] = React.useState('switch-input-a');
+    it('updates fallback `aria-labelledby` when the hidden input id changes', async () => {
+      function TestCase() {
+        const [id, setId] = React.useState('switch-input-a');
 
-          return (
-            <React.Fragment>
-              <label htmlFor="switch-input-a">Label A</label>
-              <label htmlFor="switch-input-b">Label B</label>
-              <Switch.Root id={id} />
-              <button type="button" onClick={() => setId('switch-input-b')}>
-                Toggle
-              </button>
-            </React.Fragment>
-          );
-        }
+        return (
+          <React.Fragment>
+            <label htmlFor="switch-input-a">Label A</label>
+            <label htmlFor="switch-input-b">Label B</label>
+            <Switch.Root id={id} />
+            <button type="button" onClick={() => setId('switch-input-b')}>
+              Toggle
+            </button>
+          </React.Fragment>
+        );
+      }
 
-        await render(<TestCase />);
+      await render(<TestCase />);
 
-        const switchEl = screen.getByRole('switch');
-        const labelA = screen.getByText('Label A');
+      const switchEl = screen.getByRole('switch');
+      const labelA = screen.getByText('Label A');
 
-        expect(labelA.id).not.toBe('');
-        expect(switchEl).toHaveAttribute('aria-labelledby', labelA.id);
+      expect(labelA.id).not.toBe('');
+      expect(switchEl).toHaveAttribute('aria-labelledby', labelA.id);
 
-        fireEvent.click(screen.getByRole('button', { name: 'Toggle' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Toggle' }));
 
-        const labelB = screen.getByText('Label B');
+      const labelB = screen.getByText('Label B');
 
-        await waitFor(() => {
-          expect(switchEl).toHaveAttribute('aria-labelledby', labelB.id);
-        });
-        expect(labelB.id).not.toBe('');
-        expect(labelB.id).not.toBe(labelA.id);
-      },
-    );
+      await waitFor(() => {
+        expect(switchEl).toHaveAttribute('aria-labelledby', labelB.id);
+      });
+      expect(labelB.id).not.toBe('');
+      expect(labelB.id).not.toBe(labelA.id);
+    });
 
     it('prefers `aria-label` over an associated label', async () => {
       await render(

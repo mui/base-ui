@@ -1,6 +1,5 @@
 import { expect, vi, describe, it } from 'vitest';
 import * as React from 'react';
-import { platform } from '@base-ui/utils/platform';
 import { Radio } from '@base-ui/react/radio';
 import { RadioGroup } from '@base-ui/react/radio-group';
 import { Field } from '@base-ui/react/field';
@@ -107,46 +106,42 @@ describe('<Radio.Root />', () => {
     expect(screen.getByRole('radio')).toHaveAttribute('aria-labelledby', label.id);
   });
 
-  // WebKit keeps returning the old `input.labels` after the input's `id` changes.
-  it.skipIf(platform.engine.webkit)(
-    'updates fallback `aria-labelledby` when the hidden input id changes',
-    async () => {
-      function TestCase() {
-        const [id, setId] = React.useState('radio-input-a');
+  it('updates fallback `aria-labelledby` when the hidden input id changes', async () => {
+    function TestCase() {
+      const [id, setId] = React.useState('radio-input-a');
 
-        return (
-          <React.Fragment>
-            <label htmlFor="radio-input-a">Label A</label>
-            <label htmlFor="radio-input-b">Label B</label>
-            <RadioGroup>
-              <Radio.Root value="a" id={id} />
-            </RadioGroup>
-            <button type="button" onClick={() => setId('radio-input-b')}>
-              Toggle
-            </button>
-          </React.Fragment>
-        );
-      }
+      return (
+        <React.Fragment>
+          <label htmlFor="radio-input-a">Label A</label>
+          <label htmlFor="radio-input-b">Label B</label>
+          <RadioGroup>
+            <Radio.Root value="a" id={id} />
+          </RadioGroup>
+          <button type="button" onClick={() => setId('radio-input-b')}>
+            Toggle
+          </button>
+        </React.Fragment>
+      );
+    }
 
-      await render(<TestCase />);
+    await render(<TestCase />);
 
-      const radio = screen.getByRole('radio');
-      const labelA = screen.getByText('Label A');
+    const radio = screen.getByRole('radio');
+    const labelA = screen.getByText('Label A');
 
-      expect(labelA.id).not.toBe('');
-      expect(radio).toHaveAttribute('aria-labelledby', labelA.id);
+    expect(labelA.id).not.toBe('');
+    expect(radio).toHaveAttribute('aria-labelledby', labelA.id);
 
-      fireEvent.click(screen.getByRole('button', { name: 'Toggle' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Toggle' }));
 
-      const labelB = screen.getByText('Label B');
+    const labelB = screen.getByText('Label B');
 
-      await waitFor(() => {
-        expect(radio).toHaveAttribute('aria-labelledby', labelB.id);
-      });
-      expect(labelB.id).not.toBe('');
-      expect(labelB.id).not.toBe(labelA.id);
-    },
-  );
+    await waitFor(() => {
+      expect(radio).toHaveAttribute('aria-labelledby', labelB.id);
+    });
+    expect(labelB.id).not.toBe('');
+    expect(labelB.id).not.toBe(labelA.id);
+  });
 
   it('prefers `aria-label` over an associated label', async () => {
     await render(
