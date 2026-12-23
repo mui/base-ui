@@ -100,8 +100,8 @@ export class PopupTreeRegistry {
 
   /**
    * Whether an open descendant of a node keeps a dismissal from bubbling up to it. One whose own
-   * dismissal is disabled keeps every kind, and the others keep the Escape key unless they let it
-   * bubble.
+   * dismissal was never enabled keeps every kind, and the others keep the Escape key unless they
+   * let it bubble.
    */
   public hasBlockingChild(id: string | undefined, isEscapeKey = false) {
     return this.descendants(id).some((child) => {

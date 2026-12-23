@@ -1231,6 +1231,30 @@ export function popupDismissConformanceTests(config: PopupDismissTestConfig) {
           },
         );
 
+        it.each([
+          { name: 'closes', heldFor: 999, closes: true },
+          { name: 'stays open', heldFor: 1000, closes: false },
+        ])(
+          '$name when an outside touch that moved 7 px ends after $heldFor ms',
+          async ({ heldFor, closes }) => {
+            const { onOpenChange } = await renderOpen();
+            const outside = getOutsideTarget();
+            vi.useFakeTimers();
+
+            try {
+              startTouch(outside);
+              const moved = moveTouch(outside, 7);
+              vi.advanceTimersByTime(heldFor);
+              expect(onOpenChange).not.toHaveBeenCalled();
+              fireTouch(outside, 'touchend', { touches: [], changedTouches: [moved] });
+            } finally {
+              vi.useRealTimers();
+            }
+
+            expect(onOpenChange).toHaveBeenCalledTimes(closes ? 1 : 0);
+          },
+        );
+
         it('stays open when a second finger moves while the first one rests outside', async () => {
           const { onOpenChange } = await renderOpen();
           const outside = getOutsideTarget();

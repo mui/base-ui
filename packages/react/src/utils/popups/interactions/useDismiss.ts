@@ -437,13 +437,13 @@ function createDismiss(
     const event = nativeEvent as PressEvent;
     const { type } = event;
 
-    if (isEventTargetWithin(event, store.select('positionerElement'))) {
-      pressLayers.set(event, Math.max(pressLayers.get(event) ?? 0, layer));
-    }
-
     if (type === 'pointerup' || type === 'mouseup' || type === 'pointercancel') {
       handlePressEnd(event);
       return;
+    }
+
+    if (isEventTargetWithin(event, store.select('positionerElement'))) {
+      pressLayers.set(event, Math.max(pressLayers.get(event) ?? 0, layer));
     }
 
     if (type === 'touchstart') {
