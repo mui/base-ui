@@ -5991,6 +5991,39 @@ describe('<Select.Root />', () => {
       },
     );
 
+    it('continues the search on a closed trigger after a letter commits a value', async () => {
+      const { user } = await render(
+        <Select.Root
+          items={['Belgium', 'Brazil', 'Romania'].map((value) => ({ value, label: value }))}
+        >
+          <Select.Trigger data-testid="trigger">
+            <Select.Value />
+          </Select.Trigger>
+          <Select.Portal>
+            <Select.Positioner>
+              <Select.Popup>
+                <Select.List>
+                  <Select.Item value="Belgium">Belgium</Select.Item>
+                  <Select.Item value="Brazil">Brazil</Select.Item>
+                  <Select.Item value="Romania">Romania</Select.Item>
+                </Select.List>
+              </Select.Popup>
+            </Select.Positioner>
+          </Select.Portal>
+        </Select.Root>,
+      );
+
+      const trigger = screen.getByTestId('trigger');
+      await act(async () => trigger.focus());
+
+      await user.keyboard('b');
+      expect(trigger).toHaveTextContent('Belgium');
+
+      await user.keyboard('r');
+      expect(trigger).toHaveTextContent('Brazil');
+      expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    });
+
     it('skips disabled items and commits the next match via typeahead on a closed trigger', async () => {
       function App() {
         const [value, setValue] = React.useState<string | null>(null);
