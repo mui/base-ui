@@ -1,30 +1,13 @@
-import { CommonPopupDataAttributes } from '../../utils/popups/popupStateMapping';
+import * as CommonPopupDataAttributes from '../../utils/popups/CommonPopupDataAttributes';
 
-/**
- * Present when the popup is open.
- */
-export const open = CommonPopupDataAttributes.open;
-/**
- * Present when the popup is closed.
- */
-export const closed = CommonPopupDataAttributes.closed;
-/**
- * Present when the popup begins animating in.
- */
-export const startingStyle = CommonPopupDataAttributes.startingStyle;
-/**
- * Present when the popup is animating out.
- */
-export const endingStyle = CommonPopupDataAttributes.endingStyle;
-/**
- * Present when the anchor is hidden.
- */
-export const anchorHidden = CommonPopupDataAttributes.anchorHidden;
-/**
- * Indicates which side the popup is positioned relative to the trigger.
- * @type {'top' | 'bottom' | 'left' | 'right' | 'inline-end' | 'inline-start'}
- */
-export const side = CommonPopupDataAttributes.side;
+export {
+  open,
+  closed,
+  startingStyle,
+  endingStyle,
+  anchorHidden,
+  side,
+} from '../../utils/popups/CommonPopupDataAttributes';
 /**
  * Indicates how the popup is aligned relative to the specified side.
  * @type {'start' | 'center' | 'end'}
