@@ -3155,6 +3155,54 @@ describe('<Drawer.VirtualKeyboardProvider />', () => {
     },
   );
 
+  it('detects the keyboard when the page pan shrinks innerHeight along with the visual viewport', async () => {
+    // iOS Safari subtracts its reveal pan from `innerHeight`, while the document element's
+    // client height still reports the layout viewport.
+    const restoreInnerHeight = mockWindowInnerHeight(500);
+    const clientHeight = vi
+      .spyOn(document.documentElement, 'clientHeight', 'get')
+      .mockReturnValue(800);
+    const compatMode = vi.spyOn(document, 'compatMode', 'get').mockReturnValue('CSS1Compat');
+    // The layout viewport (`100svh` probe) is not shrunk by the keyboard.
+    const offsetHeight = vi
+      .spyOn(HTMLElement.prototype, 'offsetHeight', 'get')
+      .mockReturnValue(800);
+    const visualViewport = mockVisualViewport(500);
+
+    try {
+      await render(
+        <Drawer.Root open modal={false}>
+          <Drawer.VirtualKeyboardProvider>
+            <Drawer.Portal>
+              <Drawer.Viewport data-testid="viewport">
+                <Drawer.Popup>
+                  <input data-testid="input" type="text" />
+                </Drawer.Popup>
+              </Drawer.Viewport>
+            </Drawer.Portal>
+          </Drawer.VirtualKeyboardProvider>
+        </Drawer.Root>,
+      );
+
+      const viewport = screen.getByTestId('viewport');
+
+      await act(async () => {
+        screen.getByTestId('input').focus();
+        visualViewport.scroll(0, 500);
+      });
+
+      await waitFor(() => {
+        expect(viewport.style.getPropertyValue('--drawer-keyboard-inset')).toBe('300px');
+      });
+    } finally {
+      clientHeight.mockRestore();
+      compatMode.mockRestore();
+      offsetHeight.mockRestore();
+      visualViewport.restore();
+      restoreInnerHeight();
+    }
+  });
+
   it.skipIf(isJSDOM).each(['explicit', 'implicit'])(
     'preserves preventScroll after activating an %s label with no input focused',
     async (association) => {

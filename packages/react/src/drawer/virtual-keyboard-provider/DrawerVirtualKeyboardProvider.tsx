@@ -191,6 +191,14 @@ export function DrawerVirtualKeyboardProvider(props: DrawerVirtualKeyboardProvid
     let layoutWidth = win.innerWidth;
     let smallViewportProbe: HTMLElement | null = null;
 
+    // iOS Safari subtracts its own page pan from `innerHeight`, so after a full pan it equals
+    // the visual viewport height and the keyboard looks closed. The document element's client
+    // height is not affected by the pan. Quirks mode reports the document height there instead.
+    const getLayoutHeight = () =>
+      doc.compatMode === 'CSS1Compat'
+        ? Math.max(win.innerHeight, doc.documentElement.clientHeight)
+        : win.innerHeight;
+
     // New Chrome on iOS shrinks `svh` for the keyboard, then the layout viewport down to the
     // visual viewport, moving fixed content itself. Remembering the keyboard's visual height
     // keeps it detected once the overlap is gone; a substantial change in visual height clears it.
@@ -199,7 +207,7 @@ export function DrawerVirtualKeyboardProvider(props: DrawerVirtualKeyboardProvid
         return null;
       }
 
-      const layoutHeight = win.innerHeight;
+      const layoutHeight = getLayoutHeight();
       const visualHeight = visualViewport.height;
 
       // A keyboard that resizes the layout viewport (`interactive-widget=resizes-content`,
@@ -330,7 +338,7 @@ export function DrawerVirtualKeyboardProvider(props: DrawerVirtualKeyboardProvid
         return;
       }
 
-      setDrawerKeyboardInset(win.innerHeight - keyboardViewport.bottom);
+      setDrawerKeyboardInset(getLayoutHeight() - keyboardViewport.bottom);
 
       const scrollTarget = findKeyboardScrollTarget(target, rootElement);
       if (!scrollTarget) {
