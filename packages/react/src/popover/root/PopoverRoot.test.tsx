@@ -1853,4 +1853,50 @@ describe('<Popover.Root />', () => {
       });
     });
   });
+
+  it('stays closed when a press on the trigger replaces the popup with a focused input', async () => {
+    const onOpenChange = vi.fn();
+
+    function App() {
+      const [open, setOpen] = React.useState(false);
+      const [editing, setEditing] = React.useState(false);
+
+      return (
+        <Popover.Root
+          open={open}
+          onOpenChange={(nextOpen, details) => {
+            setOpen(nextOpen);
+            onOpenChange(nextOpen, details.reason);
+          }}
+        >
+          <Popover.Trigger onPointerDown={() => setEditing(open)}>Edit</Popover.Trigger>
+          {editing ? (
+            <input autoFocus />
+          ) : (
+            <Popover.Portal>
+              <Popover.Positioner>
+                <Popover.Popup initialFocus={false}>Content</Popover.Popup>
+              </Popover.Positioner>
+            </Popover.Portal>
+          )}
+        </Popover.Root>
+      );
+    }
+
+    const { user } = await render(<App />);
+    const trigger = screen.getByRole('button', { name: 'Edit' });
+
+    await user.click(trigger);
+    expect(screen.getByText('Content')).toBeVisible();
+    expect(trigger).toHaveFocus();
+
+    await user.click(trigger);
+
+    expect(screen.queryByText('Content')).toBe(null);
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    expect(onOpenChange.mock.calls).toEqual([
+      [true, 'trigger-press'],
+      [false, 'trigger-press'],
+    ]);
+  });
 });

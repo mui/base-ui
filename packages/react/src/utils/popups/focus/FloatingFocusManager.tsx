@@ -4,7 +4,6 @@ import * as React from 'react';
 import { getNodeName, isHTMLElement } from '@floating-ui/utils/dom';
 import { addEventListener } from '@base-ui/utils/addEventListener';
 import { mergeCleanups } from '@base-ui/utils/mergeCleanups';
-import { NOOP } from '@base-ui/utils/empty';
 import { useMergedRefs } from '@base-ui/utils/useMergedRefs';
 import { useValueAsRef } from '@base-ui/utils/useValueAsRef';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
@@ -293,11 +292,20 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
 
   const blurTimeout = useTimeout();
 
-  // Runs until the next tick after a press on the reference or a click trigger. Buttons lose focus
+  // Set until the next tick after a press on the reference or a click trigger. Buttons lose focus
   // when pressing them in Safari, so focus leaving during it doesn't close the popup.
-  const pressTimeout = useTimeout();
+  const isPointerDownRef = React.useRef(false);
+  const pointerDownTimeout = useTimeout();
 
   const restoreFocusFrame = useAnimationFrame();
+
+  // The timer is cleared when the press unmounts the popup, so it can't replace the flag.
+  function handlePointerDown() {
+    isPointerDownRef.current = true;
+    pointerDownTimeout.start(0, () => {
+      isPointerDownRef.current = false;
+    });
+  }
 
   const getInsideElements = useStableCallback(props.getInsideElements);
 
@@ -360,7 +368,7 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
           lastInteractionTypeRef.current = (event.pointerType as InteractionType) || 'keyboard';
 
           if (closest(target, `[${CLICK_TRIGGER_IDENTIFIER}]`)) {
-            pressTimeout.start(0, NOOP);
+            handlePointerDown();
           }
         },
         true,
@@ -519,7 +527,7 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
         if (
           (isUntrappedTypeableCombobox || !modal) &&
           relatedTarget &&
-          !pressTimeout.isStarted() &&
+          !isPointerDownRef.current &&
           // Fix React 18 Strict Mode returnFocus due to double rendering.
           // For an "untrapped" typeable combobox (input role=combobox with
           // initialFocus=false), re-opening the popup and tabbing out should still close it even
@@ -583,8 +591,7 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
 
     return mergeCleanups(
       anchorElement && addEventListener(anchorElement, 'focusout', handleFocusOutside),
-      anchorElement &&
-        addEventListener(anchorElement, 'pointerdown', () => pressTimeout.start(0, NOOP)),
+      anchorElement && addEventListener(anchorElement, 'pointerdown', handlePointerDown),
       floating && addEventListener(floating, 'focusout', handleFocusOutside),
       floating &&
         portalContext &&
