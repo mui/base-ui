@@ -73,7 +73,7 @@ function AsyncItemsCombobox() {
 
 function SelectedIndexProbe() {
   const store = useComboboxRootContext();
-  const selectedIndex = store.useState('selectedIndex');
+  const selectedIndex = store.useField('selectedIndex');
 
   return (
     <div data-testid="selected-index">{selectedIndex === null ? 'null' : `${selectedIndex}`}</div>
@@ -87,7 +87,7 @@ function getHiddenControl() {
 
 function ActiveIndexProbe() {
   const store = useComboboxRootContext();
-  const activeIndex = store.useState('activeIndex');
+  const activeIndex = store.useField('activeIndex');
 
   return <div data-testid="active-index">{activeIndex === null ? 'null' : `${activeIndex}`}</div>;
 }

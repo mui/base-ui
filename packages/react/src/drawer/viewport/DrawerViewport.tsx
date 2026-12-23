@@ -93,9 +93,9 @@ export const DrawerViewport = React.forwardRef(function DrawerViewport(
 
   const open = store.useState('open');
   const mounted = store.useState('mounted');
-  const nested = store.useState('nested');
-  const nestedOpenDrawerCount = store.useState('nestedOpenDrawerCount');
-  const viewportElement = store.useState('viewportElement');
+  const nested = store.useField('nested');
+  const nestedOpenDrawerCount = store.useField('nestedOpenDrawerCount');
+  const viewportElement = store.useField('viewportElement');
   const popupElementState = store.useState('popupElement');
 
   const visualStateStore = providerContext?.visualStateStore;

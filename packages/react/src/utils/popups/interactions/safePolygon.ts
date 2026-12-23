@@ -162,14 +162,14 @@ export function safePolygon(options: SafePolygonOptions = {}) {
 
       const refRect = domReference.getBoundingClientRect();
       const rect = floating.getBoundingClientRect();
-      const cursorLeaveFromRight = x > rect.right - rect.width / 2;
-      const cursorLeaveFromBottom = y > rect.bottom - rect.height / 2;
-      const isFloatingWider = rect.width > refRect.width;
-      const isFloatingTaller = rect.height > refRect.height;
-      const left = (isFloatingWider ? refRect : rect).left;
-      const right = (isFloatingWider ? refRect : rect).right;
-      const top = (isFloatingTaller ? refRect : rect).top;
-      const bottom = (isFloatingTaller ? refRect : rect).bottom;
+      const isVertical = side === 'top' || side === 'bottom';
+      const isBefore = side === 'top' || side === 'left';
+      const leadingRect = isBefore ? rect : refRect;
+      const trailingRect = isBefore ? refRect : rect;
+      const isFloatingLarger = isVertical
+        ? rect.width > refRect.width
+        : rect.height > refRect.height;
+      const narrowerRect = isFloatingLarger ? refRect : rect;
 
       // If the pointer is leaving from the opposite side, the "buffer" logic
       // creates a point where the floating element remains open, but should be
@@ -190,51 +190,23 @@ export function safePolygon(options: SafePolygonOptions = {}) {
       // which can start beyond the ref element's edge, traversing back and
       // forth from the ref to the floating element can cause it to close. This
       // ensures it always remains open in that case.
-      let isInsideTroughRect = false;
-
-      switch (side) {
-        case 'top':
-          isInsideTroughRect = isInsideAxisAlignedRect(
+      const isInsideTroughRect = isVertical
+        ? isInsideAxisAlignedRect(
             clientX,
             clientY,
-            left,
-            refRect.top + 1,
-            right,
-            rect.bottom - 1,
-          );
-          break;
-        case 'bottom':
-          isInsideTroughRect = isInsideAxisAlignedRect(
+            narrowerRect.left,
+            leadingRect.bottom - 1,
+            narrowerRect.right,
+            trailingRect.top + 1,
+          )
+        : isInsideAxisAlignedRect(
             clientX,
             clientY,
-            left,
-            rect.top + 1,
-            right,
-            refRect.bottom - 1,
+            leadingRect.right - 1,
+            narrowerRect.bottom,
+            trailingRect.left + 1,
+            narrowerRect.top,
           );
-          break;
-        case 'left':
-          isInsideTroughRect = isInsideAxisAlignedRect(
-            clientX,
-            clientY,
-            rect.right - 1,
-            bottom,
-            refRect.left + 1,
-            top,
-          );
-          break;
-        case 'right':
-          isInsideTroughRect = isInsideAxisAlignedRect(
-            clientX,
-            clientY,
-            refRect.right - 1,
-            bottom,
-            rect.left + 1,
-            top,
-          );
-          break;
-        default:
-      }
 
       if (isInsideTroughRect) {
         return undefined;
@@ -253,10 +225,9 @@ export function safePolygon(options: SafePolygonOptions = {}) {
       // The polygon runs from two points next to where the cursor left the reference element to
       // the edge of the floating element that faces it. The same shape is built along the axis
       // the floating element is placed on.
-      const isVertical = side === 'top' || side === 'bottom';
-      const isBefore = side === 'top' || side === 'left';
-      const isFloatingLarger = isVertical ? isFloatingWider : isFloatingTaller;
-      const cursorLeaveFromEnd = isVertical ? cursorLeaveFromRight : cursorLeaveFromBottom;
+      const cursorLeaveFromEnd = isVertical
+        ? x > rect.right - rect.width / 2
+        : y > rect.bottom - rect.height / 2;
       const cursorCross = isVertical ? x : y;
       const cursorMain = isVertical ? y : x;
       const cursorOffset = isFloatingLarger ? POLYGON_BUFFER / 2 : POLYGON_BUFFER * 4;

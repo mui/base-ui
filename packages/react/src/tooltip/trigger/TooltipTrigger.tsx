@@ -85,11 +85,11 @@ export const TooltipTrigger = fastComponentRef(function TooltipTrigger(
   const group = useTooltipDelayGroup(store, isOpenedByThisTrigger);
   const hoverIntent = getHoverIntent(store);
 
-  const rootDisabled = store.useState('disabled');
+  const rootDisabled = store.useField('disabled');
   const disabled = disabledProp || rootDisabled;
   const disabledRef = useValueAsRef(disabled);
-  const trackCursorAxis = store.useState('trackCursorAxis');
-  const disableHoverablePopup = store.useState('disableHoverablePopup');
+  const trackCursorAxis = store.useField('trackCursorAxis');
+  const disableHoverablePopup = store.useField('disableHoverablePopup');
 
   const isNestedTriggerHoveredRef = React.useRef(false);
   const nestedTriggerOpenTimeout = useTimeout();
