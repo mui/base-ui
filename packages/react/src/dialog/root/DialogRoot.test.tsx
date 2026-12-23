@@ -1858,6 +1858,88 @@ describe('<Dialog.Root />', () => {
     expect(screen.queryByTestId('parent')).not.toBe(null);
   });
 
+  it('treats an open dialog under a closed middle root as nested under the open grandparent', async () => {
+    const { user } = await render(
+      <Dialog.Root defaultOpen>
+        <Dialog.Portal>
+          <Dialog.Backdrop data-testid="grandparent-backdrop" />
+          <Dialog.Popup data-testid="grandparent">
+            <Dialog.Root>
+              <Dialog.Trigger>Open middle</Dialog.Trigger>
+              <AlertDialog.Root>
+                <AlertDialog.Trigger>Open grandchild</AlertDialog.Trigger>
+                <AlertDialog.Portal>
+                  <AlertDialog.Backdrop data-testid="grandchild-backdrop" />
+                  <AlertDialog.Popup data-testid="grandchild">Grandchild</AlertDialog.Popup>
+                </AlertDialog.Portal>
+              </AlertDialog.Root>
+              <Dialog.Portal>
+                <Dialog.Popup data-testid="middle">Middle</Dialog.Popup>
+              </Dialog.Portal>
+            </Dialog.Root>
+          </Dialog.Popup>
+        </Dialog.Portal>
+      </Dialog.Root>,
+    );
+
+    const grandparent = screen.getByTestId('grandparent');
+    expect(grandparent).not.toHaveAttribute('data-nested-dialog-open');
+    expect(screen.getByTestId('grandparent-backdrop')).not.toBe(null);
+
+    await user.click(screen.getByRole('button', { name: 'Open grandchild' }));
+
+    const grandchild = await screen.findByTestId('grandchild');
+    expect(grandchild).toHaveAttribute('data-nested');
+    expect(screen.queryByTestId('grandchild-backdrop')).toBe(null);
+    expect(grandparent).toHaveAttribute('data-nested-dialog-open');
+    expect(grandparent.style.getPropertyValue('--nested-dialogs')).toBe('1');
+
+    await user.keyboard('[Escape]');
+
+    await waitFor(() => {
+      expect(screen.queryByTestId('grandchild')).toBe(null);
+    });
+    expect(screen.queryByTestId('grandparent')).not.toBe(null);
+    expect(grandparent).not.toHaveAttribute('data-nested-dialog-open');
+    expect(grandparent.style.getPropertyValue('--nested-dialogs')).toBe('0');
+  });
+
+  it('does not mark an already-open dialog as nested when a closed parent opens afterward', async () => {
+    const outerHandle = Dialog.createHandle();
+
+    const { user } = await render(
+      <Dialog.Root handle={outerHandle}>
+        <Dialog.Portal>
+          <Dialog.Backdrop data-testid="outer-backdrop" />
+          <Dialog.Popup data-testid="outer">Outer</Dialog.Popup>
+        </Dialog.Portal>
+        <Dialog.Root>
+          <Dialog.Trigger>Open inner</Dialog.Trigger>
+          <Dialog.Portal>
+            <Dialog.Backdrop data-testid="inner-backdrop" />
+            <Dialog.Popup data-testid="inner">
+              <Dialog.Trigger handle={outerHandle}>Open outer</Dialog.Trigger>
+            </Dialog.Popup>
+          </Dialog.Portal>
+        </Dialog.Root>
+      </Dialog.Root>,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Open inner' }));
+
+    const inner = await screen.findByTestId('inner');
+    expect(screen.getByTestId('inner-backdrop')).not.toBe(null);
+    expect(inner).not.toHaveAttribute('data-nested');
+
+    await user.click(screen.getByRole('button', { name: 'Open outer' }));
+
+    const outer = await screen.findByTestId('outer');
+    expect(outer).not.toHaveAttribute('data-nested-dialog-open');
+    expect(outer.style.getPropertyValue('--nested-dialogs')).toBe('0');
+    expect(screen.getByTestId('inner-backdrop')).not.toBe(null);
+    expect(inner).not.toHaveAttribute('data-nested');
+  });
+
   describe('closed shadow root', () => {
     const reactGlobals = globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean };
 
