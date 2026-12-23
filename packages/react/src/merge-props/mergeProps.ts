@@ -7,6 +7,7 @@ type PropsOf<T extends React.ElementType> = WithBaseUIEvent<React.ComponentProps
 type InputProps<T extends React.ElementType> =
   PropsOf<T> | ((otherProps: PropsOf<T>) => PropsOf<T>) | undefined;
 
+/* eslint-disable id-denylist */
 /**
  * Merges multiple sets of React props. It follows the Object.assign pattern where the rightmost object's fields overwrite
  * the conflicting ones from others. This doesn't apply to event handlers, `className` and `style` props.
@@ -36,7 +37,6 @@ type InputProps<T extends React.ElementType> =
  * @returns The merged props.
  * @public
  */
-/* eslint-disable id-denylist */
 export function mergeProps<T extends ElementType>(
   a: InputProps<T>,
   b: InputProps<T>,
@@ -56,14 +56,38 @@ export function mergeProps<T extends ElementType>(
   c: InputProps<T>,
 ): PropsOf<T>;
 export function mergeProps<T extends ElementType>(a: InputProps<T>, b: InputProps<T>): PropsOf<T>;
-/* eslint-enable id-denylist */
-export function mergeProps(...props: any[]) {
-  return mergePropsN(props);
+export function mergeProps(a: any, b: any, c?: any, d?: any, e?: any) {
+  if (!c && !d && !e && !a) {
+    return copyProps(b);
+  }
+
+  // We need to mutably own `merged`.
+  let merged = copyProps(a);
+
+  if (b) {
+    merged = mergeInto(merged, b);
+  }
+  if (c) {
+    merged = mergeInto(merged, c);
+  }
+  if (d) {
+    merged = mergeInto(merged, d);
+  }
+  if (e) {
+    merged = mergeInto(merged, e);
+  }
+
+  return merged;
 }
+/* eslint-enable id-denylist */
 
 /**
  * Merges an arbitrary number of React props using the same logic as {@link mergeProps}.
  * This function accepts an array of props instead of individual arguments.
+ *
+ * This has slightly lower performance than {@link mergeProps} due to accepting an array
+ * instead of a fixed number of arguments. Prefer {@link mergeProps} when merging 5 or
+ * fewer prop sets for better performance.
  *
  * @param props Array of props to merge.
  * @returns The merged props.
@@ -71,36 +95,66 @@ export function mergeProps(...props: any[]) {
  * @public
  */
 export function mergePropsN<T extends ElementType>(props: InputProps<T>[]): PropsOf<T> {
-  let merged: Record<string, any> = {};
+  // We need to mutably own `merged`.
+  let merged = copyProps(props[0]);
 
-  for (const inputProps of props) {
-    if (typeof inputProps === 'function') {
-      // Getter-returned handlers intentionally keep their existing semantics.
-      // Copied because the props after it are merged into its result.
-      merged = { ...inputProps(merged as PropsOf<T>) };
-    } else if (inputProps) {
-      mergeInto(merged, inputProps);
-    }
+  for (let i = 1; i < props.length; i += 1) {
+    merged = mergeInto(merged, props[i]);
   }
 
   return merged as PropsOf<T>;
 }
 
-function mergeInto(merged: Record<string, any>, props: Record<string, any>) {
-  // eslint-disable-next-line guard-for-in
-  for (const propName in props) {
-    const value = props[propName];
+function copyProps<T extends ElementType>(inputProps: InputProps<T>): Record<string, any> {
+  if (typeof inputProps === 'function') {
+    // Getter-returned handlers intentionally keep their existing semantics.
+    return { ...inputProps({} as PropsOf<T>) };
+  }
 
+  const copiedProps: Record<string, any> = { ...inputProps };
+
+  // `copiedProps` is our fresh own-object copy, so iterating with `for...in` is safe here.
+  // eslint-disable-next-line guard-for-in
+  for (const propName in copiedProps) {
+    const value = copiedProps[propName];
     if (isEventHandler(propName, value)) {
-      merged[propName] = wrapEventHandler(value, merged[propName]);
-    } else if (propName === 'style') {
-      merged.style = mergeObjects(merged.style, value);
-    } else if (propName === 'className') {
-      merged.className = mergeClassNames(merged.className, value);
-    } else {
-      merged[propName] = value;
+      copiedProps[propName] = wrapEventHandler(value);
     }
   }
+
+  return copiedProps;
+}
+
+/**
+ * Merges `inputProps` into `merged`, which is mutated. In case of conflicts, `inputProps` win.
+ */
+function mergeInto<T extends ElementType>(
+  merged: Record<string, any>,
+  inputProps: InputProps<T>,
+): Record<string, any> {
+  if (typeof inputProps === 'function') {
+    return inputProps(merged as PropsOf<T>);
+  }
+
+  // eslint-disable-next-line guard-for-in
+  for (const propName in inputProps) {
+    const value = (inputProps as Record<string, any>)[propName];
+
+    switch (propName) {
+      case 'style':
+        merged.style = mergeObjects(merged.style, value);
+        break;
+      case 'className':
+        merged.className = mergeClassNames(merged.className, value);
+        break;
+      default:
+        merged[propName] = isEventHandler(propName, value)
+          ? wrapEventHandler(value, merged[propName])
+          : value;
+    }
+  }
+
+  return merged;
 }
 
 function isEventHandler(key: string, value: unknown) {

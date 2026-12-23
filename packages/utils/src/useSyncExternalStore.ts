@@ -14,34 +14,49 @@ export const useSyncExternalStore: <Snapshot>(
   getServerSnapshot?: () => Snapshot,
 ) => Snapshot = SafeReact.useSyncExternalStore ?? useSyncExternalStoreReact17;
 
+interface Rendered {
+  value: unknown;
+  getSnapshot: () => unknown;
+}
+
+// Same algorithm as the `use-sync-external-store` shim. React 17 renders synchronously, so a value
+// can only go stale between a render and its effects, which check it again.
 function useSyncExternalStoreReact17<Snapshot>(
   subscribe: (onStoreChange: () => void) => () => void,
   getSnapshot: () => Snapshot,
 ): Snapshot {
+  // The React Compiler would cache the value for as long as `getSnapshot` stays the same.
+  'use no memo';
+
   const value = getSnapshot();
   const forceRerender = useForcedRerendering();
-  const checkRef = React.useRef<() => void>(undefined as any);
+  const renderedRef = React.useRef<Rendered>({ value, getSnapshot });
 
   useIsoLayoutEffect(() => {
-    checkRef.current = () => {
-      try {
-        if (Object.is(value, getSnapshot())) {
-          return;
-        }
-      } catch {
-        // Render again, where the error either is gone or reaches an error boundary.
-      }
+    renderedRef.current = { value, getSnapshot };
+    if (isStale(renderedRef.current)) {
       forceRerender();
-    };
-    // The store may have changed between the render and its commit.
-    checkRef.current();
-  });
+    }
+  }, [subscribe, value, getSnapshot, forceRerender]);
 
   React.useEffect(() => {
-    // The store may have changed before the subscription.
-    checkRef.current();
-    return subscribe(() => checkRef.current());
-  }, [subscribe]);
+    function handleStoreChange() {
+      if (isStale(renderedRef.current)) {
+        forceRerender();
+      }
+    }
+    handleStoreChange();
+    return subscribe(handleStoreChange);
+  }, [subscribe, forceRerender]);
 
   return value;
+}
+
+function isStale({ value, getSnapshot }: Rendered) {
+  try {
+    return !Object.is(value, getSnapshot());
+  } catch {
+    // Render again, where the error either is gone or reaches an error boundary.
+    return true;
+  }
 }

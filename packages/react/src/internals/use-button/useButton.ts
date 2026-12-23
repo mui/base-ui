@@ -76,7 +76,7 @@ export function useButton(parameters: UseButtonParameters = {}): UseButtonReturn
 
   const buttonRef = useStableCallback((element: HTMLElement | null) => {
     elementRef.current = element;
-    if (removesDisabledAttribute && isButtonElement(element)) {
+    if (removesDisabledAttribute && isButtonElement(element) && element.disabled) {
       element.disabled = false;
     }
   });
