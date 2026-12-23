@@ -1,6 +1,7 @@
 'use client';
 import * as React from 'react';
-import type { ReactStore } from '@base-ui/utils/store';
+import { useContextCallback, useControlledProp, useSyncedValues } from '@base-ui/utils/store';
+import type { SelectorStore } from '@base-ui/utils/store';
 import type { InteractionType } from '@base-ui/utils/useEnhancedClickHandler';
 import { useId } from '@base-ui/utils/useId';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
@@ -70,7 +71,7 @@ export interface UsePopupRootOptions {
 
 // Shared roots must honor each component's selectors when subscribing.
 type SharedRootStore<State extends PopupStoreState<unknown>> = Omit<
-  ReactStore<State, PopupStoreContext<never>, PopupStoreSelectors>,
+  SelectorStore<State, PopupStoreContext<never>, PopupStoreSelectors>,
   'useField'
 >;
 
@@ -143,7 +144,7 @@ export function usePopupRootWithPopupId<Store extends PopupRootStore>(
   );
 
   const transitionOpen = usePopupRootOpenState(store, props, disabled);
-  store.useControlledProp('triggerIdProp', triggerIdProp);
+  useControlledProp(store, 'triggerIdProp', triggerIdProp);
   // Root logic reads the open state from the store, in step with the active trigger and the other
   // values it syncs there. Only the transitions read the controlled prop as soon as it changes.
   const openState = store.useState('open');
@@ -202,10 +203,10 @@ function usePopupRootOpenState<Store extends PopupRootStore>(
 ) {
   const { open: openProp, onOpenChange, onOpenChangeComplete } = props;
 
-  store.useControlledProp('openProp', openProp);
+  useControlledProp(store, 'openProp', openProp);
 
-  store.useContextCallback('onOpenChange', onOpenChange);
-  store.useContextCallback('onOpenChangeComplete', onOpenChangeComplete);
+  useContextCallback(store.context, 'onOpenChange', onOpenChange);
+  useContextCallback(store.context, 'onOpenChangeComplete', onOpenChangeComplete);
 
   const openState = store.useState('open');
   // The store receives a controlled `open` prop in a layout effect, a commit after the Root renders
@@ -311,8 +312,7 @@ function usePopupRootStore<Store extends PopupRootStore>(
     return createdStore;
   }).current;
 
-  store.useSyncedValue('defaultPopupId', defaultPopupId);
-  store.useSyncedValues({ popupTree, popupNodeId, popupParentNodeId });
+  useSyncedValues(store, { defaultPopupId, popupTree, popupNodeId, popupParentNodeId });
 
   return store;
 }
@@ -533,7 +533,7 @@ function useOpenStateTransitions<State extends PopupStoreState<unknown>>(
     return null;
   });
 
-  store.useSyncedValues({ mounted, transitionStatus });
+  useSyncedValues(store, { mounted, transitionStatus });
 
   return { forceUnmount, transitionStatus };
 }

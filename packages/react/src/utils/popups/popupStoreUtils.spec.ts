@@ -1,4 +1,4 @@
-import type { ReactStore } from '@base-ui/utils/store';
+import type { SelectorStore } from '@base-ui/utils/store';
 import type { HTMLProps } from '../../internals/types';
 import { usePopupInteractionProps } from './popupStoreUtils';
 import type { PopupStoreContext, PopupStoreState, popupStoreSelectors } from './store';
@@ -7,7 +7,7 @@ type TestState = PopupStoreState<unknown> & {
   itemProps: HTMLProps;
 };
 
-type TestStore = ReactStore<TestState, PopupStoreContext<never>, typeof popupStoreSelectors>;
+type TestStore = SelectorStore<TestState, PopupStoreContext<never>, typeof popupStoreSelectors>;
 
 function useTypeTests(store: TestStore, props: HTMLProps) {
   usePopupInteractionProps(store, {

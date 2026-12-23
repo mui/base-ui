@@ -7,7 +7,7 @@ import { usePreviousValue } from '@base-ui/utils/usePreviousValue';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { ownerDocument } from '@base-ui/utils/owner';
-import type { ReactStore } from '@base-ui/utils/store';
+import type { SelectorStore } from '@base-ui/utils/store';
 import type { AdaptiveOrigin, Dimensions } from '../positioning/types';
 import type { PopupStoreSelectors, PopupStoreState } from '../store';
 import { useAnimationsFinished } from '../../../internals/useAnimationsFinished';
@@ -42,7 +42,7 @@ export interface PopupViewportState {
 }
 
 type PopupViewportStore = Pick<
-  ReactStore<
+  SelectorStore<
     PopupStoreState<unknown> & { adaptiveOrigin: AdaptiveOrigin | undefined },
     unknown,
     PopupStoreSelectors

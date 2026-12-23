@@ -1,6 +1,6 @@
 import * as React from 'react';
 import * as ReactDOM from 'react-dom';
-import { ReactStore } from '@base-ui/utils/store';
+import { SelectorStore } from '@base-ui/utils/store';
 import { EMPTY_OBJECT } from '@base-ui/utils/empty';
 import { createEventEmitter } from './createEventEmitter';
 import { dispatchOpenChange } from './floating-root/dispatchOpenChange';
@@ -407,7 +407,7 @@ export abstract class BasePopupStore<
   Context extends PopupStoreContext<ChangeEventDetails>,
   Selectors extends Record<string, (state: Readonly<State>, ...args: any[]) => any>,
   ChangeEventDetails extends PopupOpenChangeEventDetails,
-> extends ReactStore<Readonly<State>, Context, Selectors> {
+> extends SelectorStore<Readonly<State>, Context, Selectors> {
   // Replaced on every open, so a close can tell whether the popup has opened again since.
   private openSession = {};
 
@@ -683,6 +683,6 @@ export type PopupTriggerStoreKeys =
  * that an inert store can be passed while detached.
  */
 export type PopupTriggerDataStore<State extends PopupStoreState<unknown>> = Pick<
-  ReactStore<Readonly<State>, PopupStoreContext<never>, PopupStoreSelectors>,
+  SelectorStore<Readonly<State>, PopupStoreContext<never>, PopupStoreSelectors>,
   Exclude<PopupTriggerStoreKeys, 'useField'>
 >;

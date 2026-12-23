@@ -1,5 +1,6 @@
 'use client';
 import * as React from 'react';
+import { useContextCallback } from '@base-ui/utils/store';
 import { useControlled } from '@base-ui/utils/useControlled';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { useOnFirstRender } from '@base-ui/utils/useOnFirstRender';
@@ -1550,13 +1551,13 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
     };
   }, [listNavigation.item, id, selectionMode, disabled, readOnly, isItemEqualToValue]);
 
-  store.useContextCallback('handleUnmount', handleUnmount);
-  store.useContextCallback('setInputValue', setInputValue);
-  store.useContextCallback('setSelectedValue', setSelectedValue);
-  store.useContextCallback('setIndices', setIndices);
-  store.useContextCallback('handleSelection', handleSelection);
-  store.useContextCallback('forceMount', forceMount);
-  store.useContextCallback('requestSubmit', requestSubmit);
+  useContextCallback(store.context, 'handleUnmount', handleUnmount);
+  useContextCallback(store.context, 'setInputValue', setInputValue);
+  useContextCallback(store.context, 'setSelectedValue', setSelectedValue);
+  useContextCallback(store.context, 'setIndices', setIndices);
+  useContextCallback(store.context, 'handleSelection', handleSelection);
+  useContextCallback(store.context, 'forceMount', forceMount);
+  useContextCallback(store.context, 'requestSubmit', requestSubmit);
 
   const propBags = {
     popupProps,
@@ -1578,7 +1579,7 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
     // `inputOwnsFormValue` is derived here rather than during render because `ComboboxInput`
     // writes it from a ref callback earlier in the same commit, and it has to land in this same
     // `update` so subscribers never observe an intermediate snapshot. That is also why
-    // `store.useSyncedValues` can't be used yet: it would need a second write. The dependencies
+    // `useSyncedValues` can't be used yet: it would need a second write. The dependencies
     // are derived from `syncedValues` so a newly synchronized field can't be forgotten here.
     store.update({
       ...syncedValues,

@@ -1,5 +1,6 @@
 'use client';
 import * as React from 'react';
+import { useSyncedValues } from '@base-ui/utils/store';
 import { useTimeout } from '@base-ui/utils/useTimeout';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
@@ -174,7 +175,7 @@ export const MenuRootInternal = fastComponent(function MenuRootInternal<Payload>
 
   const { openMethod, triggerProps: interactionTypeProps } = useOpenInteractionType(open);
 
-  store.useSyncedValues({
+  useSyncedValues(store, {
     disabled: disabledProp,
     highlightItemOnHover,
     modal: parent.type === undefined ? modalProp : undefined,
@@ -439,10 +440,9 @@ export const MenuRootInternal = fastComponent(function MenuRootInternal<Payload>
 
   // Under virtual focus an element inside the popup holds real focus, so it takes the
   // navigation's reference props too.
-  store.useSyncedValue(
-    'inputProps',
-    virtualFocus ? (listNavigation.reference ?? EMPTY_OBJECT) : EMPTY_OBJECT,
-  );
+  useSyncedValues(store, {
+    inputProps: virtualFocus ? (listNavigation.reference ?? EMPTY_OBJECT) : EMPTY_OBJECT,
+  });
 
   const activeTriggerProps = React.useMemo(() => {
     const mergedProps = mergeProps(
