@@ -46,7 +46,7 @@ export function useImageLoadingStatus(
     if (referrerPolicy) {
       image.referrerPolicy = referrerPolicy;
     }
-    image.crossOrigin = crossOrigin ?? null;
+    image.crossOrigin = crossOrigin === '' ? 'anonymous' : (crossOrigin ?? null);
     if (sizes) {
       image.sizes = sizes;
     }

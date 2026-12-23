@@ -1,7 +1,7 @@
 import { vi, expect, beforeEach, describe, it } from 'vitest';
 import * as React from 'react';
 import { act, render, screen } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import { userEvent as baseUserEvent } from '@testing-library/user-event';
 
 import { useTestInteractions } from '#test-utils';
 import { useClick } from './useClick';
@@ -9,8 +9,13 @@ import { usePopupTypeahead } from './usePopupTypeahead';
 import { useFloating } from '../../../../test/floating-ui-tests/useFloating';
 import type { UsePopupTypeaheadProps } from './usePopupTypeahead';
 
+let userEvent: ReturnType<typeof baseUserEvent.setup>;
+
 beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
+  // Without this, every action waits for the fake clock to advance in real time.
+  // eslint-disable-next-line base-ui-test/no-standalone-user-event-setup -- these tests don't use the shared renderer
+  userEvent = baseUserEvent.setup({ advanceTimers: vi.advanceTimersByTime });
 });
 
 interface MatchSpyProps {

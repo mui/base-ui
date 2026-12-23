@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import * as React from 'react';
 import { Menu } from '@base-ui/react/menu';
 import { screen, waitFor } from '@mui/internal-test-utils';
-import { createRenderer, describeConformance, portalConformanceTests } from '#test-utils';
+import { createRenderer, describeConformance } from '#test-utils';
+import { portalConformanceTests } from '../../../test/portalConformanceTests';
 
 describe('<Menu.Portal />', () => {
   const { render } = createRenderer();

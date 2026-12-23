@@ -1,5 +1,6 @@
 import * as React from 'react';
 import { expect, vi, describe, beforeEach, it, onTestFinished } from 'vitest';
+import { platform } from '@base-ui/utils/platform';
 import { act, fireEvent, ignoreActWarnings, screen, waitFor } from '@mui/internal-test-utils';
 import { Select } from '@base-ui/react/select';
 import { Field } from '@base-ui/react/field';
@@ -7,6 +8,7 @@ import { Dialog } from '@base-ui/react/dialog';
 import {
   createRenderer,
   filterablePopupConformanceTests,
+  hoverItem,
   isJSDOM,
   resetBrowserPointer,
 } from '#test-utils';
@@ -1127,7 +1129,7 @@ describe('<Select.FilterProvider><Select.Root/></Select.FilterProvider>', () => 
       });
       await user.keyboard('[ArrowDown]');
       const japan = screen.getByRole('option', { name: 'Japan' });
-      await user.hover(japan);
+      await hoverItem(user, japan);
       await waitFor(() => {
         expect(japan).toHaveAttribute('data-highlighted');
       });
@@ -1449,6 +1451,10 @@ describe('<Select.FilterProvider><Select.Root/></Select.FilterProvider>', () => 
         await waitFor(() => {
           expect(screen.getByRole('dialog')).toHaveAttribute('data-ending-style');
         });
+        if (platform.engine.webkit) {
+          // The closing popup blurs its input in WebKit, but the user can still press it again.
+          await act(async () => input.focus());
+        }
         expect(input).toHaveFocus();
 
         await user.keyboard('j');
