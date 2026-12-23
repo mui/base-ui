@@ -1,8 +1,15 @@
-import { expect, vi, describe, it } from 'vitest';
+import { beforeAll, expect, vi, describe, it } from 'vitest';
 import * as React from 'react';
 import { screen, act, fireEvent, waitFor, reactMajor } from '@mui/internal-test-utils';
 import { NumberField } from '@base-ui/react/number-field';
-import { createRenderer, describeConformance, isJSDOM, pasteText, fireTouch } from '#test-utils';
+import {
+  createRenderer,
+  describeConformance,
+  isJSDOM,
+  pasteText,
+  fireTouch,
+  resetBrowserPointer,
+} from '#test-utils';
 import { platform } from '@base-ui/utils/platform';
 
 const isWebKit = platform.engine.webkit;
@@ -964,6 +971,8 @@ describe('<NumberField.ScrubArea />', () => {
   });
 
   describe('native clicks', () => {
+    beforeAll(resetBrowserPointer);
+
     clock.withFakeTimers();
 
     it('should fire onClick once when clicked without scrubbing', async () => {

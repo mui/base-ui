@@ -9,12 +9,12 @@ import { Select } from '@base-ui/react/select';
 import { Toast } from '@base-ui/react/toast';
 import { act, fireEvent, flushMicrotasks, waitFor, screen } from '@mui/internal-test-utils';
 import {
-  dialogPopupKeyTests,
   describeConformance,
   createRenderer,
   isJSDOM,
   popupFocusConformanceTests,
 } from '#test-utils';
+import { dialogPopupKeyTests } from '../../../test/dialogPopupKeyTests';
 
 describe('<Dialog.Popup />', () => {
   const { render } = createRenderer();

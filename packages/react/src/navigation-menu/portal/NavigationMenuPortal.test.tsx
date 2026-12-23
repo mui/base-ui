@@ -1,7 +1,8 @@
 import { describe } from 'vitest';
 import * as React from 'react';
 import { NavigationMenu } from '@base-ui/react/navigation-menu';
-import { createRenderer, describeConformance, portalConformanceTests } from '#test-utils';
+import { createRenderer, describeConformance } from '#test-utils';
+import { portalConformanceTests } from '../../../test/portalConformanceTests';
 
 describe('<NavigationMenu.Portal />', () => {
   const { render } = createRenderer();

@@ -1,4 +1,4 @@
-import { expect, vi, describe, beforeEach, it, afterEach, onTestFinished } from 'vitest';
+import { beforeAll, expect, vi, describe, beforeEach, it, afterEach, onTestFinished } from 'vitest';
 import type { CDPSession } from '@vitest/browser-playwright';
 import * as React from 'react';
 import * as ReactDOM from 'react-dom';
@@ -15,6 +15,7 @@ import {
   wait,
   popupDismissConformanceTests,
   fireTouch,
+  resetBrowserPointer,
 } from '#test-utils';
 import type { PopupTestConfig } from '#test-utils';
 import { Menu } from '@base-ui/react/menu';
@@ -32,6 +33,8 @@ import { DialogStore } from '../store/DialogStore';
 import { DialogInteractions } from './useDialogRoot';
 
 describe('<Dialog.Root />', () => {
+  beforeAll(resetBrowserPointer);
+
   const { render } = createRenderer();
 
   beforeEach(() => {

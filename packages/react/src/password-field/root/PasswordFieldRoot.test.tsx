@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, vi, describe, it, onTestFinished } from 'vitest';
+import { beforeAll, afterEach, beforeEach, expect, vi, describe, it, onTestFinished } from 'vitest';
 import * as React from 'react';
 import * as ReactDOM from 'react-dom';
 import {
@@ -13,10 +13,12 @@ import { PasswordFieldPreview as PasswordField } from '@base-ui/react/password-f
 import { Field } from '@base-ui/react/field';
 import { Fieldset } from '@base-ui/react/fieldset';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
-import { createRenderer, isJSDOM, wait } from '#test-utils';
+import { createRenderer, isJSDOM, wait, resetBrowserPointer } from '#test-utils';
 import { REASONS } from '../../internals/reasons';
 
 describe('<PasswordField.Root />', () => {
+  beforeAll(resetBrowserPointer);
+
   const { render, renderToString } = createRenderer();
 
   function clickToggle() {
