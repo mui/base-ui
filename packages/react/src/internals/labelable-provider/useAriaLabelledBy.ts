@@ -1,5 +1,6 @@
 'use client';
 import * as React from 'react';
+import { ownerWindow } from '@base-ui/utils/owner';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { useBaseUiId } from '../useBaseUiId';
 
@@ -87,14 +88,45 @@ function findAssociatedLabel(
     return undefined;
   }
 
-  const selector = `label[for=${JSON.stringify(input.id)}]`;
-  const parent = input.parentElement;
-  // Search nearby first so that large documents stay fast.
-  const label =
-    parent?.querySelector<HTMLLabelElement>(selector) ||
-    parent?.parentElement?.querySelector<HTMLLabelElement>(selector) ||
-    (input.getRootNode() as ParentNode).querySelector<HTMLLabelElement>(selector);
+  const label = getLabelsByFor(input).get(input.id);
 
   // Another element can share the id. `control` is `null` in detached trees.
   return label && (label.control || input) === input ? label : undefined;
+}
+
+const labelCaches = new WeakMap<
+  ParentNode,
+  { observer: MutationObserver; labels?: Map<string, HTMLLabelElement> | undefined }
+>();
+
+// Share a single scan across layout effects, including when none of the ids have labels.
+function getLabelsByFor(input: HTMLElement) {
+  const root = input.getRootNode() as ParentNode;
+  let cache = labelCaches.get(root);
+  if (!cache) {
+    const win = ownerWindow(input);
+    const observer = new win.MutationObserver(clear);
+
+    function clear() {
+      observer.disconnect();
+      labelCaches.delete(root);
+    }
+
+    observer.observe(root, { subtree: true, childList: true, attributeFilter: ['for'] });
+    win.queueMicrotask(clear);
+    cache = { observer };
+    labelCaches.set(root, cache);
+  }
+
+  // Another synchronous commit can change the labels before the observer callback runs.
+  if (!cache.labels || cache.observer.takeRecords().length) {
+    const labels = new Map<string, HTMLLabelElement>();
+    root.querySelectorAll<HTMLLabelElement>('label[for]').forEach((label) => {
+      if (!labels.has(label.htmlFor)) {
+        labels.set(label.htmlFor, label);
+      }
+    });
+    cache.labels = labels;
+  }
+  return cache.labels;
 }

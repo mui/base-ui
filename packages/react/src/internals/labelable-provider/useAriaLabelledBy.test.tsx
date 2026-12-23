@@ -1,11 +1,62 @@
 import * as React from 'react';
-import { describe, expect, it } from 'vitest';
-import { screen } from '@mui/internal-test-utils';
+import * as ReactDOM from 'react-dom';
+import { describe, expect, it, vi } from 'vitest';
+import { fireEvent, screen } from '@mui/internal-test-utils';
 import { Switch } from '@base-ui/react/switch';
 import { createRenderer } from '#test-utils';
 
 describe('useAriaLabelledBy', () => {
   const { render } = createRenderer();
+
+  it('shares one document search across controls with explicit ids and no matching labels', async () => {
+    const query = vi.spyOn(document, 'querySelector');
+    const queryAll = vi.spyOn(document, 'querySelectorAll');
+
+    await render(
+      <div>
+        <label htmlFor="other">Other</label>
+        <Switch.Root id="email">Email</Switch.Root>
+        <Switch.Root id="sms">SMS</Switch.Root>
+        <Switch.Root id="push">Push</Switch.Root>
+      </div>,
+    );
+
+    const searches = [...query.mock.calls, ...queryAll.mock.calls].filter(([selector]) =>
+      selector.startsWith('label[for'),
+    );
+    expect(searches).toHaveLength(1);
+    expect(screen.getByRole('switch', { name: 'SMS' })).not.toHaveAttribute('aria-labelledby');
+  });
+
+  it.each([
+    { name: 'mounts', initialTarget: null },
+    { name: 'changes its target', initialTarget: 'other' },
+  ])('finds a label that $name between synchronous commits', async ({ initialTarget }) => {
+    function App() {
+      const [target, setTarget] = React.useState<string | null>('original');
+      return (
+        <div>
+          {target && <label htmlFor={target}>Notifications</label>}
+          <Switch.Root id="sms" />
+          <button
+            type="button"
+            onClick={() => {
+              ReactDOM.flushSync(() => setTarget(initialTarget));
+              ReactDOM.flushSync(() => setTarget('sms'));
+            }}
+          >
+            Update
+          </button>
+        </div>
+      );
+    }
+
+    await render(<App />);
+    const control = screen.getByRole('switch');
+    expect(control).not.toHaveAttribute('aria-labelledby');
+    fireEvent.click(screen.getByRole('button'));
+    expect(control).toHaveAccessibleName('Notifications');
+  });
 
   it('keeps names distinct when a keyed row is prepended and control ids follow position', async () => {
     function List({ rows }: { rows: string[] }) {
