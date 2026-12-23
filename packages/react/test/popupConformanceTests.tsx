@@ -723,9 +723,9 @@ export function popupConformanceTests(config: PopupTestConfig) {
         });
 
         await user.keyboard('[Escape]');
-        await wait(50);
+        await act(() => wait(50));
         await act(async () => close());
-        await wait(50);
+        await act(() => wait(50));
         expect(getPopup()).not.toBe(null);
         expect(onOpenChangeComplete.mock.calls).toEqual([[true]]);
 
@@ -813,7 +813,9 @@ export function popupConformanceTests(config: PopupTestConfig) {
           await waitFor(() => {
             expect(getPopup()).toHaveAttribute('data-ending-style');
           });
-          await wait(400);
+          await act(async () => {
+            await wait(400);
+          });
 
           expect(onOpenChangeComplete).not.toHaveBeenCalledWith(false);
           expect(getPopup()).not.toBe(null);
