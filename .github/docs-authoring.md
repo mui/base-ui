@@ -11,7 +11,7 @@ Each product adds a short conventions file in its own repository for what differ
 - how components and their parts are written in prose;
 - callouts, and the page skeleton;
 - the first words of a boolean prop or an event handler in JSDoc;
-- the keyboard table, and where planned features may be mentioned.
+- whether pages have a section for keyboard shortcuts, and where planned features may be mentioned.
 
 A product file adds conventions; it doesn't relax a rule here.
 When a product needs a different rule, change it here, so every product sees the difference.
@@ -61,7 +61,7 @@ Known gaps go in the issue tracker, not on the page.
 A page says what to do, names the prop, and keeps the condition the instruction depends on.
 The full contract of a prop, with every value, its default, and its edge cases, lives in its JSDoc, which the API reference renders.
 The page still says what the API reference doesn't show, such as the values behind a type alias.
-On a page, keyboard shortcuts live in one section, not scattered through the examples.
+When a page has a section for keyboard shortcuts, they all live there, not scattered through the examples.
 
 ### Match the sibling pages
 

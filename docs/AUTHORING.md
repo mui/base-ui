@@ -120,16 +120,6 @@ import { DemoComponentNameTask } from './demos/task';
 
 <DemoComponentNameTask />
 
-## Keyboard interactions
-
-<KeyboardTable>
-
-| Key                              | Description                            |
-| :------------------------------- | :------------------------------------- |
-| <kbd>Home</kbd> / <kbd>End</kbd> | Moves focus to the first or last item. |
-
-</KeyboardTable>
-
 ## API reference
 
 import { TypesComponentName } from './types';
@@ -148,8 +138,8 @@ export const metadata = {
 ````
 
 Every section except Anatomy and API reference is optional.
-A new page still has Usage guidelines, and Keyboard interactions when the component has keyboard behavior, even when its siblings don't have them yet.
-The order is fixed: Usage guidelines, Anatomy, concept sections, Examples, Keyboard interactions, API reference, hook and function sections, Additional types.
+A new page still has Usage guidelines, even when its siblings don't have them yet.
+The order is fixed: Usage guidelines, Anatomy, concept sections, Examples, API reference, hook and function sections, Additional types.
 
 ### Title, Subtitle, Meta, and keywords
 
@@ -235,62 +225,9 @@ Few pages have a concept section, so add one only when a sibling page has the sa
 - An example that would only be a shortcut or a one-line variant joins its parent example.
 - When a sibling page has the same example, such as labeling, a typed wrapper, detached triggers, or animating, copy its heading and its opening sentence, changing only the component name.
   When that sentence breaks a rule in these guides, write the fixed sentence and propose the same fix for the sibling in the pull request.
-- Examples describe pointer and touch behavior.
-  Keys go in Keyboard interactions, linked with "See [Keyboard interactions](#keyboard-interactions) for the keyboard shortcuts."
 - The hero is "the example at the top of this page".
 - Edge cases, stress tests, unusual combinations, and recipes go in `docs/src/app/(private)/experiments/`.
   General composition techniques belong in the Composition handbook, and patterns for a specific product don't go on component pages.
-
-### Keyboard interactions
-
-Every component with keyboard behavior has this section, in the format of the Listbox page (#5115).
-It covers the keys the component handles itself, not what native elements already do.
-A focus trap counts: <kbd>Tab</kbd> in a modal popup is the component's behavior.
-When a change adds keys to a page that doesn't have the section yet, it describes them where the page describes keys today.
-
-```mdx
-## Keyboard interactions
-
-<KeyboardTable>
-
-| Key                                                                                      | Description                                                         |
-| :--------------------------------------------------------------------------------------- | :------------------------------------------------------------------ |
-| <kbd>↓</kbd> / <kbd>↑</kbd>                                                              | Moves focus to the next or previous item.                           |
-| Characters                                                                               | Moves focus to the next item that starts with the typed characters. |
-| <kbd>Space</kbd> / <kbd>Enter</kbd>                                                      | Selects the focused item. With `multiple`, toggles it.              |
-| <kbd>Ctrl</kbd> + <kbd>A</kbd><br /><kbd>Cmd</kbd> + <kbd>A</kbd> <small>(macOS)</small> | With `multiple`, selects every item.                                |
-
-</KeyboardTable>
-
-With `multiple="opt-in"`, moving focus also moves the selection.
-```
-
-- The table has a Key column and a Description column, both left-aligned, inside `<KeyboardTable>` with a blank line on each side.
-  The wrapper styles the table, and the Markdown export drops it.
-- Until #5115 merges, `<KeyboardTable>` only exists on its branch.
-  A pull request that adds the table copies that branch's changes to `docs/src/mdx-components.tsx`, `docs/src/css/mdx-components.css`, and `docs/scripts/generateLlmTxt/mdxToMarkdown.mjs` unchanged, so the branches merge cleanly.
-- Each row is one key, or a pair of keys that do the same thing in opposite directions.
-  Rows go in this order: moving focus, typeahead, selecting or activating, closing, <kbd>Tab</kbd>, then the rows that need a prop, grouped by prop.
-- The Key column writes keys its own way:
-  - Arrow keys are symbols: <kbd>↓</kbd>, <kbd>↑</kbd>, <kbd>→</kbd>, <kbd>←</kbd>.
-    Other keys are named as in prose: <kbd>Home</kbd>, <kbd>Page Up</kbd>, <kbd>Esc</kbd>.
-  - A spaced slash separates the keys of a pair, and a spaced plus sign the keys of a shortcut.
-    Each shortcut of a pair is written in full: `<kbd>Shift</kbd> + <kbd>↓</kbd> / <kbd>Shift</kbd> + <kbd>↑</kbd>`.
-  - When macOS uses another modifier, each platform's shortcut is written in full on its own line, Windows and Linux first, then macOS with a label: `<kbd>Ctrl</kbd> + <kbd>A</kbd><br /><kbd>Cmd</kbd> + <kbd>A</kbd> <small>(macOS)</small>`.
-  - The column doesn't wrap.
-    When a pair of long shortcuts makes it wide, each shortcut gets its own row, as Listbox does for <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Home</kbd> and <kbd>End</kbd>.
-  - Typeahead is a row whose key is "Characters".
-- The Description column:
-  - Starts with a verb in the present tense, without a subject: "Moves focus to the first or last item."
-    A pair's row covers both keys: "next or previous", "first or last".
-  - Starts with the prop when the row only works with it: "With `multiple`, selects every item."
-    When a prop changes what a key does, the prop follows the default: "Selects the focused item. With `multiple`, toggles it."
-  - Has one sentence, two at most, and says "toggles" for adding or removing.
-  - Leaves out algorithm details: where list navigation stops at the ends, how a range anchor is chosen, case matching, timeouts, and fallbacks.
-  - Uses the part's word for things: "item", not "row" or "option".
-- After the table, one or two sentences cover what applies to several rows: how a prop changes them all, disabled items, and right-to-left swaps ("In right-to-left layouts, <kbd>→</kbd> and <kbd>←</kbd> swap.").
-- A part with keys of its own, such as an input, gets its own table after a lead line ending in a colon: "In `<Tree.Input>`:".
-  A sub-case of the whole component, such as items with controls, can be an h3 with its own table.
 
 ### API reference
 
@@ -319,7 +256,7 @@ With `multiple="opt-in"`, moving focus also moves the selection.
 `docs/scripts/generateLlmTxt/mdxToMarkdown.mjs` turns each page into Markdown.
 Anything outside this list throws `Unknown component` and breaks `docs:build`, the deploy preview, and the package preview:
 
-- Components: `Subtitle`, `Meta`, any `Demo*`, any `Types*`, `PropsReferenceTable`, `ReleaseTimeline`, `InstallationBlock`, `KeyboardTable` (see [Keyboard interactions](#keyboard-interactions) until #5115 merges), and `link`.
+- Components: `Subtitle`, `Meta`, any `Demo*`, any `Types*`, `PropsReferenceTable`, `ReleaseTimeline`, `InstallationBlock`, and `link`.
 - Inline HTML: `a`, `abbr`, `b`, `br`, `code`, `del`, `em`, `i`, `img`, `kbd`, `mark`, `s`, `small`, `span`, `strong`, `sub`, `sup`, and `time`.
 
 There's no callout, tabs, or details component.
@@ -561,5 +498,8 @@ Follow the latest sibling page, and say in the pull request which choice you mad
 
 - **What the hero demo is for:** the simplest use of the component, or its range (discussed on #5115).
 - **Server Component guidance:** no page has it, and whether it gets a section is open (#5115).
+- **Keyboard interactions:** whether pages get a section that lists the keys (#5115).
+  Don't add one.
+  Describe a key in the example it belongs to, when the reader needs it there.
 - **CSS notes in feature examples:** whether an example explains the CSS it needs.
   Don't add CSS prose.
