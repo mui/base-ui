@@ -1004,9 +1004,9 @@ export const Virtualizer = React.forwardRef(function Virtualizer<Value>(
     virtualization: {
       // The engine's "inverse sticky" list layout: it places the window in normal flow where its
       // rows belong and sticks it with insets that let native scrolling move the rows within the
-      // window's buffers, commits the next window from inside the scroll event once half a
-      // buffer is crossed, and holds a commit off while a fling is at speed. The buffer is at
-      // least fifteen estimated rows in total, whatever `overscanPx` asks for.
+      // window's buffers, and commits the next window from inside the scroll event once half a
+      // buffer is crossed, however fast the scroll. The buffer is at least fifteen estimated
+      // rows in total, whatever `overscanPx` asks for.
       layoutMode: 'sticky',
       rowBufferPx,
     },

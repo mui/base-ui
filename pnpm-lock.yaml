@@ -533,8 +533,8 @@ importers:
         specifier: ^0.2.12
         version: 0.2.12
       '@mui/x-virtualizer':
-        specifier: https://pkg.pr.new/mui/mui-x/@mui/x-virtualizer@fa40052
-        version: https://pkg.pr.new/mui/mui-x/@mui/x-virtualizer@fa40052(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        specifier: https://pkg.pr.new/mui/mui-x/@mui/x-virtualizer@d0b6f01
+        version: https://pkg.pr.new/mui/mui-x/@mui/x-virtualizer@d0b6f01(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       use-sync-external-store:
         specifier: ^1.7.0
         version: 1.7.0(react@19.3.1)
@@ -1478,8 +1478,8 @@ packages:
     resolution: {integrity: sha512-w3mTVpalNxUkJYefGAdlRZv+58cxy/DbyR1/78a98hZosWRkGxWGy4Kj4kuMxB0N25vOrKo26G1TU4N+43Loqw==}
     engines: {node: ^22.18.0 || >=24.11.0}
 
-  '@base-ui/utils@0.4.0':
-    resolution: {integrity: sha512-bO9fz25kKtPf+aZVyfQrC0PDmJdmVni31W2hCS5/Owb+inwdIL3XU26pCPRPlt4LSxZrBgLwubXQXQlKaFEZzw==}
+  '@base-ui/utils@0.5.0':
+    resolution: {integrity: sha512-dYGGcEttjkYiMoa5nHm8vLaJ2UcuTWxo3BFAwOYXeRg/q7UVVvA6cacEIXEs3FgBfK1CGtW1ptElqs7wsx+t9A==}
     peerDependencies:
       '@types/react': ^17 || ^18 || ^19
       react: ^17 || ^18 || ^19
@@ -2509,18 +2509,16 @@ packages:
       '@types/react':
         optional: true
 
-  '@mui/x-internals@https://pkg.pr.new/mui/mui-x/@mui/x-internals@fa400522ad4e362d93f027052ff759ed03fb5e76':
-    resolution: {integrity: sha512-w/zBA9HEIxDwcZrhgxf8evZ0fKjr8Rwg/5IliKHTSrDQUd9hreMz7ZECYGjhc1zIpL50Ek9FAGv7u0LFT11jPg==, tarball: https://pkg.pr.new/mui/mui-x/@mui/x-internals@fa400522ad4e362d93f027052ff759ed03fb5e76}
-    version: 9.14.0
-    engines: {node: '>=14.0.0'}
+  '@mui/x-internals@https://pkg.pr.new/mui/mui-x/@mui/x-internals@d0b6f014be61212c23613ee83676c96fce2452c6':
+    resolution: {integrity: sha512-xt244zWrRWua0TU/pA7T2XZuS0U0HcdkJRmDJ8TX06Peyn/juwvSrrZ5YwFva21fvwfQERz9vyB2KGUEQ4IhiA==, tarball: https://pkg.pr.new/mui/mui-x/@mui/x-internals@d0b6f014be61212c23613ee83676c96fce2452c6}
+    version: 9.19.0
     peerDependencies:
       react: ^17.0.0 || ^18.0.0 || ^19.0.0
       react-dom: ^17.0.0 || ^18.0.0 || ^19.0.0
 
-  '@mui/x-virtualizer@https://pkg.pr.new/mui/mui-x/@mui/x-virtualizer@fa40052':
-    resolution: {integrity: sha512-WxN653LpGVzm/1QZ8dHpn8TlKNfmjHuxtb3YXOCBnb4uvPTCzT7VgLlu1J1IKg5BAV681PuQHJA09BoEqdQc6g==, tarball: https://pkg.pr.new/mui/mui-x/@mui/x-virtualizer@fa40052}
-    version: 0.7.2
-    engines: {node: '>=14.0.0'}
+  '@mui/x-virtualizer@https://pkg.pr.new/mui/mui-x/@mui/x-virtualizer@d0b6f01':
+    resolution: {integrity: sha512-jBdv4ZMVf0t4m7rw14Vu5tWIKfP8hBRBuO9rbU4IJj7tlekkgGjAug3D7WcbBS++Pb23MGaa9EcMH+ANwr/p9g==, tarball: https://pkg.pr.new/mui/mui-x/@mui/x-virtualizer@d0b6f01}
+    version: 0.8.0
     peerDependencies:
       react: ^17.0.0 || ^18.0.0 || ^19.0.0
       react-dom: ^17.0.0 || ^18.0.0 || ^19.0.0
@@ -10748,9 +10746,9 @@ snapshots:
       '@babel/helper-string-parser': 8.1.8
       '@babel/helper-validator-identifier': 8.1.8
 
-  '@base-ui/utils@0.4.0(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@base-ui/utils@0.5.0(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
-      '@babel/runtime': 7.29.16
+      '@babel/runtime': 8.1.5
       '@floating-ui/utils': 0.2.12
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
@@ -11838,23 +11836,22 @@ snapshots:
     optionalDependencies:
       '@types/react': 19.3.3
 
-  '@mui/x-internals@https://pkg.pr.new/mui/mui-x/@mui/x-internals@fa400522ad4e362d93f027052ff759ed03fb5e76(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@mui/x-internals@https://pkg.pr.new/mui/mui-x/@mui/x-internals@d0b6f014be61212c23613ee83676c96fce2452c6(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
-      '@babel/runtime': 7.29.16
-      '@base-ui/utils': 0.4.0(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@babel/runtime': 8.1.5
+      '@base-ui/utils': 0.5.0(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@mui/utils': 9.6.0(@types/react@19.3.3)(react@19.3.1)
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
-      reselect: 5.3.0
     transitivePeerDependencies:
       - '@types/react'
 
-  '@mui/x-virtualizer@https://pkg.pr.new/mui/mui-x/@mui/x-virtualizer@fa40052(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@mui/x-virtualizer@https://pkg.pr.new/mui/mui-x/@mui/x-virtualizer@d0b6f01(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
-      '@babel/runtime': 7.29.16
-      '@base-ui/utils': 0.4.0(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@babel/runtime': 8.1.5
+      '@base-ui/utils': 0.5.0(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@mui/utils': 9.6.0(@types/react@19.3.3)(react@19.3.1)
-      '@mui/x-internals': https://pkg.pr.new/mui/mui-x/@mui/x-internals@fa400522ad4e362d93f027052ff759ed03fb5e76(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@mui/x-internals': https://pkg.pr.new/mui/mui-x/@mui/x-internals@d0b6f014be61212c23613ee83676c96fce2452c6(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
     transitivePeerDependencies:
