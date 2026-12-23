@@ -88,6 +88,8 @@ The frontmost toast has index `0`.
 ```
 
 While users hover over or focus the viewport, the toasts expand and get the `data-expanded` attribute.
+Pressing <kbd>F6</kbd> moves focus to the viewport, and pressing it again returns focus to where it was.
+
 Use the `--toast-offset-y` CSS variable to move each toast to its place in the expanded stack:
 
 ```css title="Expanded offset"
@@ -256,18 +258,6 @@ Click **Save draft** again while the toast is visible to replay its pulse.
 import { DemoToastDeduplicate } from './demos/deduplicate';
 
 <DemoToastDeduplicate />
-
-## Keyboard interactions
-
-<KeyboardTable>
-
-| Key                                                | Description                                                                            |
-| :------------------------------------------------- | :------------------------------------------------------------------------------------- |
-| <kbd>F6</kbd>                                      | Moves focus to the toast viewport. Inside the viewport, returns focus to where it was. |
-| <kbd>Esc</kbd>                                     | Closes the toast that contains focus.                                                  |
-| <kbd>Tab</kbd> / <kbd>Shift</kbd> + <kbd>Tab</kbd> | Moves focus through the toasts, then back to where it was before <kbd>F6</kbd>.        |
-
-</KeyboardTable>
 
 ## API reference
 
