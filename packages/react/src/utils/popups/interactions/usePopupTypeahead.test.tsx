@@ -150,7 +150,7 @@ describe('usePopupTypeahead', () => {
 
       function App() {
         const { refs, context } = useFloating({ open: true });
-        const listRef = React.useRef(['one', 'two', 'three']);
+        const listRef = React.useRef(['two', 'ten', 'three']);
         const typeahead = usePopupTypeahead(context.rootStore, {
           listRef,
           activeIndex: 1,
