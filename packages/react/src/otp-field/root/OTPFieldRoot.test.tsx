@@ -1660,6 +1660,43 @@ describe('<OTPField.Root />', () => {
         expect(handleSubmit).toHaveBeenCalledTimes(1);
       });
 
+      it('submits the form its hidden input belongs to inside a shadow root', async () => {
+        const handleSubmit = vi.fn((event: Event) => event.preventDefault());
+        const handleOutsideSubmit = vi.fn((event: Event) => event.preventDefault());
+
+        const outsideForm = document.body.appendChild(document.createElement('form'));
+        const host = document.body.appendChild(document.createElement('div'));
+        const container = host
+          .attachShadow({ mode: 'open' })
+          .appendChild(document.createElement('div'));
+
+        outsideForm.id = 'verification-form';
+        outsideForm.addEventListener('submit', handleOutsideSubmit);
+        container.addEventListener('submit', handleSubmit);
+
+        try {
+          await render(
+            <React.Fragment>
+              <form id="verification-form" />
+              <OTPField form="verification-form" name="otp" autoSubmit />
+            </React.Fragment>,
+            { container },
+          );
+
+          const firstInput = container.querySelector('input')!;
+
+          fireEvent.change(firstInput, { target: { value: '123456' } });
+
+          expect(handleOutsideSubmit).not.toHaveBeenCalled();
+          expect(handleSubmit).toHaveBeenCalledTimes(1);
+        } finally {
+          outsideForm.remove();
+          await act(async () => {
+            host.remove();
+          });
+        }
+      });
+
       it('does not submit an ancestor form when the explicit form id is not a form', async () => {
         const handleSubmit = vi.fn((event: React.FormEvent<HTMLFormElement>) => {
           event.preventDefault();
