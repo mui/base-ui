@@ -438,20 +438,7 @@ export const MenuRootInternal = fastComponent(function MenuRootInternal<Payload>
   }, [activeIndex, syncHighlightedItem]);
 
   // Under virtual focus an element inside the popup holds real focus, so it takes the
-  // navigation's reference props and the trigger keeps only the props that open the menu.
-  const openTriggerProps = React.useMemo(() => {
-    if (!virtualFocus) {
-      return listNavigation.reference;
-    }
-    if (!listNavigation.reference) {
-      return EMPTY_OBJECT;
-    }
-    // Focusing the trigger while the menu is open must not seed the virtual highlight. This can
-    // happen before a pointer press closes the menu in Safari.
-    const { onFocus, ...rest } = listNavigation.reference;
-    return rest;
-  }, [virtualFocus, listNavigation.reference]);
-
+  // navigation's reference props too.
   store.useSyncedValue(
     'inputProps',
     virtualFocus ? (listNavigation.reference ?? EMPTY_OBJECT) : EMPTY_OBJECT,
@@ -460,7 +447,7 @@ export const MenuRootInternal = fastComponent(function MenuRootInternal<Payload>
   const activeTriggerProps = React.useMemo(() => {
     const mergedProps = mergeProps(
       typeahead.reference,
-      openTriggerProps,
+      listNavigation.reference,
       dismiss.reference,
       {
         onMouseMove() {
@@ -474,7 +461,14 @@ export const MenuRootInternal = fastComponent(function MenuRootInternal<Payload>
     mergedProps['aria-expanded'] = open;
 
     return mergedProps;
-  }, [store, typeahead.reference, openTriggerProps, dismiss.reference, interactionTypeProps, open]);
+  }, [
+    store,
+    typeahead.reference,
+    listNavigation.reference,
+    dismiss.reference,
+    interactionTypeProps,
+    open,
+  ]);
 
   const inactiveTriggerProps = React.useMemo(() => {
     const mergedProps = mergeProps(listNavigation.reference, dismiss.trigger, interactionTypeProps);

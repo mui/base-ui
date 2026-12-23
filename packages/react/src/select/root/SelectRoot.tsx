@@ -425,19 +425,7 @@ export function SelectRootInternal<Value, Multiple extends boolean | undefined =
   });
 
   // In a filterable select the input holds real focus, so it takes the navigation's reference
-  // props and the trigger keeps only the props that open the popup.
-  const openTriggerProps = React.useMemo(() => {
-    if (!filterable) {
-      return listNavigation.reference;
-    }
-    if (!listNavigation.reference) {
-      return EMPTY_OBJECT;
-    }
-    // Focusing the trigger while the popup is open must not seed the virtual highlight.
-    const { onFocus, ...rest } = listNavigation.reference;
-    return rest;
-  }, [filterable, listNavigation.reference]);
-
+  // props too.
   store.useSyncedValue(
     'inputProps',
     filterable ? (listNavigation.reference ?? EMPTY_OBJECT) : EMPTY_OBJECT,
@@ -448,7 +436,7 @@ export function SelectRootInternal<Value, Multiple extends boolean | undefined =
     () =>
       mergeProps(
         typeahead.reference,
-        openTriggerProps,
+        listNavigation.reference,
         dismiss.reference,
         click.reference,
         interactionTypeProps,
@@ -456,7 +444,7 @@ export function SelectRootInternal<Value, Multiple extends boolean | undefined =
     [
       click.reference,
       typeahead.reference,
-      openTriggerProps,
+      listNavigation.reference,
       dismiss.reference,
       interactionTypeProps,
     ],

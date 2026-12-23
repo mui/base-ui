@@ -1355,6 +1355,7 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
 
   const activeDescendant =
     !disabled && expanded && activeIndex !== null ? `${id}-${activeIndex}` : undefined;
+
   // The list names the active item too unless a typeable input anchors the popup.
   const listOwnsActiveDescendant = !isTypeableCombobox(
     store.interactions.useState('anchorElement'),

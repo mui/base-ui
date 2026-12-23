@@ -194,13 +194,16 @@ function createListNavigation(
 ) {
   // The committed open state. The store can be ahead of it while an event is being handled.
   let isOpen = store.select('open');
+  let previousOpen = isOpen;
+  let previousMounted = store.select('positionerElement') != null;
+
   let currentIndex = -1;
+  let isPointerModality = true;
+
   // The key pressed on the trigger, which decides which end of the list to highlight on open.
   let openKey: string | null = null;
   let focusOnOpen: boolean | 'auto' = 'auto';
-  let isPointerModality = true;
-  let previousOpen = isOpen;
-  let previousMounted = store.select('positionerElement') != null;
+
   let forceSyncFocus = false;
   let forceScrollIntoView = false;
   let cancelQueuedFocus: (() => void) | undefined;
@@ -222,6 +225,7 @@ function createListNavigation(
     const returnElement = getProps().nestedReturnFocusRef?.current ?? store.select('anchorElement');
     const details = createChangeEventDetails(reason, event.nativeEvent);
     store.setOpen(false, details);
+
     if (
       isHTMLElement(returnElement) &&
       (reason === REASONS.listNavigation || !details.isCanceled)
@@ -246,12 +250,15 @@ function createListNavigation(
 
     function focusWaitedItem() {
       const item = listRef.current[currentIndex] || initialItem;
+
       if (!item) {
         return;
       }
+
       if (!initialItem) {
         runFocus(item);
       }
+
       if (scrollIntoView || !isPointerModality) {
         // JSDOM doesn't support `.scrollIntoView()`.
         item.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
@@ -301,6 +308,7 @@ function createListNavigation(
       if (!isMainOrientationKey(key, getProps().parentOrientation)) {
         stopEvent(event);
       }
+
       close(event, REASONS.listNavigation);
       return;
     }
@@ -335,6 +343,7 @@ function createListNavigation(
       minIndex,
       maxIndex,
     );
+
     // The grid navigator returns the unchanged index for keys it does not handle, and
     // reporting that as a navigation would re-emit the current highlight on every keydown.
     if (gridIndex != null && gridIndex !== currentIndex) {
@@ -360,11 +369,13 @@ function createListNavigation(
       !list.some((item) => item != null && contains(item, focusedElement))
     ) {
       navigate(decrement ? maxIndex : minIndex, event);
+
       // The boundary item may already be highlighted, so `activeIndex` won't change and the
       // effect that moves focus to the highlighted item won't run.
       if (activeIndex === currentIndex) {
         focusItem();
       }
+
       return;
     }
 
@@ -376,16 +387,19 @@ function createListNavigation(
       minIndex,
       maxIndex,
     });
+
     if (wrapped) {
       // Give time for virtualizers to update the listRef.
       forceSyncFocus = false;
     }
+
     navigate(index, event);
   }
 
   function syncCurrentTarget(event: ListNavigationItemEvent) {
     const { listRef, activeIndex } = getProps();
     const index = listRef.current.indexOf(event.currentTarget);
+
     if (isOpen && index !== -1 && (currentIndex !== index || activeIndex !== index)) {
       navigate(index, event);
     }
@@ -393,6 +407,7 @@ function createListNavigation(
 
   function checkVirtualMouse(event: React.MouseEvent) {
     const { focusItemOnOpen = 'auto', virtual } = getProps();
+
     if (focusItemOnOpen === 'auto' && isVirtualClick(event.nativeEvent)) {
       focusOnOpen = !virtual;
     }
@@ -400,6 +415,7 @@ function createListNavigation(
 
   function checkVirtualPointer(event: React.PointerEvent) {
     const { focusItemOnOpen = 'auto' } = getProps();
+
     // `pointerdown` fires first, so it resets the state too.
     focusOnOpen =
       (focusItemOnOpen === 'auto' && isVirtualPointerEvent(event.nativeEvent)) || focusItemOnOpen;
@@ -422,6 +438,7 @@ function createListNavigation(
         } = getProps();
         const { key } = event;
         const open = store.select('open');
+
         isPointerModality = false;
 
         if (virtual && open && (!nested || isTypeableElement(event.currentTarget))) {
@@ -445,6 +462,7 @@ function createListNavigation(
 
         if (!nested) {
           currentIndex = selectedIndex ?? currentIndex;
+
           if (open) {
             handleListKeyDown(event);
             return;
@@ -466,20 +484,26 @@ function createListNavigation(
         }
 
         navigate(getMinListIndex(listRef, disabledIndices), event);
+
         if (virtual) {
           getFocusElement()?.focus();
         }
       },
+
       onFocus(event) {
+        // Under virtual focus the trigger can be focused while the popup is open, such as before a
+        // pointer press closes it in Safari, which must not clear the highlight.
         if (event.target === event.currentTarget && store.select('open') && !getProps().virtual) {
           navigate(-1, event);
         }
       },
+
       onPointerDown: checkVirtualPointer,
       onPointerEnter: checkVirtualPointer,
       onMouseDown: checkVirtualMouse,
       onClick: checkVirtualMouse,
     },
+
     floating: {
       onKeyDown(event) {
         const { virtual, closeOnTab } = getProps();
@@ -495,27 +519,33 @@ function createListNavigation(
           close(event, REASONS.focusOut);
         }
       },
+
       onPointerMove(event) {
         if (!isStationaryWebKitPointer(event)) {
           isPointerModality = true;
         }
       },
     },
+
     item: {
       onFocus(event) {
         forceSyncFocus = true;
         syncCurrentTarget(event);
       },
+
       onMouseMove(event) {
         if (isStationaryWebKitPointer(event)) {
           return;
         }
+
         forceSyncFocus = true;
         forceScrollIntoView = false;
+
         if (getProps().focusItemOnHover !== false) {
           syncCurrentTarget(event);
         }
       },
+
       onPointerLeave(event) {
         const {
           listRef,
@@ -531,6 +561,7 @@ function createListNavigation(
         forceSyncFocus = true;
 
         const relatedTarget = isElement(event.relatedTarget) ? event.relatedTarget : null;
+
         if (
           !resetOnPointerLeave ||
           !focusItemOnHover ||
@@ -545,6 +576,7 @@ function createListNavigation(
 
         if (!virtual) {
           const focusElement = getFocusElement();
+
           if (contains(focusElement, activeElement(ownerDocument(focusElement)))) {
             focusElement?.focus({ preventScroll: true });
           }
@@ -562,7 +594,9 @@ function createListNavigation(
       if (isOpen && !open) {
         openKey = null;
       }
+
       isOpen = open;
+
       // Explicit values can change with the opening interaction. Keep an inferred 'auto' value
       // from the trigger event, but apply a boolean before the initial highlight is synchronized.
       if (!open || focusItemOnOpen !== 'auto') {
@@ -574,6 +608,7 @@ function createListNavigation(
     function syncSelectedIndex(open: boolean, selectedIndex: number | null) {
       if (open) {
         currentIndex = selectedIndex ?? -1;
+
         if (focusOnOpen && selectedIndex != null) {
           // Regardless of the pointer modality, the selected item comes into view on open.
           forceScrollIntoView = true;
@@ -603,6 +638,7 @@ function createListNavigation(
           focusItem();
           forceScrollIntoView = false;
         }
+
         return;
       }
 
@@ -627,6 +663,7 @@ function createListNavigation(
       }
 
       let runs = 0;
+
       function highlightEdge() {
         if (listRef.current[0] == null) {
           // Avoid letting the browser paint if possible on the first try, otherwise use rAF.
@@ -636,19 +673,24 @@ function createListNavigation(
           } else if (runs === 1) {
             populateFrame.request(highlightEdge);
           }
+
           runs += 1;
           return;
         }
+
         // The key came from the trigger, so it is read on the trigger's orientation.
         const fromStart =
           nested ||
           openKey == null ||
           isMainOrientationToEndKey(openKey, triggerOrientation ?? orientation, !!rtl);
+
         openKey = null;
+
         // `disabledIndices` is deliberately omitted so attribute-disabled items are skipped on
         // open even when the consumer passes an empty array (#2604).
         navigate(fromStart ? getMinListIndex(listRef) : getMaxListIndex(listRef));
       }
+
       highlightEdge();
     },
 
@@ -659,6 +701,7 @@ function createListNavigation(
         const tree = store.select('popupTree');
         const parent = tree?.getNode(store.select('popupParentNodeId'))?.context?.elements.floating;
         const focusedElement = activeElement(ownerDocument(parent ?? null));
+
         if (
           parent &&
           !tree!.nodes.some((node) => contains(node.context?.elements.floating, focusedElement))
@@ -691,6 +734,7 @@ export function useListNavigation(
   const focusFrame = useAnimationFrame();
   const populateFrame = useAnimationFrame();
   const getProps = useStableCallback(() => props);
+
   const [elementProps, syncOpen, syncSelectedIndex, syncActiveIndex, commit] = React.useMemo(
     () => createListNavigation(store, getProps, focusFrame, populateFrame),
     [store, getProps, focusFrame, populateFrame],
