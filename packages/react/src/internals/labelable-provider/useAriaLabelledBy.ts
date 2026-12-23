@@ -24,8 +24,13 @@ export function useAriaLabelledBy(
   // are reflected even when props/state deps are unchanged.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useIsoLayoutEffect(() => {
+    // These take precedence over the fallback, so clearing it would only cause a redundant render.
+    if (explicitAriaLabelledBy || (labelId && !hasAriaLabel)) {
+      return;
+    }
+
     const nextAriaLabelledBy =
-      explicitAriaLabelledBy || labelId || hasAriaLabel || !enableFallback
+      hasAriaLabel || !enableFallback
         ? undefined
         : getAriaLabelledBy(labelSourceRef.current, generatedLabelId);
 

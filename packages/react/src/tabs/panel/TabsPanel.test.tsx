@@ -265,5 +265,68 @@ describe('<Tabs.Panel />', () => {
       await waitFor(() => expect(second).toHaveAttribute('data-index', '0'));
       expect(screen.queryByTestId('panel-one')).toBeNull();
     });
+
+    it('releases the tab when the panel starts exiting, without rerendering it on unmount', async () => {
+      globalThis.BASE_UI_ANIMATIONS_DISABLED = false;
+
+      const style = `
+        @keyframes test-anim {
+          to {
+            opacity: 0;
+          }
+        }
+
+        .animation-test-panel[data-ending-style] {
+          animation: test-anim 1s paused;
+        }
+      `;
+
+      const handleTabRender = vi.fn();
+
+      const { user } = await render(
+        <div>
+          {/* eslint-disable-next-line react/no-danger */}
+          <style dangerouslySetInnerHTML={{ __html: style }} />
+          <Tabs.Root defaultValue="one">
+            <Tabs.List>
+              <Tabs.Tab
+                value="one"
+                render={(props) => {
+                  handleTabRender();
+                  return <button type="button" {...props} />;
+                }}
+              >
+                One
+              </Tabs.Tab>
+              <Tabs.Tab value="two">Two</Tabs.Tab>
+            </Tabs.List>
+            <Tabs.Panel className="animation-test-panel" data-testid="panel-one" value="one">
+              Panel one
+            </Tabs.Panel>
+            <Tabs.Panel value="two">Panel two</Tabs.Panel>
+          </Tabs.Root>
+        </div>,
+      );
+
+      const tab = screen.getByRole('tab', { name: 'One' });
+      const panel = screen.getByTestId('panel-one');
+      expect(tab).toHaveAttribute('aria-controls', panel.id);
+
+      await user.click(screen.getByRole('tab', { name: 'Two' }));
+      // Give the exit handler time to detect the paused animation.
+      await act(async () => {
+        await waitSingleFrame();
+        await waitSingleFrame();
+      });
+
+      expect(panel).toHaveAttribute('data-ending-style');
+      expect(tab).not.toHaveAttribute('aria-controls');
+
+      handleTabRender.mockClear();
+      const [animation] = panel.getAnimations();
+      animation.finish();
+      await waitFor(() => expect(screen.queryByTestId('panel-one')).toBeNull());
+      expect(handleTabRender).not.toHaveBeenCalled();
+    });
   });
 });

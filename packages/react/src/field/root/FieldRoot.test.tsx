@@ -64,13 +64,21 @@ describe('<Field.Root />', () => {
     render,
   }));
 
-  it('mounts with at most one follow-up commit', async () => {
+  it.each([
+    { name: 'Field.Control', control: <Field.Control /> },
+    { name: 'Checkbox', control: <Checkbox.Root /> },
+    { name: 'Switch', control: <Switch.Root /> },
+    { name: 'Radio', control: <Radio.Root value="a" /> },
+  ])('mounts a labelled $name with at most one follow-up commit', async ({ control }) => {
     const phases: string[] = [];
 
     await renderNonStrict(
       <React.Profiler id="field" onRender={(_, phase) => phases.push(phase)}>
         <Field.Root>
-          <Field.Control />
+          <Field.Label>
+            Label
+            {control}
+          </Field.Label>
         </Field.Root>
       </React.Profiler>,
     );
