@@ -1,7 +1,8 @@
 import { describe } from 'vitest';
 import * as React from 'react';
 import { PreviewCard } from '@base-ui/react/preview-card';
-import { createRenderer, describeConformance, portalConformanceTests } from '#test-utils';
+import { createRenderer, describeConformance } from '#test-utils';
+import { portalConformanceTests } from '../../../test/portalConformanceTests';
 
 describe('<PreviewCard.Portal />', () => {
   const { render } = createRenderer();

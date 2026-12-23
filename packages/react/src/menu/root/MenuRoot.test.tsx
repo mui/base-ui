@@ -26,7 +26,6 @@ import {
   isScrollLocked,
   moveMouse,
   popupConformanceTests,
-  popupListConformanceTests,
   pressWithScreenReader,
   resetBrowserPointer,
   wait,
@@ -39,6 +38,7 @@ import { createChangeEventDetails } from '../../internals/createBaseUIEventDetai
 import { PATIENT_CLICK_THRESHOLD } from '../../internals/constants';
 import type { MenuStore } from '../store/MenuStore';
 import { useMenuRootContext } from './MenuRootContext';
+import { popupListConformanceTests } from '../../../test/popupListConformanceTests';
 
 describe('<Menu.Root />', () => {
   beforeEach(resetBrowserPointer);

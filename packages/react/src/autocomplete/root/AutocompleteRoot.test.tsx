@@ -9,8 +9,6 @@ import {
   popupConformanceTests,
   popupDismissConformanceTests,
   popupFocusConformanceTests,
-  popupListConformanceTests,
-  portalConformanceTests,
   positionerConformanceTests,
 } from '#test-utils';
 import type { PopupTestConfig } from '#test-utils';
@@ -19,6 +17,8 @@ import { Field } from '@base-ui/react/field';
 import { Form } from '@base-ui/react/form';
 import { Input } from '@base-ui/react/input';
 import { REASONS } from '../../internals/reasons';
+import { popupListConformanceTests } from '../../../test/popupListConformanceTests';
+import { portalConformanceTests } from '../../../test/portalConformanceTests';
 
 describe('<Autocomplete.Root />', () => {
   beforeEach(() => {

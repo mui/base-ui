@@ -7,7 +7,6 @@ import { SafeReact } from '@base-ui/utils/safeReact';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { act, screen, waitFor } from '@mui/internal-test-utils';
 import {
-  dialogPopupKeyTests,
   createRenderer,
   describeConformance,
   isJSDOM,
@@ -15,6 +14,7 @@ import {
 } from '#test-utils';
 import { useDialogRootContext } from '../../dialog/root/DialogRootContext';
 import { useDrawerRootContext } from '../root/DrawerRootContext';
+import { dialogPopupKeyTests } from '../../../test/dialogPopupKeyTests';
 
 function setHeight(element: HTMLElement | null, getValue: () => number) {
   if (element) {

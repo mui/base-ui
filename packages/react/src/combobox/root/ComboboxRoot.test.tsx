@@ -15,11 +15,9 @@ import {
   hoverItem,
   createRenderer,
   hiddenInputSizeTests,
-  hiddenInputTypeTests,
   isJSDOM,
   isScrollLocked,
   popupConformanceTests,
-  popupListConformanceTests,
   popupDismissConformanceTests,
 } from '#test-utils';
 import type { PopupTestConfig } from '#test-utils';
@@ -36,6 +34,8 @@ import { CompositeRoot } from '../../internals/composite/root/CompositeRoot';
 import { CompositeItem } from '../../internals/composite/item/CompositeItem';
 import { REASONS } from '../../internals/reasons';
 import { useComboboxRootContext } from './ComboboxRootContext';
+import { hiddenInputTypeTests } from '../../../test/hiddenInputTypeTests';
+import { popupListConformanceTests } from '../../../test/popupListConformanceTests';
 
 function AsyncItemsCombobox() {
   const [items, setItems] = React.useState(['Apple', 'Banana', 'Cherry']);

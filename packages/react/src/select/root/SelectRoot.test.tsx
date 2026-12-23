@@ -17,11 +17,9 @@ import {
   hoverItem,
   createRenderer,
   hiddenInputSizeTests,
-  hiddenInputTypeTests,
   isJSDOM,
   isScrollLocked,
   popupConformanceTests,
-  popupListConformanceTests,
   pressWithTouch,
   wait,
   waitSingleFrame,
@@ -32,6 +30,8 @@ import { Field } from '@base-ui/react/field';
 import { Form } from '@base-ui/react/form';
 import { REASONS } from '../../internals/reasons';
 import { useSelectRootContext } from './SelectRootContext';
+import { hiddenInputTypeTests } from '../../../test/hiddenInputTypeTests';
+import { popupListConformanceTests } from '../../../test/popupListConformanceTests';
 
 describe('<Select.Root />', () => {
   beforeEach(() => {
