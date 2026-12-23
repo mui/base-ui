@@ -22,7 +22,7 @@ import {
 
 export type State<Payload> = PopupStoreState<Payload> & {
   disabled: boolean;
-  instantType: 'delay' | 'dismiss' | 'focus' | undefined;
+  instantType: 'dismiss' | 'focus' | undefined;
   isInstantPhase: boolean;
   trackCursorAxis: 'none' | 'x' | 'y' | 'both';
   disableHoverablePopup: boolean;
@@ -39,8 +39,15 @@ export type Context = PopupStoreContext<TooltipRoot.ChangeEventDetails> & {
 const selectors = {
   ...popupStoreSelectors,
   disabled: (state: State<unknown>) => state.disabled,
-  instantType: (state: State<unknown>) => state.instantType,
-  isInstantPhase: (state: State<unknown>) => state.isInstantPhase,
+  instantType: (state: State<unknown>) => {
+    // Skip transitions between adjacent tooltips. On exit only a sibling opening should
+    // override the interaction's own instant type.
+    const instant =
+      popupStoreSelectors.transitionStatus(state) === 'ending'
+        ? state.openChangeReason === REASONS.none
+        : state.isInstantPhase;
+    return instant ? 'delay' : state.instantType;
+  },
   trackCursorAxis: (state: State<unknown>) => state.trackCursorAxis,
   disableHoverablePopup: (state: State<unknown>) => state.disableHoverablePopup,
   lastOpenChangeReason: (state: State<unknown>) => state.openChangeReason,
@@ -89,7 +96,7 @@ export class TooltipStore<Payload> extends BasePopupStore<
 
   /**
    * Closes the tooltip because another tooltip in its delay group opened. A tooltip that is already
-   * closing records the reason instead, so `Tooltip.Root` skips the rest of its exit transition.
+   * closing records the reason instead, so the popup skips the rest of its exit transition.
    */
   closeForSibling = () => {
     if (!this.select('open') && this.state.mounted) {
