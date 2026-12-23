@@ -1933,6 +1933,55 @@ describe('<Menu.Root />', () => {
 
           expect(isScrollLocked(doc)).toBe(true);
         });
+
+        it('keeps the scroll lock of a mouse open when the trigger is touched while open', async () => {
+          const { user } = await render(<TestMenu rootProps={{ modal: true }} />);
+
+          const trigger = screen.getByRole('button', { name: 'Toggle' });
+          const doc = trigger.ownerDocument;
+
+          await user.click(trigger);
+          await screen.findByRole('menu');
+          expect(isScrollLocked(doc)).toBe(true);
+
+          fireEvent.pointerDown(trigger, { pointerType: 'touch' });
+          await flushMicrotasks();
+
+          expect(screen.queryByRole('menu')).not.toBe(null);
+          expect(isScrollLocked(doc)).toBe(true);
+        });
+
+        it('should apply scroll lock when reopened without the trigger after a touch open', async () => {
+          function App() {
+            const [open, setOpen] = React.useState(false);
+
+            return (
+              <React.Fragment>
+                <TestMenu rootProps={{ modal: true, open, onOpenChange: setOpen }} />
+                <button data-testid="open-from-code" onClick={() => setOpen(true)} />
+              </React.Fragment>
+            );
+          }
+
+          const { user } = await render(<App />);
+
+          const trigger = screen.getByRole('button', { name: 'Toggle' });
+          const doc = trigger.ownerDocument;
+
+          fireEvent.pointerDown(trigger, { pointerType: 'touch' });
+          fireEvent.mouseDown(trigger);
+          await screen.findByRole('menu');
+          expect(isScrollLocked(doc)).toBe(false);
+
+          await user.keyboard('[Escape]');
+          await waitFor(() => {
+            expect(screen.queryByRole('menu')).toBe(null);
+          });
+
+          fireEvent.click(screen.getByTestId('open-from-code'));
+          await screen.findByRole('menu');
+          expect(isScrollLocked(doc)).toBe(true);
+        });
       });
 
       describe('touch scroll lock', () => {

@@ -3,7 +3,6 @@ import * as React from 'react';
 import { visuallyHiddenInput, visuallyHiddenInputPinned } from '@base-ui/utils/visuallyHidden';
 import { useMergedRefs } from '@base-ui/utils/useMergedRefs';
 import { useOnFirstRender } from '@base-ui/utils/useOnFirstRender';
-import { usePreviousValue } from '@base-ui/utils/usePreviousValue';
 import { isElementDisabled } from '@base-ui/utils/isElementDisabled';
 import { useControlled } from '@base-ui/utils/useControlled';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
@@ -43,7 +42,7 @@ import {
   isSelectedValueDirty,
 } from '../../internals/itemEquality';
 import { useValueChanged } from '../../internals/useValueChanged';
-import { useOpenInteractionType } from '../../utils/popups/interactions/useOpenInteractionType';
+import { useOpenMethodTriggerProps } from '../../utils/popups/interactions/useOpenInteractionType';
 import { normalizeScrollOffset } from '../../utils/scrollEdges';
 import { getMaxScrollTop } from '../popup/utils';
 import { mergeProps } from '../../merge-props';
@@ -242,16 +241,15 @@ export function SelectRootInternal<Value, Multiple extends boolean | undefined =
       ),
   );
 
-  const { openMethod, triggerProps: interactionTypeProps } = useOpenInteractionType(open);
+  const interactionTypeProps = useOpenMethodTriggerProps(open, (interactionType) => {
+    store.set('openMethod', interactionType);
+  });
 
   const activeIndex = store.useField('activeIndex');
   const selectedIndex = store.useField('selectedIndex');
   const keyboardOpen = store.useField('keyboardOpen');
   const navigateFromSelected = store.useField('navigateFromSelected');
   const triggerElement = store.useField('triggerElement');
-
-  const previousOpenMethod = usePreviousValue(openMethod);
-  const renderedOpenMethod = openMethod ?? previousOpenMethod;
 
   const fieldStringValue = React.useMemo(() => {
     if (multiple && Array.isArray(value)) {
@@ -501,7 +499,6 @@ export function SelectRootInternal<Value, Multiple extends boolean | undefined =
     itemToStringLabel,
     itemToStringValue,
     isItemEqualToValue,
-    openMethod: renderedOpenMethod,
   });
 
   const ref = useMergedRefs(inputRef, validation.inputRef);

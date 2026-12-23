@@ -398,84 +398,69 @@ export function useImplicitActiveTrigger<State extends PopupStoreState<unknown>>
       return;
     }
 
-    const triggerCount = store.context.triggerElements.size;
-    // The store ignores an update that changes nothing.
+    const { triggerElements } = store.context;
+    const triggerCount = triggerElements.size;
+
     const stateUpdates = { triggerCount } as Pick<
       State,
       'triggerCount' | 'activeTriggerId' | 'activeTriggerElement'
     >;
 
-    const currentActiveTriggerId = store.select('activeTriggerId');
-    let lostActiveTriggerId: string | null = null;
-
-    if (currentActiveTriggerId) {
-      const activeTriggerElement = store.context.triggerElements.getById(currentActiveTriggerId);
-      if (!activeTriggerElement) {
-        for (const [triggerId, triggerElement] of store.context.triggerElements.entries()) {
-          if (triggerElement === store.state.activeTriggerElement) {
-            stateUpdates.activeTriggerId = triggerId;
-            stateUpdates.activeTriggerElement = triggerElement;
-            resolvedActiveTriggerIdRef.current = triggerId;
-            break;
-          }
-        }
-
-        if (stateUpdates.activeTriggerId === undefined) {
-          if (resolvedActiveTriggerIdRef.current === currentActiveTriggerId) {
-            lostActiveTriggerId = currentActiveTriggerId;
-          } else {
-            resolvedActiveTriggerIdRef.current = null;
-          }
-        }
-      } else {
-        resolvedActiveTriggerIdRef.current = currentActiveTriggerId;
-        if (activeTriggerElement !== store.state.activeTriggerElement) {
-          stateUpdates.activeTriggerElement = activeTriggerElement;
-        }
-      }
-    } else {
-      resolvedActiveTriggerIdRef.current = null;
-    }
+    const currentTriggerId = store.select('activeTriggerId') || null;
+    let triggerElement = currentTriggerId ? triggerElements.getById(currentTriggerId) : undefined;
 
     if (
-      !lostActiveTriggerId &&
-      !currentActiveTriggerId &&
-      !store.state.openedWithoutTrigger &&
-      triggerCount === 1
+      !triggerElement &&
+      (currentTriggerId || (triggerCount === 1 && !store.state.openedWithoutTrigger))
     ) {
-      const iteratorResult = store.context.triggerElements.entries().next();
-      if (!iteratorResult.done) {
-        const [implicitTriggerId, implicitTriggerElement] = iteratorResult.value;
-        stateUpdates.activeTriggerId = implicitTriggerId;
-        stateUpdates.activeTriggerElement = implicitTriggerElement;
-        resolvedActiveTriggerIdRef.current = implicitTriggerId;
+      for (const [id, element] of triggerElements.entries()) {
+        if (!currentTriggerId || element === store.state.activeTriggerElement) {
+          stateUpdates.activeTriggerId = id;
+          triggerElement = element;
+          break;
+        }
       }
     }
 
+    const isLost =
+      !triggerElement &&
+      currentTriggerId != null &&
+      resolvedActiveTriggerIdRef.current === currentTriggerId;
+
+    if (triggerElement) {
+      stateUpdates.activeTriggerElement = triggerElement;
+    }
+
+    if (!isLost) {
+      resolvedActiveTriggerIdRef.current = triggerElement
+        ? (stateUpdates.activeTriggerId ?? currentTriggerId)
+        : null;
+    }
+
+    // The store ignores an update that changes nothing.
     store.update(stateUpdates);
 
-    if (lostActiveTriggerId) {
-      if (closeOnActiveTriggerUnmount) {
-        // Defer so a same-tick replacement trigger with the same id can register first.
-        queueMicrotask(() => {
-          if (
-            store.select('open') &&
-            store.select('activeTriggerId') === lostActiveTriggerId &&
-            !store.context.triggerElements.getById(lostActiveTriggerId)
-          ) {
-            const eventDetails = createChangeEventDetails(REASONS.none);
-            store.setOpen(false, eventDetails);
-            // If closing is canceled, keep the previous active trigger ownership for the
-            // still-open popup instead of claiming another trigger implicitly.
-            if (!eventDetails.isCanceled) {
-              store.update({
-                activeTriggerId: null,
-                activeTriggerElement: null,
-              });
-            }
+    if (isLost && closeOnActiveTriggerUnmount) {
+      // Defer so a same-tick replacement trigger with the same id can register first.
+      queueMicrotask(() => {
+        if (
+          store.select('open') &&
+          store.select('activeTriggerId') === currentTriggerId &&
+          !triggerElements.getById(currentTriggerId)
+        ) {
+          const eventDetails = createChangeEventDetails(REASONS.none);
+          store.setOpen(false, eventDetails);
+
+          // If closing is canceled, keep the previous active trigger ownership for the
+          // still-open popup instead of claiming another trigger implicitly.
+          if (!eventDetails.isCanceled) {
+            store.update({
+              activeTriggerId: null,
+              activeTriggerElement: null,
+            });
           }
-        });
-      }
+        }
+      });
     }
   }, [
     open,

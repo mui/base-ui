@@ -26,15 +26,7 @@ export function useOpenMethodTriggerProps(
     },
   );
 
-  const { onClick, onPointerDown } = useEnhancedClickHandler(handleTriggerClick);
-
-  return React.useMemo(
-    () => ({
-      onClick,
-      onPointerDown,
-    }),
-    [onClick, onPointerDown],
-  );
+  return useEnhancedClickHandler(handleTriggerClick);
 }
 
 /**
@@ -53,11 +45,5 @@ export function useOpenInteractionType(open: boolean) {
     }
   });
 
-  return React.useMemo(
-    () => ({
-      openMethod,
-      triggerProps,
-    }),
-    [openMethod, triggerProps],
-  );
+  return { openMethod, triggerProps };
 }
