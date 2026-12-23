@@ -1,9 +1,9 @@
 import { expect, describe, it } from 'vitest';
 import * as React from 'react';
-import { act, screen, waitFor } from '@mui/internal-test-utils';
+import { act, fireEvent, screen, waitFor } from '@mui/internal-test-utils';
 import { Dialog } from '@base-ui/react/dialog';
 import { Popover } from '@base-ui/react/popover';
-import { createRenderer } from '#test-utils';
+import { createRenderer, isJSDOM } from '#test-utils';
 
 const POPUPS = [
   { name: 'Dialog', Popup: Dialog, Positioner: Dialog.Viewport },
@@ -37,6 +37,56 @@ describe('FloatingFocusManager', () => {
         </React.Fragment>
       );
     }
+
+    // jsdom doesn't move focus between documents.
+    it.skipIf(isJSDOM)(
+      'leaves focus in a pressed iframe when an iframe in the popup had focus',
+      async () => {
+        await render(
+          <React.Fragment>
+            <iframe title="outside" srcDoc="<button>Outside</button>" />
+            <Popup.Root modal={false}>
+              <Popup.Trigger>Open</Popup.Trigger>
+              <Popup.Portal>
+                <Positioner>
+                  <Popup.Popup data-testid="popup">
+                    <iframe title="inside" srcDoc="<button>Inside</button>" />
+                  </Popup.Popup>
+                </Positioner>
+              </Popup.Portal>
+            </Popup.Root>
+          </React.Fragment>,
+        );
+
+        async function getFrameButton(title: string) {
+          const frame = screen.getByTitle<HTMLIFrameElement>(title);
+          return waitFor(() => {
+            const button = frame.contentDocument!.querySelector('button');
+            expect(button).not.toBe(null);
+            return button!;
+          });
+        }
+
+        fireEvent.click(screen.getByText('Open'));
+        const insideButton = await getFrameButton('inside');
+        await waitFor(() => {
+          expect(screen.getByTitle('inside')).toHaveFocus();
+        });
+        await act(async () => insideButton.focus());
+
+        const outsideButton = await getFrameButton('outside');
+        await act(async () => outsideButton.focus());
+        fireEvent.pointerDown(outsideButton, { pointerType: 'mouse' });
+        fireEvent.mouseDown(outsideButton);
+        fireEvent.click(outsideButton, { detail: 1 });
+
+        await waitFor(() => {
+          expect(screen.queryByTestId('popup')).toBe(null);
+        });
+        expect(screen.getByTitle('outside')).toHaveFocus();
+        expect(outsideButton.ownerDocument.hasFocus()).toBe(true);
+      },
+    );
 
     it.each([{ modal: true as const }, { modal: 'trap-focus' as const }])(
       'restores the Tab order of content kept mounted when it reopens with modal=$modal',

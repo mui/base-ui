@@ -23,6 +23,7 @@ import { REASONS } from '../../../internals/reasons';
 import { createAttribute } from '../createAttribute';
 import { isEventTargetWithin, isRootElement } from '../element';
 import { isReactEvent, isVirtualClick } from '../event';
+import { getEventFrame, subscribeToFrames } from '../frames';
 
 type PressType = 'intentional' | 'sloppy';
 
@@ -128,6 +129,14 @@ function isScrollbarPress(event: MouseEvent, target: HTMLElement) {
   );
 }
 
+function isPressWithin(event: Event, element: Element | null | undefined) {
+  return (
+    isEventTargetWithin(event, element) ||
+    // A press inside an iframe counts as a press on the iframe.
+    (element != null && contains(element, getEventFrame(event, ownerDocument(element))))
+  );
+}
+
 function createDismiss(
   store: PopupInteractionStore,
   getLatest: () => { open: boolean; props: UseDismissProps },
@@ -164,8 +173,8 @@ function createDismiss(
 
   function isWithinOwnElements(event: Event) {
     return (
-      isEventTargetWithin(event, store.select('positionerElement')) ||
-      isEventTargetWithin(event, store.select('anchorElement'))
+      isPressWithin(event, store.select('positionerElement')) ||
+      isPressWithin(event, store.select('anchorElement'))
     );
   }
 
@@ -175,7 +184,7 @@ function createDismiss(
       store
         .select('popupTree')
         ?.descendants(store.select('popupNodeId'))
-        .some((node) => isEventTargetWithin(event, node.context?.elements.floating))
+        .some((node) => isPressWithin(event, node.context?.elements.floating))
     );
   }
 
@@ -246,7 +255,9 @@ function createDismiss(
       return;
     }
 
-    const target = getTarget(event) as Element | null;
+    const eventTarget = getTarget(event) as Element | null;
+    const target =
+      getEventFrame(event, ownerDocument(store.select('positionerElement'))) ?? eventTarget;
 
     // If another trigger is clicked, don't close the floating element.
     if (context.triggerElements.hasMatchingElement((trigger) => contains(trigger, target))) {
@@ -282,7 +293,9 @@ function createDismiss(
           // element was injected after the floating element rendered.
           !markers.some((marker) => contains(rootAncestor, marker))) ||
         // Scrollbars don't receive touch events on most platforms.
-        (isHTMLElement(target) && !('touches' in event) && isScrollbarPress(event, target))
+        (isHTMLElement(eventTarget) &&
+          !('touches' in event) &&
+          isScrollbarPress(event, eventTarget))
       ) {
         return;
       }
@@ -442,7 +455,7 @@ function createDismiss(
       return;
     }
 
-    if (isEventTargetWithin(event, store.select('positionerElement'))) {
+    if (isPressWithin(event, store.select('positionerElement'))) {
       pressLayers.set(event, Math.max(pressLayers.get(event) ?? 0, layer));
     }
 
@@ -541,10 +554,17 @@ function createDismiss(
     layer = nextLayer;
     context.escapeKeyBubbles = bubbles;
 
+    function subscribeToPresses(targetDoc: Document) {
+      return mergeCleanups(
+        ...CAPTURED_EVENTS.map((type) =>
+          addEventListener(targetDoc, type, handleCapture, { capture: true, passive: true }),
+        ),
+      );
+    }
+
     const unsubscribe = mergeCleanups(
-      ...CAPTURED_EVENTS.map((type) =>
-        addEventListener(doc, type, handleCapture, { capture: true, passive: true }),
-      ),
+      subscribeToPresses(doc),
+      subscribeToFrames(doc, subscribeToPresses),
       addEventListener(
         doc,
         'keydown',

@@ -31,6 +31,7 @@ import type { PopupInteractionStore } from '../types';
 import { createChangeEventDetails } from '../../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../../internals/reasons';
 import { createAttribute } from '../createAttribute';
+import { getEventFrame } from '../frames';
 import { enqueueFocus } from './enqueueFocus';
 import { markOthers } from './markOthers';
 import { usePortalContext } from '../portal/FloatingPortal';
@@ -849,7 +850,11 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
         : elementFocusedBeforeOpen,
     );
 
+    let eventFrame: HTMLIFrameElement | null = null;
+
     function onOpenChangeLocal(details: FloatingUIOpenChangeDetails) {
+      eventFrame = getEventFrame(details.nativeEvent, doc);
+
       if (!details.open) {
         closeTypeRef.current = getEventType(details.nativeEvent, lastInteractionTypeRef.current);
       }
@@ -912,7 +917,9 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
     return () => {
       events.off('openChange', onOpenChangeLocal);
 
-      const activeEl = activeElement(doc);
+      // When focus moves from one iframe to another, Chrome and Safari keep reporting the first one
+      // as the active element.
+      const activeEl = eventFrame?.contentDocument?.hasFocus() ? eventFrame : activeElement(doc);
       const insideElements = getResolvedInsideElements();
       const isFocusInsideFloatingTree =
         contains(floating, activeEl) ||
