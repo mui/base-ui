@@ -96,14 +96,13 @@ export const SelectPopupPlain = React.forwardRef(function SelectPopup(
 
     const scale = getScale(positionerElement);
     const currentHeight = positionerElement.getBoundingClientRect().height / scale.y;
-    const doc = ownerDocument(positionerElement);
     const win = ownerWindow(positionerElement);
     const positionerStyles = win.getComputedStyle(positionerElement);
     const marginTop = parseFloat(positionerStyles.marginTop);
     const marginBottom = parseFloat(positionerStyles.marginBottom);
     const maxPopupHeight = getMaxPopupHeight(win.getComputedStyle(store.context.popupRef.current));
     const maxAvailableHeight = Math.min(
-      doc.documentElement.clientHeight - marginTop - marginBottom,
+      getViewportSize(positionerElement).height - marginTop - marginBottom,
       maxPopupHeight,
     );
 
@@ -270,7 +269,6 @@ export const SelectPopupPlain = React.forwardRef(function SelectPopup(
       const positionerStyles = win.getComputedStyle(positionerElement);
       const popupStyles = win.getComputedStyle(popupElement);
 
-      const doc = ownerDocument(triggerElement);
       const scale = getScale(triggerElement);
       const triggerRect = normalizeRect(triggerElement.getBoundingClientRect(), scale);
 
@@ -292,8 +290,8 @@ export const SelectPopupPlain = React.forwardRef(function SelectPopup(
       const paddingRight = 5;
       const triggerCollisionThreshold = 20;
 
-      const viewportHeight = doc.documentElement.clientHeight - marginTop - marginBottom;
-      const viewportWidth = doc.documentElement.clientWidth;
+      const viewport = getViewportSize(positionerElement);
+      const viewportHeight = viewport.height - marginTop - marginBottom;
       const availableSpaceBeneathTrigger = viewportHeight - triggerRect.bottom + triggerHeight;
 
       let textRect: ClientRectObject | undefined;
@@ -319,7 +317,7 @@ export const SelectPopupPlain = React.forwardRef(function SelectPopup(
       const maxHeight = viewportHeight - marginTop - marginBottom;
       const scrollTop = idealHeight - height;
 
-      const maxRight = viewportWidth - paddingRight;
+      const maxRight = viewport.width - paddingRight;
 
       positionerElement.style.left = `${clamp(
         alignedLeft,
@@ -551,6 +549,16 @@ export namespace SelectPopup {
 function getMaxPopupHeight(popupStyles: CSSStyleDeclaration) {
   const maxHeightStyle = popupStyles.maxHeight;
   return maxHeightStyle.endsWith('px') ? parseFloat(maxHeightStyle) || Infinity : Infinity;
+}
+
+function getViewportSize(positioner: HTMLElement) {
+  // Fixed insets and dimensions resolve in the positioner's CSS zoom coordinate space.
+  const { documentElement } = ownerDocument(positioner);
+  const zoom = positioner.currentCSSZoom || 1;
+  return {
+    width: documentElement.clientWidth / zoom,
+    height: documentElement.clientHeight / zoom,
+  };
 }
 
 function getScale(element: HTMLElement) {
