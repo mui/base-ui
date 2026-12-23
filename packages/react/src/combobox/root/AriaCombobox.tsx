@@ -263,6 +263,9 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
     index: number;
     // Only a keyboard or pointer choice follows refreshed results for this query.
     query: string | null;
+    // The highlight is a keyboard or pointer choice. Lists without item data have no query.
+    chosen?: boolean | undefined;
+    element?: HTMLElement | null | undefined;
     // The selection when that choice was made.
     selection?: typeof selectedValue | undefined;
     pointer?: boolean | undefined;
@@ -431,6 +434,7 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
           setIndices: NOOP,
           handleSelection: NOOP,
           forceMount: NOOP,
+          handleItemMapChange: NOOP,
           requestSubmit: NOOP,
           listRef,
           labelsRef,
@@ -566,13 +570,13 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
   }, [filteredItems, filteredItemsProp, externalWindow, itemToValue]);
 
   useOnFirstRender(() => {
-    // An inline list open on the first render never gets a closed pass of the closed-state
+    // A list open on the first render never gets a closed pass of the closed-state
     // sync effect below, and `items`-prop lists don't self-register their index the way
     // individually rendered `<Combobox.Item>`s do, so the selected item was never highlighted.
     // Seeding the index here lets list navigation highlight and scroll to the selection on
     // mount. Computed once, so a selection or list that resolves after mount doesn't move an
     // existing highlight or scroll the list away.
-    if (inlineProp && open && hasItems && selectionMode !== 'none') {
+    if (open && hasItems && selectionMode !== 'none') {
       store.set(
         'selectedIndex',
         findSelectionIndex(flatFilteredValues, selectedValue, isItemEqualToValue, multiple),
@@ -649,9 +653,11 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
 
     lastHighlight.value = value;
     lastHighlight.index = index;
+    lastHighlight.element = listRef.current[index];
     if (type !== undefined) {
       lastHighlight.pointer = type === REASONS.pointer;
-      lastHighlight.query = index === -1 || type === REASONS.none ? null : listQuery;
+      lastHighlight.chosen = index !== -1 && type !== REASONS.none;
+      lastHighlight.query = lastHighlight.chosen ? listQuery : null;
       lastHighlight.selection = selectedValue;
     }
 
@@ -1482,7 +1488,9 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
       if (
         !event &&
         nextActiveIndex !== null &&
-        lastHighlight.query !== null &&
+        (lastHighlight.query !== null ||
+          // Individually rendered items keep the choice while its index still holds an item.
+          (!hasItemData && lastHighlight.chosen && listRef.current[lastHighlight.index])) &&
         (Object.is(previousSelection, selectedValue) ||
           (multiple
             ? !isSelectedValueDirty(selectedValue, previousSelection, isItemEqualToValue)
@@ -1556,6 +1564,26 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
   store.useContextCallback('setIndices', setIndices);
   store.useContextCallback('handleSelection', handleSelection);
   store.useContextCallback('forceMount', forceMount);
+  // Individually rendered items have no item data to find a moved choice in, so follow its element.
+  store.useContextCallback('handleItemMapChange', (map) => {
+    const { element, value } = lastHighlight;
+    if (
+      hasItemData ||
+      !lastHighlight.chosen ||
+      !element ||
+      lastHighlight.index !== store.state.activeIndex
+    ) {
+      return;
+    }
+
+    const index = map.get(element)?.index;
+    if (index === undefined) {
+      lastHighlight.chosen = false;
+    } else if (index !== lastHighlight.index) {
+      store.set('activeIndex', index);
+      emitHighlight(value, index);
+    }
+  });
   store.useContextCallback('requestSubmit', requestSubmit);
 
   const propBags = {
