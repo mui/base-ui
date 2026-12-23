@@ -327,6 +327,51 @@ export function popupFocusConformanceTests(config: PopupFocusConformanceTestsCon
         expect(initialFocusSpy).toHaveBeenCalledTimes(3);
       });
 
+      it('does not report how the trigger last opened the popup when it reopens without the trigger', async () => {
+        const initialFocusSpy = vi.fn();
+
+        function ControlledTest() {
+          const [open, setOpen] = React.useState(false);
+
+          return (
+            <React.Fragment>
+              <Test
+                open={open}
+                onOpenChange={setOpen}
+                popupProps={{
+                  initialFocus: () => (openType: InteractionType) => {
+                    initialFocusSpy(openType);
+                  },
+                }}
+              />
+              <button data-testid="open-from-code" onClick={() => setOpen(true)} />
+            </React.Fragment>
+          );
+        }
+
+        const { user } = await render(<ControlledTest />);
+
+        await act(async () => getTrigger().focus());
+        await user.keyboard('[Enter]');
+
+        await waitFor(() => {
+          expect(initialFocusSpy).toHaveBeenCalledTimes(1);
+        });
+        expect(initialFocusSpy).toHaveBeenLastCalledWith('keyboard');
+
+        await closeWithPointer(user);
+        await waitFor(() => {
+          expectClosed();
+        });
+
+        fireEvent.click(screen.getByTestId('open-from-code'));
+
+        await waitFor(() => {
+          expect(initialFocusSpy).toHaveBeenCalledTimes(2);
+        });
+        expect(initialFocusSpy).toHaveBeenLastCalledWith('');
+      });
+
       it('is not called again when the popup closes', async () => {
         const initialFocusSpy = vi.fn();
 
