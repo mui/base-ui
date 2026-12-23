@@ -200,9 +200,9 @@ function lock(referenceElement: Element | null) {
     return;
   }
 
-  // On iOS, scroll locking does not work if the navbar is collapsed. Due to numerous
-  // side effects and bugs that arise on iOS, it must be researched extensively before
-  // being enabled to ensure it doesn't cause the following issues:
+  // On iOS, only hide the overflow. Before iOS 26.4, this doesn't lock the page while the browser's
+  // toolbar is collapsed. Anything stronger must be researched extensively before being enabled to
+  // ensure it doesn't cause the following issues:
   // - Textboxes must scroll into view when focused, nor cause a glitchy scroll animation.
   // - The navbar must not force itself into view and cause layout shift.
   // - Scroll containers must not flicker upon closing a popup when it has an exit animation.
