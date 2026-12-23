@@ -16,7 +16,7 @@ const tracks = Listbox.createItems(manyFlatTracks, {
 });
 
 export function VirtualizedFlatListbox(props: DemoProps) {
-  const { listRef, virtualizer, keepRowRendered } = useRowVirtualizer(tracks.length);
+  const { listRef, virtualizer, keepRowRendered } = useRowVirtualizer(manyFlatTracks.length);
 
   return (
     <Listbox.Root
@@ -46,7 +46,7 @@ export function VirtualizedFlatListbox(props: DemoProps) {
             style={{ blockSize: virtualizer.getTotalSize() }}
           >
             {virtualizer.getVirtualItems().map((virtualRow) => {
-              const track = tracks.at(virtualRow.index);
+              const track = manyFlatTracks[virtualRow.index];
               return (
                 <TrackItem
                   key={track.id}

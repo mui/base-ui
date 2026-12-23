@@ -194,7 +194,7 @@ Render large lists with a virtualization library such as `@tanstack/react-virtua
 
 To group the items, call `groupBy()` on the collection that [`Listbox.createItems()`](#custom-data) returns, with a function that returns the key of each item's group, such as the group's ID. The key is a string or a number. Items with the same key form a group, and groups are in the order their first items appear. The grouped collection's `groups` has each group's key and items, to render them by group or to build the rows a virtualizer lays out.
 
-The collection's `length`, `at()` and `indexOf()` count the items in the order of the groups, without their headings, as does the `index` that `onItemHighlighted` reports.
+The collection's `indexOf()` counts the items in the order of the groups, without their headings, as does the `index` that `onItemHighlighted` reports.
 
 import { DemoListboxVirtualized } from './demos/virtualized';
 

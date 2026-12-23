@@ -39,29 +39,17 @@ export interface ListboxItemGroup<Item, GroupKey> {
  *
  * `Value` is the type `getValue` returns, which is what an item's `value` is.
  */
-export declare class ListboxItemCollection<in out Item, in out Value> implements Iterable<Item> {
+export declare class ListboxItemCollection<in out Item, in out Value> {
   protected constructor();
-  /**
-   * How many items there are, without the group headings of a grouped collection.
-   */
-  readonly length: number;
-  /**
-   * Returns the item at an index from `0` to `length - 1`. Throws for any other index, so read
-   * the index and `length` from the same collection.
-   */
-  at(index: number): Item;
   /**
    * Returns the item with a value, or `undefined` when there's none.
    */
   get(value: Value): Item | undefined;
   /**
-   * Returns the index of the item with a value, or `-1` when there's none.
+   * Returns the index of the item with a value, or `-1` when there's none. The group headings of
+   * a grouped collection aren't counted.
    */
   indexOf(value: Value): number;
-  /**
-   * Iterates the items in order, without the group headings of a grouped collection.
-   */
-  [Symbol.iterator](): IterableIterator<Item>;
   /**
    * Returns a collection of the same items by group. The function returns the key of the group
    * an item belongs to, such as the group's ID. Items with the same key are in the same group.
@@ -79,8 +67,7 @@ export declare class ListboxItemCollection<in out Item, in out Value> implements
  * A collection whose items are grouped, created by the `groupBy()` method of a collection. Pass
  * it to the root's `items` prop.
  *
- * Its items are read the same way as an ungrouped collection's: `length`, `at()` and `indexOf()`
- * count the items, in the order of the groups.
+ * Its items are in the order of the groups, which is the order `indexOf()` counts them in.
  */
 export declare class ListboxGroupedItemCollection<
   in out Item,
@@ -135,10 +122,10 @@ export function createListboxItems<Item, Key extends ListboxPrimitiveValue>(
 }
 
 /** What a collection is at runtime: the public members along with the internal shape. */
-interface ListboxItemsObject<Item, Key extends ListboxPrimitiveValue>
-  extends ListboxItems<Item, Key>, Iterable<Item> {
-  length: number;
-  at: (index: number) => Item;
+interface ListboxItemsObject<Item, Key extends ListboxPrimitiveValue> extends ListboxItems<
+  Item,
+  Key
+> {
   groupBy: (getGroupKey: (item: Item) => string | number) => ListboxGroupedItemsObject<Item, Key>;
 }
 
@@ -148,10 +135,6 @@ interface ListboxGroupedItemsObject<
   Key extends ListboxPrimitiveValue,
 > extends ListboxItemsObject<Item, Key> {
   groups: readonly ListboxItemGroup<Item, string | number>[];
-}
-
-function isValidIndex(index: number, length: number) {
-  return Number.isInteger(index) && index >= 0 && index < length;
 }
 
 function createCollection<Item, Key extends ListboxPrimitiveValue>(
@@ -208,19 +191,6 @@ function createCollection<Item, Key extends ListboxPrimitiveValue>(
   const items: ListboxItemsObject<Item, Key> = {
     size: source.length,
     has: isInRange,
-    length: source.length,
-    at(index) {
-      if (!isValidIndex(index, source.length)) {
-        throw new Error(
-          `Base UI: The \`at()\` of a Listbox collection was called with the index ${index}, ` +
-            `but the collection has ${source.length} items, so there is no item to return. ` +
-            'Read the index and `length` from the same collection, and drop the indexes kept ' +
-            'from a previous collection when the data changes.',
-        );
-      }
-      return source[index];
-    },
-    [Symbol.iterator]: () => source[Symbol.iterator](),
     get(value) {
       const index = indexOf(value);
       return index === -1 ? undefined : source[index];

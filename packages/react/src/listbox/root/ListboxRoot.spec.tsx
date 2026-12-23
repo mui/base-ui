@@ -143,12 +143,7 @@ fruits.get(1);
 // @ts-expect-error -- objects go through `Listbox.createItems()`
 <Listbox.Root items={[{ value: 'a', label: 'Apple' }]} />;
 
-// `at` returns an item, and iterating yields the items.
-expectType<{ id: string; name: string }, ReturnType<typeof fruits.at>>(fruits.at(0));
-for (const fruit of fruits) {
-  expectType<{ id: string; name: string }, typeof fruit>(fruit);
-}
-expectType<number, typeof fruits.length>(fruits.length);
+// `indexOf` takes a value and returns a position.
 expectType<number, ReturnType<typeof fruits.indexOf>>(fruits.indexOf('a'));
 
 // @ts-expect-error -- `indexOf` takes the value type
@@ -174,9 +169,10 @@ expectType<readonly { id: string; name: string; kindId: number }[], typeof fruit
 );
 
 // A grouped collection's items are read like any collection's.
-expectType<{ id: string; name: string; kindId: number }, ReturnType<typeof groupedFruits.at>>(
-  groupedFruits.at(0),
-);
+expectType<
+  { id: string; name: string; kindId: number } | undefined,
+  ReturnType<typeof groupedFruits.get>
+>(groupedFruits.get('a'));
 
 // A group's key is a primitive.
 Listbox.createItems([{ id: 'a', name: 'Apple', kind: { label: 'Fruits' } }], {
@@ -195,7 +191,7 @@ fruits.groupBy(() => BigInt(1));
 // A grouped collection fits where a collection is expected.
 type FruitWithKind = { id: string; name: string; kindId: number };
 const asCollection: ListboxItemCollection<FruitWithKind, string> = groupedFruits;
-expectType<number, typeof asCollection.length>(asCollection.length);
+expectType<FruitWithKind | undefined, ReturnType<typeof asCollection.get>>(asCollection.get('a'));
 
 // Only a grouped collection has `groups`.
 // @ts-expect-error -- `fruits` isn't grouped

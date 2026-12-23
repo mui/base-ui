@@ -292,24 +292,15 @@ type ReturnValue = ListboxItemCollection<Item, ListboxPrimitiveValue>;
 A collection whose items are grouped, created by the `groupBy()` method of a collection. Pass
 it to the root's `items` prop.
 
-Its items are read the same way as an ungrouped collection's: `length`, `at()` and `indexOf()`
-count the items, in the order of the groups.
+Its items are in the order of the groups, which is the order `indexOf()` counts them in.
 
 **Properties:**
 
 | Property | Type                                   | Modifiers | Description                                                                                |
 | :------- | :------------------------------------- | :-------- | :----------------------------------------------------------------------------------------- |
 | groups   | `(ListboxItemGroup<Item, GroupKey>)[]` | readonly  | The groups in order, each with its key and its items. Use it to render the items by group. |
-| length   | `number`                               | readonly  | How many items there are, without the group headings of a grouped collection.              |
 
 **Methods:**
-
-```typescript
-function at(index: number): Item;
-```
-
-Returns the item at an index from `0` to `length - 1`. Throws for any other index, so read
-the index and `length` from the same collection.
 
 ```typescript
 function get(value: Value): Item | undefined;
@@ -321,12 +312,12 @@ Returns the item with a value, or `undefined` when there's none.
 function indexOf(value: Value): number;
 ```
 
-Returns the index of the item with a value, or `-1` when there's none.
+Returns the index of the item with a value, or `-1` when there's none. The group headings of
+a grouped collection aren't counted.
 
 ```typescript
 function groupBy(getGroupKey: (item: Item) => string | number): {
   groups: ListboxItemGroup<Item, string | number>[];
-  length: number;
 };
 ```
 
@@ -343,20 +334,7 @@ A collection created by `Listbox.createItems()`. Pass it to the root's `items` p
 
 `Value` is the type `getValue` returns, which is what an item's `value` is.
 
-**Properties:**
-
-| Property | Type     | Modifiers | Description                                                                   |
-| :------- | :------- | :-------- | :---------------------------------------------------------------------------- |
-| length   | `number` | readonly  | How many items there are, without the group headings of a grouped collection. |
-
 **Methods:**
-
-```typescript
-function at(index: number): Item;
-```
-
-Returns the item at an index from `0` to `length - 1`. Throws for any other index, so read
-the index and `length` from the same collection.
 
 ```typescript
 function get(value: Value): Item | undefined;
@@ -368,12 +346,12 @@ Returns the item with a value, or `undefined` when there's none.
 function indexOf(value: Value): number;
 ```
 
-Returns the index of the item with a value, or `-1` when there's none.
+Returns the index of the item with a value, or `-1` when there's none. The group headings of
+a grouped collection aren't counted.
 
 ```typescript
 function groupBy(getGroupKey: (item: Item) => string | number): {
   groups: ListboxItemGroup<Item, string | number>[];
-  length: number;
 };
 ```
 

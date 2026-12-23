@@ -86,37 +86,6 @@ describe('Listbox.createItems', () => {
       }
     });
   });
-  describe('length', () => {
-    it('counts the items', () => {
-      expect(createFruits().length).toBe(2);
-    });
-
-    it('is 0 while the data is loading', () => {
-      const items = Listbox.createItems(undefined as typeof fruits | undefined, {
-        getValue: (fruit) => fruit.id,
-        getLabel: (fruit) => fruit.name,
-      });
-
-      expect(items.length).toBe(0);
-    });
-  });
-
-  describe('at', () => {
-    it('returns the item at an index', () => {
-      expect(createFruits().at(1)).toBe(fruits[1]);
-    });
-
-    it.each([
-      { name: 'past the last item', index: 2 },
-      { name: 'negative', index: -1 },
-      { name: 'a fraction', index: 0.5 },
-      { name: 'not a number', index: NaN },
-    ])('throws a plain Error for an index that is $name', ({ index }) => {
-      const items = createFruits();
-
-      expect(() => items.at(index)).toThrow(expect.objectContaining({ constructor: Error }));
-    });
-  });
 
   describe('indexOf', () => {
     it('returns the index of the item with a value', () => {
@@ -130,19 +99,6 @@ describe('Listbox.createItems', () => {
 
   it('has no `groups` when it is not grouped', () => {
     expect('groups' in createFruits()).toBe(false);
-  });
-
-  describe('iteration', () => {
-    it('yields the items in order', () => {
-      expect(Array.from(createFruits())).toEqual(fruits);
-    });
-
-    it('starts from the first item every time', () => {
-      const items = createFruits();
-      Array.from(items);
-
-      expect(Array.from(items, (fruit) => fruit.id)).toEqual(['apple', 'banana']);
-    });
   });
 
   describe('groupBy', () => {
@@ -191,20 +147,10 @@ describe('Listbox.createItems', () => {
       expect(items.groups.map((group) => group.key)).toEqual([1, '1']);
     });
 
-    it('reads the items group by group, without the headings', () => {
+    it('indexes the items group by group, without the headings', () => {
       const items = createTracks([tracks[0], tracks[2], tracks[1]]).groupBy((track) => track.album);
 
-      expect({
-        length: items.length,
-        iterated: Array.from(items, (track) => track.id),
-        at: [items.at(0).id, items.at(1).id, items.at(2).id],
-        indexOf: [items.indexOf('t1'), items.indexOf('t2'), items.indexOf('t3')],
-      }).toEqual({
-        length: 3,
-        iterated: ['t1', 't2', 't3'],
-        at: ['t1', 't2', 't3'],
-        indexOf: [0, 1, 2],
-      });
+      expect(['t1', 't2', 't3'].map((id) => items.indexOf(id))).toEqual([0, 1, 2]);
     });
 
     it('returns an item of any group by its value', () => {
@@ -217,7 +163,7 @@ describe('Listbox.createItems', () => {
       const items = createTracks(scattered);
       items.groupBy((track) => track.album);
 
-      expect(Array.from(items, (track) => track.id)).toEqual(['t3', 't1', 't2']);
+      expect(['t3', 't1', 't2'].map((id) => items.indexOf(id))).toEqual([0, 1, 2]);
     });
 
     it('groups a grouped collection again from its items', () => {
