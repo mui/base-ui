@@ -3,7 +3,7 @@ import * as React from 'react';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { useTransitionStatus } from './useTransitionStatus';
-import { useOpenChangeComplete } from './useOpenChangeComplete';
+import { usePopupChangeComplete } from './usePopupChangeComplete';
 
 export interface UseUnmountAfterCloseParameters {
   /**
@@ -153,7 +153,7 @@ export function useUnmountAfterClose(parameters: UseUnmountAfterCloseParameters)
     return unsubscribe;
   }, [waitsForClose, ref, subscribeToAttach]);
 
-  useOpenChangeComplete({
+  usePopupChangeComplete({
     enabled: waitsForClose,
     open,
     ref,

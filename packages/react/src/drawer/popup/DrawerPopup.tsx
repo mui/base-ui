@@ -18,7 +18,10 @@ import * as DrawerBackdropCssVars from '../backdrop/DrawerBackdropCssVars';
 import * as DrawerPopupCssVars from './DrawerPopupCssVars';
 import * as DrawerPopupDataAttributes from './DrawerPopupDataAttributes';
 import { useDialogPortalContext } from '../../dialog/portal/DialogPortalContext';
-import { useOpenChangeComplete } from '../../internals/useOpenChangeComplete';
+import {
+  usePopupChangeComplete,
+  usePopupOpenComplete,
+} from '../../internals/usePopupChangeComplete';
 import { useDialogPopupKeyDown } from '../../dialog/popup/useDialogPopupKeyDown';
 import { useDrawerProviderContext } from '../provider/DrawerProviderContext';
 import { useDrawerRootContext } from '../root/DrawerRootContext';
@@ -280,21 +283,13 @@ export const DrawerPopup = React.forwardRef(function DrawerPopup(
     };
   }, [notifyParentHasNestedDrawer, open, transitionStatus]);
 
-  useOpenChangeComplete({
-    open,
-    ref: popupRef,
-    onComplete() {
-      if (open) {
-        store.context.onOpenChangeComplete?.(true);
-      }
-    },
-  });
+  usePopupOpenComplete(open, store.context);
 
   // Registering the variables restyles the whole document, so it waits until the drawer has
   // opened instead of delaying its first paint. A swipe that interrupts the opening animation
   // completes the open mid-gesture; the wait then restarts once the swipe is released, so it
   // also covers the animation back to the resting position.
-  useOpenChangeComplete({
+  usePopupChangeComplete({
     enabled: !drawerSwipeVarsRegistered,
     open,
     ref: popupRef,

@@ -13,7 +13,7 @@ import type { BaseUIComponentProps } from '../../internals/types';
 import type { Side, Align } from '../../internals/useAnchorPositioning';
 import type { TransitionStatus } from '../../internals/useTransitionStatus';
 import { popupTransitionStateMapping } from '../../utils/popups/popupStateMapping';
-import { useOpenChangeComplete } from '../../internals/useOpenChangeComplete';
+import { usePopupOpenComplete } from '../../internals/usePopupChangeComplete';
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
 import { useToolbarRootContext } from '../../toolbar/root/ToolbarRootContext';
@@ -92,15 +92,7 @@ export const MenuPopupPlain = React.forwardRef(function MenuPopupPlain(
     };
   }
 
-  useOpenChangeComplete({
-    open,
-    ref: store.context.popupRef,
-    onComplete() {
-      if (open) {
-        store.context.onOpenChangeComplete?.(true);
-      }
-    },
-  });
+  usePopupOpenComplete(open, store.context);
 
   React.useEffect(() => {
     function handleClose(event: {

@@ -508,7 +508,7 @@ export function viewportConformanceTests(config: ViewportTestConfig) {
             screen.getByText('Content 2').closest('[data-current]')?.getAnimations(),
           ).toHaveLength(1);
         });
-        // Allow `useAnimationsFinished` to begin waiting before replacing the current container.
+        // Allow `whenAnimationsFinished` to begin waiting before replacing the current container.
         await waitSingleFrame();
 
         await activateTrigger(screen.getByTestId('trigger3'), user);
@@ -589,7 +589,7 @@ export function viewportConformanceTests(config: ViewportTestConfig) {
           ).toBeGreaterThanOrEqual(1);
         });
 
-        // Allow `useAnimationsFinished` to begin waiting before the container is replaced.
+        // Allow `whenAnimationsFinished` to begin waiting before the container is replaced.
         await waitSingleFrame();
         await waitSingleFrame();
 

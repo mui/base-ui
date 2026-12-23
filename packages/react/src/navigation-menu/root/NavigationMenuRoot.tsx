@@ -19,7 +19,7 @@ import {
   useNavigationMenuRootContext,
 } from './NavigationMenuRootContext';
 import type { BaseUIComponentProps } from '../../internals/types';
-import { useOpenChangeComplete } from '../../internals/useOpenChangeComplete';
+import { usePopupChangeComplete } from '../../internals/usePopupChangeComplete';
 import { useUnmountAfterClose } from '../../internals/useUnmountAfterClose';
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import type { BaseUIChangeEventDetails } from '../../internals/createBaseUIEventDetails';
@@ -128,7 +128,7 @@ export const NavigationMenuRoot = React.forwardRef(function NavigationMenuRoot<V
   });
 
   // The viewport target may be the animated element instead of the popup.
-  useOpenChangeComplete({
+  usePopupChangeComplete({
     enabled: mounted && !open && !preventUnmountingOnClose,
     open,
     ref: { current: viewportTargetElement },

@@ -25,7 +25,7 @@ import { getHighlightReason } from '../../utils/getHighlightReason';
 import type { ContextMenuRootContext } from '../../context-menu/root/ContextMenuRootContext';
 import { useContextMenuRootContext } from '../../context-menu/root/ContextMenuRootContext';
 import { mergeProps } from '../../merge-props';
-import { useAnimationsFinished } from '../../internals/useAnimationsFinished';
+import { whenAnimationsFinished } from '../../internals/whenAnimationsFinished';
 import { MenuStore } from '../store/MenuStore';
 import type { MenuHandle } from '../store/MenuHandle';
 import type { PayloadChildRenderFunction } from '../../utils/popups/popupRoot';
@@ -192,8 +192,6 @@ export const MenuRootInternal = fastComponent(function MenuRootInternal<Payload>
     return store.registerTreeNode(popupNodeId);
   }, [store, popupNodeId]);
 
-  const runOnceAnimationsFinish = useAnimationsFinished(store.context.popupRef);
-
   // An inherited `instantType` is only for the initial reveal. A later controlled `open` flip
   // bypasses `setOpen`, so nothing would reset it and `[data-instant]` would wrongly suppress
   // every subsequent transition. Clear it once the enter phase settles, unless an interactive
@@ -224,7 +222,7 @@ export const MenuRootInternal = fastComponent(function MenuRootInternal<Payload>
     }
 
     // With no popup element (e.g. its subtree is suspended or waiting on data), there is no
-    // enter transition to protect, and `useAnimationsFinished` would return without invoking the
+    // enter transition to protect, and `whenAnimationsFinished` would return without invoking the
     // callback — a ref assignment alone would never rerun this effect, leaving the seed stuck.
     // Clear immediately: a popup that appears after the reveal settles is page-load-like content.
     if (store.context.popupRef.current == null) {
@@ -233,12 +231,16 @@ export const MenuRootInternal = fastComponent(function MenuRootInternal<Payload>
     }
 
     const abortController = new AbortController();
-    runOnceAnimationsFinish(clearSeededInstantType, abortController.signal);
+    whenAnimationsFinished(
+      store.context.popupRef.current,
+      clearSeededInstantType,
+      abortController.signal,
+    );
 
     return () => {
       abortController.abort();
     };
-  }, [seededInstantType, open, transitionStatus, runOnceAnimationsFinish, store]);
+  }, [seededInstantType, open, transitionStatus, store]);
 
   useIsoLayoutEffect(() => {
     if (contextMenuContext && !parentMenuRootContext) {

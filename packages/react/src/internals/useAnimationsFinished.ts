@@ -1,13 +1,11 @@
 'use client';
 import type * as React from 'react';
-import * as ReactDOM from 'react-dom';
 import { useAnimationFrame } from '@base-ui/utils/useAnimationFrame';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
-import { NOOP } from '@base-ui/utils/empty';
 import { resolveRef } from '../utils/resolveRef';
-import { isFiniteAnimation } from '../utils/getFiniteAnimations';
-import * as TransitionStatusDataAttributes from './TransitionStatusDataAttributes';
 import { createFlushBeforePaint } from './createFlushBeforePaint';
+import { whenAnimationsFinished } from './whenAnimationsFinished';
+import type { AnimationsLookup } from './whenAnimationsFinished';
 
 /**
  * Returns a function that queues items and flushes them together in a microtask.
@@ -73,7 +71,10 @@ const getAnimationsBatched = createMicrotaskQueue<
   }
 });
 
-const flushBeforePaint = createFlushBeforePaint();
+export const lookupBatched: AnimationsLookup = (element, callback) =>
+  getAnimationsBatched([element, callback]);
+
+export const flushBeforePaint = createFlushBeforePaint();
 
 /**
  * Executes a function once all animations have finished on the provided element.
@@ -106,92 +107,15 @@ export function useAnimationsFinished(
     ) => {
       frame.cancel();
 
-      const element = resolveRef(elementOrRef);
-      if (element == null) {
-        return;
-      }
-
-      const resolvedElement = element;
-
-      const done = () => {
-        if (!batch) {
-          // Synchronously flush the unmounting of the component so that the browser doesn't
-          // paint: https://github.com/mui/base-ui/issues/979
-          // Each callback gets its own commit so that later completions observe the React
-          // updates caused by earlier ones.
-          ReactDOM.flushSync(fnToExecute);
-          return;
-        }
-
-        flushBeforePaint(() => {
-          // Re-check at flush time: the signal may abort between queueing and the flush.
-          if (!signal?.aborted) {
-            fnToExecute();
-          }
-        });
-      };
-
-      if (
-        typeof resolvedElement.getAnimations !== 'function' ||
-        globalThis.BASE_UI_ANIMATIONS_DISABLED
-      ) {
-        fnToExecute();
-        return;
-      }
-
-      function exec() {
-        getAnimationsBatched([resolvedElement, waitForAnimations]);
-      }
-
-      function waitForAnimations(animations: Animation[]) {
-        // Discard fulfilled Animation values so unfinished animations cannot retain their targets.
-        Promise.all(
-          animations.filter(isFiniteAnimation).map((animation) => animation.finished.then(NOOP)),
-        ).then(
-          () => {
-            if (!signal?.aborted) {
-              done();
-            }
-          },
-          () => {
-            // Sometimes animations can be aborted because a property they depend on changes while
-            // the animation plays. Wait for the element's current animations, which include any
-            // replacement.
-            if (!signal?.aborted) {
-              exec();
-            }
-          },
-        );
-      }
-
-      if (waitForStartingStyleRemoved) {
-        const startingStyleAttribute = TransitionStatusDataAttributes.startingStyle;
-
-        // If `[data-starting-style]` isn't present, fall back to waiting one more frame
-        // to give "open" animations a chance to be registered.
-        if (!resolvedElement.hasAttribute(startingStyleAttribute)) {
-          frame.request(exec);
-          return;
-        }
-
-        // Wait for `[data-starting-style]` to have been removed.
-        const attributeObserver = new MutationObserver(() => {
-          if (!resolvedElement.hasAttribute(startingStyleAttribute)) {
-            attributeObserver.disconnect();
-            exec();
-          }
-        });
-
-        attributeObserver.observe(resolvedElement, {
-          attributes: true,
-          attributeFilter: [startingStyleAttribute],
-        });
-
-        signal?.addEventListener('abort', () => attributeObserver.disconnect(), { once: true });
-        return;
-      }
-
-      frame.request(exec);
+      whenAnimationsFinished(
+        resolveRef(elementOrRef),
+        fnToExecute,
+        signal,
+        waitForStartingStyleRemoved,
+        lookupBatched,
+        batch ? flushBeforePaint : undefined,
+        frame,
+      );
     },
   );
 }

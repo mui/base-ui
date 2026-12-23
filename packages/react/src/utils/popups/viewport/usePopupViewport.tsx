@@ -11,7 +11,7 @@ import type { ReactStore } from '@base-ui/utils/store';
 import type { Dimensions } from '@floating-ui/react-dom';
 import type { PopupStoreSelectors, PopupStoreState } from '../store';
 import type { AdaptiveOriginMiddleware } from '../positioning/adaptiveOriginConstants';
-import { useAnimationsFinished } from '../../../internals/useAnimationsFinished';
+import { whenAnimationsFinished } from '../../../internals/whenAnimationsFinished';
 import type { StateAttributesMapping } from '../../../internals/getStateAttributesProps';
 import { usePopupAutoResize } from './usePopupAutoResize';
 import type { Side } from '../../../internals/useAnchorPositioning';
@@ -107,7 +107,6 @@ export function usePopupViewport(parameters: UsePopupViewportParameters): UsePop
   const currentContainerRef = React.useRef<HTMLDivElement>(null);
   const previousContainerRef = React.useRef<HTMLDivElement>(null);
 
-  const onAnimationsFinished = useAnimationsFinished(currentContainerRef, true);
   const cleanupFrame = useAnimationFrame();
   const cleanupControllerRef = React.useRef<AbortController | null>(null);
 
@@ -147,12 +146,19 @@ export function usePopupViewport(parameters: UsePopupViewportParameters): UsePop
     cleanupControllerRef.current?.abort();
     const controller = new AbortController();
     cleanupControllerRef.current = controller;
-    onAnimationsFinished(() => {
-      setPreviousContentNode(null);
-      setPreviousContentDimensions(null);
-      capturedNodeRef.current = null;
-    }, controller.signal);
+    whenAnimationsFinished(
+      currentContainerRef.current,
+      () => {
+        setPreviousContentNode(null);
+        setPreviousContentDimensions(null);
+        capturedNodeRef.current = null;
+      },
+      controller.signal,
+      true,
+    );
   });
+
+  React.useEffect(() => () => cleanupControllerRef.current?.abort(), []);
 
   const lastHandledTriggerRef = React.useRef<Element | null>(null);
 

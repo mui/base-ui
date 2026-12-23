@@ -13,7 +13,8 @@ import type { HTMLProps } from '../../internals/types';
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
 import { useOpenChangeComplete } from '../../internals/useOpenChangeComplete';
-import { useAnimationsFinished } from '../../internals/useAnimationsFinished';
+import { lookupBatched } from '../../internals/useAnimationsFinished';
+import { whenAnimationsFinished } from '../../internals/whenAnimationsFinished';
 import * as CollapsiblePanelDataAttributes from './CollapsiblePanelDataAttributes';
 import { useCollapsibleRootContext } from '../root/CollapsibleRootContext';
 import type { TransitionStatus } from '../../internals/useTransitionStatus';
@@ -77,8 +78,6 @@ export function useCollapsiblePanel(
 
   const mergedPanelRef = useMergedRefs(externalRef, panelRef);
   const latestOpenRef = useValueAsRef(open);
-  // Only used to handle panel close
-  const runOnceCloseAnimationsFinish = useAnimationsFinished(panelRef);
 
   const hidden = !open && !mounted;
   const panelTransitionStatus = forcePanelIdle ? 'idle' : transitionStatus;
@@ -295,21 +294,20 @@ export function useCollapsiblePanel(
 
     const abortController = new AbortController();
     const endingStyleFrame = AnimationFrame.request(() => {
-      runOnceCloseAnimationsFinish(handleComplete, abortController.signal);
+      whenAnimationsFinished(
+        panelRef.current,
+        handleComplete,
+        abortController.signal,
+        false,
+        lookupBatched,
+      );
     });
 
     return () => {
       AnimationFrame.cancel(endingStyleFrame);
       abortController.abort();
     };
-  }, [
-    latestOpenRef,
-    mounted,
-    open,
-    panelTransitionStatus,
-    runOnceCloseAnimationsFinish,
-    setMounted,
-  ]);
+  }, [latestOpenRef, mounted, open, panelTransitionStatus, setMounted]);
 
   useIsoLayoutEffect(() => {
     // React only supports a boolean for the `hidden` attribute and forces
