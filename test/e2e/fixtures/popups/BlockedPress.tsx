@@ -3,9 +3,11 @@ import { Popover } from '@base-ui/react/popover';
 
 export default function BlockedPress() {
   const [attempts, setAttempts] = React.useState(0);
+  const modal = new URLSearchParams(window.location.search).has('modal');
   return (
     <React.Fragment>
       <Popover.Root
+        modal={modal}
         onOpenChange={(open, eventDetails) => {
           if (!open && eventDetails.reason === 'outside-press') {
             eventDetails.cancel();

@@ -124,6 +124,39 @@ describe('<Combobox.Popup />', () => {
     });
   });
 
+  it('keeps the outside input and its label exposed to assistive technology while hiding the page', async () => {
+    const { user } = await render(
+      <div>
+        <button type="button">Other</button>
+        <label htmlFor="fruit">Fruit</label>
+        <Combobox.Root items={['Apple']}>
+          <Combobox.Input id="fruit" />
+          <Combobox.Portal>
+            <Combobox.Positioner>
+              <Combobox.Popup data-testid="popup" />
+            </Combobox.Positioner>
+          </Combobox.Portal>
+        </Combobox.Root>
+      </div>,
+    );
+    const other = screen.getByText('Other');
+    expect(other).not.toBeInaccessible();
+
+    await user.click(screen.getByRole('combobox'));
+    await screen.findByTestId('popup');
+    await waitFor(() => {
+      expect(other).toBeInaccessible();
+    });
+    expect(screen.getByRole('combobox', { name: 'Fruit' })).toBeVisible();
+    expect(screen.getByText('Fruit')).not.toBeInaccessible();
+
+    await user.keyboard('{Escape}');
+    await waitFor(() => {
+      expect(screen.queryByTestId('popup')).toBe(null);
+    });
+    expect(other).not.toBeInaccessible();
+  });
+
   it('sets role to dialog when input renders inside the popup', async () => {
     await render(
       <Combobox.Root defaultOpen items={['Apple']}>

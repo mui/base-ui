@@ -1,4 +1,4 @@
-import { expect, vi, describe, beforeEach, it, afterEach } from 'vitest';
+import { expect, vi, describe, beforeEach, it, afterEach, onTestFinished } from 'vitest';
 import type { CDPSession } from '@vitest/browser-playwright';
 import * as React from 'react';
 import * as ReactDOM from 'react-dom';
@@ -697,6 +697,45 @@ describe('<Dialog.Root />', () => {
           expect(shadowRoot.querySelector('[role="dialog"]')).toBe(null);
         });
         expect(handleOpenChange.mock.calls.length).toBe(1);
+      });
+
+      it('hides the page around the shadow root it is portaled into while open', async () => {
+        const host = document.body.appendChild(document.createElement('div'));
+        const shadowRoot = host.attachShadow({ mode: 'open' });
+        onTestFinished(() => host.remove());
+
+        const { user } = await render(
+          <div>
+            <button data-testid="other">Other</button>
+            <Dialog.Root>
+              <Dialog.Trigger>Open</Dialog.Trigger>
+              <Dialog.Portal container={shadowRoot}>
+                <Dialog.Popup>
+                  <Dialog.Title>Settings</Dialog.Title>
+                </Dialog.Popup>
+              </Dialog.Portal>
+            </Dialog.Root>
+          </div>,
+        );
+        const other = screen.getByTestId('other');
+        const getPopup = () => shadowRoot.querySelector('[role="dialog"]');
+        expect(other).not.toBeInaccessible();
+
+        await user.click(screen.getByText('Open'));
+        await waitFor(() => {
+          expect(getPopup()).not.toBe(null);
+        });
+        await waitFor(() => {
+          expect(other).toBeInaccessible();
+        });
+        expect(host).not.toBeInaccessible();
+        expect(getPopup()!.closest('[aria-hidden]')).toBe(null);
+
+        await user.keyboard('{Escape}');
+        await waitFor(() => {
+          expect(getPopup()).toBe(null);
+        });
+        expect(other).not.toBeInaccessible();
       });
 
       it('closing via outside press: works when clicking another element inside the same shadow root', async () => {

@@ -729,6 +729,35 @@ export function popupFocusConformanceTests(config: PopupFocusConformanceTestsCon
           expect(isHiddenFromAssistiveTechnology(outside)).toBe(false);
         });
 
+        it.each([
+          {
+            name: 'content hidden before the popup opened',
+            attribute: 'aria-hidden',
+            value: 'true',
+          },
+          { name: 'content with aria-live="off"', attribute: 'aria-live', value: 'off' },
+        ])('hides $name while open and restores it on close', async ({ attribute, value }) => {
+          const { user } = await render(
+            <div>
+              <div data-testid="other" {...{ [attribute]: value }} />
+              <Test />
+            </div>,
+          );
+          const other = screen.getByTestId('other');
+          const hiddenBefore = other.getAttribute('aria-hidden');
+
+          await user.click(getTrigger());
+          await findClickableClose();
+          expect(isHiddenFromAssistiveTechnology(other)).toBe(true);
+
+          await user.keyboard('[Escape]');
+          await waitFor(() => {
+            expectClosed();
+          });
+          expect(other.getAttribute('aria-hidden')).toBe(hiddenBefore);
+          expect(isHiddenFromAssistiveTechnology(screen.getByTestId('outside-target'))).toBe(false);
+        });
+
         it('keeps live regions outside the popup exposed to assistive technology while open', async () => {
           await renderOpen();
 

@@ -120,6 +120,138 @@ export function describePopupCompositions(
       });
     });
 
+    describe('controls in a drawer', () => {
+      it.each([
+        { name: 'select', control: 'Priority', popup: 'listbox' as const },
+        { name: 'menu', control: 'More', popup: 'menu' as const },
+        { name: 'popover', control: 'Notes', popup: 'dialog' as const },
+      ])('closes one layer per Escape and returns focus from a $name', async (options) => {
+        const page = await render('DrawerSettings');
+        await page.getByText('Settings', { exact: true }).click();
+        const drawer = page.getByRole('dialog', { name: 'Trip settings' });
+        await expect(page.locator('output')).toHaveText('opened');
+        const control = page
+          .getByLabel(options.control)
+          .or(page.getByText(options.control))
+          .first();
+        await control.click();
+        const popup = page.getByRole(options.popup).and(page.locator(':not(.drawer)'));
+        await expect(popup).toBeVisible();
+
+        await page.keyboard.press('Escape');
+        await expect(popup).toBeHidden();
+        await expect(control).toBeFocused();
+        await expect(drawer).toBeVisible();
+
+        await page.keyboard.press('Escape');
+        await expect(drawer).toBeHidden();
+        await expect(page.getByText('Settings', { exact: true })).toBeFocused();
+      });
+
+      it.each([
+        { name: 'select', control: 'Priority', popup: 'listbox' as const },
+        { name: 'menu', control: 'More', popup: 'menu' as const },
+      ])('closes only the $name on an outside press and keeps the page locked', async (options) => {
+        const page = await render('DrawerSettings');
+        const scroll = async () => {
+          await page.mouse.move(100, 400);
+          await page.mouse.wheel(0, 100);
+          // Playwright returns from wheel() before the compositor processes the scroll.
+          await page.waitForTimeout(100);
+          return page.evaluate(() => window.scrollY);
+        };
+        await page.getByText('Settings', { exact: true }).click();
+        const drawer = page.getByRole('dialog', { name: 'Trip settings' });
+        await expect(page.locator('output')).toHaveText('opened');
+        await page.getByLabel(options.control).or(page.getByText(options.control)).first().click();
+        const popup = page.getByRole(options.popup);
+        await expect(popup).toBeVisible();
+        expect(await scroll()).toBe(0);
+
+        await page.mouse.click(100, 400);
+        await expect(popup).toBeHidden();
+        await page.waitForTimeout(SETTLE_TIME);
+        await expect(drawer).toBeVisible();
+        expect(await scroll()).toBe(0);
+
+        await page.mouse.click(100, 400);
+        await expect(drawer).toBeHidden();
+        expect(await scroll()).toBe(100);
+      });
+
+      it('reports each open and close once its animation has finished', async () => {
+        const page = await render('DrawerSettings');
+        const log = page.locator('output');
+        await page.getByText('Settings', { exact: true }).click();
+        await expect(log).toHaveText('opened');
+        await page.keyboard.press('Escape');
+        await expect(log).toHaveText('opened, closed');
+        await page.getByText('Settings', { exact: true }).click();
+        await expect(log).toHaveText('opened, closed, opened');
+        await page.waitForTimeout(SETTLE_TIME);
+        await expect(log).toHaveText('opened, closed, opened');
+      });
+    });
+
+    describe('radio groups at the edges of a popup', () => {
+      it('wraps between the checked radios of a dialog', async () => {
+        const page = await render('RadioGroups');
+        await page.getByText('Filter', { exact: true }).click();
+        await expect(page.getByLabel('Medium')).toBeFocused();
+        await page.keyboard.press('Tab');
+        await expect(page.getByLabel('Search')).toBeFocused();
+        await page.keyboard.press('Tab');
+        await expect(page.getByLabel('Green')).toBeFocused();
+        await page.keyboard.press('Tab');
+        await expect(page.getByLabel('Medium')).toBeFocused();
+        await page.keyboard.press('Shift+Tab');
+        await expect(page.getByLabel('Green')).toBeFocused();
+      });
+
+      it('leaves a popover from its last checked radio and enters it there again', async () => {
+        const page = await render('RadioGroups?popover');
+        await page.getByText('Filter', { exact: true }).click();
+        await expect(page.getByLabel('Medium')).toBeFocused();
+        await page.keyboard.press('Shift+Tab');
+        await expect(page.getByText('Filter', { exact: true })).toBeFocused();
+        await page.keyboard.press('Tab');
+        await expect(page.getByLabel('Medium')).toBeFocused();
+        await page.keyboard.press('Tab');
+        await page.keyboard.press('Tab');
+        await expect(page.getByLabel('Green')).toBeFocused();
+        await page.keyboard.press('Tab');
+        await expect(page.getByText('Next')).toBeFocused();
+      });
+    });
+
+    describe('a menu used faster than it opens', () => {
+      it.each([{ key: 'ArrowDown' }, { key: 'Enter' }, { key: 'Space' }])(
+        'closes on an Escape pressed right after $key',
+        async ({ key }) => {
+          const page = await render('ActionMenu');
+          const trigger = page.getByText('Actions');
+          await trigger.focus();
+          await page.keyboard.press(key);
+          await page.keyboard.press('Escape');
+          await page.waitForTimeout(SETTLE_TIME);
+          await expect(page.getByRole('menu')).toBeHidden();
+          await expect(trigger).toBeFocused();
+          await page.keyboard.press(key);
+          await expect(page.getByRole('menu')).toBeVisible();
+        },
+      );
+
+      it('finds an item typed right after the key that opens it', async () => {
+        const page = await render('ActionMenu');
+        await page.getByText('Actions').focus();
+        await page.keyboard.press('ArrowDown');
+        await page.keyboard.press('r');
+        await expect(page.getByRole('menuitem', { name: 'Rename' })).toBeFocused();
+        await page.keyboard.press('Enter');
+        await expect(page.getByRole('status')).toHaveText('Chose Rename');
+      });
+    });
+
     describe('a dialog opened from a menu item', () => {
       it.each([{ name: 'mouse' }, { name: 'keyboard' }])(
         'moves focus into the dialog and back to the menu trigger with the $name',
@@ -332,6 +464,25 @@ export function describePopupCompositions(
         await expect(rome).toBeFocused();
       });
 
+      it('closes without opening another row when a press on it is dragged off', async () => {
+        const page = await render('SharedPopover');
+        const popup = page.getByRole('dialog');
+        await page.getByText('Paris', { exact: true }).click();
+        await expect(popup).toHaveText(/About Paris/);
+
+        const { x, y } = await getCenter(page.getByText('Rome', { exact: true }));
+        await page.mouse.move(x, y);
+        await page.mouse.down();
+        await glideTo(page, { x: 600, y: 480 });
+        await page.mouse.up();
+        await expect(popup).toBeHidden();
+        await page.waitForTimeout(SETTLE_TIME);
+        await expect(popup).toBeHidden();
+
+        await page.getByText('Rome', { exact: true }).click();
+        await expect(popup).toHaveText(/About Rome/);
+      });
+
       it('keeps working after the row it was opened from is removed', async () => {
         const page = await render('SharedPopover');
         await page.getByText('Rome', { exact: true }).click();
@@ -396,20 +547,46 @@ export function describePopupCompositions(
       await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(200);
     });
 
-    it('reports a canceled outside press once, then closes on Escape', async () => {
-      const page = await render('BlockedPress');
-      await page.getByText('Edit', { exact: true }).click();
-      const name = page.getByLabel('Name');
-      await expect(name).toBeFocused();
-      await page.mouse.click(790, 590);
-      await expect(page.getByRole('status')).toHaveText('Blocked 1');
+    it.each([
+      { name: 'popover', query: '' },
+      { name: 'modal popover', query: '?modal' },
+    ])(
+      'reports a canceled outside press on a $name once, then closes on Escape',
+      async (options) => {
+        const page = await render(`BlockedPress${options.query}`);
+        await page.getByText('Edit', { exact: true }).click();
+        const name = page.getByLabel('Name');
+        await expect(name).toBeFocused();
+        await page.mouse.click(790, 590);
+        await expect(page.locator('output')).toHaveText('Blocked 1');
+        await page.waitForTimeout(SETTLE_TIME);
+        await expect(page.locator('output')).toHaveText('Blocked 1');
+        await page.mouse.click(790, 590);
+        await expect(page.locator('output')).toHaveText('Blocked 2');
+        await expect(name).toBeVisible();
+        await page.keyboard.press('Escape');
+        await expect(name).toBeHidden();
+      },
+    );
+
+    it.each([
+      { name: 'Popover', trigger: 'Popover', query: '' },
+      { name: 'Popover with finalFocus', trigger: 'Popover', query: '?final' },
+      { name: 'Menu', trigger: 'Menu', query: '' },
+      { name: 'Select', trigger: 'Select', query: '' },
+    ])('leaves focus in a field pressed outside a $name', async ({ trigger, query }) => {
+      const page = await render(`OutsideField${query}`);
+      await page.getByText(trigger, { exact: true }).click();
+      const popup = page.getByTestId('popup').filter({ visible: true });
+      await expect(popup).toBeVisible();
+
+      const { x, y } = await getCenter(page.getByLabel('Outside'));
+      await page.mouse.click(x, y);
+      await expect(popup).toBeHidden();
       await page.waitForTimeout(SETTLE_TIME);
-      await expect(page.getByRole('status')).toHaveText('Blocked 1');
-      await page.mouse.click(790, 590);
-      await expect(page.getByRole('status')).toHaveText('Blocked 2');
-      await expect(name).toBeVisible();
-      await page.keyboard.press('Escape');
-      await expect(name).toBeHidden();
+      await expect(page.getByLabel('Outside')).toBeFocused();
+      await page.keyboard.type('Paris');
+      await expect(page.getByLabel('Outside')).toHaveValue('Paris');
     });
 
     it('opens a context menu at the pointer, navigates it, and closes it outside', async () => {

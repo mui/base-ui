@@ -12,6 +12,25 @@ import {
   waitSingleFrame,
 } from '#test-utils';
 
+/** The listeners of one type that are added from now on and not removed yet. */
+function trackListeners(target: Window | Document, type: string) {
+  const listeners = new Set<unknown>();
+  const { addEventListener, removeEventListener } = target;
+  vi.spyOn(target, 'addEventListener').mockImplementation((...args: [any, any, any?]) => {
+    if (args[0] === type) {
+      listeners.add(args[1]);
+    }
+    addEventListener.apply(target, args);
+  });
+  vi.spyOn(target, 'removeEventListener').mockImplementation((...args: [any, any, any?]) => {
+    if (args[0] === type) {
+      listeners.delete(args[1]);
+    }
+    removeEventListener.apply(target, args);
+  });
+  return listeners;
+}
+
 describe('<Tooltip.Trigger />', () => {
   // Tests here hover triggers with the real pointer and leave it resting on one, which the next
   // render would put a fresh trigger under, opening the tooltip before the test interacts.
@@ -105,22 +124,17 @@ describe('<Tooltip.Trigger />', () => {
     expect(trigger).toHaveAttribute('data-popup-open');
   });
 
-  it('removes its window blur listener when disabled', async () => {
-    const add = vi.spyOn(window, 'addEventListener');
-    const remove = vi.spyOn(window, 'removeEventListener');
+  it('leaves no blur listener on the window when disabled', async () => {
+    const listeners = trackListeners(window, 'blur');
     const { setProps } = await render(
       <Tooltip.Root>
         <Tooltip.Trigger>Help</Tooltip.Trigger>
       </Tooltip.Root>,
     );
-    const blur = add.mock.calls.filter(([type]) => type === 'blur').at(-1)?.[1];
-    expect(blur).toBeTypeOf('function');
+    expect(listeners.size).toBeGreaterThan(0);
 
-    remove.mockClear();
     await setProps({ disabled: true });
-    expect(remove.mock.calls.some(([type, listener]) => type === 'blur' && listener === blur)).toBe(
-      true,
-    );
+    expect(listeners.size).toBe(0);
   });
 
   it('stops tracking the pointer when Escape interrupts travel to the tooltip', async () => {
@@ -139,22 +153,19 @@ describe('<Tooltip.Trigger />', () => {
     const trigger = screen.getByText('Help');
     await user.hover(trigger);
     const popup = await screen.findByText('Details');
-    const add = vi.spyOn(document, 'addEventListener');
-    const remove = vi.spyOn(document, 'removeEventListener');
+    const listeners = trackListeners(document, 'mousemove');
     const rect = trigger.getBoundingClientRect();
     fireEvent.mouseLeave(trigger, {
       clientX: rect.left + rect.width / 2,
       clientY: rect.bottom,
       relatedTarget: popup,
     });
-    const listener = add.mock.calls.find(([type]) => type === 'mousemove')?.[1];
-    expect(listener).toBeTypeOf('function');
-    expect(remove).not.toHaveBeenCalledWith('mousemove', listener);
+    expect(listeners.size).toBeGreaterThan(0);
     expect(popup).toBeVisible();
 
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByText('Details')).toBe(null));
-    expect(remove).toHaveBeenCalledWith('mousemove', listener);
+    expect(listeners.size).toBe(0);
   });
 
   it('opens from a shape inside an SVG trigger and closes when leaving the SVG', async () => {
