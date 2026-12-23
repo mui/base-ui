@@ -180,12 +180,19 @@ describe.skipIf(isJSDOM)('useScrollLock with inset scrollbars', () => {
 
     // Reports what the lock changes, even if it changes it back right away.
     function observePage() {
-      const observer = new MutationObserver(() => {});
+      const records: MutationRecord[] = [];
+      const observer = new MutationObserver((delivered) => {
+        records.push(...delivered);
+      });
 
       observer.observe(html, { attributes: true });
       observer.observe(body, { attributes: true });
 
-      return observer;
+      return {
+        // Awaiting an update delivers the records before it, so `takeRecords()` alone misses them.
+        takeRecords: () => [...records.splice(0), ...observer.takeRecords()],
+        disconnect: () => observer.disconnect(),
+      };
     }
 
     it('only hides the overflow when scrollbars take no space', async () => {

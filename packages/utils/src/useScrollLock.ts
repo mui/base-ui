@@ -8,8 +8,6 @@ import { useIsoLayoutEffect } from './useIsoLayoutEffect';
 import { Timeout } from './useTimeout';
 import { AnimationFrame } from './useAnimationFrame';
 
-type Styles = Partial<CSSStyleDeclaration>;
-
 let lockCount = 0;
 let restore: (() => void) | null = null;
 const timeout = Timeout.create();
@@ -25,10 +23,13 @@ function getViewportScroller(html: HTMLElement, body: HTMLElement) {
 /**
  * Returns a function that sets the inline styles in `styles` back to their current values.
  */
-function saveStyles({ style }: HTMLElement, styles: Styles) {
-  const values: Styles = {};
+function saveStyles<Property extends keyof CSSStyleDeclaration>(
+  { style }: HTMLElement,
+  styles: Pick<CSSStyleDeclaration, Property>,
+) {
+  const values = {} as typeof styles;
 
-  (Object.keys(styles) as Array<'width'>).forEach((property) => {
+  (Object.keys(styles) as Property[]).forEach((property) => {
     values[property] = style[property];
   });
 
