@@ -150,4 +150,14 @@ store.observe((state) => state.text.length, mismatchedListener);
   rowStore.useState('rows');
   // @ts-expect-error `missing` is not a field.
   rowStore.useField('missing');
+
+  const plainStore = new ReactStore<typeof initial>(initial);
+  const rows = plainStore.useField('rows');
+  expectType<string[], typeof rows>(rows);
+  // @ts-expect-error Specifying only the state type would discard the selectors.
+  const explicit = new ReactStore<typeof initial>(initial, {}, rowSelectors);
+  explicit.useField('rows');
+  // @ts-expect-error Widening to a store without selectors would allow a raw read of `rows`.
+  const widened: ReactStore<typeof initial> = rowStore;
+  widened.useField('rows');
 }

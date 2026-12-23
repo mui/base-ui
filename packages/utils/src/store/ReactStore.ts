@@ -19,7 +19,7 @@ function selectStateField<State extends object, Key extends keyof State>(
 export class ReactStore<
   State extends object,
   Context = Record<never, never>,
-  Selectors extends Record<string, SelectorFunction<State>> = Record<never, never>,
+  Selectors extends Record<string, SelectorFunction<State>> = Record<string, never>,
 > extends Store<State> {
   /**
    * Creates a new ReactStore instance.
@@ -204,7 +204,9 @@ export class ReactStore<
    *
    * @param key Key of the state field to read.
    */
-  useField<Key extends keyof State>(key: Key extends keyof Selectors ? never : Key): State[Key] {
+  useField<Key extends keyof State>(
+    key: Selectors extends Record<string, never> ? Key : Exclude<Key, keyof Selectors>,
+  ): State[Key] {
     if (process.env.NODE_ENV !== 'production') {
       // eslint-disable-next-line react-hooks/rules-of-hooks
       React.useDebugValue(key);
