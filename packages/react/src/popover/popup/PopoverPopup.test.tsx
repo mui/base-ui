@@ -370,11 +370,14 @@ describe('<Popover.Popup />', () => {
           </Popover.Root>
         );
       }
+
       const { user, rerender } = await render(<App tabbable={false} />);
       const trigger = screen.getByText('Open');
+
       await user.click(trigger);
       const popup = await screen.findByTestId('popup');
       expect(popup).toHaveAttribute('tabindex', '0');
+
       await rerender(<App tabbable />);
 
       // The next time focus leaves the trigger.
@@ -386,6 +389,7 @@ describe('<Popover.Popup />', () => {
       await act(async () => screen.getByText('Inside').focus());
       await act(async () => trigger.focus());
       expect(screen.getByText('Inside')).toHaveAttribute('tabindex', '-1');
+
       await act(async () => trigger.blur());
       await flushMicrotasks();
       expect(popup).toHaveAttribute('tabindex', '-1');

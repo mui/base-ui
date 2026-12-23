@@ -373,9 +373,11 @@ it('keeps radios with the same name in different forms in separate groups', () =
     const radio = document.createElement('input');
     radio.type = 'radio';
     radio.name = 'group';
+
     const form = document.createElement('form');
     form.append(radio);
     document.body.append(form);
+
     return radio;
   });
 
@@ -396,8 +398,10 @@ it('finds the first and last controls of the page when focus is on the body', ()
 it('falls back to the reference when no control precedes or follows the focused one', () => {
   const reference = document.createElement('button');
   reference.tabIndex = -1;
+
   const only = document.createElement('button');
   document.body.append(reference, only);
+
   only.focus();
 
   expect(getNextTabbable(reference)).toBe(reference);

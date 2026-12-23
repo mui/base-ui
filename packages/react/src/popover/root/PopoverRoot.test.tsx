@@ -329,6 +329,7 @@ describe('<Popover.Root />', () => {
             </Popover.Portal>
           </Popover.Root>
         );
+
         const { user } = await render(
           <div>
             {nested ? (

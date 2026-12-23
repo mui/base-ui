@@ -266,6 +266,7 @@ test('hides an element the page exposes with aria-hidden="false"', () => {
   const cleanup = markOthers([keep], { ariaHidden: true });
 
   expect(other).toHaveAttribute('aria-hidden', 'true');
+
   cleanup();
   expect(other).not.toHaveAttribute('aria-hidden');
 });
@@ -279,6 +280,7 @@ test('exposes an element again when something else had marked it as outside', ()
   const cleanup = markOthers([keep], { ariaHidden: true });
 
   expect(other).toHaveAttribute('aria-hidden', 'true');
+
   cleanup();
   expect(other).not.toHaveAttribute('aria-hidden');
 });

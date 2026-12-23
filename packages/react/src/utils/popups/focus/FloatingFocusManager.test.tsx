@@ -15,6 +15,30 @@ const POPUPS = [
 describe('FloatingFocusManager', () => {
   const { render } = createRenderer();
 
+  // Moves focus and lets the popup react to it.
+  async function focus(element: HTMLElement) {
+    await act(async () => element.focus());
+    await flushMicrotasks();
+    expect(element).toHaveFocus();
+  }
+
+  function TestDialog({
+    name,
+    children,
+    ...rootProps
+  }: Dialog.Root.Props & { name: string; children?: React.ReactNode }) {
+    return (
+      <Dialog.Root {...rootProps}>
+        <Dialog.Portal>
+          <Dialog.Popup aria-label={name}>
+            <input data-testid={`in ${name}`} />
+            {children}
+          </Dialog.Popup>
+        </Dialog.Portal>
+      </Dialog.Root>
+    );
+  }
+
   describe.each(POPUPS)('in a $name', ({ Popup, Positioner }) => {
     function Test(props: {
       open: boolean;
@@ -45,6 +69,7 @@ describe('FloatingFocusManager', () => {
       async ({ modal }) => {
         const { rerender } = await render(<Test open modal={false} keepMounted />);
         const inside = screen.getByTestId('inside');
+
         await waitFor(() => {
           expect(inside).toHaveFocus();
         });
@@ -52,6 +77,7 @@ describe('FloatingFocusManager', () => {
 
         await act(async () => screen.getByTestId('outside').focus());
         expect(inside.tabIndex).toBe(-1);
+
         await rerender(<Test open={false} modal={false} keepMounted />);
         await rerender(<Test open={false} modal={modal} keepMounted />);
         await rerender(<Test open modal={modal} keepMounted />);
@@ -72,37 +98,15 @@ describe('FloatingFocusManager', () => {
       await waitFor(() => {
         expect(screen.getByTestId('beside')).toBeInaccessible();
       });
+
       expect(screen.getByTestId('inside')).not.toBeInaccessible();
     });
   });
 
-  // Moves focus and lets the popup react to it.
-  async function focus(element: HTMLElement) {
-    await act(async () => element.focus());
-    await flushMicrotasks();
-    expect(element).toHaveFocus();
-  }
-
-  function TestDialog({
-    name,
-    children,
-    ...rootProps
-  }: Dialog.Root.Props & { name: string; children?: React.ReactNode }) {
-    return (
-      <Dialog.Root {...rootProps}>
-        <Dialog.Portal>
-          <Dialog.Popup aria-label={name}>
-            <input data-testid={`in ${name}`} />
-            {children}
-          </Dialog.Popup>
-        </Dialog.Portal>
-      </Dialog.Root>
-    );
-  }
-
   describe('initial focus', () => {
     it('passes an empty interaction type when the popup opens without an interaction', async () => {
       const initialFocus = vi.fn(() => true);
+
       function App({ open }: { open: boolean }) {
         return (
           <Dialog.Root open={open}>
@@ -112,17 +116,20 @@ describe('FloatingFocusManager', () => {
           </Dialog.Root>
         );
       }
+
       const { rerender } = await render(<App open={false} />);
       await rerender(<App open />);
 
       await waitFor(() => {
         expect(screen.getByRole('dialog')).toHaveFocus();
       });
+
       expect(initialFocus.mock.calls).toEqual([['']]);
     });
 
     it('does not move focus into a kept-mounted popup that closed before the next frame', async () => {
       const initialFocus = vi.fn(() => true);
+
       function App({ open }: { open: boolean }) {
         return (
           <Dialog.Root open={open}>
@@ -134,8 +141,10 @@ describe('FloatingFocusManager', () => {
           </Dialog.Root>
         );
       }
+
       const { rerender } = await render(<App open={false} />);
       const focusSpy = vi.spyOn(screen.getByTestId('inside'), 'focus');
+
       const frames: FrameRequestCallback[] = [];
       vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) =>
         frames.push(callback),
@@ -143,6 +152,7 @@ describe('FloatingFocusManager', () => {
 
       await rerender(<App open />);
       expect(initialFocus).toHaveBeenCalledTimes(1);
+
       await rerender(<App open={false} />);
       await act(async () => frames.forEach((callback) => callback(0)));
 
@@ -154,6 +164,7 @@ describe('FloatingFocusManager', () => {
       { name: 'the popup itself', content: 'Text', preventScroll: true },
     ])('focuses $name with preventScroll=$preventScroll', async ({ content, preventScroll }) => {
       const focusSpy = vi.spyOn(HTMLElement.prototype, 'focus');
+
       await render(
         <Dialog.Root open>
           <Dialog.Portal>
@@ -165,6 +176,7 @@ describe('FloatingFocusManager', () => {
       await waitFor(() => {
         expect(screen.getByRole('dialog')).toContainElement(document.activeElement as HTMLElement);
       });
+
       expect(focusSpy.mock.lastCall?.[0]?.preventScroll).toBe(preventScroll);
     });
   });
@@ -180,21 +192,26 @@ describe('FloatingFocusManager', () => {
           </React.Fragment>
         );
       }
+
       const { rerender } = await render(<App first={false} second={false} />);
       await focus(screen.getByTestId('outside'));
+
       await rerender(<App first second={false} />);
       await waitFor(() => {
         expect(screen.getByTestId('in first')).toHaveFocus();
       });
+
       await rerender(<App first second />);
       await waitFor(() => {
         expect(screen.getByTestId('in second')).toHaveFocus();
       });
+
       // Removes the input that had focus when the second dialog opened.
       await rerender(<App first={false} second />);
       await waitFor(() => {
         expect(screen.queryByTestId('in first')).toBe(null);
       });
+
       await focus(screen.getByTestId('in second'));
 
       await rerender(<App first={false} second={false} />);
@@ -220,16 +237,20 @@ describe('FloatingFocusManager', () => {
             </React.Fragment>
           );
         }
+
         const { rerender } = await render(<App first={false} second={false} />);
         await focus(screen.getByTestId('outside'));
+
         await rerender(<App first second={false} />);
         const input = await screen.findByTestId('in first');
         await waitFor(() => {
           expect(input).toHaveFocus();
         });
+
         // Such as when pressing the backdrop.
         await act(async () => input.blur());
         expect(document.body).toHaveFocus();
+
         await rerender(<App first second />);
         await waitFor(() => {
           expect(screen.getByTestId('in second')).toHaveFocus();
@@ -270,15 +291,19 @@ describe('FloatingFocusManager', () => {
           </React.Fragment>
         );
       }
+
       const { rerender } = await render(<App menu={false} submenu={false} dialog={false} />);
       const trigger = screen.getByText('Open');
       await focus(trigger);
+
       await rerender(<App menu submenu={false} dialog={false} />);
       await act(() => waitSingleFrame());
       await focus(screen.getByText('More'));
+
       await rerender(<App menu submenu dialog={false} />);
       await act(() => waitSingleFrame());
       await focus(screen.getByText('Item'));
+
       await rerender(<App menu={false} submenu={false} dialog />);
       await waitFor(() => {
         expect(screen.getByTestId('in dialog')).toHaveFocus();
@@ -305,11 +330,15 @@ describe('FloatingFocusManager', () => {
           </React.Fragment>
         );
       }
+
       const { rerender } = await render(<App first={false} second={false} done={false} />);
+
       // Leaves an earlier element to fall back to.
       await focus(screen.getByTestId('outside'));
+
       await rerender(<App first second={false} done={false} />);
       await rerender(<App first={false} second={false} done={false} />);
+
       await focus(screen.getByTestId('opener'));
       await rerender(<App first={false} second done={false} />);
       await waitFor(() => {
@@ -334,10 +363,12 @@ describe('FloatingFocusManager', () => {
           </Dialog.Root>
         );
       }
+
       const { rerender } = await render(<App open />);
       await waitFor(() => {
         expect(screen.getByRole('dialog')).toHaveFocus();
       });
+
       await focus(screen.getByTestId('beside'));
 
       await rerender(<App open={false} />);
@@ -374,6 +405,7 @@ describe('FloatingFocusManager', () => {
           </React.Fragment>
         );
       }
+
       const { rerender } = await render(<App open />);
       await act(() => waitSingleFrame());
       await focus(screen.getByTestId('nested'));
@@ -392,6 +424,7 @@ describe('FloatingFocusManager', () => {
       'ends on $expected with $name when focus is outside the popup as it closes',
       async ({ explicit, expected }) => {
         const finalRef = React.createRef<HTMLButtonElement>();
+
         function App({ open }: { open: boolean }) {
           return (
             <React.Fragment>
@@ -406,10 +439,12 @@ describe('FloatingFocusManager', () => {
             </React.Fragment>
           );
         }
+
         const { rerender } = await render(<App open />);
         await waitFor(() => {
           expect(screen.getByRole('dialog')).toHaveFocus();
         });
+
         await focus(screen.getByTestId('outside'));
 
         await rerender(<App open={false} />);
@@ -421,6 +456,7 @@ describe('FloatingFocusManager', () => {
 
     it('focuses an explicit finalFocus over an element that autofocuses as the popup unmounts', async () => {
       const finalRef = React.createRef<HTMLButtonElement>();
+
       function App({ done }: { done: boolean }) {
         return (
           <React.Fragment>
@@ -436,6 +472,7 @@ describe('FloatingFocusManager', () => {
           </React.Fragment>
         );
       }
+
       const { rerender } = await render(<App done={false} />);
       await waitFor(() => {
         expect(screen.getByRole('dialog')).toHaveFocus();
@@ -450,6 +487,7 @@ describe('FloatingFocusManager', () => {
 
     it('ignores finalFocus when moving focus outside closes the popup', async () => {
       const finalRef = React.createRef<HTMLButtonElement>();
+
       await render(
         <React.Fragment>
           <Popover.Root defaultOpen>
@@ -464,6 +502,7 @@ describe('FloatingFocusManager', () => {
           <button type="button" data-testid="outside" />
         </React.Fragment>,
       );
+
       await waitFor(() => {
         expect(screen.getByRole('dialog')).toHaveFocus();
       });
@@ -495,10 +534,12 @@ describe('FloatingFocusManager', () => {
           </Popover.Root>
         );
       }
+
       const { rerender } = await render(<App triggerId="one" />);
       await waitFor(() => {
         expect(screen.getByTestId('first')).toHaveFocus();
       });
+
       await focus(screen.getByTestId('last'));
 
       await rerender(<App triggerId="two" />);
@@ -522,14 +563,17 @@ describe('FloatingFocusManager', () => {
           <button type="button" data-testid="outside" />
         </React.Fragment>,
       );
+
       await user.click(screen.getByText('Open'));
       const inside = await screen.findByTestId('inside');
       await waitFor(() => {
         expect(inside).toHaveFocus();
       });
+
       await user.tab();
       expect(screen.getByTestId('outside')).toHaveFocus();
       expect(inside).toBeVisible();
+
       await focus(inside);
 
       await user.keyboard('{Escape}');
@@ -555,8 +599,10 @@ describe('FloatingFocusManager', () => {
           </Popover.Portal>
         </Popover.Root>,
       );
+
       await user.click(screen.getByText('Open'));
       await act(() => waitSingleFrame());
+
       return { user, finalFocus };
     }
 
@@ -592,6 +638,7 @@ describe('FloatingFocusManager', () => {
 
     it('does not depend on a press made the last time the popup was open', async () => {
       const { user, finalFocus } = await renderKeptMounted();
+
       fireEvent.pointerDown(screen.getByText('Close'), { pointerType: 'touch' });
       click(1);
       await flushMicrotasks();
@@ -629,6 +676,7 @@ describe('FloatingFocusManager', () => {
             </Popover.Root>
           </div>,
         );
+
         const popup = screen.getByRole('dialog');
         await waitFor(() => {
           expect(popup).toHaveFocus();
@@ -643,6 +691,7 @@ describe('FloatingFocusManager', () => {
         await act(() => waitSingleFrame());
         await focus(screen.getByText('Open'));
         await focus(screen.getByTestId('around'));
+
         await waitFor(() => {
           expect(popup).not.toBeInTheDocument();
         });
@@ -672,6 +721,7 @@ describe('FloatingFocusManager', () => {
           <button type="button" data-testid="outside" />
         </React.Fragment>,
       );
+
       await act(() => waitSingleFrame());
       await focus(screen.getByText('Nested'));
       await user.keyboard('{Enter}');
@@ -683,6 +733,7 @@ describe('FloatingFocusManager', () => {
 
       await focus(screen.getByText('Nested'));
       await focus(screen.getByTestId('outside'));
+
       await waitFor(() => {
         expect(nested).not.toBeInTheDocument();
       });
@@ -695,6 +746,7 @@ describe('FloatingFocusManager', () => {
       '$name when focus moves to the outside trigger of a nested popup with open=$nestedOpen',
       async ({ nestedOpen }) => {
         const handle = Popover.createHandle();
+
         await render(
           <React.Fragment>
             <Popover.Root defaultOpen>
@@ -719,6 +771,7 @@ describe('FloatingFocusManager', () => {
             </Popover.Trigger>
           </React.Fragment>,
         );
+
         await act(() => waitSingleFrame());
         await focus(screen.getByText('Open'));
         expect(screen.getByTestId('popup')).toBeVisible();
@@ -740,6 +793,7 @@ describe('FloatingFocusManager', () => {
           </Dialog.Portal>
         </Dialog.Root>,
       );
+
       await user.click(screen.getByText('Open'));
       const inside = await screen.findByTestId('inside');
       await waitFor(() => {
@@ -770,10 +824,12 @@ describe('FloatingFocusManager', () => {
           </Dialog.Root>
         </React.Fragment>,
       );
+
       const popup = screen.getByRole('dialog');
       await waitFor(() => {
         expect(popup).toHaveFocus();
       });
+
       const target = from === 'inside' ? popup : screen.getByTestId('outside');
       await focus(target);
 
@@ -798,6 +854,7 @@ describe('FloatingFocusManager', () => {
         </Popover.Portal>
       </Popover.Root>,
     );
+
     const popup = screen.getByRole('dialog');
     await focus(popup);
 
@@ -820,6 +877,7 @@ describe('FloatingFocusManager', () => {
         </Combobox.Root>
       );
     }
+
     const { rerender } = await render(<App removed={false} />);
     await act(() => waitSingleFrame());
     await focus(screen.getByText('Clear'));
@@ -882,10 +940,12 @@ describe('FloatingFocusManager', () => {
         </Popover.Root>
       </React.Fragment>
     );
+
     const { rerender } = await render(app(false));
     await waitFor(() => {
       expect(screen.getByTestId('outside')).toBeInaccessible();
     });
+
     const trigger = document.querySelector('input[role="combobox"]');
     expect(trigger).not.toBeInaccessible();
 

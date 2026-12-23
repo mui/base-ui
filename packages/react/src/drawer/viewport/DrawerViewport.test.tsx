@@ -1489,6 +1489,7 @@ describe('<Drawer.Viewport />', () => {
       false,
       expect.objectContaining({ reason: 'swipe' }),
     );
+
     await waitFor(() => {
       expect(finalFocus.mock.calls).toEqual([['touch']]);
     });

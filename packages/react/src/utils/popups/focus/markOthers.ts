@@ -13,6 +13,7 @@ interface MarkOthersOptions {
 
 const ariaHiddenCounts = new WeakMap<Element, number>();
 const markerCounts = new WeakMap<Element, number>();
+
 // Elements that the page hides itself.
 const uncontrolledElements = new WeakSet<Element>();
 
