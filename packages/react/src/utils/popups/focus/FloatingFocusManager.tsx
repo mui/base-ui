@@ -831,11 +831,15 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
       const resolvedTarget =
         typeof consumerTarget === 'object' ? resolveRef(consumerTarget) : consumerTarget;
 
+      // A press on plain text can focus its container. A control or a newly opened popup
+      // keeps focus. A reference that never lost focus hasn't received a focus transfer.
       const pressed = outsidePressTargetRef.current;
       const preferExplicitTarget =
         resolvedTarget != null &&
         typeof resolvedTarget === 'object' &&
-        (!pressed || activeEl === domReference || !isTabbable(activeEl));
+        (!pressed ||
+          activeEl === domReference ||
+          (contains(activeEl, pressed) && !isTabbable(activeEl)));
       const defaultReturnElement = getDefaultReturnElement();
       const defaultReturnPortal = closest(defaultReturnElement, '[data-base-ui-portal]');
       const floatingPortal = closest(floating, '[data-base-ui-portal]');
