@@ -16,6 +16,10 @@ import {
 } from '#test-utils';
 import { dialogPopupKeyTests } from '../../../test/dialogPopupKeyTests';
 
+vi.mock('@base-ui/utils/platform', async (importOriginal) =>
+  (await import('../../../test/platformMock')).mockPlatform(importOriginal),
+);
+
 describe('<Dialog.Popup />', () => {
   const { render } = createRenderer();
 

@@ -6,7 +6,9 @@ import type { Drawer } from '@base-ui/react/drawer';
 import { Menu } from '@base-ui/react/menu';
 import { Toolbar } from '@base-ui/react/toolbar';
 import type { createRenderer } from '#test-utils';
+import { setApplePlatform } from './platformMock';
 
+/** The test file has to mock `@base-ui/utils/platform` with `mockPlatform`. */
 export function dialogPopupKeyTests(
   { Root, Portal, Viewport, Popup, Trigger }: typeof Dialog | typeof Drawer,
   render: ReturnType<typeof createRenderer>['render'],
@@ -22,6 +24,7 @@ export function dialogPopupKeyTests(
     });
     afterEach(() => {
       document.removeEventListener('keydown', recordKey);
+      setApplePlatform(undefined);
     });
 
     function Editor({ container }: Pick<Dialog.Portal.Props, 'container'>) {
@@ -124,6 +127,44 @@ export function dialogPopupKeyTests(
       await flushMicrotasks();
       expect(submenuTrigger).toHaveAttribute('aria-expanded', 'true');
       expect(editor).toHaveFocus();
+    });
+
+    it.each([
+      { name: 'Ctrl+N in a modal popup', key: 'n', modal: true },
+      { name: 'Ctrl+P in a modal popup', key: 'p', modal: true },
+      { name: 'Ctrl+N in a non-modal popup', key: 'n', modal: false },
+      { name: 'Ctrl+P in a non-modal popup', key: 'p', modal: false },
+    ])('keeps $name away from the parent menu on Apple platforms', async ({ key, modal }) => {
+      setApplePlatform(true);
+      const { user } = await render(
+        <Menu.Root open>
+          <Menu.Portal>
+            <Menu.Positioner>
+              <Menu.Popup>
+                <Menu.Item>First</Menu.Item>
+                <Root open modal={modal}>
+                  <Editor />
+                </Root>
+                <Menu.Item>Last</Menu.Item>
+              </Menu.Popup>
+            </Menu.Positioner>
+          </Menu.Portal>
+        </Menu.Root>,
+      );
+      const editor = screen.getByRole('textbox', { name: 'Editor' });
+      await user.click(editor);
+      expect(editor).toHaveFocus();
+      const events: KeyboardEvent[] = [];
+      editor.addEventListener('keydown', (event) => events.push(event));
+
+      await user.keyboard(`{Control>}${key}{/Control}`);
+      await flushMicrotasks();
+
+      expect(editor).toHaveFocus();
+      expect(events.map((event) => [event.key, event.defaultPrevented])).toEqual([
+        ['Control', false],
+        [key, false],
+      ]);
     });
   });
 }
