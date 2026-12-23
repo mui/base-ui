@@ -1,5 +1,5 @@
 import { expect, afterEach, test } from 'vitest';
-import { markOthers } from './markOthers';
+import { markOthers, markOutsideModal } from './markOthers';
 
 afterEach(() => {
   document.body.innerHTML = '';
@@ -368,4 +368,67 @@ test('uses shadow root host as avoid element when parent chain includes anchor',
   cleanup();
 
   expect(outside.getAttribute('aria-hidden')).toBe(null);
+});
+
+test('restores the latest surviving modal and preserves author-hidden content', () => {
+  const first = document.createElement('div');
+  const second = document.createElement('div');
+  const third = document.createElement('div');
+  const hidden = document.createElement('div');
+  hidden.setAttribute('aria-hidden', 'true');
+  document.body.append(first, second, third, hidden);
+
+  const closeFirst = markOutsideModal(first, 1, [first], [first]);
+  const closeSecond = markOutsideModal(second, 2, [second], [second]);
+  const closeThird = markOutsideModal(third, 3, [third], [third]);
+  try {
+    expect(second).toHaveAttribute('aria-hidden', 'true');
+    expect(second).toHaveAttribute('data-base-ui-inert');
+    expect(third).not.toHaveAttribute('aria-hidden');
+    expect(third).not.toHaveAttribute('data-base-ui-inert');
+
+    closeSecond();
+    expect(third).not.toHaveAttribute('aria-hidden');
+    closeThird();
+    expect(first).not.toHaveAttribute('aria-hidden');
+    expect(first).not.toHaveAttribute('data-base-ui-inert');
+    expect(third).toHaveAttribute('aria-hidden', 'true');
+    expect(third).toHaveAttribute('data-base-ui-inert');
+
+    closeFirst();
+    expect(third).not.toHaveAttribute('aria-hidden');
+    expect(third).not.toHaveAttribute('data-base-ui-inert');
+    expect(hidden).toHaveAttribute('aria-hidden', 'true');
+  } finally {
+    closeThird();
+    closeSecond();
+    closeFirst();
+  }
+});
+
+test('refreshing a lower modal does not move it above a newer modal', () => {
+  const lower = document.createElement('div');
+  const top = document.createElement('div');
+  const outside = document.createElement('div');
+  document.body.append(lower, top, outside);
+
+  const closeLower = markOutsideModal(lower, 1, [lower], [lower]);
+  const closeTop = markOutsideModal(top, 2, [top], [top]);
+  closeLower();
+  const closeUpdatedLower = markOutsideModal(lower, 1, [lower, outside], [lower, outside]);
+  try {
+    expect(top).not.toHaveAttribute('aria-hidden');
+    expect(top).not.toHaveAttribute('data-base-ui-inert');
+    expect(lower).toHaveAttribute('aria-hidden', 'true');
+    expect(outside).toHaveAttribute('aria-hidden', 'true');
+
+    closeTop();
+    expect(lower).not.toHaveAttribute('aria-hidden');
+    expect(lower).not.toHaveAttribute('data-base-ui-inert');
+    expect(top).toHaveAttribute('aria-hidden', 'true');
+    expect(outside).not.toHaveAttribute('aria-hidden');
+  } finally {
+    closeTop();
+    closeUpdatedLower();
+  }
 });

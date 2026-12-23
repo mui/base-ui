@@ -56,6 +56,106 @@ describe('<Dialog.Root />', () => {
     modal: true,
   };
 
+  it('exposes a newly opened, already mounted modal above an existing modal', async () => {
+    function App() {
+      const [secondOpen, setSecondOpen] = React.useState(false);
+
+      return (
+        <React.Fragment>
+          <Dialog.Root defaultOpen>
+            <Dialog.Portal data-testid="first-portal">
+              <Dialog.Popup>
+                <Dialog.Title>First modal</Dialog.Title>
+                <button type="button" onClick={() => setSecondOpen(true)}>
+                  Open second modal
+                </button>
+              </Dialog.Popup>
+            </Dialog.Portal>
+          </Dialog.Root>
+          <Dialog.Root open={secondOpen} onOpenChange={setSecondOpen}>
+            <Dialog.Portal keepMounted data-testid="second-portal">
+              <Dialog.Popup data-testid="second-popup">
+                <Dialog.Title>Second modal</Dialog.Title>
+                <Dialog.Close>Close second modal</Dialog.Close>
+              </Dialog.Popup>
+            </Dialog.Portal>
+          </Dialog.Root>
+        </React.Fragment>
+      );
+    }
+
+    const { user } = await render(<App />);
+    const secondPortal = screen.getByTestId('second-portal');
+    expect(secondPortal).toHaveAttribute('aria-hidden', 'true');
+    expect(secondPortal).toHaveAttribute('data-base-ui-inert');
+
+    await user.click(screen.getByRole('button', { name: 'Open second modal' }));
+
+    expect(screen.getByTestId('second-popup')).toHaveAttribute('data-open');
+    expect(secondPortal).not.toHaveAttribute('aria-hidden');
+    expect(secondPortal).not.toHaveAttribute('data-base-ui-inert');
+    expect(screen.getByTestId('first-portal')).toHaveAttribute('aria-hidden', 'true');
+
+    await user.click(screen.getByRole('button', { name: 'Close second modal' }));
+
+    expect(screen.getByRole('dialog', { name: 'First modal' })).toBeVisible();
+  });
+
+  it.skipIf(isJSDOM)('exposes a modal reopened during its exit transition', async () => {
+    globalThis.BASE_UI_ANIMATIONS_DISABLED = false;
+
+    function App() {
+      const [firstOpen, setFirstOpen] = React.useState(true);
+      const [secondOpen, setSecondOpen] = React.useState(false);
+
+      return (
+        <React.Fragment>
+          <style>{`
+            [data-testid="transition-popup"] { opacity: 1; transition: opacity 10s; }
+            [data-testid="transition-popup"][data-ending-style] { opacity: 0; }
+          `}</style>
+          <Dialog.Root open={firstOpen} onOpenChange={setFirstOpen}>
+            <Dialog.Portal data-testid="transition-portal">
+              <Dialog.Popup data-testid="transition-popup">
+                <Dialog.Title>First modal</Dialog.Title>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFirstOpen(false);
+                    setSecondOpen(true);
+                  }}
+                >
+                  Switch modals
+                </button>
+              </Dialog.Popup>
+            </Dialog.Portal>
+          </Dialog.Root>
+          <Dialog.Root open={secondOpen} onOpenChange={setSecondOpen}>
+            <Dialog.Portal>
+              <Dialog.Popup>
+                <Dialog.Title>Second modal</Dialog.Title>
+                <button type="button" onClick={() => setFirstOpen(true)}>
+                  Reopen first modal
+                </button>
+              </Dialog.Popup>
+            </Dialog.Portal>
+          </Dialog.Root>
+        </React.Fragment>
+      );
+    }
+
+    const { user } = await render(<App />);
+    const firstPortal = screen.getByTestId('transition-portal');
+    await user.click(screen.getByRole('button', { name: 'Switch modals' }));
+    expect(screen.getByTestId('transition-popup')).toHaveAttribute('data-ending-style');
+    expect(firstPortal).toHaveAttribute('aria-hidden', 'true');
+
+    await user.click(screen.getByRole('button', { name: 'Reopen first modal' }));
+    expect(screen.getByTestId('transition-portal')).toBe(firstPortal);
+    expect(screen.getByRole('dialog', { name: 'First modal' })).toHaveAttribute('data-open');
+    expect(firstPortal).not.toHaveAttribute('data-base-ui-inert');
+  });
+
   popupConformanceTests(popupConfig);
 
   popupDismissConformanceTests({

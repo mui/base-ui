@@ -176,3 +176,71 @@ export function markOthers(
     }
   };
 }
+
+interface ModalMark {
+  layer: number;
+  apply: () => Undo;
+  undo?: Undo | undefined;
+}
+
+const modalMarks = new WeakMap<Document, ModalMark[]>();
+
+export function markOutsideModal(
+  floating: HTMLElement,
+  layer: number,
+  ariaInside: Element[],
+  markerInside: Element[],
+): Undo {
+  const doc = ownerDocument(floating);
+  let marks = modalMarks.get(doc);
+  if (!marks) {
+    marks = [];
+    modalMarks.set(doc, marks);
+  }
+
+  const stack = marks;
+  const mark: ModalMark = {
+    layer,
+    apply() {
+      const undoAria = markOthers(ariaInside, { ariaHidden: true, mark: false });
+      const undoMarker = markOthers(markerInside);
+      return () => {
+        undoMarker();
+        undoAria();
+      };
+    },
+  };
+  const nextIndex = stack.findIndex((entry) => entry.layer > layer);
+  if (nextIndex === -1) {
+    // A later modal can reuse DOM that an earlier modal marked while it was
+    // closed. Only the top modal controls the outside marks until it closes.
+    const previous = stack.at(-1);
+    if (previous) {
+      previous.undo?.();
+      previous.undo = undefined;
+    }
+    stack.push(mark);
+    mark.undo = mark.apply();
+  } else {
+    stack.splice(nextIndex, 0, mark);
+  }
+
+  return () => {
+    const index = stack.indexOf(mark);
+    if (index === -1) {
+      return;
+    }
+    const wasTop = index === stack.length - 1;
+    stack.splice(index, 1);
+    if (wasTop) {
+      mark.undo?.();
+      const next = stack.at(-1);
+      if (next) {
+        next.undo = next.apply();
+      }
+    }
+    if (stack.length === 0) {
+      modalMarks.delete(doc);
+    }
+  };
+}

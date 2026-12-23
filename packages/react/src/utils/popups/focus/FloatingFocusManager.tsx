@@ -32,7 +32,7 @@ import { createChangeEventDetails } from '../../../internals/createBaseUIEventDe
 import { REASONS } from '../../../internals/reasons';
 import { createAttribute } from '../createAttribute';
 import { enqueueFocus } from './enqueueFocus';
-import { markOthers } from './markOthers';
+import { markOthers, markOutsideModal } from './markOthers';
 import { usePortalContext } from '../portal/FloatingPortal';
 import { CLICK_TRIGGER_IDENTIFIER } from '../../../internals/constants';
 import type { FloatingUIOpenChangeDetails } from '../../../internals/types';
@@ -160,6 +160,8 @@ function handleTabIndex(floatingFocusElement: HTMLElement) {
     floatingFocusElement.setAttribute('data-tabindex', '-1');
   }
 }
+
+let modalOpenCount = 0;
 
 export interface FloatingFocusManagerProps {
   children: React.JSX.Element;
@@ -289,6 +291,15 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
   } = props;
 
   const open = store.useState('open');
+  // Keep the outside marks ordered by when each modal opened, rather than
+  // when its effect last ran (for example after its portal target changed).
+  const modalLayer = React.useMemo(() => {
+    if (!open) {
+      return 0;
+    }
+    modalOpenCount += 1;
+    return modalOpenCount;
+  }, [open]);
   const domReference = store.useState('anchorElement');
   const floating = store.useState('positionerElement');
 
@@ -700,12 +711,16 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
       ...(isUntrappedTypeableCombobox ? getLabels(domReference) : []),
     ].filter((x): x is Element => x != null);
 
+    const markerInsideElements = [floating, ...portalNodes].filter((x): x is Element => x != null);
+    if (modal) {
+      return markOutsideModal(floating, modalLayer, insideElements, markerInsideElements);
+    }
+
     const ariaHiddenCleanup = markOthers(insideElements, {
-      ariaHidden: modal || isUntrappedTypeableCombobox,
+      ariaHidden: isUntrappedTypeableCombobox,
       mark: false,
     });
 
-    const markerInsideElements = [floating, ...portalNodes].filter((x): x is Element => x != null);
     const markerCleanup = markOthers(markerInsideElements);
 
     return () => {
@@ -725,6 +740,7 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
     nextFocusableElement,
     previousFocusableElement,
     getResolvedInsideElements,
+    modalLayer,
   ]);
 
   // Focus the initial element when the floating element opens.
