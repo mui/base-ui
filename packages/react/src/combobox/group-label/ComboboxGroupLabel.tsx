@@ -1,8 +1,9 @@
 'use client';
 import * as React from 'react';
 import type { BaseUIComponentProps } from '../../internals/types';
-import { useRegisteredLabelId } from '../../utils/useRegisteredLabelId';
+import { useGroupLabelId } from '../../internals/virtualization/useGroupLabelId';
 import { useComboboxGroupContext } from '../group/ComboboxGroupContext';
+import { useVirtualizerGroupHeader } from '../../virtualizer/host';
 import { useRenderElement } from '../../internals/useRenderElement';
 
 /**
@@ -17,9 +18,10 @@ export const ComboboxGroupLabel = React.forwardRef(function ComboboxGroupLabel(
 ) {
   const { render, className, style, id: idProp, ...elementProps } = componentProps;
 
-  const setLabelId = useComboboxGroupContext();
-
-  const id = useRegisteredLabelId(componentProps, setLabelId);
+  // Inside a virtualizer, no `<Combobox.Group>` surrounds the label.
+  const isVirtualized = useVirtualizerGroupHeader() != null;
+  const setLabelId = useComboboxGroupContext(isVirtualized);
+  const id = useGroupLabelId('Combobox', componentProps, setLabelId);
 
   const element = useRenderElement('div', componentProps, {
     ref: forwardedRef,

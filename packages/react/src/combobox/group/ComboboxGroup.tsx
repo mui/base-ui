@@ -4,6 +4,7 @@ import type { BaseUIComponentProps } from '../../internals/types';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { ComboboxGroupContext } from './ComboboxGroupContext';
 import { GroupCollectionContext } from '../collection/GroupCollectionContext';
+import { useVirtualizedGroupWarning } from '../../internals/virtualization/useVirtualizedGroupWarning';
 import { useComboboxRootContext } from '../root/ComboboxRootContext';
 
 /**
@@ -20,6 +21,12 @@ export const ComboboxGroup = React.forwardRef(function ComboboxGroup(
 
   const store = useComboboxRootContext();
   const grid = store.useField('grid');
+
+  if (process.env.NODE_ENV !== 'production') {
+    // The build-time environment never changes during a component's lifetime.
+    // eslint-disable-next-line react-hooks/rules-of-hooks
+    useVirtualizedGroupWarning(store.context.componentName);
+  }
 
   const [labelId, setLabelId] = React.useState<string | undefined>();
 

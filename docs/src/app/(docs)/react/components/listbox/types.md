@@ -11,17 +11,18 @@ Doesn't render its own HTML element.
 
 **Root Props:**
 
-| Prop              | Type                                                                                                                | Default      | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| :---------------- | :------------------------------------------------------------------------------------------------------------------ | :----------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| defaultValue      | `Value[] \| Value \| null`                                                                                          | -            | The uncontrolled value of the listbox when it's initially rendered. To render a controlled listbox, use the `value` prop instead.                                                                                                                                                                                                                                                                                                                                                                                       |
-| value             | `Value[] \| Value \| null`                                                                                          | -            | The value of the listbox. Use when controlled.                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| onValueChange     | `((value: Value[] \| Value \| null, eventDetails: ListboxPreview.Root.ChangeEventDetails) => void)`                 | -            | Event handler called when the value of the listbox changes.                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| activateOnFocus   | `boolean`                                                                                                           | `false`      | Whether moving focus with the arrow keys, Home, End, or typeahead selects the focused item.&#xA;Moving focus to a disabled item clears the selection.&#xA;In both multiple selection modes, moving to an enabled item replaces other enabled selections.                                                                                                                                                                                                                                                                |
-| multiple          | `boolean \| 'opt-in'`                                                                                               | `false`      | Whether multiple items can be selected, and how selecting an item affects the current selection.&#xA;Space and Enter act like a click. During typeahead, Space continues the search. `false`: only one item can be selected.`true`: each item is toggled independently.`'opt-in'`: clicking or tapping an item replaces the selection. Hold a modifier key&#xA;to select more than one item.                                                                                                                            |
-| onItemHighlighted | `((highlightedValue: Value \| null \| undefined, eventDetails: ListboxPreview.Root.HighlightEventDetails) => void)` | -            | Callback fired when an item is highlighted or unhighlighted.&#xA;Receives the highlighted item's value, which can be `null` in single selection mode,&#xA;or `undefined` if no item is highlighted. The event details describe why the highlight changed.&#xA;The `reason` can be: `'keyboard'`: the highlight changed due to keyboard navigation or typeahead.`'none'`: the highlight changed for another reason, such as an item receiving or losing focus. `eventDetails.index` is `-1` when no item is highlighted. |
-| disabled          | `boolean`                                                                                                           | `false`      | Whether the component should ignore user interaction.                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| orientation       | `'vertical' \| 'horizontal'`                                                                                        | `'vertical'` | The orientation of the listbox for keyboard navigation.                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| children          | `React.ReactNode`                                                                                                   | -            | -                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| Prop              | Type                                                                                                                | Default      | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| :---------------- | :------------------------------------------------------------------------------------------------------------------ | :----------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| defaultValue      | `Value[] \| Value \| null`                                                                                          | -            | The uncontrolled value of the listbox when it's initially rendered. To render a controlled listbox, use the `value` prop instead.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| value             | `Value[] \| Value \| null`                                                                                          | -            | The value of the listbox. Use when controlled.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| onValueChange     | `((value: Value[] \| Value \| null, eventDetails: ListboxPreview.Root.ChangeEventDetails) => void)`                 | -            | Event handler called when the value of the listbox changes.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| activateOnFocus   | `boolean`                                                                                                           | `false`      | Whether moving focus with the arrow keys, Home, End, or typeahead selects the focused item.&#xA;Moving focus to a disabled item clears the selection.&#xA;In both multiple selection modes, moving to an enabled item replaces other enabled selections.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| items             | `readonly Value[] \| ListboxItemCollection<any, Value>`                                                             | -            | Every item in the list, including those that aren't rendered, so keyboard navigation,&#xA;typeahead and selection can reach them in a virtualized list.&#xA;Can be an array of strings or numbers, each of which is an item's value and label, or a&#xA;collection created by `Listbox.createItems()` for objects or groups of items.&#xA;Pass the same array or collection on every render, since a new one makes every item render again.                                                                                                                                                                                                                                                                                                                                                          |
+| multiple          | `boolean \| 'opt-in'`                                                                                               | `false`      | Whether multiple items can be selected, and how selecting an item affects the current selection.&#xA;Space and Enter act like a click. During typeahead, Space continues the search. `false`: only one item can be selected.`true`: each item is toggled independently.`'opt-in'`: clicking or tapping an item replaces the selection. Hold a modifier key&#xA;to select more than one item.                                                                                                                                                                                                                                                                                                                                                                                                         |
+| onItemHighlighted | `((highlightedValue: Value \| null \| undefined, eventDetails: ListboxPreview.Root.HighlightEventDetails) => void)` | -            | Callback fired when an item is highlighted or unhighlighted.&#xA;Receives the highlighted item's value, which can be `null` in single selection mode,&#xA;or `undefined` if no item is highlighted. The event details describe why the highlight changed.&#xA;The `reason` can be: `'keyboard'`: the highlight changed due to keyboard navigation or typeahead.`'none'`: the highlight changed for another reason, such as an item receiving or losing focus. With `items` and a virtualization library other than `<Virtualizer>`, scroll to the highlighted&#xA;item when it isn't rendered yet. It's reported again&#xA;when the user presses a key that selects it or moves to it after it scrolled out of the&#xA;rendered items.&#xA;`eventDetails.index` is `-1` when no item is highlighted. |
+| disabled          | `boolean`                                                                                                           | `false`      | Whether the component should ignore user interaction.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| orientation       | `'vertical' \| 'horizontal'`                                                                                        | `'vertical'` | The orientation of the listbox for keyboard navigation.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| children          | `React.ReactNode`                                                                                                   | -            | -                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 
 ### Root.Props
 
@@ -120,16 +121,16 @@ Renders a `<div>` element.
 
 **Item Props:**
 
-| Prop         | Type                                                                                              | Default | Description                                                                                                                                                                                   |
-| :----------- | :------------------------------------------------------------------------------------------------ | :------ | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| label        | `string`                                                                                          | -       | Specifies the text label to use when the item is matched during keyboard text navigation. Defaults to the item text content if not provided.                                                  |
-| value\*      | `any`                                                                                             | -       | A unique value that identifies this listbox item.&#xA;Keep the value stable across renders. For objects, reuse the same reference or pass a unique ID.                                        |
-| nativeButton | `boolean`                                                                                         | `false` | Whether the component renders a native `<button>` element when replacing it&#xA;via the `render` prop.&#xA;Set to `true` if the rendered element is a native button.                          |
-| disabled     | `boolean`                                                                                         | `false` | Whether the component should ignore user interaction.                                                                                                                                         |
-| children     | `React.ReactNode`                                                                                 | -       | -                                                                                                                                                                                             |
-| className    | `string \| ((state: ListboxPreview.Item.State) => string \| undefined)`                           | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.                                                                                      |
-| style        | `React.CSSProperties \| ((state: ListboxPreview.Item.State) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                                                   |
-| render       | `ReactElement \| ((props: HTMLProps, state: ListboxPreview.Item.State) => ReactElement)`          | -       | Allows you to replace the component's HTML element&#xA;with a different tag, or compose it with another component. Accepts a `ReactElement` or a function that returns the element to render. |
+| Prop         | Type                                                                                              | Default | Description                                                                                                                                                                                                                                       |
+| :----------- | :------------------------------------------------------------------------------------------------ | :------ | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| label        | `string`                                                                                          | -       | Specifies the text label to use when the item is matched during keyboard text navigation. Defaults to the item text content if not provided. Ignored when the root has `items`. Use the `getLabel` option of `Listbox.createItems()`&#xA;instead. |
+| value\*      | `any`                                                                                             | -       | A unique value that identifies this listbox item.&#xA;Keep the value stable across renders. For objects, reuse the same reference or pass a unique ID.                                                                                            |
+| nativeButton | `boolean`                                                                                         | `false` | Whether the component renders a native `<button>` element when replacing it&#xA;via the `render` prop.&#xA;Set to `true` if the rendered element is a native button.                                                                              |
+| disabled     | `boolean`                                                                                         | `false` | Whether the component should ignore user interaction. Ignored when the root has `items`. Use the `isDisabled` option of `Listbox.createItems()`&#xA;instead.                                                                                      |
+| children     | `React.ReactNode`                                                                                 | -       | -                                                                                                                                                                                                                                                 |
+| className    | `string \| ((state: ListboxPreview.Item.State) => string \| undefined)`                           | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.                                                                                                                                          |
+| style        | `React.CSSProperties \| ((state: ListboxPreview.Item.State) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                                                                                                       |
+| render       | `ReactElement \| ((props: HTMLProps, state: ListboxPreview.Item.State) => ReactElement)`          | -       | Allows you to replace the component's HTML element&#xA;with a different tag, or compose it with another component. Accepts a `ReactElement` or a function that returns the element to render.                                                     |
 
 **Item Data Attributes:**
 
@@ -263,7 +264,163 @@ type ListboxPreviewItemIndicatorState = {
 };
 ```
 
+### createItems
+
+Creates a collection for the root's `items` prop from data of any shape. Items are identified
+by the value `getValue` returns, and a virtualized list reaches items that aren't rendered.
+
+To group the items, call the collection's `groupBy()`.
+
+Create static collections at module scope, and wrap dynamic ones in `React.useMemo()` keyed by
+their data.
+
+**Parameters:**
+
+| Parameter | Type                                   | Default | Description                                              |
+| :-------- | :------------------------------------- | :------ | :------------------------------------------------------- |
+| data      | `readonly Item[] \| undefined`         | -       | The items, or `undefined` while they are loading.        |
+| options   | `CreateListboxItemsOptions<Item, Key>` | -       | Accessors for an item's value, label and disabled state. |
+
+**Return Value:**
+
+```tsx
+type ReturnValue = ListboxItemCollection<Item, ListboxPrimitiveValue>;
+```
+
+### ListboxGroupedItemCollection
+
+A collection whose items are grouped, created by the `groupBy()` method of a collection. Pass
+it to the root's `items` prop.
+
+Its items are read the same way as an ungrouped collection's: `length`, `at()` and `indexOf()`
+count the items, in the order of the groups.
+
+**Properties:**
+
+| Property | Type                                   | Modifiers | Description                                                                                |
+| :------- | :------------------------------------- | :-------- | :----------------------------------------------------------------------------------------- |
+| groups   | `(ListboxItemGroup<Item, GroupKey>)[]` | readonly  | The groups in order, each with its key and its items. Use it to render the items by group. |
+| length   | `number`                               | readonly  | How many items there are, without the group headings of a grouped collection.              |
+
+**Methods:**
+
+```typescript
+function at(index: number): Item;
+```
+
+Returns the item at an index from `0` to `length - 1`. Throws for any other index, so read
+the index and `length` from the same collection.
+
+```typescript
+function get(value: Value): Item | undefined;
+```
+
+Returns the item with a value, or `undefined` when there's none.
+
+```typescript
+function indexOf(value: Value): number;
+```
+
+Returns the index of the item with a value, or `-1` when there's none.
+
+```typescript
+function groupBy(getGroupKey: (item: Item) => string | number): {
+  groups: ListboxItemGroup<Item, string | number>[];
+  length: number;
+};
+```
+
+Returns a collection of the same items by group. The function returns the key of the group
+an item belongs to, such as the group's ID. Items with the same key are in the same group.
+The key is a string or a number, which React accepts as the `key` of the group's element.
+
+Groups are in the order their first items appear, and the items of a group are moved next to
+each other, so the order of the items can differ from this collection's.
+
+### ListboxItemCollection
+
+A collection created by `Listbox.createItems()`. Pass it to the root's `items` prop.
+
+`Value` is the type `getValue` returns, which is what an item's `value` is.
+
+**Properties:**
+
+| Property | Type     | Modifiers | Description                                                                   |
+| :------- | :------- | :-------- | :---------------------------------------------------------------------------- |
+| length   | `number` | readonly  | How many items there are, without the group headings of a grouped collection. |
+
+**Methods:**
+
+```typescript
+function at(index: number): Item;
+```
+
+Returns the item at an index from `0` to `length - 1`. Throws for any other index, so read
+the index and `length` from the same collection.
+
+```typescript
+function get(value: Value): Item | undefined;
+```
+
+Returns the item with a value, or `undefined` when there's none.
+
+```typescript
+function indexOf(value: Value): number;
+```
+
+Returns the index of the item with a value, or `-1` when there's none.
+
+```typescript
+function groupBy(getGroupKey: (item: Item) => string | number): {
+  groups: ListboxItemGroup<Item, string | number>[];
+  length: number;
+};
+```
+
+Returns a collection of the same items by group. The function returns the key of the group
+an item belongs to, such as the group's ID. Items with the same key are in the same group.
+The key is a string or a number, which React accepts as the `key` of the group's element.
+
+Groups are in the order their first items appear, and the items of a group are moved next to
+each other, so the order of the items can differ from this collection's.
+
 ## Additional Types
+
+### CreateListboxItemsOptions
+
+```typescript
+type CreateListboxItemsOptions<Item, Key extends ListboxPrimitiveValue> = {
+  /**
+   * Projects an item to the primitive value that identifies it. Each item must derive a unique
+   * value. Prefer stable IDs from your application data.
+   *
+   * Give each `Listbox.Item` this value as its `value`. The selection holds the same values.
+   */
+  getValue: (item: Item) => Key;
+  /** Projects an item to the label used for typeahead. */
+  getLabel: (item: Item) => string;
+  /**
+   * Whether an item is disabled. Users can't select a disabled item, including with Ctrl/Cmd+A or
+   * a range that reaches items that aren't rendered. With multiple selection, they can't deselect
+   * one either.
+   * @default () => false
+   */
+  isDisabled?: (item: Item) => boolean;
+};
+```
+
+### ListboxItemGroup
+
+A group of a grouped collection: the key its items share, and the items in order.
+
+```typescript
+type ListboxItemGroup<Item, GroupKey> = {
+  /** What the function passed to `groupBy()` returned for the group's items. */
+  key: GroupKey;
+  /** The items of the group, in order. */
+  items: Item[];
+};
+```
 
 ### ListboxPreviewItemDataAttributes
 
@@ -311,6 +468,12 @@ declare namespace ListboxPreviewListDataAttributes {
 }
 ```
 
+### ListboxPrimitiveValue
+
+```typescript
+type ListboxPrimitiveValue = string | number | bigint | boolean;
+```
+
 ## Export Groups
 
 - `ListboxPreview.Root`: `ListboxPreview.Root`, `ListboxPreview.Root.Props`, `ListboxPreview.Root.State`, `ListboxPreview.Root.ChangeEventReason`, `ListboxPreview.Root.ChangeEventDetails`, `ListboxPreview.Root.HighlightEventReason`, `ListboxPreview.Root.HighlightEventDetails`
@@ -320,7 +483,8 @@ declare namespace ListboxPreviewListDataAttributes {
 - `ListboxPreview.ItemIndicator`: `ListboxPreview.ItemIndicator`, `ListboxPreview.ItemIndicator.State`, `ListboxPreview.ItemIndicator.Props`
 - `ListboxPreview.Group`: `ListboxPreview.Group`, `ListboxPreview.Group.State`, `ListboxPreview.Group.Props`
 - `ListboxPreview.GroupLabel`: `ListboxPreview.GroupLabel`, `ListboxPreview.GroupLabel.State`, `ListboxPreview.GroupLabel.Props`
-- `Default`: `ListboxPreviewRootProps`, `ListboxPreviewRootState`, `ListboxPreviewRootChangeEventReason`, `ListboxPreviewRootChangeEventDetails`, `ListboxPreviewRootHighlightEventReason`, `ListboxPreviewRootHighlightEventDetails`, `ListboxPreviewLabelProps`, `ListboxPreviewLabelState`, `ListboxPreviewListProps`, `ListboxPreviewListState`, `ListboxPreviewItemProps`, `ListboxPreviewItemState`, `ListboxPreviewItemIndicatorProps`, `ListboxPreviewItemIndicatorState`, `ListboxPreviewGroupProps`, `ListboxPreviewGroupState`, `ListboxPreviewGroupLabelProps`, `ListboxPreviewGroupLabelState`, `ListboxPreviewListDataAttributes`, `ListboxPreviewItemDataAttributes`, `ListboxPreviewItemIndicatorDataAttributes`
+- `ListboxPreview.createItems`
+- `Default`: `ListboxPreviewRootProps`, `ListboxPreviewRootState`, `ListboxPreviewRootChangeEventReason`, `ListboxPreviewRootChangeEventDetails`, `ListboxPreviewRootHighlightEventReason`, `ListboxPreviewRootHighlightEventDetails`, `ListboxPreviewLabelProps`, `ListboxPreviewLabelState`, `ListboxPreviewListProps`, `ListboxPreviewListState`, `ListboxPreviewItemProps`, `ListboxPreviewItemState`, `ListboxPreviewItemIndicatorProps`, `ListboxPreviewItemIndicatorState`, `ListboxPreviewGroupProps`, `ListboxPreviewGroupState`, `ListboxPreviewGroupLabelProps`, `ListboxPreviewGroupLabelState`, `CreateListboxItemsOptions`, `ListboxGroupedItemCollection`, `ListboxItemCollection`, `ListboxItemGroup`, `ListboxPrimitiveValue`, `ListboxPreviewListDataAttributes`, `ListboxPreviewItemDataAttributes`, `ListboxPreviewItemIndicatorDataAttributes`
 
 ## Canonical Types
 

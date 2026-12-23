@@ -2,7 +2,8 @@
 import * as React from 'react';
 import type { BaseUIComponentProps } from '../../internals/types';
 import { useRenderElement } from '../../internals/useRenderElement';
-import { useRegisteredLabelId } from '../../utils/useRegisteredLabelId';
+import { useGroupLabelId } from '../../internals/virtualization/useGroupLabelId';
+import { useVirtualizerGroupHeader } from '../../virtualizer/host';
 import { useListboxGroupContext } from '../group/ListboxGroupContext';
 
 /**
@@ -17,9 +18,10 @@ export const ListboxGroupLabel = React.forwardRef(function ListboxGroupLabel(
 ) {
   const { className, render, style, id: idProp, ...elementProps } = componentProps;
 
-  const { setLabelId } = useListboxGroupContext();
-
-  const id = useRegisteredLabelId(componentProps, setLabelId);
+  // Inside a virtualizer, no `<Listbox.Group>` surrounds the label.
+  const isVirtualized = useVirtualizerGroupHeader() != null;
+  const groupContext = useListboxGroupContext(isVirtualized);
+  const id = useGroupLabelId('Listbox', componentProps, groupContext?.setLabelId);
 
   const element = useRenderElement('div', componentProps, {
     ref: forwardedRef,

@@ -593,6 +593,25 @@
   }
 }
 
+/* File browser */
+
+.FileName {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.VirtualList {
+  display: flex;
+  flex-direction: column;
+}
+
+.Scroller {
+  flex: 1;
+  min-block-size: 0;
+  overflow: auto;
+}
+
 .StatusBar {
   display: flex;
   align-items: center;

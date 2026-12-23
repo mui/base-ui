@@ -21,6 +21,10 @@ export interface CompositeListModelParameters<Metadata> {
    */
   elementsRef: React.RefObject<Array<HTMLElement | null>>;
   /**
+   * The logical number of items when some items are not registered in the DOM.
+   */
+  itemCount?: number | undefined;
+  /**
    * A ref to the list of element labels, ordered by their index.
    * `usePopupTypeahead`'s `listRef` prop.
    */
@@ -40,6 +44,8 @@ export class CompositeListModel<Metadata> {
   declare elementsRef: React.RefObject<Array<HTMLElement | null>>;
 
   declare labelsRef: React.RefObject<Array<string | null>> | undefined;
+
+  declare itemCount: number | undefined;
 
   declare onMapChange: CompositeListModelParameters<Metadata>['onMapChange'];
 
@@ -68,6 +74,7 @@ export class CompositeListModel<Metadata> {
 
   constructor(params: CompositeListModelParameters<Metadata>) {
     this.elementsRef = params.elementsRef;
+    this.itemCount = params.itemCount;
     this.labelsRef = params.labelsRef;
     this.onMapChange = params.onMapChange;
     this.requestFlush = params.requestFlush;
@@ -129,6 +136,14 @@ export class CompositeListModel<Metadata> {
     this.dirty = true;
   }
 
+  /** Resizes the refs to a new logical item count on the next flush. */
+  setItemCount(itemCount: number | undefined) {
+    if (this.itemCount !== itemCount) {
+      this.itemCount = itemCount;
+      this.dirty = true;
+    }
+  }
+
   /** Resolves pending registrations. Call it from the owner's layout effect. */
   flush() {
     this.dirty = false;
@@ -181,17 +196,17 @@ export class CompositeListModel<Metadata> {
   #flushEmpty() {
     this.#nextIndex = 0;
 
-    if (this.#items?.length === 0) {
+    const wasEmpty = this.#items?.length === 0;
+    if (wasEmpty && this.elementsRef.current.length === (this.itemCount ?? 0)) {
       return;
     }
 
     this.#items = EMPTY_ARRAY;
     this.#disconnectObserver();
-    this.elementsRef.current.length = 0;
-    if (this.labelsRef) {
-      this.labelsRef.current.length = 0;
+    this.#syncRefs(EMPTY_ARRAY);
+    if (!wasEmpty) {
+      this.#publish(EMPTY_ARRAY);
     }
-    this.#publish(EMPTY_ARRAY);
   }
 
   #publish(items: readonly CompositeListItem<Metadata>[]) {
@@ -218,9 +233,9 @@ export class CompositeListModel<Metadata> {
     const elements = this.elementsRef.current;
     const labels = this.labelsRef?.current;
 
-    elements.length = 0;
+    resetSlots(elements, this.itemCount);
     if (labels) {
-      labels.length = 0;
+      resetSlots(labels, this.itemCount);
     }
 
     items.forEach((item) => {
@@ -281,6 +296,15 @@ export class CompositeListModel<Metadata> {
     this.#observer?.disconnect();
     this.#observer = null;
     this.#observedNodes = EMPTY_ARRAY;
+  }
+}
+
+/** Empties a ref's array, keeping a `null` slot for each item of a list of known length. */
+function resetSlots(slots: Array<unknown>, itemCount = 0) {
+  slots.length = 0;
+  if (itemCount > 0) {
+    slots.length = itemCount;
+    slots.fill(null);
   }
 }
 
