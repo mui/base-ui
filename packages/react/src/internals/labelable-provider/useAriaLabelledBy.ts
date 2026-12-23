@@ -58,23 +58,29 @@ function findAssociatedLabel(input: HTMLElement | null, hasKnownId: boolean) {
   }
 
   const wrapping = input.closest('label');
-  // A wrapping label can point at another control. If its `for` matches nothing, it still names this one.
-  if (wrapping && (!wrapping.htmlFor || wrapping.htmlFor === input.id || !wrapping.control)) {
+  // A direct parent can point at another control. If its `for` matches nothing, it still names this
+  // one.
+  if (
+    wrapping &&
+    wrapping === input.parentElement &&
+    (!wrapping.htmlFor || wrapping.htmlFor === input.id || !wrapping.control)
+  ) {
     return wrapping;
   }
 
-  if (!input.id) {
-    return undefined;
+  const next = input.nextElementSibling as HTMLLabelElement | null;
+  if (input.id && next?.htmlFor === input.id) {
+    return next;
   }
 
-  const next = input.nextElementSibling as HTMLLabelElement | null;
-  if (next && next.htmlFor === input.id) {
-    return next;
+  // A label further out can wrap a whole group, so it only names the control it belongs to.
+  if (wrapping?.control === input) {
+    return wrapping;
   }
 
   // A label can't point at an id its consumer doesn't know, so don't search the document for one on
   // every commit.
-  if (!hasKnownId) {
+  if (!hasKnownId || !input.id) {
     return undefined;
   }
 

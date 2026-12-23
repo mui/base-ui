@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, screen } from '@mui/internal-test-utils';
 import { Checkbox } from '@base-ui/react/checkbox';
 import { Radio } from '@base-ui/react/radio';
+import { RadioGroup } from '@base-ui/react/radio-group';
 import { Switch } from '@base-ui/react/switch';
 import { createRenderer } from '#test-utils';
 
@@ -273,6 +274,68 @@ describe('useAriaLabelledBy', () => {
     const [first, second] = screen.getAllByRole('switch');
     expect(first).toHaveAccessibleName('Both');
     expect(second).toHaveAccessibleName('Both');
+  });
+
+  it.each([
+    { name: 'adjacent', wrap: (control: React.ReactNode) => control },
+    { name: 'distant', wrap: (control: React.ReactNode) => <div>{control}</div> },
+  ])('prefers the $name labels of grouped radios to a label around the group', async ({ wrap }) => {
+    await render(
+      <label>
+        Color
+        <button type="button">Help</button>
+        <RadioGroup>
+          {wrap(<Radio.Root value="red" id="red" />)}
+          <label htmlFor="red">Red</label>
+          {wrap(<Radio.Root value="green" id="green" />)}
+          <label htmlFor="green">Green</label>
+        </RadioGroup>
+      </label>,
+    );
+
+    const [first, second] = screen.getAllByRole('radio');
+    expect(first).toHaveAccessibleName('Red');
+    expect(second).toHaveAccessibleName('Green');
+  });
+
+  it('keeps the text of radios inside a label around the group as their name', async () => {
+    await render(
+      <label>
+        Color
+        <button type="button">Help</button>
+        <RadioGroup>
+          <Radio.Root value="red">Red</Radio.Root>
+          <Radio.Root value="green">Green</Radio.Root>
+        </RadioGroup>
+      </label>,
+    );
+
+    const [first, second] = screen.getAllByRole('radio');
+    expect(first).toHaveAccessibleName('Red');
+    expect(second).toHaveAccessibleName('Green');
+  });
+
+  it('uses a wrapping label that is not the direct parent', async () => {
+    await render(
+      <label>
+        Wi-Fi
+        <div>
+          <Switch.Root />
+        </div>
+      </label>,
+    );
+
+    expect(screen.getByRole('switch')).toHaveAccessibleName('Wi-Fi');
+  });
+
+  it('does not search the document for a generated id without an inputRef', async () => {
+    const queryAll = vi.spyOn(document, 'querySelectorAll');
+
+    await render(<Switch.Root>Email</Switch.Root>);
+
+    const searches = queryAll.mock.calls.filter(([selector]) => selector.startsWith('label[for'));
+    expect(searches).toHaveLength(0);
+    expect(screen.getByRole('switch')).toHaveAccessibleName('Email');
   });
 
   it('does not use the label of another control with the same id', async () => {
