@@ -102,7 +102,7 @@ export const SelectPopupPlain = React.forwardRef(function SelectPopup(
     const marginBottom = parseFloat(positionerStyles.marginBottom);
     const maxPopupHeight = getMaxPopupHeight(win.getComputedStyle(store.context.popupRef.current));
     const maxAvailableHeight = Math.min(
-      getViewportSize(positionerElement).height - marginTop - marginBottom,
+      getViewportSize(positionerElement, scale).height - marginTop - marginBottom,
       maxPopupHeight,
     );
 
@@ -290,7 +290,7 @@ export const SelectPopupPlain = React.forwardRef(function SelectPopup(
       const paddingRight = 5;
       const triggerCollisionThreshold = 20;
 
-      const viewport = getViewportSize(positionerElement);
+      const viewport = getViewportSize(positionerElement, scale);
       const viewportHeight = viewport.height - marginTop - marginBottom;
       const availableSpaceBeneathTrigger = viewportHeight - triggerRect.bottom + triggerHeight;
 
@@ -551,13 +551,13 @@ function getMaxPopupHeight(popupStyles: CSSStyleDeclaration) {
   return maxHeightStyle.endsWith('px') ? parseFloat(maxHeightStyle) || Infinity : Infinity;
 }
 
-function getViewportSize(positioner: HTMLElement) {
-  // Fixed insets and dimensions resolve in the positioner's CSS zoom coordinate space.
+function getViewportSize(positioner: HTMLElement, scale: { x: number; y: number }) {
+  // Some browsers apply CSS zoom without exposing currentCSSZoom.
   const { documentElement } = ownerDocument(positioner);
-  const zoom = positioner.currentCSSZoom || 1;
+  const zoom = positioner.currentCSSZoom;
   return {
-    width: documentElement.clientWidth / zoom,
-    height: documentElement.clientHeight / zoom,
+    width: documentElement.clientWidth / (zoom || scale.x),
+    height: documentElement.clientHeight / (zoom || scale.y),
   };
 }
 
