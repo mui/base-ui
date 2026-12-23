@@ -126,6 +126,19 @@ describe('useTypeahead', () => {
     },
   );
 
+  it('continues an unmatched search after a navigation key', async () => {
+    const { onTyping, actions } = await renderList({ stopTypingKeys: true });
+
+    type('b');
+    type(' ');
+    expect(actions.isTyping()).toBe(true);
+    expect(onTyping).toHaveBeenLastCalledWith(true);
+
+    type('ArrowDown');
+    expect(onTyping).toHaveBeenLastCalledWith(false);
+    expect(actions.isTyping()).toBe(true);
+  });
+
   describe('endSession', () => {
     it('reports that typing stopped', async () => {
       const { onTyping, actions } = await renderList({ stopTypingKeys: true });
@@ -135,6 +148,28 @@ describe('useTypeahead', () => {
       actions.endSession();
 
       expect(onTyping).toHaveBeenLastCalledWith(false);
+    });
+  });
+
+  describe('reset', () => {
+    const { clock, render: renderWithClock } = createRenderer();
+    clock.withFakeTimers();
+
+    it('cancels the pending end of a search that matched nothing', async () => {
+      const onTyping = vi.fn();
+      const actionsRef = React.createRef<UseTypeaheadReturnValue>();
+      await renderWithClock(<List actionsRef={actionsRef} onTyping={onTyping} />);
+
+      type('x');
+      expect(onTyping).toHaveBeenCalledTimes(1);
+      clock.tick(750);
+      expect(onTyping).toHaveBeenCalledTimes(2);
+
+      type('x');
+      expect(onTyping).toHaveBeenCalledTimes(3);
+      actionsRef.current!.reset();
+      clock.tick(750);
+      expect(onTyping).toHaveBeenCalledTimes(3);
     });
   });
 });
