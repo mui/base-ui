@@ -698,7 +698,7 @@ export interface MenuRootProps<Payload = unknown> {
   disabled?: boolean | undefined;
   /**
    * Whether pressing Escape in a submenu also closes its parent menu.
-   * To close all ancestor menus, enable this on each submenu in the chain.
+   * Only has an effect on `<Menu.SubmenuRoot>`.
    * @default false
    */
   closeParentOnEsc?: boolean | undefined;

@@ -211,11 +211,11 @@ const demoDialog = Dialog.createHandle<{ text: string }>();
 </Dialog.Trigger>
 
 <Dialog.Root handle={demoDialog}>
-  {({ payload }) => (
+  {({ payload }) => ( // @highlight-text "payload"
     <Dialog.Portal>
       <Dialog.Popup>
         <Dialog.Title>Dialog</Dialog.Title>
-        {payload !== undefined && (
+        {payload !== undefined && ( // @highlight-text "payload"
           <Dialog.Description>
             This has been opened by {payload.text} {/* @highlight-text "payload" */}
           </Dialog.Description>

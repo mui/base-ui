@@ -1,5 +1,5 @@
 /**
- * Present while scrolling along either axis.
+ * Present while the user scrolls along either axis.
  */
 export const scrolling = 'data-scrolling';
 /**

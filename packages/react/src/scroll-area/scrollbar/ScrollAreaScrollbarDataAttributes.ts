@@ -8,7 +8,7 @@ export const orientation = 'data-orientation';
  */
 export const hovering = 'data-hovering';
 /**
- * Present while scrolling along the scrollbar's axis.
+ * Present while the user scrolls along the scrollbar's axis.
  */
 export const scrolling = 'data-scrolling';
 /**

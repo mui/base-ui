@@ -4,6 +4,6 @@
  */
 export const orientation = 'data-orientation';
 /**
- * Present while scrolling along the scrollbar's axis.
+ * Present while the user scrolls along the scrollbar's axis.
  */
 export const scrolling = 'data-scrolling';

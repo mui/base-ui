@@ -53,7 +53,7 @@ export const ScrollAreaThumb = React.forwardRef(function ScrollAreaThumb(
 
 export interface ScrollAreaThumbState {
   /**
-   * Whether the scroll area is scrolling along this scrollbar's axis.
+   * Whether the user is scrolling along this scrollbar's axis.
    */
   scrolling: boolean;
   /**

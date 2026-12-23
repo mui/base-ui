@@ -119,11 +119,11 @@ const demoPreviewCard = PreviewCard.createHandle<{ title: string }>();
 </PreviewCard.Trigger>
 
 <PreviewCard.Root handle={demoPreviewCard}>
-  {({ payload }) => (
+  {({ payload }) => ( // @highlight-text "payload"
     <PreviewCard.Portal>
       <PreviewCard.Positioner sideOffset={8}>
         <PreviewCard.Popup>
-          {payload !== undefined && (
+          {payload !== undefined && ( // @highlight-text "payload"
             <span>
               Preview card opened by {payload.title} {/* @highlight-text "payload" */}
             </span>
@@ -156,7 +156,7 @@ This includes animating its position, size, and content.
 #### Position and Size
 
 To animate the preview card's position, transition `transform` on `<PreviewCard.Positioner>`.
-When you use `<PreviewCard.Viewport>`, include `left`, `right`, `top`, and `bottom` in the transition too. The positioner uses these properties to stay aligned as the popup changes size.
+When you use `<PreviewCard.Viewport>`, transition `left`, `right`, `top`, and `bottom` instead. The positioner uses these properties in place of `transform` to stay aligned as the popup changes size.
 
 To animate size changes between triggers, wrap the content in `<PreviewCard.Viewport>`. Set the positioner's width and height to `var(--positioner-width)` and `var(--positioner-height)`. On the popup, use `var(--popup-width, auto)` and `var(--popup-height, auto)` and transition `width` and `height`.
 

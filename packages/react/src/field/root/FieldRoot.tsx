@@ -316,7 +316,8 @@ export interface FieldRootProps extends BaseUIComponentProps<'div', FieldRootSta
    */
   validationMode?: Form.ValidationMode | undefined;
   /**
-   * How long to wait in milliseconds before validating a nonempty value on change.
+   * How long to wait in milliseconds before validating a changed value.
+   * Changing the value to an empty string validates it immediately.
    * Applies in `onChange` mode and after the first submission in `onSubmit` mode.
    * @default 0
    */
