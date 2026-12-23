@@ -1,4 +1,21 @@
-import { ownerWindow } from '@base-ui/utils/owner';
+import { ownerDocument, ownerWindow } from '@base-ui/utils/owner';
+
+const pointerClickActivatesInput = new WeakMap<Window, boolean>();
+
+function supportsPointerClickActivation(target: Element) {
+  const win = ownerWindow(target);
+  let supported = pointerClickActivatesInput.get(win);
+  if (supported === undefined) {
+    // Older Firefox accepts constructed PointerEvents but does not activate
+    // checkboxes or radios with them. Probe a detached input once per realm.
+    const input = ownerDocument(target).createElement('input');
+    input.type = 'checkbox';
+    input.dispatchEvent(new win.PointerEvent('click', { bubbles: true, cancelable: true }));
+    supported = input.checked;
+    pointerClickActivatesInput.set(win, supported);
+  }
+  return supported;
+}
 
 interface ModifierState {
   shiftKey: boolean;
@@ -25,8 +42,15 @@ export function dispatchClickWithModifiers(
     pointerType = '',
   }: { detail?: number | undefined; pointerType?: string | undefined } = {},
 ) {
+  const win = ownerWindow(target);
+  const isCheckableInput =
+    target instanceof win.HTMLInputElement &&
+    (target.type === 'checkbox' || target.type === 'radio');
+  const ClickEvent =
+    isCheckableInput && !supportsPointerClickActivation(target) ? win.MouseEvent : win.PointerEvent;
+
   target.dispatchEvent(
-    new (ownerWindow(target).PointerEvent)('click', {
+    new ClickEvent('click', {
       bubbles: true,
       cancelable: true,
       composed: true,
