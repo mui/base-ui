@@ -1,6 +1,7 @@
 import { expect, vi, describe, it } from 'vitest';
 import * as React from 'react';
 import { act, createRenderer, screen } from '@mui/internal-test-utils';
+import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { useSyncExternalStore } from '@base-ui/utils/useSyncExternalStore';
 
 vi.mock('@base-ui/utils/safeReact', async (importOriginal) => {
@@ -80,7 +81,7 @@ describe('useSyncExternalStore with the React 17 fallback', () => {
     const sizesAtChange: number[] = [];
 
     function Writer() {
-      React.useLayoutEffect(() => {
+      useIsoLayoutEffect(() => {
         sizesAtChange.push(store.listeners.size);
         store.set(2);
       }, []);
