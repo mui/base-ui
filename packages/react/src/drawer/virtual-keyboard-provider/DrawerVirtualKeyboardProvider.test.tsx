@@ -131,6 +131,21 @@ describe('<Drawer.VirtualKeyboardProvider />', () => {
     };
   }
 
+  // The provider reads the layout viewport from both `innerHeight` and the document element's
+  // client height, so the mocks keep the two in step as they are in a real browser.
+  function mockDocumentClientHeight(getHeight: () => number) {
+    const root = document.documentElement;
+
+    Object.defineProperty(root, 'clientHeight', {
+      configurable: true,
+      get: getHeight,
+    });
+
+    return () => {
+      delete (root as { clientHeight?: number }).clientHeight;
+    };
+  }
+
   function mockWindowInnerHeight(innerHeight: number) {
     const originalDescriptor = Object.getOwnPropertyDescriptor(window, 'innerHeight');
 
@@ -138,8 +153,10 @@ describe('<Drawer.VirtualKeyboardProvider />', () => {
       configurable: true,
       value: innerHeight,
     });
+    const restoreClientHeight = mockDocumentClientHeight(() => innerHeight);
 
     return () => {
+      restoreClientHeight();
       if (originalDescriptor) {
         Object.defineProperty(window, 'innerHeight', originalDescriptor);
       }
@@ -154,6 +171,7 @@ describe('<Drawer.VirtualKeyboardProvider />', () => {
       configurable: true,
       get: () => innerHeight,
     });
+    const restoreClientHeight = mockDocumentClientHeight(() => innerHeight);
 
     return {
       resize(nextHeight: number) {
@@ -161,6 +179,7 @@ describe('<Drawer.VirtualKeyboardProvider />', () => {
         window.dispatchEvent(new Event('resize'));
       },
       restore() {
+        restoreClientHeight();
         if (originalDescriptor) {
           Object.defineProperty(window, 'innerHeight', originalDescriptor);
         }
