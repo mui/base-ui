@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import * as React from 'react';
 import { Drawer } from '@base-ui/react/drawer';
+import { platform } from '@base-ui/utils/platform';
 import { act, fireEvent, flushMicrotasks, screen, waitFor } from '@mui/internal-test-utils';
 import { createRenderer, firePointer, fireTouch, isJSDOM, waitSingleFrame } from '#test-utils';
 import { useDrawerVirtualKeyboardContext } from './DrawerVirtualKeyboardContext';
@@ -4084,6 +4085,140 @@ describe('<Drawer.VirtualKeyboardProvider />', () => {
         Object.defineProperty(window, 'visualViewport', originalDescriptor);
       }
     }
+  });
+
+  describe.skipIf(isJSDOM)('textarea caret', () => {
+    const TEXT = 'Some existing text';
+
+    async function renderTextarea(props: React.ComponentProps<'textarea'>) {
+      await render(
+        <Drawer.Root open modal={false}>
+          <Drawer.VirtualKeyboardProvider>
+            <Drawer.Portal>
+              <Drawer.Viewport>
+                <Drawer.Popup>
+                  <label htmlFor="note" data-testid="label">
+                    Note
+                  </label>
+                  <textarea
+                    id="note"
+                    data-testid="textarea"
+                    style={{
+                      display: 'block',
+                      width: 300,
+                      height: 100,
+                      padding: 0,
+                      border: 0,
+                      font: '20px/25px monospace',
+                    }}
+                    {...props}
+                  />
+                  <span data-testid="five-characters" style={{ font: '20px/25px monospace' }}>
+                    12345
+                  </span>
+                </Drawer.Popup>
+              </Drawer.Viewport>
+            </Drawer.Portal>
+          </Drawer.VirtualKeyboardProvider>
+        </Drawer.Root>,
+      );
+    }
+
+    async function tap(target: HTMLElement, offsetX: number, offsetY: number) {
+      const rect = target.getBoundingClientRect();
+      const point = { clientX: rect.left + offsetX, clientY: rect.top + offsetY };
+      const touchEnd = createNativeTouchEnd(target, point);
+
+      fireTouch(target, 'touchstart', { identifier: 1, ...point });
+      await act(async () => {
+        target.dispatchEvent(touchEnd);
+        await flushMicrotasks();
+      });
+
+      expect(touchEnd.defaultPrevented).toBe(true);
+    }
+
+    function getSelectionRange(textarea: HTMLTextAreaElement) {
+      return [textarea.selectionStart, textarea.selectionEnd];
+    }
+
+    it('places the caret after the text when tapping to the right of it', async () => {
+      await renderTextarea({ defaultValue: TEXT });
+      const textarea = screen.getByTestId<HTMLTextAreaElement>('textarea');
+
+      await tap(textarea, 280, 12);
+
+      expect(textarea).toHaveFocus();
+      expect(getSelectionRange(textarea)).toEqual([TEXT.length, TEXT.length]);
+    });
+
+    it('places the caret at the tapped position, replacing the previous one', async () => {
+      await renderTextarea({ defaultValue: TEXT });
+      const textarea = screen.getByTestId<HTMLTextAreaElement>('textarea');
+      textarea.setSelectionRange(10, 12);
+      // Without `caretPositionFromPoint` (Safari < 26.2) the caret goes after the text.
+      const expected = 'caretPositionFromPoint' in document ? 5 : TEXT.length;
+
+      await tap(textarea, screen.getByTestId('five-characters').getBoundingClientRect().width, 12);
+
+      expect(textarea).toHaveFocus();
+      expect(getSelectionRange(textarea)).toEqual([expected, expected]);
+    });
+
+    it('does not place the caret in the wrong line of a multi-line text', async () => {
+      const value = 'First line\nSecond line\nThird line';
+      await renderTextarea({ defaultValue: value });
+      const textarea = screen.getByTestId<HTMLTextAreaElement>('textarea');
+      // WebKit reports the offset within the tapped line, so the caret goes after the text.
+      const expected = platform.engine.webkit ? value.length : 'First line\nSecond line'.length;
+
+      await tap(textarea, 280, 37);
+
+      expect(textarea).toHaveFocus();
+      expect(getSelectionRange(textarea)).toEqual([expected, expected]);
+    });
+
+    it('places the caret after the text when the browser cannot look up the position', async () => {
+      await renderTextarea({ defaultValue: TEXT });
+      const textarea = screen.getByTestId<HTMLTextAreaElement>('textarea');
+      Object.defineProperty(document, 'caretPositionFromPoint', {
+        configurable: true,
+        value: undefined,
+      });
+
+      try {
+        await tap(textarea, 1, 12);
+      } finally {
+        Reflect.deleteProperty(document, 'caretPositionFromPoint');
+      }
+
+      expect(textarea).toHaveFocus();
+      expect(getSelectionRange(textarea)).toEqual([TEXT.length, TEXT.length]);
+    });
+
+    it('keeps a selection made in an onFocus handler', async () => {
+      await renderTextarea({
+        defaultValue: TEXT,
+        onFocus: (event) => event.currentTarget.select(),
+      });
+      const textarea = screen.getByTestId<HTMLTextAreaElement>('textarea');
+
+      await tap(textarea, 280, 12);
+
+      expect(textarea).toHaveFocus();
+      expect(getSelectionRange(textarea)).toEqual([0, TEXT.length]);
+    });
+
+    it('keeps the previous caret position when tapping the label', async () => {
+      await renderTextarea({ defaultValue: TEXT });
+      const textarea = screen.getByTestId<HTMLTextAreaElement>('textarea');
+      textarea.setSelectionRange(4, 4);
+
+      await tap(screen.getByTestId('label'), 5, 5);
+
+      expect(textarea).toHaveFocus();
+      expect(getSelectionRange(textarea)).toEqual([4, 4]);
+    });
   });
 
   describe('layout viewport resized for the keyboard (Chrome on iOS)', () => {

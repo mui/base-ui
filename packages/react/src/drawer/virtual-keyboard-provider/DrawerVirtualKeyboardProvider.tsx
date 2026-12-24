@@ -1,6 +1,11 @@
 'use client';
 import * as React from 'react';
-import { getComputedStyle, getParentNode, isHTMLElement } from '@floating-ui/utils/dom';
+import {
+  getComputedStyle,
+  getParentNode,
+  isHTMLElement,
+  isShadowRoot,
+} from '@floating-ui/utils/dom';
 import { addEventListener } from '@base-ui/utils/addEventListener';
 import { ownerDocument, ownerWindow } from '@base-ui/utils/owner';
 import { useAnimationFrame } from '@base-ui/utils/useAnimationFrame';
@@ -736,6 +741,10 @@ export function DrawerVirtualKeyboardProvider(props: DrawerVirtualKeyboardProvid
     // `focusin` that lands, so only that blur is suppressed; the `finally` is the
     // backstop for a target that never takes focus.
     event.preventDefault();
+    // A label tap doesn't point at any text, so it leaves the caret alone.
+    if (keyboardClickTarget === keyboardFocusTarget) {
+      placeTextareaCaretAtPoint(keyboardFocusTarget, touch);
+    }
     programmaticKeyboardFocusRef.current = true;
     try {
       focusKeyboardInputWithoutPageScroll(keyboardFocusTarget);
@@ -915,6 +924,29 @@ function animateKeyboardScroll(element: HTMLElement, scrollTop: number) {
     : 'smooth';
 
   element.scrollTo({ top: scrollTop, behavior });
+}
+
+// Browsers put the caret before the text of a textarea focused from script. Place it where the
+// native tap would have, before focusing, so a selection made in an `onFocus` handler is kept.
+function placeTextareaCaretAtPoint(target: HTMLElement, touch: Pick<Touch, 'clientX' | 'clientY'>) {
+  if (!(target instanceof ownerWindow(target).HTMLTextAreaElement)) {
+    return;
+  }
+
+  const { value } = target;
+  const root = target.getRootNode();
+  // WebKit counts the offset from the start of the tapped line instead of the whole value when
+  // the text has line breaks, and Safari < 26.2 has no `caretPositionFromPoint`. The tapped
+  // position is unknown then, so the caret goes after the text.
+  const position =
+    platform.engine.webkit && value.includes('\n')
+      ? null
+      : ownerDocument(target).caretPositionFromPoint?.(touch.clientX, touch.clientY, {
+          shadowRoots: isShadowRoot(root) ? [root] : [],
+        });
+  const offset = position?.offsetNode === target ? position.offset : value.length;
+
+  target.setSelectionRange(offset, offset);
 }
 
 function focusKeyboardInputWithoutPageScroll(target: HTMLElement) {
