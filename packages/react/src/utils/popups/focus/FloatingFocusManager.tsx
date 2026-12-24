@@ -811,7 +811,11 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
     return () => {
       events.off('openChange', onOpenChangeLocal);
 
-      const activeEl = activeElement(doc);
+      // The document can't see which element has focus inside a closed shadow root. The root is
+      // read here, because the popup can be disconnected when the microtask runs.
+      const root = floatingFocusElement.getRootNode() as Document;
+      const getActiveElement = () => activeElement(root) ?? activeElement(doc);
+      const activeEl = getActiveElement();
       const isFocusInsideFloatingTree =
         contains(floating, activeEl) ||
         isInsideElement(activeEl) ||
@@ -845,7 +849,7 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
         preventReturnFocusRef.current = false;
 
         // A new target (such as an autoFocus input) can mount after cleanup in the same commit.
-        const hasFocusMoved = ![activeEl, doc.body].includes(activeElement(doc));
+        const hasFocusMoved = ![activeEl, doc.body].includes(getActiveElement());
 
         if (
           job.cancelled ||
