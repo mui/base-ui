@@ -3174,7 +3174,7 @@ describe('<Drawer.VirtualKeyboardProvider />', () => {
     },
   );
 
-  describe.skipIf(isJSDOM)('page panned by iOS Safari', () => {
+  describe.skipIf(isJSDOM)('keyboard alignment with a fixed drawer viewport', () => {
     // When a script focuses a covered field, Safari pans the page by the keyboard height. The pan
     // counts as page scroll and as a visual viewport offset, and is subtracted from `innerHeight`
     // but not from the document element's client height.
@@ -3262,18 +3262,20 @@ describe('<Drawer.VirtualKeyboardProvider />', () => {
     function Footer({
       overflowY,
       transition,
+      bleed = 0,
     }: {
       overflowY: 'auto' | 'visible';
       transition?: string;
+      bleed?: number;
     }) {
       return (
         <div
           data-testid="footer"
           style={{
             position: 'absolute',
-            bottom: 0,
+            bottom: -bleed,
             overflowY,
-            paddingBottom: 'calc(20px + var(--drawer-keyboard-inset, 0px))',
+            paddingBottom: `calc(${20 + bleed}px + var(--drawer-keyboard-inset, 0px))`,
             transition,
           }}
         >
@@ -3325,13 +3327,104 @@ describe('<Drawer.VirtualKeyboardProvider />', () => {
       },
     );
 
-    it('undoes the pan as an animated footer starts lifting the field', async () => {
+    it('lets the user scroll to later fields when the first field is already visible', async () => {
+      const page = mockPannablePage();
+      try {
+        await render(
+          <TestDrawer height={480}>
+            <Drawer.Content
+              data-testid="scroll"
+              style={{ height: 420, overflowY: 'auto', boxSizing: 'border-box' }}
+            >
+              <input style={{ display: 'block', height: 40 }} />
+              <div style={{ height: 300 }} />
+              <input style={{ display: 'block', height: 40 }} />
+            </Drawer.Content>
+          </TestDrawer>,
+        );
+        const scroll = screen.getByTestId('scroll');
+        const [first, last] = screen.getAllByRole('textbox');
+        expect(scroll.scrollHeight).toBe(scroll.clientHeight);
+
+        await act(async () => {
+          first.focus();
+          page.resizeForKeyboard();
+          await flushAnimationFrames(2);
+        });
+
+        const bottom = window.visualViewport!.height;
+        expect(first).toHaveFocus();
+        expect(first.getBoundingClientRect().bottom).toBeLessThan(bottom);
+        expect(last.getBoundingClientRect().bottom).toBeGreaterThan(bottom);
+        scroll.scrollTop = scroll.scrollHeight;
+        expect(last.getBoundingClientRect().bottom).toBeLessThanOrEqual(bottom);
+      } finally {
+        page.restore();
+      }
+    });
+
+    it('keeps the scroll padding while the body transitions into overflow', async () => {
+      const page = mockPannablePage();
+      vi.useFakeTimers();
+      try {
+        await render(
+          <TestDrawer height={480}>
+            <Drawer.Content
+              data-testid="scroll"
+              style={{
+                height: 420,
+                overflowY: 'auto',
+                boxSizing: 'border-box',
+                transition: 'padding-bottom 1s linear 1s',
+              }}
+            >
+              <div style={{ height: 200 }} />
+              <input style={{ display: 'block', height: 40 }} />
+            </Drawer.Content>
+          </TestDrawer>,
+        );
+        const scroll = screen.getByTestId('scroll');
+        const field = screen.getByRole('textbox');
+        await act(async () => {
+          page.resizeForKeyboard();
+          field.focus();
+          vi.advanceTimersToNextFrame();
+        });
+
+        const [transition] = scroll.getAnimations();
+        transition.currentTime = 1250;
+        expect(scroll.scrollHeight).toBe(scroll.clientHeight);
+        expect(field.getBoundingClientRect().bottom).toBeGreaterThan(500);
+        // Realign before the padding is large enough to make the body scrollable.
+        await act(async () => {
+          page.resizeForKeyboard();
+          vi.advanceTimersToNextFrame();
+        });
+        expect(scroll.getAnimations()).toContain(transition);
+        transition.finish();
+        await act(async () => {
+          vi.advanceTimersByTime(300);
+        });
+        vi.useRealTimers();
+        await waitFor(() => {
+          expect(field.getBoundingClientRect().bottom).toBeLessThanOrEqual(500);
+        });
+      } finally {
+        vi.useRealTimers();
+        page.restore();
+      }
+    });
+
+    it.each([
+      { name: 'a flush footer', bleed: 0 },
+      { name: 'a footer extending below the viewport', bleed: 48 },
+    ])('undoes the pan as $name starts lifting the field', async ({ bleed }) => {
       const page = mockPannablePage();
       vi.useFakeTimers();
       try {
         await render(
           <TestDrawer>
-            <Footer overflowY="auto" transition="padding-bottom 1s linear 1s" />
+            <Footer overflowY="auto" transition="padding-bottom 1s linear 1s" bleed={bleed} />
           </TestDrawer>,
         );
         const field = screen.getByRole('textbox');
@@ -3366,6 +3459,54 @@ describe('<Drawer.VirtualKeyboardProvider />', () => {
         page.restore();
       }
     });
+
+    it.each([
+      { name: 'transform', property: 'transform', value: 'translateY(-12px)' },
+      { name: 'padding', property: 'paddingBottom', value: '12px' },
+    ] as const)(
+      'keeps the native pan when a $name transition only lifts the field a few pixels',
+      async ({ property, value }) => {
+        const page = mockPannablePage();
+        vi.useFakeTimers();
+        try {
+          await render(
+            <TestDrawer height={240}>
+              <div
+                data-testid="form"
+                style={{ position: 'absolute', bottom: 0, transition: 'all 1s linear 1s' }}
+              >
+                <input />
+              </div>
+            </TestDrawer>,
+          );
+          const field = screen.getByRole('textbox');
+          const form = screen.getByTestId('form');
+          const top = field.getBoundingClientRect().top;
+          expect(top).toBeGreaterThan(500);
+          await act(async () => {
+            field.focus();
+            form.style[property] = value;
+            page.panToKeyboard();
+            vi.advanceTimersToNextFrame();
+          });
+          expect(window.scrollY).toBe(300);
+          const [transition] = form.getAnimations();
+          await act(async () => {
+            transition.currentTime = 1500;
+            vi.advanceTimersToNextFrame();
+            transition.finish();
+            vi.advanceTimersToNextFrame();
+          });
+          expect(field).toHaveFocus();
+          expect(field.getBoundingClientRect().bottom).toBeLessThanOrEqual(500);
+          expect(window.scrollY).toBe(300);
+          expect(field.getBoundingClientRect().top).toBe(top - 300 - 12);
+        } finally {
+          vi.useRealTimers();
+          page.restore();
+        }
+      },
+    );
 
     it.each([
       { name: 'a short popup', height: 240, plain: true },
@@ -3479,47 +3620,54 @@ describe('<Drawer.VirtualKeyboardProvider />', () => {
       }
     });
 
-    it('keeps the native reveal when focus moves between fields in a non-modal drawer', async () => {
-      const page = mockPannablePage();
-
-      try {
-        await render(
-          <TestDrawer modal={false}>
-            <input data-testid="first" />
-            <input data-testid="second" />
-          </TestDrawer>,
-        );
-
-        const second = screen.getByTestId('second');
-
-        await act(async () => {
-          screen.getByTestId('first').focus();
-          page.panToKeyboard();
-        });
-
-        expect(window.scrollY).toBe(300);
-
-        // Overriding the geometry of the incoming field on `focusout` suppresses the reveal.
-        let transformDuringFocusChange: string | null = null;
-        const onFocusOut = () => {
-          transformDuringFocusChange = second.style.transform;
-        };
-        document.addEventListener('focusout', onFocusOut);
+    it.each([
+      { name: 'a non-modal drawer', modal: false, height: 780 },
+      { name: 'a short panned modal drawer', modal: true, height: 240 },
+    ])(
+      'keeps the native reveal when focus moves between fields in $name',
+      async ({ modal, height }) => {
+        const page = mockPannablePage();
 
         try {
-          await act(async () => {
-            second.focus();
-          });
-        } finally {
-          document.removeEventListener('focusout', onFocusOut);
-        }
+          await render(
+            <TestDrawer modal={modal} height={height}>
+              <input data-testid="first" />
+              <input data-testid="second" />
+            </TestDrawer>,
+          );
 
-        expect(second).toHaveFocus();
-        expect(transformDuringFocusChange).toBe('');
-      } finally {
-        page.restore();
-      }
-    });
+          const second = screen.getByTestId('second');
+
+          await act(async () => {
+            screen.getByTestId('first').focus();
+            page.panToKeyboard();
+            await flushAnimationFrames(2);
+          });
+
+          expect(window.scrollY).toBe(300);
+
+          // Overriding the geometry of the incoming field on `focusout` suppresses the reveal.
+          let transformDuringFocusChange: string | null = null;
+          const onFocusOut = () => {
+            transformDuringFocusChange = second.style.transform;
+          };
+          document.addEventListener('focusout', onFocusOut);
+
+          try {
+            await act(async () => {
+              second.focus();
+            });
+          } finally {
+            document.removeEventListener('focusout', onFocusOut);
+          }
+
+          expect(second).toHaveFocus();
+          expect(transformDuringFocusChange).toBe('');
+        } finally {
+          page.restore();
+        }
+      },
+    );
   });
 
   it.skipIf(isJSDOM).each(['explicit', 'implicit'])(
