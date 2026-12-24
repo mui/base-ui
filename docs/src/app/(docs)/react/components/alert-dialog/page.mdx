@@ -10,6 +10,13 @@ import { DemoAlertDialogHero } from './demos/hero';
 
 <DemoAlertDialogHero />
 
+## Usage guidelines
+
+- **Alert Dialog extends [Dialog](/react/components/dialog):** It's always modal and can't be dismissed by clicking outside it, so the `modal` and `disablePointerDismissal` props aren't available. Use Dialog when the user should be able to dismiss the popup without answering.
+- **<kbd>Esc</kbd> still closes an alert dialog:** Requiring a response doesn't mean trapping the user. Check the `escape-key` reason in `onOpenChange` if dismissing this way should be handled differently from the other actions.
+- **The popup is a `role="alertdialog"`:** This tells assistive technology that the dialog needs a response before the user can continue.
+- **Nesting works the same way:** The Popup, Backdrop and Viewport parts are shared with Dialog, so [nested dialogs](/react/components/dialog#nested-dialogs) and their styling hooks behave identically here.
+
 ## Anatomy
 
 Import the component and assemble its parts:
