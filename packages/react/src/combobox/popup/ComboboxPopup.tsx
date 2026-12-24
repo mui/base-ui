@@ -4,13 +4,13 @@ import type { InteractionType } from '@base-ui/utils/useEnhancedClickHandler';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { contains, getTarget } from '@base-ui/utils/shadowDom';
 import { FloatingFocusManager } from '../../utils/popups/focus/FloatingFocusManager';
+import { usePopupOpenComplete } from '../../utils/popups/popupStoreUtils';
 import type { BaseUIComponentProps } from '../../internals/types';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { useComboboxRootContext } from '../root/ComboboxRootContext';
 import { popupTransitionStateMapping } from '../../utils/popups/popupStateMapping';
 import { useComboboxPositionerContext } from '../positioner/ComboboxPositionerContext';
 import type { Side, Align } from '../../internals/useAnchorPositioning';
-import { useOpenChangeComplete } from '../../internals/useOpenChangeComplete';
 import type { TransitionStatus } from '../../internals/useTransitionStatus';
 import { getDisabledMountTransitionStyles } from '../../internals/getDisabledMountTransitionStyles';
 import { ComboboxInternalDismissButton } from '../utils/ComboboxInternalDismissButton';
@@ -54,15 +54,7 @@ export const ComboboxPopup = React.forwardRef(function ComboboxPopup(
     };
   }, [store, popupId]);
 
-  useOpenChangeComplete({
-    open,
-    ref: store.context.popupRef,
-    onComplete() {
-      if (open) {
-        store.context.onOpenChangeComplete?.(true);
-      }
-    },
-  });
+  usePopupOpenComplete(store, open);
 
   const state: ComboboxPopupState = {
     open,
