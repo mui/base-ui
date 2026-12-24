@@ -3,7 +3,7 @@ import { expect, vi, describe, it } from 'vitest';
 import { act, fireEvent, flushMicrotasks, screen, waitFor } from '@mui/internal-test-utils';
 import type { UserEvent } from '@testing-library/user-event';
 import type { createRenderer } from '#test-utils';
-import { isJSDOM } from '#test-utils';
+import { enterWithMouse, isJSDOM } from '#test-utils';
 import { REASONS } from '../src/internals/reasons';
 import { waitSingleFrame } from './wait';
 import { waitForPositioned } from './waitForPositioned';
@@ -69,6 +69,7 @@ export function detachedTriggersConformanceTests(config: DetachedTriggersTestCon
           key={number}
           {...triggerProps}
           {...fixtureTriggerProps}
+          {...(props.disabledTrigger === number ? { disabled: true } : {})}
           {...(detached ? { handle } : {})}
           id={`trigger-${number}`}
           data-testid={`trigger-${number}`}
@@ -273,40 +274,19 @@ export function detachedTriggersConformanceTests(config: DetachedTriggersTestCon
             },
           );
 
-          describe.skipIf(!hoverTriggerProps)('while the pointer trembles', () => {
+          describe.skipIf(!hoverTriggerProps)('hover delay', () => {
             const delay = 100;
 
-            async function tremble(trigger: HTMLElement) {
-              fireEvent.mouseEnter(trigger);
-
-              // Moves by 1px more often than the open delay, for longer than the open delay.
-              for (let i = 0; i < 10; i += 1) {
-                fireEvent.mouseMove(trigger, { movementX: i % 2 ? -1 : 1, movementY: 0 });
-                // eslint-disable-next-line no-await-in-loop
-                await act(async () => {
-                  await new Promise((resolve) => {
-                    setTimeout(resolve, 30);
-                  });
-                });
-              }
+            async function advance(ms: number) {
+              await act(async () => {
+                await vi.advanceTimersByTimeAsync(ms);
+              });
             }
 
-            it('opens on the first hover', async () => {
-              await render(
-                <Fixture
-                  mode={mode}
-                  handle={getHandle()}
-                  triggerProps={{ ...hoverTriggerProps, delay }}
-                />,
-              );
-              expect(screen.queryByTestId('popup')).toBe(null);
-
-              await tremble(getTrigger(1));
-              expect(screen.queryByTestId('popup')).not.toBe(null);
-              expectActiveTrigger(1);
-            });
-
-            it('opens with another trigger after closing', async () => {
+            it.each([
+              { name: 'on the first hover', number: 1 },
+              { name: 'on another trigger after closing', number: 2 },
+            ])('opens after the delay $name while the pointer trembles', async ({ number }) => {
               await render(
                 <Fixture
                   mode={mode}
@@ -314,20 +294,61 @@ export function detachedTriggersConformanceTests(config: DetachedTriggersTestCon
                   triggerProps={{ ...hoverTriggerProps, delay, closeDelay: 0 }}
                 />,
               );
-              const trigger1 = getTrigger(1);
+              vi.useFakeTimers();
 
-              fireEvent.mouseEnter(trigger1);
-              fireEvent.mouseMove(trigger1, { movementX: 10, movementY: 0 });
-              await waitForContent('1');
-              expectActiveTrigger(1);
+              if (number === 2) {
+                const first = getTrigger(1);
+                enterWithMouse(first);
+                await advance(delay);
+                expectActiveTrigger(1);
 
-              fireEvent.mouseLeave(trigger1, { relatedTarget: document.body });
-              await waitFor(() => expect(screen.queryByTestId('popup')).toBe(null));
+                fireEvent.mouseLeave(first, { relatedTarget: document.body });
+                await advance(50);
+              }
 
-              await tremble(getTrigger(2));
-              expect(screen.queryByTestId('popup')).not.toBe(null);
-              expectActiveTrigger(2);
+              expect(screen.queryByTestId('popup')).toBe(null);
+              const trigger = getTrigger(number);
+              enterWithMouse(trigger);
+              await advance(50);
+              fireEvent.mouseMove(trigger, { movementX: 1, movementY: 0 });
+              await advance(49);
+              expect(screen.queryByTestId('popup')).toBe(null);
+
+              fireEvent.mouseMove(trigger, { movementX: -1, movementY: 0 });
+              await advance(1);
+              expectActiveTrigger(number);
             });
+
+            // Preview Card has a fixed open delay and no disabled prop.
+            it.skipIf(triggerProps?.href != null)(
+              'starts a fresh delay when the previous trigger was disabled under the pointer',
+              async () => {
+                const onOpenChange = vi.fn();
+                const { setProps } = await render(
+                  <Fixture
+                    mode={mode}
+                    handle={getHandle()}
+                    rootProps={{ onOpenChange }}
+                    triggerProps={{ ...hoverTriggerProps, delay }}
+                  />,
+                );
+                vi.useFakeTimers();
+
+                const first = getTrigger(1);
+                const second = getTrigger(2);
+                enterWithMouse(first);
+                await advance(50);
+                await setProps({ disabledTrigger: 1 });
+                fireEvent.mouseLeave(first, { relatedTarget: second });
+                enterWithMouse(second, { movementX: 1, movementY: 0 });
+
+                await advance(delay - 1);
+                expect(onOpenChange).not.toHaveBeenCalled();
+                await advance(1);
+                expectActiveTrigger(2);
+                expect(onOpenChange).toHaveBeenCalledTimes(1);
+              },
+            );
           });
 
           it('sets the payload of the active trigger and renders content based on it', async () => {
@@ -1027,6 +1048,7 @@ interface FixtureProps {
   mode: 'contained' | 'detached';
   handle?: DetachedTriggersTestHandle | undefined;
   triggerCount?: number;
+  disabledTrigger?: number;
   rootProps?: Record<string, unknown>;
   rootMounted?: boolean;
   /**
