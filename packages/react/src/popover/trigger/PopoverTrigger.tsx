@@ -11,7 +11,6 @@ import {
 } from '../../utils/popups/popupStateMapping';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { CLICK_TRIGGER_IDENTIFIER } from '../../internals/constants';
-import { safePolygon } from '../../utils/popups/interactions/safePolygon';
 import { useClick } from '../../utils/popups/interactions/useClick';
 import { useHoverTriggerInteraction } from '../../utils/popups/interactions/useHoverTriggerInteraction';
 import { OPEN_DELAY } from '../utils/constants';
@@ -83,12 +82,8 @@ export const PopoverTrigger = fastComponentRef(function PopoverTrigger(
   const hoverProps = useHoverTriggerInteraction(store, {
     enabled: !disabled && openOnHover && !isTouchPressOpen,
     mouseOnly: true,
-    move: false,
-    handleClose: safePolygon(),
     restMs: delay,
-    delay: {
-      close: closeDelay,
-    },
+    closeDelay,
     triggerElementRef,
     isActiveTrigger: isTriggerActive,
   });

@@ -2064,6 +2064,62 @@ describe('<NavigationMenu.Root />', () => {
     });
   });
 
+  describe('hovering after another interaction', () => {
+    async function hover(trigger: HTMLElement) {
+      fireEvent.mouseEnter(trigger);
+      fireEvent.mouseMove(trigger);
+      clock.tick(OPEN_DELAY);
+      await flushMicrotasks();
+    }
+
+    it('closes when the pointer leaves a clicked trigger that it returned to from another one', async () => {
+      await render(<TestNavigationMenu />);
+      const trigger1 = screen.getByTestId('trigger-1');
+      const trigger2 = screen.getByTestId('trigger-2');
+
+      fireEvent.click(trigger1);
+      await flushMicrotasks();
+      expect(trigger1).toHaveAttribute('aria-expanded', 'true');
+
+      await hover(trigger2);
+      expect(trigger2).toHaveAttribute('aria-expanded', 'true');
+
+      fireEvent.mouseLeave(trigger2, { relatedTarget: document.body });
+      fireEvent.mouseEnter(trigger1);
+      fireEvent.mouseMove(trigger1);
+      await flushMicrotasks();
+      expect(trigger1).toHaveAttribute('aria-expanded', 'true');
+
+      fireEvent.mouseLeave(trigger1, { relatedTarget: document.body });
+      clock.tick(500);
+      await flushMicrotasks();
+      expect(trigger1).toHaveAttribute('aria-expanded', 'false');
+    });
+
+    it('stays open when an arrow key opens an item that the pointer left before', async () => {
+      await render(<TestNavigationMenu closeDelay={650} />);
+      const trigger1 = screen.getByTestId('trigger-1');
+      const trigger2 = screen.getByTestId('trigger-2');
+
+      await act(async () => trigger1.focus());
+      await hover(trigger1);
+      expect(trigger1).toHaveAttribute('aria-expanded', 'true');
+
+      fireEvent.mouseLeave(trigger1, { relatedTarget: document.body });
+      fireEvent.mouseMove(document.body);
+      await hover(trigger2);
+      expect(trigger2).toHaveAttribute('aria-expanded', 'true');
+
+      fireEvent.keyDown(trigger1, { key: 'ArrowDown' });
+      await flushMicrotasks();
+      expect(trigger1).toHaveAttribute('aria-expanded', 'true');
+
+      clock.tick(1500);
+      await flushMicrotasks();
+      expect(trigger1).toHaveAttribute('aria-expanded', 'true');
+    });
+  });
+
   describe('prop: closeDelay', () => {
     it('respects custom closeDelay value', async () => {
       const customCloseDelay = 100;

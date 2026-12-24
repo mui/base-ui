@@ -4,6 +4,7 @@ import * as ReactDOMClient from 'react-dom/client';
 import {
   createRenderer,
   detachedTriggersConformanceTests,
+  popupHoverConformanceTests,
   isJSDOM,
   resetBrowserPointer,
 } from '#test-utils';
@@ -30,7 +31,15 @@ describe('<PreviewCard.Root />', () => {
     globalThis.BASE_UI_ANIMATIONS_DISABLED = true;
   });
 
-  const { render } = createRenderer();
+  const { render, clock } = createRenderer();
+
+  popupHoverConformanceTests({
+    render,
+    clock,
+    parts: PreviewCard,
+    openWith: 'focus',
+    triggerProps: { href: '#' },
+  });
 
   detachedTriggersConformanceTests({
     render,

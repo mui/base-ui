@@ -15,7 +15,7 @@ import {
 /** The listeners of one type that are added from now on and not removed yet. */
 function trackListeners(target: Window | Document, type: string) {
   const listeners = new Set<unknown>();
-  const { addEventListener, removeEventListener } = target;
+  const { addEventListener, removeEventListener } = EventTarget.prototype;
   vi.spyOn(target, 'addEventListener').mockImplementation((...args: [any, any, any?]) => {
     if (args[0] === type) {
       listeners.add(args[1]);
@@ -36,7 +36,7 @@ describe('<Tooltip.Trigger />', () => {
   // render would put a fresh trigger under, opening the tooltip before the test interacts.
   beforeEach(resetBrowserPointer);
 
-  const { render } = createRenderer();
+  const { render, clock } = createRenderer();
 
   describeConformance(<Tooltip.Trigger />, () => ({
     refInstanceof: window.HTMLButtonElement,
@@ -166,6 +166,120 @@ describe('<Tooltip.Trigger />', () => {
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByText('Details')).toBe(null));
     expect(listeners.size).toBe(0);
+  });
+
+  it('mounts when the rendered component exposes a handle instead of its element', async () => {
+    const Custom = React.forwardRef(function Custom(
+      props: React.ComponentProps<'button'>,
+      ref: React.ForwardedRef<any>,
+    ) {
+      React.useImperativeHandle(ref, () => ({ focus() {} }), []);
+      return <button {...props} ref={undefined} />;
+    });
+
+    await render(
+      <Tooltip.Root>
+        <Tooltip.Trigger render={<Custom />}>Help</Tooltip.Trigger>
+      </Tooltip.Root>,
+    );
+
+    expect(screen.getByRole('button', { name: 'Help' })).toBeVisible();
+  });
+
+  it('stops tracking the pointer when the trigger unmounts during travel to the tooltip', async () => {
+    function App({ showTrigger = true }: { showTrigger?: boolean }) {
+      return (
+        <Tooltip.Root>
+          {showTrigger && (
+            <Tooltip.Trigger delay={0} closeDelay={1000}>
+              Help
+            </Tooltip.Trigger>
+          )}
+          <Tooltip.Portal>
+            <Tooltip.Positioner side="bottom" sideOffset={20}>
+              <Tooltip.Popup>Details</Tooltip.Popup>
+            </Tooltip.Positioner>
+          </Tooltip.Portal>
+        </Tooltip.Root>
+      );
+    }
+
+    const { user, setProps } = await render(<App />);
+    const trigger = screen.getByText('Help');
+
+    await user.hover(trigger);
+    const popup = await screen.findByText('Details');
+
+    const listeners = trackListeners(document, 'mousemove');
+    const rect = trigger.getBoundingClientRect();
+
+    fireEvent.mouseLeave(trigger, {
+      clientX: rect.left + rect.width / 2,
+      clientY: rect.bottom,
+      relatedTarget: popup,
+    });
+    expect(listeners.size).toBeGreaterThan(0);
+
+    await setProps({ showTrigger: false });
+    expect(listeners.size).toBe(0);
+  });
+
+  describe('while the open delay is pending', () => {
+    clock.withFakeTimers();
+
+    function App() {
+      return (
+        <Tooltip.Root>
+          <Tooltip.Trigger delay={100} closeDelay={500}>
+            Help
+          </Tooltip.Trigger>
+          <Tooltip.Portal>
+            <Tooltip.Positioner>
+              <Tooltip.Popup>Details</Tooltip.Popup>
+            </Tooltip.Positioner>
+          </Tooltip.Portal>
+        </Tooltip.Root>
+      );
+    }
+
+    async function hoverFor(trigger: HTMLElement, pointerType: string, ms: number) {
+      fireEvent.pointerEnter(trigger, { pointerType });
+      fireEvent.mouseEnter(trigger);
+      fireEvent.mouseMove(trigger);
+
+      clock.tick(ms);
+      await flushMicrotasks();
+    }
+
+    it('does not open after the pointer leaves, and opens once it rests on the trigger again', async () => {
+      await render(<App />);
+      const trigger = screen.getByText('Help');
+
+      await hoverFor(trigger, 'mouse', 50);
+      fireEvent.mouseLeave(trigger, { relatedTarget: document.body });
+
+      clock.tick(100);
+      await flushMicrotasks();
+      expect(screen.queryByText('Details')).toBe(null);
+
+      await hoverFor(trigger, 'mouse', 99);
+      expect(screen.queryByText('Details')).toBe(null);
+
+      clock.tick(1);
+      await flushMicrotasks();
+      expect(screen.queryByText('Details')).not.toBe(null);
+    });
+
+    it.each([
+      { pointerType: 'mouse', name: 'opens for a mouse', opens: true },
+      { pointerType: 'touch', name: 'does not open for a touch', opens: false },
+    ])('$name that rests on the trigger', async ({ pointerType, opens }) => {
+      await render(<App />);
+
+      await hoverFor(screen.getByText('Help'), pointerType, 100);
+
+      expect(screen.queryByText('Details') !== null).toBe(opens);
+    });
   });
 
   it('opens from a shape inside an SVG trigger and closes when leaving the SVG', async () => {
