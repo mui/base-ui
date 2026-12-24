@@ -28,12 +28,12 @@ export const ComboboxList = React.forwardRef(function ComboboxList(
   const hasPositionerContext = Boolean(useComboboxPositionerContext(true));
   const { filteredItems, hasItems } = useComboboxDerivedItemsContext();
 
-  const selectionMode = store.useState('selectionMode');
-  const grid = store.useState('grid');
-  const readOnly = store.useState('readOnly');
-  const listProps = store.useState('listProps');
-  const virtualized = store.useState('virtualized');
-  const forceMounted = store.useState('forceMounted');
+  const selectionMode = store.useField('selectionMode');
+  const grid = store.useField('grid');
+  const readOnly = store.useField('readOnly');
+  const listProps = store.useField('listProps');
+  const virtualized = store.useField('virtualized');
+  const forceMounted = store.useField('forceMounted');
 
   const multiple = selectionMode === 'multiple';
   const empty = filteredItems.length === 0;

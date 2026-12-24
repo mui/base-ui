@@ -1,8 +1,13 @@
 import type * as React from 'react';
 import type { InteractionType } from '@base-ui/utils/useEnhancedClickHandler';
 import type { Side } from '../../../internals/useAnchorPositioning';
-import { BasePopupStore, popupStoreSelectors } from '../store';
-import type { PopupOpenChangeEventDetails, PopupStoreContext, PopupStoreState } from '../store';
+import { BasePopupStore, getPressPopupInstantType, popupStoreSelectors } from '../store';
+import type {
+  PopupOpenChangeEventDetails,
+  PopupOpenChangeState,
+  PopupStoreContext,
+  PopupStoreState,
+} from '../store';
 
 /**
  * State common to popups that pick a value from a list of items: Select, Combobox and
@@ -23,6 +28,7 @@ export type ValuePopupState = PopupStoreState<unknown> & {
    */
   forceMounted: boolean;
   openMethod: InteractionType | null;
+  instantType: 'click' | 'dismiss' | undefined;
 
   activeIndex: number | null;
   selectedIndex: number | null;
@@ -53,33 +59,12 @@ type S = ValuePopupState;
 
 export const valuePopupSelectors = {
   ...popupStoreSelectors,
-  id: (state: S) => state.id,
-  labelId: (state: S) => state.labelId,
 
-  itemToStringLabel: (state: S) => state.itemToStringLabel,
-  isItemEqualToValue: (state: S) => state.isItemEqualToValue,
-
-  selectedValue: (state: S) => state.selectedValue,
-  selectionMode: (state: S) => state.selectionMode,
-
-  forceMounted: (state: S) => state.forceMounted,
-  openMethod: (state: S) => state.openMethod,
-
-  activeIndex: (state: S) => state.activeIndex,
-  selectedIndex: (state: S) => state.selectedIndex,
   isActive: (state: S, index: number) => state.activeIndex === index,
 
-  triggerElement: (state: S) => state.triggerElement,
-  listElement: (state: S) => state.listElement,
-  popupSide: (state: S) => state.popupSide,
   // The popup anchors to the element the Root keeps in `anchorElement` rather than to the element
   // that opened it.
   anchor: (state: S) => state.anchorOverride ?? state.anchorElement,
-
-  disabled: (state: S) => state.disabled,
-  readOnly: (state: S) => state.readOnly,
-  required: (state: S) => state.required,
-  modal: (state: S) => state.modal,
 };
 
 /**
@@ -116,5 +101,19 @@ export abstract class ValuePopupStore<
 
   protected anchorsToActiveTrigger() {
     return false;
+  }
+
+  protected prepareOpenChange(
+    nextOpen: boolean,
+    eventDetails: ChangeEventDetails,
+  ): PopupOpenChangeState<State> {
+    // `State` is generic, so TypeScript can't see that `instantType` is one of its keys.
+    return {
+      instantType: getPressPopupInstantType(nextOpen, eventDetails.reason, eventDetails.event),
+    } as PopupOpenChangeState<State>;
+  }
+
+  protected prepareOpenPropChange(): PopupOpenChangeState<State> {
+    return { instantType: undefined } as PopupOpenChangeState<State>;
   }
 }

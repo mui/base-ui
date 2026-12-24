@@ -1,7 +1,13 @@
 import { afterEach, it, expect } from 'vitest';
 import { isJSDOM } from '#test-utils';
 import { visuallyHidden, visuallyHiddenInput } from '@base-ui/utils/visuallyHidden';
-import { getTabbableNearElement, isTabbable, tabbable } from './tabbable';
+import {
+  getNextTabbable,
+  getPreviousTabbable,
+  getTabbableNearElement,
+  isTabbable,
+  tabbable,
+} from './tabbable';
 
 afterEach(() => {
   document.body.innerHTML = '';
@@ -360,6 +366,46 @@ it('keeps only the first radio when a named group has no checked item', () => {
 
   expect(tabbableElements).toContain(firstRadio);
   expect(tabbableElements).not.toContain(secondRadio);
+});
+
+it('keeps radios with the same name in different forms in separate groups', () => {
+  const radios = [1, 2].map(() => {
+    const radio = document.createElement('input');
+    radio.type = 'radio';
+    radio.name = 'group';
+
+    const form = document.createElement('form');
+    form.append(radio);
+    document.body.append(form);
+
+    return radio;
+  });
+
+  expect(tabbable(document.body)).toEqual(radios);
+});
+
+it('finds the first and last controls of the page when focus is on the body', () => {
+  const first = document.createElement('button');
+  const reference = document.createElement('button');
+  const last = document.createElement('button');
+  document.body.append(first, reference, last);
+  expect(document.body).toHaveFocus();
+
+  expect(getNextTabbable(reference)).toBe(first);
+  expect(getPreviousTabbable(reference)).toBe(last);
+});
+
+it('falls back to the reference when no control precedes or follows the focused one', () => {
+  const reference = document.createElement('button');
+  reference.tabIndex = -1;
+
+  const only = document.createElement('button');
+  document.body.append(reference, only);
+
+  only.focus();
+
+  expect(getNextTabbable(reference)).toBe(reference);
+  expect(getPreviousTabbable(reference)).toBe(reference);
 });
 
 it('treats slotted elements inside inert shadow content as untabbable', () => {

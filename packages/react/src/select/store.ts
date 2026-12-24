@@ -1,14 +1,21 @@
 import type { HTMLProps } from '../internals/types';
-import { compareItemEquality } from '../internals/itemEquality';
+import { compareItemEquality, findSelectionIndex } from '../internals/itemEquality';
 import { hasNullItemLabel, stringifyAsValue } from '../internals/resolveValueLabel';
 import type { Group } from '../internals/resolveValueLabel';
 import { popupStoreSelectors } from '../utils/popups/store';
+import { isKeyboardOpen } from '../utils/isKeyboardOpen';
 import type { SelectRoot } from './root/SelectRoot';
 import { ValuePopupStore, valuePopupSelectors } from '../utils/popups/value-popup/ValuePopupStore';
 import type {
   ValuePopupContext,
   ValuePopupState,
 } from '../utils/popups/value-popup/ValuePopupStore';
+
+/** What each item publishes through the list, in list order. */
+export interface SelectItemMetadata {
+  value: unknown;
+  textRef: React.RefObject<HTMLElement | null>;
+}
 
 export type State = ValuePopupState & {
   items:
@@ -33,6 +40,21 @@ export type State = ValuePopupState & {
   scrollDownArrowVisible: boolean;
 
   hasScrollArrows: boolean;
+
+  // A filterable select keeps real focus on its input and navigates the list virtually.
+  keyboardOpen: boolean;
+  /** Whether list navigation can start from the selected option, which filtering moves. */
+  navigateFromSelected: boolean;
+  inputProps: HTMLProps;
+  highlightedItem: HTMLElement | undefined;
+  /** The values of the mounted items in list order, as the list last published them. */
+  itemValues: readonly unknown[];
+  /**
+   * The value `selectedIndex` locates. It follows `selectedValue` while closed and opening. Once
+   * open it only moves when the list publishes new items, so selecting an item doesn't move
+   * navigation.
+   */
+  selectionAnchor: unknown;
 };
 
 /**
@@ -51,24 +73,40 @@ export type SelectStoreContext = ValuePopupContext<SelectRoot.OpenChangeEventDet
     dragY: number;
   }>;
   readonly firstItemTextRef: React.RefObject<HTMLElement | null>;
-  readonly selectedItemTextRef: React.RefObject<HTMLElement | null>;
+  /** The text elements of the mounted items in list order, as the list last published them. */
+  readonly itemTextRefsRef: React.RefObject<ReadonlyArray<React.RefObject<HTMLElement | null>>>;
   readonly alignItemWithTriggerActiveRef: React.RefObject<boolean>;
   readonly initialValueRef: React.RefObject<any>;
+  /**
+   * Whether the select is wrapped in `Select.FilterProvider`, so real focus stays on
+   * `Select.Input` while the list is navigated with `aria-activedescendant`. Fixed for the store's
+   * lifetime.
+   */
+  readonly filterable: boolean;
 
   // Callbacks. Initialized when the store is constructed and assigned during the root's
   // first render, so they are not `readonly`.
   isItemEqualToValue: State['isItemEqualToValue'];
-  setValue: (nextValue: any, eventDetails: SelectRoot.ChangeEventDetails) => void;
+  /** `toggledItem` is the item a multiple select's press adds or removes. */
+  setValue: (
+    nextValue: any,
+    eventDetails: SelectRoot.ChangeEventDetails,
+    toggledItem?: { value: unknown },
+  ) => void;
+  /** Called with the item a multiple select's press toggled, once the change is accepted. */
+  onItemToggle: (itemValue: unknown, eventDetails: SelectRoot.ChangeEventDetails) => void;
   handleScrollArrowVisibility: (scroller: HTMLElement) => void;
+  /**
+   * Publishes the highlighted element for a filterable select, and reports the highlighted item
+   * through `onItemHighlighted` if it changed.
+   */
+  syncHighlight: () => void;
 };
 
 export const selectors = {
   ...valuePopupSelectors,
-  items: (state: State) => state.items,
-  hasNullItemLabel: (state: State, enabled: boolean) =>
-    enabled ? hasNullItemLabel(state.items) : false,
+  hasNullItemLabel: (state: State, enabled: boolean) => enabled && hasNullItemLabel(state.items),
   multiple: (state: State) => state.selectionMode === 'multiple',
-  highlightItemOnHover: (state: State) => state.highlightItemOnHover,
 
   hasSelectedValue: (state: State) => {
     const { selectedValue, itemToStringValue } = state;
@@ -102,16 +140,7 @@ export const selectors = {
     // keep a previously selected item marked as selected.
     return compareItemEquality(itemValue, selectedValue, comparer);
   },
-  isSelectedByFocus: (state: State, index: number) => {
-    return state.selectedIndex === index;
-  },
-
-  itemRoot: (state: State) => state.itemRoot,
-
-  scrollUpArrowVisible: (state: State) => state.scrollUpArrowVisible,
-  scrollDownArrowVisible: (state: State) => state.scrollDownArrowVisible,
-
-  hasScrollArrows: (state: State) => state.hasScrollArrows,
+  highlightedItemId: (state: State) => state.highlightedItem?.id || undefined,
 };
 
 export class SelectStore extends ValuePopupStore<
@@ -124,10 +153,48 @@ export class SelectStore extends ValuePopupStore<
     return state.triggerElement;
   }
 
+  // `selectedIndex` is derived from the published items and the selection anchor in the same
+  // update that changes them, so every reader in a commit sees one consistent index.
+  override setState(newState: Readonly<State>): void {
+    const previous = this.state;
+    // A value set as the popup opens, such as from `onOpenChange`, can land a render after it, so
+    // the anchor freezes only once the open transition settles. A reopen during the exit
+    // animation goes from `'ending'` straight to settled, without `'starting'`.
+    const hasOpenTransitionSettled =
+      popupStoreSelectors.open(newState) &&
+      popupStoreSelectors.transitionStatus(newState) === undefined;
+    const selectionAnchor: unknown = hasOpenTransitionSettled
+      ? newState.selectionAnchor
+      : newState.selectedValue;
+    const selectionInputsUnchanged =
+      selectionAnchor === previous.selectionAnchor &&
+      newState.itemValues === previous.itemValues &&
+      newState.isItemEqualToValue === previous.isItemEqualToValue &&
+      newState.selectionMode === previous.selectionMode;
+    if (selectionInputsUnchanged) {
+      super.setState(newState);
+      return;
+    }
+
+    const selectedIndex = findSelectionIndex(
+      newState.itemValues,
+      selectionAnchor,
+      newState.isItemEqualToValue,
+      newState.selectionMode === 'multiple',
+    );
+    super.setState({ ...newState, selectionAnchor, selectedIndex });
+  }
+
+  protected prepareOpenChange(nextOpen: boolean, eventDetails: SelectRoot.OpenChangeEventDetails) {
+    return {
+      ...super.prepareOpenChange(nextOpen, eventDetails),
+      keyboardOpen: nextOpen && isKeyboardOpen(eventDetails.reason, eventDetails.event),
+    };
+  }
+
   protected prepareUnmount() {
     return {
       activeIndex: null,
-      openMethod: null,
       scrollUpArrowVisible: false,
       scrollDownArrowVisible: false,
     };

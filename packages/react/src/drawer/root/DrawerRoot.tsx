@@ -93,24 +93,15 @@ export function DrawerRoot<Payload = unknown>(props: DrawerRoot.Props<Payload>) 
     },
   );
 
-  const resolvedActiveSnapPoint = React.useMemo(() => {
-    if (isSnapPointControlled) {
-      return activeSnapPoint;
-    }
-
-    if (!snapPoints || snapPoints.length === 0) {
-      return activeSnapPoint;
-    }
-
-    if (
-      activeSnapPoint === null ||
-      !snapPoints.some((snapPoint) => Object.is(snapPoint, activeSnapPoint))
-    ) {
-      return resolvedDefaultSnapPoint;
-    }
-
-    return activeSnapPoint;
-  }, [activeSnapPoint, isSnapPointControlled, resolvedDefaultSnapPoint, snapPoints]);
+  // An uncontrolled snap point that is no longer in the list falls back to the default.
+  const resolvedActiveSnapPoint =
+    !isSnapPointControlled &&
+    snapPoints &&
+    snapPoints.length > 0 &&
+    (activeSnapPoint === null ||
+      !snapPoints.some((snapPoint) => Object.is(snapPoint, activeSnapPoint)))
+      ? resolvedDefaultSnapPoint
+      : activeSnapPoint;
 
   const onPopupHeightChange = useStableCallback((height: number) => {
     setPopupHeight(height);
@@ -131,10 +122,6 @@ export function DrawerRoot<Payload = unknown>(props: DrawerRoot.Props<Payload>) 
     if (popupHeight > 0) {
       setFrontmostHeight(popupHeight);
     }
-  });
-
-  const onNestedDrawerPresenceChange = useStableCallback((present: boolean) => {
-    setHasNestedDrawer(present);
   });
 
   const onNestedSwipeProgressChange = useStableCallback((progress: number) => {
@@ -181,7 +168,7 @@ export function DrawerRoot<Payload = unknown>(props: DrawerRoot.Props<Payload>) 
       hasNestedDrawer,
       nestedSwiping,
       nestedSwipeProgressStore,
-      onNestedDrawerPresenceChange,
+      onNestedDrawerPresenceChange: setHasNestedDrawer,
       onPopupHeightChange,
       onNestedFrontmostHeightChange,
       onNestedSwipingChange,
@@ -201,7 +188,6 @@ export function DrawerRoot<Payload = unknown>(props: DrawerRoot.Props<Payload>) 
       notifyParentSwipeProgressChange,
       notifyParentSwipingChange,
       notifyParentFrontmostHeight,
-      onNestedDrawerPresenceChange,
       onNestedFrontmostHeightChange,
       onNestedSwipeProgressChange,
       onNestedSwipingChange,
@@ -423,7 +409,7 @@ function DrawerProviderReporter() {
   const removeDrawer = providerContext?.removeDrawer;
 
   const open = store.useState('open');
-  const nestedOpenDialogCount = store.useState('nestedOpenDialogCount');
+  const nestedOpenDialogCount = store.useField('nestedOpenDialogCount');
   const popupElement = store.useState('popupElement');
 
   const isTopmost = nestedOpenDialogCount === 0;

@@ -24,6 +24,14 @@ const SCRUB_AREA_STYLE: React.CSSProperties = {
   userSelect: 'none',
 };
 
+function exitPointerLock(element: Element | null) {
+  try {
+    ownerDocument(element).exitPointerLock();
+  } catch {
+    // Ignore errors.
+  }
+}
+
 /**
  * An interactive area where the user can click and drag to change the field value.
  * Renders a `<span>` element.
@@ -50,10 +58,8 @@ export const NumberFieldScrubArea = React.forwardRef(function NumberFieldScrubAr
     inputRef,
     focusInput,
     incrementValue,
-    allowInputSyncRef,
     getStepAmount,
     onValueCommitted,
-    lastChangedValueRef,
     valueRef,
   } = useNumberFieldRootContext();
   const { disabled, readOnly } = state;
@@ -66,6 +72,10 @@ export const NumberFieldScrubArea = React.forwardRef(function NumberFieldScrubAr
   const nativeClickReceivedRef = React.useRef(false);
   const scrubAreaCursorRef = React.useRef<HTMLSpanElement>(null);
   const virtualCursorCoords = React.useRef({ x: 0, y: 0 });
+  // The value this scrub has reached, committed on release. Only this scrub's handlers write it:
+  // pointerdown empties it and each step that wasn't canceled stores its result. A scrub that
+  // stored nothing commits the current value. Steps never result in `null`.
+  const scrubbedValueRef = React.useRef<number | null>(null);
 
   const exitPointerLockTimeout = useTimeout();
   const syntheticClickTimeout = useTimeout();
@@ -74,7 +84,8 @@ export const NumberFieldScrubArea = React.forwardRef(function NumberFieldScrubAr
   const [isPointerLockDenied, setIsPointerLockDenied] = React.useState(false);
   const [isScrubbing, setIsScrubbing] = React.useState(false);
 
-  function updateCursorTransform(virtualCursor: HTMLSpanElement, x: number, y: number) {
+  function moveCursor(virtualCursor: HTMLSpanElement, x: number, y: number) {
+    virtualCursorCoords.current = { x, y };
     // Invert the visual viewport scale so the cursor matches the OS cursor, which doesn't
     // scale with the content on pinch-zoom.
     const scale = ownerWindow(virtualCursor).visualViewport?.scale ?? 1;
@@ -104,24 +115,11 @@ export const NumberFieldScrubArea = React.forwardRef(function NumberFieldScrubAr
       return coord;
     };
 
-    const newCoords = {
-      x: wrap(
-        Math.round(coords.x + movementX),
-        virtualCursor.offsetWidth / 2,
-        rect.left,
-        rect.right,
-      ),
-      y: wrap(
-        Math.round(coords.y + movementY),
-        virtualCursor.offsetHeight / 2,
-        rect.top,
-        rect.bottom,
-      ),
-    };
-
-    virtualCursorCoords.current = newCoords;
-
-    updateCursorTransform(virtualCursor, newCoords.x, newCoords.y);
+    moveCursor(
+      virtualCursor,
+      wrap(Math.round(coords.x + movementX), virtualCursor.offsetWidth / 2, rect.left, rect.right),
+      wrap(Math.round(coords.y + movementY), virtualCursor.offsetHeight / 2, rect.top, rect.bottom),
+    );
   });
 
   const onScrubbingChange = useStableCallback(
@@ -136,14 +134,11 @@ export const NumberFieldScrubArea = React.forwardRef(function NumberFieldScrubAr
         return;
       }
 
-      const initialCoords = {
-        x: clientX - virtualCursor.offsetWidth / 2,
-        y: clientY - virtualCursor.offsetHeight / 2,
-      };
-
-      virtualCursorCoords.current = initialCoords;
-
-      updateCursorTransform(virtualCursor, initialCoords.x, initialCoords.y);
+      moveCursor(
+        virtualCursor,
+        clientX - virtualCursor.offsetWidth / 2,
+        clientY - virtualCursor.offsetHeight / 2,
+      );
     },
   );
 
@@ -158,43 +153,38 @@ export const NumberFieldScrubArea = React.forwardRef(function NumberFieldScrubAr
 
       function handleScrubPointerUp(event: PointerEvent) {
         function handler() {
-          try {
-            ownerDocument(scrubAreaRef.current).exitPointerLock();
-          } catch {
-            // Ignore errors.
-          } finally {
-            isScrubbingRef.current = false;
-            onScrubbingChange(false, event);
-            onValueCommitted(
-              lastChangedValueRef.current ?? valueRef.current,
-              createGenericEventDetails(REASONS.scrub, event),
-            );
+          exitPointerLock(scrubAreaRef.current);
+          isScrubbingRef.current = false;
+          onScrubbingChange(false, event);
+          onValueCommitted(
+            scrubbedValueRef.current ?? valueRef.current,
+            createGenericEventDetails(REASONS.scrub, event),
+          );
 
-            // Dispatch a click if no movement happened. While the pointer is locked, the
-            // browser targets its click at the lock element instead of the scrub area.
-            // Without a lock (WebKit, or a denied request) the native click still arrives,
-            // and it is dispatched after pointerup in the same task, so wait one task and
-            // only synthesize the click if the native one didn't reach the scrub area.
-            const pointerDownTarget = pointerDownTargetRef.current;
-            const input = inputRef.current;
-            if (!didMoveRef.current && pointerDownTarget != null && input) {
-              const MouseEventConstructor = ownerWindow(input).MouseEvent;
-              syntheticClickTimeout.start(0, () => {
-                if (nativeClickReceivedRef.current) {
-                  return;
-                }
-                pointerDownTarget.dispatchEvent(
-                  new MouseEventConstructor('click', {
-                    bubbles: true,
-                    cancelable: true,
-                  }),
-                );
-              });
-            }
-
-            didMoveRef.current = false;
-            pointerDownTargetRef.current = null;
+          // Dispatch a click if no movement happened. While the pointer is locked, the
+          // browser targets its click at the lock element instead of the scrub area.
+          // Without a lock (WebKit, or a denied request) the native click still arrives,
+          // and it is dispatched after pointerup in the same task, so wait one task and
+          // only synthesize the click if the native one didn't reach the scrub area.
+          const pointerDownTarget = pointerDownTargetRef.current;
+          const input = inputRef.current;
+          if (!didMoveRef.current && pointerDownTarget != null && input) {
+            const MouseEventConstructor = ownerWindow(input).MouseEvent;
+            syntheticClickTimeout.start(0, () => {
+              if (nativeClickReceivedRef.current) {
+                return;
+              }
+              pointerDownTarget.dispatchEvent(
+                new MouseEventConstructor('click', {
+                  bubbles: true,
+                  cancelable: true,
+                }),
+              );
+            });
           }
+
+          didMoveRef.current = false;
+          pointerDownTargetRef.current = null;
         }
 
         if (platform.engine.gecko) {
@@ -227,35 +217,33 @@ export const NumberFieldScrubArea = React.forwardRef(function NumberFieldScrubAr
           cumulativeDelta = 0;
           didMoveRef.current = true;
           const dValue = direction === 'vertical' ? -movementY : movementX;
-          const stepAmount = getStepAmount(event);
-          const rawAmount = dValue * stepAmount;
+          const rawAmount = dValue * getStepAmount(event);
 
           if (rawAmount !== 0) {
-            allowInputSyncRef.current = true;
-            incrementValue(Math.abs(rawAmount), {
-              direction: rawAmount >= 0 ? 1 : -1,
+            const stepDirection = rawAmount >= 0 ? 1 : -1;
+            const result = incrementValue({
+              steps: dValue * stepDirection,
+              direction: stepDirection,
               event,
               reason: REASONS.scrub,
             });
+            if (!result.canceled) {
+              scrubbedValueRef.current = result.value;
+            }
           }
         }
       }
 
       const win = ownerWindow(inputRef.current);
-      const unsubscribe = mergeCleanups(
+      return mergeCleanups(
+        exitPointerLockTimeout.clear,
         addEventListener(win, 'pointerup', handleScrubPointerUp, true),
         addEventListener(win, 'pointermove', handleScrubPointerMove, true),
       );
-
-      return () => {
-        exitPointerLockTimeout.clear();
-        unsubscribe();
-      };
     },
     [
       disabled,
       readOnly,
-      allowInputSyncRef,
       incrementValue,
       isScrubbing,
       getStepAmount,
@@ -264,7 +252,6 @@ export const NumberFieldScrubArea = React.forwardRef(function NumberFieldScrubAr
       onScrub,
       direction,
       pixelSensitivity,
-      lastChangedValueRef,
       onValueCommitted,
       valueRef,
       exitPointerLockTimeout,
@@ -279,11 +266,7 @@ export const NumberFieldScrubArea = React.forwardRef(function NumberFieldScrubAr
       if (isScrubbingRef.current) {
         isScrubbingRef.current = false;
         setRootScrubbing(false);
-        try {
-          ownerDocument(scrubAreaRef.current).exitPointerLock();
-        } catch {
-          // Ignore errors.
-        }
+        exitPointerLock(scrubAreaRef.current);
       }
     },
     [setRootScrubbing],
@@ -328,6 +311,7 @@ export const NumberFieldScrubArea = React.forwardRef(function NumberFieldScrubAr
       }
 
       isScrubbingRef.current = true;
+      scrubbedValueRef.current = null;
       didMoveRef.current = false;
       nativeClickReceivedRef.current = false;
       syntheticClickTimeout.clear();
@@ -342,7 +326,7 @@ export const NumberFieldScrubArea = React.forwardRef(function NumberFieldScrubAr
           // "The root document of this element is not valid for pointer lock."
           await ownerDocument(scrubAreaRef.current).body.requestPointerLock();
           setIsPointerLockDenied(false);
-        } catch (error) {
+        } catch {
           setIsPointerLockDenied(true);
         } finally {
           // `onScrubbingChange` already wraps its state updates in `flushSync`, so re-emit the

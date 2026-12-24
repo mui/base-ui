@@ -86,8 +86,7 @@ export const NavigationMenuViewport = React.forwardRef(function NavigationMenuVi
     setViewportInert,
   } = useNavigationMenuRootContext();
 
-  const positioning = useNavigationMenuPositionerContext(true);
-  const hasPositioner = Boolean(positioning);
+  const hasPositioner = Boolean(useNavigationMenuPositionerContext(true));
   const domReference = (floatingRootStore || EMPTY_ROOT_STORE).useState('anchorElement');
 
   useIsoLayoutEffect(() => {
@@ -103,13 +102,12 @@ export const NavigationMenuViewport = React.forwardRef(function NavigationMenuVi
         id,
         onBlur(event) {
           const relatedTarget = event.relatedTarget as Element | null;
-          const currentTarget = event.currentTarget as Element;
 
           // If focus is leaving the viewport and not going to the trigger, make it inert
           // to prevent a focus loop.
           if (
             relatedTarget &&
-            !contains(currentTarget, relatedTarget) &&
+            !contains(event.currentTarget, relatedTarget) &&
             relatedTarget !== domReference
           ) {
             setViewportInert(true);

@@ -34,13 +34,14 @@ export const ComboboxPopup = React.forwardRef(function ComboboxPopup(
 
   const mounted = store.useState('mounted');
   const open = store.useState('open');
-  const openMethod = store.useState('openMethod');
-  const popupProps = store.useState('popupProps');
+  const openMethod = store.useField('openMethod');
+  const instantType = store.useState('instantType');
+  const popupProps = store.useField('popupProps');
   const transitionStatus = store.useState('transitionStatus');
-  const inputInsidePopup = store.useState('inputInsidePopup');
-  const inputElement = store.useState('inputElement');
-  const modal = store.useState('modal');
-  const rootId = store.useState('id');
+  const inputInsidePopup = store.useField('inputInsidePopup');
+  const inputElement = store.useField('inputElement');
+  const modal = store.useField('modal');
+  const rootId = store.useField('id');
 
   const empty = useListEmpty();
   const popupId = elementProps.id ?? (inputInsidePopup ? getComboboxPopupId(rootId) : undefined);
@@ -70,6 +71,7 @@ export const ComboboxPopup = React.forwardRef(function ComboboxPopup(
     anchorHidden: positioning.anchorHidden,
     transitionStatus,
     empty,
+    instant: instantType,
   };
 
   const element = useRenderElement('div', componentProps, {
@@ -107,12 +109,7 @@ export const ComboboxPopup = React.forwardRef(function ComboboxPopup(
   const resolvedInitialFocus =
     initialFocus === undefined ? computedDefaultInitialFocus : initialFocus;
 
-  let resolvedFinalFocus: ComboboxPopup.Props['finalFocus'] | boolean | undefined;
-  if (finalFocus != null) {
-    resolvedFinalFocus = finalFocus;
-  } else {
-    resolvedFinalFocus = inputInsidePopup ? undefined : false;
-  }
+  const resolvedFinalFocus = finalFocus ?? (inputInsidePopup ? undefined : false);
 
   const focusManagerModal = !inputInsidePopup || modal;
 
@@ -162,6 +159,10 @@ export interface ComboboxPopupState {
    * Whether there are no items to display.
    */
   empty: boolean;
+  /**
+   * Whether transitions should be skipped.
+   */
+  instant: 'click' | 'dismiss' | undefined;
 }
 
 export interface ComboboxPopupProps extends BaseUIComponentProps<'div', ComboboxPopupState> {

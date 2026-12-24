@@ -9,8 +9,8 @@ interface Options {
 }
 
 let rafId = 0;
-export function enqueueFocus(el: FocusableElement | null, options: Options = {}) {
-  const { preventScroll = false, sync = false, shouldFocus } = options;
+export function enqueueFocus(el: FocusableElement | null, options: Options) {
+  const { preventScroll, sync, shouldFocus } = options;
 
   cancelAnimationFrame(rafId);
 

@@ -1,4 +1,5 @@
-import { ReactStore } from '@base-ui/utils/store';
+import { SelectorStore } from '@base-ui/utils/store';
+import type { PopupTreeRegistry } from '../tree/PopupTreeRegistry';
 import type { PopupInteractionContext, PositioningInteractionStore, ReferenceType } from '../types';
 import type { BaseUIChangeEventDetails } from '../../../internals/createBaseUIEventDetails';
 import { createEventEmitter } from '../createEventEmitter';
@@ -35,6 +36,18 @@ export interface FloatingRootState {
    * The popup's id unless its element sets one.
    */
   defaultPopupId: string | undefined;
+  /**
+   * The popup tree the popup belongs to or reads, if any.
+   */
+  popupTree: PopupTreeRegistry | null;
+  /**
+   * The id of the popup's own node in its popup tree. Only tree members have one.
+   */
+  popupNodeId: string | undefined;
+  /**
+   * The id of the node the popup is nested in, if any.
+   */
+  popupParentNodeId: string | null;
 }
 
 /**
@@ -50,6 +63,7 @@ export interface FloatingRootStoreContext extends PopupInteractionContext {
     ((open: boolean, eventDetails: BaseUIChangeEventDetails<string>) => void) | undefined;
 }
 
+// The keys the interaction hooks read through `PopupInteractionStore`.
 const selectors = {
   open: (state: FloatingRootState) => state.open,
   transitionStatus: (state: FloatingRootState) => state.transitionStatus,
@@ -57,6 +71,9 @@ const selectors = {
   anchor: (state: FloatingRootState) => state.anchorOverride ?? state.anchorElement,
   positionerElement: (state: FloatingRootState) => state.positionerElement,
   defaultPopupId: (state: FloatingRootState) => state.defaultPopupId,
+  popupTree: (state: FloatingRootState) => state.popupTree,
+  popupNodeId: (state: FloatingRootState) => state.popupNodeId,
+  popupParentNodeId: (state: FloatingRootState) => state.popupParentNodeId,
 };
 
 interface FloatingRootStoreOptions {
@@ -65,7 +82,9 @@ interface FloatingRootStoreOptions {
   positionerElement: HTMLElement | null;
   triggerElements: PopupTriggerMap;
   defaultPopupId: string | undefined;
-  nested: boolean;
+  popupTree?: PopupTreeRegistry | null | undefined;
+  popupNodeId?: string | undefined;
+  popupParentNodeId?: string | null | undefined;
   onOpenChange:
     ((open: boolean, eventDetails: BaseUIChangeEventDetails<string>) => void) | undefined;
 }
@@ -77,18 +96,24 @@ interface FloatingRootStoreOptions {
  * `onOpenChange`.
  */
 export class FloatingRootStore
-  extends ReactStore<Readonly<FloatingRootState>, FloatingRootStoreContext, typeof selectors>
+  extends SelectorStore<Readonly<FloatingRootState>, FloatingRootStoreContext, typeof selectors>
   implements PositioningInteractionStore
 {
   constructor(options: FloatingRootStoreOptions) {
-    const { nested, onOpenChange, triggerElements, ...initialState } = options;
+    const { onOpenChange, triggerElements, ...initialState } = options;
 
     super(
-      { ...initialState, transitionStatus: undefined, anchorOverride: null },
+      {
+        popupTree: null,
+        popupNodeId: undefined,
+        popupParentNodeId: null,
+        ...initialState,
+        transitionStatus: undefined,
+        anchorOverride: null,
+      },
       {
         onOpenChange,
         events: createEventEmitter(),
-        nested,
         triggerElements,
       },
       selectors,

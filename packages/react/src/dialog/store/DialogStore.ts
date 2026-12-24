@@ -1,5 +1,5 @@
+'use client';
 import * as React from 'react';
-import { NOOP } from '@base-ui/utils/empty';
 import type { InteractionType } from '@base-ui/utils/useEnhancedClickHandler';
 import type { DialogRoot } from '../root/DialogRoot';
 import { NullStore } from '../../utils/popups/NullStore';
@@ -29,7 +29,6 @@ export type State<Payload> = PopupStoreState<Payload> & {
 };
 
 type Context = PopupStoreContext<DialogRoot.ChangeEventDetails> & {
-  readonly popupRef: React.RefObject<HTMLElement | null>;
   readonly backdropRef: React.RefObject<HTMLDivElement | null>;
   readonly internalBackdropRef: React.RefObject<HTMLDivElement | null>;
   readonly outsidePressEnabledRef: React.MutableRefObject<boolean>;
@@ -38,16 +37,6 @@ type Context = PopupStoreContext<DialogRoot.ChangeEventDetails> & {
 
 const selectors = {
   ...popupStoreSelectors,
-  modal: (state: State<unknown>) => state.modal,
-  nested: (state: State<unknown>) => state.nested,
-  nestedOpenDialogCount: (state: State<unknown>) => state.nestedOpenDialogCount,
-  nestedOpenDrawerCount: (state: State<unknown>) => state.nestedOpenDrawerCount,
-  disablePointerDismissal: (state: State<unknown>) => state.disablePointerDismissal,
-  openMethod: (state: State<unknown>) => state.openMethod,
-  descriptionElementId: (state: State<unknown>) => state.descriptionElementId,
-  titleElementId: (state: State<unknown>) => state.titleElementId,
-  viewportElement: (state: State<unknown>) => state.viewportElement,
-  role: (state: State<unknown>) => state.role,
   // Dialogs aren't anchored, so their popup acts as their positioner.
   positionerElement: (state: State<unknown>) => state.popupElement,
 };
@@ -70,9 +59,11 @@ export class DialogStore<Payload> extends BasePopupStore<
     initialState: Partial<State<Payload>> | undefined,
     defaultPopupId: string | undefined,
   ) {
-    const state = createInitialState<Payload>(initialState, defaultPopupId);
-
-    super(state, createInitialContext(), selectors);
+    super(
+      createInitialState<Payload>(initialState, defaultPopupId),
+      createInitialContext(),
+      selectors,
+    );
   }
 }
 
@@ -82,19 +73,18 @@ export class DialogStore<Payload> extends BasePopupStore<
  * detached triggers can register before migrating to the live root store.
  */
 export function createNullDialogStore<Payload>(): DialogHandleStore<Payload> {
-  const store = new NullStore<Readonly<State<Payload>>, Context, typeof selectors>(
-    Object.freeze(createInitialState<Payload>(undefined)),
-    Object.freeze(createInitialContext()),
+  return new NullStore<Readonly<State<Payload>>, Context, typeof selectors>(
+    createInitialState<Payload>(undefined),
+    createInitialContext(),
     selectors,
   );
-  return Object.assign(store, { setOpen: NOOP });
 }
 
 function createInitialState<Payload>(
   initialState: Partial<State<Payload>> | undefined,
   defaultPopupId?: string | undefined,
 ): State<Payload> {
-  const state: State<Payload> = {
+  return {
     ...createInitialPopupStoreState<Payload>(defaultPopupId),
     modal: true,
     disablePointerDismissal: false,
@@ -108,8 +98,6 @@ function createInitialState<Payload>(
     role: 'dialog',
     ...initialState,
   };
-
-  return state;
 }
 
 function createInitialContext(): Context {

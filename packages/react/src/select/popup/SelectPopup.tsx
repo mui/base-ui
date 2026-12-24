@@ -9,9 +9,10 @@ import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { useAnimationFrame } from '@base-ui/utils/useAnimationFrame';
 import type { InteractionType } from '@base-ui/utils/useEnhancedClickHandler';
 import { clamp } from '@base-ui/utils/clamp';
-import { platform as floatingPlatform } from '@floating-ui/react-dom';
-import type { ClientRectObject } from '@floating-ui/react-dom';
+import { platform as floatingPlatform } from '@floating-ui/dom';
+import type { ClientRectObject } from '@floating-ui/dom';
 import { FloatingFocusManager } from '../../utils/popups/focus/FloatingFocusManager';
+import type { FloatingFocusManagerProps } from '../../utils/popups/focus/FloatingFocusManager';
 import type { BaseUIComponentProps, HTMLProps } from '../../internals/types';
 import { useSelectRootContext } from '../root/SelectRootContext';
 import { popupTransitionStateMapping } from '../../utils/popups/popupStateMapping';
@@ -21,33 +22,33 @@ import { useSelectPositionerContext } from '../positioner/SelectPositionerContex
 import { styleDisableScrollbar } from '../../utils/styles';
 import { useOpenChangeComplete } from '../../internals/useOpenChangeComplete';
 import { useRenderElement } from '../../internals/useRenderElement';
-import { clearStyles, LIST_FUNCTIONAL_STYLES } from './utils';
+import { clearStyles, getMaxScrollTop, LIST_FUNCTIONAL_STYLES } from './utils';
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
 import { useToolbarRootContext } from '../../toolbar/root/ToolbarRootContext';
 import { COMPOSITE_KEYS } from '../../internals/composite/composite';
 import { getDisabledMountTransitionStyles } from '../../internals/getDisabledMountTransitionStyles';
-import { getMaxScrollOffset, SCROLL_EDGE_TOLERANCE_PX } from '../../utils/scrollEdges';
+import { SCROLL_EDGE_TOLERANCE_PX } from '../../utils/scrollEdges';
 import { useCSPContext } from '../../internals/csp-context/CSPContext';
 import { useDirection } from '../../internals/direction-context/DirectionContext';
 import * as SelectPositionerCssVars from '../positioner/SelectPositionerCssVars';
+import { useSelectFilterImpl } from '../filter-root/SelectFilterContext';
 
-/**
- * A container for the select list.
- * Renders a `<div>` element.
- *
- * Documentation: [Base UI Select](https://base-ui.com/react/components/select)
- */
-export const SelectPopup = React.forwardRef(function SelectPopup(
-  componentProps: SelectPopup.Props,
+interface SelectPopupPlainProps extends SelectPopupProps {
+  /** A filter root's own initial focus target; the plain default focuses the highlighted item. */
+  initialFocus?: FloatingFocusManagerProps['initialFocus'] | undefined;
+}
+
+export const SelectPopupPlain = React.forwardRef(function SelectPopup(
+  componentProps: SelectPopupPlainProps,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const { render, className, style, finalFocus, ...elementProps } = componentProps;
+  const { render, className, style, finalFocus, initialFocus, ...elementProps } = componentProps;
 
   const store = useSelectRootContext();
   const multiple = store.useState('multiple');
-  const readOnly = store.useState('readOnly');
-  const highlightItemOnHover = store.useState('highlightItemOnHover');
+  const readOnly = store.useField('readOnly');
+  const highlightItemOnHover = store.useField('highlightItemOnHover');
   const {
     side,
     align,
@@ -60,15 +61,16 @@ export const SelectPopup = React.forwardRef(function SelectPopup(
 
   const { nonce, disableStyleElements } = useCSPContext();
 
-  const id = store.useState('id');
+  const id = store.useField('id');
   const open = store.useState('open');
-  const openMethod = store.useState('openMethod');
+  const openMethod = store.useField('openMethod');
+  const instantType = store.useField('instantType');
   const mounted = store.useState('mounted');
-  const popupProps = store.useState('popupProps');
+  const popupProps = store.useField('popupProps');
   const transitionStatus = store.useState('transitionStatus');
-  const triggerElement = store.useState('triggerElement');
+  const triggerElement = store.useField('triggerElement');
   const positionerElement = store.useState('positionerElement');
-  const listElement = store.useState('listElement');
+  const listElement = store.useField('listElement');
   const reachedMaxHeightRef = React.useRef(false);
   const initialPlacedRef = React.useRef(false);
   const originalPositionerStylesRef = React.useRef<React.CSSProperties>({});
@@ -93,11 +95,7 @@ export const SelectPopup = React.forwardRef(function SelectPopup(
     }
 
     const scale = getScale(positionerElement);
-    const currentHeight = normalizeSize(
-      positionerElement.getBoundingClientRect().height,
-      'y',
-      scale,
-    );
+    const currentHeight = positionerElement.getBoundingClientRect().height / scale.y;
     const doc = ownerDocument(positionerElement);
     const win = ownerWindow(positionerElement);
     const positionerStyles = win.getComputedStyle(positionerElement);
@@ -183,6 +181,7 @@ export const SelectPopup = React.forwardRef(function SelectPopup(
     transitionStatus,
     side,
     align,
+    instant: instantType,
   };
 
   useIsoLayoutEffect(() => {
@@ -251,7 +250,11 @@ export const SelectPopup = React.forwardRef(function SelectPopup(
     const restoreTransformStyles = unsetTransformStyles(popupElement);
 
     try {
-      let textElement = store.context.selectedItemTextRef.current;
+      const { selectedIndex } = store.state;
+      let textElement =
+        selectedIndex === null
+          ? null
+          : (store.context.itemTextRefsRef.current[selectedIndex]?.current ?? null);
 
       if (!textElement?.isConnected) {
         const hasSelectedValue = store.select('hasSelectedValue');
@@ -474,13 +477,29 @@ export const SelectPopup = React.forwardRef(function SelectPopup(
         modal={false}
         disabled={!mounted}
         openInteractionType={openMethod}
+        initialFocus={initialFocus}
         returnFocus={finalFocus}
         restoreFocus
+        previousFocusableElement={triggerElement}
       >
         {element}
       </FloatingFocusManager>
     </React.Fragment>
   );
+});
+
+/**
+ * A container for the select list.
+ * Renders a `<div>` element.
+ *
+ * Documentation: [Base UI Select](https://base-ui.com/react/components/select)
+ */
+export const SelectPopup = React.forwardRef(function SelectPopup(
+  props: SelectPopup.Props,
+  forwardedRef: React.ForwardedRef<HTMLDivElement>,
+) {
+  const Popup = useSelectFilterImpl()?.Popup ?? SelectPopupPlain;
+  return <Popup {...props} ref={forwardedRef} />;
 });
 
 export interface SelectPopupProps extends BaseUIComponentProps<'div', SelectPopupState> {
@@ -518,6 +537,10 @@ export interface SelectPopupState {
    * The transition status of the component.
    */
   transitionStatus: TransitionStatus;
+  /**
+   * Whether transitions should be skipped.
+   */
+  instant: 'click' | 'dismiss' | undefined;
 }
 
 export namespace SelectPopup {
@@ -530,17 +553,9 @@ function getMaxPopupHeight(popupStyles: CSSStyleDeclaration) {
   return maxHeightStyle.endsWith('px') ? parseFloat(maxHeightStyle) || Infinity : Infinity;
 }
 
-function getMaxScrollTop(scroller: HTMLElement) {
-  return getMaxScrollOffset(scroller.scrollHeight, scroller.clientHeight);
-}
-
 function getScale(element: HTMLElement) {
   // The platform API is async-capable, but the DOM platform returns a plain scale object.
   return floatingPlatform.getScale(element) as { x: number; y: number };
-}
-
-function normalizeSize(size: number, axis: 'x' | 'y', scale: { x: number; y: number }) {
-  return size / scale[axis];
 }
 
 function normalizeRect(
@@ -548,10 +563,10 @@ function normalizeRect(
   scale: { x: number; y: number },
 ): ClientRectObject {
   return rectToClientRect({
-    x: normalizeSize(rect.x, 'x', scale),
-    y: normalizeSize(rect.y, 'y', scale),
-    width: normalizeSize(rect.width, 'x', scale),
-    height: normalizeSize(rect.height, 'y', scale),
+    x: rect.x / scale.x,
+    y: rect.y / scale.y,
+    width: rect.width / scale.x,
+    height: rect.height / scale.y,
   });
 }
 

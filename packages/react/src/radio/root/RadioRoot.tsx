@@ -15,6 +15,7 @@ import { useRenderElement } from '../../internals/useRenderElement';
 import { useButton } from '../../internals/use-button';
 import { ACTIVE_COMPOSITE_ITEM } from '../../internals/composite/constants';
 import { CompositeItem } from '../../internals/composite/item/CompositeItem';
+import { useCompositeRootContext } from '../../internals/composite/root/CompositeRootContext';
 import type { FieldRootState } from '../../field/root/FieldRoot';
 import { useFieldRootContext } from '../../internals/field-root-context/FieldRootContext';
 import { useSetFieldFocused } from '../../internals/field-root-context/useSetFieldFocused';
@@ -54,12 +55,14 @@ export const RadioRoot = React.forwardRef(function RadioRoot<Value>(
   } = componentProps;
 
   const groupContext = useRadioGroupContext();
+  const compositeRootContext = useCompositeRootContext(true);
+  const syncTabStop = groupContext ? compositeRootContext?.syncTabStop : undefined;
 
   const {
     disabled: disabledGroup,
     readOnly: readOnlyGroup,
     required: requiredGroup,
-    form: formGroup,
+    form,
     checkedValue,
     touched = false,
     validation,
@@ -81,7 +84,6 @@ export const RadioRoot = React.forwardRef(function RadioRoot<Value>(
   const disabled = fieldDisabled || fieldItemContext.disabled || disabledGroup || disabledProp;
   const readOnly = readOnlyGroup || readOnlyProp;
   const required = requiredGroup || requiredProp;
-  const form = formGroup;
 
   const checked = groupContext ? checkedValue === value : value === '';
 
@@ -104,17 +106,15 @@ export const RadioRoot = React.forwardRef(function RadioRoot<Value>(
   }, [setFilled]);
 
   useIsoLayoutEffect(() => {
-    if (!inputRef.current) {
-      return;
+    if (inputRef.current) {
+      registerInputRef(disabled && checked ? null : inputRef.current);
     }
-
-    if (disabled && checked) {
-      registerInputRef(null);
-      return;
-    }
-
-    registerInputRef(inputRef.current);
   }, [checked, disabled, registerInputRef]);
+
+  // The group's tab stop is chosen on mount, so it has to follow later changes.
+  useIsoLayoutEffect(() => {
+    syncTabStop?.();
+  }, [syncTabStop, checked, disabled]);
 
   const id = useBaseUiId();
   const inputId = useLabelableId({ id: idProp });
@@ -240,8 +240,6 @@ export const RadioRoot = React.forwardRef(function RadioRoot<Value>(
     [fieldState, disabled, readOnly, checked, required],
   );
 
-  const contextValue: RadioRootContext = state;
-
   const isRadioGroup = groupContext !== undefined;
 
   const refs = [forwardedRef, radioRef, buttonRef];
@@ -264,7 +262,7 @@ export const RadioRoot = React.forwardRef(function RadioRoot<Value>(
   });
 
   return (
-    <RadioRootContext.Provider value={contextValue}>
+    <RadioRootContext.Provider value={state}>
       {isRadioGroup ? (
         <CompositeItem
           tag="span"

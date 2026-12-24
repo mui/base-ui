@@ -18,7 +18,7 @@ export function useTransitionStatus(
   open: boolean,
   enableIdleState: boolean = false,
   deferEndingState: boolean = false,
-  animateInitialOpen: boolean = false,
+  animateInitialOpen?: boolean,
 ) {
   const [transitionStatus, setTransitionStatus] = React.useState<TransitionStatus>(
     open && enableIdleState ? 'idle' : undefined,
@@ -77,7 +77,7 @@ export function useTransitionStatus(
       return undefined;
     }
 
-    if (open && mounted && transitionStatus !== 'idle') {
+    if (mounted && transitionStatus !== 'idle') {
       setTransitionStatus('starting');
     }
 

@@ -1,8 +1,9 @@
 'use client';
 import * as React from 'react';
+import { useSyncedValues } from '@base-ui/utils/store';
 import { fastComponent } from '@base-ui/utils/fastHooks';
 import { useDismiss } from '../../utils/popups/interactions/useDismiss';
-import { FloatingTree } from '../../utils/popups/tree/FloatingTree';
+import { PopupTree } from '../../utils/popups/tree/PopupTree';
 import { PopoverRootContext, usePopoverRootContext } from './PopoverRootContext';
 import { PopoverStore } from '../store/PopoverStore';
 import type { PopoverHandle } from '../store/PopoverHandle';
@@ -27,6 +28,7 @@ const PopoverRootComponent = fastComponent(function PopoverRootComponent<Payload
     props,
     (initialState, defaultPopupId) =>
       new PopoverStore<Payload>({ ...initialState, modal }, defaultPopupId),
+    { ownsTreeNode: true },
   );
 
   // Dispose the patient-click timeout held in the store's context on unmount.
@@ -34,7 +36,7 @@ const PopoverRootComponent = fastComponent(function PopoverRootComponent<Payload
 
   usePopupRootSync(store, open);
 
-  store.useSyncedValues({
+  useSyncedValues(store, {
     modal,
   });
 
@@ -76,9 +78,9 @@ export function PopoverRoot<Payload = unknown>(props: PopoverRoot.Props<Payload>
   }
 
   return (
-    <FloatingTree>
+    <PopupTree>
       <PopoverRootComponent props={props} />
-    </FloatingTree>
+    </PopupTree>
   );
 }
 

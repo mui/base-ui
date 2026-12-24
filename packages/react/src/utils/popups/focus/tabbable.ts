@@ -27,18 +27,7 @@ function getParentElement(element: Element) {
 }
 
 function getDetailsSummary(details: Element) {
-  for (const child of Array.from(details.children)) {
-    if (getNodeName(child) === 'summary') {
-      return child;
-    }
-  }
-
-  return null;
-}
-
-function isWithinOpenDetailsSummary(element: Element, details: Element) {
-  const summary = getDetailsSummary(details);
-  return !!summary && (element === summary || contains(summary, element));
+  return Array.from(details.children).find((child) => getNodeName(child) === 'summary');
 }
 
 function isFocusableCandidate(element: Element | null): element is FocusableElement {
@@ -73,25 +62,16 @@ function isFocusableElement(element: Element | null): element is FocusableElemen
       (isAncestor &&
         getNodeName(current) === 'details' &&
         !(current as HTMLDetailsElement).open &&
-        !isWithinOpenDetailsSummary(element, current)) ||
+        !contains(getDetailsSummary(current), element)) ||
       current.hasAttribute('hidden') ||
-      (!isSlot && !isVisibleInTabbableTree(current, isAncestor))
+      (!isSlot &&
+        (isAncestor ? getComputedStyle(current).display === 'none' : !isElementVisible(current)))
     ) {
       return false;
     }
   }
 
   return true;
-}
-
-function isVisibleInTabbableTree(element: Element, isAncestor: boolean) {
-  const styles = getComputedStyle(element);
-
-  if (!isAncestor) {
-    return isElementVisible(element, styles);
-  }
-
-  return styles.display !== 'none';
 }
 
 function getTabIndex(element: FocusableElement) {
@@ -126,20 +106,15 @@ function isTabbableRadio(element: FocusableElement, candidates: FocusableElement
     return true;
   }
 
-  const checkedRadio = candidates.find((candidate) => {
+  const isInGroup = (candidate: FocusableElement) => {
     const radio = getNamedRadioInput(candidate);
-    return radio?.name === input.name && radio.form === input.form && radio.checked;
-  });
-
-  if (checkedRadio) {
-    return checkedRadio === input;
-  }
+    return radio?.name === input.name && radio.form === input.form;
+  };
 
   return (
-    candidates.find((candidate) => {
-      const radio = getNamedRadioInput(candidate);
-      return radio?.name === input.name && radio.form === input.form;
-    }) === input
+    (candidates.find(
+      (candidate) => isInGroup(candidate) && (candidate as HTMLInputElement).checked,
+    ) || candidates.find(isInGroup)) === input
   );
 }
 
@@ -158,23 +133,20 @@ function getComposedChildren(container: ParentNode): Element[] {
   return Array.from(container.children);
 }
 
-function appendCandidates(container: ParentNode, list: FocusableElement[]) {
+/**
+ * Appends the composed-tree descendants of `container` that pass `test` to `list`, in tree order.
+ */
+function appendDescendants<T extends Element>(
+  container: ParentNode,
+  test: (element: Element) => element is T,
+  list: T[],
+) {
   getComposedChildren(container).forEach((child) => {
-    if (isFocusableCandidate(child)) {
+    if (test(child)) {
       list.push(child);
     }
 
-    appendCandidates(child, list);
-  });
-}
-
-function appendMatchingElements(container: ParentNode, selector: string, list: HTMLElement[]) {
-  getComposedChildren(container).forEach((child) => {
-    if (isHTMLElement(child) && child.matches(selector)) {
-      list.push(child);
-    }
-
-    appendMatchingElements(child, selector, list);
+    appendDescendants(child, test, list);
   });
 }
 
@@ -184,7 +156,7 @@ export function isTabbable(element: Element | null) {
 
 export function focusable(container: Element) {
   const candidates: FocusableElement[] = [];
-  appendCandidates(container, candidates);
+  appendDescendants(container, isFocusableCandidate, candidates);
   return candidates.filter(isFocusableElement);
 }
 
@@ -195,32 +167,26 @@ export function tabbable(container: Element) {
   );
 }
 
-function getTabbableIn(container: HTMLElement, dir: 1 | -1): FocusableElement | undefined {
-  const list = tabbable(container);
-  const len = list.length;
-  if (len === 0) {
-    return undefined;
-  }
+function getTabbableFromFocus(
+  referenceElement: Element | null,
+  dir: 1 | -1,
+): FocusableElement | null {
+  const doc = ownerDocument(referenceElement);
+  const list = tabbable(doc.body);
+  const index = list.indexOf(activeElement(doc) as FocusableElement);
 
-  const active = activeElement(ownerDocument(container)) as FocusableElement;
-  const index = list.indexOf(active);
-  // eslint-disable-next-line no-nested-ternary
-  const nextIndex = index === -1 ? (dir === 1 ? 0 : len - 1) : index + dir;
-
-  return list[nextIndex];
-}
-
-export function getNextTabbable(referenceElement: Element | null): FocusableElement | null {
   return (
-    getTabbableIn(ownerDocument(referenceElement).body, 1) || (referenceElement as FocusableElement)
-  );
-}
-
-export function getPreviousTabbable(referenceElement: Element | null): FocusableElement | null {
-  return (
-    getTabbableIn(ownerDocument(referenceElement).body, -1) ||
+    list[index === -1 && dir === -1 ? list.length - 1 : index + dir] ||
     (referenceElement as FocusableElement)
   );
+}
+
+export function getNextTabbable(referenceElement: Element | null) {
+  return getTabbableFromFocus(referenceElement, 1);
+}
+
+export function getPreviousTabbable(referenceElement: Element | null) {
+  return getTabbableFromFocus(referenceElement, -1);
 }
 
 export function getTabbableNearElement(
@@ -234,7 +200,7 @@ export function getTabbableNearElement(
 
   // Keep the anchor's composed-tree position separate from the focusable radio candidates.
   const list: FocusableElement[] = [];
-  appendCandidates(ownerDocument(referenceElement).body, list);
+  appendDescendants(ownerDocument(referenceElement).body, isFocusableCandidate, list);
   const index = list.indexOf(referenceElement as FocusableElement);
   if (index === -1) {
     return null;
@@ -271,7 +237,12 @@ export function disableFocusInside(container: HTMLElement) {
 
 export function enableFocusInside(container: HTMLElement) {
   const elements: HTMLElement[] = [];
-  appendMatchingElements(container, '[data-tabindex]', elements);
+  appendDescendants(
+    container,
+    (element): element is HTMLElement =>
+      isHTMLElement(element) && element.matches('[data-tabindex]'),
+    elements,
+  );
   elements.forEach((element) => {
     const tabindex = element.dataset.tabindex;
     delete element.dataset.tabindex;

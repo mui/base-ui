@@ -1,6 +1,7 @@
 'use client';
 import * as React from 'react';
-import type { ReactStore } from '@base-ui/utils/store';
+import { useSyncedValues } from '@base-ui/utils/store';
+import type { SelectorStore } from '@base-ui/utils/store';
 import { EMPTY_OBJECT } from '@base-ui/utils/empty';
 import type { InteractionType } from '@base-ui/utils/useEnhancedClickHandler';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
@@ -30,9 +31,8 @@ export function createDefaultInitialFocus(popupRef: React.RefObject<HTMLElement 
 }
 
 function syncTriggerCount(store: PopupTriggerDataStore<PopupStoreState<unknown>>) {
-  const triggerCount = store.context.triggerElements.size;
-  if (store.select('open') && store.state.triggerCount !== triggerCount) {
-    store.set('triggerCount', triggerCount);
+  if (store.select('open')) {
+    store.set('triggerCount', store.context.triggerElements.size);
   }
 }
 
@@ -179,10 +179,10 @@ export function usePopupInteractionProps<
   State extends PopupStoreState<unknown>,
   const Key extends keyof State,
 >(
-  store: ReactStore<State, PopupStoreContext<never>, typeof popupStoreSelectors>,
+  store: SelectorStore<State, PopupStoreContext<never>, typeof popupStoreSelectors>,
   statePart: Pick<State, Key | PopupInteractionPropKey>,
 ) {
-  store.useSyncedValues(statePart);
+  useSyncedValues(store, statePart);
 
   useIsoLayoutEffect(
     () => () => {

@@ -165,6 +165,19 @@ describe('<Drawer.Provider />', () => {
     expect(drawerRefs.filter((ref) => ref.deref() !== undefined)).toHaveLength(0);
   });
 
+  it('resets non-finite progress and height after a valid update', async () => {
+    const { user } = await render(<VisualStateCase showIndent />);
+    const indent = screen.getByTestId('indent');
+
+    await user.click(screen.getByRole('button', { name: 'Set visual state' }));
+    expect(indent.style.getPropertyValue('--drawer-swipe-progress')).toBe('0.5');
+    expect(indent.style.getPropertyValue('--drawer-height')).toBe('120px');
+
+    await user.click(screen.getByRole('button', { name: 'Set invalid visual state' }));
+    expect(indent.style.getPropertyValue('--drawer-swipe-progress')).toBe('0');
+    expect(indent.style.getPropertyValue('--drawer-height')).toBe('');
+  });
+
   it('synchronizes and restores visual state on Drawer.Indent', async () => {
     const { user, setProps } = await render(<VisualStateCase showIndent />);
     const indent = screen.getByTestId('indent');
@@ -178,10 +191,6 @@ describe('<Drawer.Provider />', () => {
     expect(indent.style.getPropertyValue('--drawer-height')).toBe('120px');
 
     await user.click(screen.getByRole('button', { name: 'Clear height' }));
-    expect(indent.style.getPropertyValue('--drawer-height')).toBe('');
-
-    await user.click(screen.getByRole('button', { name: 'Set invalid visual state' }));
-    expect(indent.style.getPropertyValue('--drawer-swipe-progress')).toBe('0');
     expect(indent.style.getPropertyValue('--drawer-height')).toBe('');
 
     await user.click(screen.getByRole('button', { name: 'Set visual state' }));

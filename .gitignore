@@ -30,6 +30,7 @@ size-snapshot.json
 docs/public/llms.txt
 docs/public/llms-full.txt
 docs/public/index.md
+docs/public/errors.md
 docs/public/react
 packages/react/published-docs/
 .cursor/rules/nx-rules.mdc
