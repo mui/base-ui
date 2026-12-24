@@ -51,11 +51,7 @@ export default function AnimatedSelectMotionDemo() {
       <AnimatePresence>
         {portalMounted && (
           <Select.Portal>
-            <Select.Positioner
-              className="z-10 outline-none select-none"
-              sideOffset={4}
-              ref={positionerRef}
-            >
+            <Select.Positioner className="z-10 outline-none" sideOffset={4} ref={positionerRef}>
               <Select.Popup
                 className="box-border outline-0 border border-neutral-950 bg-white text-neutral-950 dark:border-white dark:bg-neutral-950 dark:text-white bg-clip-padding min-w-[var(--anchor-width)] origin-[var(--transform-origin)] shadow-[0.25rem_0.25rem_0_rgb(0_0_0_/_12%)] dark:shadow-none data-[side=none]:min-w-[calc(var(--anchor-width)+1.75rem)]"
                 render={motionElement}
