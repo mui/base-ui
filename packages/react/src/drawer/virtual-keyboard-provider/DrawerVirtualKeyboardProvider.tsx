@@ -194,8 +194,10 @@ export function DrawerVirtualKeyboardProvider(props: DrawerVirtualKeyboardProvid
     // iOS Safari subtracts its own page pan from `innerHeight`, so after a full pan it equals
     // the visual viewport height and the keyboard looks closed. The document element's client
     // height is not affected by the pan. Quirks mode reports the document height there instead.
+    // Only modal drawers undo the pan; in others the drawer stays panned above the keyboard,
+    // where the native reveal is already correct.
     const getLayoutHeight = () =>
-      doc.compatMode === 'CSS1Compat'
+      modal === true && doc.compatMode === 'CSS1Compat'
         ? Math.max(win.innerHeight, doc.documentElement.clientHeight)
         : win.innerHeight;
 

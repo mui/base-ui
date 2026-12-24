@@ -3174,52 +3174,128 @@ describe('<Drawer.VirtualKeyboardProvider />', () => {
     },
   );
 
-  it('detects the keyboard when the page pan shrinks innerHeight along with the visual viewport', async () => {
-    // iOS Safari subtracts its reveal pan from `innerHeight`, while the document element's
-    // client height still reports the layout viewport.
-    const restoreInnerHeight = mockWindowInnerHeight(500);
-    const clientHeight = vi
-      .spyOn(document.documentElement, 'clientHeight', 'get')
-      .mockReturnValue(800);
-    const compatMode = vi.spyOn(document, 'compatMode', 'get').mockReturnValue('CSS1Compat');
-    // The layout viewport (`100svh` probe) is not shrunk by the keyboard.
-    const offsetHeight = vi
-      .spyOn(HTMLElement.prototype, 'offsetHeight', 'get')
-      .mockReturnValue(800);
-    const visualViewport = mockVisualViewport(500);
+  describe.skipIf(isJSDOM)('page panned by iOS Safari', () => {
+    // When a script focuses a covered field, Safari pans the page by the keyboard height. The pan
+    // counts as page scroll and as a visual viewport offset, and is subtracted from `innerHeight`
+    // but not from the document element's client height.
+    function mockPannablePage() {
+      const layoutHeight = 800;
+      const keyboardHeight = 300;
+      const descriptors = (['innerHeight', 'scrollY'] as const).map(
+        (key) => [key, Object.getOwnPropertyDescriptor(window, key)] as const,
+      );
+      const visualViewport = mockVisualViewport(layoutHeight);
+      const restoreClientHeight = mockDocumentClientHeight(() => layoutHeight);
+      let pan = 0;
 
-    try {
-      await render(
-        <Drawer.Root open modal={false}>
+      Object.defineProperty(window, 'innerHeight', {
+        configurable: true,
+        get: () => layoutHeight - pan,
+      });
+      Object.defineProperty(window, 'scrollY', { configurable: true, get: () => pan });
+
+      const setPan = (nextPan: number) => {
+        pan = nextPan;
+        visualViewport.scroll(pan, layoutHeight - keyboardHeight);
+      };
+      const scrollToSpy = vi.spyOn(window, 'scrollTo').mockImplementation(((
+        options: ScrollToOptions,
+      ) => {
+        setPan(options.top ?? 0);
+      }) as typeof window.scrollTo);
+
+      return {
+        panToKeyboard() {
+          setPan(keyboardHeight);
+        },
+        restore() {
+          scrollToSpy.mockRestore();
+          restoreClientHeight();
+          visualViewport.restore();
+          descriptors.forEach(([key, descriptor]) => {
+            if (descriptor) {
+              Object.defineProperty(window, key, descriptor);
+            }
+          });
+        },
+      };
+    }
+
+    function TestDrawer(props: { modal: boolean }) {
+      return (
+        <Drawer.Root open modal={props.modal}>
           <Drawer.VirtualKeyboardProvider>
             <Drawer.Portal>
               <Drawer.Viewport data-testid="viewport">
                 <Drawer.Popup>
-                  <input data-testid="input" type="text" />
+                  <input data-testid="first" type="text" />
+                  <input data-testid="second" type="text" />
                 </Drawer.Popup>
               </Drawer.Viewport>
             </Drawer.Portal>
           </Drawer.VirtualKeyboardProvider>
-        </Drawer.Root>,
+        </Drawer.Root>
       );
-
-      const viewport = screen.getByTestId('viewport');
-
-      await act(async () => {
-        screen.getByTestId('input').focus();
-        visualViewport.scroll(0, 500);
-      });
-
-      await waitFor(() => {
-        expect(viewport.style.getPropertyValue('--drawer-keyboard-inset')).toBe('300px');
-      });
-    } finally {
-      clientHeight.mockRestore();
-      compatMode.mockRestore();
-      offsetHeight.mockRestore();
-      visualViewport.restore();
-      restoreInnerHeight();
     }
+
+    it('undoes the pan and sets the keyboard inset in a modal drawer', async () => {
+      const page = mockPannablePage();
+
+      try {
+        await render(<TestDrawer modal />);
+
+        await act(async () => {
+          screen.getByTestId('first').focus();
+          page.panToKeyboard();
+        });
+
+        await waitFor(() => {
+          expect(
+            screen.getByTestId('viewport').style.getPropertyValue('--drawer-keyboard-inset'),
+          ).toBe('300px');
+        });
+        expect(window.scrollY).toBe(0);
+      } finally {
+        page.restore();
+      }
+    });
+
+    it('keeps the native reveal when focus moves between fields in a non-modal drawer', async () => {
+      const page = mockPannablePage();
+
+      try {
+        await render(<TestDrawer modal={false} />);
+
+        const second = screen.getByTestId('second');
+
+        await act(async () => {
+          screen.getByTestId('first').focus();
+          page.panToKeyboard();
+        });
+
+        expect(window.scrollY).toBe(300);
+
+        // Overriding the geometry of the incoming field on `focusout` suppresses the reveal.
+        let transformDuringFocusChange: string | null = null;
+        const onFocusOut = () => {
+          transformDuringFocusChange = second.style.transform;
+        };
+        document.addEventListener('focusout', onFocusOut);
+
+        try {
+          await act(async () => {
+            second.focus();
+          });
+        } finally {
+          document.removeEventListener('focusout', onFocusOut);
+        }
+
+        expect(second).toHaveFocus();
+        expect(transformDuringFocusChange).toBe('');
+      } finally {
+        page.restore();
+      }
+    });
   });
 
   it.skipIf(isJSDOM).each(['explicit', 'implicit'])(
