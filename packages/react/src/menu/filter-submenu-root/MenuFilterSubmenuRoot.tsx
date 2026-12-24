@@ -185,7 +185,7 @@ function MenuFilterSubmenuNavigation(props: MenuFilterSubmenuNavigationProps) {
     }
     const doc = ownerDocument(returnElement);
     const activeEl = activeElement(doc);
-    if (activeEl === doc.body || contains(store.select('popupElement'), activeEl)) {
+    if (activeEl === doc.body || contains(store.state.popupElement, activeEl)) {
       returnElement.focus({ preventScroll: true });
     }
   }, [mounted, store, parentStore, handleReturnFocus]);
@@ -248,7 +248,7 @@ function MenuFilterSubmenuNavigation(props: MenuFilterSubmenuNavigationProps) {
 
     const open = store.select('open');
     const isRtl = direction === 'rtl';
-    const isCloseKey = isCrossOrientationCloseKey(event.key, orientation, isRtl, false);
+    const isCloseKey = isCrossOrientationCloseKey(event.key, orientation, isRtl);
 
     if (open && isCloseKey) {
       close(event);
@@ -282,12 +282,7 @@ function MenuFilterSubmenuNavigation(props: MenuFilterSubmenuNavigationProps) {
     if (event.which === 229) {
       return;
     }
-    const isCloseKey = isCrossOrientationCloseKey(
-      event.key,
-      orientation,
-      direction === 'rtl',
-      false,
-    );
+    const isCloseKey = isCrossOrientationCloseKey(event.key, orientation, direction === 'rtl');
     if (isCloseKey) {
       close(event);
     }

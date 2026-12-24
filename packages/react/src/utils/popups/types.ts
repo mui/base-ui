@@ -1,38 +1,18 @@
-import type {
-  Placement,
-  UseFloatingOptions as UsePositionOptions,
-  UseFloatingReturn as UsePositionFloatingReturn,
-  VirtualElement,
-} from '@floating-ui/react-dom';
 import type * as React from 'react';
 import type { BaseUIChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import type { FloatingUIOpenChangeDetails } from '../../internals/types';
 
+import type { Placement, ReferenceType } from './positioning/types';
 import type { PopupTreeRegistry } from './tree/PopupTreeRegistry';
 import type { EventEmitter } from './createEventEmitter';
 import type { TransitionStatus } from '../../internals/useTransitionStatus';
 import type { PopupTriggerMap } from './popupTriggerMap';
 
-type Prettify<T> = {
-  [K in keyof T]: T[K];
-} & {};
+export type { ReferenceType };
 
-export type Delay = number | Partial<{ open: number; close: number }>;
-
-export type NarrowedElement<T> = T extends Element ? T : Element;
-
-export interface ExtendedRefs {
-  reference: React.RefObject<ReferenceType | null>;
-  floating: React.RefObject<HTMLElement | null>;
-  setReference(node: ReferenceType | null): void;
-  setFloating(node: HTMLElement | null): void;
-  setPositionReference(node: ReferenceType | null): void;
-}
-
-export interface ExtendedElements {
-  reference: ReferenceType | null;
+export interface PopupElements {
   floating: HTMLElement | null;
-  domReference: NarrowedElement<ReferenceType> | null;
+  domReference: Element | null;
 }
 
 /**
@@ -53,12 +33,12 @@ export interface PopupEventMap {
 export type PopupEvents = EventEmitter<PopupEventMap>;
 
 /**
- * What `useFloating()` publishes about a positioned popup for the interaction hooks: its placement
- * and elements. Written in a layout effect after every render.
+ * What `useAnchorPositioning()` publishes about a positioned popup for the interaction hooks: its
+ * placement and elements. Written in a layout effect after every render.
  */
 export interface FloatingPositioningData {
   placement: Placement;
-  elements: ExtendedElements;
+  elements: PopupElements;
   refs: { floating: React.RefObject<HTMLElement | null> };
 }
 
@@ -114,14 +94,9 @@ export interface PopupInteractionContext {
    */
   openEvent?: Event | undefined;
   /**
-   * The popup's positioning. Written by `useFloating()`.
+   * The popup's positioning. Written by `useAnchorPositioning()`.
    */
   positioning?: FloatingPositioningData | undefined;
-  /**
-   * The popup's list navigation orientation, which nested lists read from their parent. Written by
-   * `useListNavigation`.
-   */
-  orientation?: 'vertical' | 'horizontal' | 'both' | undefined;
   /**
    * Whether the current event passed through the popup's React tree, such as from a portaled
    * child, so native listeners that see it as outside ignore it. Set by `useDismiss` and the focus
@@ -129,15 +104,10 @@ export interface PopupInteractionContext {
    */
   insideReactTree?: boolean | undefined;
   /**
-   * Whether an Escape key press bubbles to the parent popup. Written by `useDismiss` and never
-   * cleared.
+   * Whether an Escape key press bubbles to the parent popup. Written by `useDismiss` once its
+   * dismissal is enabled, and never cleared.
    */
   escapeKeyBubbles?: boolean | undefined;
-  /**
-   * Whether an outside press bubbles to the parent popup. Written by `useDismiss` and never
-   * cleared.
-   */
-  outsidePressBubbles?: boolean | undefined;
 }
 
 /**
@@ -166,59 +136,9 @@ export interface PositioningInteractionStore extends PopupInteractionStore {
   clearPositioning(): void;
 }
 
-export type PopupPositioningContext = Omit<
-  UsePositionFloatingReturn<ReferenceType>,
-  'refs' | 'elements'
-> & {
-  open: boolean;
-  refs: ExtendedRefs;
-  elements: ExtendedElements;
-  rootStore: PopupInteractionStore;
-};
-
 export interface ElementProps {
   reference?: React.HTMLProps<Element> | undefined;
   floating?: React.HTMLProps<HTMLElement> | undefined;
   item?: React.HTMLProps<HTMLElement> | undefined;
   trigger?: React.HTMLProps<Element> | undefined;
-}
-
-export type ReferenceType = Element | VirtualElement;
-
-export type UseFloatingReturn = Prettify<
-  UsePositionFloatingReturn & {
-    /**
-     * `PopupPositioningContext`
-     */
-    context: Prettify<PopupPositioningContext>;
-    /**
-     * Object containing the reference and floating refs and reactive setters.
-     */
-    refs: ExtendedRefs;
-    elements: ExtendedElements;
-  }
->;
-
-export interface UseFloatingOptions extends Omit<UsePositionOptions, 'elements'> {
-  rootStore?: PopupInteractionStore | undefined;
-  /**
-   * Object of external elements as an alternative to the `refs` object setters.
-   */
-  elements?:
-    | {
-        /**
-         * Externally passed reference element. Store in state.
-         */
-        reference?: ReferenceType | null | undefined;
-        /**
-         * Externally passed floating element. Store in state.
-         */
-        floating?: HTMLElement | null | undefined;
-      }
-    | undefined;
-  /**
-   * An event callback that is invoked when the floating element is opened or
-   * closed.
-   */
-  onOpenChange?(open: boolean, eventDetails: BaseUIChangeEventDetails<string>): void;
 }

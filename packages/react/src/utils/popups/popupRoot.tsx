@@ -1,6 +1,7 @@
 'use client';
 import * as React from 'react';
-import type { ReactStore } from '@base-ui/utils/store';
+import { useContextCallback, useControlledProp, useSyncedValues } from '@base-ui/utils/store';
+import type { SelectorStore } from '@base-ui/utils/store';
 import type { InteractionType } from '@base-ui/utils/useEnhancedClickHandler';
 import { useId } from '@base-ui/utils/useId';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
@@ -14,7 +15,6 @@ import type {
   PopupStoreState,
   PopupStoreContext,
   PopupStoreSelectors,
-  popupStoreSelectors,
   PopupTriggerDataStore,
 } from './store';
 
@@ -69,14 +69,16 @@ export interface UsePopupRootOptions {
   ownsTreeNode?: boolean | undefined;
 }
 
+// Shared roots must honor each component's selectors when subscribing.
+type SharedRootStore<State extends PopupStoreState<unknown>> = Omit<
+  SelectorStore<State, PopupStoreContext<never>, PopupStoreSelectors>,
+  'useField'
+>;
+
 /**
  * The popup store members a popup Root relies on.
  */
-type PopupRootStore = ReactStore<
-  PopupStoreState<unknown>,
-  PopupStoreContext<never>,
-  PopupStoreSelectors
-> & {
+type PopupRootStore = SharedRootStore<PopupStoreState<unknown>> & {
   setOpen(
     open: boolean,
     eventDetails: BaseUIChangeEventDetails<typeof REASONS.imperativeAction | typeof REASONS.none>,
@@ -142,7 +144,7 @@ export function usePopupRootWithPopupId<Store extends PopupRootStore>(
   );
 
   const transitionOpen = usePopupRootOpenState(store, props, disabled);
-  store.useControlledProp('triggerIdProp', triggerIdProp);
+  useControlledProp(store, 'triggerIdProp', triggerIdProp);
   // Root logic reads the open state from the store, in step with the active trigger and the other
   // values it syncs there. Only the transitions read the controlled prop as soon as it changes.
   const openState = store.useState('open');
@@ -201,10 +203,10 @@ function usePopupRootOpenState<Store extends PopupRootStore>(
 ) {
   const { open: openProp, onOpenChange, onOpenChangeComplete } = props;
 
-  store.useControlledProp('openProp', openProp);
+  useControlledProp(store, 'openProp', openProp);
 
-  store.useContextCallback('onOpenChange', onOpenChange);
-  store.useContextCallback('onOpenChangeComplete', onOpenChangeComplete);
+  useContextCallback(store.context, 'onOpenChange', onOpenChange);
+  useContextCallback(store.context, 'onOpenChangeComplete', onOpenChangeComplete);
 
   const openState = store.useState('open');
   // The store receives a controlled `open` prop in a layout effect, a commit after the Root renders
@@ -310,8 +312,7 @@ function usePopupRootStore<Store extends PopupRootStore>(
     return createdStore;
   }).current;
 
-  store.useSyncedValue('defaultPopupId', defaultPopupId);
-  store.useSyncedValues({ popupTree, popupNodeId, popupParentNodeId });
+  useSyncedValues(store, { defaultPopupId, popupTree, popupNodeId, popupParentNodeId });
 
   return store;
 }
@@ -397,84 +398,69 @@ export function useImplicitActiveTrigger<State extends PopupStoreState<unknown>>
       return;
     }
 
-    const triggerCount = store.context.triggerElements.size;
-    // The store ignores an update that changes nothing.
+    const { triggerElements } = store.context;
+    const triggerCount = triggerElements.size;
+
     const stateUpdates = { triggerCount } as Pick<
       State,
       'triggerCount' | 'activeTriggerId' | 'activeTriggerElement'
     >;
 
-    const currentActiveTriggerId = store.select('activeTriggerId');
-    let lostActiveTriggerId: string | null = null;
-
-    if (currentActiveTriggerId) {
-      const activeTriggerElement = store.context.triggerElements.getById(currentActiveTriggerId);
-      if (!activeTriggerElement) {
-        for (const [triggerId, triggerElement] of store.context.triggerElements.entries()) {
-          if (triggerElement === store.state.activeTriggerElement) {
-            stateUpdates.activeTriggerId = triggerId;
-            stateUpdates.activeTriggerElement = triggerElement;
-            resolvedActiveTriggerIdRef.current = triggerId;
-            break;
-          }
-        }
-
-        if (stateUpdates.activeTriggerId === undefined) {
-          if (resolvedActiveTriggerIdRef.current === currentActiveTriggerId) {
-            lostActiveTriggerId = currentActiveTriggerId;
-          } else {
-            resolvedActiveTriggerIdRef.current = null;
-          }
-        }
-      } else {
-        resolvedActiveTriggerIdRef.current = currentActiveTriggerId;
-        if (activeTriggerElement !== store.state.activeTriggerElement) {
-          stateUpdates.activeTriggerElement = activeTriggerElement;
-        }
-      }
-    } else {
-      resolvedActiveTriggerIdRef.current = null;
-    }
+    const currentTriggerId = store.select('activeTriggerId') || null;
+    let triggerElement = currentTriggerId ? triggerElements.getById(currentTriggerId) : undefined;
 
     if (
-      !lostActiveTriggerId &&
-      !currentActiveTriggerId &&
-      !store.state.openedWithoutTrigger &&
-      triggerCount === 1
+      !triggerElement &&
+      (currentTriggerId || (triggerCount === 1 && !store.state.openedWithoutTrigger))
     ) {
-      const iteratorResult = store.context.triggerElements.entries().next();
-      if (!iteratorResult.done) {
-        const [implicitTriggerId, implicitTriggerElement] = iteratorResult.value;
-        stateUpdates.activeTriggerId = implicitTriggerId;
-        stateUpdates.activeTriggerElement = implicitTriggerElement;
-        resolvedActiveTriggerIdRef.current = implicitTriggerId;
+      for (const [id, element] of triggerElements.entries()) {
+        if (!currentTriggerId || element === store.state.activeTriggerElement) {
+          stateUpdates.activeTriggerId = id;
+          triggerElement = element;
+          break;
+        }
       }
     }
 
+    const isLost =
+      !triggerElement &&
+      currentTriggerId != null &&
+      resolvedActiveTriggerIdRef.current === currentTriggerId;
+
+    if (triggerElement) {
+      stateUpdates.activeTriggerElement = triggerElement;
+    }
+
+    if (!isLost) {
+      resolvedActiveTriggerIdRef.current = triggerElement
+        ? (stateUpdates.activeTriggerId ?? currentTriggerId)
+        : null;
+    }
+
+    // The store ignores an update that changes nothing.
     store.update(stateUpdates);
 
-    if (lostActiveTriggerId) {
-      if (closeOnActiveTriggerUnmount) {
-        // Defer so a same-tick replacement trigger with the same id can register first.
-        queueMicrotask(() => {
-          if (
-            store.select('open') &&
-            store.select('activeTriggerId') === lostActiveTriggerId &&
-            !store.context.triggerElements.getById(lostActiveTriggerId)
-          ) {
-            const eventDetails = createChangeEventDetails(REASONS.none);
-            store.setOpen(false, eventDetails);
-            // If closing is canceled, keep the previous active trigger ownership for the
-            // still-open popup instead of claiming another trigger implicitly.
-            if (!eventDetails.isCanceled) {
-              store.update({
-                activeTriggerId: null,
-                activeTriggerElement: null,
-              });
-            }
+    if (isLost && closeOnActiveTriggerUnmount) {
+      // Defer so a same-tick replacement trigger with the same id can register first.
+      queueMicrotask(() => {
+        if (
+          store.select('open') &&
+          store.select('activeTriggerId') === currentTriggerId &&
+          !triggerElements.getById(currentTriggerId)
+        ) {
+          const eventDetails = createChangeEventDetails(REASONS.none);
+          store.setOpen(false, eventDetails);
+
+          // If closing is canceled, keep the previous active trigger ownership for the
+          // still-open popup instead of claiming another trigger implicitly.
+          if (!eventDetails.isCanceled) {
+            store.update({
+              activeTriggerId: null,
+              activeTriggerElement: null,
+            });
           }
-        });
-      }
+        }
+      });
     }
   }, [
     open,
@@ -508,7 +494,7 @@ export function useImplicitActiveTrigger<State extends PopupStoreState<unknown>>
  */
 function useOpenStateTransitions<State extends PopupStoreState<unknown>>(
   open: boolean,
-  store: ReactStore<State, PopupStoreContext<never>, typeof popupStoreSelectors> & {
+  store: SharedRootStore<State> & {
     applyOpenProp(openProp: boolean | undefined): void;
     resetOnUnmount(): void;
   },
@@ -547,7 +533,7 @@ function useOpenStateTransitions<State extends PopupStoreState<unknown>>(
     return null;
   });
 
-  store.useSyncedValues({ mounted, transitionStatus });
+  useSyncedValues(store, { mounted, transitionStatus });
 
   return { forceUnmount, transitionStatus };
 }
@@ -556,7 +542,7 @@ export function usePopupRootSync<
   State extends PopupStoreState<unknown> & {
     openMethod: InteractionType | null;
   },
->(store: ReactStore<State, PopupStoreContext<never>, typeof popupStoreSelectors>, open: boolean) {
+>(store: SharedRootStore<State>, open: boolean) {
   useIsoLayoutEffect(() => {
     if (!open) {
       store.set('openMethod', null);

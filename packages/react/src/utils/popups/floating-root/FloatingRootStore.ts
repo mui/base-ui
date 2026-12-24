@@ -1,4 +1,4 @@
-import { ReactStore } from '@base-ui/utils/store';
+import { SelectorStore } from '@base-ui/utils/store';
 import type { PopupTreeRegistry } from '../tree/PopupTreeRegistry';
 import type { PopupInteractionContext, PositioningInteractionStore, ReferenceType } from '../types';
 import type { BaseUIChangeEventDetails } from '../../../internals/createBaseUIEventDetails';
@@ -63,6 +63,7 @@ export interface FloatingRootStoreContext extends PopupInteractionContext {
     ((open: boolean, eventDetails: BaseUIChangeEventDetails<string>) => void) | undefined;
 }
 
+// The keys the interaction hooks read through `PopupInteractionStore`.
 const selectors = {
   open: (state: FloatingRootState) => state.open,
   transitionStatus: (state: FloatingRootState) => state.transitionStatus,
@@ -95,7 +96,7 @@ interface FloatingRootStoreOptions {
  * `onOpenChange`.
  */
 export class FloatingRootStore
-  extends ReactStore<Readonly<FloatingRootState>, FloatingRootStoreContext, typeof selectors>
+  extends SelectorStore<Readonly<FloatingRootState>, FloatingRootStoreContext, typeof selectors>
   implements PositioningInteractionStore
 {
   constructor(options: FloatingRootStoreOptions) {

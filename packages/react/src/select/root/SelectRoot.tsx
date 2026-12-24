@@ -1,9 +1,9 @@
 'use client';
 import * as React from 'react';
+import { useContextCallback, useSyncedValues } from '@base-ui/utils/store';
 import { visuallyHiddenInput, visuallyHiddenInputPinned } from '@base-ui/utils/visuallyHidden';
 import { useMergedRefs } from '@base-ui/utils/useMergedRefs';
 import { useOnFirstRender } from '@base-ui/utils/useOnFirstRender';
-import { usePreviousValue } from '@base-ui/utils/usePreviousValue';
 import { isElementDisabled } from '@base-ui/utils/isElementDisabled';
 import { useControlled } from '@base-ui/utils/useControlled';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
@@ -43,7 +43,7 @@ import {
   isSelectedValueDirty,
 } from '../../internals/itemEquality';
 import { useValueChanged } from '../../internals/useValueChanged';
-import { useOpenInteractionType } from '../../utils/popups/interactions/useOpenInteractionType';
+import { useOpenMethodTriggerProps } from '../../utils/popups/interactions/useOpenInteractionType';
 import { normalizeScrollOffset } from '../../utils/scrollEdges';
 import { getMaxScrollTop } from '../popup/utils';
 import { mergeProps } from '../../merge-props';
@@ -242,16 +242,15 @@ export function SelectRootInternal<Value, Multiple extends boolean | undefined =
       ),
   );
 
-  const { openMethod, triggerProps: interactionTypeProps } = useOpenInteractionType(open);
+  const interactionTypeProps = useOpenMethodTriggerProps(open, (interactionType) => {
+    store.set('openMethod', interactionType);
+  });
 
-  const activeIndex = store.useState('activeIndex');
-  const selectedIndex = store.useState('selectedIndex');
-  const keyboardOpen = store.useState('keyboardOpen');
-  const navigateFromSelected = store.useState('navigateFromSelected');
-  const triggerElement = store.useState('triggerElement');
-
-  const previousOpenMethod = usePreviousValue(openMethod);
-  const renderedOpenMethod = openMethod ?? previousOpenMethod;
+  const activeIndex = store.useField('activeIndex');
+  const selectedIndex = store.useField('selectedIndex');
+  const keyboardOpen = store.useField('keyboardOpen');
+  const navigateFromSelected = store.useField('navigateFromSelected');
+  const triggerElement = store.useField('triggerElement');
 
   const fieldStringValue = React.useMemo(() => {
     if (multiple && Array.isArray(value)) {
@@ -267,14 +266,7 @@ export function SelectRootInternal<Value, Multiple extends boolean | undefined =
   const controlRef = useValueAsRef(triggerElement);
   const getStringifiedValueForForm = useStableCallback(() => fieldStringValue);
 
-  useRegisterFieldControl(
-    controlRef,
-    generatedId,
-    value,
-    getStringifiedValueForForm,
-    !disabled,
-    nameProp,
-  );
+  useRegisterFieldControl(controlRef, value, getStringifiedValueForForm, !disabled, nameProp);
 
   // Mirror the `hasSelectedValue` store selector so the Field's filled state agrees with the
   // trigger/value placeholder semantics (a value serializing to `''` counts as empty).
@@ -431,32 +423,18 @@ export function SelectRootInternal<Value, Multiple extends boolean | undefined =
     },
   });
 
-  // In a filterable select the input holds real focus, so it takes the navigation's
-  // reference props (`aria-activedescendant` and the key handling) and the trigger keeps only
-  // the props that open the popup.
-  const openTriggerProps = React.useMemo(() => {
-    if (!filterable) {
-      return listNavigation.reference;
-    }
-    if (!listNavigation.trigger) {
-      return EMPTY_OBJECT;
-    }
-    // Focusing the trigger while the popup is open must not seed the virtual highlight.
-    const { onFocus, ...rest } = listNavigation.trigger;
-    return rest;
-  }, [filterable, listNavigation.reference, listNavigation.trigger]);
-
-  store.useSyncedValue(
-    'inputProps',
-    filterable ? (listNavigation.reference ?? EMPTY_OBJECT) : EMPTY_OBJECT,
-  );
+  // In a filterable select the input holds real focus, so it takes the navigation's reference
+  // props too.
+  useSyncedValues(store, {
+    inputProps: filterable ? (listNavigation.reference ?? EMPTY_OBJECT) : EMPTY_OBJECT,
+  });
 
   // `Select.Trigger` applies the id itself from the store, so it's deliberately not merged here.
   const mergedTriggerProps = React.useMemo(
     () =>
       mergeProps(
         typeahead.reference,
-        openTriggerProps,
+        listNavigation.reference,
         dismiss.reference,
         click.reference,
         interactionTypeProps,
@@ -464,7 +442,7 @@ export function SelectRootInternal<Value, Multiple extends boolean | undefined =
     [
       click.reference,
       typeahead.reference,
-      openTriggerProps,
+      listNavigation.reference,
       dismiss.reference,
       interactionTypeProps,
     ],
@@ -490,10 +468,10 @@ export function SelectRootInternal<Value, Multiple extends boolean | undefined =
     [itemProps, multiple, disabled, readOnly, isItemEqualToValue],
   );
 
-  store.useContextCallback('isItemEqualToValue', isItemEqualToValue);
-  store.useContextCallback('setValue', setValue);
-  store.useContextCallback('handleScrollArrowVisibility', handleScrollArrowVisibility);
-  store.useContextCallback('syncHighlight', syncHighlight);
+  useContextCallback(store.context, 'isItemEqualToValue', isItemEqualToValue);
+  useContextCallback(store.context, 'setValue', setValue);
+  useContextCallback(store.context, 'handleScrollArrowVisibility', handleScrollArrowVisibility);
+  useContextCallback(store.context, 'syncHighlight', syncHighlight);
 
   // The prop bags must be in the store before the parts render. `useSyncedValues` writes in a
   // layout effect, after all descendants have rendered.
@@ -505,7 +483,7 @@ export function SelectRootInternal<Value, Multiple extends boolean | undefined =
     });
   });
 
-  store.useSyncedValues({
+  useSyncedValues(store, {
     id: generatedId,
     modal,
     selectionMode: multiple ? 'multiple' : 'single',
@@ -521,7 +499,6 @@ export function SelectRootInternal<Value, Multiple extends boolean | undefined =
     itemToStringLabel,
     itemToStringValue,
     isItemEqualToValue,
-    openMethod: renderedOpenMethod,
   });
 
   const ref = useMergedRefs(inputRef, validation.inputRef);

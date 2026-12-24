@@ -1,5 +1,6 @@
 'use client';
 import * as React from 'react';
+import { useSyncedValues } from '@base-ui/utils/store';
 import { fastComponent } from '@base-ui/utils/fastHooks';
 import { EMPTY_OBJECT } from '@base-ui/utils/empty';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
@@ -43,13 +44,13 @@ export const TooltipRoot = fastComponent(function TooltipRoot<Payload>(
   const openState = store.useState('open');
   const activeTriggerId = store.useState('activeTriggerId');
 
-  store.useSyncedValues({
+  useSyncedValues(store, {
     trackCursorAxis,
     disableHoverablePopup,
     disabled,
   });
 
-  const isInstantPhase = store.useState('isInstantPhase');
+  const isInstantPhase = store.useField('isInstantPhase');
   const instantType = store.useState('instantType');
   const lastOpenChangeReason = store.useState('lastOpenChangeReason');
 
@@ -225,7 +226,6 @@ function TooltipInteractions<Payload>({
 }) {
   const dismiss = useDismiss(store, {
     enabled: !disabled,
-    referencePress: () => store.select('closeOnClick'),
   });
   const clientPoint = useClientPoint(store, {
     enabled: !disabled && trackCursorAxis !== 'none',
@@ -233,10 +233,22 @@ function TooltipInteractions<Payload>({
   });
 
   // Active and inactive triggers share the same cursor-tracking and dismiss handlers.
-  const triggerProps = React.useMemo(
-    () => mergeProps(clientPoint.reference, dismiss.reference),
-    [clientPoint.reference, dismiss.reference],
-  );
+  const triggerProps = React.useMemo(() => {
+    function closeOnPress(event: React.PointerEvent | React.MouseEvent) {
+      if (store.state.closeOnClick) {
+        store.setOpen(false, createChangeEventDetails(REASONS.triggerPress, event.nativeEvent));
+      }
+    }
+
+    return mergeProps(
+      clientPoint.reference,
+      dismiss.reference && {
+        ...dismiss.reference,
+        onPointerDown: closeOnPress,
+        onClick: closeOnPress,
+      },
+    );
+  }, [store, clientPoint.reference, dismiss.reference]);
   usePopupInteractionProps(store, {
     activeTriggerProps: triggerProps,
     inactiveTriggerProps: triggerProps,

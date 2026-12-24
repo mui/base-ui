@@ -103,7 +103,7 @@ export const ToastRoot = React.forwardRef(function ToastRoot(
   const domIndex = store.useState('toastIndex', toast.id);
   const visibleIndex = store.useState('toastVisibleIndex', toast.id);
   const offsetY = store.useState('toastOffsetY', toast.id);
-  const focused = store.useState('focused');
+  const focused = store.useField('focused');
   const expanded = store.useState('expanded');
 
   useOpenChangeComplete({
@@ -131,6 +131,11 @@ export const ToastRoot = React.forwardRef(function ToastRoot(
     const height = element.offsetHeight;
 
     element.style.height = previousHeight;
+
+    // Observers also fire when they start observing, before anything changed.
+    if (toast.ref === rootRef && toast.height === height && toast.transitionStatus === undefined) {
+      return;
+    }
 
     function update() {
       store.updateToastInternal(toast.id, {

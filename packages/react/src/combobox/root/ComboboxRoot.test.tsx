@@ -12,16 +12,12 @@ import {
   reactMajor,
 } from '@mui/internal-test-utils';
 import {
+  hoverItem,
   createRenderer,
   hiddenInputSizeTests,
-  hiddenInputTypeTests,
   isJSDOM,
   isScrollLocked,
-  popupConformanceTests,
-  popupListConformanceTests,
-  popupDismissConformanceTests,
 } from '#test-utils';
-import type { PopupTestConfig } from '#test-utils';
 import { Combobox, ComboboxSeparatorDataAttributes } from '@base-ui/react/combobox';
 import { Autocomplete } from '@base-ui/react/autocomplete';
 import { DirectionProvider } from '@base-ui/react/direction-provider';
@@ -35,6 +31,7 @@ import { CompositeRoot } from '../../internals/composite/root/CompositeRoot';
 import { CompositeItem } from '../../internals/composite/item/CompositeItem';
 import { REASONS } from '../../internals/reasons';
 import { useComboboxRootContext } from './ComboboxRootContext';
+import { hiddenInputTypeTests } from '../../../test/hiddenInputTypeTests';
 
 function AsyncItemsCombobox() {
   const [items, setItems] = React.useState(['Apple', 'Banana', 'Cherry']);
@@ -72,7 +69,7 @@ function AsyncItemsCombobox() {
 
 function SelectedIndexProbe() {
   const store = useComboboxRootContext();
-  const selectedIndex = store.useState('selectedIndex');
+  const selectedIndex = store.useField('selectedIndex');
 
   return (
     <div data-testid="selected-index">{selectedIndex === null ? 'null' : `${selectedIndex}`}</div>
@@ -86,7 +83,7 @@ function getHiddenControl() {
 
 function ActiveIndexProbe() {
   const store = useComboboxRootContext();
-  const activeIndex = store.useState('activeIndex');
+  const activeIndex = store.useField('activeIndex');
 
   return <div data-testid="active-index">{activeIndex === null ? 'null' : `${activeIndex}`}</div>;
 }
@@ -250,73 +247,38 @@ describe('<Combobox.Root />', () => {
     expect(separator).toHaveAttribute(ComboboxSeparatorDataAttributes.orientation, 'vertical');
   });
 
-  const popupConfig: PopupTestConfig = {
-    createComponent: (props) => (
-      <Combobox.Root {...props.root}>
-        <Combobox.Input {...props.trigger} />
-        <Combobox.Portal {...props.portal}>
-          <Combobox.Positioner>
-            <Combobox.Popup>
-              <Combobox.List {...props.popup}>
-                <Combobox.Item value="item">Item</Combobox.Item>
-              </Combobox.List>
-            </Combobox.Popup>
-          </Combobox.Positioner>
-        </Combobox.Portal>
-      </Combobox.Root>
-    ),
-    render,
-    triggerMouseAction: 'click',
-    expectedPopupRole: 'listbox',
-    combobox: true,
-    openReason: REASONS.inputPress,
-    // The `popup` props go to the List (it carries the listbox role), which has no exit state.
-    exitAnimation: false,
-  };
-
-  popupConformanceTests(popupConfig);
-
-  popupDismissConformanceTests({
-    ...popupConfig,
-    outsidePressEvent: { mouse: 'sloppy', touch: 'intentional' },
-    ignoresElementsAddedWhileOpen: true,
-  });
-
-  popupListConformanceTests({
-    createComponent: ({ root, items, disabledItems, scrollerStyle, itemStyle, onItemClick }) => (
-      <Combobox.Root items={items} {...root}>
-        <Combobox.Input data-testid="trigger" />
-        <Combobox.Portal>
+  it('exposes the active option only on the input and clears it when the mounted list closes', async () => {
+    const { user } = await render(
+      <Combobox.Root defaultOpen items={['Apple', 'Pear']}>
+        <Combobox.Input />
+        <Combobox.Portal keepMounted>
           <Combobox.Positioner>
             <Combobox.Popup data-testid="popup">
-              <Combobox.List data-testid="scroller" style={scrollerStyle}>
-                {(item: string) => (
-                  <Combobox.Item
-                    key={item}
-                    value={item}
-                    disabled={disabledItems.includes(item)}
-                    style={itemStyle}
-                    onClick={onItemClick}
-                  >
-                    <span>{item}</span>
+              <Combobox.List>
+                {(value: string) => (
+                  <Combobox.Item key={value} value={value}>
+                    {value}
                   </Combobox.Item>
                 )}
               </Combobox.List>
             </Combobox.Popup>
           </Combobox.Positioner>
         </Combobox.Portal>
-      </Combobox.Root>
-    ),
-    render,
-    itemRole: 'option',
-    focusModel: 'virtual',
-    homeEnd: false,
-    selectable: true,
-    enterSpaceOpen: false,
-    typeahead: false,
-    modal: false,
-    triggerClickCloses: false,
-    listEnd: 'escape',
+      </Combobox.Root>,
+    );
+
+    const input = screen.getByRole('combobox');
+    await act(async () => input.focus());
+    await user.keyboard('{ArrowDown}');
+    const option = await screen.findByRole('option', { name: 'Apple' });
+    await waitFor(() => expect(input).toHaveAttribute('aria-activedescendant', option.id));
+    expect(screen.getByTestId('popup')).not.toHaveAttribute('aria-activedescendant');
+    expect(screen.getByRole('listbox')).not.toHaveAttribute('aria-activedescendant');
+
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(input).toHaveAttribute('aria-expanded', 'false'));
+    expect(option).toBeInTheDocument();
+    expect(input).not.toHaveAttribute('aria-activedescendant');
   });
 
   describe('IME composition', () => {
@@ -2190,6 +2152,7 @@ describe('<Combobox.Root />', () => {
           });
 
           // Deselecting must not jump the highlight (and scroll) to the other selected item.
+          await hoverItem(user, date);
           await user.click(date);
 
           await waitFor(() => {
@@ -2257,7 +2220,7 @@ describe('<Combobox.Root />', () => {
 
           const input = screen.getByTestId('input');
           const apple = await screen.findByRole('option', { name: 'apple' });
-          await user.hover(apple);
+          await hoverItem(user, apple);
 
           await waitFor(() => {
             expect(apple).toHaveAttribute('data-highlighted');
@@ -2300,7 +2263,7 @@ describe('<Combobox.Root />', () => {
 
           const input = screen.getByTestId('input');
           const apple = await screen.findByRole('option', { name: 'apple' });
-          await user.hover(apple);
+          await hoverItem(user, apple);
 
           await waitFor(() => {
             expect(apple).toHaveAttribute('data-highlighted');
@@ -2457,7 +2420,7 @@ describe('<Combobox.Root />', () => {
 
           await user.type(input, 'c');
           const cherry = await screen.findByRole('option', { name: 'cherry' });
-          fireEvent.mouseMove(cherry, { pointerType: 'mouse' });
+          fireEvent.mouseMove(cherry, { movementX: 1 });
           await waitFor(() => expect(cherry).toHaveAttribute('data-highlighted'));
           await act(async () => new Promise(requestAnimationFrame));
 
@@ -2543,6 +2506,46 @@ describe('<Combobox.Root />', () => {
         await waitFor(() => expect(banana).toHaveAttribute('data-highlighted'));
         expect(input).toHaveAttribute('aria-activedescendant', banana.id);
       });
+
+      it.skipIf(isJSDOM)(
+        'scrolls the viewport of the dialog it is in to the top when the query changes',
+        async () => {
+          const items = Array.from({ length: 80 }, (_, index) => `item-${index}`);
+          const { user } = await render(
+            <Dialog.Root defaultOpen>
+              <Dialog.Portal>
+                <Dialog.Viewport data-testid="viewport" style={{ height: 200, overflowY: 'auto' }}>
+                  <Dialog.Popup>
+                    <Combobox.Root items={items} inline open>
+                      <Combobox.Input data-testid="input" />
+                      <Combobox.List>
+                        {(item: string) => (
+                          <Combobox.Item key={item} value={item}>
+                            {item}
+                          </Combobox.Item>
+                        )}
+                      </Combobox.List>
+                    </Combobox.Root>
+                  </Dialog.Popup>
+                </Dialog.Viewport>
+              </Dialog.Portal>
+            </Dialog.Root>,
+          );
+          const input = screen.getByTestId('input');
+          const viewport = screen.getByTestId('viewport');
+          await waitFor(() => {
+            expect(input).toHaveFocus();
+          });
+          viewport.scrollTop = 90;
+          expect(viewport.scrollTop).toBe(90);
+
+          await user.keyboard('i');
+
+          await waitFor(() => {
+            expect(viewport.scrollTop).toBe(0);
+          });
+        },
+      );
 
       it.skipIf(isJSDOM)(
         'scrolls to programmatic highlights after the filtered list changes',
@@ -3636,6 +3639,7 @@ describe('<Combobox.Root />', () => {
         await waitFor(() => {
           expect(appleItem).toHaveAttribute('data-highlighted');
         });
+        await hoverItem(user, bananaItem);
         await user.click(bananaItem);
 
         await waitFor(() => {
@@ -7801,7 +7805,7 @@ describe('<Combobox.Root />', () => {
       const input = screen.getByTestId('input');
       await user.type(input, 'app');
       const apple = await screen.findByRole('option', { name: 'apple' });
-      fireEvent.mouseMove(apple, { pointerType: 'mouse' });
+      fireEvent.mouseMove(apple, { movementX: 1 });
       await waitFor(() => expect(apple).toHaveAttribute('data-highlighted'));
 
       const ariaMutations: MutationRecord[] = [];
@@ -8130,7 +8134,7 @@ describe('<Combobox.Root />', () => {
       const input = screen.getByTestId('input');
       await user.type(input, 'app');
       const apple = await screen.findByRole('option', { name: 'apple' });
-      fireEvent.mouseMove(apple, { pointerType: 'mouse' });
+      fireEvent.mouseMove(apple, { movementX: 1 });
       await waitFor(() => expect(apple).toHaveAttribute('data-highlighted'));
 
       // Press starts outside the item (drag-select), so the commit happens on mouseup.
@@ -9572,7 +9576,7 @@ describe('<Combobox.Root />', () => {
         // A later highlight must not consume a typed-input reset that should already be cleared.
         list.scrollTop = 40;
         const visibleOption = screen.getByRole('option', { name: 'beta-5' });
-        fireEvent.mouseMove(visibleOption, { pointerType: 'mouse' });
+        fireEvent.mouseMove(visibleOption, { movementX: 1 });
         await waitFor(() => {
           expect(visibleOption).toHaveAttribute('data-highlighted');
         });
@@ -9774,7 +9778,8 @@ describe('<Combobox.Root />', () => {
         const dialog = screen.getByTestId('dialog');
         const viewport = screen.getByTestId('viewport');
         await user.click(input);
-        dialog.scrollTop = 150;
+        // Keep the input visible so typing doesn't scroll the caret back into view.
+        dialog.scrollTop = 75;
         viewport.scrollTop = 40;
         const dialogScrollTop = dialog.scrollTop;
         expect(dialog.scrollTop).toBeGreaterThan(0);
@@ -9987,7 +9992,7 @@ describe('<Combobox.Root />', () => {
         await setProps({ results: ['a1', 'a2', 'a3'] });
 
         const option = screen.getByRole('option', { name: 'a3' });
-        await user.hover(option);
+        await hoverItem(user, option);
         expect(option).toHaveAttribute('data-highlighted');
       });
 
@@ -10582,13 +10587,13 @@ describe('<Combobox.Root />', () => {
       await user.keyboard('{ArrowDown}');
       await waitFor(() => expect(screen.getByRole('listbox')).not.toBe(null));
 
-      await user.hover(screen.getByRole('option', { name: 'JavaScript' }));
+      await hoverItem(user, screen.getByRole('option', { name: 'JavaScript' }));
       await user.click(screen.getByRole('option', { name: 'JavaScript' }));
-      await user.hover(screen.getByRole('option', { name: 'TypeScript' }));
+      await hoverItem(user, screen.getByRole('option', { name: 'TypeScript' }));
       await user.click(screen.getByRole('option', { name: 'TypeScript' }));
 
       const pythonOption = screen.getByRole('option', { name: 'Python' });
-      await user.hover(pythonOption);
+      await hoverItem(user, pythonOption);
       await user.click(pythonOption);
 
       await waitFor(() => {
@@ -10634,7 +10639,7 @@ describe('<Combobox.Root />', () => {
       await waitFor(() => expect(screen.getByRole('listbox')).not.toBe(null));
 
       const typeScriptOption = screen.getByRole('option', { name: 'TypeScript' });
-      await user.hover(typeScriptOption);
+      await hoverItem(user, typeScriptOption);
       await waitFor(() => {
         expect(input).toHaveAttribute('aria-activedescendant', typeScriptOption.id);
       });
@@ -10694,7 +10699,7 @@ describe('<Combobox.Root />', () => {
       await waitFor(() => expect(screen.getByRole('listbox')).not.toBe(null));
 
       const typeScriptOption = screen.getByRole('option', { name: 'TypeScript' });
-      await user.hover(typeScriptOption);
+      await hoverItem(user, typeScriptOption);
       await waitFor(() => {
         expect(input).toHaveAttribute('aria-activedescendant', typeScriptOption.id);
       });
@@ -11025,7 +11030,7 @@ describe('<Combobox.Root />', () => {
 
       await user.click(screen.getByTestId('input'));
       const option = await screen.findByRole('option', { name: 'b' });
-      const hoverEvent = new MouseEvent('mousemove', { bubbles: true });
+      const hoverEvent = new MouseEvent('mousemove', { bubbles: true, movementX: 1 });
       fireEvent(option, hoverEvent);
 
       await waitFor(() => {
@@ -11094,7 +11099,7 @@ describe('<Combobox.Root />', () => {
       const { user } = await render(<HighlightCombobox onItemHighlighted={onItemHighlighted} />);
       await highlightFirstWithKeyboard(user, onItemHighlighted);
 
-      fireEvent.mouseMove(screen.getByRole('option', { name: 'banana' }));
+      fireEvent.mouseMove(screen.getByRole('option', { name: 'banana' }), { movementX: 1 });
       await waitFor(() => {
         expect(onItemHighlighted).toHaveBeenLastCalledWith('banana', expect.anything());
       });
@@ -14348,7 +14353,7 @@ describe('<Combobox.Root />', () => {
       await setProps({ items: loadedItems });
 
       const canada = await screen.findByRole('option', { name: 'Canada' });
-      fireEvent.mouseMove(canada, { pointerType: 'mouse' });
+      fireEvent.mouseMove(canada, { movementX: 1 });
       await waitFor(() => expect(canada).toHaveAttribute('data-highlighted'));
       await user.keyboard('{ArrowDown}');
 
@@ -14427,7 +14432,7 @@ describe('<Combobox.Root />', () => {
       await setProps({ countries: loadedItems });
 
       const canada = await screen.findByRole('option', { name: 'Canada' });
-      fireEvent.mouseMove(canada, { pointerType: 'mouse' });
+      fireEvent.mouseMove(canada, { movementX: 1 });
       await waitFor(() => expect(canada).toHaveAttribute('data-highlighted'));
 
       await user.click(canada);
@@ -14465,7 +14470,7 @@ describe('<Combobox.Root />', () => {
       await user.click(input);
 
       const banana = screen.getByRole('option', { name: 'banana' });
-      fireEvent.mouseMove(banana, { pointerType: 'mouse' });
+      fireEvent.mouseMove(banana, { movementX: 1 });
 
       await waitFor(() => expect(banana).toHaveAttribute('data-highlighted'));
       expect(input.getAttribute('aria-activedescendant')).toBe(banana.id);
@@ -14495,7 +14500,7 @@ describe('<Combobox.Root />', () => {
       await user.click(input);
 
       const banana = screen.getByRole('option', { name: 'banana' });
-      fireEvent.mouseMove(banana, { pointerType: 'mouse' });
+      fireEvent.mouseMove(banana, { movementX: 1 });
 
       await waitFor(() => expect(input).not.toHaveAttribute('aria-activedescendant'));
       expect(banana).not.toHaveAttribute('data-highlighted');

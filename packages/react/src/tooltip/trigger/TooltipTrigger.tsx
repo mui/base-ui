@@ -14,7 +14,6 @@ import { useTriggerDataForwarding } from '../../utils/popups/popupStoreUtils';
 import { useBaseUiId } from '../../internals/useBaseUiId';
 import type { TooltipHandle } from '../store/TooltipHandle';
 import { DEFAULT_DELAY_GROUP, useTooltipDelayGroup } from '../provider/TooltipProviderContext';
-import { safePolygon } from '../../utils/popups/interactions/safePolygon';
 import { useFocus } from '../../utils/popups/interactions/useFocus';
 import { useHoverTriggerInteraction } from '../../utils/popups/interactions/useHoverTriggerInteraction';
 import { isMouseLikePointerType } from '../../utils/popups/event';
@@ -85,11 +84,11 @@ export const TooltipTrigger = fastComponentRef(function TooltipTrigger(
   const group = useTooltipDelayGroup(store, isOpenedByThisTrigger);
   const hoverIntent = getHoverIntent(store);
 
-  const rootDisabled = store.useState('disabled');
+  const rootDisabled = store.useField('disabled');
   const disabled = disabledProp || rootDisabled;
   const disabledRef = useValueAsRef(disabled);
-  const trackCursorAxis = store.useState('trackCursorAxis');
-  const disableHoverablePopup = store.useState('disableHoverablePopup');
+  const trackCursorAxis = store.useField('trackCursorAxis');
+  const disableHoverablePopup = store.useField('disableHoverablePopup');
 
   const isNestedTriggerHoveredRef = React.useRef(false);
   const nestedTriggerOpenTimeout = useTimeout();
@@ -114,10 +113,9 @@ export const TooltipTrigger = fastComponentRef(function TooltipTrigger(
   const hoverProps = useHoverTriggerInteraction(store, {
     enabled: !disabled,
     mouseOnly: true,
-    move: false,
-    handleClose: !disableHoverablePopup && trackCursorAxis !== 'both' ? safePolygon() : null,
+    disableSafePolygon: disableHoverablePopup || trackCursorAxis === 'both',
     restMs: getOpenDelay,
-    delay: () => ({ close: closeDelay ?? group.closeDelay }),
+    closeDelay: () => closeDelay ?? group.closeDelay,
     triggerElementRef,
     isActiveTrigger: isTriggerActive,
     shouldOpen() {
@@ -163,8 +161,8 @@ export const TooltipTrigger = fastComponentRef(function TooltipTrigger(
 
       const openDelay = getOpenDelay();
 
-      // With `move: false`, the hover hook only listens to mouseenter/mouseleave
-      // on the parent trigger. Leaving a nested child for the parent area fires
+      // The hover hook only listens to mouseenter/mouseleave on the parent
+      // trigger. Leaving a nested child for the parent area fires
       // no event the hook can react to, so reopen locally.
       if (openDelay === 0) {
         nestedTriggerOpenTimeout.clear();

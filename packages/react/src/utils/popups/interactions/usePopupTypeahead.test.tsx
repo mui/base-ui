@@ -1,7 +1,7 @@
 import { vi, expect, beforeEach, describe, it } from 'vitest';
 import * as React from 'react';
 import { act, render, screen } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import { userEvent as baseUserEvent } from '@testing-library/user-event';
 
 import { useTestInteractions } from '#test-utils';
 import { useClick } from './useClick';
@@ -9,8 +9,13 @@ import { usePopupTypeahead } from './usePopupTypeahead';
 import { useFloating } from '../../../../test/floating-ui-tests/useFloating';
 import type { UsePopupTypeaheadProps } from './usePopupTypeahead';
 
+let userEvent: ReturnType<typeof baseUserEvent.setup>;
+
 beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
+  // Without this, every action waits for the fake clock to advance in real time.
+  // eslint-disable-next-line base-ui-test/no-standalone-user-event-setup -- these tests don't use the shared renderer
+  userEvent = baseUserEvent.setup({ advanceTimers: vi.advanceTimersByTime });
 });
 
 interface MatchSpyProps {
@@ -135,31 +140,38 @@ function ComboboxWithElementsRef(
 }
 
 describe('usePopupTypeahead', () => {
-  it('passes the matching keydown event to onMatch', async () => {
-    const onMatch = vi.fn();
+  it.each([
+    { name: 'active', selectedIndex: null, expectedIndex: 2 },
+    { name: 'selected', selectedIndex: 0, expectedIndex: 1 },
+  ])(
+    'passes the first match after the $name item and its keydown event to onMatch',
+    async ({ selectedIndex, expectedIndex }) => {
+      const onMatch = vi.fn();
 
-    function App() {
-      const { refs, context } = useFloating({ open: true });
-      const listRef = React.useRef(['one', 'two', 'three']);
-      const typeahead = usePopupTypeahead(context.rootStore, {
-        listRef,
-        activeIndex: null,
-        onMatch,
-      });
-      const { getReferenceProps } = useTestInteractions([typeahead]);
-      return <input {...getReferenceProps({ role: 'combobox', ref: refs.setReference })} />;
-    }
+      function App() {
+        const { refs, context } = useFloating({ open: true });
+        const listRef = React.useRef(['two', 'ten', 'three']);
+        const typeahead = usePopupTypeahead(context.rootStore, {
+          listRef,
+          activeIndex: 1,
+          selectedIndex,
+          onMatch,
+        });
+        const { getReferenceProps } = useTestInteractions([typeahead]);
+        return <input {...getReferenceProps({ role: 'combobox', ref: refs.setReference })} />;
+      }
 
-    render(<App />);
+      render(<App />);
 
-    await userEvent.click(screen.getByRole('combobox'));
-    await userEvent.keyboard('t');
+      await userEvent.click(screen.getByRole('combobox'));
+      await userEvent.keyboard('t');
 
-    expect(onMatch).toHaveBeenCalledTimes(1);
-    expect(onMatch.mock.lastCall?.[0]).toBe(1);
-    expect(onMatch.mock.lastCall?.[1].type).toBe('keydown');
-    expect(onMatch.mock.lastCall?.[1].key).toBe('t');
-  });
+      expect(onMatch).toHaveBeenCalledTimes(1);
+      expect(onMatch.mock.lastCall?.[0]).toBe(expectedIndex);
+      expect(onMatch.mock.lastCall?.[1].type).toBe('keydown');
+      expect(onMatch.mock.lastCall?.[1].key).toBe('t');
+    },
+  );
 
   it('cycles through matching items and wraps when a letter is repeated', async () => {
     const onMatch = vi.fn();

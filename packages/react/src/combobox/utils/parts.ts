@@ -9,7 +9,7 @@ import type { Side } from '../../internals/useAnchorPositioning';
  */
 export function usePopupSide(store: ComboboxStore): Side | null {
   const mounted = store.useState('mounted');
-  const popupSide = store.useState('popupSide');
+  const popupSide = store.useField('popupSide');
   const positionerElement = store.useState('positionerElement');
 
   return mounted && positionerElement ? popupSide : null;

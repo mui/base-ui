@@ -66,6 +66,76 @@ describe('<Combobox.Popup />', () => {
     });
   });
 
+  it('passes `keyboard` to `initialFocus` when the trigger opens it with the keyboard', async () => {
+    const initialFocus = vi.fn();
+    const { user } = await render(
+      <Combobox.Root items={['Apple']}>
+        <Combobox.Trigger data-testid="trigger" />
+        <Combobox.Portal>
+          <Combobox.Positioner>
+            <Combobox.Popup initialFocus={initialFocus}>
+              <Combobox.Input />
+            </Combobox.Popup>
+          </Combobox.Positioner>
+        </Combobox.Portal>
+      </Combobox.Root>,
+    );
+    await act(async () => screen.getByTestId('trigger').focus());
+
+    await user.keyboard('[Enter]');
+
+    await waitFor(() => {
+      expect(initialFocus).toHaveBeenCalled();
+    });
+    expect(initialFocus.mock.calls).toEqual([['keyboard']]);
+  });
+
+  it('does not report how the trigger last opened it when it reopens without the trigger', async () => {
+    const initialFocus = vi.fn();
+
+    function App() {
+      const [open, setOpen] = React.useState(false);
+
+      return (
+        <React.Fragment>
+          <Combobox.Root open={open} onOpenChange={setOpen}>
+            <Combobox.Trigger data-testid="trigger">Open</Combobox.Trigger>
+            <Combobox.Portal>
+              <Combobox.Positioner>
+                <Combobox.Popup initialFocus={initialFocus}>
+                  <Combobox.Input />
+                </Combobox.Popup>
+              </Combobox.Positioner>
+            </Combobox.Portal>
+          </Combobox.Root>
+          <button data-testid="open-from-code" onClick={() => setOpen(true)} />
+        </React.Fragment>
+      );
+    }
+
+    const { user } = await render(<App />);
+
+    await act(async () => screen.getByTestId('trigger').focus());
+    await user.keyboard('[Enter]');
+
+    await waitFor(() => {
+      expect(initialFocus).toHaveBeenCalledTimes(1);
+    });
+    expect(initialFocus).toHaveBeenLastCalledWith('keyboard');
+
+    await user.keyboard('[Escape]');
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBe(null);
+    });
+
+    fireEvent.click(screen.getByTestId('open-from-code'));
+
+    await waitFor(() => {
+      expect(initialFocus).toHaveBeenCalledTimes(2);
+    });
+    expect(initialFocus).toHaveBeenLastCalledWith('');
+  });
+
   it('exposes open state via data attributes mapping', async () => {
     await render(
       <Combobox.Root defaultOpen>
@@ -98,6 +168,39 @@ describe('<Combobox.Popup />', () => {
     await waitFor(() => {
       expect(popup).toHaveAttribute('role', 'presentation');
     });
+  });
+
+  it('keeps the outside input and its label exposed to assistive technology while hiding the page', async () => {
+    const { user } = await render(
+      <div>
+        <button type="button">Other</button>
+        <label htmlFor="fruit">Fruit</label>
+        <Combobox.Root items={['Apple']}>
+          <Combobox.Input id="fruit" />
+          <Combobox.Portal>
+            <Combobox.Positioner>
+              <Combobox.Popup data-testid="popup" />
+            </Combobox.Positioner>
+          </Combobox.Portal>
+        </Combobox.Root>
+      </div>,
+    );
+    const other = screen.getByText('Other');
+    expect(other).not.toBeInaccessible();
+
+    await user.click(screen.getByRole('combobox'));
+    await screen.findByTestId('popup');
+    await waitFor(() => {
+      expect(other).toBeInaccessible();
+    });
+    expect(screen.getByRole('combobox', { name: 'Fruit' })).toBeVisible();
+    expect(screen.getByText('Fruit')).not.toBeInaccessible();
+
+    await user.keyboard('{Escape}');
+    await waitFor(() => {
+      expect(screen.queryByTestId('popup')).toBe(null);
+    });
+    expect(other).not.toBeInaccessible();
   });
 
   it('sets role to dialog when input renders inside the popup', async () => {

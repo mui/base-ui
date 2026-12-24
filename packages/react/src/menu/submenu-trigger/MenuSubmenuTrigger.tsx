@@ -1,5 +1,6 @@
 'use client';
 import * as React from 'react';
+import { useSyncedValues } from '@base-ui/utils/store';
 import { isElementDisabled } from '@base-ui/utils/isElementDisabled';
 import { warn } from '@base-ui/utils/warn';
 import { SafeReact } from '@base-ui/utils/safeReact';
@@ -10,7 +11,6 @@ import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { getTarget } from '@base-ui/utils/shadowDom';
 import { useMenuFilterItem } from '../filter-root/MenuFilterContext';
 import { mergeProps } from '../../merge-props';
-import { safePolygon } from '../../utils/popups/interactions/safePolygon';
 import { useClick } from '../../utils/popups/interactions/useClick';
 import { useHoverTriggerInteraction } from '../../utils/popups/interactions/useHoverTriggerInteraction';
 import type { BaseUIComponentProps, NonNativeButtonProps } from '../../internals/types';
@@ -125,7 +125,7 @@ const MenuSubmenuTriggerPlain = React.forwardRef(function MenuSubmenuTriggerPlai
     };
   }, [open, positionerElement, store]);
 
-  store.useSyncedValue('closeDelay', closeDelay);
+  useSyncedValues(store, { closeDelay });
 
   const rootDisabled = store.useState('disabled');
   const parentDisabled = parentMenuStore.useState('disabled');
@@ -145,7 +145,7 @@ const MenuSubmenuTriggerPlain = React.forwardRef(function MenuSubmenuTriggerPlai
     });
   }
 
-  const itemProps = parentMenuStore.useState('itemProps');
+  const itemProps = parentMenuStore.useField('itemProps');
   const highlighted = parentMenuStore.useState('isActive', listItem.index);
 
   const { getItemProps, itemRef } = useMenuItem({
@@ -157,20 +157,18 @@ const MenuSubmenuTriggerPlain = React.forwardRef(function MenuSubmenuTriggerPlai
     isSubmenuTrigger: true,
   });
 
-  const hoverEnabled = store.useState('hoverEnabled');
+  const hoverEnabled = store.useField('hoverEnabled');
 
   const hoverProps = useHoverTriggerInteraction(store, {
     enabled: hoverEnabled && openOnHover && !disabled,
-    handleClose: safePolygon({ blockPointerEvents: true }),
+    blockPointerEvents: true,
     mouseOnly: true,
-    move: true,
     restMs: delay,
-    delay: { open: delay, close: closeDelay },
-    shouldOpen: delay > 0 ? () => parentMenuStore.select('allowMouseEnter') : undefined,
+    delay,
+    closeDelay,
+    shouldOpen: delay > 0 ? () => parentMenuStore.state.allowMouseEnter : undefined,
     triggerElementRef,
-    // Chrome can drop the trigger's `mouseleave` during a fast pointer sweep,
-    // leaving a stale submenu open (see #5152) — cancel from `mouseout` too.
-    guardStaleOpen: true,
+    isSubmenuTrigger: true,
   });
 
   const click = useClick(store, {
@@ -193,7 +191,7 @@ const MenuSubmenuTriggerPlain = React.forwardRef(function MenuSubmenuTriggerPlai
 
   const state: MenuSubmenuTriggerState = { disabled, highlighted, open };
 
-  const openMethod = store.useState('openMethod');
+  const openMethod = store.useField('openMethod');
   const lastOpenChangeReason = store.useState('lastOpenChangeReason');
   // Arrow keys open the submenu through list navigation without dispatching a click, so
   // `openMethod` stays null there; Enter and Space do dispatch one and report `keyboard`.
@@ -210,7 +208,7 @@ const MenuSubmenuTriggerPlain = React.forwardRef(function MenuSubmenuTriggerPlai
     props: [
       {
         onMouseEnter(event) {
-          if (parentMenuStore.select('highlightItemOnHover')) {
+          if (parentMenuStore.state.highlightItemOnHover) {
             parentMenuStore.setActiveIndex(listItem.index, REASONS.pointer, event.nativeEvent);
           }
         },

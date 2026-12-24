@@ -1,5 +1,6 @@
 'use client';
 import * as React from 'react';
+import { useContextCallback } from '@base-ui/utils/store';
 import { useControlled } from '@base-ui/utils/useControlled';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { useOnFirstRender } from '@base-ui/utils/useOnFirstRender';
@@ -11,13 +12,14 @@ import { useRefWithInit } from '@base-ui/utils/useRefWithInit';
 import { EMPTY_ARRAY, EMPTY_OBJECT } from '@base-ui/utils/empty';
 import { activeElement, closest, contains, getTarget } from '@base-ui/utils/shadowDom';
 import { isHTMLElement } from '@floating-ui/utils/dom';
-import { getOverflowAncestors } from '@floating-ui/react-dom';
+import { getOverflowAncestors } from '@floating-ui/dom';
 import type { ElementProps } from '../../utils/popups/types';
 import { useDismiss } from '../../utils/popups/interactions/useDismiss';
 import { useSingleAnchorPopupRoot } from '../../utils/popups/popupRoot';
 import { createInitialPopupStoreState, createPopupStoreContext } from '../../utils/popups/store';
 import { useListNavigation } from '../../utils/popups/interactions/useListNavigation';
 import { useClick } from '../../utils/popups/interactions/useClick';
+import { isTypeableCombobox } from '../../utils/popups/element';
 import { gridNavigation } from '../../utils/popups/interactions/gridNavigation';
 import {
   createChangeEventDetails,
@@ -590,16 +592,16 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
     return stringifyAsValue(selectedValue, itemToStringValue);
   }, [fieldRawValue, itemToStringValue, selectionMode, selectedValue]);
 
-  const activeIndex = store.useState('activeIndex');
-  const selectedIndex = store.useState('selectedIndex');
+  const activeIndex = store.useField('activeIndex');
+  const selectedIndex = store.useField('selectedIndex');
   const positionerElement = store.useState('positionerElement');
-  const listElement = store.useState('listElement');
-  const triggerElement = store.useState('triggerElement');
-  const inputElement = store.useState('inputElement');
-  const inputGroupElement = store.useState('inputGroupElement');
-  const inline = store.useState('inline');
-  const inputInsidePopup = store.useState('inputInsidePopup');
-  const inputOwnsFormValue = store.useState('inputOwnsFormValue');
+  const listElement = store.useField('listElement');
+  const triggerElement = store.useField('triggerElement');
+  const inputElement = store.useField('inputElement');
+  const inputGroupElement = store.useField('inputGroupElement');
+  const inline = store.useField('inline');
+  const inputInsidePopup = store.useField('inputInsidePopup');
+  const inputOwnsFormValue = store.useField('inputOwnsFormValue');
   const inputTracksSelection = single && !hasInputValue && !inputInsidePopup;
   const syncLabelOnItemsChange = inputTracksSelection && !queryChangedAfterOpen;
   // An items refresh can also replace an uncontrolled input's text with the new selected label.
@@ -616,7 +618,6 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
 
   useRegisterFieldControl(
     inputInsidePopup ? triggerRef : inputRef,
-    id,
     fieldRawValue,
     getStringifiedValueForForm,
     !disabled,
@@ -1353,6 +1354,14 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
   const ariaExpanded = expanded ? 'true' : 'false';
   const ariaControls = expanded ? listElement?.id : undefined;
 
+  const activeDescendant =
+    !disabled && expanded && activeIndex !== null ? `${id}-${activeIndex}` : undefined;
+
+  // The list names the active item too unless a typeable input anchors the popup.
+  const listOwnsActiveDescendant = !isTypeableCombobox(
+    store.interactions.useState('anchorElement'),
+  );
+
   const role: ElementProps = React.useMemo(() => {
     const isPlainInput = inputElement?.tagName === 'INPUT';
     // During SSR and initial hydration, the input ref is not available yet.
@@ -1371,6 +1380,10 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
         } as HTMLProps<HTMLInputElement>)
       : {};
 
+    if (activeDescendant) {
+      reference['aria-activedescendant'] = activeDescendant;
+    }
+
     if (shouldApplyAria) {
       reference.role = 'combobox';
       reference['aria-expanded'] = ariaExpanded;
@@ -1382,9 +1395,22 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
 
     return {
       reference,
-      floating: { role: 'presentation' },
+      floating: {
+        role: 'presentation',
+        'aria-activedescendant': listOwnsActiveDescendant ? activeDescendant : undefined,
+      },
     };
-  }, [inputElement, expanded, ariaExpanded, ariaHasPopup, ariaControls, autoComplete, readOnly]);
+  }, [
+    inputElement,
+    activeDescendant,
+    listOwnsActiveDescendant,
+    expanded,
+    ariaExpanded,
+    ariaHasPopup,
+    ariaControls,
+    autoComplete,
+    readOnly,
+  ]);
 
   // `readOnly` locks the value, not the interaction: the popup opens and can be browsed.
   // Value changes stay blocked in `ComboboxItem`, `ComboboxInput`'s keydown, `ComboboxTrigger`'s
@@ -1409,7 +1435,7 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
       touch: 'intentional',
     },
     // Without a popup, let the Escape key bubble the event up to other popups' handlers.
-    bubbles: inline ? true : undefined,
+    escapeKeyBubbles: inline,
     outsidePress(event) {
       const target = getTarget(event) as Element | null;
       return (
@@ -1423,7 +1449,6 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
 
   const listNavigation = useListNavigation(store.interactions, {
     enabled: !disabled,
-    id,
     listRef,
     activeIndex,
     selectedIndex,
@@ -1526,13 +1551,13 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
     };
   }, [listNavigation.item, id, selectionMode, disabled, readOnly, isItemEqualToValue]);
 
-  store.useContextCallback('handleUnmount', handleUnmount);
-  store.useContextCallback('setInputValue', setInputValue);
-  store.useContextCallback('setSelectedValue', setSelectedValue);
-  store.useContextCallback('setIndices', setIndices);
-  store.useContextCallback('handleSelection', handleSelection);
-  store.useContextCallback('forceMount', forceMount);
-  store.useContextCallback('requestSubmit', requestSubmit);
+  useContextCallback(store.context, 'handleUnmount', handleUnmount);
+  useContextCallback(store.context, 'setInputValue', setInputValue);
+  useContextCallback(store.context, 'setSelectedValue', setSelectedValue);
+  useContextCallback(store.context, 'setIndices', setIndices);
+  useContextCallback(store.context, 'handleSelection', handleSelection);
+  useContextCallback(store.context, 'forceMount', forceMount);
+  useContextCallback(store.context, 'requestSubmit', requestSubmit);
 
   const propBags = {
     popupProps,
@@ -1554,7 +1579,7 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
     // `inputOwnsFormValue` is derived here rather than during render because `ComboboxInput`
     // writes it from a ref callback earlier in the same commit, and it has to land in this same
     // `update` so subscribers never observe an intermediate snapshot. That is also why
-    // `store.useSyncedValues` can't be used yet: it would need a second write. The dependencies
+    // `useSyncedValues` can't be used yet: it would need a second write. The dependencies
     // are derived from `syncedValues` so a newly synchronized field can't be forgotten here.
     store.update({
       ...syncedValues,

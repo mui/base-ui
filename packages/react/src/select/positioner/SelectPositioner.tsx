@@ -14,7 +14,7 @@ import type {
   UseAnchorPositioningSharedParameters,
 } from '../../internals/useAnchorPositioning';
 import { SelectPositionerContext } from './SelectPositionerContext';
-import { InternalBackdrop } from '../../utils/popups/InternalBackdrop';
+import { AnchoredBackdrop } from '../../utils/popups/AnchoredBackdrop';
 import { DROPDOWN_COLLISION_AVOIDANCE } from '../../internals/constants';
 import { clearStyles } from '../popup/utils';
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
@@ -72,11 +72,11 @@ export const SelectPositioner = React.forwardRef(function SelectPositioner(
 
   const open = store.useState('open');
   const mounted = store.useState('mounted');
-  const modal = store.useState('modal');
-  const openMethod = store.useState('openMethod');
-  const instantType = store.useState('instantType');
+  const modal = store.useField('modal');
+  const openMethod = store.useField('openMethod');
+  const instantType = store.useField('instantType');
   const positionerElement = store.useState('positionerElement');
-  const triggerElement = store.useState('triggerElement');
+  const triggerElement = store.useField('triggerElement');
   const transitionStatus = store.useState('transitionStatus');
 
   const [controlledAlignItemWithTrigger, setControlledAlignItemWithTrigger] =
@@ -115,7 +115,6 @@ export const SelectPositioner = React.forwardRef(function SelectPositioner(
     sticky,
     disableAnchorTracking: disableAnchorTracking ?? alignItemWithTriggerActive,
     collisionAvoidance,
-    keepMounted: true,
   });
 
   const renderedSide = alignItemWithTriggerActive ? 'none' : positioning.side;
@@ -263,7 +262,7 @@ export const SelectPositioner = React.forwardRef(function SelectPositioner(
       onMapChange={onMapChange}
     >
       <SelectPositionerContext.Provider value={contextValue}>
-        {mounted && modal && <InternalBackdrop inert={inertValue(!open)} cutout={triggerElement} />}
+        {mounted && modal && <AnchoredBackdrop inert={inertValue(!open)} cutout={triggerElement} />}
         {element}
       </SelectPositionerContext.Provider>
     </CompositeList>

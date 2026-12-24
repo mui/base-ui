@@ -322,7 +322,7 @@ describe('<Combobox.Trigger />', () => {
       expect(trigger).toHaveAttribute('data-placeholder');
     });
 
-    it('should not toggle when readOnly=false (control)', async () => {
+    it('opens when readOnly is false', async () => {
       const { user } = await render(
         <Combobox.Root readOnly={false}>
           <Combobox.Trigger data-testid="trigger">Open</Combobox.Trigger>
@@ -571,7 +571,7 @@ describe('<Combobox.Trigger />', () => {
       await screen.findByRole('listbox');
       const option = await screen.findByRole('option', { name: 'Beta' });
 
-      fireEvent.mouseMove(option, { pointerType: 'mouse' });
+      fireEvent.mouseMove(option, { movementX: 1 });
       await waitFor(() => expect(option).toHaveAttribute('data-highlighted'));
 
       fireEvent.mouseUp(option, { button: 0 });
@@ -609,7 +609,7 @@ describe('<Combobox.Trigger />', () => {
       await screen.findByRole('listbox');
       const option = await screen.findByRole('option', { name: 'Beta' });
 
-      fireEvent.mouseMove(option, { pointerType: 'mouse' });
+      fireEvent.mouseMove(option, { movementX: 1 });
       await waitFor(() => expect(option).toHaveAttribute('data-highlighted'));
 
       fireEvent.mouseUp(option, { button: 0 });
@@ -651,7 +651,7 @@ describe('<Combobox.Trigger />', () => {
         const beta = await screen.findByRole('option', { name: 'Beta' });
 
         // Highlight Alpha so a stray drag-select would be able to commit it.
-        fireEvent.mouseMove(alpha, { pointerType: 'mouse' });
+        fireEvent.mouseMove(alpha, { movementX: 1 });
         await waitFor(() => expect(alpha).toHaveAttribute('data-highlighted'));
 
         // Primary touch presses Alpha; a second, non-primary touch lands on Beta.
@@ -714,7 +714,7 @@ describe('<Combobox.Trigger />', () => {
         fireEvent.mouseDown(trigger, { button: 0 });
         await screen.findByRole('listbox');
         const alphaReopened = await screen.findByRole('option', { name: 'Alpha' });
-        fireEvent.mouseMove(alphaReopened, { pointerType: 'mouse' });
+        fireEvent.mouseMove(alphaReopened, { movementX: 1 });
         await waitFor(() => expect(alphaReopened).toHaveAttribute('data-highlighted'));
         fireEvent.mouseUp(alphaReopened, { button: 0 });
 
@@ -1005,6 +1005,40 @@ describe('<Combobox.Trigger />', () => {
 
       expect(trigger).toHaveTextContent('apple');
       expect(screen.queryByRole('listbox')).toBe(null);
+    });
+
+    it('continues the search on a closed trigger after a letter commits a value', async () => {
+      const { user } = await render(
+        <Combobox.Root items={['Belgium', 'Brazil', 'Romania']}>
+          <Combobox.Trigger data-testid="trigger">
+            <Combobox.Value />
+          </Combobox.Trigger>
+          <Combobox.Portal>
+            <Combobox.Positioner>
+              <Combobox.Popup>
+                <Combobox.Input />
+                <Combobox.List>
+                  {(item: string) => (
+                    <Combobox.Item key={item} value={item}>
+                      {item}
+                    </Combobox.Item>
+                  )}
+                </Combobox.List>
+              </Combobox.Popup>
+            </Combobox.Positioner>
+          </Combobox.Portal>
+        </Combobox.Root>,
+      );
+
+      const trigger = screen.getByTestId('trigger');
+      await act(async () => trigger.focus());
+
+      await user.keyboard('b');
+      expect(trigger).toHaveTextContent('Belgium');
+
+      await user.keyboard('r');
+      expect(trigger).toHaveTextContent('Brazil');
+      expect(trigger).toHaveAttribute('aria-expanded', 'false');
     });
 
     it.each([false, true])(

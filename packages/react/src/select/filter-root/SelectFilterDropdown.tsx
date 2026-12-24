@@ -1,5 +1,6 @@
 'use client';
 import * as React from 'react';
+import { useContextCallback, useSyncedValues } from '@base-ui/utils/store';
 import { useControlled } from '@base-ui/utils/useControlled';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
@@ -39,10 +40,10 @@ export function SelectFilterDropdown(props: SelectFilterDropdownProps) {
 
   const open = store.useState('open');
   const mounted = store.useState('mounted');
-  const disabled = store.useState('disabled');
-  const keyboardOpen = store.useState('keyboardOpen');
-  const id = store.useState('id');
-  const triggerElement = store.useState('triggerElement');
+  const disabled = store.useField('disabled');
+  const keyboardOpen = store.useField('keyboardOpen');
+  const id = store.useField('id');
+  const triggerElement = store.useField('triggerElement');
 
   const [value, setValue] = useControlled({
     controlled: valueProp,
@@ -82,7 +83,7 @@ export function SelectFilterDropdown(props: SelectFilterDropdownProps) {
 
   // Like a combobox with its input in the popup, a multiple select clears the query when an item
   // is pressed.
-  store.useContextCallback('onItemToggle', (itemValue, eventDetails) => {
+  useContextCallback(store.context, 'onItemToggle', (itemValue, eventDetails) => {
     if (value.trim() === '') {
       return;
     }
@@ -106,7 +107,7 @@ export function SelectFilterDropdown(props: SelectFilterDropdownProps) {
     onValueChange: handleValueChange,
   });
 
-  store.useSyncedValue('navigateFromSelected', value === '' && !queryChanged);
+  useSyncedValues(store, { navigateFromSelected: value === '' && !queryChanged });
 
   useKeyboardOpenReset(store, open, keyboardOpen);
 
