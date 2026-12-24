@@ -137,6 +137,8 @@ describe('<Slider.Indicator />', () => {
 
         // Sizes that arrive later reach the new element too.
         await setProps({ indicator: <section />, extraThumbSize: 30 });
+        // Headless WebKit doesn't report the resize to observers until a frame is requested.
+        await waitForFrames();
         await waitForAlignment();
       });
 
@@ -150,6 +152,8 @@ describe('<Slider.Indicator />', () => {
         observe.mockClear();
 
         await setProps({ extraThumbSize: 30 });
+        // Headless WebKit doesn't report the resize to observers until a frame is requested.
+        await waitForFrames();
 
         await waitForAlignment();
         expect(observe).not.toHaveBeenCalled();
