@@ -2,4 +2,4 @@
 // To update it, modify the corresponding source file and run `pnpm inline-scripts`.
 
 // prettier-ignore
-export const script = '!function(){const t=document.currentScript?.closest("[data-base-ui-slider-control]"),e=t?.querySelector("[data-base-ui-slider-indicator]");if(!e)return;const r="vertical"===t.getAttribute("data-orientation")?"height":"width",i=t.querySelectorAll(\'input[type="range"]\');[i[0],i[i.length-1]].forEach((t,i)=>{e.style.setProperty(i?"--end-thumb-size":"--start-thumb-size",`${t.parentElement.getBoundingClientRect()[r]}px`)})}();';
+export const script = '!function(){const t=document.currentScript?.closest("[data-base-ui-slider-control]"),e=t?.querySelector("[data-base-ui-slider-indicator]");if(!e)return;const r=t.querySelectorAll(\'input[type="range"]\');[r[0],r[r.length-1]].forEach((t,r)=>{const n=r?"--end-thumb":"--start-thumb",i=t.parentElement.getBoundingClientRect();e.style.setProperty(`${n}-width`,`${i.width}px`),e.style.setProperty(`${n}-height`,`${i.height}px`)})}();';

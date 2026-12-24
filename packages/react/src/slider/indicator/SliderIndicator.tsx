@@ -9,8 +9,9 @@ import { useSliderRootContext } from '../root/SliderRootContext';
 import { sliderStateAttributesMapping } from '../root/stateAttributesMapping';
 import type { SliderRootState } from '../root/SliderRoot';
 
-const START_THUMB_SIZE = '--start-thumb-size';
-const END_THUMB_SIZE = '--end-thumb-size';
+// Each thumb's width and height are both written, so the observer doesn't depend on orientation.
+const START_THUMB = '--start-thumb';
+const END_THUMB = '--end-thumb';
 
 // How far an inset thumb's center sits from its value's position on the track: half the thumb
 // after it at `min`, half the thumb before it at `max`.
@@ -29,9 +30,10 @@ function getIndicatorStyles(
   let sizeValue = `${end - start}%`;
 
   if (inset) {
-    const startOffset = getInsetOffset(START_THUMB_SIZE, start);
+    const side = vertical ? 'height' : 'width';
+    const startOffset = getInsetOffset(`${START_THUMB}-${side}`, start);
     startValue = `calc(${startValue} + ${startOffset})`;
-    sizeValue = `calc(${sizeValue} + ${getInsetOffset(END_THUMB_SIZE, end)} - ${startOffset})`;
+    sizeValue = `calc(${sizeValue} + ${getInsetOffset(`${END_THUMB}-${side}`, end)} - ${startOffset})`;
   }
 
   return {
@@ -80,7 +82,8 @@ export const SliderIndicator = React.forwardRef(function SliderIndicator(
 
   // Tracks the size of the thumbs the indicator ends under, which CSS can't read. This is the
   // only writer of the size properties after hydration. The observer reports the initial size and
-  // later changes before paint, so they are written to the element rather than rendered.
+  // later changes before paint, so they are written to the element rather than rendered. It only
+  // subscribes to elements: no event reports a thumb's size.
   useIsoLayoutEffect(() => {
     if (!indicator || !startThumb) {
       return undefined;
@@ -93,10 +96,9 @@ export const SliderIndicator = React.forwardRef(function SliderIndicator(
 
     const resizeObserver = new ResizeObserverCtor((entries: readonly ResizeObserverEntry[]) => {
       entries.forEach(({ target, borderBoxSize: [size] }) => {
-        indicator.style.setProperty(
-          target === startThumb ? START_THUMB_SIZE : END_THUMB_SIZE,
-          `${vertical ? size.blockSize : size.inlineSize}px`,
-        );
+        const thumb = target === startThumb ? START_THUMB : END_THUMB;
+        indicator.style.setProperty(`${thumb}-width`, `${size.inlineSize}px`);
+        indicator.style.setProperty(`${thumb}-height`, `${size.blockSize}px`);
       });
     });
 
@@ -108,7 +110,7 @@ export const SliderIndicator = React.forwardRef(function SliderIndicator(
     return () => {
       resizeObserver.disconnect();
     };
-  }, [indicator, startThumb, endThumb, vertical]);
+  }, [indicator, startThumb, endThumb]);
 
   const style = getIndicatorStyles(
     vertical,

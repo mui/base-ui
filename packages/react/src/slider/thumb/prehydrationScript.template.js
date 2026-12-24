@@ -5,13 +5,12 @@
     return;
   }
 
-  const side = control.getAttribute('data-orientation') === 'vertical' ? 'height' : 'width';
   const inputs = control.querySelectorAll('input[type="range"]');
 
   [inputs[0], inputs[inputs.length - 1]].forEach((input, index) => {
-    indicator.style.setProperty(
-      index ? '--end-thumb-size' : '--start-thumb-size',
-      `${input.parentElement.getBoundingClientRect()[side]}px`,
-    );
+    const thumb = index ? '--end-thumb' : '--start-thumb';
+    const rect = input.parentElement.getBoundingClientRect();
+    indicator.style.setProperty(`${thumb}-width`, `${rect.width}px`);
+    indicator.style.setProperty(`${thumb}-height`, `${rect.height}px`);
   });
 })();
