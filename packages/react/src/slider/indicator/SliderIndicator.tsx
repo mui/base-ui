@@ -1,47 +1,47 @@
 'use client';
 import * as React from 'react';
+import { ownerWindow } from '@base-ui/utils/owner';
+import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import type { BaseUIComponentProps } from '../../internals/types';
 import { valueToPercent } from '../../utils/valueToPercent';
-import { useIsHydrating } from '../../utils/useIsHydrating';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { useSliderRootContext } from '../root/SliderRootContext';
 import { sliderStateAttributesMapping } from '../root/stateAttributesMapping';
 import type { SliderRootState } from '../root/SliderRoot';
 
+const START_THUMB_SIZE = '--start-thumb-size';
+const END_THUMB_SIZE = '--end-thumb-size';
+
+// How far an inset thumb's center sits from its value's position on the track: half the thumb
+// after it at `min`, half the thumb before it at `max`.
+function getInsetOffset(thumbSize: string, percent: number) {
+  return `var(${thumbSize}, 0px) * ${0.5 - percent / 100}`;
+}
+
 function getIndicatorStyles(
   vertical: boolean,
   range: boolean,
   inset: boolean,
-  start: number | undefined,
-  end: number | undefined,
-  forceHidden: boolean,
-): React.CSSProperties & Record<string, unknown> {
-  const styles: React.CSSProperties & Record<string, unknown> = {
-    visibility:
-      forceHidden || (inset && (start === undefined || (range && end === undefined)))
-        ? ('hidden' as const)
-        : undefined,
-    position: vertical ? 'absolute' : 'relative',
-    [vertical ? 'width' : 'height']: 'inherit',
-  };
-
-  let startValue: string = `${start ?? 0}%`;
-  let sizeValue: string = `${(end ?? 0) - (start ?? 0)}%`;
+  start: number,
+  end: number,
+): React.CSSProperties {
+  let startValue = `${start}%`;
+  let sizeValue = `${end - start}%`;
 
   if (inset) {
-    styles['--start-position'] = startValue;
-    startValue = 'var(--start-position)';
-
-    if (range) {
-      styles['--relative-size'] = sizeValue;
-      sizeValue = 'var(--relative-size)';
-    }
+    const startOffset = getInsetOffset(START_THUMB_SIZE, start);
+    startValue = `calc(${startValue} + ${startOffset})`;
+    sizeValue = `calc(${sizeValue} + ${getInsetOffset(END_THUMB_SIZE, end)} - ${startOffset})`;
   }
 
-  styles[vertical ? 'bottom' : 'insetInlineStart'] = range ? startValue : 0;
-  styles[vertical ? 'height' : 'width'] = range ? sizeValue : startValue;
-
-  return styles;
+  return {
+    // `min === max` has no valid position.
+    visibility: Number.isFinite(start) ? undefined : 'hidden',
+    position: vertical ? 'absolute' : 'relative',
+    [vertical ? 'width' : 'height']: 'inherit',
+    [vertical ? 'bottom' : 'insetInlineStart']: range ? startValue : 0,
+    [vertical ? 'height' : 'width']: range ? sizeValue : startValue,
+  };
 }
 
 /**
@@ -56,26 +56,71 @@ export const SliderIndicator = React.forwardRef(function SliderIndicator(
 ) {
   const { render, className, style: styleProp, ...elementProps } = componentProps;
 
-  const { indicatorPosition, inset, renderBeforeHydration, state } = useSliderRootContext();
+  const { inset, renderBeforeHydration, state, thumbMap } = useSliderRootContext();
   const { max, min, orientation, values } = state;
 
-  const isHydrating = useIsHydrating();
+  const [indicator, setIndicator] = React.useState<HTMLElement | null>(null);
 
   const vertical = orientation === 'vertical';
   const range = values.length > 1;
+
+  let startThumb: Element | undefined;
+  let endThumb: Element | undefined;
+  if (inset) {
+    thumbMap.forEach((metadata, thumb) => {
+      // An explicit `index` names the value, which can differ from the DOM position.
+      const valueIndex = metadata.valueIndex ?? metadata.index;
+      if (!range || valueIndex === 0) {
+        startThumb = thumb;
+      } else if (valueIndex === values.length - 1) {
+        endThumb = thumb;
+      }
+    });
+  }
+
+  // Tracks the size of the thumbs the indicator ends under, which CSS can't read. This is the
+  // only writer of the size properties after hydration. The observer reports the initial size and
+  // later changes before paint, so they are written to the element rather than rendered.
+  useIsoLayoutEffect(() => {
+    if (!indicator || !startThumb) {
+      return undefined;
+    }
+
+    const ResizeObserverCtor = ownerWindow(indicator).ResizeObserver;
+    if (typeof ResizeObserverCtor !== 'function') {
+      return undefined;
+    }
+
+    const resizeObserver = new ResizeObserverCtor((entries: readonly ResizeObserverEntry[]) => {
+      entries.forEach(({ target, borderBoxSize: [size] }) => {
+        indicator.style.setProperty(
+          target === startThumb ? START_THUMB_SIZE : END_THUMB_SIZE,
+          `${vertical ? size.blockSize : size.inlineSize}px`,
+        );
+      });
+    });
+
+    resizeObserver.observe(startThumb);
+    if (endThumb) {
+      resizeObserver.observe(endThumb);
+    }
+
+    return () => {
+      resizeObserver.disconnect();
+    };
+  }, [indicator, startThumb, endThumb, vertical]);
 
   const style = getIndicatorStyles(
     vertical,
     range,
     inset,
-    inset ? indicatorPosition[0] : valueToPercent(values[0], min, max),
-    inset ? indicatorPosition[1] : valueToPercent(values[values.length - 1], min, max),
-    inset && renderBeforeHydration && isHydrating,
+    valueToPercent(values[0], min, max),
+    valueToPercent(values[values.length - 1], min, max),
   );
 
   return useRenderElement('div', componentProps, {
     state,
-    ref: forwardedRef,
+    ref: [forwardedRef, setIndicator],
     props: [
       {
         ['data-base-ui-slider-indicator' as string]: renderBeforeHydration ? '' : undefined,
