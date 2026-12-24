@@ -59,6 +59,7 @@ interface ScrollAdjustment {
 interface KeyboardVisualViewport {
   readonly top: number;
   readonly bottom: number;
+  readonly inset: number;
   // The browser is still resizing the layout viewport to the visual viewport.
   readonly resizing: boolean;
 }
@@ -175,6 +176,8 @@ export function DrawerVirtualKeyboardProvider(props: DrawerVirtualKeyboardProvid
     const doc = ownerDocument(rootElement);
     const win = ownerWindow(rootElement);
     const visualViewport = win.visualViewport;
+    const baseScrollX = win.scrollX;
+    const baseScrollY = win.scrollY;
 
     // Alignment scroll bookkeeping: destination stability, whether a scroll was issued,
     // and the last observed progress so delayed passes can distinguish moving from stalled.
@@ -191,16 +194,6 @@ export function DrawerVirtualKeyboardProvider(props: DrawerVirtualKeyboardProvid
     let layoutWidth = win.innerWidth;
     let smallViewportProbe: HTMLElement | null = null;
 
-    // iOS Safari subtracts its own page pan from `innerHeight`, so after a full pan it equals
-    // the visual viewport height and the keyboard looks closed. The document element's client
-    // height is not affected by the pan. Quirks mode reports the document height there instead.
-    // Only modal drawers undo the pan; in others the drawer stays panned above the keyboard,
-    // where the native reveal is already correct.
-    const getLayoutHeight = () =>
-      modal === true && doc.compatMode === 'CSS1Compat'
-        ? Math.max(win.innerHeight, doc.documentElement.clientHeight)
-        : win.innerHeight;
-
     // New Chrome on iOS shrinks `svh` for the keyboard, then the layout viewport down to the
     // visual viewport, moving fixed content itself. Remembering the keyboard's visual height
     // keeps it detected once the overlap is gone; a substantial change in visual height clears it.
@@ -209,8 +202,30 @@ export function DrawerVirtualKeyboardProvider(props: DrawerVirtualKeyboardProvid
         return null;
       }
 
-      const layoutHeight = getLayoutHeight();
+      // Safari subtracts its reveal pan from innerHeight, even briefly after we undo it.
+      // Only modal drawers undo the pan. In quirks mode clientHeight is the document height.
+      const innerHeight = win.innerHeight;
+      const layoutHeight =
+        modal === true && doc.compatMode === 'CSS1Compat'
+          ? Math.max(innerHeight, doc.documentElement.clientHeight)
+          : innerHeight;
       const visualHeight = visualViewport.height;
+
+      // Keep Safari's reveal if undoing the pan would leave no room to scroll the field
+      // into view. The current rect already includes the pan, so project it back to rest.
+      const pan = layoutHeight - innerHeight;
+      const target = focusedKeyboardTargetRef.current;
+      if (pan > 0 && win.scrollY > baseScrollY && target) {
+        const container =
+          findKeyboardScrollTarget(target, rootElement) ?? store.context.popupRef.current;
+        if (
+          container &&
+          container.getBoundingClientRect().top + pan + 2 * KEYBOARD_VISIBILITY_MARGIN >=
+            visualHeight
+        ) {
+          return null;
+        }
+      }
 
       // A keyboard that resizes the layout viewport (`interactive-widget=resizes-content`,
       // resizing WebViews) shrinks both heights together, so no overlap is ever seen; detect
@@ -242,11 +257,15 @@ export function DrawerVirtualKeyboardProvider(props: DrawerVirtualKeyboardProvid
       const layoutFollowsKeyboard =
         smallViewportProbe.offsetHeight - visualHeight <= KEYBOARD_RESIZE_THRESHOLD;
       const top = Math.max(0, visualViewport.offsetTop);
+      // Fixed content already sits above the keyboard when the layout follows it.
+      const bottom = layoutFollowsKeyboard
+        ? layoutHeight
+        : Math.min(layoutHeight, top + visualHeight);
 
       return {
         top,
-        // Fixed content already sits above the keyboard, so an inset would lift it twice.
-        bottom: layoutFollowsKeyboard ? layoutHeight : Math.min(layoutHeight, top + visualHeight),
+        bottom,
+        inset: layoutHeight - bottom,
         resizing: layoutFollowsKeyboard && Math.abs(layoutHeight - visualHeight) >= 1,
       };
     };
@@ -262,11 +281,7 @@ export function DrawerVirtualKeyboardProvider(props: DrawerVirtualKeyboardProvid
 
     // WebKit's native reveal scroll can move the page even while the scroll lock hides
     // overflow (e.g. when the software keyboard's previous/next field arrows move focus).
-    // While the drawer is modal, any window scroll during keyboard interaction is spurious,
-    // so pin the page to the position it had when the drawer opened.
-    const baseScrollX = win.scrollX;
-    const baseScrollY = win.scrollY;
-
+    // Pin the modal page to its opening position when the drawer can reveal the field itself.
     const restoreWindowScroll = (): boolean => {
       if (
         modal !== true ||
@@ -340,7 +355,7 @@ export function DrawerVirtualKeyboardProvider(props: DrawerVirtualKeyboardProvid
         return;
       }
 
-      setDrawerKeyboardInset(getLayoutHeight() - keyboardViewport.bottom);
+      setDrawerKeyboardInset(keyboardViewport.inset);
 
       const scrollTarget = findKeyboardScrollTarget(target, rootElement);
       if (!scrollTarget) {
@@ -658,6 +673,7 @@ export function DrawerVirtualKeyboardProvider(props: DrawerVirtualKeyboardProvid
     restoreKeyboardScrollAdjustment,
     rootElement,
     setKeyboardScrollSlack,
+    store,
   ]);
 
   const onTouchStart = useStableCallback((event: React.TouchEvent<Element>) => {

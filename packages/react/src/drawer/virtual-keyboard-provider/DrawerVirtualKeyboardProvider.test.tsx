@@ -3190,7 +3190,8 @@ describe('<Drawer.VirtualKeyboardProvider />', () => {
 
       Object.defineProperty(window, 'innerHeight', {
         configurable: true,
-        get: () => layoutHeight - pan,
+        // Safari can keep reporting the reduced height after scrollTo has reset the pan.
+        get: () => window.visualViewport!.height,
       });
       Object.defineProperty(window, 'scrollY', { configurable: true, get: () => pan });
 
@@ -3207,6 +3208,7 @@ describe('<Drawer.VirtualKeyboardProvider />', () => {
       return {
         panToKeyboard() {
           setPan(keyboardHeight);
+          window.dispatchEvent(new Event('scroll'));
         },
         restore() {
           scrollToSpy.mockRestore();
@@ -3228,8 +3230,10 @@ describe('<Drawer.VirtualKeyboardProvider />', () => {
             <Drawer.Portal>
               <Drawer.Viewport data-testid="viewport">
                 <Drawer.Popup>
-                  <input data-testid="first" type="text" />
-                  <input data-testid="second" type="text" />
+                  <Drawer.Content data-testid="scroll">
+                    <input data-testid="first" type="text" />
+                    <input data-testid="second" type="text" />
+                  </Drawer.Content>
                 </Drawer.Popup>
               </Drawer.Viewport>
             </Drawer.Portal>
@@ -3238,7 +3242,7 @@ describe('<Drawer.VirtualKeyboardProvider />', () => {
       );
     }
 
-    it('undoes the pan and sets the keyboard inset in a modal drawer', async () => {
+    it('sets the modal drawer inset before innerHeight recovers after undoing the pan', async () => {
       const page = mockPannablePage();
 
       try {
@@ -3255,10 +3259,54 @@ describe('<Drawer.VirtualKeyboardProvider />', () => {
           ).toBe('300px');
         });
         expect(window.scrollY).toBe(0);
+        expect(window.innerHeight).toBe(500);
       } finally {
         page.restore();
       }
     });
+
+    it.each([
+      { name: 'a short popup', popupTop: 560, overflowY: 'visible' },
+      { name: 'the scrollable body below a header', popupTop: 440, overflowY: 'auto' },
+    ])(
+      'keeps the field visible when undoing the pan would hide $name',
+      async ({ popupTop, overflowY }) => {
+        const page = mockPannablePage();
+
+        try {
+          await render(<TestDrawer modal />);
+
+          const popup = screen.getByRole('dialog');
+          const scroll = screen.getByTestId('scroll');
+          const field = screen.getByTestId('second');
+          scroll.style.overflowY = overflowY;
+          scroll.style.height = '240px';
+          popup.getBoundingClientRect = () =>
+            new DOMRect(0, popupTop - window.scrollY, 320, 800 - popupTop);
+          scroll.getBoundingClientRect = () => new DOMRect(0, 560 - window.scrollY, 320, 240);
+          field.getBoundingClientRect = () =>
+            new DOMRect(0, 740 - window.scrollY - scroll.scrollTop, 320, 40);
+
+          expect(field.getBoundingClientRect().bottom).toBe(780);
+          await act(async () => {
+            field.focus();
+            page.panToKeyboard();
+            await flushAnimationFrames(2);
+          });
+
+          expect(field).toHaveFocus();
+          expect(field.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+            window.visualViewport!.height,
+          );
+          expect(window.scrollY).toBe(300);
+          expect(
+            screen.getByTestId('viewport').style.getPropertyValue('--drawer-keyboard-inset'),
+          ).toBe('0px');
+        } finally {
+          page.restore();
+        }
+      },
+    );
 
     it('keeps the native reveal when focus moves between fields in a non-modal drawer', async () => {
       const page = mockPannablePage();
