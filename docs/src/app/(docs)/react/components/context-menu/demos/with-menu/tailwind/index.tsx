@@ -67,7 +67,7 @@ function SharedMenuItems({ type = 'menu' }: { type?: 'menu' | 'context-menu' }) 
         </Item>
       ))}
       <Separator className="mx-1 my-1 h-px bg-neutral-950 dark:bg-white" />
-      <Item className={`${itemClass} text-red-700`}>Delete</Item>
+      <Item className={`${itemClass} text-red-700 dark:text-red-400`}>Delete</Item>
     </React.Fragment>
   );
 }

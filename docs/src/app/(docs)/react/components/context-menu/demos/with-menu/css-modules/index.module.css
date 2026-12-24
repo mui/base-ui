@@ -192,6 +192,10 @@
 
 .ItemDestructive {
   color: oklch(50.5% 0.213 27.518deg);
+
+  @media (prefers-color-scheme: dark) {
+    color: oklch(70.4% 0.191 22.216deg);
+  }
 }
 
 .Separator {

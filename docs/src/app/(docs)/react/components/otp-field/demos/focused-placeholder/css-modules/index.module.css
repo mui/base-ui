@@ -48,7 +48,7 @@
   }
 
   &::placeholder {
-    color: oklch(43.9% 0 0deg);
+    color: oklch(55.6% 0 0deg);
 
     @media (prefers-color-scheme: dark) {
       color: oklch(70.8% 0 0deg);

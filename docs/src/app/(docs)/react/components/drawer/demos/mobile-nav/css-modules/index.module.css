@@ -279,6 +279,10 @@
   }
 }
 
+.ScrollArea {
+  padding-bottom: 2rem;
+}
+
 .List {
   list-style: none;
   padding: 0;
