@@ -132,6 +132,11 @@ export const ToastRoot = React.forwardRef(function ToastRoot(
 
     element.style.height = previousHeight;
 
+    // Observers also fire when they start observing, before anything changed.
+    if (toast.ref === rootRef && toast.height === height && toast.transitionStatus === undefined) {
+      return;
+    }
+
     function update() {
       store.updateToastInternal(toast.id, {
         ref: rootRef,
