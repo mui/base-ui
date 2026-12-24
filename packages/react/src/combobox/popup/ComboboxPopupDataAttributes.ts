@@ -39,3 +39,7 @@ export const empty = 'data-empty';
  * @type {'click' | 'dismiss'}
  */
 export const instant = 'data-instant';
+/**
+ * Present when the component is readonly.
+ */
+export const readonly = 'data-readonly';
