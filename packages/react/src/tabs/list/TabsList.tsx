@@ -29,7 +29,8 @@ export const TabsList = React.forwardRef(function TabsList(
     ...elementProps
   } = componentProps;
 
-  const { orientation, setTabMap, tabActivationDirection } = useTabsRootContext();
+  const { setTabMap, state } = useTabsRootContext();
+  const { orientation } = state;
 
   const [highlightedTabIndex, setHighlightedTabIndex] = React.useState(0);
   const [tabsListElement, setTabsListElement] = React.useState<HTMLElement | null>(null);
@@ -80,11 +81,6 @@ export const TabsList = React.forwardRef(function TabsList(
       resizeObserverRef.current?.unobserve(element);
     };
   });
-
-  const state: TabsListState = {
-    orientation,
-    tabActivationDirection,
-  };
 
   const defaultProps: HTMLProps = {
     'aria-orientation': orientation === 'vertical' ? 'vertical' : undefined,
