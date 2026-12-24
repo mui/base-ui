@@ -141,6 +141,9 @@ export function DrawerVirtualKeyboardProvider(props: DrawerVirtualKeyboardProvid
     const visualViewport = win.visualViewport;
     const baseScrollX = win.scrollX;
     const baseScrollY = win.scrollY;
+    // Page position the last restore started from. Seeing it again means the page is now too
+    // short to return to its opening position. Safari only clamps the scroll a frame later.
+    let restoredScrollY = -1;
 
     // Alignment scroll bookkeeping: destination stability, whether a scroll was issued,
     // and the last observed progress so delayed passes can distinguish moving from stalled.
@@ -300,26 +303,39 @@ export function DrawerVirtualKeyboardProvider(props: DrawerVirtualKeyboardProvid
           needed > maxScrollTop - current + 1)
       ) {
         restoreScrollStyles?.();
-        // A footer transitions its padding to the inset. Leave the pan in place during
-        // the delay, then lift the footer only once as the transition begins.
-        const lift = rootElement
+        // A footer can transition any property to the inset. Measure where the running
+        // transitions leave the field, stopping just short of the end so they don't finish.
+        const transitions = rootElement
           .getAnimations({ subtree: true })
-          .find(
+          .filter(
             (animation) =>
-              coversInset(animation, inset) &&
+              isRunningTransition(animation) &&
               contains((animation.effect as KeyframeEffect).target, target),
           );
-        if (!lift) {
+        const times = transitions.map((transition) => transition.currentTime);
+        transitions.forEach((transition) => {
+          transition.currentTime = Number(transition.effect!.getComputedTiming().endTime) - 0.01;
+        });
+        const lifted = target.getBoundingClientRect().bottom - bottom <= 1;
+        transitions.forEach((transition, index) => {
+          transition.currentTime = times[index];
+        });
+        if (!lifted) {
           setDrawerKeyboardInset(0);
           return;
         }
-        if (!lift.effect?.getComputedTiming().progress) {
+        // Leave the pan in place during the delay, then lift the footer only once as the
+        // transition begins.
+        if (!transitions.some((transition) => transition.effect!.getComputedTiming().progress)) {
           scheduleKeyboardFocusAlignment();
           return;
         }
       }
 
-      if (hasWindowScroll()) {
+      if (!hasWindowScroll()) {
+        restoredScrollY = -1;
+      } else if (win.scrollY !== restoredScrollY) {
+        restoredScrollY = win.scrollY;
         // Ignore the page's scroll-behavior so the next measurement sees the resting page.
         win.scrollTo({ left: baseScrollX, top: baseScrollY, behavior: 'instant' });
         scheduleKeyboardFocusAlignment();
@@ -469,6 +485,7 @@ export function DrawerVirtualKeyboardProvider(props: DrawerVirtualKeyboardProvid
       // over from the previous field's scroll.
       if (focusedTarget !== target) {
         keyboardScrollElement = null;
+        restoredScrollY = -1;
       }
       focusedTarget = target;
       return true;
@@ -865,10 +882,14 @@ function overrideGeometryDuringFocus(target: HTMLElement, translateY: number): (
   };
 }
 
+function isRunningTransition(animation: Animation) {
+  return 'transitionProperty' in animation && animation.playState === 'running';
+}
+
 // The footer can include extra padding for the safe area or drawer bleed.
 // Check the destination, so a small focus transition cannot count as a keyboard lift.
 function coversInset(animation: Animation, inset: number) {
-  if (!('transitionProperty' in animation) || animation.playState !== 'running') {
+  if (!isRunningTransition(animation)) {
     return false;
   }
   const [, end] = (animation.effect as KeyframeEffect).getKeyframes();

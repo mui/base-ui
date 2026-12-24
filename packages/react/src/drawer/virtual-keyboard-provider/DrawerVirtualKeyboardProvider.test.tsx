@@ -3263,19 +3263,24 @@ describe('<Drawer.VirtualKeyboardProvider />', () => {
       overflowY,
       transition,
       bleed = 0,
+      lift = 'padding-bottom',
     }: {
       overflowY: 'auto' | 'visible';
       transition?: string;
       bleed?: number;
+      lift?: 'padding-bottom' | 'bottom' | 'transform';
     }) {
+      const inset = 'var(--drawer-keyboard-inset, 0px)';
+      const padding = 20 + bleed;
       return (
         <div
           data-testid="footer"
           style={{
             position: 'absolute',
-            bottom: -bleed,
+            bottom: lift === 'bottom' ? `calc(${-bleed}px + ${inset})` : -bleed,
             overflowY,
-            paddingBottom: `calc(${20 + bleed}px + var(--drawer-keyboard-inset, 0px))`,
+            paddingBottom: lift === 'padding-bottom' ? `calc(${padding}px + ${inset})` : padding,
+            transform: lift === 'transform' ? `translateY(calc(-1 * ${inset}))` : undefined,
             transition,
           }}
         >
@@ -3363,6 +3368,80 @@ describe('<Drawer.VirtualKeyboardProvider />', () => {
       }
     });
 
+    it('reveals the field when the page gets too short to return to its opening scroll', async () => {
+      const layoutHeight = window.innerHeight;
+      const keyboardTop = layoutHeight - 300;
+      const visualViewport = mockVisualViewport(layoutHeight);
+      const scrollYDescriptor = Object.getOwnPropertyDescriptor(window, 'scrollY')!;
+      const originalScrollTo: (options: ScrollToOptions) => void = window.scrollTo.bind(window);
+      const scrollToSpy = vi.spyOn(window, 'scrollTo');
+
+      function TestPage(props: { open: boolean; pageHeight: number }) {
+        return (
+          <React.Fragment>
+            <div style={{ height: props.pageHeight }} />
+            <Drawer.Root open={props.open}>
+              <Drawer.VirtualKeyboardProvider>
+                <Drawer.Portal>
+                  <Drawer.Viewport style={{ position: 'fixed', inset: 0 }}>
+                    <Drawer.Popup style={{ height: '100%' }}>
+                      <Drawer.Content style={{ height: '100%', overflowY: 'auto' }}>
+                        <div style={{ height: layoutHeight - 60 }} />
+                        <input style={{ display: 'block', height: 40 }} />
+                        <div style={{ height: 400 }} />
+                      </Drawer.Content>
+                    </Drawer.Popup>
+                  </Drawer.Viewport>
+                </Drawer.Portal>
+              </Drawer.VirtualKeyboardProvider>
+            </Drawer.Root>
+          </React.Fragment>
+        );
+      }
+
+      try {
+        const { setProps } = await render(<TestPage open={false} pageHeight={4000} />);
+        window.scrollTo(0, 2000);
+        await setProps({ open: true, pageHeight: 4000 });
+        expect(window.scrollY).toBe(2000);
+        await setProps({ open: true, pageHeight: layoutHeight + 300 });
+        expect(window.scrollY).toBeLessThan(2000);
+
+        // Safari reports the requested position until it clamps the scroll on the next frame.
+        let requestedScrollY: number | undefined;
+        Object.defineProperty(window, 'scrollY', {
+          configurable: true,
+          get: () => requestedScrollY ?? scrollYDescriptor.get!.call(window),
+        });
+        scrollToSpy.mockImplementation(((options: ScrollToOptions) => {
+          originalScrollTo(options);
+          requestedScrollY = options.top;
+          requestAnimationFrame(() => {
+            requestedScrollY = undefined;
+          });
+        }) as typeof window.scrollTo);
+
+        const field = screen.getByRole('textbox');
+        await act(async () => {
+          field.focus({ preventScroll: true });
+          visualViewport.resize(keyboardTop);
+        });
+        expect(field.getBoundingClientRect().bottom).toBeGreaterThan(keyboardTop);
+
+        await waitFor(() => {
+          expect(field.getBoundingClientRect().bottom).toBeLessThanOrEqual(keyboardTop);
+        });
+        // The page can't be restored, so it must not be retried on every frame.
+        scrollToSpy.mockClear();
+        await flushAnimationFrames(5);
+        expect(scrollToSpy).not.toHaveBeenCalled();
+      } finally {
+        scrollToSpy.mockRestore();
+        Object.defineProperty(window, 'scrollY', scrollYDescriptor);
+        visualViewport.restore();
+      }
+    });
+
     it('keeps the scroll padding while the body transitions into overflow', async () => {
       const page = mockPannablePage();
       vi.useFakeTimers();
@@ -3416,15 +3495,28 @@ describe('<Drawer.VirtualKeyboardProvider />', () => {
     });
 
     it.each([
-      { name: 'a flush footer', bleed: 0 },
-      { name: 'a footer extending below the viewport', bleed: 48 },
-    ])('undoes the pan as $name starts lifting the field', async ({ bleed }) => {
+      { name: 'a flush footer', overflowY: 'auto', lift: 'padding-bottom', bleed: 0 },
+      {
+        name: 'a footer extending below the viewport',
+        overflowY: 'auto',
+        lift: 'padding-bottom',
+        bleed: 48,
+      },
+      { name: 'a footer moved with bottom', overflowY: 'visible', lift: 'bottom', bleed: 0 },
+      { name: 'a footer moved with transform', overflowY: 'visible', lift: 'transform', bleed: 0 },
+    ] as const)('undoes the pan as $name starts lifting the field', async (testCase) => {
+      const { overflowY, lift, bleed } = testCase;
       const page = mockPannablePage();
       vi.useFakeTimers();
       try {
         await render(
           <TestDrawer>
-            <Footer overflowY="auto" transition="padding-bottom 1s linear 1s" bleed={bleed} />
+            <Footer
+              overflowY={overflowY}
+              transition={`${lift} 1s linear 1s`}
+              bleed={bleed}
+              lift={lift}
+            />
           </TestDrawer>,
         );
         const field = screen.getByRole('textbox');
@@ -3645,6 +3737,10 @@ describe('<Drawer.VirtualKeyboardProvider />', () => {
           });
 
           expect(window.scrollY).toBe(300);
+          // The page already sits above the keyboard, so an inset would lift the footer twice.
+          expect(
+            screen.getByTestId('viewport').style.getPropertyValue('--drawer-keyboard-inset'),
+          ).toBe('0px');
 
           // Overriding the geometry of the incoming field on `focusout` suppresses the reveal.
           let transformDuringFocusChange: string | null = null;
