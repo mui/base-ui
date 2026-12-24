@@ -3187,16 +3187,19 @@ describe('<Drawer.VirtualKeyboardProvider />', () => {
       const visualViewport = mockVisualViewport(layoutHeight);
       const restoreClientHeight = mockDocumentClientHeight(() => layoutHeight);
       let pan = 0;
+      let innerHeight = layoutHeight;
 
       Object.defineProperty(window, 'innerHeight', {
         configurable: true,
         // Safari can keep reporting the reduced height after scrollTo has reset the pan.
-        get: () => window.visualViewport!.height,
+        get: () => innerHeight,
       });
       Object.defineProperty(window, 'scrollY', { configurable: true, get: () => pan });
 
       const setPan = (nextPan: number) => {
         pan = nextPan;
+        // Move the actual layout with the page so restoring scroll also moves the field.
+        screen.getByTestId('viewport').style.transform = `translateY(${-pan}px)`;
         visualViewport.scroll(pan, layoutHeight - keyboardHeight);
       };
       const scrollToSpy = vi.spyOn(window, 'scrollTo').mockImplementation(((
@@ -3206,7 +3209,11 @@ describe('<Drawer.VirtualKeyboardProvider />', () => {
       }) as typeof window.scrollTo);
 
       return {
+        resizeForKeyboard() {
+          visualViewport.resize(layoutHeight - keyboardHeight);
+        },
         panToKeyboard() {
+          innerHeight = layoutHeight - keyboardHeight;
           setPan(keyboardHeight);
           window.dispatchEvent(new Event('scroll'));
         },
@@ -3223,17 +3230,27 @@ describe('<Drawer.VirtualKeyboardProvider />', () => {
       };
     }
 
-    function TestDrawer(props: { modal: boolean }) {
+    function TestDrawer(props: { modal?: boolean; height?: number; children: React.ReactNode }) {
       return (
         <Drawer.Root open modal={props.modal}>
           <Drawer.VirtualKeyboardProvider>
             <Drawer.Portal>
-              <Drawer.Viewport data-testid="viewport">
-                <Drawer.Popup>
-                  <Drawer.Content data-testid="scroll">
-                    <input data-testid="first" type="text" />
-                    <input data-testid="second" type="text" />
-                  </Drawer.Content>
+              <Drawer.Viewport
+                data-testid="viewport"
+                style={{ position: 'fixed', top: 0, left: 0, width: 320, height: 800 }}
+              >
+                <Drawer.Popup
+                  style={{
+                    position: 'absolute',
+                    bottom: 0,
+                    width: '100%',
+                    height: props.height ?? 780,
+                  }}
+                >
+                  <div data-testid="header" style={{ height: 60 }}>
+                    Header
+                  </div>
+                  {props.children}
                 </Drawer.Popup>
               </Drawer.Viewport>
             </Drawer.Portal>
@@ -3242,77 +3259,236 @@ describe('<Drawer.VirtualKeyboardProvider />', () => {
       );
     }
 
-    it('sets the modal drawer inset before innerHeight recovers after undoing the pan', async () => {
-      const page = mockPannablePage();
-
-      try {
-        await render(<TestDrawer modal />);
-
-        await act(async () => {
-          screen.getByTestId('first').focus();
-          page.panToKeyboard();
-        });
-
-        await waitFor(() => {
-          expect(
-            screen.getByTestId('viewport').style.getPropertyValue('--drawer-keyboard-inset'),
-          ).toBe('300px');
-        });
-        expect(window.scrollY).toBe(0);
-        expect(window.innerHeight).toBe(500);
-      } finally {
-        page.restore();
-      }
-    });
+    function Footer({
+      overflowY,
+      transition,
+    }: {
+      overflowY: 'auto' | 'visible';
+      transition?: string;
+    }) {
+      return (
+        <div
+          data-testid="footer"
+          style={{
+            position: 'absolute',
+            bottom: 0,
+            overflowY,
+            paddingBottom: 'calc(20px + var(--drawer-keyboard-inset, 0px))',
+            transition,
+          }}
+        >
+          <div style={{ height: 24 }}>Note</div>
+          <input style={{ display: 'block', boxSizing: 'border-box', height: 40 }} />
+        </div>
+      );
+    }
 
     it.each([
-      { name: 'a short popup', popupTop: 560, overflowY: 'visible' },
-      { name: 'the scrollable body below a header', popupTop: 440, overflowY: 'auto' },
-    ])(
-      'keeps the field visible when undoing the pan would hide $name',
-      async ({ popupTop, overflowY }) => {
+      { name: 'a plain footer', overflowY: 'visible', resizeFirst: false },
+      { name: 'a footer with overflow auto', overflowY: 'auto', resizeFirst: false },
+      { name: 'a footer after an earlier viewport resize', overflowY: 'auto', resizeFirst: true },
+    ] as const)(
+      'restores the header and lifts $name before innerHeight recovers',
+      async ({ overflowY, resizeFirst }) => {
         const page = mockPannablePage();
-
         try {
-          await render(<TestDrawer modal />);
-
-          const popup = screen.getByRole('dialog');
-          const scroll = screen.getByTestId('scroll');
-          const field = screen.getByTestId('second');
-          scroll.style.overflowY = overflowY;
-          scroll.style.height = '240px';
-          popup.getBoundingClientRect = () =>
-            new DOMRect(0, popupTop - window.scrollY, 320, 800 - popupTop);
-          scroll.getBoundingClientRect = () => new DOMRect(0, 560 - window.scrollY, 320, 240);
-          field.getBoundingClientRect = () =>
-            new DOMRect(0, 740 - window.scrollY - scroll.scrollTop, 320, 40);
-
+          await render(
+            <TestDrawer>
+              <Footer overflowY={overflowY} />
+            </TestDrawer>,
+          );
+          const field = screen.getByRole('textbox');
+          const header = screen.getByTestId('header');
+          expect(header.getBoundingClientRect().top).toBe(20);
           expect(field.getBoundingClientRect().bottom).toBe(780);
+
           await act(async () => {
             field.focus();
+            if (resizeFirst) {
+              page.resizeForKeyboard();
+              await flushAnimationFrames(1);
+            }
             page.panToKeyboard();
             await flushAnimationFrames(2);
           });
 
+          expect(header.getBoundingClientRect().top).toBe(20);
+          expect(field.getBoundingClientRect().bottom).toBe(480);
           expect(field).toHaveFocus();
-          expect(field.getBoundingClientRect().bottom).toBeLessThanOrEqual(
-            window.visualViewport!.height,
-          );
-          expect(window.scrollY).toBe(300);
+          expect(window.innerHeight).toBe(500);
           expect(
             screen.getByTestId('viewport').style.getPropertyValue('--drawer-keyboard-inset'),
-          ).toBe('0px');
+          ).toBe('300px');
         } finally {
           page.restore();
         }
       },
     );
 
+    it('undoes the pan as an animated footer starts lifting the field', async () => {
+      const page = mockPannablePage();
+      vi.useFakeTimers();
+      try {
+        await render(
+          <TestDrawer>
+            <Footer overflowY="auto" transition="padding-bottom 1s linear 1s" />
+          </TestDrawer>,
+        );
+        const field = screen.getByRole('textbox');
+        const footer = screen.getByTestId('footer');
+        const padding = footer.style.paddingBottom;
+        expect(field.getBoundingClientRect().bottom).toBe(780);
+
+        await act(async () => {
+          field.focus();
+          page.panToKeyboard();
+          vi.advanceTimersToNextFrame();
+          vi.advanceTimersToNextFrame();
+        });
+
+        // Safari can leave the footer stationary for several frames. Drive its actual
+        // transition to a known point without relying on the runner's frame rate.
+        const [transition] = footer.getAnimations();
+        expect(window.scrollY).toBe(300);
+        expect(field.getBoundingClientRect().bottom).toBe(480);
+        await act(async () => {
+          // Most of the footer is visible, but the field still overlaps the keyboard.
+          transition.currentTime = 1900;
+          vi.advanceTimersToNextFrame();
+        });
+
+        expect(window.scrollY).toBe(0);
+        expect(footer.style.paddingBottom).toBe(padding);
+        transition.finish();
+        expect(field.getBoundingClientRect().bottom).toBe(480);
+      } finally {
+        vi.useRealTimers();
+        page.restore();
+      }
+    });
+
+    it.each([
+      { name: 'a short popup', height: 240, plain: true },
+      { name: 'a plain form with a visible header', height: 360, plain: true },
+      { name: 'a body below the keyboard', height: 340 },
+      { name: 'a body with less space than the field needs', height: 400, fieldHeight: 88 },
+      { name: 'a content-box scroller at its limit', height: 480, contentBox: true, overflow: 360 },
+      {
+        name: 'a content-box scroller after an earlier resize',
+        height: 480,
+        contentBox: true,
+        resizeFirst: true,
+      },
+      { name: 'a border-box scroller at its limit', height: 480, overflow: 360, expectedPan: 0 },
+      { name: 'a body with no initial overflow', height: 480, expectedPan: 0 },
+    ])(
+      'keeps the focused field visible in $name',
+      async ({
+        height,
+        plain,
+        fieldHeight = 40,
+        contentBox,
+        resizeFirst,
+        overflow = 0,
+        expectedPan = 300,
+      }) => {
+        const page = mockPannablePage();
+        try {
+          const bodyHeight = height - 60;
+          await render(
+            <TestDrawer height={height}>
+              <Drawer.Content
+                data-testid="scroll"
+                style={{
+                  height: bodyHeight,
+                  overflowY: plain ? 'visible' : 'auto',
+                  boxSizing: contentBox ? 'content-box' : 'border-box',
+                }}
+              >
+                <div style={{ height: bodyHeight + overflow - fieldHeight - 20 }} />
+                <textarea
+                  style={{ display: 'block', height: fieldHeight, boxSizing: 'border-box' }}
+                />
+                <div style={{ height: 20 }} />
+              </Drawer.Content>
+            </TestDrawer>,
+          );
+          const field = screen.getByRole('textbox');
+          const scroll = screen.getByTestId('scroll');
+          // Safari scrolls the body to the last field before panning the page.
+          scroll.scrollTop = scroll.scrollHeight;
+          expect(scroll.scrollTop).toBe(overflow);
+          expect(field.getBoundingClientRect().bottom).toBe(780);
+          await act(async () => {
+            field.focus();
+            if (resizeFirst) {
+              page.resizeForKeyboard();
+              await flushAnimationFrames(1);
+            }
+            page.panToKeyboard();
+            await flushAnimationFrames(3);
+          });
+
+          expect(field).toHaveFocus();
+          expect(window.scrollY).toBe(expectedPan);
+          await waitFor(() => {
+            expect(field.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+              window.visualViewport!.height,
+            );
+          });
+          expect(field.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+            scroll.getBoundingClientRect().top,
+          );
+          expect(
+            screen.getByTestId('viewport').style.getPropertyValue('--drawer-keyboard-inset'),
+          ).toBe(`${300 - expectedPan}px`);
+        } finally {
+          page.restore();
+        }
+      },
+    );
+
+    it('allows native caret placement while a short drawer stays panned', async () => {
+      const page = mockPannablePage();
+      try {
+        await render(
+          <TestDrawer height={240}>
+            <input defaultValue="Delivery note" />
+          </TestDrawer>,
+        );
+        const field = screen.getByRole('textbox');
+        await act(async () => {
+          field.focus();
+          page.panToKeyboard();
+          await flushAnimationFrames(2);
+        });
+        expect(field).toHaveFocus();
+        expect(window.scrollY).toBe(300);
+
+        const rect = field.getBoundingClientRect();
+        const point = { clientX: rect.left + 10, clientY: rect.top + 10 };
+        const touchEnd = createNativeTouchEnd(field, point);
+        fireTouch(field, 'touchstart', { identifier: 1, ...point });
+        await act(async () => {
+          field.dispatchEvent(touchEnd);
+        });
+
+        expect(touchEnd.defaultPrevented).toBe(false);
+      } finally {
+        page.restore();
+      }
+    });
+
     it('keeps the native reveal when focus moves between fields in a non-modal drawer', async () => {
       const page = mockPannablePage();
 
       try {
-        await render(<TestDrawer modal={false} />);
+        await render(
+          <TestDrawer modal={false}>
+            <input data-testid="first" />
+            <input data-testid="second" />
+          </TestDrawer>,
+        );
 
         const second = screen.getByTestId('second');
 
