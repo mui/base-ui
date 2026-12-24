@@ -823,7 +823,7 @@ describe('<Menu.Root />', () => {
   });
 
   describe('prop: disabled', () => {
-    it('marks items as disabled when controlled open', async () => {
+    it('marks items and radio groups as disabled when controlled open', async () => {
       await render(
         <TestMenuContents
           rootProps={{ open: true, disabled: true }}
@@ -832,7 +832,7 @@ describe('<Menu.Root />', () => {
               <React.Fragment>
                 <Menu.Item data-testid="item">Item</Menu.Item>
                 <Menu.CheckboxItem data-testid="checkbox-item">Checkbox item</Menu.CheckboxItem>
-                <Menu.RadioGroup>
+                <Menu.RadioGroup data-testid="radio-group">
                   <Menu.RadioItem data-testid="radio-item" value="radio">
                     Radio item
                   </Menu.RadioItem>
@@ -845,6 +845,8 @@ describe('<Menu.Root />', () => {
 
       expect(screen.getByTestId('item')).toHaveAttribute('data-disabled');
       expect(screen.getByTestId('checkbox-item')).toHaveAttribute('data-disabled');
+      expect(screen.getByTestId('radio-group')).toHaveAttribute('data-disabled');
+      expect(screen.getByTestId('radio-group')).toHaveAttribute('aria-disabled', 'true');
       expect(screen.getByTestId('radio-item')).toHaveAttribute('data-disabled');
     });
 
