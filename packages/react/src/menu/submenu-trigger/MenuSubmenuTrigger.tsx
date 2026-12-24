@@ -26,8 +26,6 @@ import { useMenuSubmenuRootContext } from '../submenu-root/MenuSubmenuRootContex
 import { REASONS } from '../../internals/reasons';
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 
-const VOICE_OVER_EXPANDED_PROPS = { 'aria-expanded': undefined };
-
 const MenuSubmenuTriggerPlain = React.forwardRef(function MenuSubmenuTriggerPlain(
   componentProps: MenuSubmenuTrigger.Props,
   forwardedRef: React.ForwardedRef<HTMLElement>,
@@ -220,13 +218,11 @@ const MenuSubmenuTriggerPlain = React.forwardRef(function MenuSubmenuTriggerPlai
       // depend on both the parent and child menu orientations.
       submenuKeyDownProps,
       itemProps,
-      // Opening a submenu changes the trigger's expanded state while the trigger still holds
-      // focus, and VoiceOver announces that state change instead of the submenu item that focus
-      // moves to a moment later, so the first item is never announced. Dropping the state while
-      // the submenu is open avoids the announcement without claiming the submenu is collapsed;
-      // `aria-haspopup` still conveys that the item opens a submenu.
-      shouldOmitExpanded ? VOICE_OVER_EXPANDED_PROPS : undefined,
       {
+        'aria-haspopup': 'menu',
+        // On keyboard open, VoiceOver would announce the expanded state instead of the first
+        // submenu item. Omit the state until the submenu closes.
+        'aria-expanded': shouldOmitExpanded ? undefined : open,
         'aria-controls': popupId,
         // A virtually focused parent keeps real focus on its input, so the trigger must stay out
         // of the tab order.
