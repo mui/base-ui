@@ -17,6 +17,7 @@ import { useAnimationsFinished } from '../../internals/useAnimationsFinished';
 import * as CollapsiblePanelDataAttributes from './CollapsiblePanelDataAttributes';
 import { useCollapsibleRootContext } from '../root/CollapsibleRootContext';
 import type { TransitionStatus } from '../../internals/useTransitionStatus';
+import { useRegisterId } from '../../internals/useRegisterId';
 
 type AnimationType = 'css-transition' | 'css-animation' | 'none';
 
@@ -48,12 +49,7 @@ export function useCollapsiblePanel(
 
   const registeredId = idParam || undefined;
 
-  useIsoLayoutEffect(() => {
-    setPanelIdState((currentId) => registeredId ?? (currentId === null ? undefined : currentId));
-    return () => {
-      setPanelIdState((currentId) => (currentId === registeredId ? null : currentId));
-    };
-  }, [registeredId, setPanelIdState]);
+  useRegisterId(registeredId, setPanelIdState);
 
   const panelRef = React.useRef<HTMLDivElement | null>(null);
   const animationTypeRef = React.useRef<AnimationType | null>(null);
