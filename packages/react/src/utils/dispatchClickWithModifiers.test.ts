@@ -1,86 +1,94 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { dispatchClickWithModifiers } from './dispatchClickWithModifiers';
 
-const modifiers = { shiftKey: true, ctrlKey: true, altKey: true, metaKey: true };
+const NO_MODIFIERS = { shiftKey: false, ctrlKey: false, altKey: false, metaKey: false };
+
+// Firefox 128 and below deliver a constructed `PointerEvent` click to listeners, but don't run
+// native activation for it. A plain `Event` behaves the same way in every engine.
+function ignorePointerClickActivation() {
+  const originalDispatchEvent = EventTarget.prototype.dispatchEvent;
+  vi.spyOn(EventTarget.prototype, 'dispatchEvent').mockImplementation(function dispatchEvent(
+    this: EventTarget,
+    event: Event,
+  ) {
+    const isPointerClick = event.type === 'click' && event instanceof PointerEvent;
+    return originalDispatchEvent.call(
+      this,
+      isPointerClick ? new Event('click', { bubbles: true, cancelable: true }) : event,
+    );
+  });
+}
 
 describe('dispatchClickWithModifiers', () => {
+  let container: HTMLDivElement;
+
+  beforeEach(() => {
+    container = document.createElement('div');
+    document.body.append(container);
+  });
+
   afterEach(() => {
     vi.restoreAllMocks();
+    container.remove();
   });
 
-  it('activates checkable inputs when constructed pointer clicks do not activate them', () => {
-    const iframe = document.createElement('iframe');
-    document.body.append(iframe);
-    try {
-      const win = iframe.contentWindow! as Window & typeof globalThis;
-      const doc = iframe.contentDocument!;
-      const dispatchEvent = win.HTMLInputElement.prototype.dispatchEvent;
-      // Firefox ESR 115 dispatches a constructed pointer click without running
-      // the activation behavior. Model that limitation in every test browser.
-      vi.spyOn(win.HTMLInputElement.prototype, 'dispatchEvent').mockImplementation(
-        function dispatchWithoutPointerActivation(this: HTMLInputElement, event: Event) {
-          if (event instanceof win.PointerEvent && event.type === 'click') {
-            return true;
-          }
-          return dispatchEvent.call(this, event);
-        },
-      );
-
-      for (const type of ['checkbox', 'radio']) {
-        const input = doc.createElement('input');
-        input.type = type;
-        doc.body.append(input);
-        const onChange = vi.fn();
-        const onClick = vi.fn();
-        input.addEventListener('change', onChange);
-        input.addEventListener('click', onClick);
-
-        dispatchClickWithModifiers(input, modifiers);
-
-        expect(input.checked).toBe(true);
-        expect(onChange).toHaveBeenCalledTimes(1);
-        expect(onClick).toHaveBeenCalledTimes(1);
-        expect(onClick.mock.calls[0][0]).toMatchObject(modifiers);
-        expect(onClick.mock.calls[0][0]).toBeInstanceOf(win.MouseEvent);
-      }
-
-      const canceled = doc.createElement('input');
-      canceled.type = 'checkbox';
-      doc.body.append(canceled);
-      canceled.addEventListener('click', (event) => event.preventDefault());
-      const onCanceledChange = vi.fn();
-      canceled.addEventListener('change', onCanceledChange);
-      dispatchClickWithModifiers(canceled, modifiers);
-      expect(canceled.checked).toBe(false);
-      expect(onCanceledChange).not.toHaveBeenCalled();
-
-      const item = doc.createElement('div');
-      const onClick = vi.fn();
-      item.addEventListener('click', onClick);
-      dispatchClickWithModifiers(item, modifiers, { detail: 1, pointerType: 'mouse' });
-      expect(onClick.mock.calls[0][0]).toBeInstanceOf(win.PointerEvent);
-      expect(onClick.mock.calls[0][0]).toMatchObject({
-        ...modifiers,
-        detail: 1,
-        pointerType: 'mouse',
-      });
-    } finally {
-      iframe.remove();
-    }
-  });
-
-  it('preserves the native pointer click shape when activation is supported', () => {
-    const input = document.createElement('input');
-    input.type = 'checkbox';
-    const probe = document.createElement('input');
-    probe.type = 'checkbox';
-    probe.dispatchEvent(new PointerEvent('click', { bubbles: true, cancelable: true }));
+  it('carries the modifiers, detail and pointer type', () => {
+    const target = document.createElement('div');
     const onClick = vi.fn();
-    input.addEventListener('click', onClick);
-    dispatchClickWithModifiers(input, modifiers, { detail: 1, pointerType: 'mouse' });
-    expect(input.checked).toBe(true);
-    expect(onClick.mock.calls[0][0]).toMatchObject({ ...modifiers, detail: 1 });
-    expect(onClick.mock.calls[0][0]).toBeInstanceOf(probe.checked ? PointerEvent : MouseEvent);
-    expect(onClick.mock.calls[0][0].pointerType).toBe(probe.checked ? 'mouse' : undefined);
+    target.addEventListener('click', onClick);
+    const modifiers = { shiftKey: true, ctrlKey: true, altKey: true, metaKey: true };
+
+    dispatchClickWithModifiers(target, modifiers);
+    dispatchClickWithModifiers(target, NO_MODIFIERS, { detail: 1, pointerType: 'mouse' });
+
+    expect(onClick).toHaveBeenCalledTimes(2);
+    expect(onClick.mock.calls[0][0]).toMatchObject({ ...modifiers, detail: 0, pointerType: '' });
+    expect(onClick.mock.calls[1][0]).toMatchObject({
+      ...NO_MODIFIERS,
+      detail: 1,
+      pointerType: 'mouse',
+    });
+  });
+
+  describe('when constructed pointer clicks do not run native activation', () => {
+    it.each([{ type: 'checkbox' }, { type: 'radio' }])('checks a $type input', ({ type }) => {
+      const input = document.createElement('input');
+      input.type = type;
+      container.append(input);
+      ignorePointerClickActivation();
+
+      expect(input.checked).toBe(false);
+      dispatchClickWithModifiers(input, NO_MODIFIERS);
+      expect(input.checked).toBe(true);
+    });
+
+    it('submits the form of a submit button', () => {
+      const form = document.createElement('form');
+      const button = document.createElement('button');
+      const onSubmit = vi.fn((event: Event) => event.preventDefault());
+      form.addEventListener('submit', onSubmit);
+      form.append(button);
+      container.append(form);
+      ignorePointerClickActivation();
+
+      dispatchClickWithModifiers(button, NO_MODIFIERS);
+      expect(onSubmit).toHaveBeenCalledTimes(1);
+    });
+
+    it('follows a link', async () => {
+      const initialUrl = window.location.href;
+      const link = document.createElement('a');
+      link.href = '#dispatch-click-target';
+      container.append(link);
+      ignorePointerClickActivation();
+
+      try {
+        expect(window.location.hash).not.toBe('#dispatch-click-target');
+        dispatchClickWithModifiers(link, NO_MODIFIERS);
+        await vi.waitFor(() => expect(window.location.hash).toBe('#dispatch-click-target'));
+      } finally {
+        window.history.replaceState(null, '', initialUrl);
+      }
+    });
   });
 });
