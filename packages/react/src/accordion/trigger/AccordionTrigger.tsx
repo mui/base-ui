@@ -1,6 +1,5 @@
 'use client';
 import * as React from 'react';
-import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { triggerOpenStateMapping } from '../../utils/collapsibleOpenStateMapping';
 import type { BaseUIComponentProps, NativeButtonProps } from '../../internals/types';
 import { useButton } from '../../internals/use-button';
@@ -11,6 +10,7 @@ import { useAccordionItemContext } from '../item/AccordionItemContext';
 import { accordionStateAttributesMapping } from '../item/stateAttributesMapping';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { resolveRenderedId } from '../../internals/resolveRenderedId';
+import { useRegisterId } from '../../internals/useRegisterId';
 
 const stateAttributesMapping: StateAttributesMapping<AccordionItemState> = {
   ...accordionStateAttributesMapping,
@@ -52,17 +52,7 @@ export const AccordionTrigger = React.forwardRef(function AccordionTrigger(
   // `null` tells the panel that the rendered element has no id.
   const registeredId = id === defaultTriggerId ? undefined : (id ?? null);
 
-  useIsoLayoutEffect(() => {
-    setTriggerId((currentId) => {
-      if (registeredId !== undefined) {
-        return registeredId;
-      }
-      return currentId === null ? undefined : currentId;
-    });
-    return () => {
-      setTriggerId((currentId) => (currentId === registeredId ? null : currentId));
-    };
-  }, [registeredId, setTriggerId]);
+  useRegisterId(registeredId, setTriggerId);
 
   const props = {
     'aria-controls': open ? panelId : undefined,
