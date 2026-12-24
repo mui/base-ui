@@ -423,12 +423,6 @@ export function SelectRootInternal<Value, Multiple extends boolean | undefined =
     },
   });
 
-  // In a filterable select the input holds real focus, so it takes the navigation's reference
-  // props too.
-  useSyncedValues(store, {
-    inputProps: filterable ? (listNavigation.reference ?? EMPTY_OBJECT) : EMPTY_OBJECT,
-  });
-
   // `Select.Trigger` applies the id itself from the store, so it's deliberately not merged here.
   const mergedTriggerProps = React.useMemo(
     () =>
@@ -494,6 +488,8 @@ export function SelectRootInternal<Value, Multiple extends boolean | undefined =
     selectedValue: value,
     popupProps,
     activeTriggerProps: mergedTriggerProps,
+    // In a filterable select the input holds real focus and shares the trigger's navigation props.
+    inputProps: filterable ? (listNavigation.reference ?? EMPTY_OBJECT) : EMPTY_OBJECT,
     itemRoot,
     items,
     itemToStringLabel,
