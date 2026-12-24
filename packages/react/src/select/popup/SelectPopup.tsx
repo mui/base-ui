@@ -12,6 +12,7 @@ import { clamp } from '@base-ui/utils/clamp';
 import { platform as floatingPlatform } from '@floating-ui/dom';
 import type { ClientRectObject } from '@floating-ui/dom';
 import { FloatingFocusManager } from '../../utils/popups/focus/FloatingFocusManager';
+import { usePopupOpenComplete } from '../../utils/popups/popupStoreUtils';
 import type { FloatingFocusManagerProps } from '../../utils/popups/focus/FloatingFocusManager';
 import type { BaseUIComponentProps, HTMLProps } from '../../internals/types';
 import { useSelectRootContext } from '../root/SelectRootContext';
@@ -20,7 +21,6 @@ import type { Side, Align } from '../../internals/useAnchorPositioning';
 import type { TransitionStatus } from '../../internals/useTransitionStatus';
 import { useSelectPositionerContext } from '../positioner/SelectPositionerContext';
 import { styleDisableScrollbar } from '../../utils/styles';
-import { useOpenChangeComplete } from '../../internals/useOpenChangeComplete';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { clearStyles, getMaxScrollTop, LIST_FUNCTIONAL_STYLES } from './utils';
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
@@ -166,15 +166,7 @@ export const SelectPopupPlain = React.forwardRef(function SelectPopup(
 
   React.useImperativeHandle(store.context.scrollHandlerRef, () => handleScroll, [handleScroll]);
 
-  useOpenChangeComplete({
-    open,
-    ref: store.context.popupRef,
-    onComplete() {
-      if (open) {
-        store.context.onOpenChangeComplete?.(true);
-      }
-    },
-  });
+  usePopupOpenComplete(store, open);
 
   const state: SelectPopupState = {
     open,

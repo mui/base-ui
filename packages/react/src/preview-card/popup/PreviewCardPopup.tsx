@@ -6,11 +6,10 @@ import type { Align, Side } from '../../internals/useAnchorPositioning';
 import type { BaseUIComponentProps } from '../../internals/types';
 import { popupTransitionStateMapping } from '../../utils/popups/popupStateMapping';
 import type { TransitionStatus } from '../../internals/useTransitionStatus';
-import { useOpenChangeComplete } from '../../internals/useOpenChangeComplete';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { getDisabledMountTransitionStyles } from '../../internals/getDisabledMountTransitionStyles';
 import { useHoverPopupInteraction } from '../../utils/popups/interactions/useHoverPopupInteraction';
-import { FOCUSABLE_POPUP_PROPS } from '../../utils/popups/popupStoreUtils';
+import { FOCUSABLE_POPUP_PROPS, usePopupOpenComplete } from '../../utils/popups/popupStoreUtils';
 
 /**
  * A container for the preview card contents.
@@ -33,15 +32,7 @@ export const PreviewCardPopup = React.forwardRef(function PreviewCardPopup(
   const popupProps = store.useField('popupProps');
   const closeDelay = store.useField('closeDelay');
 
-  useOpenChangeComplete({
-    open,
-    ref: store.context.popupRef,
-    onComplete() {
-      if (open) {
-        store.context.onOpenChangeComplete?.(true);
-      }
-    },
-  });
+  usePopupOpenComplete(store, open);
 
   useHoverPopupInteraction(store, {
     closeDelay,
