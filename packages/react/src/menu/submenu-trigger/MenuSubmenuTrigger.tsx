@@ -11,7 +11,6 @@ import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { getTarget } from '@base-ui/utils/shadowDom';
 import { useMenuFilterItem } from '../filter-root/MenuFilterContext';
 import { mergeProps } from '../../merge-props';
-import { safePolygon } from '../../utils/popups/interactions/safePolygon';
 import { useClick } from '../../utils/popups/interactions/useClick';
 import { useHoverTriggerInteraction } from '../../utils/popups/interactions/useHoverTriggerInteraction';
 import type { BaseUIComponentProps, NonNativeButtonProps } from '../../internals/types';
@@ -162,16 +161,14 @@ const MenuSubmenuTriggerPlain = React.forwardRef(function MenuSubmenuTriggerPlai
 
   const hoverProps = useHoverTriggerInteraction(store, {
     enabled: hoverEnabled && openOnHover && !disabled,
-    handleClose: safePolygon({ blockPointerEvents: true }),
+    blockPointerEvents: true,
     mouseOnly: true,
-    move: true,
     restMs: delay,
-    delay: { open: delay, close: closeDelay },
+    delay,
+    closeDelay,
     shouldOpen: delay > 0 ? () => parentMenuStore.state.allowMouseEnter : undefined,
     triggerElementRef,
-    // Chrome can drop the trigger's `mouseleave` during a fast pointer sweep,
-    // leaving a stale submenu open (see #5152) — cancel from `mouseout` too.
-    guardStaleOpen: true,
+    isSubmenuTrigger: true,
   });
 
   const click = useClick(store, {

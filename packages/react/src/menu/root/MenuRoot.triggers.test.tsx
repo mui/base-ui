@@ -2689,6 +2689,54 @@ describe('<Menu.Root />', () => {
         expect(screen.queryByTestId('submenu')).toBe(null);
       });
 
+      it('opens only the last submenu in a fast sweep that drops mouseleave', async () => {
+        const onOpenChange = vi.fn();
+        await renderFakeTimers(
+          <TestMenu
+            rootProps={{ open: true }}
+            popupProps={{
+              children: ['One', 'Two', 'Three'].map((label) => (
+                <Menu.SubmenuRoot key={label} onOpenChange={(open) => onOpenChange(label, open)}>
+                  <Menu.SubmenuTrigger delay={100}>{label}</Menu.SubmenuTrigger>
+                  <Menu.Portal>
+                    <Menu.Positioner data-testid="submenu">
+                      <Menu.Popup>{label} options</Menu.Popup>
+                    </Menu.Positioner>
+                  </Menu.Portal>
+                </Menu.SubmenuRoot>
+              )),
+            }}
+          />,
+        );
+
+        const [first, second, third] = screen.getAllByRole('menuitem');
+        enterWithMouse(first);
+        clock.tick(8);
+        fireEvent.mouseOut(first, { relatedTarget: second });
+        enterWithMouse(second);
+        clock.tick(8);
+        fireEvent.mouseOut(second, { relatedTarget: third });
+        enterWithMouse(third);
+
+        // A stale submenu could open and block its siblings before the last one takes over.
+        clock.tick(99);
+        await flushMicrotasks();
+        const menu = screen.getByTestId('menu');
+        expect(onOpenChange).not.toHaveBeenCalled();
+        expect(menu.style.pointerEvents).toBe('');
+
+        clock.tick(1);
+        await flushMicrotasks();
+        const submenu = screen.getByTestId('submenu');
+        expect(submenu).toHaveTextContent('Three options');
+        expect(menu.style.pointerEvents).toBe('none');
+        // The open delay and rest detection can both ask to open it.
+        expect(new Set(onOpenChange.mock.calls.map(String))).toEqual(new Set(['Three,true']));
+
+        moveMouse(third, submenu);
+        expect(menu.style.pointerEvents).toBe('');
+      });
+
       it('keeps a pending submenu hover-open when mouseout stays within the trigger', async () => {
         // `mouseout` bubbles and fires as the pointer moves between elements
         // inside the trigger's own subtree. Those crossings (where

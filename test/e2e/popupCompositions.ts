@@ -446,6 +446,30 @@ export function describePopupCompositions(
     });
 
     describe('one popover shared by several rows', () => {
+      it('keeps a keyboard-opened popover pinned when another row requests it on hover', async () => {
+        const page = await render('SharedPopover?pinned');
+        await page.mouse.move(5, 5);
+        const paris = page.getByRole('button', { name: 'Paris' });
+        const rome = page.getByRole('button', { name: 'Rome' });
+        await paris.press('Enter');
+        await expect(page.getByRole('dialog')).toBeVisible();
+        await expect(paris).toHaveAttribute('aria-expanded', 'true');
+
+        await rome.hover();
+        await expect(page.getByRole('status')).toHaveText('Rome');
+        await expect(paris).toHaveAttribute('aria-expanded', 'true');
+        // A second trip across Paris must not turn the original press into a hover.
+        await paris.hover();
+        await rome.hover();
+        await page.mouse.move(5, (await getCenter(rome)).y);
+        await page.waitForTimeout(SETTLE_TIME);
+        await expect(page.getByRole('dialog')).toBeVisible();
+        await expect(paris).toHaveAttribute('aria-expanded', 'true');
+
+        await page.keyboard.press('Escape');
+        await expect(page.getByRole('dialog')).toBeHidden();
+      });
+
       it('follows the pressed row and returns focus to the latest one', async () => {
         const page = await render('SharedPopover');
         await page.getByText('Paris', { exact: true }).click();

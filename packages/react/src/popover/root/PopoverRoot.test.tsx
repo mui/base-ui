@@ -140,10 +140,13 @@ describe('<Popover.Root />', () => {
   describe('hover intent across opens', () => {
     clock.withFakeTimers();
 
-    function App() {
+    function App({
+      closeDelay = 0,
+      render: renderTrigger,
+    }: Pick<Popover.Trigger.Props, 'closeDelay' | 'render'>) {
       return (
         <Popover.Root modal={false}>
-          <Popover.Trigger openOnHover delay={0} closeDelay={0}>
+          <Popover.Trigger openOnHover delay={0} closeDelay={closeDelay} render={renderTrigger}>
             Toggle
           </Popover.Trigger>
           <Popover.Portal>
@@ -152,6 +155,7 @@ describe('<Popover.Root />', () => {
                 <button type="button" aria-haspopup="menu">
                   More
                 </button>
+                <button type="button">Other</button>
               </Popover.Popup>
             </Popover.Positioner>
           </Popover.Portal>
@@ -165,10 +169,10 @@ describe('<Popover.Root />', () => {
       fireEvent.mouseMove(trigger);
     }
 
-    function leave(trigger: HTMLElement) {
+    function leave(trigger: HTMLElement, relatedTarget: HTMLElement = document.body) {
       fireEvent.pointerLeave(trigger, { pointerType: 'mouse' });
-      fireEvent.mouseLeave(trigger, { relatedTarget: document.body });
-      fireEvent.mouseMove(document.body);
+      fireEvent.mouseLeave(trigger, { relatedTarget });
+      fireEvent.mouseMove(relatedTarget);
     }
 
     it('closes a later hover open on leave after a press inside an earlier one', async () => {
@@ -193,6 +197,69 @@ describe('<Popover.Root />', () => {
       hoverOpen(trigger);
       await flushMicrotasks();
       expect(screen.queryByRole('dialog')).not.toBe(null);
+
+      leave(trigger);
+      clock.tick(100);
+      await flushMicrotasks();
+
+      expect(screen.queryByRole('dialog')).toBe(null);
+    });
+
+    it.each([
+      { name: 'stays open after a press on a trigger inside it', button: 'More', open: true },
+      { name: 'closes after a press on another button inside it', button: 'Other', open: false },
+    ])('$name when the pointer leaves the popup', async ({ button, open }) => {
+      await render(<App />);
+
+      hoverOpen(screen.getByRole('button', { name: 'Toggle' }));
+      await flushMicrotasks();
+
+      const positioner = screen.getByTestId('positioner');
+      fireEvent.mouseEnter(positioner);
+      fireEvent.pointerDown(screen.getByRole('button', { name: button }), { pointerType: 'mouse' });
+      fireEvent.mouseLeave(positioner, { relatedTarget: document.body });
+      clock.tick(100);
+      await flushMicrotasks();
+
+      expect(screen.queryByRole('dialog') !== null).toBe(open);
+    });
+
+    it('uses the latest `closeDelay` when the pointer leaves the popup', async () => {
+      const { setProps } = await render(<App closeDelay={1000} />);
+
+      hoverOpen(screen.getByRole('button', { name: 'Toggle' }));
+      await flushMicrotasks();
+
+      const positioner = screen.getByTestId('positioner');
+      fireEvent.mouseEnter(positioner);
+
+      await setProps({ closeDelay: 200 });
+      fireEvent.mouseLeave(positioner, { relatedTarget: document.body });
+
+      clock.tick(199);
+      await flushMicrotasks();
+      expect(screen.queryByRole('dialog')).not.toBe(null);
+
+      clock.tick(1);
+      await flushMicrotasks();
+      expect(screen.queryByRole('dialog')).toBe(null);
+    });
+
+    it('closes when the pointer leaves a trigger that renders another element while open', async () => {
+      await render(
+        <App
+          render={(props, state) =>
+            state.open ? <span {...props} key="open" /> : <button {...props} key="closed" />
+          }
+        />,
+      );
+
+      hoverOpen(screen.getByRole('button', { name: 'Toggle' }));
+      await flushMicrotasks();
+      expect(screen.queryByRole('dialog')).not.toBe(null);
+
+      const trigger = screen.getByText('Toggle');
+      expect(trigger.tagName).toBe('SPAN');
 
       leave(trigger);
       clock.tick(100);
@@ -266,6 +333,25 @@ describe('<Popover.Root />', () => {
         await flushMicrotasks();
 
         expect(screen.queryByRole('dialog')).toBe(null);
+      });
+
+      it('does not request a close when the pointer moves straight to another trigger', async () => {
+        const onOpenChange = vi.fn();
+        await render(<MultipleTriggersApp onOpenChange={onOpenChange} />);
+        const triggerA = screen.getByRole('button', { name: 'A' });
+        const triggerB = screen.getByRole('button', { name: 'B' });
+
+        hoverOpen(triggerA);
+        await flushMicrotasks();
+        expect(screen.queryByRole('dialog')).toHaveTextContent('Details for A');
+
+        leave(triggerA, triggerB);
+        hoverOpen(triggerB);
+        clock.tick(100);
+        await flushMicrotasks();
+
+        expect(screen.queryByRole('dialog')).toHaveTextContent('Details for B');
+        expect(onOpenChange.mock.calls.map(([open]) => open)).toEqual([true, true]);
       });
 
       it('does not move back to a clicked trigger when its pending hover delay elapses after another trigger takes over', async () => {
