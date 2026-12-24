@@ -28,15 +28,15 @@ Renders a `<div>` element.
 
 **Root Data Attributes:**
 
-| Attribute     | Type | Description                                 |
-| :------------ | :--- | :------------------------------------------ |
-| data-disabled | -    | Present when the field is disabled.         |
-| data-valid    | -    | Present when the field is valid.            |
-| data-invalid  | -    | Present when the field is invalid.          |
-| data-dirty    | -    | Present when the field's value has changed. |
-| data-touched  | -    | Present when the field has been touched.    |
-| data-filled   | -    | Present when the field is filled.           |
-| data-focused  | -    | Present when the field control is focused.  |
+| Attribute     | Type | Description                                    |
+| :------------ | :--- | :--------------------------------------------- |
+| data-disabled | -    | Present when the field is disabled.            |
+| data-valid    | -    | Present when the field is in a valid state.    |
+| data-invalid  | -    | Present when the field is in an invalid state. |
+| data-dirty    | -    | Present when the field's value has changed.    |
+| data-touched  | -    | Present when the field has been touched.       |
+| data-filled   | -    | Present when the field is filled.              |
+| data-focused  | -    | Present when the field control is focused.     |
 
 ### Root.Props
 
@@ -315,17 +315,17 @@ Renders a `<div>` element.
 
 **Error Data Attributes:**
 
-| Attribute           | Type | Description                                         |
-| :------------------ | :--- | :-------------------------------------------------- |
-| data-disabled       | -    | Present when the field is disabled.                 |
-| data-valid          | -    | Present when the field is in a valid state.         |
-| data-invalid        | -    | Present when the field is in an invalid state.      |
-| data-dirty          | -    | Present when the field's value has changed.         |
-| data-touched        | -    | Present when the field has been touched.            |
-| data-filled         | -    | Present when the field is filled.                   |
-| data-focused        | -    | Present when the field control is focused.          |
-| data-starting-style | -    | Present when the error message begins animating in. |
-| data-ending-style   | -    | Present when the error message is animating out.    |
+| Attribute           | Type | Description                                     |
+| :------------------ | :--- | :---------------------------------------------- |
+| data-disabled       | -    | Present when the field is disabled.             |
+| data-valid          | -    | Present when the field is in a valid state.     |
+| data-invalid        | -    | Present when the field is in an invalid state.  |
+| data-dirty          | -    | Present when the field's value has changed.     |
+| data-touched        | -    | Present when the field has been touched.        |
+| data-filled         | -    | Present when the field is filled.               |
+| data-focused        | -    | Present when the field control is focused.      |
+| data-starting-style | -    | Present when the component begins animating in. |
+| data-ending-style   | -    | Present when the component is animating out.    |
 
 ### Error.Props
 
@@ -472,6 +472,10 @@ Data attributes of [Error](#error).
 
 ```typescript
 declare namespace FieldErrorDataAttributes {
+  /** Present when the component begins animating in. */
+  const startingStyle: 'data-starting-style';
+  /** Present when the component is animating out. */
+  const endingStyle: 'data-ending-style';
   /** Present when the field is disabled. */
   const disabled: 'data-disabled';
   /** Present when the field is in a valid state. */
@@ -486,10 +490,6 @@ declare namespace FieldErrorDataAttributes {
   const filled: 'data-filled';
   /** Present when the field control is focused. */
   const focused: 'data-focused';
-  /** Present when the error message begins animating in. */
-  const startingStyle: 'data-starting-style';
-  /** Present when the error message is animating out. */
-  const endingStyle: 'data-ending-style';
 }
 ```
 
@@ -547,14 +547,14 @@ Data attributes of [Root](#root).
 declare namespace FieldRootDataAttributes {
   /** Present when the field is disabled. */
   const disabled: 'data-disabled';
+  /** Present when the field is in a valid state. */
+  const valid: 'data-valid';
+  /** Present when the field is in an invalid state. */
+  const invalid: 'data-invalid';
   /** Present when the field has been touched. */
   const touched: 'data-touched';
   /** Present when the field's value has changed. */
   const dirty: 'data-dirty';
-  /** Present when the field is valid. */
-  const valid: 'data-valid';
-  /** Present when the field is invalid. */
-  const invalid: 'data-invalid';
   /** Present when the field is filled. */
   const filled: 'data-filled';
   /** Present when the field control is focused. */
