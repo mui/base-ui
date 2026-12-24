@@ -1,5 +1,6 @@
 'use client';
 import * as React from 'react';
+import * as ReactDOM from 'react-dom';
 import { Autocomplete } from '@base-ui/react/autocomplete';
 
 export default function ExampleEmojiPicker() {
@@ -9,24 +10,24 @@ export default function ExampleEmojiPicker() {
 
   const textInputRef = React.useRef<HTMLInputElement | null>(null);
 
-  function handleInsertEmoji(value: string | null) {
-    if (!value || !textInputRef.current) {
+  function handleInsertEmoji(emoji: string) {
+    const input = textInputRef.current;
+    if (!input) {
       return;
     }
 
-    const emoji = value;
-    const start = textInputRef.current.selectionStart ?? textInputRef.current.value.length ?? 0;
-    const end = textInputRef.current.selectionEnd ?? textInputRef.current.value.length ?? 0;
+    const start = input.selectionStart ?? input.value.length;
+    const end = input.selectionEnd ?? input.value.length;
+    const caretPosition = start + emoji.length;
 
-    setTextValue((prev) => prev.slice(0, start) + emoji + prev.slice(end));
-    setPickerOpen(false);
+    // Changing the value moves the caret to the end, so apply it before restoring the caret
+    ReactDOM.flushSync(() => {
+      setTextValue((prev) => prev.slice(0, start) + emoji + prev.slice(end));
+      setPickerOpen(false);
+    });
 
-    const input = textInputRef.current;
-    if (input) {
-      input.focus();
-      const caretPos = start + emoji.length;
-      input.setSelectionRange(caretPos, caretPos);
-    }
+    input.focus();
+    input.setSelectionRange(caretPosition, caretPosition);
   }
 
   return (
@@ -95,10 +96,7 @@ export default function ExampleEmojiPicker() {
                                   key={rowItem.emoji}
                                   value={rowItem}
                                   className="group flex h-10 min-w-[var(--anchor-width)] cursor-default flex-col items-center justify-center bg-transparent px-0.5 py-2 text-neutral-950 outline-0 select-none data-highlighted:relative data-highlighted:z-0 data-highlighted:text-white data-highlighted:before:absolute data-highlighted:before:inset-0 data-highlighted:before:z-[-1] data-highlighted:before:bg-neutral-100 dark:text-white dark:data-highlighted:text-neutral-950 dark:data-highlighted:before:bg-neutral-800"
-                                  onClick={() => {
-                                    handleInsertEmoji(rowItem.emoji);
-                                    setPickerOpen(false);
-                                  }}
+                                  onClick={() => handleInsertEmoji(rowItem.emoji)}
                                 >
                                   <span className="text-2xl leading-none">{rowItem.emoji}</span>
                                 </Autocomplete.Item>

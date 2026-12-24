@@ -142,7 +142,7 @@ import { DemoAutocompleteAutoHighlight } from './demos/auto-highlight';
 
 ### Command palette
 
-Use the autocomplete input to filter a list of command items that perform an action when clicked.
+Use the autocomplete input to filter a list of command items that perform an action when clicked. Set the `inline` and `open` props on `<Autocomplete.Root>` to render the list directly inside a [Dialog](/react/components/dialog) instead of in its own popup.
 
 import { DemoAutocompleteCommandPalette } from './demos/command-palette';
 
@@ -183,7 +183,7 @@ const SuggestionItem = React.memo(function SuggestionItem({ item }: { item: Sugg
 
 ### Grid layout
 
-Display items in a grid layout, wrapping each row in `<Autocomplete.Row>` components.
+Set the `grid` prop on `<Autocomplete.Root>` and wrap each row in `<Autocomplete.Row>` to display items in a grid. The arrow keys then move across both rows and columns.
 
 import { DemoAutocompleteGrid } from './demos/grid';
 

@@ -109,7 +109,7 @@ import { DemoDialogNested } from './demos/nested';
 
 This example shows a nested confirmation dialog that opens if the text entered in the parent dialog is going to be discarded.
 
-To implement this, both dialogs should be controlled. The confirmation dialog may be opened when `onOpenChange` callback of the parent dialog receives a request to close. This way, the confirmation is automatically shown when the user clicks the backdrop, presses the Esc key, or clicks a close button.
+To implement this, both dialogs should be controlled. The confirmation dialog may be opened when the `onOpenChange` callback of the parent dialog receives a request to close. This way, the confirmation is automatically shown when the user clicks the backdrop, presses the <kbd>Esc</kbd> key, or clicks a close button.
 
 Use `eventDetails.cancel()` in `onOpenChange` to prevent the parent dialog from closing while the confirmation prompt is shown.
 

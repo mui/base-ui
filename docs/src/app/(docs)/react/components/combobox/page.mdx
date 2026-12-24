@@ -287,7 +287,7 @@ import { DemoComboboxAsyncMultiple } from './demos/async-multiple';
 
 ### Creatable
 
-Offer to create a new item when the input doesn't exactly match an existing one, opening a creation `<Dialog>`.
+Let users create a new item when the input doesn't exactly match an existing one. Add a temporary "Create" item to `items`, and handle it in `onValueChange` instead of selecting it. In this example, it opens a [Dialog](/react/components/dialog) to confirm the new item.
 
 import { DemoComboboxCreatable } from './demos/creatable';
 
