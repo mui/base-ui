@@ -1,11 +1,7 @@
 'use client';
 import * as React from 'react';
-import * as ReactDOM from 'react-dom';
-import { useStableCallback } from '@base-ui/utils/useStableCallback';
-import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { useMergedRefs } from '@base-ui/utils/useMergedRefs';
 import { visuallyHidden } from '@base-ui/utils/visuallyHidden';
-import { ownerWindow } from '@base-ui/utils/owner';
 import { script as prehydrationScript } from '#prehydration/slider/thumb';
 import { clamp } from '@base-ui/utils/clamp';
 import { formatNumber } from '@base-ui/utils/formatNumber';
@@ -13,7 +9,6 @@ import { contains } from '@base-ui/utils/shadowDom';
 import type { BaseUIComponentProps } from '../../internals/types';
 import { mergeProps } from '../../merge-props';
 import { useBaseUiId } from '../../internals/useBaseUiId';
-import { useIsHydrating } from '../../utils/useIsHydrating';
 import { useFormatLocale } from '../../utils/useFormatLocale';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { valueToPercent } from '../../utils/valueToPercent';
@@ -117,7 +112,6 @@ export const SliderThumb = React.forwardRef(function SliderThumb(
 
   const {
     lastUsedThumbIndex,
-    controlRef,
     validation,
     format,
     handleInputChange,
@@ -130,7 +124,6 @@ export const SliderThumb = React.forwardRef(function SliderThumb(
     name,
     renderBeforeHydration,
     setActive,
-    setIndicatorPosition,
     state,
     thumbRefs,
   } = useSliderRootContext();
@@ -156,7 +149,6 @@ export const SliderThumb = React.forwardRef(function SliderThumb(
 
   const { setTouched, validationMode } = useFieldRootContext();
 
-  const thumbRef = React.useRef<HTMLElement>(null);
   const inputRef = React.useRef<HTMLInputElement>(null);
   const setFocused = useSetFieldFocused(disabled, inputRef);
   const restoringFocusVisibleRef = React.useRef(false);
@@ -183,117 +175,8 @@ export const SliderThumb = React.forwardRef(function SliderThumb(
   const thumbValue = sliderValues[index];
   const thumbValuePercent = valueToPercent(thumbValue, min, max);
 
-  const [positionPercent, setPositionPercent] = React.useState<number | undefined>();
-  const isHydrating = useIsHydrating();
-
   const safeLastUsedThumbIndex =
     lastUsedThumbIndex >= 0 && lastUsedThumbIndex < sliderValues.length ? lastUsedThumbIndex : -1;
-
-  // The last position and indicator edge applied, including updates that haven't rendered yet.
-  const appliedInsetRef = React.useRef<[number | undefined, number]>([undefined, -1]);
-
-  const getInsetPosition = useStableCallback((sync?: boolean) => {
-    const control = controlRef.current;
-    const thumb = thumbRef.current;
-    if (!control || !thumb) {
-      return;
-    }
-
-    const thumbRect = thumb.getBoundingClientRect();
-    const controlRect = control.getBoundingClientRect();
-
-    const side = vertical ? 'height' : 'width';
-
-    // A hidden control measures 0, so keep the last position until it can be measured again.
-    if (!controlRect[side]) {
-      return;
-    }
-
-    // the total travel distance adjusted to account for the thumb size
-    const controlSize = controlRect[side] - thumbRect[side];
-    // px distance from the starting edge (inline-start or bottom) to the thumb center
-    const thumbOffsetFromControlEdge =
-      thumbRect[side] / 2 + (controlSize * thumbValuePercent) / 100;
-    const nextPositionPercent = (thumbOffsetFromControlEdge / controlRect[side]) * 100;
-    // `min === max` has no valid position, which hides the thumb.
-    const nextInsetPosition = Number.isFinite(nextPositionPercent)
-      ? nextPositionPercent
-      : undefined;
-
-    // The indicator edge this thumb drives: 0 = start, 1 = end, -1 = none.
-    let indicatorEdge = -1;
-    if (index === 0) {
-      indicatorEdge = 0;
-    } else if (last) {
-      indicatorEdge = 1;
-    }
-
-    const [appliedPosition, appliedEdge] = appliedInsetRef.current;
-    if (nextInsetPosition === appliedPosition && indicatorEdge === appliedEdge) {
-      return;
-    }
-
-    appliedInsetRef.current = [nextInsetPosition, indicatorEdge];
-
-    const update = () => {
-      setPositionPercent(nextInsetPosition);
-
-      if (indicatorEdge === 0) {
-        setIndicatorPosition((prevPosition) => [nextInsetPosition, prevPosition[1]]);
-      } else if (indicatorEdge === 1) {
-        setIndicatorPosition((prevPosition) => [prevPosition[0], nextInsetPosition]);
-      }
-    };
-
-    if (sync) {
-      ReactDOM.flushSync(update);
-    } else {
-      update();
-    }
-  });
-
-  useIsoLayoutEffect(() => {
-    if (inset) {
-      getInsetPosition();
-    }
-    // `index` and `last` decide which indicator edge this thumb drives.
-  }, [getInsetPosition, inset, thumbValuePercent, index, last]);
-
-  useIsoLayoutEffect(() => {
-    if (!inset) {
-      return undefined;
-    }
-
-    let resizeObserver: ResizeObserver | undefined;
-    let cancelled = false;
-
-    // The control's ref attaches after this descendant's layout effect runs.
-    queueMicrotask(() => {
-      const control = controlRef.current;
-      const thumb = thumbRef.current;
-
-      if (cancelled || !control || !thumb) {
-        return;
-      }
-
-      const ResizeObserverCtor = ownerWindow(control).ResizeObserver;
-      if (typeof ResizeObserverCtor === 'function') {
-        // Observer callbacks run before paint; flush so a resize never paints a stale position.
-        resizeObserver = new ResizeObserverCtor(() => getInsetPosition(true));
-        resizeObserver.observe(control);
-        resizeObserver.observe(thumb);
-      }
-
-      // Still before the first paint, so flush to avoid a frame with the thumb hidden.
-      // The observer exists first, so an unmount during this flush disconnects it.
-      getInsetPosition(true);
-    });
-
-    return () => {
-      cancelled = true;
-      resizeObserver?.disconnect();
-    };
-  }, [controlRef, getInsetPosition, inset]);
 
   const startEdge = vertical ? 'bottom' : 'insetInlineStart';
   const crossOffsetProperty = vertical ? 'left' : 'top';
@@ -306,22 +189,20 @@ export const SliderThumb = React.forwardRef(function SliderThumb(
   }
 
   let thumbStyle: React.CSSProperties;
-  if (!inset && !Number.isFinite(thumbValuePercent)) {
+  if (!Number.isFinite(thumbValuePercent)) {
     thumbStyle = visuallyHidden;
   } else {
+    // The percentage of its own size the thumb is pulled back by. A centered thumb is always
+    // pulled back by half. An inset thumb is pulled back by nothing at `min` and by its whole
+    // size at `max`, so it stays within the track at any track or thumb size.
+    const pullBack = inset ? thumbValuePercent : 50;
+
     thumbStyle = {
       position: 'absolute',
-      [startEdge]: inset ? 'var(--position)' : `${thumbValuePercent}%`,
+      [startEdge]: `${thumbValuePercent}%`,
       [crossOffsetProperty]: '50%',
-      translate: `${(vertical || !rtl ? -1 : 1) * 50}% ${(vertical ? 1 : -1) * 50}%`,
+      translate: vertical ? `-50% ${pullBack}%` : `${rtl ? pullBack : -pullBack}% -50%`,
       zIndex,
-      ...(inset && {
-        ['--position' as string]: `${positionPercent ?? 0}%`,
-        visibility:
-          (renderBeforeHydration && isHydrating) || positionPercent === undefined
-            ? ('hidden' as const)
-            : undefined,
-      }),
     };
   }
 
@@ -474,7 +355,7 @@ export const SliderThumb = React.forwardRef(function SliderThumb(
 
   return useRenderElement('div', componentProps, {
     state: { ...state, disabled },
-    ref: [forwardedRef, listItemRef, thumbRef],
+    ref: [forwardedRef, listItemRef],
     props: [
       {
         [SliderThumbDataAttributes.index as string]: index,
@@ -490,7 +371,6 @@ export const SliderThumb = React.forwardRef(function SliderThumb(
         ),
         id,
         style: thumbStyle,
-        suppressHydrationWarning: renderBeforeHydration || undefined,
       },
       elementProps,
     ],

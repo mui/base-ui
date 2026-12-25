@@ -1,10 +1,20 @@
-import { describe, expect } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import * as React from 'react';
-import { screen, waitFor } from '@mui/internal-test-utils';
+import { act, screen, waitFor } from '@mui/internal-test-utils';
 import { DirectionProvider } from '@base-ui/react/direction-provider';
 import type { TextDirection } from '@base-ui/react/direction-provider';
 import { Slider } from '@base-ui/react/slider';
-import { createRenderer, describeConformance, isJSDOM } from '#test-utils';
+import { createRenderer, describeConformance, isJSDOM, mergeRefs } from '#test-utils';
+
+const UnstableRefIndicator = React.forwardRef(function UnstableRefIndicator(
+  props: React.ComponentPropsWithoutRef<'div'>,
+  forwardedRef: React.ForwardedRef<HTMLDivElement>,
+) {
+  const internalRef = React.useRef<HTMLDivElement>(null);
+
+  // Deliberately recreate the merged host ref on every render.
+  return <div {...props} ref={mergeRefs(forwardedRef, internalRef)} />;
+});
 
 describe('<Slider.Indicator />', () => {
   const { render } = createRenderer();
@@ -15,6 +25,170 @@ describe('<Slider.Indicator />', () => {
     },
     refInstanceof: window.HTMLDivElement,
   }));
+
+  describe.skipIf(isJSDOM).each([{ strict: true }, { strict: false }])(
+    'edge alignment (strict: $strict)',
+    ({ strict }) => {
+      interface RangeSliderProps {
+        thumbAlignment?: Slider.Root.Props['thumbAlignment'];
+        // In DOM order. Each thumb is 10px wide, plus 20px for every index before it.
+        thumbIndexes?: number[];
+        extraThumbSize?: number;
+        indicator?: React.ReactElement;
+      }
+
+      function RangeSlider(props: RangeSliderProps) {
+        const {
+          thumbAlignment = 'edge',
+          thumbIndexes = [0, 1],
+          extraThumbSize = 0,
+          indicator = <div />,
+        } = props;
+        return (
+          <Slider.Root
+            defaultValue={[20, 80]}
+            thumbAlignment={thumbAlignment}
+            style={{ width: 200 }}
+          >
+            <Slider.Control>
+              <Slider.Track style={{ position: 'relative', height: 10 }}>
+                <Slider.Indicator data-testid="indicator" render={indicator} />
+                {thumbIndexes.map((index) => (
+                  <Slider.Thumb
+                    key={index}
+                    index={index}
+                    data-testid={`thumb-${index}`}
+                    style={{ width: 10 + index * 20 + extraThumbSize, height: 10 }}
+                  />
+                ))}
+              </Slider.Track>
+            </Slider.Control>
+          </Slider.Root>
+        );
+      }
+
+      // How far each end of the indicator is from the center of the thumb it ends under.
+      function getEndGaps() {
+        const indicatorRect = screen.getByTestId('indicator').getBoundingClientRect();
+        const startRect = screen.getByTestId('thumb-0').getBoundingClientRect();
+        const endRect = screen.getByTestId('thumb-1').getBoundingClientRect();
+        const startGap = indicatorRect.left - (startRect.left + startRect.width / 2);
+        const endGap = indicatorRect.right - (endRect.left + endRect.width / 2);
+        return { start: Math.abs(Math.round(startGap)), end: Math.abs(Math.round(endGap)) };
+      }
+
+      const ALIGNED = { start: 0, end: 0 };
+
+      async function waitForAlignment() {
+        await waitFor(() => {
+          expect(getEndGaps()).toEqual(ALIGNED);
+        });
+      }
+
+      async function waitForFrames() {
+        await act(async () => {
+          await new Promise((resolve) => {
+            requestAnimationFrame(() => requestAnimationFrame(resolve));
+          });
+        });
+      }
+
+      it('follows thumbs that change size before the next paint', async () => {
+        const { setProps } = await render(<RangeSlider />, { strict });
+        await waitForAlignment();
+        await waitForFrames();
+
+        // Observers are notified in creation order before paint, so this one sees what's painted.
+        const endThumb = screen.getByTestId('thumb-1');
+        const painted: { width: number; gaps: ReturnType<typeof getEndGaps> }[] = [];
+        const observer = new ResizeObserver(() => {
+          painted.push({ width: endThumb.offsetWidth, gaps: getEndGaps() });
+        });
+        observer.observe(endThumb);
+        await waitForFrames();
+
+        await setProps({ extraThumbSize: 30 });
+        await waitForFrames();
+        observer.disconnect();
+
+        expect(painted).toEqual([
+          { width: 30, gaps: ALIGNED },
+          { width: 60, gaps: ALIGNED },
+        ]);
+      });
+
+      it('ends under the thumbs named by an explicit index in any DOM order', async () => {
+        await render(<RangeSlider thumbIndexes={[1, 0]} />, { strict });
+
+        await waitFor(() => {
+          expect(getEndGaps()).toEqual(ALIGNED);
+        });
+      });
+
+      it('stays aligned when its rendered element is replaced', async () => {
+        const { setProps } = await render(<RangeSlider />, { strict });
+        await waitForAlignment();
+        const previousIndicator = screen.getByTestId('indicator');
+
+        await setProps({ indicator: <section /> });
+
+        expect(screen.getByTestId('indicator')).not.toBe(previousIndicator);
+        await waitForAlignment();
+
+        // Sizes that arrive later reach the new element too.
+        await setProps({ indicator: <section />, extraThumbSize: 30 });
+        // Headless WebKit doesn't report the resize to observers until a frame is requested.
+        await waitForFrames();
+        await waitForAlignment();
+      });
+
+      it('keeps its observer when its rendered element re-attaches its ref on every render', async () => {
+        const observe = vi.spyOn(ResizeObserver.prototype, 'observe');
+        const { setProps } = await render(<RangeSlider indicator={<UnstableRefIndicator />} />, {
+          strict,
+        });
+        await waitForAlignment();
+        expect(observe).toHaveBeenCalled();
+        observe.mockClear();
+
+        await setProps({ extraThumbSize: 30 });
+        // Headless WebKit doesn't report the resize to observers until a frame is requested.
+        await waitForFrames();
+
+        await waitForAlignment();
+        expect(observe).not.toHaveBeenCalled();
+      });
+
+      it('follows changes of thumbAlignment', async () => {
+        const { setProps } = await render(<RangeSlider />, { strict });
+        await waitForAlignment();
+        const edgeStart = screen.getByTestId('thumb-0').getBoundingClientRect().left;
+
+        await setProps({ thumbAlignment: 'center' });
+        expect(screen.getByTestId('thumb-0').getBoundingClientRect().left).not.toBe(edgeStart);
+        await waitForAlignment();
+
+        await setProps({ thumbAlignment: 'edge' });
+        expect(screen.getByTestId('thumb-0').getBoundingClientRect().left).toBe(edgeStart);
+        await waitForAlignment();
+      });
+
+      it('stops observing when the slider unmounts', async () => {
+        const observe = vi.spyOn(ResizeObserver.prototype, 'observe');
+        const disconnect = vi.spyOn(ResizeObserver.prototype, 'disconnect');
+
+        const { unmount } = await render(<RangeSlider />, { strict });
+        await waitForAlignment();
+        const getActiveObservers = () =>
+          observe.mock.contexts.filter((observer) => !disconnect.mock.contexts.includes(observer));
+        expect(getActiveObservers()).not.toEqual([]);
+
+        unmount();
+
+        expect(getActiveObservers()).toEqual([]);
+      });
+    },
+  );
 
   const parityCases = ['horizontal-ltr', 'horizontal-rtl', 'vertical-ltr'].flatMap((axis) =>
     ['center', 'edge'].flatMap((alignment) =>
@@ -56,25 +230,23 @@ describe('<Slider.Indicator />', () => {
       );
 
       const indicator = screen.getByTestId('indicator');
-      const startSide = vertical ? 'bottom' : 'insetInlineStart';
-      const sizeSide = vertical ? 'height' : 'width';
-      const start = edge ? '32%' : '30%';
-      const size = edge ? '36%' : '40%';
-      let expectedStartSide = range ? start : '0px';
-      let expectedSizeSide = range ? size : start;
-      if (edge) {
-        expectedStartSide = range ? 'var(--start-position)' : '0px';
-        expectedSizeSide = range ? 'var(--relative-size)' : 'var(--start-position)';
-      }
+      const control = screen.getByTestId('control');
+      const horizontalEdge = direction === 'rtl' ? 'right' : 'left';
+      const edgeSide = vertical ? 'bottom' : horizontalEdge;
+      const getIndicatorStart = () =>
+        Math.abs(
+          indicator.getBoundingClientRect()[edgeSide] - control.getBoundingClientRect()[edgeSide],
+        );
+      const getIndicatorSize = () =>
+        indicator.getBoundingClientRect()[vertical ? 'height' : 'width'];
 
+      // An edge-aligned thumb's center sits 2px after 30%, and 2px before 70%.
+      const start = edge ? 32 : 30;
+      const end = edge ? 68 : 70;
       await waitFor(() => {
-        expect(indicator.style.visibility).toBe('');
+        expect(getIndicatorSize()).toBeCloseTo(range ? end - start : start);
       });
-      expect(indicator.style[startSide]).toBe(expectedStartSide);
-      expect(indicator.style[sizeSide]).toBe(expectedSizeSide);
-      // Only edge-aligned (inset) indicators expose the positioning custom properties.
-      expect(indicator.style.getPropertyValue('--start-position')).toBe(edge ? start : '');
-      expect(indicator.style.getPropertyValue('--relative-size')).toBe(edge && range ? size : '');
+      expect(getIndicatorStart()).toBeCloseTo(range ? start : 0);
 
       const input = screen.getAllByRole('slider')[0];
       let incrementKey = 'ArrowRight';
@@ -96,19 +268,10 @@ describe('<Slider.Indicator />', () => {
       await user.keyboard('[Home]');
       expect(input).toHaveAttribute('aria-valuenow', '0');
 
-      // An edge-aligned thumb's center sits 5px inside the control at 0, and 2px before 70%.
-      const homeRect = indicator.getBoundingClientRect();
-      const controlRect = screen.getByTestId('control').getBoundingClientRect();
-      const horizontalEdge = direction === 'rtl' ? 'right' : 'left';
-      const edgeSide = vertical ? 'bottom' : horizontalEdge;
+      // An edge-aligned thumb's center sits 5px inside the control at 0.
       const homeStart = edge ? 5 : 0;
-      const homeEnd = edge ? 68 : 70;
-      expect(Math.abs(homeRect[edgeSide] - controlRect[edgeSide])).toBeCloseTo(
-        range ? homeStart : 0,
-      );
-      expect(homeRect[vertical ? 'height' : 'width']).toBeCloseTo(
-        range ? homeEnd - homeStart : homeStart,
-      );
+      expect(getIndicatorStart()).toBeCloseTo(range ? homeStart : 0);
+      expect(getIndicatorSize()).toBeCloseTo(range ? end - homeStart : homeStart);
     },
   );
 });

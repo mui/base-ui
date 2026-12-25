@@ -132,12 +132,8 @@ export const SliderRoot = React.forwardRef(function SliderRoot<
   const [lastUsedThumbIndex, setLastUsedThumbIndex] = React.useState(-1);
   const [dragging, setDragging] = React.useState(false);
   const [thumbMap, setThumbMap] = React.useState(
-    () => new Map<Node, CompositeMetadata<ThumbMetadata>>(),
+    () => new Map<Element, CompositeMetadata<ThumbMetadata>>(),
   );
-  const [indicatorPosition, setIndicatorPosition] = React.useState<(number | undefined)[]>([
-    undefined,
-    undefined,
-  ]);
 
   const setActive = useStableCallback((value: number) => {
     setActiveState(value);
@@ -287,7 +283,6 @@ export const SliderRoot = React.forwardRef(function SliderRoot<
       validation,
       format,
       handleInputChange,
-      indicatorPosition,
       inset: thumbAlignment !== 'center',
       isArrayValue: range,
       labelId: ariaLabelledby,
@@ -302,7 +297,6 @@ export const SliderRoot = React.forwardRef(function SliderRoot<
       renderBeforeHydration: thumbAlignment === 'edge',
       setActive,
       setDragging,
-      setIndicatorPosition,
       setLabelId,
       setValue,
       state,
@@ -316,7 +310,6 @@ export const SliderRoot = React.forwardRef(function SliderRoot<
       validation,
       format,
       handleInputChange,
-      indicatorPosition,
       largeStep,
       lastUsedThumbIndex,
       form,
@@ -477,7 +470,7 @@ export interface SliderRootProps<
    * How the thumb(s) are aligned relative to `Slider.Control` when the value is at `min` or `max`:
    * - `center`: The center of the thumb is aligned with the control edge
    * - `edge`: The thumb is inset within the control such that its edge is aligned with the control edge
-   * - `edge-client-only`: Same as `edge` but renders after React hydration on the client, reducing bundle size in return
+   * - `edge-client-only`: Same as `edge` but the indicator only lines up exactly with the thumb after React hydration, reducing the size of the server-rendered HTML in return
    * @default 'center'
    */
   thumbAlignment?: 'center' | 'edge' | 'edge-client-only' | undefined;

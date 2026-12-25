@@ -21,7 +21,6 @@ export interface SliderRootContext {
     index: number,
     event: React.KeyboardEvent | React.ChangeEvent,
   ) => void;
-  indicatorPosition: (number | undefined)[];
   inset: boolean;
   /**
    * Whether the slider value is an array, including single-thumb arrays.
@@ -53,7 +52,6 @@ export interface SliderRootContext {
   registerFieldControlRef: React.RefCallback<Element> | null;
   setActive: (index: number) => void;
   setDragging: React.Dispatch<React.SetStateAction<boolean>>;
-  setIndicatorPosition: React.Dispatch<React.SetStateAction<(number | undefined)[]>>;
   setLabelId: React.Dispatch<React.SetStateAction<string | undefined>>;
   /**
    * Applies a new value through `onValueChange` for keyboard, input, track-press,
@@ -67,7 +65,7 @@ export interface SliderRootContext {
    */
   state: SliderRootState;
   thumbCollisionBehavior: 'push' | 'swap' | 'none';
-  thumbMap: Map<Node, CompositeMetadata<ThumbMetadata>>;
+  thumbMap: Map<Element, CompositeMetadata<ThumbMetadata>>;
   thumbRefs: React.RefObject<(HTMLElement | null)[]>;
 }
 
