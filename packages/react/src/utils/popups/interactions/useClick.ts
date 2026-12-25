@@ -71,6 +71,9 @@ export function useClick(store: PopupInteractionStore, props: UseClickProps = {}
   const storeContext = store.context;
 
   const pointerTypeRef = React.useRef<'mouse' | 'pen' | 'touch' | 'virtual'>(undefined);
+  // A touch press's compatibility `mousedown` can arrive late on slow devices. Pointer events
+  // stay ordered, so only a key press on the reference can close the popup in between.
+  const touchPressRef = React.useRef<'pending' | 'interrupted' | null>(null);
   const frame = useAnimationFrame();
   const touchOpenTimeout = useTimeout();
 
@@ -135,11 +138,18 @@ export function useClick(store: PopupInteractionStore, props: UseClickProps = {}
           isVirtualPointerEvent(event.nativeEvent)
             ? 'virtual'
             : event.pointerType;
+        touchPressRef.current = event.pointerType === 'touch' ? 'pending' : null;
       },
       onMouseDown(event) {
         const pointerType = pointerTypeRef.current;
         const nativeEvent = event.nativeEvent;
         const open = store.select('open');
+        const touchPressInterrupted = touchPressRef.current === 'interrupted';
+        touchPressRef.current = null;
+
+        if (touchPressInterrupted && !open) {
+          return;
+        }
 
         // Ignore all buttons except for the "main" button.
         // https://developer.mozilla.org/en-US/docs/Web/API/MouseEvent/button
@@ -224,6 +234,9 @@ export function useClick(store: PopupInteractionStore, props: UseClickProps = {}
       },
       onKeyDown() {
         pointerTypeRef.current = undefined;
+        if (touchPressRef.current === 'pending') {
+          touchPressRef.current = 'interrupted';
+        }
       },
     };
   }, [
