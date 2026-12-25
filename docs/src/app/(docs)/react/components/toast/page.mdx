@@ -53,7 +53,7 @@ import { Toast } from '@base-ui/react/toast';
 - `<Toast.Provider>` can be wrapped around your entire app, ensuring all toasts are rendered in the same viewport.
 - <kbd>F6</kbd> lets users jump into the toast viewport landmark region to navigate toasts with
   keyboard focus. Pressing <kbd>F6</kbd> again returns focus to where it was.
-- The `data-base-ui-swipe-ignore` attribute can be manually added to elements inside of a toast to prevent swipe-to-dismiss gestures on them. Interactive elements are automatically prevented.
+- Swipes that start on `button`, `a`, `input`, `textarea`, or `[role="button"]` elements are ignored. Add `data-base-ui-swipe-ignore` to other controls, such as `select` elements or editable regions, to prevent swipes from dismissing the toast.
 
 ## Global manager
 
@@ -67,7 +67,7 @@ const toastManager = Toast.createToastManager();
 ```
 
 ```jsx title="Using the instance"
-<Toast.Provider toastManager={toastManager}>
+<Toast.Provider toastManager={toastManager}>{/* App and toast viewport */}</Toast.Provider>
 ```
 
 ## Stacking and animations
@@ -98,17 +98,21 @@ The `data-behind` attribute marks content that sits behind the frontmost toast a
   height: var(--toast-frontmost-height, var(--toast-height));
 }
 
-.ToastContent {
+.Toast[data-expanded] {
+  height: var(--toast-height);
+}
+
+.Content {
   transition: opacity 0.25s;
 }
 
 /* @highlight-text "data-behind" */
-.ToastContent[data-behind] {
+.Content[data-behind] {
   opacity: 0;
 }
 
 /* @highlight-text "data-expanded" */
-.ToastContent[data-expanded] {
+.Content[data-expanded] {
   opacity: 1;
 }
 ```
@@ -127,7 +131,15 @@ The `--toast-swipe-movement-x` and `--toast-swipe-movement-y` CSS variables are 
 The `data-swipe-direction` attribute can be used to determine the swipe direction of the toasts to add a translation offset upon dismissal.
 
 ```css title="Swipe direction"
-&[data-ending-style] {
+.Toast {
+  --gap: 0.75rem;
+  --offset-y: calc(
+    var(--toast-offset-y) * -1 + (var(--toast-index) * var(--gap) * -1) +
+      var(--toast-swipe-movement-y)
+  );
+}
+
+.Toast[data-ending-style] {
   opacity: 0;
 
   /* @highlight-text "data-swipe-direction" */
@@ -138,8 +150,6 @@ The `data-swipe-direction` attribute can be used to determine the swipe directio
   &[data-swipe-direction='down'] {
     transform: translateY(calc(var(--toast-swipe-movement-y) + 150%));
   }
-  /* Note: --offset-y is defined locally in these examples and derives from
-   --toast-offset-y, --toast-index, and swipe movement values */
   /* @highlight-text "data-swipe-direction" */
   &[data-swipe-direction='left'] {
     transform: translateX(calc(var(--toast-swipe-movement-x) - 150%)) translateY(var(--offset-y));
@@ -192,7 +202,7 @@ function App() {
 ### Custom position
 
 The position of the toasts is controlled by your own CSS.
-To change the toasts' position, you can modify the `.Viewport` and `.Root` styles.
+To change the toasts' position, you can modify the `.Viewport` and `.Toast` styles.
 A more general component could accept a `data-position` attribute, which the CSS handles for each variation.
 The following shows a top-center position:
 
@@ -212,7 +222,7 @@ import { DemoToastUndo } from './demos/undo';
 
 An asynchronous toast can be created with three possible states: `loading`, `success`, and `error`.
 The `type` string matches these states to change the styling.
-Each of the states also accepts the [method options](#toastmanagerupdateoptions) object for more granular control.
+See the [`promise` method](#promise-method) for the options each state accepts.
 
 import { DemoToastPromise } from './demos/promise';
 
@@ -375,6 +385,8 @@ toastManager.close();
 ### `promise` method
 
 Creates an asynchronous toast with three possible states: `loading`, `success`, and `error`.
+If the operation fails, the returned promise rejects and the loading toast updates to show the error unless it has already been dismissed.
+Handle the rejection with `catch` or `try`/`catch` when using `await`.
 
 ```tsx title="Description configuration"
 const promise = toastManager.promise(
@@ -382,7 +394,7 @@ const promise = toastManager.promise(
     setTimeout(() => resolve('world!'), 1000);
   }),
   {
-    // Each are a shortcut for the `description` option
+    // Each string sets the toast description
     loading: 'Loading…',
     success: (data) => `Hello ${data}`,
     error: (err) => `Error: ${err}`,

@@ -48,15 +48,11 @@ Calls made while no root is attached to the handle — before one mounts, or aft
 ```jsx title="Detached triggers"
 const demoAlertDialog = AlertDialog.createHandle();
 
-// @highlight
 // @highlight-text "handle={demoAlertDialog}"
 <AlertDialog.Trigger handle={demoAlertDialog}>Open</AlertDialog.Trigger>
 
-// @highlight
 // @highlight-text "handle={demoAlertDialog}"
-<AlertDialog.Root handle={demoAlertDialog}>
-  ...
-</AlertDialog.Root>
+<AlertDialog.Root handle={demoAlertDialog}>{/* ... */}</AlertDialog.Root>
 ```
 
 import { DemoAlertDialogDetachedTriggersSimple } from './demos/detached-triggers-simple';
@@ -81,9 +77,7 @@ const demoAlertDialog = AlertDialog.createHandle();
 
 <AlertDialog.Trigger handle={demoAlertDialog}>Trigger 1</AlertDialog.Trigger>
 <AlertDialog.Trigger handle={demoAlertDialog}>Trigger 2</AlertDialog.Trigger>
-<AlertDialog.Root handle={demoAlertDialog}>
-  ...
-</AlertDialog.Root>
+<AlertDialog.Root handle={demoAlertDialog}>{/* ... */}</AlertDialog.Root>
 ```
 
 The alert dialog can render different content depending on which trigger opened it.
@@ -91,17 +85,15 @@ This is achieved by passing a `payload` to the `<AlertDialog.Trigger>` and using
 
 The payload can be strongly typed by providing a type argument to the `createHandle()` function:
 
-```jsx title="Detached triggers with payload"
+```tsx title="Detached triggers with payload"
 // @highlight
 const demoAlertDialog = AlertDialog.createHandle<{ message: string }>();
 
-// @highlight
 // @highlight-text "payload"
 <AlertDialog.Trigger handle={demoAlertDialog} payload={{ message: 'Trigger 1' }}>
   Trigger 1
 </AlertDialog.Trigger>
 
-// @highlight
 // @highlight-text "payload"
 <AlertDialog.Trigger handle={demoAlertDialog} payload={{ message: 'Trigger 2' }}>
   Trigger 2
@@ -117,6 +109,7 @@ const demoAlertDialog = AlertDialog.createHandle<{ message: string }>();
             Confirming {payload.message} {/* @highlight-text "payload" */}
           </AlertDialog.Description>
         )}
+        <AlertDialog.Close>Close</AlertDialog.Close>
       </AlertDialog.Popup>
     </AlertDialog.Portal>
   )}
@@ -127,7 +120,7 @@ const demoAlertDialog = AlertDialog.createHandle<{ message: string }>();
 
 You can control the alert dialog's open state externally using the `open` and `onOpenChange` props on `<AlertDialog.Root>`.
 This allows you to manage the alert dialog's visibility based on your application's state.
-When using multiple triggers, you have to manage which trigger is active with the `triggerId` prop on `<AlertDialog.Root>` and the `id` prop on each `<AlertDialog.Trigger>`.
+Base UI tracks which trigger the user activates. To choose a trigger programmatically, give `<AlertDialog.Trigger>` an `id` and pass that ID to `triggerId` on `<AlertDialog.Root>`.
 
 Note that there is no separate `onTriggerIdChange` prop.
 Instead, the `onOpenChange` callback receives an additional argument, `eventDetails`, which contains the trigger element that initiated the state change.

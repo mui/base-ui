@@ -9,7 +9,7 @@ export default function ExampleContextMenu() {
       </ContextMenu.Trigger>
       <ContextMenu.Portal>
         <ContextMenu.Positioner className="outline-hidden">
-          <ContextMenu.Popup className={popupClass}>
+          <ContextMenu.Popup aria-label="Song actions" className={popupClass}>
             <ContextMenu.Item className={itemClass}>Add to Library</ContextMenu.Item>
 
             <ContextMenu.SubmenuRoot>

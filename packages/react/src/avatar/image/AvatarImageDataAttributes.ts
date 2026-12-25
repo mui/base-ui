@@ -1,11 +1,11 @@
 import { TransitionStatusDataAttributes } from '../../internals/stateAttributesMapping';
 
 /**
- * Present while the image is loading.
+ * Present while the image is loading with `keepMounted` enabled.
  */
 export const loading = 'data-loading';
 /**
- * Present when the image failed to load.
+ * Present when the image failed to load with `keepMounted` enabled.
  */
 export const error = 'data-error';
 /**

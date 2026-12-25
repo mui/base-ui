@@ -192,8 +192,9 @@ export interface NavigationMenuContentProps extends BaseUIComponentProps<
   NavigationMenuContentState
 > {
   /**
-   * Whether to keep the content mounted in the DOM while the popup is closed.
+   * Whether to keep the content mounted in the DOM while it is inactive.
    * Ensures the content is present during server-side rendering for web crawlers.
+   * To also keep it mounted after the menu closes, set `keepMounted` on `<NavigationMenu.Portal>`.
    * @default false
    */
   keepMounted?: boolean | undefined;

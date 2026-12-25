@@ -292,8 +292,7 @@ export interface FieldRootProps extends BaseUIComponentProps<'div', FieldRootSta
    * A function for custom validation. Return a string or an array of strings with
    * the error message(s) if the value is invalid. Returning nothing, `null`, an empty
    * string, or an empty array means the value is valid.
-   * Asynchronous functions are supported, but they do not prevent form submission
-   * when using `validationMode="onSubmit"`.
+   * Form submission does not wait for asynchronous validation in any mode.
    *
    * The second argument contains the values of all enabled, named fields in the parent `<Form>`.
    * Outside of a Base UI `<Form>` (including inside a native `<form>`), it only contains this
@@ -317,8 +316,9 @@ export interface FieldRootProps extends BaseUIComponentProps<'div', FieldRootSta
    */
   validationMode?: Form.ValidationMode | undefined;
   /**
-   * How long to wait between `validate` callbacks if
-   * `validationMode="onChange"` is used. Specified in milliseconds.
+   * How long to wait in milliseconds before validating a changed value.
+   * Changing the value to an empty string validates it immediately.
+   * Applies in `onChange` mode and after the first submission in `onSubmit` mode.
    * @default 0
    */
   validationDebounceTime?: number | undefined;

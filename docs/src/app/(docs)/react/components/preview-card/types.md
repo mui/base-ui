@@ -248,6 +248,7 @@ Renders a `<div>` element.
 | data-closed        | -                                                                          | Present when the preview card is closed.                              |
 | data-anchor-hidden | -                                                                          | Present when the anchor is hidden.                                    |
 | data-align         | `'start' \| 'center' \| 'end'`                                             | Indicates how the popup is aligned relative to specified side.        |
+| data-instant       | `'dismiss' \| 'focus'`                                                     | Present if animations should be instant.                              |
 | data-side          | `'top' \| 'bottom' \| 'left' \| 'right' \| 'inline-end' \| 'inline-start'` | Indicates which side the popup is positioned relative to the trigger. |
 
 **Positioner CSS Variables:**
@@ -303,6 +304,7 @@ Renders a `<div>` element.
 | data-open           | -                                                                          | Present when the preview card is open.                                |
 | data-closed         | -                                                                          | Present when the preview card is closed.                              |
 | data-align          | `'start' \| 'center' \| 'end'`                                             | Indicates how the popup is aligned relative to specified side.        |
+| data-instant        | `'dismiss' \| 'focus'`                                                     | Present if animations should be instant.                              |
 | data-side           | `'top' \| 'bottom' \| 'left' \| 'right' \| 'inline-end' \| 'inline-start'` | Indicates which side the popup is positioned relative to the trigger. |
 | data-starting-style | -                                                                          | Present when the preview card begins animating in.                    |
 | data-ending-style   | -                                                                          | Present when the preview card is animating out.                       |
@@ -532,6 +534,11 @@ declare namespace PreviewCardPopupDataAttributes {
    * @type 'start' | 'center' | 'end'
    */
   const align: 'data-align';
+  /**
+   * Present if animations should be instant.
+   * @type 'dismiss' | 'focus'
+   */
+  const instant: 'data-instant';
 }
 ```
 
@@ -603,6 +610,11 @@ declare namespace PreviewCardPositionerDataAttributes {
    * @type 'start' | 'center' | 'end'
    */
   const align: 'data-align';
+  /**
+   * Present if animations should be instant.
+   * @type 'dismiss' | 'focus'
+   */
+  const instant: 'data-instant';
 }
 ```
 

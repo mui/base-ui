@@ -10,6 +10,11 @@ import { DemoMenubarHero } from './demos/hero';
 
 <DemoMenubarHero />
 
+## Usage guidelines
+
+- **Hover behavior**: Hovering a [Menu trigger](/react/components/menu#trigger) switches menus only while another menu is open. The trigger ignores `delay`.
+- **Modal behavior**: Set `modal` on `<Menubar>`. Nested `<Menu.Root>` components ignore their own `modal` prop.
+
 ## Anatomy
 
 Import the component and assemble its parts:

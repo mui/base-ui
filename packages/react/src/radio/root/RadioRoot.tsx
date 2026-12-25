@@ -302,23 +302,23 @@ export interface RadioRootState extends FieldRootState {
    */
   required: boolean;
   /**
-   * Whether the radio button has been touched (when wrapped in Field.Root).
+   * Whether the enclosing field has been touched.
    */
   touched: boolean;
   /**
-   * Whether the radio button's value has changed from its initial value (when wrapped in Field.Root).
+   * Whether the enclosing field's value has changed from its initial value.
    */
   dirty: boolean;
   /**
-   * Whether the radio button is in a valid state (when wrapped in Field.Root).
+   * Whether the enclosing field is valid.
    */
   valid: boolean | null;
   /**
-   * Whether the radio button has a value (when wrapped in Field.Root).
+   * Whether the enclosing field has a value.
    */
   filled: boolean;
   /**
-   * Whether the radio button is focused (when wrapped in Field.Root).
+   * Whether the enclosing field has focus.
    */
   focused: boolean;
 }

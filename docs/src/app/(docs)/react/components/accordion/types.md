@@ -173,9 +173,9 @@ Renders a `<div>` element.
 **`value` Prop Example:**
 
 ```tsx
-<Accordion.Root value={['a']}>
-  <Accordion.Item value="a" /> // initially open
-  <Accordion.Item value="b" /> // initially closed
+<Accordion.Root defaultValue={['a']}>
+  <Accordion.Item value="a" />
+  <Accordion.Item value="b" />
 </Accordion.Root>
 ```
 
@@ -184,6 +184,7 @@ Renders a `<div>` element.
 | Attribute     | Type     | Description                                  |
 | :------------ | :------- | :------------------------------------------- |
 | data-open     | -        | Present when the accordion item is open.     |
+| data-closed   | -        | Present when the accordion item is closed.   |
 | data-disabled | -        | Present when the accordion item is disabled. |
 | data-index    | `number` | Indicates the index of the accordion item.   |
 
@@ -270,6 +271,7 @@ Renders an `<h3>` element.
 | Attribute     | Type     | Description                                  |
 | :------------ | :------- | :------------------------------------------- |
 | data-open     | -        | Present when the accordion item is open.     |
+| data-closed   | -        | Present when the accordion item is closed.   |
 | data-disabled | -        | Present when the accordion item is disabled. |
 | data-index    | `number` | Indicates the index of the accordion item.   |
 
@@ -324,21 +326,22 @@ Renders a `<div>` element.
 
 **Panel Data Attributes:**
 
-| Attribute           | Type     | Description                                  |
-| :------------------ | :------- | :------------------------------------------- |
-| data-open           | -        | Present when the accordion panel is open.    |
-| data-orientation    | -        | Indicates the orientation of the accordion.  |
-| data-disabled       | -        | Present when the accordion item is disabled. |
-| data-index          | `number` | Indicates the index of the accordion item.   |
-| data-starting-style | -        | Present when the panel begins animating in.  |
-| data-ending-style   | -        | Present when the panel is animating out.     |
+| Attribute           | Type     | Description                                                                                                                                       |
+| :------------------ | :------- | :------------------------------------------------------------------------------------------------------------------------------------------------ |
+| data-open           | -        | Present when the accordion panel is open.                                                                                                         |
+| data-closed         | -        | Present when the accordion panel is closed.                                                                                                       |
+| data-orientation    | -        | Indicates the orientation of the accordion.                                                                                                       |
+| data-disabled       | -        | Present when the accordion item is disabled.                                                                                                      |
+| data-index          | `number` | Indicates the index of the accordion item.                                                                                                        |
+| data-starting-style | -        | Present when the panel begins animating in. May also be present while a&#xA;`hiddenUntilFound` panel is closed to prepare its opening transition. |
+| data-ending-style   | -        | Present when the panel is animating out.                                                                                                          |
 
 **Panel CSS Variables:**
 
-| Variable                   | Type     | Description                   |
-| :------------------------- | :------- | :---------------------------- |
-| `--accordion-panel-height` | `number` | The accordion panel's height. |
-| `--accordion-panel-width`  | `number` | The accordion panel's width.  |
+| Variable                   | Type     | Description                                                                  |
+| :------------------------- | :------- | :--------------------------------------------------------------------------- |
+| `--accordion-panel-height` | `string` | The panel's measured height in pixels, or `auto` when no measurement is set. |
+| `--accordion-panel-width`  | `string` | The panel's measured width in pixels, or `auto` when no measurement is set.  |
 
 ### Panel.Props
 
@@ -393,6 +396,8 @@ declare namespace AccordionHeaderDataAttributes {
   const disabled: 'data-disabled';
   /** Present when the accordion item is open. */
   const open: 'data-open';
+  /** Present when the accordion item is closed. */
+  const closed: 'data-closed';
 }
 ```
 
@@ -411,6 +416,8 @@ declare namespace AccordionItemDataAttributes {
   const disabled: 'data-disabled';
   /** Present when the accordion item is open. */
   const open: 'data-open';
+  /** Present when the accordion item is closed. */
+  const closed: 'data-closed';
 }
 ```
 
@@ -421,13 +428,13 @@ CSS variables of [Panel](#panel).
 ```typescript
 declare namespace AccordionPanelCssVariables {
   /**
-   * The accordion panel's height.
-   * @type number
+   * The panel's measured height in pixels, or `auto` when no measurement is set.
+   * @type string
    */
   const accordionPanelHeight: '--accordion-panel-height';
   /**
-   * The accordion panel's width.
-   * @type number
+   * The panel's measured width in pixels, or `auto` when no measurement is set.
+   * @type string
    */
   const accordionPanelWidth: '--accordion-panel-width';
 }
@@ -446,11 +453,16 @@ declare namespace AccordionPanelDataAttributes {
   const index: 'data-index';
   /** Present when the accordion panel is open. */
   const open: 'data-open';
+  /** Present when the accordion panel is closed. */
+  const closed: 'data-closed';
   /** Indicates the orientation of the accordion. */
   const orientation: 'data-orientation';
   /** Present when the accordion item is disabled. */
   const disabled: 'data-disabled';
-  /** Present when the panel begins animating in. */
+  /**
+   * Present when the panel begins animating in. May also be present while a
+   * `hiddenUntilFound` panel is closed to prepare its opening transition.
+   */
   const startingStyle: 'data-starting-style';
   /** Present when the panel is animating out. */
   const endingStyle: 'data-ending-style';

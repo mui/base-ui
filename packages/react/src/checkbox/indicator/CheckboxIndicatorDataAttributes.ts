@@ -33,26 +33,26 @@ export const startingStyle = TransitionStatusDataAttributes.startingStyle;
  */
 export const endingStyle = TransitionStatusDataAttributes.endingStyle;
 /**
- * Present when the checkbox is in a valid state (when wrapped in Field.Root).
+ * Present when the enclosing field is valid.
  */
 export const valid = 'data-valid';
 /**
- * Present when the checkbox is in an invalid state (when wrapped in Field.Root).
+ * Present when the enclosing field is invalid.
  */
 export const invalid = 'data-invalid';
 /**
- * Present when the checkbox has been touched (when wrapped in Field.Root).
+ * Present when the enclosing field has been touched.
  */
 export const touched = 'data-touched';
 /**
- * Present when the checkbox's value has changed (when wrapped in Field.Root).
+ * Present when the enclosing field's value has changed.
  */
 export const dirty = 'data-dirty';
 /**
- * Present when the checkbox is checked (when wrapped in Field.Root).
+ * Present when the enclosing field has a value. Use `data-checked` for this checkbox.
  */
 export const filled = 'data-filled';
 /**
- * Present when the checkbox is focused (when wrapped in Field.Root).
+ * Present when the enclosing field has focus. Use `:focus` on the checkbox root for this checkbox.
  */
 export const focused = 'data-focused';

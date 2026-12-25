@@ -254,11 +254,11 @@ export interface TabsTabProps
   /**
    * Whether the Tab is disabled.
    *
-   * If a first Tab on a `<Tabs.List>` is disabled, it won't initially be selected.
-   * Instead, the next enabled Tab will be selected.
-   * However, it does not work like this during server-side rendering, as it is not known
-   * during pre-rendering which Tabs are disabled.
-   * To work around it, ensure that `defaultValue` or `value` on `<Tabs.Root>` is set to an enabled Tab's value.
+   * Automatic selection skips disabled tabs. An explicit `defaultValue` or controlled
+   * `value` on `<Tabs.Root>` can select a disabled tab.
+   *
+   * During server rendering, the root doesn't know which tabs are disabled.
+   * Set `defaultValue` or `value` to an enabled tab's value to select it before hydration.
    */
   disabled?: boolean | undefined;
 }

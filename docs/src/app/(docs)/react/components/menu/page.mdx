@@ -93,11 +93,10 @@ import { DemoMenuRadioItems } from './demos/radio-items';
 Use the `closeOnClick` prop to change whether the menu closes when an item is clicked.
 
 ```jsx title="Control whether the menu closes on click"
-// Close the menu when a checkbox item is clicked
-<Menu.CheckboxItem closeOnClick />
-
-// Keep the menu open when an item is clicked
-<Menu.Item closeOnClick={false} />
+// Close the menu when the checkbox item is clicked
+<Menu.CheckboxItem closeOnClick>Show bookmarks</Menu.CheckboxItem>
+// Keep the menu open when the item is clicked
+<Menu.Item closeOnClick={false}>Refresh</Menu.Item>
 ```
 
 ### Group labels
@@ -168,13 +167,9 @@ Calls made while no root is attached to the handle — before one mounts, or aft
 ```jsx title="Detached triggers"
 const demoMenu = Menu.createHandle();
 
-// @highlight
 // @highlight-text "handle={demoMenu}"
-<Menu.Trigger handle={demoMenu}>
-  Actions
-</Menu.Trigger>
+<Menu.Trigger handle={demoMenu}>Actions</Menu.Trigger>
 
-// @highlight
 // @highlight-text "handle={demoMenu}"
 <Menu.Root handle={demoMenu}>
   <Menu.Portal>
@@ -211,31 +206,27 @@ const projectMenu = Menu.createHandle();
 <Menu.Trigger handle={projectMenu}>Row actions</Menu.Trigger>
 <Menu.Trigger handle={projectMenu}>Quick actions</Menu.Trigger>
 
-<Menu.Root handle={projectMenu}>
-  {/* Rest of the menu */}
-</Menu.Root>
+<Menu.Root handle={projectMenu}>{/* Rest of the menu */}</Menu.Root>
 ```
 
 Menus can render different content depending on which trigger opened them.
 Pass a `payload` prop to each `<Menu.Trigger>` and read it via a function child on `<Menu.Root>`.
 Provide a type argument to `createHandle()` to strongly type the payload.
 
-```jsx title="Detached triggers with payload"
+```tsx title="Detached triggers with payload"
 const menus = {
   file: ['New', 'Open', 'Save'],
   edit: ['Undo', 'Redo', 'Cut', 'Copy', 'Paste'],
-}
+};
 
 // @highlight
 const demoMenu = Menu.createHandle<{ items: string[] }>();
 
-// @highlight
 // @highlight-text "payload"
 <Menu.Trigger handle={demoMenu} payload={{ items: menus.file }}>
   File
 </Menu.Trigger>
 
-// @highlight
 // @highlight-text "payload"
 <Menu.Trigger handle={demoMenu} payload={{ items: menus.edit }}>
   Edit
@@ -261,7 +252,7 @@ const demoMenu = Menu.createHandle<{ items: string[] }>();
 ### Controlled mode with multiple triggers
 
 Control a menu's open state externally with the `open` and `onOpenChange` props on `<Menu.Root>`.
-When more than one trigger can open the menu, track the active trigger with the `triggerId` prop on `<Menu.Root>` and matching `id` props on each `<Menu.Trigger>`.
+Base UI tracks which trigger the user activates. To choose a trigger programmatically, give `<Menu.Trigger>` an `id` and pass that ID to `triggerId` on `<Menu.Root>`.
 The `onOpenChange` callback receives `eventDetails`, which includes the DOM element that initiated the change, so you can update your `triggerId` state when the user activates a different trigger.
 
 import { DemoMenuDetachedTriggersControlled } from './demos/detached-triggers-controlled';
@@ -283,8 +274,10 @@ This includes animating position, size, and content.
 
 #### Position and Size
 
-To animate the menu's position, apply CSS transitions to the `left`, `right`, `top`, and `bottom` properties of the **Positioner** part.
-To animate its size, transition the `width` and `height` of the **Popup** part.
+To animate the menu's position, transition `transform` on `<Menu.Positioner>`.
+When you use `<Menu.Viewport>`, transition `left`, `right`, `top`, and `bottom` instead. The positioner uses these properties in place of `transform` to stay aligned as the popup changes size.
+
+To animate size changes between triggers, wrap the content in `<Menu.Viewport>`. Set the positioner's width and height to `var(--positioner-width)` and `var(--positioner-height)`. On the popup, use `var(--popup-width, auto)` and `var(--popup-height, auto)` and transition `width` and `height`.
 
 #### Content
 
@@ -357,7 +350,7 @@ Groups with no matching items get the `hidden` attribute and stay mounted. If yo
 
 `<Menu.Empty>` appears when no items match.
 
-By default, an item matches when its text contains the query, ignoring case, accents, and punctuation.
+By default, an item matches when its text contains the query, ignoring case. Accents are also ignored, unless the user's locale treats the accented character as a separate letter. For example, "cafe" matches "Café".
 Use `filter` to replace the matching. It receives each item's text and the trimmed query, and keeps the item when it returns `true`.
 `Menu.useFilter` provides the same locale-aware comparisons.
 

@@ -184,13 +184,13 @@ export interface CheckboxGroupState extends FieldRootState {
 
 export interface CheckboxGroupProps extends BaseUIComponentProps<'div', CheckboxGroupState> {
   /**
-   * Names of the checkboxes in the group that should be ticked.
+   * Values of the checked child checkboxes.
    *
    * To render an uncontrolled checkbox group, use the `defaultValue` prop instead.
    */
   value?: string[] | undefined;
   /**
-   * Names of the checkboxes in the group that should be initially ticked.
+   * Values of the initially checked child checkboxes.
    *
    * To render a controlled checkbox group, use the `value` prop instead.
    */
@@ -202,7 +202,7 @@ export interface CheckboxGroupProps extends BaseUIComponentProps<'div', Checkbox
   onValueChange?:
     ((value: string[], eventDetails: CheckboxGroupChangeEventDetails) => void) | undefined;
   /**
-   * Names of all checkboxes in the group. Use this when creating a parent checkbox.
+   * Values of all child checkboxes in the group. Use this when creating a parent checkbox.
    */
   allValues?: string[] | undefined;
   /**

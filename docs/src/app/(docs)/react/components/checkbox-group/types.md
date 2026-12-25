@@ -12,10 +12,10 @@ Provides a shared state to a series of checkboxes.
 
 | Prop          | Type                                                                                        | Default | Description                                                                                                                                                                                   |
 | :------------ | :------------------------------------------------------------------------------------------ | :------ | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| defaultValue  | `string[]`                                                                                  | -       | Names of the checkboxes in the group that should be initially ticked. To render a controlled checkbox group, use the `value` prop instead.                                                    |
-| value         | `string[]`                                                                                  | -       | Names of the checkboxes in the group that should be ticked. To render an uncontrolled checkbox group, use the `defaultValue` prop instead.                                                    |
+| defaultValue  | `string[]`                                                                                  | -       | Values of the initially checked child checkboxes. To render a controlled checkbox group, use the `value` prop instead.                                                                        |
+| value         | `string[]`                                                                                  | -       | Values of the checked child checkboxes. To render an uncontrolled checkbox group, use the `defaultValue` prop instead.                                                                        |
 | onValueChange | `((value: string[], eventDetails: CheckboxGroup.ChangeEventDetails) => void)`               | -       | Event handler called when a checkbox in the group is ticked or unticked.&#xA;Provides the new value as an argument.                                                                           |
-| allValues     | `string[]`                                                                                  | -       | Names of all checkboxes in the group. Use this when creating a parent checkbox.                                                                                                               |
+| allValues     | `string[]`                                                                                  | -       | Values of all child checkboxes in the group. Use this when creating a parent checkbox.                                                                                                        |
 | disabled      | `boolean`                                                                                   | `false` | Whether the component should ignore user interaction.                                                                                                                                         |
 | className     | `string \| ((state: CheckboxGroup.State) => string \| undefined)`                           | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.                                                                                      |
 | style         | `React.CSSProperties \| ((state: CheckboxGroup.State) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                                                   |
@@ -23,9 +23,15 @@ Provides a shared state to a series of checkboxes.
 
 **CheckboxGroup Data Attributes:**
 
-| Attribute     | Type | Description                                  |
-| :------------ | :--- | :------------------------------------------- |
-| data-disabled | -    | Present when the checkbox group is disabled. |
+| Attribute     | Type | Description                                           |
+| :------------ | :--- | :---------------------------------------------------- |
+| data-disabled | -    | Present when the checkbox group is disabled.          |
+| data-valid    | -    | Present when the enclosing field is valid.            |
+| data-invalid  | -    | Present when the enclosing field is invalid.          |
+| data-dirty    | -    | Present when the enclosing field's value has changed. |
+| data-touched  | -    | Present when the enclosing field has been touched.    |
+| data-filled   | -    | Present when the enclosing field has a value.         |
+| data-focused  | -    | Present when the enclosing field has focus.           |
 
 ### CheckboxGroup.Props
 
@@ -92,6 +98,18 @@ Data attributes of [CheckboxGroup](#checkboxgroup).
 declare namespace CheckboxGroupDataAttributes {
   /** Present when the checkbox group is disabled. */
   const disabled: 'data-disabled';
+  /** Present when the enclosing field is valid. */
+  const valid: 'data-valid';
+  /** Present when the enclosing field is invalid. */
+  const invalid: 'data-invalid';
+  /** Present when the enclosing field has been touched. */
+  const touched: 'data-touched';
+  /** Present when the enclosing field's value has changed. */
+  const dirty: 'data-dirty';
+  /** Present when the enclosing field has a value. */
+  const filled: 'data-filled';
+  /** Present when the enclosing field has focus. */
+  const focused: 'data-focused';
 }
 ```
 

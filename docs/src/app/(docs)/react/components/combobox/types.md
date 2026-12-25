@@ -244,6 +244,8 @@ type ComboboxTriggerState = {
   disabled: boolean;
   /** Whether the component should ignore user edits. */
   readOnly: boolean;
+  /** Whether the combobox is required. */
+  required: boolean;
   /** Indicates which side the corresponding popup is positioned relative to its anchor. */
   popupSide: Side | null;
   /** Present when the corresponding items list is empty. */
@@ -333,6 +335,8 @@ type ComboboxInputState = {
   listEmpty: boolean;
   /** Whether the component should ignore user edits. */
   readOnly: boolean;
+  /** Whether the combobox is required. */
+  required: boolean;
   /** Whether the component should ignore user interaction. */
   disabled: boolean;
   /** Whether the field has been touched. */
@@ -514,7 +518,8 @@ type ComboboxBackdropState = {
 
 ### Positioner
 
-Positions the popup against the trigger.
+Positions the popup against the input group or input by default.
+When the input is inside the popup, the trigger is the default anchor.
 Renders a `<div>` element.
 
 **Positioner Props:**

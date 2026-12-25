@@ -229,6 +229,8 @@ type AutocompleteTriggerState = {
   listEmpty: boolean;
   /** Whether the component should ignore user edits. */
   readOnly: boolean;
+  /** Whether the autocomplete is required. */
+  required: boolean;
   /** Whether the field has been touched. */
   touched: boolean;
   /** Whether the field value has changed from its initial value. */
@@ -311,6 +313,8 @@ type AutocompleteInputState = {
   listEmpty: boolean;
   /** Whether the component should ignore user edits. */
   readOnly: boolean;
+  /** Whether the combobox is required. */
+  required: boolean;
   /** Whether the component should ignore user interaction. */
   disabled: boolean;
   /** Whether the field has been touched. */
@@ -486,7 +490,8 @@ type AutocompleteBackdropState = {
 
 ### Positioner
 
-Positions the popup against the trigger.
+Positions the popup against the input group or input by default.
+When the input is inside the popup, the trigger is the default anchor.
 Renders a `<div>` element.
 
 **Positioner Props:**

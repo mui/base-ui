@@ -22,3 +22,8 @@ export const side = CommonPopupDataAttributes.side;
  * @type {'start' | 'center' | 'end'}
  */
 export const align = CommonPopupDataAttributes.align;
+/**
+ * Present if animations should be instant.
+ * @type {'delay' | 'dismiss' | 'focus' | 'tracking-cursor'}
+ */
+export const instant = 'data-instant';

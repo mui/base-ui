@@ -27,6 +27,13 @@ import { Tabs } from '@base-ui/react/tabs';
 </Tabs.Root>;
 ```
 
+## Keyboard navigation
+
+Give each `<Tabs.Tab>` and its corresponding `<Tabs.Panel>` the same `value`.
+Use the arrow keys to move focus between tabs, then press <kbd>Enter</kbd> or <kbd>Space</kbd> to select the focused tab.
+Set `activateOnFocus` on `<Tabs.List>` to select tabs as they receive focus.
+Arrow keys can focus a disabled tab, but the user can't select it.
+
 ## Examples
 
 ### Animated panels
@@ -46,8 +53,8 @@ Use the `render` prop and set `nativeButton={false}` on `<Tabs.Tab>` to render t
 import { Tabs } from '@base-ui/react/tabs';
 import Link from 'next/link';
 
-<Tabs.Root>
-  <Tabs.List>
+<Tabs.Root defaultValue="overview">
+  <Tabs.List aria-label="Workspace">
     {/* @highlight-start */}
     {/* @highlight-text "nativeButton={false}" "render" */}
     <Tabs.Tab nativeButton={false} render={<Link href="/overview" />} value="overview">

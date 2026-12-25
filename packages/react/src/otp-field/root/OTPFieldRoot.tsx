@@ -488,8 +488,7 @@ export interface OTPFieldRootProps extends Omit<
    */
   autoComplete?: string | undefined;
   /**
-   * A string specifying the `form` element with which the hidden input is associated.
-   * This string's value must match the id of a `form` element in the same document.
+   * The ID of the form that owns the slot inputs and the hidden input.
    */
   form?: string | undefined;
   /**

@@ -175,7 +175,7 @@ export interface ScrollAreaScrollbarState extends ScrollAreaRootState {
    */
   hovering: boolean;
   /**
-   * Whether the scroll area is being scrolled.
+   * Whether the user is scrolling along this scrollbar's axis.
    */
   scrolling: boolean;
   /**

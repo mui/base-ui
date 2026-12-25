@@ -3,7 +3,7 @@ import * as React from 'react';
 import { Tooltip } from '@base-ui/react/tooltip';
 import { HeadphonesIcon, StopwatchIcon, TrashIcon } from '../../icons-tw';
 
-const demoTooltip = Tooltip.createHandle();
+const demoTooltip = Tooltip.createHandle<string>();
 
 export default function TooltipDetachedTriggersControlledDemo() {
   const [open, setOpen] = React.useState(false);
@@ -22,7 +22,8 @@ export default function TooltipDetachedTriggersControlledDemo() {
             className={iconButtonClass}
             handle={demoTooltip}
             id="trigger-1"
-            aria-label="Controlled tooltip"
+            payload="Listen to audio preview"
+            aria-label="Listen to audio preview"
           >
             <HeadphonesIcon aria-hidden="true" />
           </Tooltip.Trigger>
@@ -31,7 +32,8 @@ export default function TooltipDetachedTriggersControlledDemo() {
             className={`${iconButtonClass} border-l-0`}
             handle={demoTooltip}
             id="trigger-2"
-            aria-label="Controlled tooltip"
+            payload="Set a timer"
+            aria-label="Set a timer"
           >
             <StopwatchIcon aria-hidden="true" />
           </Tooltip.Trigger>
@@ -40,7 +42,8 @@ export default function TooltipDetachedTriggersControlledDemo() {
             className={`${iconButtonClass} border-l-0`}
             handle={demoTooltip}
             id="trigger-3"
-            aria-label="Controlled tooltip"
+            payload="Delete"
+            aria-label="Delete"
           >
             <TrashIcon aria-hidden="true" />
           </Tooltip.Trigger>
@@ -64,21 +67,23 @@ export default function TooltipDetachedTriggersControlledDemo() {
         onOpenChange={handleOpenChange}
         triggerId={triggerId}
       >
-        <Tooltip.Portal>
-          <Tooltip.Positioner
-            className="
+        {({ payload }) => (
+          <Tooltip.Portal>
+            <Tooltip.Positioner
+              className="
               h-[var(--positioner-height)]
               w-[var(--positioner-width)]
               max-w-[var(--available-width)]
             "
-            sideOffset={11}
-          >
-            <Tooltip.Popup className={popupClass}>
-              <Tooltip.Arrow className={arrowClass} />
-              Controlled tooltip
-            </Tooltip.Popup>
-          </Tooltip.Positioner>
-        </Tooltip.Portal>
+              sideOffset={11}
+            >
+              <Tooltip.Popup className={popupClass}>
+                <Tooltip.Arrow className={arrowClass} />
+                {payload}
+              </Tooltip.Popup>
+            </Tooltip.Positioner>
+          </Tooltip.Portal>
+        )}
       </Tooltip.Root>
     </Tooltip.Provider>
   );
