@@ -80,7 +80,7 @@
     "@playwright/test": "1.66.1",
     "@tailwindcss/postcss": "4.3.5",
     "@testing-library/jest-dom": "8.0.0",
-    "@types/node": "22.20.8",
+    "@types/node": "24.19.5",
     "@types/react": "19.3.4",
     "@typescript/native": "npm:typescript@7.1.2",
     "@vitejs/plugin-react": "6.3.1",
@@ -118,6 +118,6 @@
   "packageManager": "pnpm@12.30.1",
   "engines": {
     "pnpm": "12.30.1",
-    "node": ">=22.24.0"
+    "node": ">=24.24.0"
   }
 }
