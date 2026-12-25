@@ -1,6 +1,7 @@
 // Modified to add conditional `aria-hidden` support:
 // https://github.com/theKashey/aria-hidden/blob/9220c8f4a4fd35f63bee5510a9f41a37264382d4/src/index.ts
 import { getNodeName, isShadowRoot } from '@floating-ui/utils/dom';
+import { NOOP } from '@base-ui/utils/empty';
 import { mergeCleanups } from '@base-ui/utils/mergeCleanups';
 import { ownerDocument } from '@base-ui/utils/owner';
 
@@ -16,56 +17,6 @@ const markerCounts = new WeakMap<Element, number>();
 
 // Elements that the page hides itself.
 const uncontrolledElements = new WeakSet<Element>();
-
-function unwrapHost(node: Node | null): Element | null {
-  if (!node) {
-    return null;
-  }
-
-  return isShadowRoot(node) ? node.host : unwrapHost(node.parentNode);
-}
-
-function correctElements(parent: Element, targets: Iterable<Element>) {
-  return Array.from(targets, (target) =>
-    parent.contains(target) ? target : unwrapHost(target),
-  ).filter((target): target is Element => parent.contains(target));
-}
-
-function getOutsideElements(root: Element, avoidElements: Element[]) {
-  const outside: Element[] = [];
-  const keep = new Set<Node>();
-  const stopElements = new Set(avoidElements);
-
-  avoidElements.forEach((element) => {
-    let node: Node | null = element;
-    while (node && !keep.has(node)) {
-      keep.add(node);
-      node = node.parentNode;
-    }
-  });
-
-  function walk(parent: Element) {
-    if (stopElements.has(parent)) {
-      return;
-    }
-
-    Array.from(parent.children).forEach((node) => {
-      if (getNodeName(node) === 'script') {
-        return;
-      }
-
-      if (keep.has(node)) {
-        walk(node);
-      } else {
-        outside.push(node);
-      }
-    });
-  }
-
-  walk(root);
-
-  return outside;
-}
 
 function hold(
   elements: Element[],
@@ -99,29 +50,65 @@ function hold(
   };
 }
 
-export function markOthers(
-  uncorrectedAvoidElements: Element[],
-  options: MarkOthersOptions = {},
-): Undo {
+export function markOthers(avoidElements: Element[], options: MarkOthersOptions = {}): Undo {
   const { ariaHidden = false, mark = true } = options;
-  const { body } = ownerDocument(uncorrectedAvoidElements[0]);
-  const avoidElements = correctElements(body, uncorrectedAvoidElements);
+  if (!mark && !ariaHidden) {
+    return NOOP;
+  }
+
+  const { body } = ownerDocument(avoidElements[0]);
+  const keepElements = new Set<Element>();
+  const stopElements = new Set<Element>();
+
+  function keep(target: Element) {
+    // The walk only visits light DOM descendants of body. Detached targets have no effect.
+    const root = target.getRootNode();
+    const element = isShadowRoot(root) ? root.host : target;
+
+    stopElements.add(element);
+    let node: Element | null = element;
+    while (node && !keepElements.has(node)) {
+      keepElements.add(node);
+      node = node.parentElement;
+    }
+  }
+
+  function getOutsideElements() {
+    const outside: Element[] = [];
+
+    function walk(parent: Element) {
+      if (stopElements.has(parent)) {
+        return;
+      }
+
+      for (const node of parent.children) {
+        if (getNodeName(node) === 'script') {
+          continue;
+        }
+
+        if (keepElements.has(node)) {
+          walk(node);
+        } else {
+          outside.push(node);
+        }
+      }
+    }
+
+    walk(body);
+    return outside;
+  }
+
+  avoidElements.forEach(keep);
+
+  const releaseMarkers = mark && hold(getOutsideElements(), markerCounts, 'data-base-ui-inert', '');
+
+  if (ariaHidden) {
+    // Live regions are exempt from aria-hidden, but still get inert markers.
+    body.querySelectorAll('[aria-live]:not([aria-live="off" i])').forEach(keep);
+  }
 
   return mergeCleanups(
-    mark && hold(getOutsideElements(body, avoidElements), markerCounts, 'data-base-ui-inert', ''),
-    ariaHidden &&
-      hold(
-        getOutsideElements(
-          body,
-          avoidElements.concat(
-            // `aria-live="off"` content is not a live region, so it is hidden like the rest of the
-            // page.
-            correctElements(body, body.querySelectorAll('[aria-live]:not([aria-live="off" i])')),
-          ),
-        ),
-        ariaHiddenCounts,
-        'aria-hidden',
-        'true',
-      ),
+    releaseMarkers,
+    ariaHidden && hold(getOutsideElements(), ariaHiddenCounts, 'aria-hidden', 'true'),
   );
 }
