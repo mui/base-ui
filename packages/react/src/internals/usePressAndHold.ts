@@ -2,6 +2,7 @@
 import * as React from 'react';
 import { addEventListener } from '@base-ui/utils/addEventListener';
 import { NOOP } from '@base-ui/utils/empty';
+import { mergeCleanups } from '@base-ui/utils/mergeCleanups';
 import { useTimeout } from '@base-ui/utils/useTimeout';
 import { useInterval } from '@base-ui/utils/useInterval';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
@@ -27,7 +28,7 @@ export interface UsePressAndHoldParameters {
    */
   tick: (triggerEvent?: Event) => boolean;
   /**
-   * Called when the hold ends via the global `pointerup` event.
+   * Called when the hold ends via the global `pointerup` or `pointercancel` event.
    */
   onStop?: ((nativeEvent: PointerEvent) => void) | undefined;
   /**
@@ -57,6 +58,7 @@ export interface UsePressAndHoldReturnValue {
     onTouchEnd: React.TouchEventHandler<HTMLElement>;
     onPointerDown: React.PointerEventHandler<HTMLElement>;
     onPointerUp: React.PointerEventHandler<HTMLElement>;
+    onPointerCancel: React.PointerEventHandler<HTMLElement>;
     onPointerMove: React.PointerEventHandler<HTMLElement>;
     onMouseEnter: React.MouseEventHandler<HTMLElement>;
     onMouseLeave: React.MouseEventHandler<HTMLElement>;
@@ -97,9 +99,14 @@ export function usePressAndHold(params: UsePressAndHoldParameters): UsePressAndH
   const downCoordsRef = React.useRef({ x: 0, y: 0 });
   const isTouchingButtonRef = React.useRef(false);
   const ignoreClickRef = React.useRef(false);
+  // The element of the last pointer press, until its click.
+  const pressedElementRef = React.useRef<Element | null>(null);
+  // Whether the element got the `pointerup` of that press. The element's own handler sees it from
+  // inside its root, unlike a window listener when the element is in a closed shadow root.
+  const releasedOnElementRef = React.useRef(false);
   const pointerTypeRef = React.useRef('');
   const unsubscribeFromGlobalContextMenuRef = React.useRef<() => void>(NOOP);
-  const unsubscribeFromGlobalPointerUpRef = React.useRef<() => void>(NOOP);
+  const unsubscribeFromGlobalReleaseRef = React.useRef<() => void>(NOOP);
 
   const stopAutoChange = useStableCallback(() => {
     intentionalTouchCheckTimeout.clear();
@@ -123,6 +130,19 @@ export function usePressAndHold(params: UsePressAndHoldParameters): UsePressAndH
       event.preventDefault();
     }
 
+    // The browser cancels the pointer instead of releasing it when it takes over a touch, such as
+    // for a system gesture.
+    function handleRelease(event: PointerEvent) {
+      unsubscribeFromGlobalReleaseRef.current();
+      isPressedRef.current = false;
+      // A press released out of the element has no click.
+      if (!releasedOnElementRef.current) {
+        pressedElementRef.current = null;
+      }
+      stopAutoChange();
+      onStop?.(event);
+    }
+
     // A global context menu listener is necessary to prevent the context menu from
     // appearing when the touch is slightly outside of the element's hit area.
     unsubscribeFromGlobalContextMenuRef.current = addEventListener(
@@ -131,20 +151,14 @@ export function usePressAndHold(params: UsePressAndHoldParameters): UsePressAndH
       handleContextMenu,
     );
 
-    // The release listener stays registered through `stopAutoChange` so a hold that auto-stops at
+    // The release listeners stay registered through `stopAutoChange` so a hold that auto-stops at
     // a boundary (a repeat tick returning `false`) still fires `onStop` on release. Replace any
-    // existing one first so a mouseleave/mouseenter cycle during a hold doesn't stack listeners
+    // existing ones first so a mouseleave/mouseenter cycle during a hold doesn't stack listeners
     // (which would otherwise fire `onStop` more than once on release).
-    unsubscribeFromGlobalPointerUpRef.current();
-    unsubscribeFromGlobalPointerUpRef.current = addEventListener(
-      win,
-      'pointerup',
-      (event) => {
-        isPressedRef.current = false;
-        stopAutoChange();
-        onStop?.(event);
-      },
-      { once: true },
+    unsubscribeFromGlobalReleaseRef.current();
+    unsubscribeFromGlobalReleaseRef.current = mergeCleanups(
+      addEventListener(win, 'pointerup', handleRelease, { once: true }),
+      addEventListener(win, 'pointercancel', handleRelease, { once: true }),
     );
 
     if (!tick(triggerNativeEvent)) {
@@ -164,7 +178,7 @@ export function usePressAndHold(params: UsePressAndHoldParameters): UsePressAndH
   React.useEffect(
     () => () => {
       stopAutoChange();
-      unsubscribeFromGlobalPointerUpRef.current();
+      unsubscribeFromGlobalReleaseRef.current();
     },
     [stopAutoChange],
   );
@@ -178,6 +192,14 @@ export function usePressAndHold(params: UsePressAndHoldParameters): UsePressAndH
     }
   }, [disabled, stopAutoChange]);
 
+  // Ensure we mark the press as released for touch flows even if auto-change never started, so the
+  // delayed auto-change check won't start after a quick tap or a canceled touch.
+  function releaseTouch(event: React.PointerEvent) {
+    if (isTouchLikePointerType(event.pointerType)) {
+      isPressedRef.current = false;
+    }
+  }
+
   const pointerHandlers: UsePressAndHoldReturnValue['pointerHandlers'] = {
     onTouchStart() {
       isTouchingButtonRef.current = true;
@@ -186,6 +208,9 @@ export function usePressAndHold(params: UsePressAndHoldParameters): UsePressAndH
       isTouchingButtonRef.current = false;
     },
     onPointerDown(event) {
+      pressedElementRef.current = event.currentTarget;
+      releasedOnElementRef.current = false;
+
       if (event.defaultPrevented || event.button || disabled) {
         return;
       }
@@ -221,11 +246,13 @@ export function usePressAndHold(params: UsePressAndHoldParameters): UsePressAndH
       }
     },
     onPointerUp(event) {
-      // Ensure we mark the press as released for touch flows even if auto-change never
-      // started, so the delayed auto-change check won't start after a quick tap.
-      if (isTouchLikePointerType(event.pointerType)) {
-        isPressedRef.current = false;
-      }
+      releaseTouch(event);
+      releasedOnElementRef.current = true;
+    },
+    onPointerCancel(event) {
+      releaseTouch(event);
+      // A canceled press has no click.
+      pressedElementRef.current = null;
     },
     onPointerMove(event) {
       if (disabled || !isTouchLikePointerType(event.pointerType) || !isPressedRef.current) {
@@ -277,10 +304,15 @@ export function usePressAndHold(params: UsePressAndHoldParameters): UsePressAndH
     if (event.defaultPrevented) {
       return true;
     }
-    if (isTouchLikePointerType(pointerTypeRef.current)) {
-      return ignoreClickRef.current;
+    // Only the click of a press can repeat it. The keyboard and assistive technology click without
+    // a press before, so `ignoreClickRef` can still hold the result of the last touch. NVDA in
+    // Firefox clicks with the `detail` of a mouse, but without any pointer event.
+    const isPointerClick = pressedElementRef.current != null && event.detail !== 0;
+    pressedElementRef.current = null;
+    if (!isPointerClick) {
+      return false;
     }
-    return event.detail !== 0;
+    return isTouchLikePointerType(pointerTypeRef.current) ? ignoreClickRef.current : true;
   });
 
   return { pointerHandlers, shouldSkipClick };

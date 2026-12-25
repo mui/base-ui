@@ -1,4 +1,4 @@
-import { expect, describe, it } from 'vitest';
+import { expect, describe, it, onTestFinished } from 'vitest';
 import { screen, fireEvent } from '@mui/internal-test-utils';
 import { NumberField } from '@base-ui/react/number-field';
 import { createRenderer, describeConformance } from '#test-utils';
@@ -86,6 +86,98 @@ describe('<NumberField.Increment />', () => {
       clock.tick(CHANGE_VALUE_TICK_DELAY);
 
       expect(input).toHaveValue('3');
+    });
+
+    it.each([
+      { name: 'during the hold', canceledAfter: START_AUTO_CHANGE_DELAY, expected: '1' },
+      { name: 'before the hold starts', canceledAfter: 0, expected: '0' },
+    ])('stops when the browser cancels the touch $name', async ({ canceledAfter, expected }) => {
+      await render(<TestNumberField />);
+
+      const input = screen.getByRole('textbox');
+      const increment = screen.getByRole('button', { name: 'Increase' });
+
+      fireEvent.touchStart(increment);
+      fireEvent.pointerDown(increment, { pointerType: 'touch' });
+      clock.tick(canceledAfter);
+      fireEvent.pointerCancel(increment, { pointerType: 'touch' });
+
+      clock.tick(TOUCH_TIMEOUT);
+      clock.tick(START_AUTO_CHANGE_DELAY);
+      clock.tick(CHANGE_VALUE_TICK_DELAY);
+      clock.tick(CHANGE_VALUE_TICK_DELAY);
+
+      expect(input).toHaveValue(expected);
+
+      // The canceled touch has no click, so the next one is an action of its own.
+      fireEvent.click(increment, { detail: 1 });
+
+      expect(input).toHaveValue(String(Number(expected) + 1));
+    });
+
+    it('handles a click without a pointer press', async () => {
+      await render(<TestNumberField />);
+
+      const input = screen.getByRole('textbox');
+      const increment = screen.getByRole('button', { name: 'Increase' });
+
+      // NVDA in Firefox clicks with the `detail` of a mouse, without any pointer event.
+      fireEvent.click(increment, { detail: 1 });
+
+      expect(input).toHaveValue('1');
+
+      // A press released out of the button doesn't click it.
+      fireEvent.pointerDown(increment, { pointerType: 'mouse' });
+      fireEvent.mouseLeave(increment);
+      fireEvent.pointerUp(document.body, { pointerType: 'mouse' });
+
+      expect(input).toHaveValue('2');
+
+      fireEvent.click(increment, { detail: 1 });
+
+      expect(input).toHaveValue('3');
+    });
+
+    it('steps once per mouse click inside a closed shadow root', async () => {
+      const host = document.body.appendChild(document.createElement('div'));
+      const shadowRoot = host.attachShadow({ mode: 'closed' });
+      const container = shadowRoot.appendChild(document.createElement('div'));
+      onTestFinished(() => host.remove());
+
+      await render(<TestNumberField />, { container });
+
+      const input = shadowRoot.querySelector('input')!;
+      const increment = shadowRoot.querySelector('button')!;
+
+      fireEvent.pointerDown(increment, { pointerType: 'mouse' });
+      fireEvent.pointerUp(increment, { pointerType: 'mouse' });
+
+      expect(input).toHaveValue('1');
+
+      fireEvent.click(increment, { detail: 1 });
+
+      expect(input).toHaveValue('1');
+    });
+
+    it('handles a click without a pointer after a touch hold', async () => {
+      await render(<TestNumberField />);
+
+      const input = screen.getByRole('textbox');
+      const increment = screen.getByRole('button', { name: 'Increase' });
+
+      fireEvent.touchStart(increment);
+      fireEvent.pointerDown(increment, { pointerType: 'touch' });
+      clock.tick(TOUCH_TIMEOUT);
+      fireEvent.pointerUp(increment, { pointerType: 'touch' });
+      fireEvent.touchEnd(increment);
+      fireEvent.click(increment, { detail: 1 });
+
+      expect(input).toHaveValue('1');
+
+      // Assistive technology activates the button with a click that has no `detail`.
+      fireEvent.click(increment, { detail: 0 });
+
+      expect(input).toHaveValue('2');
     });
 
     it('does not start the hold when the touch moves like a scroll', async () => {
