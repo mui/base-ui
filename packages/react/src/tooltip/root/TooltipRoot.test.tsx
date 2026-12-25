@@ -2278,7 +2278,7 @@ describe('nested tooltips', () => {
     fireEvent.mouseOver(innerTrigger);
     fireEvent.mouseMove(innerTrigger, { clientX: 50, clientY: 10 });
 
-    // Move back to the parent area so the local reopen is scheduled but not yet due.
+    // Move back to the parent area to start its open delay.
     fireEvent.mouseOut(innerTrigger, { relatedTarget: outerArea });
     fireEvent.mouseOver(outerArea);
 
@@ -2555,62 +2555,81 @@ describe('nested tooltips', () => {
     expect(screen.queryByTestId('outer-popup')).toBe(null);
   });
 
-  it('should restart the parent delay when moving from a nested trigger to the parent area', async () => {
-    const delay = 100;
+  it.each([
+    { name: 'a 1px move', movementX: 1, wasOpen: false },
+    { name: 'a larger move', movementX: 8, wasOpen: false },
+    { name: 'a move back to a previously open parent', movementX: 8, wasOpen: true },
+  ])(
+    'restarts the parent delay and opens once after $name from a nested trigger',
+    async ({ movementX, wasOpen }) => {
+      const delay = 100;
+      const onOpenChange = vi.fn();
 
-    await render(
-      <Tooltip.Root>
-        <Tooltip.Trigger data-testid="outer-trigger" render={<span />} delay={delay}>
-          <span data-testid="outer-area">Outer</span>
-          <Tooltip.Root>
-            <Tooltip.Trigger data-testid="inner-trigger" delay={delay * 10}>
-              Inner
-            </Tooltip.Trigger>
-            <Tooltip.Portal>
-              <Tooltip.Positioner>
-                <Tooltip.Popup data-testid="inner-popup">Inner tooltip</Tooltip.Popup>
-              </Tooltip.Positioner>
-            </Tooltip.Portal>
-          </Tooltip.Root>
-        </Tooltip.Trigger>
-        <Tooltip.Portal>
-          <Tooltip.Positioner>
-            <Tooltip.Popup data-testid="outer-popup">Outer tooltip</Tooltip.Popup>
-          </Tooltip.Positioner>
-        </Tooltip.Portal>
-      </Tooltip.Root>,
-    );
+      await render(
+        <Tooltip.Root onOpenChange={onOpenChange}>
+          <Tooltip.Trigger data-testid="outer-trigger" render={<span />} delay={delay}>
+            <span data-testid="outer-area">Outer</span>
+            <Tooltip.Root>
+              <Tooltip.Trigger data-testid="inner-trigger" delay={delay * 10}>
+                Inner
+              </Tooltip.Trigger>
+              <Tooltip.Portal>
+                <Tooltip.Positioner>
+                  <Tooltip.Popup data-testid="inner-popup">Inner tooltip</Tooltip.Popup>
+                </Tooltip.Positioner>
+              </Tooltip.Portal>
+            </Tooltip.Root>
+          </Tooltip.Trigger>
+          <Tooltip.Portal>
+            <Tooltip.Positioner>
+              <Tooltip.Popup data-testid="outer-popup">Outer tooltip</Tooltip.Popup>
+            </Tooltip.Positioner>
+          </Tooltip.Portal>
+        </Tooltip.Root>,
+        // Strict Mode's extra cleanup when the popup mounts would cancel a second open timer.
+        { strict: false },
+      );
 
-    const outerTrigger = screen.getByTestId('outer-trigger');
-    const outerArea = screen.getByTestId('outer-area');
-    const innerTrigger = screen.getByTestId('inner-trigger');
+      const outerTrigger = screen.getByTestId('outer-trigger');
+      const outerArea = screen.getByTestId('outer-area');
+      const innerTrigger = screen.getByTestId('inner-trigger');
 
-    fireEvent.pointerEnter(outerTrigger, { pointerType: 'mouse', clientX: 10, clientY: 10 });
-    fireEvent.mouseEnter(outerTrigger);
-    fireEvent.mouseMove(outerTrigger, { clientX: 10, clientY: 10 });
+      fireEvent.pointerEnter(outerTrigger, { pointerType: 'mouse', clientX: 10, clientY: 10 });
+      fireEvent.mouseEnter(outerTrigger);
+      fireEvent.mouseMove(outerTrigger, { clientX: 10, clientY: 10 });
 
-    clock.tick(delay / 2);
+      clock.tick(wasOpen ? delay : delay / 2);
+      await flushMicrotasks();
+      expect(screen.queryByTestId('outer-popup') !== null).toBe(wasOpen);
 
-    fireEvent.pointerEnter(innerTrigger, { pointerType: 'mouse', clientX: 50, clientY: 10 });
-    fireEvent.mouseEnter(innerTrigger);
-    fireEvent.mouseOver(innerTrigger);
+      fireEvent.pointerEnter(innerTrigger, { pointerType: 'mouse', clientX: 50, clientY: 10 });
+      fireEvent.mouseEnter(innerTrigger);
+      fireEvent.mouseOver(innerTrigger);
+      fireEvent.mouseMove(innerTrigger, { movementX: 10, movementY: 0 });
 
-    await flushMicrotasks();
-    expect(screen.queryByTestId('outer-popup')).toBe(null);
+      clock.tick(delay / 2);
+      await flushMicrotasks();
+      expect(screen.queryByTestId('outer-popup')).toBe(null);
 
-    fireEvent.mouseOut(innerTrigger, { relatedTarget: outerArea });
-    fireEvent.mouseOver(outerArea);
+      onOpenChange.mockClear();
+      fireEvent.mouseLeave(innerTrigger, { relatedTarget: outerArea });
+      fireEvent.mouseOver(outerArea);
+      fireEvent.mouseMove(outerArea, { movementX, movementY: 0 });
 
-    clock.tick(delay / 2);
-    await flushMicrotasks();
+      clock.tick(delay - 1);
+      await flushMicrotasks();
 
-    expect(screen.queryByTestId('outer-popup')).toBe(null);
+      expect(screen.queryByTestId('outer-popup')).toBe(null);
 
-    clock.tick(delay / 2);
-    await flushMicrotasks();
+      clock.tick(1);
+      await flushMicrotasks();
 
-    expect(screen.getByTestId('outer-popup')).not.toBe(null);
-  });
+      expect(screen.getByTestId('outer-popup')).not.toBe(null);
+      clock.tick(delay);
+      await flushMicrotasks();
+      expect(onOpenChange).toHaveBeenCalledTimes(1);
+    },
+  );
 
   it('should close the outer tooltip when the pointer moves from outer area onto a nested trigger', async () => {
     await render(
@@ -3013,7 +3032,7 @@ describe('nested tooltips', () => {
     expect(screen.queryByTestId('inner-popup')).toBe(null);
   });
 
-  it('should not reopen the outer tooltip via the local reopen path for touch pointers', async () => {
+  it('should not reopen the outer tooltip when a touch leaves a nested trigger', async () => {
     await render(
       <Tooltip.Root>
         <Tooltip.Trigger data-testid="outer-trigger" render={<span />} delay={0}>
@@ -3046,9 +3065,7 @@ describe('nested tooltips', () => {
 
     await flushMicrotasks();
 
-    // Move from the inner trigger back to the outer area; the local reopen
-    // path is gated on `isMouseLikePointerType`, so a touch pointer must not
-    // queue or fire a reopen.
+    // Returning to the parent area by touch must not start a hover delay.
     fireEvent.mouseOut(innerTrigger, { relatedTarget: outerArea });
     fireEvent.mouseOver(outerArea);
 

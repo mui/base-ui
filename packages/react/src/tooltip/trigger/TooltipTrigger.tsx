@@ -2,7 +2,6 @@
 import * as React from 'react';
 import { isElement } from '@floating-ui/utils/dom';
 import { fastComponentRef } from '@base-ui/utils/fastHooks';
-import { useTimeout } from '@base-ui/utils/useTimeout';
 import { useValueAsRef } from '@base-ui/utils/useValueAsRef';
 import { closest, contains, getTarget } from '@base-ui/utils/shadowDom';
 import { useTooltipRootContext } from '../root/TooltipRootContext';
@@ -91,7 +90,6 @@ export const TooltipTrigger = fastComponentRef(function TooltipTrigger(
   const disableHoverablePopup = store.useField('disableHoverablePopup');
 
   const isNestedTriggerHoveredRef = React.useRef(false);
-  const nestedTriggerOpenTimeout = useTimeout();
   // Local copy so it can be cleared on mouseLeave without resetting the hover hook's own pointerType.
   const pointerTypeRef = React.useRef<string | undefined>(undefined);
 
@@ -134,7 +132,6 @@ export const TooltipTrigger = fastComponentRef(function TooltipTrigger(
     isNestedTriggerHoveredRef.current = nestedTriggerHovered;
     if (nestedTriggerHovered) {
       hoverIntent.cancelPendingOpen();
-      nestedTriggerOpenTimeout.clear();
 
       // Only close hover-opened parents. Focus/click-like opens remain owned by
       // their original interaction and should not be clobbered by nested hover.
@@ -153,23 +150,11 @@ export const TooltipTrigger = fastComponentRef(function TooltipTrigger(
       // Match the hover hook's non-strict mouse fallback for mouse-only event sequences.
       isMouseLikePointerType(pointerTypeRef.current)
     ) {
-      const open = () => {
+      hoverIntent.reenterTrigger(getOpenDelay(), () => {
         if (!isNestedTriggerHoveredRef.current && !disabledRef.current && !store.select('open')) {
           store.setOpen(true, createChangeEventDetails(REASONS.triggerHover, event, triggerEl));
         }
-      };
-
-      const openDelay = getOpenDelay();
-
-      // The hover hook only listens to mouseenter/mouseleave on the parent
-      // trigger. Leaving a nested child for the parent area fires
-      // no event the hook can react to, so reopen locally.
-      if (openDelay === 0) {
-        nestedTriggerOpenTimeout.clear();
-        open();
-      } else {
-        nestedTriggerOpenTimeout.start(openDelay, open);
-      }
+      });
     }
   };
 
@@ -198,7 +183,6 @@ export const TooltipTrigger = fastComponentRef(function TooltipTrigger(
         },
         onMouseLeave() {
           isNestedTriggerHoveredRef.current = false;
-          nestedTriggerOpenTimeout.clear();
           pointerTypeRef.current = undefined;
         },
         onPointerEnter(event: React.PointerEvent) {

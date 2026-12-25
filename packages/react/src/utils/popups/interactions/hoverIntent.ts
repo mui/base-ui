@@ -145,6 +145,12 @@ function createHoverIntent(store: PopupInteractionStore) {
     clearRest();
   }
 
+  function enterTrigger() {
+    // The previous trigger can lose its leave listener during the delay, e.g. when disabled.
+    cancelPendingOpen();
+    canRest = true;
+  }
+
   function stopSafePolygon() {
     stopTracking?.();
     stopTracking = undefined;
@@ -245,6 +251,23 @@ function createHoverIntent(store: PopupInteractionStore) {
     unblock,
 
     /**
+     * Returning from a nested trigger doesn't fire another mouseenter on the parent.
+     * Use the same timer as mousemove so a larger movement replaces this pending open.
+     */
+    reenterTrigger(delay: number, open: () => void) {
+      enterTrigger();
+      if (delay) {
+        restPending = true;
+        restTimeout.start(delay, () => {
+          restPending = false;
+          open();
+        });
+      } else {
+        open();
+      }
+    },
+
+    /**
      * Forgets the interaction once the popup has closed.
      */
     reset() {
@@ -323,12 +346,12 @@ function createHoverIntent(store: PopupInteractionStore) {
 
             const restMs = resolve(latestOptions.current.restMs);
 
+            // Minor movement doesn't restart the delay, even before the popup has an anchor.
             if (
               !restMs ||
-              (!isOverInactive &&
-                (isOpen ||
-                  // Minor movement doesn't restart rest detection.
-                  (restPending && event.movementX ** 2 + event.movementY ** 2 < 2)))
+              (isOpen
+                ? !isOverInactive
+                : restPending && event.movementX ** 2 + event.movementY ** 2 < 2)
             ) {
               return;
             }
@@ -375,8 +398,7 @@ function createHoverIntent(store: PopupInteractionStore) {
           }
 
           function onMouseEnter(event: MouseEvent) {
-            openChangeTimeout.clear();
-            canRest = true;
+            enterTrigger();
 
             if (isIgnored()) {
               return;
@@ -392,9 +414,6 @@ function createHoverIntent(store: PopupInteractionStore) {
             ) {
               // Open immediately when moving between triggers while open, or during a hover-driven
               // close transition (including same-trigger re-entry).
-              // Rest detection still pending from the previous trigger must not move the popup back
-              // once this trigger takes over. A click-like open skips clearing it on mouse leave.
-              cancelPendingOpen();
               open(event, trigger!);
             } else if (!isOpen) {
               if (delay) {
