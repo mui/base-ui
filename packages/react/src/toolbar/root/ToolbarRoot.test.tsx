@@ -1,8 +1,9 @@
 import { expect, describe, it } from 'vitest';
 import { Toolbar } from '@base-ui/react/toolbar';
+import { Dialog } from '@base-ui/react/dialog';
 import { DirectionProvider } from '@base-ui/react/direction-provider';
 import type { TextDirection } from '@base-ui/react/direction-provider';
-import { screen } from '@mui/internal-test-utils';
+import { screen, waitFor } from '@mui/internal-test-utils';
 import { createRenderer, describeConformance, isJSDOM } from '#test-utils';
 import type { Orientation } from '../../internals/types';
 import { useToolbarRootContext } from './ToolbarRootContext';
@@ -317,6 +318,29 @@ describe('<Toolbar.Root />', () => {
       await user.keyboard('[ArrowRight]');
       expect(input).not.toHaveFocus();
       expect(button2).toHaveFocus();
+    });
+  });
+  it('gives initial focus in a popup to the first visible item when the first item is hidden', async () => {
+    const { user } = await render(
+      <Dialog.Root>
+        <Dialog.Trigger>Open</Dialog.Trigger>
+        <Dialog.Portal>
+          <Dialog.Popup>
+            <Toolbar.Root>
+              <Toolbar.Button style={{ display: 'none' }}>Hidden</Toolbar.Button>
+              <Toolbar.Button>Visible</Toolbar.Button>
+              <Toolbar.Button>Other</Toolbar.Button>
+            </Toolbar.Root>
+            <Dialog.Close>Close</Dialog.Close>
+          </Dialog.Popup>
+        </Dialog.Portal>
+      </Dialog.Root>,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Open' }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Visible' })).toHaveFocus();
     });
   });
 });

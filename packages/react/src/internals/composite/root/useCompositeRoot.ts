@@ -210,8 +210,10 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
     ) {
       return;
     }
+    // Visibility is skipped: the mount and every item change already moved the tab stop off hidden
+    // items, and reading computed style here forces a style recalculation before the first paint.
     const elements = elementsRef.current;
-    if (isListIndexDisabled(elements, highlightedIndex, disabledIndices)) {
+    if (isListIndexDisabled(elements, highlightedIndex, disabledIndices, true)) {
       const firstEnabledIndex = findNonDisabledListIndex(elements, { disabledIndices });
       if (!isIndexOutOfListBounds(elements, firstEnabledIndex)) {
         onHighlightedIndexChange(firstEnabledIndex);
