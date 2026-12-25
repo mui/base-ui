@@ -1605,9 +1605,9 @@ describe('<Toast.Root />', () => {
   });
 
   describe('drag behavior regression', () => {
-    function DragList() {
+    function DragList(props: { swipeDirection?: Toast.Root.Props['swipeDirection'] }) {
       return Toast.useToastManager().toasts.map((toastItem) => (
-        <Toast.Root key={toastItem.id} toast={toastItem} data-testid="toast-root">
+        <Toast.Root key={toastItem.id} toast={toastItem} data-testid="toast-root" {...props}>
           <Toast.Content data-testid="toast-content">
             <Toast.Title>{toastItem.title}</Toast.Title>
             <Toast.Description>{toastItem.description}</Toast.Description>
@@ -1629,6 +1629,34 @@ describe('<Toast.Root />', () => {
         </button>
       );
     }
+
+    it('dismisses a downward swipe that drifts to the right when it can also be swiped left', async () => {
+      await render(
+        <Toast.Provider>
+          <Toast.Viewport>
+            <DragList swipeDirection={['down', 'left']} />
+          </Toast.Viewport>
+          <DragButton />
+        </Toast.Provider>,
+      );
+
+      fireEvent.click(screen.getByRole('button', { name: 'add toast' }));
+
+      const toastElement = screen.getByTestId('toast-root');
+
+      pressToast(toastElement, { clientX: 100, clientY: 100, button: 0, pointerId: 1 });
+      fireEvent.pointerMove(toastElement, { clientX: 100, clientY: 101, pointerId: 1 });
+      fireEvent.pointerMove(toastElement, { clientX: 104, clientY: 140, pointerId: 1 });
+
+      expect(toastElement).toHaveAttribute('data-swipe-direction', 'down');
+
+      fireEvent.pointerMove(toastElement, { clientX: 115, clientY: 200, pointerId: 1 });
+      fireEvent.pointerUp(toastElement, { clientX: 115, clientY: 200, pointerId: 1 });
+
+      await waitFor(() => {
+        expect(screen.queryByTestId('toast-root')).toBe(null);
+      });
+    });
 
     it('resets drag state after releasing a far swipe even when the release lands on the document', async () => {
       await render(
