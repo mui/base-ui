@@ -669,7 +669,8 @@ export function DrawerVirtualKeyboardProvider(props: DrawerVirtualKeyboardProvid
       x: touch.clientX,
       y: touch.clientY,
       selection:
-        target instanceof ownerWindow(event.currentTarget).HTMLTextAreaElement
+        target instanceof ownerWindow(event.currentTarget).HTMLTextAreaElement &&
+        activeElement(target) === target
           ? [target.selectionStart, target.selectionEnd]
           : null,
     };
@@ -760,7 +761,12 @@ export function DrawerVirtualKeyboardProvider(props: DrawerVirtualKeyboardProvid
     // Use the tapped element so a label doesn't move its control's caret.
     const cleanupCaretPlacement =
       keyboardClickTarget instanceof win.HTMLTextAreaElement
-        ? placeTextareaCaretOnFocus(keyboardClickTarget, touch, touchStart.selection)
+        ? placeTextareaCaretOnFocus(
+            keyboardClickTarget,
+            touch,
+            alreadyFocused,
+            touchStart.selection,
+          )
         : undefined;
     programmaticKeyboardFocusRef.current = true;
     try {
@@ -947,14 +953,16 @@ function animateKeyboardScroll(element: HTMLElement, scrollTop: number) {
 function placeTextareaCaretOnFocus(
   target: HTMLTextAreaElement,
   touch: Pick<Touch, 'clientX' | 'clientY'>,
+  focused: boolean,
   previous: TextareaSelection,
 ) {
   const { value, selectionStart, selectionEnd } = target;
-  // A long press can select a word before touchend. Only collapse an old selection.
+  // A long press can focus the textarea and select a word before touchend. Only collapse a
+  // selection that was there before the touch.
   if (
-    previous &&
+    focused &&
     selectionStart !== selectionEnd &&
-    (selectionStart !== previous[0] || selectionEnd !== previous[1])
+    (selectionStart !== previous?.[0] || selectionEnd !== previous[1])
   ) {
     return undefined;
   }

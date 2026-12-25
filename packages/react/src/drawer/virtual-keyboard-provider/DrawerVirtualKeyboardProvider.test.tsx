@@ -4172,20 +4172,22 @@ describe('<Drawer.VirtualKeyboardProvider />', () => {
     });
 
     it.each([
-      { name: 'unfocused', caret: null },
-      { name: 'focused at the start of the word', caret: 5 },
-      { name: 'focused at the end of the word', caret: 13 },
-    ])('keeps a long-press selection when initially $name', async ({ caret }) => {
+      { name: 'unfocused', focused: false, start: 0, end: 0 },
+      { name: 'unfocused with the word selected', focused: false, start: 5, end: 13 },
+      { name: 'focused at the start of the word', focused: true, start: 5, end: 5 },
+      { name: 'focused at the end of the word', focused: true, start: 13, end: 13 },
+    ])('keeps a long-press selection when initially $name', async ({ focused, start, end }) => {
       await renderTextarea({ defaultValue: TEXT });
       const textarea = screen.getByTestId<HTMLTextAreaElement>('textarea');
-      if (caret !== null) {
-        await act(async () => {
-          textarea.focus();
-          textarea.setSelectionRange(caret, caret);
-        });
-      }
-      expect(document.activeElement === textarea).toBe(caret !== null);
-      expect(getSelectionRange(textarea)).toEqual([caret ?? 0, caret ?? 0]);
+      await act(async () => {
+        textarea.focus();
+        textarea.setSelectionRange(start, end);
+        if (!focused) {
+          textarea.blur();
+        }
+      });
+      expect(document.activeElement === textarea).toBe(focused);
+      expect(getSelectionRange(textarea)).toEqual([start, end]);
 
       // Safari selects the word before touchend, even when the keyboard is still closed.
       await tap(textarea, 100, 12, () => {
