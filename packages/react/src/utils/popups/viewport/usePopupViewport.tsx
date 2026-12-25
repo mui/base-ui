@@ -6,10 +6,11 @@ import { useAnimationFrame } from '@base-ui/utils/useAnimationFrame';
 import { usePreviousValue } from '@base-ui/utils/usePreviousValue';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
-import { ownerDocument } from '@base-ui/utils/owner';
 import type { SelectorStore } from '@base-ui/utils/store';
 import type { AdaptiveOrigin, Dimensions } from '../positioning/types';
 import type { PopupStoreSelectors, PopupStoreState } from '../store';
+import type { BaseUIComponentProps } from '../../../internals/types';
+import { useRenderElement } from '../../../internals/useRenderElement';
 import { useAnimationsFinished } from '../../../internals/useAnimationsFinished';
 import type { StateAttributesMapping } from '../../../internals/getStateAttributesProps';
 import { usePopupAutoResize } from './usePopupAutoResize';
@@ -19,7 +20,7 @@ import { adaptiveOrigin } from '../positioning/adaptiveOrigin';
 import * as CommonPopupCssVars from './CommonPopupCssVars';
 import * as CommonViewportDataAttributes from './CommonViewportDataAttributes';
 
-export const popupViewportStateMapping: StateAttributesMapping<{
+const popupViewportStateMapping: StateAttributesMapping<{
   activationDirection: string | undefined;
 }> = {
   activationDirection: (value) =>
@@ -30,7 +31,7 @@ export const popupViewportStateMapping: StateAttributesMapping<{
       : null,
 };
 
-export interface PopupViewportState {
+interface PopupViewportState<Instant> {
   /**
    * Direction from which the popup was activated, used for directional animations.
    */
@@ -39,49 +40,30 @@ export interface PopupViewportState {
    * Whether the viewport is currently transitioning between contents.
    */
   transitioning: boolean;
+  instant: Instant;
 }
 
-type PopupViewportStore = Pick<
+type PopupViewportStore<Instant> = Pick<
   SelectorStore<
     PopupStoreState<unknown> & { adaptiveOrigin: AdaptiveOrigin | undefined },
     unknown,
-    PopupStoreSelectors
+    PopupStoreSelectors & { instantType: (state: PopupStoreState<unknown>) => Instant }
   >,
   'useState' | 'set'
 >;
-
-export interface UsePopupViewportParameters {
-  /**
-   * Popup store instance for accessing shared popup state.
-   */
-  store: PopupViewportStore;
-  /**
-   * Side of the positioner relative to the trigger.
-   */
-  side: Side;
-  /**
-   * Viewport children to render in the current container.
-   */
-  children?: React.ReactNode;
-}
-
-export interface UsePopupViewportResult {
-  /**
-   * The viewport children wrapped in current/previous containers as needed.
-   */
-  children: React.ReactNode;
-  /**
-   * Viewport state used for data attributes and render prop styling.
-   */
-  state: PopupViewportState;
-}
 
 /**
  * Builds morphing viewport containers for popups that animate between trigger-based content.
  * Handles previous-content snapshots, auto-resize, and state attributes for transitions.
  */
-export function usePopupViewport(parameters: UsePopupViewportParameters): UsePopupViewportResult {
-  const { store, side, children } = parameters;
+export function usePopupViewport<Instant extends string | undefined>(
+  componentProps: BaseUIComponentProps<'div', PopupViewportState<Instant>>,
+  forwardedRef: React.ForwardedRef<HTMLDivElement>,
+  store: PopupViewportStore<Instant>,
+  side: Side,
+) {
+  const { render, className, style, children, ...elementProps } = componentProps;
+  const instant = store.useState('instantType');
 
   const direction = useDirection();
 
@@ -98,8 +80,8 @@ export function usePopupViewport(parameters: UsePopupViewportParameters): UsePop
   // The key bumps immediately on trigger switches, then again if the payload arrives on a later render.
   const currentContentKey = usePopupContentKey(activeTriggerId, payload);
 
-  const capturedNodeRef = React.useRef<HTMLElement | null>(null);
-  const [previousContentNode, setPreviousContentNode] = React.useState<HTMLElement | null>(null);
+  const capturedNodeRef = React.useRef<Node | null>(null);
+  const [previousContentNode, setPreviousContentNode] = React.useState<Node | null>(null);
 
   const [newTriggerOffset, setNewTriggerOffset] = React.useState<Offset | null>(null);
 
@@ -212,77 +194,60 @@ export function usePopupViewport(parameters: UsePopupViewportParameters): UsePop
     });
   }, [currentContentKey, previousContentNode, armViewportCleanup, cleanupFrame]);
 
-  // Capture a clone of the current content DOM subtree when not transitioning.
-  // We can't store previous React nodes as they may be stateful; instead we capture DOM clones for visual continuity.
+  // Snapshot the latest DOM on every commit, even mid-transition. When switching
+  // rapidly from A to B to C, B should be the outgoing content on the second switch.
   useIsoLayoutEffect(() => {
-    // When a transition is in progress, we store the next content in capturedNodeRef.
-    // This handles the case where the trigger changes multiple times before the transition finishes.
-    // We want to always capture the latest content for the previous snapshot.
-    // So clicking quickly on T1, T2, T3 will result in the following sequence:
-    // 1. T1 -> T2: previousContent = T1, currentContent = T2
-    // 2. T2 -> T3: previousContent = T2, currentContent = T3
     const source = currentContainerRef.current;
-    if (!source) {
-      return;
+    if (source) {
+      capturedNodeRef.current = source.cloneNode(true);
     }
-
-    const wrapper = ownerDocument(source).createElement('div');
-    for (const child of Array.from(source.childNodes)) {
-      wrapper.appendChild(child.cloneNode(true));
-    }
-
-    capturedNodeRef.current = wrapper;
   });
 
   const isTransitioning = previousContentNode != null;
-  let childrenToRender: React.ReactNode;
-  if (!isTransitioning) {
-    childrenToRender = (
-      <div data-current ref={currentContainerRef} key={currentContentKey}>
-        {children}
-      </div>
-    );
-  } else {
-    childrenToRender = (
-      <React.Fragment>
-        <div
-          data-previous
-          inert={inertValue(true)}
-          ref={previousContainerRef}
-          style={
-            {
-              ...(previousContentDimensions
-                ? {
-                    [CommonPopupCssVars.popupWidth]: `${previousContentDimensions.width}px`,
-                    [CommonPopupCssVars.popupHeight]: `${previousContentDimensions.height}px`,
-                  }
-                : null),
-              position: 'absolute',
-            } as React.CSSProperties
-          }
-          key="previous"
-          data-ending-style={showStartingStyleAttribute ? undefined : ''}
-        />
-        <div
-          data-current
-          ref={currentContainerRef}
-          key={currentContentKey}
-          data-starting-style={showStartingStyleAttribute ? '' : undefined}
-        >
-          {children}
-        </div>
-      </React.Fragment>
-    );
-  }
+  const currentContent = (
+    <div
+      data-current
+      ref={currentContainerRef}
+      key={currentContentKey}
+      data-starting-style={isTransitioning && showStartingStyleAttribute ? '' : undefined}
+    >
+      {children}
+    </div>
+  );
+  const childrenToRender = isTransitioning ? (
+    <React.Fragment>
+      <div
+        data-previous
+        inert={inertValue(true)}
+        ref={previousContainerRef}
+        style={
+          {
+            ...(previousContentDimensions
+              ? {
+                  [CommonPopupCssVars.popupWidth]: `${previousContentDimensions.width}px`,
+                  [CommonPopupCssVars.popupHeight]: `${previousContentDimensions.height}px`,
+                }
+              : null),
+            position: 'absolute',
+          } as React.CSSProperties
+        }
+        key="previous"
+        data-ending-style={showStartingStyleAttribute ? undefined : ''}
+      />
+      {currentContent}
+    </React.Fragment>
+  ) : (
+    currentContent
+  );
 
-  // When previousContentNode is present, imperatively populate the previous container with the cloned children.
+  // Only insert the children. The snapshot's wrapper belongs to the current viewport.
   useIsoLayoutEffect(() => {
     const container = previousContainerRef.current;
     if (!container || !previousContentNode) {
       return;
     }
 
-    container.replaceChildren(...Array.from(previousContentNode.childNodes));
+    container.replaceChildren(...previousContentNode.childNodes);
   }, [previousContentNode]);
 
   usePopupAutoResize({
@@ -296,12 +261,18 @@ export function usePopupViewport(parameters: UsePopupViewportParameters): UsePop
     direction,
   });
 
-  const state: PopupViewportState = {
+  const state: PopupViewportState<Instant> = {
     activationDirection: getActivationDirection(newTriggerOffset),
     transitioning: isTransitioning,
+    instant,
   };
 
-  return { children: childrenToRender, state };
+  return useRenderElement('div', componentProps, {
+    state,
+    ref: forwardedRef,
+    props: [elementProps, { children: childrenToRender }],
+    stateAttributesMapping: popupViewportStateMapping,
+  });
 }
 
 export type Offset = {

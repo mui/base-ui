@@ -334,6 +334,7 @@ export function viewportConformanceTests(config: ViewportTestConfig) {
         expect(viewport).toHaveAttribute('data-transitioning', '');
         expect(getActivationDirectionTokens(viewport)).toEqual(['right', 'down']);
         expect(previousContainer).toHaveAttribute('inert');
+        expect(previousContainer!.querySelector('[data-current]')).toBe(null);
         expect(previousContainer!.textContent).toBe('Content 0');
         expect(previousContainer!.style.getPropertyValue('--popup-width')).toMatch(
           /^\d+(?:\.\d+)?px$/,
