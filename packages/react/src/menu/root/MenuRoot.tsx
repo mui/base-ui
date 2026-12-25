@@ -433,46 +433,26 @@ export const MenuRootInternal = fastComponent(function MenuRootInternal<Payload>
     syncHighlightedItem();
   }, [activeIndex, syncHighlightedItem]);
 
-  // Under virtual focus an element inside the popup holds real focus, so it takes the
-  // navigation's reference props too.
-  useSyncedValues(store, {
-    inputProps: virtualFocus ? (listNavigation.reference ?? EMPTY_OBJECT) : EMPTY_OBJECT,
-  });
-
-  const activeTriggerProps = React.useMemo(() => {
-    const mergedProps = mergeProps(
-      typeahead.reference,
-      listNavigation.reference,
-      dismiss.reference,
-      {
-        onMouseMove() {
-          store.set('allowMouseEnter', true);
+  const activeTriggerProps = React.useMemo(
+    () =>
+      mergeProps(
+        typeahead.reference,
+        listNavigation.reference,
+        dismiss.reference,
+        {
+          onMouseMove() {
+            store.set('allowMouseEnter', true);
+          },
         },
-      },
-      interactionTypeProps,
-    );
+        interactionTypeProps,
+      ),
+    [store, typeahead.reference, listNavigation.reference, dismiss.reference, interactionTypeProps],
+  );
 
-    mergedProps['aria-haspopup'] = 'menu';
-    mergedProps['aria-expanded'] = open;
-
-    return mergedProps;
-  }, [
-    store,
-    typeahead.reference,
-    listNavigation.reference,
-    dismiss.reference,
-    interactionTypeProps,
-    open,
-  ]);
-
-  const inactiveTriggerProps = React.useMemo(() => {
-    const mergedProps = mergeProps(listNavigation.reference, dismiss.trigger, interactionTypeProps);
-
-    mergedProps['aria-haspopup'] = 'menu';
-    mergedProps['aria-expanded'] = false;
-
-    return mergedProps;
-  }, [listNavigation.reference, dismiss.trigger, interactionTypeProps]);
+  const inactiveTriggerProps = React.useMemo(
+    () => mergeProps(listNavigation.reference, dismiss.trigger, interactionTypeProps),
+    [listNavigation.reference, dismiss.trigger, interactionTypeProps],
+  );
 
   // The initial render has no store subscribers yet. Seed these props before triggers render so
   // the synchronization effect below doesn't make every trigger render twice in the first commit.
@@ -518,6 +498,8 @@ export const MenuRootInternal = fastComponent(function MenuRootInternal<Payload>
   usePopupInteractionProps(store, {
     activeTriggerProps,
     inactiveTriggerProps,
+    // Under virtual focus the input holds real focus and shares the trigger's navigation props.
+    inputProps: virtualFocus ? (listNavigation.reference ?? EMPTY_OBJECT) : EMPTY_OBJECT,
     popupProps,
     itemProps,
   });
