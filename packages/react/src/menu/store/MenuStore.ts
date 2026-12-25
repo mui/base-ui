@@ -67,6 +67,8 @@ export type State<Payload> = PopupStoreState<Payload> & {
   closeDelay: number;
   keyboardEventRelay: ((event: React.KeyboardEvent<any>) => void) | undefined;
   adaptiveOrigin: AdaptiveOrigin | undefined;
+  /** Whether an inline drilldown submenu child is currently open and occluding this menu. */
+  drilldownChildOpen: boolean;
 };
 
 type Context = PopupStoreContext<MenuRoot.ChangeEventDetails> & {
@@ -470,6 +472,7 @@ function createInitialState<Payload>(
     keyboardEventRelay: undefined,
     closeDelay: 0,
     adaptiveOrigin: undefined,
+    drilldownChildOpen: false,
     ...initialState,
   };
 }

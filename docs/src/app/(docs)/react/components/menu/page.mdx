@@ -36,6 +36,9 @@ import { Menu } from '@base-ui/react/menu';
 
             <Menu.SubmenuRoot>
               <Menu.SubmenuTrigger />
+              <Menu.SubmenuPanel>
+                <Menu.SubmenuBack />
+              </Menu.SubmenuPanel>
             </Menu.SubmenuRoot>
 
             <Menu.Group>
@@ -144,6 +147,14 @@ To create a submenu, nest another menu inside the parent menu with `<Menu.Submen
 import { DemoMenuSubmenu } from './demos/submenu';
 
 <DemoMenuSubmenu />
+
+### Inline (drilldown) submenu
+
+Use `<Menu.SubmenuPanel>` instead of `<Menu.Portal>`, `<Menu.Positioner>`, and `<Menu.Popup>` inside `<Menu.SubmenuRoot>` to replace the parent menu content in place rather than opening a cascading popup. Pair it with `<Menu.SubmenuBack>` to return to the previous level, and wrap the menu items in `<Menu.Viewport>` to animate directional transitions.
+
+import { DemoMenuDrilldown } from './demos/drilldown';
+
+<DemoMenuDrilldown />
 
 ### Navigate to another page
 
@@ -451,7 +462,7 @@ import { TypesMenu } from './types';
 
 <TypesMenu.Viewport />
 
-The `Viewport` is optional — reach for it only when a single popup is opened by multiple triggers, its content differs per trigger, and the switch between them is animated. When used, set `width: var(--positioner-width)` and `height: var(--positioner-height)` on the `Positioner` so its box is frozen to the measured size during the transition; otherwise content-driven resizing can make the popup thrash or flip to another side.
+The `Viewport` is optional — reach for it when a single popup is opened by multiple triggers and switching between them is animated, or when animating directional transitions between inline drilldown submenus. When used, set `width: var(--positioner-width)` and `height: var(--positioner-height)` on the `Positioner` so its box is frozen to the measured size during the transition; otherwise content-driven resizing can make the popup thrash or flip to another side.
 
 ### Arrow
 
@@ -488,6 +499,14 @@ The `Viewport` is optional — reach for it only when a single popup is opened b
 ### SubmenuTrigger
 
 <TypesMenu.SubmenuTrigger />
+
+### SubmenuPanel
+
+<TypesMenu.SubmenuPanel />
+
+### SubmenuBack
+
+<TypesMenu.SubmenuBack />
 
 ### Group
 
