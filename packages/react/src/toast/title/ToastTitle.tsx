@@ -4,7 +4,8 @@ import type { BaseUIComponentProps } from '../../internals/types';
 import { useToastLabelPart } from '../utils/useToastLabelPart';
 
 /**
- * A title that labels the toast.
+ * A heading that labels the toast.
+ * Shows the `title` of the toast unless it has children of its own.
  * Renders an `<h2>` element.
  *
  * Documentation: [Base UI Toast](https://base-ui.com/react/components/toast)
@@ -18,7 +19,8 @@ export const ToastTitle = React.forwardRef(function ToastTitle(
 
 export interface ToastTitleState {
   /**
-   * The type of the toast.
+   * The type of the toast, from its `type` option.
+   * It's `undefined` when the toast has no type.
    */
   type: string | undefined;
 }

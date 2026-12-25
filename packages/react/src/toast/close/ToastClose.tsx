@@ -63,7 +63,8 @@ export const ToastClose = React.forwardRef(function ToastClose(
 
 export interface ToastCloseState {
   /**
-   * The type of the toast.
+   * The type of the toast, from its `type` option.
+   * It's `undefined` when the toast has no type.
    */
   type: string | undefined;
 }

@@ -43,7 +43,7 @@ function CopyButton() {
       disabled={copied}
       focusableWhenDisabled
     >
-      {copied ? <CheckIcon /> : <ClipboardIcon />}
+      {copied ? <CheckIcon aria-hidden="true" /> : <ClipboardIcon aria-hidden="true" />}
     </Button>
   );
 }
