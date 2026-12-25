@@ -1488,14 +1488,17 @@ describe('<Slider.Thumb />', () => {
     });
   });
 
-  function EdgeAlignedSlider() {
+  function EdgeAlignedSlider(props: { defaultValue?: number | number[]; thumbWidths?: number[] }) {
+    const { defaultValue = 30, thumbWidths = [10] } = props;
     return (
-      <Slider.Root defaultValue={30} thumbAlignment="edge" style={{ width: 100 }}>
+      <Slider.Root defaultValue={defaultValue} thumbAlignment="edge" style={{ width: 100 }}>
         <Slider.Value />
         <Slider.Control data-testid="control">
           <Slider.Track>
             <Slider.Indicator data-testid="indicator" />
-            <Slider.Thumb data-testid="thumb" style={{ width: 10 }} />
+            {thumbWidths.map((width, index) => (
+              <Slider.Thumb key={index} index={index} data-testid="thumb" style={{ width }} />
+            ))}
           </Slider.Track>
         </Slider.Control>
       </Slider.Root>
@@ -1534,34 +1537,66 @@ describe('<Slider.Thumb />', () => {
       expect(getComputedStyle(screen.getByTestId('thumb')).getPropertyValue('left')).toBe('30px');
     });
 
-    it('positions an edge-aligned thumb and indicator before hydration', () => {
-      renderToString(<EdgeAlignedSlider />);
+    it.each([
+      {
+        name: 'single thumb',
+        defaultValue: 30,
+        thumbWidths: [10],
+        // 5px inset + 30% of the remaining 90px.
+        thumbCenters: [32],
+        indicatorWithoutScript: { left: 0, width: 30 },
+        indicator: { left: 0, width: 32 },
+      },
+      {
+        name: 'range with different thumb sizes',
+        defaultValue: [20, 80],
+        thumbWidths: [10, 30],
+        // 5px + 20% of 90px, and 15px + 80% of 70px.
+        thumbCenters: [23, 71],
+        indicatorWithoutScript: { left: 20, width: 60 },
+        indicator: { left: 23, width: 48 },
+      },
+    ])(
+      'positions edge-aligned thumbs and the indicator before hydration ($name)',
+      ({ defaultValue, thumbWidths, thumbCenters, indicatorWithoutScript, indicator }) => {
+        renderToString(<EdgeAlignedSlider defaultValue={defaultValue} thumbWidths={thumbWidths} />);
 
-      const thumb = screen.getByTestId('thumb');
-      const indicator = screen.getByTestId('indicator');
-      const controlRect = screen.getByTestId('control').getBoundingClientRect();
-      const getThumbCenter = () => {
-        const rect = thumb.getBoundingClientRect();
-        return rect.left + rect.width / 2 - controlRect.left;
-      };
+        const thumbs = screen.getAllByTestId('thumb');
+        const indicatorElement = screen.getByTestId('indicator');
+        const controlRect = screen.getByTestId('control').getBoundingClientRect();
+        const getThumbCenters = () =>
+          thumbs.map((thumb) => {
+            const rect = thumb.getBoundingClientRect();
+            return Math.round(rect.left + rect.width / 2 - controlRect.left);
+          });
+        const getIndicatorBox = () => {
+          const rect = indicatorElement.getBoundingClientRect();
+          return {
+            left: Math.round(rect.left - controlRect.left),
+            width: Math.round(rect.width),
+          };
+        };
 
-      // 5px inset + 30% of the remaining 90px, from the markup alone.
-      expect(getThumbCenter()).toBeCloseTo(32);
-      expect(getComputedStyle(thumb).visibility).toBe('visible');
-      expect(getComputedStyle(indicator).visibility).toBe('visible');
-      expect(indicator.getBoundingClientRect().width).toBeCloseTo(30);
+        // From the markup alone.
+        expect(getThumbCenters()).toEqual(thumbCenters);
+        thumbs.forEach((thumb) => {
+          expect(getComputedStyle(thumb).visibility).toBe('visible');
+        });
+        expect(getComputedStyle(indicatorElement).visibility).toBe('visible');
+        expect(getIndicatorBox()).toEqual(indicatorWithoutScript);
 
-      // The browser export stubs the script. Execute the server build in the
-      // rendered slot so document.currentScript points to the right thumb.
-      const executable = document.createElement('script');
-      executable.textContent = prehydrationScript;
-      const slot = thumb.querySelector('script');
-      expect(slot).not.toBe(null);
-      slot!.replaceWith(executable);
+        // The browser export stubs the script. Execute the server build in the
+        // rendered slot so document.currentScript points to the right thumb.
+        const executable = document.createElement('script');
+        executable.textContent = prehydrationScript;
+        const slot = thumbs[thumbs.length - 1].querySelector('script');
+        expect(slot).not.toBe(null);
+        slot!.replaceWith(executable);
 
-      expect(getThumbCenter()).toBeCloseTo(32);
-      expect(indicator.getBoundingClientRect().width).toBeCloseTo(32);
-    });
+        expect(getThumbCenters()).toEqual(thumbCenters);
+        expect(getIndicatorBox()).toEqual(indicator);
+      },
+    );
 
     it('renders a single pre-hydration script with the last thumb', async () => {
       const { container } = await renderToString(
