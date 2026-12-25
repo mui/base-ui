@@ -424,6 +424,50 @@ describe('ToastStore', () => {
       expect(selectors.toast(store.state, 'a')?.transitionStatus).toBe('ending');
     });
 
+    it('re-pauses timers after the last toast is removed while a pause started during its exit', () => {
+      vi.useFakeTimers();
+      const store = createStore([]);
+
+      store.addToast({ id: 'a', title: 'a', timeout: 100 });
+      store.closeToast('a');
+
+      // The pointer enters the viewport while the last toast animates out.
+      store.pauseTimers();
+      store.set('hovering', true);
+
+      // Removing the last toast clears the interaction state.
+      store.removeToast('a');
+      expect(store.state.hovering).toBe(false);
+
+      store.addToast({ id: 'b', title: 'b', timeout: 100 });
+      store.pauseTimers();
+      store.set('hovering', true);
+      vi.advanceTimersByTime(200);
+
+      expect(selectors.toast(store.state, 'b')?.transitionStatus).not.toBe('ending');
+    });
+
+    it('resumes timers on reveal after the last toast is removed while a pause started during its exit', () => {
+      vi.useFakeTimers();
+      const store = createStore([]);
+      const cleanup = store.disposeEffect();
+
+      store.addToast({ id: 'a', title: 'a', timeout: 100 });
+      store.closeToast('a');
+      store.pauseTimers();
+      store.set('hovering', true);
+      store.removeToast('a');
+
+      store.addToast({ id: 'b', title: 'b', timeout: 100 });
+
+      // Hidden in `<Activity>`, then revealed.
+      cleanup();
+      store.disposeEffect();
+
+      vi.advanceTimersByTime(100);
+      expect(selectors.toast(store.state, 'b')?.transitionStatus).toBe('ending');
+    });
+
     it('re-pauses timers after the last timed toast becomes untimed', () => {
       vi.useFakeTimers();
       const store = createStore([]);

@@ -1017,6 +1017,66 @@ describe('<Toast.Viewport />', () => {
       expect(screen.queryByTestId('root')).not.toBe(null);
     });
 
+    it.skipIf(!isJSDOM)(
+      'pauses the timer of a toast added after the pointer moved over the last toast while it closed',
+      async () => {
+        const animationsDisabled = globalThis.BASE_UI_ANIMATIONS_DISABLED;
+        globalThis.BASE_UI_ANIMATIONS_DISABLED = false;
+
+        try {
+          function CloseNewestButton() {
+            const { close, toasts } = Toast.useToastManager();
+
+            return <button onClick={() => close(toasts[0]?.id)}>close newest</button>;
+          }
+
+          await renderFakeTimers(
+            <Toast.Provider>
+              <Toast.Viewport data-testid="viewport">
+                <List />
+              </Toast.Viewport>
+              <Button />
+              <CloseNewestButton />
+            </Toast.Provider>,
+          );
+
+          fireEvent.click(screen.getByRole('button', { name: 'add' }));
+
+          const closingRoot = screen.getByTestId('root');
+          let finishAnimation!: () => void;
+          const animationFinished = new Promise<void>((resolve) => {
+            finishAnimation = resolve;
+          });
+          Object.defineProperty(closingRoot, 'getAnimations', {
+            value: () => [{ finished: animationFinished }],
+            configurable: true,
+          });
+
+          fireEvent.click(screen.getByRole('button', { name: 'close newest' }));
+          expect(closingRoot).toHaveAttribute('data-ending-style');
+
+          // The pointer moves over the viewport while the last toast animates out.
+          fireEvent.mouseMove(screen.getByTestId('viewport'));
+
+          await act(async () => {
+            clock.tick(20);
+            finishAnimation();
+            await Promise.resolve();
+          });
+          expect(screen.queryByTestId('root')).toBe(null);
+
+          fireEvent.click(screen.getByRole('button', { name: 'add' }));
+          fireEvent.mouseMove(screen.getByTestId('viewport'));
+
+          clock.tick(5001);
+
+          expect(screen.queryByTestId('root')).not.toBe(null);
+        } finally {
+          globalThis.BASE_UI_ANIMATIONS_DISABLED = animationsDisabled;
+        }
+      },
+    );
+
     it('resumes timers when not hovering', async () => {
       await renderFakeTimers(
         <Toast.Provider>
