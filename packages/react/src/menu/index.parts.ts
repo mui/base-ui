@@ -14,6 +14,8 @@ export { MenuRadioItem as RadioItem } from './radio-item/MenuRadioItem';
 export { MenuRadioItemIndicator as RadioItemIndicator } from './radio-item-indicator/MenuRadioItemIndicator';
 export { MenuRoot as Root } from './root/MenuRoot';
 export { MenuSubmenuRoot as SubmenuRoot } from './submenu-root/MenuSubmenuRoot';
+export { MenuSubmenuBack as SubmenuBack } from './submenu-back/MenuSubmenuBack';
+export { MenuSubmenuPanel as SubmenuPanel } from './submenu-panel/MenuSubmenuPanel';
 export { MenuTrigger as Trigger } from './trigger/MenuTrigger';
 export { MenuViewport as Viewport } from './viewport/MenuViewport';
 export { Separator } from '../separator/Separator';

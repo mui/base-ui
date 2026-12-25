@@ -39,7 +39,7 @@ const MenuSubmenuTriggerPlain = React.forwardRef(function MenuSubmenuTriggerPlai
     label,
     id: idProp,
     nativeButton = false,
-    openOnHover = true,
+    openOnHover: openOnHoverProp,
     delay = 100,
     closeDelay = 0,
     disabled: disabledProp = false,
@@ -54,6 +54,7 @@ const MenuSubmenuTriggerPlain = React.forwardRef(function MenuSubmenuTriggerPlai
   // Throws when the trigger isn't rendered inside a parent menu's positioner.
   useMenuPositionerContext();
   const submenuRootContext = useMenuSubmenuRootContext();
+  const openOnHover = openOnHoverProp ?? !submenuRootContext?.isInline;
 
   const { store, parentVirtualFocus } = context;
   const parentMenuStore = context.parent.store;

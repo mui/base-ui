@@ -60,6 +60,21 @@ export interface UsePopupViewportParameters {
    */
   side: Side;
   /**
+   * Optional key identifying the active content view. When it changes while the popup stays open,
+   * the viewport snapshots the outgoing view and animates to the new content.
+   */
+  transitionKey?: string | number | undefined;
+  /**
+   * Overrides the computed `activationDirection` for key-driven transitions.
+   */
+  transitionDirection?: string | undefined;
+  /**
+   * Whether changing `transitionKey` should remount the current content container.
+   * Keep `false` when stateful children (such as nested submenus) must remain mounted.
+   * @default false
+   */
+  remountOnTransitionKey?: boolean | undefined;
+  /**
    * Viewport children to render in the current container.
    */
   children?: React.ReactNode;
@@ -81,7 +96,14 @@ export interface UsePopupViewportResult {
  * Handles previous-content snapshots, auto-resize, and state attributes for transitions.
  */
 export function usePopupViewport(parameters: UsePopupViewportParameters): UsePopupViewportResult {
-  const { store, side, children } = parameters;
+  const {
+    store,
+    side,
+    transitionKey,
+    transitionDirection,
+    remountOnTransitionKey = false,
+    children,
+  } = parameters;
 
   const direction = useDirection();
 
@@ -94,14 +116,22 @@ export function usePopupViewport(parameters: UsePopupViewportParameters): UsePop
   const positionerElement = store.useState('positionerElement');
 
   const previousActiveTrigger = usePreviousValue(open ? activeTrigger : null);
+  const previousTransitionKey = usePreviousValue(open ? transitionKey : undefined);
   // Remount current content on trigger changes (and once more when payload lags) to avoid DOM reuse flashes.
   // The key bumps immediately on trigger switches, then again if the payload arrives on a later render.
-  const currentContentKey = usePopupContentKey(activeTriggerId, payload);
+  const triggerContentKey = usePopupContentKey(activeTriggerId, payload);
+  const currentContentKey =
+    remountOnTransitionKey && transitionKey !== undefined
+      ? `${triggerContentKey}-${transitionKey}`
+      : triggerContentKey;
 
   const capturedNodeRef = React.useRef<HTMLElement | null>(null);
   const [previousContentNode, setPreviousContentNode] = React.useState<HTMLElement | null>(null);
 
   const [newTriggerOffset, setNewTriggerOffset] = React.useState<Offset | null>(null);
+  const [activeTransitionDirection, setActiveTransitionDirection] = React.useState<
+    string | undefined
+  >(undefined);
 
   const currentContainerRef = React.useRef<HTMLDivElement>(null);
   const previousContainerRef = React.useRef<HTMLDivElement>(null);
@@ -154,10 +184,13 @@ export function usePopupViewport(parameters: UsePopupViewportParameters): UsePop
   });
 
   const lastHandledTriggerRef = React.useRef<Element | null>(null);
+  const lastHandledTransitionKeyRef = React.useRef<string | number | undefined>(undefined);
 
   useIsoLayoutEffect(() => {
     if (!open || !mounted) {
       lastHandledTriggerRef.current = null;
+      lastHandledTransitionKeyRef.current = undefined;
+      setActiveTransitionDirection(undefined);
     }
   }, [open, mounted]);
 
@@ -181,12 +214,31 @@ export function usePopupViewport(parameters: UsePopupViewportParameters): UsePop
       // so we can pass it to the style hook for animation purposes.
       const offset = calculateRelativePosition(previousActiveTrigger, activeTrigger);
       setNewTriggerOffset(offset);
+      setActiveTransitionDirection(undefined);
 
       lastHandledTriggerRef.current = activeTrigger;
     }
   }, [open, activeTrigger, previousActiveTrigger]);
 
-  // Arm cleanup after a trigger change, and re-arm it if the current container remounts
+  useIsoLayoutEffect(() => {
+    if (
+      open &&
+      transitionKey !== undefined &&
+      previousTransitionKey !== undefined &&
+      transitionKey !== previousTransitionKey &&
+      lastHandledTransitionKeyRef.current !== transitionKey &&
+      capturedNodeRef.current
+    ) {
+      setPreviousContentNode(capturedNodeRef.current);
+      setShowStartingStyleAttribute(true);
+      setNewTriggerOffset(null);
+      setActiveTransitionDirection(transitionDirection);
+
+      lastHandledTransitionKeyRef.current = transitionKey;
+    }
+  }, [open, transitionKey, previousTransitionKey, transitionDirection]);
+
+  // Arm cleanup after a trigger or key change, and re-arm it if the current container remounts
   // mid-transition when a lagging payload bumps `currentContentKey`. The remount discards
   // the running entry animation (and with transition-style CSS the replacement mounts at
   // final styles with no animation at all), so re-run the starting-style choreography —
@@ -289,7 +341,7 @@ export function usePopupViewport(parameters: UsePopupViewportParameters): UsePop
     popupElement,
     positionerElement,
     mounted,
-    content: payload,
+    content: transitionKey !== undefined ? `${String(payload)}-${String(transitionKey)}` : payload,
     onMeasureLayout: handleMeasureLayout,
     onMeasureLayoutComplete: handleMeasureLayoutComplete,
     side,
@@ -297,7 +349,7 @@ export function usePopupViewport(parameters: UsePopupViewportParameters): UsePop
   });
 
   const state: PopupViewportState = {
-    activationDirection: getActivationDirection(newTriggerOffset),
+    activationDirection: activeTransitionDirection ?? getActivationDirection(newTriggerOffset),
     transitioning: isTransitioning,
   };
 
