@@ -4139,6 +4139,105 @@ describe('<Combobox.Root />', () => {
       expect(input).toHaveValue('apple');
     });
 
+    it.each([
+      { name: 'Ctrl+Enter', keys: '{Control>}{Enter}{/Control}', modifier: 'ctrlKey' },
+      { name: 'Cmd+Enter', keys: '{Meta>}{Enter}{/Meta}', modifier: 'metaKey' },
+    ])(
+      'forwards $name to the highlighted link item as a click carrying the modifier',
+      async ({ keys, modifier }) => {
+        const handleClick = vi.fn((event: React.MouseEvent) => {
+          event.preventDefault();
+        });
+
+        const { user } = await render(
+          <Combobox.Root>
+            <Combobox.Input data-testid="input" />
+            <Combobox.Portal>
+              <Combobox.Positioner>
+                <Combobox.Popup>
+                  <Combobox.List>
+                    <Combobox.Item
+                      value="one"
+                      render={<a href="/somewhere" />}
+                      onClick={handleClick}
+                    >
+                      one
+                    </Combobox.Item>
+                    <Combobox.Item value="two">two</Combobox.Item>
+                  </Combobox.List>
+                </Combobox.Popup>
+              </Combobox.Positioner>
+            </Combobox.Portal>
+          </Combobox.Root>,
+        );
+
+        const input = screen.getByTestId('input');
+
+        await user.click(input);
+        await waitFor(() => expect(screen.getByRole('listbox')).not.toBe(null));
+
+        await user.keyboard('{ArrowDown}');
+        await waitFor(() =>
+          expect(screen.getByRole('option', { name: 'one' })).toHaveAttribute('data-highlighted'),
+        );
+
+        await user.keyboard(keys);
+
+        expect(handleClick).toHaveBeenCalledTimes(1);
+        expect(handleClick.mock.calls[0][0][modifier as 'ctrlKey' | 'metaKey']).toBe(true);
+        // Link items are left to the browser, so nothing is selected and the popup stays open.
+        expect(input).toHaveValue('');
+        expect(screen.queryByRole('listbox')).not.toBe(null);
+      },
+    );
+
+    it('does not forward Shift+Enter or Ctrl+other keys to the highlighted link item', async () => {
+      const handleClick = vi.fn((event: React.MouseEvent) => {
+        event.preventDefault();
+      });
+
+      const { user } = await render(
+        <Combobox.Root>
+          <Combobox.Input data-testid="input" />
+          <Combobox.Portal>
+            <Combobox.Positioner>
+              <Combobox.Popup>
+                <Combobox.List>
+                  <Combobox.Item value="one" render={<a href="/somewhere" />} onClick={handleClick}>
+                    one
+                  </Combobox.Item>
+                  <Combobox.Item value="two">two</Combobox.Item>
+                </Combobox.List>
+              </Combobox.Popup>
+            </Combobox.Positioner>
+          </Combobox.Portal>
+        </Combobox.Root>,
+      );
+
+      const input = screen.getByTestId('input');
+
+      await user.click(input);
+      await waitFor(() => expect(screen.getByRole('listbox')).not.toBe(null));
+
+      await user.keyboard('{ArrowDown}');
+      await waitFor(() =>
+        expect(screen.getByRole('option', { name: 'one' })).toHaveAttribute('data-highlighted'),
+      );
+
+      await user.keyboard('{Shift>}{Enter}{/Shift}');
+      await user.keyboard('{Control>}a{/Control}');
+
+      expect(handleClick).not.toHaveBeenCalled();
+      expect(screen.queryByRole('listbox')).not.toBe(null);
+
+      // Plain Enter still activates the highlighted link item, without modifiers.
+      await user.keyboard('{Enter}');
+
+      expect(handleClick).toHaveBeenCalledTimes(1);
+      expect(handleClick.mock.calls[0][0].ctrlKey).toBe(false);
+      expect(handleClick.mock.calls[0][0].metaKey).toBe(false);
+    });
+
     it('Enter selects with manual indices provided to items', async () => {
       const items = ['apple', 'banana', 'cherry'];
 
