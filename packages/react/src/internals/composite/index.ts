@@ -1,6 +1,8 @@
 export { CompositeItem } from './item/CompositeItem';
-export { CompositeList } from './list/CompositeList';
-export type { CompositeMetadata } from './list/CompositeList';
+export { CompositeList, useCompositeList } from './list/CompositeList';
+export type { CompositeMetadata, UseCompositeListParameters } from './list/CompositeList';
+export { CompositeListModel } from './list/CompositeListModel';
+export type { CompositeListModelParameters } from './list/CompositeListModel';
 export { CompositeListContext, useCompositeListContext } from './list/CompositeListContext';
 export type { CompositeListContextValue } from './list/CompositeListContext';
 export { CompositeRoot } from './root/CompositeRoot';
@@ -16,4 +18,4 @@ export type {
   CompositeGridNavigator,
 } from './root/gridNavigation';
 export { scrollIntoViewIfNeeded } from './composite';
-export { findNonDisabledListIndex, isListIndexDisabled } from '../../floating-ui-react/utils';
+export { findNonDisabledListIndex, isListIndexDisabled } from './listIndex';

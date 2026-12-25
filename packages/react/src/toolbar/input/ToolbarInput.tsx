@@ -1,7 +1,7 @@
 'use client';
 import * as React from 'react';
-import { BaseUIComponentProps, HTMLProps } from '../../internals/types';
-import { useFocusableWhenDisabled } from '../../utils/useFocusableWhenDisabled';
+import type { BaseUIComponentProps, HTMLProps } from '../../internals/types';
+import { getFocusableWhenDisabledProps } from '../../utils/getFocusableWhenDisabledProps';
 import type { ToolbarRootState } from '../root/ToolbarRoot';
 import { useToolbarRootContext } from '../root/ToolbarRootContext';
 import { useToolbarGroupContext } from '../group/ToolbarGroupContext';
@@ -30,14 +30,14 @@ export const ToolbarInput = React.forwardRef(function ToolbarInput(
 
   const groupContext = useToolbarGroupContext();
 
-  const disabled = toolbarDisabled || (groupContext?.disabled ?? false) || disabledProp;
+  const disabled = toolbarDisabled || groupContext?.disabled || disabledProp;
 
   const itemMetadata = React.useMemo(
     () => ({ disabled, focusableWhenDisabled }),
     [disabled, focusableWhenDisabled],
   );
 
-  const { props: focusableWhenDisabledProps } = useFocusableWhenDisabled({
+  const focusableWhenDisabledProps = getFocusableWhenDisabledProps({
     composite: true,
     disabled,
     focusableWhenDisabled,

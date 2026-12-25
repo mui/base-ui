@@ -2,9 +2,9 @@
 import * as React from 'react';
 import { useDialogRootContext } from '../root/DialogRootContext';
 import { useRenderElement } from '../../internals/useRenderElement';
-import { type TransitionStatus } from '../../internals/useTransitionStatus';
-import { type BaseUIComponentProps } from '../../internals/types';
-import { popupTransitionStateMapping } from '../../utils/popupStateMapping';
+import type { TransitionStatus } from '../../internals/useTransitionStatus';
+import type { BaseUIComponentProps } from '../../internals/types';
+import { popupTransitionStateMapping } from '../../utils/popups/popupStateMapping';
 
 /**
  * An overlay displayed beneath the popup.
@@ -21,7 +21,7 @@ export const DialogBackdrop = React.forwardRef(function DialogBackdrop(
   const store = useDialogRootContext();
 
   const open = store.useState('open');
-  const nested = store.useState('nested');
+  const nested = store.useField('nested');
   const mounted = store.useState('mounted');
   const transitionStatus = store.useState('transitionStatus');
 

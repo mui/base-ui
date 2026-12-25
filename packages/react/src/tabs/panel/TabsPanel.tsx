@@ -6,7 +6,8 @@ import { useBaseUiId } from '../../internals/useBaseUiId';
 import type { StateAttributesMapping } from '../../internals/getStateAttributesProps';
 import { transitionStatusMapping } from '../../internals/stateAttributesMapping';
 import { useOpenChangeComplete } from '../../internals/useOpenChangeComplete';
-import { type TransitionStatus, useTransitionStatus } from '../../internals/useTransitionStatus';
+import { useTransitionStatus } from '../../internals/useTransitionStatus';
+import type { TransitionStatus } from '../../internals/useTransitionStatus';
 import { useRenderElement } from '../../internals/useRenderElement';
 import type { BaseUIComponentProps } from '../../internals/types';
 import { useCompositeListItem } from '../../internals/composite/list/useCompositeListItem';
@@ -93,15 +94,14 @@ export const TabsPanel = React.forwardRef(function TabsPanel(
     // On React 17 `useId` resolves in a passive effect, so `id` is still
     // undefined during this layout effect on the first commit. Skip the
     // registration until the effect re-runs with the resolved id.
-    if (id == null || (hidden && !keepMounted)) {
+    if (id == null || (!open && !keepMounted)) {
       return undefined;
     }
 
     return registerMountedTabPanel(value, id);
-  }, [hidden, keepMounted, value, id, registerMountedTabPanel]);
+  }, [open, keepMounted, value, id, registerMountedTabPanel]);
 
-  const shouldRender = keepMounted || mounted;
-  if (!shouldRender) {
+  if (!keepMounted && !mounted) {
     return null;
   }
 

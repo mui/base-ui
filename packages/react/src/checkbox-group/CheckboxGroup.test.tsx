@@ -2,32 +2,31 @@ import { expect, vi, describe, it } from 'vitest';
 import * as React from 'react';
 import * as ReactDOM from 'react-dom';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
-import { createRenderer, screen, fireEvent, waitFor } from '@mui/internal-test-utils';
+import { screen, fireEvent, waitFor } from '@mui/internal-test-utils';
 import { CheckboxGroup } from '@base-ui/react/checkbox-group';
 import { Checkbox } from '@base-ui/react/checkbox';
 import { Field } from '@base-ui/react/field';
 import { Form } from '@base-ui/react/form';
-import { describeConformance, isJSDOM } from '#test-utils';
+import { createRenderer, describeConformance, isJSDOM } from '#test-utils';
 
 describe('<CheckboxGroup />', () => {
   const { render, renderToString } = createRenderer();
 
   describeConformance(<CheckboxGroup />, () => ({
-    inheritComponent: 'div',
     refInstanceof: window.HTMLDivElement,
     render,
   }));
 
   describe('prop: id', () => {
-    it('is forwarded to the root element', () => {
-      render(<CheckboxGroup id="group-id" />);
+    it('is forwarded to the root element', async () => {
+      await render(<CheckboxGroup id="group-id" />);
 
       expect(screen.getByRole('group')).toHaveAttribute('id', 'group-id');
     });
   });
 
   describe('prop: value', () => {
-    it('should control the value', () => {
+    it('should control the value', async () => {
       function App() {
         const [value, setValue] = React.useState(['red']);
         return (
@@ -39,7 +38,7 @@ describe('<CheckboxGroup />', () => {
         );
       }
 
-      render(<App />);
+      await render(<App />);
 
       const red = screen.getByTestId('red');
       const green = screen.getByTestId('green');
@@ -68,7 +67,7 @@ describe('<CheckboxGroup />', () => {
       expect(blue).toHaveAttribute('aria-checked', 'true');
     });
 
-    it('supports an empty string item value', () => {
+    it('supports an empty string item value', async () => {
       function App() {
         const [value, setValue] = React.useState(['']);
         return (
@@ -79,7 +78,7 @@ describe('<CheckboxGroup />', () => {
         );
       }
 
-      render(<App />);
+      await render(<App />);
 
       const empty = screen.getByTestId('empty');
       const other = screen.getByTestId('other');
@@ -92,7 +91,7 @@ describe('<CheckboxGroup />', () => {
       expect(empty).toHaveAttribute('aria-checked', 'false');
     });
 
-    it('treats a controlled value that becomes undefined as an empty array', () => {
+    it('treats a controlled value that becomes undefined as an empty array', async () => {
       const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
 
       function App() {
@@ -110,7 +109,7 @@ describe('<CheckboxGroup />', () => {
       }
 
       try {
-        render(<App />);
+        await render(<App />);
 
         expect(screen.getByTestId('red')).toHaveAttribute('aria-checked', 'true');
 
@@ -124,7 +123,7 @@ describe('<CheckboxGroup />', () => {
   });
 
   describe('prop: onValueChange', () => {
-    it('should be called when the value changes', () => {
+    it('should be called when the value changes', async () => {
       const handleValueChange = vi.fn();
 
       function App() {
@@ -144,7 +143,7 @@ describe('<CheckboxGroup />', () => {
         );
       }
 
-      render(<App />);
+      await render(<App />);
 
       const red = screen.getByTestId('red');
       const green = screen.getByTestId('green');
@@ -166,10 +165,10 @@ describe('<CheckboxGroup />', () => {
       expect(handleValueChange.mock.calls[2][0]).toEqual(['red', 'green', 'blue']);
     });
 
-    it('should treat an omitted defaultValue as an empty array', () => {
+    it('should treat an omitted defaultValue as an empty array', async () => {
       const handleValueChange = vi.fn();
 
-      render(
+      await render(
         <CheckboxGroup onValueChange={handleValueChange}>
           <Checkbox.Root name="red" data-testid="red" />
           <Checkbox.Root name="green" data-testid="green" />
@@ -193,12 +192,12 @@ describe('<CheckboxGroup />', () => {
       expect(handleValueChange.mock.calls[2][0]).toEqual(['green']);
     });
 
-    it('does not update the group when onValueChange cancels the event', () => {
+    it('does not update the group when onValueChange cancels the event', async () => {
       const handleValueChange = vi.fn((_, eventDetails: CheckboxGroup.ChangeEventDetails) => {
         eventDetails.cancel();
       });
 
-      render(
+      await render(
         <CheckboxGroup onValueChange={handleValueChange}>
           <Checkbox.Root value="red" data-testid="red" />
           <Checkbox.Root value="green" data-testid="green" />
@@ -215,19 +214,57 @@ describe('<CheckboxGroup />', () => {
       expect(red).toHaveAttribute('aria-checked', 'false');
       expect(green).toHaveAttribute('aria-checked', 'false');
     });
+
+    it('is not called when a checkbox cancels its own change', async () => {
+      const handleValueChange = vi.fn();
+
+      await render(
+        <CheckboxGroup defaultValue={['green']} onValueChange={handleValueChange}>
+          <Checkbox.Root
+            value="red"
+            onCheckedChange={(_, eventDetails) => eventDetails.cancel()}
+            data-testid="red"
+          />
+          <Checkbox.Root value="green" data-testid="green" />
+        </CheckboxGroup>,
+      );
+
+      const red = screen.getByTestId('red');
+
+      fireEvent.click(red);
+
+      expect(handleValueChange).not.toHaveBeenCalled();
+      expect(red).toHaveAttribute('aria-checked', 'false');
+      expect(screen.getByTestId('green')).toHaveAttribute('aria-checked', 'true');
+    });
+
+    it('removes every occurrence of an unchecked value', async () => {
+      const handleValueChange = vi.fn();
+
+      await render(
+        <CheckboxGroup value={['a', 'b', 'a']} onValueChange={handleValueChange}>
+          <Checkbox.Root value="a" data-testid="a" />
+          <Checkbox.Root value="b" />
+        </CheckboxGroup>,
+      );
+
+      fireEvent.click(screen.getByTestId('a'));
+
+      expect(handleValueChange.mock.calls[0][0]).toEqual(['b']);
+    });
   });
 
   describe('prop: defaultValue', () => {
-    it('treats null as an empty array', () => {
+    it('treats null as an empty array', async () => {
       // @ts-expect-error Simulates a JavaScript consumer passing an unsupported value.
       const group = <CheckboxGroup defaultValue={null} />;
 
-      render(group);
+      await render(group);
 
       expect(screen.getByRole('group')).toBeInTheDocument();
     });
 
-    it('should set the initial value', () => {
+    it('should set the initial value', async () => {
       function App() {
         return (
           <CheckboxGroup defaultValue={['red']}>
@@ -238,7 +275,7 @@ describe('<CheckboxGroup />', () => {
         );
       }
 
-      render(<App />);
+      await render(<App />);
 
       const red = screen.getByTestId('red');
       const green = screen.getByTestId('green');
@@ -256,7 +293,7 @@ describe('<CheckboxGroup />', () => {
     });
 
     it('keeps omitted defaults isolated between groups in Strict Mode', async () => {
-      const { user } = render(
+      const { user } = await render(
         <React.StrictMode>
           <CheckboxGroup allValues={['a-1', 'a-2']}>
             <Checkbox.Root parent data-testid="a-parent" />
@@ -302,7 +339,7 @@ describe('<CheckboxGroup />', () => {
   });
 
   describe('prop: disabled', () => {
-    it('disables all checkboxes when `true`', () => {
+    it('disables all checkboxes when `true`', async () => {
       function App() {
         return (
           <CheckboxGroup disabled>
@@ -313,7 +350,7 @@ describe('<CheckboxGroup />', () => {
         );
       }
 
-      render(<App />);
+      await render(<App />);
 
       const red = screen.getByTestId('red');
       const green = screen.getByTestId('green');
@@ -324,7 +361,7 @@ describe('<CheckboxGroup />', () => {
       expect(blue).toHaveAttribute('aria-disabled', 'true');
     });
 
-    it('does not disable all checkboxes when `false`', () => {
+    it('does not disable all checkboxes when `false`', async () => {
       function App() {
         return (
           <CheckboxGroup disabled={false}>
@@ -335,7 +372,7 @@ describe('<CheckboxGroup />', () => {
         );
       }
 
-      render(<App />);
+      await render(<App />);
 
       const red = screen.getByTestId('red');
       const green = screen.getByTestId('green');
@@ -346,7 +383,7 @@ describe('<CheckboxGroup />', () => {
       expect(blue).not.toHaveAttribute('aria-disabled', 'true');
     });
 
-    it('takes precedence over individual checkboxes', () => {
+    it('takes precedence over individual checkboxes', async () => {
       function App() {
         return (
           <CheckboxGroup disabled>
@@ -357,7 +394,7 @@ describe('<CheckboxGroup />', () => {
         );
       }
 
-      render(<App />);
+      await render(<App />);
 
       const red = screen.getByTestId('red');
       const green = screen.getByTestId('green');
@@ -370,8 +407,8 @@ describe('<CheckboxGroup />', () => {
   });
 
   describe('Field', () => {
-    it('[data-dirty]', () => {
-      render(
+    it('[data-dirty]', async () => {
+      await render(
         <Field.Root name="fruits">
           <CheckboxGroup defaultValue={['apple']}>
             <Field.Item>
@@ -398,8 +435,42 @@ describe('<CheckboxGroup />', () => {
       expect(group).not.toHaveAttribute('data-dirty');
     });
 
-    it('[data-filled] follows the group value even without a matching rendered checkbox', () => {
-      render(
+    it('[data-dirty] is removed when the parent checkbox returns to the initial value', async () => {
+      await render(
+        <Field.Root name="fruits">
+          <CheckboxGroup
+            defaultValue={['banana', 'apple']}
+            allValues={['apple', 'banana', 'cherry']}
+          >
+            <Checkbox.Root parent data-testid="parent" />
+            <Field.Item>
+              <Checkbox.Root value="apple" />
+            </Field.Item>
+            <Field.Item>
+              <Checkbox.Root value="banana" />
+            </Field.Item>
+            <Field.Item>
+              <Checkbox.Root value="cherry" />
+            </Field.Item>
+          </CheckboxGroup>
+        </Field.Root>,
+      );
+
+      const group = screen.getByRole('group');
+      const parent = screen.getByTestId('parent');
+
+      fireEvent.click(parent);
+      fireEvent.click(parent);
+
+      expect(group).toHaveAttribute('data-dirty', '');
+
+      fireEvent.click(parent);
+
+      expect(group).not.toHaveAttribute('data-dirty');
+    });
+
+    it('[data-filled] follows the group value even without a matching rendered checkbox', async () => {
+      await render(
         <Field.Root name="fruits">
           <CheckboxGroup defaultValue={['cherry']}>
             <Field.Item>
@@ -421,7 +492,7 @@ describe('<CheckboxGroup />', () => {
     });
 
     it('keeps a required error while another required checkbox in the group is unchecked', async () => {
-      const { user } = render(
+      const { user } = await render(
         <Form onSubmit={(event) => event.preventDefault()}>
           <Field.Root name="protocols">
             <CheckboxGroup defaultValue={[]}>
@@ -456,7 +527,7 @@ describe('<CheckboxGroup />', () => {
     });
 
     it('ignores a disabled required checkbox when validating the group', async () => {
-      const { user } = render(
+      const { user } = await render(
         <Form onSubmit={(event) => event.preventDefault()}>
           <Field.Root name="protocols">
             <CheckboxGroup defaultValue={[]}>
@@ -514,7 +585,7 @@ describe('<CheckboxGroup />', () => {
         );
       }
 
-      const { user } = render(<App />);
+      const { user } = await render(<App />);
 
       await user.click(screen.getByText('submit'));
       expect(screen.getByTestId('error')).toHaveTextContent('required');
@@ -533,7 +604,7 @@ describe('<CheckboxGroup />', () => {
     });
 
     it('validationMode=onChange keeps the error until every required checkbox is ticked', async () => {
-      const { user } = render(
+      const { user } = await render(
         <Field.Root name="protocols" validationMode="onChange">
           <CheckboxGroup defaultValue={[]}>
             <Field.Item>
@@ -560,7 +631,7 @@ describe('<CheckboxGroup />', () => {
     });
 
     it('validationMode=onBlur keeps the error until every required checkbox is ticked', async () => {
-      const { user } = render(
+      const { user } = await render(
         <Field.Root name="protocols" validationMode="onBlur">
           <CheckboxGroup defaultValue={[]}>
             <Field.Item>
@@ -588,7 +659,7 @@ describe('<CheckboxGroup />', () => {
 
     it('does not leave a stale custom error when toggling checkboxes in a group', async () => {
       const validateSpy = vi.fn((value) => ((value as string[]).length < 2 ? 'pick two' : null));
-      render(
+      await render(
         <Field.Root name="protocols" validationMode="onChange" validate={validateSpy}>
           <CheckboxGroup defaultValue={[]}>
             <Field.Item>
@@ -642,7 +713,7 @@ describe('<CheckboxGroup />', () => {
         );
       }
 
-      const { user } = render(<App />);
+      const { user } = await render(<App />);
 
       await user.click(screen.getByTestId('cb-http'));
 
@@ -671,7 +742,7 @@ describe('<CheckboxGroup />', () => {
         }
         return null;
       });
-      const { user } = render(
+      const { user } = await render(
         <Form>
           <Field.Root validate={validateSpy} name="test">
             <CheckboxGroup defaultValue={[]}>
@@ -714,7 +785,7 @@ describe('<CheckboxGroup />', () => {
         const v = value as string[];
         return v.includes('one') ? 'error' : null;
       });
-      render(
+      await render(
         <Field.Root validationMode="onChange" validate={validateSpy} name="apple">
           <CheckboxGroup defaultValue={['one']}>
             <Field.Item>
@@ -757,7 +828,7 @@ describe('<CheckboxGroup />', () => {
     it('validates with the group value when toggling the parent checkbox', async () => {
       const validateSpy = vi.fn((_value: unknown) => null);
 
-      const { user } = render(
+      const { user } = await render(
         <Field.Root validationMode="onChange" validate={validateSpy} name="fruits">
           <CheckboxGroup allValues={['apple', 'orange']}>
             <Checkbox.Root parent data-testid="parent" />
@@ -806,7 +877,7 @@ describe('<CheckboxGroup />', () => {
         );
       }
 
-      render(<App />);
+      await render(<App />);
 
       const checkboxes = screen.getAllByTestId('checkbox');
       const toggle = screen.getByText('Select externally');
@@ -826,7 +897,7 @@ describe('<CheckboxGroup />', () => {
         const v = value as string[];
         return v.includes('one') ? 'error' : null;
       });
-      render(
+      await render(
         <Field.Root validationMode="onBlur" validate={validateSpy} name="apple">
           <CheckboxGroup defaultValue={['one']}>
             <Field.Item>
@@ -1070,7 +1141,7 @@ describe('<CheckboxGroup />', () => {
 
     it('implicit association', async () => {
       const changeSpy = vi.fn();
-      render(
+      await render(
         <Field.Root name="apple">
           <CheckboxGroup defaultValue={['fuji-apple', 'gala-apple']}>
             <Field.Item>
@@ -1197,7 +1268,7 @@ describe('<CheckboxGroup />', () => {
   });
 
   describe('Form values', () => {
-    it('projects selected enabled checkboxes while preserving the logical validation value', () => {
+    it('projects selected enabled checkboxes while preserving the logical validation value', async () => {
       const handleSubmit = vi.fn();
       const validateGroup = vi.fn((_value: unknown, _formValues: Form.Values) => null);
       const validateOther = vi.fn((_value: unknown, _formValues: Form.Values) => null);
@@ -1224,7 +1295,7 @@ describe('<CheckboxGroup />', () => {
         );
       }
 
-      render(<App />);
+      await render(<App />);
 
       fireEvent.click(screen.getByText('Submit'));
 
@@ -1246,7 +1317,7 @@ describe('<CheckboxGroup />', () => {
       expect(handleSubmit.mock.lastCall?.[0].fruits).toEqual(['apple', 'banana']);
     });
 
-    it('omits selected unmounted checkboxes while retaining group state across remounts', () => {
+    it('omits selected unmounted checkboxes while retaining group state across remounts', async () => {
       const handleSubmit = vi.fn();
 
       function App() {
@@ -1268,7 +1339,7 @@ describe('<CheckboxGroup />', () => {
         );
       }
 
-      render(<App />);
+      await render(<App />);
 
       fireEvent.click(screen.getByText('Toggle'));
       fireEvent.click(screen.getByText('Submit'));
@@ -1281,10 +1352,10 @@ describe('<CheckboxGroup />', () => {
       expect(handleSubmit.mock.lastCall?.[0]).toEqual({ fruits: ['apple', 'banana'] });
     });
 
-    it('preserves the logical field-name value when Checkbox.Root has no value prop', () => {
+    it('preserves the logical field-name value when Checkbox.Root has no value prop', async () => {
       const handleSubmit = vi.fn();
 
-      render(
+      await render(
         <Form onFormSubmit={handleSubmit}>
           <Field.Root name="fruits">
             <CheckboxGroup defaultValue={['fruits']}>
@@ -1300,7 +1371,7 @@ describe('<CheckboxGroup />', () => {
       expect(handleSubmit.mock.lastCall?.[0]).toEqual({ fruits: ['fruits'] });
     });
 
-    it('updates duplicate-value registrations before a parent layout effect submits', () => {
+    it('updates duplicate-value registrations before a parent layout effect submits', async () => {
       const handleSubmit = vi.fn();
 
       function App() {
@@ -1329,17 +1400,17 @@ describe('<CheckboxGroup />', () => {
         );
       }
 
-      render(<App />);
+      await render(<App />);
 
       fireEvent.click(screen.getByText('Trim'));
 
       expect(handleSubmit.mock.lastCall?.[0]).toEqual({ items: ['two'] });
     });
 
-    it('omits selected checkboxes associated with another form', () => {
+    it('omits selected checkboxes associated with another form', async () => {
       const handleSubmit = vi.fn();
 
-      render(
+      await render(
         <React.Fragment>
           <form id="external-form" />
           <Form onFormSubmit={handleSubmit}>
@@ -1359,12 +1430,12 @@ describe('<CheckboxGroup />', () => {
       expect(handleSubmit.mock.lastCall?.[0]).toEqual({ fruits: ['apple'] });
     });
 
-    it('includes a context-portaled checkbox without native form association', () => {
+    it('includes a context-portaled checkbox without native form association', async () => {
       const handleSubmit = vi.fn();
       const portalContainer = document.createElement('div');
       document.body.append(portalContainer);
 
-      render(
+      await render(
         <Form onFormSubmit={handleSubmit}>
           <Field.Root name="fruits">
             <CheckboxGroup defaultValue={['apple']}>
@@ -1383,12 +1454,12 @@ describe('<CheckboxGroup />', () => {
       portalContainer.remove();
     });
 
-    it('includes a group fully portaled outside the form element', () => {
+    it('includes a group fully portaled outside the form element', async () => {
       const handleSubmit = vi.fn();
       const portalContainer = document.createElement('div');
       document.body.append(portalContainer);
 
-      render(
+      await render(
         <Form onFormSubmit={handleSubmit}>
           {ReactDOM.createPortal(
             <Field.Root name="fruits">
@@ -1409,12 +1480,12 @@ describe('<CheckboxGroup />', () => {
       portalContainer.remove();
     });
 
-    it('includes a portaled checkbox explicitly associated with the Form', () => {
+    it('includes a portaled checkbox explicitly associated with the Form', async () => {
       const handleSubmit = vi.fn();
       const portalContainer = document.createElement('div');
       document.body.append(portalContainer);
 
-      render(
+      await render(
         <Form id="current-form" onFormSubmit={handleSubmit}>
           <Field.Root name="fruits">
             <CheckboxGroup defaultValue={['apple']}>
@@ -1434,11 +1505,11 @@ describe('<CheckboxGroup />', () => {
       portalContainer.remove();
     });
 
-    it('omits checkboxes disabled by a fieldset', () => {
+    it('omits checkboxes disabled by a fieldset', async () => {
       const handleSubmit = vi.fn();
       const validate = vi.fn((_value: unknown, _formValues: Form.Values) => null);
 
-      render(
+      await render(
         <Form onFormSubmit={handleSubmit}>
           <Field.Root name="fruits">
             <CheckboxGroup defaultValue={['apple', 'banana']}>
@@ -1464,12 +1535,12 @@ describe('<CheckboxGroup />', () => {
 
   describe.skipIf(isJSDOM)('Form', () => {
     it('includes the checkbox group value in form submission', async () => {
-      render(
+      const handleSubmit = vi.fn();
+      await render(
         <Form
           onSubmit={(event) => {
             event.preventDefault();
-            const formData = new FormData(event.currentTarget);
-            expect(formData.getAll('apple')).toEqual(['fuji-apple', 'gala-apple']);
+            handleSubmit(new FormData(event.currentTarget).getAll('apple'));
           }}
         >
           <Field.Root name="apple">
@@ -1491,12 +1562,13 @@ describe('<CheckboxGroup />', () => {
 
       const submit = screen.getByRole('button');
       fireEvent.click(submit);
+      expect(handleSubmit).toHaveBeenCalledExactlyOnceWith(['fuji-apple', 'gala-apple']);
     });
 
     it('is validated as a group upon form submission', async () => {
       const validateSpy = vi.fn();
 
-      render(
+      await render(
         <Form
           onSubmit={(event) => {
             event.preventDefault();
@@ -1552,7 +1624,7 @@ describe('<CheckboxGroup />', () => {
         );
       }
 
-      const { user } = render(<App />);
+      const { user } = await render(<App />);
       expect(screen.queryByTestId('error')).toBe(null);
       const submit = screen.getByText('Submit');
       await user.click(submit);
@@ -1564,7 +1636,7 @@ describe('<CheckboxGroup />', () => {
     });
 
     it('focuses the invalid checkbox when a later checkbox in the group fails validation', async () => {
-      const { user } = render(
+      const { user } = await render(
         <Form>
           <Field.Root name="group">
             <CheckboxGroup defaultValue={['one']}>
@@ -1594,7 +1666,7 @@ describe('<CheckboxGroup />', () => {
     it('ignores required checkboxes associated with a different form', async () => {
       const handleSubmit = vi.fn();
 
-      const { user } = render(
+      const { user } = await render(
         <React.Fragment>
           <form id="external-form" />
           <Form onFormSubmit={handleSubmit}>
@@ -1642,7 +1714,7 @@ describe('<CheckboxGroup />', () => {
         );
       }
 
-      const { user } = render(<App />);
+      const { user } = await render(<App />);
 
       await user.click(screen.getByText('Submit'));
       expect(handleSubmit).not.toHaveBeenCalled();
@@ -1658,7 +1730,7 @@ describe('<CheckboxGroup />', () => {
       const portalContainer = document.createElement('div');
       document.body.append(portalContainer);
 
-      const { user } = render(
+      const { user } = await render(
         <Form onFormSubmit={handleSubmit}>
           <Field.Root name="group">
             <CheckboxGroup defaultValue={[]}>
@@ -1690,7 +1762,7 @@ describe('<CheckboxGroup />', () => {
       const externalForm = document.createElement('form');
       document.body.append(externalForm);
 
-      const { user } = render(
+      const { user } = await render(
         <Form onFormSubmit={handleSubmit}>
           <Field.Root name="group">
             <CheckboxGroup defaultValue={[]}>
@@ -1733,7 +1805,7 @@ describe('<CheckboxGroup />', () => {
         );
       }
 
-      const { user } = render(<App />);
+      const { user } = await render(<App />);
 
       await user.click(screen.getByText('Submit'));
 
@@ -1767,7 +1839,7 @@ describe('<CheckboxGroup />', () => {
         );
       }
 
-      const { user } = render(<App />);
+      const { user } = await render(<App />);
 
       await user.click(screen.getByText('Submit'));
 
@@ -1796,7 +1868,7 @@ describe('<CheckboxGroup />', () => {
         );
       }
 
-      const { user } = render(<App />);
+      const { user } = await render(<App />);
 
       await user.click(screen.getByText('Submit'));
       expect(handleSubmit).not.toHaveBeenCalled();
@@ -1831,7 +1903,7 @@ describe('<CheckboxGroup />', () => {
         );
       }
 
-      const { user } = render(<App />);
+      const { user } = await render(<App />);
 
       await user.click(screen.getByText('Remove'));
 
@@ -1873,7 +1945,7 @@ describe('<CheckboxGroup />', () => {
         );
       }
 
-      const { user } = render(<App />);
+      const { user } = await render(<App />);
 
       await user.click(screen.getByText('Submit'));
       expect(screen.getByText('required')).not.toBe(null);
@@ -1914,7 +1986,7 @@ describe('<CheckboxGroup />', () => {
           );
         }
 
-        const { user } = render(<App />);
+        const { user } = await render(<App />);
 
         await user.click(screen.getByText('Remove'));
         validate.mockClear();
@@ -1952,7 +2024,7 @@ describe('<CheckboxGroup />', () => {
           );
         }
 
-        const { user } = render(<App />);
+        const { user } = await render(<App />);
 
         validate.mockClear();
         await user.click(screen.getByText('Select one'));
@@ -1985,7 +2057,7 @@ describe('<CheckboxGroup />', () => {
         );
       }
 
-      const { user } = render(<App />);
+      const { user } = await render(<App />);
       validate.mockClear();
 
       await user.click(screen.getByText('Select'));
@@ -2009,7 +2081,7 @@ describe('<CheckboxGroup />', () => {
         );
       }
 
-      const { user } = render(<App />);
+      const { user } = await render(<App />);
       validate.mockClear();
 
       await user.click(screen.getByText('Validate'));
@@ -2045,7 +2117,7 @@ describe('<CheckboxGroup />', () => {
         );
       }
 
-      const { user } = render(<App />);
+      const { user } = await render(<App />);
 
       await user.click(screen.getByText('Submit'));
       expect(screen.getByTestId('first')).toHaveFocus();
@@ -2081,7 +2153,7 @@ describe('<CheckboxGroup />', () => {
         );
       }
 
-      const { user } = render(<App />);
+      const { user } = await render(<App />);
 
       await user.click(screen.getByText('Submit'));
 
@@ -2090,7 +2162,7 @@ describe('<CheckboxGroup />', () => {
     });
 
     it('focuses a later invalid field when an inputless group is invalid without a control', async () => {
-      const { user } = render(
+      const { user } = await render(
         <Form>
           <Field.Root name="group" validate={() => 'Invalid group'}>
             <CheckboxGroup value={[]} />
@@ -2109,7 +2181,7 @@ describe('<CheckboxGroup />', () => {
     });
 
     it('focuses a later invalid field when every checkbox in an invalid group is disabled', async () => {
-      const { user } = render(
+      const { user } = await render(
         <Form>
           <Field.Root name="group" validate={() => 'Invalid group'}>
             <CheckboxGroup defaultValue={[]}>
@@ -2129,6 +2201,7 @@ describe('<CheckboxGroup />', () => {
     });
 
     it('excludes parent checkboxes from form submission', async () => {
+      const handleSubmit = vi.fn();
       const allValues = ['fuji-apple', 'gala-apple', 'granny-smith-apple'];
 
       function App() {
@@ -2137,12 +2210,7 @@ describe('<CheckboxGroup />', () => {
           <Form
             onSubmit={(event) => {
               event.preventDefault();
-              const formData = new FormData(event.currentTarget);
-              expect(formData.getAll('apple')).toEqual([
-                'fuji-apple',
-                'gala-apple',
-                'granny-smith-apple',
-              ]);
+              handleSubmit(new FormData(event.currentTarget).getAll('apple'));
             }}
           >
             <Field.Root name="apple">
@@ -2166,7 +2234,7 @@ describe('<CheckboxGroup />', () => {
         );
       }
 
-      const { user } = render(<App />);
+      const { user } = await render(<App />);
 
       const [parentCheckbox, , , checkbox3] = screen.getAllByRole('checkbox');
 
@@ -2178,6 +2246,7 @@ describe('<CheckboxGroup />', () => {
 
       const submit = screen.getByText('Submit');
       fireEvent.click(submit);
+      expect(handleSubmit).toHaveBeenCalledExactlyOnceWith(allValues);
     });
 
     it('appends the id attribute of the error to aria-describedby of individual checkboxes', async () => {

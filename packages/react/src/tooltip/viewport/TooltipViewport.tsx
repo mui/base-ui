@@ -2,9 +2,12 @@
 import * as React from 'react';
 import { useTooltipRootContext } from '../root/TooltipRootContext';
 import { useTooltipPositionerContext } from '../positioner/TooltipPositionerContext';
-import { BaseUIComponentProps } from '../../internals/types';
+import type { BaseUIComponentProps } from '../../internals/types';
 import { useRenderElement } from '../../internals/useRenderElement';
-import { popupViewportStateMapping, usePopupViewport } from '../../utils/usePopupViewport';
+import {
+  popupViewportStateMapping,
+  usePopupViewport,
+} from '../../utils/popups/viewport/usePopupViewport';
 
 /**
  * A viewport for displaying content transitions.
@@ -31,11 +34,7 @@ export const TooltipViewport = React.forwardRef(function TooltipViewport(
     children,
   });
 
-  const state: TooltipViewportState = {
-    activationDirection: viewportState.activationDirection,
-    transitioning: viewportState.transitioning,
-    instant: instantType,
-  };
+  const state: TooltipViewportState = { ...viewportState, instant: instantType };
 
   return useRenderElement('div', componentProps, {
     state,

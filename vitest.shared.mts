@@ -1,6 +1,6 @@
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { type UserWorkspaceConfig } from 'vitest/config';
+import type { UserWorkspaceConfig } from 'vitest/config';
 // eslint-disable-next-line import/extensions
 import viteConfig from '@base-ui/monorepo-tests/vite.shared.config.mjs';
 import { playwright } from '@vitest/browser-playwright';
@@ -46,11 +46,22 @@ function getBrowserConfig(): BrowserModeConfig {
   };
 }
 
+const browser = getBrowserConfig();
+
 const config: UserWorkspaceConfig = {
   test: {
+    sequence: {
+      hooks: 'list',
+    },
     exclude: ['node_modules', 'build', '**/*.spec.*'],
     globals: true,
     setupFiles: [resolve(WORKSPACE_ROOT, './test/setupVitest.ts')],
+    // Each jsdom test file still gets its own globals and modules, but workers are reused across
+    // files instead of starting a process and loading jsdom for every one.
+    // In browsers this pool would turn off the isolation between files.
+    pool: browser ? undefined : 'vmForks',
+    // Recycle workers before their heaps add up to more than CI's 8 GB containers can hold.
+    vmMemoryLimit: '300MB',
     environment: 'jsdom',
     environmentOptions: {
       jsdom: {
@@ -58,7 +69,7 @@ const config: UserWorkspaceConfig = {
         url: 'http://localhost',
       },
     },
-    browser: getBrowserConfig(),
+    browser,
     env: {
       VITEST: 'true',
     },

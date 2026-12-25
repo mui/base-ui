@@ -132,6 +132,18 @@ describe('<Avatar.Image />', () => {
     expect(screen.queryByText('JD')).toBe(null);
   });
 
+  it('uses anonymous CORS for an empty crossOrigin on the loading probe', async () => {
+    const imageMock = installImageMock();
+
+    await render(
+      <Avatar.Root>
+        <Avatar.Image crossOrigin="" src="avatar.png" />
+      </Avatar.Root>,
+    );
+
+    expect(imageMock.images[0].crossOrigin).toBe('anonymous');
+  });
+
   it.skipIf(!isJSDOM)('passes responsive image props to the loading probe', async () => {
     const imageMock = installImageMock();
 
@@ -946,16 +958,13 @@ describe('<Avatar.Image />', () => {
         );
       }
 
-      const { user } = await render(<Test />);
+      await render(<Test />);
       expect(screen.getByTestId('image')).not.toBe(null);
 
-      await user.click(screen.getByText('Hide image'));
+      // `user.click` can yield a frame, which is long enough for the 1ms animation to finish.
+      fireEvent.click(screen.getByText('Hide image'));
 
-      await waitFor(() => {
-        const image = screen.queryByTestId('image');
-        expect(image).not.toBe(null);
-        expect(image).toHaveAttribute('data-ending-style');
-      });
+      expect(screen.getByTestId('image')).toHaveAttribute('data-ending-style');
 
       await waitFor(() => {
         expect(screen.queryByTestId('image')).toBe(null);

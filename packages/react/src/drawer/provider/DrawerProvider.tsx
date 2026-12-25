@@ -1,11 +1,9 @@
 'use client';
 import * as React from 'react';
+import { useRefWithInit } from '@base-ui/utils/useRefWithInit';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
-import {
-  DrawerProviderContext,
-  type DrawerVisualState,
-  type DrawerVisualStateStore,
-} from './DrawerProviderContext';
+import { DrawerProviderContext } from './DrawerProviderContext';
+import type { DrawerVisualState, DrawerVisualStateStore } from './DrawerProviderContext';
 
 /**
  * Provides a shared context for coordinating global Drawer UI, such as indent/background effects based on whether any Drawer is open.
@@ -16,30 +14,28 @@ import {
 export function DrawerProvider(props: DrawerProvider.Props) {
   const { children } = props;
 
-  const [openDrawers, setOpenDrawers] = React.useState(() => new Set<object>());
+  const openDrawersRef = useRefWithInit(() => new Set<object>());
+  const [active, setActive] = React.useState(false);
   const [visualStateStore] = React.useState(createVisualStateStore);
 
   const setDrawerOpen = useStableCallback((drawer: object, open: boolean) => {
-    setOpenDrawers((prev) => {
-      if (prev.has(drawer) === open) {
-        return prev;
-      }
+    const openDrawers = openDrawersRef.current;
 
-      const next = new Set(prev);
-      if (open) {
-        next.add(drawer);
-      } else {
-        next.delete(drawer);
-      }
-      return next;
-    });
+    const wasActive = openDrawers.size > 0;
+    if (open) {
+      openDrawers.add(drawer);
+    } else {
+      openDrawers.delete(drawer);
+    }
+    const isActive = openDrawers.size > 0;
+    if (isActive !== wasActive) {
+      setActive(isActive);
+    }
   });
 
   const removeDrawer = useStableCallback((drawer: object) => {
     setDrawerOpen(drawer, false);
   });
-
-  const active = openDrawers.size > 0;
 
   const contextValue = React.useMemo(
     () => ({
@@ -78,31 +74,15 @@ function createVisualStateStore(): DrawerVisualStateStore {
 
   return {
     getSnapshot: () => state,
-    set(nextState) {
-      let nextSwipeProgress = state.swipeProgress;
-      if (nextState.swipeProgress !== undefined) {
-        nextSwipeProgress = Number.isFinite(nextState.swipeProgress) ? nextState.swipeProgress : 0;
-      }
+    set({ swipeProgress = state.swipeProgress, frontmostHeight = state.frontmostHeight }) {
+      swipeProgress = Number.isFinite(swipeProgress) ? swipeProgress : 0;
+      frontmostHeight = Number.isFinite(frontmostHeight) ? frontmostHeight : 0;
 
-      let nextFrontmostHeight = state.frontmostHeight;
-      if (nextState.frontmostHeight !== undefined) {
-        nextFrontmostHeight = Number.isFinite(nextState.frontmostHeight)
-          ? nextState.frontmostHeight
-          : 0;
-      }
-
-      if (
-        nextSwipeProgress === state.swipeProgress &&
-        nextFrontmostHeight === state.frontmostHeight
-      ) {
+      if (swipeProgress === state.swipeProgress && frontmostHeight === state.frontmostHeight) {
         return;
       }
 
-      state = {
-        swipeProgress: nextSwipeProgress,
-        frontmostHeight: nextFrontmostHeight,
-      };
-
+      state = { swipeProgress, frontmostHeight };
       listeners.forEach((listener) => {
         listener();
       });

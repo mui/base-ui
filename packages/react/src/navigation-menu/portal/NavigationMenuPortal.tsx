@@ -1,7 +1,7 @@
 'use client';
 import * as React from 'react';
-import { FloatingPortal } from '../../floating-ui-react';
-import { type BaseUIComponentProps } from '../../internals/types';
+import { FloatingPortal } from '../../utils/popups/portal/FloatingPortal';
+import type { BaseUIComponentProps } from '../../internals/types';
 import { useNavigationMenuRootContext } from '../root/NavigationMenuRootContext';
 import { NavigationMenuPortalContext } from './NavigationMenuPortalContext';
 
@@ -20,8 +20,7 @@ export const NavigationMenuPortal = React.forwardRef(function NavigationMenuPort
 
   const { mounted } = useNavigationMenuRootContext();
 
-  const shouldRender = mounted || keepMounted;
-  if (!shouldRender) {
+  if (!mounted && !keepMounted) {
     return null;
   }
 

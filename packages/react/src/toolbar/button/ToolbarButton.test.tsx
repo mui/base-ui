@@ -20,6 +20,7 @@ const testCompositeContext: CompositeRootContext = {
   onHighlightedIndexChange: NOOP,
   highlightItemOnHover: false,
   relayKeyboardEvent: NOOP,
+  syncTabStop: NOOP,
 };
 
 const testToolbarContext: ToolbarRootContext = {
@@ -32,7 +33,7 @@ describe('<Toolbar.Button />', () => {
 
   describeConformance(<Toolbar.Button />, () => ({
     refInstanceof: window.HTMLButtonElement,
-    testComponentPropWith: 'button',
+    testRenderPropWith: 'button',
     button: true,
     render: (node) => {
       return render(
@@ -44,18 +45,6 @@ describe('<Toolbar.Button />', () => {
       );
     },
   }));
-
-  describe('ARIA attributes', () => {
-    it('renders a button', async () => {
-      await render(
-        <Toolbar.Root>
-          <Toolbar.Button data-testid="button" />
-        </Toolbar.Root>,
-      );
-
-      expect(screen.getByTestId('button')).toBe(screen.getByRole('button'));
-    });
-  });
 
   describe('prop: nativeButton', () => {
     it('custom element: dispatches real clicks from Space keyboard activation', async () => {
@@ -151,6 +140,8 @@ describe('<Toolbar.Button />', () => {
       expect(button).toHaveAttribute('aria-disabled', 'true');
 
       await user.click(button);
+      await user.tab();
+      expect(button).toHaveFocus();
       await user.keyboard(`[Space]`);
       await user.keyboard(`[Enter]`);
       expect(handleClick).toHaveBeenCalledTimes(0);
@@ -481,7 +472,7 @@ describe('<Toolbar.Button />', () => {
         expect(trigger).toHaveAttribute('aria-haspopup', 'listbox');
       });
 
-      it.skipIf(!isJSDOM)('handles interactions', async () => {
+      it('handles interactions', async () => {
         const handleValueChange = vi.fn();
         const { user } = await render(
           <Toolbar.Root>
@@ -521,63 +512,64 @@ describe('<Toolbar.Button />', () => {
         });
 
         await user.keyboard('[Enter]');
-        await waitFor(() => {
-          expect(screen.queryByRole('listbox')).toBe(null);
-        });
-
-        await waitFor(() => {
-          expect(trigger).toHaveFocus();
-        });
+        await waitFor(() => expect(trigger).toHaveFocus());
+        expect(screen.queryByRole('listbox')).toBe(null);
 
         expect(handleValueChange).toHaveBeenCalledTimes(1);
         expect(handleValueChange).toHaveBeenCalledWith('b', expect.anything());
       });
 
       it('disabled state', async () => {
-        await expect(async () => {
-          const onValueChange = vi.fn();
-          const onOpenChange = vi.fn();
-          const { user } = await render(
+        const onValueChange = vi.fn();
+        const onOpenChange = vi.fn();
+        const { user } = await render(
+          <Toolbar.Root>
+            <Select.Root defaultValue="a" onValueChange={onValueChange} onOpenChange={onOpenChange}>
+              <Toolbar.Button disabled render={<Select.Trigger />} />
+              <Select.Portal>
+                <Select.Positioner>
+                  <Select.Popup>
+                    <Select.Item value="a" />
+                    <Select.Item value="b" />
+                  </Select.Popup>
+                </Select.Positioner>
+              </Select.Portal>
+            </Select.Root>
+          </Toolbar.Root>,
+        );
+
+        expect(screen.queryByRole('listbox')).toBe(null);
+
+        const trigger = screen.getByRole('combobox');
+        expect(trigger).not.toHaveAttribute('disabled');
+        expect(trigger).toHaveAttribute('data-disabled');
+        expect(trigger).toHaveAttribute('aria-disabled', 'true');
+
+        await user.keyboard('[Tab]');
+        expect(trigger).toHaveFocus();
+
+        expect(onOpenChange).toHaveBeenCalledTimes(0);
+        expect(onValueChange).toHaveBeenCalledTimes(0);
+
+        await user.keyboard('[ArrowUp]');
+        await user.keyboard('[ArrowDown]');
+        await user.keyboard('[Enter]');
+        await user.keyboard('[Space]');
+
+        expect(onOpenChange).toHaveBeenCalledTimes(0);
+        expect(onValueChange).toHaveBeenCalledTimes(0);
+      });
+
+      it('warns about a native Select trigger configured as a non-native button', async () => {
+        await expect(() =>
+          render(
             <Toolbar.Root>
-              <Select.Root
-                defaultValue="a"
-                onValueChange={onValueChange}
-                onOpenChange={onOpenChange}
-              >
-                <Toolbar.Button disabled render={<Select.Trigger nativeButton={false} />} />
-                <Select.Portal>
-                  <Select.Positioner>
-                    <Select.Popup>
-                      <Select.Item value="a" />
-                      <Select.Item value="b" />
-                    </Select.Popup>
-                  </Select.Positioner>
-                </Select.Portal>
+              <Select.Root>
+                <Toolbar.Button render={<Select.Trigger nativeButton={false} />} />
               </Select.Root>
             </Toolbar.Root>,
-          );
-
-          expect(screen.queryByRole('listbox')).toBe(null);
-
-          const trigger = screen.getByRole('combobox');
-          expect(trigger).not.toHaveAttribute('disabled');
-          expect(trigger).toHaveAttribute('data-disabled');
-          expect(trigger).toHaveAttribute('aria-disabled', 'true');
-
-          await user.keyboard('[Tab]');
-          expect(trigger).toHaveFocus();
-
-          expect(onOpenChange).toHaveBeenCalledTimes(0);
-          expect(onValueChange).toHaveBeenCalledTimes(0);
-
-          await user.keyboard('[ArrowUp]');
-          await user.keyboard('[ArrowDown]');
-          await user.keyboard('[Enter]');
-          await user.keyboard('[Space]');
-
-          expect(onOpenChange).toHaveBeenCalledTimes(0);
-          expect(onValueChange).toHaveBeenCalledTimes(0);
-        }).toErrorDev([
+          ),
+        ).toErrorDev([
           'Base UI: A component that acts as a button expected a non-<button> because ' +
             'the `nativeButton` prop is false. Rendering a <button> keeps native behavior while Base UI ' +
             'applies non-native attributes and handlers, which can add unintended extra attributes ' +
@@ -679,10 +671,9 @@ describe('<Toolbar.Button />', () => {
       });
 
       it('prevents composite keydowns from escaping', async () => {
-        const onOpenChange = vi.fn();
         const { user } = await render(
           <Toolbar.Root>
-            <Dialog.Root modal={false} onOpenChange={onOpenChange}>
+            <Dialog.Root modal={false}>
               <Toolbar.Button render={<Dialog.Trigger />}>dialog</Toolbar.Button>
               <Dialog.Portal>
                 <Dialog.Popup />
@@ -704,29 +695,15 @@ describe('<Toolbar.Button />', () => {
 
         await user.keyboard('{ArrowRight}');
 
-        expect(onOpenChange).toHaveBeenLastCalledWith(true, expect.anything());
+        expect(screen.getByRole('dialog')).toHaveFocus();
+        expect(screen.getByRole('button', { name: 'empty' })).not.toHaveFocus();
       });
     });
 
     describe('AlertDialog', () => {
-      it('renders an alert dialog trigger', async () => {
-        await render(
-          <Toolbar.Root>
-            <AlertDialog.Root>
-              <Toolbar.Button render={<AlertDialog.Trigger data-testid="trigger" />} />
-              <AlertDialog.Portal>
-                <AlertDialog.Backdrop />
-                <AlertDialog.Popup>
-                  <AlertDialog.Title>title text</AlertDialog.Title>
-                </AlertDialog.Popup>
-              </AlertDialog.Portal>
-            </AlertDialog.Root>
-          </Toolbar.Root>,
-        );
-
-        expect(screen.getByTestId('trigger')).toBe(screen.getByRole('button'));
-      });
-
+      // AlertDialog.Trigger is Dialog.Trigger, so rendering and the disabled state are covered by the
+      // Dialog block. That block uses `modal={false}`, so the modal cases live here: opening moves
+      // focus into a modal popup, and closing must return it to the Toolbar.Button trigger.
       it('handles interactions', async () => {
         const onOpenChange = vi.fn();
         const { user } = await render(
@@ -755,6 +732,10 @@ describe('<Toolbar.Button />', () => {
         expect(onOpenChange).toHaveBeenCalledTimes(1);
         expect(onOpenChange).toHaveBeenNthCalledWith(1, true, expect.anything());
 
+        await waitFor(() => {
+          expect(screen.getByRole('alertdialog')).toHaveFocus();
+        });
+
         await user.keyboard('[Escape]');
         expect(screen.queryByText('title text')).toBe(null);
         expect(onOpenChange).toHaveBeenCalledTimes(2);
@@ -765,45 +746,10 @@ describe('<Toolbar.Button />', () => {
         });
       });
 
-      it('disabled state', async () => {
-        const onOpenChange = vi.fn();
-        const { user } = await render(
-          <Toolbar.Root>
-            <AlertDialog.Root onOpenChange={onOpenChange}>
-              <Toolbar.Button disabled render={<AlertDialog.Trigger />} />
-              <AlertDialog.Portal>
-                <AlertDialog.Backdrop />
-                <AlertDialog.Popup>
-                  <AlertDialog.Title>title text</AlertDialog.Title>
-                </AlertDialog.Popup>
-              </AlertDialog.Portal>
-            </AlertDialog.Root>
-          </Toolbar.Root>,
-        );
-
-        expect(screen.queryByText('title text')).toBe(null);
-
-        const trigger = screen.getByRole('button');
-        expect(trigger).not.toHaveAttribute('disabled');
-        expect(trigger).toHaveAttribute('data-disabled');
-        expect(trigger).toHaveAttribute('aria-disabled', 'true');
-
-        await user.keyboard('[Tab]');
-        expect(trigger).toHaveFocus();
-        expect(onOpenChange).toHaveBeenCalledTimes(0);
-
-        await user.keyboard('[Enter]');
-        await user.keyboard('[Space]');
-        await user.keyboard('[ArrowUp]');
-        await user.keyboard('[ArrowDown]');
-        expect(onOpenChange).toHaveBeenCalledTimes(0);
-      });
-
       it('prevents composite keydowns from escaping', async () => {
-        const onOpenChange = vi.fn();
         const { user } = await render(
           <Toolbar.Root>
-            <AlertDialog.Root onOpenChange={onOpenChange}>
+            <AlertDialog.Root>
               <Toolbar.Button render={<AlertDialog.Trigger />}>dialog</Toolbar.Button>
               <AlertDialog.Portal>
                 <AlertDialog.Popup />
@@ -814,7 +760,7 @@ describe('<Toolbar.Button />', () => {
           </Toolbar.Root>,
         );
 
-        expect(screen.queryByRole('dialog')).toBe(null);
+        expect(screen.queryByRole('alertdialog')).toBe(null);
 
         const trigger = screen.getByRole('button', { name: 'dialog' });
         await user.click(trigger);
@@ -825,7 +771,8 @@ describe('<Toolbar.Button />', () => {
 
         await user.keyboard('{ArrowRight}');
 
-        expect(onOpenChange).toHaveBeenLastCalledWith(true, expect.anything());
+        expect(screen.getByRole('alertdialog')).toHaveFocus();
+        expect(screen.getByRole('button', { name: 'empty', hidden: true })).not.toHaveFocus();
       });
     });
 

@@ -1,6 +1,6 @@
 'use client';
 import * as React from 'react';
-import { DialogStore } from '../store/DialogStore';
+import type { DialogStore } from '../store/DialogStore';
 
 export const DialogRootContext = React.createContext<DialogStore<unknown> | undefined>(undefined);
 
@@ -11,7 +11,7 @@ export function useDialogRootContext(optional?: boolean) {
 
   if (!optional && store === undefined) {
     throw new Error(
-      'Base UI: DialogRootContext is missing. Dialog parts must be placed within <Dialog.Root>.',
+      'DialogRootContext is missing. Dialog parts must be placed within <Dialog.Root>.',
     );
   }
 

@@ -1,7 +1,7 @@
 'use client';
 import * as React from 'react';
-import { FloatingPortal } from '../../floating-ui-react';
-import { type BaseUIComponentProps } from '../../internals/types';
+import { FloatingPortal } from '../../utils/popups/portal/FloatingPortal';
+import type { BaseUIComponentProps } from '../../internals/types';
 import { usePopoverRootContext } from '../root/PopoverRootContext';
 import { PopoverPortalContext } from './PopoverPortalContext';
 
@@ -21,8 +21,7 @@ export const PopoverPortal = React.forwardRef(function PopoverPortal(
   const store = usePopoverRootContext();
   const mounted = store.useState('mounted');
 
-  const shouldRender = mounted || keepMounted;
-  if (!shouldRender) {
+  if (!mounted && !keepMounted) {
     return null;
   }
 

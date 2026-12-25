@@ -1,11 +1,13 @@
-import { expect, describe, it, afterEach } from 'vitest';
+import { beforeAll, expect, describe, it, afterEach, vi } from 'vitest';
 import * as React from 'react';
-import { fireEvent, screen, waitFor } from '@mui/internal-test-utils';
+import { act, fireEvent, reactMajor, screen, waitFor } from '@mui/internal-test-utils';
 import { Field } from '@base-ui/react/field';
 import { Form } from '@base-ui/react/form';
-import { createRenderer, describeConformance, isJSDOM } from '#test-utils';
+import { createRenderer, describeConformance, isJSDOM, resetBrowserPointer } from '#test-utils';
 
 describe('<Field.Error />', () => {
+  beforeAll(resetBrowserPointer);
+
   const { render } = createRenderer();
 
   describeConformance(<Field.Error match />, () => ({
@@ -55,30 +57,35 @@ describe('<Field.Error />', () => {
   });
 
   describe('prop: match', () => {
-    it('should only render when `match` matches constraint validation', async () => {
+    it.skipIf(isJSDOM)('only renders the message for the failing constraint', async () => {
+      const { userEvent: user } = await import('vitest/browser');
       await render(
         <Form>
           <Field.Root>
             <Field.Control required minLength={2} />
-            <Field.Error match="valueMissing">Message</Field.Error>
+            <Field.Error match="valueMissing">Required</Field.Error>
+            <Field.Error match="tooShort">Too short</Field.Error>
           </Field.Root>
-          <button type="submit">submit</button>
+          <button type="submit">Submit</button>
         </Form>,
       );
 
-      expect(screen.queryByText('Message')).toBe(null);
-
-      fireEvent.click(screen.getByText('submit'));
-      expect(screen.queryByText('Message')).not.toBe(null);
-
       const input = screen.getByRole<HTMLInputElement>('textbox');
+      expect(screen.queryByText('Required')).toBe(null);
 
-      fireEvent.focus(input);
-      fireEvent.change(input, { target: { value: 'a' } });
-      expect(screen.queryByText('Message')).toBe(null);
+      fireEvent.click(screen.getByRole('button'));
+      expect(screen.getByText('Required')).toBeVisible();
+      expect(screen.queryByText('Too short')).toBe(null);
 
-      fireEvent.change(input, { target: { value: '' } });
-      expect(screen.queryByText('Message')).not.toBe(null);
+      // Only a user edit can trigger the browser's minLength constraint.
+      await act(() => user.type(input, 'a'));
+      expect(input.validity.tooShort).toBe(true);
+      expect(screen.queryByText('Required')).toBe(null);
+      expect(screen.getByText('Too short')).toBeVisible();
+
+      await act(() => user.keyboard('{Backspace}'));
+      expect(screen.getByText('Required')).toBeVisible();
+      expect(screen.queryByText('Too short')).toBe(null);
     });
 
     it('should show custom errors', async () => {
@@ -408,20 +415,74 @@ describe('<Field.Error />', () => {
         );
       }
 
-      const { user } = await render(<Test />);
+      await render(<Test />);
       expect(screen.getByTestId('error')).not.toBe(null);
 
-      await user.click(screen.getByText('Hide'));
+      // `user.click` can yield a frame, which is long enough for the 1ms animation to finish.
+      fireEvent.click(screen.getByText('Hide'));
 
-      await waitFor(() => {
-        const error = screen.queryByTestId('error');
-        expect(error).not.toBe(null);
-        expect(error).toHaveAttribute('data-ending-style');
-      });
+      expect(screen.getByTestId('error')).toHaveAttribute('data-ending-style');
 
       await waitFor(() => {
         expect(screen.queryByTestId('error')).toBe(null);
       });
     });
+  });
+
+  describe('prop: render', () => {
+    it('describes the control with the id of the render element', async () => {
+      await render(
+        <Field.Root invalid>
+          <Field.Control />
+          <Field.Error match render={<div id="custom" />}>
+            Message
+          </Field.Error>
+        </Field.Root>,
+      );
+
+      expect(screen.getByText('Message')).toHaveAttribute('id', 'custom');
+      expect(screen.getByRole('textbox')).toHaveAttribute('aria-describedby', 'custom');
+    });
+
+    it('does not reference a missing id when the render element removes it', async () => {
+      await render(
+        <Field.Root invalid>
+          <Field.Control />
+          <Field.Error match render={<div id={undefined} />}>
+            Message
+          </Field.Error>
+        </Field.Root>,
+      );
+
+      expect(screen.getByText('Message')).not.toHaveAttribute('id');
+      expect(screen.getByRole('textbox')).not.toHaveAttribute('aria-describedby');
+    });
+
+    // A Server Component's render element reaches the client as a `react.lazy` wrapper.
+    it.skipIf(reactMajor < 19)(
+      'does not unwrap a pending lazy render element while hidden',
+      async () => {
+        const init = vi.fn(() => {
+          throw new Promise(() => {});
+        });
+        const lazyElement = {
+          $$typeof: Symbol.for('react.lazy'),
+          _payload: null,
+          _init: init,
+        } as unknown as React.ReactElement;
+
+        await render(
+          <React.Suspense fallback={<div data-testid="fallback" />}>
+            <Field.Root>
+              <Field.Control />
+              <Field.Error render={lazyElement} />
+            </Field.Root>
+          </React.Suspense>,
+        );
+
+        expect(init).not.toHaveBeenCalled();
+        expect(screen.getByRole('textbox')).toBeInTheDocument();
+      },
+    );
   });
 });

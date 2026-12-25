@@ -44,7 +44,7 @@ describe('<Menu.RadioItem />', () => {
           </Menu.Root>,
         ),
       ).rejects.toThrow(
-        'Base UI: MenuRadioGroupContext is missing. MenuRadioGroup parts must be placed within <Menu.RadioGroup>.',
+        'MenuRadioGroupContext is missing. MenuRadioGroup parts must be placed within <Menu.RadioGroup>.',
       );
     } finally {
       errorSpy.mockRestore();
@@ -174,8 +174,9 @@ describe('<Menu.RadioItem />', () => {
       expect(item).toHaveAttribute('data-checked', '');
     });
 
-    ['Space', 'Enter'].forEach((key) => {
-      it(`selects the item when ${key} is pressed`, async () => {
+    it.each([{ key: 'Space' }, { key: 'Enter' }])(
+      'selects the item when $key is pressed',
+      async ({ key }) => {
         const { user } = await render(
           <Menu.Root>
             <Menu.Trigger>Open</Menu.Trigger>
@@ -202,8 +203,8 @@ describe('<Menu.RadioItem />', () => {
 
         await user.keyboard(`[${key}]`);
         expect(item).toHaveAttribute('data-checked', '');
-      });
-    });
+      },
+    );
 
     it.skipIf(isJSDOM)(
       'does not select when Space is pressed during an active typeahead session',
@@ -399,7 +400,7 @@ describe('<Menu.RadioItem />', () => {
       const handleKeyUp = vi.fn();
       const handleValueChange = vi.fn();
 
-      await render(
+      const { user } = await render(
         <Menu.Root open>
           <Menu.Portal>
             <Menu.Positioner>
@@ -436,37 +437,23 @@ describe('<Menu.RadioItem />', () => {
       await act(() => item1.focus());
       expect(item1).toHaveFocus();
 
-      fireEvent.keyDown(item1, { key: 'Enter' });
-      expect(handleKeyDown.mock.calls.length).toBe(0);
-      expect(handleClick.mock.calls.length).toBe(0);
-      expect(handleValueChange.mock.calls.length).toBe(0);
+      await user.keyboard('[Enter][Space]');
+      await user.click(item1);
+      expect(handleKeyDown).not.toHaveBeenCalled();
+      expect(handleKeyUp).not.toHaveBeenCalled();
+      expect(handleClick).not.toHaveBeenCalled();
+      expect(handleValueChange).not.toHaveBeenCalled();
 
-      fireEvent.keyUp(item1, { key: 'Space' });
-      expect(handleKeyDown.mock.calls.length).toBe(0);
-      expect(handleClick.mock.calls.length).toBe(0);
-      expect(handleValueChange.mock.calls.length).toBe(0);
-
-      fireEvent.click(item1);
-      expect(handleClick.mock.calls.length).toBe(0);
-      expect(handleValueChange.mock.calls.length).toBe(0);
-
-      fireEvent.keyDown(item1, { key: 'ArrowDown' });
-      expect(handleKeyDown.mock.calls.length).toBe(0);
+      await user.keyboard('[ArrowDown]');
+      expect(handleKeyDown).not.toHaveBeenCalled();
       expect(item2).toHaveFocus();
 
-      fireEvent.keyDown(item2, { key: 'Enter' });
-      expect(handleKeyDown.mock.calls.length).toBe(0);
-      expect(handleClick.mock.calls.length).toBe(0);
-      expect(handleValueChange.mock.calls.length).toBe(0);
-
-      fireEvent.keyUp(item2, { key: 'Space' });
-      expect(handleKeyDown.mock.calls.length).toBe(0);
-      expect(handleClick.mock.calls.length).toBe(0);
-      expect(handleValueChange.mock.calls.length).toBe(0);
-
-      fireEvent.click(item2);
-      expect(handleClick.mock.calls.length).toBe(0);
-      expect(handleValueChange.mock.calls.length).toBe(0);
+      await user.keyboard('[Enter][Space]');
+      await user.click(item2);
+      expect(handleKeyDown).not.toHaveBeenCalled();
+      expect(handleKeyUp).not.toHaveBeenCalled();
+      expect(handleClick).not.toHaveBeenCalled();
+      expect(handleValueChange).not.toHaveBeenCalled();
     });
   });
 
@@ -476,7 +463,7 @@ describe('<Menu.RadioItem />', () => {
     const handleKeyUp = vi.fn();
     const handleValueChange = vi.fn();
 
-    await render(
+    const { user } = await render(
       <Menu.Root open>
         <Menu.Portal>
           <Menu.Positioner>
@@ -514,31 +501,24 @@ describe('<Menu.RadioItem />', () => {
     await act(() => item1.focus());
     expect(item1).toHaveFocus();
 
-    fireEvent.keyDown(item1, { key: 'Enter' });
-    expect(handleKeyDown.mock.calls.length).toBe(0);
-    expect(handleClick.mock.calls.length).toBe(0);
-    expect(handleValueChange.mock.calls.length).toBe(0);
+    await user.keyboard('[Enter][Space]');
+    await user.click(item1);
+    expect(handleKeyDown).not.toHaveBeenCalled();
+    expect(handleKeyUp).not.toHaveBeenCalled();
+    expect(handleClick).not.toHaveBeenCalled();
+    expect(handleValueChange).not.toHaveBeenCalled();
 
-    fireEvent.keyUp(item1, { key: 'Space' });
-    expect(handleKeyDown.mock.calls.length).toBe(0);
-    expect(handleClick.mock.calls.length).toBe(0);
-    expect(handleValueChange.mock.calls.length).toBe(0);
-
-    fireEvent.click(item1);
-    expect(handleClick.mock.calls.length).toBe(0);
-    expect(handleValueChange.mock.calls.length).toBe(0);
-
-    fireEvent.keyDown(item1, { key: 'ArrowDown' });
-    expect(handleKeyDown.mock.calls.length).toBe(0);
+    await user.keyboard('[ArrowDown]');
+    expect(handleKeyDown).not.toHaveBeenCalled();
     expect(item2).toHaveFocus();
 
-    fireEvent.keyDown(item2, { key: 'Enter' });
-    expect(handleKeyDown.mock.calls.length).toBe(1);
-    expect(handleClick.mock.calls.length).toBe(1);
-    expect(handleValueChange.mock.calls.length).toBe(1);
+    await user.keyboard('[Enter]');
+    expect(handleKeyDown).toHaveBeenCalledTimes(1);
+    expect(handleClick).toHaveBeenCalledTimes(1);
+    expect(handleValueChange).toHaveBeenCalledTimes(1);
     expect(handleValueChange.mock.calls[0][0]).toBe('two');
 
-    fireEvent.keyDown(item2, { key: 'ArrowDown' });
+    await user.keyboard('[ArrowDown]');
     await waitFor(() => {
       expect(item1).toHaveFocus();
     });

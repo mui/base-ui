@@ -1,4 +1,4 @@
-import * as React from 'react';
+import type * as React from 'react';
 import { mergeObjects } from '@base-ui/utils/mergeObjects';
 import type { BaseUIEvent, WithBaseUIEvent } from '../internals/types';
 
@@ -6,8 +6,6 @@ type ElementType = React.ElementType;
 type PropsOf<T extends React.ElementType> = WithBaseUIEvent<React.ComponentPropsWithRef<T>>;
 type InputProps<T extends React.ElementType> =
   PropsOf<T> | ((otherProps: PropsOf<T>) => PropsOf<T>) | undefined;
-
-const EMPTY_PROPS = {};
 
 /* eslint-disable id-denylist */
 /**
@@ -60,11 +58,11 @@ export function mergeProps<T extends ElementType>(
 export function mergeProps<T extends ElementType>(a: InputProps<T>, b: InputProps<T>): PropsOf<T>;
 export function mergeProps(a: any, b: any, c?: any, d?: any, e?: any) {
   if (!c && !d && !e && !a) {
-    return createInitialMergedProps(b);
+    return copyProps(b);
   }
 
   // We need to mutably own `merged`.
-  let merged = createInitialMergedProps(a);
+  let merged = copyProps(a);
 
   if (b) {
     merged = mergeInto(merged, b);
@@ -97,15 +95,8 @@ export function mergeProps(a: any, b: any, c?: any, d?: any, e?: any) {
  * @public
  */
 export function mergePropsN<T extends ElementType>(props: InputProps<T>[]): PropsOf<T> {
-  if (props.length === 0) {
-    return EMPTY_PROPS as PropsOf<T>;
-  }
-  if (props.length === 1) {
-    return createInitialMergedProps(props[0]) as PropsOf<T>;
-  }
-
   // We need to mutably own `merged`.
-  let merged = createInitialMergedProps(props[0]);
+  let merged = copyProps(props[0]);
 
   for (let i = 1; i < props.length; i += 1) {
     merged = mergeInto(merged, props[i]);
@@ -114,33 +105,20 @@ export function mergePropsN<T extends ElementType>(props: InputProps<T>[]): Prop
   return merged as PropsOf<T>;
 }
 
-function createInitialMergedProps<T extends ElementType>(inputProps: InputProps<T>) {
-  if (isPropsGetter(inputProps)) {
+function copyProps<T extends ElementType>(inputProps: InputProps<T>): Record<string, any> {
+  if (typeof inputProps === 'function') {
     // Getter-returned handlers intentionally keep their existing semantics.
-    return { ...resolvePropsGetter(inputProps, EMPTY_PROPS) };
+    return { ...inputProps({} as PropsOf<T>) };
   }
 
-  return copyInitialProps(inputProps);
-}
-
-function mergeInto<T extends ElementType>(merged: Record<string, any>, inputProps: InputProps<T>) {
-  if (isPropsGetter(inputProps)) {
-    return resolvePropsGetter(inputProps, merged as PropsOf<T>);
-  }
-  return mutablyMergeInto(merged, inputProps);
-}
-
-function copyInitialProps<T extends ElementType>(
-  inputProps: React.ComponentPropsWithRef<T> | undefined,
-) {
-  const copiedProps = { ...inputProps } as Record<string, any>;
+  const copiedProps: Record<string, any> = { ...inputProps };
 
   // `copiedProps` is our fresh own-object copy, so iterating with `for...in` is safe here.
   // eslint-disable-next-line guard-for-in
   for (const propName in copiedProps) {
-    const propValue = copiedProps[propName];
-    if (isEventHandler(propName, propValue)) {
-      copiedProps[propName] = wrapEventHandler(propValue);
+    const value = copiedProps[propName];
+    if (isEventHandler(propName, value)) {
+      copiedProps[propName] = wrapEventHandler(value);
     }
   }
 
@@ -148,120 +126,67 @@ function copyInitialProps<T extends ElementType>(
 }
 
 /**
- * Merges two sets of props. In case of conflicts, the external props take precedence.
+ * Merges `inputProps` into `merged`, which is mutated. In case of conflicts, `inputProps` win.
  */
-function mutablyMergeInto<T extends ElementType>(
-  mergedProps: Record<string, any>,
-  externalProps: React.ComponentPropsWithRef<T> | undefined,
-) {
-  if (!externalProps) {
-    return mergedProps;
+function mergeInto<T extends ElementType>(
+  merged: Record<string, any>,
+  inputProps: InputProps<T>,
+): Record<string, any> {
+  if (typeof inputProps === 'function') {
+    return inputProps(merged as PropsOf<T>);
   }
 
   // eslint-disable-next-line guard-for-in
-  for (const propName in externalProps) {
-    const externalPropValue = externalProps[propName];
+  for (const propName in inputProps) {
+    const value = (inputProps as Record<string, any>)[propName];
 
     switch (propName) {
-      case 'style': {
-        mergedProps[propName] = mergeObjects(
-          mergedProps.style as React.CSSProperties | undefined,
-          externalPropValue as React.CSSProperties | undefined,
-        );
+      case 'style':
+        merged.style = mergeObjects(merged.style, value);
         break;
-      }
-      case 'className': {
-        mergedProps[propName] = mergeClassNames(mergedProps.className, externalPropValue as string);
+      case 'className':
+        merged.className = mergeClassNames(merged.className, value);
         break;
-      }
-      default: {
-        if (isEventHandler(propName, externalPropValue)) {
-          mergedProps[propName] = mergeEventHandlers(mergedProps[propName], externalPropValue);
-        } else {
-          mergedProps[propName] = externalPropValue;
-        }
-      }
+      default:
+        merged[propName] = isEventHandler(propName, value)
+          ? wrapEventHandler(value, merged[propName])
+          : value;
     }
   }
 
-  return mergedProps;
+  return merged;
 }
 
 function isEventHandler(key: string, value: unknown) {
-  // This approach is more efficient than using a regex.
-  const code0 = key.charCodeAt(0);
-  const code1 = key.charCodeAt(1);
-  const code2 = key.charCodeAt(2);
+  // Only event props (on followed by an uppercase ASCII letter) need a wrapper.
+  if (!key.startsWith('on')) {
+    return false;
+  }
+
+  const code = key.charCodeAt(2);
   return (
-    code0 === 111 /* o */ &&
-    code1 === 110 /* n */ &&
-    code2 >= 65 /* A */ &&
-    code2 <= 90 /* Z */ &&
+    code >= 65 /* A */ &&
+    code <= 90 /* Z */ &&
     (typeof value === 'function' || typeof value === 'undefined')
   );
 }
 
-function isPropsGetter<T extends React.ComponentType>(
-  inputProps: InputProps<T>,
-): inputProps is (props: PropsOf<T>) => PropsOf<T> {
-  return typeof inputProps === 'function';
-}
-
-function resolvePropsGetter<T extends ElementType>(
-  inputProps: InputProps<ElementType>,
-  previousProps: PropsOf<T>,
-) {
-  if (isPropsGetter(inputProps)) {
-    return inputProps(previousProps);
-  }
-
-  return inputProps ?? (EMPTY_PROPS as PropsOf<T>);
-}
-
-function mergeEventHandlers(ourHandler: Function | undefined, theirHandler: Function | undefined) {
-  if (!theirHandler) {
-    return ourHandler;
-  }
-  if (!ourHandler) {
-    return wrapEventHandler(theirHandler);
-  }
-
-  return (...args: unknown[]) => {
-    const event = args[0];
-
-    if (isSyntheticEvent(event)) {
-      const baseUIEvent = event as BaseUIEvent<typeof event>;
-
-      makeEventPreventable(baseUIEvent);
-
-      const result = theirHandler(...args);
-
-      if (!baseUIEvent.baseUIHandlerPrevented) {
-        ourHandler?.(...args);
-      }
-
-      return result;
-    }
-
-    const result = theirHandler(...args);
-    ourHandler?.(...args);
-    return result;
-  };
-}
-
-function wrapEventHandler(handler: Function | undefined) {
+function wrapEventHandler(handler: Function | undefined, previousHandler?: Function) {
   if (!handler) {
-    return handler;
+    return previousHandler;
   }
 
   return (...args: unknown[]) => {
     const event = args[0];
+    const baseUIEvent = isSyntheticEvent(event)
+      ? makeEventPreventable(event as BaseUIEvent<typeof event>)
+      : null;
 
-    if (isSyntheticEvent(event)) {
-      makeEventPreventable(event as BaseUIEvent<typeof event>);
+    const result = handler(...args);
+    if (previousHandler && !baseUIEvent?.baseUIHandlerPrevented) {
+      previousHandler(...args);
     }
-
-    return handler(...args);
+    return result;
   };
 }
 

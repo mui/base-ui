@@ -10,7 +10,7 @@ import { useToolbarRootContext } from '../toolbar/root/ToolbarRootContext';
 import { useToolbarGroupContext } from '../toolbar/group/ToolbarGroupContext';
 import { ToggleGroupContext } from './ToggleGroupContext';
 import type { BaseUIChangeEventDetails } from '../internals/createBaseUIEventDetails';
-import { REASONS } from '../internals/reasons';
+import type { REASONS } from '../internals/reasons';
 
 /**
  * Provides a shared state to a series of toggle buttons.
@@ -38,16 +38,14 @@ export const ToggleGroup = React.forwardRef(function ToggleGroup<Value extends s
   const toolbarContext = useToolbarRootContext(true);
   const toolbarGroupContext = useToolbarGroupContext();
 
-  const defaultValue = defaultValueProp ?? EMPTY_ARRAY;
   // Use the raw prop to distinguish an omitted value from the empty default.
   const isValueInitialized = valueProp !== undefined || defaultValueProp !== undefined;
 
-  const disabled =
-    (toolbarContext?.disabled ?? false) || (toolbarGroupContext?.disabled ?? false) || disabledProp;
+  const disabled = toolbarContext?.disabled || toolbarGroupContext?.disabled || disabledProp;
 
   const [groupValue, setValueState] = useControlled({
     controlled: valueProp,
-    default: defaultValue,
+    default: defaultValueProp ?? EMPTY_ARRAY,
     name: 'ToggleGroup',
     state: 'value',
   });

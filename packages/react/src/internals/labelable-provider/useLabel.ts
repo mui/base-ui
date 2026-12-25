@@ -1,29 +1,33 @@
 'use client';
-import * as React from 'react';
-import { isHTMLElement } from '@floating-ui/utils/dom';
+import type * as React from 'react';
+import { isHTMLElement, isShadowRoot } from '@floating-ui/utils/dom';
 import { ownerDocument } from '@base-ui/utils/owner';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
-import { closest, getTarget } from '../../floating-ui-react/utils';
+import { closest, getTarget } from '@base-ui/utils/shadowDom';
 import { useRegisteredLabelId } from '../../utils/useRegisteredLabelId';
 import { useLabelableContext } from './LabelableContext';
 
 export function useLabel(params: UseLabelParameters = {}): UseLabelReturnValue {
   const {
     id: idProp,
+    render,
     fallbackControlId,
     native = false,
     setLabelId: setLabelIdProp,
     focusControl: focusControlProp,
+    labelsFieldControl = true,
   } = params;
 
   const { controlId: contextControlId, setLabelId: setContextLabelId } = useLabelableContext();
 
   const syncLabelId = useStableCallback((nextLabelId: React.SetStateAction<string | undefined>) => {
-    setContextLabelId(nextLabelId);
+    if (labelsFieldControl) {
+      setContextLabelId(nextLabelId);
+    }
     setLabelIdProp?.(nextLabelId);
   });
 
-  const id = useRegisteredLabelId(idProp, syncLabelId);
+  const id = useRegisteredLabelId({ id: idProp, render }, syncLabelId);
 
   const resolvedControlId = contextControlId ?? fallbackControlId;
 
@@ -37,7 +41,7 @@ export function useLabel(params: UseLabelParameters = {}): UseLabelReturnValue {
       return;
     }
 
-    const controlElement = ownerDocument(event.currentTarget).getElementById(resolvedControlId);
+    const controlElement = getControlById(event.currentTarget, resolvedControlId);
     if (isHTMLElement(controlElement)) {
       focusElementWithVisible(controlElement);
     }
@@ -79,6 +83,10 @@ export function useLabel(params: UseLabelParameters = {}): UseLabelReturnValue {
 export interface UseLabelParameters {
   id?: string | undefined;
   /**
+   * The label's `render` prop. An id on the render element replaces `id`.
+   */
+  render?: unknown;
+  /**
    * Control id used when no labelable context control id exists.
    */
   fallbackControlId?: string | undefined;
@@ -96,9 +104,27 @@ export interface UseLabelParameters {
    * If omitted, focus behavior targets the resolved control id.
    */
   focusControl?: ((event: React.MouseEvent, controlId: string | undefined) => void) | undefined;
+  /**
+   * Whether the label also labels the control of an enclosing Field. Set to `false` for a
+   * component that isn't a Field control, so its label doesn't replace the Field's.
+   * @default true
+   */
+  labelsFieldControl?: boolean | undefined;
 }
 
 export type UseLabelReturnValue = React.HTMLAttributes<any> & React.LabelHTMLAttributes<any>;
+
+export function getControlById(label: Element, id: string) {
+  let root = label.getRootNode();
+  while (isShadowRoot(root)) {
+    const element = root.getElementById(id);
+    if (element) {
+      return element;
+    }
+    root = root.host.getRootNode();
+  }
+  return ownerDocument(label).getElementById(id);
+}
 
 export function focusElementWithVisible(element: HTMLElement) {
   element.focus({

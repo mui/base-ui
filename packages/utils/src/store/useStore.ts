@@ -1,10 +1,9 @@
 import * as React from 'react';
-/* We need to import the shim because React 17 does not support the `useSyncExternalStore` API.
- * More info: https://github.com/mui/mui-x/issues/18303#issuecomment-2958392341 */
-import { useSyncExternalStore } from 'use-sync-external-store/shim';
-import { useSyncExternalStoreWithSelector } from 'use-sync-external-store/shim/with-selector';
 import { isReactVersionAtLeast } from '../reactVersion';
-import { register, getInstance, Instance } from '../fastHooks';
+import { useSyncExternalStore } from '../useSyncExternalStore';
+import type { Instance } from '../fastHooks';
+import { register, getInstance } from '../fastHooks';
+import { mergeCleanups } from '../mergeCleanups';
 import type { ReadonlyStore } from './Store';
 
 /* Some tests fail in R18 with the raw useSyncExternalStore. It may be possible to make it work
@@ -105,19 +104,14 @@ register({
       if (instance.didChangeStore) {
         instance.didChangeStore = false;
         instance.subscribe = (onStoreChange) => {
-          const stores = new Set<ReadonlyStore<unknown>>();
-          for (const hook of instance.syncHooks) {
-            stores.add(hook.store);
+          // Most components read several selectors from just one store.
+          const hooks = instance.syncHooks;
+          const first = hooks[0].store;
+          if (hooks.every((hook) => hook.store === first)) {
+            return first.subscribe(onStoreChange);
           }
-          const unsubscribes: Array<() => void> = [];
-          for (const store of stores) {
-            unsubscribes.push(store.subscribe(onStoreChange));
-          }
-          return () => {
-            for (const unsubscribe of unsubscribes) {
-              unsubscribe();
-            }
-          };
+          const stores = new Set<ReadonlyStore<unknown>>(hooks.map((hook) => hook.store));
+          return mergeCleanups(...Array.from(stores, (store) => store.subscribe(onStoreChange)));
         };
       }
       // eslint-disable-next-line react-hooks/rules-of-hooks
@@ -184,10 +178,28 @@ function useStoreLegacy(
   a2?: unknown,
   a3?: unknown,
 ): unknown {
-  return useSyncExternalStoreWithSelector(
-    store.subscribe,
-    store.getSnapshot,
-    store.getSnapshot,
-    (state) => selector(state, a1, a2, a3),
-  );
+  // React 17 and 18 need a stable selection for repeated reads of the same
+  // snapshot. Keep the cache local to this render so a new selector or new
+  // arguments take effect immediately, even if the store has not changed.
+  const { getSnapshot } = store;
+  let initialized = false;
+  let snapshot: unknown;
+  let selection: unknown;
+
+  function getSelection() {
+    const next = getSnapshot();
+    if (!initialized || !Object.is(snapshot, next)) {
+      selection = selector(next, a1, a2, a3);
+      snapshot = next;
+      initialized = true;
+    }
+    return selection;
+  }
+
+  const value = useSyncExternalStore(store.subscribe, getSelection, getSelection);
+  if (process.env.NODE_ENV !== 'production') {
+    // eslint-disable-next-line react-hooks/rules-of-hooks
+    React.useDebugValue(value);
+  }
+  return value;
 }

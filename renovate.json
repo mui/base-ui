@@ -13,10 +13,25 @@
       "schedule": null
     },
     {
-      "groupName": "jsdom",
-      "description": "v28 is causing further performance issues and timeouts in our tests, so we will stay on v27 until the issues are resolved. https://github.com/mui/base-ui/pull/4372",
-      "matchPackageNames": ["jsdom"],
-      "allowedVersions": "<28"
+      "description": "Guidepup 0.41.0 requires Node 24 or newer. CI uses Node 22.",
+      "matchPackageNames": ["@guidepup/guidepup"],
+      "allowedVersions": "<=0.40.0"
+    },
+    {
+      "description": "Guidepup Playwright 0.22.0 requires Node 24 or newer. CI uses Node 22.",
+      "matchPackageNames": ["@guidepup/playwright"],
+      "allowedVersions": "<=0.21.0"
+    },
+    {
+      "description": "Guidepup Setup 0.30.0 requires Node 24 or newer. CI uses Node 22.",
+      "matchPackageNames": ["@guidepup/setup"],
+      "allowedVersions": "<=0.29.3"
+    },
+    {
+      "description": "The @N selector pins the major. brace-expansion 5 exports only `{ expand }`: minimatch@3 throws on brace patterns, minimatch@9 fails to import it.",
+      "matchDepNames": ["brace-expansion@1", "brace-expansion@2"],
+      "matchUpdateTypes": ["major"],
+      "enabled": false
     }
   ]
 }

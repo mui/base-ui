@@ -4,10 +4,9 @@ import * as ReactDOM from 'react-dom';
 
 import {
   useAnchorPositioning,
-  type UseAnchorPositioningParameters,
+  useFloatingRootStore,
 } from '../../../../../packages/react/src/internals/useAnchorPositioning';
-import { FloatingRootStore } from '../../../../../packages/react/src/floating-ui-react/components/FloatingRootStore';
-import { PopupTriggerMap } from '../../../../../packages/react/src/utils/popups';
+import type { UseAnchorPositioningParameters } from '../../../../../packages/react/src/internals/useAnchorPositioning';
 import styles from './anchor-positioning.module.css';
 
 const oppositeSideMap = {
@@ -23,6 +22,7 @@ type Size = 'xs' | 's' | 'm' | 'l' | 'xl';
 
 export default function AnchorPositioning() {
   const [anchorEl, setAnchorEl] = React.useState<HTMLDivElement | null>(null);
+  const [positionerElement, setPositionerElement] = React.useState<HTMLDivElement | null>(null);
   const [popupSize, setPopupSize] = React.useState<Size>('xs');
   const [anchorSize, setAnchorSize] = React.useState<Size>('m');
   const [side, setSide] = React.useState<'top' | 'bottom' | 'left' | 'right'>('top');
@@ -45,27 +45,19 @@ export default function AnchorPositioning() {
     fallbackAxisSide: 'end',
   });
 
-  const floatingRootContext = new FloatingRootStore({
+  const floatingRootStore = useFloatingRootStore({
     open: true,
-    transitionStatus: undefined,
-    referenceElement: anchorEl,
-    floatingElement: null,
-    triggerElements: new PopupTriggerMap(),
-    floatingId: '',
-    syncOnly: false,
-    nested: false,
-    onOpenChange: undefined,
+    elements: { anchor: anchorEl, positionerElement },
   });
 
   const {
-    refs,
     positionerStyles,
     arrowStyles,
     arrowRef,
     side: renderedSide,
     arrowUncentered,
   } = useAnchorPositioning({
-    floatingRootContext,
+    interactionStore: floatingRootStore,
     side,
     align,
     sideOffset,
@@ -76,7 +68,6 @@ export default function AnchorPositioning() {
     disableAnchorTracking,
     collisionAvoidance,
     mounted: true,
-    keepMounted: true,
   });
 
   const handleInitialScroll = React.useCallback((node: HTMLDivElement | null) => {
@@ -97,7 +88,7 @@ export default function AnchorPositioning() {
 
   const popup = (
     <div
-      ref={refs.setFloating}
+      ref={setPositionerElement}
       style={{
         visibility: visible ? 'visible' : 'hidden',
         ...positionerStyles,
@@ -127,7 +118,7 @@ export default function AnchorPositioning() {
       </div>
       {arrow && (
         <div
-          ref={arrowRef as React.RefObject<HTMLDivElement>}
+          ref={arrowRef}
           style={{
             ...arrowStyles,
             background: 'rgba(0, 0, 255, 0.5)',

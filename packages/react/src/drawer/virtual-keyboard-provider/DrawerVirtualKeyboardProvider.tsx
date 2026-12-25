@@ -1,34 +1,29 @@
 'use client';
 import * as React from 'react';
-import { getComputedStyle, getParentNode, isHTMLElement } from '@floating-ui/utils/dom';
+import {
+  getComputedStyle,
+  getParentNode,
+  isHTMLElement,
+  isShadowRoot,
+} from '@floating-ui/utils/dom';
 import { addEventListener } from '@base-ui/utils/addEventListener';
 import { ownerDocument, ownerWindow } from '@base-ui/utils/owner';
 import { useAnimationFrame } from '@base-ui/utils/useAnimationFrame';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { clamp } from '@base-ui/utils/clamp';
+import { platform } from '@base-ui/utils/platform';
 import { useTimeout } from '@base-ui/utils/useTimeout';
+import { activeElement, closest, contains, getTarget } from '@base-ui/utils/shadowDom';
 import { useDialogRootContext } from '../../dialog/root/DialogRootContext';
-import {
-  activeElement,
-  closest,
-  contains,
-  getTarget,
-  isInteractiveElement,
-} from '../../floating-ui-react/utils';
+import { isInteractiveElement } from '../../utils/popups/element';
 import { findScrollableTouchTarget } from '../../utils/scrollable';
 import { getElementAtPoint } from '../../utils/getElementAtPoint';
 import * as DrawerViewportCssVars from '../viewport/DrawerViewportCssVars';
-import {
-  DrawerVirtualKeyboardContext,
-  type DrawerVirtualKeyboardContext as DrawerVirtualKeyboardContextValue,
-} from './DrawerVirtualKeyboardContext';
+import { DrawerVirtualKeyboardContext } from './DrawerVirtualKeyboardContext';
+import type { DrawerVirtualKeyboardContext as DrawerVirtualKeyboardContextValue } from './DrawerVirtualKeyboardContext';
 
 const KEYBOARD_RESIZE_THRESHOLD = 60;
 const KEYBOARD_VISIBILITY_MARGIN = 16;
-// Extra breathing room (px) added below the focused field, on top of its measured
-// keyboard overlap, so the field can be scrolled clear of the keyboard instead of
-// ending up flush against it. Only applied when there is actual overlap.
-const KEYBOARD_SCROLL_SLACK = 48;
 // Cadence of the settle-watching realign passes after focus moves with the keyboard open:
 // long enough for a smooth scroll to show progress between passes, short enough to recover
 // quickly from a scroll canceled by WebKit's reveal; the pass count covers CSS transitions
@@ -38,6 +33,10 @@ const KEYBOARD_REALIGN_MAX_PASSES = 4;
 // Frames the alignment waits for the scroll destination to stop moving (layout reacting to
 // the focus change, e.g. a footer resizing over a CSS transition) before scrolling anyway.
 const KEYBOARD_SETTLE_FRAME_LIMIT = 60;
+// Android: frames an issued alignment scroll may sit still before it counts as canceled and
+// is re-issued, and how many times it is re-issued before alignment gives up on it.
+const KEYBOARD_SCROLL_STALL_FRAMES = 3;
+const KEYBOARD_SCROLL_MAX_REISSUES = 3;
 const INPUT_TAP_MOVE_THRESHOLD = 10;
 const INPUT_TAP_HIT_SLOP = 16;
 const KEYBOARD_INPUT_TYPES = new Set([
@@ -65,7 +64,11 @@ interface ScrollAdjustment {
 interface KeyboardVisualViewport {
   readonly top: number;
   readonly bottom: number;
+  // The browser is still resizing the layout viewport to the visual viewport.
+  readonly resizing: boolean;
 }
+
+type TextareaSelection = [start: number, end: number] | null;
 
 interface KeyboardTouchTarget {
   readonly focusTarget: HTMLElement;
@@ -90,9 +93,9 @@ export function DrawerVirtualKeyboardProvider(props: DrawerVirtualKeyboardProvid
 
   const open = store.useState('open');
   const mounted = store.useState('mounted');
-  const modal = store.useState('modal');
-  const nestedOpenDialogCount = store.useState('nestedOpenDialogCount');
-  const viewportElement = store.useState('viewportElement');
+  const modal = store.useField('modal');
+  const nestedOpenDialogCount = store.useField('nestedOpenDialogCount');
+  const viewportElement = store.useField('viewportElement');
 
   // The provider requires a `<Drawer.Viewport>` to act as the measurement and containment
   // root and to host the keyboard inset variable; `<Drawer.Popup>` already warns when the
@@ -101,10 +104,15 @@ export function DrawerVirtualKeyboardProvider(props: DrawerVirtualKeyboardProvid
   const nestedDrawerOpen = nestedOpenDialogCount > 0;
 
   const pendingKeyboardFocusMovedRef = React.useRef(false);
-  const keyboardTouchStartRef = React.useRef<{ x: number; y: number } | null>(null);
+  const keyboardTouchStartRef = React.useRef<{
+    x: number;
+    y: number;
+    selection: TextareaSelection;
+  } | null>(null);
   const focusedKeyboardTargetRef = React.useRef<HTMLElement | null>(null);
   const keyboardScrollAdjustmentRef = React.useRef<ScrollAdjustment | null>(null);
   const programmaticKeyboardFocusRef = React.useRef(false);
+  const getKeyboardViewportRef = React.useRef<(() => KeyboardVisualViewport | null) | null>(null);
   const keyboardFocusFrame = useAnimationFrame();
   const keyboardRealignTimeout = useTimeout();
 
@@ -123,17 +131,12 @@ export function DrawerVirtualKeyboardProvider(props: DrawerVirtualKeyboardProvid
     const roundedSlack = Math.max(0, Math.ceil(slack));
     let adjustment = keyboardScrollAdjustmentRef.current;
 
-    if (adjustment && !adjustment.element.isConnected) {
-      restoreKeyboardScrollAdjustment();
-      adjustment = null;
-    }
-
     if (roundedSlack === 0) {
       restoreKeyboardScrollAdjustment();
       return;
     }
 
-    if (adjustment && adjustment.element !== element) {
+    if (adjustment && (!adjustment.element.isConnected || adjustment.element !== element)) {
       restoreKeyboardScrollAdjustment();
       adjustment = null;
     }
@@ -152,19 +155,14 @@ export function DrawerVirtualKeyboardProvider(props: DrawerVirtualKeyboardProvid
     }
 
     element.style.overflowAnchor = 'none';
-    element.style.paddingBottom = `${adjustment.computedPaddingBottom + roundedSlack}px`;
+    // The baseline below the content is at least the visibility margin, so the last field
+    // never ends flush against the keyboard when the container's own padding is smaller.
+    element.style.paddingBottom = `${
+      roundedSlack + Math.max(adjustment.computedPaddingBottom, KEYBOARD_VISIBILITY_MARGIN)
+    }px`;
     element.style.scrollPaddingBottom = `${
       adjustment.computedScrollPaddingBottom + KEYBOARD_VISIBILITY_MARGIN
     }px`;
-  });
-
-  const animateKeyboardScroll = useStableCallback((element: HTMLElement, scrollTop: number) => {
-    const win = ownerWindow(element);
-    const behavior: ScrollBehavior = win.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches
-      ? 'auto'
-      : 'smooth';
-
-    element.scrollTo({ top: scrollTop, behavior });
   });
 
   const resetTouchTrackingState = useStableCallback(() => {
@@ -195,21 +193,72 @@ export function DrawerVirtualKeyboardProvider(props: DrawerVirtualKeyboardProvid
     let keyboardScrollDestination = 0;
     let keyboardScrollChecks = 0;
     let keyboardScrollObserved = -1;
+    let keyboardScrollStalledFrames = 0;
+    let keyboardScrollReissues = 0;
+    // Visual viewport height last seen while the keyboard overlapped the layout viewport.
+    let keyboardVisualHeight = -1;
+    // Android: tallest layout viewport height seen at the current width.
+    let tallestLayoutHeight = win.innerHeight;
+    let layoutWidth = win.innerWidth;
+    let smallViewportProbe: HTMLElement | null = null;
+
+    // New Chrome on iOS shrinks `svh` for the keyboard, then the layout viewport down to the
+    // visual viewport, moving fixed content itself. Remembering the keyboard's visual height
+    // keeps it detected once the overlap is gone; a substantial change in visual height clears it.
+    const getKeyboardViewport = (): KeyboardVisualViewport | null => {
+      if (!visualViewport || visualViewport.scale !== 1) {
+        return null;
+      }
+
+      const layoutHeight = win.innerHeight;
+      const visualHeight = visualViewport.height;
+
+      // A keyboard that resizes the layout viewport (`interactive-widget=resizes-content`,
+      // resizing WebViews) shrinks both heights together, so no overlap is ever seen; detect
+      // it as a drop from the tallest layout viewport instead. Android only: iOS Safari's
+      // toolbar changes the layout viewport height by about as much.
+      let layoutShrunk = false;
+      if (platform.os.android) {
+        if (win.innerWidth !== layoutWidth) {
+          layoutWidth = win.innerWidth;
+          tallestLayoutHeight = layoutHeight;
+        }
+        tallestLayoutHeight = Math.max(tallestLayoutHeight, layoutHeight);
+        layoutShrunk = tallestLayoutHeight - layoutHeight > KEYBOARD_RESIZE_THRESHOLD;
+      }
+
+      if (layoutHeight - visualHeight > KEYBOARD_RESIZE_THRESHOLD || layoutShrunk) {
+        keyboardVisualHeight = visualHeight;
+      } else if (Math.abs(visualHeight - keyboardVisualHeight) > KEYBOARD_RESIZE_THRESHOLD) {
+        keyboardVisualHeight = -1;
+        return null;
+      }
+
+      if (!smallViewportProbe) {
+        smallViewportProbe = doc.createElement('div');
+        smallViewportProbe.style.cssText = 'position:fixed;top:0;height:100svh;visibility:hidden';
+        doc.body.appendChild(smallViewportProbe);
+      }
+
+      const layoutFollowsKeyboard =
+        smallViewportProbe.offsetHeight - visualHeight <= KEYBOARD_RESIZE_THRESHOLD;
+      const top = Math.max(0, visualViewport.offsetTop);
+
+      return {
+        top,
+        // Fixed content already sits above the keyboard, so an inset would lift it twice.
+        bottom: layoutFollowsKeyboard ? layoutHeight : Math.min(layoutHeight, top + visualHeight),
+        resizing: layoutFollowsKeyboard && Math.abs(layoutHeight - visualHeight) >= 1,
+      };
+    };
+
+    getKeyboardViewportRef.current = getKeyboardViewport;
 
     const setDrawerKeyboardInset = (inset: number) => {
       rootElement.style.setProperty(
         DrawerViewportCssVars.keyboardInset,
         `${Math.max(0, Math.ceil(inset))}px`,
       );
-    };
-
-    const clearFocusedKeyboardTarget = () => {
-      focusedKeyboardTargetRef.current = null;
-      keyboardScrollElement = null;
-      setDrawerKeyboardInset(0);
-      restoreKeyboardScrollAdjustment();
-      keyboardFocusFrame.cancel();
-      keyboardRealignTimeout.clear();
     };
 
     // WebKit's native reveal scroll can move the page even while the scroll lock hides
@@ -224,21 +273,18 @@ export function DrawerVirtualKeyboardProvider(props: DrawerVirtualKeyboardProvid
         modal !== true ||
         nestedDrawerOpen ||
         !focusedKeyboardTargetRef.current ||
-        getKeyboardVisualViewport(win) == null
+        (win.scrollX === baseScrollX && win.scrollY === baseScrollY) ||
+        getKeyboardViewport() == null
       ) {
         return false;
       }
 
-      if (win.scrollX !== baseScrollX || win.scrollY !== baseScrollY) {
-        // Force an instant jump: the two-argument form defaults `behavior` to `auto`, which
-        // obeys the page's `scroll-behavior`, so a global `scroll-behavior: smooth` would
-        // animate the restore. The measurements that follow assume the page is already back
-        // at rest, and a smooth restore also re-emits `scroll`, re-entering this handler.
-        win.scrollTo({ left: baseScrollX, top: baseScrollY, behavior: 'instant' });
-        return true;
-      }
-
-      return false;
+      // Force an instant jump: the two-argument form defaults `behavior` to `auto`, which
+      // obeys the page's `scroll-behavior`, so a global `scroll-behavior: smooth` would
+      // animate the restore. The measurements that follow assume the page is already back
+      // at rest, and a smooth restore also re-emits `scroll`, re-entering this handler.
+      win.scrollTo({ left: baseScrollX, top: baseScrollY, behavior: 'instant' });
+      return true;
     };
 
     // Focus moved by the drawer itself goes through `focusKeyboardInputWithoutPageScroll`,
@@ -288,14 +334,14 @@ export function DrawerVirtualKeyboardProvider(props: DrawerVirtualKeyboardProvid
       // keyboard inset and alignment are computed against the resting viewport.
       restoreWindowScroll();
 
-      const keyboardViewport = getKeyboardVisualViewport(win);
+      const keyboardViewport = getKeyboardViewport();
       if (!keyboardViewport) {
         setDrawerKeyboardInset(0);
         restoreKeyboardScrollAdjustment();
         return;
       }
 
-      setDrawerKeyboardInset(Math.max(0, win.innerHeight - keyboardViewport.bottom));
+      setDrawerKeyboardInset(win.innerHeight - keyboardViewport.bottom);
 
       const scrollTarget = findKeyboardScrollTarget(target, rootElement);
       if (!scrollTarget) {
@@ -305,8 +351,9 @@ export function DrawerVirtualKeyboardProvider(props: DrawerVirtualKeyboardProvid
 
       const scrollTargetRect = scrollTarget.getBoundingClientRect();
       const clippedBottom = Math.min(scrollTargetRect.bottom, keyboardViewport.bottom);
-      const overlap = Math.max(0, scrollTargetRect.bottom - keyboardViewport.bottom);
-      setKeyboardScrollSlack(scrollTarget, overlap > 0 ? overlap + KEYBOARD_SCROLL_SLACK : 0);
+      // A sub-pixel overlap is rounding, not the keyboard covering anything.
+      const overlap = scrollTargetRect.bottom - keyboardViewport.bottom;
+      setKeyboardScrollSlack(scrollTarget, overlap > 1 ? overlap : 0);
 
       const maxScrollTop = Math.max(0, scrollTarget.scrollHeight - scrollTarget.clientHeight);
       if (maxScrollTop <= 0) {
@@ -320,14 +367,43 @@ export function DrawerVirtualKeyboardProvider(props: DrawerVirtualKeyboardProvid
         return;
       }
 
+      // The field is centered in the visible band, matching iOS. Android scroll views instead
+      // reveal a covered field by the minimum distance and leave a visible one in place;
+      // centering there re-scrolls on every focus move and every IME suggestion-strip toggle,
+      // which older Chrome turns into overshoot and pull-back against its own viewport pan.
+      const android = platform.os.android;
       const targetRect = target.getBoundingClientRect();
-      const nextScrollTop =
-        scrollTarget.scrollTop +
-        (targetRect.top + targetRect.bottom - visibleTop - visibleBottom) / 2;
-      const destination = Math.round(clamp(nextScrollTop, 0, maxScrollTop));
+      let offset = (targetRect.top + targetRect.bottom - visibleTop - visibleBottom) / 2;
+      if (android) {
+        // The margin shrinks to the slack a tall field leaves so revealing it never pushes
+        // its far edge out of view.
+        const margin = clamp(
+          (clippedBottom - clippedTop - targetRect.height) / 2,
+          0,
+          KEYBOARD_VISIBILITY_MARGIN,
+        );
+        offset = 0;
+        if (targetRect.top < clippedTop) {
+          offset = targetRect.top - clippedTop - margin;
+        } else if (targetRect.bottom > clippedBottom) {
+          // A field taller than the visible band aligns its top.
+          offset = Math.min(
+            targetRect.bottom - clippedBottom + margin,
+            targetRect.top - clippedTop - margin,
+          );
+        }
+      }
+      const destination = Math.round(clamp(scrollTarget.scrollTop + offset, 0, maxScrollTop));
 
+      if (android && Math.abs(scrollTarget.scrollTop - destination) <= 1) {
+        keyboardScrollElement = null;
+        return;
+      }
+
+      // WebKit restarts a smooth scroll re-issued while the layout viewport resizes.
       const settled =
         keyboardScrollElement === scrollTarget &&
+        !keyboardViewport.resizing &&
         Math.abs(keyboardScrollDestination - destination) <= 1;
 
       if (!settled) {
@@ -342,6 +418,7 @@ export function DrawerVirtualKeyboardProvider(props: DrawerVirtualKeyboardProvid
         keyboardScrollDestination = destination;
         keyboardScrollChecks = checks;
         keyboardScrollObserved = -1;
+        keyboardScrollReissues = 0;
         // Re-check next frame; give up and scroll anyway if layout never settles.
         if (checks <= KEYBOARD_SETTLE_FRAME_LIMIT) {
           keyboardFocusFrame.request(alignFocusedKeyboardTarget);
@@ -354,12 +431,33 @@ export function DrawerVirtualKeyboardProvider(props: DrawerVirtualKeyboardProvid
         // stalled short (WebKit cancels in-flight smooth scrolls when its native reveal
         // for the focus resolves).
         const current = scrollTarget.scrollTop;
-        if (Math.abs(current - destination) <= 1) {
-          return;
-        }
-        if (current !== keyboardScrollObserved) {
-          keyboardScrollObserved = current;
-          return;
+        if (!android) {
+          if (Math.abs(current - destination) <= 1) {
+            return;
+          }
+          if (current !== keyboardScrollObserved) {
+            keyboardScrollObserved = current;
+            return;
+          }
+        } else {
+          // Chrome cancels it the same way when its focused-editable reveal lands after a
+          // native focus move. Watch it every frame so a stall is re-issued within a few
+          // frames instead of on the next delayed pass, ~300ms later.
+          if (current !== keyboardScrollObserved) {
+            keyboardScrollObserved = current;
+            keyboardScrollStalledFrames = 0;
+            keyboardFocusFrame.request(alignFocusedKeyboardTarget);
+            return;
+          }
+          keyboardScrollStalledFrames += 1;
+          if (keyboardScrollStalledFrames < KEYBOARD_SCROLL_STALL_FRAMES) {
+            keyboardFocusFrame.request(alignFocusedKeyboardTarget);
+            return;
+          }
+          if (keyboardScrollReissues >= KEYBOARD_SCROLL_MAX_REISSUES) {
+            return;
+          }
+          keyboardScrollReissues += 1;
         }
       }
 
@@ -367,7 +465,11 @@ export function DrawerVirtualKeyboardProvider(props: DrawerVirtualKeyboardProvid
       keyboardScrollDestination = destination;
       keyboardScrollChecks = 0;
       keyboardScrollObserved = scrollTarget.scrollTop;
+      keyboardScrollStalledFrames = 0;
       animateKeyboardScroll(scrollTarget, destination);
+      if (android) {
+        keyboardFocusFrame.request(alignFocusedKeyboardTarget);
+      }
     };
 
     const scheduleKeyboardFocusAlignment = () => {
@@ -394,6 +496,15 @@ export function DrawerVirtualKeyboardProvider(props: DrawerVirtualKeyboardProvid
       keyboardRealignTimeout.start(KEYBOARD_REALIGN_INTERVAL, realign);
     };
 
+    // A tap's compatibility mousedown moves focus before mouseup/click hit-test the same
+    // point. Defer releasing the inset and slack so the target stays under the finger.
+    const releaseFocusedKeyboardTarget = () => {
+      focusedKeyboardTargetRef.current = null;
+      keyboardVisualHeight = -1;
+      keyboardRealignTimeout.clear();
+      scheduleKeyboardFocusAlignment();
+    };
+
     const captureFocusedKeyboardTarget = (eventTarget: EventTarget | null) => {
       if (nestedDrawerOpen) {
         return false;
@@ -415,6 +526,15 @@ export function DrawerVirtualKeyboardProvider(props: DrawerVirtualKeyboardProvid
       return true;
     };
 
+    const handleFocus = (event: FocusEvent) => {
+      const target = focusedKeyboardTargetRef.current;
+      // iOS 27 dispatches focus before recording the native focus options. Reapply
+      // preventScroll here, before focusin, so keyboard-arrow navigation retains it.
+      if (restorePreemptedFocus && target && target === getTarget(event)) {
+        target.focus({ preventScroll: true });
+      }
+    };
+
     const handleFocusIn = (event: FocusEvent) => {
       // The programmatic transition is over once focus lands, which happens before
       // `.focus()` returns. Any later `focusout` is the consumer's own — an `onFocus`
@@ -432,14 +552,14 @@ export function DrawerVirtualKeyboardProvider(props: DrawerVirtualKeyboardProvid
         // inset, slack, and pending realign. Reconcile against the real focus here.
         // A handler that ends focus entirely emits no `focusin` to reconcile from; that case
         // is covered by clearing the suppression flag above so its `focusout` is handled.
-        clearFocusedKeyboardTarget();
+        releaseFocusedKeyboardTarget();
         return;
       }
 
       // Covers every way focus can land with the keyboard already up: native moves (the
       // keyboard's previous/next arrows) and the tap path (which suppresses `focusout`
       // handling via the programmatic flag).
-      if (getKeyboardVisualViewport(win) != null) {
+      if (getKeyboardViewport() != null) {
         scheduleDelayedKeyboardRealign();
       }
 
@@ -448,14 +568,14 @@ export function DrawerVirtualKeyboardProvider(props: DrawerVirtualKeyboardProvid
 
     const handleFocusOut = (event: FocusEvent) => {
       // The blur inside `focusKeyboardInputWithoutPageScroll` is followed synchronously by
-      // a re-focus; clearing state here would drop the keyboard inset for a frame.
+      // a re-focus; handling it here would run the reveal against the off-screen geometry.
       if (programmaticKeyboardFocusRef.current) {
         return;
       }
 
       if (captureFocusedKeyboardTarget(event.relatedTarget)) {
         const target = focusedKeyboardTargetRef.current;
-        const keyboardViewport = getKeyboardVisualViewport(win);
+        const keyboardViewport = getKeyboardViewport();
         // The delayed realign passes are scheduled by the `focusin` that follows once
         // focus lands on the captured target.
         if (target && keyboardViewport) {
@@ -465,7 +585,7 @@ export function DrawerVirtualKeyboardProvider(props: DrawerVirtualKeyboardProvid
         return;
       }
 
-      clearFocusedKeyboardTarget();
+      releaseFocusedKeyboardTarget();
     };
 
     const handleViewportUpdate = () => {
@@ -480,6 +600,8 @@ export function DrawerVirtualKeyboardProvider(props: DrawerVirtualKeyboardProvid
       cleanupListeners.push(
         addEventListener(visualViewport, 'resize', handleViewportUpdate),
         addEventListener(visualViewport, 'scroll', handleViewportUpdate),
+        // Chrome can keep resizing the layout viewport after visual viewport events stop.
+        addEventListener(win, 'resize', handleViewportUpdate),
       );
     }
 
@@ -496,12 +618,16 @@ export function DrawerVirtualKeyboardProvider(props: DrawerVirtualKeyboardProvid
     // distinguish a user scroll from a reveal scroll WebKit canceled. A later focus or viewport
     // change reschedules alignment if it's still needed.
     const cancelKeyboardRealignOnPointerDown = () => {
-      keyboardFocusFrame.cancel();
+      // Preserve a pending cleanup when focus has already left the keyboard input.
+      if (focusedKeyboardTargetRef.current) {
+        keyboardFocusFrame.cancel();
+      }
       keyboardRealignTimeout.clear();
       keyboardScrollElement = null;
     };
 
     cleanupListeners.push(
+      addEventListener(doc, 'focus', handleFocus, true),
       addEventListener(doc, 'focusin', handleFocusIn, true),
       addEventListener(doc, 'focusout', handleFocusOut, true),
       addEventListener(win, 'scroll', handleWindowScroll),
@@ -515,11 +641,15 @@ export function DrawerVirtualKeyboardProvider(props: DrawerVirtualKeyboardProvid
     return () => {
       cleanupListeners.forEach((cleanup) => cleanup());
       consumePreemptedFocus();
-      clearFocusedKeyboardTarget();
+      focusedKeyboardTargetRef.current = null;
+      restoreKeyboardScrollAdjustment();
+      keyboardFocusFrame.cancel();
+      keyboardRealignTimeout.clear();
+      getKeyboardViewportRef.current = null;
+      smallViewportProbe?.remove();
       rootElement.style.removeProperty(DrawerViewportCssVars.keyboardInset);
     };
   }, [
-    animateKeyboardScroll,
     keyboardFocusFrame,
     keyboardRealignTimeout,
     modal,
@@ -533,8 +663,17 @@ export function DrawerVirtualKeyboardProvider(props: DrawerVirtualKeyboardProvid
 
   const onTouchStart = useStableCallback((event: React.TouchEvent<Element>) => {
     const touch = event.touches[0];
+    const target = getTarget(event.nativeEvent);
     pendingKeyboardFocusMovedRef.current = false;
-    keyboardTouchStartRef.current = { x: touch.clientX, y: touch.clientY };
+    keyboardTouchStartRef.current = {
+      x: touch.clientX,
+      y: touch.clientY,
+      selection:
+        target instanceof ownerWindow(event.currentTarget).HTMLTextAreaElement &&
+        activeElement(target) === target
+          ? [target.selectionStart, target.selectionEnd]
+          : null,
+    };
   });
 
   const onTouchMove = useStableCallback((event: TouchEvent) => {
@@ -555,16 +694,17 @@ export function DrawerVirtualKeyboardProvider(props: DrawerVirtualKeyboardProvid
     }
   });
 
-  const onTouchEnd = useStableCallback((event: React.TouchEvent<Element>) => {
+  // Focuses the keyboard input under a tap synchronously, so iOS opens the software keyboard.
+  function focusTappedKeyboardInput(event: React.TouchEvent<Element>) {
+    const touchStart = keyboardTouchStartRef.current;
     if (
       !open ||
       !mounted ||
       nestedDrawerOpen ||
       !rootElement ||
-      !keyboardTouchStartRef.current ||
+      !touchStart ||
       pendingKeyboardFocusMovedRef.current
     ) {
-      resetTouchTrackingState();
       return;
     }
 
@@ -578,63 +718,80 @@ export function DrawerVirtualKeyboardProvider(props: DrawerVirtualKeyboardProvid
     // The lift point landed on another interactive/label element; let its native tap
     // through instead of stealing it for the touchstart input.
     if (pointTarget === KEYBOARD_TAP_BLOCKED) {
-      resetTouchTrackingState();
       return;
     }
 
     const keyboardTarget = touch && (pointTarget ?? resolveKeyboardTouchTarget(nativeEventTarget));
 
     if (
-      keyboardTarget &&
-      (!contains(rootElement, keyboardTarget.focusTarget) ||
-        !contains(rootElement, keyboardTarget.clickTarget))
+      !keyboardTarget ||
+      !contains(rootElement, keyboardTarget.focusTarget) ||
+      !contains(rootElement, keyboardTarget.clickTarget)
     ) {
-      resetTouchTrackingState();
       return;
     }
 
-    if (keyboardTarget) {
-      const { clickTarget: keyboardClickTarget, focusTarget: keyboardFocusTarget } = keyboardTarget;
-      const win = ownerWindow(keyboardFocusTarget);
+    const { clickTarget: keyboardClickTarget, focusTarget: keyboardFocusTarget } = keyboardTarget;
+    const win = ownerWindow(keyboardFocusTarget);
 
-      // While pinch-zoomed, keyboard alignment is suspended; let native behavior
-      // handle focus and caret placement instead of blurring and re-focusing.
-      if (win.visualViewport && win.visualViewport.scale !== 1) {
-        resetTouchTrackingState();
-        return;
-      }
-
-      // Already focused with the keyboard up: let the native tap through so it can
-      // reposition the caret, rather than blurring and re-focusing the same input.
-      if (
-        activeElement(ownerDocument(keyboardFocusTarget)) === keyboardFocusTarget &&
-        (!win.visualViewport || getKeyboardVisualViewport(win) != null)
-      ) {
-        resetTouchTrackingState();
-        return;
-      }
-
-      // iOS only opens the software keyboard when focus happens synchronously
-      // inside the touch gesture. The flag suppresses the `focusout` cleanup the
-      // intermediate blur would otherwise trigger, so the keyboard inset isn't
-      // dropped for a frame between the blur and the re-focus. It is cleared by the
-      // `focusin` that lands, so only that blur is suppressed; the `finally` is the
-      // backstop for a target that never takes focus.
-      event.preventDefault();
-      programmaticKeyboardFocusRef.current = true;
-      try {
-        focusKeyboardInputWithoutPageScroll(keyboardFocusTarget);
-      } finally {
-        programmaticKeyboardFocusRef.current = false;
-      }
-      // Preventing the touchend default also suppresses the compatibility mouse
-      // events, including `click`; redispatch an untrusted replacement on the
-      // original tap target so click handlers still run with the tap coordinates.
-      dispatchKeyboardClick(keyboardClickTarget, touch);
-      resetTouchTrackingState();
+    // While pinch-zoomed, keyboard alignment is suspended; let native behavior
+    // handle focus and caret placement instead of blurring and re-focusing.
+    if (win.visualViewport && win.visualViewport.scale !== 1) {
       return;
     }
 
+    const alreadyFocused = activeElement(keyboardFocusTarget) === keyboardFocusTarget;
+    // Already focused with the keyboard up: let the native tap through so it can
+    // reposition the caret, rather than blurring and re-focusing the same input.
+    // Android re-shows a dismissed keyboard on a native tap, so always let it through there.
+    if (
+      alreadyFocused &&
+      (platform.os.android || !win.visualViewport || getKeyboardViewportRef.current?.() != null)
+    ) {
+      return;
+    }
+
+    // iOS only opens the software keyboard when focus happens synchronously
+    // inside the touch gesture. The flag suppresses the `focusout` handling the
+    // intermediate blur would otherwise trigger, so it doesn't measure the input
+    // while its geometry is overridden off-screen. It is cleared by the
+    // `focusin` that lands, so only that blur is suppressed; the `finally` is the
+    // backstop for a target that never takes focus.
+    event.preventDefault();
+    // Use the tapped element so a label doesn't move its control's caret.
+    const cleanupCaretPlacement =
+      keyboardClickTarget instanceof win.HTMLTextAreaElement
+        ? placeTextareaCaretOnFocus(
+            keyboardClickTarget,
+            touch,
+            alreadyFocused,
+            touchStart.selection,
+          )
+        : undefined;
+    programmaticKeyboardFocusRef.current = true;
+    try {
+      focusKeyboardInputWithoutPageScroll(keyboardFocusTarget, alreadyFocused);
+    } finally {
+      cleanupCaretPlacement?.();
+      programmaticKeyboardFocusRef.current = false;
+    }
+    // Preventing the touchend default also suppresses the compatibility mouse
+    // events, including `click`; redispatch an untrusted replacement on the
+    // original tap target so click handlers still run with the tap coordinates.
+    dispatchKeyboardClick(keyboardClickTarget, touch);
+    // Refocus the now-focused input without blurring or undoing a consumer's focus change:
+    // - iOS 27 doesn't show the keyboard when focus moves to an input after the user
+    //   dismissed it natively (e.g. by tapping the browser UI), leaving every tap dead; a
+    //   refocus of the already-focused input brings it back.
+    // - Label activation refocuses its control without preventScroll, and while the
+    //   keyboard is opening WebKit replaces the pending focus options; this restores them.
+    if (activeElement(keyboardFocusTarget) === keyboardFocusTarget) {
+      keyboardFocusTarget.focus({ preventScroll: true });
+    }
+  }
+
+  const onTouchEnd = useStableCallback((event: React.TouchEvent<Element>) => {
+    focusTappedKeyboardInput(event);
     resetTouchTrackingState();
   });
 
@@ -732,14 +889,9 @@ function resolveKeyboardTouchTargetFromPoint(
   clientY: number,
 ): KeyboardTouchTarget | typeof KEYBOARD_TAP_BLOCKED | null {
   const exactTarget = getElementAtPoint(root, clientX, clientY);
-  if (isHTMLElement(exactTarget)) {
-    const exactKeyboardTarget = resolveKeyboardInputTarget(exactTarget);
-    if (exactKeyboardTarget) {
-      return {
-        focusTarget: exactKeyboardTarget,
-        clickTarget: exactTarget,
-      };
-    }
+  const exactKeyboardTarget = resolveKeyboardTouchTarget(exactTarget);
+  if (exactKeyboardTarget) {
+    return exactKeyboardTarget;
   }
 
   // Probing nearby points compensates for iOS retargeting taps while the page reacts
@@ -789,8 +941,60 @@ function dispatchKeyboardClick(target: HTMLElement, touch: Pick<Touch, 'clientX'
   );
 }
 
-function focusKeyboardInputWithoutPageScroll(target: HTMLElement) {
-  const wasFocused = activeElement(ownerDocument(target)) === target;
+function animateKeyboardScroll(element: HTMLElement, scrollTop: number) {
+  const win = ownerWindow(element);
+  const behavior: ScrollBehavior = win.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches
+    ? 'auto'
+    : 'smooth';
+
+  element.scrollTo({ top: scrollTop, behavior });
+}
+
+function placeTextareaCaretOnFocus(
+  target: HTMLTextAreaElement,
+  touch: Pick<Touch, 'clientX' | 'clientY'>,
+  focused: boolean,
+  previous: TextareaSelection,
+) {
+  const { value, selectionStart, selectionEnd } = target;
+  // A long press can focus the textarea and select a word before touchend. Only collapse a
+  // selection that was there before the touch.
+  if (
+    focused &&
+    selectionStart !== selectionEnd &&
+    (selectionStart !== previous?.[0] || selectionEnd !== previous[1])
+  ) {
+    return undefined;
+  }
+
+  const root = target.getRootNode();
+  const shadowRoot = isShadowRoot(root) ? root : null;
+  // WebKit reports line-relative offsets for text with line breaks. When the tap position
+  // is unknown, use the previous selection end. Treat 0 as an untouched field and append.
+  const position =
+    platform.engine.webkit && value.includes('\n')
+      ? null
+      : ownerDocument(target).caretPositionFromPoint?.(touch.clientX, touch.clientY, {
+          shadowRoots: shadowRoot ? [shadowRoot] : [],
+        });
+  const offset = position?.offsetNode === target ? position.offset : selectionEnd || value.length;
+
+  // Set the caret during focus (doing it earlier focuses the field on iOS 18), before
+  // document and React handlers. Focus moving within a shadow root never reaches the window.
+  return addEventListener(
+    shadowRoot ?? ownerWindow(target),
+    'focus',
+    (event) => {
+      // The previous field's blur handler may have changed the text.
+      if (event.target === target && target.value === value) {
+        target.setSelectionRange(offset, offset);
+      }
+    },
+    true,
+  );
+}
+
+function focusKeyboardInputWithoutPageScroll(target: HTMLElement, wasFocused: boolean) {
   // iOS Safari can still scroll the page for transformed sheets even with preventScroll.
   // Move the input off-screen only for the synchronous focus call; `preventScroll`
   // suppresses the in-page ancestor scrolling that would otherwise chase the fake rect.
@@ -836,24 +1040,4 @@ function findKeyboardScrollTarget(target: HTMLElement, root: HTMLElement): HTMLE
     findScrollableTouchTarget(scrollStart, root, 'vertical') ??
     findScrollableTouchTarget(scrollStart, root, 'vertical', true)
   );
-}
-
-function getKeyboardVisualViewport(win: Window): KeyboardVisualViewport | null {
-  const visualViewport = win.visualViewport;
-
-  if (!visualViewport || visualViewport.scale !== 1) {
-    return null;
-  }
-
-  const reducedHeight = win.innerHeight - visualViewport.height;
-  // Treat small viewport changes as browser chrome movement, not the software keyboard.
-  if (reducedHeight <= KEYBOARD_RESIZE_THRESHOLD) {
-    return null;
-  }
-
-  const top = Math.max(0, visualViewport.offsetTop);
-  return {
-    top,
-    bottom: Math.min(win.innerHeight, top + visualViewport.height),
-  };
 }

@@ -1,6 +1,6 @@
 'use client';
 import * as React from 'react';
-import { PreviewCardStore } from '../store/PreviewCardStore';
+import type { PreviewCardStore } from '../store/PreviewCardStore';
 
 export type PreviewCardRootContext<Payload = unknown> = PreviewCardStore<Payload>;
 
@@ -14,7 +14,7 @@ export function usePreviewCardRootContext(optional?: boolean) {
   const context = React.useContext(PreviewCardRootContext);
   if (context === undefined && !optional) {
     throw new Error(
-      'Base UI: PreviewCardRootContext is missing. PreviewCard parts must be placed within <PreviewCard.Root>.',
+      'PreviewCardRootContext is missing. PreviewCard parts must be placed within <PreviewCard.Root>.',
     );
   }
 

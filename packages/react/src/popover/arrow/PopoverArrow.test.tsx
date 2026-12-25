@@ -1,9 +1,11 @@
 import { describe } from 'vitest';
 import { Popover } from '@base-ui/react/popover';
-import { createRenderer, describeConformance } from '#test-utils';
+import { arrowConformanceTests, createRenderer, describeConformance } from '#test-utils';
 
 describe('<Popover.Arrow />', () => {
   const { render } = createRenderer();
+
+  arrowConformanceTests(Popover);
 
   describeConformance(<Popover.Arrow />, () => ({
     refInstanceof: window.HTMLDivElement,

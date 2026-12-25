@@ -1,8 +1,10 @@
 'use client';
 import * as React from 'react';
+import { useRefWithInit } from '@base-ui/utils/useRefWithInit';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { FieldRootContext } from '../../internals/field-root-context/FieldRootContext';
+import { FieldControlOwnerContext } from '../control/FieldControlOwnerContext';
 import {
   DEFAULT_VALIDITY_STATE,
   fieldValidityMapping,
@@ -10,10 +12,12 @@ import {
 import { useFieldsetRootContext } from '../../fieldset/root/FieldsetRootContext';
 import type { Form } from '../../form';
 import { useFormContext } from '../../internals/form-context/FormContext';
+import type { FieldRegistration } from '../../internals/form-context/FormContext';
 import { LabelableProvider } from '../../internals/labelable-provider';
-import { BaseUIComponentProps } from '../../internals/types';
+import type { BaseUIComponentProps } from '../../internals/types';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { useFieldValidation } from './useFieldValidation';
+import { getFormError } from '../utils/getFormError';
 import { useFieldControlRegistration } from '../../internals/field-register-control/useFieldControlRegistration';
 
 /**
@@ -23,7 +27,7 @@ const FieldRootInner = React.forwardRef(function FieldRootInner(
   componentProps: FieldRoot.Props,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const { errors, validationMode: formValidationMode, submitCountRef } = useFormContext();
+  const { fields, errors, validationMode: formValidationMode, submitCountRef } = useFormContext();
 
   const {
     render,
@@ -51,12 +55,18 @@ const FieldRootInner = React.forwardRef(function FieldRootInner(
   const [dirtyState, setDirtyUnwrapped] = React.useState(false);
   const [filled, setFilled] = React.useState(false);
   const [focused, setFocused] = React.useState(false);
+  const focusOwnerRef = React.useRef<unknown>(undefined);
 
   const dirty = dirtyProp ?? dirtyState;
   const touched = touchedProp ?? touchedState;
 
   const markedDirtyRef = React.useRef(dirty);
-  const registeredFieldIdRef = React.useRef<string | undefined>(undefined);
+  // Standalone validators see only their own field. The registration survives changes to
+  // the control's DOM id, including two keyed rows swapping ids in the same commit.
+  const field = useRefWithInit<FieldRegistration>(() => ({
+    fields: fields ?? new Map(),
+    key: Symbol(),
+  })).current;
   const [registeredFieldName, setRegisteredFieldName] = React.useState<string>();
   const effectiveName = name ?? registeredFieldName;
 
@@ -90,10 +100,7 @@ const FieldRootInner = React.forwardRef(function FieldRootInner(
       (validationMode === 'onSubmit' && submitCountRef.current > 0),
   );
 
-  const formError =
-    effectiveName && Object.hasOwn(errors, effectiveName) ? errors[effectiveName] : null;
-  const hasFormError = !!(Array.isArray(formError) ? formError.length : formError);
-  const invalid = invalidProp === true || hasFormError;
+  const invalid = invalidProp === true || !!getFormError(errors, effectiveName);
 
   const [validityData, setValidityData] = React.useState<FieldValidityData>({
     state: DEFAULT_VALIDITY_STATE,
@@ -130,7 +137,7 @@ const FieldRootInner = React.forwardRef(function FieldRootInner(
     state,
     shouldValidateOnChange,
     validationMode,
-    registeredFieldIdRef,
+    field,
   });
 
   const [validateFieldControl, registerFieldControl] = useFieldControlRegistration({
@@ -140,7 +147,7 @@ const FieldRootInner = React.forwardRef(function FieldRootInner(
     markedDirtyRef,
     name,
     setRegisteredFieldName,
-    registeredFieldIdRef,
+    field,
     setValidityData,
     validityData,
   });
@@ -160,6 +167,7 @@ const FieldRootInner = React.forwardRef(function FieldRootInner(
       setDirty,
       setFilled,
       setFocused,
+      focusOwnerRef,
       validationMode,
       shouldValidateOnChange,
       state,
@@ -190,7 +198,14 @@ const FieldRootInner = React.forwardRef(function FieldRootInner(
     stateAttributesMapping: fieldValidityMapping,
   });
 
-  return <FieldRootContext.Provider value={contextValue}>{element}</FieldRootContext.Provider>;
+  return (
+    <FieldRootContext.Provider value={contextValue}>
+      {/* A nested field's controls register with it, not with a control that owns an outer one. */}
+      <FieldControlOwnerContext.Provider value={undefined}>
+        {element}
+      </FieldControlOwnerContext.Provider>
+    </FieldRootContext.Provider>
+  );
 });
 
 /**
@@ -279,6 +294,10 @@ export interface FieldRootProps extends BaseUIComponentProps<'div', FieldRootSta
    * string, or an empty array means the value is valid.
    * Asynchronous functions are supported, but they do not prevent form submission
    * when using `validationMode="onSubmit"`.
+   *
+   * The second argument contains the values of all enabled, named fields in the parent `<Form>`.
+   * Outside of a Base UI `<Form>` (including inside a native `<form>`), it only contains this
+   * field's own value, if the field has a name.
    */
   validate?:
     | ((

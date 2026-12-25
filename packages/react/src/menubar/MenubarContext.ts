@@ -1,6 +1,7 @@
 'use client';
 import * as React from 'react';
-import { type MenuRoot } from '../menu/root/MenuRoot';
+import type { MenuRoot } from '../menu/root/MenuRoot';
+import type { MenubarTrigger } from './MenubarTrigger';
 
 export interface MenubarContext {
   modal: boolean;
@@ -14,17 +15,11 @@ export interface MenubarContext {
   rootId: string | undefined;
 }
 
-export const MenubarContext = React.createContext<MenubarContext | null>(null);
-
-export function useMenubarContext(optional?: false): MenubarContext;
-export function useMenubarContext(optional: true): MenubarContext | null;
-export function useMenubarContext(optional?: boolean) {
-  const context = React.useContext(MenubarContext);
-  if (context === null && !optional) {
-    throw new Error(
-      'Base UI: MenubarContext is missing. Menubar parts must be placed within <Menubar>.',
-    );
-  }
-
-  return context;
+// Share the parent metadata across the bar's menus. The trigger implementation
+// stays separate because the metadata is part of the exported MenuParent type.
+export interface MenubarProviderValue {
+  Trigger: typeof MenubarTrigger;
+  parent: { type: 'menubar'; context: MenubarContext };
 }
+
+export const MenubarContext = React.createContext<MenubarProviderValue | null>(null);

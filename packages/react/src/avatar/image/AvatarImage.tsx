@@ -2,7 +2,7 @@
 import * as React from 'react';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
-import { BaseUIComponentProps } from '../../internals/types';
+import type { BaseUIComponentProps } from '../../internals/types';
 import type { StateAttributesMapping } from '../../internals/getStateAttributesProps';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { useAvatarRootContext } from '../root/AvatarRootContext';
@@ -10,7 +10,8 @@ import type { AvatarRootState, ImageLoadingStatus } from '../root/AvatarRoot';
 import { avatarStateAttributesMapping } from '../root/stateAttributesMapping';
 import { useOpenChangeComplete } from '../../internals/useOpenChangeComplete';
 import { transitionStatusMapping } from '../../internals/stateAttributesMapping';
-import { type TransitionStatus, useTransitionStatus } from '../../internals/useTransitionStatus';
+import { useTransitionStatus } from '../../internals/useTransitionStatus';
+import type { TransitionStatus } from '../../internals/useTransitionStatus';
 import { useImageLoadingStatus } from './useImageLoadingStatus';
 
 const stateAttributesMapping: StateAttributesMapping<AvatarImageState> = {
@@ -150,7 +151,6 @@ export const AvatarImage = React.forwardRef(function AvatarImage(
     transitionStatus: keepMounted && transitionStatus === 'ending' ? undefined : transitionStatus,
   };
 
-  const shouldRender = keepMounted || mounted;
   const sourceProps: React.ComponentPropsWithRef<'img'> = {};
 
   if (sizes !== undefined) {
@@ -163,19 +163,13 @@ export const AvatarImage = React.forwardRef(function AvatarImage(
     sourceProps.src = src;
   }
 
-  const element = useRenderElement('img', componentProps, {
+  return useRenderElement('img', componentProps, {
     state,
     ref: [forwardedRef, imageRef],
     props: [renderedStatusProps, elementProps, sourceProps],
     stateAttributesMapping,
-    enabled: shouldRender,
+    enabled: keepMounted || mounted,
   });
-
-  if (!shouldRender) {
-    return null;
-  }
-
-  return element;
 });
 
 export interface AvatarImageState extends AvatarRootState {

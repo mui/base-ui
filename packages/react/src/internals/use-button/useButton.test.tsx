@@ -1,5 +1,6 @@
 import { expect, vi, describe, it } from 'vitest';
 import * as React from 'react';
+import * as ReactDOM from 'react-dom';
 import { act, fireEvent, screen } from '@mui/internal-test-utils';
 import { useMergedRefs } from '@base-ui/utils/useMergedRefs';
 import { createRenderer, isJSDOM } from '#test-utils';
@@ -16,8 +17,9 @@ describe('useButton', () => {
 
   describe('non-native button', () => {
     describe('keyboard interactions', () => {
-      ['Enter', 'Space'].forEach((key) => {
-        it(`can be activated with ${key} key`, async () => {
+      it.each([{ key: 'Enter' }, { key: 'Space' }])(
+        'can be activated with $key key',
+        async ({ key }) => {
           const clickSpy = vi.fn();
 
           function Button(props: React.ButtonHTMLAttributes<HTMLButtonElement>) {
@@ -37,8 +39,8 @@ describe('useButton', () => {
 
           await user.keyboard(`[${key}]`);
           expect(clickSpy).toHaveBeenCalledTimes(1);
-        });
-      });
+        },
+      );
 
       it('does not set a type prop', async () => {
         let buttonProps: Record<string, unknown> | undefined = undefined;
@@ -220,6 +222,117 @@ describe('useButton', () => {
       await user.keyboard('[Tab]');
       expect(handleBlur).toHaveBeenCalledTimes(1);
       expect(document.activeElement).not.toBe(button);
+    });
+  });
+
+  describe('param: disabled', () => {
+    function TestButton(props: React.HTMLAttributes<HTMLSpanElement>) {
+      const { getButtonProps } = useButton({
+        disabled: true,
+        focusableWhenDisabled: true,
+        native: false,
+      });
+
+      return <span {...getButtonProps(props)} />;
+    }
+
+    const fireKeyDown = (element: HTMLElement) => {
+      act(() => element.focus());
+      return fireEvent.keyDown(element, { key: 'a' });
+    };
+
+    it.each([
+      { name: 'click', fire: fireEvent.click },
+      { name: 'pointerdown', fire: fireEvent.pointerDown },
+      { name: 'keydown', fire: fireKeyDown },
+    ])('prevents the default action of a $name on the button', async ({ fire }) => {
+      await render(
+        <TestButton>
+          <span tabIndex={-1}>Nested</span>
+        </TestButton>,
+      );
+
+      expect(fire(screen.getByRole('button'))).toBe(false);
+      expect(fire(screen.getByText('Nested'))).toBe(false);
+    });
+
+    it.each([
+      { name: 'click', fire: fireEvent.click },
+      { name: 'pointerdown', fire: fireEvent.pointerDown },
+      { name: 'keydown', fire: fireKeyDown },
+    ])(
+      'allows the default action of a $name on an element portaled out of the button, without calling the handler',
+      async ({ name, fire }) => {
+        const handleEvent = vi.fn();
+        await render(
+          <TestButton onClick={handleEvent} onPointerDown={handleEvent} onKeyDown={handleEvent}>
+            {ReactDOM.createPortal(<input type="checkbox" aria-label={name} />, document.body)}
+          </TestButton>,
+        );
+
+        const notPrevented = fire(screen.getByRole('checkbox', { name }));
+
+        expect(notPrevented).toBe(true);
+        expect(handleEvent).toHaveBeenCalledTimes(0);
+      },
+    );
+  });
+
+  describe('disabled attributes', () => {
+    // [native, composite, focusableWhenDisabled] => [disabled, aria-disabled, tabindex]
+    it.each([
+      { native: true, composite: false, focusable: undefined, expected: ['', null, '0'] },
+      { native: true, composite: false, focusable: false, expected: ['', null, '0'] },
+      { native: true, composite: false, focusable: true, expected: [null, 'true', '0'] },
+      { native: true, composite: true, focusable: undefined, expected: ['', 'true', null] },
+      { native: true, composite: true, focusable: false, expected: ['', null, null] },
+      { native: true, composite: true, focusable: true, expected: [null, 'true', null] },
+      { native: false, composite: false, focusable: undefined, expected: [null, 'true', '-1'] },
+      { native: false, composite: false, focusable: false, expected: [null, 'true', '-1'] },
+      { native: false, composite: false, focusable: true, expected: [null, 'true', '0'] },
+      { native: false, composite: true, focusable: undefined, expected: [null, 'true', null] },
+      { native: false, composite: true, focusable: false, expected: [null, 'true', null] },
+      { native: false, composite: true, focusable: true, expected: [null, 'true', null] },
+    ])(
+      'sets them with native=$native, composite=$composite, focusableWhenDisabled=$focusable',
+      async ({ native, composite, focusable, expected }) => {
+        function TestButton() {
+          const { getButtonProps, buttonRef } = useButton({
+            disabled: true,
+            native,
+            composite,
+            focusableWhenDisabled: focusable,
+          });
+          const Tag = native ? 'button' : 'span';
+          return <Tag ref={buttonRef as React.Ref<any>} {...getButtonProps()} />;
+        }
+
+        await render(<TestButton />);
+
+        const button = screen.getByRole('button');
+        expect(
+          ['disabled', 'aria-disabled', 'tabindex'].map((name) => button.getAttribute(name)),
+        ).toEqual(expected);
+      },
+    );
+
+    it('removes the attribute when a focusable composite button becomes disabled', async () => {
+      function TestButton({ disabled = false }) {
+        const { getButtonProps, buttonRef } = useButton({
+          disabled,
+          focusableWhenDisabled: true,
+          composite: true,
+        });
+        return <button ref={buttonRef} {...getButtonProps({ disabled })} />;
+      }
+      const { setProps } = await render(<TestButton />);
+      const button = screen.getByRole('button');
+      expect(button).not.toHaveAttribute('aria-disabled', 'true');
+
+      await setProps({ disabled: true });
+
+      expect(button).toHaveAttribute('aria-disabled', 'true');
+      expect(button).not.toHaveAttribute('disabled');
     });
   });
 

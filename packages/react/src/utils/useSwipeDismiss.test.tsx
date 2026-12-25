@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import * as React from 'react';
 import { fireEvent, flushMicrotasks, screen } from '@mui/internal-test-utils';
-import { createRenderer, firePointer, isJSDOM } from '#test-utils';
+import { createRenderer, firePointer, fireTouch, isJSDOM } from '#test-utils';
 import { useSwipeDismiss } from './useSwipeDismiss';
 
 function SwipeBox() {
@@ -13,9 +13,7 @@ function SwipeBox() {
     movementCssVars: { x: '--x', y: '--y' },
   });
 
-  return (
-    <div data-testid="el" ref={ref} style={swipe.getDragStyles()} {...swipe.getPointerProps()} />
-  );
+  return <div data-testid="el" ref={ref} style={swipe.getDragStyles()} {...swipe.pointerProps} />;
 }
 
 function SwipeProgressBox({ onProgress }: { onProgress: (progress: number) => void }) {
@@ -29,25 +27,8 @@ function SwipeProgressBox({ onProgress }: { onProgress: (progress: number) => vo
   });
 
   return (
-    <div
-      data-testid="progress"
-      ref={ref}
-      style={swipe.getDragStyles()}
-      {...swipe.getPointerProps()}
-    />
+    <div data-testid="progress" ref={ref} style={swipe.getDragStyles()} {...swipe.pointerProps} />
   );
-}
-
-function createTouch(target: EventTarget, point: { clientX: number; clientY: number }) {
-  if (typeof Touch === 'function') {
-    return new Touch({
-      identifier: 1,
-      target,
-      ...point,
-    });
-  }
-
-  return point;
 }
 
 describe('useSwipeDismiss', () => {
@@ -72,7 +53,7 @@ describe('useSwipeDismiss', () => {
           data-testid="root"
           ref={ref}
           style={swipeDismiss.getDragStyles()}
-          {...swipeDismiss.getPointerProps()}
+          {...swipeDismiss.pointerProps}
         >
           <div data-testid="scroll" style={{ overflowY: 'auto', height: 100 }}>
             <div style={{ height: 200 }} />
@@ -153,7 +134,7 @@ describe('useSwipeDismiss', () => {
           data-testid="el"
           ref={ref}
           style={{ ...swipe.getDragStyles(), position: 'fixed', inset: 0 }}
-          {...swipe.getTouchProps()}
+          {...swipe.touchProps}
         />
       );
     }
@@ -181,12 +162,8 @@ describe('useSwipeDismiss', () => {
       expect(body.scrollHeight).toBeGreaterThan(body.clientHeight);
 
       const element = screen.getByTestId('el');
-      fireEvent.touchStart(element, {
-        touches: [createTouch(element, { clientX: 50, clientY: 300 })],
-      });
-      fireEvent.touchMove(element, {
-        touches: [createTouch(element, { clientX: 50, clientY: 260 })],
-      });
+      fireTouch(element, 'touchstart', { identifier: 1, clientX: 50, clientY: 300 });
+      fireTouch(element, 'touchmove', { identifier: 1, clientX: 50, clientY: 260 });
 
       expect(onSwipeStart).toHaveBeenCalledTimes(1);
     } finally {
@@ -204,7 +181,7 @@ describe('useSwipeDismiss', () => {
         const ref = React.useRef<HTMLDivElement>(null);
         const swipe = useSwipeDismiss({
           enabled: true,
-          directions: ['down', 'right'],
+          directions: ['right'],
           elementRef: ref,
           movementCssVars: { x: '--x', y: '--y' },
           onSwipeStart,
@@ -215,7 +192,7 @@ describe('useSwipeDismiss', () => {
             data-testid="el"
             ref={ref}
             style={{ ...swipe.getDragStyles(), position: 'fixed', inset: 0 }}
-            {...swipe.getTouchProps()}
+            {...swipe.touchProps}
           >
             <div
               data-testid="scroll"
@@ -250,12 +227,8 @@ describe('useSwipeDismiss', () => {
         expect(scroll.scrollWidth).toBeGreaterThan(scroll.clientWidth);
         expect(scroll.scrollLeft).toBeGreaterThan(0);
 
-        fireEvent.touchStart(scroll, {
-          touches: [createTouch(scroll, { clientX: 50, clientY: 300 })],
-        });
-        fireEvent.touchMove(scroll, {
-          touches: [createTouch(scroll, { clientX: 90, clientY: 300 })],
-        });
+        fireTouch(scroll, 'touchstart', { identifier: 1, clientX: 50, clientY: 300 });
+        fireTouch(scroll, 'touchmove', { identifier: 1, clientX: 90, clientY: 300 });
 
         expect(onSwipeStart).not.toHaveBeenCalled();
       } finally {
@@ -264,6 +237,114 @@ describe('useSwipeDismiss', () => {
       }
     },
   );
+
+  describe.skipIf(isJSDOM)('touch arbitration over scroll containers', () => {
+    function TouchSwipeBox(props: {
+      scrollAxis: 'x' | 'y';
+      onSwipeStart: (event: PointerEvent | TouchEvent) => void;
+    }) {
+      const { scrollAxis, onSwipeStart } = props;
+      const ref = React.useRef<HTMLDivElement>(null);
+      const swipe = useSwipeDismiss({
+        enabled: true,
+        directions: ['down'],
+        elementRef: ref,
+        movementCssVars: { x: '--x', y: '--y' },
+        onSwipeStart,
+      });
+      const isHorizontal = scrollAxis === 'x';
+
+      return (
+        <div
+          ref={ref}
+          style={{ ...swipe.getDragStyles(), position: 'fixed', top: 0, left: 0 }}
+          {...swipe.touchProps}
+        >
+          <div
+            data-testid="scroll"
+            style={{
+              width: 200,
+              height: 200,
+              overflowX: isHorizontal ? 'auto' : 'hidden',
+              overflowY: isHorizontal ? 'hidden' : 'auto',
+            }}
+          >
+            <div style={{ width: isHorizontal ? 1000 : 20, height: isHorizontal ? 20 : 1000 }} />
+          </div>
+        </div>
+      );
+    }
+
+    function touchScroll(scroll: HTMLElement, points: Array<{ clientX: number; clientY: number }>) {
+      const [startPoint, ...movePoints] = points;
+      fireTouch(scroll, 'touchstart', { identifier: 1, ...startPoint });
+      movePoints.forEach((point) => {
+        fireTouch(scroll, 'touchmove', { identifier: 1, ...point });
+      });
+    }
+
+    it('starts a vertical swipe over a horizontal scroller once the swipe axis passes the slop', async () => {
+      const onSwipeStart = vi.fn();
+      await render(<TouchSwipeBox scrollAxis="x" onSwipeStart={onSwipeStart} />);
+      const scroll = screen.getByTestId('scroll');
+
+      fireTouch(scroll, 'touchstart', { identifier: 1, clientX: 100, clientY: 100 });
+      fireTouch(scroll, 'touchmove', { identifier: 1, clientX: 101, clientY: 103 });
+
+      expect(onSwipeStart).not.toHaveBeenCalled();
+
+      fireTouch(scroll, 'touchmove', { identifier: 1, clientX: 101, clientY: 120 });
+
+      expect(onSwipeStart).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not start a vertical swipe when a horizontal drag over a horizontal scroller wins the gesture', async () => {
+      const onSwipeStart = vi.fn();
+      await render(<TouchSwipeBox scrollAxis="x" onSwipeStart={onSwipeStart} />);
+      const scroll = screen.getByTestId('scroll');
+
+      touchScroll(scroll, [
+        { clientX: 100, clientY: 100 },
+        { clientX: 120, clientY: 101 },
+        { clientX: 140, clientY: 130 },
+      ]);
+
+      expect(onSwipeStart).not.toHaveBeenCalled();
+    });
+
+    it('starts the swipe from the start edge of a same-axis scroller on a move toward it', async () => {
+      const onSwipeStart = vi.fn();
+      await render(<TouchSwipeBox scrollAxis="y" onSwipeStart={onSwipeStart} />);
+      const scroll = screen.getByTestId('scroll');
+
+      expect(scroll.scrollTop).toBe(0);
+
+      fireTouch(scroll, 'touchstart', { identifier: 1, clientX: 100, clientY: 100 });
+
+      expect(onSwipeStart).not.toHaveBeenCalled();
+
+      fireTouch(scroll, 'touchmove', { identifier: 1, clientX: 100, clientY: 130 });
+
+      expect(onSwipeStart).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not start the swipe over a same-axis scroller away from its start edge', async () => {
+      const onSwipeStart = vi.fn();
+      await render(<TouchSwipeBox scrollAxis="y" onSwipeStart={onSwipeStart} />);
+      const scroll = screen.getByTestId('scroll');
+      scroll.scrollTop = 50;
+
+      expect(scroll.scrollTop).toBe(50);
+
+      touchScroll(scroll, [
+        { clientX: 100, clientY: 100 },
+        { clientX: 100, clientY: 130 },
+        { clientX: 100, clientY: 160 },
+      ]);
+
+      expect(onSwipeStart).not.toHaveBeenCalled();
+    });
+  });
 
   it('does not prevent touch scrolling during swipe interactions', async () => {
     await render(<SwipeBox />);
@@ -381,6 +462,36 @@ describe('useSwipeDismiss', () => {
 
     const progress = onProgress.mock.calls.at(-1)?.[0];
     expect(progress).toBeCloseTo(0.25, 2);
+  });
+
+  it('reports the swipe direction without re-rendering on pointer move', async () => {
+    const onRender = vi.fn();
+    const onProgress = vi.fn();
+    await render(
+      <React.Profiler id="swipe" onRender={onRender}>
+        <SwipeProgressBox onProgress={onProgress} />
+      </React.Profiler>,
+    );
+    const element = screen.getByTestId('progress');
+    const pointer = { pointerId: 1, pointerType: 'mouse', buttons: 1, clientY: 0 };
+
+    firePointer.down(element, { ...pointer, clientX: 0, timeStamp: 10 });
+    await flushMicrotasks();
+    // The first move establishes the drag origin.
+    firePointer.move(element, { ...pointer, clientX: 0, timeStamp: 20 });
+    await flushMicrotasks();
+    expect(element.style.transition).toBe('none');
+    onRender.mockClear();
+
+    firePointer.move(element, { ...pointer, clientX: 50, timeStamp: 30 });
+    await flushMicrotasks();
+
+    expect(onProgress).toHaveBeenLastCalledWith(expect.any(Number), {
+      deltaX: 50,
+      deltaY: 0,
+      direction: 'right',
+    });
+    expect(onRender).not.toHaveBeenCalled();
   });
 
   it('continues firing onProgress when swipe progress is clamped', async () => {
@@ -535,7 +646,7 @@ describe('useSwipeDismiss', () => {
               transform: 'scale(0.9)',
               transition: 'opacity 200ms ease',
             }}
-            {...swipe.getPointerProps()}
+            {...swipe.pointerProps}
           />
         </React.Fragment>
       );
@@ -675,12 +786,7 @@ describe('useSwipeDismiss', () => {
       }
 
       return (
-        <div
-          data-testid="el"
-          ref={ref}
-          style={swipe.getDragStyles()}
-          {...swipe.getPointerProps()}
-        />
+        <div data-testid="el" ref={ref} style={swipe.getDragStyles()} {...swipe.pointerProps} />
       );
     }
 
@@ -755,12 +861,7 @@ describe('useSwipeDismiss', () => {
       });
 
       return (
-        <div
-          data-testid="el"
-          ref={ref}
-          style={swipe.getDragStyles()}
-          {...swipe.getPointerProps()}
-        />
+        <div data-testid="el" ref={ref} style={swipe.getDragStyles()} {...swipe.pointerProps} />
       );
     }
 
@@ -836,12 +937,7 @@ describe('useSwipeDismiss', () => {
         });
 
         return (
-          <div
-            data-testid="el"
-            ref={ref}
-            style={swipe.getDragStyles()}
-            {...swipe.getPointerProps()}
-          />
+          <div data-testid="el" ref={ref} style={swipe.getDragStyles()} {...swipe.pointerProps} />
         );
       }
 
@@ -935,7 +1031,7 @@ describe('useSwipeDismiss', () => {
           data-testid="swiping"
           ref={ref}
           style={swipe.getDragStyles()}
-          {...swipe.getPointerProps()}
+          {...swipe.pointerProps}
         />
       );
     }
@@ -991,7 +1087,7 @@ describe('useSwipeDismiss', () => {
           data-testid="pointer-cancel"
           ref={ref}
           style={swipe.getDragStyles()}
-          {...swipe.getPointerProps()}
+          {...swipe.pointerProps}
         />
       );
     }
@@ -1096,7 +1192,7 @@ describe('useSwipeDismiss', () => {
           data-testid="flick-release"
           ref={ref}
           style={swipe.getDragStyles()}
-          {...swipe.getPointerProps()}
+          {...swipe.pointerProps}
         />
       );
     }
@@ -1172,7 +1268,7 @@ describe('useSwipeDismiss', () => {
           data-testid="release-move"
           ref={ref}
           style={swipe.getDragStyles()}
-          {...swipe.getPointerProps()}
+          {...swipe.pointerProps}
         />
       );
     }
@@ -1242,12 +1338,7 @@ describe('useSwipeDismiss', () => {
       });
 
       return (
-        <div
-          data-testid="touch-root"
-          ref={ref}
-          style={swipe.getDragStyles()}
-          {...swipe.getTouchProps()}
-        >
+        <div data-testid="touch-root" ref={ref} style={swipe.getDragStyles()} {...swipe.touchProps}>
           <div data-testid="touch-scroll" style={{ overflowY: 'auto', maxHeight: 40 }}>
             <div style={{ height: 120 }} />
           </div>
@@ -1270,36 +1361,15 @@ describe('useSwipeDismiss', () => {
       Object.defineProperty(scroll, 'clientHeight', { value: 40, configurable: true });
     }
 
-    fireEvent.touchStart(root, {
-      touches: [
-        createTouch(root, {
-          clientX: 0,
-          clientY: 0,
-        }),
-      ],
-    });
+    fireTouch(root, 'touchstart', { identifier: 1, clientX: 0, clientY: 0 });
 
     await flushMicrotasks();
 
-    fireEvent.touchMove(root, {
-      touches: [
-        createTouch(root, {
-          clientX: 0,
-          clientY: 20,
-        }),
-      ],
-    });
+    fireTouch(root, 'touchmove', { identifier: 1, clientX: 0, clientY: 20 });
 
     await flushMicrotasks();
 
-    fireEvent.touchEnd(scroll, {
-      changedTouches: [
-        createTouch(scroll, {
-          clientX: 0,
-          clientY: 20,
-        }),
-      ],
-    });
+    fireTouch(scroll, 'touchend', { identifier: 1, clientX: 0, clientY: 20 });
 
     await flushMicrotasks();
 
@@ -1311,7 +1381,7 @@ describe('useSwipeDismiss', () => {
 
   it('allows onRelease to override dismissal', async () => {
     const onDismiss = vi.fn();
-    const onRelease = vi.fn(() => false);
+    const onRelease = vi.fn((): false => false);
 
     function SwipeBoxReleaseOverride() {
       const ref = React.useRef<HTMLDivElement>(null);
@@ -1330,7 +1400,7 @@ describe('useSwipeDismiss', () => {
           data-testid="release"
           ref={ref}
           style={swipe.getDragStyles()}
-          {...swipe.getPointerProps()}
+          {...swipe.pointerProps}
         />
       );
     }
@@ -1389,6 +1459,71 @@ describe('useSwipeDismiss', () => {
     expect(onDismiss).not.toHaveBeenCalled();
   });
 
+  it('dismisses in the direction onRelease returns when the gesture has no attributed direction', async () => {
+    const onDismiss = vi.fn();
+    const onRelease = vi.fn((): 'down' => 'down');
+
+    function SwipeBoxReleaseDirection() {
+      const ref = React.useRef<HTMLDivElement>(null);
+      const swipe = useSwipeDismiss({
+        enabled: true,
+        directions: ['up', 'down'],
+        elementRef: ref,
+        movementCssVars: { x: '--x', y: '--y' },
+        onDismiss,
+        onRelease,
+      });
+
+      return (
+        <div
+          data-testid="release"
+          ref={ref}
+          style={swipe.getDragStyles()}
+          {...swipe.pointerProps}
+        />
+      );
+    }
+
+    await render(<SwipeBoxReleaseDirection />);
+    const element = screen.getByTestId('release');
+
+    fireEvent.pointerDown(element, {
+      button: 0,
+      buttons: 1,
+      pointerId: 1,
+      clientX: 0,
+      clientY: 0,
+      bubbles: true,
+      pointerType: 'mouse',
+    });
+    fireEvent.pointerMove(element, {
+      pointerId: 1,
+      buttons: 1,
+      clientX: 0,
+      clientY: 0,
+      bubbles: true,
+    });
+    // Mostly horizontal, so neither `up` nor `down` is attributed.
+    fireEvent.pointerMove(element, {
+      pointerId: 1,
+      buttons: 1,
+      clientX: 60,
+      clientY: 5,
+      bubbles: true,
+    });
+    fireEvent.pointerUp(element, {
+      pointerId: 1,
+      clientX: 60,
+      clientY: 5,
+      bubbles: true,
+    });
+
+    expect(onRelease).toHaveBeenCalledTimes(1);
+    expect(onRelease.mock.calls[0]).toEqual([expect.objectContaining({ direction: undefined })]);
+    expect(onDismiss).toHaveBeenCalledTimes(1);
+    expect(onDismiss).toHaveBeenCalledWith(expect.anything(), { direction: 'down' });
+  });
+
   it('provides swipe velocity on release', async () => {
     const onRelease = vi.fn();
 
@@ -1407,7 +1542,7 @@ describe('useSwipeDismiss', () => {
           data-testid="release-velocity"
           ref={ref}
           style={swipe.getDragStyles()}
-          {...swipe.getPointerProps()}
+          {...swipe.pointerProps}
         />
       );
     }
@@ -1494,7 +1629,7 @@ describe('useSwipeDismiss', () => {
           data-testid="release-velocity-latest"
           ref={ref}
           style={swipe.getDragStyles()}
-          {...swipe.getPointerProps()}
+          {...swipe.pointerProps}
         />
       );
     }
@@ -1576,6 +1711,681 @@ describe('useSwipeDismiss', () => {
     }
   });
 
+  it.each([
+    { trailingTime: 1040, releaseTime: 1048, expectedVelocity: 2.5 },
+    { trailingTime: 1040, releaseTime: 1113, expectedVelocity: 0 },
+    { trailingTime: 1113, releaseTime: 1121, expectedVelocity: 0 },
+  ])(
+    'handles a stationary move at $trailingTime and release at $releaseTime',
+    async ({ trailingTime, releaseTime, expectedVelocity }) => {
+      const onRelease = vi.fn();
+
+      function SwipeBoxTrailingSample() {
+        const ref = React.useRef<HTMLDivElement>(null);
+        const swipe = useSwipeDismiss({
+          enabled: true,
+          directions: ['down'],
+          elementRef: ref,
+          movementCssVars: { x: '--x', y: '--y' },
+          onRelease,
+        });
+
+        return (
+          <div
+            data-testid="release-velocity-trailing-sample"
+            ref={ref}
+            style={swipe.getDragStyles()}
+            {...swipe.pointerProps}
+          />
+        );
+      }
+
+      vi.useFakeTimers();
+      try {
+        await render(<SwipeBoxTrailingSample />);
+        const element = screen.getByTestId('release-velocity-trailing-sample');
+
+        firePointer.down(element, {
+          button: 0,
+          buttons: 1,
+          pointerId: 1,
+          clientX: 0,
+          clientY: 0,
+          bubbles: true,
+          pointerType: 'mouse',
+          movementX: 0,
+          movementY: 0,
+          timeStamp: 1000,
+        });
+
+        await flushMicrotasks();
+
+        firePointer.move(element, {
+          pointerId: 1,
+          buttons: 1,
+          clientX: 0,
+          clientY: 20,
+          bubbles: true,
+          movementX: 0,
+          movementY: 20,
+          timeStamp: 1008,
+        });
+
+        await flushMicrotasks();
+
+        firePointer.move(element, {
+          pointerId: 1,
+          buttons: 1,
+          clientX: 0,
+          clientY: 40,
+          bubbles: true,
+          movementX: 0,
+          movementY: 20,
+          timeStamp: 1016,
+        });
+
+        await flushMicrotasks();
+
+        firePointer.move(element, {
+          pointerId: 1,
+          buttons: 1,
+          clientX: 0,
+          clientY: 60,
+          bubbles: true,
+          movementX: 0,
+          movementY: 20,
+          timeStamp: 1024,
+        });
+
+        await flushMicrotasks();
+
+        firePointer.move(element, {
+          pointerId: 1,
+          buttons: 1,
+          clientX: 0,
+          clientY: 80,
+          bubbles: true,
+          movementX: 0,
+          movementY: 20,
+          timeStamp: 1032,
+        });
+
+        await flushMicrotasks();
+
+        // Chrome on Android emits an effectively stationary sample right before `pointerup`.
+        firePointer.move(element, {
+          pointerId: 1,
+          buttons: 1,
+          clientX: 0,
+          clientY: 80.5,
+          bubbles: true,
+          movementX: 0,
+          movementY: 0.5,
+          timeStamp: trailingTime,
+        });
+
+        await flushMicrotasks();
+
+        firePointer.up(element, {
+          pointerId: 1,
+          clientX: 0,
+          clientY: 80.5,
+          bubbles: true,
+          timeStamp: releaseTime,
+        });
+
+        await flushMicrotasks();
+
+        // Keep the last moving sample (20px / 8ms), unless it is older than 80ms.
+        const details = onRelease.mock.calls[0]?.[0];
+        expect(details?.releaseVelocityY).toBeCloseTo(expectedVelocity, 4);
+        expect(details?.releaseVelocityX).toBeCloseTo(0, 2);
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
+
+  it.each([
+    {
+      name: '60 Hz input',
+      moves: [
+        [1016, 14.4],
+        [1032, 28.8],
+        [1048, 43.2],
+        [1064, 57.6],
+      ],
+      release: [1080, 57.6],
+      expected: 0.9,
+    },
+    {
+      name: '120 Hz input',
+      moves: [
+        [1008, 7.2],
+        [1016, 14.4],
+        [1024, 21.6],
+        [1032, 28.8],
+      ],
+      release: [1040, 28.8],
+      expected: 0.9,
+    },
+    {
+      name: 'a slower final step',
+      moves: [
+        [1008, 10],
+        [1016, 20],
+        [1024, 30],
+        [1032, 31],
+      ],
+      release: [1040, 31],
+      expected: 0.125,
+    },
+    {
+      name: 'a flick after a pause',
+      moves: [
+        [1008, 10],
+        [1016, 20],
+        [1216, 30],
+        [1224, 40],
+      ],
+      release: [1232, 40],
+      expected: 1.25,
+    },
+    {
+      // 8px over 2ms is floored to 4ms.
+      name: 'near-simultaneous samples',
+      moves: [
+        [1008, 10],
+        [1010, 18],
+      ],
+      release: [1018, 18],
+      expected: 2,
+    },
+  ])(
+    'measures release velocity from the latest movement ($name)',
+    async ({ moves, release, expected }) => {
+      const onRelease = vi.fn();
+
+      function SwipeBoxLatestMovement() {
+        const ref = React.useRef<HTMLDivElement>(null);
+        const swipe = useSwipeDismiss({
+          enabled: true,
+          directions: ['down'],
+          elementRef: ref,
+          movementCssVars: { x: '--x', y: '--y' },
+          onRelease,
+        });
+
+        return (
+          <div
+            data-testid="release-velocity-latest-movement"
+            ref={ref}
+            style={swipe.getDragStyles()}
+            {...swipe.pointerProps}
+          />
+        );
+      }
+
+      vi.useFakeTimers();
+      try {
+        await render(<SwipeBoxLatestMovement />);
+        const element = screen.getByTestId('release-velocity-latest-movement');
+
+        firePointer.down(element, {
+          button: 0,
+          buttons: 1,
+          pointerId: 1,
+          clientX: 0,
+          clientY: 0,
+          bubbles: true,
+          pointerType: 'mouse',
+          movementX: 0,
+          movementY: 0,
+          timeStamp: 1000,
+        });
+
+        await flushMicrotasks();
+
+        let lastY = 0;
+        for (const [timeStamp, clientY] of moves) {
+          firePointer.move(element, {
+            pointerId: 1,
+            buttons: 1,
+            clientX: 0,
+            clientY,
+            bubbles: true,
+            movementX: 0,
+            movementY: clientY - lastY,
+            timeStamp,
+          });
+          lastY = clientY;
+          // eslint-disable-next-line no-await-in-loop
+          await flushMicrotasks();
+        }
+
+        firePointer.up(element, {
+          pointerId: 1,
+          clientX: 0,
+          clientY: release[1],
+          bubbles: true,
+          timeStamp: release[0],
+        });
+
+        await flushMicrotasks();
+
+        const details = onRelease.mock.calls[0]?.[0];
+        expect(details?.releaseVelocityY).toBeCloseTo(expected, 4);
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
+
+  it('keeps release velocity when moves arrive sparsely', async () => {
+    const onRelease = vi.fn();
+
+    function SwipeBoxSparseSamples() {
+      const ref = React.useRef<HTMLDivElement>(null);
+      const swipe = useSwipeDismiss({
+        enabled: true,
+        directions: ['down'],
+        elementRef: ref,
+        movementCssVars: { x: '--x', y: '--y' },
+        onRelease,
+      });
+
+      return (
+        <div
+          data-testid="release-velocity-sparse"
+          ref={ref}
+          style={swipe.getDragStyles()}
+          {...swipe.pointerProps}
+        />
+      );
+    }
+
+    vi.useFakeTimers();
+    try {
+      await render(<SwipeBoxSparseSamples />);
+      const element = screen.getByTestId('release-velocity-sparse');
+
+      firePointer.down(element, {
+        button: 0,
+        buttons: 1,
+        pointerId: 1,
+        clientX: 0,
+        clientY: 0,
+        bubbles: true,
+        pointerType: 'mouse',
+        movementX: 0,
+        movementY: 0,
+        timeStamp: 1000,
+      });
+
+      await flushMicrotasks();
+
+      firePointer.move(element, {
+        pointerId: 1,
+        buttons: 1,
+        clientX: 0,
+        clientY: 20,
+        bubbles: true,
+        movementX: 0,
+        movementY: 20,
+        timeStamp: 1060,
+      });
+
+      await flushMicrotasks();
+
+      firePointer.move(element, {
+        pointerId: 1,
+        buttons: 1,
+        clientX: 0,
+        clientY: 200,
+        bubbles: true,
+        movementX: 0,
+        movementY: 180,
+        timeStamp: 1120,
+      });
+
+      await flushMicrotasks();
+
+      firePointer.move(element, {
+        pointerId: 1,
+        buttons: 1,
+        clientX: 0,
+        clientY: 200.5,
+        bubbles: true,
+        movementX: 0,
+        movementY: 0.5,
+        timeStamp: 1128,
+      });
+
+      await flushMicrotasks();
+
+      firePointer.up(element, {
+        pointerId: 1,
+        clientX: 0,
+        clientY: 200.5,
+        bubbles: true,
+        timeStamp: 1136,
+      });
+
+      await flushMicrotasks();
+
+      // Keep the last moving sample: 180px over 60ms.
+      const details = onRelease.mock.calls[0]?.[0];
+      expect(details?.releaseVelocityY).toBeCloseTo(3, 4);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('measures release velocity from the first move rather than the press', async () => {
+    const onRelease = vi.fn();
+
+    function SwipeBoxHeldPress() {
+      const ref = React.useRef<HTMLDivElement>(null);
+      const swipe = useSwipeDismiss({
+        enabled: true,
+        directions: ['down'],
+        elementRef: ref,
+        movementCssVars: { x: '--x', y: '--y' },
+        onRelease,
+      });
+
+      return (
+        <div
+          data-testid="release-velocity-held-press"
+          ref={ref}
+          style={swipe.getDragStyles()}
+          {...swipe.pointerProps}
+        />
+      );
+    }
+
+    vi.useFakeTimers();
+    try {
+      await render(<SwipeBoxHeldPress />);
+      const element = screen.getByTestId('release-velocity-held-press');
+
+      firePointer.down(element, {
+        button: 0,
+        buttons: 1,
+        pointerId: 1,
+        clientX: 0,
+        clientY: 0,
+        bubbles: true,
+        pointerType: 'mouse',
+        movementX: 0,
+        movementY: 0,
+        timeStamp: 1000,
+      });
+
+      await flushMicrotasks();
+
+      // The first move arrives 200ms after the press and re-anchors the drag origin.
+      firePointer.move(element, {
+        pointerId: 1,
+        buttons: 1,
+        clientX: 0,
+        clientY: 5,
+        bubbles: true,
+        movementX: 0,
+        movementY: 5,
+        timeStamp: 1200,
+      });
+
+      await flushMicrotasks();
+
+      firePointer.move(element, {
+        pointerId: 1,
+        buttons: 1,
+        clientX: 0,
+        clientY: 15,
+        bubbles: true,
+        movementX: 0,
+        movementY: 10,
+        timeStamp: 1208,
+      });
+
+      await flushMicrotasks();
+
+      firePointer.up(element, {
+        pointerId: 1,
+        clientX: 0,
+        clientY: 15,
+        bubbles: true,
+        timeStamp: 1216,
+      });
+
+      await flushMicrotasks();
+
+      // 10px over 8ms. Measuring from the press would report 0.05.
+      const details = onRelease.mock.calls[0]?.[0];
+      expect(details?.releaseVelocityY).toBeCloseTo(1.25, 4);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('decays release velocity while the pointer stays pinned', async () => {
+    const onRelease = vi.fn();
+
+    function SwipeBoxPinned() {
+      const ref = React.useRef<HTMLDivElement>(null);
+      const swipe = useSwipeDismiss({
+        enabled: true,
+        directions: ['down'],
+        elementRef: ref,
+        movementCssVars: { x: '--x', y: '--y' },
+        onRelease,
+      });
+
+      return (
+        <div
+          data-testid="release-velocity-pinned"
+          ref={ref}
+          style={swipe.getDragStyles()}
+          {...swipe.pointerProps}
+        />
+      );
+    }
+
+    vi.useFakeTimers();
+    try {
+      await render(<SwipeBoxPinned />);
+      const element = screen.getByTestId('release-velocity-pinned');
+
+      firePointer.down(element, {
+        button: 0,
+        buttons: 1,
+        pointerId: 1,
+        clientX: 0,
+        clientY: 0,
+        bubbles: true,
+        pointerType: 'mouse',
+        movementX: 0,
+        movementY: 0,
+        timeStamp: 1000,
+      });
+
+      await flushMicrotasks();
+
+      firePointer.move(element, {
+        pointerId: 1,
+        buttons: 1,
+        clientX: 0,
+        clientY: 0,
+        bubbles: true,
+        movementX: 0,
+        movementY: 0,
+        timeStamp: 1000,
+      });
+
+      await flushMicrotasks();
+
+      firePointer.move(element, {
+        pointerId: 1,
+        buttons: 1,
+        clientX: 0,
+        clientY: 20,
+        bubbles: true,
+        movementX: 0,
+        movementY: 20,
+        timeStamp: 1016,
+      });
+
+      await flushMicrotasks();
+
+      // An off-screen mouse keeps emitting moves at the pinned coordinates.
+      for (const timeStamp of [1032, 1048, 1064]) {
+        firePointer.move(element, {
+          pointerId: 1,
+          buttons: 1,
+          clientX: 0,
+          clientY: 20,
+          bubbles: true,
+          movementX: 0,
+          movementY: 0,
+          timeStamp,
+        });
+
+        // eslint-disable-next-line no-await-in-loop
+        await flushMicrotasks();
+      }
+
+      firePointer.up(element, {
+        pointerId: 1,
+        clientX: 0,
+        clientY: 20,
+        bubbles: true,
+        timeStamp: 1072,
+      });
+
+      await flushMicrotasks();
+
+      // Repeated stationary samples clear the velocity from the last movement.
+      const details = onRelease.mock.calls[0]?.[0];
+      expect(details?.releaseVelocityY).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('does not report a previous gesture velocity for a release without movement', async () => {
+    const onRelease = vi.fn();
+
+    function SwipeBoxStaleVelocity() {
+      const ref = React.useRef<HTMLDivElement>(null);
+      const swipe = useSwipeDismiss({
+        enabled: true,
+        directions: ['down'],
+        elementRef: ref,
+        movementCssVars: { x: '--x', y: '--y' },
+        onRelease,
+      });
+
+      return (
+        <div
+          data-testid="release-velocity-stale"
+          ref={ref}
+          style={swipe.getDragStyles()}
+          {...swipe.pointerProps}
+        />
+      );
+    }
+
+    vi.useFakeTimers();
+    try {
+      await render(<SwipeBoxStaleVelocity />);
+      const element = screen.getByTestId('release-velocity-stale');
+
+      firePointer.down(element, {
+        button: 0,
+        buttons: 1,
+        pointerId: 1,
+        clientX: 0,
+        clientY: 0,
+        bubbles: true,
+        pointerType: 'mouse',
+        movementX: 0,
+        movementY: 0,
+        timeStamp: 1000,
+      });
+
+      await flushMicrotasks();
+
+      firePointer.move(element, {
+        pointerId: 1,
+        buttons: 1,
+        clientX: 0,
+        clientY: 40,
+        bubbles: true,
+        movementX: 0,
+        movementY: 40,
+        timeStamp: 1008,
+      });
+
+      await flushMicrotasks();
+
+      firePointer.move(element, {
+        pointerId: 1,
+        buttons: 1,
+        clientX: 0,
+        clientY: 120,
+        bubbles: true,
+        movementX: 0,
+        movementY: 80,
+        timeStamp: 1016,
+      });
+
+      await flushMicrotasks();
+
+      firePointer.up(element, {
+        pointerId: 1,
+        clientX: 0,
+        clientY: 120,
+        bubbles: true,
+        timeStamp: 1024,
+      });
+
+      await flushMicrotasks();
+
+      expect(onRelease.mock.calls[0]?.[0]?.releaseVelocityY).toBeGreaterThan(1);
+
+      firePointer.down(element, {
+        button: 0,
+        buttons: 1,
+        pointerId: 2,
+        clientX: 0,
+        clientY: 0,
+        bubbles: true,
+        pointerType: 'mouse',
+        movementX: 0,
+        movementY: 0,
+        timeStamp: 5000,
+      });
+
+      await flushMicrotasks();
+
+      firePointer.up(element, {
+        pointerId: 2,
+        clientX: 0,
+        clientY: 0,
+        bubbles: true,
+        timeStamp: 5016,
+      });
+
+      await flushMicrotasks();
+
+      const secondRelease = onRelease.mock.calls[1]?.[0];
+      expect(secondRelease?.releaseVelocityY).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('clamps short swipe durations when computing velocity', async () => {
     const onRelease = vi.fn();
 
@@ -1594,7 +2404,7 @@ describe('useSwipeDismiss', () => {
           data-testid="release-velocity-short"
           ref={ref}
           style={swipe.getDragStyles()}
-          {...swipe.getPointerProps()}
+          {...swipe.pointerProps}
         />
       );
     }
@@ -1681,7 +2491,7 @@ describe('useSwipeDismiss', () => {
           data-testid="root"
           ref={ref}
           style={swipeDismiss.getDragStyles()}
-          {...swipeDismiss.getPointerProps()}
+          {...swipeDismiss.pointerProps}
         >
           <div data-testid="child" onPointerDown={(event) => event.preventDefault()} />
         </div>

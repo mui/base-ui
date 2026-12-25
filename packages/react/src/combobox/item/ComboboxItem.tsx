@@ -48,36 +48,36 @@ function ComboboxItemInner(props: ComboboxItemInnerProps) {
     ...elementProps
   } = componentProps;
 
-  const textRef = React.useRef<HTMLElement | null>(null);
   const listItem = useCompositeListItem({
     guess: true,
     index: indexProp,
-    textRef,
   });
 
   const store = useComboboxRootContext();
   const isRow = useComboboxRowContext();
   const hasItems = useComboboxHasItemsContext();
 
-  const selectionMode = store.useState('selectionMode');
-  const rootDisabled = store.useState('disabled');
-  const readOnly = store.useState('readOnly');
-  const isItemEqualToValue = store.useState('isItemEqualToValue');
+  const {
+    props: itemProps,
+    id: rootId,
+    selectionMode,
+    disabled: rootDisabled,
+    readOnly,
+    isItemEqualToValue,
+  } = store.useField('itemRoot');
 
   const disabled = rootDisabled || disabledProp;
   const selectable = selectionMode !== 'none';
   const index = indexProp ?? indexFromFilter ?? listItem.index;
   const hasRegistered = index !== -1;
 
-  const rootId = store.useState('id');
   const highlighted = store.useState('isActive', index);
   const matchesSelectedValue = store.useState('isSelected', itemValue);
-  const itemProps = store.useState('itemProps');
 
   const itemRef = React.useRef<HTMLDivElement | null>(null);
 
   const id = rootId != null && hasRegistered ? `${rootId}-${index}` : undefined;
-  const selected = matchesSelectedValue && selectable;
+  const selected = Boolean(matchesSelectedValue) && selectable;
 
   useIsoLayoutEffect(() => {
     const shouldRun = hasRegistered && (virtualized || indexProp != null);
@@ -205,17 +205,7 @@ function ComboboxItemInner(props: ComboboxItemInnerProps) {
     props: [itemProps, defaultProps, elementProps, getButtonProps],
   });
 
-  const contextValue: ComboboxItemContext = React.useMemo(
-    () => ({
-      selected,
-      textRef,
-    }),
-    [selected, textRef],
-  );
-
-  return (
-    <ComboboxItemContext.Provider value={contextValue}>{element}</ComboboxItemContext.Provider>
-  );
+  return <ComboboxItemContext.Provider value={selected}>{element}</ComboboxItemContext.Provider>;
 }
 
 /**
@@ -232,7 +222,7 @@ function ComboboxItemVirtualizedIndex(props: {
   const { componentProps, forwardedRef } = props;
 
   const store = useComboboxRootContext();
-  const isItemEqualToValue = store.useState('isItemEqualToValue');
+  const isItemEqualToValue = store.useField('isItemEqualToValue');
   const { flatFilteredValues } = useComboboxDerivedItemsContext();
 
   const lookupValue = componentProps.value ?? null;
@@ -261,7 +251,7 @@ export const ComboboxItem = React.memo(
     forwardedRef: React.ForwardedRef<HTMLDivElement>,
   ) {
     const store = useComboboxRootContext();
-    const virtualized = store.useState('virtualized');
+    const virtualized = store.useField('virtualized');
 
     // `virtualized` (and whether an item provides an explicit `index`) must be stable for an
     // item's lifetime: the two branches return different component types, so flipping it at

@@ -151,6 +151,16 @@ describe('mergeProps', () => {
     expect(prevented).toBe(true);
   });
 
+  it('leaves functions with non-event prop names unwrapped', () => {
+    const props = { isActive: vi.fn(), OnClick: vi.fn(), on: vi.fn(), onchange: vi.fn() };
+    const merged = mergeProps<React.ComponentType<typeof props>>(props, undefined);
+
+    expect(merged.isActive).toBe(props.isActive);
+    expect(merged.OnClick).toBe(props.OnClick);
+    expect(merged.on).toBe(props.on);
+    expect(merged.onchange).toBe(props.onchange);
+  });
+
   it('merges styles', () => {
     const theirProps = {
       style: { color: 'red' },
@@ -307,27 +317,33 @@ describe('mergeProps', () => {
     expect(log).toEqual(['0', '1']);
   });
 
-  [true, 13, 'newValue', { key: 'value' }, ['value'], () => 'value'].forEach((eventArgument) => {
-    it('handles non-standard event handlers without error', () => {
-      const log: string[] = [];
+  it.each([
+    { name: 'a boolean', eventArgument: true },
+    { name: 'a number', eventArgument: 13 },
+    { name: 'a string', eventArgument: 'newValue' },
+    { name: 'an object', eventArgument: { key: 'value' } },
+    { name: 'an object with a prevention flag', eventArgument: { baseUIHandlerPrevented: true } },
+    { name: 'an array', eventArgument: ['value'] },
+    { name: 'a function', eventArgument: () => 'value' },
+  ])('handles non-standard event handlers called with $name', ({ eventArgument }) => {
+    const log: string[] = [];
 
-      const mergedProps = mergeProps<any>(
-        {
-          onValueChange() {
-            log.push('1');
-          },
+    const mergedProps = mergeProps<any>(
+      {
+        onValueChange() {
+          log.push('1');
         },
-        {
-          onValueChange() {
-            log.push('0');
-          },
+      },
+      {
+        onValueChange() {
+          log.push('0');
         },
-      );
+      },
+    );
 
-      mergedProps.onValueChange(eventArgument);
+    mergedProps.onValueChange(eventArgument);
 
-      expect(log).toEqual(['0', '1']);
-    });
+    expect(log).toEqual(['0', '1']);
   });
 
   it('forwards all arguments for a lone non-standard event handler', () => {
@@ -346,7 +362,7 @@ describe('mergeProps', () => {
     expect(handler).toHaveBeenCalledWith(true, eventDetails);
   });
 
-  it('forwards all arguments for merged non-standard event handlers', () => {
+  it('forwards all arguments and returns the rightmost non-standard handler result', () => {
     const log: Array<[string, boolean, { reason: string }]> = [];
     const eventDetails = { reason: 'test' };
 
@@ -354,16 +370,18 @@ describe('mergeProps', () => {
       {
         onOpenChange(open: boolean, details: { reason: string }) {
           log.push(['ours', open, details]);
+          return 'ours';
         },
       },
       {
         onOpenChange(open: boolean, details: { reason: string }) {
           log.push(['theirs', open, details]);
+          return 'theirs';
         },
       },
     );
 
-    mergedProps.onOpenChange?.(true, eventDetails);
+    expect(mergedProps.onOpenChange?.(true, eventDetails)).toBe('theirs');
 
     expect(log).toEqual([
       ['theirs', true, eventDetails],
@@ -409,6 +427,66 @@ describe('mergeProps', () => {
     );
 
     expect(mergedProps.title).toBe('internal title 1');
+  });
+
+  it('does not mutate the props it merges', () => {
+    const handler = () => {};
+    const first = { className: 'a', style: { color: 'red' }, onClick: handler };
+    const second = { className: 'b', style: { color: 'blue' }, onClick: handler, id: 'second' };
+
+    const mergedProps = mergeProps<'button'>(first, second);
+
+    expect(mergedProps.className).toBe('b a');
+    expect(first).toEqual({ className: 'a', style: { color: 'red' }, onClick: handler });
+    expect(second).toEqual({
+      className: 'b',
+      style: { color: 'blue' },
+      onClick: handler,
+      id: 'second',
+    });
+  });
+
+  it.each([
+    { name: 'first', merge: (props: any) => mergeProps<'button'>(props, { id: 'other' }) },
+    { name: 'last', merge: (props: any) => mergeProps<'button'>({ id: 'other' }, props) },
+    { name: 'only', merge: (props: any) => mergeProps<'button'>(undefined, props) },
+  ])('reads a getter once on the $name props', ({ merge }) => {
+    const onClick = vi.fn();
+    const read = vi.fn(() => (read.mock.calls.length === 1 ? onClick : undefined));
+    const mergedProps = merge({
+      get onClick() {
+        return read();
+      },
+    });
+
+    mergedProps.onClick?.({ nativeEvent: new MouseEvent('click') } as any);
+
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(onClick).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    { name: 'mergeProps', merge: () => mergeProps(undefined, undefined) },
+    { name: 'mergePropsN', merge: () => mergePropsN([]) },
+  ])('returns a new object from $name when there is nothing to merge', ({ merge }) => {
+    expect(merge()).toEqual({});
+    expect(merge()).not.toBe(merge());
+  });
+
+  it('skips undefined props between the ones it merges', () => {
+    const calls: string[] = [];
+    const mergedProps = mergeProps<'button'>(
+      undefined,
+      { className: 'a', onClick: () => calls.push('first') },
+      undefined,
+      { className: 'b', onClick: () => calls.push('second') },
+      undefined,
+    );
+
+    mergedProps.onClick?.({ nativeEvent: new MouseEvent('click') } as any);
+
+    expect(mergedProps.className).toBe('b a');
+    expect(calls).toEqual(['second', 'first']);
   });
 
   it('sets baseUIHandlerPrevented to true after calling preventBaseUIHandler()', () => {
@@ -509,6 +587,16 @@ describe('mergeProps', () => {
       expect(shared).toEqual({
         className: 'base',
       });
+    });
+
+    it('merges into the result of a props getter that is not first', () => {
+      const result = mergeProps<'button'>(
+        { id: 'first', title: 'first' },
+        (props) => ({ id: props.id, className: 'getter' }),
+        { className: 'last' },
+      );
+
+      expect(result).toEqual({ id: 'first', className: 'last getter' });
     });
 
     it('accepts the result of the props getter', () => {

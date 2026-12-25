@@ -1,7 +1,13 @@
+import { getMaxScrollOffset } from '../../utils/scrollEdges';
+
 export function clearStyles(element: HTMLElement | null, originalStyles: React.CSSProperties) {
   if (element) {
     Object.assign(element.style, originalStyles);
   }
+}
+
+export function getMaxScrollTop(scroller: HTMLElement) {
+  return getMaxScrollOffset(scroller.scrollHeight, scroller.clientHeight);
 }
 
 export const LIST_FUNCTIONAL_STYLES = {

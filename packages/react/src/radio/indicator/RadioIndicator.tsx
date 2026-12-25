@@ -6,7 +6,8 @@ import type { RadioRootState } from '../root/RadioRoot';
 import { useRadioRootContext } from '../root/RadioRootContext';
 import { stateAttributesMapping } from '../utils/stateAttributesMapping';
 import { useOpenChangeComplete } from '../../internals/useOpenChangeComplete';
-import { type TransitionStatus, useTransitionStatus } from '../../internals/useTransitionStatus';
+import { useTransitionStatus } from '../../internals/useTransitionStatus';
+import type { TransitionStatus } from '../../internals/useTransitionStatus';
 
 /**
  * Indicates whether the radio button is selected.
@@ -33,15 +34,6 @@ export const RadioIndicator = React.forwardRef(function RadioIndicator(
 
   const indicatorRef = React.useRef<HTMLSpanElement | null>(null);
 
-  const shouldRender = keepMounted || mounted;
-
-  const element = useRenderElement('span', componentProps, {
-    ref: [forwardedRef, indicatorRef],
-    state,
-    props: elementProps,
-    stateAttributesMapping,
-  });
-
   useOpenChangeComplete({
     batch: true,
     enabled: !rendered,
@@ -54,11 +46,13 @@ export const RadioIndicator = React.forwardRef(function RadioIndicator(
     },
   });
 
-  if (!shouldRender) {
-    return null;
-  }
-
-  return element;
+  return useRenderElement('span', componentProps, {
+    enabled: keepMounted || mounted,
+    ref: [forwardedRef, indicatorRef],
+    state,
+    props: elementProps,
+    stateAttributesMapping,
+  });
 });
 
 export interface RadioIndicatorProps extends BaseUIComponentProps<'span', RadioIndicatorState> {

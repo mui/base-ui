@@ -1,6 +1,6 @@
 'use client';
 import * as React from 'react';
-import { BaseUIComponentProps } from '../../internals/types';
+import type { BaseUIComponentProps } from '../../internals/types';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { useSliderRootContext } from '../root/SliderRootContext';
 import type { SliderRootState } from '../root/SliderRoot';
@@ -20,7 +20,7 @@ export const SliderTrack = React.forwardRef(function SliderTrack(
 
   const { state } = useSliderRootContext();
 
-  const element = useRenderElement('div', componentProps, {
+  return useRenderElement('div', componentProps, {
     state,
     ref: forwardedRef,
     props: [
@@ -33,8 +33,6 @@ export const SliderTrack = React.forwardRef(function SliderTrack(
     ],
     stateAttributesMapping: sliderStateAttributesMapping,
   });
-
-  return element;
 });
 
 export interface SliderTrackState extends SliderRootState {}

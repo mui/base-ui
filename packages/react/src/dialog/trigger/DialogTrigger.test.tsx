@@ -8,7 +8,7 @@ describe('<Dialog.Trigger />', () => {
 
   describeConformance(<Dialog.Trigger />, () => ({
     refInstanceof: window.HTMLButtonElement,
-    testComponentPropWith: 'button',
+    testRenderPropWith: 'button',
     button: true,
     render: (node) => {
       return render(
@@ -24,7 +24,7 @@ describe('<Dialog.Trigger />', () => {
 
     try {
       await expect(render(<Dialog.Trigger />)).rejects.toThrow(
-        'Base UI: <Dialog.Trigger> must be used within <Dialog.Root> or provided with a handle.',
+        '<Dialog.Trigger> must be used within <Dialog.Root> or provided with a handle.',
       );
     } finally {
       errorSpy.mockRestore();

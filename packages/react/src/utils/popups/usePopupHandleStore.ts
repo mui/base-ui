@@ -1,7 +1,7 @@
 'use client';
 import * as React from 'react';
-import { useSyncExternalStore } from 'use-sync-external-store/shim';
 import { NOOP } from '@base-ui/utils/empty';
+import { useSyncExternalStore } from '@base-ui/utils/useSyncExternalStore';
 import type { PopupHandleStoreProvider } from './popupHandle';
 
 /**

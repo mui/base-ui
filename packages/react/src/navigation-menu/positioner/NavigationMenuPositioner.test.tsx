@@ -1,22 +1,20 @@
 import { beforeEach, expect, vi, describe, it } from 'vitest';
 import { NavigationMenu } from '@base-ui/react/navigation-menu';
-import { createRenderer, describeConformance } from '#test-utils';
+import { createRenderer, describeConformance, positionerConformanceTests } from '#test-utils';
 
-const useNavigationMenuAnchorPositioningSpy = vi.hoisted(() => vi.fn());
+const useAnchorPositioningSpy = vi.hoisted(() => vi.fn());
 
-vi.mock('../utils/useNavigationMenuAnchorPositioning', async () => {
-  const actual = await vi.importActual<
-    typeof import('../utils/useNavigationMenuAnchorPositioning')
-  >('../utils/useNavigationMenuAnchorPositioning');
+vi.mock('../../internals/useAnchorPositioning', async () => {
+  const actual = await vi.importActual<typeof import('../../internals/useAnchorPositioning')>(
+    '../../internals/useAnchorPositioning',
+  );
 
   return {
     ...actual,
-    useNavigationMenuAnchorPositioning: ((
-      ...args: Parameters<typeof actual.useNavigationMenuAnchorPositioning>
-    ) => {
-      useNavigationMenuAnchorPositioningSpy(...args);
-      return actual.useNavigationMenuAnchorPositioning(...args);
-    }) satisfies typeof actual.useNavigationMenuAnchorPositioning,
+    useAnchorPositioning: ((...args: Parameters<typeof actual.useAnchorPositioning>) => {
+      useAnchorPositioningSpy(...args);
+      return actual.useAnchorPositioning(...args);
+    }) satisfies typeof actual.useAnchorPositioning,
   };
 });
 
@@ -24,7 +22,15 @@ describe('<NavigationMenu.Positioner />', () => {
   const { render } = createRenderer();
 
   beforeEach(() => {
-    useNavigationMenuAnchorPositioningSpy.mockClear();
+    useAnchorPositioningSpy.mockClear();
+
+    // Flipping the popup resizes the positioner, which the browser can report as an error.
+    const { error } = console;
+    vi.spyOn(console, 'error').mockImplementation((...args) => {
+      if (!String(args[0]).includes('ResizeObserver loop')) {
+        error(...args);
+      }
+    });
   });
 
   describeConformance(<NavigationMenu.Positioner />, () => ({
@@ -38,6 +44,28 @@ describe('<NavigationMenu.Positioner />', () => {
     },
   }));
 
+  positionerConformanceTests({
+    render,
+    stableState: false,
+    // It sets the insets facing the anchor, so a popup that resizes stays attached to it.
+    topLeftPositioning: true,
+    createComponent: ({ root, trigger, positioner, popup }) => (
+      <NavigationMenu.Root value={root.open ? 'item' : null}>
+        <NavigationMenu.List style={{ margin: 0, padding: 0, listStyle: 'none' }}>
+          <NavigationMenu.Item value="item">
+            <NavigationMenu.Trigger {...trigger}>Item</NavigationMenu.Trigger>
+            <NavigationMenu.Content>Content</NavigationMenu.Content>
+          </NavigationMenu.Item>
+        </NavigationMenu.List>
+        <NavigationMenu.Portal>
+          <NavigationMenu.Positioner {...positioner}>
+            <NavigationMenu.Popup {...popup} />
+          </NavigationMenu.Positioner>
+        </NavigationMenu.Portal>
+      </NavigationMenu.Root>
+    ),
+  });
+
   it('uses the layout viewport', async () => {
     await render(
       <NavigationMenu.Root value="test">
@@ -47,7 +75,7 @@ describe('<NavigationMenu.Positioner />', () => {
       </NavigationMenu.Root>,
     );
 
-    expect(useNavigationMenuAnchorPositioningSpy.mock.lastCall?.[0].shift).toEqual({
+    expect(useAnchorPositioningSpy.mock.lastCall?.[0].shift).toEqual({
       rootBoundary: 'layoutViewport',
     });
   });
@@ -62,7 +90,7 @@ describe('<NavigationMenu.Positioner />', () => {
             <NavigationMenu.Positioner />
           </NavigationMenu.Root>,
         ),
-      ).rejects.toThrow('Base UI: <NavigationMenu.Portal> is missing.');
+      ).rejects.toThrow('<NavigationMenu.Portal> is missing.');
     } finally {
       errorSpy.mockRestore();
     }

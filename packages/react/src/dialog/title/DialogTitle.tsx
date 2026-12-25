@@ -2,8 +2,9 @@
 import * as React from 'react';
 import { useDialogRootContext } from '../root/DialogRootContext';
 import { useRenderElement } from '../../internals/useRenderElement';
-import { useBaseUiId } from '../../internals/useBaseUiId';
-import { type BaseUIComponentProps } from '../../internals/types';
+import { useRegisteredLabelId } from '../../utils/useRegisteredLabelId';
+import { useStoreIdSetter } from '../../utils/useStoreIdSetter';
+import type { BaseUIComponentProps } from '../../internals/types';
 
 /**
  * A heading that labels the dialog.
@@ -19,9 +20,8 @@ export const DialogTitle = React.forwardRef(function DialogTitle(
 
   const store = useDialogRootContext();
 
-  const id = useBaseUiId(idProp);
-
-  store.useSyncedValueWithCleanup('titleElementId', id);
+  const setTitleId = useStoreIdSetter(store, 'titleElementId');
+  const id = useRegisteredLabelId(componentProps, setTitleId);
 
   return useRenderElement('h2', componentProps, {
     ref: forwardedRef,

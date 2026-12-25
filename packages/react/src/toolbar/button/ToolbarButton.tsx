@@ -1,7 +1,7 @@
 'use client';
 import * as React from 'react';
 import { EMPTY_OBJECT } from '@base-ui/utils/empty';
-import { BaseUIComponentProps, NativeButtonProps } from '../../internals/types';
+import type { BaseUIComponentProps, NativeButtonProps } from '../../internals/types';
 import { useButton } from '../../internals/use-button';
 import type { ToolbarRootState } from '../root/ToolbarRoot';
 import { useToolbarRootContext } from '../root/ToolbarRootContext';
@@ -32,7 +32,7 @@ export const ToolbarButton = React.forwardRef(function ToolbarButton(
 
   const groupContext = useToolbarGroupContext();
 
-  const disabled = toolbarDisabled || (groupContext?.disabled ?? false) || disabledProp;
+  const disabled = toolbarDisabled || groupContext?.disabled || disabledProp;
 
   const itemMetadata = React.useMemo(
     () => ({ disabled, focusableWhenDisabled }),

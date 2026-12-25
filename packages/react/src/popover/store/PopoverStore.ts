@@ -1,63 +1,91 @@
 'use client';
 import * as React from 'react';
-import * as ReactDOM from 'react-dom';
-import { ReactStore } from '@base-ui/utils/store';
 import { Timeout } from '@base-ui/utils/useTimeout';
-import { NOOP } from '@base-ui/utils/empty';
-import { type InteractionType } from '@base-ui/utils/useEnhancedClickHandler';
-import { type PopoverRoot } from '../root/PopoverRoot';
+import type { InteractionType } from '@base-ui/utils/useEnhancedClickHandler';
+import type { PopoverRoot } from '../root/PopoverRoot';
 import { REASONS } from '../../internals/reasons';
-import { NullStore } from '../../utils/NullStore';
-import {
-  attachPreventUnmountOnClose,
-  createInitialPopupStoreState,
+import { NullStore } from '../../utils/popups/NullStore';
+import type {
   PopupStoreContext,
-  popupStoreSelectors,
   PopupStoreState,
-  PopupTriggerMap,
-  type PopupTriggerStoreKeys,
-  createPopupOpenState,
-} from '../../utils/popups';
+  PopupTriggerStoreKeys,
+} from '../../utils/popups/store';
+import {
+  BasePopupStore,
+  createInitialPopupStoreState,
+  createPopupStoreContext,
+  getPressPopupInstantType,
+  popupStoreSelectors,
+} from '../../utils/popups/store';
 import { PATIENT_CLICK_THRESHOLD } from '../../internals/constants';
-import type { AdaptiveOriginMiddleware } from '../../utils/adaptiveOriginConstants';
+import { selectAdaptiveOrigin } from '../../utils/popups/positioning/adaptiveOriginConstants';
+import type { AdaptiveOrigin } from '../../utils/popups/positioning/types';
 
 export type State<Payload> = PopupStoreState<Payload> & {
   disabled: boolean;
   instantType: 'dismiss' | 'click' | 'focus' | 'trigger-change' | undefined;
   modal: boolean | 'trap-focus';
-  focusManagerModal: boolean;
+  /**
+   * How many `Popover.Close` parts the popup renders. A modal popover only traps focus when it has
+   * one, because a trap without a close part would leave keyboard users stuck.
+   */
+  closePartCount: number;
   openMethod: InteractionType | null;
   openChangeReason: PopoverRoot.ChangeEventReason | null;
-  stickIfOpen: boolean;
   titleElementId: string | undefined;
   descriptionElementId: string | undefined;
   openOnHover: boolean;
   closeDelay: number;
-  adaptiveOrigin: AdaptiveOriginMiddleware | undefined;
+  adaptiveOrigin: AdaptiveOrigin | undefined;
 };
 
 type Context = PopupStoreContext<PopoverRoot.ChangeEventDetails> & {
-  readonly popupRef: React.RefObject<HTMLElement | null>;
   readonly triggerFocusTargetRef: React.RefObject<HTMLElement | null>;
+  readonly beforeTriggerFocusGuardRef: React.RefObject<HTMLElement | null>;
   readonly beforeContentFocusGuardRef: React.RefObject<HTMLElement | null>;
   readonly stickIfOpenTimeout: Timeout;
+  // Only read when a trigger is pressed, so it isn't reactive state.
+  stickIfOpen: boolean;
 };
+
+function isFocusManagerModal(state: State<unknown>) {
+  return state.modal !== false && state.closePartCount > 0;
+}
+
+function isFocusManagerSuspended(state: State<unknown>) {
+  return state.openChangeReason === REASONS.triggerHover;
+}
 
 const selectors = {
   ...popupStoreSelectors,
-  disabled: (state: State<unknown>) => state.disabled,
-  instantType: (state: State<unknown>) => state.instantType,
-  openMethod: (state: State<unknown>) => state.openMethod,
-  openChangeReason: (state: State<unknown>) => state.openChangeReason,
-  modal: (state: State<unknown>) => state.modal,
-  focusManagerModal: (state: State<unknown>) => state.focusManagerModal,
-  stickIfOpen: (state: State<unknown>) => state.stickIfOpen,
-  titleElementId: (state: State<unknown>) => state.titleElementId,
-  descriptionElementId: (state: State<unknown>) => state.descriptionElementId,
-  openOnHover: (state: State<unknown>) => state.openOnHover,
-  closeDelay: (state: State<unknown>) => state.closeDelay,
-  adaptiveOrigin: (state: State<unknown>): AdaptiveOriginMiddleware | undefined =>
-    state.adaptiveOrigin,
+  adaptiveOrigin: selectAdaptiveOrigin,
+  // `trigger-change` describes a popup moving between triggers, which only has
+  // meaning while it is open. Dropping it once closed keeps a late or stale
+  // restoration from marking a closing popup instant and skipping its exit
+  // transition, including on close paths that never reach `setOpen` — a
+  // controlled consumer committing `open={false}` goes straight through the prop.
+  instantType: (state: State<unknown>) =>
+    state.instantType === 'trigger-change' && !popupStoreSelectors.open(state)
+      ? undefined
+      : state.instantType,
+  // The popup's focus manager and the trigger's focus guards both read these two selectors, so
+  // the guards exist exactly when the focus manager runs a non-modal tab handoff.
+  isFocusManagerModal,
+  isFocusManagerSuspended,
+  isPressOpenedByTrigger: (state: State<unknown>, triggerId: string | undefined) =>
+    state.openChangeReason === REASONS.triggerPress &&
+    popupStoreSelectors.isOpenedByTrigger(state, triggerId),
+  // The trigger selectors below resolve to a constant for triggers that don't use them, so state
+  // changes don't re-render every inactive trigger.
+  isTouchPressOpen: (state: State<unknown>, openOnHover: boolean) =>
+    openOnHover && state.openMethod === 'touch' && state.openChangeReason === REASONS.triggerPress,
+  // A hover-opened popover disables its focus manager, and a popover without a rendered popup has
+  // none, so there's nothing for the guards to forward focus to; native tab order applies instead.
+  hasTriggerFocusGuards: (state: State<unknown>, triggerId: string | undefined) =>
+    popupStoreSelectors.isOpenedByTrigger(state, triggerId) &&
+    state.popupElement != null &&
+    !isFocusManagerModal(state) &&
+    !isFocusManagerSuspended(state),
 };
 
 type Selectors = typeof selectors;
@@ -74,135 +102,79 @@ export type PopoverHandleStore<Payload> = Pick<
   PopupTriggerStoreKeys | 'setOpen'
 >;
 
-export class PopoverStore<Payload> extends ReactStore<
-  Readonly<State<Payload>>,
+export class PopoverStore<Payload> extends BasePopupStore<
+  State<Payload>,
   Context,
-  Selectors
+  Selectors,
+  PopoverRoot.ChangeEventDetails
 > {
-  constructor(
-    initialState: Partial<State<Payload>>,
-    floatingId: string | undefined,
-    nested: boolean,
-  ) {
-    const triggerElements = new PopupTriggerMap();
+  constructor(initialState: Partial<State<Payload>>, defaultPopupId: string | undefined) {
     super(
-      createInitialState<Payload>(initialState, triggerElements, floatingId, nested),
-      createInitialContext(triggerElements),
+      createInitialState<Payload>(initialState, defaultPopupId),
+      createInitialContext(),
       selectors,
     );
   }
 
-  setOpen = (
-    nextOpen: boolean,
-    eventDetails: Omit<PopoverRoot.ChangeEventDetails, 'preventUnmountOnClose'>,
-  ) => {
-    const isHover = eventDetails.reason === REASONS.triggerHover;
-    const isKeyboardClick =
-      eventDetails.reason === REASONS.triggerPress &&
-      (eventDetails.event as MouseEvent).detail === 0;
-    const isDismissClose =
-      !nextOpen && (eventDetails.reason === REASONS.escapeKey || eventDetails.reason == null);
+  protected prepareOpenChange(nextOpen: boolean, eventDetails: PopoverRoot.ChangeEventDetails) {
+    const reason = eventDetails.reason;
 
-    const shouldPreventUnmountOnClose = attachPreventUnmountOnClose(
-      eventDetails as PopoverRoot.ChangeEventDetails,
-    );
-
-    const activeTriggerId = this.select('activeTriggerId');
-
-    if (
-      !nextOpen &&
-      eventDetails.reason === REASONS.closePress &&
-      eventDetails.trigger == null &&
-      activeTriggerId != null
-    ) {
-      eventDetails.trigger =
-        this.context.triggerElements.getById(activeTriggerId) ??
-        this.select('activeTriggerElement') ??
-        undefined;
-    }
-
-    this.context.onOpenChange?.(nextOpen, eventDetails as PopoverRoot.ChangeEventDetails);
-
-    if (eventDetails.isCanceled) {
-      return;
-    }
-
-    this.state.floatingRootContext.dispatchOpenChange(nextOpen, eventDetails);
-
-    const changeState = () => {
-      const popupOpenState = createPopupOpenState(
-        this.state,
-        nextOpen,
-        eventDetails.trigger,
-        shouldPreventUnmountOnClose(),
-      ) as ReturnType<typeof createPopupOpenState> & {
-        openChangeReason: PopoverRoot.ChangeEventReason;
-      };
-
-      popupOpenState.openChangeReason = eventDetails.reason;
-      this.update(popupOpenState);
-    };
-
-    if (isHover) {
+    if (reason === REASONS.triggerHover) {
       // Only allow "patient" clicks to close the popover if it's open.
       // If they clicked within 500ms of the popover opening, keep it open.
-      this.set('stickIfOpen', true);
+      this.context.stickIfOpen = true;
       this.context.stickIfOpenTimeout.start(PATIENT_CLICK_THRESHOLD, () => {
-        this.set('stickIfOpen', false);
+        this.context.stickIfOpen = false;
       });
-
-      ReactDOM.flushSync(changeState);
-    } else {
-      changeState();
     }
 
-    let instantType: State<Payload>['instantType'];
-    if (isKeyboardClick) {
-      instantType = 'click';
-    } else if (isDismissClose) {
-      instantType = 'dismiss';
-    } else if (eventDetails.reason === REASONS.focusOut) {
-      instantType = 'focus';
-    }
-    this.set('instantType', instantType);
-  };
+    const instantType: State<Payload>['instantType'] =
+      reason === REASONS.focusOut
+        ? 'focus'
+        : getPressPopupInstantType(nextOpen, reason, eventDetails.event);
+
+    return { instantType };
+  }
+
+  protected prepareOpenPropChange() {
+    return { instantType: undefined };
+  }
+
+  protected prepareUnmount() {
+    this.context.stickIfOpen = true;
+    return { openChangeReason: null };
+  }
 }
 
 /**
  * Creates the inert fallback store used by detached handle-backed triggers while no
  * `Popover.Root` is attached. It preserves a popover-specific trigger registry in context so
- * detached triggers can register before migrating to the live root store. `setOpen` is a no-op
- * (matching the inert reads/writes of `NullStore`), so a trigger can hand the store to focus-guard
+ * detached triggers can register before migrating to the live root store. `NullStore` supplies
+ * the no-op `setOpen` alongside inert reads/writes, so a trigger can hand the store to focus-guard
  * helpers that expect `setOpen` without it ever taking effect while detached.
  */
 export function createNullPopoverStore<Payload>(): PopoverHandleStore<Payload> {
-  const triggerElements = new PopupTriggerMap();
-
-  const store = new NullStore<Readonly<State<Payload>>, Context, Selectors>(
-    Object.freeze(createInitialState<Payload>(undefined, triggerElements)),
-    Object.freeze(createInitialContext(triggerElements)),
+  return new NullStore<Readonly<State<Payload>>, Context, Selectors>(
+    createInitialState<Payload>(undefined),
+    createInitialContext(),
     selectors,
   );
-  return Object.assign(store, { setOpen: NOOP });
 }
 
 function createInitialState<Payload>(
   initialState: Partial<State<Payload>> | undefined,
-  triggerElements: PopupTriggerMap,
-  floatingId?: string | undefined,
-  nested = false,
+  defaultPopupId?: string | undefined,
 ): State<Payload> {
   const state: State<Payload> = {
-    ...createInitialPopupStoreState<Payload>(triggerElements, floatingId, nested),
+    ...createInitialPopupStoreState<Payload>(defaultPopupId),
     disabled: false,
     modal: false,
-    focusManagerModal: false,
+    closePartCount: 0,
     instantType: undefined,
     openMethod: null,
     openChangeReason: null,
     titleElementId: undefined,
     descriptionElementId: undefined,
-    stickIfOpen: true,
     openOnHover: false,
     closeDelay: 0,
     adaptiveOrigin: undefined,
@@ -216,14 +188,13 @@ function createInitialState<Payload>(
   return state;
 }
 
-function createInitialContext(triggerElements: PopupTriggerMap): Context {
+function createInitialContext(): Context {
   return {
-    popupRef: React.createRef<HTMLElement>(),
-    onOpenChange: undefined,
-    onOpenChangeComplete: undefined,
+    ...createPopupStoreContext(),
     triggerFocusTargetRef: React.createRef<HTMLElement>(),
+    beforeTriggerFocusGuardRef: React.createRef<HTMLElement>(),
     beforeContentFocusGuardRef: React.createRef<HTMLElement>(),
     stickIfOpenTimeout: new Timeout(),
-    triggerElements,
+    stickIfOpen: true,
   };
 }

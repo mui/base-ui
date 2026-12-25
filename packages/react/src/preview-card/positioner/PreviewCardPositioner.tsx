@@ -3,18 +3,16 @@ import * as React from 'react';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { usePreviewCardRootContext } from '../root/PreviewCardContext';
 import { PreviewCardPositionerContext } from './PreviewCardPositionerContext';
-import { FloatingNode, useFloatingNodeId } from '../../floating-ui-react';
-import {
-  type Side,
-  type Align,
-  useAnchorPositioning,
-  type UseAnchorPositioningSharedParameters,
+import { PopupTreeNode, useRegisterPopupNode } from '../../utils/popups/tree/PopupTree';
+import type {
+  Side,
+  Align,
+  UseAnchorPositioningSharedParameters,
 } from '../../internals/useAnchorPositioning';
 import type { BaseUIComponentProps } from '../../internals/types';
 import { usePreviewCardPortalContext } from '../portal/PreviewCardPortalContext';
-import { POPUP_COLLISION_AVOIDANCE } from '../../internals/constants';
-import { usePositioner } from '../../utils/usePositioner';
-import { createInlineMiddleware } from '../../utils/popups';
+import { usePopupPositioner } from '../../utils/popups/popupPositioner';
+import { createInlineMiddleware } from '../../utils/popups/inlineRect';
 
 /**
  * Positions the popup against the trigger.
@@ -26,56 +24,18 @@ export const PreviewCardPositioner = React.forwardRef(function PreviewCardPositi
   componentProps: PreviewCardPositioner.Props,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const {
-    render,
-    className,
-    anchor,
-    positionMethod = 'absolute',
-    side = 'bottom',
-    align = 'center',
-    sideOffset = 0,
-    alignOffset = 0,
-    collisionBoundary = 'clipping-ancestors',
-    collisionPadding = 5,
-    arrowPadding = 5,
-    sticky = false,
-    disableAnchorTracking = false,
-    collisionAvoidance = POPUP_COLLISION_AVOIDANCE,
-    style,
-    ...elementProps
-  } = componentProps;
-
   const store = usePreviewCardRootContext();
-  const keepMounted = usePreviewCardPortalContext();
-  const nodeId = useFloatingNodeId();
+  usePreviewCardPortalContext();
+  const nodeId = store.useState('popupNodeId');
+  useRegisterPopupNode(nodeId);
 
-  const open = store.useState('open');
-  const mounted = store.useState('mounted');
-  const floatingRootContext = store.useState('floatingRootContext');
-  const instantType = store.useState('instantType');
-  const transitionStatus = store.useState('transitionStatus');
-  const adaptiveOrigin = store.useState('adaptiveOrigin');
   const inlineRectCoordsRef = store.context.inlineRectCoordsRef;
 
-  const positioning = useAnchorPositioning({
-    anchor,
-    floatingRootContext,
-    positionMethod,
-    mounted,
-    side,
-    sideOffset,
-    align,
-    alignOffset,
-    arrowPadding,
-    collisionBoundary,
-    collisionPadding,
-    sticky,
-    disableAnchorTracking,
-    keepMounted,
-    nodeId,
-    collisionAvoidance,
-    adaptiveOrigin,
-    inline: createInlineMiddleware(inlineRectCoordsRef),
+  const { element, positioning, open, mounted } = usePopupPositioner(store, componentProps, {
+    forwardedRef,
+    positioning: {
+      inline: createInlineMiddleware(inlineRectCoordsRef),
+    },
   });
   const updatePosition = positioning.update;
 
@@ -85,26 +45,9 @@ export const PreviewCardPositioner = React.forwardRef(function PreviewCardPositi
     }
   }, [open, mounted, updatePosition]);
 
-  const state: PreviewCardPositionerState = {
-    open,
-    side: positioning.side,
-    align: positioning.align,
-    anchorHidden: positioning.anchorHidden,
-    instant: instantType,
-  };
-
-  const element = usePositioner(componentProps, state, {
-    styles: positioning.positionerStyles,
-    transitionStatus,
-    props: elementProps,
-    refs: [forwardedRef, store.useStateSetter('positionerElement')],
-    hidden: !mounted,
-    inert: !open,
-  });
-
   return (
     <PreviewCardPositionerContext.Provider value={positioning}>
-      <FloatingNode id={nodeId}>{element}</FloatingNode>
+      <PopupTreeNode id={nodeId}>{element}</PopupTreeNode>
     </PreviewCardPositionerContext.Provider>
   );
 });

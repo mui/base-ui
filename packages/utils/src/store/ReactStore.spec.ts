@@ -1,3 +1,4 @@
+/* eslint-disable react-hooks/rules-of-hooks */
 import { expectType } from '../testUtils';
 import { createSelector } from './createSelector';
 import type { Store } from './Store';
@@ -79,26 +80,26 @@ expectType<boolean, typeof isTextLengthBetween2And8Reactive>(isTextLengthBetween
 
 // incorrect calls:
 
-// @ts-expect-error
+// @ts-expect-error select requires a selector name.
 store.select();
-// @ts-expect-error
+// @ts-expect-error The count selector accepts no additional arguments.
 store.select('count', 1);
-// @ts-expect-error
+// @ts-expect-error The textLongerThan selector requires a length argument.
 store.select('textLongerThan');
-// @ts-expect-error
+// @ts-expect-error The textLengthBetween selector requires both minimum and maximum lengths.
 store.select('textLengthBetween', 1);
-// @ts-expect-error
+// @ts-expect-error The textLongerThan selector accepts only one length argument.
 store.select('textLongerThan', 2, 3);
 
-// @ts-expect-error
+// @ts-expect-error useState requires a selector name.
 store.useState();
-// @ts-expect-error
+// @ts-expect-error The count selector accepts no additional arguments.
 store.useState('count', 1);
-// @ts-expect-error
+// @ts-expect-error The textLongerThan selector requires a length argument.
 store.useState('textLongerThan');
-// @ts-expect-error
+// @ts-expect-error The textLengthBetween selector requires both minimum and maximum lengths.
 store.useState('textLengthBetween', 1);
-// @ts-expect-error
+// @ts-expect-error The textLongerThan selector accepts only one length argument.
 store.useState('textLongerThan', 2, 3);
 
 const unsubscribeFromCount = store.observe('count', (newValue, oldValue) => {
@@ -127,4 +128,36 @@ store.observe((state) => state.text.length, mismatchedListener);
 {
   const degraded = ReactStore.create({ count: 0 });
   expectType<Store<{ count: number }>, typeof degraded>(degraded);
+}
+
+// Selector reads and field reads are separate, and a field with a same-named selector is only
+// readable through the selector.
+{
+  const initial = { rows: ['first'], page: 1 };
+  const rowSelectors = { rows: (state: typeof initial, index: number) => state.rows[index] };
+  const rowStore = new ReactStore(initial, {}, rowSelectors);
+  const first = rowStore.select('rows', 0);
+  expectType<string, typeof first>(first);
+  // @ts-expect-error `rows` has a selector, so it can't be read as a raw field.
+  rowStore.useField('rows');
+  const page = rowStore.useField('page');
+  expectType<number, typeof page>(page);
+  // @ts-expect-error `page` is a field, not a selector.
+  rowStore.useState('page');
+  // @ts-expect-error `page` is a field, not a selector.
+  rowStore.select('page');
+  // @ts-expect-error The rows selector requires an index.
+  rowStore.useState('rows');
+  // @ts-expect-error `missing` is not a field.
+  rowStore.useField('missing');
+
+  const plainStore = new ReactStore<typeof initial>(initial);
+  const rows = plainStore.useField('rows');
+  expectType<string[], typeof rows>(rows);
+  // @ts-expect-error Specifying only the state type would discard the selectors.
+  const explicit = new ReactStore<typeof initial>(initial, {}, rowSelectors);
+  explicit.useField('rows');
+  // @ts-expect-error Widening to a store without selectors would allow a raw read of `rows`.
+  const widened: ReactStore<typeof initial> = rowStore;
+  widened.useField('rows');
 }

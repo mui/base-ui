@@ -2,9 +2,9 @@
 import * as React from 'react';
 import { useDialogRootContext } from '../../dialog/root/DialogRootContext';
 import { useRenderElement } from '../../internals/useRenderElement';
-import { type TransitionStatus } from '../../internals/useTransitionStatus';
-import { type BaseUIComponentProps } from '../../internals/types';
-import { popupTransitionStateMapping } from '../../utils/popupStateMapping';
+import type { TransitionStatus } from '../../internals/useTransitionStatus';
+import type { BaseUIComponentProps } from '../../internals/types';
+import { popupTransitionStateMapping } from '../../utils/popups/popupStateMapping';
 import * as DrawerPopupCssVars from '../popup/DrawerPopupCssVars';
 import * as DrawerBackdropCssVars from './DrawerBackdropCssVars';
 
@@ -23,7 +23,7 @@ export const DrawerBackdrop = React.forwardRef(function DrawerBackdrop(
   const store = useDialogRootContext();
 
   const open = store.useState('open');
-  const nested = store.useState('nested');
+  const nested = store.useField('nested');
   const mounted = store.useState('mounted');
   const transitionStatus = store.useState('transitionStatus');
 

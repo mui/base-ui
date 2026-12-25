@@ -1,7 +1,7 @@
 'use client';
 import * as React from 'react';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
-import { BaseUIComponentProps } from '../../internals/types';
+import type { BaseUIComponentProps } from '../../internals/types';
 import type { StateAttributesMapping } from '../../internals/getStateAttributesProps';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { useDrawerProviderContext } from '../provider/DrawerProviderContext';
@@ -45,11 +45,10 @@ export const DrawerIndent = React.forwardRef(function DrawerIndent(
 
     const syncVisualState = () => {
       const { swipeProgress, frontmostHeight } = visualStateStore.getSnapshot();
-      if (swipeProgress <= 0) {
-        element.style.setProperty(DrawerBackdropCssVars.swipeProgress, '0');
-      } else {
-        element.style.setProperty(DrawerBackdropCssVars.swipeProgress, `${swipeProgress}`);
-      }
+      element.style.setProperty(
+        DrawerBackdropCssVars.swipeProgress,
+        swipeProgress <= 0 ? '0' : `${swipeProgress}`,
+      );
 
       if (frontmostHeight <= 0) {
         element.style.removeProperty(DrawerPopupCssVars.height);

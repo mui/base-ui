@@ -1,12 +1,20 @@
 import { expect, vi, describe, beforeEach, it } from 'vitest';
 import * as React from 'react';
 import { act, fireEvent, flushMicrotasks, screen, waitFor } from '@mui/internal-test-utils';
-import { createRenderer, isJSDOM } from '#test-utils';
-import { Autocomplete } from '@base-ui/react/autocomplete';
+import {
+  createFormDataSpy,
+  createRenderer,
+  hoverItem,
+  isJSDOM,
+  popupFocusConformanceTests,
+  positionerConformanceTests,
+} from '#test-utils';
+import { Autocomplete, AutocompleteSeparatorDataAttributes } from '@base-ui/react/autocomplete';
 import { Field } from '@base-ui/react/field';
 import { Form } from '@base-ui/react/form';
 import { Input } from '@base-ui/react/input';
-import { Switch } from '@base-ui/react/switch';
+import { REASONS } from '../../internals/reasons';
+import { portalConformanceTests } from '../../../test/portalConformanceTests';
 
 describe('<Autocomplete.Root />', () => {
   beforeEach(() => {
@@ -15,7 +23,442 @@ describe('<Autocomplete.Root />', () => {
 
   const { render, renderToString } = createRenderer();
 
+  // Only an input inside the popup moves focus: with the input outside, focus stays on it.
+  describe('input inside the popup', () => {
+    popupFocusConformanceTests({
+      render,
+      triggerRole: 'combobox',
+      // The input inside the popup takes focus on open.
+      initialFocus: false,
+      // Focusing the trigger mounts the list so typeahead works while closed.
+      alwaysMounted: true,
+      focusTrap: false,
+      createComponent: ({
+        children,
+        open,
+        onOpenChange,
+        keepMounted,
+        initialFocus,
+        finalFocus,
+        'data-testid': testId,
+      }) => (
+        <Autocomplete.Root open={open} onOpenChange={onOpenChange}>
+          <Autocomplete.Trigger>Open</Autocomplete.Trigger>
+          <Autocomplete.Portal keepMounted={keepMounted}>
+            <Autocomplete.Positioner>
+              <Autocomplete.Popup
+                data-testid={testId}
+                initialFocus={initialFocus}
+                finalFocus={finalFocus}
+              >
+                {children}
+                <Autocomplete.Input aria-label="Filter" />
+                <Autocomplete.List>
+                  <Autocomplete.Item value="close">Close</Autocomplete.Item>
+                </Autocomplete.List>
+              </Autocomplete.Popup>
+            </Autocomplete.Positioner>
+          </Autocomplete.Portal>
+        </Autocomplete.Root>
+      ),
+    });
+  });
+
+  portalConformanceTests({
+    render,
+    createComponent: (props) => (
+      <Autocomplete.Root open>
+        <Autocomplete.Portal {...props.portal}>
+          <Autocomplete.Positioner>
+            <Autocomplete.Popup data-testid="popup">{props.children}</Autocomplete.Popup>
+          </Autocomplete.Positioner>
+        </Autocomplete.Portal>
+      </Autocomplete.Root>
+    ),
+  });
+
+  positionerConformanceTests({
+    render,
+    stableState: false,
+    createComponent: ({ root, trigger, positioner, popup }) => (
+      <Autocomplete.Root {...root}>
+        <Autocomplete.Input {...trigger} />
+        <Autocomplete.Portal>
+          <Autocomplete.Positioner {...positioner}>
+            <Autocomplete.Popup {...popup}>Popup</Autocomplete.Popup>
+          </Autocomplete.Positioner>
+        </Autocomplete.Portal>
+      </Autocomplete.Root>
+    ),
+  });
+
+  it('exposes the orientation attribute rendered by Separator', async () => {
+    await render(<Autocomplete.Separator orientation="vertical" />);
+
+    const separator = screen.getByRole('presentation');
+    expect(separator).toHaveAttribute(AutocompleteSeparatorDataAttributes.orientation, 'vertical');
+  });
+
+  describe('manual unmount lifecycle', () => {
+    function Popup(
+      props: Pick<
+        Autocomplete.Root.Props<string>,
+        'open' | 'defaultOpen' | 'onOpenChange' | 'onOpenChangeComplete' | 'actionsRef'
+      >,
+    ) {
+      const [open, setOpen] = React.useState(props.defaultOpen ?? false);
+      return (
+        <Autocomplete.Root
+          {...props}
+          openOnInputClick
+          open={props.open ?? open}
+          onOpenChange={(nextOpen, details) => {
+            props.onOpenChange?.(nextOpen, details);
+            if (!details.isCanceled) {
+              setOpen(nextOpen);
+            }
+          }}
+        >
+          <Autocomplete.Input />
+          <Autocomplete.Portal>
+            <Autocomplete.Positioner>
+              <Autocomplete.Popup>
+                <Autocomplete.List>
+                  <Autocomplete.Item value="apple">Apple</Autocomplete.Item>
+                </Autocomplete.List>
+              </Autocomplete.Popup>
+            </Autocomplete.Positioner>
+          </Autocomplete.Portal>
+        </Autocomplete.Root>
+      );
+    }
+
+    it('automatically unmounts with an actions ref and completes closing once', async () => {
+      const actionsRef = React.createRef<Autocomplete.Root.Actions>();
+      const onOpenChangeComplete = vi.fn();
+      const { user } = await render(
+        <Popup actionsRef={actionsRef} onOpenChangeComplete={onOpenChangeComplete} />,
+      );
+
+      expect(onOpenChangeComplete).not.toHaveBeenCalled();
+      await user.click(screen.getByRole('combobox'));
+      await screen.findByRole('listbox');
+      await user.keyboard('{Escape}');
+      await waitFor(() => expect(screen.queryByRole('listbox')).toBe(null));
+      expect(onOpenChangeComplete.mock.calls.filter(([open]) => !open)).toHaveLength(1);
+
+      // Calling the action after the automatic unmount must not repeat the completion.
+      act(() => actionsRef.current!.unmount());
+      expect(onOpenChangeComplete.mock.calls.filter(([open]) => !open)).toHaveLength(1);
+    });
+
+    it('keeps the popup mounted until the unmount action completes closing', async () => {
+      const actionsRef = React.createRef<Autocomplete.Root.Actions>();
+      const onOpenChangeComplete = vi.fn();
+      const { user, setProps } = await render(
+        <Popup
+          defaultOpen
+          actionsRef={actionsRef}
+          onOpenChangeComplete={onOpenChangeComplete}
+          onOpenChange={(open, details) => {
+            if (!open) {
+              details.preventUnmountOnClose();
+            }
+          }}
+        />,
+      );
+
+      await user.click(screen.getByRole('option'));
+      expect(screen.queryByRole('listbox')).not.toBe(null);
+      expect(onOpenChangeComplete).not.toHaveBeenCalledWith(false);
+      act(() => actionsRef.current!.unmount());
+      expect(screen.queryByRole('listbox')).toBe(null);
+      expect(onOpenChangeComplete.mock.calls.filter(([open]) => !open)).toHaveLength(1);
+
+      await setProps({ open: true });
+      await screen.findByRole('listbox');
+      await setProps({ open: false });
+      await waitFor(() => expect(screen.queryByRole('listbox')).toBe(null));
+      expect(onOpenChangeComplete.mock.calls.filter(([open]) => !open)).toHaveLength(2);
+    });
+
+    it('clears the opt-out when a controlled reopen interrupts a pending unmount', async () => {
+      const onOpenChangeComplete = vi.fn();
+      const { user, setProps } = await render(
+        <Popup
+          defaultOpen
+          onOpenChangeComplete={onOpenChangeComplete}
+          onOpenChange={(open, details) => {
+            if (!open) {
+              details.preventUnmountOnClose();
+            }
+          }}
+        />,
+      );
+
+      await user.click(screen.getByRole('option'));
+      expect(screen.queryByRole('listbox')).not.toBe(null);
+      expect(onOpenChangeComplete).not.toHaveBeenCalledWith(false);
+      await setProps({ open: true });
+      await setProps({ open: false });
+      await waitFor(() => expect(screen.queryByRole('listbox')).toBe(null));
+      expect(onOpenChangeComplete.mock.calls.filter(([open]) => !open)).toHaveLength(1);
+    });
+
+    it('ignores an opt-out on a canceled close', async () => {
+      let cancel = true;
+      const { user } = await render(
+        <Popup
+          defaultOpen
+          onOpenChange={(open, details) => {
+            if (!open && cancel) {
+              details.preventUnmountOnClose();
+              details.cancel();
+            }
+          }}
+        />,
+      );
+
+      await user.click(screen.getByRole('option'));
+      expect(screen.getByRole('combobox')).toHaveAttribute('aria-expanded', 'true');
+      expect(screen.queryByRole('listbox')).not.toBe(null);
+      cancel = false;
+      await user.click(screen.getByRole('option'));
+      await waitFor(() => expect(screen.queryByRole('listbox')).toBe(null));
+    });
+
+    it('keeps the opt-out when a controlled close is applied in a transition', async () => {
+      const actionsRef = React.createRef<Autocomplete.Root.Actions>();
+      const onOpenChangeComplete = vi.fn();
+      function App() {
+        const [open, setOpen] = React.useState(true);
+        return (
+          <Popup
+            open={open}
+            actionsRef={actionsRef}
+            onOpenChangeComplete={onOpenChangeComplete}
+            onOpenChange={(nextOpen, details) => {
+              if (!nextOpen) {
+                details.preventUnmountOnClose();
+              }
+              React.startTransition(() => setOpen(nextOpen));
+            }}
+          />
+        );
+      }
+
+      const { user } = await render(<App />);
+      await user.click(screen.getByRole('option'));
+      await waitFor(() =>
+        expect(screen.getByRole('combobox')).toHaveAttribute('aria-expanded', 'false'),
+      );
+      expect(screen.queryByRole('listbox')).not.toBe(null);
+      expect(onOpenChangeComplete).not.toHaveBeenCalledWith(false);
+
+      act(() => actionsRef.current!.unmount());
+      expect(screen.queryByRole('listbox')).toBe(null);
+      expect(onOpenChangeComplete.mock.calls.filter(([open]) => !open)).toHaveLength(1);
+    });
+
+    it('closes through the `close` action so `onOpenChange` can opt out', async () => {
+      const actionsRef = React.createRef<Autocomplete.Root.Actions>();
+      const reasons: string[] = [];
+      await render(
+        <Popup
+          defaultOpen
+          actionsRef={actionsRef}
+          onOpenChange={(open, details) => {
+            reasons.push(details.reason);
+            if (!open) {
+              details.preventUnmountOnClose();
+            }
+          }}
+        />,
+      );
+
+      act(() => actionsRef.current!.close());
+      expect(reasons).toEqual([REASONS.imperativeAction]);
+      expect(screen.getByRole('combobox')).toHaveAttribute('aria-expanded', 'false');
+      expect(screen.queryByRole('listbox')).not.toBe(null);
+
+      act(() => actionsRef.current!.unmount());
+      expect(screen.queryByRole('listbox')).toBe(null);
+    });
+
+    it('ignores `unmount` while the popup is open', async () => {
+      const actionsRef = React.createRef<Autocomplete.Root.Actions>();
+      const onOpenChangeComplete = vi.fn();
+      await render(
+        <Popup defaultOpen actionsRef={actionsRef} onOpenChangeComplete={onOpenChangeComplete} />,
+      );
+      const popup = screen.getByRole('listbox');
+
+      act(() => actionsRef.current!.unmount());
+
+      expect(screen.getByRole('listbox')).toBe(popup);
+      expect(onOpenChangeComplete).not.toHaveBeenCalledWith(false);
+      expect(screen.getByRole('combobox')).toHaveAttribute('aria-expanded', 'true');
+    });
+
+    it('unmounts when `close` and `unmount` are called in one batch', async () => {
+      const actionsRef = React.createRef<Autocomplete.Root.Actions>();
+      const onOpenChangeComplete = vi.fn();
+      await render(
+        <Popup
+          defaultOpen
+          actionsRef={actionsRef}
+          onOpenChangeComplete={onOpenChangeComplete}
+          onOpenChange={(open, details) => {
+            if (!open) {
+              details.preventUnmountOnClose();
+            }
+          }}
+        />,
+      );
+
+      act(() => {
+        actionsRef.current!.close();
+        actionsRef.current!.unmount();
+      });
+
+      expect(screen.queryByRole('listbox')).toBe(null);
+      expect(onOpenChangeComplete.mock.calls.filter(([open]) => !open)).toHaveLength(1);
+    });
+
+    it('still unmounts on a later close after `unmount` was called while open', async () => {
+      const actionsRef = React.createRef<Autocomplete.Root.Actions>();
+      const onOpenChangeComplete = vi.fn();
+      const { user } = await render(
+        <Popup defaultOpen actionsRef={actionsRef} onOpenChangeComplete={onOpenChangeComplete} />,
+      );
+
+      // A stale exit-animation callback can call `unmount()` after a quick reopen.
+      act(() => actionsRef.current!.unmount());
+      expect(screen.queryByRole('listbox')).not.toBe(null);
+
+      await user.keyboard('{Escape}');
+      await waitFor(() => expect(screen.queryByRole('listbox')).toBe(null));
+      expect(onOpenChangeComplete).toHaveBeenLastCalledWith(false);
+    });
+
+    it('still unmounts on a later close after `unmount` and a reopen in one batch', async () => {
+      const actionsRef = React.createRef<Autocomplete.Root.Actions>();
+      const onOpenChangeComplete = vi.fn();
+      let reopenOnComplete = true;
+      let optOut = true;
+      function App() {
+        const [open, setOpen] = React.useState(true);
+        return (
+          <Popup
+            open={open}
+            actionsRef={actionsRef}
+            onOpenChange={(nextOpen, details) => {
+              if (!nextOpen && optOut) {
+                details.preventUnmountOnClose();
+              }
+              setOpen(nextOpen);
+            }}
+            onOpenChangeComplete={(nextOpen) => {
+              onOpenChangeComplete(nextOpen);
+              // An exit-animation callback that reopens right after it unmounts.
+              if (!nextOpen && reopenOnComplete) {
+                reopenOnComplete = false;
+                setOpen(true);
+              }
+            }}
+          />
+        );
+      }
+
+      const { user } = await render(<App />);
+      act(() => actionsRef.current!.close());
+      expect(screen.queryByRole('listbox')).not.toBe(null);
+
+      act(() => actionsRef.current!.unmount());
+      expect(screen.queryByRole('listbox')).not.toBe(null);
+      expect(onOpenChangeComplete.mock.calls.filter(([open]) => !open)).toHaveLength(1);
+
+      optOut = false;
+      await user.click(screen.getByRole('option'));
+      await waitFor(() => expect(screen.queryByRole('listbox')).toBe(null));
+      expect(onOpenChangeComplete.mock.calls.filter(([open]) => !open)).toHaveLength(2);
+    });
+
+    it('does not call `onOpenChange` when the `close` action is called while closed', async () => {
+      const actionsRef = React.createRef<Autocomplete.Root.Actions>();
+      const onOpenChange = vi.fn();
+      await render(<Popup actionsRef={actionsRef} onOpenChange={onOpenChange} />);
+
+      act(() => actionsRef.current!.close());
+      expect(onOpenChange).not.toHaveBeenCalled();
+      expect(screen.getByRole('combobox')).toHaveAttribute('aria-expanded', 'false');
+    });
+
+    it('completes closing once when `unmount` is called twice in one batch', async () => {
+      const actionsRef = React.createRef<Autocomplete.Root.Actions>();
+      const onOpenChangeComplete = vi.fn();
+      const { user } = await render(
+        <Popup
+          defaultOpen
+          actionsRef={actionsRef}
+          onOpenChangeComplete={onOpenChangeComplete}
+          onOpenChange={(open, details) => {
+            if (!open) {
+              details.preventUnmountOnClose();
+            }
+          }}
+        />,
+      );
+
+      await user.click(screen.getByRole('option'));
+      expect(screen.queryByRole('listbox')).not.toBe(null);
+
+      act(() => {
+        actionsRef.current!.unmount();
+        actionsRef.current!.unmount();
+      });
+      expect(screen.queryByRole('listbox')).toBe(null);
+      expect(onOpenChangeComplete.mock.calls.filter(([open]) => !open)).toHaveLength(1);
+    });
+  });
   describe('keyboard interactions', () => {
+    // Browsers report keyCode 229 for every keydown an IME handles, including the committing Enter.
+    it('does not fill the input with the highlighted item on an Enter that commits IME text', async () => {
+      const onValueChange = vi.fn();
+      const { user } = await render(
+        <Autocomplete.Root items={['apple', 'banana']} onValueChange={onValueChange}>
+          <Autocomplete.Input data-testid="input" />
+          <Autocomplete.Portal>
+            <Autocomplete.Positioner>
+              <Autocomplete.Popup>
+                <Autocomplete.List>
+                  {(item: string) => (
+                    <Autocomplete.Item key={item} value={item}>
+                      {item}
+                    </Autocomplete.Item>
+                  )}
+                </Autocomplete.List>
+              </Autocomplete.Popup>
+            </Autocomplete.Positioner>
+          </Autocomplete.Portal>
+        </Autocomplete.Root>,
+      );
+      const input = screen.getByTestId('input');
+      await act(async () => input.focus());
+      await user.keyboard('{ArrowDown}{ArrowDown}');
+      const apple = screen.getByRole('option', { name: 'apple' });
+      await waitFor(() => {
+        expect(apple).toHaveAttribute('data-highlighted');
+      });
+
+      fireEvent.keyDown(input, { key: 'Enter', keyCode: 229, which: 229 });
+      await flushMicrotasks();
+
+      expect(input).toHaveValue('');
+      expect(onValueChange).not.toHaveBeenCalled();
+      expect(input).toHaveAttribute('aria-expanded', 'true');
+    });
+
     it('closes popup on Tab after selecting with Enter and typing again', async () => {
       const { user } = await render(
         <Autocomplete.Root items={['alpha', 'alpine', 'beta']} autoHighlight>
@@ -64,6 +507,43 @@ describe('<Autocomplete.Root />', () => {
       await waitFor(() => {
         expect(screen.queryByRole('listbox')).toBe(null);
       });
+    });
+
+    it('fills the input with the highlighted item on Space while the input is empty', async () => {
+      const onValueChange = vi.fn();
+      const { user } = await render(
+        <Autocomplete.Root items={['alpha', 'beta']} onValueChange={onValueChange}>
+          <Autocomplete.Input />
+          <Autocomplete.Portal>
+            <Autocomplete.Positioner>
+              <Autocomplete.Popup>
+                <Autocomplete.List>
+                  {(item: string) => (
+                    <Autocomplete.Item key={item} value={item}>
+                      {item}
+                    </Autocomplete.Item>
+                  )}
+                </Autocomplete.List>
+              </Autocomplete.Popup>
+            </Autocomplete.Positioner>
+          </Autocomplete.Portal>
+        </Autocomplete.Root>,
+      );
+
+      const input = screen.getByRole<HTMLInputElement>('combobox');
+      await user.click(input);
+      await user.keyboard('{ArrowDown}');
+      const alpha = await screen.findByRole('option', { name: 'alpha' });
+      await user.keyboard('{ArrowDown}');
+      await waitFor(() => {
+        expect(alpha).toHaveAttribute('data-highlighted');
+      });
+      expect(input.value).toBe('');
+
+      await user.keyboard(' ');
+
+      expect(input.value).toBe('alpha');
+      expect(onValueChange.mock.lastCall?.[0]).toBe('alpha');
     });
   });
 
@@ -167,65 +647,118 @@ describe('<Autocomplete.Root />', () => {
     });
   });
 
-  it('should handle browser autofill', async () => {
-    await render(
-      <Field.Root name="auto">
-        <Autocomplete.Root defaultValue="">
-          <Autocomplete.Input data-testid="input" />
-          <Autocomplete.Portal>
-            <Autocomplete.Positioner>
-              <Autocomplete.Popup>
-                <Autocomplete.List>
-                  <Autocomplete.Item value="alpha">alpha</Autocomplete.Item>
-                  <Autocomplete.Item value="beta">beta</Autocomplete.Item>
-                </Autocomplete.List>
-              </Autocomplete.Popup>
-            </Autocomplete.Positioner>
-          </Autocomplete.Portal>
-        </Autocomplete.Root>
-      </Field.Root>,
-    );
-
-    // Hidden inputs are rendered without a name for selectionMode='none', but Field provides the form input.
-    // Simulate browser autofill by changing the hidden field control input for this Field.
-    const hidden = screen.getByRole('textbox', {
-      hidden: true,
-    });
-    fireEvent.change(hidden!, { target: { value: 'beta' } });
-    await flushMicrotasks();
-
-    const input = screen.getByTestId<HTMLInputElement>('input');
-    expect(input.value).toBe('beta');
-  });
-
-  it('ignores hidden-input autofill when readOnly', async () => {
+  it('applies hidden-input autofill to the popup input value', async () => {
     const onValueChange = vi.fn();
     await render(
-      <Field.Root name="auto">
-        <Autocomplete.Root defaultValue="" readOnly onValueChange={onValueChange}>
-          <Autocomplete.Input data-testid="input" />
-          <Autocomplete.Portal>
-            <Autocomplete.Positioner>
-              <Autocomplete.Popup>
-                <Autocomplete.List>
-                  <Autocomplete.Item value="alpha">alpha</Autocomplete.Item>
-                  <Autocomplete.Item value="beta">beta</Autocomplete.Item>
-                </Autocomplete.List>
-              </Autocomplete.Popup>
-            </Autocomplete.Positioner>
-          </Autocomplete.Portal>
-        </Autocomplete.Root>
-      </Field.Root>,
+      <Autocomplete.Root name="search" onValueChange={onValueChange}>
+        <Autocomplete.Trigger>
+          <Autocomplete.Value />
+        </Autocomplete.Trigger>
+        <Autocomplete.Portal>
+          <Autocomplete.Positioner>
+            <Autocomplete.Popup>
+              <Autocomplete.Input />
+              <Autocomplete.List>
+                <Autocomplete.Item value="alpha">alpha</Autocomplete.Item>
+                <Autocomplete.Item value="beta">beta</Autocomplete.Item>
+              </Autocomplete.List>
+            </Autocomplete.Popup>
+          </Autocomplete.Positioner>
+        </Autocomplete.Portal>
+      </Autocomplete.Root>,
     );
 
     const hidden = screen.getByRole<HTMLInputElement>('textbox', { hidden: true });
+    expect(hidden).toHaveAttribute('name', 'search');
+
     fireEvent.change(hidden, { target: { value: 'beta' } });
     await flushMicrotasks();
 
-    const input = screen.getByTestId<HTMLInputElement>('input');
-    expect(onValueChange).not.toHaveBeenCalled();
-    expect(input.value).toBe('');
+    expect(onValueChange).toHaveBeenCalledTimes(1);
+    expect(onValueChange.mock.calls[0][0]).toBe('beta');
+    expect(onValueChange.mock.calls[0][1].reason).toBe('none');
+    expect(screen.getByRole('combobox')).toHaveTextContent('beta');
   });
+
+  // https://github.com/mui/base-ui/issues/6495
+  it('ignores hidden-input autofill when the visible input owns the form value', async () => {
+    const onValueChange = vi.fn();
+    await render(
+      <Field.Root name="addressLine1">
+        <Autocomplete.Root items={['1 Main St']} onValueChange={onValueChange}>
+          <Autocomplete.Input data-testid="input" autoComplete="address-line1" />
+          <Autocomplete.Portal>
+            <Autocomplete.Positioner>
+              <Autocomplete.Popup>
+                <Autocomplete.List>
+                  {(item: string) => (
+                    <Autocomplete.Item key={item} value={item}>
+                      {item}
+                    </Autocomplete.Item>
+                  )}
+                </Autocomplete.List>
+              </Autocomplete.Popup>
+            </Autocomplete.Positioner>
+          </Autocomplete.Portal>
+        </Autocomplete.Root>
+      </Field.Root>,
+    );
+
+    const input = screen.getByTestId<HTMLInputElement>('input');
+    expect(input).toHaveAttribute('name', 'addressLine1');
+
+    fireEvent.input(input, { target: { value: '1 Test St' } });
+    expect(input).toHaveValue('1 Test St');
+
+    // Browsers can classify the nameless hidden input as a neighboring field.
+    const hidden = screen.getByRole<HTMLInputElement>('textbox', { hidden: true });
+    expect(hidden).not.toHaveAttribute('name');
+    fireEvent.change(hidden, { target: { value: 'Apt 4B' } });
+    await flushMicrotasks();
+
+    expect(input).toHaveValue('1 Test St');
+    expect(onValueChange).toHaveBeenCalledExactlyOnceWith(
+      '1 Test St',
+      expect.objectContaining({ reason: 'input-change' }),
+    );
+  });
+
+  it.each([{ name: 'readOnly' }, { name: 'disabled' }] as const)(
+    'ignores hidden-input autofill when $name',
+    async ({ name }) => {
+      const onValueChange = vi.fn();
+      await render(
+        <Autocomplete.Root
+          name="search"
+          readOnly={name === 'readOnly'}
+          disabled={name === 'disabled'}
+          onValueChange={onValueChange}
+        >
+          <Autocomplete.Trigger>
+            <Autocomplete.Value />
+          </Autocomplete.Trigger>
+          <Autocomplete.Portal>
+            <Autocomplete.Positioner>
+              <Autocomplete.Popup>
+                <Autocomplete.Input />
+                <Autocomplete.List>
+                  <Autocomplete.Item value="alpha">alpha</Autocomplete.Item>
+                  <Autocomplete.Item value="beta">beta</Autocomplete.Item>
+                </Autocomplete.List>
+              </Autocomplete.Popup>
+            </Autocomplete.Positioner>
+          </Autocomplete.Portal>
+        </Autocomplete.Root>,
+      );
+
+      const hidden = screen.getByRole<HTMLInputElement>('textbox', { hidden: true });
+      fireEvent.change(hidden, { target: { value: 'beta' } });
+      await flushMicrotasks();
+
+      expect(onValueChange).not.toHaveBeenCalled();
+      expect(screen.getByRole('combobox').textContent).toBe('');
+    },
+  );
 
   it('opens the list with the arrow keys but does not commit on item press when readOnly', async () => {
     const onValueChange = vi.fn();
@@ -330,35 +863,6 @@ describe('<Autocomplete.Root />', () => {
     expect(screen.getByTestId('input')).toHaveAttribute('aria-autocomplete', 'none');
   });
 
-  it('ignores hidden-input autofill when disabled', async () => {
-    const onValueChange = vi.fn();
-    await render(
-      <Field.Root name="auto">
-        <Autocomplete.Root defaultValue="" disabled onValueChange={onValueChange}>
-          <Autocomplete.Input data-testid="input" />
-          <Autocomplete.Portal>
-            <Autocomplete.Positioner>
-              <Autocomplete.Popup>
-                <Autocomplete.List>
-                  <Autocomplete.Item value="alpha">alpha</Autocomplete.Item>
-                  <Autocomplete.Item value="beta">beta</Autocomplete.Item>
-                </Autocomplete.List>
-              </Autocomplete.Popup>
-            </Autocomplete.Positioner>
-          </Autocomplete.Portal>
-        </Autocomplete.Root>
-      </Field.Root>,
-    );
-
-    const hidden = screen.getByRole<HTMLInputElement>('textbox', { hidden: true });
-    fireEvent.change(hidden, { target: { value: 'beta' } });
-    await flushMicrotasks();
-
-    const input = screen.getByTestId<HTMLInputElement>('input');
-    expect(onValueChange).not.toHaveBeenCalled();
-    expect(input.value).toBe('');
-  });
-
   it('should pass autoComplete to the visible input', async () => {
     await render(
       <Autocomplete.Root name="search">
@@ -420,6 +924,216 @@ describe('<Autocomplete.Root />', () => {
 
     expect(group).not.toHaveAttribute('data-placeholder');
     expect(trigger).not.toHaveAttribute('data-placeholder');
+  });
+
+  describe('highlight when items change', () => {
+    function TestAutocomplete(
+      props: Omit<Autocomplete.Root.Props<string>, 'items'> & { items: string[] },
+    ) {
+      return (
+        <Autocomplete.Root {...props}>
+          <Autocomplete.Input />
+          <Autocomplete.Portal>
+            <Autocomplete.Positioner>
+              <Autocomplete.Popup>
+                <Autocomplete.List>
+                  {(item: string) => (
+                    <Autocomplete.Item key={item} value={item}>
+                      {props.itemToStringValue?.(item) ?? item}
+                    </Autocomplete.Item>
+                  )}
+                </Autocomplete.List>
+              </Autocomplete.Popup>
+            </Autocomplete.Positioner>
+          </Autocomplete.Portal>
+        </Autocomplete.Root>
+      );
+    }
+
+    it.each([
+      { mode: 'inline', keepHighlight: false },
+      { mode: 'both', keepHighlight: false },
+      { mode: 'inline', keepHighlight: true },
+      { mode: 'both', keepHighlight: true },
+    ] as const)(
+      'preserves the typed input when a hovered item moves in $mode mode (keepHighlight=$keepHighlight)',
+      async ({ mode, keepHighlight }) => {
+        const onItemHighlighted = vi.fn();
+        const { user, setProps } = await render(
+          <TestAutocomplete
+            open
+            items={['Apple', 'Apricot', 'Avocado']}
+            mode={mode}
+            keepHighlight={keepHighlight}
+            onItemHighlighted={onItemHighlighted}
+          />,
+        );
+        const input = screen.getByRole('combobox');
+        await user.type(input, 'a');
+        const avocado = screen.getByRole('option', { name: 'Avocado' });
+        await hoverItem(user, avocado);
+        expect(avocado).toHaveAttribute('data-highlighted');
+        expect(input).toHaveValue('a');
+        onItemHighlighted.mockClear();
+
+        await setProps({ items: keepHighlight ? ['Avocado'] : ['Avocado', 'Apple', 'Apricot'] });
+        if (keepHighlight) {
+          // Shrinking the list leaves the stationary pointer outside it.
+          await user.unhover(avocado);
+        }
+
+        expect(avocado).toHaveAttribute('data-highlighted');
+        expect(input).toHaveValue('a');
+        expect(onItemHighlighted.mock.calls).toEqual([
+          ['Avocado', expect.objectContaining({ index: 0, reason: REASONS.none })],
+        ]);
+
+        await user.keyboard('{Enter}');
+        expect(input).toHaveValue('Avocado');
+      },
+    );
+
+    it.each([{ mode: 'inline' as const }, { mode: 'both' as const }])(
+      'updates the $mode keyboard completion when a moved item changes its label',
+      async ({ mode }) => {
+        const { user, setProps } = await render(
+          <TestAutocomplete open mode={mode} items={['Apple', 'Apricot']} />,
+        );
+        const input = screen.getByRole('combobox');
+        await user.type(input, 'a');
+        await user.keyboard('{ArrowDown}{ArrowDown}');
+        expect(screen.getByRole('option', { name: 'Apricot' })).toHaveAttribute('data-highlighted');
+        expect(input).toHaveValue('Apricot');
+
+        await setProps({
+          items: ['Apricot', 'Apple'],
+          itemToStringValue: (item: string) => (item === 'Apricot' ? 'Ripe apricot' : item),
+        });
+
+        expect(screen.getByRole('option', { name: 'Ripe apricot' })).toHaveAttribute(
+          'data-highlighted',
+        );
+        expect(input).toHaveValue('Ripe apricot');
+      },
+    );
+
+    it.each([
+      { name: 'autoHighlight after typing', autoHighlight: true, defaultValue: 'a' },
+      {
+        name: 'autoHighlight="always" on open',
+        autoHighlight: 'always' as const,
+        defaultValue: 'ap',
+      },
+    ])('accepts the first async result with $name', async ({ autoHighlight, defaultValue }) => {
+      const { setProps, user } = await render(
+        <TestAutocomplete
+          open
+          defaultValue={defaultValue}
+          autoHighlight={autoHighlight}
+          items={['Apple', 'Avocado', 'Apricot']}
+          filter={null}
+        />,
+      );
+      const input = screen.getByRole('combobox');
+      await user.click(input);
+      if (defaultValue === 'a') {
+        await user.keyboard('p');
+      }
+      expect(input).toHaveValue('ap');
+      expect(screen.getByRole('option', { name: 'Apple' })).toHaveAttribute('data-highlighted');
+
+      await setProps({ items: ['Apricot', 'Apple'] });
+
+      expect(screen.getByRole('option', { name: 'Apricot' })).toHaveAttribute('data-highlighted');
+      await user.keyboard('{Enter}');
+      expect(input).toHaveValue('Apricot');
+    });
+
+    it('resets a keyboard highlight when typing restarts autoHighlight under the same trimmed query', async () => {
+      const { user, setProps } = await render(
+        <TestAutocomplete open autoHighlight items={['Apple', 'Apricot']} filter={null} />,
+      );
+      const input = screen.getByRole('combobox');
+      await user.type(input, 'ap');
+      await user.keyboard('{ArrowDown}{ArrowUp}');
+      const apple = screen.getByRole('option', { name: 'Apple' });
+      expect(apple).toHaveAttribute('data-highlighted');
+
+      // The input edit resets to the first match before fresh results arrive.
+      await user.keyboard(' ');
+      expect(input).toHaveValue('ap ');
+      expect(apple).toHaveAttribute('data-highlighted');
+      await setProps({ items: ['Apricot', 'Apple'] });
+
+      expect(screen.getByRole('option', { name: 'Apricot' })).toHaveAttribute('data-highlighted');
+    });
+
+    it.each([
+      { name: 'keeps the item under the same query', query: 'ap', expected: 'Apple' },
+      { name: 'keeps the index under a new query', query: 'a', expected: 'Apricot' },
+    ])('$name when refreshed results reorder the matches', async ({ query, expected }) => {
+      const { setProps, user } = await render(
+        <TestAutocomplete
+          open
+          mode="inline"
+          autoHighlight
+          value="ap"
+          items={['Apple', 'Apricot']}
+        />,
+      );
+      const input = screen.getByRole('combobox');
+      await user.click(input);
+      await user.keyboard('{ArrowDown}');
+      expect(screen.getByRole('option', { name: 'Apple' })).toHaveAttribute('data-highlighted');
+
+      await setProps({ value: query, items: ['Apricot', 'Apple'] });
+
+      expect(screen.getByRole('option', { name: expected })).toHaveAttribute('data-highlighted');
+    });
+  });
+
+  describe('prop: onItemHighlighted', () => {
+    it('passes native mouse and pointer events for pointer highlights', async () => {
+      const onItemHighlighted = vi.fn();
+      await render(
+        <Autocomplete.Root open onItemHighlighted={onItemHighlighted}>
+          <Autocomplete.Input />
+          <Autocomplete.Portal>
+            <Autocomplete.Positioner>
+              <Autocomplete.Popup>
+                <Autocomplete.List>
+                  <Autocomplete.Item value="apple">Apple</Autocomplete.Item>
+                </Autocomplete.List>
+              </Autocomplete.Popup>
+            </Autocomplete.Positioner>
+          </Autocomplete.Portal>
+        </Autocomplete.Root>,
+      );
+
+      const option = screen.getByRole('option', { name: 'Apple' });
+      const hoverEvent = new MouseEvent('mousemove', { bubbles: true, movementX: 1 });
+      fireEvent(option, hoverEvent);
+      await waitFor(() => {
+        expect(onItemHighlighted).toHaveBeenLastCalledWith(
+          'apple',
+          expect.objectContaining({ reason: 'pointer', event: hoverEvent }),
+        );
+      });
+      expect(onItemHighlighted.mock.lastCall?.[1].event).toBe(hoverEvent);
+
+      const leaveEvent = new PointerEvent('pointerout', {
+        bubbles: true,
+        pointerType: 'mouse',
+      });
+      fireEvent(option, leaveEvent);
+      await waitFor(() => {
+        expect(onItemHighlighted).toHaveBeenLastCalledWith(
+          undefined,
+          expect.objectContaining({ reason: 'pointer', event: leaveEvent }),
+        );
+      });
+      expect(onItemHighlighted.mock.lastCall?.[1].event).toBe(leaveEvent);
+    });
   });
 
   describe('prop: autoHighlight', () => {
@@ -741,24 +1455,173 @@ describe('<Autocomplete.Root />', () => {
         input.focus();
       });
 
-      await user.hover(banana);
+      await hoverItem(user, banana);
 
       await waitFor(() => {
-        expect(input).toHaveAttribute('aria-activedescendant', banana.id);
         expect(banana).toHaveAttribute('data-highlighted');
       });
+      expect(input).toHaveAttribute('aria-activedescendant', banana.id);
 
       const outside = screen.getByTestId('outside');
       fireEvent.pointerDown(outside);
       fireEvent.blur(input, { relatedTarget: outside });
       fireEvent.focus(outside);
+      await flushMicrotasks();
 
-      await waitFor(() => {
-        expect(input).toHaveAttribute('aria-activedescendant', banana.id);
-        expect(banana).toHaveAttribute('data-highlighted');
-      });
+      expect(banana).toHaveAttribute('data-highlighted');
+      expect(input).toHaveAttribute('aria-activedescendant', banana.id);
 
       expect(screen.getByRole('option', { name: 'apple' })).not.toHaveAttribute('data-highlighted');
+    });
+
+    describe('asynchronous items', () => {
+      function AsyncAutocomplete({
+        items = [],
+        keepMounted = false,
+        ...props
+      }: Omit<Autocomplete.Root.Props<string>, 'items'> & {
+        items?: string[];
+        keepMounted?: boolean;
+      }) {
+        return (
+          <Autocomplete.Root items={items} autoHighlight filter={null} {...props}>
+            <Autocomplete.Input />
+            <Autocomplete.Trigger data-testid="trigger" />
+            <Autocomplete.Clear data-testid="clear" />
+            <Autocomplete.Portal keepMounted={keepMounted}>
+              <Autocomplete.Positioner>
+                <Autocomplete.Popup>
+                  <Autocomplete.List>
+                    {(item: string) => (
+                      <Autocomplete.Item key={item} value={item}>
+                        {item}
+                      </Autocomplete.Item>
+                    )}
+                  </Autocomplete.List>
+                </Autocomplete.Popup>
+              </Autocomplete.Positioner>
+            </Autocomplete.Portal>
+          </Autocomplete.Root>
+        );
+      }
+
+      it('highlights a candidate arriving after typing', async () => {
+        const { user, setProps } = await render(<AsyncAutocomplete />);
+        const input = screen.getByRole('combobox');
+        await user.type(input, '32');
+        await setProps({ items: ['32', '320'] });
+
+        const option = screen.getByRole('option', { name: '32' });
+        expect(option).toHaveAttribute('data-highlighted');
+        expect(input).toHaveAttribute('aria-activedescendant', option.id);
+
+        await user.keyboard('{Enter}');
+        expect(input).toHaveValue('32');
+      });
+
+      it('highlights asynchronous results while an inline input stays focused', async () => {
+        function Test({ items = [] }: { items?: string[] }) {
+          return (
+            <Autocomplete.Root inline defaultOpen autoHighlight items={items}>
+              <Autocomplete.Input />
+              <Autocomplete.List>
+                {(item: string) => (
+                  <Autocomplete.Item key={item} value={item}>
+                    {item}
+                  </Autocomplete.Item>
+                )}
+              </Autocomplete.List>
+            </Autocomplete.Root>
+          );
+        }
+
+        const { user, setProps } = await render(<Test />);
+        const input = screen.getByRole('combobox');
+        await user.type(input, '32');
+        await setProps({ items: ['32'] });
+
+        const option = screen.getByRole('option');
+        expect(option).toHaveAttribute('data-highlighted');
+        expect(input).toHaveAttribute('aria-activedescendant', option.id);
+      });
+
+      it.each([true, 'always'] as const)(
+        'handles asynchronous results after an inline input blurs with autoHighlight=%s',
+        async (autoHighlight) => {
+          function Test({ items = [] }: { items?: string[] }) {
+            return (
+              <React.Fragment>
+                <Autocomplete.Root inline defaultOpen autoHighlight={autoHighlight} items={items}>
+                  <Autocomplete.Input />
+                  <Autocomplete.List>
+                    {(item: string) => (
+                      <Autocomplete.Item key={item} value={item}>
+                        {item}
+                      </Autocomplete.Item>
+                    )}
+                  </Autocomplete.List>
+                </Autocomplete.Root>
+                <button type="button">Blur target</button>
+              </React.Fragment>
+            );
+          }
+
+          const { user, setProps } = await render(<Test />);
+          const input = screen.getByRole('combobox');
+          await user.type(input, '32');
+          await user.click(screen.getByRole('button', { name: 'Blur target' }));
+          await setProps({ items: ['32'] });
+
+          const option = screen.getByRole('option');
+          expect(option.hasAttribute('data-highlighted')).toBe(autoHighlight === 'always');
+          expect(input.getAttribute('aria-activedescendant')).toBe(
+            autoHighlight === 'always' ? option.id : null,
+          );
+        },
+      );
+
+      it('discards the request when the clear button clears the query', async () => {
+        const { user, setProps } = await render(<AsyncAutocomplete />);
+        const input = screen.getByRole('combobox');
+        await user.type(input, '32');
+        await user.click(screen.getByTestId('clear'));
+        await setProps({ items: ['32'] });
+
+        expect(input).toHaveValue('');
+        expect(screen.getByRole('option')).not.toHaveAttribute('data-highlighted');
+        expect(input).not.toHaveAttribute('aria-activedescendant');
+      });
+
+      it.each([false, true])(
+        'discards the request when closing with keepMounted=%s',
+        async (keepMounted) => {
+          const { user, setProps } = await render(<AsyncAutocomplete keepMounted={keepMounted} />);
+          const input = screen.getByRole('combobox');
+          await user.type(input, '32');
+          await user.keyboard('{Escape}');
+          await waitFor(() => expect(input).toHaveAttribute('aria-expanded', 'false'));
+          await user.click(screen.getByTestId('trigger'));
+          await waitFor(() => expect(input).toHaveAttribute('aria-expanded', 'true'));
+          await setProps({ items: ['32'] });
+
+          expect(input).toHaveValue('32');
+          expect(screen.getByRole('option')).not.toHaveAttribute('data-highlighted');
+          expect(input).not.toHaveAttribute('aria-activedescendant');
+        },
+      );
+
+      it('discards the request when a controlled popup closes', async () => {
+        const { user, setProps } = await render(<AsyncAutocomplete open />);
+        const input = screen.getByRole('combobox');
+        await user.type(input, '32');
+        await setProps({ open: false });
+        await setProps({ open: true });
+        await setProps({ open: true, items: ['32'] });
+
+        expect(input).toHaveValue('32');
+        expect(screen.getByRole('option')).not.toHaveAttribute('data-highlighted');
+        expect(input).not.toHaveAttribute('aria-activedescendant');
+      });
     });
   });
 
@@ -790,11 +1653,51 @@ describe('<Autocomplete.Root />', () => {
       const apple = await screen.findByRole('option', { name: 'apple' });
       await waitFor(() => expect(apple).toHaveAttribute('data-highlighted'));
 
+      // Hovering puts the list into pointer modality, so leaving it runs the reset path.
+      await user.hover(apple);
+
       const outside = document.createElement('div');
       document.body.appendChild(outside);
       fireEvent.pointerLeave(apple, { pointerType: 'mouse', relatedTarget: outside });
 
       await waitFor(() => expect(apple).toHaveAttribute('data-highlighted'));
+      outside.remove();
+    });
+
+    it('clears the highlight when the pointer leaves the list without keepHighlight', async () => {
+      const { user } = await render(
+        <Autocomplete.Root items={['apple', 'banana']} autoHighlight>
+          <Autocomplete.Input data-testid="input" />
+          <Autocomplete.Portal>
+            <Autocomplete.Positioner>
+              <Autocomplete.Popup>
+                <Autocomplete.List>
+                  {(item: string) => (
+                    <Autocomplete.Item key={item} value={item}>
+                      {item}
+                    </Autocomplete.Item>
+                  )}
+                </Autocomplete.List>
+              </Autocomplete.Popup>
+            </Autocomplete.Positioner>
+          </Autocomplete.Portal>
+        </Autocomplete.Root>,
+      );
+
+      const input = screen.getByRole<HTMLInputElement>('combobox');
+      await user.click(input);
+      await user.type(input, 'ap');
+
+      const apple = await screen.findByRole('option', { name: 'apple' });
+      await waitFor(() => expect(apple).toHaveAttribute('data-highlighted'));
+
+      await hoverItem(user, apple);
+
+      const outside = document.createElement('div');
+      document.body.appendChild(outside);
+      fireEvent.pointerLeave(apple, { pointerType: 'mouse', relatedTarget: outside });
+
+      await waitFor(() => expect(apple).not.toHaveAttribute('data-highlighted'));
       outside.remove();
     });
 
@@ -824,6 +1727,9 @@ describe('<Autocomplete.Root />', () => {
 
       const apple = await screen.findByRole('option', { name: 'apple' });
       await waitFor(() => expect(apple).toHaveAttribute('data-highlighted'));
+
+      // Hovering puts the list into pointer modality, so leaving it runs the reset path.
+      await user.hover(apple);
 
       const outside = document.createElement('div');
       document.body.appendChild(outside);
@@ -1009,6 +1915,48 @@ describe('<Autocomplete.Root />', () => {
       await user.type(input, 'a');
       await user.keyboard('{ArrowDown}');
       expect(input.value).toBe('apple');
+
+      fireEvent.click(screen.getByText('update value'));
+      expect(input.value).toBe('ba');
+    });
+
+    it('mode="both": a completion queued after a pointer highlight does not replace an external controlled update', async () => {
+      const items = ['apple', 'banana'];
+
+      function Test() {
+        const [value, setValue] = React.useState('');
+        return (
+          <div>
+            <button type="button" onClick={() => setValue('ba')}>
+              update value
+            </button>
+            <Autocomplete.Root mode="both" items={items} value={value} onValueChange={setValue}>
+              <Autocomplete.Input />
+              <Autocomplete.Portal>
+                <Autocomplete.Positioner>
+                  <Autocomplete.Popup>
+                    <Autocomplete.List>
+                      {(item) => (
+                        <Autocomplete.Item key={item} value={item}>
+                          {item}
+                        </Autocomplete.Item>
+                      )}
+                    </Autocomplete.List>
+                  </Autocomplete.Popup>
+                </Autocomplete.Positioner>
+              </Autocomplete.Portal>
+            </Autocomplete.Root>
+          </div>
+        );
+      }
+
+      const { user } = await render(<Test />);
+      const input = screen.getByRole<HTMLInputElement>('combobox');
+
+      await user.type(input, 'a');
+      await hoverItem(user, screen.getByRole('option', { name: 'apple' }));
+      expect(screen.getByRole('option', { name: 'apple' })).toHaveAttribute('data-highlighted');
+      expect(input.value).toBe('a');
 
       fireEvent.click(screen.getByText('update value'));
       expect(input.value).toBe('ba');
@@ -1342,16 +2290,78 @@ describe('<Autocomplete.Root />', () => {
       expect(screen.getByRole('combobox')).toHaveValue('');
       expect(screen.getByRole('option', { name: 'apple' })).not.toBe(null);
     });
+
+    it.each([
+      { mode: 'none' as const },
+      { mode: 'list' as const },
+      { mode: 'inline' as const },
+      { mode: 'both' as const },
+    ])(
+      'delivers a burst of controlled input without exceeding the update depth (mode="$mode")',
+      async ({ mode }) => {
+        const reactGlobals = globalThis as typeof globalThis & {
+          IS_REACT_ACT_ENVIRONMENT?: boolean;
+        };
+        const handleValueChange = vi.fn();
+
+        function Controlled() {
+          const [value, setValue] = React.useState('');
+          return (
+            <Autocomplete.Root
+              mode={mode}
+              value={value}
+              onValueChange={(nextValue) => {
+                handleValueChange(nextValue);
+                setValue(nextValue);
+              }}
+            >
+              <Autocomplete.Input />
+            </Autocomplete.Root>
+          );
+        }
+
+        await render(<Controlled />);
+
+        const input = screen.getByRole<HTMLInputElement>('combobox');
+        const setNativeValue = Object.getOwnPropertyDescriptor(
+          HTMLInputElement.prototype,
+          'value',
+        )!.set!;
+        const errors: string[] = [];
+        const handleError = (event: ErrorEvent) => {
+          errors.push(String(event.error?.message ?? event.message));
+          event.preventDefault();
+        };
+        const expectedValues = Array.from({ length: 120 }, (_, index) => 'x'.repeat(index + 1));
+
+        window.addEventListener('error', handleError);
+        // Outside act() so React schedules each update the way it does for real keystrokes.
+        reactGlobals.IS_REACT_ACT_ENVIRONMENT = false;
+        try {
+          expectedValues.forEach((nextValue) => {
+            setNativeValue.call(input, nextValue);
+            input.dispatchEvent(new Event('input', { bubbles: true }));
+          });
+
+          await waitFor(() => {
+            expect(input).toHaveValue(expectedValues[expectedValues.length - 1]);
+          });
+        } finally {
+          reactGlobals.IS_REACT_ACT_ENVIRONMENT = true;
+          window.removeEventListener('error', handleError);
+        }
+
+        expect(errors).toEqual([]);
+        expect(handleValueChange.mock.calls.map(([nextValue]) => nextValue)).toEqual(
+          expectedValues,
+        );
+      },
+    );
   });
 
   describe('prop: submitOnItemClick', () => {
     it('prevents submit on Enter when an item is highlighted by default (false)', async () => {
-      let submitted = 0;
-
-      const handleSubmit: React.FormEventHandler<HTMLFormElement> = (event) => {
-        event.preventDefault();
-        submitted += 1;
-      };
+      const handleSubmit = createFormDataSpy('search');
 
       const { user } = await render(
         <form onSubmit={handleSubmit}>
@@ -1381,19 +2391,11 @@ describe('<Autocomplete.Root />', () => {
       await user.type(input, 'a'); // open and highlight first
       await user.keyboard('{Enter}');
 
-      expect(submitted).toBe(0);
+      expect(handleSubmit).not.toHaveBeenCalled();
     });
 
     it('when true, clicking with pointer submits the owning form', async () => {
-      let submitValue: string | null = null;
-      let submitCount = 0;
-
-      const handleSubmit: React.FormEventHandler<HTMLFormElement> = (event) => {
-        event.preventDefault();
-        const data = new FormData(event.currentTarget);
-        submitValue = (data.get('q') as string) ?? null;
-        submitCount += 1;
-      };
+      const handleSubmit = createFormDataSpy('q');
 
       const { user } = await render(
         <form onSubmit={handleSubmit}>
@@ -1424,17 +2426,46 @@ describe('<Autocomplete.Root />', () => {
       const alphaButton = screen.getByRole('option', { name: 'alpha' });
       await user.click(alphaButton);
 
-      expect(submitValue).toBe('alpha');
-      expect(submitCount).toBe(1);
+      expect(handleSubmit).toHaveBeenCalledTimes(1);
+      expect(handleSubmit.mock.results.at(-1)?.value).toBe('alpha');
     });
 
-    it('uses the combobox input form when another unscoped control owns the validation ref', async () => {
-      let submitCount = 0;
-
-      const handleSubmit: React.FormEventHandler<HTMLFormElement> = (event) => {
+    it('submits the form of the input when only the input is inside the form', async () => {
+      const handleSubmit = vi.fn((event: React.FormEvent<HTMLFormElement>) => {
         event.preventDefault();
-        submitCount += 1;
-      };
+      });
+
+      const { user } = await render(
+        <Autocomplete.Root items={['alpha']} submitOnItemClick>
+          {/* The hidden input renders after the children, outside this form. */}
+          <form onSubmit={handleSubmit}>
+            <Autocomplete.Input />
+          </form>
+          <Autocomplete.Portal>
+            <Autocomplete.Positioner>
+              <Autocomplete.Popup>
+                <Autocomplete.List>
+                  <Autocomplete.Item value="alpha">alpha</Autocomplete.Item>
+                </Autocomplete.List>
+              </Autocomplete.Popup>
+            </Autocomplete.Positioner>
+          </Autocomplete.Portal>
+        </Autocomplete.Root>,
+      );
+
+      await user.type(screen.getByRole('combobox'), 'a');
+      await user.click(screen.getByRole('option', { name: 'alpha' }));
+
+      expect(handleSubmit).toHaveBeenCalledTimes(1);
+    });
+
+    it('submits its own form when an unscoped control in another form owns the validation ref', async () => {
+      const handleSubmit = vi.fn((event: React.FormEvent<HTMLFormElement>) => {
+        event.preventDefault();
+      });
+      const handleOtherSubmit = vi.fn((event: React.FormEvent<HTMLFormElement>) => {
+        event.preventDefault();
+      });
 
       const { user } = await render(
         <React.Fragment>
@@ -1452,27 +2483,21 @@ describe('<Autocomplete.Root />', () => {
               </Autocomplete.Portal>
             </Autocomplete.Root>
           </form>
-          {/* Claims the shared validation ref so Autocomplete must fall back to its input form. */}
-          <Switch.Root aria-label="Unrelated switch" />
+          <form onSubmit={handleOtherSubmit}>
+            <Input aria-label="Unrelated input" />
+          </form>
         </React.Fragment>,
       );
 
       await user.type(screen.getByRole('combobox'), 'a');
       await user.click(screen.getByRole('option', { name: 'alpha' }));
 
-      expect(submitCount).toBe(1);
+      expect(handleSubmit).toHaveBeenCalledTimes(1);
+      expect(handleOtherSubmit).not.toHaveBeenCalled();
     });
 
     it('when true, pressing Enter in the Input submits the owning form when an item is highlighted', async () => {
-      let submitValue: string | null = null;
-      let submitCount = 0;
-
-      const handleSubmit: React.FormEventHandler<HTMLFormElement> = (event) => {
-        event.preventDefault();
-        const data = new FormData(event.currentTarget);
-        submitValue = (data.get('q') as string) ?? null;
-        submitCount += 1;
-      };
+      const handleSubmit = createFormDataSpy('q');
 
       const { user } = await render(
         <form onSubmit={handleSubmit}>
@@ -1506,22 +2531,14 @@ describe('<Autocomplete.Root />', () => {
 
       await user.keyboard('{Enter}');
 
-      expect(submitValue).toBe('alpha');
-      expect(submitCount).toBe(1);
+      expect(handleSubmit).toHaveBeenCalledTimes(1);
+      expect(handleSubmit.mock.results.at(-1)?.value).toBe('alpha');
     });
 
     it.skipIf(isJSDOM)(
       'when true, clicking with pointer submits an associated external form when `form` is provided',
       async () => {
-        let submitValue: string | null = null;
-        let submitCount = 0;
-
-        const handleSubmit: React.FormEventHandler<HTMLFormElement> = (event) => {
-          event.preventDefault();
-          const data = new FormData(event.currentTarget);
-          submitValue = (data.get('q') as string) ?? null;
-          submitCount += 1;
-        };
+        const handleSubmit = createFormDataSpy('q');
 
         const { user } = await render(
           <React.Fragment>
@@ -1554,21 +2571,13 @@ describe('<Autocomplete.Root />', () => {
         await user.type(input, 'al');
         await user.click(screen.getByRole('option', { name: 'alpha' }));
 
-        expect(submitValue).toBe('alpha');
-        expect(submitCount).toBe(1);
+        expect(handleSubmit).toHaveBeenCalledTimes(1);
+        expect(handleSubmit.mock.results.at(-1)?.value).toBe('alpha');
       },
     );
 
     it('focusing the listbox should keep the input focused and maintain functionality', async () => {
-      let submitValue: string | null = null;
-      let submitCount = 0;
-
-      const handleSubmit: React.FormEventHandler<HTMLFormElement> = (event) => {
-        event.preventDefault();
-        const data = new FormData(event.currentTarget);
-        submitValue = (data.get('q') as string) ?? null;
-        submitCount += 1;
-      };
+      const handleSubmit = createFormDataSpy('q');
 
       const { user } = await render(
         <form onSubmit={handleSubmit}>
@@ -1610,8 +2619,8 @@ describe('<Autocomplete.Root />', () => {
 
       await user.keyboard('{Enter}');
 
-      expect(submitValue).toBe('alpha');
-      expect(submitCount).toBe(1);
+      expect(handleSubmit).toHaveBeenCalledTimes(1);
+      expect(handleSubmit.mock.results.at(-1)?.value).toBe('alpha');
     });
   });
 
@@ -1625,13 +2634,7 @@ describe('<Autocomplete.Root />', () => {
     clock.withFakeTimers();
 
     it('submits the typed input value when wrapped in Field.Root', async () => {
-      let submitted: string | null = null;
-
-      const handleSubmit: React.FormEventHandler<HTMLFormElement> = (event) => {
-        event.preventDefault();
-        const data = new FormData(event.currentTarget);
-        submitted = (data.get('search') as string) ?? null;
-      };
+      const handleSubmit = createFormDataSpy('search');
 
       const { user } = await render(
         <Form onSubmit={handleSubmit}>
@@ -1648,17 +2651,12 @@ describe('<Autocomplete.Root />', () => {
       await user.type(input, 'hello world');
       await user.click(screen.getByText('Submit'));
 
-      expect(submitted).toBe('hello world');
+      expect(handleSubmit).toHaveBeenCalledTimes(1);
+      expect(handleSubmit.mock.results.at(-1)?.value).toBe('hello world');
     });
 
     it('submits the typed input value when name is provided on Autocomplete.Root', async () => {
-      let submitted: FormDataEntryValue | null = null;
-
-      const handleSubmit: React.FormEventHandler<HTMLFormElement> = (event) => {
-        event.preventDefault();
-        const data = new FormData(event.currentTarget);
-        submitted = data.get('query');
-      };
+      const handleSubmit = createFormDataSpy('query');
 
       const { user } = await render(
         <Form onSubmit={handleSubmit}>
@@ -1690,17 +2688,12 @@ describe('<Autocomplete.Root />', () => {
 
       await user.click(screen.getByText('Submit'));
 
-      expect(submitted).toBe('base ui');
+      expect(handleSubmit).toHaveBeenCalledTimes(1);
+      expect(handleSubmit.mock.results.at(-1)?.value).toBe('base ui');
     });
 
     it('submits the popup input value through native FormData when rendering a field-aware input', async () => {
-      let submitted: FormDataEntryValue | null = null;
-
-      const handleSubmit: React.FormEventHandler<HTMLFormElement> = (event) => {
-        event.preventDefault();
-        const data = new FormData(event.currentTarget);
-        submitted = data.get('search');
-      };
+      const handleSubmit = createFormDataSpy('search');
 
       const { user } = await render(
         <Form onSubmit={handleSubmit}>
@@ -1741,17 +2734,12 @@ describe('<Autocomplete.Root />', () => {
 
       await user.click(screen.getByText('Submit'));
 
-      expect(submitted).toBe('alpha');
+      expect(handleSubmit).toHaveBeenCalledTimes(1);
+      expect(handleSubmit.mock.results.at(-1)?.value).toBe('alpha');
     });
 
     it('submits the inline input value through native FormData', async () => {
-      let submitted: FormDataEntryValue | null = null;
-
-      const handleSubmit: React.FormEventHandler<HTMLFormElement> = (event) => {
-        event.preventDefault();
-        const data = new FormData(event.currentTarget);
-        submitted = data.get('search');
-      };
+      const handleSubmit = createFormDataSpy('search');
 
       const { user } = await render(
         <Form onSubmit={handleSubmit}>
@@ -1780,7 +2768,8 @@ describe('<Autocomplete.Root />', () => {
       await user.type(input, 'alp');
       await user.click(screen.getByText('Submit'));
 
-      expect(submitted).toBe('alp');
+      expect(handleSubmit).toHaveBeenCalledTimes(1);
+      expect(handleSubmit.mock.results.at(-1)?.value).toBe('alp');
     });
 
     it('server-renders only the inline input name for native FormData', () => {
@@ -1845,13 +2834,7 @@ describe('<Autocomplete.Root />', () => {
     });
 
     it('submits a default popup input value through native FormData before the popup opens', async () => {
-      let submitted: FormDataEntryValue | null = null;
-
-      const handleSubmit: React.FormEventHandler<HTMLFormElement> = (event) => {
-        event.preventDefault();
-        const data = new FormData(event.currentTarget);
-        submitted = data.get('search');
-      };
+      const handleSubmit = createFormDataSpy('search');
 
       const { user } = await render(
         <Form onSubmit={handleSubmit}>
@@ -1882,7 +2865,8 @@ describe('<Autocomplete.Root />', () => {
 
       await user.click(screen.getByText('Submit'));
 
-      expect(submitted).toBe('alpha');
+      expect(handleSubmit).toHaveBeenCalledTimes(1);
+      expect(handleSubmit.mock.results.at(-1)?.value).toBe('alpha');
     });
 
     it('server-renders the default popup input value without a form name before hydration', () => {
@@ -1921,13 +2905,7 @@ describe('<Autocomplete.Root />', () => {
     });
 
     it.skipIf(isJSDOM)('submits to an external form when `form` is provided', async () => {
-      let submitted: FormDataEntryValue | null = null;
-
-      const handleSubmit: React.FormEventHandler<HTMLFormElement> = (event) => {
-        event.preventDefault();
-        const data = new FormData(event.currentTarget);
-        submitted = data.get('query');
-      };
+      const handleSubmit = createFormDataSpy('query');
 
       const { user } = await render(
         <React.Fragment>
@@ -1943,7 +2921,8 @@ describe('<Autocomplete.Root />', () => {
       await user.type(screen.getByTestId('input'), 'base ui');
       await user.click(screen.getByText('Submit'));
 
-      expect(submitted).toBe('base ui');
+      expect(handleSubmit).toHaveBeenCalledTimes(1);
+      expect(handleSubmit.mock.results.at(-1)?.value).toBe('base ui');
     });
 
     it('triggers native validation when required and empty', async () => {
@@ -2008,13 +2987,7 @@ describe('<Autocomplete.Root />', () => {
     });
 
     it('submits the input value directly (not selection value)', async () => {
-      let submitted: string | null = null;
-
-      const handleSubmit: React.FormEventHandler<HTMLFormElement> = (event) => {
-        event.preventDefault();
-        const data = new FormData(event.currentTarget);
-        submitted = data.get('search') as string;
-      };
+      const handleSubmit = createFormDataSpy('search');
 
       const { user } = await render(
         <Form onSubmit={handleSubmit}>
@@ -2042,16 +3015,12 @@ describe('<Autocomplete.Root />', () => {
       await user.type(input, 'appl');
       await user.click(screen.getByText('Submit'));
 
-      expect(submitted).toBe('appl');
+      expect(handleSubmit).toHaveBeenCalledTimes(1);
+      expect(handleSubmit.mock.results.at(-1)?.value).toBe('appl');
     });
 
     it('Enter submits when no item is highlighted', async () => {
-      let submitted = 0;
-
-      const handleSubmit: React.FormEventHandler<HTMLFormElement> = (event) => {
-        event.preventDefault();
-        submitted += 1;
-      };
+      const handleSubmit = createFormDataSpy('search');
 
       const { user } = await render(
         <Form onSubmit={handleSubmit}>
@@ -2080,19 +3049,11 @@ describe('<Autocomplete.Root />', () => {
       await user.click(screen.getByRole('combobox'));
       await user.keyboard('{Enter}');
 
-      expect(submitted).toBe(1);
+      expect(handleSubmit).toHaveBeenCalledTimes(1);
     });
 
     it('pressing Enter in the Input submits the owning form when no item is highlighted', async () => {
-      let submitValue: string | null = null;
-      let submitCount = 0;
-
-      const handleSubmit: React.FormEventHandler<HTMLFormElement> = (event) => {
-        event.preventDefault();
-        const data = new FormData(event.currentTarget);
-        submitValue = (data.get('q') as string) ?? null;
-        submitCount += 1;
-      };
+      const handleSubmit = createFormDataSpy('q');
 
       const { user } = await render(
         <Form onSubmit={handleSubmit}>
@@ -2123,20 +3084,12 @@ describe('<Autocomplete.Root />', () => {
       await user.type(input, 'xyz');
       await user.keyboard('{Enter}');
 
-      expect(submitValue).toBe('xyz');
-      expect(submitCount).toBe(1);
+      expect(handleSubmit).toHaveBeenCalledTimes(1);
+      expect(handleSubmit.mock.results.at(-1)?.value).toBe('xyz');
     });
 
     it('pressing Enter in the List when it has focus submits the owning form', async () => {
-      let submitValue: string | null = null;
-      let submitCount = 0;
-
-      const handleSubmit: React.FormEventHandler<HTMLFormElement> = (event) => {
-        event.preventDefault();
-        const data = new FormData(event.currentTarget);
-        submitValue = (data.get('q') as string) ?? null;
-        submitCount += 1;
-      };
+      const handleSubmit = createFormDataSpy('q');
 
       const { user } = await render(
         <Form onSubmit={handleSubmit}>
@@ -2175,8 +3128,8 @@ describe('<Autocomplete.Root />', () => {
 
       await user.keyboard('{Enter}');
 
-      expect(submitValue).toBe('alpha');
-      expect(submitCount).toBe(1);
+      expect(handleSubmit).toHaveBeenCalledTimes(1);
+      expect(handleSubmit.mock.results.at(-1)?.value).toBe('alpha');
     });
   });
 

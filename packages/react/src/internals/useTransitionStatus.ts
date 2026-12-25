@@ -18,7 +18,7 @@ export function useTransitionStatus(
   open: boolean,
   enableIdleState: boolean = false,
   deferEndingState: boolean = false,
-  animateInitialOpen: boolean = false,
+  animateInitialOpen?: boolean,
 ) {
   const [transitionStatus, setTransitionStatus] = React.useState<TransitionStatus>(
     open && enableIdleState ? 'idle' : undefined,
@@ -56,7 +56,8 @@ export function useTransitionStatus(
   }, [open, mounted, transitionStatus, deferEndingState]);
 
   useIsoLayoutEffect(() => {
-    if (!open || enableIdleState) {
+    // Nothing to clear when the element mounted open or reopened after its exit settled.
+    if (!open || enableIdleState || transitionStatus === undefined) {
       return undefined;
     }
 
@@ -69,14 +70,14 @@ export function useTransitionStatus(
     return () => {
       AnimationFrame.cancel(frame);
     };
-  }, [enableIdleState, open]);
+  }, [enableIdleState, open, transitionStatus]);
 
   useIsoLayoutEffect(() => {
     if (!open || !enableIdleState) {
       return undefined;
     }
 
-    if (open && mounted && transitionStatus !== 'idle') {
+    if (mounted && transitionStatus !== 'idle') {
       setTransitionStatus('starting');
     }
 

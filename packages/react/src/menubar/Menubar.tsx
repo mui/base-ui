@@ -1,18 +1,21 @@
 'use client';
 import * as React from 'react';
 import {
-  FloatingNode,
-  FloatingTree,
-  useFloatingNodeId,
-  useFloatingTree,
-} from '../floating-ui-react';
-import { type MenuRoot } from '../menu/root/MenuRoot';
-import { BaseUIComponentProps } from '../internals/types';
-import { MenubarContext, useMenubarContext } from './MenubarContext';
+  PopupTreeNode,
+  PopupTree,
+  usePopupNodeId,
+  usePopupTree,
+} from '../utils/popups/tree/PopupTree';
+import type { MenuRoot } from '../menu/root/MenuRoot';
+import type { BaseUIComponentProps } from '../internals/types';
+import { MenubarContext } from './MenubarContext';
+import type { MenubarProviderValue } from './MenubarContext';
+import { MenubarTrigger } from './MenubarTrigger';
 import { CompositeRoot } from '../internals/composite/root/CompositeRoot';
 import { useBaseUiId } from '../internals/useBaseUiId';
-import { MenuOpenEventDetails } from '../menu/utils/types';
-import { StateAttributesMapping } from '../internals/getStateAttributesProps';
+import { getMenuTreeEvents } from '../menu/utils/menuTreeEvents';
+import type { MenuNodeOpenChangeDetails } from '../menu/utils/menuTreeEvents';
+import type { StateAttributesMapping } from '../internals/getStateAttributesProps';
 import * as MenubarDataAttributes from './MenubarDataAttributes';
 import { REASONS } from '../internals/reasons';
 
@@ -54,35 +57,40 @@ export const Menubar = React.forwardRef(function Menubar(
     hasSubmenuOpen,
   };
 
-  const contentRef = React.useRef<HTMLDivElement>(null);
   const allowMouseUpTriggerRef = React.useRef(false);
 
-  const context: MenubarContext = React.useMemo(
+  const context = React.useMemo<MenubarProviderValue>(
     () => ({
-      contentElement,
-      setContentElement,
-      setHasSubmenuOpen,
-      hasSubmenuOpen,
-      modal,
-      disabled,
-      orientation,
-      allowMouseUpTriggerRef,
-      rootId: id,
+      Trigger: MenubarTrigger,
+      parent: {
+        type: 'menubar',
+        context: {
+          contentElement,
+          setContentElement,
+          setHasSubmenuOpen,
+          hasSubmenuOpen,
+          modal,
+          disabled,
+          orientation,
+          allowMouseUpTriggerRef,
+          rootId: id,
+        },
+      },
     }),
     [contentElement, hasSubmenuOpen, modal, disabled, orientation, id],
   );
 
   return (
     <MenubarContext.Provider value={context}>
-      <FloatingTree>
-        <MenubarContent>
+      <PopupTree>
+        <MenubarContent setHasSubmenuOpen={setHasSubmenuOpen}>
           <CompositeRoot
             render={render}
             className={className}
             style={style}
             state={state}
             stateAttributesMapping={menubarStateAttributesMapping}
-            refs={[forwardedRef, setContentElement, contentRef]}
+            refs={[forwardedRef, setContentElement]}
             props={[{ role: 'menubar', id, 'aria-orientation': orientation }, elementProps]}
             orientation={orientation}
             loopFocus={loopFocus}
@@ -90,42 +98,42 @@ export const Menubar = React.forwardRef(function Menubar(
             highlightItemOnHover={hasSubmenuOpen}
           />
         </MenubarContent>
-      </FloatingTree>
+      </PopupTree>
     </MenubarContext.Provider>
   );
 });
 
-function MenubarContent(props: React.PropsWithChildren<{}>) {
-  const nodeId = useFloatingNodeId();
-  const { events: menuEvents } = useFloatingTree()!;
-  const rootContext = useMenubarContext();
+function MenubarContent(
+  props: React.PropsWithChildren<{ setHasSubmenuOpen: (open: boolean) => void }>,
+) {
+  const { setHasSubmenuOpen } = props;
+  const nodeId = usePopupNodeId();
+  const menuEvents = getMenuTreeEvents(usePopupTree()!);
 
   React.useEffect(() => {
-    function onSubmenuOpenChange(details: MenuOpenEventDetails) {
+    function onSubmenuOpenChange(details: MenuNodeOpenChangeDetails) {
       if (!details.nodeId || details.parentNodeId !== nodeId) {
         return;
       }
 
       if (details.open) {
-        if (!rootContext.hasSubmenuOpen) {
-          rootContext.setHasSubmenuOpen(true);
-        }
+        setHasSubmenuOpen(true);
       } else if (
         details.reason !== REASONS.siblingOpen &&
         details.reason !== REASONS.listNavigation
       ) {
-        rootContext.setHasSubmenuOpen(false);
+        setHasSubmenuOpen(false);
       }
     }
 
-    menuEvents.on('menuopenchange', onSubmenuOpenChange);
+    menuEvents.on('nodeOpenChange', onSubmenuOpenChange);
 
     return () => {
-      menuEvents.off('menuopenchange', onSubmenuOpenChange);
+      menuEvents.off('nodeOpenChange', onSubmenuOpenChange);
     };
-  }, [menuEvents, nodeId, rootContext]);
+  }, [menuEvents, nodeId, setHasSubmenuOpen]);
 
-  return <FloatingNode id={nodeId}>{props.children}</FloatingNode>;
+  return <PopupTreeNode id={nodeId}>{props.children}</PopupTreeNode>;
 }
 
 export interface MenubarState {

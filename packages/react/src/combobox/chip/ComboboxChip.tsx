@@ -2,12 +2,12 @@
 import * as React from 'react';
 import * as ReactDOM from 'react-dom';
 import { useRenderElement } from '../../internals/useRenderElement';
-import { BaseUIComponentProps } from '../../internals/types';
+import type { BaseUIComponentProps } from '../../internals/types';
 import { useComboboxChipsContext } from '../chips/ComboboxChipsContext';
 import { useComboboxRootContext } from '../root/ComboboxRootContext';
 import { useCompositeListItem } from '../../internals/composite/list/useCompositeListItem';
 import { ComboboxChipContext } from './ComboboxChipContext';
-import { stopEvent } from '../../floating-ui-react/utils';
+import { stopEvent } from '../../utils/popups/event';
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
 import { useDirection } from '../../internals/direction-context/DirectionContext';
@@ -26,12 +26,12 @@ export const ComboboxChip = React.forwardRef(function ComboboxChip(
   const { render, className, style, ...elementProps } = componentProps;
 
   const store = useComboboxRootContext();
-  const { setHighlightedChipIndex, chipsRef } = useComboboxChipsContext()!;
+  const chipsRef = useComboboxChipsContext()!;
   const direction = useDirection();
 
-  const disabled = store.useState('disabled');
-  const readOnly = store.useState('readOnly');
-  const selectedValue = store.useState('selectedValue');
+  const disabled = store.useField('disabled');
+  const readOnly = store.useField('readOnly');
+  const selectedValue = store.useField('selectedValue');
 
   const { ref, index } = useCompositeListItem();
 
@@ -41,41 +41,37 @@ export const ComboboxChip = React.forwardRef(function ComboboxChip(
 
     if (event.key === previousChipKey) {
       event.preventDefault();
-      if (index > 0) {
-        nextIndex = index - 1;
-      } else {
-        nextIndex = undefined;
-      }
+      nextIndex = index > 0 ? index - 1 : undefined;
     } else if (event.key === nextChipKey) {
       event.preventDefault();
-      if (index < chipsRef.current.length - 1) {
-        nextIndex = index + 1;
-      } else {
-        nextIndex = undefined;
-      }
+      nextIndex = index < chipsRef.current.length - 1 ? index + 1 : undefined;
     } else if (event.key === 'Backspace' || event.key === 'Delete') {
       nextIndex = getIndexAfterChipRemoval(index, selectedValue.length);
 
       stopEvent(event);
 
-      store.context.setIndices({
-        activeIndex: null,
-        selectedIndex: null,
-        type: REASONS.keyboard,
+      // Commit the removal before focusing so `chipsRef` reflects the remaining chips.
+      ReactDOM.flushSync(() => {
+        store.context.setIndices({
+          activeIndex: null,
+          selectedIndex: null,
+          type: REASONS.keyboard,
+          event: event.nativeEvent,
+        });
+        store.context.setSelectedValue(
+          selectedValue.filter((_: any, i: number) => i !== index),
+          createChangeEventDetails(REASONS.none, event.nativeEvent),
+        );
       });
-      store.context.setSelectedValue(
-        selectedValue.filter((_: any, i: number) => i !== index),
-        createChangeEventDetails(REASONS.none, event.nativeEvent),
-      );
     } else if (event.key === 'Enter' || event.key === ' ') {
       stopEvent(event);
       nextIndex = undefined;
     } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       stopEvent(event);
-      store.context.setOpen(
-        true,
-        createChangeEventDetails(REASONS.listNavigation, event.nativeEvent),
-      );
+      // The input may mount when opening.
+      ReactDOM.flushSync(() => {
+        store.setOpen(true, createChangeEventDetails(REASONS.listNavigation, event.nativeEvent));
+      });
       nextIndex = undefined;
     } else if (
       // Check for printable characters (letters, numbers, symbols)
@@ -92,6 +88,7 @@ export const ComboboxChip = React.forwardRef(function ComboboxChip(
 
   const state: ComboboxChipState = {
     disabled,
+    readOnly,
   };
 
   const element = useRenderElement('div', componentProps, {
@@ -101,17 +98,12 @@ export const ComboboxChip = React.forwardRef(function ComboboxChip(
       {
         tabIndex: -1,
         'aria-disabled': disabled || undefined,
-        'aria-readonly': readOnly || undefined,
         onKeyDown(event) {
           if (disabled || readOnly) {
             return;
           }
 
           const nextIndex = handleKeyDown(event);
-
-          ReactDOM.flushSync(() => {
-            setHighlightedChipIndex(nextIndex);
-          });
 
           if (nextIndex === undefined) {
             store.context.inputRef.current?.focus();
@@ -124,16 +116,7 @@ export const ComboboxChip = React.forwardRef(function ComboboxChip(
     ],
   });
 
-  const contextValue: ComboboxChipContext = React.useMemo(
-    () => ({
-      index,
-    }),
-    [index],
-  );
-
-  return (
-    <ComboboxChipContext.Provider value={contextValue}>{element}</ComboboxChipContext.Provider>
-  );
+  return <ComboboxChipContext.Provider value={index}>{element}</ComboboxChipContext.Provider>;
 });
 
 export interface ComboboxChipState {
@@ -141,6 +124,10 @@ export interface ComboboxChipState {
    * Whether the component should ignore user interaction.
    */
   disabled: boolean;
+  /**
+   * Whether the user should be unable to remove the chip.
+   */
+  readOnly: boolean;
 }
 
 export interface ComboboxChipProps extends BaseUIComponentProps<'div', ComboboxChipState> {}

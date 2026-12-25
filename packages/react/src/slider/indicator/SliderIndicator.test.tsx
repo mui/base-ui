@@ -1,7 +1,8 @@
 import { describe, expect } from 'vitest';
 import * as React from 'react';
 import { screen, waitFor } from '@mui/internal-test-utils';
-import { DirectionProvider, type TextDirection } from '@base-ui/react/direction-provider';
+import { DirectionProvider } from '@base-ui/react/direction-provider';
+import type { TextDirection } from '@base-ui/react/direction-provider';
 import { Slider } from '@base-ui/react/slider';
 import { createRenderer, describeConformance, isJSDOM } from '#test-utils';
 
@@ -41,7 +42,9 @@ describe('<Slider.Indicator />', () => {
                 style={vertical ? { height: '100%' } : { width: '100%' }}
                 data-testid="control"
               >
-                <Slider.Track style={vertical ? { height: '100%' } : { width: '100%' }}>
+                <Slider.Track
+                  style={{ position: 'relative', [vertical ? 'height' : 'width']: '100%' }}
+                >
                   <Slider.Indicator data-testid="indicator" />
                   <Slider.Thumb style={{ width: '10px', height: '10px' }} />
                   {range && <Slider.Thumb style={{ width: '10px', height: '10px' }} />}
@@ -69,6 +72,7 @@ describe('<Slider.Indicator />', () => {
       });
       expect(indicator.style[startSide]).toBe(expectedStartSide);
       expect(indicator.style[sizeSide]).toBe(expectedSizeSide);
+      // Only edge-aligned (inset) indicators expose the positioning custom properties.
       expect(indicator.style.getPropertyValue('--start-position')).toBe(edge ? start : '');
       expect(indicator.style.getPropertyValue('--relative-size')).toBe(edge && range ? size : '');
 
@@ -80,10 +84,31 @@ describe('<Slider.Indicator />', () => {
         incrementKey = 'ArrowLeft';
       }
       await user.keyboard('[Tab]');
-      await user.keyboard(`[${incrementKey}][PageUp][PageDown][End]`);
+      expect(input).toHaveFocus();
+      await user.keyboard(`[${incrementKey}]`);
+      expect(input).toHaveAttribute('aria-valuenow', '31');
+      await user.keyboard('[PageUp]');
+      expect(input).toHaveAttribute('aria-valuenow', '41');
+      await user.keyboard('[PageDown]');
+      expect(input).toHaveAttribute('aria-valuenow', '31');
+      await user.keyboard('[End]');
       expect(input).toHaveAttribute('aria-valuenow', range ? '70' : '100');
       await user.keyboard('[Home]');
       expect(input).toHaveAttribute('aria-valuenow', '0');
+
+      // An edge-aligned thumb's center sits 5px inside the control at 0, and 2px before 70%.
+      const homeRect = indicator.getBoundingClientRect();
+      const controlRect = screen.getByTestId('control').getBoundingClientRect();
+      const horizontalEdge = direction === 'rtl' ? 'right' : 'left';
+      const edgeSide = vertical ? 'bottom' : horizontalEdge;
+      const homeStart = edge ? 5 : 0;
+      const homeEnd = edge ? 68 : 70;
+      expect(Math.abs(homeRect[edgeSide] - controlRect[edgeSide])).toBeCloseTo(
+        range ? homeStart : 0,
+      );
+      expect(homeRect[vertical ? 'height' : 'width']).toBeCloseTo(
+        range ? homeEnd - homeStart : homeStart,
+      );
     },
   );
 });

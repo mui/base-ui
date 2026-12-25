@@ -1,10 +1,11 @@
 'use client';
 import * as React from 'react';
 import { useControlled } from '@base-ui/utils/useControlled';
+import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
+import { useMergedRefs } from '@base-ui/utils/useMergedRefs';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
+import { contains } from '@base-ui/utils/shadowDom';
 import type { BaseUIComponentProps, HTMLProps } from '../internals/types';
-import { useBaseUiId } from '../internals/useBaseUiId';
-import { contains } from '../floating-ui-react/utils';
 import { SHIFT } from '../internals/composite/composite';
 import { CompositeRoot } from '../internals/composite/root/CompositeRoot';
 import { useFieldRootContext } from '../internals/field-root-context/FieldRootContext';
@@ -18,7 +19,7 @@ import { useLabelableContext } from '../internals/labelable-provider/LabelableCo
 import { useValueChanged } from '../internals/useValueChanged';
 import { RadioGroupContext } from './RadioGroupContext';
 import type { BaseUIChangeEventDetails } from '../internals/createBaseUIEventDetails';
-import { REASONS } from '../internals/reasons';
+import type { REASONS } from '../internals/reasons';
 
 const MODIFIER_KEYS = [SHIFT];
 
@@ -81,7 +82,6 @@ export const RadioGroup = React.forwardRef(function RadioGroup<Value>(
 
   const disabled = fieldDisabled || disabledProp;
   const name = fieldName ?? nameProp;
-  const id = useBaseUiId(idProp);
 
   const [checkedValue, setCheckedValueUnwrapped] = useControlled({
     controlled: externalValue,
@@ -115,41 +115,41 @@ export const RadioGroup = React.forwardRef(function RadioGroup<Value>(
   );
   const groupInputRef = React.useRef<HTMLInputElement | null>(null);
   const firstEnabledInputRef = React.useRef<HTMLInputElement | null>(null);
+  const mergedInputRef = useMergedRefs(groupInputRef, inputRefProp);
+  const lastAppliedInputRef = React.useRef(mergedInputRef);
 
   // Only forwards the public `inputRef` and tracks the current representative for that forwarding.
   // The registry (`validation.registeredInputs`) is authoritative for validation and form-value
   // projection, so the group must not write `validation.inputRef`: a stale, unmounted radio left
   // there would become the Field's fallback once the registry empties and keep blocking submission.
-  function setInputRef(hiddenInput: HTMLInputElement | null) {
-    let cleanup: void | (() => void) | undefined = undefined;
-
-    if (inputRefProp) {
-      if (typeof inputRefProp === 'function') {
-        cleanup = inputRefProp(hiddenInput);
-      } else {
-        inputRefProp.current = hiddenInput;
-      }
+  const setInputRef = useStableCallback((hiddenInput: HTMLInputElement | null) => {
+    if (groupInputRef.current === hiddenInput && lastAppliedInputRef.current === mergedInputRef) {
+      return;
     }
 
-    groupInputRef.current = hiddenInput;
+    lastAppliedInputRef.current = mergedInputRef;
+    void mergedInputRef?.(hiddenInput);
+  });
 
-    return cleanup;
-  }
+  useIsoLayoutEffect(() => {
+    setInputRef(groupInputRef.current);
+  }, [mergedInputRef, setInputRef]);
 
   const registerInputRef = useStableCallback((input: HTMLInputElement | null) => {
-    if (!input || input.disabled) {
+    if (!input) {
       return undefined;
     }
 
-    if (!firstEnabledInputRef.current) {
-      firstEnabledInputRef.current = input;
-    }
+    if (!input.disabled) {
+      if (!firstEnabledInputRef.current) {
+        firstEnabledInputRef.current = input;
+      }
 
-    const currentInput = groupInputRef.current;
-    const cleanup =
-      input.checked || currentInput == null || currentInput.disabled
-        ? setInputRef(input)
-        : undefined;
+      const currentInput = groupInputRef.current;
+      if (input.checked || currentInput == null || currentInput.disabled) {
+        setInputRef(input);
+      }
+    }
 
     // Detach when this input unmounts while still forwarded, so consumers don't
     // keep holding a disconnected node. The input may have become the forwarded
@@ -159,14 +159,7 @@ export const RadioGroup = React.forwardRef(function RadioGroup<Value>(
         firstEnabledInputRef.current = null;
       }
       if (groupInputRef.current === input) {
-        if (cleanup) {
-          cleanup();
-          groupInputRef.current = null;
-        } else {
-          void setInputRef(null);
-        }
-      } else {
-        cleanup?.();
+        setInputRef(null);
       }
     };
   });
@@ -186,7 +179,7 @@ export const RadioGroup = React.forwardRef(function RadioGroup<Value>(
     return null;
   });
 
-  useRegisterFieldControl(controlRef, id, checkedValue ?? null, getFormValue, !disabled, nameProp);
+  useRegisterFieldControl(controlRef, checkedValue ?? null, getFormValue, !disabled, nameProp);
 
   useValueChanged(checkedValue, () => {
     clearErrors(name);
@@ -198,8 +191,7 @@ export const RadioGroup = React.forwardRef(function RadioGroup<Value>(
 
     const fallbackInput = firstEnabledInputRef.current;
     if (checkedValue == null && fallbackInput && !fallbackInput.disabled) {
-      // Imperative re-point outside React's ref lifecycle; the ref-callback cleanup isn't tracked here.
-      void setInputRef(fallbackInput);
+      setInputRef(fallbackInput);
     }
   });
 
@@ -250,9 +242,6 @@ export const RadioGroup = React.forwardRef(function RadioGroup<Value>(
     'aria-disabled': disabled || undefined,
     'aria-readonly': readOnly || undefined,
     'aria-labelledby': ariaLabelledby,
-    onFocus() {
-      setFocused(true);
-    },
     onBlur(event) {
       if (!contains(event.currentTarget, event.relatedTarget)) {
         setTouched(false);
@@ -267,7 +256,6 @@ export const RadioGroup = React.forwardRef(function RadioGroup<Value>(
     onKeyDownCapture(event) {
       if (event.key.startsWith('Arrow')) {
         setTouched(true);
-        setFocused(true);
       }
     },
   };

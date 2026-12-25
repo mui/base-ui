@@ -82,26 +82,34 @@ describe('<Combobox.Clear />', () => {
 
   it('click clears selected value and focuses input', async () => {
     const { user } = await render(
-      <Combobox.Root defaultValue="a">
-        <Combobox.Input data-testid="input" />
-        <Combobox.Clear data-testid="clear" />
-        <Combobox.Portal>
-          <Combobox.Positioner>
-            <Combobox.Popup>
-              <Combobox.List>
-                <Combobox.Item value="a">a</Combobox.Item>
-              </Combobox.List>
-            </Combobox.Popup>
-          </Combobox.Positioner>
-        </Combobox.Portal>
-      </Combobox.Root>,
+      <form data-testid="form">
+        <Combobox.Root name="fruit" defaultValue="a">
+          <Combobox.Input data-testid="input" />
+          <Combobox.Clear data-testid="clear" />
+          <Combobox.Portal>
+            <Combobox.Positioner>
+              <Combobox.Popup>
+                <Combobox.List>
+                  <Combobox.Item value="a">a</Combobox.Item>
+                </Combobox.List>
+              </Combobox.Popup>
+            </Combobox.Positioner>
+          </Combobox.Portal>
+        </Combobox.Root>
+      </form>,
     );
 
     const input = screen.getByRole('combobox');
+    const form = screen.getByTestId<HTMLFormElement>('form');
+    expect(input).toHaveValue('a');
+    expect(new FormData(form).get('fruit')).toBe('a');
+
     await user.click(screen.getByTestId('clear'));
 
     expect(screen.queryByTestId('clear')).toBe(null);
-    expect(document.activeElement).toBe(input);
+    expect(input).toHaveFocus();
+    expect(input).toHaveValue('');
+    expect(new FormData(form).get('fruit')).toBe('');
   });
 
   it('clears after pointer interaction marks keyboard navigation inactive', async () => {
@@ -244,8 +252,8 @@ describe('<Combobox.Clear />', () => {
 
     await waitFor(() => {
       expect(clear).toHaveClass('hidden');
-      expect(clear).not.toHaveAttribute('data-visible');
     });
+    expect(clear).not.toHaveAttribute('data-visible');
     expect(screen.getByRole('dialog')).not.toBe(null);
     expect(screen.getByTestId('input')).toHaveFocus();
     expect(screen.getByTestId('trigger')).toHaveTextContent('None');

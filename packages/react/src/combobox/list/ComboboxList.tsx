@@ -1,17 +1,15 @@
 'use client';
 import * as React from 'react';
-import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import type { BaseUIComponentProps } from '../../internals/types';
 import { useRenderElement } from '../../internals/useRenderElement';
 import {
   useComboboxDerivedItemsContext,
-  useComboboxFloatingContext,
   useComboboxRootContext,
 } from '../root/ComboboxRootContext';
 import { useComboboxPositionerContext } from '../positioner/ComboboxPositionerContext';
 import { ComboboxCollection } from '../collection/ComboboxCollection';
 import { CompositeList } from '../../internals/composite/list/CompositeList';
-import { stopEvent } from '../../floating-ui-react/utils';
+import { stopEvent } from '../../utils/popups/event';
 import { clickHighlightedItem } from '../utils/parts';
 
 /**
@@ -27,27 +25,21 @@ export const ComboboxList = React.forwardRef(function ComboboxList(
   const { render, className, style, children, ...elementProps } = componentProps;
 
   const store = useComboboxRootContext();
-  const floatingRootContext = useComboboxFloatingContext();
   const hasPositionerContext = Boolean(useComboboxPositionerContext(true));
   const { filteredItems, hasItems } = useComboboxDerivedItemsContext();
 
-  const selectionMode = store.useState('selectionMode');
-  const grid = store.useState('grid');
-  const readOnly = store.useState('readOnly');
-  const listProps = store.useState('listProps');
-  const virtualized = store.useState('virtualized');
-  const forceMounted = store.useState('forceMounted');
+  const selectionMode = store.useField('selectionMode');
+  const grid = store.useField('grid');
+  const readOnly = store.useField('readOnly');
+  const listProps = store.useField('listProps');
+  const virtualized = store.useField('virtualized');
+  const forceMounted = store.useField('forceMounted');
 
   const multiple = selectionMode === 'multiple';
   const empty = filteredItems.length === 0;
 
-  const setPositionerElement = useStableCallback((element) => {
-    store.set('positionerElement', element);
-  });
-
-  const setListElement = useStableCallback((element) => {
-    store.set('listElement', element);
-  });
+  const setPositionerElement = store.useStateSetter('positionerElement');
+  const setListElement = store.useStateSetter('listElement');
 
   // Support "closed template" API: if children is a function, implicitly wrap it
   // with a Combobox.Collection that reads items from context/root.
@@ -64,7 +56,7 @@ export const ComboboxList = React.forwardRef(function ComboboxList(
     empty,
   };
 
-  const floatingId = floatingRootContext.useState('floatingId');
+  const defaultPopupId = store.useState('defaultPopupId');
 
   const element = useRenderElement('div', componentProps, {
     state,
@@ -74,7 +66,7 @@ export const ComboboxList = React.forwardRef(function ComboboxList(
       {
         children: resolvedChildren,
         tabIndex: -1,
-        id: floatingId,
+        id: defaultPopupId,
         role: grid ? 'grid' : 'listbox',
         'aria-multiselectable': multiple ? 'true' : undefined,
         // On a grid the attribute describes cell editability, not selection, so it's left to the
@@ -96,12 +88,6 @@ export const ComboboxList = React.forwardRef(function ComboboxList(
             stopEvent(event);
             clickHighlightedItem(store, activeIndex, event.nativeEvent);
           }
-        },
-        onKeyDownCapture() {
-          store.context.keyboardActiveRef.current = true;
-        },
-        onPointerMoveCapture() {
-          store.context.keyboardActiveRef.current = false;
         },
       },
       elementProps,

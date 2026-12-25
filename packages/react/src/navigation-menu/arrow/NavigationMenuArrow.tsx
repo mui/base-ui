@@ -4,7 +4,7 @@ import { useNavigationMenuPositionerContext } from '../positioner/NavigationMenu
 import { useNavigationMenuRootContext } from '../root/NavigationMenuRootContext';
 import type { Align, Side } from '../../internals/useAnchorPositioning';
 import type { BaseUIComponentProps } from '../../internals/types';
-import { popupStateMapping } from '../../utils/popupStateMapping';
+import { popupStateMapping } from '../../utils/popups/popupStateMapping';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { getDisabledMountTransitionStyles } from '../../internals/getDisabledMountTransitionStyles';
 
@@ -31,7 +31,7 @@ export const NavigationMenuArrow = React.forwardRef(function NavigationMenuArrow
     uncentered: arrowUncentered,
   };
 
-  const element = useRenderElement('div', componentProps, {
+  return useRenderElement('div', componentProps, {
     state,
     ref: [forwardedRef, arrowRef],
     props: [
@@ -41,8 +41,6 @@ export const NavigationMenuArrow = React.forwardRef(function NavigationMenuArrow
     ],
     stateAttributesMapping: popupStateMapping,
   });
-
-  return element;
 });
 
 export interface NavigationMenuArrowState {

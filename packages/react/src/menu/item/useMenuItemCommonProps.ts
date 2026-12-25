@@ -1,12 +1,16 @@
 'use client';
-import * as React from 'react';
+import type * as React from 'react';
 import { platform } from '@base-ui/utils/platform';
-import { HTMLProps } from '../../internals/types';
-import { MenuStore } from '../store/MenuStore';
+import type { HTMLProps } from '../../internals/types';
 import { REASONS } from '../../internals/reasons';
 import { useContextMenuRootContext } from '../../context-menu/root/ContextMenuRootContext';
+import { useMenuRootContext } from '../root/MenuRootContext';
 import { dispatchClickWithModifiers } from '../../utils/dispatchClickWithModifiers';
-import type { UseMenuItemMetadata } from './useMenuItem';
+import { getMenuTreeEvents } from '../utils/menuTreeEvents';
+
+function preventMouseDownDefault(event: React.MouseEvent) {
+  event.preventDefault();
+}
 
 export interface UseMenuItemCommonPropsParameters {
   /**
@@ -22,117 +26,110 @@ export interface UseMenuItemCommonPropsParameters {
    */
   id: string | undefined;
   /**
-   * The node id of the menu positioner.
-   */
-  nodeId: string | undefined;
-  /**
-   * The menu store.
-   */
-  store: MenuStore<any>;
-  /**
-   * Whether a typeahead session is in progress.
-   */
-  typingRef?: React.RefObject<boolean> | undefined;
-  /**
    * Ref to the item element.
    */
   itemRef: React.RefObject<HTMLElement | null>;
   /**
-   * Metadata for checking item type before triggering click.
+   * Whether the item opens a submenu.
    */
-  itemMetadata: UseMenuItemMetadata;
+  isSubmenuTrigger?: boolean | undefined;
 }
 
 /**
  * Returns common props shared by all menu item types.
- * This hook extracts the shared logic for id, role, tabIndex, onKeyDown,
- * onMouseMove, onClick, and onMouseUp handlers.
+ * This hook extracts the shared logic for id, role, tabIndex, and interaction handlers.
  */
 export function useMenuItemCommonProps(params: UseMenuItemCommonPropsParameters): HTMLProps {
-  const { closeOnClick, highlighted, id, nodeId, store, typingRef, itemRef, itemMetadata } = params;
+  const { closeOnClick, highlighted, id, itemRef, isSubmenuTrigger } = params;
 
-  const { events: menuEvents } = store.useState('floatingTreeRoot');
-  const open = store.useState('open');
+  const rootContext = useMenuRootContext();
   const contextMenuContext = useContextMenuRootContext(true);
-  const isContextMenu = contextMenuContext !== undefined;
+  const { store } = rootContext;
 
-  return React.useMemo(
-    () => ({
-      id,
-      role: 'menuitem' as const,
-      tabIndex: open && highlighted ? 0 : -1,
-      onKeyDown(event: React.KeyboardEvent) {
-        if (event.key === ' ' && typingRef?.current) {
-          event.preventDefault();
-        }
-      },
-      onMouseMove(event: React.MouseEvent) {
-        if (!nodeId) {
+  // A submenu trigger is an item of the parent menu's list, so it follows that list's focus model.
+  const virtualFocus = isSubmenuTrigger ? rootContext.parentVirtualFocus : rootContext.virtualFocus;
+  const listStore =
+    isSubmenuTrigger && rootContext.parent.type === 'menu' ? rootContext.parent.store : store;
+  const ariaSelected = listStore.useState('webkitAriaSelected', highlighted);
+  const nodeId = listStore.useState('popupNodeId');
+  const typingRef = listStore.context.typingRef;
+
+  const menuEvents = getMenuTreeEvents(store.useState('popupTree'));
+  const highlightedWhileOpen = store.useState('highlightedWhileOpen', highlighted);
+
+  // `-1` rather than omitting it, which leaves links and buttons in the tab order.
+  const tabIndex = !virtualFocus && highlightedWhileOpen ? 0 : -1;
+
+  return {
+    id,
+    role: 'menuitem',
+    tabIndex,
+    'aria-selected': ariaSelected,
+    // Real focus stays on the input or list that owns virtual navigation.
+    onMouseDown: virtualFocus ? preventMouseDownDefault : undefined,
+    onKeyDown(event: React.KeyboardEvent) {
+      if (event.key === ' ' && typingRef.current) {
+        event.preventDefault();
+      }
+    },
+    onMouseMove(event: React.MouseEvent) {
+      if (!nodeId) {
+        return;
+      }
+
+      // Inform the floating tree that a menu item within this menu was hovered/moved over
+      // so unrelated descendant submenus can be closed.
+      menuEvents.emit('nodeItemHover', {
+        nodeId,
+        target: event.currentTarget,
+      });
+    },
+    onClick(event: React.MouseEvent) {
+      if (closeOnClick) {
+        menuEvents.emit('treeClose', { domEvent: event.nativeEvent, reason: REASONS.itemPress });
+      }
+    },
+    onMouseUp(event: React.MouseEvent) {
+      if (contextMenuContext) {
+        const initialCursorPoint = contextMenuContext.initialCursorPointRef.current;
+        contextMenuContext.initialCursorPointRef.current = null;
+        if (
+          initialCursorPoint &&
+          Math.abs(event.clientX - initialCursorPoint.x) <= 1 &&
+          Math.abs(event.clientY - initialCursorPoint.y) <= 1
+        ) {
           return;
         }
 
-        // Inform the floating tree that a menu item within this menu was hovered/moved over
-        // so unrelated descendant submenus can be closed.
-        menuEvents.emit('itemhover', {
-          nodeId,
-          target: event.currentTarget,
+        // On non-macOS platforms, this mouseup belongs to the right-click gesture
+        // that opened the context menu, so it must not activate an item.
+        if (!platform.os.mac && event.button === 2) {
+          return;
+        }
+      }
+
+      if (
+        itemRef.current &&
+        !isSubmenuTrigger &&
+        store.context.allowMouseUpTriggerRef.current &&
+        (!contextMenuContext || event.button === 2)
+      ) {
+        // Drag release has no mousedown on this item. Focus it before activation so
+        // arrow navigation continues from it when the menu stays open.
+        if (!virtualFocus) {
+          itemRef.current.focus({ preventScroll: true });
+        }
+        // The press started on the trigger and was released over the item, so the item
+        // needs a synthetic click. Its `closeOnClick` preference still applies.
+        // `detail: 1` and `pointerType: 'mouse'` mark this as a mouse-gesture click so
+        // MenuRoot and FloatingFocusManager don't treat it as a keyboard activation.
+        dispatchClickWithModifiers(itemRef.current, event, {
+          detail: 1,
+          pointerType: 'mouse',
         });
-      },
-      onClick(event: React.MouseEvent) {
-        if (closeOnClick) {
-          menuEvents.emit('close', { domEvent: event, reason: REASONS.itemPress });
-        }
-      },
-      onMouseUp(event: React.MouseEvent) {
-        if (contextMenuContext) {
-          const initialCursorPoint = contextMenuContext.initialCursorPointRef.current;
-          contextMenuContext.initialCursorPointRef.current = null;
-          if (
-            isContextMenu &&
-            initialCursorPoint &&
-            Math.abs(event.clientX - initialCursorPoint.x) <= 1 &&
-            Math.abs(event.clientY - initialCursorPoint.y) <= 1
-          ) {
-            return;
-          }
-
-          // On non-macOS platforms, this mouseup belongs to the right-click gesture
-          // that opened the context menu, so it must not activate an item.
-          if (isContextMenu && !platform.os.mac && event.button === 2) {
-            return;
-          }
-        }
-
-        if (
-          itemRef.current &&
-          store.context.allowMouseUpTriggerRef.current &&
-          (!isContextMenu || event.button === 2)
-        ) {
-          // This fires whenever the user clicks on the trigger, moves the cursor, and releases it over the item.
-          // We trigger the click and override the `closeOnClick` preference to always close the menu.
-          if (itemMetadata.type === 'regular-item') {
-            // `detail: 1` marks this as a mouse-gesture click so MenuRoot doesn't
-            // treat it as a keyboard activation (`detail === 0` → `data-instant`).
-            dispatchClickWithModifiers(itemRef.current, event, { detail: 1 });
-          }
-        }
-      },
-    }),
-    [
-      closeOnClick,
-      highlighted,
-      id,
-      menuEvents,
-      nodeId,
-      open,
-      store,
-      typingRef,
-      itemRef,
-      contextMenuContext,
-      isContextMenu,
-      itemMetadata,
-    ],
-  );
+      }
+    },
+  };
 }
 
 export interface UseMenuItemCommonPropsState {}

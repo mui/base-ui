@@ -19,6 +19,22 @@ describe('<Combobox.Chip />', () => {
     },
   }));
 
+  it('has data-readonly only while the combobox is readOnly', async () => {
+    const { setProps } = await render(
+      <Combobox.Root multiple readOnly>
+        <Combobox.Chips>
+          <Combobox.Chip data-testid="chip">apple</Combobox.Chip>
+        </Combobox.Chips>
+      </Combobox.Root>,
+    );
+
+    const chip = screen.getByTestId('chip');
+    expect(chip).toHaveAttribute('data-readonly', '');
+
+    await setProps({ readOnly: false });
+    expect(chip).not.toHaveAttribute('data-readonly');
+  });
+
   describe('prop: disabled', () => {
     it('should render aria-disabled attribute when disabled', async () => {
       await render(
@@ -89,9 +105,13 @@ describe('<Combobox.Chip />', () => {
       expect(screen.getByTestId('chip-apple')).not.toBe(null);
     });
 
-    it('should prevent mouse interactions when disabled', async () => {
+    it.each([
+      { name: 'opens', disabled: false, requests: [true] },
+      { name: 'does not open when disabled', disabled: true, requests: [] },
+    ])('the combobox $name on chip click', async ({ disabled, requests }) => {
+      const handleOpenChange = vi.fn();
       const { user } = await render(
-        <Combobox.Root multiple disabled>
+        <Combobox.Root multiple disabled={disabled} onOpenChange={handleOpenChange}>
           <Combobox.Input data-testid="input" />
           <Combobox.Chips>
             <Combobox.Chip data-testid="chip">apple</Combobox.Chip>
@@ -102,9 +122,9 @@ describe('<Combobox.Chip />', () => {
       const chip = screen.getByTestId('chip');
       const input = screen.getByTestId('input');
 
-      // Chip should not focus input on mouse down when disabled
       await user.click(chip);
-      expect(input).not.toHaveFocus();
+      expect(handleOpenChange.mock.calls.map(([open]) => open)).toEqual(requests);
+      expect(input.matches(':focus')).toBe(!disabled);
     });
 
     it('should prevent focus when disabled', async () => {
@@ -124,17 +144,18 @@ describe('<Combobox.Chip />', () => {
   });
 
   describe('prop: readOnly', () => {
-    it('should render aria-readonly attribute when readOnly', async () => {
+    it('does not set aria-readonly on the chip when readOnly', async () => {
       await render(
         <Combobox.Root multiple readOnly>
+          <Combobox.Input data-testid="input" />
           <Combobox.Chips>
             <Combobox.Chip data-testid="chip">apple</Combobox.Chip>
           </Combobox.Chips>
         </Combobox.Root>,
       );
 
-      const chip = screen.getByTestId('chip');
-      expect(chip).toHaveAttribute('aria-readonly', 'true');
+      expect(screen.getByTestId('chip')).not.toHaveAttribute('aria-readonly');
+      expect(screen.getByTestId('input')).toHaveAttribute('aria-readonly', 'true');
     });
 
     it('should prevent deletion when readOnly', async () => {
@@ -362,6 +383,46 @@ describe('<Combobox.Chip />', () => {
       expect(input).toHaveFocus();
     });
 
+    it.each(['ArrowDown', 'ArrowUp'])(
+      'focuses a conditional input when reopening from a chip with %s',
+      async (key) => {
+        function Test() {
+          const [open, setOpen] = React.useState(true);
+
+          return (
+            <Combobox.Root multiple defaultValue={['apple']} open={open} onOpenChange={setOpen}>
+              <Combobox.Chips>
+                <Combobox.Chip data-testid="chip">apple</Combobox.Chip>
+                {open && <Combobox.Input />}
+              </Combobox.Chips>
+              <Combobox.Portal>
+                <Combobox.Positioner>
+                  <Combobox.Popup>
+                    <Combobox.List>
+                      <Combobox.Item value="banana">banana</Combobox.Item>
+                    </Combobox.List>
+                  </Combobox.Popup>
+                </Combobox.Positioner>
+              </Combobox.Portal>
+            </Combobox.Root>
+          );
+        }
+
+        const { user } = await render(<Test />);
+        const chip = screen.getByTestId('chip');
+
+        await user.click(screen.getByRole('combobox'));
+        await user.keyboard('{ArrowLeft}');
+
+        await waitFor(() => expect(screen.queryByRole('combobox')).toBe(null));
+        expect(chip).toHaveFocus();
+
+        await user.keyboard(`{${key}}`);
+
+        expect(screen.getByRole('combobox')).toHaveFocus();
+      },
+    );
+
     it('leaves focus on a chip for modified printable keys', async () => {
       const { user } = await render(
         <Combobox.Root multiple defaultValue={['apple']}>
@@ -405,6 +466,32 @@ describe('<Combobox.Chip />', () => {
       await user.keyboard('{Delete}');
 
       expect(handleValueChange).toHaveBeenCalledWith(['banana'], expect.anything());
+    });
+
+    it('focuses the next chip after removing a chip rendered from the value', async () => {
+      const { user } = await render(
+        <Combobox.Root multiple defaultValue={['apple', 'banana', 'cherry']}>
+          <Combobox.Chips>
+            <Combobox.Value>
+              {(value: string[]) => (
+                <React.Fragment>
+                  {value.map((item) => (
+                    <Combobox.Chip key={item} data-testid={`chip-${item}`}>
+                      {item}
+                    </Combobox.Chip>
+                  ))}
+                  <Combobox.Input />
+                </React.Fragment>
+              )}
+            </Combobox.Value>
+          </Combobox.Chips>
+        </Combobox.Root>,
+      );
+
+      await act(async () => screen.getByTestId('chip-banana').focus());
+      await user.keyboard('{Delete}');
+
+      expect(screen.getByTestId('chip-cherry')).toHaveFocus();
     });
 
     it('mirrors chip keyboard navigation in RTL mode', async () => {

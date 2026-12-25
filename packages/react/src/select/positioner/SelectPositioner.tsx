@@ -1,26 +1,33 @@
 'use client';
 import * as React from 'react';
+import { EMPTY_ARRAY } from '@base-ui/utils/empty';
 import { inertValue } from '@base-ui/utils/inertValue';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
-import { useSelectFloatingContext, useSelectRootContext } from '../root/SelectRootContext';
+import { useSelectRootContext, useSelectSelectionContext } from '../root/SelectRootContext';
 import { CompositeList } from '../../internals/composite/list/CompositeList';
 import type { BaseUIComponentProps } from '../../internals/types';
-import {
-  useAnchorPositioning,
-  type Align,
-  type Side,
-  type UseAnchorPositioningSharedParameters,
+import { useAnchorPositioning } from '../../internals/useAnchorPositioning';
+import type {
+  Align,
+  Side,
+  UseAnchorPositioningSharedParameters,
 } from '../../internals/useAnchorPositioning';
 import { SelectPositionerContext } from './SelectPositionerContext';
-import { InternalBackdrop } from '../../utils/InternalBackdrop';
+import { AnchoredBackdrop } from '../../utils/popups/AnchoredBackdrop';
 import { DROPDOWN_COLLISION_AVOIDANCE } from '../../internals/constants';
 import { clearStyles } from '../popup/utils';
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
-import { findItemIndex } from '../../internals/itemEquality';
-import { usePositioner } from '../../utils/usePositioner';
-import { useAnchoredPopupScrollLock } from '../../utils/useAnchoredPopupScrollLock';
+import {
+  compareItemEquality,
+  findItemIndex,
+  findSelectionIndex,
+} from '../../internals/itemEquality';
+import type { CompositeMetadata } from '../../internals/composite/list/CompositeList';
+import type { SelectItemMetadata } from '../store';
+import { usePositioner } from '../../utils/popups/positioning/usePositioner';
+import { useAnchoredPopupScrollLock } from '../../utils/popups/useAnchoredPopupScrollLock';
 
 const FIXED: React.CSSProperties = { position: 'fixed' };
 
@@ -45,32 +52,32 @@ export const SelectPositioner = React.forwardRef(function SelectPositioner(
     align,
     sideOffset,
     alignOffset,
-    collisionBoundary = 'clipping-ancestors',
+    collisionBoundary,
     collisionPadding,
     arrowPadding,
     sticky,
     disableAnchorTracking,
-    alignItemWithTrigger = true,
+    alignItemWithTrigger: alignItemWithTriggerProp = true,
     collisionAvoidance = DROPDOWN_COLLISION_AVOIDANCE,
     style,
     ...elementProps
   } = componentProps;
 
   const store = useSelectRootContext();
-  const floatingRootContext = useSelectFloatingContext();
+  const selection = useSelectSelectionContext();
+
+  // A filterable popup holds an input above the list, so it never overlaps the trigger.
+  const { filterable } = store.context;
+  const alignItemWithTrigger = !filterable && alignItemWithTriggerProp;
 
   const open = store.useState('open');
   const mounted = store.useState('mounted');
-  const modal = store.useState('modal');
-  const value = store.useState('value');
-  const openMethod = store.useState('openMethod');
+  const modal = store.useField('modal');
+  const openMethod = store.useField('openMethod');
+  const instantType = store.useField('instantType');
   const positionerElement = store.useState('positionerElement');
-  const triggerElement = store.useState('triggerElement');
-  const isItemEqualToValue = store.useState('isItemEqualToValue');
+  const triggerElement = store.useField('triggerElement');
   const transitionStatus = store.useState('transitionStatus');
-
-  const scrollUpArrowRef = React.useRef<HTMLDivElement | null>(null);
-  const scrollDownArrowRef = React.useRef<HTMLDivElement | null>(null);
 
   const [controlledAlignItemWithTrigger, setControlledAlignItemWithTrigger] =
     React.useState(alignItemWithTrigger);
@@ -95,7 +102,7 @@ export const SelectPositioner = React.forwardRef(function SelectPositioner(
 
   const positioning = useAnchorPositioning({
     anchor,
-    floatingRootContext,
+    interactionStore: store,
     positionMethod,
     mounted,
     side,
@@ -108,7 +115,6 @@ export const SelectPositioner = React.forwardRef(function SelectPositioner(
     sticky,
     disableAnchorTracking: disableAnchorTracking ?? alignItemWithTriggerActive,
     collisionAvoidance,
-    keepMounted: true,
   });
 
   const renderedSide = alignItemWithTriggerActive ? 'none' : positioning.side;
@@ -119,6 +125,7 @@ export const SelectPositioner = React.forwardRef(function SelectPositioner(
     side: renderedSide,
     align: positioning.align,
     anchorHidden: positioning.anchorHidden,
+    instant: instantType,
   };
 
   useIsoLayoutEffect(() => {
@@ -136,64 +143,84 @@ export const SelectPositioner = React.forwardRef(function SelectPositioner(
     inert: !open,
   });
 
-  const prevMapSizeRef = React.useRef(0);
+  const { valuesRef, itemTextRefsRef } = store.context;
+  const setItemValues = store.useStateSetter('itemValues');
+  const itemElementsRef = React.useRef<Element[]>(EMPTY_ARRAY);
 
   const onMapChange = useStableCallback(
-    (map: Map<Element, { index?: number | null | undefined } | null>) => {
-      if (store.context.valuesRef.current.length === 0) {
+    (map: ReadonlyMap<Element, CompositeMetadata<SelectItemMetadata>>) => {
+      const previousValues = store.state.itemValues;
+      const previousElements = itemElementsRef.current;
+      const elements = [...map.keys()];
+      itemElementsRef.current = elements;
+      // The list also republishes when only an item's value changes, such as a value object
+      // recreated on every render. Removal and layout depend on the item elements alone.
+      const elementsChanged =
+        previousElements.length !== elements.length ||
+        elements.some((element, index) => element !== previousElements[index]);
+      // Select items are indexed automatically, so the map holds them in list order.
+      const publishedItems = [...map.values()];
+      const itemValues = publishedItems.map((item) => item.value);
+      const itemTextRefs = publishedItems.map((item) => item.textRef);
+
+      // `selection` is this render's value: the store's copy syncs after this layout effect.
+      const { value, multiple } = selection;
+      const { isItemEqualToValue } = store.context;
+      const isNewItem = (itemValue: unknown, index: number) =>
+        index >= previousValues.length ||
+        !compareItemEquality(itemValue, previousValues[index], isItemEqualToValue);
+      const itemsChanged =
+        previousValues.length !== itemValues.length || itemValues.some(isNewItem);
+      // An item that newly holds the current value takes the selected index, as when the
+      // selected option mounts after the value changed. Items that were already there keep it,
+      // so a selection or a controlled change while open doesn't move list navigation.
+      const selectsNewItem = itemValues.some(
+        (itemValue, index) =>
+          isNewItem(itemValue, index) &&
+          findSelectionIndex([itemValue], value, isItemEqualToValue, multiple) !== null,
+      );
+
+      valuesRef.current = itemValues;
+      itemTextRefsRef.current = itemTextRefs;
+      if (selectsNewItem) {
+        store.update({ itemValues, selectionAnchor: value });
+      } else if (itemsChanged) {
+        setItemValues(itemValues);
+      }
+      store.context.syncHighlight();
+
+      // Filtering unmounts options without removing them from the select: the value stays, and
+      // `Select.Value` resolves its label from `items` rather than from a mounted option.
+      if (filterable) {
         return;
       }
 
-      const prevSize = prevMapSizeRef.current;
-      prevMapSizeRef.current = map.size;
+      // Removing the selected items resets the value. The first publish of a mount only
+      // reports the items that are there.
+      const itemsRemoved = elementsChanged && previousElements.length !== 0;
+      if (itemsRemoved) {
+        const eventDetails = createChangeEventDetails(REASONS.none);
+        const hasItem = (itemValue: any) =>
+          findItemIndex(itemValues, itemValue, isItemEqualToValue) !== -1;
 
-      const eventDetails = createChangeEventDetails(REASONS.none);
-
-      if (prevSize !== 0 && !store.state.multiple && value !== null) {
-        const selectedValueIndex = findItemIndex(
-          store.context.valuesRef.current,
-          value,
-          isItemEqualToValue,
-        );
-        if (selectedValueIndex === -1) {
+        if (!multiple && value != null && !hasItem(value)) {
           const initialSelectedValue = store.context.initialValueRef.current;
-          const hasInitial =
-            initialSelectedValue != null &&
-            findItemIndex(
-              store.context.valuesRef.current,
-              initialSelectedValue,
-              isItemEqualToValue,
-            ) !== -1;
-          const nextValue = hasInitial ? initialSelectedValue : null;
+          const nextValue =
+            initialSelectedValue != null && hasItem(initialSelectedValue)
+              ? initialSelectedValue
+              : null;
           store.context.setValue(nextValue, eventDetails);
+        }
 
-          if (nextValue === null) {
-            store.set('selectedIndex', null);
-            store.context.selectedItemTextRef.current = null;
+        if (multiple && Array.isArray(value)) {
+          const nextValue = value.filter(hasItem);
+          if (nextValue.length !== value.length) {
+            store.context.setValue(nextValue, eventDetails);
           }
         }
       }
 
-      if (prevSize !== 0 && store.state.multiple && Array.isArray(value)) {
-        const nextValue = value.filter(
-          (selectedItemValue) =>
-            findItemIndex(
-              store.context.valuesRef.current,
-              selectedItemValue,
-              isItemEqualToValue,
-            ) !== -1,
-        );
-        if (nextValue.length !== value.length) {
-          store.context.setValue(nextValue, eventDetails);
-
-          if (nextValue.length === 0) {
-            store.set('selectedIndex', null);
-            store.context.selectedItemTextRef.current = null;
-          }
-        }
-      }
-
-      if (open && alignItemWithTriggerActive) {
+      if (elementsChanged && open && alignItemWithTriggerActive) {
         store.update({
           scrollUpArrowVisible: false,
           scrollDownArrowVisible: false,
@@ -206,14 +233,24 @@ export const SelectPositioner = React.forwardRef(function SelectPositioner(
     },
   );
 
+  // The list doesn't publish when it unmounts with this positioner, so the items it published
+  // are cleared here.
+  useIsoLayoutEffect(
+    () => () => {
+      valuesRef.current = EMPTY_ARRAY;
+      itemTextRefsRef.current = EMPTY_ARRAY;
+      itemElementsRef.current = EMPTY_ARRAY;
+      setItemValues(EMPTY_ARRAY);
+    },
+    [valuesRef, itemTextRefsRef, setItemValues],
+  );
+
   const contextValue: SelectPositionerContext = React.useMemo(
     () => ({
       ...positioning,
       side: renderedSide,
       alignItemWithTriggerActive,
       setControlledAlignItemWithTrigger,
-      scrollUpArrowRef,
-      scrollDownArrowRef,
     }),
     [positioning, renderedSide, alignItemWithTriggerActive, setControlledAlignItemWithTrigger],
   );
@@ -225,7 +262,7 @@ export const SelectPositioner = React.forwardRef(function SelectPositioner(
       onMapChange={onMapChange}
     >
       <SelectPositionerContext.Provider value={contextValue}>
-        {mounted && modal && <InternalBackdrop inert={inertValue(!open)} cutout={triggerElement} />}
+        {mounted && modal && <AnchoredBackdrop inert={inertValue(!open)} cutout={triggerElement} />}
         {element}
       </SelectPositionerContext.Provider>
     </CompositeList>
@@ -249,12 +286,17 @@ export interface SelectPositionerState {
    * Whether the anchor element is hidden.
    */
   anchorHidden: boolean;
+  /**
+   * Whether CSS transitions should be disabled.
+   */
+  instant: 'click' | 'dismiss' | undefined;
 }
 
 export interface SelectPositionerProps
   extends UseAnchorPositioningSharedParameters, BaseUIComponentProps<'div', SelectPositionerState> {
   /**
    * Whether the positioner overlaps the trigger so the selected item's text is aligned with the trigger's value text. This only applies to mouse input and is automatically disabled if there is not enough space.
+   * Ignored in a filterable select.
    * @default true
    */
   alignItemWithTrigger?: boolean | undefined;
