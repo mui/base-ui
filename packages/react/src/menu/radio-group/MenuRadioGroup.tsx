@@ -5,6 +5,7 @@ import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { useMenuFilterImpl } from '../filter-root/MenuFilterContext';
 import { MenuRadioGroupContext } from './MenuRadioGroupContext';
 import { MenuGroupContext } from '../group/MenuGroupContext';
+import { useMenuRootContext } from '../root/MenuRootContext';
 import { useRenderElement } from '../../internals/useRenderElement';
 import type { BaseUIComponentProps } from '../../internals/types';
 import type { MenuRoot } from '../root/MenuRoot';
@@ -22,11 +23,15 @@ export const MenuRadioGroupPlain = React.forwardRef(function MenuRadioGroupPlain
     value: valueProp,
     defaultValue,
     onValueChange: onValueChangeProp,
-    disabled = false,
+    disabled: disabledProp = false,
     style,
     'aria-labelledby': ariaLabelledByProp,
     ...elementProps
   } = componentProps;
+
+  const { store } = useMenuRootContext();
+  const rootDisabled = store.useState('disabled');
+  const disabled = disabledProp || rootDisabled;
 
   const [labelId, setLabelId] = React.useState<string | undefined>(undefined);
 
