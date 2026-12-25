@@ -19,6 +19,54 @@ describe('<Combobox.GroupLabel />', () => {
   }));
 
   describe('a11y attributes', () => {
+    it('does not schedule updates on groups being deleted', async () => {
+      const groups = Array.from({ length: 80 }, (_, index) => index);
+      function Test() {
+        const [removed, setRemoved] = React.useState(0);
+        React.useEffect(() => {
+          if (removed < groups.length) {
+            setRemoved(removed + 1);
+          }
+        }, [removed]);
+        return (
+          <Combobox.Root open>
+            <output data-testid="removed">{removed}</output>
+            {groups.slice(removed).map((group) => (
+              <Combobox.Group key={group}>
+                <Combobox.GroupLabel>Group {group}</Combobox.GroupLabel>
+              </Combobox.Group>
+            ))}
+          </Combobox.Root>
+        );
+      }
+
+      await render(<Test />);
+      expect(screen.getByTestId('removed')).toHaveTextContent('80');
+      expect(screen.queryByRole('group')).not.toBeInTheDocument();
+    });
+
+    it('clears a removed label while the group remains mounted', async () => {
+      function Test({ showLabel }: { showLabel: boolean }) {
+        return (
+          <React.StrictMode>
+            <Combobox.Root open>
+              <Combobox.Group>
+                {showLabel && <Combobox.GroupLabel id="label">Label</Combobox.GroupLabel>}
+              </Combobox.Group>
+            </Combobox.Root>
+          </React.StrictMode>
+        );
+      }
+
+      const { rerender } = await render(<Test showLabel />);
+      const group = screen.getByRole('group');
+      expect(group).toHaveAttribute('aria-labelledby', 'label');
+      await rerender(<Test showLabel={false} />);
+      expect(group).not.toHaveAttribute('aria-labelledby');
+      await rerender(<Test showLabel />);
+      expect(group).toHaveAttribute('aria-labelledby', 'label');
+    });
+
     it('wires to group aria-labelledby', async () => {
       await render(
         <Combobox.Root open>
