@@ -17,7 +17,6 @@ import {
   usePopupParentNodeId,
 } from '../../src/utils/popups/tree/PopupTree';
 import { FloatingPortal } from '../../src/utils/popups/portal/FloatingPortal';
-import { safePolygon } from '../../src/utils/popups/interactions/safePolygon';
 import { useClick } from '../../src/utils/popups/interactions/useClick';
 import { useHoverPopupInteraction } from '../../src/utils/popups/interactions/useHoverPopupInteraction';
 import { useHoverTriggerInteraction } from '../../src/utils/popups/interactions/useHoverTriggerInteraction';
@@ -114,9 +113,11 @@ export const MenuComponent = React.forwardRef<
   const hoverStore = isNested && allowHover ? context.rootStore : fallbackStore;
 
   const hoverReferenceProps = useHoverTriggerInteraction(hoverStore, {
-    delay: { open: 75 },
-    handleClose: safePolygon({ blockPointerEvents: true }),
-    triggerElementRef: hoverStore === fallbackStore ? undefined : refs.domReference,
+    enabled: hoverStore !== fallbackStore,
+    delay: 75,
+    blockPointerEvents: true,
+    isSubmenuTrigger: true,
+    triggerElementRef: refs.domReference,
   });
   useHoverPopupInteraction(hoverStore);
   const hover = React.useMemo(() => ({ reference: hoverReferenceProps }), [hoverReferenceProps]);

@@ -1,6 +1,11 @@
 'use client';
 import * as React from 'react';
-import { getComputedStyle, getParentNode, isHTMLElement } from '@floating-ui/utils/dom';
+import {
+  getComputedStyle,
+  getParentNode,
+  isHTMLElement,
+  isShadowRoot,
+} from '@floating-ui/utils/dom';
 import { addEventListener } from '@base-ui/utils/addEventListener';
 import { ownerDocument, ownerWindow } from '@base-ui/utils/owner';
 import { useAnimationFrame } from '@base-ui/utils/useAnimationFrame';
@@ -52,6 +57,8 @@ interface KeyboardVisualViewport {
   // The browser is still resizing the layout viewport to the visual viewport.
   readonly resizing: boolean;
 }
+
+type TextareaSelection = [start: number, end: number] | null;
 
 interface KeyboardTouchTarget {
   readonly focusTarget: HTMLElement;
@@ -602,84 +609,102 @@ export function DrawerVirtualKeyboardProvider(props: DrawerVirtualKeyboardProvid
   }, [keyboardFocusFrame, keyboardRealignTimeout, modal, rootElement]);
 
   // Focus synchronously inside the tap so iOS opens the software keyboard.
-  const focusTappedKeyboardInput = useStableCallback((event: React.TouchEvent<Element>) => {
-    const touch = event.changedTouches[0] ?? event.touches[0];
-    if (!rootElement || !touch) {
-      return;
-    }
+  const focusTappedKeyboardInput = useStableCallback(
+    (event: React.TouchEvent<Element>, selection: TextareaSelection) => {
+      const touch = event.changedTouches[0] ?? event.touches[0];
+      if (!rootElement || !touch) {
+        return;
+      }
 
-    const root = rootElement.getRootNode();
-    const pointTarget = resolveKeyboardTouchTargetFromPoint(root, touch.clientX, touch.clientY);
+      const root = rootElement.getRootNode();
+      const pointTarget = resolveKeyboardTouchTargetFromPoint(root, touch.clientX, touch.clientY);
 
-    // The lift point landed on another interactive/label element; let its native tap
-    // through instead of stealing it for the touchstart input.
-    if (pointTarget === KEYBOARD_TAP_BLOCKED) {
-      return;
-    }
+      // The lift point landed on another interactive/label element; let its native tap
+      // through instead of stealing it for the touchstart input.
+      if (pointTarget === KEYBOARD_TAP_BLOCKED) {
+        return;
+      }
 
-    const keyboardTarget = pointTarget ?? resolveKeyboardTouchTarget(getTarget(event.nativeEvent));
+      const keyboardTarget =
+        pointTarget ?? resolveKeyboardTouchTarget(getTarget(event.nativeEvent));
 
-    if (
-      !keyboardTarget ||
-      !contains(rootElement, keyboardTarget.focusTarget) ||
-      !contains(rootElement, keyboardTarget.clickTarget)
-    ) {
-      return;
-    }
+      if (
+        !keyboardTarget ||
+        !contains(rootElement, keyboardTarget.focusTarget) ||
+        !contains(rootElement, keyboardTarget.clickTarget)
+      ) {
+        return;
+      }
 
-    const { clickTarget: keyboardClickTarget, focusTarget: keyboardFocusTarget } = keyboardTarget;
-    const win = ownerWindow(keyboardFocusTarget);
-    const doc = ownerDocument(keyboardFocusTarget);
+      const { clickTarget: keyboardClickTarget, focusTarget: keyboardFocusTarget } = keyboardTarget;
+      const win = ownerWindow(keyboardFocusTarget);
 
-    // While pinch-zoomed, keyboard alignment is suspended; let native behavior
-    // handle focus and caret placement instead of blurring and re-focusing.
-    if (win.visualViewport && win.visualViewport.scale !== 1) {
-      return;
-    }
+      // While pinch-zoomed, keyboard alignment is suspended; let native behavior
+      // handle focus and caret placement instead of blurring and re-focusing.
+      if (win.visualViewport && win.visualViewport.scale !== 1) {
+        return;
+      }
 
-    // Already focused with the keyboard up: let the native tap through so it can
-    // reposition the caret, rather than blurring and re-focusing the same input.
-    // Android re-shows a dismissed keyboard on a native tap, so always let it through there.
-    if (
-      activeElement(doc) === keyboardFocusTarget &&
-      (platform.os.android || !win.visualViewport || getKeyboardViewportRef.current?.() != null)
-    ) {
-      return;
-    }
+      const alreadyFocused = activeElement(keyboardFocusTarget) === keyboardFocusTarget;
+      // Already focused with the keyboard up: let the native tap through so it can
+      // reposition the caret, rather than blurring and re-focusing the same input.
+      // Android re-shows a dismissed keyboard on a native tap, so always let it through there.
+      if (
+        alreadyFocused &&
+        (platform.os.android || !win.visualViewport || getKeyboardViewportRef.current?.() != null)
+      ) {
+        return;
+      }
 
-    // iOS only opens the software keyboard when focus happens synchronously
-    // inside the touch gesture. The flag suppresses the `focusout` handling the
-    // intermediate blur would otherwise trigger, so it doesn't measure the input
-    // while its geometry is overridden off-screen. It is cleared by the
-    // `focusin` that lands, so only that blur is suppressed; the `finally` is the
-    // backstop for a target that never takes focus.
-    event.preventDefault();
-    programmaticKeyboardFocusRef.current = true;
-    try {
-      focusKeyboardInputWithoutPageScroll(keyboardFocusTarget);
-    } finally {
-      programmaticKeyboardFocusRef.current = false;
-    }
-    // Preventing the touchend default also suppresses the compatibility mouse
-    // events, including `click`; redispatch an untrusted replacement on the
-    // original tap target so click handlers still run with the tap coordinates.
-    dispatchKeyboardClick(keyboardClickTarget, touch);
-    // Refocus the now-focused input without blurring or undoing a consumer's focus change:
-    // - iOS 27 doesn't show the keyboard when focus moves to an input after the user
-    //   dismissed it natively (e.g. by tapping the browser UI), leaving every tap dead; a
-    //   refocus of the already-focused input brings it back.
-    // - Label activation refocuses its control without preventScroll, and while the
-    //   keyboard is opening WebKit replaces the pending focus options; this restores them.
-    if (activeElement(doc) === keyboardFocusTarget) {
-      keyboardFocusTarget.focus({ preventScroll: true });
-    }
-  });
+      // iOS only opens the software keyboard when focus happens synchronously
+      // inside the touch gesture. The flag suppresses the `focusout` handling the
+      // intermediate blur would otherwise trigger, so it doesn't measure the input
+      // while its geometry is overridden off-screen. It is cleared by the
+      // `focusin` that lands, so only that blur is suppressed; the `finally` is the
+      // backstop for a target that never takes focus.
+      event.preventDefault();
+      // Use the tapped element so a label doesn't move its control's caret.
+      const cleanupCaretPlacement =
+        keyboardClickTarget instanceof win.HTMLTextAreaElement
+          ? placeTextareaCaretOnFocus(keyboardClickTarget, touch, alreadyFocused, selection)
+          : undefined;
+      programmaticKeyboardFocusRef.current = true;
+      try {
+        focusKeyboardInputWithoutPageScroll(keyboardFocusTarget, alreadyFocused);
+      } finally {
+        cleanupCaretPlacement?.();
+        programmaticKeyboardFocusRef.current = false;
+      }
+      // Preventing the touchend default also suppresses the compatibility mouse
+      // events, including `click`; redispatch an untrusted replacement on the
+      // original tap target so click handlers still run with the tap coordinates.
+      dispatchKeyboardClick(keyboardClickTarget, touch);
+      // Refocus the now-focused input without blurring or undoing a consumer's focus change:
+      // - iOS 27 doesn't show the keyboard when focus moves to an input after the user
+      //   dismissed it natively (e.g. by tapping the browser UI), leaving every tap dead; a
+      //   refocus of the already-focused input brings it back.
+      // - Label activation refocuses its control without preventScroll, and while the
+      //   keyboard is opening WebKit replaces the pending focus options; this restores them.
+      if (activeElement(keyboardFocusTarget) === keyboardFocusTarget) {
+        keyboardFocusTarget.focus({ preventScroll: true });
+      }
+    },
+  );
 
   const contextValue = React.useMemo<DrawerVirtualKeyboardContextValue>(() => {
     let start: React.Touch | undefined;
+    // The selection a focused textarea had before the touch, so a long-press selection made
+    // during the touch isn't collapsed.
+    let selection: TextareaSelection = null;
     return {
       onTouchStart(event) {
         start = event.touches[0];
+        const target = getTarget(event.nativeEvent);
+        selection =
+          target instanceof ownerWindow(event.currentTarget).HTMLTextAreaElement &&
+          activeElement(target) === target
+            ? [target.selectionStart, target.selectionEnd]
+            : null;
       },
       onTouchMove(event) {
         const touch = event.touches[0];
@@ -696,7 +721,7 @@ export function DrawerVirtualKeyboardProvider(props: DrawerVirtualKeyboardProvid
       onTouchEnd(event) {
         if (start) {
           start = undefined;
-          focusTappedKeyboardInput(event);
+          focusTappedKeyboardInput(event, selection);
         }
       },
       onTouchCancel() {
@@ -849,8 +874,51 @@ function animateKeyboardScroll(element: HTMLElement, scrollTop: number) {
   element.scrollTo({ top: scrollTop, behavior });
 }
 
-function focusKeyboardInputWithoutPageScroll(target: HTMLElement) {
-  const wasFocused = activeElement(ownerDocument(target)) === target;
+function placeTextareaCaretOnFocus(
+  target: HTMLTextAreaElement,
+  touch: Pick<Touch, 'clientX' | 'clientY'>,
+  focused: boolean,
+  previous: TextareaSelection,
+) {
+  const { value, selectionStart, selectionEnd } = target;
+  // A long press can focus the textarea and select a word before touchend. Only collapse a
+  // selection that was there before the touch.
+  if (
+    focused &&
+    selectionStart !== selectionEnd &&
+    (selectionStart !== previous?.[0] || selectionEnd !== previous[1])
+  ) {
+    return undefined;
+  }
+
+  const root = target.getRootNode();
+  const shadowRoot = isShadowRoot(root) ? root : null;
+  // WebKit reports line-relative offsets for text with line breaks. When the tap position
+  // is unknown, use the previous selection end. Treat 0 as an untouched field and append.
+  const position =
+    platform.engine.webkit && value.includes('\n')
+      ? null
+      : ownerDocument(target).caretPositionFromPoint?.(touch.clientX, touch.clientY, {
+          shadowRoots: shadowRoot ? [shadowRoot] : [],
+        });
+  const offset = position?.offsetNode === target ? position.offset : selectionEnd || value.length;
+
+  // Set the caret during focus (doing it earlier focuses the field on iOS 18), before
+  // document and React handlers. Focus moving within a shadow root never reaches the window.
+  return addEventListener(
+    shadowRoot ?? ownerWindow(target),
+    'focus',
+    (event) => {
+      // The previous field's blur handler may have changed the text.
+      if (event.target === target && target.value === value) {
+        target.setSelectionRange(offset, offset);
+      }
+    },
+    true,
+  );
+}
+
+function focusKeyboardInputWithoutPageScroll(target: HTMLElement, wasFocused: boolean) {
   // iOS Safari can still scroll the page for transformed sheets even with preventScroll.
   // Move the input off-screen only for the synchronous focus call; `preventScroll`
   // suppresses the in-page ancestor scrolling that would otherwise chase the fake rect.

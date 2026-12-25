@@ -523,6 +523,37 @@ describe('<Menu.SubmenuTrigger />', () => {
     });
   });
 
+  it('opens when the pointer moves over a trigger that appeared under it', async () => {
+    await render(
+      <Menu.Root open>
+        <Menu.Portal>
+          <Menu.Positioner>
+            <Menu.Popup>
+              <Menu.SubmenuRoot>
+                <Menu.SubmenuTrigger delay={0}>More</Menu.SubmenuTrigger>
+                <Menu.Portal>
+                  <Menu.Positioner>
+                    <Menu.Popup data-testid="submenu">
+                      <Menu.Item>Nested</Menu.Item>
+                    </Menu.Popup>
+                  </Menu.Positioner>
+                </Menu.Portal>
+              </Menu.SubmenuRoot>
+            </Menu.Popup>
+          </Menu.Positioner>
+        </Menu.Portal>
+      </Menu.Root>,
+    );
+    expect(screen.queryByTestId('submenu')).toBe(null);
+
+    // No `mouseenter` fires for an element that appears under a still pointer.
+    fireEvent.mouseMove(screen.getByRole('menuitem', { name: 'More' }));
+
+    await waitFor(() => {
+      expect(screen.queryByTestId('submenu')).not.toBe(null);
+    });
+  });
+
   describe('prop: disabled', () => {
     it('should render with disabled attributes when disabled prop is set', async () => {
       await render(
