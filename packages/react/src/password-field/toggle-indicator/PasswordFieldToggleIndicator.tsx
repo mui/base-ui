@@ -22,7 +22,7 @@ export const PasswordFieldToggleIndicator = React.forwardRef(function PasswordFi
   const { match, render, className, style, ...elementProps } = componentProps;
 
   const {
-    state: { revealed, disabled: rootDisabled },
+    state: { revealed, disabled: rootDisabled, readOnly },
   } = usePasswordFieldRootContext();
 
   // Inside a toggle, the indicator follows the toggle's own `disabled` prop too.
@@ -47,7 +47,12 @@ export const PasswordFieldToggleIndicator = React.forwardRef(function PasswordFi
     },
   });
 
-  const state: PasswordFieldToggleIndicator.State = { revealed, disabled, transitionStatus };
+  const state: PasswordFieldToggleIndicator.State = {
+    revealed,
+    disabled,
+    readOnly,
+    transitionStatus,
+  };
 
   // Disabled while unmounted so a render element is never resolved, or suspended on, for an
   // indicator that isn't shown.
@@ -69,6 +74,10 @@ export interface PasswordFieldToggleIndicatorState {
    * Whether the toggle should ignore user interaction.
    */
   disabled: boolean;
+  /**
+   * Whether the user should be unable to change the field value.
+   */
+  readOnly: boolean;
   /**
    * The transition status of the component.
    */
