@@ -15,6 +15,37 @@ describe('<Combobox.Item />', () => {
     },
   }));
 
+  describe('prop: id', () => {
+    it('keeps the generated id when undefined', async () => {
+      const { user } = await render(
+        <Combobox.Root>
+          <Combobox.Input data-testid="input" />
+          <Combobox.Portal>
+            <Combobox.Positioner>
+              <Combobox.Popup>
+                <Combobox.List>
+                  <Combobox.Item value="one" {...{ id: undefined }}>
+                    one
+                  </Combobox.Item>
+                </Combobox.List>
+              </Combobox.Popup>
+            </Combobox.Positioner>
+          </Combobox.Portal>
+        </Combobox.Root>,
+      );
+
+      const input = screen.getByTestId('input');
+      await user.click(input);
+      await waitFor(() => expect(screen.getByRole('listbox')).not.toBe(null));
+      await user.keyboard('{ArrowDown}');
+
+      const option = screen.getByRole('option', { name: 'one' });
+      await waitFor(() => expect(option).toHaveAttribute('data-highlighted'));
+      expect(option.id).not.toBe('');
+      expect(input).toHaveAttribute('aria-activedescendant', option.id);
+    });
+  });
+
   it('selects item and closes in single mode', async () => {
     await render(
       <Combobox.Root defaultOpen>
