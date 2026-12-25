@@ -562,6 +562,34 @@ describe('<NavigationMenu.Popup />', () => {
       });
     });
 
+    it.each([
+      { name: 'width', width: 0, height: 250, expected: ['300px', '250px'] },
+      { name: 'height', width: 500, height: 0, expected: ['500px', '200px'] },
+    ])(
+      'keeps the previous $name when only that dimension measures zero',
+      async ({ width, height, expected }) => {
+        await render(<TestSizedNavigationMenu value="narrow" />);
+
+        const popup = await screen.findByTestId('popup');
+        const positioner = screen.getByTestId('positioner');
+        await waitForAutoPopupSize(popup);
+        expect(popup.offsetWidth).toBe(300);
+        expect(popup.offsetHeight).toBe(200);
+
+        const panel = document.createElement('div');
+        panel.style.width = `${width}px`;
+        panel.style.height = `${height}px`;
+        screen.getByText('Narrow panel').replaceWith(panel);
+
+        await waitFor(() => {
+          expect([
+            positioner.style.getPropertyValue('--positioner-width'),
+            positioner.style.getPropertyValue('--positioner-height'),
+          ]).toEqual(expected);
+        });
+      },
+    );
+
     it('widens a positioner sized by its width variable when the active content grows wider', async () => {
       await render(<TestSizedNavigationMenu value="narrow" positionerSized />);
 

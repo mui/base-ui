@@ -1,5 +1,6 @@
 'use client';
 import * as React from 'react';
+import type { Dimensions } from '@floating-ui/utils';
 import { addEventListener } from '@base-ui/utils/addEventListener';
 import { ownerWindow } from '@base-ui/utils/owner';
 import { useAnimationFrame } from '@base-ui/utils/useAnimationFrame';
@@ -13,12 +14,7 @@ import { setPopupSize, setPositionerSize, setSharedFixedSize } from '../utils/se
 import * as NavigationMenuPopupCssVars from './NavigationMenuPopupCssVars';
 import * as NavigationMenuPositionerCssVars from '../positioner/NavigationMenuPositionerCssVars';
 
-interface Size {
-  width: number;
-  height: number;
-}
-
-const EMPTY_SIZE: Size = { width: 0, height: 0 };
+const EMPTY_SIZE: Dimensions = { width: 0, height: 0 };
 
 export interface UseNavigationMenuPopupSizeParameters {
   /**
@@ -76,7 +72,7 @@ export function useNavigationMenuPopupSize(
 
   // Last rendered popup size, kept by the ResizeObserver. Content has already
   // changed by the time a transition starts, so this is the size to animate from.
-  const renderedSizeRef = React.useRef<Size>(EMPTY_SIZE);
+  const renderedSizeRef = React.useRef<Dimensions>(EMPTY_SIZE);
   const autoSizeResetRef = React.useRef<AbortController | null>(null);
 
   const cancelPendingWork = useStableCallback(() => {
@@ -97,48 +93,40 @@ export function useNavigationMenuPopupSize(
   }
 
   const transitionToContentSize = useStableCallback(
-    (popup: HTMLElement, positioner: HTMLElement, from: Size) => {
+    (popup: HTMLElement, positioner: HTMLElement, from: Dimensions) => {
       cancelPendingWork();
 
-      const measured = measureWithoutFixedSizes(popup, positioner);
-      const target = {
-        width: measured.width || renderedSizeRef.current.width,
-        height: measured.height || renderedSizeRef.current.height,
-      };
-      const start = from.width === 0 || from.height === 0 ? target : from;
+      const target = measureWithoutFixedSizes(popup, positioner, renderedSizeRef.current);
+      const start = hasZeroDimension(from) ? target : from;
 
-      setPopupSize(popup, start.width, start.height);
-      setPositionerSize(positioner, target.width, target.height);
+      setPopupSize(popup, start);
+      setPositionerSize(positioner, target);
 
       sizeFrame.request(() => {
-        setPopupSize(popup, target.width, target.height);
+        setPopupSize(popup, target);
         scheduleAutoSizeReset(popup);
       });
     },
   );
 
   const transitionInterruptedMutation = useStableCallback(
-    (popup: HTMLElement, positioner: HTMLElement, from: Size) => {
+    (popup: HTMLElement, positioner: HTMLElement, from: Dimensions) => {
       cancelPendingWork();
 
-      if (from.width === 0 || from.height === 0) {
+      if (hasZeroDimension(from)) {
         return;
       }
 
-      setSharedFixedSize(popup, positioner, from.width, from.height);
+      setSharedFixedSize(popup, positioner, from);
 
       mutationFrame.request(() => {
         mutationFrame.request(() => {
-          const measured = measureWithoutFixedSizes(popup, positioner);
-          const target = {
-            width: measured.width || from.width,
-            height: measured.height || from.height,
-          };
+          const target = measureWithoutFixedSizes(popup, positioner, from);
 
-          setSharedFixedSize(popup, positioner, from.width, from.height);
+          setSharedFixedSize(popup, positioner, from);
 
           sizeFrame.request(() => {
-            setSharedFixedSize(popup, positioner, target.width, target.height);
+            setSharedFixedSize(popup, positioner, target);
             scheduleAutoSizeReset(popup);
           });
         });
@@ -151,13 +139,13 @@ export function useNavigationMenuPopupSize(
 
     const measured = measureWithoutFixedSizes(popup, positioner);
 
-    if (measured.width === 0 || measured.height === 0) {
+    if (hasZeroDimension(measured)) {
       return;
     }
 
     renderedSizeRef.current = measured;
     applyAutoSize(popup);
-    setPositionerSize(positioner, measured.width, measured.height);
+    setPositionerSize(positioner, measured);
   });
 
   useIsoLayoutEffect(() => {
@@ -204,13 +192,18 @@ export function useNavigationMenuPopupSize(
       return;
     }
 
-    const contentReplaced = sizedValueRef.current != null && sizedValueRef.current !== value;
+    const previousValue = sizedValueRef.current;
     sizedValueRef.current = value;
 
-    const currentSize = getCurrentSize(
-      popupElement,
-      contentReplaced ? renderedSizeRef.current : null,
-    );
+    const previousSize = renderedSizeRef.current;
+    // After a panel switch the DOM already holds the new content. A fixed-size popup,
+    // however, is mid-transition and still reports the size to animate from.
+    const canUsePreviousSize =
+      previousValue != null &&
+      previousValue !== value &&
+      !hasZeroDimension(previousSize) &&
+      !hasFixedPopupSize(popupElement);
+    const currentSize = canUsePreviousSize ? previousSize : getCssDimensions(popupElement);
     transitionToContentSize(popupElement, positionerElement, currentSize);
   }, [open, value, transitionStatus, popupElement, positionerElement, transitionToContentSize]);
 
@@ -224,15 +217,15 @@ export function useNavigationMenuPopupSize(
     cancelPendingWork();
 
     const { style } = positionerElement;
-    const positionerWidth = style.getPropertyValue(NavigationMenuPositionerCssVars.positionerWidth);
-    const positionerHeight = style.getPropertyValue(
-      NavigationMenuPositionerCssVars.positionerHeight,
+    const width = parseFloat(
+      style.getPropertyValue(NavigationMenuPositionerCssVars.positionerWidth),
     );
-    const width = parseFloat(positionerWidth);
-    const height = parseFloat(positionerHeight);
+    const height = parseFloat(
+      style.getPropertyValue(NavigationMenuPositionerCssVars.positionerHeight),
+    );
 
     if (width > 0 && height > 0) {
-      setSharedFixedSize(popupElement, positionerElement, width, height);
+      setSharedFixedSize(popupElement, positionerElement, { width, height });
     }
   }, [open, popupElement, positionerElement, cancelPendingWork]);
 
@@ -330,19 +323,8 @@ function hasFixedPopupSize(popup: HTMLElement) {
   return width !== '' && width !== 'auto' && height !== '' && height !== 'auto';
 }
 
-/**
- * While a size transition is running the popup has fixed size variables, so its
- * rendered size is the in-flight animated size. Otherwise the popup is sized by its
- * content, so after the content was replaced the last observed size is used instead.
- */
-function getCurrentSize(popup: HTMLElement, sizeBeforeContentChange: Size | null): Size {
-  const canMeasure =
-    hasFixedPopupSize(popup) ||
-    sizeBeforeContentChange == null ||
-    sizeBeforeContentChange.width === 0 ||
-    sizeBeforeContentChange.height === 0;
-
-  return canMeasure ? getCssDimensions(popup) : sizeBeforeContentChange;
+function hasZeroDimension(size: Dimensions) {
+  return size.width === 0 || size.height === 0;
 }
 
 function applyAutoSize(popup: HTMLElement) {
@@ -357,7 +339,16 @@ function clearFixedSizes(popup: HTMLElement, positioner: HTMLElement) {
   positioner.style.removeProperty(NavigationMenuPositionerCssVars.positionerHeight);
 }
 
-function measureWithoutFixedSizes(popup: HTMLElement, positioner: HTMLElement) {
+function measureWithoutFixedSizes(
+  popup: HTMLElement,
+  positioner: HTMLElement,
+  fallback: Dimensions = EMPTY_SIZE,
+) {
   clearFixedSizes(popup, positioner);
-  return getCssDimensions(popup);
+  const size = getCssDimensions(popup);
+  // A panel can temporarily measure zero on just one axis.
+  return {
+    width: size.width || fallback.width,
+    height: size.height || fallback.height,
+  };
 }
