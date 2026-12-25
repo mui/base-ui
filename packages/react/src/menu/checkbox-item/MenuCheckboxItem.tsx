@@ -1,75 +1,25 @@
 'use client';
 import * as React from 'react';
 import { useControlled } from '@base-ui/utils/useControlled';
-import { NOOP } from '@base-ui/utils/empty';
 import { useMenuFilterItem } from '../filter-root/MenuFilterContext';
 import { MenuCheckboxItemContext } from './MenuCheckboxItemContext';
-import { useRegularMenuItem } from '../item/useMenuItem';
-import { useRenderElement } from '../../internals/useRenderElement';
+import { useSelectableMenuItem } from '../item/useMenuItem';
 import type { BaseUIComponentProps, NonNativeButtonProps } from '../../internals/types';
-import { itemMapping } from '../utils/stateAttributesMapping';
-import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
-import { REASONS } from '../../internals/reasons';
 import type { MenuRoot } from '../root/MenuRoot';
 
 const MenuCheckboxItemPlain = React.forwardRef(function MenuCheckboxItemPlain(
   componentProps: MenuCheckboxItem.Props,
   forwardedRef: React.ForwardedRef<HTMLElement>,
 ) {
-  const {
-    render,
-    className,
-    id: idProp,
-    label,
-    nativeButton = false,
-    disabled: disabledProp = false,
-    closeOnClick = false,
-    checked = false,
-    onCheckedChange,
-    style,
-    ...elementProps
-  } = componentProps;
+  const { checked = false, onCheckedChange } = componentProps;
 
-  const { disabled, highlighted, itemProps, getItemProps, ref } = useRegularMenuItem(
-    { label, id: idProp, disabled: disabledProp, closeOnClick, nativeButton },
+  return useSelectableMenuItem(
+    componentProps,
     forwardedRef,
-  );
-
-  const state: MenuCheckboxItemState = React.useMemo(
-    () => ({
-      disabled,
-      highlighted,
-      checked,
-    }),
-    [disabled, highlighted, checked],
-  );
-
-  function handleClick(event: React.MouseEvent) {
-    const details = createChangeEventDetails(REASONS.itemPress, event.nativeEvent, undefined, {
-      preventUnmountOnClose: NOOP,
-    });
-
-    onCheckedChange?.(!checked, details);
-  }
-
-  const element = useRenderElement('div', componentProps, {
-    state,
-    stateAttributesMapping: itemMapping,
-    props: [
-      itemProps,
-      {
-        role: 'menuitemcheckbox',
-        'aria-checked': checked,
-        onClick: handleClick,
-      },
-      elementProps,
-      getItemProps,
-    ],
-    ref,
-  });
-
-  return (
-    <MenuCheckboxItemContext.Provider value={state}>{element}</MenuCheckboxItemContext.Provider>
+    checked,
+    'menuitemcheckbox',
+    MenuCheckboxItemContext,
+    (details) => onCheckedChange?.(!checked, details),
   );
 });
 

@@ -1,14 +1,19 @@
 'use client';
 import * as React from 'react';
+import { NOOP } from '@base-ui/utils/empty';
 import { useMergedRefs } from '@base-ui/utils/useMergedRefs';
+import { useCompositeListItem } from '../../internals/composite/list/useCompositeListItem';
+import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
+import { REASONS } from '../../internals/reasons';
+import { useBaseUiId } from '../../internals/useBaseUiId';
 import { useButton } from '../../internals/use-button';
+import { useRenderElement } from '../../internals/useRenderElement';
 import { mergeProps } from '../../merge-props';
 import type { HTMLProps } from '../../internals/types';
+import { useMenuRootContext } from '../root/MenuRootContext';
+import { itemMapping } from '../utils/stateAttributesMapping';
 import { useMenuItemCommonProps } from './useMenuItemCommonProps';
 import type { UseMenuItemCommonPropsParameters } from './useMenuItemCommonProps';
-import { useMenuRootContext } from '../root/MenuRootContext';
-import { useBaseUiId } from '../../internals/useBaseUiId';
-import { useCompositeListItem } from '../../internals/composite/list/useCompositeListItem';
 
 export function useMenuItem(params: UseMenuItemParameters): UseMenuItemReturnValue {
   const { closeOnClick, disabled, highlighted, id, nativeButton, isSubmenuTrigger } = params;
@@ -71,6 +76,69 @@ export function useRegularMenuItem(
     getItemProps,
     ref: [itemRef, forwardedRef, listItem.ref],
   };
+}
+
+export function useSelectableMenuItem(
+  componentProps: Record<string, any>,
+  forwardedRef: React.ForwardedRef<HTMLElement>,
+  checked: boolean,
+  role: 'menuitemcheckbox' | 'menuitemradio',
+  Context: React.Context<any>,
+  onPress: (details: any) => void,
+  extraDisabled = false,
+) {
+  const {
+    render,
+    className,
+    id: idProp,
+    label,
+    nativeButton = false,
+    disabled: disabledProp = false,
+    closeOnClick = false,
+    checked: checkedProp,
+    onCheckedChange,
+    value,
+    style,
+    ...elementProps
+  } = componentProps;
+
+  const { disabled, highlighted, itemProps, getItemProps, ref } = useRegularMenuItem(
+    { label, id: idProp, disabled: disabledProp || extraDisabled, closeOnClick, nativeButton },
+    forwardedRef,
+  );
+
+  const state = React.useMemo(
+    () => ({
+      disabled,
+      highlighted,
+      checked,
+    }),
+    [disabled, highlighted, checked],
+  );
+
+  const element = useRenderElement('div', componentProps, {
+    state,
+    stateAttributesMapping: itemMapping,
+    props: [
+      itemProps,
+      {
+        role,
+        'aria-checked': checked,
+        onClick(event: React.MouseEvent) {
+          onPress(
+            createChangeEventDetails(REASONS.itemPress, event.nativeEvent, undefined, {
+              preventUnmountOnClose: NOOP,
+            }),
+          );
+        },
+      },
+      elementProps,
+      getItemProps,
+    ],
+    ref,
+  });
+
+  return React.createElement(Context.Provider, { value: state }, element);
 }
 
 export interface UseRegularMenuItemParameters extends Pick<

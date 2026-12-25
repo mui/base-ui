@@ -523,4 +523,29 @@ describe('<Menu.RadioItem />', () => {
       expect(item1).toHaveFocus();
     });
   });
+
+  it('does not forward the value prop to the DOM and sets checked data attributes', async () => {
+    await render(
+      <Menu.Root open>
+        <Menu.Portal>
+          <Menu.Positioner>
+            <Menu.Popup>
+              <Menu.RadioGroup defaultValue="one">
+                <Menu.RadioItem value="one">One</Menu.RadioItem>
+                <Menu.RadioItem value="two">Two</Menu.RadioItem>
+              </Menu.RadioGroup>
+            </Menu.Popup>
+          </Menu.Positioner>
+        </Menu.Portal>
+      </Menu.Root>,
+    );
+
+    const [item1, item2] = screen.getAllByRole('menuitemradio');
+    expect(item1).not.toHaveAttribute('value');
+    expect(item1).toHaveAttribute('data-checked', '');
+    expect(item1).not.toHaveAttribute('data-unchecked');
+    expect(item2).not.toHaveAttribute('value');
+    expect(item2).toHaveAttribute('data-unchecked', '');
+    expect(item2).not.toHaveAttribute('data-checked');
+  });
 });

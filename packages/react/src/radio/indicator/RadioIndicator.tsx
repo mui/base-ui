@@ -1,13 +1,11 @@
 'use client';
 import * as React from 'react';
 import type { BaseUIComponentProps } from '../../internals/types';
-import { useRenderElement } from '../../internals/useRenderElement';
 import type { RadioRootState } from '../root/RadioRoot';
 import { useRadioRootContext } from '../root/RadioRootContext';
 import { stateAttributesMapping } from '../utils/stateAttributesMapping';
-import { useOpenChangeComplete } from '../../internals/useOpenChangeComplete';
-import { useTransitionStatus } from '../../internals/useTransitionStatus';
 import type { TransitionStatus } from '../../internals/useTransitionStatus';
+import { useSelectionIndicator } from '../../utils/ItemIndicator';
 
 /**
  * Indicates whether the radio button is selected.
@@ -19,40 +17,15 @@ export const RadioIndicator = React.forwardRef(function RadioIndicator(
   componentProps: RadioIndicator.Props,
   forwardedRef: React.ForwardedRef<HTMLSpanElement>,
 ) {
-  const { render, className, style, keepMounted = false, ...elementProps } = componentProps;
-
   const rootState = useRadioRootContext();
 
-  const rendered = rootState.checked;
-
-  const { mounted, transitionStatus, setMounted } = useTransitionStatus(rendered);
-
-  const state: RadioIndicatorState = {
-    ...rootState,
-    transitionStatus,
-  };
-
-  const indicatorRef = React.useRef<HTMLSpanElement | null>(null);
-
-  useOpenChangeComplete({
-    batch: true,
-    enabled: !rendered,
-    open: rendered,
-    ref: indicatorRef,
-    onComplete() {
-      if (!rendered) {
-        setMounted(false);
-      }
-    },
-  });
-
-  return useRenderElement('span', componentProps, {
-    enabled: keepMounted || mounted,
-    ref: [forwardedRef, indicatorRef],
-    state,
-    props: elementProps,
+  return useSelectionIndicator(
+    componentProps,
+    forwardedRef,
+    rootState.checked,
+    rootState,
     stateAttributesMapping,
-  });
+  );
 });
 
 export interface RadioIndicatorProps extends BaseUIComponentProps<'span', RadioIndicatorState> {
