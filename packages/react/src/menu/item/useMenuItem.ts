@@ -1,6 +1,5 @@
 'use client';
 import * as React from 'react';
-import { useMergedRefs } from '@base-ui/utils/useMergedRefs';
 import { useButton } from '../../internals/use-button';
 import { mergeProps } from '../../merge-props';
 import type { HTMLProps } from '../../internals/types';
@@ -34,7 +33,7 @@ export function useMenuItem(params: UseMenuItemParameters): UseMenuItemReturnVal
     return mergeProps<'div'>(commonProps, externalProps, getButtonProps);
   }
 
-  return { getItemProps, itemRef: useMergedRefs(itemRef, buttonRef) };
+  return { getItemProps, itemRef, buttonRef };
 }
 
 /**
@@ -56,7 +55,7 @@ export function useRegularMenuItem(
 
   const disabled = params.disabled || rootDisabled;
 
-  const { getItemProps, itemRef } = useMenuItem({
+  const { getItemProps, itemRef, buttonRef } = useMenuItem({
     closeOnClick: params.closeOnClick,
     disabled,
     highlighted,
@@ -69,7 +68,7 @@ export function useRegularMenuItem(
     highlighted,
     itemProps,
     getItemProps,
-    ref: [itemRef, forwardedRef, listItem.ref],
+    ref: [itemRef, buttonRef, forwardedRef, listItem.ref],
   };
 }
 
@@ -129,7 +128,8 @@ export interface UseMenuItemReturnValue {
   /**
    * The ref to the component's root DOM element.
    */
-  itemRef: React.RefCallback<HTMLElement> | null;
+  itemRef: React.RefObject<HTMLElement | null>;
+  buttonRef: React.Ref<HTMLElement>;
 }
 
 export interface UseMenuItemState {}

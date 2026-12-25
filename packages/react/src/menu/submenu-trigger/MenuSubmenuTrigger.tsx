@@ -148,7 +148,7 @@ const MenuSubmenuTriggerPlain = React.forwardRef(function MenuSubmenuTriggerPlai
   const itemProps = parentMenuStore.useField('itemProps');
   const highlighted = parentMenuStore.useState('isActive', listItem.index);
 
-  const { getItemProps, itemRef } = useMenuItem({
+  const { getItemProps, itemRef, buttonRef } = useMenuItem({
     closeOnClick: false,
     disabled,
     highlighted,
@@ -250,7 +250,7 @@ const MenuSubmenuTriggerPlain = React.forwardRef(function MenuSubmenuTriggerPlai
       // `getItemProps` stays last so `useButton` keeps gating consumer handlers while disabled.
       getItemProps,
     ],
-    ref: [forwardedRef, listItem.ref, itemRef, registerTrigger, handleTriggerElementRef],
+    ref: [forwardedRef, listItem.ref, itemRef, buttonRef, registerTrigger, handleTriggerElementRef],
   });
 });
 
