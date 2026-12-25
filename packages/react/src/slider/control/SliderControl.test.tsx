@@ -941,7 +941,7 @@ describe('<Slider.Control />', () => {
       ]);
     });
 
-    it('moves the value named by the `index` prop when thumbs are rendered out of order', async () => {
+    it('focuses and moves the pressed thumb when thumbs are rendered out of order', async () => {
       const onValueChange = vi.fn();
       const onValueCommitted = vi.fn();
 
@@ -969,7 +969,14 @@ describe('<Slider.Control />', () => {
         releasePointerCapture: { configurable: true, value: vi.fn() },
       });
 
+      const input = screen.getByTestId('thumb-1').querySelector('input');
+      expect(input).not.toHaveFocus();
+
       fireEvent.pointerDown(screen.getByTestId('thumb-1'), { button: 0, buttons: 1, clientX: 80 });
+      await waitFor(() => {
+        expect(input).toHaveFocus();
+      });
+
       fireEvent.pointerMove(document.body, { buttons: 1, clientX: 70 });
       expect(onValueChange).toHaveBeenLastCalledWith(
         [20, 70],
@@ -978,6 +985,35 @@ describe('<Slider.Control />', () => {
 
       fireEvent.pointerUp(document.body, { buttons: 0, clientX: 70 });
       expect(onValueCommitted).toHaveBeenLastCalledWith([20, 70], expect.anything());
+    });
+
+    it('moves the thumb closest to a track press when thumbs are rendered out of order', async () => {
+      const onValueChange = vi.fn();
+
+      await render(
+        <Slider.Root defaultValue={[20, 80]} onValueChange={onValueChange}>
+          <Slider.Control data-testid="control">
+            <Slider.Thumb index={1} data-testid="thumb-1" />
+            <Slider.Thumb index={0} data-testid="thumb-0" />
+          </Slider.Control>
+        </Slider.Root>,
+      );
+
+      const control = screen.getByTestId('control');
+      vi.spyOn(control, 'getBoundingClientRect').mockImplementation(getHorizontalSliderRect);
+      vi.spyOn(screen.getByTestId('thumb-0'), 'getBoundingClientRect').mockReturnValue(
+        new DOMRect(10, 0, 20, 10),
+      );
+      vi.spyOn(screen.getByTestId('thumb-1'), 'getBoundingClientRect').mockReturnValue(
+        new DOMRect(70, 0, 20, 10),
+      );
+
+      fireEvent.pointerDown(control, { button: 0, buttons: 1, clientX: 90 });
+
+      expect(onValueChange).toHaveBeenLastCalledWith(
+        [20, 90],
+        expect.objectContaining({ activeThumbIndex: 1, reason: 'track-press' }),
+      );
     });
 
     it('commits a released drag with the pointer reason after a key press during the drag', async () => {

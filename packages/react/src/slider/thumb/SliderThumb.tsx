@@ -165,20 +165,14 @@ export const SliderThumb = React.forwardRef(function SliderThumb(
   const labelableId = useLabelableId();
   const inputId = range ? defaultInputId : labelableId;
 
-  const thumbMetadata = React.useMemo(
-    () => ({
-      inputId,
-      disabled,
-      valueIndex: indexProp,
-    }),
-    [inputId, disabled, indexProp],
-  );
+  const thumbMetadata = React.useMemo(() => ({ inputId, disabled }), [inputId, disabled]);
 
-  const { ref: listItemRef, index: compositeIndex } = useCompositeListItem<ThumbMetadata>({
+  // Keep thumbRefs in value order even when thumbs are rendered out of order.
+  const { ref: listItemRef, index } = useCompositeListItem<ThumbMetadata>({
+    index: range ? indexProp : 0,
     metadata: thumbMetadata,
   });
 
-  const index = !range ? 0 : (indexProp ?? compositeIndex);
   const last = index === sliderValues.length - 1;
   const thumbValue = sliderValues[index];
   const thumbValuePercent = valueToPercent(thumbValue, min, max);
@@ -501,8 +495,6 @@ export const SliderThumb = React.forwardRef(function SliderThumb(
 export interface ThumbMetadata {
   inputId: string | undefined;
   disabled: boolean;
-  // The `index` prop, which names the thumb's value when set.
-  valueIndex: number | undefined;
 }
 
 export interface SliderThumbState extends SliderRootState {}
