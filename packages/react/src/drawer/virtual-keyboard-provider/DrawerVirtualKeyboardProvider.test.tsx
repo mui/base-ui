@@ -4209,6 +4209,25 @@ describe('<Drawer.VirtualKeyboardProvider />', () => {
       expect(getSelectionRange(textarea)).toEqual([0, TEXT.length]);
     });
 
+    it('keeps the previous caret when the browser cannot look up the position', async () => {
+      await renderTextarea({ defaultValue: TEXT });
+      const textarea = screen.getByTestId<HTMLTextAreaElement>('textarea');
+      textarea.setSelectionRange(4, 4);
+      Object.defineProperty(document, 'caretPositionFromPoint', {
+        configurable: true,
+        value: undefined,
+      });
+
+      try {
+        await tap(textarea, 280, 12);
+      } finally {
+        Reflect.deleteProperty(document, 'caretPositionFromPoint');
+      }
+
+      expect(textarea).toHaveFocus();
+      expect(getSelectionRange(textarea)).toEqual([4, 4]);
+    });
+
     it('keeps the previous caret position when tapping the label', async () => {
       await renderTextarea({ defaultValue: TEXT });
       const textarea = screen.getByTestId<HTMLTextAreaElement>('textarea');

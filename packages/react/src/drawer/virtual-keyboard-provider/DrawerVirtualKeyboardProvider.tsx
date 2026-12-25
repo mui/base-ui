@@ -944,8 +944,14 @@ function placeTextareaCaretAtPoint(target: HTMLElement, touch: Pick<Touch, 'clie
       : ownerDocument(target).caretPositionFromPoint?.(touch.clientX, touch.clientY, {
           shadowRoots: isShadowRoot(root) ? [root] : [],
         });
-  const offset = position?.offsetNode === target ? position.offset : value.length;
+  const isPositionKnown = position?.offsetNode === target;
 
+  // Keep the caret from an earlier edit rather than moving it to the end.
+  if (!isPositionKnown && target.selectionEnd !== 0) {
+    return;
+  }
+
+  const offset = isPositionKnown ? position.offset : value.length;
   target.setSelectionRange(offset, offset);
 }
 
