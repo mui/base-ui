@@ -15,6 +15,7 @@ This repository contains the source code and documentation for Base UI: a headl
 - The shared `/base-ui-review` skill lives in `.agents/skills/base-ui-review/SKILL.md`. Update that file when the Base UI review workflow changes.
 - Claude Code discovers the same shared skill through `.claude/skills/base-ui-review/SKILL.md`, which delegates to the `.agents` copy.
 - The review skill is opt-in: only run it when the user explicitly asks for it by name (`/base-ui-review`). Do not trigger it from a generic review request or after finishing a change.
+- The `base-ui-doc-rework` skill lives in `.agents/skills/base-ui-doc-rework/SKILL.md`, linked for Claude Code at `.claude/skills/base-ui-doc-rework`. It reworks a whole existing docs page. It's opt-in: only run it when the user asks for it by name (`/base-ui-doc-rework`).
 
 ## Code guidelines
 
@@ -28,6 +29,17 @@ This repository contains the source code and documentation for Base UI: a headl
 
 - In CSS Modules demos (`docs/src/app/(docs)/**/demos/**/*.module.css`), use raw color values from the Tailwind `@theme` block in `docs/src/css/index.css`. For example, use `oklch(14.5% 0 0deg)` instead of `var(--color-neutral-950)`.
 - When using `user-select: none;` in CSS, also add `-webkit-user-select: none;` to support Safari. Tailwind's `select-none` class already includes this.
+
+## Documentation
+
+- Docs pages, demos, and the public JSDoc that the API reference renders follow three guides. Read all three before you write or edit any of these:
+  - [`.github/writing-style.md`](.github/writing-style.md): all prose, shared across product repositories.
+  - [`.github/docs-authoring.md`](.github/docs-authoring.md): docs pages, demos, and public JSDoc, shared across product repositories.
+  - [`docs/AUTHORING.md`](docs/AUTHORING.md): the page structure, demo setup, JSDoc shapes, and checks of this repository.
+- In a PR that adds or changes a feature, write what the change needs and match the page around it, as "Editing an existing page" in the docs authoring guide says. List the other problems you noticed in the PR description instead of fixing them.
+- Ask before adding public API the change doesn't need: a data attribute or CSS variable that isn't declared yet, a new export, or any change to `packages/` other than JSDoc that describes existing behavior.
+- When asked to rework or clean up a whole page, ask the user to run `/base-ui-doc-rework`.
+- `/base-ui-review` checks docs changes against the same guides.
 
 ## Linting, typechecking, and formatting
 
