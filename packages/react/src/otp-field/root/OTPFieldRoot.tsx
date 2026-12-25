@@ -200,14 +200,7 @@ export const OTPFieldRoot = React.forwardRef(function OTPFieldRoot(
     // Not `validation.inputRef`: outside a Field, every control shares it.
     // The hidden input only renders for a valid `length` and the slots may be portaled,
     // so prefer the hidden input's form before falling back to the first slot.
-    let formElement = hiddenInputElementRef.current?.form ?? inputRefs.current[0]?.form ?? null;
-
-    if (form) {
-      const associatedElement = ownerDocument(rootRef.current).getElementById(form);
-      if (associatedElement?.tagName === 'FORM') {
-        formElement = associatedElement as HTMLFormElement;
-      }
-    }
+    const formElement = hiddenInputElementRef.current?.form ?? inputRefs.current[0]?.form;
 
     if (formElement && typeof formElement.requestSubmit === 'function') {
       formElement.requestSubmit();
