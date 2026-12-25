@@ -178,6 +178,9 @@ export const SliderThumb = React.forwardRef(function SliderThumb(
   const safeLastUsedThumbIndex =
     lastUsedThumbIndex >= 0 && lastUsedThumbIndex < sliderValues.length ? lastUsedThumbIndex : -1;
 
+  const startEdge = vertical ? 'bottom' : 'insetInlineStart';
+  const crossOffsetProperty = vertical ? 'left' : 'top';
+
   let zIndex: number | undefined;
   if (activeIndex === index) {
     zIndex = range ? 2 : 1;
@@ -196,8 +199,8 @@ export const SliderThumb = React.forwardRef(function SliderThumb(
 
     thumbStyle = {
       position: 'absolute',
-      [vertical ? 'bottom' : 'insetInlineStart']: `${thumbValuePercent}%`,
-      [vertical ? 'left' : 'top']: '50%',
+      [startEdge]: `${thumbValuePercent}%`,
+      [crossOffsetProperty]: '50%',
       translate: vertical ? `-50% ${pullBack}%` : `${rtl ? pullBack : -pullBack}% -50%`,
       zIndex,
     };
