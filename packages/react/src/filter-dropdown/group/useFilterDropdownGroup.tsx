@@ -4,8 +4,10 @@ import { useStore } from '@base-ui/utils/store';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { useRefWithInit } from '@base-ui/utils/useRefWithInit';
 import { useFilterDropdownItemContext } from '../root/FilterDropdownRootContext';
-import type { FilterDropdownGroupContext } from './FilterDropdownGroupContext';
-import { useFilterDropdownGroupContext } from './FilterDropdownGroupContext';
+import {
+  FilterDropdownGroupContext,
+  useFilterDropdownGroupContext,
+} from './FilterDropdownGroupContext';
 import type { State as StoreState } from '../store';
 import { useItemRegistry } from '../../internals/useItemRegistry';
 
@@ -22,24 +24,18 @@ function isGroupHidden(state: StoreState, items: ReadonlyMap<symbol, boolean>) {
   return true;
 }
 
-export interface UseFilterDropdownGroupReturnValue {
-  /**
-   * Whether the query filtered out every item in the group, so its label doesn't linger over an
-   * empty section.
-   */
-  hidden: boolean;
-  /**
-   * Provider value that collects the group's items.
-   */
-  context: FilterDropdownGroupContext;
-}
-
 /**
  * Tracks which items belong to a group and hides the group once none of them match.
  *
  * @internal
  */
-export function useFilterDropdownGroup(): UseFilterDropdownGroupReturnValue {
+export function useFilterDropdownGroup<
+  Props extends Pick<React.HTMLAttributes<HTMLDivElement>, 'hidden'>,
+>(
+  Group: React.ForwardRefExoticComponent<Props & React.RefAttributes<HTMLDivElement>>,
+  props: Props,
+  forwardedRef: React.ForwardedRef<HTMLDivElement>,
+) {
   const { store } = useFilterDropdownItemContext();
   const parentContext = useFilterDropdownGroupContext();
 
@@ -61,5 +57,9 @@ export function useFilterDropdownGroup(): UseFilterDropdownGroupReturnValue {
     [registerItem],
   );
 
-  return { hidden, context };
+  return (
+    <FilterDropdownGroupContext.Provider value={context}>
+      <Group {...props} hidden={hidden || props.hidden || undefined} ref={forwardedRef} />
+    </FilterDropdownGroupContext.Provider>
+  );
 }
