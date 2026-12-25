@@ -1,3 +1,4 @@
+import * as React from 'react';
 import { expect, vi, describe, it } from 'vitest';
 import { screen } from '@mui/internal-test-utils';
 import { Collapsible } from '@base-ui/react/collapsible';
@@ -91,5 +92,63 @@ describe('<Collapsible.Trigger />', () => {
       'id',
       'custom-trigger-id',
     );
+  });
+
+  it('passes state to className and style callbacks', async () => {
+    const closedClassNameSpy = vi.fn(
+      (state: Collapsible.Trigger.State) => `trigger-${state.open ? 'open' : 'closed'}`,
+    );
+    const closedStyleSpy = vi.fn((state: Collapsible.Trigger.State) => ({
+      opacity: state.disabled ? 0.5 : 1,
+    }));
+    const openDisabledClassNameSpy = vi.fn(
+      (state: Collapsible.Trigger.State) => `trigger-${state.open ? 'open' : 'closed'}`,
+    );
+    const openDisabledStyleSpy = vi.fn((state: Collapsible.Trigger.State) => ({
+      opacity: state.disabled ? 0.5 : 1,
+    }));
+
+    await render(
+      <React.Fragment>
+        <Collapsible.Root>
+          <Collapsible.Trigger className={closedClassNameSpy} style={closedStyleSpy}>
+            Closed trigger
+          </Collapsible.Trigger>
+        </Collapsible.Root>
+        <Collapsible.Root defaultOpen>
+          <Collapsible.Trigger
+            disabled
+            className={openDisabledClassNameSpy}
+            style={openDisabledStyleSpy}
+          >
+            Disabled trigger
+          </Collapsible.Trigger>
+        </Collapsible.Root>
+      </React.Fragment>,
+    );
+
+    const closedTrigger = screen.getByRole('button', { name: 'Closed trigger' });
+    const disabledTrigger = screen.getByRole('button', { name: 'Disabled trigger' });
+
+    expect(closedTrigger).toHaveClass('trigger-closed');
+    expect(closedTrigger).toHaveStyle({ opacity: '1' });
+    expect(disabledTrigger).toHaveClass('trigger-open');
+    expect(disabledTrigger).toHaveStyle({ opacity: '0.5' });
+
+    const expectedClosedState: Collapsible.Trigger.State = {
+      open: false,
+      disabled: false,
+      transitionStatus: undefined,
+    };
+    const expectedOpenDisabledState: Collapsible.Trigger.State = {
+      open: true,
+      disabled: true,
+      transitionStatus: 'idle',
+    };
+
+    expect(closedClassNameSpy).toHaveBeenLastCalledWith(expectedClosedState);
+    expect(closedStyleSpy).toHaveBeenLastCalledWith(expectedClosedState);
+    expect(openDisabledClassNameSpy).toHaveBeenLastCalledWith(expectedOpenDisabledState);
+    expect(openDisabledStyleSpy).toHaveBeenLastCalledWith(expectedOpenDisabledState);
   });
 });

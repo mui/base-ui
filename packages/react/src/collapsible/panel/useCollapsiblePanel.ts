@@ -9,14 +9,18 @@ import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { useValueAsRef } from '@base-ui/utils/useValueAsRef';
 import { warn } from '@base-ui/utils/warn';
 import { ownerWindow } from '@base-ui/utils/owner';
-import type { HTMLProps } from '../../internals/types';
+import type { BaseUIComponentProps } from '../../internals/types';
+import type { StateAttributesMapping } from '../../internals/getStateAttributesProps';
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
+import { resolveStyle } from '../../utils/resolveStyle';
+import { useRenderElement } from '../../internals/useRenderElement';
 import { useOpenChangeComplete } from '../../internals/useOpenChangeComplete';
 import { useAnimationsFinished } from '../../internals/useAnimationsFinished';
+import type { TransitionStatus } from '../../internals/useTransitionStatus';
 import * as CollapsiblePanelDataAttributes from './CollapsiblePanelDataAttributes';
 import { useCollapsibleRootContext } from '../root/CollapsibleRootContext';
-import type { TransitionStatus } from '../../internals/useTransitionStatus';
+import { useRegisterFallbackId } from '../root/useFallbackId';
 
 type AnimationType = 'css-transition' | 'css-animation' | 'none';
 
@@ -30,34 +34,68 @@ const EMPTY_DIMENSIONS: Dimensions = {
   width: undefined,
 };
 
-export function useCollapsiblePanel(
-  parameters: UseCollapsiblePanelParameters,
-): UseCollapsiblePanelReturnValue {
-  const { externalRef, hiddenUntilFound, id: idParam, keepMounted } = parameters;
+export interface UseCollapsiblePanelOptions<State extends Record<string, any>> {
+  hiddenUntilFound?: boolean | undefined;
+  keepMounted?: boolean | undefined;
+  itemState?: Omit<State, 'transitionStatus'> | undefined;
+}
+
+export function useCollapsiblePanel<State extends { transitionStatus: TransitionStatus }>(
+  componentProps: BaseUIComponentProps<'div', State> & {
+    hiddenUntilFound?: boolean | undefined;
+    keepMounted?: boolean | undefined;
+  },
+  externalRef: React.ForwardedRef<HTMLDivElement>,
+  stateAttributesMapping: StateAttributesMapping<State>,
+  cssVarPrefix: string,
+  options?: UseCollapsiblePanelOptions<State>,
+) {
+  const {
+    className,
+    hiddenUntilFound: hiddenUntilFoundProp,
+    keepMounted: keepMountedProp,
+    id: idProp,
+    render,
+    style,
+    ...elementProps
+  } = componentProps;
+
+  const isAccordion = cssVarPrefix === '--accordion-panel';
+  const hiddenUntilFound = hiddenUntilFoundProp ?? options?.hiddenUntilFound ?? false;
+  const keepMounted = keepMountedProp ?? options?.keepMounted ?? false;
+
+  /* istanbul ignore else -- `process.env.NODE_ENV` is a build-time constant under test */
+  if (process.env.NODE_ENV !== 'production') {
+    // eslint-disable-next-line react-hooks/rules-of-hooks
+    React.useEffect(() => {
+      if (keepMountedProp === false && hiddenUntilFound) {
+        warn(
+          `The \`keepMounted={false}\` prop on ${
+            isAccordion
+              ? 'an `Accordion.Panel` is ignored when `hiddenUntilFound` is enabled on the panel or root'
+              : '`Collapsible.Panel` is ignored when `hiddenUntilFound` is enabled'
+          }, since the panel must remain mounted while closed.`,
+        );
+      }
+    }, [hiddenUntilFound, isAccordion, keepMountedProp]);
+  }
 
   const {
     defaultPanelId,
     mounted,
     onOpenChange,
-    open,
     setMounted,
     setOpen,
     setPanelIdState,
-    transitionStatus,
+    state: collapsibleState,
   } = useCollapsibleRootContext();
+  const { open, transitionStatus } = collapsibleState;
 
-  const registeredId = idParam || undefined;
-
-  useIsoLayoutEffect(() => {
-    setPanelIdState((currentId) => registeredId ?? (currentId === null ? undefined : currentId));
-    return () => {
-      setPanelIdState((currentId) => (currentId === registeredId ? null : currentId));
-    };
-  }, [registeredId, setPanelIdState]);
+  const id = useRegisterFallbackId(componentProps, defaultPanelId, setPanelIdState);
 
   const panelRef = React.useRef<HTMLDivElement | null>(null);
   const animationTypeRef = React.useRef<AnimationType | null>(null);
-  const [dimensions, setDimensions] = React.useState<Dimensions>(EMPTY_DIMENSIONS);
+  const [dimensions, setDimensionsUnwrapped] = React.useState<Dimensions>(EMPTY_DIMENSIONS);
   const lastMeasuredDimensionsRef = React.useRef<Dimensions>(EMPTY_DIMENSIONS);
   // `beforematch` should reveal the matched content immediately, so the next
   // open cycle skips author-defined motion once and then returns to normal.
@@ -102,39 +140,58 @@ export function useCollapsiblePanel(
   const shouldPersistHiddenTransitionStyles =
     hiddenUntilFound && hidden && animationTypeRef.current !== 'css-animation';
 
-  // Measured dimensions are reused later when CSS keyframe closes need a pixel
-  // size after the rendered dimensions have been reset back to `auto`.
-  const setMeasuredDimensions = useStableCallback((nextDimensions: Dimensions) => {
-    lastMeasuredDimensionsRef.current = nextDimensions;
-    setDimensions(nextDimensions);
-  });
+  // Most measured dimensions are reused later when CSS keyframe closes need a
+  // pixel size after the rendered dimensions have been reset back to `auto`.
+  // Passing `false` is only for clearing the current dimensions state.
+  const setDimensions = useStableCallback(
+    (nextDimensions: Dimensions, shouldCacheMeasurement: boolean = true) => {
+      if (shouldCacheMeasurement) {
+        lastMeasuredDimensionsRef.current = nextDimensions;
+      }
+
+      setDimensionsUnwrapped(nextDimensions);
+    },
+  );
 
   const restorePendingTemporaryStyle = useStableCallback(() => {
     pendingTemporaryStyleRestoreRef.current?.();
     pendingTemporaryStyleRestoreRef.current = null;
   });
 
-  const handleEffectTeardown = useStableCallback(() => {
-    // React.Activity unmounts Effects while preserving component state. If that
-    // teardown happens while an already-open keyframe panel is visible, remember
-    // to suppress the replayed open animation on the next committed reveal.
+  const setPendingTemporaryStyleRestore = useStableCallback((restore: () => void) => {
+    restorePendingTemporaryStyle();
+    pendingTemporaryStyleRestoreRef.current = () => {
+      pendingTemporaryStyleRestoreRef.current = null;
+      restore();
+    };
+  });
+
+  // React.Activity unmounts Effects while preserving component state. If that
+  // teardown happens while an already-open keyframe panel is visible, remember
+  // to suppress the replayed open animation on the next committed reveal.
+  const markActivityResumeAnimationSuppressed = useStableCallback(() => {
     if (open && mounted && animationTypeRef.current === 'css-animation') {
       shouldPreventActivityResumeAnimationRef.current = true;
     }
-
-    restorePendingTemporaryStyle();
   });
 
   useIsoLayoutEffect(() => {
     // `forcePanelIdle` is only a temporary override for open paths that skip
     // motion. Keep it active while the shared root still reports `starting`,
     // then drop it once the root transition state catches up.
-    if (forcePanelIdle && transitionStatus !== 'starting') {
-      setForcePanelIdle(false);
+    if (!forcePanelIdle || transitionStatus === 'starting') {
+      return;
     }
+
+    setForcePanelIdle(false);
   }, [forcePanelIdle, transitionStatus]);
 
-  React.useEffect(() => handleEffectTeardown, [handleEffectTeardown]);
+  React.useEffect(() => {
+    return () => {
+      markActivityResumeAnimationSuppressed();
+      restorePendingTemporaryStyle();
+    };
+  }, [markActivityResumeAnimationSuppressed, restorePendingTemporaryStyle]);
 
   useIsoLayoutEffect(() => {
     // A render function can remove the panel on close. Clear one-shot open animation
@@ -153,12 +210,25 @@ export function useCollapsiblePanel(
     // content reveals immediately. Restore the authored duration before detecting
     // the next close animation type, otherwise that first close is misread as
     // "no motion" and the close transition or keyframe gets skipped.
-    if (!open) {
+    if (!open && pendingTemporaryStyleRestoreRef.current) {
       restorePendingTemporaryStyle();
     }
 
     const animationType = getAnimationType(panel, shouldPreventOpenAnimation);
     animationTypeRef.current = animationType;
+
+    // Initially open keyframe panels skip their first paint animation to avoid
+    // layout shift, but we still need to cache the expanded size so the first
+    // close animation can start from pixels instead of `auto`.
+    if (
+      open &&
+      transitionStatus === 'idle' &&
+      shouldPreventMountAnimationRef.current &&
+      animationType === 'css-animation'
+    ) {
+      lastMeasuredDimensionsRef.current = getDimensions(panel);
+      return undefined;
+    }
 
     // Handle the opening pass: measure the expanded size and, when necessary,
     // neutralize author-defined motion so the panel can open immediately.
@@ -168,72 +238,82 @@ export function useCollapsiblePanel(
       const skipNextOpen = shouldSkipNextOpenRef.current;
       shouldSkipNextOpenRef.current = false;
 
-      const restoreLayoutStyles =
-        animationType === 'css-transition' ? resetLayoutStyles(panel) : undefined;
-      setMeasuredDimensions(getDimensions(panel));
-
-      if (animationType === 'css-animation') {
-        const restoreAnimationName = setTemporaryStyle(panel, 'animation-name', 'none');
-        restoreAnimationName();
-      }
-
-      if (skipNextOpen && animationType !== 'none') {
-        const restoreDuration = setTemporaryStyle(
-          panel,
-          animationType === 'css-transition' ? 'transition-duration' : 'animation-duration',
-          '0s',
-        );
-        restorePendingTemporaryStyle();
-        pendingTemporaryStyleRestoreRef.current = restoreDuration;
-      }
-
-      if (skipNextOpen || animationType === 'none') {
+      if (animationType === 'none') {
+        setDimensions(getDimensions(panel));
         setForcePanelIdle(true);
+        return undefined;
       }
 
-      return restoreLayoutStyles;
+      if (animationType === 'css-transition') {
+        const restoreLayoutStyles = resetLayoutStyles(panel);
+        setDimensions(getDimensions(panel));
+
+        if (!skipNextOpen) {
+          return restoreLayoutStyles;
+        }
+
+        const restoreTransitionDuration = setTemporaryStyle(panel, 'transition-duration', '0s');
+        setPendingTemporaryStyleRestore(restoreTransitionDuration);
+        setForcePanelIdle(true);
+        return restoreLayoutStyles;
+      }
+
+      setDimensions(getDimensions(panel));
+
+      const restoreAnimationName = setTemporaryStyle(panel, 'animation-name', 'none');
+      if (!skipNextOpen) {
+        restoreAnimationName();
+        return undefined;
+      }
+
+      const restoreAnimationDuration = setTemporaryStyle(panel, 'animation-duration', '0s');
+
+      restoreAnimationName();
+      setPendingTemporaryStyleRestore(restoreAnimationDuration);
+      setForcePanelIdle(true);
+
+      return undefined;
     }
 
-    if (
-      open &&
-      transitionStatus === 'idle' &&
-      shouldPreventMountAnimationRef.current &&
-      animationType === 'css-animation'
-    ) {
-      // Initially open keyframe panels skip their first paint animation to avoid
-      // layout shift, but we still need to cache the expanded size so the first
-      // close animation can start from pixels instead of `auto`.
-      lastMeasuredDimensionsRef.current = getDimensions(panel);
-    } else if (
-      !open &&
-      mounted &&
-      (transitionStatus === 'idle' || transitionStatus === 'starting')
-    ) {
-      // Capture the current size as soon as close is requested, before the
-      // deferred ending phase applies closed styles. This keeps close transitions
-      // starting from a measured pixel value, including interrupted opens.
+    // Capture the current size as soon as close is requested, before the
+    // deferred ending phase applies closed styles. This keeps close transitions
+    // starting from a measured pixel value, including interrupted opens.
+    if (!open && mounted && (transitionStatus === 'idle' || transitionStatus === 'starting')) {
       if (animationType === 'none') {
-        setDimensions(EMPTY_DIMENSIONS);
+        setDimensions(EMPTY_DIMENSIONS, false);
         setMounted(false);
-      } else {
-        setMeasuredDimensions(getDimensions(panel));
+        return undefined;
       }
-    } else if (transitionStatus === 'ending') {
-      // Reachable when `transitionStatus` already flipped to `ending` before this effect ran, so
-      // the close branch above was skipped. Without motion or a measurable size there is nothing
-      // to wait for, so unmount here instead of deferring to the animation-finished path below.
-      const nextDimensions = animationType !== 'none' && getDimensions(panel);
 
-      if (nextDimensions && (nextDimensions.height > 0 || nextDimensions.width > 0)) {
-        setMeasuredDimensions(nextDimensions);
+      setDimensions(getDimensions(panel));
+      return undefined;
+    }
 
-        if (animationType === 'css-animation') {
-          const restoreAnimationName = setTemporaryStyle(panel, 'animation-name', 'none');
-          restoreAnimationName();
-        }
-      } else {
-        setMounted(false);
-      }
+    if (transitionStatus !== 'ending') {
+      return undefined;
+    }
+
+    // Reachable when `transitionStatus` already flipped to `ending` before this effect ran, so
+    // the close branch above was skipped. Without motion there is nothing to wait for, so unmount
+    // here instead of deferring to the animation-finished path below.
+    if (animationType === 'none') {
+      setMounted(false);
+      return undefined;
+    }
+
+    const nextDimensions = getDimensions(panel);
+    const hasMeasuredSize = nextDimensions.height > 0 || nextDimensions.width > 0;
+
+    if (!hasMeasuredSize) {
+      setMounted(false);
+      return undefined;
+    }
+
+    setDimensions(nextDimensions);
+
+    if (animationType === 'css-animation') {
+      const restoreAnimationName = setTemporaryStyle(panel, 'animation-name', 'none');
+      restoreAnimationName();
     }
 
     return undefined;
@@ -241,8 +321,9 @@ export function useCollapsiblePanel(
     mounted,
     open,
     restorePendingTemporaryStyle,
-    setMeasuredDimensions,
+    setDimensions,
     setMounted,
+    setPendingTemporaryStyleRestore,
     shouldPreventOpenAnimation,
     transitionStatus,
   ]);
@@ -257,9 +338,11 @@ export function useCollapsiblePanel(
       // that set `open` to `false` but before that cleanup, so re-check the latest value here.
       // Clearing the measured size in that window would make the close transition start from
       // `height: 0` instead of the expanded pixel height.
-      if (open) {
-        setDimensions(EMPTY_DIMENSIONS);
+      if (!open) {
+        return;
       }
+
+      setDimensions(EMPTY_DIMENSIONS, false);
     },
   });
 
@@ -274,6 +357,18 @@ export function useCollapsiblePanel(
       return undefined;
     }
 
+    const panel = panelRef.current;
+    if (!panel) {
+      // A render function can drop the panel element while it closes. There is nothing left
+      // to animate, so finish closing instead of staying in the ending phase.
+      setMounted(false);
+      setDimensions(EMPTY_DIMENSIONS, false);
+      return undefined;
+    }
+
+    const abortController = new AbortController();
+    let endingStyleFrame = -1;
+
     function handleComplete() {
       // Same post-paint race as the `useOpenChangeComplete` callback above, except `open` is
       // captured by this effect's closure and always `false` here, so read the latest value from
@@ -283,18 +378,10 @@ export function useCollapsiblePanel(
       }
 
       setMounted(false);
-      setDimensions(EMPTY_DIMENSIONS);
+      setDimensions(EMPTY_DIMENSIONS, false);
     }
 
-    if (!panelRef.current) {
-      // A render function can drop the panel element while it closes. There is nothing left
-      // to animate, so finish closing instead of staying in the ending phase.
-      handleComplete();
-      return undefined;
-    }
-
-    const abortController = new AbortController();
-    const endingStyleFrame = AnimationFrame.request(() => {
+    endingStyleFrame = AnimationFrame.request(() => {
       runOnceCloseAnimationsFinish(handleComplete, abortController.signal);
     });
 
@@ -308,16 +395,21 @@ export function useCollapsiblePanel(
     open,
     panelTransitionStatus,
     runOnceCloseAnimationsFinish,
+    setDimensions,
     setMounted,
   ]);
 
   useIsoLayoutEffect(() => {
+    const panel = panelRef.current;
+
+    if (!panel || !hiddenUntilFound || !hidden) {
+      return;
+    }
+
     // React only supports a boolean for the `hidden` attribute and forces
     // legit string values to booleans so we have to force it back in the DOM
     // when necessary: https://github.com/react/react/issues/24740
-    if (hiddenUntilFound && hidden) {
-      panelRef.current?.setAttribute('hidden', 'until-found');
-    }
+    panel.setAttribute('hidden', 'until-found');
   }, [hidden, hiddenUntilFound]);
 
   React.useEffect(
@@ -413,21 +505,53 @@ export function useCollapsiblePanel(
     [latestOpenRef, onOpenChange, setOpen],
   );
 
-  return {
-    height: renderedDimensions.height,
-    props: {
-      ...(shouldPersistHiddenTransitionStyles
-        ? { [CollapsiblePanelDataAttributes.startingStyle]: '' }
-        : undefined),
-      hidden,
-      id: idParam ?? defaultPanelId,
-    },
-    ref: mergedPanelRef,
-    shouldPreventOpenAnimation,
-    shouldRender: keepMounted || hiddenUntilFound || mounted || open,
+  const shouldRender = keepMounted || hiddenUntilFound || mounted || open;
+
+  const panelState = {
+    ...(options?.itemState ?? (collapsibleState as unknown as Omit<State, 'transitionStatus'>)),
     transitionStatus: panelTransitionStatus,
-    width: renderedDimensions.width,
-  };
+  } as State;
+
+  const resolvedStyle = resolveStyle(style, panelState);
+
+  const element = useRenderElement(
+    'div',
+    {
+      ...componentProps,
+      style: undefined,
+    },
+    {
+      state: panelState,
+      ref: mergedPanelRef,
+      props: [
+        {
+          ...(shouldPersistHiddenTransitionStyles
+            ? { [CollapsiblePanelDataAttributes.startingStyle]: '' }
+            : undefined),
+          hidden,
+          id,
+          style: {
+            [`${cssVarPrefix}-height`]:
+              renderedDimensions.height === undefined ? 'auto' : `${renderedDimensions.height}px`,
+            [`${cssVarPrefix}-width`]:
+              renderedDimensions.width === undefined ? 'auto' : `${renderedDimensions.width}px`,
+          },
+        },
+        elementProps,
+        resolvedStyle ? { style: resolvedStyle } : undefined,
+        // Resolve the public `style` prop so temporary `animationName: 'none'`
+        // can still win after user's inline styles have been merged.
+        shouldPreventOpenAnimation ? { style: { animationName: 'none' } } : undefined,
+      ],
+      stateAttributesMapping,
+    },
+  );
+
+  if (!shouldRender) {
+    return null;
+  }
+
+  return element;
 }
 
 function getDimensions(element: HTMLElement) {
@@ -443,29 +567,35 @@ function getAnimationType(
 ): AnimationType {
   const panelStyles = ownerWindow(element).getComputedStyle(element);
   const hasAnimation =
-    (panelStyles.animationName
-      .split(',')
-      .map((name) => name.trim())
-      .some((name) => name !== '' && name !== 'none') ||
+    (panelStyles.animationName.split(',').some((name) => {
+      const trimmed = name.trim();
+      return trimmed !== '' && trimmed !== 'none';
+    }) ||
       hasSuppressedMountAnimation) &&
     hasNonZeroDuration(panelStyles.animationDuration);
   const hasTransition = hasNonZeroDuration(panelStyles.transitionDuration);
 
-  if (hasTransition) {
-    if (hasAnimation) {
-      /* istanbul ignore else -- `process.env.NODE_ENV` is a build-time constant under test */
-      if (process.env.NODE_ENV !== 'production') {
-        warn(
-          'CSS transitions and CSS animations both detected on Collapsible or Accordion panel.',
-          'Only one of either animation type should be used.',
-        );
-      }
+  if (hasAnimation && hasTransition) {
+    /* istanbul ignore else -- `process.env.NODE_ENV` is a build-time constant under test */
+    if (process.env.NODE_ENV !== 'production') {
+      warn(
+        'CSS transitions and CSS animations both detected on Collapsible or Accordion panel.',
+        'Only one of either animation type should be used.',
+      );
     }
 
     return 'css-transition';
   }
 
-  return hasAnimation ? 'css-animation' : 'none';
+  if (hasTransition) {
+    return 'css-transition';
+  }
+
+  if (hasAnimation) {
+    return 'css-animation';
+  }
+
+  return 'none';
 }
 
 function hasNonZeroDuration(value: string) {
@@ -478,17 +608,36 @@ function hasNonZeroDuration(value: string) {
  * @param element - The element whose inline style should be updated.
  * @param property - The CSS property name to override.
  * @param value - The temporary value to assign.
+ * @param priority - Optional CSS priority (e.g. `'important'`).
  * @returns A cleanup function that restores the original inline style state.
  */
-function setTemporaryStyle(element: HTMLElement, property: string, value: string): () => void {
+function setTemporaryStyle(
+  element: HTMLElement,
+  property: string,
+  value: string,
+  priority?: string,
+): () => void {
   const previousValue = element.style.getPropertyValue(property);
   const previousPriority = element.style.getPropertyPriority(property);
 
-  element.style.setProperty(property, value);
+  element.style.setProperty(property, value, priority);
 
-  // Setting an empty value removes the property.
-  return () => element.style.setProperty(property, previousValue, previousPriority);
+  return () => {
+    if (previousValue === '') {
+      element.style.removeProperty(property);
+      return;
+    }
+
+    element.style.setProperty(property, previousValue, previousPriority);
+  };
 }
+
+const LAYOUT_STYLE_PROPERTIES = [
+  'justify-content',
+  'align-items',
+  'align-content',
+  'justify-items',
+];
 
 /**
  * Temporarily resets inline alignment styles that can distort scroll-based
@@ -498,21 +647,12 @@ function setTemporaryStyle(element: HTMLElement, property: string, value: string
  * the original inline layout styles immediately.
  */
 function resetLayoutStyles(element: HTMLElement): () => void {
-  const originalLayoutStyles = {
-    'justify-content': element.style.justifyContent,
-    'align-items': element.style.alignItems,
-    'align-content': element.style.alignContent,
-    'justify-items': element.style.justifyItems,
-  };
-
-  Object.keys(originalLayoutStyles).forEach((key) => {
-    element.style.setProperty(key, 'initial', 'important');
-  });
+  const restores = LAYOUT_STYLE_PROPERTIES.map((property) =>
+    setTemporaryStyle(element, property, 'initial', 'important'),
+  );
 
   function restoreLayoutStyles() {
-    Object.entries(originalLayoutStyles).forEach(([key, value]) => {
-      element.style.setProperty(key, value);
-    });
+    restores.forEach((restore) => restore());
   }
 
   const frame = AnimationFrame.request(restoreLayoutStyles);
@@ -521,34 +661,4 @@ function resetLayoutStyles(element: HTMLElement): () => void {
     AnimationFrame.cancel(frame);
     restoreLayoutStyles();
   };
-}
-
-export interface UseCollapsiblePanelParameters {
-  externalRef: React.ForwardedRef<HTMLDivElement>;
-  /**
-   * Allows the browser's built-in page search to find and expand the panel contents.
-   *
-   * Overrides the `keepMounted` prop and uses `hidden="until-found"`
-   * to hide the element without removing it from the DOM.
-   */
-  hiddenUntilFound: boolean;
-  /**
-   * The `id` attribute of the panel. Falls back to the generated default when nullish.
-   */
-  id: React.HTMLAttributes<Element>['id'];
-  /**
-   * Whether to keep the element in the DOM while the panel is closed.
-   * This prop is ignored when `hiddenUntilFound` is used.
-   */
-  keepMounted: boolean;
-}
-
-export interface UseCollapsiblePanelReturnValue {
-  height: number | undefined;
-  props: HTMLProps;
-  ref: React.Ref<HTMLDivElement>;
-  shouldPreventOpenAnimation: boolean;
-  shouldRender: boolean;
-  transitionStatus: TransitionStatus;
-  width: number | undefined;
 }

@@ -2,12 +2,11 @@
 import * as React from 'react';
 import { useControlled } from '@base-ui/utils/useControlled';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
-import { useBaseUiId } from '../../internals/useBaseUiId';
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
-import type { TransitionStatus } from '../../internals/useTransitionStatus';
 import { useTransitionStatus } from '../../internals/useTransitionStatus';
 import type { CollapsibleRoot, CollapsibleRootState } from './CollapsibleRoot';
+import { useFallbackId } from './useFallbackId';
 
 export function useCollapsibleRoot(
   parameters: UseCollapsibleRootParameters,
@@ -23,10 +22,7 @@ export function useCollapsibleRoot(
 
   const { mounted, setMounted, transitionStatus } = useTransitionStatus(open, true, true);
 
-  const defaultPanelId = useBaseUiId();
-  // `undefined` uses the initial generated fallback; `null` means the panel unmounted.
-  const [registeredPanelId, setPanelIdState] = React.useState<string | null | undefined>();
-  const panelId = registeredPanelId === null ? undefined : (registeredPanelId ?? defaultPanelId);
+  const [defaultPanelId, panelId, setPanelIdState] = useFallbackId();
 
   const handleTrigger = useStableCallback((event: React.MouseEvent | React.KeyboardEvent) => {
     const nextOpen = !open;
@@ -44,17 +40,18 @@ export function useCollapsibleRoot(
   return React.useMemo(
     () => ({
       defaultPanelId,
-      disabled,
       handleTrigger,
       mounted,
       onOpenChange,
-      open,
       panelId,
       setMounted,
       setOpen,
       setPanelIdState,
-      state: { open, disabled, transitionStatus },
-      transitionStatus,
+      state: {
+        open,
+        disabled,
+        transitionStatus,
+      },
     }),
     [
       defaultPanelId,
@@ -99,10 +96,6 @@ export interface UseCollapsibleRootParameters {
 
 export interface UseCollapsibleRootReturnValue {
   defaultPanelId: React.HTMLAttributes<Element>['id'];
-  /**
-   * Whether the component should ignore user interaction.
-   */
-  disabled: boolean;
   handleTrigger: (event: React.MouseEvent | React.KeyboardEvent) => void;
   /**
    * Whether the collapsible panel is mounted for transition and hidden-state
@@ -111,14 +104,11 @@ export interface UseCollapsibleRootReturnValue {
    */
   mounted: boolean;
   onOpenChange: (open: boolean, eventDetails: CollapsibleRoot.ChangeEventDetails) => void;
-  /**
-   * Whether the collapsible panel is currently open.
-   */
-  open: boolean;
   panelId: React.HTMLAttributes<Element>['id'];
   setMounted: (nextMounted: boolean) => void;
   setOpen: (open: boolean) => void;
   setPanelIdState: React.Dispatch<React.SetStateAction<string | null | undefined>>;
   state: CollapsibleRootState;
-  transitionStatus: TransitionStatus;
 }
+
+export interface UseCollapsibleRootState {}

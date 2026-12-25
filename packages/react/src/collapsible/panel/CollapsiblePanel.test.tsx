@@ -8,7 +8,7 @@ import {
   screen,
   waitFor,
 } from '@mui/internal-test-utils';
-import { Collapsible } from '@base-ui/react/collapsible';
+import { Collapsible, CollapsiblePanelCssVariables } from '@base-ui/react/collapsible';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { createRenderer, describeConformance, isJSDOM } from '#test-utils';
 import { REASONS } from '../../internals/reasons';
@@ -71,6 +71,83 @@ describe('<Collapsible.Panel />', () => {
     } finally {
       warnSpy.mockRestore();
     }
+  });
+
+  it('passes state to className and style callbacks and sets dimension CSS variables', async () => {
+    const closedClassNameSpy = vi.fn(
+      (state: Collapsible.Panel.State) => `panel-${state.open ? 'open' : 'closed'}`,
+    );
+    const closedStyleSpy = vi.fn((state: Collapsible.Panel.State) => ({
+      opacity: state.disabled ? 0.5 : 1,
+    }));
+    const openClassNameSpy = vi.fn(
+      (state: Collapsible.Panel.State) => `panel-${state.open ? 'open' : 'closed'}`,
+    );
+    const openStyleSpy = vi.fn((state: Collapsible.Panel.State) => ({
+      opacity: state.disabled ? 0.5 : 1,
+    }));
+
+    await render(
+      <React.Fragment>
+        <Collapsible.Root disabled>
+          <Collapsible.Panel
+            keepMounted
+            data-testid="panel-closed"
+            className={closedClassNameSpy}
+            style={closedStyleSpy}
+          >
+            Closed panel
+          </Collapsible.Panel>
+        </Collapsible.Root>
+        <Collapsible.Root defaultOpen>
+          <Collapsible.Panel
+            keepMounted
+            data-testid="panel-open"
+            className={openClassNameSpy}
+            style={openStyleSpy}
+          >
+            Open panel
+          </Collapsible.Panel>
+        </Collapsible.Root>
+      </React.Fragment>,
+    );
+
+    const closedPanel = screen.getByTestId('panel-closed');
+    const openPanel = screen.getByTestId('panel-open');
+
+    expect(closedPanel).toHaveClass('panel-closed');
+    expect(closedPanel).toHaveStyle({ opacity: '0.5' });
+    expect(
+      closedPanel.style.getPropertyValue(CollapsiblePanelCssVariables.collapsiblePanelHeight),
+    ).toBe('auto');
+    expect(
+      closedPanel.style.getPropertyValue(CollapsiblePanelCssVariables.collapsiblePanelWidth),
+    ).toBe('auto');
+
+    expect(openPanel).toHaveClass('panel-open');
+    expect(openPanel).toHaveStyle({ opacity: '1' });
+    expect(
+      openPanel.style.getPropertyValue(CollapsiblePanelCssVariables.collapsiblePanelHeight),
+    ).toBe('auto');
+    expect(
+      openPanel.style.getPropertyValue(CollapsiblePanelCssVariables.collapsiblePanelWidth),
+    ).toBe('auto');
+
+    const expectedClosedState: Collapsible.Panel.State = {
+      open: false,
+      disabled: true,
+      transitionStatus: undefined,
+    };
+    const expectedOpenState: Collapsible.Panel.State = {
+      open: true,
+      disabled: false,
+      transitionStatus: 'idle',
+    };
+
+    expect(closedClassNameSpy).toHaveBeenLastCalledWith(expectedClosedState);
+    expect(closedStyleSpy).toHaveBeenLastCalledWith(expectedClosedState);
+    expect(openClassNameSpy).toHaveBeenLastCalledWith(expectedOpenState);
+    expect(openStyleSpy).toHaveBeenLastCalledWith(expectedOpenState);
   });
 
   describe('prop: keepMounted', () => {
@@ -404,12 +481,15 @@ describe('<Collapsible.Panel />', () => {
 
         const trigger = screen.getByRole('button', { name: 'Trigger' });
         const panel = screen.getByTestId('panel');
+        panel.style.setProperty('align-items', 'center', 'important');
 
         fireEvent.click(trigger);
 
         expect(panel).toHaveAttribute('data-starting-style');
         expect(panel.style.getPropertyValue('justify-content')).toBe('initial');
         expect(panel.style.getPropertyPriority('justify-content')).toBe('important');
+        expect(panel.style.getPropertyValue('align-items')).toBe('initial');
+        expect(panel.style.getPropertyPriority('align-items')).toBe('important');
         expect(warnSpy).toHaveBeenCalledWith(
           'Base UI: CSS transitions and CSS animations both detected on Collapsible or Accordion panel. Only one of either animation type should be used.',
         );
@@ -419,6 +499,8 @@ describe('<Collapsible.Panel />', () => {
         });
 
         expect(panel.style.justifyContent).toBe('center');
+        expect(panel.style.getPropertyValue('align-items')).toBe('center');
+        expect(panel.style.getPropertyPriority('align-items')).toBe('important');
       } finally {
         warnSpy.mockRestore();
       }
