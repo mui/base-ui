@@ -4096,7 +4096,7 @@ describe('<Drawer.VirtualKeyboardProvider />', () => {
           <Drawer.VirtualKeyboardProvider>
             <Drawer.Portal container={container}>
               <Drawer.Viewport>
-                <Drawer.Popup>
+                <Drawer.Popup initialFocus={false}>
                   <label htmlFor="note" data-testid="label">
                     Note
                   </label>
@@ -4124,13 +4124,19 @@ describe('<Drawer.VirtualKeyboardProvider />', () => {
       );
     }
 
-    async function tap(target: HTMLElement, offsetX: number, offsetY: number) {
+    async function tap(
+      target: HTMLElement,
+      offsetX: number,
+      offsetY: number,
+      duringTouch?: () => void,
+    ) {
       const rect = target.getBoundingClientRect();
       const point = { clientX: rect.left + offsetX, clientY: rect.top + offsetY };
       const touchEnd = createNativeTouchEnd(target, point);
 
       fireTouch(target, 'touchstart', { identifier: 1, ...point });
       await act(async () => {
+        duringTouch?.();
         target.dispatchEvent(touchEnd);
         await flushMicrotasks();
       });
@@ -4166,40 +4172,45 @@ describe('<Drawer.VirtualKeyboardProvider />', () => {
     });
 
     it.each([
-      { name: 'keeps a word selected by a long press', focusedAtStart: false },
-      { name: 'collapses a selection on refocus', focusedAtStart: true },
-    ])('$name', async ({ focusedAtStart }) => {
+      { name: 'unfocused', caret: null },
+      { name: 'focused at the start of the word', caret: 5 },
+      { name: 'focused at the end of the word', caret: 13 },
+    ])('keeps a long-press selection when initially $name', async ({ caret }) => {
       await renderTextarea({ defaultValue: TEXT });
       const textarea = screen.getByTestId<HTMLTextAreaElement>('textarea');
-      const rect = textarea.getBoundingClientRect();
-      const width = screen.getByTestId('five-characters').getBoundingClientRect().width;
-      const point = { clientX: rect.left + 2 * width, clientY: rect.top + 12 };
-      const touchEnd = createNativeTouchEnd(textarea, point);
-      const startTouch = () => fireTouch(textarea, 'touchstart', { identifier: 1, ...point });
-
-      expect(textarea).not.toHaveFocus();
-      // A long press focuses the textarea and selects the word between touchstart and touchend.
-      if (!focusedAtStart) {
-        startTouch();
+      if (caret !== null) {
+        await act(async () => {
+          textarea.focus();
+          textarea.setSelectionRange(caret, caret);
+        });
       }
+      expect(document.activeElement === textarea).toBe(caret !== null);
+      expect(getSelectionRange(textarea)).toEqual([caret ?? 0, caret ?? 0]);
+
+      // Safari selects the word before touchend, even when the keyboard is still closed.
+      await tap(textarea, 100, 12, () => {
+        textarea.focus();
+        textarea.setSelectionRange(5, 13);
+      });
+
+      expect(textarea).toHaveFocus();
+      expect(getSelectionRange(textarea)).toEqual([5, 13]);
+    });
+
+    it('collapses an unchanged selection when reopening the keyboard', async () => {
+      await renderTextarea({ defaultValue: TEXT });
+      const textarea = screen.getByTestId<HTMLTextAreaElement>('textarea');
       await act(async () => {
         textarea.focus();
         textarea.setSelectionRange(5, 13);
       });
       expect(textarea).toHaveFocus();
       expect(getSelectionRange(textarea)).toEqual([5, 13]);
-      if (focusedAtStart) {
-        startTouch();
-      }
 
-      await act(async () => {
-        textarea.dispatchEvent(touchEnd);
-      });
+      await tap(textarea, 280, 12);
 
-      const offset = 'caretPositionFromPoint' in document ? 10 : 13;
-      expect(touchEnd.defaultPrevented).toBe(true);
-      expect(textarea).toHaveFocus();
-      expect(getSelectionRange(textarea)).toEqual(focusedAtStart ? [offset, offset] : [5, 13]);
+      const offset = 'caretPositionFromPoint' in document ? TEXT.length : 13;
+      expect(getSelectionRange(textarea)).toEqual([offset, offset]);
     });
 
     it('does not place the caret in the wrong line of a multi-line text', async () => {
@@ -4213,24 +4224,6 @@ describe('<Drawer.VirtualKeyboardProvider />', () => {
 
       expect(textarea).toHaveFocus();
       expect(getSelectionRange(textarea)).toEqual([expected, expected]);
-    });
-
-    it('places the caret after the text when the browser cannot look up the position', async () => {
-      await renderTextarea({ defaultValue: TEXT });
-      const textarea = screen.getByTestId<HTMLTextAreaElement>('textarea');
-      Object.defineProperty(document, 'caretPositionFromPoint', {
-        configurable: true,
-        value: undefined,
-      });
-
-      try {
-        await tap(textarea, 1, 12);
-      } finally {
-        Reflect.deleteProperty(document, 'caretPositionFromPoint');
-      }
-
-      expect(textarea).toHaveFocus();
-      expect(getSelectionRange(textarea)).toEqual([TEXT.length, TEXT.length]);
     });
 
     it('keeps a selection made in an onFocus handler', async () => {
@@ -4247,9 +4240,10 @@ describe('<Drawer.VirtualKeyboardProvider />', () => {
     });
 
     it.each([
-      { name: 'keeps the previous caret', start: 4, end: 4 },
-      { name: 'collapses the previous selection', start: 1, end: 4 },
-    ])('$name when the browser cannot look up the position', async ({ start, end }) => {
+      { name: 'appends to untouched text', start: 0, end: 0, expected: TEXT.length },
+      { name: 'keeps the previous caret', start: 4, end: 4, expected: 4 },
+      { name: 'collapses the previous selection', start: 1, end: 4, expected: 4 },
+    ])('$name when the browser cannot look up the position', async ({ start, end, expected }) => {
       await renderTextarea({ defaultValue: TEXT });
       const textarea = screen.getByTestId<HTMLTextAreaElement>('textarea');
       textarea.setSelectionRange(start, end);
@@ -4259,37 +4253,19 @@ describe('<Drawer.VirtualKeyboardProvider />', () => {
       });
 
       try {
-        await tap(textarea, 280, 12);
+        await tap(textarea, 1, 12);
       } finally {
         Reflect.deleteProperty(document, 'caretPositionFromPoint');
       }
 
       expect(textarea).toHaveFocus();
-      expect(getSelectionRange(textarea)).toEqual([4, 4]);
+      expect(getSelectionRange(textarea)).toEqual([expected, expected]);
     });
 
-    it('places the caret at the tapped position inside a shadow root', async () => {
-      const host = document.createElement('div');
-      document.body.append(host);
-
-      try {
-        const shadowRoot = host.attachShadow({ mode: 'open' });
-        await renderTextarea({ defaultValue: TEXT }, shadowRoot);
-        const textarea = shadowRoot.querySelector('textarea')!;
-        const fiveCharacters = shadowRoot.querySelector('[data-testid="five-characters"]')!;
-        // Without `caretPositionFromPoint` (Safari < 26.2) the caret goes after the text.
-        const expected = 'caretPositionFromPoint' in document ? 5 : TEXT.length;
-
-        await tap(textarea, fiveCharacters.getBoundingClientRect().width, 12);
-
-        expect(shadowRoot.activeElement).toBe(textarea);
-        expect(getSelectionRange(textarea)).toEqual([expected, expected]);
-      } finally {
-        host.remove();
-      }
-    });
-
-    it('places the caret when focus moves within a shadow root', async () => {
+    it.each([
+      { name: 'into', within: false },
+      { name: 'within', within: true },
+    ])('places the caret at the tap when focus moves $name a shadow root', async ({ within }) => {
       const host = document.createElement('div');
       document.body.append(host);
 
@@ -4298,30 +4274,40 @@ describe('<Drawer.VirtualKeyboardProvider />', () => {
         await renderTextarea({ defaultValue: TEXT }, shadowRoot);
         const textarea = shadowRoot.querySelector('textarea')!;
         const previousInput = document.createElement('input');
-        shadowRoot.append(previousInput);
-        await act(async () => previousInput.focus());
-        expect(shadowRoot.activeElement).toBe(previousInput);
+        textarea.after(previousInput);
+        if (within) {
+          await act(async () => previousInput.focus());
+        }
+        expect(shadowRoot.activeElement).toBe(within ? previousInput : null);
 
-        await tap(textarea, 280, 12);
+        const fiveCharacters = shadowRoot.querySelector('[data-testid="five-characters"]')!;
+        await tap(textarea, fiveCharacters.getBoundingClientRect().width, 12);
 
+        const expected = 'caretPositionFromPoint' in document ? 5 : TEXT.length;
         expect(shadowRoot.activeElement).toBe(textarea);
-        expect(getSelectionRange(textarea)).toEqual([TEXT.length, TEXT.length]);
+        expect(getSelectionRange(textarea)).toEqual([expected, expected]);
       } finally {
         host.remove();
       }
     });
 
-    it('keeps a selection made in a delegated native focus listener', async () => {
-      await renderTextarea({ defaultValue: TEXT });
-      const textarea = screen.getByTestId<HTMLTextAreaElement>('textarea');
-      const handleFocus = vi.fn(() => textarea.select());
-      textarea.parentElement!.addEventListener('focus', handleFocus, true);
+    it.each([{ name: 'parent' }, { name: 'document' }])(
+      'keeps a selection made in a $name capture listener',
+      async ({ name }) => {
+        await renderTextarea({ defaultValue: TEXT });
+        const textarea = screen.getByTestId<HTMLTextAreaElement>('textarea');
+        const target = name === 'document' ? document : textarea.parentElement!;
+        const handleFocus = () => textarea.select();
+        target.addEventListener('focus', handleFocus, true);
 
-      await tap(textarea, 280, 12);
-
-      expect(handleFocus).toHaveBeenCalledTimes(1);
-      expect(getSelectionRange(textarea)).toEqual([0, TEXT.length]);
-    });
+        try {
+          await tap(textarea, 280, 12);
+          expect(getSelectionRange(textarea)).toEqual([0, TEXT.length]);
+        } finally {
+          target.removeEventListener('focus', handleFocus, true);
+        }
+      },
+    );
 
     it('does not move the caret when leaving the previous input changes the text', async () => {
       await renderTextarea({ defaultValue: '' });
@@ -4359,25 +4345,18 @@ describe('<Drawer.VirtualKeyboardProvider />', () => {
       expect(onBlur).not.toHaveBeenCalled();
     });
 
-    it('does not place the caret when tapping the label', async () => {
+    it.each([
+      { name: 'initial', offset: 0 },
+      { name: 'previous', offset: 4 },
+    ])('keeps the $name caret position when tapping the label', async ({ offset }) => {
       await renderTextarea({ defaultValue: TEXT });
       const textarea = screen.getByTestId<HTMLTextAreaElement>('textarea');
+      textarea.setSelectionRange(offset, offset);
 
       await tap(screen.getByTestId('label'), 5, 5);
 
       expect(textarea).toHaveFocus();
-      expect(getSelectionRange(textarea)).toEqual([0, 0]);
-    });
-
-    it('keeps the previous caret position when tapping the label', async () => {
-      await renderTextarea({ defaultValue: TEXT });
-      const textarea = screen.getByTestId<HTMLTextAreaElement>('textarea');
-      textarea.setSelectionRange(4, 4);
-
-      await tap(screen.getByTestId('label'), 5, 5);
-
-      expect(textarea).toHaveFocus();
-      expect(getSelectionRange(textarea)).toEqual([4, 4]);
+      expect(getSelectionRange(textarea)).toEqual([offset, offset]);
     });
   });
 

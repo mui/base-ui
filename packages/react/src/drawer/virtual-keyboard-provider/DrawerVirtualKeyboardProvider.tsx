@@ -68,6 +68,8 @@ interface KeyboardVisualViewport {
   readonly resizing: boolean;
 }
 
+type TextareaSelection = [start: number, end: number] | null;
+
 interface KeyboardTouchTarget {
   readonly focusTarget: HTMLElement;
   readonly clickTarget: HTMLElement;
@@ -105,7 +107,7 @@ export function DrawerVirtualKeyboardProvider(props: DrawerVirtualKeyboardProvid
   const keyboardTouchStartRef = React.useRef<{
     x: number;
     y: number;
-    focused: Element | null;
+    selection: TextareaSelection;
   } | null>(null);
   const focusedKeyboardTargetRef = React.useRef<HTMLElement | null>(null);
   const keyboardScrollAdjustmentRef = React.useRef<ScrollAdjustment | null>(null);
@@ -661,11 +663,15 @@ export function DrawerVirtualKeyboardProvider(props: DrawerVirtualKeyboardProvid
 
   const onTouchStart = useStableCallback((event: React.TouchEvent<Element>) => {
     const touch = event.touches[0];
+    const target = getTarget(event.nativeEvent);
     pendingKeyboardFocusMovedRef.current = false;
     keyboardTouchStartRef.current = {
       x: touch.clientX,
       y: touch.clientY,
-      focused: activeElement(event.currentTarget),
+      selection:
+        target instanceof ownerWindow(event.currentTarget).HTMLTextAreaElement
+          ? [target.selectionStart, target.selectionEnd]
+          : null,
     };
   });
 
@@ -689,12 +695,13 @@ export function DrawerVirtualKeyboardProvider(props: DrawerVirtualKeyboardProvid
 
   // Focuses the keyboard input under a tap synchronously, so iOS opens the software keyboard.
   function focusTappedKeyboardInput(event: React.TouchEvent<Element>) {
+    const touchStart = keyboardTouchStartRef.current;
     if (
       !open ||
       !mounted ||
       nestedDrawerOpen ||
       !rootElement ||
-      !keyboardTouchStartRef.current ||
+      !touchStart ||
       pendingKeyboardFocusMovedRef.current
     ) {
       return;
@@ -732,10 +739,10 @@ export function DrawerVirtualKeyboardProvider(props: DrawerVirtualKeyboardProvid
       return;
     }
 
+    const alreadyFocused = activeElement(keyboardFocusTarget) === keyboardFocusTarget;
     // Already focused with the keyboard up: let the native tap through so it can
     // reposition the caret, rather than blurring and re-focusing the same input.
     // Android re-shows a dismissed keyboard on a native tap, so always let it through there.
-    const alreadyFocused = activeElement(keyboardFocusTarget) === keyboardFocusTarget;
     if (
       alreadyFocused &&
       (platform.os.android || !win.visualViewport || getKeyboardViewportRef.current?.() != null)
@@ -750,18 +757,14 @@ export function DrawerVirtualKeyboardProvider(props: DrawerVirtualKeyboardProvid
     // `focusin` that lands, so only that blur is suppressed; the `finally` is the
     // backstop for a target that never takes focus.
     event.preventDefault();
-    // A label tap doesn't point at any text, so it leaves the caret alone.
+    // Use the tapped element so a label doesn't move its control's caret.
     const cleanupCaretPlacement =
-      keyboardClickTarget === keyboardFocusTarget
-        ? placeTextareaCaretOnFocus(
-            keyboardFocusTarget,
-            touch,
-            alreadyFocused && keyboardTouchStartRef.current.focused !== keyboardFocusTarget,
-          )
+      keyboardClickTarget instanceof win.HTMLTextAreaElement
+        ? placeTextareaCaretOnFocus(keyboardClickTarget, touch, touchStart.selection)
         : undefined;
     programmaticKeyboardFocusRef.current = true;
     try {
-      focusKeyboardInputWithoutPageScroll(keyboardFocusTarget);
+      focusKeyboardInputWithoutPageScroll(keyboardFocusTarget, alreadyFocused);
     } finally {
       cleanupCaretPlacement?.();
       programmaticKeyboardFocusRef.current = false;
@@ -776,7 +779,7 @@ export function DrawerVirtualKeyboardProvider(props: DrawerVirtualKeyboardProvid
     //   refocus of the already-focused input brings it back.
     // - Label activation refocuses its control without preventScroll, and while the
     //   keyboard is opening WebKit replaces the pending focus options; this restores them.
-    if (activeElement(ownerDocument(keyboardFocusTarget)) === keyboardFocusTarget) {
+    if (activeElement(keyboardFocusTarget) === keyboardFocusTarget) {
       keyboardFocusTarget.focus({ preventScroll: true });
     }
   }
@@ -941,47 +944,40 @@ function animateKeyboardScroll(element: HTMLElement, scrollTop: number) {
   element.scrollTo({ top: scrollTop, behavior });
 }
 
-// Browsers put the caret before the text of a textarea focused from script. Place it where the
-// native tap would have, before other focus handlers run, so a selection made in one is kept. It
-// can't be placed before focusing: `setSelectionRange` focuses the textarea in iOS 18 Safari, and
-// focusing it again would blur it first.
 function placeTextareaCaretOnFocus(
-  target: HTMLElement,
+  target: HTMLTextAreaElement,
   touch: Pick<Touch, 'clientX' | 'clientY'>,
-  gainedFocusDuringTouch: boolean,
+  previous: TextareaSelection,
 ) {
-  if (!(target instanceof ownerWindow(target).HTMLTextAreaElement)) {
+  const { value, selectionStart, selectionEnd } = target;
+  // A long press can select a word before touchend. Only collapse an old selection.
+  if (
+    previous &&
+    selectionStart !== selectionEnd &&
+    (selectionStart !== previous[0] || selectionEnd !== previous[1])
+  ) {
     return undefined;
   }
 
-  // Safari can focus the textarea and select a word during a long press. Keep that selection,
-  // but collapse a previous selection when a tap reopens a dismissed keyboard.
-  if (gainedFocusDuringTouch && target.selectionStart !== target.selectionEnd) {
-    return undefined;
-  }
-
-  const { value } = target;
   const root = target.getRootNode();
-  // WebKit counts the offset from the start of the tapped line instead of the whole value when
-  // the text has line breaks, and Safari < 26.2 has no `caretPositionFromPoint`. The tapped
-  // position is unknown then, so the caret stays where an earlier edit left it, or goes after the
-  // text if it's at 0, as in an untouched textarea. An earlier selection is collapsed, so that
-  // typing doesn't replace it.
+  const shadowRoot = isShadowRoot(root) ? root : null;
+  // WebKit reports line-relative offsets for text with line breaks. When the tap position
+  // is unknown, use the previous selection end. Treat 0 as an untouched field and append.
   const position =
     platform.engine.webkit && value.includes('\n')
       ? null
       : ownerDocument(target).caretPositionFromPoint?.(touch.clientX, touch.clientY, {
-          shadowRoots: isShadowRoot(root) ? [root] : [],
+          shadowRoots: shadowRoot ? [shadowRoot] : [],
         });
-  const offset =
-    position?.offsetNode === target ? position.offset : target.selectionEnd || value.length;
+  const offset = position?.offsetNode === target ? position.offset : selectionEnd || value.length;
 
-  // Listen on the root to also run before capturing focus listeners on the textarea's ancestors.
+  // Set the caret during focus (doing it earlier focuses the field on iOS 18), before
+  // document and React handlers. Focus moving within a shadow root never reaches the window.
   return addEventListener(
-    root,
+    shadowRoot ?? ownerWindow(target),
     'focus',
     (event) => {
-      // Leaving the previous input can change the text, so the offset no longer applies.
+      // The previous field's blur handler may have changed the text.
       if (event.target === target && target.value === value) {
         target.setSelectionRange(offset, offset);
       }
@@ -990,8 +986,7 @@ function placeTextareaCaretOnFocus(
   );
 }
 
-function focusKeyboardInputWithoutPageScroll(target: HTMLElement) {
-  const wasFocused = activeElement(ownerDocument(target)) === target;
+function focusKeyboardInputWithoutPageScroll(target: HTMLElement, wasFocused: boolean) {
   // iOS Safari can still scroll the page for transformed sheets even with preventScroll.
   // Move the input off-screen only for the synchronous focus call; `preventScroll`
   // suppresses the in-page ancestor scrolling that would otherwise chase the fake rect.
