@@ -1553,6 +1553,33 @@ describe('<Drawer.Root />', () => {
     },
   );
 
+  it.skipIf(isJSDOM).each([
+    { name: 'declaration order', sequential: false, expected: '100px' },
+    { name: 'offset order', sequential: true, expected: '300px' },
+  ])('breaks snap point ties in $name', async ({ sequential, expected }) => {
+    const env = setupSwipeTestEnv();
+
+    try {
+      await render(
+        <SnapPointGestureCase initialSnapPoint={1} snapToSequentialPoints={sequential} />,
+      );
+      const viewport = screen.getByTestId('viewport');
+      env.pointAt(screen.getByTestId('popup'));
+
+      // From fully open, move 400px to the midpoint between the 100px and 300px heights.
+      await simulateTimedSwipe(viewport, [
+        { type: 'down', x: 100, y: 99, time: 1000 },
+        { type: 'move', x: 100, y: 100, time: 1010 },
+        { type: 'move', x: 100, y: 500, time: 3010 },
+        { type: 'up', x: 100, y: 500, time: 3011 },
+      ]);
+
+      expect(screen.getByTestId('active-snap').textContent).toBe(expected);
+    } finally {
+      env.cleanup();
+    }
+  });
+
   it.skipIf(isJSDOM)('chooses the nearest sequential snap point on a slow drag', async () => {
     const env = setupSwipeTestEnv();
 
