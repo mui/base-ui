@@ -1,4 +1,4 @@
-// TODO Temporal: Replace with `@base-ui/react/types` import when Temporal components will become public.
+// TODO: Replace with `@base-ui/react/types` import when Temporal components will become public.
 import type { TemporalAdapter } from '../../src/internals/temporal';
 
 export const TEST_DATE_ISO_STRING = '2018-10-30T11:44:25.750Z';

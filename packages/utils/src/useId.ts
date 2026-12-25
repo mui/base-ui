@@ -5,7 +5,7 @@ import { useForcedRerendering } from './useForcedRerendering';
 
 let globalId = 0;
 
-// TODO React 17: Remove `useGlobalId` once React 17 support is removed
+// TODO [peer:react@>=18]: Remove `useGlobalId`
 // `@mui/utils/useId` uses the `mui` prefix with its own counter, so `mui` here can give duplicate ids.
 function useGlobalId(idOverride?: string, prefix: string = 'base-ui'): string | undefined {
   const defaultId = React.useRef<string | undefined>(undefined);
@@ -47,7 +47,8 @@ export function useId(idOverride?: string, prefix?: string): string | undefined 
     return idOverride ?? (prefix ? `${prefix}-${reactId}` : reactId);
   }
 
-  // TODO: uncomment once we enable eslint-plugin-react-compiler // eslint-disable-next-line react-compiler/react-compiler
+  // TODO: uncomment once we enable eslint-plugin-react-compiler
+  // // eslint-disable-next-line react-compiler/react-compiler
   // eslint-disable-next-line react-hooks/rules-of-hooks -- `React.useId` is invariant at runtime.
   return useGlobalId(idOverride, prefix);
 }
