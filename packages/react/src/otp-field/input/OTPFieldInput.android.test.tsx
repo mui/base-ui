@@ -48,5 +48,16 @@ describe('<OTPField.Input /> Android', () => {
 
     expect(onValueChange).toHaveBeenCalledTimes(1);
     expect(inputs.map((input) => input.value)).toEqual(['a', '', '']);
+
+    fireEvent.compositionStart(inputs[1]);
+    fireEvent.change(inputs[1], { target: { value: 'b' } });
+
+    expect(onValueChange).toHaveBeenCalledTimes(2);
+    expect(onValueChange).toHaveBeenLastCalledWith('ab', expect.anything());
+    expect(inputs.map((input) => input.value)).toEqual(['a', 'b', '']);
+    expect(inputs[2]).toHaveFocus();
+
+    fireEvent.compositionEnd(inputs[1]);
+    expect(onValueChange).toHaveBeenCalledTimes(2);
   });
 });

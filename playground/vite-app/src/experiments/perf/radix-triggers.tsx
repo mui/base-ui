@@ -1,4 +1,4 @@
-import * as React from 'react';
+import type * as React from 'react';
 import { DropdownMenu, Tooltip, Popover, Dialog, HoverCard } from 'radix-ui';
 import menuDemoStyles from 'docs/src/app/(docs)/react/components/menu/demos/submenu/css-modules/index.module.css';
 import tooltipDemoStyles from 'docs/src/app/(docs)/react/components/tooltip/demos/hero/css-modules/index.module.css';

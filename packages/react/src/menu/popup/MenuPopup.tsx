@@ -1,8 +1,10 @@
 'use client';
 import * as React from 'react';
+import { isHTMLElement } from '@floating-ui/utils/dom';
 import type { InteractionType } from '@base-ui/utils/useEnhancedClickHandler';
-import { FloatingFocusManager, useHoverFloatingInteraction } from '../../floating-ui-react';
-import type { FloatingFocusManagerProps } from '../../floating-ui-react/components/FloatingFocusManager';
+import { FloatingFocusManager } from '../../utils/popups/focus/FloatingFocusManager';
+import { useHoverPopupInteraction } from '../../utils/popups/interactions/useHoverPopupInteraction';
+import type { FloatingFocusManagerProps } from '../../utils/popups/focus/FloatingFocusManager';
 import { useMenuRootContext } from '../root/MenuRootContext';
 import type { MenuRoot } from '../root/MenuRoot';
 import { useMenuPositionerContext } from '../positioner/MenuPositionerContext';
@@ -10,7 +12,7 @@ import { useRenderElement } from '../../internals/useRenderElement';
 import type { BaseUIComponentProps } from '../../internals/types';
 import type { Side, Align } from '../../internals/useAnchorPositioning';
 import type { TransitionStatus } from '../../internals/useTransitionStatus';
-import { popupTransitionStateMapping } from '../../utils/popupStateMapping';
+import { popupTransitionStateMapping } from '../../utils/popups/popupStateMapping';
 import { useOpenChangeComplete } from '../../internals/useOpenChangeComplete';
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
@@ -22,6 +24,7 @@ import { useRenderedId } from '../../internals/resolveRenderedId';
 import { resolvePopupLabel } from '../../internals/resolvePopupLabel';
 import { MenuFilterImplContext, useMenuFilterImpl } from '../filter-root/MenuFilterContext';
 import type { MenuFilterParentHandoff } from '../filter-root/MenuFilterContext';
+import { getMenuTreeEvents } from '../utils/menuTreeEvents';
 
 interface MenuPopupPlainProps extends MenuPopup.Props {
   /** A filter root's own initial focus target; the plain default focuses the popup or its list. */
@@ -45,7 +48,7 @@ export const MenuPopupPlain = React.forwardRef(function MenuPopupPlain(
     ...elementProps
   } = componentProps;
 
-  const { store, defaultFloatingId, setRenderedFloatingId, virtualFocus, orientation } =
+  const { store, generatedPopupId, setRenderedPopupId, virtualFocus, orientation } =
     useMenuRootContext();
   const inheritedSubmenuRootContext = useMenuSubmenuRootContext();
   const { side, align } = useMenuPositionerContext();
@@ -53,27 +56,21 @@ export const MenuPopupPlain = React.forwardRef(function MenuPopupPlain(
 
   const open = store.useState('open');
   const transitionStatus = store.useState('transitionStatus');
-  const popupProps = store.useState('popupProps');
+  const popupProps = store.useField('popupProps');
   const mounted = store.useState('mounted');
   const instantType = store.useState('instantType');
   const activeTriggerElement = store.useState('activeTriggerElement');
-  const parent = store.useState('parent');
-  const lastOpenChangeReason = store.useState('lastOpenChangeReason');
+  const parent = store.useField('parent');
   const rootId = store.useState('rootId');
-  const floatingContext = store.useState('floatingRootContext');
-  const floatingTreeRoot = store.useState('floatingTreeRoot');
-  const closeDelay = store.useState('closeDelay');
-  const hoverEnabled = store.useState('hoverEnabled');
+  const floatingTreeRoot = store.useState('popupTree');
+  const closeDelay = store.useField('closeDelay');
+  const hoverEnabled = store.useField('hoverEnabled');
   const disabled = store.useState('disabled');
-  const openMethod = store.useState('openMethod');
+  const openMethod = store.useField('openMethod');
   const activeTriggerId = store.useState('activeTriggerId');
-  const listElement = store.useState('listElement');
+  const listElement = store.useField('listElement');
 
-  const [id, registerIdRef] = useRenderedId(
-    componentProps,
-    defaultFloatingId,
-    setRenderedFloatingId,
-  );
+  const [id, registerIdRef] = useRenderedId(componentProps, generatedPopupId, setRenderedPopupId);
 
   const ariaLabelledBy = resolvePopupLabel(componentProps, activeTriggerElement, activeTriggerId);
 
@@ -113,14 +110,15 @@ export const MenuPopupPlain = React.forwardRef(function MenuPopupPlain(
       store.setOpen(false, createChangeEventDetails(event.reason, event.domEvent));
     }
 
-    floatingTreeRoot.events.on('close', handleClose);
+    const menuEvents = getMenuTreeEvents(floatingTreeRoot);
+    menuEvents.on('treeClose', handleClose);
 
     return () => {
-      floatingTreeRoot.events.off('close', handleClose);
+      menuEvents.off('treeClose', handleClose);
     };
-  }, [floatingTreeRoot.events, store]);
+  }, [floatingTreeRoot, store]);
 
-  useHoverFloatingInteraction(floatingContext, {
+  useHoverPopupInteraction(store, {
     enabled: hoverEnabled && !disabled && !isContextMenu && parent.type !== 'menubar',
     closeDelay,
   });
@@ -167,6 +165,8 @@ export const MenuPopupPlain = React.forwardRef(function MenuPopupPlain(
             }),
         onKeyDown(event) {
           submenuRootContext?.onPopupKeyDown?.(event);
+          // A portal `container` inside the toolbar puts the popup in its DOM, where the toolbar
+          // can't tell the popup's keys apart from its own.
           if (insideToolbar && COMPOSITE_KEYS.has(event.key)) {
             event.stopPropagation();
           }
@@ -179,25 +179,37 @@ export const MenuPopupPlain = React.forwardRef(function MenuPopupPlain(
     ],
   });
 
-  let returnFocus = parent.type === undefined || isContextMenu;
-  if (
-    activeTriggerElement ||
-    (parent.type === 'menubar' && lastOpenChangeReason !== REASONS.outsidePress)
-  ) {
-    returnFocus = true;
-  }
+  function getDefaultReturnFocus() {
+    if (parent.type === 'menubar') {
+      // The menu that opened takes focus. Returning it to this trigger can reopen this menu.
+      const reason = store.select('lastOpenChangeReason');
+      if (reason === REASONS.siblingOpen) {
+        return false;
+      }
+      return activeTriggerElement != null || reason !== REASONS.outsidePress;
+    }
 
-  // Internal defaults rather than consumer targets, so focus that already moved is respected.
-  const dynamicReturnFocus = submenuRootContext?.getReturnElement ?? parentVirtualFocusRef;
+    if (parent.type === 'menu') {
+      // The trigger can disappear with the submenu or before its exit transition ends.
+      if (parentVirtualFocusRef?.current) {
+        return parentVirtualFocusRef.current;
+      }
+      if (isHTMLElement(activeTriggerElement) && activeTriggerElement.isConnected) {
+        return submenuRootContext?.getReturnElement?.() ?? activeTriggerElement;
+      }
+      return parent.store.state.listElement ?? parent.store.context.popupRef.current ?? false;
+    }
+    return true;
+  }
 
   return (
     <FloatingFocusManager
-      context={floatingContext}
+      store={store}
       openInteractionType={openMethod}
       modal={isContextMenu}
       disabled={!mounted}
-      returnFocus={finalFocus ?? dynamicReturnFocus ?? returnFocus}
-      explicitReturnFocus={finalFocus === undefined && dynamicReturnFocus ? false : undefined}
+      returnFocus={finalFocus}
+      getDefaultReturnFocus={finalFocus === undefined ? getDefaultReturnFocus : undefined}
       initialFocus={initialFocus}
       restoreFocus
       getInsideElements={
@@ -205,7 +217,6 @@ export const MenuPopupPlain = React.forwardRef(function MenuPopupPlain(
           ? () => [store.context.beforeTriggerFocusGuardRef.current]
           : undefined
       }
-      externalTree={parent.type !== 'menubar' ? floatingTreeRoot : undefined}
       previousFocusableElement={activeTriggerElement as HTMLElement | null}
       nextFocusableElement={
         parent.type === undefined ? store.context.triggerFocusTargetRef : undefined

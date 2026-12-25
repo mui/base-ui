@@ -7,6 +7,7 @@ import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { warn } from '@base-ui/utils/warn';
 import { clamp } from '@base-ui/utils/clamp';
 import { areArraysEqual } from '@base-ui/utils/areArraysEqual';
+import { activeElement, contains } from '@base-ui/utils/shadowDom';
 import type { BaseUIComponentProps, Orientation } from '../../internals/types';
 import {
   createChangeEventDetails,
@@ -19,7 +20,6 @@ import type {
 import { useValueChanged } from '../../internals/useValueChanged';
 import { useBaseUiId } from '../../internals/useBaseUiId';
 import { useRenderElement } from '../../internals/useRenderElement';
-import { activeElement, contains } from '../../floating-ui-react/utils';
 import { CompositeList } from '../../internals/composite/list/CompositeList';
 import type { CompositeMetadata } from '../../internals/composite/list/CompositeList';
 import type { FieldRootState } from '../../field/root/FieldRoot';
@@ -38,7 +38,7 @@ import { REASONS } from '../../internals/reasons';
 
 function areValuesEqual(
   newValue: number | readonly number[],
-  oldValue: number | readonly number[],
+  oldValue: number | readonly number[] | undefined,
 ) {
   return (
     newValue === oldValue ||
@@ -124,15 +124,6 @@ export const SliderRoot = React.forwardRef(function SliderRoot<
   const sliderRef = React.useRef<HTMLElement>(null);
   const controlRef = React.useRef<HTMLElement>(null);
   const thumbRefs = React.useRef<(HTMLElement | null)[]>([]);
-  // The px distance between the pointer and the center of a pressed thumb.
-  const pressedThumbCenterOffsetRef = React.useRef<number | null>(null);
-  // The index of the pressed thumb, or the closest thumb if the `Control` was pressed.
-  // This is updated on pointerdown, which is sooner than the `active/activeIndex`
-  // state which is updated later when the nested `input` receives focus.
-  const pressedThumbIndexRef = React.useRef(-1);
-  // The values when the current drag interaction started.
-  const pressedValuesRef = React.useRef<readonly number[] | null>(null);
-  const lastChangeReasonRef = React.useRef<SliderRoot.ChangeEventReason>(REASONS.none);
 
   // We can't use the :active browser pseudo-classes.
   // - The active state isn't triggered when clicking on the rail.
@@ -173,7 +164,7 @@ export const SliderRoot = React.forwardRef(function SliderRoot<
 
   const fieldValue = range ? values : values[0];
 
-  useRegisterFieldControl(validation.inputRef, id, fieldValue, undefined, !disabled, nameProp);
+  useRegisterFieldControl(validation.inputRef, fieldValue, undefined, !disabled, nameProp);
 
   useValueChanged(fieldValue, () => {
     clearErrors(name);
@@ -181,13 +172,7 @@ export const SliderRoot = React.forwardRef(function SliderRoot<
     validation.change(fieldValue);
 
     const initialValue = validityData.initialValue as number | readonly number[] | undefined;
-    let isDirty: boolean;
-    if (Array.isArray(fieldValue) && Array.isArray(initialValue)) {
-      isDirty = !areArraysEqual(fieldValue, initialValue);
-    } else {
-      isDirty = fieldValue !== initialValue;
-    }
-    setDirty(isDirty);
+    setDirty(!areValuesEqual(fieldValue, initialValue));
   });
 
   const setValue = useStableCallback(
@@ -216,8 +201,6 @@ export const SliderRoot = React.forwardRef(function SliderRoot<
       if (details.isCanceled) {
         return false;
       }
-
-      lastChangeReasonRef.current = details.reason;
 
       setValueUnwrapped(newValue as Value);
 
@@ -300,10 +283,7 @@ export const SliderRoot = React.forwardRef(function SliderRoot<
 
   const contextValue: SliderRootContext = React.useMemo(
     () => ({
-      active,
       controlRef,
-      disabled,
-      dragging,
       validation,
       format,
       handleInputChange,
@@ -314,18 +294,10 @@ export const SliderRoot = React.forwardRef(function SliderRoot<
       rootLabelId: defaultLabelId,
       largeStep,
       lastUsedThumbIndex,
-      lastChangeReasonRef,
       form,
       locale,
-      max,
-      min,
-      minStepsBetweenValues,
       name,
       onValueCommitted,
-      orientation,
-      pressedThumbCenterOffsetRef,
-      pressedThumbIndexRef,
-      pressedValuesRef,
       registerFieldControlRef,
       renderBeforeHydration: thumbAlignment === 'edge',
       setActive,
@@ -334,18 +306,13 @@ export const SliderRoot = React.forwardRef(function SliderRoot<
       setLabelId,
       setValue,
       state,
-      step,
       thumbCollisionBehavior,
       thumbMap,
       thumbRefs,
-      values,
     }),
     [
-      active,
       ariaLabelledby,
       defaultLabelId,
-      disabled,
-      dragging,
       validation,
       format,
       handleInputChange,
@@ -354,22 +321,16 @@ export const SliderRoot = React.forwardRef(function SliderRoot<
       lastUsedThumbIndex,
       form,
       locale,
-      max,
-      min,
-      minStepsBetweenValues,
       name,
       onValueCommitted,
-      orientation,
       range,
       registerFieldControlRef,
       setActive,
       setValue,
       state,
-      step,
       thumbCollisionBehavior,
       thumbAlignment,
       thumbMap,
-      values,
     ],
   );
 
@@ -466,6 +427,7 @@ export interface SliderRootProps<
   /**
    * The locale used by `Intl.NumberFormat` when formatting the value.
    * Defaults to the user's runtime locale.
+   * When server rendering, `en-US` is used until hydration.
    */
   locale?: Intl.LocalesArgument | undefined;
   /**

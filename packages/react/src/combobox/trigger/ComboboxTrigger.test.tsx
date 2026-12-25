@@ -3,7 +3,7 @@ import * as React from 'react';
 import { Combobox } from '@base-ui/react/combobox';
 import { Autocomplete } from '@base-ui/react/autocomplete';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
-import { createRenderer, describeConformance, isJSDOM } from '#test-utils';
+import { createRenderer, describeConformance, isJSDOM, pressWithScreenReader } from '#test-utils';
 import { act, fireEvent, flushMicrotasks, screen, waitFor } from '@mui/internal-test-utils';
 import { Field } from '@base-ui/react/field';
 import { REASONS } from '../../internals/reasons';
@@ -322,7 +322,7 @@ describe('<Combobox.Trigger />', () => {
       expect(trigger).toHaveAttribute('data-placeholder');
     });
 
-    it('should not toggle when readOnly=false (control)', async () => {
+    it('opens when readOnly is false', async () => {
       const { user } = await render(
         <Combobox.Root readOnly={false}>
           <Combobox.Trigger data-testid="trigger">Open</Combobox.Trigger>
@@ -369,6 +369,37 @@ describe('<Combobox.Trigger />', () => {
       expect(await screen.findByRole('listbox')).not.toBe(null);
 
       await user.click(trigger);
+      await waitFor(() => {
+        expect(screen.queryByRole('listbox')).toBe(null);
+      });
+    });
+
+    it('closes a popup opened with an arrow key', async () => {
+      const { user } = await render(
+        <Combobox.Root>
+          <Combobox.Input />
+          <Combobox.Trigger data-testid="trigger">Open</Combobox.Trigger>
+          <Combobox.Portal>
+            <Combobox.Positioner>
+              <Combobox.Popup>
+                <Combobox.List>
+                  <Combobox.Item value="a">a</Combobox.Item>
+                  <Combobox.Item value="b">b</Combobox.Item>
+                </Combobox.List>
+              </Combobox.Popup>
+            </Combobox.Positioner>
+          </Combobox.Portal>
+        </Combobox.Root>,
+      );
+
+      const input = screen.getByRole('combobox');
+      await act(async () => {
+        input.focus();
+      });
+      await user.keyboard('{ArrowDown}');
+      expect(await screen.findByRole('listbox')).not.toBe(null);
+
+      await user.click(screen.getByTestId('trigger'));
       await waitFor(() => {
         expect(screen.queryByRole('listbox')).toBe(null);
       });
@@ -480,6 +511,36 @@ describe('<Combobox.Trigger />', () => {
       expect(onOpenChange.mock.lastCall?.[0]).toBe(true);
       expect(onOpenChange.mock.lastCall?.[1].reason).toBe(REASONS.triggerPress);
     });
+
+    it.skipIf(isJSDOM)('keeps focus on the input after a screen reader press', async () => {
+      await render(
+        <Combobox.Root items={['Apple', 'Banana']}>
+          <Combobox.Input />
+          <Combobox.Trigger data-testid="trigger" />
+          <Combobox.Portal>
+            <Combobox.Positioner>
+              <Combobox.Popup>
+                <Combobox.List>
+                  {(item: string) => (
+                    <Combobox.Item key={item} value={item}>
+                      {item}
+                    </Combobox.Item>
+                  )}
+                </Combobox.List>
+              </Combobox.Popup>
+            </Combobox.Positioner>
+          </Combobox.Portal>
+        </Combobox.Root>,
+      );
+
+      const trigger = screen.getByTestId('trigger');
+      pressWithScreenReader(trigger);
+
+      expect(await screen.findByRole('listbox')).not.toBe(null);
+      await waitFor(() => {
+        expect(screen.getByRole('combobox')).toHaveFocus();
+      });
+    });
   });
 
   describe('drag selection', () => {
@@ -510,7 +571,7 @@ describe('<Combobox.Trigger />', () => {
       await screen.findByRole('listbox');
       const option = await screen.findByRole('option', { name: 'Beta' });
 
-      fireEvent.mouseMove(option, { pointerType: 'mouse' });
+      fireEvent.mouseMove(option, { movementX: 1 });
       await waitFor(() => expect(option).toHaveAttribute('data-highlighted'));
 
       fireEvent.mouseUp(option, { button: 0 });
@@ -548,7 +609,7 @@ describe('<Combobox.Trigger />', () => {
       await screen.findByRole('listbox');
       const option = await screen.findByRole('option', { name: 'Beta' });
 
-      fireEvent.mouseMove(option, { pointerType: 'mouse' });
+      fireEvent.mouseMove(option, { movementX: 1 });
       await waitFor(() => expect(option).toHaveAttribute('data-highlighted'));
 
       fireEvent.mouseUp(option, { button: 0 });
@@ -590,7 +651,7 @@ describe('<Combobox.Trigger />', () => {
         const beta = await screen.findByRole('option', { name: 'Beta' });
 
         // Highlight Alpha so a stray drag-select would be able to commit it.
-        fireEvent.mouseMove(alpha, { pointerType: 'mouse' });
+        fireEvent.mouseMove(alpha, { movementX: 1 });
         await waitFor(() => expect(alpha).toHaveAttribute('data-highlighted'));
 
         // Primary touch presses Alpha; a second, non-primary touch lands on Beta.
@@ -653,7 +714,7 @@ describe('<Combobox.Trigger />', () => {
         fireEvent.mouseDown(trigger, { button: 0 });
         await screen.findByRole('listbox');
         const alphaReopened = await screen.findByRole('option', { name: 'Alpha' });
-        fireEvent.mouseMove(alphaReopened, { pointerType: 'mouse' });
+        fireEvent.mouseMove(alphaReopened, { movementX: 1 });
         await waitFor(() => expect(alphaReopened).toHaveAttribute('data-highlighted'));
         fireEvent.mouseUp(alphaReopened, { button: 0 });
 
@@ -944,6 +1005,40 @@ describe('<Combobox.Trigger />', () => {
 
       expect(trigger).toHaveTextContent('apple');
       expect(screen.queryByRole('listbox')).toBe(null);
+    });
+
+    it('continues the search on a closed trigger after a letter commits a value', async () => {
+      const { user } = await render(
+        <Combobox.Root items={['Belgium', 'Brazil', 'Romania']}>
+          <Combobox.Trigger data-testid="trigger">
+            <Combobox.Value />
+          </Combobox.Trigger>
+          <Combobox.Portal>
+            <Combobox.Positioner>
+              <Combobox.Popup>
+                <Combobox.Input />
+                <Combobox.List>
+                  {(item: string) => (
+                    <Combobox.Item key={item} value={item}>
+                      {item}
+                    </Combobox.Item>
+                  )}
+                </Combobox.List>
+              </Combobox.Popup>
+            </Combobox.Positioner>
+          </Combobox.Portal>
+        </Combobox.Root>,
+      );
+
+      const trigger = screen.getByTestId('trigger');
+      await act(async () => trigger.focus());
+
+      await user.keyboard('b');
+      expect(trigger).toHaveTextContent('Belgium');
+
+      await user.keyboard('r');
+      expect(trigger).toHaveTextContent('Brazil');
+      expect(trigger).toHaveAttribute('aria-expanded', 'false');
     });
 
     it.each([false, true])(

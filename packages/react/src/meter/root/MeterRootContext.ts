@@ -2,7 +2,12 @@
 import * as React from 'react';
 
 export type MeterRootContext = {
-  formattedValue: string;
+  /**
+   * The value clamped to the range.
+   */
+  clampedValue: number;
+  format: Intl.NumberFormatOptions | undefined;
+  locale: Intl.LocalesArgument | undefined;
   /**
    * The value normalized to a `0`–`100` percentage of the range, clamped to those bounds.
    */
@@ -16,9 +21,7 @@ export const MeterRootContext = React.createContext<MeterRootContext | undefined
 export function useMeterRootContext() {
   const context = React.useContext(MeterRootContext);
   if (context === undefined) {
-    throw new Error(
-      'Base UI: MeterRootContext is missing. Meter parts must be placed within <Meter.Root>.',
-    );
+    throw new Error('MeterRootContext is missing. Meter parts must be placed within <Meter.Root>.');
   }
 
   return context;

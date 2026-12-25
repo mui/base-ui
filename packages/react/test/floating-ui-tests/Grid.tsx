@@ -1,12 +1,10 @@
 'use client';
 import * as React from 'react';
 import { useTestInteractions } from '#test-utils';
-import {
-  FloatingFocusManager,
-  useClick,
-  useDismiss,
-  useListNavigation,
-} from '../../src/floating-ui-react';
+import { FloatingFocusManager } from '../../src/utils/popups/focus/FloatingFocusManager';
+import { useClick } from '../../src/utils/popups/interactions/useClick';
+import { useDismiss } from '../../src/utils/popups/interactions/useDismiss';
+import { useListNavigation } from '../../src/utils/popups/interactions/useListNavigation';
 import { useFloating } from './useFloating';
 import styles from './Grid.module.css';
 import { gridNavigationWithColumns } from './gridNavigationWithColumns';
@@ -14,12 +12,11 @@ import { gridNavigationWithColumns } from './gridNavigationWithColumns';
 const grid = gridNavigationWithColumns(5);
 
 interface Props {
-  orientation?: 'horizontal' | 'both';
   loopFocus?: boolean;
 }
 
 /** @internal */
-export function Main({ orientation = 'horizontal', loopFocus = false }: Props) {
+export function Main({ loopFocus = false }: Props) {
   const [open, setOpen] = React.useState(false);
   const [activeIndex, setActiveIndex] = React.useState<number | null>(null);
 
@@ -39,7 +36,7 @@ export function Main({ orientation = 'horizontal', loopFocus = false }: Props) {
       listRef,
       activeIndex,
       onNavigate: setActiveIndex,
-      orientation,
+      orientation: 'horizontal',
       loopFocus,
       openOnArrowKeyDown: false,
       disabledIndices,
@@ -56,7 +53,7 @@ export function Main({ orientation = 'horizontal', loopFocus = false }: Props) {
           Reference
         </button>
         {open && (
-          <FloatingFocusManager context={context.rootStore}>
+          <FloatingFocusManager store={context.rootStore}>
             <div
               role="menu"
               ref={refs.setFloating}

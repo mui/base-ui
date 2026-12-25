@@ -15,7 +15,7 @@ export const ComboboxItemIndicator = React.forwardRef(function ComboboxItemIndic
   componentProps: ComboboxItemIndicator.Props,
   forwardedRef: React.ForwardedRef<HTMLSpanElement>,
 ) {
-  const { selected } = useComboboxItemContext();
+  const selected = useComboboxItemContext();
 
   const shouldRender = componentProps.keepMounted || selected;
   if (!shouldRender) {

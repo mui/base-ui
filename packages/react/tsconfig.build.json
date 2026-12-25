@@ -15,6 +15,11 @@
     "types": ["@mui/internal-code-infra/build-env"]
   },
   "include": ["src/**/*.ts*"],
-  "exclude": ["src/**/*.spec.ts*", "src/**/*.test.ts*"],
+  "exclude": [
+    "src/**/*.spec.ts*",
+    "src/**/*.test.ts*",
+    // Unpublished: the adapter isn't exported, and its luxon peer would conflict with apps on luxon 2.
+    "src/internals/temporal-adapter-luxon"
+  ],
   "references": [{ "path": "../utils/tsconfig.build.json" }]
 }

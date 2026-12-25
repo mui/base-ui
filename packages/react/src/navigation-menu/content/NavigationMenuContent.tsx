@@ -5,8 +5,8 @@ import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { inertValue } from '@base-ui/utils/inertValue';
 import { EMPTY_OBJECT } from '@base-ui/utils/empty';
-import { FloatingNode } from '../../floating-ui-react';
-import { contains, getTarget } from '../../floating-ui-react/utils';
+import { contains, getTarget } from '@base-ui/utils/shadowDom';
+import { PopupTreeNode } from '../../utils/popups/tree/PopupTree';
 import type { BaseUIComponentProps, HTMLProps } from '../../internals/types';
 import {
   useNavigationMenuRootContext,
@@ -16,15 +16,13 @@ import { useNavigationMenuItemContext } from '../item/NavigationMenuItemContext'
 import type { TransitionStatus } from '../../internals/useTransitionStatus';
 import { useTransitionStatus } from '../../internals/useTransitionStatus';
 import { useOpenChangeComplete } from '../../internals/useOpenChangeComplete';
-import { transitionStatusMapping } from '../../internals/stateAttributesMapping';
 import type { StateAttributesMapping } from '../../internals/getStateAttributesProps';
 import { CompositeRoot } from '../../internals/composite/root/CompositeRoot';
-import { popupStateMapping } from '../../utils/popupStateMapping';
+import { popupTransitionStateMapping } from '../../utils/popups/popupStateMapping';
 import * as NavigationMenuContentDataAttributes from './NavigationMenuContentDataAttributes';
 
 const stateAttributesMapping: StateAttributesMapping<NavigationMenuContentState> = {
-  ...popupStateMapping,
-  ...transitionStatusMapping,
+  ...popupTransitionStateMapping,
   activationDirection(value) {
     if (!value) {
       return null;
@@ -87,7 +85,7 @@ export const NavigationMenuContent = React.forwardRef(function NavigationMenuCon
   // When a content re-enters while still mounted (e.g. switching top-level triggers
   // back before the exit animation completes), the DOM element hasn't changed so the
   // callback ref won't fire again. Ensure the shared ref is updated so the
-  // MutationObserver in the trigger watches the correct content element.
+  // popup size MutationObserver (useNavigationMenuPopupSize) watches the correct content element.
   useIsoLayoutEffect(() => {
     if (open && ref.current) {
       currentContentRef.current = ref.current;
@@ -159,7 +157,7 @@ export const NavigationMenuContent = React.forwardRef(function NavigationMenuCon
   }
 
   return ReactDOM.createPortal(
-    <FloatingNode id={nodeId}>
+    <PopupTreeNode id={nodeId}>
       <CompositeRoot
         render={render}
         className={className}
@@ -169,7 +167,7 @@ export const NavigationMenuContent = React.forwardRef(function NavigationMenuCon
         props={[defaultProps, hidden ? { hidden: true } : EMPTY_OBJECT, elementProps]}
         stateAttributesMapping={stateAttributesMapping}
       />
-    </FloatingNode>,
+    </PopupTreeNode>,
     portalContainer,
   );
 });

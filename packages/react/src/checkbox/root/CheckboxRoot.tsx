@@ -4,7 +4,7 @@ import { EMPTY_OBJECT } from '@base-ui/utils/empty';
 import { useControlled } from '@base-ui/utils/useControlled';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { useMergedRefs } from '@base-ui/utils/useMergedRefs';
-import { visuallyHidden, visuallyHiddenInput } from '@base-ui/utils/visuallyHidden';
+import { visuallyHiddenInput, visuallyHiddenInputPinned } from '@base-ui/utils/visuallyHidden';
 import { ownerWindow } from '@base-ui/utils/owner';
 import { getDefaultFormSubmitter } from '@base-ui/utils/getDefaultFormSubmitter';
 import { getCheckboxStateAttributesMapping } from '../utils/getCheckboxStateAttributesMapping';
@@ -14,6 +14,7 @@ import { useBaseUiId } from '../../internals/useBaseUiId';
 import type {
   BaseUIComponentProps,
   BaseUIEvent,
+  HTMLProps,
   NonNativeButtonProps,
 } from '../../internals/types';
 import { mergeProps } from '../../merge-props';
@@ -26,6 +27,7 @@ import { useFieldItemContext } from '../../field/item/FieldItemContext';
 import { useFormContext } from '../../internals/form-context/FormContext';
 import { useLabelableContext } from '../../internals/labelable-provider/LabelableContext';
 import { useAriaLabelledBy } from '../../internals/labelable-provider/useAriaLabelledBy';
+import { resolveRenderedAriaLabel } from '../../internals/resolveRenderedAriaLabel';
 import { useLabelableId } from '../../internals/labelable-provider/useLabelableId';
 import { useCheckboxGroupContext } from '../../checkbox-group/CheckboxGroupContext';
 import { CheckboxRootContext } from './CheckboxRootContext';
@@ -33,6 +35,7 @@ import type { BaseUIChangeEventDetails } from '../../internals/createBaseUIEvent
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
 import { useValueChanged } from '../../internals/useValueChanged';
+import { handleHiddenInputInvalid } from '../../internals/handleHiddenInputInvalid';
 
 export const PARENT_CHECKBOX = 'data-parent';
 
@@ -85,13 +88,16 @@ export const CheckboxRoot = React.forwardRef(function CheckboxRoot(
   const { labelId, registerControlId, getDescriptionProps } = useLabelableContext();
 
   const groupContext = useCheckboxGroupContext();
+  // Only a group with `allValues` has a parent checkbox to cycle and registers its children;
+  // every group member reports changes through `groupContext.parent`.
   const parentContext = groupContext?.allValues === undefined ? undefined : groupContext.parent;
-  const isGroupedWithParent = parentContext !== undefined;
 
   const disabled =
     rootDisabled || fieldItemContext.disabled || groupContext?.disabled || disabledProp;
   const name = fieldName ?? nameProp;
   const value = valueProp ?? name;
+  // A checkbox the group selects by its value. One without a value keeps its own state.
+  const groupItemValue = groupContext && !parent ? value : undefined;
 
   const id = useBaseUiId();
 
@@ -105,21 +111,11 @@ export const CheckboxRoot = React.forwardRef(function CheckboxRoot(
 
   const rootId = nativeButton ? controlId : id;
 
-  let groupProps: Partial<Omit<CheckboxRoot.Props, 'className'>> = {};
-  if (isGroupedWithParent) {
-    if (parent) {
-      groupProps = parentContext.getParentProps();
-    } else if (value !== undefined) {
-      groupProps = parentContext.getChildProps(value);
-    }
-  }
+  const parentProps = parent ? parentContext?.getParentProps(indeterminate) : undefined;
 
-  const {
-    checked: groupChecked = checkedProp,
-    indeterminate: groupIndeterminate = indeterminate,
-    onCheckedChange: groupOnChange,
-    ...otherGroupProps
-  } = groupProps;
+  const parentAriaProps: HTMLProps = parentProps
+    ? { 'aria-controls': parentProps['aria-controls'] }
+    : EMPTY_OBJECT;
 
   const groupValue = groupContext?.value;
 
@@ -133,24 +129,25 @@ export const CheckboxRoot = React.forwardRef(function CheckboxRoot(
 
   const validation = groupContext?.validation ?? localValidation;
 
-  const [checked, setCheckedState] = useControlled({
-    controlled:
-      value !== undefined && groupValue !== undefined && !parent
-        ? groupValue.includes(value)
-        : groupChecked,
+  const groupChecked =
+    groupItemValue !== undefined ? groupValue?.includes(groupItemValue) : parentProps?.checked;
+
+  const [checkedState, setCheckedState] = useControlled({
+    controlled: checkedProp,
     default: defaultChecked,
     name: 'Checkbox',
     state: 'checked',
   });
+  // The group decides whenever it can: a parent only joins the group once `allValues` is set,
+  // which may be after mount.
+  const checked = groupChecked ?? checkedState;
 
-  const computedChecked = isGroupedWithParent ? Boolean(groupChecked) : checked;
-  const computedIndeterminate = isGroupedWithParent
-    ? groupIndeterminate || indeterminate
-    : indeterminate;
+  const computedIndeterminate = parentProps?.indeterminate || indeterminate;
 
-  useRegisterFieldControl(controlRef, id, checked, undefined, !groupContext && !disabled, nameProp);
+  useRegisterFieldControl(controlRef, checked, undefined, !groupContext && !disabled, nameProp);
 
   const registerChildId = parentContext?.registerChildId;
+  const disabledCounts = parentContext?.disabledCountsRef.current;
 
   const inputRef = React.useRef<HTMLInputElement>(null);
   const registerFieldInput = validation.registerInput;
@@ -167,7 +164,7 @@ export const CheckboxRoot = React.forwardRef(function CheckboxRoot(
     inputRef,
     !nativeButton,
     controlId,
-    elementProps['aria-label'],
+    resolveRenderedAriaLabel(componentProps),
   );
 
   useIsoLayoutEffect(() => {
@@ -204,7 +201,8 @@ export const CheckboxRoot = React.forwardRef(function CheckboxRoot(
       id: nativeButton ? undefined : controlId,
       required,
       ref: mergedInputRef,
-      style: name ? visuallyHiddenInput : visuallyHidden,
+      style: name ? visuallyHiddenInput : visuallyHiddenInputPinned,
+      onInvalid: handleHiddenInputInvalid,
       tabIndex: -1,
       type: 'checkbox',
       'aria-hidden': true,
@@ -228,21 +226,17 @@ export const CheckboxRoot = React.forwardRef(function CheckboxRoot(
           return;
         }
 
-        groupOnChange?.(nextChecked, details);
+        if (parentProps) {
+          parentProps.onCheckedChange(nextChecked, details);
+        } else if (groupContext && groupItemValue !== undefined) {
+          groupContext.parent.onChildCheckedChange(groupItemValue, nextChecked, details);
+        }
 
         if (details.isCanceled) {
           return;
         }
 
         setCheckedState(nextChecked);
-
-        if (value !== undefined && groupContext !== undefined && !parent && !isGroupedWithParent) {
-          const nextGroupValue = nextChecked
-            ? [...groupContext.value, value]
-            : groupContext.value.filter((item) => item !== value);
-
-          groupContext.setValue(nextGroupValue, details);
-        }
       },
       onClick(event) {
         // The click dispatched from the root's `onClick` is an implementation detail
@@ -262,29 +256,16 @@ export const CheckboxRoot = React.forwardRef(function CheckboxRoot(
     (props) => validation.getValidationProps(disabled, props),
   );
 
-  React.useEffect(() => {
-    if (!parentContext || value === undefined) {
-      return undefined;
-    }
-
-    const disabledStates = parentContext.disabledStatesRef.current;
-    disabledStates.set(value, disabled);
-
-    return () => {
-      disabledStates.delete(value);
-    };
-  }, [parentContext, disabled, value]);
-
   const state: CheckboxRootState = React.useMemo(
     () => ({
       ...fieldState,
-      checked: computedChecked,
+      checked,
       disabled,
       readOnly,
       required,
       indeterminate: computedIndeterminate,
     }),
-    [fieldState, computedChecked, disabled, readOnly, required, computedIndeterminate],
+    [fieldState, checked, disabled, readOnly, required, computedIndeterminate],
   );
 
   const stateAttributesMapping = getCheckboxStateAttributesMapping(state);
@@ -296,7 +277,7 @@ export const CheckboxRoot = React.forwardRef(function CheckboxRoot(
       {
         id: rootId,
         role: 'checkbox',
-        'aria-checked': computedIndeterminate ? 'mixed' : computedChecked,
+        'aria-checked': computedIndeterminate ? 'mixed' : checked,
         'aria-readonly': readOnly || undefined,
         'aria-required': required || undefined,
         'aria-labelledby': ariaLabelledBy,
@@ -376,7 +357,7 @@ export const CheckboxRoot = React.forwardRef(function CheckboxRoot(
         },
       },
       elementProps,
-      otherGroupProps,
+      parentAriaProps,
       getButtonProps,
       getDescriptionProps,
       (props) => validation.getValidationProps(disabled, props),
@@ -386,13 +367,32 @@ export const CheckboxRoot = React.forwardRef(function CheckboxRoot(
 
   // `useRenderElement` always returns an element here, so the cast only narrows `props`.
   const renderedId = (element as React.ReactElement<{ id?: string | undefined }>).props.id;
+  // Layout effect: the parent reads this registry for `aria-controls` before paint, and a child
+  // hidden by Suspense leaves it.
   useIsoLayoutEffect(() => {
-    if (!registerChildId || parent || value === undefined || renderedId === undefined) {
+    if (!registerChildId || groupItemValue === undefined || renderedId === undefined) {
       return undefined;
     }
 
-    return registerChildId(value, renderedId);
-  }, [registerChildId, parent, value, renderedId]);
+    return registerChildId(groupItemValue, renderedId);
+  }, [registerChildId, groupItemValue, renderedId]);
+
+  // Passive effect: a disabled child hidden by Suspense is still one the parent must not change.
+  React.useEffect(() => {
+    if (!disabledCounts || groupItemValue === undefined || !disabled) {
+      return undefined;
+    }
+
+    disabledCounts.set(groupItemValue, (disabledCounts.get(groupItemValue) ?? 0) + 1);
+    return () => {
+      const count = disabledCounts.get(groupItemValue)! - 1;
+      if (count) {
+        disabledCounts.set(groupItemValue, count);
+      } else {
+        disabledCounts.delete(groupItemValue);
+      }
+    };
+  }, [disabledCounts, groupItemValue, disabled]);
 
   return (
     <CheckboxRootContext.Provider value={state}>

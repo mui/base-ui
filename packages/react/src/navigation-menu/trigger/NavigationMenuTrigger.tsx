@@ -1,36 +1,23 @@
 'use client';
 import * as React from 'react';
 import * as ReactDOM from 'react-dom';
-import { addEventListener } from '@base-ui/utils/addEventListener';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
-import { ownerWindow } from '@base-ui/utils/owner';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { useTimeout } from '@base-ui/utils/useTimeout';
-import { useAnimationFrame } from '@base-ui/utils/useAnimationFrame';
-import { useValueAsRef } from '@base-ui/utils/useValueAsRef';
 import { EMPTY_ARRAY } from '@base-ui/utils/empty';
+import { closest, contains } from '@base-ui/utils/shadowDom';
+import { useClick } from '../../utils/popups/interactions/useClick';
+import { useFloatingRootStore } from '../../utils/popups/floating-root/useFloatingRootStore';
+import { useHoverTriggerInteraction } from '../../utils/popups/interactions/useHoverTriggerInteraction';
+import { getHoverIntent } from '../../utils/popups/interactions/hoverIntent';
 import {
-  safePolygon,
-  useClick,
-  useFloatingRootContext,
-  useFloatingTree,
-  useHoverReferenceInteraction,
-} from '../../floating-ui-react';
-import {
-  applySafePolygonPointerEventsMutation,
-  clearSafePolygonPointerEventsMutation,
-  useHoverInteractionSharedState,
-} from '../../floating-ui-react/hooks/useHoverInteractionSharedState';
-import {
-  closest,
-  contains,
   getTabbableNearElement,
   getNextTabbable,
   getPreviousTabbable,
   isOutsideEvent,
-  stopEvent,
-} from '../../floating-ui-react/utils';
-import type { HandleCloseContextBase } from '../../floating-ui-react/hooks/useHoverShared';
+} from '../../utils/popups/focus/tabbable';
+import { stopEvent } from '../../utils/popups/event';
+import type { SafePolygonPositioning } from '../../utils/popups/interactions/safePolygon';
 import type { BaseUIComponentProps, NativeButtonProps, HTMLProps } from '../../internals/types';
 import { useNavigationMenuItemContext } from '../item/NavigationMenuItemContext';
 import {
@@ -40,24 +27,16 @@ import {
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
 import { ownerVisuallyHidden, PATIENT_CLICK_THRESHOLD } from '../../internals/constants';
-import { FocusGuard } from '../../utils/FocusGuard';
-import { pressableTriggerOpenStateMapping } from '../../utils/popupStateMapping';
-import { TransitionStatusDataAttributes } from '../../internals/stateAttributesMapping';
-import { isOutsideMenuEvent } from '../utils/isOutsideMenuEvent';
+import { FocusGuard } from '../../utils/popups/focus/FocusGuard';
+import { pressableTriggerOpenStateMapping } from '../../utils/popups/popupStateMapping';
 import { CompositeItem } from '../../internals/composite/item/CompositeItem';
 import { useButton } from '../../internals/use-button';
-import { useAnimationsFinished } from '../../internals/useAnimationsFinished';
-import { getCssDimensions } from '../../utils/getCssDimensions';
 import type { NavigationMenuRoot } from '../root/NavigationMenuRoot';
 import { NAVIGATION_MENU_TRIGGER_IDENTIFIER } from '../utils/constants';
-import { setSharedFixedSize } from '../utils/setSharedFixedSize';
+import { useFocusOutClose } from '../utils/useFocusOutClose';
 import { useNavigationMenuDismissContext } from '../list/NavigationMenuDismissContext';
-import * as NavigationMenuPopupCssVars from '../popup/NavigationMenuPopupCssVars';
-import * as NavigationMenuPositionerCssVars from '../positioner/NavigationMenuPositionerCssVars';
 import { mergeProps } from '../../merge-props';
 import { useDirection } from '../../internals/direction-context/DirectionContext';
-
-const DEFAULT_SIZE = { width: 0, height: 0 };
 
 /**
  * Opens the navigation menu popup when hovered or clicked, revealing the
@@ -86,18 +65,15 @@ export const NavigationMenuTrigger = React.forwardRef(function NavigationMenuTri
     open,
     positionerElement,
     setActivationDirection,
-    setFloatingRootContext,
+    setFloatingRootStore,
     popupElement,
     viewportElement,
-    transitionStatus,
     rootRef,
     beforeOutsideRef,
     afterOutsideRef,
     afterInsideRef,
     beforeInsideRef,
     prevTriggerElementRef,
-    popupAutoSizeResetRef,
-    currentContentRef,
     delay,
     closeDelay,
     orientation,
@@ -106,328 +82,29 @@ export const NavigationMenuTrigger = React.forwardRef(function NavigationMenuTri
   } = useNavigationMenuRootContext();
   const { value: itemValue } = useNavigationMenuItemContext();
   const nodeId = useNavigationMenuTreeContext();
-  const tree = useFloatingTree();
+  const handleBlur = useFocusOutClose();
   const dismissProps = useNavigationMenuDismissContext();
   const direction = useDirection();
 
   const stickIfOpenTimeout = useTimeout();
-  const mutationFrame = useAnimationFrame();
-  const resizeFrame = useAnimationFrame();
-  const sizeFrame = useAnimationFrame();
 
   const [triggerElement, setTriggerElement] = React.useState<HTMLElement | null>(null);
   const [stickIfOpen, setStickIfOpen] = React.useState(true);
   const [pointerType, setPointerType] = React.useState<'mouse' | 'touch' | 'pen' | ''>('');
 
   const triggerElementRef = React.useRef<HTMLElement | null>(null);
-  const prevSizeRef = React.useRef(DEFAULT_SIZE);
-  const skipAutoSizeSyncRef = React.useRef(false);
 
   const isActiveItem = open && value === itemValue;
-  const isActiveItemRef = useValueAsRef(isActiveItem);
   const interactionsEnabled = (positionerElement != null || value == null) && !disabled;
-  const hoverFloatingElement = positionerElement || viewportElement;
-  const hoverInteractionsEnabled = (hoverFloatingElement != null || value == null) && !disabled;
-
-  const runOnceAnimationsFinish = useAnimationsFinished(popupElement);
-
-  const handleTriggerElement = React.useCallback((element: HTMLElement | null) => {
-    triggerElementRef.current = element;
-    setTriggerElement(element);
-  }, []);
-
-  const cancelAutoSizeReset = useStableCallback((force = false) => {
-    if (!force && popupAutoSizeResetRef.current.owner !== itemValue) {
-      return;
-    }
-
-    popupAutoSizeResetRef.current.abortController?.abort();
-    popupAutoSizeResetRef.current.abortController = null;
-    popupAutoSizeResetRef.current.owner = null;
-  });
-
-  useIsoLayoutEffect(() => {
-    if (isActiveItem) {
-      return;
-    }
-
-    mutationFrame.cancel();
-    sizeFrame.cancel();
-    cancelAutoSizeReset();
-  }, [isActiveItem, mutationFrame, sizeFrame, cancelAutoSizeReset]);
-
-  function setAutoSizes(element: HTMLElement) {
-    element.style.setProperty(NavigationMenuPopupCssVars.popupWidth, 'auto');
-    element.style.setProperty(NavigationMenuPopupCssVars.popupHeight, 'auto');
-  }
-
-  function clearFixedSizes(popup: HTMLElement, positioner: HTMLElement) {
-    popup.style.removeProperty(NavigationMenuPopupCssVars.popupWidth);
-    popup.style.removeProperty(NavigationMenuPopupCssVars.popupHeight);
-    positioner.style.removeProperty(NavigationMenuPositionerCssVars.positionerWidth);
-    positioner.style.removeProperty(NavigationMenuPositionerCssVars.positionerHeight);
-  }
-
-  function scheduleAutoSizeReset(popup: HTMLElement) {
-    cancelAutoSizeReset(true);
-
-    const abortController = new AbortController();
-    popupAutoSizeResetRef.current.abortController = abortController;
-    popupAutoSizeResetRef.current.owner = itemValue;
-
-    runOnceAnimationsFinish(() => {
-      popupAutoSizeResetRef.current.abortController = null;
-      popupAutoSizeResetRef.current.owner = null;
-      setAutoSizes(popup);
-    }, abortController.signal);
-  }
-
-  const handleValueChange = useStableCallback(
-    (popup: HTMLElement, positioner: HTMLElement, currentWidth: number, currentHeight: number) => {
-      cancelAutoSizeReset(true);
-
-      clearFixedSizes(popup, positioner);
-
-      const { width, height } = getCssDimensions(popup);
-      const measuredWidth = width || prevSizeRef.current.width;
-      const measuredHeight = height || prevSizeRef.current.height;
-
-      if (currentHeight === 0 || currentWidth === 0) {
-        currentWidth = measuredWidth;
-        currentHeight = measuredHeight;
-      }
-
-      popup.style.setProperty(NavigationMenuPopupCssVars.popupWidth, `${currentWidth}px`);
-      popup.style.setProperty(NavigationMenuPopupCssVars.popupHeight, `${currentHeight}px`);
-      positioner.style.setProperty(
-        NavigationMenuPositionerCssVars.positionerWidth,
-        `${measuredWidth}px`,
-      );
-      positioner.style.setProperty(
-        NavigationMenuPositionerCssVars.positionerHeight,
-        `${measuredHeight}px`,
-      );
-
-      sizeFrame.request(() => {
-        if (!isActiveItemRef.current) {
-          return;
-        }
-
-        popup.style.setProperty(NavigationMenuPopupCssVars.popupWidth, `${measuredWidth}px`);
-        popup.style.setProperty(NavigationMenuPopupCssVars.popupHeight, `${measuredHeight}px`);
-
-        scheduleAutoSizeReset(popup);
-      });
-    },
-  );
-
-  const handleInterruptedMutationResize = useStableCallback(
-    (popup: HTMLElement, positioner: HTMLElement, currentWidth: number, currentHeight: number) => {
-      sizeFrame.cancel();
-      mutationFrame.cancel();
-      cancelAutoSizeReset(true);
-
-      if (currentWidth === 0 || currentHeight === 0) {
-        return;
-      }
-
-      setSharedFixedSize(popup, positioner, currentWidth, currentHeight);
-
-      mutationFrame.request(() => {
-        mutationFrame.request(() => {
-          clearFixedSizes(popup, positioner);
-
-          const { width, height } = getCssDimensions(popup);
-          const measuredWidth = width || currentWidth;
-          const measuredHeight = height || currentHeight;
-
-          setSharedFixedSize(popup, positioner, currentWidth, currentHeight);
-
-          sizeFrame.request(() => {
-            if (!isActiveItemRef.current) {
-              return;
-            }
-
-            setSharedFixedSize(popup, positioner, measuredWidth, measuredHeight);
-            scheduleAutoSizeReset(popup);
-          });
-        });
-      });
-    },
-  );
-
-  const syncCurrentSize = useStableCallback((popup: HTMLElement, positioner: HTMLElement) => {
-    sizeFrame.cancel();
-    cancelAutoSizeReset(true);
-
-    clearFixedSizes(popup, positioner);
-
-    const { width, height } = getCssDimensions(popup);
-
-    if (width === 0 || height === 0) {
-      return;
-    }
-
-    prevSizeRef.current = { width, height };
-    setAutoSizes(popup);
-    positioner.style.setProperty(NavigationMenuPositionerCssVars.positionerWidth, `${width}px`);
-    positioner.style.setProperty(NavigationMenuPositionerCssVars.positionerHeight, `${height}px`);
-  });
-
-  const getMutationBaseline = useStableCallback((popup: HTMLElement) => {
-    const popupWidth = popup.style.getPropertyValue(NavigationMenuPopupCssVars.popupWidth);
-    const popupHeight = popup.style.getPropertyValue(NavigationMenuPopupCssVars.popupHeight);
-    const isResizing =
-      popupWidth !== '' && popupWidth !== 'auto' && popupHeight !== '' && popupHeight !== 'auto';
-
-    if (!isResizing) {
-      return { size: prevSizeRef.current, syncPositioner: false };
-    }
-
-    return {
-      size: {
-        width: popup.offsetWidth || prevSizeRef.current.width,
-        height: popup.offsetHeight || prevSizeRef.current.height,
-      },
-      syncPositioner: true,
-    };
-  });
+  const hoverPopupElement = positionerElement || viewportElement;
+  const hoverInteractionsEnabled = (hoverPopupElement != null || value == null) && !disabled;
 
   React.useEffect(() => {
     if (!open) {
       stickIfOpenTimeout.clear();
-      mutationFrame.cancel();
-      resizeFrame.cancel();
-      sizeFrame.cancel();
-      cancelAutoSizeReset(true);
-      skipAutoSizeSyncRef.current = false;
       setPointerType('');
     }
-  }, [stickIfOpenTimeout, open, mutationFrame, resizeFrame, sizeFrame, cancelAutoSizeReset]);
-
-  React.useEffect(() => {
-    if (!mounted) {
-      prevSizeRef.current = DEFAULT_SIZE;
-    }
-  }, [mounted]);
-
-  useIsoLayoutEffect(() => {
-    if (!popupElement || typeof ResizeObserver !== 'function') {
-      return undefined;
-    }
-
-    const resizeObserver = new ResizeObserver(() => {
-      prevSizeRef.current = {
-        width: popupElement.offsetWidth,
-        height: popupElement.offsetHeight,
-      };
-    });
-
-    resizeObserver.observe(popupElement);
-
-    return () => {
-      resizeObserver.disconnect();
-    };
-  }, [popupElement]);
-
-  React.useEffect(() => {
-    if (!open || !isActiveItem || !popupElement || !positionerElement) {
-      return undefined;
-    }
-
-    const popup = popupElement;
-    const positioner = positionerElement;
-    const win = ownerWindow(positioner);
-    function handleResize() {
-      resizeFrame.cancel();
-      resizeFrame.request(() => syncCurrentSize(popup, positioner));
-    }
-
-    const unsubscribe = addEventListener(win, 'resize', handleResize);
-
-    return () => {
-      resizeFrame.cancel();
-      unsubscribe();
-    };
-  }, [open, isActiveItem, popupElement, positionerElement, resizeFrame, syncCurrentSize]);
-
-  React.useEffect(() => {
-    const observedElement = currentContentRef.current;
-
-    if (
-      !observedElement ||
-      !popupElement ||
-      !positionerElement ||
-      !isActiveItem ||
-      typeof MutationObserver !== 'function'
-    ) {
-      return undefined;
-    }
-
-    const mutationObserver = new MutationObserver(() => {
-      if (
-        transitionStatus === 'starting' ||
-        popupElement.hasAttribute(TransitionStatusDataAttributes.startingStyle)
-      ) {
-        syncCurrentSize(popupElement, positionerElement);
-        return;
-      }
-
-      const { size, syncPositioner } = getMutationBaseline(popupElement);
-
-      if (syncPositioner) {
-        handleInterruptedMutationResize(popupElement, positionerElement, size.width, size.height);
-        return;
-      }
-
-      handleValueChange(popupElement, positionerElement, size.width, size.height);
-    });
-
-    mutationObserver.observe(observedElement, {
-      childList: true,
-      subtree: true,
-      characterData: true,
-      // `keepMounted` submenu switches update dimensions by toggling hidden
-      // content rather than inserting or removing content nodes.
-      attributes: true,
-      attributeFilter: ['hidden'],
-    });
-
-    return () => {
-      mutationObserver.disconnect();
-    };
-  }, [
-    currentContentRef,
-    popupElement,
-    positionerElement,
-    isActiveItem,
-    transitionStatus,
-    getMutationBaseline,
-    handleInterruptedMutationResize,
-    handleValueChange,
-    syncCurrentSize,
-  ]);
-
-  useIsoLayoutEffect(() => {
-    if (isActiveItemRef.current && open && popupElement && positionerElement) {
-      if (skipAutoSizeSyncRef.current) {
-        skipAutoSizeSyncRef.current = false;
-        return undefined;
-      }
-
-      const { width, height } = getCssDimensions(popupElement);
-      handleValueChange(popupElement, positionerElement, width, height);
-    }
-    return undefined;
-  }, [
-    currentContentRef,
-    handleValueChange,
-    isActiveItemRef,
-    open,
-    popupElement,
-    positionerElement,
-    transitionStatus,
-  ]);
+  }, [stickIfOpenTimeout, open]);
 
   function handleOpenChange(
     nextOpen: boolean,
@@ -435,15 +112,11 @@ export const NavigationMenuTrigger = React.forwardRef(function NavigationMenuTri
   ) {
     const isHover = eventDetails.reason === REASONS.triggerHover;
 
-    if (!interactionsEnabled) {
-      return;
-    }
-
-    if (pointerType === 'touch' && isHover) {
-      return;
-    }
-
-    if (!nextOpen && value !== itemValue) {
+    if (
+      !interactionsEnabled ||
+      (pointerType === 'touch' && isHover) ||
+      (!nextOpen && value !== itemValue)
+    ) {
       return;
     }
 
@@ -452,16 +125,14 @@ export const NavigationMenuTrigger = React.forwardRef(function NavigationMenuTri
         // Only allow "patient" clicks to close the popup if it's open.
         // If they clicked within 500ms of the popup opening, keep it open.
         setStickIfOpen(true);
-        stickIfOpenTimeout.clear();
         stickIfOpenTimeout.start(PATIENT_CLICK_THRESHOLD, () => {
           setStickIfOpen(false);
         });
       }
 
-      if (nextOpen) {
-        setValue(itemValue, eventDetails);
-      } else {
-        setValue(null, eventDetails);
+      setValue(nextOpen ? itemValue : null, eventDetails);
+
+      if (!nextOpen) {
         setPointerType('');
       }
     }
@@ -473,39 +144,40 @@ export const NavigationMenuTrigger = React.forwardRef(function NavigationMenuTri
     }
   }
 
-  const context = useFloatingRootContext({
+  const floatingRootStore = useFloatingRootStore({
     open,
     onOpenChange: handleOpenChange,
     elements: {
-      reference: triggerElement,
-      floating: hoverFloatingElement,
+      anchor: triggerElement,
+      positionerElement: hoverPopupElement,
     },
+    nodeId,
   });
 
-  const hoverInteractionState = useHoverInteractionSharedState(context);
+  const hoverIntent = getHoverIntent(floatingRootStore);
   const shouldBlockSafePolygonPointerEvents = pointerType !== 'touch';
 
   React.useEffect(() => {
     if (!open) {
-      context.context.dataRef.current.openEvent = undefined;
-      hoverInteractionState.pointerType = undefined;
-      hoverInteractionState.interactedInside = false;
-      hoverInteractionState.restTimeoutPending = false;
-      hoverInteractionState.openChangeTimeout.clear();
-      hoverInteractionState.restTimeout.clear();
+      floatingRootStore.context.openEvent = undefined;
+      hoverIntent.reset();
+      hoverIntent.cancelPendingOpen();
     }
 
-    return () => {
-      clearSafePolygonPointerEventsMutation(hoverInteractionState);
-    };
-  }, [context, hoverInteractionState, open]);
+    return hoverIntent.unblock;
+  }, [floatingRootStore, hoverIntent, open]);
 
-  const getInlineHandleCloseContext = useStableCallback(() => {
-    if (!nested || positionerElement || !triggerElementRef.current || !hoverFloatingElement) {
+  const getInlinePositioning = useStableCallback((): SafePolygonPositioning | null => {
+    const anchor = triggerElementRef.current;
+
+    if (!nested || positionerElement || !anchor || !hoverPopupElement) {
       return null;
     }
 
-    return getHandleCloseContext(triggerElementRef.current, hoverFloatingElement, nodeId);
+    return {
+      placement: getPlacementFromElements(anchor, hoverPopupElement),
+      elements: { domReference: anchor, floating: hoverPopupElement },
+    };
   });
 
   function getScope() {
@@ -516,55 +188,55 @@ export const NavigationMenuTrigger = React.forwardRef(function NavigationMenuTri
     return closest(triggerElementRef.current, 'ul');
   }
 
-  const hoverProps = useHoverReferenceInteraction(context, {
+  const hoverProps = useHoverTriggerInteraction(floatingRootStore, {
     enabled: hoverInteractionsEnabled,
-    move: false,
-    handleClose: safePolygon({
-      blockPointerEvents: shouldBlockSafePolygonPointerEvents,
-      getScope,
-    }),
+    blockPointerEvents: shouldBlockSafePolygonPointerEvents,
+    getScope,
     restMs: mounted && positionerElement ? 0 : delay,
-    delay: { close: closeDelay },
+    closeDelay,
     triggerElementRef,
-    getHandleCloseContext: getInlineHandleCloseContext,
+    getPositioning: getInlinePositioning,
   });
 
-  const hover = React.useMemo(
-    () => (hoverProps ? { reference: hoverProps } : undefined),
-    [hoverProps],
-  );
-
-  const click = useClick(context, {
+  const click = useClick(floatingRootStore, {
     enabled: interactionsEnabled,
     stickIfOpen,
     toggle: isActiveItem,
   });
   const referenceProps = React.useMemo(
-    () => mergeProps(click.reference, hover?.reference),
-    [click.reference, hover],
+    () => mergeProps(click.reference, hoverProps),
+    [click.reference, hoverProps],
   );
 
   useIsoLayoutEffect(() => {
     if (isActiveItem) {
-      setFloatingRootContext(context);
+      setFloatingRootStore(floatingRootStore);
       prevTriggerElementRef.current = triggerElement;
     }
-  }, [isActiveItem, context, setFloatingRootContext, prevTriggerElementRef, triggerElement]);
+  }, [
+    isActiveItem,
+    floatingRootStore,
+    setFloatingRootStore,
+    prevTriggerElementRef,
+    triggerElement,
+  ]);
 
-  function handleActivation(event: React.MouseEvent | React.KeyboardEvent) {
+  function handleOpenEvent(event: React.MouseEvent | React.KeyboardEvent) {
+    if (disabled) {
+      return;
+    }
+
     ReactDOM.flushSync(() => {
       const currentTarget = event.currentTarget as HTMLElement;
       const prevTriggerRect = prevTriggerElementRef.current?.getBoundingClientRect();
 
       if (mounted && prevTriggerRect && triggerElement) {
         const nextTriggerRect = triggerElement.getBoundingClientRect();
-        const isMovingRight = nextTriggerRect.left > prevTriggerRect.left;
-        const isMovingDown = nextTriggerRect.top > prevTriggerRect.top;
 
         if (orientation === 'horizontal' && nextTriggerRect.left !== prevTriggerRect.left) {
-          setActivationDirection(isMovingRight ? 'right' : 'left');
+          setActivationDirection(nextTriggerRect.left > prevTriggerRect.left ? 'right' : 'left');
         } else if (orientation === 'vertical' && nextTriggerRect.top !== prevTriggerRect.top) {
-          setActivationDirection(isMovingDown ? 'down' : 'up');
+          setActivationDirection(nextTriggerRect.top > prevTriggerRect.top ? 'down' : 'up');
         }
       }
 
@@ -572,7 +244,7 @@ export const NavigationMenuTrigger = React.forwardRef(function NavigationMenuTri
       // `click` -> `hover` on new trigger -> `hover` back to old trigger doesn't unexpectedly
       // cause the popup to remain stuck open when leaving the old trigger.
       if (event.type !== 'click' && value != null) {
-        context.context.dataRef.current.openEvent = undefined;
+        floatingRootStore.context.openEvent = undefined;
       }
 
       if (pointerType === 'touch' && event.type !== 'click') {
@@ -595,16 +267,12 @@ export const NavigationMenuTrigger = React.forwardRef(function NavigationMenuTri
         event.type === 'mouseenter' &&
         shouldBlockSafePolygonPointerEvents &&
         (!nested || !positionerElement) &&
-        hoverFloatingElement
+        hoverPopupElement
       ) {
         const applyPointerEventsMutation = () => {
           const scopeElement = getScope() ?? currentTarget.ownerDocument.body;
 
-          applySafePolygonPointerEventsMutation(hoverInteractionState, {
-            scopeElement,
-            referenceElement: currentTarget,
-            floatingElement: hoverFloatingElement,
-          });
+          hoverIntent.block(scopeElement, currentTarget, hoverPopupElement);
         };
 
         if (value != null && value !== itemValue) {
@@ -616,41 +284,10 @@ export const NavigationMenuTrigger = React.forwardRef(function NavigationMenuTri
     });
   }
 
-  const handleOpenEvent = useStableCallback((event: React.MouseEvent | React.KeyboardEvent) => {
-    if (disabled) {
-      return;
-    }
-
-    if (!popupElement || !positionerElement) {
-      handleActivation(event);
-      return;
-    }
-
-    const { width, height } = getCssDimensions(popupElement);
-    const shouldSkipAutoSizeSync =
-      value != null && value !== itemValue && (event.type === 'click' || pointerType !== 'touch');
-
-    handleActivation(event);
-
-    if (shouldSkipAutoSizeSync) {
-      skipAutoSizeSyncRef.current = true;
-    }
-
-    handleValueChange(popupElement, positionerElement, width, height);
-  });
-
-  const state: NavigationMenuTriggerState = {
-    open: isActiveItem,
-    disabled,
-  };
+  const state: NavigationMenuTriggerState = { open: isActiveItem, disabled };
 
   function handleSetPointerType(event: React.PointerEvent) {
     setPointerType(event.pointerType);
-  }
-
-  function handleTriggerPointerDown(event: React.PointerEvent) {
-    handleSetPointerType(event);
-    clearSafePolygonPointerEventsMutation(hoverInteractionState);
   }
 
   const defaultProps: HTMLProps = {
@@ -658,19 +295,21 @@ export const NavigationMenuTrigger = React.forwardRef(function NavigationMenuTri
     onMouseEnter: handleOpenEvent,
     onClick: handleOpenEvent,
     onPointerEnter: handleSetPointerType,
-    onPointerDown: handleTriggerPointerDown,
+    onPointerDown(event) {
+      handleSetPointerType(event);
+      hoverIntent.unblock();
+    },
     'aria-expanded': isActiveItem,
     'aria-controls': isActiveItem ? popupElement?.id : undefined,
     [NAVIGATION_MENU_TRIGGER_IDENTIFIER as string]: '',
     onFocus() {
-      if (!isActiveItem) {
-        return;
+      if (isActiveItem) {
+        setViewportInert(false);
       }
-      setViewportInert(false);
     },
     onMouseLeave() {
       if (value == null) {
-        clearSafePolygonPointerEventsMutation(hoverInteractionState);
+        hoverIntent.unblock();
       }
     },
     onKeyDown(event) {
@@ -691,21 +330,7 @@ export const NavigationMenuTrigger = React.forwardRef(function NavigationMenuTri
         stopEvent(event);
       }
     },
-    onBlur(event) {
-      if (
-        positionerElement &&
-        popupElement &&
-        isOutsideMenuEvent(
-          {
-            currentTarget: event.currentTarget,
-            relatedTarget: event.relatedTarget as HTMLElement | null,
-          },
-          { popupElement, rootRef, tree, nodeId },
-        )
-      ) {
-        setValue(null, createChangeEventDetails(REASONS.focusOut, event.nativeEvent));
-      }
-    },
+    onBlur: handleBlur,
   };
 
   const { getButtonProps, buttonRef } = useButton({
@@ -713,8 +338,6 @@ export const NavigationMenuTrigger = React.forwardRef(function NavigationMenuTri
     focusableWhenDisabled: true,
     native: nativeButton,
   });
-
-  const referenceElement = hoverFloatingElement;
 
   return (
     <React.Fragment>
@@ -725,7 +348,7 @@ export const NavigationMenuTrigger = React.forwardRef(function NavigationMenuTri
         style={style}
         state={state}
         stateAttributesMapping={pressableTriggerOpenStateMapping}
-        refs={[forwardedRef, handleTriggerElement, buttonRef]}
+        refs={[forwardedRef, triggerElementRef, setTriggerElement, buttonRef]}
         props={[
           referenceProps,
           dismissProps?.reference || EMPTY_ARRAY,
@@ -739,11 +362,10 @@ export const NavigationMenuTrigger = React.forwardRef(function NavigationMenuTri
           <FocusGuard
             ref={beforeOutsideRef}
             onFocus={(event) => {
-              if (referenceElement && isOutsideEvent(event, referenceElement)) {
+              if (hoverPopupElement && isOutsideEvent(event, hoverPopupElement)) {
                 beforeInsideRef.current?.focus();
               } else {
-                const prevTabbable = getPreviousTabbable(triggerElement);
-                prevTabbable?.focus();
+                getPreviousTabbable(triggerElement)?.focus();
               }
             }}
           />
@@ -751,21 +373,20 @@ export const NavigationMenuTrigger = React.forwardRef(function NavigationMenuTri
           <FocusGuard
             ref={afterOutsideRef}
             onFocus={(event) => {
-              if (referenceElement && isOutsideEvent(event, referenceElement)) {
+              if (hoverPopupElement && isOutsideEvent(event, hoverPopupElement)) {
                 ReactDOM.flushSync(() => {
                   setViewportInert(false);
                 });
-                const elementToFocus = afterInsideRef.current || triggerElement;
-                elementToFocus?.focus();
+                (afterInsideRef.current || triggerElement)?.focus();
               } else {
                 let nextTabbable = getNextTabbable(triggerElement);
 
                 if (
                   nested &&
                   !positionerElement &&
-                  referenceElement &&
+                  hoverPopupElement &&
                   nextTabbable &&
-                  contains(referenceElement, nextTabbable)
+                  contains(hoverPopupElement, nextTabbable)
                 ) {
                   nextTabbable = getTabbableNearElement(afterInsideRef.current, 1);
                 }
@@ -810,36 +431,17 @@ export namespace NavigationMenuTrigger {
 }
 
 function getPlacementFromElements(
-  domReferenceElement: Element,
-  floatingElement: HTMLElement,
-): HandleCloseContextBase['placement'] {
-  const referenceRect = domReferenceElement.getBoundingClientRect();
-  const floatingRect = floatingElement.getBoundingClientRect();
-  const referenceCenterX = referenceRect.left + referenceRect.width / 2;
-  const referenceCenterY = referenceRect.top + referenceRect.height / 2;
-  const floatingCenterX = floatingRect.left + floatingRect.width / 2;
-  const floatingCenterY = floatingRect.top + floatingRect.height / 2;
-  const deltaX = floatingCenterX - referenceCenterX;
-  const deltaY = floatingCenterY - referenceCenterY;
+  anchorElement: Element,
+  positionerElement: HTMLElement,
+): SafePolygonPositioning['placement'] {
+  const reference = anchorElement.getBoundingClientRect();
+  const floating = positionerElement.getBoundingClientRect();
+  const deltaX = floating.left + floating.width / 2 - (reference.left + reference.width / 2);
+  const deltaY = floating.top + floating.height / 2 - (reference.top + reference.height / 2);
 
   if (Math.abs(deltaX) >= Math.abs(deltaY)) {
     return deltaX >= 0 ? 'right' : 'left';
   }
 
   return deltaY >= 0 ? 'bottom' : 'top';
-}
-
-function getHandleCloseContext(
-  domReferenceElement: Element,
-  floatingElement: HTMLElement,
-  nodeId: string | undefined,
-): HandleCloseContextBase {
-  return {
-    placement: getPlacementFromElements(domReferenceElement, floatingElement),
-    elements: {
-      domReference: domReferenceElement,
-      floating: floatingElement,
-    },
-    nodeId,
-  };
 }

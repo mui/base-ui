@@ -4,7 +4,10 @@ import { usePreviewCardRootContext } from '../root/PreviewCardContext';
 import { usePreviewCardPositionerContext } from '../positioner/PreviewCardPositionerContext';
 import type { BaseUIComponentProps } from '../../internals/types';
 import { useRenderElement } from '../../internals/useRenderElement';
-import { popupViewportStateMapping, usePopupViewport } from '../../utils/usePopupViewport';
+import {
+  popupViewportStateMapping,
+  usePopupViewport,
+} from '../../utils/popups/viewport/usePopupViewport';
 
 /**
  * A viewport for displaying content transitions.
@@ -31,11 +34,7 @@ export const PreviewCardViewport = React.forwardRef(function PreviewCardViewport
     children,
   });
 
-  const state: PreviewCardViewportState = {
-    activationDirection: viewportState.activationDirection,
-    transitioning: viewportState.transitioning,
-    instant: instantType,
-  };
+  const state: PreviewCardViewportState = { ...viewportState, instant: instantType };
 
   return useRenderElement('div', componentProps, {
     state,

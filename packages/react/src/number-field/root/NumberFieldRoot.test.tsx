@@ -1,10 +1,16 @@
 import { expect, vi, describe, it } from 'vitest';
 import * as React from 'react';
-import { act, screen, fireEvent } from '@mui/internal-test-utils';
+import { act, screen, fireEvent, flushMicrotasks } from '@mui/internal-test-utils';
 import { NumberField as NumberFieldBase } from '@base-ui/react/number-field';
 import { Field } from '@base-ui/react/field';
 import { Form } from '@base-ui/react/form';
-import { createRenderer, describeConformance, isJSDOM, pasteText } from '#test-utils';
+import {
+  createRenderer,
+  describeConformance,
+  hiddenInputSizeTests,
+  isJSDOM,
+  pasteText,
+} from '#test-utils';
 import { REASONS } from '../../internals/reasons';
 
 describe('<NumberField />', () => {
@@ -14,6 +20,15 @@ describe('<NumberField />', () => {
     refInstanceof: window.HTMLDivElement,
     render,
   }));
+
+  hiddenInputSizeTests({
+    render,
+    createComponent: (props) => (
+      <NumberFieldBase.Root {...props}>
+        <NumberFieldBase.Input />
+      </NumberFieldBase.Root>
+    ),
+  });
 
   function NumberField(props: NumberFieldBase.Root.Props) {
     return (
@@ -1126,15 +1141,28 @@ describe('<NumberField />', () => {
     });
 
     it('still clamps step interactions when true', async () => {
+      const onValueChange = vi.fn();
       await render(
         <form data-testid="form">
-          <NumberField defaultValue={5} max={5} allowOutOfRange name="quantity" />
+          <NumberField
+            defaultValue={4}
+            step={2}
+            max={5}
+            onValueChange={onValueChange}
+            allowOutOfRange
+            name="quantity"
+          />
           <button type="submit">Submit</button>
         </form>,
       );
 
       const input = screen.getByRole('textbox');
-      fireEvent.click(screen.getByLabelText('Increase'));
+      const increase = screen.getByLabelText('Increase');
+      expect(input).toHaveValue('4');
+      expect(increase).toBeEnabled();
+      fireEvent.click(increase);
+
+      expect(onValueChange).toHaveBeenCalledExactlyOnceWith(5, expect.anything());
 
       const hiddenInput = document.querySelector(
         'input[type="number"][name="quantity"]',
@@ -1178,6 +1206,141 @@ describe('<NumberField />', () => {
   });
 
   describe('prop: step', () => {
+    it.each([
+      { name: 'from one tenth', start: 0.1, expected: [0.1000000000000001, 0.1000000000000002] },
+      { name: 'from one quarter', start: 0.25, expected: [0.2500000000000001, 0.2500000000000002] },
+    ])('preserves consecutive tiny steps $name', async ({ start, expected }) => {
+      const onValueChange = vi.fn();
+
+      await render(<NumberField defaultValue={start} step={1e-16} onValueChange={onValueChange} />);
+
+      const increase = screen.getByLabelText('Increase');
+      fireEvent.click(increase);
+      fireEvent.click(increase);
+
+      expect(onValueChange.mock.calls.map(([value]) => value)).toEqual(expected);
+    });
+
+    describe.each([
+      { name: 'with snapping', snapOnStep: true },
+      { name: 'without snapping', snapOnStep: false },
+    ])('controlled keyboard stepping $name', ({ snapOnStep }) => {
+      it.each([
+        {
+          name: 'increment from a computed price',
+          start: 0.1 + 0.7,
+          props: { step: 0.1 },
+          key: '{ArrowUp}',
+          snapped: 0.9,
+          unsnapped: 0.9,
+        },
+        {
+          name: 'decrement from a computed price',
+          start: 7 * 0.1,
+          props: { step: 0.1 },
+          key: '{ArrowDown}',
+          snapped: 0.6,
+          unsnapped: 0.6,
+        },
+        {
+          name: 'small step from a computed fraction',
+          start: 0.7 * 0.1,
+          props: { step: 1, smallStep: 0.01 },
+          key: '{Alt>}{ArrowUp}{/Alt}',
+          snapped: 0.08,
+          unsnapped: 0.08,
+        },
+        {
+          name: 'large step with explicit rounding',
+          start: 0.1 + 0.7,
+          props: {
+            step: 0.01,
+            largeStep: 0.1,
+            format: { maximumFractionDigits: 2, roundingMode: 'floor' },
+          },
+          key: '{Shift>}{ArrowUp}{/Shift}',
+          snapped: 0.9,
+          unsnapped: 0.9,
+        },
+        {
+          name: 'deliberately off-grid start',
+          start: 0.71,
+          props: { step: 0.1 },
+          key: '{ArrowDown}',
+          snapped: 0.7,
+          unsnapped: 0.61,
+        },
+        {
+          name: 'offset grid',
+          start: 0.72,
+          props: { min: 0.05, step: 0.1 },
+          key: '{ArrowDown}',
+          snapped: 0.65,
+          unsnapped: 0.62,
+        },
+        {
+          name: 'computed minimum',
+          start: 0.08,
+          props: { min: 0.7 * 0.1, step: 0.01 },
+          key: '{ArrowUp}',
+          snapped: 0.09,
+          unsnapped: 0.09,
+        },
+        {
+          name: 'non-aligned bound with out-of-range entry allowed',
+          start: 0.1 + 0.7,
+          props: { max: 0.85, allowOutOfRange: true, step: 0.1 },
+          key: '{ArrowUp}',
+          snapped: 0.85,
+          unsnapped: 0.85,
+        },
+        {
+          name: 'meaningful digits beyond the step precision',
+          start: 0.1000000000000001,
+          props: { step: 0.1 },
+          key: '{ArrowUp}',
+          snapped: 0.2,
+          unsnapped: 0.2000000000000001,
+        },
+      ])('$name', async ({ start, props, key, snapped, unsnapped }) => {
+        const change = vi.fn();
+        const commit = vi.fn();
+
+        function Controlled() {
+          const [value, setValue] = React.useState<number | null>(start);
+          return (
+            <form aria-label="Amount">
+              <NumberField
+                {...props}
+                name="amount"
+                value={value}
+                snapOnStep={snapOnStep}
+                onValueChange={(next) => {
+                  change(next);
+                  setValue(next);
+                }}
+                onValueCommitted={commit}
+              />
+            </form>
+          );
+        }
+
+        const { user } = await render(<Controlled />);
+        const input = screen.getByRole('textbox');
+        const form = screen.getByRole<HTMLFormElement>('form');
+        expect(new FormData(form).get('amount')).toBe(String(start));
+
+        await user.click(input);
+        await user.keyboard(key);
+
+        const expected = snapOnStep ? snapped : unsnapped;
+        expect(change.mock.calls).toEqual([[expected]]);
+        expect(commit.mock.lastCall?.[0]).toBe(expected);
+        expect(input).toHaveValue(new Intl.NumberFormat(undefined, props.format).format(expected));
+        expect(new FormData(form).get('amount')).toBe(String(expected));
+      });
+    });
+
     it('defaults to 1', async () => {
       await render(<NumberField defaultValue={5} />);
       const input = screen.getByRole('textbox');
@@ -1255,6 +1418,127 @@ describe('<NumberField />', () => {
       expect(onValueChange.mock.lastCall?.[0]).toBe(0.8);
     });
 
+    it('cleans cancellation noise when a step leaves a much smaller value', async () => {
+      const onValueChange = vi.fn();
+
+      await render(<NumberField defaultValue={10.1} step={10} onValueChange={onValueChange} />);
+
+      fireEvent.click(screen.getByLabelText('Decrease'));
+
+      // 10.1 - 10 === 0.09999999999999964 in binary floating point.
+      expect(onValueChange.mock.lastCall?.[0]).toBe(0.1);
+    });
+
+    it('keeps a small difference when the previous value has more than 15 significant digits', async () => {
+      const onValueChange = vi.fn();
+
+      await render(
+        <NumberField
+          defaultValue={100000.00000000006}
+          step={100000}
+          onValueChange={onValueChange}
+        />,
+      );
+
+      fireEvent.click(screen.getByLabelText('Decrease'));
+
+      expect(onValueChange.mock.lastCall?.[0]).toBe(5.82076609134674e-11);
+    });
+
+    it('cleans cancellation noise when snapping to a step grid based at `min`', async () => {
+      const onValueChange = vi.fn();
+
+      await render(
+        <NumberField
+          defaultValue={-0.1}
+          min={-0.3}
+          step={0.1}
+          snapOnStep
+          onValueChange={onValueChange}
+        />,
+      );
+
+      fireEvent.click(screen.getByLabelText('Increase'));
+
+      // -0.3 + 3 * 0.1 === 5.551115123125783e-17 in binary floating point.
+      expect(onValueChange.mock.lastCall?.[0]).toBe(0);
+    });
+
+    it('advances on consecutive steps when snapping to a grid based at a distant `min`', async () => {
+      const onValueChange = vi.fn();
+
+      await render(
+        <NumberField
+          name="amount"
+          defaultValue={0}
+          min={-10_000_000}
+          step={0.01}
+          snapOnStep
+          onValueChange={onValueChange}
+        />,
+      );
+
+      const increase = screen.getByLabelText('Increase');
+      fireEvent.click(increase);
+      fireEvent.click(increase);
+
+      // (0.02 + 10000000) / 0.01 === 1000000001.9999999 in binary floating point, and
+      // -10000000 + 1000000001 * 0.01 === 0.009999999776482582.
+      expect(onValueChange.mock.calls.map((call) => call[0])).toEqual([0.01, 0.02]);
+      expect(
+        document.querySelector<HTMLInputElement>('input[type="number"][name="amount"]')?.value,
+      ).toBe('0.02');
+    });
+
+    it('increments a price calculated by subtraction from its displayed cent', async () => {
+      const change = vi.fn();
+      const commit = vi.fn();
+      const start = 19.99 - 19.95;
+
+      const { user } = await render(
+        <form aria-label="Price">
+          <NumberField
+            name="price"
+            defaultValue={start}
+            step={0.01}
+            snapOnStep
+            onValueChange={change}
+            onValueCommitted={commit}
+          />
+        </form>,
+      );
+
+      const input = screen.getByRole('textbox');
+      const form = screen.getByRole<HTMLFormElement>('form');
+      expect(input).toHaveValue(new Intl.NumberFormat().format(0.04));
+      expect(new FormData(form).get('price')).toBe(String(start));
+
+      await user.click(input);
+      await user.keyboard('{ArrowUp}');
+
+      expect(change.mock.lastCall?.[0]).toBe(0.05);
+      expect(commit.mock.lastCall?.[0]).toBe(0.05);
+      expect(new FormData(form).get('price')).toBe('0.05');
+    });
+
+    it('advances when dividing by the step lands just short of a tick', async () => {
+      const onValueChange = vi.fn();
+
+      await render(
+        <NumberField
+          defaultValue={16384}
+          min={0}
+          step={0.01}
+          snapOnStep
+          onValueChange={onValueChange}
+        />,
+      );
+
+      fireEvent.click(screen.getByLabelText('Increase'));
+
+      expect(onValueChange.mock.lastCall?.[0]).toBe(16384.01);
+    });
+
     it('preserves large fractional values when stepping cleanup would be too coarse', async () => {
       const onValueChange = vi.fn();
 
@@ -1276,7 +1560,8 @@ describe('<NumberField />', () => {
 
       await user.click(screen.getByLabelText('Increase'));
 
-      expect(onValueChange.mock.lastCall?.[0]).toBe(100000000000000.1 + 0.1);
+      // 100000000000000.1 + 0.1 === 100000000000000.19 in binary floating point.
+      expect(onValueChange.mock.lastCall?.[0]).toBe(100000000000000.2);
     });
   });
 
@@ -1349,6 +1634,151 @@ describe('<NumberField />', () => {
   });
 
   describe('prop: format', () => {
+    const clipboardCases: {
+      name: string;
+      locale: string;
+      display?: Intl.NumberFormatOptions;
+      source?: Intl.NumberFormatOptions;
+      amount?: number;
+    }[] = [
+      { name: 'comma grouping', locale: 'en-US' },
+      {
+        name: 'a percentage with one thousands group',
+        locale: 'de-DE',
+        display: { style: 'percent' },
+        source: { style: 'percent' },
+        amount: 12.34,
+      },
+      { name: 'space grouping', locale: 'fr-FR' },
+      { name: 'apostrophe grouping', locale: 'de-CH' },
+      { name: 'scientific display', locale: 'en-US', display: { notation: 'scientific' } },
+      { name: 'engineering display', locale: 'fr-FR', display: { notation: 'engineering' } },
+      { name: 'compact display', locale: 'de-CH', display: { notation: 'compact' } },
+      {
+        name: 'a plain Belgian amount with English currency formatting',
+        locale: 'en-BE',
+        display: { style: 'currency', currency: 'EUR' },
+      },
+      {
+        name: 'a Belgian currency amount with English formatting',
+        locale: 'en-BE',
+        display: { style: 'currency', currency: 'EUR' },
+        source: { style: 'currency', currency: 'EUR' },
+      },
+      {
+        name: 'a plain Austrian amount in a currency field',
+        locale: 'de-AT',
+        display: { style: 'currency', currency: 'EUR' },
+      },
+      {
+        name: 'an Austrian currency amount',
+        locale: 'de-AT',
+        display: { style: 'currency', currency: 'EUR' },
+        source: { style: 'currency', currency: 'EUR' },
+      },
+      {
+        name: 'Cape Verdean monetary cents',
+        locale: 'pt-CV',
+        display: { style: 'currency', currency: 'CVE' },
+        source: { style: 'currency', currency: 'CVE' },
+      },
+      {
+        name: 'a native amount with a numbering-system override',
+        locale: 'bn-BD-u-nu-beng',
+        display: { style: 'currency', currency: 'EUR', numberingSystem: 'arab' },
+      },
+    ];
+
+    it.each(clipboardCases)(
+      'pastes and submits $name with grouping disabled',
+      async ({ locale, source, display, amount = 12345.67 }) => {
+        const onValueChange = vi.fn();
+        const onValueCommitted = vi.fn();
+        const format = { ...display, useGrouping: false };
+
+        const { user } = await render(
+          <form aria-label="Amount">
+            <NumberField
+              name="amount"
+              locale={locale}
+              format={format}
+              onValueChange={onValueChange}
+              onValueCommitted={onValueCommitted}
+            />
+          </form>,
+        );
+
+        const input = screen.getByRole('textbox');
+        await user.click(input);
+        pasteText(input, new Intl.NumberFormat(locale, source).format(amount));
+        expect(onValueChange.mock.lastCall?.[0]).toBe(amount);
+
+        await user.tab();
+        expect(input).toHaveValue(new Intl.NumberFormat(locale, format).format(amount));
+        expect(onValueCommitted.mock.lastCall?.[0]).toBe(amount);
+        expect(new FormData(screen.getByRole<HTMLFormElement>('form')).get('amount')).toBe(
+          String(amount),
+        );
+      },
+    );
+
+    it('accepts either Swiss grouping apostrophe while editing with grouping disabled', async () => {
+      const onValueChange = vi.fn();
+      const { user } = await render(
+        <NumberField
+          locale="de-CH"
+          format={{ useGrouping: false }}
+          onValueChange={onValueChange}
+        />,
+      );
+      const input = screen.getByRole('textbox');
+      await user.type(input, "1'234’567");
+      expect(input).toHaveValue("1'234’567");
+      expect(onValueChange.mock.lastCall?.[0]).toBe(1234567);
+    });
+
+    it('commits a typed comma group and dot decimal in a comma-decimal locale with grouping disabled', async () => {
+      const onValueCommitted = vi.fn();
+      const format = { useGrouping: false };
+      const { user } = await render(
+        <NumberField locale="de-DE" format={format} onValueCommitted={onValueCommitted} />,
+      );
+      const input = screen.getByRole('textbox');
+
+      await user.click(input);
+      await user.keyboard('1,234.56');
+      expect(input).toHaveValue('1,234.56');
+
+      await user.tab();
+      expect(onValueCommitted.mock.lastCall?.[0]).toBe(1234.56);
+      expect(input).toHaveValue(new Intl.NumberFormat('de-DE', format).format(1234.56));
+    });
+
+    it('keeps the thousands when the fraction is deleted after a US decimal in de-DE', async () => {
+      const onValueCommitted = vi.fn();
+      const { user } = await render(
+        <form data-testid="form">
+          <NumberField
+            name="amount"
+            locale="de-DE"
+            format={{ useGrouping: false }}
+            onValueCommitted={onValueCommitted}
+          />
+        </form>,
+      );
+      const input = screen.getByRole('textbox');
+      const form = screen.getByTestId<HTMLFormElement>('form');
+      await user.type(input, '100,000.00');
+      expect(new FormData(form).get('amount')).toBe('100000');
+
+      await user.keyboard('{Backspace}{Backspace}');
+      expect(input).toHaveValue('100,000.');
+      await user.tab();
+
+      expect(onValueCommitted.mock.lastCall?.[0]).toBe(100000);
+      expect(new FormData(form).get('amount')).toBe('100000');
+    });
+
     it('reformats the visible text when the format prop changes at the same value', async () => {
       const { setProps } = await render(<NumberField value={1000} />);
       const input = screen.getByRole('textbox');
@@ -1390,6 +1820,42 @@ describe('<NumberField />', () => {
 
       await user.click(screen.getByText('set'));
       expect(input).toHaveValue((1234).toLocaleString());
+    });
+  });
+
+  describe('stepping from unsaved typed text', () => {
+    it.each([
+      {
+        name: 'wheel',
+        step: (input: HTMLElement) => fireEvent.wheel(input, { deltaY: -1 }),
+      },
+      {
+        name: 'ArrowUp',
+        step: (input: HTMLElement) => fireEvent.keyDown(input, { key: 'ArrowUp' }),
+      },
+      {
+        name: 'increment button',
+        step: () => fireEvent.click(screen.getByRole('button', { name: 'Increase' })),
+      },
+    ])('$name steps from typed text whose change was canceled', async ({ step }) => {
+      const onValueChange = vi.fn((_value, details) => {
+        if (details.reason === REASONS.inputChange) {
+          details.cancel();
+        }
+      });
+      await render(<NumberField defaultValue={1} allowWheelScrub onValueChange={onValueChange} />);
+      const input = screen.getByRole('textbox');
+      await act(async () => input.focus());
+
+      fireEvent.change(input, { target: { value: '5' } });
+      expect(onValueChange.mock.calls.map((call) => call[0])).toEqual([5]);
+      expect(input).toHaveValue('5');
+      onValueChange.mockClear();
+
+      step(input);
+
+      expect(onValueChange.mock.calls.map((call) => call[0])).toEqual([6]);
+      expect(input).toHaveValue('6');
     });
   });
 
@@ -1718,6 +2184,70 @@ describe('<NumberField />', () => {
       await act(async () => screen.getByText('Submit').click());
 
       expect(fieldValue).toBe('54.5');
+    });
+
+    it.skipIf(isJSDOM)('only validates the form specified by `form`', async () => {
+      const onParentSubmit = vi.fn((event: React.FormEvent<HTMLFormElement>) => {
+        event.preventDefault();
+      });
+      const onExternalSubmit = vi.fn((event: React.FormEvent<HTMLFormElement>) => {
+        event.preventDefault();
+        return new FormData(event.currentTarget).getAll('quantity');
+      });
+      const { user } = await render(
+        <React.Fragment>
+          <form id="external-form" onSubmit={onExternalSubmit}>
+            <button type="submit">Submit external</button>
+          </form>
+          <form onSubmit={onParentSubmit}>
+            <NumberFieldBase.Root name="quantity" form="external-form" required>
+              <NumberFieldBase.Input />
+            </NumberFieldBase.Root>
+            <button type="submit">Submit parent</button>
+          </form>
+        </React.Fragment>,
+      );
+
+      await user.click(screen.getByRole('button', { name: 'Submit parent' }));
+      expect(onParentSubmit).toHaveBeenCalledOnce();
+
+      await user.click(screen.getByRole('button', { name: 'Submit external' }));
+      expect(onExternalSubmit).not.toHaveBeenCalled();
+
+      await user.type(screen.getByRole('textbox'), '12');
+      await user.click(screen.getByRole('button', { name: 'Submit external' }));
+      expect(onExternalSubmit).toHaveBeenCalledOnce();
+      expect(onExternalSubmit).toHaveReturnedWith(['12']);
+    });
+
+    it('updates both input form owners when `form` changes or is removed', async () => {
+      const inputRef = React.createRef<HTMLInputElement>();
+      function TestCase({ form }: { form?: string }) {
+        return (
+          <React.Fragment>
+            <form id="first-form" data-testid="first-form" />
+            <form id="second-form" data-testid="second-form" />
+            <form data-testid="parent-form">
+              <NumberFieldBase.Root form={form} inputRef={inputRef}>
+                <NumberFieldBase.Input />
+              </NumberFieldBase.Root>
+            </form>
+          </React.Fragment>
+        );
+      }
+
+      const { rerender } = await render(<TestCase form="first-form" />);
+      const input = screen.getByRole<HTMLInputElement>('textbox');
+      expect(input.form).toBe(screen.getByTestId('first-form'));
+      expect(inputRef.current?.form).toBe(input.form);
+
+      await rerender(<TestCase form="second-form" />);
+      expect(input.form).toBe(screen.getByTestId('second-form'));
+      expect(inputRef.current?.form).toBe(input.form);
+
+      await rerender(<TestCase />);
+      expect(input.form).toBe(screen.getByTestId('parent-form'));
+      expect(inputRef.current?.form).toBe(input.form);
     });
 
     it('triggers native HTML validation on submit', async () => {
@@ -2579,6 +3109,36 @@ describe('<NumberField />', () => {
       expect(screen.getByRole('textbox')).toHaveValue('');
       expect(validate.mock.lastCall?.[0]).toBe(7);
     });
+
+    it('does not validate a canceled autofill value after an earlier edit', async () => {
+      const validate = vi.fn((value: unknown) => (value === 42 ? 'Unavailable' : null));
+
+      await render(
+        <Field.Root validate={validate} validationMode="onChange">
+          <NumberField
+            onValueChange={(_value, details) => {
+              if (details.reason === REASONS.none) {
+                details.cancel();
+              }
+            }}
+          />
+          <Field.Error data-testid="error" />
+        </Field.Root>,
+      );
+
+      const input = screen.getByRole('textbox');
+      await act(async () => input.focus());
+      fireEvent.change(input, { target: { value: '7' } });
+      await act(async () => input.blur());
+      expect(validate.mock.lastCall?.[0]).toBe(7);
+
+      fireEvent.change(getHiddenInput(), { target: { value: '42' } });
+      await flushMicrotasks();
+
+      expect(input).toHaveValue('7');
+      expect(validate.mock.calls.map((call) => call[0])).not.toContain(42);
+      expect(screen.queryByTestId('error')).toBe(null);
+    });
   });
 
   describe('integration: exotic inputs and IME', () => {
@@ -2843,14 +3403,15 @@ describe('<NumberField />', () => {
 
   describe.skipIf(isJSDOM)('pasting', () => {
     it('should allow pasting a valid number', async () => {
-      await render(<NumberField />);
+      const onValueChange = vi.fn();
+      await render(<NumberField onValueChange={onValueChange} />);
       const input = screen.getByRole('textbox');
 
-      const dataTransfer = new DataTransfer();
-      dataTransfer.setData('text/plain', '123');
-
-      fireEvent.paste(input, { clipboardData: dataTransfer });
-      fireEvent.change(input, { target: { value: '123' } });
+      pasteText(input, '123');
+      expect(onValueChange).toHaveBeenCalledExactlyOnceWith(
+        123,
+        expect.objectContaining({ reason: REASONS.inputPaste }),
+      );
       expect(input).toHaveValue('123');
     });
 
@@ -2881,6 +3442,29 @@ describe('<NumberField />', () => {
 
       expect(input).toHaveValue('1');
       expect(onValueChange).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      { locale: 'de-DE', text: '1 234,56' },
+      { locale: 'fr-FR', text: '1 234,56' },
+      { locale: 'en-US', text: new Intl.NumberFormat('fr-FR').format(1234.56) },
+    ])('submits the space-grouped paste "$text" in $locale', async ({ locale, text }) => {
+      const { user } = await render(
+        <form aria-label="Order">
+          <NumberField defaultValue={5} name="amount" locale={locale} />
+        </form>,
+      );
+      const input = screen.getByRole<HTMLInputElement>('textbox');
+      const form = screen.getByRole<HTMLFormElement>('form');
+      await user.click(input);
+      input.select();
+      pasteText(input, text);
+
+      expect(input).toHaveValue(text);
+      expect(new FormData(form).get('amount')).toBe('1234.56');
+
+      await user.tab();
+      expect(input).toHaveValue(new Intl.NumberFormat(locale).format(1234.56));
     });
 
     it('does not paste into a readOnly field', async () => {
@@ -2976,6 +3560,53 @@ describe('<NumberField />', () => {
       // In German locale, numbers use dot as thousands separator and comma as decimal separator
       const expectedValue = new Intl.NumberFormat('de-DE').format(1000.5);
       expect(input).toHaveValue(expectedValue);
+    });
+
+    it('steps from the number typed before the locale changed', async () => {
+      const onValueChange = vi.fn();
+      const { setProps } = await render(
+        <NumberField locale="en-US" allowWheelScrub onValueChange={onValueChange} />,
+      );
+      const input = screen.getByRole('textbox');
+      await act(async () => input.focus());
+
+      fireEvent.change(input, { target: { value: '1.5' } });
+      expect(onValueChange.mock.lastCall?.[0]).toBe(1.5);
+
+      await setProps({ locale: 'de-DE' });
+      fireEvent.wheel(input, { deltaY: -1 });
+
+      expect(onValueChange.mock.lastCall?.[0]).toBe(2.5);
+    });
+
+    it('keeps the number typed before the locale changed when a wheel step is canceled and the input blurs', async () => {
+      const onValueChange = vi.fn((_value, details) => {
+        if (details.reason === REASONS.wheel) {
+          details.cancel();
+        }
+      });
+      const onValueCommitted = vi.fn();
+      const { setProps } = await render(
+        <NumberField
+          locale="en-US"
+          allowWheelScrub
+          onValueChange={onValueChange}
+          onValueCommitted={onValueCommitted}
+        />,
+      );
+      const input = screen.getByRole('textbox');
+      await act(async () => input.focus());
+
+      fireEvent.change(input, { target: { value: '1.5' } });
+      await setProps({ locale: 'de-DE' });
+      fireEvent.wheel(input, { deltaY: -1 });
+      expect(onValueChange.mock.lastCall?.[0]).toBe(2.5);
+
+      await act(async () => input.blur());
+
+      expect(onValueChange.mock.calls.map((call) => call[0])).toEqual([1.5, 2.5]);
+      expect(onValueCommitted.mock.calls.map((call) => call[0])).not.toContain(15);
+      expect(input).toHaveValue(new Intl.NumberFormat('de-DE').format(1.5));
     });
 
     it('should use the default locale if no locale is provided', async () => {

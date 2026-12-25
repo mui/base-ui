@@ -8,18 +8,19 @@ import type { BaseUIComponentProps, NativeButtonProps } from '../../internals/ty
 import {
   triggerOpenStateMapping,
   pressableTriggerOpenStateMapping,
-} from '../../utils/popupStateMapping';
-import type { StateAttributesMapping } from '../../internals/getStateAttributesProps';
+} from '../../utils/popups/popupStateMapping';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { CLICK_TRIGGER_IDENTIFIER } from '../../internals/constants';
-import { safePolygon, useClick, useHoverReferenceInteraction } from '../../floating-ui-react';
+import { useClick } from '../../utils/popups/interactions/useClick';
+import { useHoverTriggerInteraction } from '../../utils/popups/interactions/useHoverTriggerInteraction';
 import { OPEN_DELAY } from '../utils/constants';
 import type { PopoverHandle } from '../store/PopoverHandle';
 import { useBaseUiId } from '../../internals/useBaseUiId';
-import { FocusGuard } from '../../utils/FocusGuard';
-import { usePopupHandleStore, useTriggerDataForwarding } from '../../utils/popups';
+import { FocusGuard } from '../../utils/popups/focus/FocusGuard';
+import { useTriggerDataForwarding } from '../../utils/popups/popupStoreUtils';
+import { usePopupHandleStore } from '../../utils/popups/usePopupHandleStore';
 import { useTriggerFocusGuards } from '../../utils/popups/useTriggerFocusGuards';
-import { useOpenMethodTriggerProps } from '../../utils/useOpenInteractionType';
+import { useOpenMethodTriggerProps } from '../../utils/popups/interactions/useOpenInteractionType';
 
 /**
  * A button that opens the popover.
@@ -51,13 +52,12 @@ export const PopoverTrigger = fastComponentRef(function PopoverTrigger(
   const store = handleStore ?? rootStore;
   if (!store) {
     throw new Error(
-      'Base UI: <Popover.Trigger> must be either used within a <Popover.Root> component or provided with a handle.',
+      '<Popover.Trigger> must be either used within a <Popover.Root> component or provided with a handle.',
     );
   }
 
   const thisTriggerId = useBaseUiId(idProp);
   const isTriggerActive = store.useState('isTriggerActive', thisTriggerId);
-  const floatingContext = store.useState('floatingRootContext');
   const isOpenedByThisTrigger = store.useState('isOpenedByTrigger', thisTriggerId);
   const popupId = store.useState('triggerPopupId', thisTriggerId);
 
@@ -79,22 +79,17 @@ export const PopoverTrigger = fastComponentRef(function PopoverTrigger(
   const isTouchPressOpen = store.useState('isTouchPressOpen', openOnHover);
   const hasFocusGuards = store.useState('hasTriggerFocusGuards', thisTriggerId);
 
-  const hoverProps = useHoverReferenceInteraction(floatingContext, {
+  const hoverProps = useHoverTriggerInteraction(store, {
     enabled: !disabled && openOnHover && !isTouchPressOpen,
     mouseOnly: true,
-    move: false,
-    handleClose: safePolygon(),
     restMs: delay,
-    delay: {
-      close: closeDelay,
-    },
+    closeDelay,
     triggerElementRef,
     isActiveTrigger: isTriggerActive,
-    isClosing: () => store.select('transitionStatus') === 'ending',
   });
 
   const getStickIfOpen = useStableCallback(() => store.context.stickIfOpen);
-  const click = useClick(floatingContext, { stickIfOpen: getStickIfOpen });
+  const click = useClick(store, { stickIfOpen: getStickIfOpen });
   const interactionTypeProps = useOpenMethodTriggerProps(
     () => store.select('open'),
     (interactionType) => {
@@ -108,16 +103,6 @@ export const PopoverTrigger = fastComponentRef(function PopoverTrigger(
     disabled,
     native: nativeButton,
   });
-
-  const stateAttributesMapping: StateAttributesMapping<{ open: boolean }> = {
-    open(value) {
-      if (isPressOpenedByThisTrigger) {
-        return pressableTriggerOpenStateMapping.open(value);
-      }
-
-      return triggerOpenStateMapping.open(value);
-    },
-  };
 
   const { handlePreFocusGuardFocus, handleFocusTargetFocus } = useTriggerFocusGuards(
     store,
@@ -147,27 +132,26 @@ export const PopoverTrigger = fastComponentRef(function PopoverTrigger(
       elementProps,
       getButtonProps,
     ],
-    stateAttributesMapping,
+    stateAttributesMapping: isPressOpenedByThisTrigger
+      ? pressableTriggerOpenStateMapping
+      : triggerOpenStateMapping,
   });
 
-  // A fragment with key is required to ensure that the `element` is mounted to the same DOM node
-  // regardless of whether the focus guards are rendered or not.
-  const keyedElement = <React.Fragment key={thisTriggerId}>{element}</React.Fragment>;
-
-  if (hasFocusGuards) {
-    return (
-      <React.Fragment>
+  // `element` keeps its position, so React keeps its DOM node when the focus guards mount.
+  return (
+    <React.Fragment>
+      {hasFocusGuards && (
         <FocusGuard
           ref={store.context.beforeTriggerFocusGuardRef}
           onFocus={handlePreFocusGuardFocus}
         />
-        {keyedElement}
+      )}
+      {element}
+      {hasFocusGuards && (
         <FocusGuard ref={store.context.triggerFocusTargetRef} onFocus={handleFocusTargetFocus} />
-      </React.Fragment>
-    );
-  }
-
-  return keyedElement;
+      )}
+    </React.Fragment>
+  );
 }) as PopoverTrigger;
 
 export interface PopoverTrigger {

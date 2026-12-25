@@ -99,7 +99,7 @@ describe('<PreviewCard.Positioner />', () => {
             <PreviewCard.Positioner />
           </PreviewCard.Root>,
         ),
-      ).rejects.toThrow('Base UI: <PreviewCard.Portal> is missing.');
+      ).rejects.toThrow('<PreviewCard.Portal> is missing.');
     } finally {
       errorSpy.mockRestore();
     }
@@ -108,6 +108,7 @@ describe('<PreviewCard.Positioner />', () => {
   positionerConformanceTests({
     render,
     viewport: true,
+    defaultCollisionAvoidance: 'popup',
     createComponent: ({ root, trigger, positioner, popup, viewport }) => (
       <PreviewCard.Root {...root}>
         <Trigger {...trigger}>Trigger</Trigger>

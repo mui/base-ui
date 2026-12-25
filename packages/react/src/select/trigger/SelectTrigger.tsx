@@ -1,28 +1,32 @@
 'use client';
 import * as React from 'react';
+import { addEventListener } from '@base-ui/utils/addEventListener';
 import { ownerDocument } from '@base-ui/utils/owner';
 import { useTimeout } from '@base-ui/utils/useTimeout';
 import { useValueAsRef } from '@base-ui/utils/useValueAsRef';
-import { useSelectRootContext } from '../root/SelectRootContext';
+import { contains, getTarget } from '@base-ui/utils/shadowDom';
+import { useSelectDisabledContext, useSelectRootContext } from '../root/SelectRootContext';
 import type { BaseUIComponentProps, HTMLProps, NativeButtonProps } from '../../internals/types';
 import { useFieldRootContext } from '../../internals/field-root-context/FieldRootContext';
 import { useSetFieldFocused } from '../../internals/field-root-context/useSetFieldFocused';
 import { useLabelableContext } from '../../internals/labelable-provider/LabelableContext';
-import { pressableTriggerOpenStateMapping } from '../../utils/popupStateMapping';
+import { pressableTriggerOpenStateMapping } from '../../utils/popups/popupStateMapping';
 import { fieldValidityMapping } from '../../internals/field-constants/constants';
 import { useRenderElement } from '../../internals/useRenderElement';
 import type { StateAttributesMapping } from '../../internals/getStateAttributesProps';
 import { isMouseWithinBounds } from '../../utils/getPseudoElementBounds';
-import { contains, getFloatingFocusElement } from '../../floating-ui-react/utils';
+import { getFloatingFocusElement } from '../../utils/popups/element';
 import { mergeProps } from '../../merge-props';
 import { useButton } from '../../internals/use-button';
 import type { FieldRootState } from '../../field/root/FieldRoot';
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
+import { NOOP } from '../../internals/noop';
 import { useLabelableId } from '../../internals/labelable-provider/useLabelableId';
 import { resolveAriaLabelledBy } from '../../utils/resolveAriaLabelledBy';
 import type { Side } from '../../internals/useAnchorPositioning';
 import * as SelectTriggerDataAttributes from './SelectTriggerDataAttributes';
+import { useSelectFilterImpl, useUnfilteredTriggerProps } from '../filter-root/SelectFilterContext';
 
 const SELECTED_DELAY = 400;
 
@@ -63,20 +67,20 @@ export const SelectTrigger = React.forwardRef(function SelectTrigger(
   } = useFieldRootContext();
   const { labelId: fieldLabelId } = useLabelableContext();
   const store = useSelectRootContext();
-  const readOnly = store.useState('readOnly');
-  const required = store.useState('required');
-  const selectDisabled = store.useState('disabled');
+  const readOnly = store.useField('readOnly');
+  const required = store.useField('required');
+  const selectDisabled = useSelectDisabledContext();
   const disabled = fieldDisabled || selectDisabled || disabledProp;
 
   const open = store.useState('open');
   const mounted = store.useState('mounted');
-  const value = store.useState('value');
-  const triggerProps = store.useState('triggerProps');
+  const value = store.useField('selectedValue');
+  const triggerProps = store.useState('triggerProps', true);
   const positionerElement = store.useState('positionerElement');
-  const listElement = store.useState('listElement');
-  const popupSideValue = store.useState('popupSide');
-  const rootId = store.useState('id');
-  const selectLabelId = store.useState('labelId');
+  const listElement = store.useField('listElement');
+  const popupSideValue = store.useField('popupSide');
+  const rootId = store.useField('id');
+  const selectLabelId = store.useField('labelId');
   const hasSelectedValue = store.useState('hasSelectedValue');
   const popupSide = mounted && positionerElement ? popupSideValue : null;
 
@@ -98,8 +102,8 @@ export const SelectTrigger = React.forwardRef(function SelectTrigger(
   const setTriggerElement = store.useStateSetter('triggerElement');
 
   const timeoutFocus = useTimeout();
-  const timeoutMouseDown = useTimeout();
   const selectedDelayTimeout = useTimeout();
+  const removeMouseUpListenerRef = React.useRef<() => void>(NOOP);
 
   React.useEffect(() => {
     if (open) {
@@ -114,6 +118,7 @@ export const SelectTrigger = React.forwardRef(function SelectTrigger(
 
       return () => {
         selectedDelayTimeout.clear();
+        removeMouseUpListenerRef.current();
       };
     }
 
@@ -123,10 +128,11 @@ export const SelectTrigger = React.forwardRef(function SelectTrigger(
       dragY: 0,
     };
 
-    timeoutMouseDown.clear();
-
     return undefined;
-  }, [open, store, timeoutMouseDown, selectedDelayTimeout]);
+  }, [open, store, selectedDelayTimeout]);
+
+  const useFilterTriggerProps = useSelectFilterImpl()?.useTriggerProps ?? useUnfilteredTriggerProps;
+  const filterTriggerProps = useFilterTriggerProps();
 
   const mergedProps: HTMLProps = mergeProps<'button'>(
     triggerProps,
@@ -147,14 +153,14 @@ export const SelectTrigger = React.forwardRef(function SelectTrigger(
 
         // The popup element shouldn't obscure the focused trigger.
         if (open && store.context.alignItemWithTriggerActiveRef.current) {
-          store.context.setOpen(false, createChangeEventDetails(REASONS.none, event.nativeEvent));
+          store.setOpen(false, createChangeEventDetails(REASONS.none, event.nativeEvent));
         }
 
-        // Saves a re-render on initial click: `forceMount === true` mounts
+        // Saves a re-render on initial click: `forceMounted === true` mounts
         // the items before `open === true`. We could sync those cycles better
         // without a timeout, but this is enough for now.
         timeoutFocus.start(0, () => {
-          store.set('forceMount', true);
+          store.set('forceMounted', true);
         });
       },
       onBlur(event) {
@@ -182,7 +188,7 @@ export const SelectTrigger = React.forwardRef(function SelectTrigger(
             return;
           }
 
-          const mouseUpTarget = mouseEvent.target as Element | null;
+          const mouseUpTarget = getTarget(mouseEvent) as Element | null;
 
           // Don't treat the release as an outside press when it lands on the trigger or inside
           // the popup positioner (or their children).
@@ -197,15 +203,16 @@ export const SelectTrigger = React.forwardRef(function SelectTrigger(
             return;
           }
 
-          store.context.setOpen(false, createChangeEventDetails(REASONS.cancelOpen, mouseEvent));
+          store.setOpen(false, createChangeEventDetails(REASONS.cancelOpen, mouseEvent));
         }
 
-        // Firefox can fire this upon mousedown
-        timeoutMouseDown.start(0, () => {
-          doc.addEventListener('mouseup', handleMouseUp, { once: true });
+        removeMouseUpListenerRef.current();
+        removeMouseUpListenerRef.current = addEventListener(doc, 'mouseup', handleMouseUp, {
+          once: true,
         });
       },
     },
+    filterTriggerProps,
     elementProps,
     getButtonProps,
   );

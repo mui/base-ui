@@ -2,6 +2,7 @@
 import * as React from 'react';
 import { ownerDocument } from '@base-ui/utils/owner';
 import { useMergedRefs } from '@base-ui/utils/useMergedRefs';
+import { activeElement } from '@base-ui/utils/shadowDom';
 import { FilterDropdownInput } from '../../filter-dropdown/input/FilterDropdownInput';
 import type {
   FilterDropdownInputProps,
@@ -9,7 +10,6 @@ import type {
 } from '../../filter-dropdown/input/FilterDropdownInput';
 import { useFilterDropdownValueContext } from '../../filter-dropdown/root/FilterDropdownRootContext';
 import { mergeProps } from '../../merge-props';
-import { activeElement } from '../../floating-ui-react/utils';
 import { useMenuFilterKeyDown } from '../filter-root/useMenuFilterKeyDown';
 import { useMenuFilterPart } from '../filter-root/MenuFilterContext';
 import { useMenuRootContext } from '../root/MenuRootContext';
@@ -29,7 +29,7 @@ export const MenuInput = React.forwardRef(function MenuInput(
   const { store } = useMenuRootContext();
   const value = useFilterDropdownValueContext();
 
-  const { onKeyDown, ...navigationProps } = store.useState('inputProps');
+  const { onKeyDown, ...navigationProps } = store.useField('inputProps');
   const activeItemId = store.useState('highlightedItemId');
 
   const handleKeyDown = useMenuFilterKeyDown(value !== '');

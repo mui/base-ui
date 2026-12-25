@@ -6,7 +6,11 @@ import { platform } from '@base-ui/utils/platform';
 import type { BaseUIComponentProps } from '../../internals/types';
 import { useBaseUiId } from '../../internals/useBaseUiId';
 import { useRenderElement } from '../../internals/useRenderElement';
-import { useComboboxInputValueContext, useComboboxRootContext } from '../root/ComboboxRootContext';
+import {
+  useComboboxDisabledContext,
+  useComboboxInputValueContext,
+  useComboboxRootContext,
+} from '../root/ComboboxRootContext';
 import { triggerStateAttributesMapping } from '../utils/stateAttributesMapping';
 import type { FieldRootState } from '../../field/root/FieldRoot';
 import {
@@ -18,7 +22,7 @@ import { useSetFieldFocused } from '../../internals/field-root-context/useSetFie
 import { DEFAULT_FIELD_STATE_ATTRIBUTES } from '../../internals/field-constants/constants';
 import { useLabelableContext } from '../../internals/labelable-provider/LabelableContext';
 import { useComboboxChipsContext } from '../chips/ComboboxChipsContext';
-import { stopEvent } from '../../floating-ui-react/utils';
+import { stopEvent } from '../../utils/popups/event';
 import { useComboboxPositionerContext } from '../positioner/ComboboxPositionerContext';
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
@@ -60,7 +64,7 @@ export const ComboboxInput = React.forwardRef(function ComboboxInput(
     validation,
   } = useFieldRootContext();
   const { labelId: fieldLabelId } = useLabelableContext();
-  const comboboxChipsContext = useComboboxChipsContext();
+  const chipsRef = useComboboxChipsContext();
   const positioning = useComboboxPositionerContext(true);
   const hasPositionerParent = Boolean(positioning);
   const store = useComboboxRootContext();
@@ -69,21 +73,21 @@ export const ComboboxInput = React.forwardRef(function ComboboxInput(
   const inputValue = useComboboxInputValueContext();
   const direction = useDirection();
 
-  const required = store.useState('required');
-  const comboboxDisabled = store.useState('disabled');
-  const readOnly = store.useState('readOnly');
-  const name = store.useState('name');
-  const form = store.useState('form');
-  const selectionMode = store.useState('selectionMode');
-  const autoHighlightMode = store.useState('autoHighlight');
-  const inputProps = store.useState('inputProps');
-  const triggerProps = store.useState('triggerProps');
+  const required = store.useField('required');
+  const comboboxDisabled = useComboboxDisabledContext();
+  const readOnly = store.useField('readOnly');
+  const name = store.useField('name');
+  const form = store.useField('form');
+  const selectionMode = store.useField('selectionMode');
+  const autoHighlightMode = store.useField('autoHighlight');
+  const inputProps = store.useField('inputProps');
+  const triggerProps = store.useState('triggerProps', true);
   const open = store.useState('open');
   const mounted = store.useState('mounted');
-  const selectedValue = store.useState('selectedValue');
-  const rootId = store.useState('id');
-  const inline = store.useState('inline');
-  const modal = store.useState('modal');
+  const selectedValue = store.useField('selectedValue');
+  const rootId = store.useField('id');
+  const inline = store.useField('inline');
+  const modal = store.useField('modal');
 
   const autoHighlightEnabled = Boolean(autoHighlightMode);
   const popupSide = usePopupSide(store);
@@ -145,28 +149,6 @@ export const ComboboxInput = React.forwardRef(function ComboboxInput(
     popupSide,
     listEmpty,
   };
-
-  function handleKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
-    if (!comboboxChipsContext) {
-      return undefined;
-    }
-
-    let nextIndex: number | undefined;
-
-    const renderedChipsCount = comboboxChipsContext.chipsRef.current.length;
-    const [previousChipKey] = getChipNavigationKeys(direction);
-
-    if (
-      event.key === previousChipKey &&
-      (event.currentTarget.selectionStart ?? 0) === 0 &&
-      selectedValue.length > 0
-    ) {
-      event.preventDefault();
-      nextIndex = renderedChipsCount > 0 ? renderedChipsCount - 1 : undefined;
-    }
-
-    return nextIndex;
-  }
 
   const element = useRenderElement('input', componentProps, {
     state,
@@ -250,7 +232,7 @@ export const ComboboxInput = React.forwardRef(function ComboboxInput(
               return;
             }
 
-            store.context.setOpen(true, createChangeEventDetails(REASONS.inputChange, nativeEvent));
+            store.setOpen(true, createChangeEventDetails(REASONS.inputChange, nativeEvent));
             // When autoHighlight is enabled, keep the highlight (will be set to 0 in root).
             if (!autoHighlightEnabled) {
               clearHighlight(nativeEvent);
@@ -268,10 +250,7 @@ export const ComboboxInput = React.forwardRef(function ComboboxInput(
             setComposingValue(nextVal);
 
             if (nextVal === '' && !store.state.openOnInputClick && !store.state.inputInsidePopup) {
-              store.context.setOpen(
-                false,
-                createChangeEventDetails(REASONS.inputClear, nativeEvent),
-              );
+              store.setOpen(false, createChangeEventDetails(REASONS.inputClear, nativeEvent));
             }
 
             const trimmed = nextVal.trim();
@@ -302,7 +281,7 @@ export const ComboboxInput = React.forwardRef(function ComboboxInput(
             }
 
             if (!store.state.openOnInputClick) {
-              store.context.setOpen(false, clearDetails);
+              store.setOpen(false, clearDetails);
             }
           }
 
@@ -368,13 +347,13 @@ export const ComboboxInput = React.forwardRef(function ComboboxInput(
 
           // Handle deletion when the input is empty.
           if (
-            comboboxChipsContext &&
+            chipsRef &&
             event.key === 'Backspace' &&
             input.value === '' &&
             Array.isArray(selectedValue) &&
             selectedValue.length > 0
           ) {
-            const renderedChipsCount = comboboxChipsContext.chipsRef.current.length;
+            const renderedChipsCount = chipsRef.current.length;
             const removalIndex =
               renderedChipsCount > 0 ? renderedChipsCount - 1 : selectedValue.length - 1;
 
@@ -390,14 +369,28 @@ export const ComboboxInput = React.forwardRef(function ComboboxInput(
             return;
           }
 
-          const nextIndex = handleKeyDown(event);
-
-          if (nextIndex !== undefined) {
-            comboboxChipsContext?.chipsRef.current[nextIndex]?.focus();
+          // Move to the last chip from the start of the input.
+          if (
+            chipsRef &&
+            event.key === getChipNavigationKeys(direction)[0] &&
+            (input.selectionStart ?? 0) === 0 &&
+            selectedValue.length > 0
+          ) {
+            event.preventDefault();
+            chipsRef.current[chipsRef.current.length - 1]?.focus();
           }
 
           // event.isComposing
           if (event.which === 229) {
+            return;
+          }
+
+          // Space types into a non-empty input, and otherwise selects the highlighted item.
+          if (event.key === ' ' && open && input.value === '') {
+            stopEvent(event);
+            if (store.state.activeIndex !== null) {
+              clickHighlightedItem(store, store.state.activeIndex, event.nativeEvent);
+            }
             return;
           }
 
@@ -411,7 +404,7 @@ export const ComboboxInput = React.forwardRef(function ComboboxInput(
               }
 
               // Allow form submission when no item is highlighted.
-              store.context.setOpen(false, createChangeEventDetails(REASONS.none, nativeEvent));
+              store.setOpen(false, createChangeEventDetails(REASONS.none, nativeEvent));
               return;
             }
 

@@ -1,11 +1,13 @@
 'use client';
 import * as React from 'react';
+import { useContextCallback } from '@base-ui/utils/store';
+import { isElement } from '@floating-ui/utils/dom';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { useScrollLock } from '@base-ui/utils/useScrollLock';
-import { useDismiss } from '../../floating-ui-react';
-import { contains, getTarget } from '../../floating-ui-react/utils';
+import { contains, getTarget } from '@base-ui/utils/shadowDom';
+import { useDismiss } from '../../utils/popups/interactions/useDismiss';
 import type { DialogStore } from '../store/DialogStore';
-import { usePopupInteractionProps } from '../../utils/popups';
+import { usePopupInteractionProps } from '../../utils/popups/popupStoreUtils';
 
 export function DialogInteractions({
   store,
@@ -18,16 +20,15 @@ export function DialogInteractions({
 }) {
   const open = store.useState('open');
   const mounted = store.useState('mounted');
-  const disablePointerDismissal = store.useState('disablePointerDismissal');
-  const modal = store.useState('modal');
+  const disablePointerDismissal = store.useField('disablePointerDismissal');
+  const modal = store.useField('modal');
   const popupElement = store.useState('popupElement');
-  const floatingRootContext = store.useState('floatingRootContext');
 
   const [ownNestedOpenDialogs, setOwnNestedOpenDialogs] = React.useState(0);
   const [ownNestedOpenDrawers, setOwnNestedOpenDrawers] = React.useState(0);
   const isTopmost = ownNestedOpenDialogs === 0;
 
-  const dismiss = useDismiss(floatingRootContext, {
+  const dismiss = useDismiss(store, {
     outsidePressEvent() {
       if (store.context.internalBackdropRef.current || store.context.backdropRef.current) {
         return 'intentional';
@@ -74,7 +75,9 @@ export function DialogInteractions({
           return internalBackdrop || backdrop
             ? internalBackdrop === target ||
                 backdrop === target ||
-                (contains(target, popupElement) && !target?.hasAttribute('data-base-ui-portal'))
+                // `target` can be the document, which contains the popup but isn't an element.
+                (contains(target, popupElement) &&
+                  !(isElement(target) && target.hasAttribute('data-base-ui-portal')))
             : true;
         }
         return true;
@@ -88,10 +91,10 @@ export function DialogInteractions({
 
   // Listen for nested open/close events on this store to maintain the counts.
   // A close notification is an open notification with zeroed counts.
-  store.useContextCallback('onNestedDialogOpen', (dialogCount, drawerCount) => {
+  useContextCallback(store.context, 'onNestedDialogOpen', (dialogCount, drawerCount) => {
     // A handle-backed root keeps these interactions mounted while closed. Ignore nested roots that
     // open meanwhile so their counts don't carry into the next open session.
-    if (!store.select('open') && !store.select('mounted')) {
+    if (!store.select('open') && !store.state.mounted) {
       return;
     }
     setOwnNestedOpenDialogs(dialogCount);
@@ -107,19 +110,15 @@ export function DialogInteractions({
 
   // Notify parent of our open/close state using parent callbacks, if any
   useIsoLayoutEffect(() => {
-    if (parentContext?.onNestedDialogOpen) {
-      if (open) {
-        parentContext.onNestedDialogOpen(
-          ownNestedOpenDialogs + 1,
-          ownNestedOpenDrawers + (isDrawer ? 1 : 0),
-        );
-      }
+    if (!open) {
+      return undefined;
     }
-    return () => {
-      if (parentContext?.onNestedDialogOpen && open) {
-        parentContext.onNestedDialogOpen(0, 0);
-      }
-    };
+
+    parentContext?.onNestedDialogOpen?.(
+      ownNestedOpenDialogs + 1,
+      ownNestedOpenDrawers + (isDrawer ? 1 : 0),
+    );
+    return () => parentContext?.onNestedDialogOpen?.(0, 0);
   }, [isDrawer, open, ownNestedOpenDialogs, ownNestedOpenDrawers, parentContext]);
 
   usePopupInteractionProps(store, {

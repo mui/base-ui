@@ -37,7 +37,7 @@ describe('<Popover.Trigger />', () => {
 
     try {
       await expect(render(<Popover.Trigger>Toggle</Popover.Trigger>)).rejects.toThrow(
-        'Base UI: <Popover.Trigger> must be either used within a <Popover.Root> component or provided with a handle.',
+        '<Popover.Trigger> must be either used within a <Popover.Root> component or provided with a handle.',
       );
     } finally {
       errorSpy.mockRestore();
@@ -243,7 +243,7 @@ describe('<Popover.Trigger />', () => {
       expect(trigger).not.toHaveAttribute('data-pressed');
     });
 
-    it('should not have the data-popup-open and data-pressed attributes when open by click when `openOnHover=true` and `delay=0`', async () => {
+    it('adds data-pressed when a click takes over an immediate hover', async () => {
       const { user } = await render(
         <Popover.Root>
           <Popover.Trigger delay={0} openOnHover />
@@ -258,12 +258,15 @@ describe('<Popover.Trigger />', () => {
       const trigger = screen.getByRole('button');
 
       await user.hover(trigger);
+      expect(trigger).toHaveAttribute('data-popup-open');
+      expect(trigger).not.toHaveAttribute('data-pressed');
 
       await act(async () => {
         trigger.click();
       });
 
       expect(trigger).toHaveAttribute('data-popup-open');
+      expect(trigger).toHaveAttribute('data-pressed');
     });
 
     it('should have the data-popup-open and data-pressed attributes when open by click when `openOnHover=true`', async () => {
@@ -423,6 +426,68 @@ describe('<Popover.Trigger />', () => {
     });
   });
 
+  describe.skipIf(isJSDOM)('opened by hover', () => {
+    beforeEach(() => {
+      ignoreActWarnings();
+    });
+
+    async function renderOpenedByHover(tabIndex?: number) {
+      const { userEvent: user } = await import('vitest/browser');
+      await render(
+        <div>
+          <button data-testid="before">Before</button>
+          <Popover.Root>
+            <Popover.Trigger openOnHover delay={0} tabIndex={tabIndex}>
+              Toggle
+            </Popover.Trigger>
+            <Popover.Portal>
+              <Popover.Positioner>
+                <Popover.Popup>
+                  <button>Inside</button>
+                </Popover.Popup>
+              </Popover.Positioner>
+            </Popover.Portal>
+          </Popover.Root>
+          <button data-testid="after">After</button>
+        </div>,
+      );
+
+      const trigger = screen.getByRole('button', { name: 'Toggle' });
+      await user.hover(trigger);
+      await waitFor(() => {
+        expect(trigger).toHaveAttribute('aria-expanded', 'true');
+      });
+      return { trigger, user };
+    }
+
+    it.each([
+      { direction: 'forward', destination: 'after' },
+      { direction: 'backward', destination: 'before' },
+    ])('tabs $direction from the trigger in native order', async ({ direction, destination }) => {
+      const { trigger, user } = await renderOpenedByHover();
+      await act(async () => trigger.focus());
+      expect(trigger).toHaveFocus();
+
+      await user.tab({ shift: direction === 'backward' });
+
+      expect(screen.getByTestId(destination)).toHaveFocus();
+      expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    });
+
+    it.each([
+      { tabIndex: 0, result: 'onto the trigger' },
+      { tabIndex: -1, result: 'past an untabbable trigger' },
+    ])('tabs $result', async ({ tabIndex }) => {
+      const { trigger, user } = await renderOpenedByHover(tabIndex);
+      await act(async () => screen.getByTestId('before').focus());
+
+      await user.tab();
+
+      expect(tabIndex === 0 ? trigger : screen.getByTestId('after')).toHaveFocus();
+      expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    });
+  });
+
   it.skipIf(isJSDOM)(
     'should toggle closed with Enter or Space when rendering a <div>',
     async () => {
@@ -453,6 +518,7 @@ describe('<Popover.Trigger />', () => {
         await user.keyboard('[Enter]');
         expect(screen.queryByText('Content')).not.toBe(null);
 
+        await waitFor(() => expect(screen.getByText('Content')).toHaveFocus());
         await user.tab({ shift: true });
         expect(document.activeElement).toBe(trigger);
 
@@ -464,6 +530,7 @@ describe('<Popover.Trigger />', () => {
         await user.keyboard('[Enter]');
         expect(screen.queryByText('Content')).not.toBe(null);
 
+        await waitFor(() => expect(screen.getByText('Content')).toHaveFocus());
         await user.tab({ shift: true });
         expect(document.activeElement).toBe(trigger);
 
@@ -473,6 +540,7 @@ describe('<Popover.Trigger />', () => {
         await user.keyboard('[Space]');
         expect(screen.queryByText('Content')).not.toBe(null);
 
+        await waitFor(() => expect(screen.getByText('Content')).toHaveFocus());
         await user.tab({ shift: true });
         expect(document.activeElement).toBe(trigger);
 

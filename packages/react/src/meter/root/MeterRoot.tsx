@@ -1,12 +1,13 @@
 'use client';
 import * as React from 'react';
 import { visuallyHidden } from '@base-ui/utils/visuallyHidden';
-import { formatNumber } from '@base-ui/utils/formatNumber';
 import { clamp } from '@base-ui/utils/clamp';
 import { MeterRootContext } from './MeterRootContext';
 import type { BaseUIComponentProps, HTMLProps } from '../../internals/types';
+import { formatRangeValue } from '../../utils/formatRangeValue';
 import { valueToPercent } from '../../utils/valueToPercent';
 import { useRenderElement } from '../../internals/useRenderElement';
+import { useFormatLocale } from '../../utils/useFormatLocale';
 
 /**
  * Groups all parts of the meter and provides the value for screen readers.
@@ -33,6 +34,7 @@ export const MeterRoot = React.forwardRef(function MeterRoot(
   } = componentProps;
 
   const [labelId, setLabelId] = React.useState<string | undefined>();
+  const formatLocale = useFormatLocale(locale);
 
   // `clamp` handles infinity, but NaN needs an explicit fallback before normalizing range outputs.
   const rawPercentage = valueToPercent(valueProp, min, max);
@@ -41,21 +43,16 @@ export const MeterRoot = React.forwardRef(function MeterRoot(
 
   // Format the clamped value so visible and accessible text stay in sync with `aria-valuenow` and
   // the indicator fill. The raw value remains available as the second `getAriaValueText` argument.
-  const formattedValue = format
-    ? formatNumber(clampedValue, locale, format)
-    : formatNumber(percentageValue / 100, locale, { style: 'percent' });
-
-  let ariaValuetext = formattedValue;
-  if (getAriaValueText) {
-    ariaValuetext = getAriaValueText(formattedValue, valueProp);
-  }
+  const formattedValue = formatRangeValue(clampedValue, percentageValue, formatLocale, format);
 
   const defaultProps: HTMLProps = {
     'aria-labelledby': labelId,
     'aria-valuemax': max,
     'aria-valuemin': min,
     'aria-valuenow': clampedValue,
-    'aria-valuetext': ariaValuetext,
+    'aria-valuetext': getAriaValueText
+      ? getAriaValueText(formattedValue, valueProp)
+      : formattedValue,
     role: 'meter',
     children: (
       <React.Fragment>
@@ -69,12 +66,14 @@ export const MeterRoot = React.forwardRef(function MeterRoot(
 
   const contextValue: MeterRootContext = React.useMemo(
     () => ({
-      formattedValue,
+      clampedValue,
+      format,
+      locale,
       percentageValue,
       setLabelId,
       value: valueProp,
     }),
-    [formattedValue, percentageValue, setLabelId, valueProp],
+    [clampedValue, format, locale, percentageValue, setLabelId, valueProp],
   );
 
   const element = useRenderElement('div', componentProps, {
@@ -103,6 +102,7 @@ export interface MeterRootProps extends BaseUIComponentProps<'div', MeterRootSta
   /**
    * The locale used by `Intl.NumberFormat` when formatting the value.
    * Defaults to the user's runtime locale.
+   * When server rendering, `en-US` is used until hydration.
    */
   locale?: Intl.LocalesArgument | undefined;
   /**

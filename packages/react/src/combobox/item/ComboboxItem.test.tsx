@@ -2,7 +2,7 @@ import * as React from 'react';
 import { expect, vi, describe, it } from 'vitest';
 import { Combobox } from '@base-ui/react/combobox';
 import { fireEvent, flushMicrotasks, screen, waitFor } from '@mui/internal-test-utils';
-import { createRenderer, describeConformance, isJSDOM } from '#test-utils';
+import { createRenderer, describeConformance, hoverItem, isJSDOM } from '#test-utils';
 import { useComboboxRootContext } from '../root/ComboboxRootContext';
 
 describe('<Combobox.Item />', () => {
@@ -700,13 +700,13 @@ describe('<Combobox.Item />', () => {
       await waitFor(() => expect(screen.getByRole('listbox')).not.toBe(null));
 
       const banana = screen.getByRole('option', { name: 'banana' });
-      await user.hover(banana);
+      await hoverItem(user, banana);
       await waitFor(() => {
         expect(banana).toHaveAttribute('data-highlighted');
       });
 
       const cherry = screen.getByRole('option', { name: 'cherry' });
-      await user.hover(cherry);
+      await hoverItem(user, cherry);
       await waitFor(() => {
         expect(cherry).toHaveAttribute('data-highlighted');
       });
