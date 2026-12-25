@@ -60,7 +60,7 @@ export const DEFAULT_FIELD_ROOT_CONTEXT: FieldRootContext = {
     inputRef: { current: null },
     registeredInputs: new Map(),
     registerInput: NOOP,
-    getInputControl: () => null,
+    controlRef: { current: null },
     commit: async () => {},
     change: NOOP,
   },

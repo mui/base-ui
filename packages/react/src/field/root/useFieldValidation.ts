@@ -123,10 +123,17 @@ export function useFieldValidation(
     [registeredInputs],
   );
 
-  const getInputControl = useStableCallback(() => {
-    const element = findRepresentativeInput(registeredInputs, elementRef.current);
-    return (element && registeredInputs.get(element)?.controlRef.current) || null;
-  });
+  // Groups register this as their control ref, so focus and validation resolve to the
+  // representative input at access time rather than a fixed element.
+  const controlRef = React.useMemo<React.RefObject<HTMLElement | null>>(
+    () => ({
+      get current() {
+        const element = findRepresentativeInput(registeredInputs, elementRef.current);
+        return (element && registeredInputs.get(element)?.controlRef.current) || null;
+      },
+    }),
+    [elementRef, registeredInputs],
+  );
 
   const commit = useStableCallback(async (value: unknown, revalidate = false) => {
     validationCommitIdRef.current += 1;
@@ -336,11 +343,11 @@ export function useFieldValidation(
       inputRef,
       registeredInputs,
       registerInput,
-      getInputControl,
+      controlRef,
       commit,
       change,
     }),
-    [getValidationProps, registeredInputs, registerInput, getInputControl, commit, change],
+    [getValidationProps, registeredInputs, registerInput, controlRef, commit, change],
   );
 }
 
@@ -365,7 +372,7 @@ export interface UseFieldValidationReturnValue {
   inputRef: React.RefObject<HTMLInputElement | null>;
   registeredInputs: RegisteredInputs;
   registerInput: (element: HTMLInputElement, registration: RegisteredInput) => void | (() => void);
-  getInputControl: () => HTMLElement | null;
+  controlRef: React.RefObject<HTMLElement | null>;
   commit: (value: unknown) => Promise<void>;
   change: (value: unknown, cancelPending?: boolean) => void;
 }

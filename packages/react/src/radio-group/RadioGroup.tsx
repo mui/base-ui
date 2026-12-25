@@ -89,15 +89,6 @@ export const RadioGroup = React.forwardRef(function RadioGroup<Value>(
     },
   );
 
-  const getInputControl = validation.getInputControl;
-  const controlRef = React.useMemo<React.RefObject<HTMLElement | null>>(
-    () => ({
-      get current() {
-        return getInputControl();
-      },
-    }),
-    [getInputControl],
-  );
   const groupInputRef = React.useRef<HTMLInputElement | null>(null);
   const firstEnabledInputRef = React.useRef<HTMLInputElement | null>(null);
   const mergedInputRef = useMergedRefs(groupInputRef, inputRefProp);
@@ -164,7 +155,13 @@ export const RadioGroup = React.forwardRef(function RadioGroup<Value>(
     return null;
   });
 
-  useRegisterFieldControl(controlRef, checkedValue ?? null, getFormValue, !disabled, nameProp);
+  useRegisterFieldControl(
+    validation.controlRef,
+    checkedValue ?? null,
+    getFormValue,
+    !disabled,
+    nameProp,
+  );
 
   useValueChanged(checkedValue, () => {
     clearErrors(name);

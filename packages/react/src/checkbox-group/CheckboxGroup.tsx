@@ -87,17 +87,6 @@ export const CheckboxGroup = React.forwardRef(function CheckboxGroup(
   // must not point `htmlFor` at one arbitrary checkbox inside the group.
   useLabelableId({ id: null });
 
-  const getInputControl = validation.getInputControl;
-
-  const controlRef = React.useMemo<React.RefObject<HTMLElement | null>>(
-    () => ({
-      get current() {
-        return getInputControl();
-      },
-    }),
-    [getInputControl],
-  );
-
   const getFormValue = useStableCallback(() => {
     const formElement = elementRef.current;
     if (!formElement) {
@@ -118,7 +107,13 @@ export const CheckboxGroup = React.forwardRef(function CheckboxGroup(
     return value.filter((inputValue) => successfulValues.has(inputValue));
   });
 
-  useRegisterFieldControl(controlRef, value, getFormValue, !!fieldName && !disabled, fieldName);
+  useRegisterFieldControl(
+    validation.controlRef,
+    value,
+    getFormValue,
+    !!fieldName && !disabled,
+    fieldName,
+  );
 
   useIsoLayoutEffect(() => {
     setFilled(value.length > 0);
