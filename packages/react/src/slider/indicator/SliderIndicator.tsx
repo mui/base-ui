@@ -122,7 +122,8 @@ export const SliderIndicator = React.forwardRef(function SliderIndicator(
 
   return useRenderElement('div', componentProps, {
     state,
-    ref: [forwardedRef, setIndicator],
+    // Only inset indicators observe thumbs. Storing the element re-renders once on mount.
+    ref: [forwardedRef, inset ? setIndicator : null],
     props: [
       {
         ['data-base-ui-slider-indicator' as string]: renderBeforeHydration ? '' : undefined,
