@@ -18,6 +18,7 @@ export const AvatarRoot = React.forwardRef(function AvatarRoot(
   const { className, render, style, ...elementProps } = componentProps;
 
   const [imageLoadingStatus, setImageLoadingStatus] = React.useState<ImageLoadingStatus>('idle');
+  const [imageRequestStarted, setImageRequestStarted] = React.useState(false);
 
   const state: AvatarRootState = {
     imageLoadingStatus,
@@ -27,8 +28,10 @@ export const AvatarRoot = React.forwardRef(function AvatarRoot(
     () => ({
       imageLoadingStatus,
       setImageLoadingStatus,
+      imageRequestStarted,
+      setImageRequestStarted,
     }),
-    [imageLoadingStatus, setImageLoadingStatus],
+    [imageLoadingStatus, setImageLoadingStatus, imageRequestStarted, setImageRequestStarted],
   );
 
   const element = useRenderElement('span', componentProps, {
