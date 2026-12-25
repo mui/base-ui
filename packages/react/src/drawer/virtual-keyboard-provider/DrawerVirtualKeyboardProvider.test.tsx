@@ -4165,6 +4165,43 @@ describe('<Drawer.VirtualKeyboardProvider />', () => {
       expect(getSelectionRange(textarea)).toEqual([expected, expected]);
     });
 
+    it.each([
+      { name: 'keeps a word selected by a long press', focusedAtStart: false },
+      { name: 'collapses a selection on refocus', focusedAtStart: true },
+    ])('$name', async ({ focusedAtStart }) => {
+      await renderTextarea({ defaultValue: TEXT });
+      const textarea = screen.getByTestId<HTMLTextAreaElement>('textarea');
+      const rect = textarea.getBoundingClientRect();
+      const width = screen.getByTestId('five-characters').getBoundingClientRect().width;
+      const point = { clientX: rect.left + 2 * width, clientY: rect.top + 12 };
+      const touchEnd = createNativeTouchEnd(textarea, point);
+      const startTouch = () => fireTouch(textarea, 'touchstart', { identifier: 1, ...point });
+
+      expect(textarea).not.toHaveFocus();
+      // A long press focuses the textarea and selects the word between touchstart and touchend.
+      if (!focusedAtStart) {
+        startTouch();
+      }
+      await act(async () => {
+        textarea.focus();
+        textarea.setSelectionRange(5, 13);
+      });
+      expect(textarea).toHaveFocus();
+      expect(getSelectionRange(textarea)).toEqual([5, 13]);
+      if (focusedAtStart) {
+        startTouch();
+      }
+
+      await act(async () => {
+        textarea.dispatchEvent(touchEnd);
+      });
+
+      const offset = 'caretPositionFromPoint' in document ? 10 : 13;
+      expect(touchEnd.defaultPrevented).toBe(true);
+      expect(textarea).toHaveFocus();
+      expect(getSelectionRange(textarea)).toEqual(focusedAtStart ? [offset, offset] : [5, 13]);
+    });
+
     it('does not place the caret in the wrong line of a multi-line text', async () => {
       const value = 'First line\nSecond line\nThird line';
       await renderTextarea({ defaultValue: value });

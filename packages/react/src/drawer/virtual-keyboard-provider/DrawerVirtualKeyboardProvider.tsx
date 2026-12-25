@@ -102,7 +102,11 @@ export function DrawerVirtualKeyboardProvider(props: DrawerVirtualKeyboardProvid
   const nestedDrawerOpen = nestedOpenDialogCount > 0;
 
   const pendingKeyboardFocusMovedRef = React.useRef(false);
-  const keyboardTouchStartRef = React.useRef<{ x: number; y: number } | null>(null);
+  const keyboardTouchStartRef = React.useRef<{
+    x: number;
+    y: number;
+    focused: Element | null;
+  } | null>(null);
   const focusedKeyboardTargetRef = React.useRef<HTMLElement | null>(null);
   const keyboardScrollAdjustmentRef = React.useRef<ScrollAdjustment | null>(null);
   const programmaticKeyboardFocusRef = React.useRef(false);
@@ -658,7 +662,11 @@ export function DrawerVirtualKeyboardProvider(props: DrawerVirtualKeyboardProvid
   const onTouchStart = useStableCallback((event: React.TouchEvent<Element>) => {
     const touch = event.touches[0];
     pendingKeyboardFocusMovedRef.current = false;
-    keyboardTouchStartRef.current = { x: touch.clientX, y: touch.clientY };
+    keyboardTouchStartRef.current = {
+      x: touch.clientX,
+      y: touch.clientY,
+      focused: activeElement(event.currentTarget),
+    };
   });
 
   const onTouchMove = useStableCallback((event: TouchEvent) => {
@@ -727,8 +735,9 @@ export function DrawerVirtualKeyboardProvider(props: DrawerVirtualKeyboardProvid
     // Already focused with the keyboard up: let the native tap through so it can
     // reposition the caret, rather than blurring and re-focusing the same input.
     // Android re-shows a dismissed keyboard on a native tap, so always let it through there.
+    const alreadyFocused = activeElement(keyboardFocusTarget) === keyboardFocusTarget;
     if (
-      activeElement(ownerDocument(keyboardFocusTarget)) === keyboardFocusTarget &&
+      alreadyFocused &&
       (platform.os.android || !win.visualViewport || getKeyboardViewportRef.current?.() != null)
     ) {
       return;
@@ -744,7 +753,11 @@ export function DrawerVirtualKeyboardProvider(props: DrawerVirtualKeyboardProvid
     // A label tap doesn't point at any text, so it leaves the caret alone.
     const cleanupCaretPlacement =
       keyboardClickTarget === keyboardFocusTarget
-        ? placeTextareaCaretOnFocus(keyboardFocusTarget, touch)
+        ? placeTextareaCaretOnFocus(
+            keyboardFocusTarget,
+            touch,
+            alreadyFocused && keyboardTouchStartRef.current.focused !== keyboardFocusTarget,
+          )
         : undefined;
     programmaticKeyboardFocusRef.current = true;
     try {
@@ -932,8 +945,18 @@ function animateKeyboardScroll(element: HTMLElement, scrollTop: number) {
 // native tap would have, before other focus handlers run, so a selection made in one is kept. It
 // can't be placed before focusing: `setSelectionRange` focuses the textarea in iOS 18 Safari, and
 // focusing it again would blur it first.
-function placeTextareaCaretOnFocus(target: HTMLElement, touch: Pick<Touch, 'clientX' | 'clientY'>) {
+function placeTextareaCaretOnFocus(
+  target: HTMLElement,
+  touch: Pick<Touch, 'clientX' | 'clientY'>,
+  gainedFocusDuringTouch: boolean,
+) {
   if (!(target instanceof ownerWindow(target).HTMLTextAreaElement)) {
+    return undefined;
+  }
+
+  // Safari can focus the textarea and select a word during a long press. Keep that selection,
+  // but collapse a previous selection when a tap reopens a dismissed keyboard.
+  if (gainedFocusDuringTouch && target.selectionStart !== target.selectionEnd) {
     return undefined;
   }
 
