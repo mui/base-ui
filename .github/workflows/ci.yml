@@ -31,7 +31,7 @@ jobs:
       - run: pnpm install
       - run: pnpm release:build
       - name: Publish packages
-        uses: mui/mui-public/.github/actions/ci-publish@0294c969c2e73735478aed77e328ef98800e4c57 # master
+        uses: mui/mui-public/.github/actions/ci-publish@92c76a13ee367172ac1cb7fac827c70e9818b8ae # master
         with:
           pr-comment: true
 
@@ -79,7 +79,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Prepare for publishing
-        uses: mui/mui-public/.github/actions/publish-prepare@0294c969c2e73735478aed77e328ef98800e4c57 # master
+        uses: mui/mui-public/.github/actions/publish-prepare@92c76a13ee367172ac1cb7fac827c70e9818b8ae # master
         with:
           node-version: '22.24.0'
       - name: Dry run npm publishing
