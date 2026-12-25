@@ -11,9 +11,8 @@ import { createChangeEventDetails } from '../../internals/createBaseUIEventDetai
 import { REASONS } from '../../internals/reasons';
 import { stopEvent } from '../../utils/popups/event';
 import { getMaxListIndex, getMinListIndex } from '../../internals/composite/listIndex';
-import { dispatchClickWithModifiers } from '../../utils/dispatchClickWithModifiers';
-import { isMainOrientationKey } from '../../utils/popups/interactions/useListNavigation';
 import { getFilterKeyAction } from '../../filter-dropdown/utils/getFilterKeyAction';
+import { handleFilterKeyAction } from '../../filter-dropdown/utils/handleFilterKeyAction';
 
 /**
  * Routes keys for a filterable menu's input, which holds real focus while the list is navigated
@@ -46,23 +45,6 @@ export function useMenuFilterKeyDown(hasValue: boolean) {
     });
 
     switch (action) {
-      case 'edit':
-        event.stopPropagation();
-        // Typing ends pointer modality, as it does in a combobox, so a result change that moves
-        // the highlighted item out from under a resting pointer doesn't clear the highlight.
-        if (event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) {
-          store.state.inputProps.onKeyDown?.(event as React.KeyboardEvent<any>);
-        }
-        break;
-      case 'navigate': {
-        if (isMainOrientationKey(event.key, orientation)) {
-          // Keep the same event from reaching the popup's list navigation and moving the virtual
-          // cursor a second time.
-          event.stopPropagation();
-        }
-        store.state.inputProps.onKeyDown?.(event as React.KeyboardEvent<any>);
-        break;
-      }
       case 'enter-list': {
         event.stopPropagation();
         const listRef = store.context.itemDomElements;
@@ -85,13 +67,6 @@ export function useMenuFilterKeyDown(hasValue: boolean) {
         activeItem!.dispatchEvent(new KeyboardEventConstructor(event.type, event.nativeEvent));
         break;
       }
-      case 'activate':
-        event.preventDefault();
-        dispatchClickWithModifiers(activeItem!, event);
-        break;
-      case 'block':
-        stopEvent(event);
-        break;
       case 'close': {
         // Mirror the plain menu: Shift+Tab closes the popup and returns focus. A submenu returns
         // to the element that held focus in its parent, which is the parent's input rather than
@@ -108,7 +83,7 @@ export function useMenuFilterKeyDown(hasValue: boolean) {
         break;
       }
       default:
-        break;
+        handleFilterKeyAction(event, action, orientation, store.state);
     }
   });
 }
