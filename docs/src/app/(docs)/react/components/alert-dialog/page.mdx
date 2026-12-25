@@ -36,14 +36,17 @@ import { AlertDialog } from '@base-ui/react/alert-dialog';
 
 ### Detached triggers
 
-An alert dialog can be controlled by a trigger located either inside or outside the `<AlertDialog.Root>` component.
-For simple, one-off interactions, place the `<AlertDialog.Trigger>` inside `<AlertDialog.Root>`, as shown in the example at the top of this page.
+Place the `<AlertDialog.Trigger>` inside `<AlertDialog.Root>` for simple, one-off interactions, as shown in the example at the top of this page.
+A trigger can also control the alert dialog from outside `<AlertDialog.Root>`.
 
 However, if defining the alert dialog's content next to its trigger is not practical, you can use a detached trigger.
 This involves placing the `<AlertDialog.Trigger>` outside of `<AlertDialog.Root>` and linking them with a `handle` created by the `AlertDialog.createHandle()` function.
 
-The imperative methods on the handle, such as `open()` and `openWithPayload()`, require an `<AlertDialog.Root>` using the same handle to be mounted.
-Calls made while no root is attached to the handle — before one mounts, or after it unmounts — are ignored. Each time a root mounts, it starts from fresh state: a call made while no root was attached is not replayed, and no open state carries over from a previous mount.
+Call the handle's imperative methods, such as `open()` and `openWithPayload()`, only while an `<AlertDialog.Root>` with the same handle is mounted.
+The handle ignores calls made before a root mounts or after it unmounts.
+
+Each time a root mounts, it starts from a fresh state.
+It doesn't replay calls made while no root was attached, and it doesn't keep the open state of a previous mount.
 
 ```jsx title="Detached triggers"
 const demoAlertDialog = AlertDialog.createHandle();
@@ -87,7 +90,7 @@ const demoAlertDialog = AlertDialog.createHandle();
 ```
 
 The alert dialog can render different content depending on which trigger opened it.
-This is achieved by passing a `payload` to the `<AlertDialog.Trigger>` and using the function-as-a-child pattern in `<AlertDialog.Root>`.
+To do this, set the `payload` prop on `<AlertDialog.Trigger>` and use the function-as-a-child pattern in `<AlertDialog.Root>`.
 
 The payload can be strongly typed by providing a type argument to the `createHandle()` function:
 

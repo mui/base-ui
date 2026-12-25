@@ -431,13 +431,13 @@ export const DrawerSwipeArea = React.forwardRef(function DrawerSwipeArea(
 
 export interface DrawerSwipeAreaProps extends BaseUIComponentProps<'div', DrawerSwipeAreaState> {
   /**
-   * Whether the swipe area is disabled.
+   * Whether the swipe area should ignore user interaction.
    * @default false
    */
   disabled?: boolean | undefined;
   /**
    * The swipe direction that opens the drawer.
-   * Defaults to the opposite of `Drawer.Root` `swipeDirection`.
+   * Defaults to the opposite of the `swipeDirection` prop of `<Drawer.Root>`.
    */
   swipeDirection?: DrawerSwipeDirection | undefined;
 }

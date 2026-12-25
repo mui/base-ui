@@ -5,6 +5,6 @@ import { CommonTriggerDataAttributes } from '../../utils/popups/popupStateMappin
  */
 export const disabled = 'data-disabled';
 /**
- * Present when the corresponding dialog is open.
+ * Present when the corresponding popup is open.
  */
 export const popupOpen = CommonTriggerDataAttributes.popupOpen;

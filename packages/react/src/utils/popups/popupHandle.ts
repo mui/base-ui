@@ -202,11 +202,11 @@ export class BasePopupHandle<
 
   /**
    * Opens the popup and associates it with the trigger with the given ID.
-   * If the handle's `open()` accepts null, passing it opens the popup without an associated trigger.
+   * If the handle's `open()` accepts `null`, passing it opens the popup without an associated trigger.
    *
-   * This method should only be called in an event handler or an effect (not during rendering).
+   * Call it in an event handler or an effect, not during rendering.
    *
-   * @param triggerId ID of the trigger to associate with the popup. The trigger must have this handle passed to its `handle` prop.
+   * @param triggerId ID of the trigger to associate with the popup. The trigger must have this handle in its `handle` prop.
    */
   open(triggerId: TriggerId) {
     this.openByTrigger(triggerId);
@@ -215,7 +215,7 @@ export class BasePopupHandle<
   /**
    * Closes the popup.
    *
-   * This method should only be called in an event handler or an effect (not during rendering).
+   * Call it in an event handler or an effect, not during rendering.
    */
   close() {
     this.closePopup();

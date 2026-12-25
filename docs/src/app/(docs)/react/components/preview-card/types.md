@@ -11,17 +11,17 @@ Doesn't render its own HTML element.
 
 **Root Props:**
 
-| Prop                 | Type                                                                           | Default | Description                                                                                                                                                                                                                                                                                                                                                                                           |
-| :------------------- | :----------------------------------------------------------------------------- | :------ | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| defaultOpen          | `boolean`                                                                      | `false` | Whether the preview card is initially open. To render a controlled preview card, use the `open` prop instead.                                                                                                                                                                                                                                                                                         |
-| open                 | `boolean`                                                                      | -       | Whether the preview card is currently open.                                                                                                                                                                                                                                                                                                                                                           |
-| onOpenChange         | `((open: boolean, eventDetails: PreviewCard.Root.ChangeEventDetails) => void)` | -       | Event handler called when the preview card is opened or closed.                                                                                                                                                                                                                                                                                                                                       |
-| actionsRef           | `React.RefObject<PreviewCard.Root.Actions \| null>`                            | -       | A ref to imperative actions. `unmount`: Ends the closing phase of the preview card after an externally controlled closing animation finishes.&#xA;Call `preventUnmountOnClose()` in `onOpenChange` first, otherwise the preview card completes closing on its own.&#xA;Whether it leaves the DOM is decided by `keepMounted` on the portal.`close`: Closes the preview card imperatively when called. |
-| defaultTriggerId     | `string \| null`                                                               | -       | ID of the trigger that the preview card is associated with.&#xA;This is useful in conjunction with the `defaultOpen` prop to create an initially open preview card.                                                                                                                                                                                                                                   |
-| handle               | `PreviewCard.Handle<Payload>`                                                  | -       | A handle to associate the preview card with a trigger.&#xA;If specified, allows external triggers to control the card's open state.&#xA;Can be created with the PreviewCard.createHandle() method.                                                                                                                                                                                                    |
-| onOpenChangeComplete | `((open: boolean) => void)`                                                    | -       | Event handler called after any animations complete when the preview card is opened or closed.                                                                                                                                                                                                                                                                                                         |
-| triggerId            | `string \| null`                                                               | -       | ID of the trigger that the preview card is associated with.&#xA;This is useful in conjunction with the `open` prop to create a controlled preview card.&#xA;There's no need to specify this prop when the preview card is uncontrolled (that is, when the `open` prop is not set).                                                                                                                    |
-| children             | `React.ReactNode \| PayloadChildRenderFunction<Payload>`                       | -       | The content of the preview card.&#xA;This can be a regular React node or a render function that receives the `payload` of the active trigger.                                                                                                                                                                                                                                                         |
+| Prop                 | Type                                                                           | Default | Description                                                                                                                                                                                                                                                                                                                                                                                              |
+| :------------------- | :----------------------------------------------------------------------------- | :------ | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| defaultOpen          | `boolean`                                                                      | `false` | Whether the preview card is initially open. To render a controlled preview card, use the `open` prop instead.                                                                                                                                                                                                                                                                                            |
+| open                 | `boolean`                                                                      | -       | Whether the preview card is currently open.                                                                                                                                                                                                                                                                                                                                                              |
+| onOpenChange         | `((open: boolean, eventDetails: PreviewCard.Root.ChangeEventDetails) => void)` | -       | Event handler called when the preview card is opened or closed.                                                                                                                                                                                                                                                                                                                                          |
+| actionsRef           | `React.RefObject<PreviewCard.Root.Actions \| null>`                            | -       | A ref to imperative actions. `unmount`: Ends the closing phase of the preview card after an externally controlled closing animation finishes.&#xA;Call `preventUnmountOnClose()` in `onOpenChange` first, otherwise the preview card completes closing on its own.&#xA;The `keepMounted` prop on the portal decides whether it leaves the DOM.`close`: Closes the preview card imperatively when called. |
+| defaultTriggerId     | `string \| null`                                                               | -       | ID of the trigger that the preview card is associated with.&#xA;This is useful in conjunction with the `defaultOpen` prop to create an initially open preview card.                                                                                                                                                                                                                                      |
+| handle               | `PreviewCard.Handle<Payload>`                                                  | -       | A handle to associate the preview card with a trigger.&#xA;If specified, lets detached triggers control the card's open state.&#xA;Create one with `PreviewCard.createHandle()`.                                                                                                                                                                                                                         |
+| onOpenChangeComplete | `((open: boolean) => void)`                                                    | -       | Event handler called after any animations complete when the preview card is opened or closed.                                                                                                                                                                                                                                                                                                            |
+| triggerId            | `string \| null`                                                               | -       | ID of the trigger that the preview card is associated with.&#xA;This is useful in conjunction with the `open` prop to create a controlled preview card.&#xA;There's no need to specify this prop when the preview card is uncontrolled (that is, when the `open` prop is not set).                                                                                                                       |
+| children             | `React.ReactNode \| PayloadChildRenderFunction<Payload>`                       | -       | The content of the preview card.&#xA;This can be a regular React node or a render function that receives the `payload` of the active trigger.                                                                                                                                                                                                                                                            |
 
 ### Root.Props
 
@@ -422,7 +422,7 @@ type PreviewCardViewportState = {
 
 ### createHandle
 
-Creates a new handle to connect a PreviewCard.Root with detached PreviewCard.Trigger components.
+Creates a new handle to connect a `<PreviewCard.Root>` with detached `<PreviewCard.Trigger>` components.
 
 **Return Value:**
 
@@ -432,9 +432,9 @@ type ReturnValue = PreviewCard.Handle<Payload>;
 
 ### Handle
 
-Controls a PreviewCard imperatively and associates detached `PreviewCard.Trigger` components with
-a `PreviewCard.Root`. Create one with `PreviewCard.createHandle()` and pass it to the `handle`
-prop of the root and of any triggers rendered outside of it.
+Controls a preview card imperatively and associates detached `<PreviewCard.Trigger>` components
+with a `<PreviewCard.Root>`. Create one with `PreviewCard.createHandle()` and pass it to the
+`handle` prop of the root and of any triggers rendered outside of it.
 
 The imperative methods take effect only while a root using this handle is mounted; calls made
 before a root attaches (or after it unmounts) are ignored.
@@ -452,9 +452,9 @@ function open(triggerId: string): void;
 ```
 
 Opens the popup and associates it with the trigger with the given ID.
-If the handle's `open()` accepts null, passing it opens the popup without an associated trigger.
+If the handle's `open()` accepts `null`, passing it opens the popup without an associated trigger.
 
-This method should only be called in an event handler or an effect (not during rendering).
+Call it in an event handler or an effect, not during rendering.
 
 ```typescript
 function close(): void;
@@ -462,7 +462,7 @@ function close(): void;
 
 Closes the popup.
 
-This method should only be called in an event handler or an effect (not during rendering).
+Call it in an event handler or an effect, not during rendering.
 
 ## Additional Types
 

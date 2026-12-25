@@ -248,10 +248,13 @@ export interface DrawerRootProps<Payload = unknown> {
    */
   defaultOpen?: boolean | undefined;
   /**
-   * Determines if the drawer enters a modal state when open.
-   * - `true`: user interaction is limited to just the drawer: focus is trapped, document page scroll is locked, and pointer interactions on outside elements are disabled.
+   * Whether the drawer enters a modal state when open.
+   * - `true`: user interaction is limited to the drawer: focus is trapped, document page scroll is locked, and pointer interactions on outside elements are disabled.
    * - `false`: user interaction with the rest of the document is allowed.
    * - `'trap-focus'`: focus is trapped inside the drawer, but document page scroll is not locked and pointer interactions outside of it remain enabled.
+   *
+   * When `modal` is `true` or `'trap-focus'`, render `<Drawer.Close>` inside `<Drawer.Popup>` so
+   * touch screen readers can escape the popup.
    * @default true
    */
   modal?: boolean | 'trap-focus' | undefined;
@@ -273,14 +276,14 @@ export interface DrawerRootProps<Payload = unknown> {
    * A ref to imperative actions.
    * - `unmount`: Ends the closing phase of the drawer after an externally controlled closing animation finishes.
    * Call `preventUnmountOnClose()` in `onOpenChange` first, otherwise the drawer completes closing on its own.
-   * Whether it leaves the DOM is decided by `keepMounted` on the portal.
+   * The `keepMounted` prop on the portal decides whether it leaves the DOM.
    * - `close`: Closes the drawer imperatively when called.
    */
   actionsRef?: React.RefObject<DrawerRoot.Actions | null> | undefined;
   /**
    * A handle to associate the drawer with a trigger.
-   * If specified, allows detached triggers to control the drawer's open state.
-   * Can be created with the Drawer.createHandle() method.
+   * If specified, lets detached triggers control the drawer's open state.
+   * Create one with `Drawer.createHandle()`.
    */
   handle?: DrawerHandle<Payload> | undefined;
   /**
@@ -296,6 +299,7 @@ export interface DrawerRootProps<Payload = unknown> {
   defaultTriggerId?: string | null | undefined;
   /**
    * The content of the drawer.
+   * This can be a regular React node or a render function that receives the `payload` of the active trigger.
    */
   children?: React.ReactNode | PayloadChildRenderFunction<Payload>;
   /**
@@ -305,26 +309,34 @@ export interface DrawerRootProps<Payload = unknown> {
   swipeDirection?: DrawerSwipeDirection | undefined;
   /**
    * Snap points used to position the drawer.
-   * Use numbers between 0 and 1 to represent fractions of the viewport height,
-   * numbers greater than 1 as pixel values, or strings in `px`/`rem` units
-   * (for example, `'148px'` or `'30rem'`).
+   * Each snap point is one of:
+   * - A number between 0 and 1: a fraction of the viewport height.
+   * - A number greater than 1: a height in pixels.
+   * - A string in `px` or `rem` units, such as `'148px'` or `'30rem'`.
    */
   snapPoints?: DrawerSnapPoint[] | undefined;
   /**
-   * Disables velocity-based snap skipping so drag distance determines the next snap point.
+   * Whether to pick the next snap point by drag distance alone.
+   * By default, a fast swipe can skip snap points.
    * @default false
    */
   snapToSequentialPoints?: boolean | undefined;
   /**
-   * The currently active snap point. Use with `onSnapPointChange` to control the snap point.
+   * The controlled snap point of the drawer.
+   * Update it in `onSnapPointChange`.
+   *
+   * To render a drawer with an uncontrolled snap point, use the `defaultSnapPoint` prop instead.
    */
   snapPoint?: DrawerSnapPoint | null | undefined;
   /**
-   * The initial snap point value when uncontrolled.
+   * The initial snap point of the drawer.
+   * Defaults to the first value in `snapPoints`.
+   *
+   * To control the snap point, use the `snapPoint` prop instead.
    */
   defaultSnapPoint?: DrawerSnapPoint | null | undefined;
   /**
-   * Callback fired when the snap point changes.
+   * Event handler called when the snap point changes.
    */
   onSnapPointChange?:
     | ((
