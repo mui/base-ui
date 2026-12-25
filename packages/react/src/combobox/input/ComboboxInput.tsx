@@ -103,6 +103,20 @@ export const ComboboxInput = React.forwardRef(function ComboboxInput(
 
   const [composingValue, setComposingValue] = React.useState<string | null>(null);
   const isComposingRef = React.useRef(false);
+  const lastInputValueRef = React.useRef(inputValue);
+
+  // An accepted external write (for example pressing an item with the pointer,
+  // which keeps focus and so never ends the composition) wins over the
+  // in-progress composition preview. Otherwise the stale composing text keeps
+  // rendering over the filled-in label.
+  useIsoLayoutEffect(() => {
+    if (composingValue !== null && lastInputValueRef.current !== inputValue) {
+      isComposingRef.current = false;
+      setComposingValue(null);
+    }
+    lastInputValueRef.current = inputValue;
+  }, [composingValue, inputValue]);
+
   const lastActiveIndexRef = React.useRef<number | null>(null);
 
   // Restore the saved highlight on refocus only within the same open cycle.
