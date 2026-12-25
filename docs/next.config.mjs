@@ -106,7 +106,12 @@ const nextConfig = {
       },
     },
   },
-  webpack: (config, { defaultLoaders }) => {
+  webpack: (config, { defaultLoaders, isServer, dev }) => {
+    if (!isServer && !dev) {
+      // Docs pages need more initial chunks than the Next.js default of 25. Beyond the limit, webpack
+      // copies shared components such as `Demo` into the chunk of every page.
+      config.optimization.splitChunks.maxInitialRequests = 30;
+    }
     config.module.rules.push({
       test: /[/\\\\]src[/\\\\]app[/\\\\].*[/\\\\]types\.ts$/,
       use: [
