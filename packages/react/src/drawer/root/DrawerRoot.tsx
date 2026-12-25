@@ -21,6 +21,46 @@ import { useRenderDialogRoot } from '../../dialog/root/useRenderDialogRoot';
 import { useDrawerProviderContext } from '../provider/DrawerProviderContext';
 import type { DrawerHandle } from '../handle';
 import type { PayloadChildRenderFunction } from '../../utils/popups/popupRoot';
+import * as DrawerBackdropCssVars from '../backdrop/DrawerBackdropCssVars';
+import * as DrawerPopupCssVars from '../popup/DrawerPopupCssVars';
+
+// Module-level flag to ensure we only register the CSS properties once,
+// regardless of how many Drawer components are mounted.
+let drawerSwipeVarsRegistered = false;
+
+/**
+ * Removes inheritance of high-frequency drawer swipe CSS variables, which
+ * reduces style recalculation cost in complex drawers with deep subtrees.
+ * See https://motion.dev/blog/web-animation-performance-tier-list
+ * under the "Improving CSS variable performance" section.
+ */
+function registerDrawerSwipeProperties() {
+  if (drawerSwipeVarsRegistered) {
+    return;
+  }
+
+  // Intentionally keep inheritance disabled on WebKit as well. Safari doesn't support
+  // opting descendants back in via `--var: inherit` for custom properties registered
+  // with `inherits: false`, but Drawer does not rely on descendant access to these vars
+  // (unlike ScrollArea), so we keep the performance optimization enabled.
+  if (typeof CSS !== 'undefined' && 'registerProperty' in CSS) {
+    [
+      [DrawerPopupCssVars.swipeMovementX, '<length>', '0px'],
+      [DrawerPopupCssVars.swipeMovementY, '<length>', '0px'],
+      [DrawerPopupCssVars.snapPointOffset, '<length>', '0px'],
+      [DrawerBackdropCssVars.swipeProgress, '<number>', '0'],
+      [DrawerPopupCssVars.swipeStrength, '<number>', '1'],
+    ].forEach(([name, syntax, initialValue]) => {
+      try {
+        CSS.registerProperty({ name, syntax, inherits: false, initialValue });
+      } catch {
+        /* ignore already-registered */
+      }
+    });
+  }
+
+  drawerSwipeVarsRegistered = true;
+}
 
 /**
  * Groups all parts of the drawer.
@@ -48,6 +88,9 @@ export function DrawerRoot<Payload = unknown>(props: DrawerRoot.Props<Payload>) 
     defaultSnapPoint,
     onSnapPointChange,
   } = props;
+
+  // Register before the first open so measuring the popup does not flush a document-wide style change.
+  React.useEffect(registerDrawerSwipeProperties, []);
 
   const parentDrawerRootContext = useDrawerRootContext(true);
 
