@@ -5983,6 +5983,31 @@ describe('<Combobox.Root />', () => {
       { country: 'Australia', code: 'AU' },
     ];
 
+    it('refilters the same query when the label formatter changes', async () => {
+      type Country = (typeof items)[number];
+
+      function Results() {
+        const matches = Combobox.useFilteredItems<Country>();
+        return <output>{matches.map((item) => item.code).join(',')}</output>;
+      }
+
+      const { setProps } = await render(
+        <Combobox.Root
+          items={items}
+          inputValue="us"
+          itemToStringLabel={(item: Country) => item.country}
+        >
+          <Results />
+        </Combobox.Root>,
+      );
+
+      expect(screen.getByRole('status').textContent).toBe('AU');
+
+      await setProps({ itemToStringLabel: (item: Country) => item.code });
+
+      expect(screen.getByRole('status').textContent).toBe('US');
+    });
+
     it('uses itemToStringLabel for input value synchronization', async () => {
       const { user } = await render(
         <Combobox.Root

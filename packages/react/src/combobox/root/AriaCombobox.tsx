@@ -45,7 +45,7 @@ import { useFieldRootContext } from '../../internals/field-root-context/FieldRoo
 import { useRegisterFieldControl } from '../../internals/field-register-control/useRegisterFieldControl';
 import { useFormContext } from '../../internals/form-context/FormContext';
 import { useLabelableId } from '../../internals/labelable-provider/useLabelableId';
-import { createCollatorItemFilter, matchesSelectedLabel } from './utils';
+import { matchesSelectedLabel } from './utils';
 import type { FilterItemToString } from './utils';
 import { useCoreFilter } from './utils/useFilter';
 import { useOpenInteractionType } from '../../utils/popups/interactions/useOpenInteractionType';
@@ -75,6 +75,8 @@ import { useDirection } from '../../internals/direction-context/DirectionContext
 import { handleHiddenInputInvalid } from '../../internals/handleHiddenInputInvalid';
 import { findCollectionItem } from '../items/itemCollection';
 import type { ComboboxItemCollection, ItemCollection } from '../items/itemCollection';
+
+const alwaysTrue = () => true;
 
 type InternalAriaComboboxProps<Value, Mode extends SelectionMode, Item = Value> = AriaComboboxProps<
   Value,
@@ -314,17 +316,9 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
     state: 'selectedValue',
   });
 
-  const filter = React.useMemo(() => {
-    if (filterProp === null) {
-      return () => true;
-    }
-    if (filterProp !== undefined) {
-      return filterProp;
-    }
-    // `shouldBypassFiltering` already empties the query whenever a single selection's label
-    // matches it exactly, so the filter never needs a selection-aware variant here.
-    return createCollatorItemFilter(collatorFilter, filterItemToString);
-  }, [filterProp, collatorFilter, filterItemToString]);
+  // Both filtering loops pass the label formatter and skip empty queries. The root handles
+  // the selected label separately in `shouldBypassFiltering`.
+  const filter = filterProp === null ? alwaysTrue : (filterProp ?? collatorFilter.contains);
 
   // If neither inputValue nor defaultInputValue are provided, derive it from the
   // selected value for single mode so the input reflects the selection on mount.
