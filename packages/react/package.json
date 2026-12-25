@@ -132,12 +132,12 @@
   "dependencies": {
     "@babel/runtime": "^7.29.7 || ^8.0.0",
     "@base-ui/utils": "workspace:*",
-    "@floating-ui/dom": "^1.8.0",
-    "@floating-ui/utils": "^0.2.12"
+    "@floating-ui/dom": "^1.8.1",
+    "@floating-ui/utils": "^0.2.13"
   },
   "devDependencies": {
     "@date-fns/tz": "1.5.0",
-    "@floating-ui/react-dom": "2.1.9",
+    "@floating-ui/react-dom": "2.1.10",
     "@testing-library/react": "16.3.3",
     "@testing-library/user-event": "14.6.15",
     "@types/luxon": "3.7.6",
