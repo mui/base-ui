@@ -314,10 +314,7 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
 
     if (nextIndex === highlightedIndex && (isForwardKey || isBackwardKey)) {
       if (loopFocus && nextIndex === (isForwardKey ? maxIndex : minIndex)) {
-        nextIndex = isForwardKey ? minIndex : maxIndex;
-        if (onLoop) {
-          nextIndex = onLoop(event, highlightedIndex, nextIndex, elementsRef);
-        }
+        nextIndex = wrappedOnLoop(event, highlightedIndex, isForwardKey ? minIndex : maxIndex);
       } else {
         nextIndex = findNonDisabledListIndex(elementsRef.current, {
           startingIndex: nextIndex,
