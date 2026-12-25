@@ -44,20 +44,15 @@ export const ProgressRoot = React.forwardRef(function ProgressRoot(
   let status: ProgressStatus = 'indeterminate';
   let percentageValue: number | null = null;
   let clampedValue: number | null = null;
-  let formattedValue = '';
-  // Derived alongside `status` so the indeterminate condition is not restated anywhere else.
-  let defaultAriaValueText = 'indeterminate progress';
 
   if (value != null && Number.isFinite(value)) {
-    const rawPercentage = valueToPercent(value, min, max);
-    percentageValue = clamp(Number.isNaN(rawPercentage) ? 0 : rawPercentage, 0, 100);
+    percentageValue = clamp(valueToPercent(value, min, max), 0, 100) || 0;
     clampedValue = clamp(value, min, max);
     status = clampedValue === max ? 'complete' : 'progressing';
-    // Format the clamped value so visible and accessible text stay in sync with `aria-valuenow` and
-    // the indicator fill. The raw value remains available as the second `getAriaValueText` argument.
-    formattedValue = formatRangeValue(clampedValue, percentageValue, formatLocale, format);
-    defaultAriaValueText = formattedValue;
   }
+
+  const formattedValue = formatRangeValue(clampedValue, percentageValue, formatLocale, format);
+  const defaultAriaValueText = clampedValue === null ? 'indeterminate progress' : formattedValue;
 
   const state: ProgressRootState = React.useMemo(() => ({ status }), [status]);
 
