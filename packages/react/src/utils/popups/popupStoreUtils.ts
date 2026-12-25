@@ -7,6 +7,7 @@ import type { InteractionType } from '@base-ui/utils/useEnhancedClickHandler';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { FOCUSABLE_ATTRIBUTE } from './constants';
+import { useOpenChangeComplete } from '../../internals/useOpenChangeComplete';
 import type { HTMLProps } from '../../internals/types';
 import type {
   PopupStoreState,
@@ -28,6 +29,27 @@ export const FOCUSABLE_POPUP_PROPS = {
 export function createDefaultInitialFocus(popupRef: React.RefObject<HTMLElement | null>) {
   return (interactionType: InteractionType) =>
     interactionType === 'touch' ? popupRef.current : true;
+}
+
+/**
+ * Reports `onOpenChangeComplete(true)` once the popup part's opening animations have finished.
+ * The Root reports the close, as it outlives the popup part.
+ */
+export function usePopupOpenComplete(
+  store: { context: Pick<PopupStoreContext<never>, 'popupRef' | 'onOpenChangeComplete'> },
+  open: boolean,
+) {
+  const { context } = store;
+
+  useOpenChangeComplete({
+    open,
+    ref: context.popupRef,
+    onComplete() {
+      if (open) {
+        context.onOpenChangeComplete?.(true);
+      }
+    },
+  });
 }
 
 function syncTriggerCount(store: PopupTriggerDataStore<PopupStoreState<unknown>>) {
