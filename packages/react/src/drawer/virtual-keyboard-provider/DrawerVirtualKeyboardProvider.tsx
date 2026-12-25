@@ -929,7 +929,7 @@ function animateKeyboardScroll(element: HTMLElement, scrollTop: number) {
 }
 
 // Browsers put the caret before the text of a textarea focused from script. Place it where the
-// native tap would have, before `onFocus` handlers run, so a selection made in one is kept. It
+// native tap would have, before other focus handlers run, so a selection made in one is kept. It
 // can't be placed before focusing: `setSelectionRange` focuses the textarea in iOS 18 Safari, and
 // focusing it again would blur it first.
 function placeTextareaCaretOnFocus(target: HTMLElement, touch: Pick<Touch, 'clientX' | 'clientY'>) {
@@ -942,7 +942,8 @@ function placeTextareaCaretOnFocus(target: HTMLElement, touch: Pick<Touch, 'clie
   // WebKit counts the offset from the start of the tapped line instead of the whole value when
   // the text has line breaks, and Safari < 26.2 has no `caretPositionFromPoint`. The tapped
   // position is unknown then, so the caret stays where an earlier edit left it, or goes after the
-  // text. An earlier selection is collapsed, so that typing doesn't replace it.
+  // text if it's at 0, as in an untouched textarea. An earlier selection is collapsed, so that
+  // typing doesn't replace it.
   const position =
     platform.engine.webkit && value.includes('\n')
       ? null
@@ -952,10 +953,18 @@ function placeTextareaCaretOnFocus(target: HTMLElement, touch: Pick<Touch, 'clie
   const offset =
     position?.offsetNode === target ? position.offset : target.selectionEnd || value.length;
 
-  return addEventListener(target, 'focus', () => target.setSelectionRange(offset, offset), {
-    capture: true,
-    once: true,
-  });
+  // Listen on the root to also run before capturing focus listeners on the textarea's ancestors.
+  return addEventListener(
+    root,
+    'focus',
+    (event) => {
+      // Leaving the previous input can change the text, so the offset no longer applies.
+      if (event.target === target && target.value === value) {
+        target.setSelectionRange(offset, offset);
+      }
+    },
+    true,
+  );
 }
 
 function focusKeyboardInputWithoutPageScroll(target: HTMLElement) {

@@ -4252,6 +4252,58 @@ describe('<Drawer.VirtualKeyboardProvider />', () => {
       }
     });
 
+    it('places the caret when focus moves within a shadow root', async () => {
+      const host = document.createElement('div');
+      document.body.append(host);
+
+      try {
+        const shadowRoot = host.attachShadow({ mode: 'open' });
+        await renderTextarea({ defaultValue: TEXT }, shadowRoot);
+        const textarea = shadowRoot.querySelector('textarea')!;
+        const previousInput = document.createElement('input');
+        shadowRoot.append(previousInput);
+        await act(async () => previousInput.focus());
+        expect(shadowRoot.activeElement).toBe(previousInput);
+
+        await tap(textarea, 280, 12);
+
+        expect(shadowRoot.activeElement).toBe(textarea);
+        expect(getSelectionRange(textarea)).toEqual([TEXT.length, TEXT.length]);
+      } finally {
+        host.remove();
+      }
+    });
+
+    it('keeps a selection made in a delegated native focus listener', async () => {
+      await renderTextarea({ defaultValue: TEXT });
+      const textarea = screen.getByTestId<HTMLTextAreaElement>('textarea');
+      const handleFocus = vi.fn(() => textarea.select());
+      textarea.parentElement!.addEventListener('focus', handleFocus, true);
+
+      await tap(textarea, 280, 12);
+
+      expect(handleFocus).toHaveBeenCalledTimes(1);
+      expect(getSelectionRange(textarea)).toEqual([0, TEXT.length]);
+    });
+
+    it('does not move the caret when leaving the previous input changes the text', async () => {
+      await renderTextarea({ defaultValue: '' });
+      const textarea = screen.getByTestId<HTMLTextAreaElement>('textarea');
+      const previousInput = document.createElement('input');
+      textarea.after(previousInput);
+      previousInput.addEventListener('blur', () => {
+        textarea.value = TEXT;
+        textarea.setSelectionRange(TEXT.length, TEXT.length);
+      });
+      await act(async () => previousInput.focus());
+      expect(previousInput).toHaveFocus();
+
+      await tap(textarea, 280, 12);
+
+      expect(textarea).toHaveFocus();
+      expect(getSelectionRange(textarea)).toEqual([TEXT.length, TEXT.length]);
+    });
+
     it('does not blur the textarea when setting the selection focuses it (iOS 18)', async () => {
       const onFocus = vi.fn();
       const onBlur = vi.fn();
