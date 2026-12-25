@@ -99,9 +99,14 @@ export function useUnmountAfterClose(parameters: UseUnmountAfterCloseParameters)
   // to it would let the close completion unmount a second time.
   let unmountedInCommit = false;
 
+  // Whether the element has attached since the popup mounted. Cleared in `unmount` rather than when
+  // `mounted` turns false: React 18 can commit a render in between that still sees `mounted`.
+  const attachedRef = React.useRef(false);
+
   const unmount = () => {
     unmountedInCommit = true;
     mountedRef.current = false;
+    attachedRef.current = false;
     setMounted(false);
     onUnmount();
   };
@@ -138,20 +143,32 @@ export function useUnmountAfterClose(parameters: UseUnmountAfterCloseParameters)
   const waitsForClose = mounted && !open && !preventUnmountingOnClose;
 
   // The portal renders the popup a few commits after it mounts. A close within that window starts
-  // waiting before the element exists, so the wait restarts once it attaches.
+  // waiting before the element exists, so the wait restarts once it attaches. An element that had
+  // attached and is gone was removed from the tree, so it has no closing animations to wait for.
   const [attachCount, setAttachCount] = React.useState(0);
   React.useEffect(() => {
-    if (!waitsForClose || ref.current != null || !subscribeToAttach) {
+    if (ref.current != null) {
+      attachedRef.current = true;
+      return undefined;
+    }
+    if (!mounted || !subscribeToAttach) {
+      return undefined;
+    }
+    if (waitsForClose && attachedRef.current) {
+      forceUnmount();
       return undefined;
     }
     const unsubscribe = subscribeToAttach(() => {
       if (ref.current != null) {
         unsubscribe();
-        setAttachCount((count) => count + 1);
+        attachedRef.current = true;
+        if (waitsForClose) {
+          setAttachCount((count) => count + 1);
+        }
       }
     });
     return unsubscribe;
-  }, [waitsForClose, ref, subscribeToAttach]);
+  }, [mounted, waitsForClose, ref, subscribeToAttach, forceUnmount]);
 
   useOpenChangeComplete({
     enabled: waitsForClose,
