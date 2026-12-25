@@ -1,12 +1,13 @@
-import { expect, vi, describe, it } from 'vitest';
+import { expect, vi, describe, it, onTestFinished } from 'vitest';
 import * as React from 'react';
 import { act, fireEvent, screen, waitFor } from '@mui/internal-test-utils';
 import { Slider } from '@base-ui/react/slider';
 import { fireTouch, createRenderer, describeConformance, isJSDOM } from '#test-utils';
 import { createTouch, getHorizontalSliderRect } from '../utils/test-utils';
+import { script as generatedPrehydrationScript } from '../thumb/prehydrationScript.min';
 
 describe('<Slider.Control />', () => {
-  const { render } = createRenderer();
+  const { render, renderToString } = createRenderer();
 
   describeConformance(<Slider.Control />, () => ({
     render: (node) => {
@@ -14,6 +15,216 @@ describe('<Slider.Control />', () => {
     },
     refInstanceof: window.HTMLDivElement,
   }));
+
+  async function parseSlider(container: HTMLElement) {
+    // The browser bundle stubs the script. Restore it so each script only sees
+    // the thumbs the HTML parser has already reached.
+    const scripts = container.querySelectorAll('script');
+    scripts.forEach((script) => {
+      script.textContent = generatedPrehydrationScript;
+    });
+    const frame = document.createElement('iframe');
+    onTestFinished(() => frame.remove());
+    const loaded = new Promise<void>((resolve) => {
+      frame.onload = () => resolve();
+    });
+    frame.srcdoc = container.innerHTML;
+    document.body.append(frame);
+    await loaded;
+    // Hydrate the same elements the script positioned.
+    container.replaceChildren(...Array.from(frame.contentDocument!.body.childNodes));
+    return scripts.length;
+  }
+
+  it.skipIf(isJSDOM).each([
+    { name: 'default', renderControl: (parts: React.ReactNode) => ({ children: parts }) },
+    {
+      name: 'wrapped',
+      renderControl: (parts: React.ReactNode) => ({
+        children: parts,
+        render: ({ children, ...props }: React.ComponentProps<'div'>) => (
+          <div {...props}>
+            <div>{children}</div>
+          </div>
+        ),
+      }),
+    },
+    {
+      name: 'track-rendered',
+      renderControl: (parts: React.ReactNode) => ({ render: <Slider.Track>{parts}</Slider.Track> }),
+    },
+  ])(
+    'positions edge thumbs in reverse DOM order before hydration with a $name control',
+    async ({ renderControl }) => {
+      const { container } = await renderToString(
+        <Slider.Root defaultValue={[0, 100]} thumbAlignment="edge">
+          <Slider.Control
+            data-testid="control"
+            style={{ position: 'relative', width: 100, height: 10 }}
+            {...renderControl(
+              <React.Fragment>
+                <Slider.Indicator data-testid="indicator" style={{ position: 'absolute' }} />
+                <Slider.Thumb data-testid="end" index={1} style={{ width: 30, height: 10 }} />
+                <Slider.Thumb
+                  data-testid="start"
+                  index={0}
+                  style={{ width: 16, height: 10, padding: '0 2px', boxSizing: 'content-box' }}
+                  render={({ children, ...props }) => (
+                    <div {...props}>
+                      <span>{children}</span>
+                    </div>
+                  )}
+                />
+              </React.Fragment>,
+            )}
+          />
+        </Slider.Root>,
+      );
+
+      expect(await parseSlider(container)).toBe(2);
+      const controlElement = screen.getByTestId('control');
+      expect(controlElement.style.getPropertyValue('--base-ui-slider-start-thumb-size')).toBe(
+        '20px',
+      );
+      const control = controlElement.getBoundingClientRect();
+      const indicatorElement = screen.getByTestId('indicator');
+      expect(indicatorElement).toBeVisible();
+      const indicator = indicatorElement.getBoundingClientRect();
+      const start = screen.getByTestId('start').getBoundingClientRect();
+      const end = screen.getByTestId('end').getBoundingClientRect();
+      expect(start.left).toBeCloseTo(control.left);
+      expect(end.right).toBeCloseTo(control.right);
+      expect(indicator.left).toBeCloseTo(control.left + 10);
+      expect(indicator.right).toBeCloseTo(control.right - 15);
+    },
+  );
+
+  it.skipIf(isJSDOM).each([
+    { name: 'a thumb is missing', missing: true },
+    { name: 'the thumbs have no indices', missing: false },
+  ])('hides the range until hydration when $name', async ({ missing }) => {
+    const { container, hydrate } = await renderToString(
+      <Slider.Root defaultValue={[20, 80]} thumbAlignment="edge">
+        <Slider.Control style={{ width: 200 }}>
+          <Slider.Indicator data-testid="indicator" />
+          <Slider.Thumb data-testid="thumb" index={missing ? 0 : undefined} style={{ width: 20 }} />
+          {!missing && <Slider.Thumb style={{ width: 30 }} />}
+        </Slider.Control>
+      </Slider.Root>,
+    );
+
+    expect(await parseSlider(container)).toBe(missing ? 1 : 2);
+    const indicator = screen.getByTestId('indicator');
+    const thumb = screen.getByTestId('thumb');
+    expect(getComputedStyle(indicator).visibility).toBe('hidden');
+    expect(getComputedStyle(thumb).visibility).toBe('hidden');
+
+    await hydrate();
+    expect(indicator).toBeVisible();
+    expect(thumb).toBeVisible();
+  });
+
+  it.skipIf(isJSDOM)('disconnects the thumb observer on unmount', async () => {
+    const observe = vi.spyOn(ResizeObserver.prototype, 'observe');
+    const disconnect = vi.spyOn(ResizeObserver.prototype, 'disconnect');
+    const { unmount } = await render(
+      <Slider.Root thumbAlignment="edge">
+        <Slider.Control>
+          <Slider.Thumb data-testid="thumb" />
+        </Slider.Control>
+      </Slider.Root>,
+    );
+
+    const thumb = screen.getByTestId('thumb');
+    const observer = observe.mock.contexts
+      .filter((_, index) => observe.mock.calls[index][0] === thumb)
+      .at(-1);
+    expect(observer).toBeDefined();
+    expect(disconnect.mock.contexts).not.toContain(observer);
+    unmount();
+    expect(disconnect.mock.contexts).toContain(observer);
+  });
+
+  it.skipIf(isJSDOM).each([
+    { name: 'scaled', scale: 0.5 },
+    { name: 'zoomed', zoom: 0.5 },
+  ])(
+    'accounts for padding when dragging a center-aligned thumb in a $name container',
+    async ({ scale, zoom }) => {
+      await render(
+        <div style={{ scale, zoom, transformOrigin: '0 0' }}>
+          <Slider.Root defaultValue={20}>
+            <Slider.Control style={{ width: 280, paddingInline: 32, boxSizing: 'border-box' }}>
+              <Slider.Track data-testid="track" style={{ height: 10 }}>
+                <Slider.Thumb data-testid="thumb" style={{ width: 20, height: 10 }} />
+              </Slider.Track>
+            </Slider.Control>
+          </Slider.Root>
+        </div>,
+      );
+      const thumb = screen.getByTestId('thumb');
+      const track = screen.getByTestId('track').getBoundingClientRect();
+      const { left, width } = thumb.getBoundingClientRect();
+      const clientX = track.left + track.width * 0.8;
+      const input = screen.getByRole('slider');
+      expect(input).toHaveAttribute('aria-valuenow', '20');
+      fireEvent.pointerDown(thumb, { button: 0, buttons: 1, clientX: left + width / 2 });
+      fireEvent.pointerMove(document.body, { buttons: 1, clientX });
+      fireEvent.pointerUp(document.body, { clientX });
+      expect(input).toHaveAttribute('aria-valuenow', '80');
+    },
+  );
+
+  it('adds no siblings to the control or the track before hydration', async () => {
+    await renderToString(
+      <Slider.Root data-testid="root" defaultValue={50} thumbAlignment="edge">
+        <Slider.Control data-testid="control">
+          <Slider.Track data-testid="track">
+            <Slider.Thumb index={0} />
+          </Slider.Track>
+        </Slider.Control>
+      </Slider.Root>,
+    );
+
+    const control = screen.getByTestId('control');
+    expect(control.querySelector('script')).not.toBe(null);
+    expect(Array.from(screen.getByTestId('root').children)).toEqual([control]);
+    expect(Array.from(control.children)).toEqual([screen.getByTestId('track')]);
+  });
+
+  it.skipIf(isJSDOM)(
+    'keeps the value when an edge thumb is pressed without horizontal movement on a fractional width',
+    async () => {
+      const onValueChange = vi.fn();
+      await render(
+        <Slider.Root
+          defaultValue={0}
+          max={3600}
+          onValueChange={onValueChange}
+          thumbAlignment="edge"
+          style={{ width: 200.5 }}
+        >
+          <Slider.Control>
+            <Slider.Track style={{ position: 'relative', height: 10 }}>
+              <Slider.Thumb data-testid="thumb" style={{ width: 40, height: 20 }} />
+            </Slider.Track>
+          </Slider.Control>
+        </Slider.Root>,
+      );
+
+      const thumb = screen.getByTestId('thumb');
+      const rect = thumb.getBoundingClientRect();
+      const clientX = rect.left + rect.width / 2;
+      const clientY = rect.top + rect.height / 2;
+      fireEvent.pointerDown(thumb, { button: 0, buttons: 1, clientX, clientY });
+      fireEvent.pointerMove(document.body, { buttons: 1, clientX, clientY: clientY + 1 });
+      expect(onValueChange).toHaveBeenCalledTimes(0);
+
+      fireEvent.pointerMove(document.body, { buttons: 1, clientX: clientX + 50, clientY });
+      expect(onValueChange).toHaveBeenCalled();
+      fireEvent.pointerUp(document.body, { clientX: clientX + 50, clientY });
+    },
+  );
 
   it('does not apply a tabIndex by default', async () => {
     await render(
@@ -148,18 +359,25 @@ describe('<Slider.Control />', () => {
         <Slider.Root
           defaultValue={50}
           orientation={orientation}
-          thumbAlignment="edge-client-only"
+          thumbAlignment="edge"
           onValueChange={onValueChange}
         >
-          <Slider.Control data-testid="control">
-            <Slider.Thumb data-testid="thumb" />
+          <Slider.Control
+            data-testid="control"
+            style={{ width: controlRect.width, height: controlRect.height }}
+          >
+            <Slider.Thumb
+              data-testid="thumb"
+              style={{ width: thumbRect.width, height: thumbRect.height }}
+            />
           </Slider.Control>
         </Slider.Root>,
       );
 
       const control = screen.getByTestId('control');
       vi.spyOn(control, 'getBoundingClientRect').mockReturnValue(controlRect);
-      vi.spyOn(screen.getByTestId('thumb'), 'getBoundingClientRect').mockReturnValue(thumbRect);
+      const thumb = screen.getByTestId('thumb');
+      vi.spyOn(thumb, 'getBoundingClientRect').mockReturnValue(thumbRect);
 
       fireEvent.pointerDown(control, { button: 0, buttons: 1, ...pointer });
 
@@ -283,11 +501,7 @@ describe('<Slider.Control />', () => {
     const onValueChange = vi.fn();
 
     await render(
-      <Slider.Root
-        defaultValue={20}
-        thumbAlignment="edge-client-only"
-        onValueChange={onValueChange}
-      >
+      <Slider.Root defaultValue={20} thumbAlignment="edge" onValueChange={onValueChange}>
         <Slider.Control data-testid="control" />
       </Slider.Root>,
     );
