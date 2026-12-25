@@ -135,7 +135,6 @@ export function SelectRootInternal<Value, Multiple extends boolean | undefined =
   const scrollArrowsMountedCountRef = React.useRef(0);
   const valueRef = React.useRef<HTMLSpanElement | null>(null);
   const valuesRef = React.useRef<Array<any>>([]);
-  const typingRef = React.useRef(false);
   const firstItemTextRef = React.useRef<HTMLElement | null>(null);
   const itemTextRefsRef =
     React.useRef<ReadonlyArray<React.RefObject<HTMLElement | null>>>(EMPTY_ARRAY);
@@ -230,7 +229,6 @@ export function SelectRootInternal<Value, Multiple extends boolean | undefined =
           valueRef,
           valuesRef,
           labelsRef,
-          typingRef,
           selectionRef,
           firstItemTextRef,
           itemTextRefsRef,
@@ -418,9 +416,6 @@ export function SelectRootInternal<Value, Multiple extends boolean | undefined =
         setValue(valuesRef.current[index], createChangeEventDetails(REASONS.none));
       }
     },
-    onTyping(typing) {
-      typingRef.current = typing;
-    },
   });
 
   // In a filterable select the input holds real focus, so it takes the navigation's reference
@@ -461,8 +456,11 @@ export function SelectRootInternal<Value, Multiple extends boolean | undefined =
     [filterable, typeahead.floating, listNavigation.floating, dismiss.floating],
   );
 
-  const itemProps =
-    (listNavigation.item as React.HTMLProps<HTMLElement> | undefined) ?? EMPTY_OBJECT;
+  const itemProps = React.useMemo(
+    () => mergeProps(typeahead.item, listNavigation.item),
+    [typeahead.item, listNavigation.item],
+  );
+
   const itemRoot = React.useMemo(
     () => ({ props: itemProps, multiple, disabled, readOnly, isItemEqualToValue }),
     [itemProps, multiple, disabled, readOnly, isItemEqualToValue],

@@ -544,7 +544,7 @@ describe('<Select.Item />', () => {
         firstItem.focus();
       });
 
-      await user.keyboard('item t ');
+      await user.keyboard('item ');
 
       await waitFor(() => {
         expect(secondItem).toHaveFocus();
