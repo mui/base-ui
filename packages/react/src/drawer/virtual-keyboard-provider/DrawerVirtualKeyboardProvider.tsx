@@ -742,13 +742,15 @@ export function DrawerVirtualKeyboardProvider(props: DrawerVirtualKeyboardProvid
     // backstop for a target that never takes focus.
     event.preventDefault();
     // A label tap doesn't point at any text, so it leaves the caret alone.
-    if (keyboardClickTarget === keyboardFocusTarget) {
-      placeTextareaCaretAtPoint(keyboardFocusTarget, touch);
-    }
+    const cleanupCaretPlacement =
+      keyboardClickTarget === keyboardFocusTarget
+        ? placeTextareaCaretOnFocus(keyboardFocusTarget, touch)
+        : undefined;
     programmaticKeyboardFocusRef.current = true;
     try {
       focusKeyboardInputWithoutPageScroll(keyboardFocusTarget);
     } finally {
+      cleanupCaretPlacement?.();
       programmaticKeyboardFocusRef.current = false;
     }
     // Preventing the touchend default also suppresses the compatibility mouse
@@ -927,32 +929,33 @@ function animateKeyboardScroll(element: HTMLElement, scrollTop: number) {
 }
 
 // Browsers put the caret before the text of a textarea focused from script. Place it where the
-// native tap would have, before focusing, so a selection made in an `onFocus` handler is kept.
-function placeTextareaCaretAtPoint(target: HTMLElement, touch: Pick<Touch, 'clientX' | 'clientY'>) {
+// native tap would have, before `onFocus` handlers run, so a selection made in one is kept. It
+// can't be placed before focusing: `setSelectionRange` focuses the textarea in iOS 18 Safari, and
+// focusing it again would blur it first.
+function placeTextareaCaretOnFocus(target: HTMLElement, touch: Pick<Touch, 'clientX' | 'clientY'>) {
   if (!(target instanceof ownerWindow(target).HTMLTextAreaElement)) {
-    return;
+    return undefined;
   }
 
   const { value } = target;
   const root = target.getRootNode();
   // WebKit counts the offset from the start of the tapped line instead of the whole value when
   // the text has line breaks, and Safari < 26.2 has no `caretPositionFromPoint`. The tapped
-  // position is unknown then, so the caret goes after the text.
+  // position is unknown then, so the caret stays where an earlier edit left it, or goes after the
+  // text. An earlier selection is collapsed, so that typing doesn't replace it.
   const position =
     platform.engine.webkit && value.includes('\n')
       ? null
       : ownerDocument(target).caretPositionFromPoint?.(touch.clientX, touch.clientY, {
           shadowRoots: isShadowRoot(root) ? [root] : [],
         });
-  const isPositionKnown = position?.offsetNode === target;
+  const offset =
+    position?.offsetNode === target ? position.offset : target.selectionEnd || value.length;
 
-  // Keep the caret from an earlier edit rather than moving it to the end.
-  if (!isPositionKnown && target.selectionEnd !== 0) {
-    return;
-  }
-
-  const offset = isPositionKnown ? position.offset : value.length;
-  target.setSelectionRange(offset, offset);
+  return addEventListener(target, 'focus', () => target.setSelectionRange(offset, offset), {
+    capture: true,
+    once: true,
+  });
 }
 
 function focusKeyboardInputWithoutPageScroll(target: HTMLElement) {

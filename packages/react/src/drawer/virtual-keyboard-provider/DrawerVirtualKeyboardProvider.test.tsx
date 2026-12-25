@@ -4090,11 +4090,11 @@ describe('<Drawer.VirtualKeyboardProvider />', () => {
   describe.skipIf(isJSDOM)('textarea caret', () => {
     const TEXT = 'Some existing text';
 
-    async function renderTextarea(props: React.ComponentProps<'textarea'>) {
+    async function renderTextarea(props: React.ComponentProps<'textarea'>, container?: ShadowRoot) {
       await render(
         <Drawer.Root open modal={false}>
           <Drawer.VirtualKeyboardProvider>
-            <Drawer.Portal>
+            <Drawer.Portal container={container}>
               <Drawer.Viewport>
                 <Drawer.Popup>
                   <label htmlFor="note" data-testid="label">
@@ -4156,8 +4156,8 @@ describe('<Drawer.VirtualKeyboardProvider />', () => {
       await renderTextarea({ defaultValue: TEXT });
       const textarea = screen.getByTestId<HTMLTextAreaElement>('textarea');
       textarea.setSelectionRange(10, 12);
-      // Without `caretPositionFromPoint` (Safari < 26.2) the caret goes after the text.
-      const expected = 'caretPositionFromPoint' in document ? 5 : TEXT.length;
+      // Without `caretPositionFromPoint` (Safari < 26.2) the selection is collapsed instead.
+      const expected = 'caretPositionFromPoint' in document ? 5 : 12;
 
       await tap(textarea, screen.getByTestId('five-characters').getBoundingClientRect().width, 12);
 
@@ -4209,10 +4209,13 @@ describe('<Drawer.VirtualKeyboardProvider />', () => {
       expect(getSelectionRange(textarea)).toEqual([0, TEXT.length]);
     });
 
-    it('keeps the previous caret when the browser cannot look up the position', async () => {
+    it.each([
+      { name: 'keeps the previous caret', start: 4, end: 4 },
+      { name: 'collapses the previous selection', start: 1, end: 4 },
+    ])('$name when the browser cannot look up the position', async ({ start, end }) => {
       await renderTextarea({ defaultValue: TEXT });
       const textarea = screen.getByTestId<HTMLTextAreaElement>('textarea');
-      textarea.setSelectionRange(4, 4);
+      textarea.setSelectionRange(start, end);
       Object.defineProperty(document, 'caretPositionFromPoint', {
         configurable: true,
         value: undefined,
@@ -4226,6 +4229,55 @@ describe('<Drawer.VirtualKeyboardProvider />', () => {
 
       expect(textarea).toHaveFocus();
       expect(getSelectionRange(textarea)).toEqual([4, 4]);
+    });
+
+    it('places the caret at the tapped position inside a shadow root', async () => {
+      const host = document.createElement('div');
+      document.body.append(host);
+
+      try {
+        const shadowRoot = host.attachShadow({ mode: 'open' });
+        await renderTextarea({ defaultValue: TEXT }, shadowRoot);
+        const textarea = shadowRoot.querySelector('textarea')!;
+        const fiveCharacters = shadowRoot.querySelector('[data-testid="five-characters"]')!;
+        // Without `caretPositionFromPoint` (Safari < 26.2) the caret goes after the text.
+        const expected = 'caretPositionFromPoint' in document ? 5 : TEXT.length;
+
+        await tap(textarea, fiveCharacters.getBoundingClientRect().width, 12);
+
+        expect(shadowRoot.activeElement).toBe(textarea);
+        expect(getSelectionRange(textarea)).toEqual([expected, expected]);
+      } finally {
+        host.remove();
+      }
+    });
+
+    it('does not blur the textarea when setting the selection focuses it (iOS 18)', async () => {
+      const onFocus = vi.fn();
+      const onBlur = vi.fn();
+      await renderTextarea({ defaultValue: TEXT, onFocus, onBlur });
+      const textarea = screen.getByTestId<HTMLTextAreaElement>('textarea');
+      const setSelectionRange = textarea.setSelectionRange;
+      textarea.setSelectionRange = (...args) => {
+        textarea.focus();
+        setSelectionRange.apply(textarea, args);
+      };
+
+      await tap(textarea, 280, 12);
+
+      expect(getSelectionRange(textarea)).toEqual([TEXT.length, TEXT.length]);
+      expect(onFocus).toHaveBeenCalledTimes(1);
+      expect(onBlur).not.toHaveBeenCalled();
+    });
+
+    it('does not place the caret when tapping the label', async () => {
+      await renderTextarea({ defaultValue: TEXT });
+      const textarea = screen.getByTestId<HTMLTextAreaElement>('textarea');
+
+      await tap(screen.getByTestId('label'), 5, 5);
+
+      expect(textarea).toHaveFocus();
+      expect(getSelectionRange(textarea)).toEqual([0, 0]);
     });
 
     it('keeps the previous caret position when tapping the label', async () => {
