@@ -884,6 +884,27 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
           elToFocus = (!hasFocusMoved && getPreviouslyFocusedElement(true)) || null;
         }
 
+        // The closing commit may have moved focus after the cleanup read `activeEl`, for
+        // example an item focusing a new element while unmounting the popup and its trigger.
+        // An implicit return must not steal that focus. Focus that moved inside the closing
+        // tree still returns, since that element is going away or being hidden with the popup.
+        const currentActiveElement = activeElement(doc);
+        const focusMovedOutsideDuringClose =
+          currentActiveElement != null &&
+          currentActiveElement !== activeEl &&
+          currentActiveElement !== doc.body &&
+          currentActiveElement.isConnected &&
+          !contains(floating, currentActiveElement) &&
+          !insideElements.some((element) => contains(element, currentActiveElement)) &&
+          !tree?.descendantContains(
+            store.select('popupNodeId'),
+            currentActiveElement,
+            /* includeClosed */ true,
+          );
+        if (focusMovedOutsideDuringClose && !hasExplicitReturnFocus) {
+          tabbableReturnElement = null;
+        }
+
         if (
           isHTMLElement(elToFocus) &&
           // If the focus moved somewhere else after mount, avoid returning focus
