@@ -15,6 +15,28 @@ describe('<Combobox.Item />', () => {
     },
   }));
 
+  it('has data-readonly only while the combobox is readOnly', async () => {
+    const { setProps } = await render(
+      <Combobox.Root readOnly defaultOpen>
+        <Combobox.Portal>
+          <Combobox.Positioner>
+            <Combobox.Popup>
+              <Combobox.List>
+                <Combobox.Item value="a">a</Combobox.Item>
+              </Combobox.List>
+            </Combobox.Popup>
+          </Combobox.Positioner>
+        </Combobox.Portal>
+      </Combobox.Root>,
+    );
+
+    const item = screen.getByRole('option', { name: 'a' });
+    expect(item).toHaveAttribute('data-readonly', '');
+
+    await setProps({ readOnly: false });
+    expect(item).not.toHaveAttribute('data-readonly');
+  });
+
   it('selects item and closes in single mode', async () => {
     await render(
       <Combobox.Root defaultOpen>

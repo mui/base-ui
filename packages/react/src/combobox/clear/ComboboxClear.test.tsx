@@ -20,6 +20,21 @@ describe('<Combobox.Clear />', () => {
     },
   }));
 
+  it('has data-readonly only while the combobox is readOnly', async () => {
+    const { setProps } = await render(
+      <Combobox.Root defaultValue="a" readOnly>
+        <Combobox.Input />
+        <Combobox.Clear data-testid="clear" />
+      </Combobox.Root>,
+    );
+
+    const clear = screen.getByTestId('clear');
+    expect(clear).toHaveAttribute('data-readonly', '');
+
+    await setProps({ readOnly: false });
+    expect(clear).not.toHaveAttribute('data-readonly');
+  });
+
   it('renders in single mode when a value is selected', async () => {
     await render(
       <Combobox.Root defaultValue="a">

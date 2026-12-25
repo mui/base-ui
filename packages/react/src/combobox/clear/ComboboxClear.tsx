@@ -72,6 +72,7 @@ export const ComboboxClear = React.forwardRef(function ComboboxClear(
 
   const state: ComboboxClearState = {
     disabled,
+    readOnly,
     visible,
     open,
     transitionStatus,
@@ -153,6 +154,10 @@ export interface ComboboxClearState {
    * Whether the component should ignore user interaction.
    */
   disabled: boolean;
+  /**
+   * Whether the user should be unable to clear the value.
+   */
+  readOnly: boolean;
   /**
    * Whether the clear button should be visible.
    */

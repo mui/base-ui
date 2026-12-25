@@ -86,5 +86,6 @@ export * as AutocompletePositionerCssVariables from '../combobox/positioner/Comb
 export * as AutocompletePositionerDataAttributes from '../combobox/positioner/ComboboxPositionerDataAttributes';
 export * as AutocompletePopupDataAttributes from '../combobox/popup/ComboboxPopupDataAttributes';
 export * as AutocompleteArrowDataAttributes from '../combobox/arrow/ComboboxArrowDataAttributes';
+export * as AutocompleteListDataAttributes from '../combobox/list/ComboboxListDataAttributes';
 export * as AutocompleteItemDataAttributes from './item/AutocompleteItemDataAttributes';
 export * as AutocompleteSeparatorDataAttributes from '../separator/SeparatorDataAttributes';
