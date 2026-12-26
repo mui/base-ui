@@ -1067,12 +1067,16 @@ describe('<Combobox.Root />', () => {
     );
   });
 
-  it('does not aria-hide the input group when the input is outside the popup', async () => {
+  it('keeps the input group controls accessible while the popup is open', async () => {
     const { user } = await render(
-      <Combobox.Root items={['apple', 'banana']}>
+      <Combobox.Root items={['apple', 'banana']} defaultValue="apple">
         <Combobox.InputGroup data-testid="group">
           <Combobox.Input data-testid="input" />
-          <Combobox.Trigger>Open</Combobox.Trigger>
+          <div>
+            <Combobox.Clear>Clear</Combobox.Clear>
+            <Combobox.Trigger>Open</Combobox.Trigger>
+          </div>
+          <button type="button">Search</button>
         </Combobox.InputGroup>
         <Combobox.Portal>
           <Combobox.Positioner>
@@ -1096,6 +1100,13 @@ describe('<Combobox.Root />', () => {
 
     expect(input).toHaveFocus();
     expect(group).not.toHaveAttribute('aria-hidden', 'true');
+    expect(screen.getByRole('button', { name: 'Clear' })).not.toBe(null);
+    expect(screen.getByRole('button', { name: 'Open' })).not.toBe(null);
+    const search = screen.getByRole('button', { name: 'Search' });
+
+    await user.tab();
+    expect(search).toHaveFocus();
+    await waitFor(() => expect(input).toHaveAttribute('aria-expanded', 'false'));
   });
 
   it('does not aria-hide a label pointing to the input when the input is outside the popup', async () => {
@@ -1389,6 +1400,7 @@ describe('<Combobox.Root />', () => {
     });
 
     expect(isElementOrAncestorInert(trigger)).toBe(true);
+    expect(trigger).toHaveAttribute('aria-hidden', 'true');
   });
 
   it('does not render the start dismiss button while closed', async () => {
