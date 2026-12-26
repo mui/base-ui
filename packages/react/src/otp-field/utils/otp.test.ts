@@ -1,5 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
-import { normalizeOTPValue, removeOTPCharacter, replaceOTPValue, stripOTPWhitespace } from './otp';
+import {
+  normalizeOTPValue,
+  normalizeOTPValueWithDetails,
+  removeOTPCharacter,
+  replaceOTPValue,
+  stripOTPWhitespace,
+} from './otp';
 
 describe('otp utils', () => {
   it('removes whitespace from pasted values', () => {
@@ -21,6 +27,38 @@ describe('otp utils', () => {
 
   it('normalizes alphanumeric values', () => {
     expect(normalizeOTPValue('A1-B2 c3!', 6, 'alphanumeric')).toBe('A1B2c3');
+  });
+
+  it('converts Arabic-Indic, Persian and fullwidth digits in numeric values', () => {
+    expect(normalizeOTPValue('١٢٣٤٥٦', 6, 'numeric')).toBe('123456');
+    expect(normalizeOTPValue('۱۲۳ ۴۵۶', 6, 'numeric')).toBe('123456');
+    expect(normalizeOTPValue('١٢٣٤５６', 6, 'numeric')).toBe('123456');
+    expect(normalizeOTPValue('٠٩۰۹０９', 6, 'numeric')).toBe('090909');
+  });
+
+  it('does not report converted digits as rejected characters', () => {
+    expect(normalizeOTPValueWithDetails('١٢٣', 6, 'numeric')).toEqual(['123', false]);
+    expect(normalizeOTPValueWithDetails('١٢٣x', 6, 'numeric')).toEqual(['123', true]);
+  });
+
+  it('converts Arabic-Indic and Persian digits in alphanumeric values', () => {
+    expect(normalizeOTPValue('AB٣۴', 6, 'alphanumeric')).toBe('AB34');
+  });
+
+  it('does not convert digits for alphabetic or unvalidated values', () => {
+    expect(normalizeOTPValue('ab١٢', 6, 'alpha')).toBe('ab');
+    expect(normalizeOTPValue('١٢', 6, 'none')).toBe('١٢');
+  });
+
+  it('converts digits before custom normalization runs', () => {
+    const normalizeValue = vi.fn((value: string) => value);
+
+    expect(normalizeOTPValue('١٢٣', 6, 'numeric', normalizeValue)).toBe('123');
+    expect(normalizeValue).toHaveBeenCalledWith('123');
+  });
+
+  it('converts digits when replacing OTP values', () => {
+    expect(replaceOTPValue('123456', 2, '٩٩', 6, 'numeric')).toBe('129956');
   });
 
   it('returns an empty string for nullish input values', () => {
