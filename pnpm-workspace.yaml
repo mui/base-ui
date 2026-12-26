@@ -35,7 +35,7 @@ overrides:
   # via @microsoft/api-extractor, html-validate, webpack -> ajv (GHSA-4c8g-83qw-93j6, -v2hh-gcrm-f6hx, -7p8r-x3mc-p8w7)
   fast-uri: '^4.2.4'
   # via lerna -> make-fetch-happen -> socks (GHSA-mwp4-54f8-5fhr, -22jq-vg5j-6vgg, -4xrf-jv44-h6hh)
-  ip-address: '^10.7.7'
+  ip-address: '^10.7.8'
   # via lerna/stylelint -> cosmiconfig (GHSA-5p4m-2wfm-xmqj, -52cp-r559-cp3m, -h67p-54hq-rp68)
   js-yaml@4: '^5.6.1'
   # via postcss (GHSA-2v37-7h3g-55p8)
@@ -56,7 +56,7 @@ overrides:
   # Remove once Lerna and its dependencies resolve tar 8 without this override.
   # https://github.com/lerna/lerna/pull/4672
   # https://github.com/npm/pacote/pull/561
-  tar: '^8.1.10'
+  tar: '^8.1.12'
   # via @vitest/browser (GHSA-96hv-2xvq-fx4p)
   ws: '^8.23.4'
 engineStrict: true
