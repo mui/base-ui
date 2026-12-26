@@ -89,11 +89,11 @@ export const RadioRoot = React.forwardRef(function RadioRoot<Value>(
   const checked = groupContext ? checkedValue === value : value === '';
 
   const [initialTabStop] = React.useState(() => {
-    if (disabled || !claimInitialTabStop) {
+    if (disabled || elementProps.hidden || !claimInitialTabStop) {
       return false;
     }
 
-    return checkedValue == null ? claimInitialTabStop(value) : checked;
+    return checkedValue === undefined ? claimInitialTabStop(value) : checked;
   });
 
   const radioRef = React.useRef<HTMLElement>(null);

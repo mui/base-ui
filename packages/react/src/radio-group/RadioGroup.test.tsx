@@ -1205,6 +1205,111 @@ describe('<RadioGroup />', () => {
         expect(getTabStops()).toEqual(tabStops);
       },
     );
+
+    const getTabStops = () =>
+      Array.from(document.querySelectorAll('[role="radio"]')).map((radio) =>
+        radio.getAttribute('tabindex'),
+      );
+
+    it('keeps a hidden radio out of the server tab stop', async () => {
+      const { hydrate } = renderToString(
+        <RadioGroup>
+          <Radio.Root value="a" hidden />
+          <Radio.Root value="b" />
+        </RadioGroup>,
+      );
+
+      expect(getTabStops()).toEqual(['-1', '0']);
+
+      await act(async () => hydrate());
+
+      expect(getTabStops()).toEqual(['-1', '0']);
+    });
+
+    it.each([
+      ['defaultValue', { defaultValue: null }],
+      ['value', { value: null }],
+    ])('puts the server tab stop on a checked null option (%s)', async (_, groupProps) => {
+      const { hydrate } = renderToString(
+        <RadioGroup<string | null> {...groupProps}>
+          <Radio.Root value="a" />
+          <Radio.Root value={null} />
+        </RadioGroup>,
+      );
+
+      expect(getTabStops()).toEqual(['-1', '0']);
+
+      await act(async () => hydrate());
+
+      expect(getTabStops()).toEqual(['-1', '0']);
+    });
+
+    it('renders no server tab stop when no option matches null', async () => {
+      const { hydrate } = renderToString(
+        <RadioGroup<string | null> value={null}>
+          <Radio.Root value="a" />
+          <Radio.Root value="b" />
+        </RadioGroup>,
+      );
+
+      expect(getTabStops()).toEqual(['-1', '-1']);
+
+      await act(async () => hydrate());
+
+      expect(getTabStops()).toEqual(['0', '-1']);
+    });
+
+    function FocusTabStopOnMount(props: { defaultValue?: string }) {
+      const groupRef = React.useRef<HTMLDivElement>(null);
+
+      React.useEffect(() => {
+        groupRef.current?.querySelector<HTMLElement>('[tabindex="0"]')?.focus();
+      }, []);
+
+      return (
+        <React.Fragment>
+          <RadioGroup ref={groupRef} defaultValue={props.defaultValue}>
+            <Radio.Root value="a" />
+            <Radio.Root value="b" />
+          </RadioGroup>
+          <button type="button">after</button>
+        </React.Fragment>
+      );
+    }
+
+    it.each([
+      [undefined, ['0', '-1']],
+      ['b', ['-1', '0']],
+    ])(
+      'keeps the group tabbable when a parent focuses the tab stop on hydration (defaultValue=%s)',
+      async (defaultValue, tabStops) => {
+        const { hydrate } = renderToString(<FocusTabStopOnMount defaultValue={defaultValue} />);
+
+        await act(async () => hydrate());
+
+        expect(getTabStops()).toEqual(tabStops);
+
+        await act(async () => screen.getByRole('button', { name: 'after' }).focus());
+
+        expect(getTabStops()).toEqual(tabStops);
+      },
+    );
+
+    it.each([
+      [undefined, ['0', '-1']],
+      ['b', ['-1', '0']],
+    ])(
+      'keeps the group tabbable when a parent focuses the tab stop on mount (defaultValue=%s)',
+      async (defaultValue, tabStops) => {
+        await render(<FocusTabStopOnMount defaultValue={defaultValue} />);
+
+        expect(getTabStops()).toEqual(tabStops);
+
+        await act(async () => screen.getByRole('button', { name: 'after' }).focus());
+
+        expect(getTabStops()).toEqual(tabStops);
+      },
+    );
   });
 
   describe('with native <label>', () => {
