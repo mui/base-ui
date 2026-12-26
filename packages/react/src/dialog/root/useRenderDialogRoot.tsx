@@ -1,5 +1,6 @@
 'use client';
 import * as React from 'react';
+import { useSyncedValues } from '@base-ui/utils/store';
 import { DialogInteractions } from './useDialogRoot';
 import { DialogRootContext, useDialogRootContext } from './DialogRootContext';
 import { DialogStore } from '../store/DialogStore';
@@ -33,11 +34,11 @@ export function useRenderDialogRoot<Payload>(
 
   const { store, open, mounted, payload } = usePopupRoot(
     props,
-    (initialState, floatingId) =>
-      new DialogStore<Payload>({ ...initialState, ...rootState }, floatingId),
+    (initialState, defaultPopupId) =>
+      new DialogStore<Payload>({ ...initialState, ...rootState }, defaultPopupId),
   );
 
-  store.useSyncedValues(rootState);
+  useSyncedValues(store, rootState);
 
   usePopupRootSync(store, open);
 

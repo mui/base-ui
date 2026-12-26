@@ -42,6 +42,8 @@ interface ReasonToEventMap {
   [REASONS.missing]: Event;
   [REASONS.initial]: Event;
   [REASONS.imperativeAction]: Event;
+  [REASONS.formSubmit]: SubmitEvent;
+  [REASONS.formReset]: Event;
 
   [REASONS.windowResize]: UIEvent;
 }
@@ -80,6 +82,9 @@ type BaseUIChangeEventDetail<Reason extends string, CustomProperties extends obj
   isPropagationAllowed: boolean;
   /**
    * The element that triggered the event, if applicable.
+   * When a popup closes for a reason that names no element, such as Escape or an outside press,
+   * this is the trigger the popup was opened from, as long as it's still in the document.
+   * Navigation Menu leaves it unset.
    */
   trigger: Element | undefined;
 } & CustomProperties;

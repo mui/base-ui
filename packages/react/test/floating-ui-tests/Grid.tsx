@@ -12,12 +12,11 @@ import { gridNavigationWithColumns } from './gridNavigationWithColumns';
 const grid = gridNavigationWithColumns(5);
 
 interface Props {
-  orientation?: 'horizontal' | 'both';
   loopFocus?: boolean;
 }
 
 /** @internal */
-export function Main({ orientation = 'horizontal', loopFocus = false }: Props) {
+export function Main({ loopFocus = false }: Props) {
   const [open, setOpen] = React.useState(false);
   const [activeIndex, setActiveIndex] = React.useState<number | null>(null);
 
@@ -37,7 +36,7 @@ export function Main({ orientation = 'horizontal', loopFocus = false }: Props) {
       listRef,
       activeIndex,
       onNavigate: setActiveIndex,
-      orientation,
+      orientation: 'horizontal',
       loopFocus,
       openOnArrowKeyDown: false,
       disabledIndices,
@@ -54,7 +53,7 @@ export function Main({ orientation = 'horizontal', loopFocus = false }: Props) {
           Reference
         </button>
         {open && (
-          <FloatingFocusManager context={context.rootStore}>
+          <FloatingFocusManager store={context.rootStore}>
             <div
               role="menu"
               ref={refs.setFloating}

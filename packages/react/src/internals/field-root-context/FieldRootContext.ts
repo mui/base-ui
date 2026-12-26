@@ -72,9 +72,7 @@ export function useFieldRootContext(optional = true) {
   const context = React.useContext(FieldRootContext);
 
   if (context.setValidityData === NOOP && !optional) {
-    throw new Error(
-      'Base UI: FieldRootContext is missing. Field parts must be placed within <Field.Root>.',
-    );
+    throw new Error('FieldRootContext is missing. Field parts must be placed within <Field.Root>.');
   }
 
   return context;

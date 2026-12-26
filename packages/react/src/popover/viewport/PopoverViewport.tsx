@@ -4,7 +4,10 @@ import { usePopoverRootContext } from '../root/PopoverRootContext';
 import { usePopoverPositionerContext } from '../positioner/PopoverPositionerContext';
 import type { BaseUIComponentProps } from '../../internals/types';
 import { useRenderElement } from '../../internals/useRenderElement';
-import { popupViewportStateMapping, usePopupViewport } from '../../utils/usePopupViewport';
+import {
+  popupViewportStateMapping,
+  usePopupViewport,
+} from '../../utils/popups/viewport/usePopupViewport';
 
 /**
  * A viewport for displaying content transitions.
@@ -31,11 +34,7 @@ export const PopoverViewport = React.forwardRef(function PopoverViewport(
     children,
   });
 
-  const state: PopoverViewportState = {
-    activationDirection: viewportState.activationDirection,
-    transitioning: viewportState.transitioning,
-    instant: instantType,
-  };
+  const state: PopoverViewportState = { ...viewportState, instant: instantType };
 
   return useRenderElement('div', componentProps, {
     state,

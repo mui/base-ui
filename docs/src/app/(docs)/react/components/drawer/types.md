@@ -84,7 +84,12 @@ type DrawerRootChangeEventDetails = (
   isCanceled: boolean;
   /** Indicates whether the event is allowed to propagate. */
   isPropagationAllowed: boolean;
-  /** The element that triggered the event, if applicable. */
+  /**
+   * The element that triggered the event, if applicable.
+   * When a popup closes for a reason that names no element, such as Escape or an outside press,
+   * this is the trigger the popup was opened from, as long as it's still in the document.
+   * Navigation Menu leaves it unset.
+   */
   trigger: Element | undefined;
   /** Prevents the popup from unmounting until the `unmount` action is called. */
   preventUnmountOnClose: () => void;
@@ -119,7 +124,12 @@ type DrawerRootSnapPointChangeEventDetails = (
   isCanceled: boolean;
   /** Indicates whether the event is allowed to propagate. */
   isPropagationAllowed: boolean;
-  /** The element that triggered the event, if applicable. */
+  /**
+   * The element that triggered the event, if applicable.
+   * When a popup closes for a reason that names no element, such as Escape or an outside press,
+   * this is the trigger the popup was opened from, as long as it's still in the document.
+   * Navigation Menu leaves it unset.
+   */
   trigger: Element | undefined;
 };
 ```
@@ -509,19 +519,11 @@ before a root attaches (or after it unmounts) are ignored.
 
 **Properties:**
 
-| Property | Type      | Modifiers | Description                                                                                    |
-| :------- | :-------- | :-------- | :--------------------------------------------------------------------------------------------- |
-| isOpen   | `boolean` | readonly  | Whether the dialog is currently open. Returns `false` while no root is attached to the handle. |
+| Property | Type      | Modifiers | Description                                                                                   |
+| :------- | :-------- | :-------- | :-------------------------------------------------------------------------------------------- |
+| isOpen   | `boolean` | readonly  | Whether the popup is currently open. Returns `false` while no root is attached to the handle. |
 
 **Methods:**
-
-```typescript
-function open(triggerId: string | null): void;
-```
-
-Opens the dialog, optionally associating it with a trigger.
-
-This method should only be called in an event handler or an effect (not during rendering).
 
 ```typescript
 function openWithPayload(payload: Payload): void;
@@ -532,10 +534,19 @@ Opens the dialog with the given payload, without associating it with any trigger
 This method should only be called in an event handler or an effect (not during rendering).
 
 ```typescript
+function open(triggerId: string | null): void;
+```
+
+Opens the popup and associates it with the trigger with the given ID.
+If the handle's `open()` accepts null, passing it opens the popup without an associated trigger.
+
+This method should only be called in an event handler or an effect (not during rendering).
+
+```typescript
 function close(): void;
 ```
 
-Closes the dialog.
+Closes the popup.
 
 This method should only be called in an event handler or an effect (not during rendering).
 
@@ -937,3 +948,17 @@ Maps `Canonical`: `Alias` — Use Canonical when its namespace is already import
 - `Drawer.Viewport.State`: `DrawerViewportState`
 - `Drawer.VirtualKeyboardProvider.State`: `DrawerVirtualKeyboardProviderState`
 - `Drawer.VirtualKeyboardProvider.Props`: `DrawerVirtualKeyboardProviderProps`
+
+## External Type Links
+
+Maps `Type`: `URL` — the docs of a built-in type the page references.
+
+- `Element`: <https://developer.mozilla.org/docs/Web/API/Element>
+- `Event`: <https://developer.mozilla.org/docs/Web/API/Event>
+- `FocusEvent`: <https://developer.mozilla.org/docs/Web/API/FocusEvent>
+- `HTMLElement`: <https://developer.mozilla.org/docs/Web/API/HTMLElement>
+- `KeyboardEvent`: <https://developer.mozilla.org/docs/Web/API/KeyboardEvent>
+- `MouseEvent`: <https://developer.mozilla.org/docs/Web/API/MouseEvent>
+- `PointerEvent`: <https://developer.mozilla.org/docs/Web/API/PointerEvent>
+- `ShadowRoot`: <https://developer.mozilla.org/docs/Web/API/ShadowRoot>
+- `TouchEvent`: <https://developer.mozilla.org/docs/Web/API/TouchEvent>

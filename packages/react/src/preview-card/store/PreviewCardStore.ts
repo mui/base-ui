@@ -1,5 +1,5 @@
+'use client';
 import type * as React from 'react';
-import { NOOP } from '@base-ui/utils/empty';
 import type {
   PopupStoreContext,
   PopupStoreState,
@@ -16,13 +16,14 @@ import {
 } from '../../utils/popups/store';
 import type { PreviewCardRoot } from '../root/PreviewCardRoot';
 import { REASONS } from '../../internals/reasons';
-import { NullStore } from '../../utils/NullStore';
+import { NullStore } from '../../utils/popups/NullStore';
 import { CLOSE_DELAY } from '../utils/constants';
-import type { AdaptiveOriginMiddleware } from '../../utils/adaptiveOriginConstants';
+import { selectAdaptiveOrigin } from '../../utils/popups/positioning/adaptiveOriginConstants';
+import type { AdaptiveOrigin } from '../../utils/popups/positioning/types';
 
 export type State<Payload> = PopupStoreState<Payload> & {
   instantType: 'dismiss' | 'focus' | undefined;
-  adaptiveOrigin: AdaptiveOriginMiddleware | undefined;
+  adaptiveOrigin: AdaptiveOrigin | undefined;
   closeDelay: number;
 };
 
@@ -32,10 +33,9 @@ export type Context = PopupStoreContext<PreviewCardRoot.ChangeEventDetails> & {
 
 const selectors = {
   ...popupStoreSelectors,
+  adaptiveOrigin: selectAdaptiveOrigin,
+  // Read by the shared positioner, where Popover and Menu derive it.
   instantType: (state: State<unknown>) => state.instantType,
-  adaptiveOrigin: (state: State<unknown>): AdaptiveOriginMiddleware | undefined =>
-    state.adaptiveOrigin,
-  closeDelay: (state: State<unknown>) => state.closeDelay,
 };
 
 type Selectors = typeof selectors;
@@ -57,8 +57,12 @@ export class PreviewCardStore<Payload> extends BasePopupStore<
   Selectors,
   PreviewCardRoot.ChangeEventDetails
 > {
-  constructor(initialState: Partial<State<Payload>>, floatingId: string | undefined) {
-    super(createInitialState<Payload>(initialState, floatingId), createInitialContext(), selectors);
+  constructor(initialState: Partial<State<Payload>>, defaultPopupId: string | undefined) {
+    super(
+      createInitialState<Payload>(initialState, defaultPopupId),
+      createInitialContext(),
+      selectors,
+    );
   }
 
   protected prepareOpenChange(nextOpen: boolean, eventDetails: PreviewCardRoot.ChangeEventDetails) {
@@ -98,27 +102,24 @@ export class PreviewCardStore<Payload> extends BasePopupStore<
  * so detached triggers can register before migrating to the live root store.
  */
 export function createNullPreviewCardStore<Payload>(): PreviewCardHandleStore<Payload> {
-  const store = new NullStore<Readonly<State<Payload>>, Context, Selectors>(
-    Object.freeze(createInitialState<Payload>(undefined)),
-    Object.freeze(createInitialContext()),
+  return new NullStore<Readonly<State<Payload>>, Context, Selectors>(
+    createInitialState<Payload>(undefined),
+    createInitialContext(),
     selectors,
   );
-  return Object.assign(store, { setOpen: NOOP });
 }
 
 function createInitialState<Payload>(
   initialState: Partial<State<Payload>> | undefined,
-  floatingId?: string | undefined,
+  defaultPopupId?: string | undefined,
 ): State<Payload> {
-  const state: State<Payload> = {
-    ...createInitialPopupStoreState<Payload>(floatingId),
+  return {
+    ...createInitialPopupStoreState<Payload>(defaultPopupId),
     instantType: undefined,
     adaptiveOrigin: undefined,
     closeDelay: CLOSE_DELAY,
     ...initialState,
   };
-
-  return state;
 }
 
 function createInitialContext(): Context {

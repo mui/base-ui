@@ -1,5 +1,6 @@
 'use client';
 import * as React from 'react';
+import { getComputedStyle } from '@floating-ui/utils/dom';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { ownerDocument } from '@base-ui/utils/owner';
@@ -27,40 +28,40 @@ export function getSnapPointSwipeMovement(baseOffset: number, movementValue: num
   return -Math.sqrt(-nextOffset) - baseOffset;
 }
 
-function resolveSnapPointValue(
+/**
+ * Resolves a snap point to a height clamped to the popup and viewport, or `null` if it is invalid.
+ */
+function resolveSnapPointHeight(
   snapPoint: DrawerSnapPoint,
   viewportHeight: number,
   rootFontSize: number,
+  popupHeight: number,
 ) {
   if (!Number.isFinite(viewportHeight) || viewportHeight <= 0) {
     return null;
   }
 
+  let value: number;
+  let scale = 1;
   if (typeof snapPoint === 'number') {
-    if (!Number.isFinite(snapPoint)) {
+    value = snapPoint;
+    if (snapPoint <= 1) {
+      scale = viewportHeight;
+    }
+  } else {
+    const trimmed = snapPoint.trim();
+    if (trimmed.endsWith('rem')) {
+      scale = rootFontSize;
+    } else if (!trimmed.endsWith('px')) {
       return null;
     }
-
-    if (snapPoint <= 1) {
-      return clamp(snapPoint, 0, 1) * viewportHeight;
-    }
-
-    return snapPoint;
+    value = Number.parseFloat(trimmed);
   }
 
-  const trimmed = snapPoint.trim();
-
-  if (trimmed.endsWith('px')) {
-    const value = Number.parseFloat(trimmed);
-    return Number.isFinite(value) ? value : null;
+  if (!Number.isFinite(value)) {
+    return null;
   }
-
-  if (trimmed.endsWith('rem')) {
-    const value = Number.parseFloat(trimmed);
-    return Number.isFinite(value) ? value * rootFontSize : null;
-  }
-
-  return null;
+  return clamp(value * scale, 0, Math.min(popupHeight, viewportHeight));
 }
 
 /**
@@ -84,7 +85,7 @@ export function closestSnapPointIndex(values: number[], target: number): number 
 export function useDrawerSnapPoints() {
   const store = useDialogRootContext();
   const { snapPoints, activeSnapPoint, setActiveSnapPoint, popupHeight } = useDrawerRootContext();
-  const viewportElement = store.useState('viewportElement');
+  const viewportElement = store.useField('viewportElement');
 
   const [viewportHeight, setViewportHeight] = React.useState(0);
   const [rootFontSize, setRootFontSize] = React.useState(16);
@@ -116,48 +117,20 @@ export function useDrawerSnapPoints() {
   }, [measureViewportHeight, viewportElement]);
 
   const resolvedSnapPoints = React.useMemo<ResolvedDrawerSnapPoint[]>(() => {
-    if (!snapPoints || snapPoints.length === 0 || viewportHeight <= 0 || popupHeight <= 0) {
+    if (!snapPoints || viewportHeight <= 0 || popupHeight <= 0) {
       return [];
     }
 
-    const maxHeight = Math.min(popupHeight, viewportHeight);
-
-    const resolved = snapPoints
-      .map((value): ResolvedDrawerSnapPoint | null => {
-        const resolvedHeight = resolveSnapPointValue(value, viewportHeight, rootFontSize);
-        if (resolvedHeight === null) {
-          return null;
+    // Work backwards so the last snap point wins when heights are within a pixel.
+    return snapPoints
+      .reduceRight<ResolvedDrawerSnapPoint[]>((points, value) => {
+        const height = resolveSnapPointHeight(value, viewportHeight, rootFontSize, popupHeight);
+        if (height !== null && !points.some((point) => Math.abs(point.height - height) <= 1)) {
+          points.push({ value, height, offset: popupHeight - height });
         }
-
-        const clampedHeight = clamp(resolvedHeight, 0, maxHeight);
-        return {
-          value,
-          height: clampedHeight,
-          offset: Math.max(0, popupHeight - clampedHeight),
-        };
-      })
-      .filter((point): point is ResolvedDrawerSnapPoint => Boolean(point));
-
-    if (resolved.length <= 1) {
-      return resolved;
-    }
-
-    const deduped: ResolvedDrawerSnapPoint[] = [];
-    const seenHeights: number[] = [];
-
-    for (let index = resolved.length - 1; index >= 0; index -= 1) {
-      const point = resolved[index];
-      const isDuplicate = seenHeights.some((height) => Math.abs(height - point.height) <= 1);
-      if (isDuplicate) {
-        continue;
-      }
-
-      seenHeights.push(point.height);
-      deduped.push(point);
-    }
-
-    deduped.reverse();
-    return deduped;
+        return points;
+      }, [])
+      .reverse();
   }, [popupHeight, rootFontSize, snapPoints, viewportHeight]);
 
   const resolvedActiveSnapPoint = React.useMemo(() => {
@@ -170,17 +143,20 @@ export function useDrawerSnapPoints() {
       return exactMatch;
     }
 
-    const maxHeight = Math.min(popupHeight, viewportHeight);
-    const resolvedHeight = resolveSnapPointValue(activeSnapPoint, viewportHeight, rootFontSize);
-    if (resolvedHeight === null) {
+    const height = resolveSnapPointHeight(
+      activeSnapPoint,
+      viewportHeight,
+      rootFontSize,
+      popupHeight,
+    );
+    if (height === null) {
       return undefined;
     }
 
-    const clampedHeight = clamp(resolvedHeight, 0, maxHeight);
     return resolvedSnapPoints[
       closestSnapPointIndex(
         resolvedSnapPoints.map((point) => point.height),
-        clampedHeight,
+        height,
       )
     ];
   }, [activeSnapPoint, popupHeight, resolvedSnapPoints, rootFontSize, viewportHeight]);
@@ -190,7 +166,6 @@ export function useDrawerSnapPoints() {
     activeSnapPoint,
     setActiveSnapPoint,
     popupHeight,
-    viewportHeight,
     resolvedSnapPoints,
     activeSnapPointOffset: resolvedActiveSnapPoint?.offset ?? null,
   };

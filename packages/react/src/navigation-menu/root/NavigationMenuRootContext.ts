@@ -4,11 +4,6 @@ import type { FloatingRootStore } from '../../utils/popups/floating-root/Floatin
 import type { TransitionStatus } from '../../internals/useTransitionStatus';
 import type { NavigationMenuRoot } from './NavigationMenuRoot';
 
-export type NavigationMenuPopupAutoSizeResetState = {
-  abortController: AbortController | null;
-  owner: any;
-};
-
 export interface NavigationMenuRootContext<Value = any> {
   open: boolean;
   value: NavigationMenuRoot.Value<Value>;
@@ -30,8 +25,8 @@ export interface NavigationMenuRootContext<Value = any> {
   setActivationDirection: React.Dispatch<
     React.SetStateAction<'left' | 'right' | 'up' | 'down' | null>
   >;
-  floatingRootContext: FloatingRootStore | undefined;
-  setFloatingRootContext: React.Dispatch<React.SetStateAction<FloatingRootStore | undefined>>;
+  floatingRootStore: FloatingRootStore | undefined;
+  setFloatingRootStore: React.Dispatch<React.SetStateAction<FloatingRootStore | undefined>>;
   currentContentRef: React.RefObject<HTMLDivElement | null>;
   nested: boolean;
   rootRef: React.RefObject<HTMLDivElement | null>;
@@ -40,7 +35,6 @@ export interface NavigationMenuRootContext<Value = any> {
   beforeOutsideRef: React.RefObject<HTMLSpanElement | null>;
   afterOutsideRef: React.RefObject<HTMLSpanElement | null>;
   prevTriggerElementRef: React.RefObject<Element | null | undefined>;
-  popupAutoSizeResetRef: React.MutableRefObject<NavigationMenuPopupAutoSizeResetState>;
   delay: number;
   closeDelay: number;
   orientation: 'horizontal' | 'vertical';
@@ -68,7 +62,7 @@ function useNavigationMenuRootContext<Value = any>(optional?: boolean) {
   );
   if (context === undefined && !optional) {
     throw new Error(
-      'Base UI: NavigationMenuRootContext is missing. Navigation Menu parts must be placed within <NavigationMenu.Root>.',
+      'NavigationMenuRootContext is missing. Navigation Menu parts must be placed within <NavigationMenu.Root>.',
     );
   }
   return context;

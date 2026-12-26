@@ -10,8 +10,8 @@ export const defaultItemEquality: ItemEqualityComparer = (itemValue, selectedVal
   Object.is(itemValue, selectedValue);
 
 export function compareItemEquality<Item, Value>(
-  itemValue: Item,
-  selectedValue: Value,
+  itemValue: Item | null | undefined,
+  selectedValue: Value | null | undefined,
   comparer: ItemEqualityComparer<Item, Value>,
 ): boolean {
   if (itemValue == null || selectedValue == null) {

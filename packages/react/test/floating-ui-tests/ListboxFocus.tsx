@@ -4,7 +4,7 @@ import { useTestInteractions } from '#test-utils';
 import { CompositeList } from '../../src/internals/composite/list/CompositeList';
 import { useCompositeListItem } from '../../src/internals/composite/list/useCompositeListItem';
 import { useListNavigation } from '../../src/utils/popups/interactions/useListNavigation';
-import { useTypeahead } from '../../src/utils/popups/interactions/useTypeahead';
+import { usePopupTypeahead } from '../../src/utils/popups/interactions/usePopupTypeahead';
 import { useFloating } from './useFloating';
 
 interface SelectContextValue {
@@ -43,7 +43,7 @@ function Listbox({ children }: { children: React.ReactNode }) {
     onNavigate: setActiveIndex,
     focusItemOnHover: false,
   });
-  const typeahead = useTypeahead(context.rootStore, {
+  const typeahead = usePopupTypeahead(context.rootStore, {
     listRef: labelsRef,
     activeIndex,
     selectedIndex,
@@ -66,7 +66,12 @@ function Listbox({ children }: { children: React.ReactNode }) {
       <button onClick={() => setSelectedIndex(1)} data-testid="reference" type="button">
         Select
       </button>
-      <div ref={refs.setFloating} id={context.floatingId} role="listbox" {...getFloatingProps()}>
+      <div
+        ref={refs.setFloating}
+        id={context.defaultPopupId}
+        role="listbox"
+        {...getFloatingProps()}
+      >
         <CompositeList elementsRef={elementsRef} labelsRef={labelsRef}>
           {children}
         </CompositeList>

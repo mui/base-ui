@@ -5,21 +5,37 @@ export { createFormDataSpy } from './formData';
 export { createRenderer } from './createRenderer';
 export { mergeRefs } from './mergeRefs';
 export { mockRuntimeLocale } from './mockRuntimeLocale';
-export { enterWithMouse, firePointer, moveMouse, pressWithTouch } from './pointer';
+export {
+  enterWithMouse,
+  firePointer,
+  fireTouch,
+  hoverItem,
+  moveMouse,
+  pressWithScreenReader,
+  pressWithTouch,
+  tapWithTouch,
+} from './pointer';
 export { resetBrowserPointer } from './resetBrowserPointer';
 export { isScrollLocked } from './scrollLock';
 export { useTestInteractions } from './useTestInteractions';
 export * from './wait';
 export { waitForPositioned } from './waitForPositioned';
 
-// Shared suites
+// Shared suites.
+// Every test file loads this whole module, so suites that render components of their own are left out:
+// import `dialogPopupKeyTests`, `fieldControlConformanceTests`, `hiddenInputTypeTests`,
+// `popupListConformanceTests` and `portalConformanceTests` from their own files.
 export { describeConformance } from './describeConformance';
 export { detachedTriggersConformanceTests } from './detachedTriggersConformanceTests';
 export { dialogRootSharedTests } from './dialogRootSharedTests';
-export { hiddenInputTypeTests } from './hiddenInputTypeTests';
+export { hiddenInputSizeTests } from './hiddenInputSizeTests';
+export { filterablePopupConformanceTests } from './filterablePopupConformanceTests';
 export { popupConformanceTests } from './popupConformanceTests';
-export { popupFocusPropsTests } from './popupFocusPropsTests';
-export { popupListConformanceTests } from './popupListConformanceTests';
+export type { PopupTestConfig } from './popupConformanceTests';
+export { popupDismissConformanceTests } from './popupDismissConformanceTests';
+export { popupHoverConformanceTests } from './popupHoverConformanceTests';
+export { popupFocusConformanceTests } from './popupFocusConformanceTests';
+export { arrowConformanceTests } from './arrowConformanceTests';
 export { positionerConformanceTests } from './positionerConformanceTests';
 export { viewportConformanceTests } from './viewportConformanceTests';
 

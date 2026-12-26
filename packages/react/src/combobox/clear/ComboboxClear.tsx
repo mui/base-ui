@@ -13,7 +13,7 @@ import { useOpenChangeComplete } from '../../internals/useOpenChangeComplete';
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
 import { getHighlightReason } from '../../utils/getHighlightReason';
-import { triggerOpenStateMapping } from '../../utils/popupStateMapping';
+import { triggerOpenStateMapping } from '../../utils/popups/popupStateMapping';
 
 const stateAttributesMapping: StateAttributesMapping<ComboboxClearState> = {
   ...transitionStatusMapping,
@@ -43,11 +43,11 @@ export const ComboboxClear = React.forwardRef(function ComboboxClear(
   const { disabled: fieldDisabled } = useFieldRootContext();
   const store = useComboboxRootContext();
 
-  const selectionMode = store.useState('selectionMode');
-  const comboboxDisabled = store.useState('disabled');
-  const readOnly = store.useState('readOnly');
+  const selectionMode = store.useField('selectionMode');
+  const comboboxDisabled = store.useField('disabled');
+  const readOnly = store.useField('readOnly');
   const open = store.useState('open');
-  const selectedValue = store.useState('selectedValue');
+  const selectedValue = store.useField('selectedValue');
   const hasSelectionChips = store.useState('hasSelectionChips');
 
   const inputValue = useComboboxInputValueContext();

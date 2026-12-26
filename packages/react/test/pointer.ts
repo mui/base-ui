@@ -1,5 +1,49 @@
 import { createEvent, fireEvent } from '@mui/internal-test-utils';
 
+type Contact = Pick<Touch, 'identifier' | 'clientX' | 'clientY'> & { target?: EventTarget };
+
+interface TouchLists {
+  // Supply both lists when only some contacts change.
+  touches?: Contact[];
+  changedTouches?: Contact[];
+}
+
+// Firefox may fall back to Event and WebKit can expose a non-constructible Touch.
+export function fireTouch(
+  target: Node,
+  type: 'touchstart' | 'touchmove' | 'touchend' | 'touchcancel',
+  init: Contact | TouchLists,
+  { cancelable = type !== 'touchcancel' }: { cancelable?: boolean } = {},
+) {
+  const ended = type === 'touchend' || type === 'touchcancel';
+  const lists = 'identifier' in init ? { changedTouches: [init] } : init;
+  const changed = lists.changedTouches ?? lists.touches ?? [];
+  const active = lists.touches ?? (ended ? [] : changed);
+  const withTarget = (point: Contact) => ({ target, ...point });
+  const touches = active.map(withTarget);
+  const event = new Event(type, {
+    bubbles: true,
+    cancelable,
+    composed: true,
+  });
+  return fireEvent(
+    target,
+    Object.assign(event, {
+      touches,
+      targetTouches: touches.filter((point) => point.target === target),
+      changedTouches: changed.map(withTarget),
+    }),
+  );
+}
+
+// Testing Library's hover reports zero movement, which WebKit treats as a list
+// scrolling under a stationary pointer. Keep the boundary events and model movement too.
+export async function hoverItem(user: { hover(element: Element): Promise<void> }, item: Element) {
+  await user.hover(item);
+  fireEvent.pointerMove(item, { pointerType: 'mouse', movementX: 1 });
+  fireEvent.mouseMove(item, { movementX: 1 });
+}
+
 export function enterWithMouse(element: HTMLElement, init?: MouseEventInit) {
   fireEvent.pointerEnter(element, { pointerType: 'mouse', ...init });
   fireEvent.mouseEnter(element, init);
@@ -67,4 +111,32 @@ export const firePointer = {
 export function pressWithTouch(element: HTMLElement) {
   fireEvent.pointerDown(element, { pointerType: 'touch' });
   fireEvent.mouseDown(element);
+}
+
+/**
+ * Taps an element the way a touch screen does: touch pointer and touch events, then the
+ * compatibility mouse events and the click.
+ */
+export function tapWithTouch(element: Element) {
+  fireEvent.pointerDown(element, { pointerType: 'touch' });
+  const point = { identifier: 0, clientX: 0, clientY: 0 };
+  fireTouch(element, 'touchstart', { touches: [point] });
+  fireEvent.pointerUp(element, { pointerType: 'touch' });
+  fireTouch(element, 'touchend', { changedTouches: [point] });
+  fireEvent.mouseDown(element);
+  fireEvent.mouseUp(element);
+  fireEvent.click(element, { detail: 1 });
+}
+
+/**
+ * Presses an element the way Chrome performs a screen reader activation (TalkBack, VoiceOver,
+ * NVDA): a zero-pressure 1x1 mouse press with no buttons, followed by a `detail: 0` click.
+ */
+export function pressWithScreenReader(element: Element) {
+  const pointerInit = { pointerType: 'mouse', width: 1, height: 1, pressure: 0 };
+  fireEvent.pointerDown(element, { ...pointerInit, detail: 0, buttons: 0 });
+  fireEvent.mouseDown(element, { detail: 0 });
+  fireEvent.pointerUp(element, pointerInit);
+  fireEvent.mouseUp(element, { detail: 0 });
+  fireEvent.click(element, { detail: 0 });
 }

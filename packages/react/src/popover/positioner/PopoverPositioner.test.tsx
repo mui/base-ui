@@ -44,7 +44,7 @@ describe('<Popover.Positioner />', () => {
             <Popover.Positioner />
           </Popover.Root>,
         ),
-      ).rejects.toThrow('Base UI: <Popover.Portal> is missing.');
+      ).rejects.toThrow('<Popover.Portal> is missing.');
     } finally {
       errorSpy.mockRestore();
     }
@@ -60,6 +60,7 @@ describe('<Popover.Positioner />', () => {
   positionerConformanceTests({
     render,
     viewport: true,
+    defaultCollisionAvoidance: 'popup',
     createComponent: ({ root, trigger, positioner, popup, viewport }) => (
       <Popover.Root {...root}>
         <Trigger {...trigger}>Trigger</Trigger>

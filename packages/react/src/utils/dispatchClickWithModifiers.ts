@@ -25,17 +25,17 @@ export function dispatchClickWithModifiers(
     pointerType = '',
   }: { detail?: number | undefined; pointerType?: string | undefined } = {},
 ) {
-  target.dispatchEvent(
-    new (ownerWindow(target).PointerEvent)('click', {
-      bubbles: true,
-      cancelable: true,
-      composed: true,
-      detail,
-      pointerType,
-      shiftKey: sourceEvent.shiftKey,
-      ctrlKey: sourceEvent.ctrlKey,
-      altKey: sourceEvent.altKey,
-      metaKey: sourceEvent.metaKey,
-    }),
-  );
+  const event = new (ownerWindow(target).MouseEvent)('click', {
+    bubbles: true,
+    cancelable: true,
+    composed: true,
+    detail,
+    shiftKey: sourceEvent.shiftKey,
+    ctrlKey: sourceEvent.ctrlKey,
+    altKey: sourceEvent.altKey,
+    metaKey: sourceEvent.metaKey,
+  });
+
+  // Firefox 128 and below don't run native activation for a constructed `PointerEvent` click.
+  target.dispatchEvent(Object.assign(event, { pointerType }));
 }

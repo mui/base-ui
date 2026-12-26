@@ -3,7 +3,7 @@ import * as React from 'react';
 import type { BaseUIComponentProps } from '../../internals/types';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { useSelectRootContext } from '../root/SelectRootContext';
-import { triggerOpenStateMapping } from '../../utils/popupStateMapping';
+import { triggerOpenStateMapping } from '../../utils/popups/popupStateMapping';
 
 /**
  * An icon that indicates that the trigger button opens a select popup.
@@ -24,14 +24,12 @@ export const SelectIcon = React.forwardRef(function SelectIcon(
     open,
   };
 
-  const element = useRenderElement('span', componentProps, {
+  return useRenderElement('span', componentProps, {
     state,
     ref: forwardedRef,
     props: [{ 'aria-hidden': true, children: '▼' }, elementProps],
     stateAttributesMapping: triggerOpenStateMapping,
   });
-
-  return element;
 });
 
 export interface SelectIconState {

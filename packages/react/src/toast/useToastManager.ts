@@ -9,7 +9,7 @@ import type { ToastPositionerProps } from './positioner/ToastPositioner';
 export function useToastManager<Data extends object = any>(): UseToastManagerReturnValue<Data> {
   const store = useToastProviderContext();
 
-  const toasts = store.useState('toasts');
+  const toasts = store.useField('toasts');
 
   return React.useMemo(
     () => ({
@@ -123,7 +123,7 @@ export interface UseToastManagerReturnValue<Data extends object = any> {
 
 export interface ToastManagerAddOptions<Data extends object> extends Omit<
   ToastObject<Data>,
-  'id' | 'animation' | 'height' | 'ref' | 'limited' | 'updateKey'
+  'id' | 'transitionStatus' | 'height' | 'ref' | 'limited' | 'updateKey'
 > {
   /**
    * The unique identifier for the toast. Adding a toast with an existing ID
@@ -137,7 +137,7 @@ export interface ToastManagerUpdateOptions<Data extends object> extends Partial<
 > {}
 
 export interface ToastManagerPromiseOptions<Value, Data extends object> {
-  loading: string | ToastManagerUpdateOptions<Data>;
+  loading: string | ToastManagerAddOptions<Data>;
   success:
     | string
     | ToastManagerUpdateOptions<Data>

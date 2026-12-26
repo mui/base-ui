@@ -1,4 +1,4 @@
-import { expect, vi, describe, beforeEach, it, onTestFinished } from 'vitest';
+import { expect, vi, describe, beforeEach, it } from 'vitest';
 import * as React from 'react';
 import {
   act,
@@ -16,6 +16,7 @@ import { ScrollArea } from '@base-ui/react/scroll-area';
 import type userEvent from '@testing-library/user-event';
 import {
   createRenderer,
+  filterablePopupConformanceTests,
   firePointer,
   isJSDOM,
   resetBrowserPointer,
@@ -86,6 +87,30 @@ describe('<Menu.FilterProvider><Menu.Root/></Menu.FilterProvider>', () => {
     expect(input).toHaveFocus();
   });
 
+  filterablePopupConformanceTests({
+    render,
+    itemRole: 'menuitem',
+    createComponent: (props) => (
+      <Menu.FilterProvider {...props.providerProps}>
+        <Menu.Root {...props.rootProps}>
+          <Menu.Trigger data-testid="trigger">Letters</Menu.Trigger>
+          <Menu.Portal container={props.portalContainer}>
+            <Menu.Positioner>
+              <Menu.Popup {...props.popupProps}>
+                <Menu.Input aria-label="Filter" onFocus={props.onInputFocus} />
+                <Menu.List {...props.listProps}>
+                  <Menu.Item onClick={props.onAlphaClick}>Alpha</Menu.Item>
+                  <Menu.Item>Beta</Menu.Item>
+                  <Menu.Item>Gamma</Menu.Item>
+                </Menu.List>
+              </Menu.Popup>
+            </Menu.Positioner>
+          </Menu.Portal>
+        </Menu.Root>
+      </Menu.FilterProvider>
+    ),
+  });
+
   describe('opening with a query', () => {
     it('keeps the matching items mounted', async () => {
       // DOM nodes survive Strict Mode's replayed effects; only a real remount creates new ones.
@@ -142,127 +167,6 @@ describe('<Menu.FilterProvider><Menu.Root/></Menu.FilterProvider>', () => {
   });
 
   describe('filtering', () => {
-    it.skipIf(isJSDOM).each(['ArrowDown', 'ArrowUp'])(
-      'ignores %s in the input while the popup animates out',
-      async (key) => {
-        globalThis.BASE_UI_ANIMATIONS_DISABLED = false;
-        onTestFinished(() => {
-          globalThis.BASE_UI_ANIMATIONS_DISABLED = true;
-        });
-
-        const onOpenChange = vi.fn();
-        const { user } = await render(
-          <Menu.FilterProvider>
-            <Menu.Root onOpenChange={onOpenChange}>
-              <Menu.Trigger>Actions</Menu.Trigger>
-              <Menu.Portal>
-                <Menu.Positioner>
-                  <Menu.Popup className="filter-menu-exit-test">
-                    <Menu.Input aria-label="Filter actions" />
-                    <Menu.List>
-                      <Menu.Item>Rename</Menu.Item>
-                    </Menu.List>
-                  </Menu.Popup>
-                </Menu.Positioner>
-              </Menu.Portal>
-            </Menu.Root>
-            <style>{`
-              .filter-menu-exit-test[data-ending-style] {
-                animation: filter-menu-exit-test 10s linear;
-              }
-              @keyframes filter-menu-exit-test {
-                from { opacity: 1; }
-                to { opacity: 0; }
-              }
-            `}</style>
-          </Menu.FilterProvider>,
-        );
-
-        const trigger = screen.getByRole('button', { name: 'Actions' });
-        await act(async () => trigger.focus());
-        await user.keyboard('[ArrowDown]');
-        const input = screen.getByRole('searchbox', { name: 'Filter actions' });
-        await waitFor(() => expect(input).toHaveFocus());
-        await user.keyboard('[Escape]');
-        expect(screen.getByRole('dialog')).toHaveAttribute('data-ending-style');
-        expect(input).toHaveFocus();
-
-        await user.keyboard(`[${key}]`);
-
-        expect(onOpenChange.mock.calls.map(([open]) => open)).toEqual([true, false]);
-        expect(trigger).toHaveAttribute('aria-expanded', 'false');
-      },
-    );
-
-    it.skipIf(isJSDOM).each([
-      { name: 'an empty query', query: '', matches: 2 },
-      { name: 'a query', query: 're', matches: 1 },
-    ])(
-      'ignores text typed in the input while the popup animates out with $name',
-      async ({ query, matches }) => {
-        globalThis.BASE_UI_ANIMATIONS_DISABLED = false;
-        onTestFinished(() => {
-          globalThis.BASE_UI_ANIMATIONS_DISABLED = true;
-        });
-
-        const onValueChange = vi.fn();
-        const { user } = await render(
-          <Menu.FilterProvider defaultValue={query} onValueChange={onValueChange}>
-            <Menu.Root>
-              <Menu.Trigger>Actions</Menu.Trigger>
-              <Menu.Portal>
-                <Menu.Positioner>
-                  <Menu.Popup className="filter-menu-exit-typing-test">
-                    <Menu.Input aria-label="Filter actions" />
-                    <Menu.List>
-                      <Menu.Item>Rename</Menu.Item>
-                      <Menu.Item>Delete</Menu.Item>
-                    </Menu.List>
-                  </Menu.Popup>
-                </Menu.Positioner>
-              </Menu.Portal>
-            </Menu.Root>
-            <style>{`
-              .filter-menu-exit-typing-test[data-ending-style] {
-                animation: filter-menu-exit-typing-test 10s linear;
-              }
-              @keyframes filter-menu-exit-typing-test {
-                from { opacity: 1; }
-                to { opacity: 0; }
-              }
-            `}</style>
-          </Menu.FilterProvider>,
-        );
-
-        const trigger = screen.getByRole('button', { name: 'Actions' });
-        await act(async () => trigger.focus());
-        await user.keyboard('[ArrowDown]');
-        const input = screen.getByRole('searchbox', { name: 'Filter actions' });
-        await waitFor(() => expect(input).toHaveFocus());
-        await waitFor(() => {
-          expect(screen.getAllByRole('menuitem')).toHaveLength(matches);
-        });
-
-        await user.keyboard('[Escape]');
-        expect(screen.getByRole('dialog')).toHaveAttribute('data-ending-style');
-        expect(input).toHaveFocus();
-        // The closing popup keeps showing the query it closed with.
-        expect(input).toHaveValue(query);
-        const changesBeforeTyping = onValueChange.mock.calls.map(([value, details]) => [
-          value,
-          details.reason,
-        ]);
-
-        await user.keyboard('n');
-
-        expect(onValueChange.mock.calls.map(([value, details]) => [value, details.reason])).toEqual(
-          changesBeforeTyping,
-        );
-        expect(input).toHaveValue(query);
-        expect(screen.getAllByRole('menuitem')).toHaveLength(matches);
-      },
-    );
-
     it('highlights the first item while keeping input focus when opened with the keyboard', async () => {
       const { user } = await render(
         <Menu.FilterProvider>
@@ -325,6 +229,63 @@ describe('<Menu.FilterProvider><Menu.Root/></Menu.FilterProvider>', () => {
         expect(input).toHaveFocus();
       });
       expect(input).toHaveAttribute('data-highlighted');
+    });
+
+    it('keeps the input highlighted on a pointer open after keyboard interaction', async () => {
+      const { user } = await render(
+        <Menu.FilterProvider autoHighlight="always">
+          <Menu.Root>
+            <Menu.Trigger>Actions</Menu.Trigger>
+            <Menu.Portal>
+              <Menu.Positioner>
+                <Menu.Popup>
+                  <Menu.Input aria-label="Filter actions" />
+                  <Menu.List>
+                    <Menu.Item>Rename</Menu.Item>
+                    <Menu.Item>Delete</Menu.Item>
+                  </Menu.List>
+                </Menu.Popup>
+              </Menu.Positioner>
+            </Menu.Portal>
+          </Menu.Root>
+        </Menu.FilterProvider>,
+      );
+
+      const trigger = screen.getByRole('button', { name: 'Actions' });
+
+      await user.click(trigger);
+      const input = await screen.findByRole('searchbox', { name: 'Filter actions' });
+      await waitFor(() => {
+        expect(input).toHaveFocus();
+      });
+      await waitFor(() => {
+        expect(input).toHaveAttribute(
+          'aria-activedescendant',
+          screen.getByRole('menuitem', { name: 'Rename' }).id,
+        );
+      });
+      expect(input).toHaveAttribute('data-highlighted');
+
+      await user.keyboard('[ArrowDown]');
+      expect(input).not.toHaveAttribute('data-highlighted');
+
+      await user.keyboard('[Escape]');
+      await waitFor(() => {
+        expect(screen.queryByRole('dialog')).toBe(null);
+      });
+
+      await user.click(trigger);
+      const reopenedInput = await screen.findByRole('searchbox', { name: 'Filter actions' });
+      await waitFor(() => {
+        expect(reopenedInput).toHaveFocus();
+      });
+      await waitFor(() => {
+        expect(reopenedInput).toHaveAttribute(
+          'aria-activedescendant',
+          screen.getByRole('menuitem', { name: 'Rename' }).id,
+        );
+      });
+      expect(reopenedInput).toHaveAttribute('data-highlighted');
     });
 
     describe('prop: autoHighlight', () => {
@@ -872,46 +833,6 @@ describe('<Menu.FilterProvider><Menu.Root/></Menu.FilterProvider>', () => {
         expect(input).toHaveAttribute('aria-activedescendant', deleteItem.id);
       });
 
-      it('keeps the automatic highlight when typing moves it out from under the pointer', async () => {
-        const { user } = await render(
-          <Menu.FilterProvider autoHighlight>
-            <Menu.Root open>
-              <Menu.Portal>
-                <Menu.Positioner>
-                  <Menu.Popup>
-                    <Menu.Input aria-label="Filter actions" />
-                    <Menu.List>
-                      <Menu.Item>Rename</Menu.Item>
-                      <Menu.Item>Delete</Menu.Item>
-                    </Menu.List>
-                  </Menu.Popup>
-                </Menu.Positioner>
-              </Menu.Portal>
-            </Menu.Root>
-          </Menu.FilterProvider>,
-        );
-
-        const input = screen.getByRole('searchbox', { name: 'Filter actions' });
-        await act(async () => {
-          input.focus();
-        });
-        await user.type(input, 'e');
-        const deleteItem = screen.getByRole('menuitem', { name: 'Delete' });
-        await user.hover(deleteItem);
-        await waitFor(() => {
-          expect(input).toHaveAttribute('aria-activedescendant', deleteItem.id);
-        });
-
-        // Only Delete matches, so it moves to the top of the list, away from the resting pointer.
-        await user.keyboard('l');
-        await waitFor(() => {
-          expect(screen.queryByRole('menuitem', { name: 'Rename' })).toBe(null);
-        });
-        fireEvent.pointerLeave(deleteItem, { pointerType: 'mouse' });
-
-        expect(input).toHaveAttribute('aria-activedescendant', deleteItem.id);
-      });
-
       it('supports a controlled query', async () => {
         function App() {
           const [query, setQuery] = React.useState('');
@@ -1259,6 +1180,88 @@ describe('<Menu.FilterProvider><Menu.Root/></Menu.FilterProvider>', () => {
       await user.keyboard('[End]');
       expect(input.selectionStart).toBe(2);
       expect(input).toHaveAttribute('aria-activedescendant', rename.id);
+    });
+
+    describe('cross-axis arrow keys with a query', () => {
+      function SubmenuTest() {
+        return (
+          <Menu.FilterProvider>
+            <Menu.Root defaultOpen>
+              <Menu.Trigger>Actions</Menu.Trigger>
+              <Menu.Portal>
+                <Menu.Positioner>
+                  <Menu.Popup>
+                    <Menu.Input aria-label="Filter actions" />
+                    <Menu.List>
+                      <Menu.FilterProvider>
+                        <Menu.SubmenuRoot>
+                          <Menu.SubmenuTrigger>Move to folder</Menu.SubmenuTrigger>
+                          <Menu.Portal>
+                            <Menu.Positioner>
+                              <Menu.Popup>
+                                <Menu.Input aria-label="Filter folders" />
+                                <Menu.List>
+                                  <Menu.Item>Archive</Menu.Item>
+                                </Menu.List>
+                              </Menu.Popup>
+                            </Menu.Positioner>
+                          </Menu.Portal>
+                        </Menu.SubmenuRoot>
+                      </Menu.FilterProvider>
+                    </Menu.List>
+                  </Menu.Popup>
+                </Menu.Positioner>
+              </Menu.Portal>
+            </Menu.Root>
+          </Menu.FilterProvider>
+        );
+      }
+
+      it('opens the highlighted submenu with ArrowRight only from the end of the text', async () => {
+        const { user } = await render(<SubmenuTest />);
+
+        const input = screen.getByRole<HTMLInputElement>('searchbox', { name: 'Filter actions' });
+        await user.click(input);
+        await user.keyboard('mo[ArrowDown]');
+        const trigger = screen.getByRole('menuitem', { name: 'Move to folder' });
+        expect(input).toHaveAttribute('aria-activedescendant', trigger.id);
+        input.setSelectionRange(1, 1);
+
+        await user.keyboard('[ArrowRight]');
+        expect(input.selectionStart).toBe(2);
+        expect(trigger).toHaveAttribute('aria-expanded', 'false');
+
+        await user.keyboard('[ArrowRight]');
+        const submenuInput = await screen.findByRole('searchbox', { name: 'Filter folders' });
+        await waitFor(() => {
+          expect(submenuInput).toHaveFocus();
+        });
+      });
+
+      it('closes the submenu with ArrowLeft only from the start of the text', async () => {
+        const { user } = await render(<SubmenuTest />);
+
+        const parentInput = screen.getByRole('searchbox', { name: 'Filter actions' });
+        await user.click(parentInput);
+        await user.keyboard('[ArrowDown][ArrowRight]');
+        const submenuInput = await screen.findByRole<HTMLInputElement>('searchbox', {
+          name: 'Filter folders',
+        });
+        await waitFor(() => {
+          expect(submenuInput).toHaveFocus();
+        });
+        await user.keyboard('ar');
+
+        await user.keyboard('[ArrowLeft][ArrowLeft]');
+        expect(submenuInput.selectionStart).toBe(0);
+        expect(submenuInput).toHaveFocus();
+
+        await user.keyboard('[ArrowLeft]');
+        await waitFor(() => {
+          expect(screen.queryByRole('searchbox', { name: 'Filter folders' })).toBe(null);
+        });
+        expect(parentInput).toHaveFocus();
+      });
     });
 
     it('uses Home and End for list navigation after an item is highlighted', async () => {
@@ -1972,56 +1975,6 @@ describe('<Menu.FilterProvider><Menu.Root/></Menu.FilterProvider>', () => {
         'custom-trigger',
       );
       expect(screen.getByRole('menu')).toHaveAttribute('aria-labelledby', 'custom-trigger');
-    });
-
-    it('uses an explicit popup label instead of the trigger label', async () => {
-      const { user } = await render(
-        <Menu.FilterProvider>
-          <Menu.Root>
-            <Menu.Trigger>Fruit</Menu.Trigger>
-            <Menu.Portal>
-              <Menu.Positioner>
-                <Menu.Popup aria-label="Available commands">
-                  <Menu.Input aria-label="Filter fruit" />
-                  <Menu.List>
-                    <Menu.Item>Apple</Menu.Item>
-                  </Menu.List>
-                </Menu.Popup>
-              </Menu.Positioner>
-            </Menu.Portal>
-          </Menu.Root>
-        </Menu.FilterProvider>,
-      );
-
-      await user.click(screen.getByRole('button', { name: 'Fruit' }));
-
-      const popup = await screen.findByRole('dialog', { name: 'Available commands' });
-      expect(popup).not.toHaveAttribute('aria-labelledby');
-    });
-
-    it('uses an explicit label from the popup render element', async () => {
-      const { user } = await render(
-        <Menu.FilterProvider>
-          <Menu.Root>
-            <Menu.Trigger>Fruit</Menu.Trigger>
-            <Menu.Portal>
-              <Menu.Positioner>
-                <Menu.Popup render={<section aria-label="Available commands" />}>
-                  <Menu.Input aria-label="Filter fruit" />
-                  <Menu.List>
-                    <Menu.Item>Apple</Menu.Item>
-                  </Menu.List>
-                </Menu.Popup>
-              </Menu.Positioner>
-            </Menu.Portal>
-          </Menu.Root>
-        </Menu.FilterProvider>,
-      );
-
-      await user.click(screen.getByRole('button', { name: 'Fruit' }));
-
-      const popup = await screen.findByRole('dialog', { name: 'Available commands' });
-      expect(popup).not.toHaveAttribute('aria-labelledby');
     });
 
     it('releases a popup id override when the prop is removed', async () => {
@@ -5186,30 +5139,6 @@ describe('<Menu.FilterProvider><Menu.Root/></Menu.FilterProvider>', () => {
 
       const trigger = screen.getByRole('button', { name: 'Actions' });
       expect(screen.getByRole('menu')).toHaveAttribute('aria-labelledby', trigger.id);
-    });
-
-    it('keeps a list label supplied through a render element', async () => {
-      await render(
-        <Menu.FilterProvider>
-          <Menu.Root defaultOpen>
-            <Menu.Trigger>Actions</Menu.Trigger>
-            <Menu.Portal>
-              <Menu.Positioner>
-                <Menu.Popup>
-                  <Menu.Input aria-label="Filter actions" />
-                  <Menu.List render={<div aria-label="Commands" />}>
-                    <Menu.Item>Rename</Menu.Item>
-                  </Menu.List>
-                </Menu.Popup>
-              </Menu.Positioner>
-            </Menu.Portal>
-          </Menu.Root>
-        </Menu.FilterProvider>,
-      );
-
-      const list = screen.getByRole('menu');
-      expect(list).toHaveAttribute('aria-label', 'Commands');
-      expect(list).not.toHaveAttribute('aria-labelledby');
     });
 
     it('omits aria-controls when the list renders with an explicitly empty id', async () => {

@@ -81,6 +81,7 @@ describe('<Combobox.Positioner />', () => {
 
   positionerConformanceTests({
     render,
+    stableState: false,
     createComponent: ({ root, trigger, positioner, popup }) => (
       <Combobox.Root {...root}>
         <Combobox.Input {...trigger} />
@@ -133,6 +134,52 @@ describe('<Combobox.Positioner />', () => {
       });
     },
   );
+
+  it.skipIf(isJSDOM)('stays above the input while filtering makes the list shorter', async () => {
+    const items = Array.from({ length: 10 }, (_, index) => `Item ${index}`);
+    const { user } = await render(
+      <div style={{ position: 'fixed', bottom: 100, left: 100 }}>
+        <Combobox.Root items={items}>
+          <Combobox.Input />
+          <Combobox.Portal>
+            <Combobox.Positioner data-testid="positioner" side="bottom">
+              <Combobox.Popup>
+                <Combobox.List>
+                  {(item: string) => (
+                    <Combobox.Item key={item} value={item} style={{ height: 20 }}>
+                      {item}
+                    </Combobox.Item>
+                  )}
+                </Combobox.List>
+              </Combobox.Popup>
+            </Combobox.Positioner>
+          </Combobox.Portal>
+        </Combobox.Root>
+      </div>,
+    );
+    const input = screen.getByRole('combobox');
+    await user.click(input);
+    const positioner = await screen.findByTestId('positioner');
+    await waitFor(() => {
+      expect(positioner).toHaveAttribute('data-side', 'top');
+    });
+
+    // The one remaining item would fit below the input.
+    await user.type(input, 'Item 7');
+    await waitFor(() => {
+      expect(screen.getAllByRole('option')).toHaveLength(1);
+    });
+    await waitFor(() => {
+      expect(positioner.getBoundingClientRect().height).toBeLessThan(40);
+    });
+    await waitFor(() => {
+      expect(positioner.getBoundingClientRect().bottom).toBeCloseTo(
+        input.getBoundingClientRect().top,
+        0,
+      );
+    });
+    expect(positioner).toHaveAttribute('data-side', 'top');
+  });
 
   describe.skipIf(isJSDOM)('default anchor', () => {
     it('uses the input when input group is absent', async () => {

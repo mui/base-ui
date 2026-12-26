@@ -1,25 +1,21 @@
 'use client';
 import * as React from 'react';
+import { useSyncedValues } from '@base-ui/utils/store';
 import { useTimeout } from '@base-ui/utils/useTimeout';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { useRefWithInit } from '@base-ui/utils/useRefWithInit';
 import { EMPTY_ARRAY, EMPTY_OBJECT } from '@base-ui/utils/empty';
 import { fastComponent } from '@base-ui/utils/fastHooks';
-import {
-  FloatingTree,
-  useFloatingNodeId,
-  useFloatingParentNodeId,
-} from '../../utils/popups/tree/FloatingTree';
+import { PopupTreeContext } from '../../utils/popups/tree/PopupTree';
 import { useDismiss } from '../../utils/popups/interactions/useDismiss';
 import { useListNavigation } from '../../utils/popups/interactions/useListNavigation';
-import { useTypeahead } from '../../utils/popups/interactions/useTypeahead';
-import { MenuRootContext, useMenuRootContext } from './MenuRootContext';
-import type { MenubarContext } from '../../menubar/MenubarContext';
-import { useMenubarContext } from '../../menubar/MenubarContext';
+import { usePopupTypeahead } from '../../utils/popups/interactions/usePopupTypeahead';
+import { MenuDisabledContext, MenuRootContext, useMenuRootContext } from './MenuRootContext';
+import { MenubarContext } from '../../menubar/MenubarContext';
 import { TYPEAHEAD_RESET_MS } from '../../internals/constants';
 import { useDirection } from '../../internals/direction-context/DirectionContext';
-import { useOpenInteractionType } from '../../utils/useOpenInteractionType';
+import { useOpenInteractionType } from '../../utils/popups/interactions/useOpenInteractionType';
 import { createGenericEventDetails } from '../../internals/createBaseUIEventDetails';
 import type {
   BaseUIChangeEventDetails,
@@ -34,7 +30,7 @@ import { useAnimationsFinished } from '../../internals/useAnimationsFinished';
 import { MenuStore } from '../store/MenuStore';
 import type { MenuHandle } from '../store/MenuHandle';
 import type { PayloadChildRenderFunction } from '../../utils/popups/popupRoot';
-import { usePopupRootWithFloatingId, renderPopupRootChildren } from '../../utils/popups/popupRoot';
+import { usePopupRootWithPopupId, renderPopupRootChildren } from '../../utils/popups/popupRoot';
 import {
   FOCUSABLE_POPUP_PROPS,
   usePopupInteractionProps,
@@ -69,7 +65,7 @@ export const MenuRootInternal = fastComponent(function MenuRootInternal<Payload>
 
   const contextMenuContext = useContextMenuRootContext(true);
   const parentMenuRootContext = useMenuRootContext(true);
-  const menubarContext = useMenubarContext(true);
+  const menubarContext = React.useContext(MenubarContext);
 
   // Depend on the stable pieces rather than the parent context object, so a parent context
   // invalidation doesn't cascade into every descendant root's context.
@@ -85,10 +81,7 @@ export const MenuRootInternal = fastComponent(function MenuRootInternal<Payload>
     }
 
     if (menubarContext) {
-      return {
-        type: 'menubar',
-        context: menubarContext,
-      };
+      return menubarContext.parent;
     }
 
     // Ensure this is not a Menu nested inside ContextMenu.Trigger.
@@ -109,15 +102,13 @@ export const MenuRootInternal = fastComponent(function MenuRootInternal<Payload>
   const rootId = useBaseUiId();
   // React 17 resolves generated ids in an effect, so they must be read live rather than captured
   // in a state initializer.
-  const defaultFloatingId = useBaseUiId();
+  const generatedPopupId = useBaseUiId();
 
-  const [renderedFloatingId, setRenderedFloatingId] = React.useState<string | undefined>(undefined);
+  const [renderedPopupId, setRenderedPopupId] = React.useState<string | undefined>(undefined);
 
   // A registered `''` means the popup rendered with an explicitly empty id, so nothing may point
   // at the generated fallback.
-  const floatingId = (renderedFloatingId ?? defaultFloatingId) || undefined;
-
-  const floatingParentNodeIdFromContext = useFloatingParentNodeId();
+  const defaultPopupId = (renderedPopupId ?? generatedPopupId) || undefined;
 
   const parentMenuStore = parentFromContext.type === 'menu' ? parentFromContext.store : undefined;
   // An initially open submenu should animate in only when the user watches it appear, i.e. when
@@ -138,9 +129,9 @@ export const MenuRootInternal = fastComponent(function MenuRootInternal<Payload>
     animateInitialOpen ? parentMenuStore?.state.instantType : undefined,
   ).current;
 
-  const { store, open, payload, transitionStatus } = usePopupRootWithFloatingId(
+  const { store, open, payload, transitionStatus } = usePopupRootWithPopupId(
     props,
-    (initialState, initialFloatingId) => {
+    (initialState, initialPopupId) => {
       const menuStore = new MenuStore<Payload>(
         {
           ...initialState,
@@ -151,33 +142,28 @@ export const MenuRootInternal = fastComponent(function MenuRootInternal<Payload>
           rootId,
           instantType: seededInstantType,
         },
-        initialFloatingId,
+        initialPopupId,
       );
       // A stable ref object, so descendants can read it during render from the first commit.
       menuStore.context.virtualFocusRef = virtualFocusRef;
       return menuStore;
     },
-    floatingId,
-    { animateInitialOpen },
+    defaultPopupId,
+    { animateInitialOpen, ownsTreeNode: true },
   );
 
-  const floatingTreeRoot = store.useState('floatingTreeRoot');
-
-  const floatingNodeIdFromContext = useFloatingNodeId(floatingTreeRoot);
+  const floatingTreeRoot = store.useState('popupTree');
 
   const activeTriggerElement = store.useState('activeTriggerElement');
   const positionerElement = store.useState('positionerElement');
-  const hoverEnabled = store.useState('hoverEnabled');
+  const hoverEnabled = store.useField('hoverEnabled');
   const disabled = store.useState('disabled');
-  const parent = store.useState('parent');
-  const activeIndex = store.useState('activeIndex');
-  const keyboardOpen = store.useState('keyboardOpen');
-  const floatingParentNodeId = store.useState('floatingParentNodeId');
+  const parent = store.useField('parent');
+  const activeIndex = store.useField('activeIndex');
+  const keyboardOpen = store.useField('keyboardOpen');
 
   const allowOutsidePressDismissalRef = React.useRef(parent.type !== 'context-menu');
   const allowOutsidePressDismissalTimeout = useTimeout();
-
-  const nested = floatingParentNodeId != null;
 
   if (process.env.NODE_ENV !== 'production') {
     if (parent.type !== undefined && modalProp !== undefined) {
@@ -189,13 +175,23 @@ export const MenuRootInternal = fastComponent(function MenuRootInternal<Payload>
 
   const { openMethod, triggerProps: interactionTypeProps } = useOpenInteractionType(open);
 
-  store.useSyncedValues({
+  useSyncedValues(store, {
     disabled: disabledProp,
     highlightItemOnHover,
     modal: parent.type === undefined ? modalProp : undefined,
     openMethod,
     rootId,
   });
+
+  const popupNodeId = store.useState('popupNodeId');
+
+  useIsoLayoutEffect(() => {
+    if (!popupNodeId) {
+      return undefined;
+    }
+
+    return store.registerTreeNode(popupNodeId);
+  }, [store, popupNodeId]);
 
   const runOnceAnimationsFinish = useAnimationsFinished(store.context.popupRef);
 
@@ -249,34 +245,16 @@ export const MenuRootInternal = fastComponent(function MenuRootInternal<Payload>
     if (contextMenuContext && !parentMenuRootContext) {
       // This is a context menu root.
       // It doesn't support detached triggers yet, so we have to sync the parent context manually.
-      store.update({
-        parent: {
-          type: 'context-menu',
-          context: contextMenuContext,
-        },
-        floatingNodeId: floatingNodeIdFromContext,
-        floatingParentNodeId: floatingParentNodeIdFromContext,
-      });
-    } else if (parentMenuRootContext || !store.select('activeTriggerElement')) {
-      // Without an active trigger, the root must supply its own tree IDs.
-      // Read the store here: a trigger can register after render, before this effect.
-      store.update({
-        floatingNodeId: floatingNodeIdFromContext,
-        floatingParentNodeId: floatingParentNodeIdFromContext,
+      store.set('parent', {
+        type: 'context-menu',
+        context: contextMenuContext,
       });
     }
-  }, [
-    contextMenuContext,
-    parentMenuRootContext,
-    floatingNodeIdFromContext,
-    floatingParentNodeIdFromContext,
-    activeTriggerElement,
-    store,
-  ]);
+  }, [contextMenuContext, parentMenuRootContext, store]);
 
   React.useEffect(() => {
     if (!open) {
-      store.context.openEvent = undefined;
+      store.context.lastOpenChangeEvent = undefined;
     }
 
     if (parent.type !== 'context-menu') {
@@ -324,10 +302,7 @@ export const MenuRootInternal = fastComponent(function MenuRootInternal<Payload>
     };
   }, [store, getCommittedOpenState]);
 
-  let ctx: ContextMenuRootContext | undefined;
-  if (parent.type === 'context-menu') {
-    ctx = parent.context;
-  }
+  const ctx = parent.type === 'context-menu' ? parent.context : undefined;
 
   React.useImperativeHandle<HTMLElement | null, HTMLElement | null>(
     ctx?.positionerRef,
@@ -339,26 +314,31 @@ export const MenuRootInternal = fastComponent(function MenuRootInternal<Payload>
 
   const dismiss = useDismiss(store, {
     enabled: !disabled,
-    bubbles: { escapeKey: closeParentOnEsc && parent.type === 'menu' },
+    escapeKeyBubbles: closeParentOnEsc && parent.type === 'menu',
     outsidePress() {
-      if (parent.type !== 'context-menu' || store.context.openEvent?.type === 'contextmenu') {
+      if (
+        parent.type !== 'context-menu' ||
+        store.context.lastOpenChangeEvent?.type === 'contextmenu'
+      ) {
         return true;
       }
 
       return allowOutsidePressDismissalRef.current;
     },
-    externalTree: nested ? floatingTreeRoot : undefined,
   });
 
   const direction = useDirection();
+
+  const hasParentList = parent.type === 'menubar' || (!virtualFocus && parent.type === 'menu');
 
   const listNavigation = useListNavigation(store, {
     enabled: !disabled,
     listRef: store.context.itemDomElements,
     activeIndex,
     virtual: virtualFocus,
-    nested: parent.type === 'menubar' || (!virtualFocus && parent.type !== undefined),
-    parentOrientation: parent.type === 'menubar' ? parent.context.orientation : undefined,
+    nested: hasParentList,
+    parentOrientation:
+      parent.type === 'menubar' ? parent.context.orientation : parentMenuRootContext?.orientation,
     loopFocus,
     // Filtered menus keep DOM focus on the input, while keyboard and virtual opens initially
     // highlight an item as ordinary menus do. The input stays in the arrow-key loop unless the
@@ -378,20 +358,15 @@ export const MenuRootInternal = fastComponent(function MenuRootInternal<Payload>
     // on both menus' orientations; the generic arrow-key opening would also react to the parent's
     // forwarded cross-axis keys while closed.
     openOnArrowKeyDown: parent.type !== 'context-menu' && !(virtualFocus && isSubmenu),
-    externalTree: !virtualFocus && nested ? floatingTreeRoot : undefined,
+    // A root context menu's focus manager is modal, so its guard swallows Tab when no item is
+    // tabbable. Close it here instead, as a regular menu closes when Tab moves focus out.
+    closeOnTab: parent.type === 'context-menu',
     nestedReturnFocusRef: parentMenuStore?.context.virtualFocusRef,
     focusItemOnHover: highlightItemOnHover,
     resetOnPointerLeave,
   });
 
-  const onTyping = React.useCallback(
-    (nextTyping: boolean) => {
-      store.context.typingRef.current = nextTyping;
-    },
-    [store],
-  );
-
-  const typeahead = useTypeahead(store, {
+  const typeahead = usePopupTypeahead(store, {
     // Under virtual focus the input owns typing, so typeahead would race the filter query.
     enabled: !disabled && !virtualFocus,
     listRef: store.context.itemLabels,
@@ -403,7 +378,9 @@ export const MenuRootInternal = fastComponent(function MenuRootInternal<Payload>
         store.setActiveIndex(index, REASONS.keyboard, event.nativeEvent);
       }
     },
-    onTyping,
+    onTyping(typing) {
+      store.context.typingRef.current = typing;
+    },
   });
 
   const onItemHighlighted = useStableCallback(onItemHighlightedProp);
@@ -457,30 +434,15 @@ export const MenuRootInternal = fastComponent(function MenuRootInternal<Payload>
   }, [activeIndex, syncHighlightedItem]);
 
   // Under virtual focus an element inside the popup holds real focus, so it takes the
-  // navigation's reference props (`aria-activedescendant` and the key handling) and the trigger
-  // keeps only the props that open the menu.
-  const openTriggerProps = React.useMemo(() => {
-    if (!virtualFocus) {
-      return listNavigation.reference;
-    }
-    if (!listNavigation.trigger) {
-      return EMPTY_OBJECT;
-    }
-    // Focusing the trigger while the menu is open must not seed the virtual highlight. This can
-    // happen before a pointer press closes the menu in Safari.
-    const { onFocus, ...rest } = listNavigation.trigger;
-    return rest;
-  }, [virtualFocus, listNavigation.reference, listNavigation.trigger]);
-
-  store.useSyncedValue(
-    'inputProps',
-    virtualFocus ? (listNavigation.reference ?? EMPTY_OBJECT) : EMPTY_OBJECT,
-  );
+  // navigation's reference props too.
+  useSyncedValues(store, {
+    inputProps: virtualFocus ? (listNavigation.reference ?? EMPTY_OBJECT) : EMPTY_OBJECT,
+  });
 
   const activeTriggerProps = React.useMemo(() => {
     const mergedProps = mergeProps(
       typeahead.reference,
-      openTriggerProps,
+      listNavigation.reference,
       dismiss.reference,
       {
         onMouseMove() {
@@ -494,16 +456,23 @@ export const MenuRootInternal = fastComponent(function MenuRootInternal<Payload>
     mergedProps['aria-expanded'] = open;
 
     return mergedProps;
-  }, [store, typeahead.reference, openTriggerProps, dismiss.reference, interactionTypeProps, open]);
+  }, [
+    store,
+    typeahead.reference,
+    listNavigation.reference,
+    dismiss.reference,
+    interactionTypeProps,
+    open,
+  ]);
 
   const inactiveTriggerProps = React.useMemo(() => {
-    const mergedProps = mergeProps(listNavigation.trigger, dismiss.trigger, interactionTypeProps);
+    const mergedProps = mergeProps(listNavigation.reference, dismiss.trigger, interactionTypeProps);
 
     mergedProps['aria-haspopup'] = 'menu';
     mergedProps['aria-expanded'] = false;
 
     return mergedProps;
-  }, [listNavigation.trigger, dismiss.trigger, interactionTypeProps]);
+  }, [listNavigation.reference, dismiss.trigger, interactionTypeProps]);
 
   // The initial render has no store subscribers yet. Seed these props before triggers render so
   // the synchronization effect below doesn't make every trigger render twice in the first commit.
@@ -524,14 +493,13 @@ export const MenuRootInternal = fastComponent(function MenuRootInternal<Payload>
             }
           },
           onClick() {
-            if (store.select('hoverEnabled')) {
+            if (store.state.hoverEnabled) {
               store.set('hoverEnabled', false);
             }
           },
           onKeyDown(event: React.KeyboardEvent) {
-            // The Menubar's CompositeRoot captures keyboard events via
-            // event delegation. This works well when Menu.Root is nested inside Menubar,
-            // but with detached triggers we need to manually forward the event to the CompositeRoot.
+            // The Menubar's CompositeRoot ignores keys from its portaled menus, so forward them
+            // explicitly to move between the Menubar's menus.
             const relay = store.select('keyboardEventRelay');
             if (relay && !event.isPropagationStopped()) {
               relay(event);
@@ -561,8 +529,8 @@ export const MenuRootInternal = fastComponent(function MenuRootInternal<Payload>
       orientation,
       loopFocus,
       allowEscape,
-      defaultFloatingId,
-      setRenderedFloatingId,
+      generatedPopupId,
+      setRenderedPopupId,
       virtualFocus,
       parentVirtualFocus,
       syncHighlightedItem,
@@ -573,7 +541,7 @@ export const MenuRootInternal = fastComponent(function MenuRootInternal<Payload>
       orientation,
       loopFocus,
       allowEscape,
-      defaultFloatingId,
+      generatedPopupId,
       virtualFocus,
       parentVirtualFocus,
       syncHighlightedItem,
@@ -582,13 +550,16 @@ export const MenuRootInternal = fastComponent(function MenuRootInternal<Payload>
 
   let content = (
     <MenuRootContext.Provider value={context as MenuRootContext}>
-      {renderPopupRootChildren({ store, handle, children, payload })}
+      <MenuDisabledContext.Provider value={disabledProp}>
+        {renderPopupRootChildren({ store, handle, children, payload })}
+      </MenuDisabledContext.Provider>
     </MenuRootContext.Provider>
   );
 
   if (parent.type === undefined || parent.type === 'context-menu') {
-    // set up a FloatingTree to provide the context to nested menus
-    content = <FloatingTree externalTree={floatingTreeRoot}>{content}</FloatingTree>;
+    content = (
+      <PopupTreeContext.Provider value={floatingTreeRoot}>{content}</PopupTreeContext.Provider>
+    );
   }
 
   return content;
@@ -804,6 +775,7 @@ export type MenuParent =
       type: 'context-menu';
       context: ContextMenuRootContext;
     }
+  // No longer produced. Kept because `MenuParent` is part of the exported types.
   | {
       type: 'nested-context-menu';
       context: ContextMenuRootContext;

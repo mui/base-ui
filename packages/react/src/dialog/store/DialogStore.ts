@@ -1,8 +1,8 @@
+'use client';
 import * as React from 'react';
-import { NOOP } from '@base-ui/utils/empty';
 import type { InteractionType } from '@base-ui/utils/useEnhancedClickHandler';
 import type { DialogRoot } from '../root/DialogRoot';
-import { NullStore } from '../../utils/NullStore';
+import { NullStore } from '../../utils/popups/NullStore';
 import type {
   PopupStoreContext,
   PopupTriggerDataStore,
@@ -29,7 +29,6 @@ export type State<Payload> = PopupStoreState<Payload> & {
 };
 
 type Context = PopupStoreContext<DialogRoot.ChangeEventDetails> & {
-  readonly popupRef: React.RefObject<HTMLElement | null>;
   readonly backdropRef: React.RefObject<HTMLDivElement | null>;
   readonly internalBackdropRef: React.RefObject<HTMLDivElement | null>;
   readonly outsidePressEnabledRef: React.MutableRefObject<boolean>;
@@ -38,18 +37,8 @@ type Context = PopupStoreContext<DialogRoot.ChangeEventDetails> & {
 
 const selectors = {
   ...popupStoreSelectors,
-  modal: (state: State<unknown>) => state.modal,
-  nested: (state: State<unknown>) => state.nested,
-  nestedOpenDialogCount: (state: State<unknown>) => state.nestedOpenDialogCount,
-  nestedOpenDrawerCount: (state: State<unknown>) => state.nestedOpenDrawerCount,
-  disablePointerDismissal: (state: State<unknown>) => state.disablePointerDismissal,
-  openMethod: (state: State<unknown>) => state.openMethod,
-  descriptionElementId: (state: State<unknown>) => state.descriptionElementId,
-  titleElementId: (state: State<unknown>) => state.titleElementId,
-  viewportElement: (state: State<unknown>) => state.viewportElement,
-  role: (state: State<unknown>) => state.role,
-  // Dialogs have no positioner, so the interaction hooks treat the popup as the floating element.
-  floatingElement: (state: State<unknown>) => state.popupElement,
+  // Dialogs aren't anchored, so their popup acts as their positioner.
+  positionerElement: (state: State<unknown>) => state.popupElement,
 };
 
 /**
@@ -66,26 +55,15 @@ export class DialogStore<Payload> extends BasePopupStore<
   typeof selectors,
   DialogRoot.ChangeEventDetails
 > {
-  constructor(initialState: Partial<State<Payload>> | undefined, floatingId: string | undefined) {
-    const state = createInitialState<Payload>(initialState, floatingId);
-
-    super(state, createInitialContext(), selectors);
-  }
-
-  protected getCloseTrigger() {
-    // When closing the dialog, pass the old trigger to the onOpenChange event
-    // so it's not reset too early (potentially causing focus issues in controlled scenarios).
-    return this.state.activeTriggerId != null
-      ? (this.state.activeTriggerElement ?? undefined)
-      : undefined;
-  }
-
-  // The request is recorded as soon as it's made, so `onOpenChange` can make it after an `await`.
-  protected attachPreventUnmountOnClose(eventDetails: DialogRoot.ChangeEventDetails) {
-    eventDetails.preventUnmountOnClose = () => {
-      this.set('preventUnmountingOnClose', true);
-    };
-    return () => false;
+  constructor(
+    initialState: Partial<State<Payload>> | undefined,
+    defaultPopupId: string | undefined,
+  ) {
+    super(
+      createInitialState<Payload>(initialState, defaultPopupId),
+      createInitialContext(),
+      selectors,
+    );
   }
 }
 
@@ -95,20 +73,19 @@ export class DialogStore<Payload> extends BasePopupStore<
  * detached triggers can register before migrating to the live root store.
  */
 export function createNullDialogStore<Payload>(): DialogHandleStore<Payload> {
-  const store = new NullStore<Readonly<State<Payload>>, Context, typeof selectors>(
-    Object.freeze(createInitialState<Payload>(undefined)),
-    Object.freeze(createInitialContext()),
+  return new NullStore<Readonly<State<Payload>>, Context, typeof selectors>(
+    createInitialState<Payload>(undefined),
+    createInitialContext(),
     selectors,
   );
-  return Object.assign(store, { setOpen: NOOP });
 }
 
 function createInitialState<Payload>(
   initialState: Partial<State<Payload>> | undefined,
-  floatingId?: string | undefined,
+  defaultPopupId?: string | undefined,
 ): State<Payload> {
-  const state: State<Payload> = {
-    ...createInitialPopupStoreState<Payload>(floatingId),
+  return {
+    ...createInitialPopupStoreState<Payload>(defaultPopupId),
     modal: true,
     disablePointerDismissal: false,
     viewportElement: null,
@@ -121,8 +98,6 @@ function createInitialState<Payload>(
     role: 'dialog',
     ...initialState,
   };
-
-  return state;
 }
 
 function createInitialContext(): Context {

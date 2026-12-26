@@ -4,12 +4,12 @@ import { useTooltipRootContext } from '../root/TooltipRootContext';
 import { useTooltipPositionerContext } from '../positioner/TooltipPositionerContext';
 import type { BaseUIComponentProps } from '../../internals/types';
 import type { Align, Side } from '../../internals/useAnchorPositioning';
-import { popupTransitionStateMapping } from '../../utils/popupStateMapping';
+import { popupTransitionStateMapping } from '../../utils/popups/popupStateMapping';
 import type { TransitionStatus } from '../../internals/useTransitionStatus';
 import { useOpenChangeComplete } from '../../internals/useOpenChangeComplete';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { getDisabledMountTransitionStyles } from '../../internals/getDisabledMountTransitionStyles';
-import { useHoverFloatingInteraction } from '../../utils/popups/interactions/useHoverFloatingInteraction';
+import { useHoverPopupInteraction } from '../../utils/popups/interactions/useHoverPopupInteraction';
 import { FOCUSABLE_POPUP_PROPS } from '../../utils/popups/popupStoreUtils';
 
 /**
@@ -30,9 +30,9 @@ export const TooltipPopup = React.forwardRef(function TooltipPopup(
   const open = store.useState('open');
   const instantType = store.useState('instantType');
   const transitionStatus = store.useState('transitionStatus');
-  const popupProps = store.useState('popupProps');
-  const disabled = store.useState('disabled');
-  const closeDelay = store.useState('closeDelay');
+  const popupProps = store.useField('popupProps');
+  const disabled = store.useField('disabled');
+  const closeDelay = store.useField('closeDelay');
 
   useOpenChangeComplete({
     open,
@@ -44,7 +44,7 @@ export const TooltipPopup = React.forwardRef(function TooltipPopup(
     },
   });
 
-  useHoverFloatingInteraction(store, {
+  useHoverPopupInteraction(store, {
     enabled: !disabled,
     closeDelay,
   });

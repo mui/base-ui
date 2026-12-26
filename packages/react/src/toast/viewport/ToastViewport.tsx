@@ -5,13 +5,29 @@ import { mergeCleanups } from '@base-ui/utils/mergeCleanups';
 import { ownerDocument, ownerWindow } from '@base-ui/utils/owner';
 import { visuallyHidden } from '@base-ui/utils/visuallyHidden';
 import { useTimeout } from '@base-ui/utils/useTimeout';
+import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { activeElement, contains, getTarget } from '@base-ui/utils/shadowDom';
-import { FocusGuard } from '../../utils/FocusGuard';
+import { FocusGuard } from '../../utils/popups/focus/FocusGuard';
 import type { BaseUIComponentProps, HTMLProps } from '../../internals/types';
 import { useToastProviderContext } from '../provider/ToastProviderContext';
+import type { ToastStore } from '../store';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { isFocusVisible } from '../utils/focusVisible';
 import * as ToastViewportCssVars from './ToastViewportCssVars';
+
+/**
+ * Ends one of the interactions that pause the timers, resuming them once none remains.
+ */
+function setAndResumeTimers(
+  store: ToastStore,
+  key: 'hovering' | 'focused' | 'isWindowFocused',
+  value: boolean,
+) {
+  store.set(key, value);
+  if (!store.select('expandedOrOutOfFocus')) {
+    store.resumeTimers();
+  }
+}
 
 /**
  * A container viewport for toasts.
@@ -31,12 +47,12 @@ export const ToastViewport = React.forwardRef(function ToastViewport(
   const markedReadyForMouseLeaveRef = React.useRef(false);
   const touchActiveRef = React.useRef(false);
 
-  const isEmpty = store.useState('isEmpty');
-  const toasts = store.useState('toasts');
-  const focused = store.useState('focused');
+  const toasts = store.useField('toasts');
+  const focused = store.useField('focused');
   const expanded = store.useState('expanded');
-  const prevFocusElement = store.useState('prevFocusElement');
+  const prevFocusElement = store.useField('prevFocusElement');
   const frontmostHeight = toasts[0]?.height;
+  const isEmpty = toasts.length === 0;
 
   const hasTransitioningToasts = toasts.some((toast) => toast.transitionStatus === 'ending');
   const highPriorityToasts = toasts.filter((toast) => toast.priority === 'high');
@@ -84,12 +100,7 @@ export const ToastViewport = React.forwardRef(function ToastViewport(
       // This capture listener also sees element focus, e.g. a click on a toast while nothing
       // had focus. Wait for `handleFocus` so keyboard focus inside the viewport keeps the pause,
       // and resume after the flag flips so toasts added in between start running too.
-      windowFocusTimeout.start(0, () => {
-        store.set('isWindowFocused', true);
-        if (!store.select('expanded')) {
-          store.resumeTimers();
-        }
-      });
+      windowFocusTimeout.start(0, () => setAndResumeTimers(store, 'isWindowFocused', true));
     }
 
     return mergeCleanups(
@@ -150,14 +161,32 @@ export const ToastViewport = React.forwardRef(function ToastViewport(
     }
 
     // Apply any mouseleave that was deferred until transitions finished.
-    store.set('hovering', false);
-    if (!store.select('expandedOrOutOfFocus')) {
-      store.resumeTimers();
-    }
+    setAndResumeTimers(store, 'hovering', false);
     markedReadyForMouseLeaveRef.current = false;
   }
 
   React.useEffect(flushMouseLeave, [hasTransitioningToasts, store]);
+
+  const handleDocumentMouseOver = useStableCallback((event: MouseEvent) => {
+    if (
+      store.state.hovering &&
+      !contains(store.state.viewport, getTarget(event) as Element | null)
+    ) {
+      handleMouseLeave();
+    }
+  });
+
+  React.useEffect(() => {
+    const viewport = store.state.viewport;
+    if (!expanded || !viewport) {
+      return undefined;
+    }
+
+    // When the toast under the pointer is removed, the browser sends no `mouseout` from the
+    // viewport, so React never calls `onMouseLeave`. The next `mouseover` outside the viewport
+    // is the only sign that the pointer has left.
+    return addEventListener(ownerDocument(viewport), 'mouseover', handleDocumentMouseOver, true);
+  }, [expanded, store, handleDocumentMouseOver]);
 
   function handleMouseEnter() {
     store.pauseTimers();
@@ -173,6 +202,9 @@ export const ToastViewport = React.forwardRef(function ToastViewport(
   }
 
   function handlePointerDown(event: React.PointerEvent) {
+    // The browser moves focus after `pointerdown`, so this still sees the previous element.
+    store.recordPointerFocusOrigin();
+
     if (event.pointerType === 'touch') {
       touchActiveRef.current = true;
     }
@@ -207,10 +239,7 @@ export const ToastViewport = React.forwardRef(function ToastViewport(
       return;
     }
 
-    store.set('focused', false);
-    if (!store.select('expandedOrOutOfFocus')) {
-      store.resumeTimers();
-    }
+    setAndResumeTimers(store, 'focused', false);
   }
 
   const defaultProps: HTMLProps = {

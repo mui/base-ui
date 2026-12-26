@@ -9,9 +9,11 @@ import {
   isJSDOM,
   mergeRefs,
   mockRuntimeLocale,
+  fireTouch,
 } from '#test-utils';
 import { platform } from '@base-ui/utils/platform';
-import { createTouches, getHorizontalSliderRect } from '../utils/test-utils';
+import { script as prehydrationScript } from './prehydrationScript.min';
+import { createTouch, getHorizontalSliderRect } from '../utils/test-utils';
 
 const isWebKit = platform.engine.webkit;
 
@@ -34,6 +36,18 @@ describe('<Slider.Thumb />', () => {
     },
     refInstanceof: window.HTMLDivElement,
   }));
+
+  it('adds data-disabled when only the thumb is disabled', async () => {
+    await render(
+      <Slider.Root defaultValue={50}>
+        <Slider.Control>
+          <Slider.Thumb disabled data-testid="thumb" />
+        </Slider.Control>
+      </Slider.Root>,
+    );
+
+    expect(screen.getByTestId('thumb')).toHaveAttribute('data-disabled');
+  });
 
   it('sets the thumb index data attribute', async () => {
     await render(
@@ -304,6 +318,7 @@ describe('<Slider.Thumb />', () => {
 
         const slider = screen.getByRole('slider');
 
+        sliderControl.setPointerCapture = () => {};
         fireEvent.pointerDown(sliderControl, {
           pointerId: 1,
           pointerType: 'mouse',
@@ -611,6 +626,25 @@ describe('<Slider.Thumb />', () => {
     });
   });
 
+  // So VoiceOver's focus indicator lines up with the thumb.
+  it.skipIf(isJSDOM)('places the hidden input exactly over the thumb', async () => {
+    await render(
+      <Slider.Root defaultValue={50}>
+        <Slider.Control style={{ position: 'relative', width: 100, height: 10 }}>
+          <Slider.Thumb data-testid="thumb" style={{ width: 10, height: 10 }} />
+        </Slider.Control>
+      </Slider.Root>,
+    );
+
+    const thumbRect = screen.getByTestId('thumb').getBoundingClientRect();
+    const inputRect = screen.getByRole('slider').getBoundingClientRect();
+
+    expect(inputRect.top).toBe(thumbRect.top);
+    expect(inputRect.left).toBe(thumbRect.left);
+    expect(inputRect.width).toBe(thumbRect.width);
+    expect(inputRect.height).toBe(thumbRect.height);
+  });
+
   it('preserves the grab offset when dragging a vertical thumb', async () => {
     const onValueChange = vi.fn();
 
@@ -627,6 +661,7 @@ describe('<Slider.Thumb />', () => {
     vi.spyOn(control, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 10, 100));
     vi.spyOn(thumb, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 40, 10, 20));
 
+    control.setPointerCapture = () => {};
     fireEvent.pointerDown(thumb, { button: 0, buttons: 1, clientX: 5, clientY: 60 });
     fireEvent.pointerMove(document.body, { buttons: 1, clientX: 5, clientY: 80 });
 
@@ -679,68 +714,79 @@ describe('<Slider.Thumb />', () => {
   });
 
   describe('prop: thumbAlignment', () => {
-    it.skipIf(isJSDOM)('recomputes inset positions when the slider becomes visible', async () => {
-      function App() {
-        const [visible, setVisible] = React.useState(false);
-
-        return (
-          <React.Fragment>
-            <button type="button" onClick={() => setVisible(true)}>
-              show
-            </button>
-            <div style={{ display: visible ? 'block' : 'none' }}>
-              <Slider.Root defaultValue={30} thumbAlignment="edge" style={{ width: '100px' }}>
-                <Slider.Control
-                  data-testid="control"
-                  style={{ position: 'relative', width: '100%', height: '10px' }}
-                >
-                  <Slider.Track style={{ position: 'relative', width: '100%', height: '10px' }}>
-                    <Slider.Indicator data-testid="indicator" />
-                    <Slider.Thumb data-testid="thumb" style={{ width: '10px', height: '10px' }} />
-                  </Slider.Track>
-                </Slider.Control>
-              </Slider.Root>
-            </div>
-          </React.Fragment>
-        );
-      }
-
-      const { user } = await render(<App />);
-
-      const thumb = screen.getByTestId('thumb');
-      const indicator = screen.getByTestId('indicator');
-      // Read the thumb and indicator together so each poll checks one consistent snapshot.
-      const getInsetStyles = () => ({
-        thumbVisibility: thumb.style.visibility,
-        thumbPosition: thumb.style.getPropertyValue('--position'),
-        indicatorVisibility: indicator.style.visibility,
-        indicatorStartPosition: indicator.style.getPropertyValue('--start-position'),
-      });
-
-      await waitFor(() => {
-        expect(getInsetStyles()).toEqual({
-          thumbVisibility: 'hidden',
-          thumbPosition: '0%',
-          indicatorVisibility: 'hidden',
-          indicatorStartPosition: '0%',
+    async function waitForFrames() {
+      await act(async () => {
+        await new Promise((resolve) => {
+          requestAnimationFrame(() => requestAnimationFrame(resolve));
         });
       });
+    }
 
-      await user.click(screen.getByRole('button', { name: 'show' }));
+    it.skipIf(isJSDOM).each([{ strict: true }, { strict: false }])(
+      'recomputes inset positions when the slider becomes visible (strict: $strict)',
+      async ({ strict }) => {
+        function App() {
+          const [visible, setVisible] = React.useState(false);
 
-      await waitFor(() => {
-        expect(getInsetStyles()).toEqual({
-          thumbVisibility: '',
-          thumbPosition: '32%',
-          indicatorVisibility: '',
-          indicatorStartPosition: '32%',
+          return (
+            <React.Fragment>
+              <button type="button" onClick={() => setVisible(true)}>
+                show
+              </button>
+              <div style={{ display: visible ? 'block' : 'none' }}>
+                <Slider.Root defaultValue={30} thumbAlignment="edge" style={{ width: '100px' }}>
+                  <Slider.Control
+                    data-testid="control"
+                    style={{ position: 'relative', width: '100%', height: '10px' }}
+                  >
+                    <Slider.Track style={{ position: 'relative', width: '100%', height: '10px' }}>
+                      <Slider.Indicator data-testid="indicator" />
+                      <Slider.Thumb data-testid="thumb" style={{ width: '10px', height: '10px' }} />
+                    </Slider.Track>
+                  </Slider.Control>
+                </Slider.Root>
+              </div>
+            </React.Fragment>
+          );
+        }
+
+        const { user } = await render(<App />, { strict });
+
+        const thumb = screen.getByTestId('thumb');
+        const indicator = screen.getByTestId('indicator');
+        // Read the thumb and indicator together so each poll checks one consistent snapshot.
+        const getInsetStyles = () => ({
+          thumbVisibility: thumb.style.visibility,
+          thumbPosition: thumb.style.getPropertyValue('--position'),
+          indicatorVisibility: indicator.style.visibility,
+          indicatorStartPosition: indicator.style.getPropertyValue('--start-position'),
         });
-      });
-    });
 
-    it.skipIf(isJSDOM)(
-      'recomputes range inset positions when the slider becomes visible',
-      async () => {
+        await waitFor(() => {
+          expect(getInsetStyles()).toEqual({
+            thumbVisibility: 'hidden',
+            thumbPosition: '0%',
+            indicatorVisibility: 'hidden',
+            indicatorStartPosition: '0%',
+          });
+        });
+
+        await user.click(screen.getByRole('button', { name: 'show' }));
+
+        await waitFor(() => {
+          expect(getInsetStyles()).toEqual({
+            thumbVisibility: '',
+            thumbPosition: '32%',
+            indicatorVisibility: '',
+            indicatorStartPosition: '32%',
+          });
+        });
+      },
+    );
+
+    it.skipIf(isJSDOM).each([{ strict: true }, { strict: false }])(
+      'recomputes range inset positions when the slider becomes visible (strict: $strict)',
+      async ({ strict }) => {
         function App() {
           const [visible, setVisible] = React.useState(false);
 
@@ -777,7 +823,7 @@ describe('<Slider.Thumb />', () => {
           );
         }
 
-        const { user } = await render(<App />);
+        const { user } = await render(<App />, { strict });
 
         const startThumb = screen.getByTestId('start-thumb');
         const endThumb = screen.getByTestId('end-thumb');
@@ -820,13 +866,376 @@ describe('<Slider.Thumb />', () => {
         });
       },
     );
+
+    it.skipIf(isJSDOM)('recomputes inset positions when the control resizes', async () => {
+      function App({ width }: { width: number }) {
+        return (
+          <Slider.Root defaultValue={0} thumbAlignment="edge" style={{ width }}>
+            <Slider.Control
+              data-testid="control"
+              style={{ position: 'relative', width: '100%', height: '10px' }}
+            >
+              <Slider.Track style={{ position: 'relative', width: '100%', height: '10px' }}>
+                <Slider.Thumb data-testid="thumb" style={{ width: '40px', height: '10px' }} />
+              </Slider.Track>
+            </Slider.Control>
+          </Slider.Root>
+        );
+      }
+
+      // StrictMode re-runs effects after the control's ref attaches, which hides a missing observer.
+      const { setProps } = await render(<App width={200} />, { strict: false });
+
+      const control = screen.getByTestId('control');
+      const thumb = screen.getByTestId('thumb');
+      const getThumbStartGap = () =>
+        thumb.getBoundingClientRect().left - control.getBoundingClientRect().left;
+
+      await waitFor(() => {
+        expect(getThumbStartGap()).toBeCloseTo(0);
+      });
+
+      await setProps({ width: 600 });
+
+      expect(control.getBoundingClientRect().width).toBe(600);
+      await waitFor(() => {
+        expect(getThumbStartGap()).toBeCloseTo(0);
+      });
+    });
+
+    it.skipIf(isJSDOM)('recomputes inset positions when the value changes', async () => {
+      await render(
+        <Slider.Root defaultValue={0} thumbAlignment="edge" style={{ width: '200px' }}>
+          <Slider.Control
+            data-testid="control"
+            style={{ position: 'relative', width: '100%', height: '10px' }}
+          >
+            <Slider.Track style={{ position: 'relative', width: '100%', height: '10px' }}>
+              <Slider.Thumb data-testid="thumb" style={{ width: '40px', height: '10px' }} />
+            </Slider.Track>
+          </Slider.Control>
+        </Slider.Root>,
+      );
+
+      const control = screen.getByTestId('control');
+      const thumb = screen.getByTestId('thumb');
+      const getThumbStartGap = () =>
+        thumb.getBoundingClientRect().left - control.getBoundingClientRect().left;
+      const getThumbEndGap = () =>
+        control.getBoundingClientRect().right - thumb.getBoundingClientRect().right;
+
+      await waitFor(() => {
+        expect(getThumbStartGap()).toBeCloseTo(0);
+      });
+      // Let the ResizeObserver deliver its initial callback, so it can't recompute after the key press.
+      await waitForFrames();
+
+      const slider = screen.getByRole('slider');
+      await act(async () => {
+        slider.focus();
+      });
+      fireEvent.keyDown(slider, { key: 'End' });
+
+      expect(slider).toHaveAttribute('aria-valuenow', '100');
+      await waitFor(() => {
+        expect(getThumbEndGap()).toBeCloseTo(0);
+      });
+    });
+
+    it.skipIf(isJSDOM)('hides the thumb when min and max become equal', async () => {
+      function App({ max }: { max: number }) {
+        return (
+          <Slider.Root value={0} min={0} max={max} thumbAlignment="edge" style={{ width: '200px' }}>
+            <Slider.Control style={{ position: 'relative', width: '100%', height: '10px' }}>
+              <Slider.Track style={{ position: 'relative', width: '100%', height: '10px' }}>
+                <Slider.Thumb data-testid="thumb" style={{ width: '40px', height: '10px' }} />
+              </Slider.Track>
+            </Slider.Control>
+          </Slider.Root>
+        );
+      }
+
+      const { setProps } = await render(<App max={100} />);
+      const thumb = screen.getByTestId('thumb');
+
+      await waitFor(() => {
+        expect(thumb.style.visibility).toBe('');
+      });
+
+      await expect(() => setProps({ max: 0 })).toWarnDev(
+        'Base UI: Slider `max` must be greater than `min`.',
+      );
+
+      await waitFor(() => {
+        expect(thumb.style.visibility).toBe('hidden');
+      });
+    });
+
+    it.skipIf(isJSDOM).each([
+      { name: 'with a resize', nextWidth: 600 },
+      { name: 'without a resize', nextWidth: 200 },
+    ])(
+      'moves the indicator end to a thumb that becomes the last thumb ($name)',
+      async ({ nextWidth }) => {
+        function App({ value, width }: { value: number[]; width: number }) {
+          return (
+            <Slider.Root value={value} thumbAlignment="edge" style={{ width }}>
+              <Slider.Control
+                data-testid="control"
+                style={{ position: 'relative', width: '100%', height: '10px' }}
+              >
+                <Slider.Track style={{ position: 'relative', width: '100%', height: '10px' }}>
+                  <Slider.Indicator data-testid="indicator" />
+                  {value.map((_, index) => (
+                    <Slider.Thumb
+                      key={index}
+                      index={index}
+                      data-testid={`thumb-${index}`}
+                      style={{ width: '40px', height: '10px' }}
+                    />
+                  ))}
+                </Slider.Track>
+              </Slider.Control>
+            </Slider.Root>
+          );
+        }
+
+        const { setProps } = await render(<App value={[20, 50, 80]} width={200} />);
+
+        const control = screen.getByTestId('control');
+        const indicator = screen.getByTestId('indicator');
+        const getIndicatorEnd = () =>
+          indicator.getBoundingClientRect().right - control.getBoundingClientRect().left;
+        const getThumbCenter = (thumb: HTMLElement) => {
+          const rect = thumb.getBoundingClientRect();
+          return rect.left + rect.width / 2 - control.getBoundingClientRect().left;
+        };
+
+        await waitFor(() => {
+          expect(getIndicatorEnd()).toBeCloseTo(getThumbCenter(screen.getByTestId('thumb-2')));
+        });
+        // Let the ResizeObserver deliver its initial callback, so it can't recompute after the update.
+        await waitForFrames();
+
+        await setProps({ value: [20, 50], width: nextWidth });
+
+        expect(screen.queryByTestId('thumb-2')).toBe(null);
+        const thumb = screen.getByTestId('thumb-1');
+        await waitFor(() => {
+          expect(getIndicatorEnd()).toBeCloseTo(getThumbCenter(thumb));
+        });
+      },
+    );
+
+    it.skipIf(isJSDOM)(
+      'moves the indicator start to a thumb that becomes the first thumb',
+      async () => {
+        function App({ value }: { value: number[] }) {
+          return (
+            <Slider.Root value={value} thumbAlignment="edge" style={{ width: '200px' }}>
+              <Slider.Control
+                data-testid="control"
+                style={{ position: 'relative', width: '100%', height: '10px' }}
+              >
+                <Slider.Track style={{ position: 'relative', width: '100%', height: '10px' }}>
+                  <Slider.Indicator data-testid="indicator" />
+                  {value.map((thumbValue, index) => (
+                    <Slider.Thumb
+                      key={thumbValue}
+                      index={index}
+                      data-testid={`thumb-${thumbValue}`}
+                      style={{ width: '40px', height: '10px' }}
+                    />
+                  ))}
+                </Slider.Track>
+              </Slider.Control>
+            </Slider.Root>
+          );
+        }
+
+        const { setProps } = await render(<App value={[20, 50, 80]} />);
+
+        const control = screen.getByTestId('control');
+        const indicator = screen.getByTestId('indicator');
+        const getIndicatorStart = () =>
+          indicator.getBoundingClientRect().left - control.getBoundingClientRect().left;
+        const getThumbCenter = (thumb: HTMLElement) => {
+          const rect = thumb.getBoundingClientRect();
+          return rect.left + rect.width / 2 - control.getBoundingClientRect().left;
+        };
+
+        await waitFor(() => {
+          expect(getIndicatorStart()).toBeCloseTo(getThumbCenter(screen.getByTestId('thumb-20')));
+        });
+        // Let the ResizeObserver deliver its initial callback, so it can't recompute after the update.
+        await waitForFrames();
+
+        await setProps({ value: [50, 80] });
+
+        expect(screen.queryByTestId('thumb-20')).toBe(null);
+        const thumb = screen.getByTestId('thumb-50');
+        await waitFor(() => {
+          expect(getIndicatorStart()).toBeCloseTo(getThumbCenter(thumb));
+        });
+      },
+    );
+
+    it.skipIf(isJSDOM)(
+      'disconnects its ResizeObserver when the slider unmounts during the mount measurement',
+      async () => {
+        const proto = ResizeObserver.prototype;
+        const originalObserve = proto.observe;
+        const originalDisconnect = proto.disconnect;
+        const observedTargets = new Map<ResizeObserver, Element[]>();
+        const disconnected = new Set<ResizeObserver>();
+        vi.spyOn(proto, 'observe').mockImplementation(function observe(
+          this: ResizeObserver,
+          target: Element,
+          options?: ResizeObserverOptions,
+        ) {
+          observedTargets.set(this, [...(observedTargets.get(this) ?? []), target]);
+          return originalObserve.call(this, target, options);
+        });
+        vi.spyOn(proto, 'disconnect').mockImplementation(function disconnect(this: ResizeObserver) {
+          disconnected.add(this);
+          return originalDisconnect.call(this);
+        });
+
+        const handleShown = vi.fn();
+
+        // Unmounts the slider from a layout effect once the indicator is positioned,
+        // which happens inside the mount measurement's synchronous flush.
+        function UnmountOnShow(props: React.ComponentProps<'div'> & { onShown: () => void }) {
+          const { onShown, ...other } = props;
+          const shown = other.style?.visibility !== 'hidden';
+          React.useLayoutEffect(() => {
+            if (shown) {
+              onShown();
+            }
+          }, [shown, onShown]);
+          return <div {...other} />;
+        }
+
+        function App() {
+          const [mounted, setMounted] = React.useState(true);
+          const onShown = React.useCallback(() => {
+            handleShown();
+            setMounted(false);
+          }, []);
+
+          if (!mounted) {
+            return null;
+          }
+
+          return (
+            <Slider.Root defaultValue={30} thumbAlignment="edge" style={{ width: '200px' }}>
+              <Slider.Control
+                data-testid="control"
+                style={{ position: 'relative', width: '100%', height: '10px' }}
+              >
+                <Slider.Track style={{ position: 'relative', width: '100%', height: '10px' }}>
+                  <Slider.Indicator
+                    render={(props) => <UnmountOnShow {...props} onShown={onShown} />}
+                  />
+                  <Slider.Thumb style={{ width: '40px', height: '10px' }} />
+                </Slider.Track>
+              </Slider.Control>
+            </Slider.Root>
+          );
+        }
+
+        await render(<App />, { strict: false });
+        await waitForFrames();
+
+        expect(handleShown).toHaveBeenCalledTimes(1);
+        expect(screen.queryByTestId('control')).toBe(null);
+
+        const controlObservers = [...observedTargets].filter(([, targets]) =>
+          targets.some((target) => target.getAttribute('data-testid') === 'control'),
+        );
+        expect(controlObservers.filter(([observer]) => !disconnected.has(observer))).toEqual([]);
+      },
+    );
+
+    describe.skipIf(isJSDOM)('updates inset positions before the next paint', () => {
+      async function renderEdgeSlider() {
+        await render(
+          <div data-testid="wrapper">
+            <Slider.Root defaultValue={0} thumbAlignment="edge" style={{ width: '200px' }}>
+              <Slider.Control
+                data-testid="control"
+                style={{ position: 'relative', width: '100%', height: '10px' }}
+              >
+                <Slider.Track style={{ position: 'relative', width: '100%', height: '10px' }}>
+                  <Slider.Thumb data-testid="thumb" style={{ width: '40px', height: '10px' }} />
+                </Slider.Track>
+              </Slider.Control>
+            </Slider.Root>
+          </div>,
+        );
+
+        const control = screen.getByTestId('control');
+        const thumb = screen.getByTestId('thumb');
+
+        await waitFor(() => {
+          expect(thumb.getBoundingClientRect().left - control.getBoundingClientRect().left).toBe(0);
+        });
+        // Let the slider's ResizeObserver deliver its initial callback.
+        await waitForFrames();
+
+        return { control, thumb };
+      }
+
+      // Observers are notified in creation order before paint, so this callback sees what's painted.
+      function readThumbOnNextResize(control: HTMLElement, thumb: HTMLElement) {
+        return new Promise<{ startGap: number; visibility: string }>((resolve) => {
+          const observer = new ResizeObserver(() => {
+            const controlRect = control.getBoundingClientRect();
+            if (controlRect.width === 0) {
+              return;
+            }
+            observer.disconnect();
+            resolve({
+              startGap: thumb.getBoundingClientRect().left - controlRect.left,
+              visibility: thumb.style.visibility,
+            });
+          });
+          observer.observe(control);
+        });
+      }
+
+      it('after the control resizes', async () => {
+        const { control, thumb } = await renderEdgeSlider();
+        const painted = readThumbOnNextResize(control, thumb);
+
+        control.parentElement!.style.width = '600px';
+        await waitForFrames();
+
+        expect(await painted).toEqual({ startGap: 0, visibility: '' });
+      });
+
+      it('after the slider is shown again', async () => {
+        const { control, thumb } = await renderEdgeSlider();
+        const wrapper = screen.getByTestId('wrapper');
+
+        wrapper.style.display = 'none';
+        await waitForFrames();
+        expect(control.getBoundingClientRect().width).toBe(0);
+
+        const painted = readThumbOnNextResize(control, thumb);
+        wrapper.style.display = '';
+        await waitForFrames();
+
+        expect(await painted).toEqual({ startGap: 0, visibility: '' });
+      });
+    });
   });
 
   /**
    * Browser tests render with 1024px width by default, so most tests here set
    * the component to `width: 100px` to make the asserted values more readable.
    */
-  describe.skipIf(isJSDOM || isWebKit || typeof Touch === 'undefined')('positioning styles', () => {
+  describe.skipIf(isJSDOM || isWebKit)('positioning styles', () => {
     describe('positions the thumb when dragged', () => {
       it('single thumb', async () => {
         await render(
@@ -852,29 +1261,14 @@ describe('<Slider.Thumb />', () => {
           getHorizontalSliderRect(1000),
         );
 
-        fireEvent.touchStart(
-          sliderControl,
-          createTouches([{ identifier: 1, clientX: 20, clientY: 0 }]),
-        );
-        fireEvent.touchMove(
-          document.body,
-          createTouches([{ identifier: 1, clientX: 199, clientY: 0 }]),
-        );
-        fireEvent.touchMove(
-          document.body,
-          createTouches([{ identifier: 1, clientX: 199, clientY: 0 }]),
-        );
+        fireTouch(sliderControl, 'touchstart', createTouch(sliderControl, 20, 0));
+        fireTouch(document.body, 'touchmove', createTouch(sliderControl, 199, 0));
+        fireTouch(document.body, 'touchmove', createTouch(sliderControl, 199, 0));
 
-        fireEvent.touchMove(
-          document.body,
-          createTouches([{ identifier: 1, clientX: 199, clientY: 0 }]),
-        );
+        fireTouch(document.body, 'touchmove', createTouch(sliderControl, 199, 0));
 
         expect(thumbStyles.getPropertyValue('left')).toBe('200px');
-        fireEvent.touchEnd(
-          document.body,
-          createTouches([{ identifier: 1, clientX: 0, clientY: 0 }]),
-        );
+        fireTouch(document.body, 'touchend', createTouch(sliderControl, 0, 0));
         expect(thumbStyles.getPropertyValue('left')).toBe('200px');
       });
 
@@ -907,29 +1301,14 @@ describe('<Slider.Thumb />', () => {
           getHorizontalSliderRect(1000),
         );
 
-        fireEvent.touchStart(
-          sliderControl,
-          createTouches([{ identifier: 1, clientX: 400, clientY: 0 }]),
-        );
-        fireEvent.touchMove(
-          document.body,
-          createTouches([{ identifier: 1, clientX: 699, clientY: 0 }]),
-        );
-        fireEvent.touchMove(
-          document.body,
-          createTouches([{ identifier: 1, clientX: 699, clientY: 0 }]),
-        );
+        fireTouch(sliderControl, 'touchstart', createTouch(sliderControl, 400, 0));
+        fireTouch(document.body, 'touchmove', createTouch(sliderControl, 699, 0));
+        fireTouch(document.body, 'touchmove', createTouch(sliderControl, 699, 0));
 
-        fireEvent.touchMove(
-          document.body,
-          createTouches([{ identifier: 1, clientX: 699, clientY: 0 }]),
-        );
+        fireTouch(document.body, 'touchmove', createTouch(sliderControl, 699, 0));
 
         expect(computedStyles.thumb2.getPropertyValue('left')).toBe('700px');
-        fireEvent.touchEnd(
-          document.body,
-          createTouches([{ identifier: 1, clientX: 0, clientY: 0 }]),
-        );
+        fireTouch(document.body, 'touchend', createTouch(sliderControl, 0, 0));
         expect(computedStyles.thumb1.getPropertyValue('left')).toBe('200px');
         expect(computedStyles.thumb2.getPropertyValue('left')).toBe('700px');
       });
@@ -966,18 +1345,9 @@ describe('<Slider.Thumb />', () => {
             getHorizontalSliderRect(1000),
           );
 
-          fireEvent.touchStart(
-            sliderControl,
-            createTouches([{ identifier: 1, clientX: 200, clientY: 0 }]),
-          );
-          fireEvent.touchMove(
-            document.body,
-            createTouches([{ identifier: 1, clientX: 600, clientY: 0 }]),
-          );
-          fireEvent.touchEnd(
-            document.body,
-            createTouches([{ identifier: 1, clientX: 600, clientY: 0 }]),
-          );
+          fireTouch(sliderControl, 'touchstart', createTouch(sliderControl, 200, 0));
+          fireTouch(document.body, 'touchmove', createTouch(sliderControl, 600, 0));
+          fireTouch(document.body, 'touchend', createTouch(sliderControl, 600, 0));
 
           expect(getSliderValues()).toEqual([40, 40]);
         });
@@ -1007,18 +1377,9 @@ describe('<Slider.Thumb />', () => {
             getHorizontalSliderRect(1000),
           );
 
-          fireEvent.touchStart(
-            sliderControl,
-            createTouches([{ identifier: 1, clientX: 200, clientY: 0 }]),
-          );
-          fireEvent.touchMove(
-            document.body,
-            createTouches([{ identifier: 1, clientX: 650, clientY: 0 }]),
-          );
-          fireEvent.touchEnd(
-            document.body,
-            createTouches([{ identifier: 1, clientX: 650, clientY: 0 }]),
-          );
+          fireTouch(sliderControl, 'touchstart', createTouch(sliderControl, 200, 0));
+          fireTouch(document.body, 'touchmove', createTouch(sliderControl, 650, 0));
+          fireTouch(document.body, 'touchend', createTouch(sliderControl, 650, 0));
 
           expect(getSliderValues()).toEqual([65, 65]);
         });
@@ -1048,18 +1409,9 @@ describe('<Slider.Thumb />', () => {
             getHorizontalSliderRect(1000),
           );
 
-          fireEvent.touchStart(
-            sliderControl,
-            createTouches([{ identifier: 1, clientX: 200, clientY: 0 }]),
-          );
-          fireEvent.touchMove(
-            document.body,
-            createTouches([{ identifier: 1, clientX: 700, clientY: 0 }]),
-          );
-          fireEvent.touchEnd(
-            document.body,
-            createTouches([{ identifier: 1, clientX: 700, clientY: 0 }]),
-          );
+          fireTouch(sliderControl, 'touchstart', createTouch(sliderControl, 200, 0));
+          fireTouch(document.body, 'touchmove', createTouch(sliderControl, 700, 0));
+          fireTouch(document.body, 'touchend', createTouch(sliderControl, 700, 0));
 
           expect(getSliderValues()).toEqual([40, 70]);
         });
@@ -1091,26 +1443,11 @@ describe('<Slider.Thumb />', () => {
             getHorizontalSliderRect(1000),
           );
 
-          fireEvent.touchStart(
-            sliderControl,
-            createTouches([{ identifier: 1, clientX: 200, clientY: 0 }]),
-          );
-          fireEvent.touchMove(
-            sliderControl,
-            createTouches([{ identifier: 1, clientX: 500, clientY: 0 }]),
-          );
-          fireEvent.touchMove(
-            sliderControl,
-            createTouches([{ identifier: 1, clientX: 550, clientY: 0 }]),
-          );
-          fireEvent.touchMove(
-            sliderControl,
-            createTouches([{ identifier: 1, clientX: 800, clientY: 0 }]),
-          );
-          fireEvent.touchEnd(
-            sliderControl,
-            createTouches([{ identifier: 1, clientX: 800, clientY: 0 }]),
-          );
+          fireTouch(sliderControl, 'touchstart', createTouch(sliderControl, 200, 0));
+          fireTouch(sliderControl, 'touchmove', createTouch(sliderControl, 500, 0));
+          fireTouch(sliderControl, 'touchmove', createTouch(sliderControl, 550, 0));
+          fireTouch(sliderControl, 'touchmove', createTouch(sliderControl, 800, 0));
+          fireTouch(sliderControl, 'touchend', createTouch(sliderControl, 800, 0));
 
           expect(getSliderValues()).toEqual([30, 50, 80]);
         });
@@ -1227,6 +1564,30 @@ describe('<Slider.Thumb />', () => {
     });
   });
 
+  function EdgeAlignedSlider() {
+    return (
+      <Slider.Root defaultValue={30} thumbAlignment="edge" style={{ width: 100 }}>
+        <Slider.Value />
+        <Slider.Control>
+          <Slider.Track>
+            <Slider.Indicator data-testid="indicator" />
+            <Slider.Thumb data-testid="thumb" style={{ width: 10 }} />
+          </Slider.Track>
+        </Slider.Control>
+      </Slider.Root>
+    );
+  }
+
+  // Only the server export embeds the script. The browser tests exercise its layout effects.
+  it.skipIf(!isJSDOM)('inlines the edge-aligned thumb script in the server markup', () => {
+    renderToString(<EdgeAlignedSlider />);
+
+    expect(prehydrationScript).toMatch(/\S/);
+    expect(screen.getByTestId('thumb').querySelector('script')?.textContent).toBe(
+      prehydrationScript,
+    );
+  });
+
   describe.skipIf(isJSDOM)('server-side rendering', () => {
     it('single thumb', async () => {
       await renderToString(
@@ -1249,26 +1610,24 @@ describe('<Slider.Thumb />', () => {
       expect(getComputedStyle(screen.getByTestId('thumb')).getPropertyValue('left')).toBe('30px');
     });
 
-    it('renders the inline pre-hydration script for edge-aligned thumbs', async () => {
-      await renderToString(
-        <Slider.Root
-          defaultValue={30}
-          thumbAlignment="edge"
-          style={{
-            width: '100px',
-          }}
-        >
-          <Slider.Value />
-          <Slider.Control>
-            <Slider.Track>
-              <Slider.Indicator />
-              <Slider.Thumb data-testid="thumb" />
-            </Slider.Track>
-          </Slider.Control>
-        </Slider.Root>,
-      );
+    it('positions an edge-aligned thumb and indicator before hydration', () => {
+      renderToString(<EdgeAlignedSlider />);
 
-      expect(document.querySelector('script')).not.toBe(null);
+      const thumb = screen.getByTestId('thumb');
+      const indicator = screen.getByTestId('indicator');
+      // The browser export stubs the script. Execute the server build in the
+      // rendered slot so document.currentScript points to the right thumb.
+      const executable = document.createElement('script');
+      executable.textContent = prehydrationScript;
+      const slot = thumb.querySelector('script');
+      expect(slot).not.toBe(null);
+      slot!.replaceWith(executable);
+
+      // 5px inset + 30% of the remaining 90px.
+      expect(thumb.style.getPropertyValue('--position')).toBe('32%');
+      expect(indicator.style.getPropertyValue('--start-position')).toBe('32%');
+      expect(thumb.style.visibility).toBe('');
+      expect(indicator.style.visibility).toBe('');
     });
 
     it('renders a single pre-hydration script with the last thumb', async () => {

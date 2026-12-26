@@ -42,6 +42,14 @@ export function isEventTargetWithin(event: Event, node: Node | null | undefined)
   return eventAgain.target != null && contains(node as Element, eventAgain.target as Element);
 }
 
+// React also delivers events from portaled descendants outside the current target in the DOM.
+export function isEventFromCurrentTarget(event: React.SyntheticEvent) {
+  return (
+    event.target === event.currentTarget ||
+    isEventTargetWithin(event.nativeEvent, event.currentTarget)
+  );
+}
+
 export function isRootElement(element: Element): boolean {
   return element.matches('html,body');
 }
@@ -50,13 +58,21 @@ export function isTypeableElement(element: unknown): boolean {
   return isHTMLElement(element) && element.matches(TYPEABLE_SELECTOR);
 }
 
-export function isInteractiveElement(element: Element | null) {
-  return (
-    closest(
-      element,
-      `button,a[href],[role="button"],select,[tabindex]:not([tabindex="-1"]),${TYPEABLE_SELECTOR}`,
-    ) != null
+export function isInteractiveElement(element: Element | null, boundary?: Element | null) {
+  const interactiveElement = closest(
+    element,
+    `button,a[href],[role="button"],select,[tabindex]:not([tabindex="-1"]),${TYPEABLE_SELECTOR}`,
   );
+
+  if (!interactiveElement) {
+    return false;
+  }
+
+  if (!boundary) {
+    return true;
+  }
+
+  return interactiveElement !== boundary && contains(boundary, interactiveElement);
 }
 
 export function isTypeableCombobox(element: Element | null) {
@@ -74,22 +90,22 @@ export function matchesFocusVisible(element: Element | null) {
   }
   try {
     return element.matches(':focus-visible');
-  } catch (_e) {
+  } catch {
     return true;
   }
 }
 
 export function getFloatingFocusElement(
-  floatingElement: HTMLElement | null | undefined,
+  positionerElement: HTMLElement | null | undefined,
 ): HTMLElement | null {
-  if (!floatingElement) {
+  if (!positionerElement) {
     return null;
   }
   // Try to find the element that has `{...getFloatingProps()}` spread on it.
   // This indicates the floating element is acting as a positioning wrapper, and
   // so focus should be managed on the child element with the event handlers and
   // aria props.
-  return floatingElement.hasAttribute(FOCUSABLE_ATTRIBUTE)
-    ? floatingElement
-    : floatingElement.querySelector(`[${FOCUSABLE_ATTRIBUTE}]`) || floatingElement;
+  return positionerElement.hasAttribute(FOCUSABLE_ATTRIBUTE)
+    ? positionerElement
+    : positionerElement.querySelector(`[${FOCUSABLE_ATTRIBUTE}]`) || positionerElement;
 }

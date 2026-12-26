@@ -7,7 +7,7 @@ import type { TransitionStatus } from '../../internals/useTransitionStatus';
 import { useBaseUiId } from '../../internals/useBaseUiId';
 import { useNavigationMenuPositionerContext } from '../positioner/NavigationMenuPositionerContext';
 import { useDirection } from '../../internals/direction-context/DirectionContext';
-import { popupTransitionStateMapping } from '../../utils/popupStateMapping';
+import { popupTransitionStateMapping } from '../../utils/popups/popupStateMapping';
 import type { Align, Side } from '../../internals/useAnchorPositioning';
 import { getDisabledMountTransitionStyles } from '../../internals/getDisabledMountTransitionStyles';
 
@@ -38,17 +38,14 @@ export const NavigationMenuPopup = React.forwardRef(function NavigationMenuPopup
   };
 
   // Ensure popup size transitions correctly when anchored to `bottom` (side=top) or `right` (side=left).
-  let isPhysicalLeft = positioning.side === 'left';
-  if (direction === 'rtl') {
-    isPhysicalLeft = isPhysicalLeft || positioning.side === 'inline-end';
-  } else {
-    isPhysicalLeft = isPhysicalLeft || positioning.side === 'inline-start';
-  }
+  const isPhysicalLeft =
+    positioning.side === 'left' ||
+    positioning.side === (direction === 'rtl' ? 'inline-end' : 'inline-start');
   const isOriginSide = positioning.side === 'top' || isPhysicalLeft;
 
-  const element = useRenderElement('nav', componentProps, {
+  return useRenderElement('nav', componentProps, {
     state,
-    ref: [forwardedRef, setPopupElement],
+    ref: [forwardedRef, setPopupElement, positioning.popupSizeRef],
     props: [
       {
         id,
@@ -66,8 +63,6 @@ export const NavigationMenuPopup = React.forwardRef(function NavigationMenuPopup
     ],
     stateAttributesMapping: popupTransitionStateMapping,
   });
-
-  return element;
 });
 
 export interface NavigationMenuPopupState {
