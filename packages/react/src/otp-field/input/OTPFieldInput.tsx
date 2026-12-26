@@ -13,7 +13,7 @@ import { REASONS } from '../../internals/reasons';
 import { useOTPFieldRootContext } from '../root/OTPFieldRootContext';
 import type { OTPFieldRootState } from '../root/OTPFieldRoot';
 import { inputStateAttributesMapping } from '../utils/stateAttributesMapping';
-import { removeOTPCharacter, replaceOTPValue } from '../utils/otp';
+import { getOTPCharacters, removeOTPCharacter, replaceOTPValue } from '../utils/otp';
 
 /**
  * An individual OTP character input.
@@ -67,7 +67,8 @@ export const OTPFieldInput = React.forwardRef(function OTPFieldInput(
   // and committed once on `compositionend`.
   const [composingValue, setComposingValue] = React.useState<string | null>(null);
 
-  const slotValue = value[index] ?? '';
+  const valueCharacters = getOTPCharacters(value);
+  const slotValue = valueCharacters[index] ?? '';
   const inputState: OTPFieldInputState = {
     ...state,
     value: slotValue,
@@ -117,7 +118,7 @@ export const OTPFieldInput = React.forwardRef(function OTPFieldInput(
       replaceOTPValue(value, index, nextDigits, length, validationType, normalizeValue),
       reason,
       event.nativeEvent,
-      Math.min(index + nextDigits.length, length - 1),
+      Math.min(index + getOTPCharacters(nextDigits).length, length - 1),
     );
   }
 
@@ -205,7 +206,7 @@ export const OTPFieldInput = React.forwardRef(function OTPFieldInput(
       }
 
       const lastIndex = Math.max(length - 1, 0);
-      const endTargetIndex = Math.min(value.length, lastIndex);
+      const endTargetIndex = Math.min(valueCharacters.length, lastIndex);
       const hasBoundaryModifier = (event.ctrlKey || event.metaKey) && !event.altKey;
       const isRtl = direction === 'rtl';
       let navigationIndex: number | undefined;
