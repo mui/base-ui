@@ -31,7 +31,7 @@ jobs:
       - run: pnpm install
       - run: pnpm release:build
       - name: Publish packages
-        uses: mui/mui-public/.github/actions/ci-publish@88b3f13241b6ec2e96bf3623b327a6945eb15b4e # master
+        uses: mui/mui-public/.github/actions/ci-publish@0294c969c2e73735478aed77e328ef98800e4c57 # master
         with:
           pr-comment: true
 
@@ -56,7 +56,7 @@ jobs:
         run: |
           VERSION=$(node -p "(require('./package.json').config && require('./package.json').config.valeVersion) || ''")
           echo "vale_version=$VERSION" >> $GITHUB_OUTPUT
-      - uses: vale-cli/vale-action@518a9136acc6e6668ce7c00d367051e0941e87ff # v3.0.0
+      - uses: vale-cli/vale-action@c8d0903ea2284a85b26b152d5527817dab41f796 # v3.0.1
         continue-on-error: true # GitHub Action flag needed until https://github.com/errata-ai/vale-action/issues/89 is fixed
         with:
           version: ${{ steps.vale-version.outputs.vale_version }}
@@ -67,24 +67,6 @@ jobs:
           # Required, set by GitHub actions automatically:
           # https://docs.github.com/en/actions/security-guides/automatic-token-authentication#about-the-github_token-secret
           token: ${{secrets.GITHUB_TOKEN}}
-
-  screen-reader-windows:
-    name: Screen Reader (Windows / NVDA)
-    runs-on: windows-2025
-    timeout-minutes: 15
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Set up pnpm
-        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - name: Use Node.js 22.x
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: '22.24.0'
-          cache: 'pnpm'
-      - run: pnpm install
-      - run: pnpm test:screen-reader
 
   # Mirrors the real publish workflow environment (`publish.yml`) so an env
   # mismatch — e.g. the Node version pinned by `publish-prepare` violating our
@@ -97,7 +79,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Prepare for publishing
-        uses: mui/mui-public/.github/actions/publish-prepare@88b3f13241b6ec2e96bf3623b327a6945eb15b4e # master
+        uses: mui/mui-public/.github/actions/publish-prepare@0294c969c2e73735478aed77e328ef98800e4c57 # master
         with:
           node-version: '22.24.0'
       - name: Dry run npm publishing

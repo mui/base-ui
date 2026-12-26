@@ -45,6 +45,18 @@ describe('<Toggle />', () => {
       expect(button).toHaveAttribute('aria-pressed', 'false');
     });
 
+    it('requests a change without updating a controlled pressed state', async () => {
+      const onPressedChange = vi.fn();
+      const { user } = await render(<Toggle pressed={false} onPressedChange={onPressedChange} />);
+      const button = screen.getByRole('button');
+      expect(button).toHaveAttribute('aria-pressed', 'false');
+
+      await user.click(button);
+
+      expect(onPressedChange).toHaveBeenCalledExactlyOnceWith(true, expect.anything());
+      expect(button).toHaveAttribute('aria-pressed', 'false');
+    });
+
     it('uncontrolled', async () => {
       await render(<Toggle defaultPressed={false} />);
 

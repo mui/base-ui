@@ -1,16 +1,17 @@
 'use client';
 import * as React from 'react';
+import { useSyncedValues } from '@base-ui/utils/store';
 import { isElement } from '@floating-ui/utils/dom';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
-import { useBaseUIFloating } from '../../src/utils/popups/positioning/useFloating';
 import { useFloatingRootStore } from '../../src/utils/popups/floating-root/useFloatingRootStore';
 import type { FloatingRootStore } from '../../src/utils/popups/floating-root/FloatingRootStore';
+import { useBaseUIFloating } from './useBaseUIFloating';
 import type {
   NarrowedElement,
   ReferenceType,
   UseFloatingOptions,
   UseFloatingReturn,
-} from '../../src/utils/popups/types';
+} from './types';
 
 type TestFloatingRefs = UseFloatingReturn['refs'] & {
   /**
@@ -65,11 +66,11 @@ export function useFloating(
   const syncedFloatingElement =
     localFloatingElement === undefined ? store.state.positionerElement : localFloatingElement;
 
-  store.useSyncedValue(
-    'anchorElement',
-    localDomReference === undefined ? anchorElement : localDomReferenceElement,
-  );
-  store.useSyncedValue('positionerElement', syncedFloatingElement);
+  // Synced separately, so that a new positioner doesn't write back an outdated anchor.
+  useSyncedValues(store, {
+    anchorElement: localDomReference === undefined ? anchorElement : localDomReferenceElement,
+  });
+  useSyncedValues(store, { positionerElement: syncedFloatingElement });
 
   const floating = useBaseUIFloating({ ...options, rootStore: store });
   const baseRefs = floating.refs;

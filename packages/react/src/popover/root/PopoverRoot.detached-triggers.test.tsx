@@ -3,6 +3,7 @@ import * as React from 'react';
 import {
   createRenderer,
   detachedTriggersConformanceTests,
+  popupHoverConformanceTests,
   isJSDOM,
   resetBrowserPointer,
 } from '#test-utils';
@@ -201,6 +202,14 @@ describe('<Popover.Root />', () => {
     // Migrating from the fallback store to the root's store must not churn the merged ref, which
     // would hand the consumer a spurious `null` and back.
     expect(refCalls).toEqual([screen.getByRole('button', { name: 'Trigger' })]);
+  });
+
+  popupHoverConformanceTests({
+    render,
+    clock,
+    parts: Popover,
+    openWith: 'press',
+    triggerProps: { openOnHover: true },
   });
 
   detachedTriggersConformanceTests({

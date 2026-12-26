@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import * as React from 'react';
 import { Drawer } from '@base-ui/react/drawer';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
@@ -10,7 +10,14 @@ import {
   screen,
   waitFor,
 } from '@mui/internal-test-utils';
-import { createRenderer, describeConformance, firePointer, isJSDOM } from '#test-utils';
+import {
+  createRenderer,
+  describeConformance,
+  firePointer,
+  fireTouch,
+  isJSDOM,
+  resetBrowserPointer,
+} from '#test-utils';
 import { useDrawerProviderContext } from '../provider/DrawerProviderContext';
 import type { DrawerProviderContext } from '../provider/DrawerProviderContext';
 import { useDialogRootContext } from '../../dialog/root/DialogRootContext';
@@ -86,18 +93,6 @@ async function dispatchTimedTouch(
   });
 }
 
-function createTouch(target: EventTarget, point: { clientX: number; clientY: number }) {
-  if (typeof Touch === 'function') {
-    return new Touch({
-      identifier: 1,
-      target,
-      ...point,
-    });
-  }
-
-  return point;
-}
-
 function dispatchTouchPointerEvent(
   element: Element,
   type: string,
@@ -149,39 +144,15 @@ async function swipe(element: HTMLElement, start: Point, end: Point, options: Sw
       },
     };
 
-    fireEvent.touchStart(element, {
-      bubbles: true,
-      touches: [
-        createTouch(element, {
-          clientX: start.x,
-          clientY: start.y,
-        }),
-      ],
-    });
+    fireTouch(element, 'touchstart', { identifier: 1, clientX: start.x, clientY: start.y });
 
     await flushMicrotasks();
 
-    fireEvent.touchMove(element, {
-      bubbles: true,
-      touches: [
-        createTouch(element, {
-          clientX: stepX,
-          clientY: stepY,
-        }),
-      ],
-    });
+    fireTouch(element, 'touchmove', { identifier: 1, clientX: stepX, clientY: stepY });
 
     await flushMicrotasks();
 
-    fireEvent.touchMove(element, {
-      bubbles: true,
-      touches: [
-        createTouch(element, {
-          clientX: end.x,
-          clientY: end.y,
-        }),
-      ],
-    });
+    fireTouch(element, 'touchmove', { identifier: 1, clientX: end.x, clientY: end.y });
 
     await flushMicrotasks();
 
@@ -190,15 +161,7 @@ async function swipe(element: HTMLElement, start: Point, end: Point, options: Sw
       await flushMicrotasks();
     }
 
-    fireEvent.touchEnd(element, {
-      bubbles: true,
-      changedTouches: [
-        createTouch(element, {
-          clientX: end.x,
-          clientY: end.y,
-        }),
-      ],
-    });
+    fireTouch(element, 'touchend', { identifier: 1, clientX: end.x, clientY: end.y });
 
     await flushMicrotasks();
     return;
@@ -283,10 +246,10 @@ function pressOutside(target: Element = document.body) {
 // guard re-enables on that fresh `pointerdown` before the dismissal fires — touch outside presses
 // dismiss just like mouse ones.
 function pressOutsideTouch(target: Element = document.body) {
-  const touch = createTouch(target, { clientX: 0, clientY: 0 });
+  const touch = { identifier: 1, clientX: 0, clientY: 0 };
   fireEvent.pointerDown(target, { button: 0, buttons: 1, pointerId: 1, pointerType: 'touch' });
-  fireEvent.touchStart(target, { touches: [touch] });
-  fireEvent.touchEnd(target, { changedTouches: [touch], touches: [] });
+  fireTouch(target, 'touchstart', touch);
+  fireTouch(target, 'touchend', touch);
   fireEvent.pointerUp(target, { button: 0, buttons: 0, pointerId: 1, pointerType: 'touch' });
   fireEvent.click(target);
 }
@@ -311,6 +274,48 @@ function StoreProbe({ storeRef }: { storeRef: { current: DialogStore<unknown> | 
 
 describe('<Drawer.SwipeArea />', () => {
   const { render } = createRenderer();
+
+  // Properties register once per module instance, and only jsdom can load a fresh instance:
+  // `vi.resetModules` doesn't reload modules in browser mode. Registered properties also stay
+  // registered for the rest of a test file, so this has to run before any other drawer opens.
+  it.skipIf(!isJSDOM)(
+    'registers the swipe variables as the popup mounts when a swipe opens the drawer',
+    async () => {
+      const registerProperty = vi.fn();
+      vi.stubGlobal('CSS', { registerProperty });
+      onTestFinished(() => {
+        vi.unstubAllGlobals();
+      });
+
+      vi.resetModules();
+      const { Drawer: FreshDrawer } = await import('@base-ui/react/drawer');
+
+      let registeredAfterPopupLayoutEffects: number | undefined;
+      function LayoutEffectReader() {
+        useIsoLayoutEffect(() => {
+          // Strict Mode replays layout effects after the whole tree has mounted.
+          registeredAfterPopupLayoutEffects ??= registerProperty.mock.calls.length;
+        }, []);
+        return null;
+      }
+
+      await render(
+        <FreshDrawer.Root>
+          <FreshDrawer.SwipeArea data-testid="swipe-area" swipeDirection="left" />
+          <FreshDrawer.Portal>
+            <FreshDrawer.Viewport>
+              <FreshDrawer.Popup>Drawer</FreshDrawer.Popup>
+              <LayoutEffectReader />
+            </FreshDrawer.Viewport>
+          </FreshDrawer.Portal>
+        </FreshDrawer.Root>,
+      );
+
+      await swipeLeft(screen.getByTestId('swipe-area'), 120, 40);
+
+      expect(registeredAfterPopupLayoutEffects).toBe(5);
+    },
+  );
 
   describeConformance(<Drawer.SwipeArea />, () => ({
     refInstanceof: window.HTMLDivElement,
@@ -1081,6 +1086,7 @@ describe('<Drawer.SwipeArea />', () => {
       // low-level input cannot produce that shape directly, so the `pointerdown` is stopped at
       // the window — ahead of document capture — and only the trusted `click` flows through.
       ignoreActWarnings();
+      await resetBrowserPointer();
       const { userEvent: user } = await import('vitest/browser');
       const { render: vbrRender, cleanup } = await import('vitest-browser-react');
 
@@ -1603,22 +1609,13 @@ describe('<Drawer.SwipeArea />', () => {
 
     const swipeArea = screen.getByTestId('swipe-area');
 
-    fireEvent.touchStart(swipeArea, {
-      bubbles: true,
-      touches: [createTouch(swipeArea, { clientX: 10, clientY: 120 })],
-    });
+    fireTouch(swipeArea, 'touchstart', { identifier: 1, clientX: 10, clientY: 120 });
     await flushMicrotasks();
 
-    fireEvent.touchMove(swipeArea, {
-      bubbles: true,
-      touches: [createTouch(swipeArea, { clientX: 10, clientY: 40 })],
-    });
+    fireTouch(swipeArea, 'touchmove', { identifier: 1, clientX: 10, clientY: 40 });
     await flushMicrotasks();
 
-    fireEvent.touchEnd(swipeArea, {
-      bubbles: true,
-      changedTouches: [createTouch(swipeArea, { clientX: 10, clientY: 40 })],
-    });
+    fireTouch(swipeArea, 'touchend', { identifier: 1, clientX: 10, clientY: 40 });
     await flushMicrotasks();
 
     expect(swipeArea).toHaveAttribute('data-open', '');
@@ -1645,16 +1642,14 @@ describe('<Drawer.SwipeArea />', () => {
 
       expect(scroll.scrollWidth).toBeGreaterThan(scroll.clientWidth);
 
-      fireEvent.touchStart(swipeArea, {
-        touches: [createTouch(swipeArea, { clientX: 10, clientY: 120 })],
-      });
-      fireEvent.touchMove(swipeArea, {
-        cancelable,
-        touches: [createTouch(swipeArea, { clientX: 10, clientY: 40 })],
-      });
-      fireEvent.touchEnd(swipeArea, {
-        changedTouches: [createTouch(swipeArea, { clientX: 10, clientY: 40 })],
-      });
+      fireTouch(swipeArea, 'touchstart', { identifier: 1, clientX: 10, clientY: 120 });
+      fireTouch(
+        swipeArea,
+        'touchmove',
+        { identifier: 1, clientX: 10, clientY: 40 },
+        { cancelable },
+      );
+      fireTouch(swipeArea, 'touchend', { identifier: 1, clientX: 10, clientY: 40 });
       await flushMicrotasks();
 
       expect(swipeArea).toHaveAttribute('data-open', '');

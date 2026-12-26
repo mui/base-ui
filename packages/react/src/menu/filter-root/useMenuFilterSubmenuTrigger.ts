@@ -23,7 +23,7 @@ export function useMenuFilterSubmenuTrigger(params: MenuFilterItemParams): MenuF
 
   const open = store.useState('open');
   const mounted = store.useState('mounted');
-  const parent = store.useState('parent');
+  const parent = store.useField('parent');
 
   // The submenu root's provider shadows the enclosing one, but the trigger belongs to the list
   // it opens from, which is the parent menu's.

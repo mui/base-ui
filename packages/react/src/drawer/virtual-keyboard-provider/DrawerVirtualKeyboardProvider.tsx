@@ -1,6 +1,11 @@
 'use client';
 import * as React from 'react';
-import { getComputedStyle, getParentNode, isHTMLElement } from '@floating-ui/utils/dom';
+import {
+  getComputedStyle,
+  getParentNode,
+  isHTMLElement,
+  isShadowRoot,
+} from '@floating-ui/utils/dom';
 import { addEventListener } from '@base-ui/utils/addEventListener';
 import { ownerDocument, ownerWindow } from '@base-ui/utils/owner';
 import { useAnimationFrame } from '@base-ui/utils/useAnimationFrame';
@@ -63,6 +68,8 @@ interface KeyboardVisualViewport {
   readonly resizing: boolean;
 }
 
+type TextareaSelection = [start: number, end: number] | null;
+
 interface KeyboardTouchTarget {
   readonly focusTarget: HTMLElement;
   readonly clickTarget: HTMLElement;
@@ -86,9 +93,9 @@ export function DrawerVirtualKeyboardProvider(props: DrawerVirtualKeyboardProvid
 
   const open = store.useState('open');
   const mounted = store.useState('mounted');
-  const modal = store.useState('modal');
-  const nestedOpenDialogCount = store.useState('nestedOpenDialogCount');
-  const viewportElement = store.useState('viewportElement');
+  const modal = store.useField('modal');
+  const nestedOpenDialogCount = store.useField('nestedOpenDialogCount');
+  const viewportElement = store.useField('viewportElement');
 
   // The provider requires a `<Drawer.Viewport>` to act as the measurement and containment
   // root and to host the keyboard inset variable; `<Drawer.Popup>` already warns when the
@@ -97,7 +104,11 @@ export function DrawerVirtualKeyboardProvider(props: DrawerVirtualKeyboardProvid
   const nestedDrawerOpen = nestedOpenDialogCount > 0;
 
   const pendingKeyboardFocusMovedRef = React.useRef(false);
-  const keyboardTouchStartRef = React.useRef<{ x: number; y: number } | null>(null);
+  const keyboardTouchStartRef = React.useRef<{
+    x: number;
+    y: number;
+    selection: TextareaSelection;
+  } | null>(null);
   const focusedKeyboardTargetRef = React.useRef<HTMLElement | null>(null);
   const keyboardScrollAdjustmentRef = React.useRef<ScrollAdjustment | null>(null);
   const programmaticKeyboardFocusRef = React.useRef(false);
@@ -652,8 +663,17 @@ export function DrawerVirtualKeyboardProvider(props: DrawerVirtualKeyboardProvid
 
   const onTouchStart = useStableCallback((event: React.TouchEvent<Element>) => {
     const touch = event.touches[0];
+    const target = getTarget(event.nativeEvent);
     pendingKeyboardFocusMovedRef.current = false;
-    keyboardTouchStartRef.current = { x: touch.clientX, y: touch.clientY };
+    keyboardTouchStartRef.current = {
+      x: touch.clientX,
+      y: touch.clientY,
+      selection:
+        target instanceof ownerWindow(event.currentTarget).HTMLTextAreaElement &&
+        activeElement(target) === target
+          ? [target.selectionStart, target.selectionEnd]
+          : null,
+    };
   });
 
   const onTouchMove = useStableCallback((event: TouchEvent) => {
@@ -676,12 +696,13 @@ export function DrawerVirtualKeyboardProvider(props: DrawerVirtualKeyboardProvid
 
   // Focuses the keyboard input under a tap synchronously, so iOS opens the software keyboard.
   function focusTappedKeyboardInput(event: React.TouchEvent<Element>) {
+    const touchStart = keyboardTouchStartRef.current;
     if (
       !open ||
       !mounted ||
       nestedDrawerOpen ||
       !rootElement ||
-      !keyboardTouchStartRef.current ||
+      !touchStart ||
       pendingKeyboardFocusMovedRef.current
     ) {
       return;
@@ -719,11 +740,12 @@ export function DrawerVirtualKeyboardProvider(props: DrawerVirtualKeyboardProvid
       return;
     }
 
+    const alreadyFocused = activeElement(keyboardFocusTarget) === keyboardFocusTarget;
     // Already focused with the keyboard up: let the native tap through so it can
     // reposition the caret, rather than blurring and re-focusing the same input.
     // Android re-shows a dismissed keyboard on a native tap, so always let it through there.
     if (
-      activeElement(ownerDocument(keyboardFocusTarget)) === keyboardFocusTarget &&
+      alreadyFocused &&
       (platform.os.android || !win.visualViewport || getKeyboardViewportRef.current?.() != null)
     ) {
       return;
@@ -736,10 +758,21 @@ export function DrawerVirtualKeyboardProvider(props: DrawerVirtualKeyboardProvid
     // `focusin` that lands, so only that blur is suppressed; the `finally` is the
     // backstop for a target that never takes focus.
     event.preventDefault();
+    // Use the tapped element so a label doesn't move its control's caret.
+    const cleanupCaretPlacement =
+      keyboardClickTarget instanceof win.HTMLTextAreaElement
+        ? placeTextareaCaretOnFocus(
+            keyboardClickTarget,
+            touch,
+            alreadyFocused,
+            touchStart.selection,
+          )
+        : undefined;
     programmaticKeyboardFocusRef.current = true;
     try {
-      focusKeyboardInputWithoutPageScroll(keyboardFocusTarget);
+      focusKeyboardInputWithoutPageScroll(keyboardFocusTarget, alreadyFocused);
     } finally {
+      cleanupCaretPlacement?.();
       programmaticKeyboardFocusRef.current = false;
     }
     // Preventing the touchend default also suppresses the compatibility mouse
@@ -752,7 +785,7 @@ export function DrawerVirtualKeyboardProvider(props: DrawerVirtualKeyboardProvid
     //   refocus of the already-focused input brings it back.
     // - Label activation refocuses its control without preventScroll, and while the
     //   keyboard is opening WebKit replaces the pending focus options; this restores them.
-    if (activeElement(ownerDocument(keyboardFocusTarget)) === keyboardFocusTarget) {
+    if (activeElement(keyboardFocusTarget) === keyboardFocusTarget) {
       keyboardFocusTarget.focus({ preventScroll: true });
     }
   }
@@ -917,8 +950,51 @@ function animateKeyboardScroll(element: HTMLElement, scrollTop: number) {
   element.scrollTo({ top: scrollTop, behavior });
 }
 
-function focusKeyboardInputWithoutPageScroll(target: HTMLElement) {
-  const wasFocused = activeElement(ownerDocument(target)) === target;
+function placeTextareaCaretOnFocus(
+  target: HTMLTextAreaElement,
+  touch: Pick<Touch, 'clientX' | 'clientY'>,
+  focused: boolean,
+  previous: TextareaSelection,
+) {
+  const { value, selectionStart, selectionEnd } = target;
+  // A long press can focus the textarea and select a word before touchend. Only collapse a
+  // selection that was there before the touch.
+  if (
+    focused &&
+    selectionStart !== selectionEnd &&
+    (selectionStart !== previous?.[0] || selectionEnd !== previous[1])
+  ) {
+    return undefined;
+  }
+
+  const root = target.getRootNode();
+  const shadowRoot = isShadowRoot(root) ? root : null;
+  // WebKit reports line-relative offsets for text with line breaks. When the tap position
+  // is unknown, use the previous selection end. Treat 0 as an untouched field and append.
+  const position =
+    platform.engine.webkit && value.includes('\n')
+      ? null
+      : ownerDocument(target).caretPositionFromPoint?.(touch.clientX, touch.clientY, {
+          shadowRoots: shadowRoot ? [shadowRoot] : [],
+        });
+  const offset = position?.offsetNode === target ? position.offset : selectionEnd || value.length;
+
+  // Set the caret during focus (doing it earlier focuses the field on iOS 18), before
+  // document and React handlers. Focus moving within a shadow root never reaches the window.
+  return addEventListener(
+    shadowRoot ?? ownerWindow(target),
+    'focus',
+    (event) => {
+      // The previous field's blur handler may have changed the text.
+      if (event.target === target && target.value === value) {
+        target.setSelectionRange(offset, offset);
+      }
+    },
+    true,
+  );
+}
+
+function focusKeyboardInputWithoutPageScroll(target: HTMLElement, wasFocused: boolean) {
   // iOS Safari can still scroll the page for transformed sheets even with preventScroll.
   // Move the input off-screen only for the synchronous focus call; `preventScroll`
   // suppresses the in-page ancestor scrolling that would otherwise chase the fake rect.

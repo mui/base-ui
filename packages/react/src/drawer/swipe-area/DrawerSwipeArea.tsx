@@ -23,6 +23,7 @@ import { useBaseUiId } from '../../internals/useBaseUiId';
 import { useTriggerRegistration } from '../../utils/popups/popupStoreUtils';
 import { useDrawerProviderContext } from '../provider/DrawerProviderContext';
 import { isVirtualClick } from '../../utils/popups/event';
+import { popupStateMapping } from '../../utils/popups/popupStateMapping';
 import * as DrawerSwipeAreaDataAttributes from './DrawerSwipeAreaDataAttributes';
 
 const DEFAULT_SWIPE_OPEN_RATIO = 0.5;
@@ -30,34 +31,10 @@ const MIN_SWIPE_START_DISTANCE = 1;
 const VELOCITY_THRESHOLD = 0.1;
 const FALLBACK_SWIPE_OPEN_THRESHOLD = 40;
 
-const SWIPE_AREA_OPEN_HOOK: Record<string, string> = {
-  [DrawerSwipeAreaDataAttributes.open]: '',
-};
-
-const SWIPE_AREA_CLOSED_HOOK: Record<string, string> = {
-  [DrawerSwipeAreaDataAttributes.closed]: '',
-};
-
-const SWIPE_AREA_SWIPING_HOOK: Record<string, string> = {
-  [DrawerSwipeAreaDataAttributes.swiping]: '',
-};
-
-const SWIPE_AREA_DISABLED_HOOK: Record<string, string> = {
-  [DrawerSwipeAreaDataAttributes.disabled]: '',
-};
-
 const stateAttributesMapping: StateAttributesMapping<DrawerSwipeAreaState> = {
-  open(value) {
-    return value ? SWIPE_AREA_OPEN_HOOK : SWIPE_AREA_CLOSED_HOOK;
-  },
-  swiping(value) {
-    return value ? SWIPE_AREA_SWIPING_HOOK : null;
-  },
+  open: popupStateMapping.open,
   swipeDirection(value) {
     return { [DrawerSwipeAreaDataAttributes.swipeDirection]: value };
-  },
-  disabled(value) {
-    return value ? SWIPE_AREA_DISABLED_HOOK : null;
   },
 };
 
@@ -201,7 +178,7 @@ export const DrawerSwipeArea = React.forwardRef(function DrawerSwipeArea(
       return;
     }
 
-    if (!store.select('open') || !store.select('mounted')) {
+    if (!store.select('open') || !store.state.mounted) {
       return;
     }
 

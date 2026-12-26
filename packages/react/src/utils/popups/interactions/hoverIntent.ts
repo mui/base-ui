@@ -1,54 +1,98 @@
 'use client';
-import type * as React from 'react';
 import * as ReactDOM from 'react-dom';
 import { ownerDocument } from '@base-ui/utils/owner';
+import { addEventListener } from '@base-ui/utils/addEventListener';
+import { mergeCleanups } from '@base-ui/utils/mergeCleanups';
 import { Timeout } from '@base-ui/utils/useTimeout';
 import { closest, contains, getTarget } from '@base-ui/utils/shadowDom';
 import { isElement } from '@floating-ui/utils/dom';
 import { createChangeEventDetails } from '../../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../../internals/reasons';
-import type { Delay, PopupInteractionStore, PopupInteractionContext } from '../types';
+import type { FloatingUIOpenChangeDetails, HTMLProps } from '../../../internals/types';
+import type { PopupInteractionStore, PopupInteractionContext } from '../types';
 import type { PopupTreeRegistry } from '../tree/PopupTreeRegistry';
 import { isInteractiveElement, isTargetInsideEnabledTrigger } from '../element';
 import { isMouseLikePointerType } from '../event';
-import type { HandleClose, HandleCloseContextBase, HandleCloseOptions } from './useHoverShared';
-import { getDelay, getRestMs, isClickLikeOpenEvent, isHoverOpenEvent } from './useHoverShared';
+import { safePolygon } from './safePolygon';
+import type { SafePolygonPositioning } from './safePolygon';
 
 type Latest<T> = { readonly current: T };
 
+type PointerEventsElement = HTMLElement | SVGSVGElement;
+
 /**
- * Options of one trigger. Several triggers can share a popup, so each trigger passes its own
- * options with every call. Values behind `Latest` are read when they are needed, so a timer or
- * the safe polygon that runs later sees the trigger's latest props.
+ * How one trigger opens and closes its popup. Several triggers can share a popup, so each passes
+ * its own options. They are read when they are needed, so a timer or the safe polygon that runs
+ * later sees the trigger's latest props.
  */
-export interface HoverIntentTriggerOptions {
-  delay: Latest<Delay | (() => Delay)>;
-  restMs: Latest<number | (() => number)>;
-  handleClose: Latest<HandleClose | null>;
-  enabled: Latest<boolean>;
+export interface HoverTriggerOptions {
   /**
-   * Whether the last close was caused by hovering out of a trigger.
+   * @default true
    */
-  isHoverCloseActive: Latest<boolean>;
-  triggerElementRef: Latest<Element | null>;
-  mouseOnly: boolean;
-  shouldOpen: () => boolean;
-  getHandleCloseContext?: (() => HandleCloseContextBase | null) | undefined;
+  enabled?: boolean | undefined;
+  /**
+   * How long after the pointer enters the trigger the popup opens.
+   * @default 0
+   */
+  delay?: number | undefined;
+  /**
+   * How long the pointer has to rest on the trigger for the popup to open. Without a `delay`, it's
+   * the only way it opens.
+   * @default 0
+   */
+  restMs?: number | (() => number) | undefined;
+  /**
+   * How long after the pointer leaves the popup closes.
+   * @default 0
+   */
+  closeDelay?: number | (() => number | undefined) | undefined;
+  mouseOnly?: boolean | undefined;
+  /**
+   * Whether the popup closes when the pointer leaves the trigger, even toward the popup.
+   * @default false
+   */
+  disableSafePolygon?: boolean | undefined;
+  /**
+   * Whether nothing else can be hovered while the pointer travels to the popup.
+   * @default false
+   */
+  blockPointerEvents?: boolean | undefined;
+  /**
+   * Returns the element whose pointer events are blocked.
+   */
+  getScope?: (() => PointerEventsElement | null) | undefined;
+  /**
+   * Returns where the popup is when it isn't in a Positioner.
+   */
+  getPositioning?: (() => SafePolygonPositioning | null) | undefined;
+  /**
+   * Called before each hover-driven open attempt (immediate, delayed, and rest-ms
+   * paths). Return `false` to veto; any other return value permits the open.
+   */
+  shouldOpen?: (() => boolean) | undefined;
+  /**
+   * Whether the trigger is an item of a parent menu, which can appear under the pointer: the first
+   * `mousemove` counts as entering it.
+   *
+   * Regression workaround (#5152): also cancels a pending hover-open from the
+   * trigger's `mouseout`, backing up a `mouseleave` that Chrome can drop during
+   * a fast pointer sweep and leave a submenu stuck open.
+   *
+   * WARNING: only enable on single-trigger, hover-driven roots. The `mouseout` skips the checks
+   * `mouseleave` applies, so on a multi-trigger or click-driven root it cancels legitimate
+   * opens/closes.
+   * @default false
+   */
+  isSubmenuTrigger?: boolean | undefined;
 }
 
-type PointerEventsScopeElement = HTMLElement | SVGSVGElement;
-
-export interface OutsidePointerEventsElements {
-  /**
-   * The element whose pointer events are blocked.
-   */
-  scopeElement: PointerEventsScopeElement;
-  triggerElement: HTMLElement | SVGSVGElement;
-  positionerElement: HTMLElement;
+function resolve<T>(value: T | (() => T)): T {
+  return typeof value === 'function' ? (value as () => T)() : value;
 }
 
-// Only one popup at a time can block pointer events within a scope element.
-const pointerEventsOwnerByScopeElement = new WeakMap<PointerEventsScopeElement, HoverIntent>();
+// Only one popup at a time can block pointer events within a scope element. Holds the function
+// that restores them.
+const restoreByScopeElement = new WeakMap<PointerEventsElement, () => void>();
 
 /**
  * Decides when hovering opens and closes one popup: the open and close delays, rest detection,
@@ -57,494 +101,523 @@ const pointerEventsOwnerByScopeElement = new WeakMap<PointerEventsScopeElement, 
  * Every popup with hover interactions has one, shared by all its triggers and its popup.
  * Get it with `getHoverIntent()`.
  */
-class HoverIntent {
-  /**
-   * The pointer type of the latest trigger interaction.
-   */
-  pointerType: string | undefined = undefined;
+function createHoverIntent(store: PopupInteractionStore) {
+  const { context } = store;
+  const { events, triggerElements } = context;
 
-  private interactedInside = false;
+  const openChangeTimeout = new Timeout();
+  const restTimeout = new Timeout();
+  const childCloseTimeout = new Timeout();
 
-  private safePolygonHandler: ((event: MouseEvent) => void) | undefined = undefined;
+  // The pointer type of the latest trigger interaction.
+  let pointerType: string | undefined;
+  let activeOptions: HoverTriggerOptions | undefined;
+  let interactedInside = false;
 
-  private blockMouseMove = true;
+  let canRest = false;
+  let restPending = false;
 
-  private blockedPointerEvents: OutsidePointerEventsElements | null = null;
+  let trackPointer: ((event: MouseEvent) => void) | undefined;
+  let stopTracking: (() => void) | undefined;
 
-  private restTimeoutPending = false;
+  let blockedElements: PointerEventsElement[] | undefined;
 
-  private readonly openChangeTimeout = new Timeout();
+  function isOpenedByHover() {
+    const type = context.openEvent?.type;
 
-  private readonly restTimeout = new Timeout();
-
-  /**
-   * The safe polygon options of the active trigger.
-   */
-  handleCloseOptions: HandleCloseOptions | undefined = undefined;
-
-  constructor(private readonly store: PopupInteractionStore) {
-    // A close request while the popup is already closed isn't an open change, but it still
-    // cancels a pending open. The emitter lives as long as this intent, so it needs no cleanup.
-    store.context.events.on('droppedClose', () => this.cancel());
+    return type?.includes('mouse') && type !== 'mousedown';
   }
 
-  private isClickLikeOpen() {
-    return isClickLikeOpenEvent(this.store.context.openEvent?.type, this.interactedInside);
+  function isClickLikeOpen() {
+    return interactedInside || ['click', 'mousedown'].includes(context.openEvent?.type as string);
+  }
+
+  function clearRest() {
+    restTimeout.clear();
+    restPending = false;
   }
 
   /**
    * Cancels a pending hover open: the open delay and rest detection.
    */
-  cancelPendingOpen() {
-    this.openChangeTimeout.clear();
-    this.restTimeout.clear();
-    this.restTimeoutPending = false;
+  function cancelPendingOpen() {
+    openChangeTimeout.clear();
+    clearRest();
+  }
+
+  function stopSafePolygon() {
+    stopTracking?.();
+    stopTracking = undefined;
+    trackPointer = undefined;
   }
 
   /**
    * Stops what the triggers have in flight when the popup closes: the safe polygon, both timers
    * and rest detection. Mouse movement can't open the popup until a trigger is entered again.
    */
-  cancel() {
-    this.stopSafePolygon();
-    this.cancelPendingOpen();
-    this.blockMouseMove = true;
+  function cancel() {
+    stopSafePolygon();
+    cancelPendingOpen();
+    canRest = false;
   }
 
   /**
-   * Forgets the interaction once the popup has closed.
+   * Undoes `block()`.
    */
-  reset() {
-    this.pointerType = undefined;
-    this.restTimeoutPending = false;
-    this.interactedInside = false;
-    this.restoreOutsidePointerEvents();
-  }
-
-  /**
-   * Removes the safe polygon's `mousemove` listener.
-   */
-  stopSafePolygon = () => {
-    if (!this.safePolygonHandler) {
-      return;
+  function unblock() {
+    if (blockedElements) {
+      blockedElements.forEach((element) => element.style.removeProperty('pointer-events'));
+      restoreByScopeElement.delete(blockedElements[0]);
     }
 
-    const doc = ownerDocument(this.store.select('anchorElement'));
-    doc.removeEventListener('mousemove', this.safePolygonHandler);
-    this.safePolygonHandler = undefined;
-  };
+    blockedElements = undefined;
+  }
 
   /**
-   * Blocks pointer events within `scopeElement`, except on the trigger and positioner elements,
-   * so the pointer can travel to the popup without hovering anything else.
+   * Blocks pointer events within `scope`, except on the trigger and the positioner, so the pointer
+   * can travel to the popup without hovering anything else.
    * Takes over the scope element from another popup that blocks it.
    */
-  blockOutsidePointerEvents(elements: OutsidePointerEventsElements) {
-    const { scopeElement, triggerElement, positionerElement } = elements;
-
-    const existingOwner = pointerEventsOwnerByScopeElement.get(scopeElement);
-    if (existingOwner && existingOwner !== this) {
-      existingOwner.restoreOutsidePointerEvents();
-    }
-
-    this.restoreOutsidePointerEvents();
-    this.blockedPointerEvents = elements;
-    pointerEventsOwnerByScopeElement.set(scopeElement, this);
-
-    scopeElement.style.pointerEvents = 'none';
-    triggerElement.style.pointerEvents = 'auto';
-    positionerElement.style.pointerEvents = 'auto';
-  }
-
-  /**
-   * Undoes `blockOutsidePointerEvents()`, unless another popup has taken over the scope element.
-   */
-  restoreOutsidePointerEvents = () => {
-    const blocked = this.blockedPointerEvents;
-    if (!blocked) {
-      return;
-    }
-
-    const { scopeElement, triggerElement, positionerElement } = blocked;
-
-    if (pointerEventsOwnerByScopeElement.get(scopeElement) === this) {
-      scopeElement.style.removeProperty('pointer-events');
-      triggerElement.style.removeProperty('pointer-events');
-      positionerElement.style.removeProperty('pointer-events');
-      pointerEventsOwnerByScopeElement.delete(scopeElement);
-    }
-
-    this.blockedPointerEvents = null;
-  };
-
-  onTriggerMouseEnter(event: MouseEvent, options: HoverIntentTriggerOptions) {
-    const { store } = this;
-
-    this.openChangeTimeout.clear();
-    this.blockMouseMove = false;
-
-    if (options.mouseOnly && !isMouseLikePointerType(this.pointerType)) {
-      return;
-    }
-
-    // Only rest delay is set; there's no fallback delay.
-    // This will be handled by `onTriggerMouseMove`.
-    const restMsValue = getRestMs(options.restMs.current);
-    const openDelay = getDelay(options.delay.current, 'open', this.pointerType);
-    const eventTarget = getTarget(event);
-    const currentTarget = (event.currentTarget as HTMLElement) ?? null;
-    const currentDomReference = store.select('anchorElement');
-    let triggerNode = currentTarget;
-
-    // Wrapper/delegated mode: resolve the actual trigger from the event target.
-    if (isElement(eventTarget) && !store.context.triggerElements.hasElement(eventTarget)) {
-      for (const triggerElement of store.context.triggerElements.elements()) {
-        if (contains(triggerElement, eventTarget)) {
-          triggerNode = triggerElement as HTMLElement;
-          break;
-        }
-      }
-    }
-
-    // Wrapper/delegated mode fallback: if the wrapper contains the active trigger,
-    // treat this as re-entering that active trigger.
-    if (
-      isElement(currentTarget) &&
-      isElement(currentDomReference) &&
-      !store.context.triggerElements.hasElement(currentTarget) &&
-      contains(currentTarget, currentDomReference)
-    ) {
-      triggerNode = currentDomReference as HTMLElement;
-    }
-
-    const isOverInactive =
-      triggerNode == null
-        ? false
-        : this.isOverInactiveTrigger(currentDomReference, triggerNode, eventTarget);
-    const isOpen = store.select('open');
-    const isInClosingTransition = store.select('transitionStatus') === 'ending';
-    const isHoverCloseTransition =
-      !isOpen && isInClosingTransition && options.isHoverCloseActive.current;
-    const isReenteringSameTriggerDuringCloseTransition =
-      !isOverInactive &&
-      isElement(triggerNode) &&
-      isElement(currentDomReference) &&
-      contains(currentDomReference, triggerNode) &&
-      isHoverCloseTransition;
-    const isRestOnlyDelay = restMsValue > 0 && !openDelay;
-    const shouldOpenImmediately =
-      (isOverInactive && (isOpen || isHoverCloseTransition)) ||
-      isReenteringSameTriggerDuringCloseTransition;
-
-    const shouldOpen = !isOpen || isOverInactive;
-    const open = () => {
-      if (options.shouldOpen()) {
-        store.setOpen(true, createChangeEventDetails(REASONS.triggerHover, event, triggerNode));
-      }
-    };
-
-    // Open immediately when moving between triggers while open, or during
-    // a hover-driven close transition (including same-trigger re-entry).
-    if (shouldOpenImmediately) {
-      // Rest detection still pending from the previous trigger must not move the popup back
-      // once this trigger takes over. A click-like open skips clearing it on mouse leave.
-      this.cancelPendingOpen();
-      open();
-      return;
-    }
-
-    if (isRestOnlyDelay || !shouldOpen) {
-      return;
-    }
-
-    if (openDelay) {
-      this.openChangeTimeout.start(openDelay, open);
-    } else {
-      open();
-    }
-  }
-
-  onTriggerMouseLeave(event: MouseEvent, options: HoverIntentTriggerOptions) {
-    const { store } = this;
-
-    if (this.isClickLikeOpen()) {
-      this.restoreOutsidePointerEvents();
-      return;
-    }
-
-    this.stopSafePolygon();
-
-    const anchorElement = store.select('anchorElement');
-    const doc = ownerDocument(anchorElement);
-    this.restTimeout.clear();
-    this.restTimeoutPending = false;
-
-    const handleCloseContextBase =
-      this.store.context.positioning ?? options.getHandleCloseContext?.();
-
-    if (isTargetInsideEnabledTrigger(event.relatedTarget, store.context.triggerElements)) {
-      return;
-    }
-
-    const handleClose = options.handleClose.current;
-
-    if (handleClose && handleCloseContextBase) {
-      if (!store.select('open')) {
-        this.openChangeTimeout.clear();
-      }
-
-      const currentTrigger = options.triggerElementRef.current;
-      const tree = store.select('popupTree');
-
-      this.safePolygonHandler = handleClose({
-        ...handleCloseContextBase,
-        tree,
-        nodeId: store.select('popupNodeId'),
-        x: event.clientX,
-        y: event.clientY,
-        onClose: () => {
-          this.restoreOutsidePointerEvents();
-          this.stopSafePolygon();
-          if (
-            options.enabled.current &&
-            !this.isClickLikeOpen() &&
-            currentTrigger === store.select('anchorElement')
-          ) {
-            this.closeWithDelay(event, options.delay.current);
-          }
-        },
-      });
-
-      doc.addEventListener('mousemove', this.safePolygonHandler);
-      this.safePolygonHandler(event);
-
-      return;
-    }
-
-    if (
-      this.pointerType !== 'touch' ||
-      !contains(store.select('positionerElement'), event.relatedTarget as Element | null)
-    ) {
-      this.closeWithDelay(event, options.delay.current);
-    }
-  }
-
-  onTriggerMouseMove(
-    event: React.MouseEvent,
-    options: Pick<HoverIntentTriggerOptions, 'restMs' | 'mouseOnly' | 'shouldOpen'>,
+  function block(
+    scope: PointerEventsElement,
+    trigger: PointerEventsElement,
+    positioner: PointerEventsElement,
   ) {
-    const { store } = this;
-    const { nativeEvent } = event;
-    const trigger = event.currentTarget as HTMLElement;
+    restoreByScopeElement.get(scope)?.();
+    unblock();
 
-    const currentDomReference = store.select('anchorElement');
-    const currentOpen = store.select('open');
-    const isOverInactive = this.isOverInactiveTrigger(currentDomReference, trigger, event.target);
+    blockedElements = [scope, trigger, positioner];
+    restoreByScopeElement.set(scope, unblock);
 
-    if (options.mouseOnly && !isMouseLikePointerType(this.pointerType)) {
-      return;
-    }
+    scope.style.pointerEvents = 'none';
+    trigger.style.pointerEvents = 'auto';
+    positioner.style.pointerEvents = 'auto';
+  }
 
-    if (currentOpen && isOverInactive && this.handleCloseOptions?.blockPointerEvents) {
-      const positionerElement = store.select('positionerElement');
+  function close(event: MouseEvent) {
+    store.setOpen(false, createChangeEventDetails(REASONS.triggerHover, event));
+    store.select('popupTree')?.events.emit('nodeHoverClose', event);
+  }
 
-      if (positionerElement) {
-        const scopeElement = this.handleCloseOptions?.getScope?.() ?? trigger.ownerDocument.body;
+  function closeWithDelay(event: MouseEvent, delay: HoverTriggerOptions['closeDelay']) {
+    const closeDelay = isMouseLikePointerType(pointerType) && resolve(delay);
 
-        this.blockOutsidePointerEvents({
-          scopeElement,
-          triggerElement: trigger,
-          positionerElement,
-        });
-      }
-    }
+    openChangeTimeout.clear();
 
-    const restMsValue = getRestMs(options.restMs.current);
-    if ((currentOpen && !isOverInactive) || restMsValue === 0) {
-      return;
-    }
-
-    if (
-      !isOverInactive &&
-      this.restTimeoutPending &&
-      event.movementX ** 2 + event.movementY ** 2 < 2
-    ) {
-      return;
-    }
-
-    this.restTimeout.clear();
-
-    const handleMouseMove = () => {
-      this.restTimeoutPending = false;
-
-      // A delayed hover open should not override a click-like open that happened
-      // while the hover delay was pending.
-      if (this.isClickLikeOpen()) {
-        return;
-      }
-
-      const latestOpen = store.select('open');
-
-      if (!this.blockMouseMove && (!latestOpen || isOverInactive) && options.shouldOpen()) {
-        store.setOpen(true, createChangeEventDetails(REASONS.triggerHover, nativeEvent, trigger));
-      }
-    };
-
-    if (this.pointerType === 'touch') {
-      ReactDOM.flushSync(handleMouseMove);
-    } else if (isOverInactive && currentOpen) {
-      handleMouseMove();
+    if (closeDelay) {
+      openChangeTimeout.start(closeDelay, () => close(event));
     } else {
-      this.restTimeoutPending = true;
-      this.restTimeout.start(restMsValue, handleMouseMove);
+      close(event);
     }
   }
 
   /**
-   * Blocks pointer events outside the popup and its trigger while a hover-opened popup is open,
-   * if the active trigger's safe polygon asks for it.
-   * Returns whether pointer events were blocked.
+   * Whether the element is a trigger, or wraps the trigger that contains `target`, and the popup
+   * isn't anchored to it.
    */
-  blockOutsidePointerEventsForPopup(
-    triggerElement: HTMLElement | SVGSVGElement,
-    positionerElement: HTMLElement,
-    tree: PopupTreeRegistry | null,
-    parentId: string | null,
-  ): boolean {
-    if (
-      !this.handleCloseOptions?.blockPointerEvents ||
-      !isHoverOpenEvent(this.store.context.openEvent?.type)
-    ) {
-      return false;
-    }
+  function isInactiveTrigger(element: Element, target: EventTarget | null) {
+    const isTrigger = triggerElements.hasElement(element);
+    const child = (isTrigger ? element : target) as Element | null;
 
-    const doc = ownerDocument(positionerElement);
-
-    const parentFloating = tree?.getNode(parentId)?.context?.elements.floating;
-
-    if (parentFloating) {
-      parentFloating.style.pointerEvents = '';
-    }
-
-    // A keep-mounted submenu can appear in the tree before it opens, so a
-    // cached scope or parent lookup may resolve to the submenu itself. That
-    // would not shield sibling items in the parent menu.
-    const previousScopeElement = this.blockedPointerEvents?.scopeElement ?? null;
-    const cachedScopeElement =
-      previousScopeElement !== positionerElement ? previousScopeElement : null;
-    const parentScopeElement = parentFloating !== positionerElement ? parentFloating : null;
-    const scopeElement =
-      this.handleCloseOptions?.getScope?.() ??
-      cachedScopeElement ??
-      parentScopeElement ??
-      (closest(triggerElement, '[data-rootownerid]') as PointerEventsScopeElement | null) ??
-      doc.body;
-
-    this.blockOutsidePointerEvents({ scopeElement, triggerElement, positionerElement });
-
-    return true;
-  }
-
-  onPopupMouseEnter() {
-    this.openChangeTimeout.clear();
-    this.restoreOutsidePointerEvents();
-  }
-
-  onPopupMouseLeave(event: MouseEvent, closeDelay: number | (() => number)) {
-    const { store } = this;
-
-    if (isTargetInsideEnabledTrigger(event.relatedTarget, store.context.triggerElements)) {
-      // If the mouse is leaving the popup for another trigger, don't explicitly close the popup
-      // as it will be moved.
-      return;
-    }
-
-    if (
-      store
-        .select('popupTree')
-        ?.descendantContains(
-          store.select('popupNodeId'),
-          event.relatedTarget as Element | null,
-          /* includeClosed */ true,
-        )
-    ) {
-      return;
-    }
-
-    // If the safePolygon handler is active, let it handle the close logic.
-    if (this.safePolygonHandler) {
-      this.safePolygonHandler(event);
-      return;
-    }
-
-    this.restoreOutsidePointerEvents();
-    if (isHoverOpenEvent(this.store.context.openEvent?.type) && !this.isClickLikeOpen()) {
-      this.closeWithDelay(event, closeDelay);
-    }
-  }
-
-  onPopupPointerDown(event: PointerEvent) {
-    const target = getTarget(event) as Element | null;
-    const boundary = event.currentTarget as Element | null;
-    if (!isInteractiveElement(target, boundary)) {
-      this.interactedInside = false;
-      return;
-    }
-
-    const nestedTrigger = closest(target, '[aria-haspopup]');
-    this.interactedInside = nestedTrigger !== boundary && contains(boundary, nestedTrigger);
-  }
-
-  private closeWithDelay(event: MouseEvent, delay: Delay | (() => Delay) | undefined) {
-    const close = () => {
-      this.store.setOpen(false, createChangeEventDetails(REASONS.triggerHover, event));
-      this.store.select('popupTree')?.events.emit('nodeHoverClose', event);
-    };
-
-    const closeDelay = getDelay(delay, 'close', this.pointerType);
-    if (closeDelay) {
-      this.openChangeTimeout.start(closeDelay, close);
-    } else {
-      this.openChangeTimeout.clear();
-      close();
-    }
-  }
-
-  private isOverInactiveTrigger(
-    currentDomReference: Element | null,
-    currentTarget: Element,
-    target: EventTarget | null,
-  ): boolean {
-    const allTriggers = this.store.context.triggerElements;
-
-    // Fast path for normal usage where handlers are attached directly to triggers.
-    if (allTriggers.hasElement(currentTarget)) {
-      return !currentDomReference || !contains(currentDomReference, currentTarget);
-    }
-
-    // Fallback for delegated/wrapper usage where currentTarget may be outside the trigger map.
-    if (!isElement(target)) {
-      return false;
-    }
-
-    const targetElement = target as Element;
     return (
-      allTriggers.hasMatchingElement((trigger) => contains(trigger, targetElement)) &&
-      (!currentDomReference || !contains(currentDomReference, targetElement))
+      (isTrigger ||
+        (isElement(child) &&
+          triggerElements.hasMatchingElement((trigger) => contains(trigger, child)))) &&
+      !contains(store.select('anchorElement'), child)
     );
   }
+
+  /**
+   * The node whose open descendants keep this popup open: its own node, or for a popup that
+   * doesn't register one, the node it's nested in.
+   */
+  function getOwnerNodeId() {
+    return store.select('popupNodeId') ?? store.select('popupParentNodeId');
+  }
+
+  // A close request while the popup is already closed isn't an open change, but it still
+  // cancels a pending open. The emitter lives as long as this intent, so it needs no cleanup.
+  events.on('droppedClose', cancel);
+
+  return {
+    cancelPendingOpen,
+    block,
+    unblock,
+
+    /**
+     * Forgets the interaction once the popup has closed.
+     */
+    reset() {
+      pointerType = undefined;
+      restPending = false;
+      interactedInside = false;
+      unblock();
+    },
+
+    /**
+     * Clears the timers and the safe polygon when a trigger unmounts or moves to another store.
+     */
+    release() {
+      cancelPendingOpen();
+      stopSafePolygon();
+    },
+
+    /**
+     * Sets the options of the active trigger.
+     */
+    setActiveOptions(options: HoverTriggerOptions) {
+      activeOptions = options;
+    },
+
+    /**
+     * Creates the hover interactions of one trigger: the props to spread on it, and a function that
+     * adds the native listeners to its element.
+     */
+    createTrigger(
+      latestOptions: Latest<HoverTriggerOptions>,
+      triggerElementRef: Latest<Element | null>,
+    ): [props: HTMLProps, attach: () => () => void] {
+      const polygonTimeout = new Timeout();
+
+      // Whether the last close was caused by hovering out of a trigger.
+      let closedByHover = false;
+
+      function open(event: MouseEvent, trigger: Element) {
+        if (latestOptions.current.shouldOpen?.() !== false) {
+          store.setOpen(true, createChangeEventDetails(REASONS.triggerHover, event, trigger));
+        }
+      }
+
+      function setPointerType(event: React.PointerEvent) {
+        pointerType = event.pointerType;
+      }
+
+      function isIgnored() {
+        return latestOptions.current.mouseOnly && !isMouseLikePointerType(pointerType);
+      }
+
+      return [
+        {
+          onPointerDown: setPointerType,
+          onPointerEnter: setPointerType,
+          onMouseMove(event) {
+            if (isIgnored()) {
+              return;
+            }
+
+            const { nativeEvent, currentTarget: trigger } = event;
+            const isOpen = store.select('open');
+            const isOverInactive = isInactiveTrigger(trigger, event.target);
+
+            if (isOpen && isOverInactive && activeOptions?.blockPointerEvents) {
+              const positioner = store.select('positionerElement');
+
+              if (positioner) {
+                block(
+                  activeOptions.getScope?.() ?? trigger.ownerDocument.body,
+                  trigger as HTMLElement,
+                  positioner,
+                );
+              }
+            }
+
+            const restMs = resolve(latestOptions.current.restMs);
+
+            if (
+              !restMs ||
+              (!isOverInactive &&
+                (isOpen ||
+                  // Minor movement doesn't restart rest detection.
+                  (restPending && event.movementX ** 2 + event.movementY ** 2 < 2)))
+            ) {
+              return;
+            }
+
+            restTimeout.clear();
+
+            const openAfterRest = () => {
+              restPending = false;
+
+              // A delayed hover open should not override a click-like open that happened
+              // while the hover delay was pending.
+              if (canRest && !isClickLikeOpen() && (isOverInactive || !store.select('open'))) {
+                open(nativeEvent, trigger);
+              }
+            };
+
+            if (pointerType === 'touch') {
+              ReactDOM.flushSync(openAfterRest);
+            } else if (isOpen) {
+              openAfterRest();
+            } else {
+              restPending = true;
+              restTimeout.start(restMs, openAfterRest);
+            }
+          },
+        },
+
+        () => {
+          function onOpenChange(details: FloatingUIOpenChangeDetails) {
+            closedByHover = !details.open && details.reason === REASONS.triggerHover;
+
+            if (!details.open) {
+              cancel();
+            }
+          }
+
+          events.on('openChange', onOpenChange);
+          const stopListening = () => events.off('openChange', onOpenChange);
+
+          const trigger = triggerElementRef.current as HTMLElement | null;
+
+          if (!isElement(trigger)) {
+            return stopListening;
+          }
+
+          function onMouseEnter(event: MouseEvent) {
+            openChangeTimeout.clear();
+            canRest = true;
+
+            if (isIgnored()) {
+              return;
+            }
+
+            const { delay, restMs = 0 } = latestOptions.current;
+            const isOpen = store.select('open');
+
+            if (
+              isOpen
+                ? isInactiveTrigger(trigger!, getTarget(event))
+                : closedByHover && store.select('transitionStatus') === 'ending'
+            ) {
+              // Open immediately when moving between triggers while open, or during a hover-driven
+              // close transition (including same-trigger re-entry).
+              // Rest detection still pending from the previous trigger must not move the popup back
+              // once this trigger takes over. A click-like open skips clearing it on mouse leave.
+              cancelPendingOpen();
+              open(event, trigger!);
+            } else if (!isOpen) {
+              if (delay) {
+                openChangeTimeout.start(delay, () => open(event, trigger!));
+              } else if (!(resolve(restMs) > 0)) {
+                open(event, trigger!);
+              }
+            }
+          }
+
+          function onMouseLeave(event: MouseEvent) {
+            if (isClickLikeOpen()) {
+              unblock();
+              return;
+            }
+
+            stopSafePolygon();
+            clearRest();
+
+            if (isTargetInsideEnabledTrigger(event.relatedTarget, triggerElements)) {
+              return;
+            }
+
+            const options = latestOptions.current;
+            const positioning = context.positioning ?? options.getPositioning?.();
+
+            if (!options.disableSafePolygon && positioning) {
+              if (!store.select('open')) {
+                openChangeTimeout.clear();
+              }
+
+              const currentTrigger = triggerElementRef.current;
+              const doc = ownerDocument(store.select('anchorElement'));
+
+              const handler = safePolygon({
+                ...positioning,
+                x: event.clientX,
+                y: event.clientY,
+                timeout: polygonTimeout,
+                tree: store.select('popupTree'),
+                nodeId: store.select('popupNodeId'),
+                onClose() {
+                  unblock();
+                  stopSafePolygon();
+
+                  if (
+                    latestOptions.current.enabled !== false &&
+                    !isClickLikeOpen() &&
+                    currentTrigger === store.select('anchorElement')
+                  ) {
+                    closeWithDelay(event, latestOptions.current.closeDelay);
+                  }
+                },
+              });
+
+              trackPointer = handler;
+              stopTracking = () => doc.removeEventListener('mousemove', handler);
+
+              doc.addEventListener('mousemove', handler);
+              handler(event);
+            } else if (
+              pointerType !== 'touch' ||
+              !contains(store.select('positionerElement'), event.relatedTarget as Element | null)
+            ) {
+              closeWithDelay(event, options.closeDelay);
+            }
+          }
+
+          const { isSubmenuTrigger } = latestOptions.current;
+
+          return mergeCleanups(
+            stopListening,
+            isSubmenuTrigger &&
+              addEventListener(trigger, 'mousemove', onMouseEnter, { once: true }),
+            addEventListener(trigger, 'mouseenter', onMouseEnter),
+            addEventListener(trigger, 'mouseleave', onMouseLeave),
+            isSubmenuTrigger &&
+              addEventListener(trigger, 'mouseout', (event) => {
+                if (!contains(trigger, event.relatedTarget as Element | null)) {
+                  cancelPendingOpen();
+                }
+              }),
+          );
+        },
+      ];
+    },
+
+    /**
+     * Blocks pointer events outside the popup and its trigger while a hover-opened popup is open,
+     * if the active trigger asks for it. Returns a function that restores them.
+     */
+    blockForPopup(trigger: PointerEventsElement, positioner: HTMLElement) {
+      if (!activeOptions?.blockPointerEvents || !isOpenedByHover()) {
+        return undefined;
+      }
+
+      const parentFloating = store.select('popupTree')?.getNode(getOwnerNodeId())?.context
+        ?.elements.floating;
+
+      if (parentFloating) {
+        parentFloating.style.pointerEvents = '';
+      }
+
+      // A keep-mounted submenu can appear in the tree before it opens, so a
+      // cached scope or parent lookup may resolve to the submenu itself. That
+      // would not shield sibling items in the parent menu.
+      const scope =
+        activeOptions.getScope?.() ??
+        [blockedElements?.[0], parentFloating].find(
+          (element) => element && element !== positioner,
+        ) ??
+        closest<PointerEventsElement>(trigger, '[data-rootownerid]') ??
+        ownerDocument(positioner).body;
+
+      block(scope, trigger, positioner);
+
+      return unblock;
+    },
+
+    /**
+     * Adds the native listeners to the popup's positioner.
+     */
+    attachPopup(positioner: HTMLElement, closeDelay: number, tree: PopupTreeRegistry | null) {
+      function hasOpenChild() {
+        const nodeId = getOwnerNodeId();
+
+        return !!nodeId && !!tree?.descendants(nodeId).length;
+      }
+
+      function onChildClose(event: MouseEvent) {
+        if (!hasOpenChild()) {
+          // Allow the `mouseenter` event to fire in case the child was closed because the pointer
+          // moved into this popup.
+          childCloseTimeout.start(0, () => {
+            ignoreChildren();
+            close(event);
+          });
+        }
+      }
+
+      function ignoreChildren() {
+        tree?.events.off('nodeHoverClose', onChildClose);
+      }
+
+      return mergeCleanups(
+        addEventListener(positioner, 'mouseenter', () => {
+          openChangeTimeout.clear();
+          unblock();
+
+          childCloseTimeout.clear();
+          ignoreChildren();
+        }),
+        addEventListener(positioner, 'mouseleave', (event) => {
+          const relatedTarget = event.relatedTarget as Element | null;
+
+          if (hasOpenChild()) {
+            tree!.events.on('nodeHoverClose', onChildClose);
+          } else if (
+            // If the mouse is leaving the popup for another trigger, don't explicitly close the
+            // popup as it will be moved.
+            !isTargetInsideEnabledTrigger(relatedTarget, triggerElements) &&
+            !tree?.descendantContains(
+              store.select('popupNodeId'),
+              relatedTarget,
+              /* includeClosed */ true,
+            )
+          ) {
+            // If the safe polygon is active, let it handle the close logic.
+            if (trackPointer) {
+              trackPointer(event);
+              return;
+            }
+
+            unblock();
+
+            if (isOpenedByHover() && !interactedInside) {
+              closeWithDelay(event, closeDelay);
+            }
+          }
+        }),
+        addEventListener(
+          positioner,
+          'pointerdown',
+          (event) => {
+            const target = getTarget(event) as Element | null;
+            const nestedTrigger = closest(target, '[aria-haspopup]');
+
+            interactedInside =
+              isInteractiveElement(target, positioner) &&
+              nestedTrigger !== positioner &&
+              contains(positioner, nestedTrigger);
+          },
+          true,
+        ),
+        ignoreChildren,
+      );
+    },
+
+    /**
+     * Stops what the popup has in flight when it unmounts.
+     */
+    releasePopup() {
+      childCloseTimeout.clear();
+      cancelPendingOpen();
+      unblock();
+    },
+  };
 }
+
+export type HoverIntent = ReturnType<typeof createHoverIntent>;
 
 const hoverIntents = new WeakMap<PopupInteractionContext, HoverIntent>();
 
 /**
- * Returns the popup's `HoverIntent`, creating it on first use.
+ * Returns the popup's hover intent, creating it on first use.
  */
 export function getHoverIntent(store: PopupInteractionStore): HoverIntent {
   let intent = hoverIntents.get(store.context);
+
   if (!intent) {
-    intent = new HoverIntent(store);
+    intent = createHoverIntent(store);
     hoverIntents.set(store.context, intent);
   }
+
   return intent;
 }

@@ -6,37 +6,38 @@ import type { Form } from '../../form/Form';
 
 export type Errors = Record<string, string | string[]>;
 
+export type FormFields = Map<
+  symbol,
+  {
+    name: string | undefined;
+    /**
+     * After this returns, the field registry entry reflects the latest synchronous
+     * validity verdict. Async validators do not block submit.
+     */
+    validate: () => void;
+    validityData: FieldValidityData;
+    controlRef: React.RefObject<HTMLElement | null>;
+    getValue: () => unknown;
+  }
+>;
+
+export interface FieldRegistration {
+  fields: FormFields;
+  key: symbol;
+}
+
 export interface FormContext {
   errors: Errors;
   clearErrors: (name: string | undefined) => void;
   elementRef: React.RefObject<HTMLFormElement | null>;
-  formRef: React.RefObject<{
-    fields: Map<
-      string,
-      {
-        name: string | undefined;
-        /**
-         * After this returns, the field registry entry reflects the latest synchronous
-         * validity verdict. Async validators do not block submit.
-         */
-        validate: () => void;
-        validityData: FieldValidityData;
-        controlRef: React.RefObject<HTMLElement | null>;
-        getValue: () => unknown;
-      }
-    >;
-  }>;
+  fields: FormFields | null;
   validationMode: Form.ValidationMode;
   submitCountRef: React.RefObject<number>;
 }
 
 export const FormContext = React.createContext<FormContext>({
   elementRef: { current: null },
-  formRef: {
-    current: {
-      fields: new Map(),
-    },
-  },
+  fields: null,
   errors: {},
   clearErrors: NOOP,
   validationMode: 'onSubmit',

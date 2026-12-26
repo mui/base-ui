@@ -12,6 +12,7 @@ import { useRenderElement } from '../../internals/useRenderElement';
 import type { BaseUIComponentProps } from '../../internals/types';
 import type { TransitionStatus } from '../../internals/useTransitionStatus';
 import type { StateAttributesMapping } from '../../internals/getStateAttributesProps';
+import { REASONS } from '../../internals/reasons';
 import { popupTransitionStateMapping } from '../../utils/popups/popupStateMapping';
 import * as DrawerBackdropCssVars from '../backdrop/DrawerBackdropCssVars';
 import * as DrawerPopupCssVars from './DrawerPopupCssVars';
@@ -19,6 +20,7 @@ import * as DrawerPopupDataAttributes from './DrawerPopupDataAttributes';
 import { useDialogPortalContext } from '../../dialog/portal/DialogPortalContext';
 import { useOpenChangeComplete } from '../../internals/useOpenChangeComplete';
 import { useDialogPopupKeyDown } from '../../dialog/popup/useDialogPopupKeyDown';
+import { useDrawerProviderContext } from '../provider/DrawerProviderContext';
 import { useDrawerRootContext } from '../root/DrawerRootContext';
 import type { DrawerSwipeDirection } from '../root/DrawerRootContext';
 import { getSnapPointSwipeMovement, useDrawerSnapPoints } from '../root/useDrawerSnapPoints';
@@ -65,9 +67,6 @@ function removeCSSVariableInheritance() {
 
 const stateAttributesMapping: StateAttributesMapping<DrawerPopupState> = {
   ...popupTransitionStateMapping,
-  expanded(value) {
-    return value ? { [DrawerPopupDataAttributes.expanded]: '' } : null;
-  },
   nestedDrawerOpen(value) {
     return value ? { [DrawerPopupDataAttributes.nestedDrawerOpen]: '' } : null;
   },
@@ -76,9 +75,6 @@ const stateAttributesMapping: StateAttributesMapping<DrawerPopupState> = {
   },
   swipeDirection(value) {
     return { [DrawerPopupDataAttributes.swipeDirection]: value };
-  },
-  swiping(value) {
-    return value ? { [DrawerPopupDataAttributes.swiping]: '' } : null;
   },
 };
 
@@ -117,22 +113,23 @@ export const DrawerPopup = React.forwardRef(function DrawerPopup(
     notifyParentHasNestedDrawer,
   } = useDrawerRootContext();
 
-  const descriptionElementId = store.useState('descriptionElementId');
-  const disablePointerDismissal = store.useState('disablePointerDismissal');
-  const rootPopupProps = store.useState('popupProps');
-  const modal = store.useState('modal');
+  const descriptionElementId = store.useField('descriptionElementId');
+  const disablePointerDismissal = store.useField('disablePointerDismissal');
+  const rootPopupProps = store.useField('popupProps');
+  const modal = store.useField('modal');
   const mounted = store.useState('mounted');
-  const nested = store.useState('nested');
-  const nestedOpenDrawerCount = store.useState('nestedOpenDrawerCount');
+  const nested = store.useField('nested');
+  const nestedOpenDrawerCount = store.useField('nestedOpenDrawerCount');
   const transitionStatus = store.useState('transitionStatus');
   const open = store.useState('open');
-  const openMethod = store.useState('openMethod');
-  const titleElementId = store.useState('titleElementId');
-  const role = store.useState('role');
+  const openMethod = store.useField('openMethod');
+  const titleElementId = store.useField('titleElementId');
+  const role = store.useField('role');
   const defaultPopupId = store.useState('defaultPopupId');
 
   const popupId = idProp ?? defaultPopupId;
 
+  const insideProvider = useDrawerProviderContext() != null;
   const swipe = useDrawerViewportContext();
   useDialogPortalContext();
   const { snapPoints, activeSnapPoint, activeSnapPointOffset } = useDrawerSnapPoints();
@@ -191,6 +188,14 @@ export const DrawerPopup = React.forwardRef(function DrawerPopup(
     onPopupHeightChange(popupHeightRef.current);
   });
 
+  // These can't wait for the drawer to finish opening: a swipe changes the variables from its
+  // first frame, and inside a provider `<Drawer.Indent>` passes them down to the whole app.
+  useIsoLayoutEffect(() => {
+    if (open && (store.state.openChangeReason === REASONS.swipe || (insideProvider && swiping))) {
+      removeCSSVariableInheritance();
+    }
+  }, [insideProvider, open, store, swiping]);
+
   useIsoLayoutEffect(() => {
     if (!mounted) {
       popupHeightRef.current = 0;
@@ -204,7 +209,6 @@ export const DrawerPopup = React.forwardRef(function DrawerPopup(
       return undefined;
     }
 
-    removeCSSVariableInheritance();
     measureHeight();
 
     if (typeof ResizeObserver !== 'function') {
@@ -276,6 +280,22 @@ export const DrawerPopup = React.forwardRef(function DrawerPopup(
     onComplete() {
       if (open) {
         store.context.onOpenChangeComplete?.(true);
+      }
+    },
+  });
+
+  // Registering the variables restyles the whole document, so it waits until the drawer has
+  // opened instead of delaying its first paint. A swipe that interrupts the opening animation
+  // completes the open mid-gesture; the wait then restarts once the swipe is released, so it
+  // also covers the animation back to the resting position.
+  useOpenChangeComplete({
+    enabled: !drawerSwipeVarsRegistered,
+    open,
+    ref: popupRef,
+    restartKey: swiping,
+    onComplete() {
+      if (open && !swipe?.swipingRef.current) {
+        removeCSSVariableInheritance();
       }
     },
   });

@@ -61,7 +61,7 @@ export const SelectItemPlain = React.forwardRef(function SelectItem(
     disabled: selectDisabled,
     readOnly,
     isItemEqualToValue,
-  } = store.useState('itemRoot');
+  } = store.useField('itemRoot');
   const disabled = selectDisabled || disabledProp;
   const highlighted = store.useState('isActive', listItem.index);
   const activeWhileOpen = store.useState('isActiveWhileOpen', listItem.index);

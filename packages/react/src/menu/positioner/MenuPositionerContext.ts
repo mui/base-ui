@@ -4,7 +4,7 @@ import type { UseAnchorPositioningReturnValue } from '../../internals/useAnchorP
 
 export type MenuPositionerContext = Pick<
   UseAnchorPositioningReturnValue,
-  'side' | 'align' | 'arrowRef' | 'arrowUncentered' | 'arrowStyles' | 'context'
+  'side' | 'align' | 'arrowRef' | 'arrowUncentered' | 'arrowStyles'
 >;
 
 export const MenuPositionerContext = React.createContext<MenuPositionerContext | undefined>(

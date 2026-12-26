@@ -1,10 +1,11 @@
-import { expect, vi, describe, it, onTestFinished } from 'vitest';
+import { beforeAll, expect, vi, describe, it, onTestFinished } from 'vitest';
 import * as React from 'react';
 import * as ReactDOM from 'react-dom';
 import { ListboxPreview as Listbox } from '@base-ui/react/listbox';
 import { DirectionProvider } from '@base-ui/react/direction-provider';
 import { act, fireEvent, flushMicrotasks, screen, within } from '@mui/internal-test-utils';
 import { createRenderer, isJSDOM, resetBrowserPointer } from '#test-utils';
+import { TYPEAHEAD_RESET_MS } from '../../internals/constants';
 import { ListboxStore } from '../store';
 import type { BaseUIEvent } from '../../internals/types';
 
@@ -16,6 +17,8 @@ vi.mock('@base-ui/utils/platform', async () => {
 });
 
 describe('<Listbox.Root />', () => {
+  beforeAll(resetBrowserPointer);
+
   const { render } = createRenderer();
   const multipleModes = [
     { name: 'multiple', multiple: true },
@@ -2962,7 +2965,7 @@ describe('<Listbox.Root />', () => {
         expect(screen.getByRole('option', { name: 'Banana' })).toHaveFocus();
 
         // Without the pause, "ba" would keep Banana.
-        clock.tick(500);
+        clock.tick(TYPEAHEAD_RESET_MS);
         await type('a');
         expect(screen.getByRole('option', { name: 'Apple' })).toHaveFocus();
       });
@@ -2975,7 +2978,7 @@ describe('<Listbox.Root />', () => {
         await type('b');
         expect(screen.getByRole('option', { name: 'Banana' })).toHaveFocus();
 
-        clock.tick(500);
+        clock.tick(TYPEAHEAD_RESET_MS);
         await type(' ');
         fireEvent.keyUp(document.activeElement as HTMLElement, { key: ' ' });
         expect(handleValueChange.mock.calls.map((call) => call[0])).toEqual(['banana']);

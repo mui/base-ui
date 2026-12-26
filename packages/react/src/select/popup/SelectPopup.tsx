@@ -9,8 +9,8 @@ import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { useAnimationFrame } from '@base-ui/utils/useAnimationFrame';
 import type { InteractionType } from '@base-ui/utils/useEnhancedClickHandler';
 import { clamp } from '@base-ui/utils/clamp';
-import { platform as floatingPlatform } from '@floating-ui/react-dom';
-import type { ClientRectObject } from '@floating-ui/react-dom';
+import { platform as floatingPlatform } from '@floating-ui/dom';
+import type { ClientRectObject } from '@floating-ui/dom';
 import { FloatingFocusManager } from '../../utils/popups/focus/FloatingFocusManager';
 import type { FloatingFocusManagerProps } from '../../utils/popups/focus/FloatingFocusManager';
 import type { BaseUIComponentProps, HTMLProps } from '../../internals/types';
@@ -47,8 +47,8 @@ export const SelectPopupPlain = React.forwardRef(function SelectPopup(
 
   const store = useSelectRootContext();
   const multiple = store.useState('multiple');
-  const readOnly = store.useState('readOnly');
-  const highlightItemOnHover = store.useState('highlightItemOnHover');
+  const readOnly = store.useField('readOnly');
+  const highlightItemOnHover = store.useField('highlightItemOnHover');
   const {
     side,
     align,
@@ -61,16 +61,16 @@ export const SelectPopupPlain = React.forwardRef(function SelectPopup(
 
   const { nonce, disableStyleElements } = useCSPContext();
 
-  const id = store.useState('id');
+  const id = store.useField('id');
   const open = store.useState('open');
-  const openMethod = store.useState('openMethod');
-  const instantType = store.useState('instantType');
+  const openMethod = store.useField('openMethod');
+  const instantType = store.useField('instantType');
   const mounted = store.useState('mounted');
-  const popupProps = store.useState('popupProps');
+  const popupProps = store.useField('popupProps');
   const transitionStatus = store.useState('transitionStatus');
-  const triggerElement = store.useState('triggerElement');
+  const triggerElement = store.useField('triggerElement');
   const positionerElement = store.useState('positionerElement');
-  const listElement = store.useState('listElement');
+  const listElement = store.useField('listElement');
   const reachedMaxHeightRef = React.useRef(false);
   const initialPlacedRef = React.useRef(false);
   const originalPositionerStylesRef = React.useRef<React.CSSProperties>({});

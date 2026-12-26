@@ -11,7 +11,6 @@ import { getInlineRectTriggerProps } from '../../utils/popups/inlineRect';
 import { usePopupHandleStore } from '../../utils/popups/usePopupHandleStore';
 import { useTriggerDataForwarding } from '../../utils/popups/popupStoreUtils';
 import { CLOSE_DELAY, OPEN_DELAY } from '../utils/constants';
-import { safePolygon } from '../../utils/popups/interactions/safePolygon';
 import { useFocus } from '../../utils/popups/interactions/useFocus';
 import { useHoverTriggerInteraction } from '../../utils/popups/interactions/useHoverTriggerInteraction';
 
@@ -68,9 +67,8 @@ export const PreviewCardTrigger = fastComponentRef(function PreviewCardTrigger(
 
   const hoverProps = useHoverTriggerInteraction(store, {
     mouseOnly: true,
-    move: false,
-    handleClose: safePolygon(),
-    delay: () => ({ open: delayWithDefault, close: closeDelayWithDefault }),
+    delay: delayWithDefault,
+    closeDelay: closeDelayWithDefault,
     triggerElementRef,
     isActiveTrigger: isTriggerActive,
   });

@@ -1,15 +1,24 @@
-import { afterEach, beforeEach, expect, vi, describe, it, onTestFinished } from 'vitest';
+import { beforeAll, afterEach, beforeEach, expect, vi, describe, it, onTestFinished } from 'vitest';
 import * as React from 'react';
 import * as ReactDOM from 'react-dom';
-import { act, fireEvent, flushMicrotasks, screen, waitFor } from '@mui/internal-test-utils';
+import {
+  act,
+  fireEvent,
+  flushMicrotasks,
+  reactMajor,
+  screen,
+  waitFor,
+} from '@mui/internal-test-utils';
 import { PasswordFieldPreview as PasswordField } from '@base-ui/react/password-field';
 import { Field } from '@base-ui/react/field';
 import { Fieldset } from '@base-ui/react/fieldset';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
-import { createRenderer, isJSDOM, wait } from '#test-utils';
+import { createRenderer, isJSDOM, wait, resetBrowserPointer } from '#test-utils';
 import { REASONS } from '../../internals/reasons';
 
 describe('<PasswordField.Root />', () => {
+  beforeAll(resetBrowserPointer);
+
   const { render, renderToString } = createRenderer();
 
   function clickToggle() {
@@ -169,8 +178,8 @@ describe('<PasswordField.Root />', () => {
     });
   });
 
-  it('generates an id that is present in server-rendered markup', async () => {
-    renderToString(
+  it('associates the toggle with the generated input id during hydration', async () => {
+    const { hydrate } = renderToString(
       <PasswordField.Root>
         <PasswordField.Input />
         <PasswordField.Toggle />
@@ -178,7 +187,14 @@ describe('<PasswordField.Root />', () => {
     );
 
     const input = document.querySelector('input')!;
+    const serverId = input.id;
+    expect(Boolean(serverId)).toBe(reactMajor >= 18);
+    expect(screen.getByRole('button').getAttribute('aria-controls')).toBe(serverId || null);
+
+    hydrate();
+    await flushMicrotasks();
     expect(input.id).not.toBe('');
+    expect(input.id === serverId).toBe(reactMajor >= 18);
     expect(screen.getByRole('button')).toHaveAttribute('aria-controls', input.id);
   });
 
@@ -235,16 +251,18 @@ describe('<PasswordField.Root />', () => {
       );
 
       const serverId = document.querySelector('input')!.id;
-      expect(serverId).not.toBe('');
-      expect(screen.getByRole('button')).toHaveAttribute('aria-controls', serverId);
-      expect(screen.getByText('Password')).toHaveAttribute('for', serverId);
+      expect(Boolean(serverId)).toBe(reactMajor >= 18);
+      expect(screen.getByRole('button').getAttribute('aria-controls')).toBe(serverId || null);
+      expect(screen.getByText('Password').getAttribute('for')).toBe(serverId || null);
 
       hydrate();
       await flushMicrotasks();
 
-      expect(document.querySelector('input')).toHaveAttribute('id', serverId);
-      expect(screen.getByRole('button')).toHaveAttribute('aria-controls', serverId);
-      expect(screen.getByText('Password')).toHaveAttribute('for', serverId);
+      const input = screen.getByLabelText('Password');
+      expect(input.id).not.toBe('');
+      expect(input.id === serverId).toBe(reactMajor >= 18);
+      expect(screen.getByRole('button')).toHaveAttribute('aria-controls', input.id);
+      expect(screen.getByText('Password')).toHaveAttribute('for', input.id);
     });
 
     it('registers an explicit id with Field.Root', async () => {
