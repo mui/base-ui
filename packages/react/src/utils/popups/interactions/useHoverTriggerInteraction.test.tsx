@@ -619,6 +619,36 @@ describe.skipIf(!isJSDOM)('useHoverTriggerInteraction', () => {
       spy.mockRestore();
     });
 
+    it.each([
+      { name: 'delay', options: { delay: 100 } },
+      { name: 'restMs', options: { restMs: 100 } },
+    ])('does not open when it is disabled during $name', async ({ options }) => {
+      const { rerender } = render(<App {...options} />);
+      const button = screen.getByRole('button');
+      const hover = async () => {
+        fireEvent.mouseEnter(button);
+        fireEvent.mouseMove(button);
+        await act(async () => {
+          vi.advanceTimersByTime(99);
+        });
+      };
+
+      await hover();
+      rerender(<App {...options} enabled={false} />);
+      await act(async () => {
+        vi.advanceTimersByTime(1);
+      });
+      expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+
+      rerender(<App {...options} />);
+      await hover();
+      expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+      await act(async () => {
+        vi.advanceTimersByTime(1);
+      });
+      expect(screen.getByRole('tooltip')).toBeInTheDocument();
+    });
+
     it('restMs does not reset timer for minor mouse movement', async () => {
       render(<App restMs={100} />);
 
