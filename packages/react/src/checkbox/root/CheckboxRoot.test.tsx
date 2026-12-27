@@ -1911,6 +1911,33 @@ describe('<Checkbox.Root />', () => {
     expect(fieldLabelled).toHaveAccessibleName('notes.txt');
   });
 
+  it('drops the wrapping Field.Label in the same commit that adds `aria-label`', async () => {
+    const onRender = vi.fn();
+
+    function TestCase({ ariaLabel }: { ariaLabel?: string }) {
+      return (
+        <React.Profiler id="checkbox" onRender={onRender}>
+          <Field.Root>
+            <Field.Label>
+              All files
+              <Checkbox.Root aria-label={ariaLabel} />
+            </Field.Label>
+          </Field.Root>
+        </React.Profiler>
+      );
+    }
+
+    const { setProps } = await renderNonStrict(<TestCase />);
+    const checkbox = screen.getByRole('checkbox', { name: 'All files' });
+    expect(checkbox).toHaveAttribute('aria-labelledby');
+
+    onRender.mockClear();
+    await setProps({ ariaLabel: 'lease.pdf' });
+    expect(onRender).toHaveBeenCalledTimes(1);
+    expect(checkbox).not.toHaveAttribute('aria-labelledby');
+    expect(checkbox).toHaveAccessibleName('lease.pdf');
+  });
+
   it("prefers a render element's `aria-label` over an associated label", async () => {
     await render(
       <React.Fragment>

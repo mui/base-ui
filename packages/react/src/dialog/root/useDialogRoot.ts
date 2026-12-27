@@ -1,5 +1,6 @@
 'use client';
 import * as React from 'react';
+import { useContextCallback } from '@base-ui/utils/store';
 import { isElement } from '@floating-ui/utils/dom';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { useScrollLock } from '@base-ui/utils/useScrollLock';
@@ -90,7 +91,7 @@ export function DialogInteractions({
 
   // Listen for nested open/close events on this store to maintain the counts.
   // A close notification is an open notification with zeroed counts.
-  store.useContextCallback('onNestedDialogOpen', (dialogCount, drawerCount) => {
+  useContextCallback(store.context, 'onNestedDialogOpen', (dialogCount, drawerCount) => {
     // A handle-backed root keeps these interactions mounted while closed. Ignore nested roots that
     // open meanwhile so their counts don't carry into the next open session.
     if (!store.select('open') && !store.state.mounted) {

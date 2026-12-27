@@ -257,6 +257,34 @@ test('re-reads externally owned aria-hidden while an unrelated lock stays held',
   }
 });
 
+test('hides an element the page exposes with aria-hidden="false"', () => {
+  const keep = document.createElement('div');
+  const other = document.createElement('div');
+  other.setAttribute('aria-hidden', 'false');
+  document.body.append(keep, other);
+
+  const cleanup = markOthers([keep], { ariaHidden: true });
+
+  expect(other).toHaveAttribute('aria-hidden', 'true');
+
+  cleanup();
+  expect(other).not.toHaveAttribute('aria-hidden');
+});
+
+test('exposes an element again when something else had marked it as outside', () => {
+  const keep = document.createElement('div');
+  const other = document.createElement('div');
+  other.setAttribute('data-base-ui-inert', '');
+  document.body.append(keep, other);
+
+  const cleanup = markOthers([keep], { ariaHidden: true });
+
+  expect(other).toHaveAttribute('aria-hidden', 'true');
+
+  cleanup();
+  expect(other).not.toHaveAttribute('aria-hidden');
+});
+
 test('leaves live regions, their ancestors, and scripts exposed', () => {
   const keep = document.createElement('div');
   const liveRegion = document.createElement('div');

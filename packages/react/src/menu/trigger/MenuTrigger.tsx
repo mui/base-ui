@@ -7,7 +7,6 @@ import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { EMPTY_OBJECT } from '@base-ui/utils/empty';
 import { contains, getTarget } from '@base-ui/utils/shadowDom';
-import { safePolygon } from '../../utils/popups/interactions/safePolygon';
 import { useClick } from '../../utils/popups/interactions/useClick';
 import { usePopupTree, usePopupParentNodeId } from '../../utils/popups/tree/PopupTree';
 import { useHoverTriggerInteraction } from '../../utils/popups/interactions/useHoverTriggerInteraction';
@@ -171,11 +170,10 @@ export const MenuTrigger = fastComponentRef(function MenuTrigger(
       openOnHover &&
       !disabled &&
       (!isInMenubar || (parentMenubarHasSubmenuOpen && !isMountedByThisTrigger)),
-    handleClose: safePolygon({ blockPointerEvents: !isInMenubar }),
+    blockPointerEvents: !isInMenubar,
     mouseOnly: true,
-    move: false,
     restMs: parent.type === undefined ? delay : undefined,
-    delay: { close: closeDelay },
+    closeDelay,
     triggerElementRef,
     isActiveTrigger: isTriggerActive,
   });

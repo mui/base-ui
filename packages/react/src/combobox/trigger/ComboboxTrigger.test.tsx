@@ -1007,6 +1007,40 @@ describe('<Combobox.Trigger />', () => {
       expect(screen.queryByRole('listbox')).toBe(null);
     });
 
+    it('continues the search on a closed trigger after a letter commits a value', async () => {
+      const { user } = await render(
+        <Combobox.Root items={['Belgium', 'Brazil', 'Romania']}>
+          <Combobox.Trigger data-testid="trigger">
+            <Combobox.Value />
+          </Combobox.Trigger>
+          <Combobox.Portal>
+            <Combobox.Positioner>
+              <Combobox.Popup>
+                <Combobox.Input />
+                <Combobox.List>
+                  {(item: string) => (
+                    <Combobox.Item key={item} value={item}>
+                      {item}
+                    </Combobox.Item>
+                  )}
+                </Combobox.List>
+              </Combobox.Popup>
+            </Combobox.Positioner>
+          </Combobox.Portal>
+        </Combobox.Root>,
+      );
+
+      const trigger = screen.getByTestId('trigger');
+      await act(async () => trigger.focus());
+
+      await user.keyboard('b');
+      expect(trigger).toHaveTextContent('Belgium');
+
+      await user.keyboard('r');
+      expect(trigger).toHaveTextContent('Brazil');
+      expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    });
+
     it.each([false, true])(
       'selects item when typing after the popup has been opened and closed (items prop, strict: %s)',
       async (strict) => {

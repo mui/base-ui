@@ -1450,13 +1450,14 @@ describe('<Drawer.Viewport />', () => {
 
   it('dismisses when touch starts outside the popup, then continues swiping down inside it', async () => {
     const handleOpenChange = vi.fn();
+    const finalFocus = vi.fn();
 
     await render(
-      <Drawer.Root open onOpenChange={handleOpenChange} swipeDirection="down">
+      <Drawer.Root defaultOpen onOpenChange={handleOpenChange} swipeDirection="down">
         <Drawer.Portal>
           <Drawer.Backdrop data-testid="backdrop" />
           <Drawer.Viewport data-testid="viewport">
-            <Drawer.Popup data-testid="popup">
+            <Drawer.Popup data-testid="popup" finalFocus={finalFocus}>
               <Drawer.Content>Content</Drawer.Content>
             </Drawer.Popup>
           </Drawer.Viewport>
@@ -1488,6 +1489,10 @@ describe('<Drawer.Viewport />', () => {
       false,
       expect.objectContaining({ reason: 'swipe' }),
     );
+
+    await waitFor(() => {
+      expect(finalFocus.mock.calls).toEqual([['touch']]);
+    });
   });
 
   it('treats pen interactions on Drawer.Content as non-touch swipes', async () => {

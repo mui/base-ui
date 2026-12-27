@@ -1,5 +1,6 @@
 'use client';
 import * as React from 'react';
+import { useContextCallback } from '@base-ui/utils/store';
 import { useForcedRerendering } from '@base-ui/utils/useForcedRerendering';
 import { platform } from '@base-ui/utils/platform';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
@@ -163,7 +164,7 @@ export const ListboxList = React.forwardRef(function ListboxList(
     store.context.pointerPressed = false;
     endSession();
   });
-  store.useContextCallback('finishPreventedKeyDown', finishPreventedKeyDown);
+  useContextCallback(store.context, 'finishPreventedKeyDown', finishPreventedKeyDown);
 
   function handleKeyDown(event: React.KeyboardEvent) {
     if (disabled || !isEventFromCurrentTarget(event)) {
@@ -201,7 +202,7 @@ export const ListboxList = React.forwardRef(function ListboxList(
   // change.
   const value = store.useField('value');
   const requestItemSync = useForcedRerendering();
-  store.useContextCallback('requestItemSync', requestItemSync);
+  useContextCallback(store.context, 'requestItemSync', requestItemSync);
   const syncActiveItem = useStableCallback(
     (map?: Map<Element, RenderedItem & { index: number }>) => {
       store.syncRenderedItems(map);

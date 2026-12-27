@@ -167,6 +167,25 @@ export function filterablePopupConformanceTests(config: FilterablePopupConforman
       expect(reopenedInput).not.toHaveAttribute('aria-activedescendant');
     });
 
+    it('keeps the highlight when the trigger is focused while open', async () => {
+      const { user } = await render(createComponent({}));
+      const trigger = screen.getByTestId('trigger');
+      await act(async () => trigger.focus());
+      await user.keyboard('[ArrowDown]');
+
+      const input = await findFocusedInput();
+      const alpha = screen.getByRole(itemRole, { name: 'Alpha' });
+      await waitFor(() => {
+        expect(input).toHaveAttribute('aria-activedescendant', alpha.id);
+      });
+
+      await act(async () => trigger.focus());
+
+      expect(trigger).toHaveFocus();
+      expect(trigger).toHaveAttribute('aria-expanded', 'true');
+      expect(input).toHaveAttribute('aria-activedescendant', alpha.id);
+    });
+
     it('does not submit a surrounding form with Enter while nothing is highlighted', async () => {
       const onSubmit = vi.fn();
       const { user } = await render(<FormTest onSubmit={onSubmit} />);

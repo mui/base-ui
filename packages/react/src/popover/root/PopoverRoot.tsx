@@ -1,5 +1,6 @@
 'use client';
 import * as React from 'react';
+import { useSyncedValues } from '@base-ui/utils/store';
 import { fastComponent } from '@base-ui/utils/fastHooks';
 import { useDismiss } from '../../utils/popups/interactions/useDismiss';
 import { PopupTree } from '../../utils/popups/tree/PopupTree';
@@ -35,7 +36,7 @@ const PopoverRootComponent = fastComponent(function PopoverRootComponent<Payload
 
   usePopupRootSync(store, open);
 
-  store.useSyncedValues({
+  useSyncedValues(store, {
     modal,
   });
 

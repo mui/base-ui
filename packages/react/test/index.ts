@@ -33,6 +33,7 @@ export { filterablePopupConformanceTests } from './filterablePopupConformanceTes
 export { popupConformanceTests } from './popupConformanceTests';
 export type { PopupTestConfig } from './popupConformanceTests';
 export { popupDismissConformanceTests } from './popupDismissConformanceTests';
+export { popupHoverConformanceTests } from './popupHoverConformanceTests';
 export { popupFocusConformanceTests } from './popupFocusConformanceTests';
 export { arrowConformanceTests } from './arrowConformanceTests';
 export { positionerConformanceTests } from './positionerConformanceTests';

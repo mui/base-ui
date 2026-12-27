@@ -15,6 +15,16 @@ function createMountedMenuStore() {
 }
 
 describe('MenuStore', () => {
+  it('shares the mouse-up trigger ref of its parent menu, including one it moves to', () => {
+    const firstParent = new MenuStore();
+    const secondParent = new MenuStore();
+    const store = new MenuStore({ parent: { type: 'menu', store: firstParent } });
+    expect(store.context.allowMouseUpTriggerRef).toBe(firstParent.context.allowMouseUpTriggerRef);
+
+    store.set('parent', { type: 'menu', store: secondParent });
+    expect(store.context.allowMouseUpTriggerRef).toBe(secondParent.context.allowMouseUpTriggerRef);
+  });
+
   describe('openEvent', () => {
     it('keeps the event of a click open when a hover open follows', () => {
       const store = createMountedMenuStore();

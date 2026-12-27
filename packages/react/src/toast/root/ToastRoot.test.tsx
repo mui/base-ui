@@ -3,7 +3,7 @@ import * as React from 'react';
 import * as ReactDOM from 'react-dom';
 import { Toast } from '@base-ui/react/toast';
 import { act, screen, fireEvent, waitFor, within } from '@mui/internal-test-utils';
-import { createRenderer, describeConformance, isJSDOM } from '#test-utils';
+import { createRenderer, describeConformance, isJSDOM, waitSingleFrame } from '#test-utils';
 import type { ToastManagerAddOptions } from '../useToastManager';
 import { List, Button } from '../utils/test-utils';
 import { toastRootStateAttributesMapping } from './ToastRoot';
@@ -84,6 +84,7 @@ function simulateSwipe(
 
 describe('<Toast.Root />', () => {
   const { render } = createRenderer();
+  const { render: renderNonStrict } = createRenderer({ strict: false });
 
   describeConformance(<Toast.Root toast={toast} />, () => ({
     refInstanceof: window.HTMLDivElement,
@@ -148,6 +149,43 @@ describe('<Toast.Root />', () => {
       expect(viewport.style.getPropertyValue('--toast-frontmost-height')).toBe('30px');
     },
   );
+
+  it.skipIf(isJSDOM)('does not update the toasts when observing an unchanged height', async () => {
+    const renderedToasts = new Set<Toast.Root.ToastObject[]>();
+
+    function Stack() {
+      const { toasts } = Toast.useToastManager();
+      renderedToasts.add(toasts);
+      return toasts.map((item) => (
+        <Toast.Root key={item.id} toast={item} data-testid="root">
+          <Toast.Content style={{ height: 20 }} />
+        </Toast.Root>
+      ));
+    }
+
+    const manager = Toast.createToastManager();
+    await renderNonStrict(
+      <Toast.Provider toastManager={manager} timeout={0}>
+        <Toast.Viewport>
+          <Stack />
+        </Toast.Viewport>
+      </Toast.Provider>,
+    );
+
+    await act(async () => {
+      manager.add({ title: 'Toast' });
+    });
+
+    // Let the initial `ResizeObserver` callback run.
+    await act(async () => {
+      await waitSingleFrame();
+      await waitSingleFrame();
+    });
+
+    expect(screen.getByTestId('root').style.getPropertyValue('--toast-height')).toBe('20px');
+    // The empty list, the added toast, and the measured toast.
+    expect(renderedToasts.size).toBe(3);
+  });
 
   it('keeps dynamic title and description ids synchronized with mounted label parts', async () => {
     function App() {

@@ -1,7 +1,7 @@
 'use client';
 import * as React from 'react';
 import { EMPTY_ARRAY } from '@base-ui/utils/empty';
-import type { ReactStore } from '@base-ui/utils/store';
+import type { SelectorStore } from '@base-ui/utils/store';
 import { useAnchorPositioning } from '../../internals/useAnchorPositioning';
 import { POPUP_COLLISION_AVOIDANCE } from '../../internals/constants';
 import type {
@@ -35,7 +35,7 @@ type PopupPositionerStoreState = PopupStoreState<unknown> & {
 };
 
 type PopupPositionerStore = Pick<
-  ReactStore<
+  SelectorStore<
     PopupPositionerStoreState,
     PopupStoreContext<never>,
     // Popover and Menu derive `instantType`; the other stores pass the field through.

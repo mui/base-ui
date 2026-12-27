@@ -67,9 +67,6 @@ function removeCSSVariableInheritance() {
 
 const stateAttributesMapping: StateAttributesMapping<DrawerPopupState> = {
   ...popupTransitionStateMapping,
-  expanded(value) {
-    return value ? { [DrawerPopupDataAttributes.expanded]: '' } : null;
-  },
   nestedDrawerOpen(value) {
     return value ? { [DrawerPopupDataAttributes.nestedDrawerOpen]: '' } : null;
   },
@@ -78,9 +75,6 @@ const stateAttributesMapping: StateAttributesMapping<DrawerPopupState> = {
   },
   swipeDirection(value) {
     return { [DrawerPopupDataAttributes.swipeDirection]: value };
-  },
-  swiping(value) {
-    return value ? { [DrawerPopupDataAttributes.swiping]: '' } : null;
   },
 };
 
