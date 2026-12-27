@@ -73,6 +73,7 @@ describe('<Combobox.Root />', () => {
     itemRole: 'option',
     focusModel: 'virtual',
     homeEnd: false,
+    pageKeys: true,
     selectable: true,
     enterSpaceOpen: false,
     typeahead: false,

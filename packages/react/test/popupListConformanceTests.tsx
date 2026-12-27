@@ -27,6 +27,7 @@ export function popupListConformanceTests(config: PopupListTestConfig) {
     itemRole,
     focusModel = 'dom',
     homeEnd = true,
+    pageKeys = false,
     selectable = false,
     enterSpaceOpen = true,
     typeahead = true,
@@ -723,6 +724,78 @@ export function popupListConformanceTests(config: PopupListTestConfig) {
         });
       });
 
+      if (pageKeys) {
+        it.skipIf(isJSDOM)('moves the highlight by one visible page', async () => {
+          const { user } = await renderList();
+          expect(await openWithKeyboard(user)).toBe(0);
+
+          await user.keyboard('{PageDown}');
+          await expectFocusOnItem(2);
+          expect(getHighlightedIndex()).toBe(2);
+
+          await user.keyboard('{PageDown}');
+          await expectFocusOnItem(4);
+          await waitFor(() => {
+            expect(isFullyVisible(getItem(4))).toBe(true);
+          });
+
+          await user.keyboard('{ArrowDown}');
+          await expectFocusOnItem(5);
+
+          await user.keyboard('{PageUp}');
+          await expectFocusOnItem(3);
+          expect(getHighlightedIndex()).toBe(3);
+        });
+
+        it.skipIf(isJSDOM)(
+          'stops at the last and first items with PageDown and PageUp',
+          async () => {
+            const { user } = await renderList();
+            expect(await openWithKeyboard(user)).toBe(0);
+
+            await user.keyboard('{PageDown>6/}');
+            await expectFocusOnItem(ITEMS.length - 1);
+
+            await user.keyboard('{PageDown}');
+            await settle();
+            expect(getHighlightedIndex()).toBe(ITEMS.length - 1);
+
+            await user.keyboard('{PageUp>6/}');
+            await expectFocusOnItem(0);
+
+            await user.keyboard('{PageUp}');
+            await settle();
+            expect(getHighlightedIndex()).toBe(0);
+          },
+        );
+
+        it('moves to the ends of a list that does not scroll', async () => {
+          const { user } = await renderList({ items: ITEMS.slice(0, 3) });
+          expect(await openWithKeyboard(user)).toBe(0);
+
+          await user.keyboard('{PageDown}');
+          await expectFocusOnItem(2);
+
+          await user.keyboard('{PageUp}');
+          await expectFocusOnItem(0);
+        });
+
+        it('leaves the page keys with a modifier to the browser', async () => {
+          const { user } = await renderList();
+          await expectFocusOnItem(await openWithKeyboard(user));
+          const target = document.activeElement ?? document.body;
+
+          // `fireEvent` returns `false` when a handler prevented the default action.
+          expect(fireEvent.keyDown(target, { key: 'PageDown', ctrlKey: true })).toBe(true);
+          expect(getHighlightedIndex()).toBe(0);
+
+          expect(fireEvent.keyDown(target, { key: 'PageDown' })).toBe(false);
+          await waitFor(() => {
+            expect(getHighlightedIndex()).not.toBe(0);
+          });
+        });
+      }
+
       if (homeEnd) {
         it('keeps handled Home and End keys out of the parent keyboard handler', async () => {
           const parent = vi.fn();
@@ -1203,6 +1276,8 @@ export interface PopupListTestConfig {
    * @default true
    */
   homeEnd?: boolean;
+  /** Whether PageUp and PageDown move the highlight. */
+  pageKeys?: boolean;
   /**
    * Whether the component has a value. When `true`, `root` receives `defaultValue` and
    * `onValueChange`; activating an item must call `onValueChange` with its label, and opening

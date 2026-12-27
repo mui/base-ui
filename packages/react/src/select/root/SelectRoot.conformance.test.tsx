@@ -77,6 +77,7 @@ describe('<Select.Root />', () => {
       ),
       render,
       itemRole: 'option',
+      pageKeys: true,
       selectable: true,
       listEnd: 'stop',
     });

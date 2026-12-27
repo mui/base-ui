@@ -21,6 +21,7 @@ import { useListNavigation } from '../../utils/popups/interactions/useListNaviga
 import { useClick } from '../../utils/popups/interactions/useClick';
 import { isTypeableCombobox } from '../../utils/popups/element';
 import { gridNavigation } from '../../utils/popups/interactions/gridNavigation';
+import { pageNavigation } from '../../utils/popups/interactions/pageNavigation';
 import {
   createChangeEventDetails,
   createGenericEventDetails,
@@ -1463,6 +1464,7 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
     rtl: direction === 'rtl',
     disabledIndices: EMPTY_ARRAY,
     grid: grid ? gridNavigation : undefined,
+    page: grid ? undefined : pageNavigation,
     onNavigate(nextActiveIndex, event) {
       // Ignore automatic navigation while closed, including selected-index sync for inline lists.
       // Inline lists remain navigable while `open` is false, so still allow resets (clearing the
