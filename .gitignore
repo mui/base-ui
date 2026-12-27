@@ -30,6 +30,7 @@ size-snapshot.json
 docs/public/llms.txt
 docs/public/llms-full.txt
 docs/public/index.md
+docs/public/errors.md
 docs/public/react
 packages/react/published-docs/
 .cursor/rules/nx-rules.mdc
@@ -46,5 +47,6 @@ next-env.d.ts
 # Testing
 test-results/
 
-# Benchmark results
-test/performance/benchmarks/results.json
+# `benchmark` CLI output and generated pages
+.benchmark/
+test/benchmark/src/__bench__/

@@ -31,7 +31,7 @@ export const NavigationMenuArrow = React.forwardRef(function NavigationMenuArrow
     uncentered: arrowUncentered,
   };
 
-  const element = useRenderElement('div', componentProps, {
+  return useRenderElement('div', componentProps, {
     state,
     ref: [forwardedRef, arrowRef],
     props: [
@@ -41,8 +41,6 @@ export const NavigationMenuArrow = React.forwardRef(function NavigationMenuArrow
     ],
     stateAttributesMapping: popupStateMapping,
   });
-
-  return element;
 });
 
 export interface NavigationMenuArrowState {

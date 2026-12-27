@@ -30,7 +30,7 @@ export const PreviewCardBackdrop = React.forwardRef(function PreviewCardBackdrop
 
   const element = useRenderElement('div', componentProps, {
     state,
-    ref: [forwardedRef],
+    ref: forwardedRef,
     props: [
       {
         role: 'presentation',

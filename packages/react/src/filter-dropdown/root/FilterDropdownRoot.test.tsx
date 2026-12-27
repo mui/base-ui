@@ -393,6 +393,37 @@ describe('<FilterDropdown.Root />', () => {
       expect(input).not.toHaveAttribute('aria-activedescendant');
     });
   });
+
+  it('resets keyboard modality on reopen without flashing on close', async () => {
+    function App(props: { open: boolean }) {
+      return (
+        <TestFilterDropdownRoot open={props.open} value="">
+          <FilterDropdown.Popup id={undefined}>
+            <FilterDropdown.Input aria-label="Filter countries" activeItemId="item-1" />
+            <FilterDropdown.List id={undefined} />
+          </FilterDropdown.Popup>
+        </TestFilterDropdownRoot>
+      );
+    }
+
+    const { user, setProps } = await render(<App open />);
+    const input = screen.getByRole('searchbox', { name: 'Filter countries' });
+
+    await user.click(input);
+    expect(input).toHaveFocus();
+    expect(input).toHaveAttribute('data-highlighted');
+
+    await user.keyboard('[ArrowDown]');
+    expect(input).not.toHaveAttribute('data-highlighted');
+
+    await setProps({ open: false });
+    expect(input).toHaveFocus();
+    expect(input).not.toHaveAttribute('data-highlighted');
+
+    await setProps({ open: true });
+    expect(input).toHaveFocus();
+    expect(input).toHaveAttribute('data-highlighted');
+  });
 });
 
 function TestFilterDropdownRoot(

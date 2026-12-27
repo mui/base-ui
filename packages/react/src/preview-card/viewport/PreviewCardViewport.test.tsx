@@ -60,7 +60,7 @@ describe('<PreviewCard.Viewport />', () => {
           </PreviewCard.Root>,
         ),
       ).rejects.toThrow(
-        'Base UI: PreviewCardPositionerContext is missing. PreviewCardPositioner parts must be placed within <PreviewCard.Positioner>.',
+        'PreviewCardPositionerContext is missing. PreviewCardPositioner parts must be placed within <PreviewCard.Positioner>.',
       );
     } finally {
       errorSpy.mockRestore();

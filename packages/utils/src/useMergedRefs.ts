@@ -33,22 +33,20 @@ export function useMergedRefs<I>(
   c?: InputRef<I>,
   d?: InputRef<I>,
 ): Result<I> {
-  const forkRef = useRefWithInit(createForkRef<I>).current;
-  if (didChange(forkRef, a, b, c, d)) {
-    update(forkRef, [a, b, c, d]);
-  }
-  return forkRef.callback;
+  return useMergedRefsN([a, b, c, d]);
 }
 
 /**
  * Merges an array of refs into a single memoized callback ref or `null`.
- *
- * If you need to merge a fixed number (up to four) of refs, use `useMergedRefs` instead for better performance.
  */
 export function useMergedRefsN<I>(refs: InputRef<I>[]): Result<I> {
   const forkRef = useRefWithInit(createForkRef<I>).current;
-  if (didChangeN(forkRef, refs)) {
-    update(forkRef, refs);
+  if (
+    forkRef.refs.length !== refs.length ||
+    forkRef.refs.some((ref, index) => ref !== refs[index])
+  ) {
+    forkRef.refs = refs;
+    forkRef.callback = refs.some(Boolean) ? createCallback(forkRef, refs) : null;
   }
   return forkRef.callback;
 }
@@ -56,98 +54,41 @@ export function useMergedRefsN<I>(refs: InputRef<I>[]): Result<I> {
 function createForkRef<I>(): ForkRef<I> {
   return {
     callback: null,
-    cleanup: null as Cleanup | null,
+    cleanup: null,
     refs: [],
   };
 }
 
-function didChange<I>(
-  forkRef: ForkRef<I>,
-  a: InputRef<I>,
-  b: InputRef<I>,
-  c: InputRef<I>,
-  d: InputRef<I>,
-) {
-  // prettier-ignore
-  return (
-    forkRef.refs[0] !== a ||
-    forkRef.refs[1] !== b ||
-    forkRef.refs[2] !== c ||
-    forkRef.refs[3] !== d
-  )
-}
-
-function didChangeN<I>(forkRef: ForkRef<I>, newRefs: InputRef<I>[]) {
-  return (
-    forkRef.refs.length !== newRefs.length ||
-    forkRef.refs.some((ref, index) => ref !== newRefs[index])
-  );
-}
-
-function update<I>(forkRef: ForkRef<I>, refs: InputRef<I>[]) {
-  forkRef.refs = refs;
-
-  if (refs.every((ref) => ref == null)) {
-    forkRef.callback = null;
-    return;
-  }
-
-  forkRef.callback = (instance: I) => {
-    if (forkRef.cleanup) {
-      forkRef.cleanup();
-      forkRef.cleanup = null;
-    }
+function createCallback<I>(forkRef: ForkRef<I>, refs: InputRef<I>[]): React.RefCallback<I> {
+  return (instance: I | null) => {
+    forkRef.cleanup?.();
+    forkRef.cleanup = null;
 
     if (instance != null) {
-      const cleanupCallbacks = Array(refs.length).fill(null) as Array<Cleanup | null>;
-
-      for (let i = 0; i < refs.length; i += 1) {
-        const ref = refs[i];
-        if (ref == null) {
-          continue;
-        }
-        switch (typeof ref) {
-          case 'function': {
-            const refCleanup = ref(instance);
-            if (typeof refCleanup === 'function') {
-              cleanupCallbacks[i] = refCleanup;
-            }
-            break;
-          }
-          case 'object': {
-            ref.current = instance;
-            break;
-          }
-          default:
-        }
-      }
+      const cleanups = refs.map((ref) => assignRef(ref, instance));
 
       forkRef.cleanup = () => {
-        for (let i = 0; i < refs.length; i += 1) {
-          const ref = refs[i];
-          if (ref == null) {
-            continue;
+        refs.forEach((ref, index) => {
+          const cleanup = cleanups[index];
+          if (typeof cleanup === 'function') {
+            cleanup();
+          } else {
+            // A legacy ref detaches by getting `null`; React 19 cleanups are handled above.
+            void assignRef(ref, null);
           }
-          switch (typeof ref) {
-            case 'function': {
-              const cleanupCallback = cleanupCallbacks[i];
-              if (typeof cleanupCallback === 'function') {
-                cleanupCallback();
-              } else {
-                // Legacy ref with no attach-time cleanup: detach by calling it with `null`.
-                // It returns nothing; React 19 cleanups are handled in the branch above.
-                void ref(null);
-              }
-              break;
-            }
-            case 'object': {
-              ref.current = null;
-              break;
-            }
-            default:
-          }
-        }
+        });
       };
     }
   };
+}
+
+function assignRef<I>(ref: InputRef<I>, instance: I | null) {
+  if (typeof ref === 'function') {
+    return ref(instance);
+  }
+  // React rejects a string ref itself, with an error that explains it.
+  if (ref && typeof ref === 'object') {
+    (ref as React.RefObject<I | null>).current = instance;
+  }
+  return undefined;
 }

@@ -31,9 +31,9 @@ export const SelectValue = React.forwardRef(function SelectValue(
 
   const store = useSelectRootContext();
 
-  const value = store.useState('value');
-  const items = store.useState('items');
-  const itemToStringLabel = store.useState('itemToStringLabel');
+  const value = store.useField('selectedValue');
+  const items = store.useField('items');
+  const itemToStringLabel = store.useField('itemToStringLabel');
   const hasSelectedValue = store.useState('hasSelectedValue');
 
   const shouldCheckNullItemLabel = !hasSelectedValue && placeholder != null && childrenProp == null;
@@ -57,14 +57,12 @@ export const SelectValue = React.forwardRef(function SelectValue(
     children = resolveSelectedLabel(value, items, itemToStringLabel);
   }
 
-  const element = useRenderElement('span', componentProps, {
+  return useRenderElement('span', componentProps, {
     state,
     ref: [forwardedRef, store.context.valueRef],
     props: [{ children }, elementProps],
     stateAttributesMapping,
   });
-
-  return element;
 });
 
 export interface SelectValueState {

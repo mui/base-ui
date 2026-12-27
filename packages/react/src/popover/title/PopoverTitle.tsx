@@ -3,7 +3,8 @@ import * as React from 'react';
 import type { BaseUIComponentProps } from '../../internals/types';
 import { usePopoverRootContext } from '../root/PopoverRootContext';
 import { useRenderElement } from '../../internals/useRenderElement';
-import { useBaseUiId } from '../../internals/useBaseUiId';
+import { useRegisteredLabelId } from '../../utils/useRegisteredLabelId';
+import { useStoreIdSetter } from '../../utils/useStoreIdSetter';
 
 /**
  * A heading that labels the popover.
@@ -15,13 +16,12 @@ export const PopoverTitle = React.forwardRef(function PopoverTitle(
   componentProps: PopoverTitle.Props,
   forwardedRef: React.ForwardedRef<HTMLHeadingElement>,
 ) {
-  const { render, className, style, ...elementProps } = componentProps;
+  const { render, className, style, id: idProp, ...elementProps } = componentProps;
 
   const store = usePopoverRootContext();
 
-  const id = useBaseUiId(elementProps.id);
-
-  store.useSyncedValueWithCleanup('titleElementId', id);
+  const setTitleId = useStoreIdSetter(store, 'titleElementId');
+  const id = useRegisteredLabelId(componentProps, setTitleId);
 
   const element = useRenderElement('h2', componentProps, {
     ref: forwardedRef,

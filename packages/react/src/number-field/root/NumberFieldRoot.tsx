@@ -7,7 +7,7 @@ import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { useValueAsRef } from '@base-ui/utils/useValueAsRef';
 import { useForcedRerendering } from '@base-ui/utils/useForcedRerendering';
 import { useMergedRefs } from '@base-ui/utils/useMergedRefs';
-import { visuallyHidden, visuallyHiddenInput } from '@base-ui/utils/visuallyHidden';
+import { visuallyHiddenInput, visuallyHiddenInputPinned } from '@base-ui/utils/visuallyHidden';
 import { ownerDocument } from '@base-ui/utils/owner';
 import { platform } from '@base-ui/utils/platform';
 import { formatNumber } from '@base-ui/utils/formatNumber';
@@ -21,22 +21,12 @@ import { useLabelableId } from '../../internals/labelable-provider/useLabelableI
 import type { BaseUIComponentProps } from '../../internals/types';
 import { stateAttributesMapping } from '../utils/stateAttributesMapping';
 import { useRenderElement } from '../../internals/useRenderElement';
-import {
-  getAllFormatParts,
-  getLocaleDigits,
-  getNumberLocaleDetails,
-  PERMILLE,
-  PERCENTAGES,
-  SPACE_SEPARATOR_RE,
-  BASE_NON_NUMERIC_SYMBOLS,
-  MINUS_SIGNS_WITH_ASCII,
-  PLUS_SIGNS_WITH_ASCII,
-} from '../utils/parse';
 import { toValidatedNumber } from '../utils/validate';
 import type {
   EventWithOptionalKeyState,
   ChangeEventCustomProperties,
   IncrementValueParameters,
+  ValueChangeResult,
 } from '../utils/types';
 import {
   createChangeEventDetails,
@@ -48,6 +38,7 @@ import type {
   ReasonToEvent,
 } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
+import { handleHiddenInputInvalid } from '../../internals/handleHiddenInputInvalid';
 
 /**
  * Groups all parts of the number field and manages its state.
@@ -106,8 +97,6 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
 
   const minWithDefault = min ?? Number.MIN_SAFE_INTEGER;
   const maxWithDefault = max ?? Number.MAX_SAFE_INTEGER;
-  const minWithZeroDefault = min ?? 0;
-  const formatStyle = format?.style;
 
   const inputRef = React.useRef<HTMLInputElement>(null);
   const hiddenInputRef = useMergedRefs(inputRefProp, validation.inputRef);
@@ -141,7 +130,9 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
   );
 
   const allowInputSyncRef = React.useRef(true);
-  const lastChangedValueRef = React.useRef<number | null>(null);
+  // The number the unsaved typed text parsed to when it was typed. Parsing the text again later
+  // could read it differently, since `locale` and `format` may have changed since.
+  const draftValueRef = React.useRef<number | null>(null);
 
   // During SSR, the value is formatted on the server, whose locale may differ from the client's
   // locale. This causes a hydration mismatch, which we manually suppress. This is preferable to
@@ -150,69 +141,7 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
   const [inputValue, setInputValue] = React.useState(() => formatNumber(value, locale, format));
   const [inputMode, setInputMode] = React.useState<InputMode>('numeric');
 
-  const getAllowedNonNumericKeys = useStableCallback(() => {
-    const parts = getAllFormatParts(locale, format);
-
-    const keys = new Set<string>(BASE_NON_NUMERIC_SYMBOLS);
-    const addAll = (chars: readonly string[]) => chars.forEach((char) => keys.add(char));
-
-    // Integer formats omit the decimal from `parts`, so fall back to the locale's separator in that
-    // case; it must stay typeable regardless of whether the format renders a fraction.
-    const decimal =
-      parts.find((part) => part.type === 'decimal')?.value ??
-      getNumberLocaleDetails(locale, format).decimal;
-    keys.add(decimal);
-
-    // Allow every non-digit character the formatter renders — separators, currency symbols, units
-    // (e.g. `km/h`, `°C`), exponent separators, and locale literals — decomposed per character
-    // because the input validates the typed string one character at a time. Deriving these from
-    // the formatter covers multi-character and locale-specific symbols of every part type
-    // uniformly. `compact` suffixes (e.g. `K`/`M`) are excluded because `parseNumber` can't reverse
-    // them, so allowing them would yield a silently incorrect value.
-    parts.forEach((part) => {
-      if (
-        part.type === 'integer' ||
-        part.type === 'fraction' ||
-        part.type === 'exponentInteger' ||
-        part.type === 'compact'
-      ) {
-        return;
-      }
-      addAll(Array.from(part.value));
-      if (SPACE_SEPARATOR_RE.test(part.value)) {
-        keys.add(' ');
-      }
-    });
-    // Digits follow the locale's numbering system, such as `১২` in bn-BD
-    addAll(getLocaleDigits(locale, format));
-
-    const allowPercentSymbols =
-      formatStyle === 'percent' || (formatStyle === 'unit' && format?.unit === 'percent');
-    const allowPermilleSymbols =
-      formatStyle === 'percent' || (formatStyle === 'unit' && format?.unit === 'permille');
-
-    // Tolerate percent/permille variants the formatter doesn't emit but users may type or paste.
-    if (allowPercentSymbols) {
-      addAll(PERCENTAGES);
-    }
-    if (allowPermilleSymbols) {
-      addAll(PERMILLE);
-    }
-
-    // Allow plus sign in all cases; minus sign when negatives are valid, or when out-of-range
-    // entry is allowed so native underflow validation can be triggered from the keyboard.
-    // Exponent notations already allow it above for negative exponents (`2E-2`).
-    addAll(PLUS_SIGNS_WITH_ASCII);
-    if (minWithDefault < 0 || allowOutOfRange) {
-      addAll(MINUS_SIGNS_WITH_ASCII);
-      // Accounting formats show negatives in parentheses, such as `($1.00)`
-      if (format?.currencySign === 'accounting') {
-        addAll(['(', ')']);
-      }
-    }
-
-    return keys;
-  });
+  const allowNegative = minWithDefault < 0 || allowOutOfRange;
 
   const getStepAmount = useStableCallback((event?: EventWithOptionalKeyState) => {
     if (event?.altKey) {
@@ -225,9 +154,13 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
   });
 
   const setValue = useStableCallback(
-    (unvalidatedValue: number | null, details: NumberFieldRoot.ChangeEventDetails): boolean => {
+    (
+      unvalidatedValue: number | null,
+      details: NumberFieldRoot.ChangeEventDetails,
+      signedStep?: number,
+      steps?: number,
+    ): ValueChangeResult => {
       const eventWithOptionalKeyState = details.event as EventWithOptionalKeyState;
-      const dir = details.direction;
 
       // Direct text entry (typing, pasting, clearing, autofill) behaves natively; step-based
       // interactions (keyboard arrows, buttons, wheel, scrub) do not. All direct-entry reasons
@@ -239,14 +172,14 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
 
       const validatedValue = toValidatedNumber(
         unvalidatedValue,
-        dir ? getStepAmount(eventWithOptionalKeyState) * dir : undefined,
+        signedStep,
         minWithDefault,
         maxWithDefault,
-        minWithZeroDefault,
+        snapOnStep ? (min ?? 0) : undefined,
         formatOptionsRef.current,
-        snapOnStep,
         eventWithOptionalKeyState?.altKey ?? false,
         shouldClampValue,
+        steps,
       );
 
       // Notify about a change even when the numeric value is unchanged for input reasons: the
@@ -261,15 +194,13 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
 
         if (details.isCanceled) {
           // Report a vetoed change as not applied, so callers don't commit a value never stored.
-          return false;
+          return { value: valueRef.current, changed: false, canceled: true };
         }
 
         setValueUnwrapped(validatedValue);
         setDirty(validatedValue !== validityData.initialValue);
         hasPendingCommitRef.current = true;
       }
-
-      lastChangedValueRef.current = validatedValue;
 
       // Keep the visible input in sync immediately when programmatic changes occur
       // (increment/decrement, wheel, etc). During direct typing we don't want
@@ -282,13 +213,18 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
       // Formatting can change even if the numeric value hasn't, so ensure a re-render when needed.
       forceRender();
 
-      return shouldFireChange;
+      return { value: validatedValue, changed: shouldFireChange };
     },
   );
 
   const incrementValue = useStableCallback(
-    (amount: number, { direction, currentValue, event, reason }: IncrementValueParameters) => {
-      const prevValue = currentValue == null ? valueRef.current : currentValue;
+    ({ direction, event, reason, steps = 1 }: IncrementValueParameters): ValueChangeResult => {
+      // Every step starts from the visible text when it holds unsaved edits, then the stepped
+      // value replaces that text. Parsing the synced display instead would lose precision that
+      // formatting rounded away, so synced text steps from the stored value.
+      const draftValue = allowInputSyncRef.current ? null : draftValueRef.current;
+      allowInputSyncRef.current = true;
+      const prevValue = draftValue ?? valueRef.current;
       const nativeEvent = event as ReasonToEvent<IncrementValueParameters['reason']> | undefined;
 
       if (typeof prevValue !== 'number') {
@@ -299,10 +235,10 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
       }
 
       return setValue(
-        prevValue + amount * direction,
-        createChangeEventDetails(reason, nativeEvent, undefined, {
-          direction,
-        }),
+        prevValue,
+        createChangeEventDetails(reason, nativeEvent, undefined, { direction }),
+        getStepAmount(event as EventWithOptionalKeyState) * direction,
+        steps,
       );
     },
   );
@@ -338,16 +274,10 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
       }
 
       // iOS numeric software keyboard doesn't have a minus key, so we need to use the default
-      // keyboard to let the user input a negative number.
-      let computedInputMode: typeof inputMode = 'text';
-
-      if (minWithDefault >= 0) {
-        // iOS numeric software keyboard doesn't have a decimal key for "numeric" input mode, but
-        // this is better than the "text" input if possible to use.
-        computedInputMode = 'decimal';
-      }
-
-      setInputMode(computedInputMode);
+      // keyboard to let the user input a negative number. It doesn't have a decimal key for
+      // "numeric" input mode either, but "decimal" is better than the "text" input if possible
+      // to use.
+      setInputMode(minWithDefault >= 0 ? 'decimal' : 'text');
     },
     [minWithDefault],
   );
@@ -398,37 +328,22 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
 
         // Prevent the default behavior to avoid scrolling the page.
         event.preventDefault();
-        allowInputSyncRef.current = true;
-
-        const amount = getStepAmount(event);
 
         // Each wheel turn is a discrete, final change, so commit it immediately like keyboard
         // steps (gated on an actual change so boundary no-ops don't commit).
-        const changed = incrementValue(amount, {
+        const result = incrementValue({
           direction: delta > 0 ? -1 : 1,
           event,
           reason: REASONS.wheel,
         });
-        if (changed) {
-          onValueCommitted(
-            lastChangedValueRef.current,
-            createGenericEventDetails(REASONS.wheel, event),
-          );
+        if (result.changed) {
+          onValueCommitted(result.value, createGenericEventDetails(REASONS.wheel, event));
         }
       }
 
       return addEventListener(element, 'wheel', handleWheel);
     },
-    [
-      allowWheelScrub,
-      incrementValue,
-      disabled,
-      readOnly,
-      getStepAmount,
-      onValueCommitted,
-      lastChangedValueRef,
-      valueRef,
-    ],
+    [allowWheelScrub, incrementValue, disabled, readOnly, onValueCommitted],
   );
 
   const state: NumberFieldRootState = React.useMemo(
@@ -451,18 +366,19 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
       minWithDefault,
       maxWithDefault,
       id,
+      form,
       setValue,
       incrementValue,
       getStepAmount,
       allowInputSyncRef,
+      draftValueRef,
       formatOptionsRef,
       valueRef,
-      lastChangedValueRef,
       hasPendingCommitRef,
       name,
       nameProp,
       inputMode,
-      getAllowedNonNumericKeys,
+      allowNegative,
       min,
       max,
       setInputValue,
@@ -472,11 +388,11 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
       onValueCommitted,
     }),
     [
-      inputRef,
       focusInput,
       minWithDefault,
       maxWithDefault,
       id,
+      form,
       setValue,
       incrementValue,
       getStepAmount,
@@ -485,10 +401,9 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
       name,
       nameProp,
       inputMode,
-      getAllowedNonNumericKeys,
+      allowNegative,
       min,
       max,
-      setInputValue,
       locale,
       state,
       onValueCommitted,
@@ -507,9 +422,7 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
       {element}
       <input
         {...validation.getValidationProps(disabled, {
-          onFocus() {
-            focusInput();
-          },
+          onFocus: focusInput,
           onChange(event: React.ChangeEvent<HTMLInputElement>) {
             // Workaround for https://github.com/react/react/issues/9023
             if (event.nativeEvent.defaultPrevented || disabled || readOnly) {
@@ -519,13 +432,16 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
             // Handle browser autofill.
             const nextValue = event.currentTarget.valueAsNumber;
             const parsedValue = Number.isNaN(nextValue) ? null : nextValue;
-            const details = createChangeEventDetails(REASONS.none, event.nativeEvent);
 
             // `setValue` updates the dirty flag from the stored (clamped) value, so validate with
-            // that same value rather than the raw autofilled one.
-            setValue(parsedValue, details);
+            // that same value rather than the raw autofilled one. A canceled change validates the
+            // value the field kept.
+            const result = setValue(
+              parsedValue,
+              createChangeEventDetails(REASONS.none, event.nativeEvent),
+            );
             clearErrors(name);
-            validation.change(lastChangedValueRef.current ?? parsedValue);
+            validation.change(result.value ?? parsedValue);
           },
         })}
         ref={hiddenInputRef}
@@ -543,7 +459,8 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
         required={required}
         aria-hidden
         tabIndex={-1}
-        style={name ? visuallyHiddenInput : visuallyHidden}
+        style={name ? visuallyHiddenInput : visuallyHiddenInputPinned}
+        onInvalid={handleHiddenInputInvalid}
         suppressHydrationWarning
       />
     </NumberFieldRootContext.Provider>

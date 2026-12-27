@@ -1,6 +1,7 @@
 'use client';
 import c from 'clsx';
 import * as React from 'react';
+import { NOOP } from '@base-ui/utils/empty';
 import { useMergedRefsN } from '@base-ui/utils/useMergedRefs';
 import { useTestInteractions } from '#test-utils';
 import { autoUpdate, flip, offset, shift } from '@floating-ui/react-dom';
@@ -10,22 +11,21 @@ import { useCompositeListItem } from '../../src/internals/composite/list/useComp
 import { getEmptyRootStore } from '../../src/utils/popups/floating-root/getEmptyRootStore';
 import { FloatingFocusManager } from '../../src/utils/popups/focus/FloatingFocusManager';
 import {
-  FloatingNode,
-  FloatingTree,
-  useFloatingNodeId,
-  useFloatingParentNodeId,
-  useFloatingTree,
-} from '../../src/utils/popups/tree/FloatingTree';
+  PopupTreeNode,
+  PopupTree,
+  usePopupNodeId,
+  usePopupParentNodeId,
+} from '../../src/utils/popups/tree/PopupTree';
 import { FloatingPortal } from '../../src/utils/popups/portal/FloatingPortal';
-import { safePolygon } from '../../src/utils/popups/interactions/safePolygon';
 import { useClick } from '../../src/utils/popups/interactions/useClick';
 import { useHoverPopupInteraction } from '../../src/utils/popups/interactions/useHoverPopupInteraction';
 import { useHoverTriggerInteraction } from '../../src/utils/popups/interactions/useHoverTriggerInteraction';
 import { useDismiss } from '../../src/utils/popups/interactions/useDismiss';
 import { useListNavigation } from '../../src/utils/popups/interactions/useListNavigation';
-import { useTypeahead } from '../../src/utils/popups/interactions/useTypeahead';
+import { usePopupTypeahead } from '../../src/utils/popups/interactions/usePopupTypeahead';
 import { useFocus } from '../../src/utils/popups/interactions/useFocus';
 import { useFloating } from './useFloating';
+import { useFixtureTree } from './useFixtureTree';
 import { gridNavigation } from '../../src/utils/popups/interactions/gridNavigation';
 import { GRID_COLUMN_COUNT, renderGridRows } from './renderGridRows';
 import styles from './Menu.module.css';
@@ -39,6 +39,7 @@ type MenuContextType = {
   isOpen: boolean;
   setIsOpen: React.Dispatch<React.SetStateAction<boolean>>;
   parent: MenuContextType | null;
+  orientation: 'vertical' | 'horizontal';
 };
 
 const MenuContext = React.createContext<MenuContextType>({
@@ -50,6 +51,7 @@ const MenuContext = React.createContext<MenuContextType>({
   isOpen: false,
   setIsOpen: () => {},
   parent: null,
+  orientation: 'vertical',
 });
 
 interface MenuProps {
@@ -57,7 +59,7 @@ interface MenuProps {
   nested?: boolean;
   children?: React.ReactNode;
   keepMounted?: boolean;
-  orientation?: 'vertical' | 'horizontal' | 'both';
+  orientation?: 'vertical' | 'horizontal';
   grid?: boolean;
   openOnFocus?: boolean;
 }
@@ -72,7 +74,7 @@ export const MenuComponent = React.forwardRef<
     label,
     keepMounted = false,
     grid,
-    orientation: orientationOption,
+    orientation = 'vertical',
     openOnFocus = false,
     ...props
   },
@@ -86,11 +88,10 @@ export const MenuComponent = React.forwardRef<
   const elementsRef = React.useRef<Array<HTMLButtonElement | null>>([]);
   const labelsRef = React.useRef<Array<string | null>>([]);
 
-  const tree = useFloatingTree();
-  const nodeId = useFloatingNodeId();
-  const parentId = useFloatingParentNodeId();
+  const tree = useFixtureTree();
+  const nodeId = usePopupNodeId();
+  const parentId = usePopupParentNodeId();
   const isNested = parentId != null;
-  const orientation = orientationOption ?? (grid ? 'both' : 'vertical');
 
   const parent = React.useContext(MenuContext);
   const item = useCompositeListItem();
@@ -112,9 +113,11 @@ export const MenuComponent = React.forwardRef<
   const hoverStore = isNested && allowHover ? context.rootStore : fallbackStore;
 
   const hoverReferenceProps = useHoverTriggerInteraction(hoverStore, {
-    delay: { open: 75 },
-    handleClose: safePolygon({ blockPointerEvents: true }),
-    triggerElementRef: hoverStore === fallbackStore ? undefined : refs.domReference,
+    enabled: hoverStore !== fallbackStore,
+    delay: 75,
+    blockPointerEvents: true,
+    isSubmenuTrigger: true,
+    triggerElementRef: refs.domReference,
   });
   useHoverPopupInteraction(hoverStore);
   const hover = React.useMemo(() => ({ reference: hoverReferenceProps }), [hoverReferenceProps]);
@@ -124,18 +127,19 @@ export const MenuComponent = React.forwardRef<
     ignoreMouse: isNested,
   });
   const focus = useFocus(context.rootStore, { enabled: openOnFocus });
-  const dismiss = useDismiss(context.rootStore, { bubbles: true });
+  const dismiss = useDismiss(context.rootStore, { escapeKeyBubbles: true });
   const listNavigation = useListNavigation(context.rootStore, {
     listRef: elementsRef,
     activeIndex,
     nested: isNested,
+    parentOrientation: parent.orientation,
     onNavigate: setActiveIndex,
     orientation,
     grid: grid ? gridNavigation : undefined,
   });
-  const typeahead = useTypeahead(context.rootStore, {
+  const typeahead = usePopupTypeahead(context.rootStore, {
     listRef: labelsRef,
-    onMatch: isOpen ? setActiveIndex : undefined,
+    onMatch: isOpen ? setActiveIndex : NOOP,
     activeIndex,
   });
 
@@ -209,7 +213,7 @@ export const MenuComponent = React.forwardRef<
   }, [allowHover]);
 
   return (
-    <FloatingNode id={nodeId}>
+    <PopupTreeNode id={nodeId}>
       <button
         type="button"
         ref={useMergedRefsN([refs.setReference, item.ref, forwardedRef])}
@@ -261,6 +265,7 @@ export const MenuComponent = React.forwardRef<
           isOpen,
           setIsOpen,
           parent,
+          orientation,
         }}
       >
         <CompositeList elementsRef={elementsRef} labelsRef={labelsRef}>
@@ -303,7 +308,7 @@ export const MenuComponent = React.forwardRef<
           )}
         </CompositeList>
       </MenuContext.Provider>
-    </FloatingNode>
+    </PopupTreeNode>
   );
 });
 
@@ -319,7 +324,7 @@ export const MenuItem = React.forwardRef<
 >(function MenuItem({ label, disabled, ...props }, forwardedRef) {
   const menu = React.useContext(MenuContext);
   const item = useCompositeListItem({ label: disabled ? null : label });
-  const tree = useFloatingTree();
+  const tree = useFixtureTree();
   const isActive = item.index === menu.activeIndex;
 
   return (
@@ -358,7 +363,7 @@ export const MenuItem = React.forwardRef<
           if (
             event.key === 'ArrowRight' &&
             // If the root reference is in a menubar, close parents
-            tree?.nodesRef.current[0].context?.elements.domReference?.closest('[role="menubar"]')
+            tree?.nodes[0].context?.elements.domReference?.closest('[role="menubar"]')
           ) {
             closeParents(menu.parent);
           }
@@ -375,13 +380,13 @@ export const Menu = React.forwardRef<
   HTMLButtonElement,
   MenuProps & React.HTMLProps<HTMLButtonElement>
 >(function MenuWrapper(props, ref) {
-  const parentId = useFloatingParentNodeId();
+  const parentId = usePopupParentNodeId();
 
   if (parentId === null) {
     return (
-      <FloatingTree>
+      <PopupTree>
         <MenuComponent {...props} ref={ref} />
-      </FloatingTree>
+      </PopupTree>
     );
   }
 
@@ -402,7 +407,7 @@ export function Main() {
           <Menu label="Copy as" keepMounted>
             <MenuItem label="Text" />
             <MenuItem label="Video" />
-            <Menu label="Image" keepMounted grid orientation="horizontal">
+            <Menu label="Image" keepMounted grid>
               <MenuItem label=".png" />
               <MenuItem label=".jpg" />
               <MenuItem label=".svg" />

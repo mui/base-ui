@@ -1,4 +1,4 @@
-import { expect, describe, it } from 'vitest';
+import { expect, describe, it, vi } from 'vitest';
 import { hasNullItemLabel, isGroupedItems, resolveSelectedLabel } from './resolveValueLabel';
 
 describe('resolveValueLabel', () => {
@@ -21,6 +21,21 @@ describe('resolveValueLabel', () => {
     const items = [{ value: 'a', label: 'A', items: 'metadata' }];
 
     expect(resolveSelectedLabel('a', items)).toBe('A');
+  });
+
+  it('stops at the first matching item even when its label is null', () => {
+    const readLaterItems = vi.fn(() => [{ value: 'a', label: 'Later label' }]);
+    const items = [
+      { items: [{ value: 'a', label: null }] },
+      {
+        get items() {
+          return readLaterItems();
+        },
+      },
+    ];
+
+    expect(resolveSelectedLabel('a', items)).toBe('a');
+    expect(readLaterItems).not.toHaveBeenCalled();
   });
 
   describe('hasNullItemLabel', () => {

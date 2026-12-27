@@ -214,6 +214,44 @@ describe('<CheckboxGroup />', () => {
       expect(red).toHaveAttribute('aria-checked', 'false');
       expect(green).toHaveAttribute('aria-checked', 'false');
     });
+
+    it('is not called when a checkbox cancels its own change', async () => {
+      const handleValueChange = vi.fn();
+
+      await render(
+        <CheckboxGroup defaultValue={['green']} onValueChange={handleValueChange}>
+          <Checkbox.Root
+            value="red"
+            onCheckedChange={(_, eventDetails) => eventDetails.cancel()}
+            data-testid="red"
+          />
+          <Checkbox.Root value="green" data-testid="green" />
+        </CheckboxGroup>,
+      );
+
+      const red = screen.getByTestId('red');
+
+      fireEvent.click(red);
+
+      expect(handleValueChange).not.toHaveBeenCalled();
+      expect(red).toHaveAttribute('aria-checked', 'false');
+      expect(screen.getByTestId('green')).toHaveAttribute('aria-checked', 'true');
+    });
+
+    it('removes every occurrence of an unchecked value', async () => {
+      const handleValueChange = vi.fn();
+
+      await render(
+        <CheckboxGroup value={['a', 'b', 'a']} onValueChange={handleValueChange}>
+          <Checkbox.Root value="a" data-testid="a" />
+          <Checkbox.Root value="b" />
+        </CheckboxGroup>,
+      );
+
+      fireEvent.click(screen.getByTestId('a'));
+
+      expect(handleValueChange.mock.calls[0][0]).toEqual(['b']);
+    });
   });
 
   describe('prop: defaultValue', () => {
@@ -393,6 +431,40 @@ describe('<CheckboxGroup />', () => {
       expect(group).toHaveAttribute('data-dirty', '');
 
       fireEvent.click(banana);
+
+      expect(group).not.toHaveAttribute('data-dirty');
+    });
+
+    it('[data-dirty] is removed when the parent checkbox returns to the initial value', async () => {
+      await render(
+        <Field.Root name="fruits">
+          <CheckboxGroup
+            defaultValue={['banana', 'apple']}
+            allValues={['apple', 'banana', 'cherry']}
+          >
+            <Checkbox.Root parent data-testid="parent" />
+            <Field.Item>
+              <Checkbox.Root value="apple" />
+            </Field.Item>
+            <Field.Item>
+              <Checkbox.Root value="banana" />
+            </Field.Item>
+            <Field.Item>
+              <Checkbox.Root value="cherry" />
+            </Field.Item>
+          </CheckboxGroup>
+        </Field.Root>,
+      );
+
+      const group = screen.getByRole('group');
+      const parent = screen.getByTestId('parent');
+
+      fireEvent.click(parent);
+      fireEvent.click(parent);
+
+      expect(group).toHaveAttribute('data-dirty', '');
+
+      fireEvent.click(parent);
 
       expect(group).not.toHaveAttribute('data-dirty');
     });
@@ -1463,12 +1535,12 @@ describe('<CheckboxGroup />', () => {
 
   describe.skipIf(isJSDOM)('Form', () => {
     it('includes the checkbox group value in form submission', async () => {
+      const handleSubmit = vi.fn();
       await render(
         <Form
           onSubmit={(event) => {
             event.preventDefault();
-            const formData = new FormData(event.currentTarget);
-            expect(formData.getAll('apple')).toEqual(['fuji-apple', 'gala-apple']);
+            handleSubmit(new FormData(event.currentTarget).getAll('apple'));
           }}
         >
           <Field.Root name="apple">
@@ -1490,6 +1562,7 @@ describe('<CheckboxGroup />', () => {
 
       const submit = screen.getByRole('button');
       fireEvent.click(submit);
+      expect(handleSubmit).toHaveBeenCalledExactlyOnceWith(['fuji-apple', 'gala-apple']);
     });
 
     it('is validated as a group upon form submission', async () => {
@@ -2128,6 +2201,7 @@ describe('<CheckboxGroup />', () => {
     });
 
     it('excludes parent checkboxes from form submission', async () => {
+      const handleSubmit = vi.fn();
       const allValues = ['fuji-apple', 'gala-apple', 'granny-smith-apple'];
 
       function App() {
@@ -2136,12 +2210,7 @@ describe('<CheckboxGroup />', () => {
           <Form
             onSubmit={(event) => {
               event.preventDefault();
-              const formData = new FormData(event.currentTarget);
-              expect(formData.getAll('apple')).toEqual([
-                'fuji-apple',
-                'gala-apple',
-                'granny-smith-apple',
-              ]);
+              handleSubmit(new FormData(event.currentTarget).getAll('apple'));
             }}
           >
             <Field.Root name="apple">
@@ -2177,6 +2246,7 @@ describe('<CheckboxGroup />', () => {
 
       const submit = screen.getByText('Submit');
       fireEvent.click(submit);
+      expect(handleSubmit).toHaveBeenCalledExactlyOnceWith(allValues);
     });
 
     it('appends the id attribute of the error to aria-describedby of individual checkboxes', async () => {

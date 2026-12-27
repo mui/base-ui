@@ -29,11 +29,7 @@ const OTP_VALIDATION_CONFIG: Record<Exclude<OTPValidationType, 'none'>, OTPValid
 };
 
 export function getOTPValidationConfig(validationType: OTPValidationType) {
-  if (validationType === 'none') {
-    return null;
-  }
-
-  return OTP_VALIDATION_CONFIG[validationType];
+  return validationType === 'none' ? null : OTP_VALIDATION_CONFIG[validationType];
 }
 
 export function stripOTPWhitespace(value: string | null | undefined) {

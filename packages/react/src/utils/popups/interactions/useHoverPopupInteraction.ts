@@ -1,15 +1,7 @@
 'use client';
 import * as React from 'react';
-import { addEventListener } from '@base-ui/utils/addEventListener';
-import { mergeCleanups } from '@base-ui/utils/mergeCleanups';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
-import { useTimeout } from '@base-ui/utils/useTimeout';
-import { isElement } from '@floating-ui/utils/dom';
-import { createChangeEventDetails } from '../../../internals/createBaseUIEventDetails';
-import { REASONS } from '../../../internals/reasons';
-import { useFloatingParentNodeId, useFloatingTree } from '../tree/FloatingTree';
 import type { PopupInteractionStore } from '../types';
-import { getNodeChildren } from '../tree/nodes';
 import { getHoverIntent } from './hoverIntent';
 
 export type UseHoverPopupInteractionProps = {
@@ -20,16 +12,10 @@ export type UseHoverPopupInteractionProps = {
    */
   enabled?: boolean | undefined;
   /**
-   * Waits for the specified time when the event listener runs before changing
-   * the `open` state.
+   * How long after the pointer leaves the popup closes.
    * @default 0
    */
-  closeDelay?: number | (() => number) | undefined;
-  /**
-   * Tree node id override for floating elements that participate in the tree
-   * without a `PopupPositioningContext`, such as inline nested navigation menus.
-   */
-  nodeId?: string | undefined;
+  closeDelay?: number | undefined;
 };
 
 /**
@@ -39,17 +25,15 @@ export function useHoverPopupInteraction(
   store: PopupInteractionStore,
   parameters: UseHoverPopupInteractionProps = {},
 ): void {
-  const { enabled = true, closeDelay: closeDelayProp = 0, nodeId: nodeIdProp } = parameters;
+  const { enabled = true, closeDelay = 0 } = parameters;
 
   const open = store.useState('open');
   const positionerElement = store.useState('positionerElement');
-  const anchorElement = store.useState('anchorElement');
+  const anchorElement = store.useState('anchorElement') as HTMLElement | null;
+  // Changes when a detached menu moves to a trigger inside another popup.
+  const tree = store.useState('popupTree');
 
-  const tree = useFloatingTree();
-  const parentId = useFloatingParentNodeId();
   const intent = getHoverIntent(store);
-
-  const childClosedTimeout = useTimeout();
 
   useIsoLayoutEffect(() => {
     if (!open) {
@@ -57,94 +41,21 @@ export function useHoverPopupInteraction(
     }
   }, [open, intent]);
 
-  React.useEffect(
-    () => () => {
-      intent.cancelPendingOpen();
-      intent.restoreOutsidePointerEvents();
-    },
-    [intent],
+  React.useEffect(() => intent.releasePopup, [intent]);
+
+  useIsoLayoutEffect(
+    () =>
+      enabled && open && anchorElement && positionerElement
+        ? intent.blockForPopup(anchorElement, positionerElement)
+        : undefined,
+    [enabled, open, anchorElement, positionerElement, tree, intent],
   );
 
-  useIsoLayoutEffect(() => {
-    if (!enabled) {
-      return undefined;
-    }
-
-    if (
-      open &&
-      isElement(anchorElement) &&
-      positionerElement &&
-      intent.blockOutsidePointerEventsForPopup(
-        anchorElement as HTMLElement | SVGSVGElement,
-        positionerElement,
-        tree,
-        parentId,
-      )
-    ) {
-      return intent.restoreOutsidePointerEvents;
-    }
-
-    return undefined;
-  }, [enabled, open, anchorElement, positionerElement, intent, tree, parentId]);
-
-  React.useEffect(() => {
-    if (!enabled) {
-      return undefined;
-    }
-
-    function hasParentChildren() {
-      return !!(tree && parentId && getNodeChildren(tree.nodesRef.current, parentId).length > 0);
-    }
-
-    function onFloatingMouseEnter() {
-      intent.onPopupMouseEnter();
-      childClosedTimeout.clear();
-      tree?.events.off('floating.closed', onNodeClosed);
-    }
-
-    function onFloatingMouseLeave(event: MouseEvent) {
-      if (hasParentChildren() && tree) {
-        tree.events.on('floating.closed', onNodeClosed);
-        return;
-      }
-
-      intent.onPopupMouseLeave(event, { closeDelay: closeDelayProp, tree, nodeId: nodeIdProp });
-    }
-
-    function onPopupPointerDown(event: PointerEvent) {
-      intent.onPopupPointerDown(event);
-    }
-
-    function onNodeClosed(event: MouseEvent) {
-      if (!tree || !parentId || hasParentChildren()) {
-        return;
-      }
-      // Allow the mouseenter event to fire in case child was closed because mouse moved into parent.
-      childClosedTimeout.start(0, () => {
-        tree.events.off('floating.closed', onNodeClosed);
-        store.setOpen(false, createChangeEventDetails(REASONS.triggerHover, event));
-        tree.events.emit('floating.closed', event);
-      });
-    }
-
-    const floating = positionerElement;
-    return mergeCleanups(
-      floating && addEventListener(floating, 'mouseenter', onFloatingMouseEnter),
-      floating && addEventListener(floating, 'mouseleave', onFloatingMouseLeave),
-      floating && addEventListener(floating, 'pointerdown', onPopupPointerDown, true),
-      () => {
-        tree?.events.off('floating.closed', onNodeClosed);
-      },
-    );
-  }, [
-    enabled,
-    positionerElement,
-    store,
-    closeDelayProp,
-    nodeIdProp,
-    intent,
-    tree,
-    parentId,
-    childClosedTimeout,
-  ]);
+  React.useEffect(
+    () =>
+      enabled && positionerElement
+        ? intent.attachPopup(positionerElement, closeDelay, tree)
+        : undefined,
+    [enabled, positionerElement, closeDelay, tree, intent],
+  );
 }

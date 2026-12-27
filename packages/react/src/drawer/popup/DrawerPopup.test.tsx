@@ -5,10 +5,16 @@ import { Dialog } from '@base-ui/react/dialog';
 import { Drawer } from '@base-ui/react/drawer';
 import { SafeReact } from '@base-ui/utils/safeReact';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
-import { act, fireEvent, screen, waitFor } from '@mui/internal-test-utils';
-import { createRenderer, describeConformance, isJSDOM } from '#test-utils';
+import { act, screen, waitFor } from '@mui/internal-test-utils';
+import {
+  createRenderer,
+  describeConformance,
+  isJSDOM,
+  popupFocusConformanceTests,
+} from '#test-utils';
 import { useDialogRootContext } from '../../dialog/root/DialogRootContext';
 import { useDrawerRootContext } from '../root/DrawerRootContext';
+import { dialogPopupKeyTests } from '../../../test/dialogPopupKeyTests';
 
 function setHeight(element: HTMLElement | null, getValue: () => number) {
   if (element) {
@@ -29,6 +35,37 @@ function PopupHeightProbe() {
 
 describe('<Drawer.Popup />', () => {
   const { render } = createRenderer();
+
+  dialogPopupKeyTests(Drawer, render);
+
+  describe.each([
+    { name: 'modal', modal: true, focusTrap: true },
+    { name: 'modal="trap-focus"', modal: 'trap-focus', focusTrap: true },
+    { name: 'non-modal', modal: false, focusTrap: false },
+  ] as const)('$name', ({ modal, focusTrap }) => {
+    popupFocusConformanceTests({
+      render,
+      focusTrap,
+      restoreFocus: 'popup',
+      defaultInitialFocus: 'popup',
+      // The current trigger defers screen reader focus by one frame.
+      immediateScreenReaderFocus: false,
+      createComponent: ({ children, open, onOpenChange, keepMounted, ...focusProps }) => (
+        <Drawer.Root open={open} onOpenChange={onOpenChange} modal={modal}>
+          <Drawer.Trigger>Open</Drawer.Trigger>
+          <Drawer.Portal keepMounted={keepMounted}>
+            {modal === true && <Drawer.Backdrop />}
+            <Drawer.Viewport>
+              <Drawer.Popup {...focusProps}>
+                {children}
+                <Drawer.Close>Close</Drawer.Close>
+              </Drawer.Popup>
+            </Drawer.Viewport>
+          </Drawer.Portal>
+        </Drawer.Root>
+      ),
+    });
+  });
 
   describeConformance(<Drawer.Popup />, () => ({
     refInstanceof: window.HTMLDivElement,
@@ -142,29 +179,65 @@ describe('<Drawer.Popup />', () => {
     expect(trigger).toHaveFocus();
   });
 
-  it('stops composite navigation keys from escaping the popup', async () => {
-    const handleKeyDown = vi.fn();
-    await render(
-      <div onKeyDown={handleKeyDown}>
-        <Drawer.Root open modal={false}>
+  describe('prop: id', () => {
+    it('sets a custom id that the trigger controls', async () => {
+      const { user } = await render(
+        <Drawer.Root>
+          <Drawer.Trigger>Open</Drawer.Trigger>
           <Drawer.Portal>
             <Drawer.Viewport>
-              <Drawer.Popup>
-                <input aria-label="Field" />
-              </Drawer.Popup>
+              <Drawer.Popup id="custom-popup" />
+            </Drawer.Viewport>
+          </Drawer.Portal>
+        </Drawer.Root>,
+      );
+
+      const trigger = screen.getByRole('button', { name: 'Open' });
+      await user.click(trigger);
+
+      expect(await screen.findByRole('dialog')).toHaveAttribute('id', 'custom-popup');
+      expect(trigger).toHaveAttribute('aria-controls', 'custom-popup');
+    });
+
+    it('keeps the generated id when undefined', async () => {
+      const { user } = await render(
+        <Drawer.Root>
+          <Drawer.Trigger>Open</Drawer.Trigger>
+          <Drawer.Portal>
+            <Drawer.Viewport>
+              <Drawer.Popup id={undefined} />
+            </Drawer.Viewport>
+          </Drawer.Portal>
+        </Drawer.Root>,
+      );
+
+      const trigger = screen.getByRole('button', { name: 'Open' });
+      await user.click(trigger);
+
+      const popup = await screen.findByRole('dialog');
+      expect(popup.id).not.toBe('');
+      expect(trigger).toHaveAttribute('aria-controls', popup.id);
+    });
+  });
+
+  it('applies data-expanded only at the full-height snap point', async () => {
+    function App(props: { snapPoint: number }) {
+      return (
+        <Drawer.Root open snapPoints={[0.5, 1]} snapPoint={props.snapPoint}>
+          <Drawer.Portal>
+            <Drawer.Viewport>
+              <Drawer.Popup data-testid="popup" />
             </Drawer.Viewport>
           </Drawer.Portal>
         </Drawer.Root>
-      </div>,
-    );
+      );
+    }
 
-    const field = screen.getByRole('textbox', { name: 'Field' });
-    field.focus();
-    fireEvent.keyDown(field, { key: 'ArrowDown' });
-    expect(handleKeyDown).not.toHaveBeenCalled();
+    const { rerender } = await render(<App snapPoint={0.5} />);
+    expect(screen.getByTestId('popup')).not.toHaveAttribute('data-expanded');
 
-    fireEvent.keyDown(field, { key: 'a' });
-    expect(handleKeyDown).toHaveBeenCalled();
+    await rerender(<App snapPoint={1} />);
+    expect(screen.getByTestId('popup')).toHaveAttribute('data-expanded', '');
   });
 
   it('applies a negative snap point offset to upward drawers', async () => {

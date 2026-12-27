@@ -21,10 +21,8 @@ export function getStateAttributesProps<State extends Record<string, any>>(
       continue;
     }
 
-    if (value === true) {
-      props[`data-${key.toLowerCase()}`] = '';
-    } else if (value) {
-      props[`data-${key.toLowerCase()}`] = value.toString();
+    if (value) {
+      props[`data-${key.toLowerCase()}`] = value === true ? '' : value.toString();
     }
   }
 

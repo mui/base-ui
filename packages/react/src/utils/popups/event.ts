@@ -61,3 +61,10 @@ export function isClickLikeEvent(event: Event | React.SyntheticEvent) {
   const type = event.type;
   return type === 'click' || type === 'mousedown' || type === 'keydown' || type === 'keyup';
 }
+
+// WebKit fires zero-delta `mousemove`/`pointermove` events when the list scrolls
+// beneath a stationary pointer, moving the highlight during keyboard navigation.
+// https://github.com/mui/base-ui/issues/4002
+export function isStationaryWebKitPointer(event: React.MouseEvent | React.PointerEvent) {
+  return platform.engine.webkit && event.movementX === 0 && event.movementY === 0;
+}

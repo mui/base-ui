@@ -34,11 +34,7 @@ export const PreviewCardViewport = React.forwardRef(function PreviewCardViewport
     children,
   });
 
-  const state: PreviewCardViewportState = {
-    activationDirection: viewportState.activationDirection,
-    transitioning: viewportState.transitioning,
-    instant: instantType,
-  };
+  const state: PreviewCardViewportState = { ...viewportState, instant: instantType };
 
   return useRenderElement('div', componentProps, {
     state,

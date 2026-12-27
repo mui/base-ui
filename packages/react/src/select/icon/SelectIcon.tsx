@@ -24,14 +24,12 @@ export const SelectIcon = React.forwardRef(function SelectIcon(
     open,
   };
 
-  const element = useRenderElement('span', componentProps, {
+  return useRenderElement('span', componentProps, {
     state,
     ref: forwardedRef,
     props: [{ 'aria-hidden': true, children: '▼' }, elementProps],
     stateAttributesMapping: triggerOpenStateMapping,
   });
-
-  return element;
 });
 
 export interface SelectIconState {

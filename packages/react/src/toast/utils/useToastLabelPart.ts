@@ -2,43 +2,55 @@
 import type * as React from 'react';
 import { useId } from '@base-ui/utils/useId';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
+import { resolveRenderedId } from '../../internals/resolveRenderedId';
+import { useRenderElement } from '../../internals/useRenderElement';
 import { useToastRootContext } from '../root/ToastRootContext';
+import type { ToastTitleProps } from '../title/ToastTitle';
+import type { ToastDescriptionProps } from '../description/ToastDescription';
 import { hasRenderableChildren } from './isRenderableNode';
 
 /**
- * Shared logic for `Toast.Title` and `Toast.Description`, which only differ by the rendered tag,
- * the fallback content, and which id setter they register with. Resolves the content and returns
- * the pieces each part passes to `useRenderElement` and `useToastLabelElement`.
- */
-export function useToastLabelPart(
-  idProp: string | undefined,
-  childrenProp: React.ReactNode,
-  part: 'title' | 'description',
-) {
-  const { toast, setTitleId, setDescriptionId } = useToastRootContext();
-
-  const setId = part === 'title' ? setTitleId : setDescriptionId;
-  const children = childrenProp ?? (part === 'title' ? toast.title : toast.description);
-
-  const id = useId(idProp);
-
-  return { id, children, type: toast.type, setId };
-}
-
-/**
+ * Shared implementation of `Toast.Title` and `Toast.Description`, which only differ by the rendered
+ * tag, the fallback content, and which id setter they register with.
+ *
  * Mounts the evaluated label element only when it carries renderable content (so a `render` prop's
  * own children count, while a childless styling-only `render` stays conditional), registering the
  * generated id with the root while the part renders.
  */
-export function useToastLabelElement(
-  element: React.ReactElement | null,
-  id: string | undefined,
-  setId: React.Dispatch<React.SetStateAction<string | undefined>>,
+export function useToastLabelPart<RenderedElement extends HTMLElement>(
+  componentProps: ToastTitleProps | ToastDescriptionProps,
+  forwardedRef: React.ForwardedRef<RenderedElement>,
+  tag: 'h2' | 'p',
 ): React.ReactElement | null {
+  const {
+    render,
+    className,
+    style,
+    id: idProp,
+    children: childrenProp,
+    ...elementProps
+  } = componentProps;
+
+  const { toast, setTitleId, setDescriptionId } = useToastRootContext();
+
+  const isTitle = tag === 'h2';
+  const setId = isTitle ? setTitleId : setDescriptionId;
+  const children = childrenProp ?? (isTitle ? toast.title : toast.description);
+
+  const defaultId = useId(idProp);
+  const id = resolveRenderedId(componentProps, defaultId) || undefined;
+
+  const element = useRenderElement(tag, componentProps, {
+    ref: forwardedRef,
+    state: { type: toast.type },
+    props: { ...elementProps, id, children },
+  });
+
   const shouldRender = hasRenderableChildren(element);
 
   useIsoLayoutEffect(() => {
-    if (!shouldRender) {
+    // An id-less part releases only its own id, in the cleanup of its previous id.
+    if (!shouldRender || id === undefined) {
       return undefined;
     }
 

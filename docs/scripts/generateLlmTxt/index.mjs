@@ -11,14 +11,18 @@ import remarkParse from 'remark-parse';
 import remarkGfm from 'remark-gfm';
 import remarkStringify from 'remark-stringify';
 import { visit } from 'unist-util-visit';
+import { errorCodesToMarkdown } from '@mui/internal-code-infra/error-codes';
 import { createFileContent } from './createFileContent.mjs';
 import { mdxToMarkdown } from './mdxToMarkdown.mjs';
 import { resolveUrl, isAbsoluteUrl } from './resolver.mjs';
+// eslint-disable-next-line import/extensions
+import { releases } from '../../src/data/releases.ts';
 
 const PROJECT_ROOT = path.resolve(import.meta.dirname, '../..');
 const MDX_SOURCE_DIR = path.join(PROJECT_ROOT, 'src/app/(docs)/react');
 const OUTPUT_BASE_DIR = path.join(PROJECT_ROOT, 'public');
 const OUTPUT_REACT_DIR = path.join(OUTPUT_BASE_DIR, 'react');
+const ERROR_CODES_PATH = path.join(PROJECT_ROOT, 'data/errors/error-codes.json');
 
 const NETLIFY_DEPLOYMENT_URL =
   process.env.PULL_REQUEST === 'true' ? process.env.DEPLOY_PRIME_URL : process.env.URL;
@@ -207,6 +211,22 @@ async function generateLlmsTxt() {
     await processSection('components');
     await processSection('utils');
 
+    const errorCodes = JSON.parse(await fs.readFile(ERROR_CODES_PATH, 'utf-8'));
+    const errorsMarkdown = errorCodesToMarkdown(errorCodes, {
+      formatError: (code, message) => `Base UI error #${code}: ${message}`,
+    });
+    await fs.writeFile(path.join(OUTPUT_BASE_DIR, 'errors.md'), errorsMarkdown, 'utf-8');
+    totalFiles += 1;
+    const errorsPage = {
+      id: 'errors',
+      title: 'Error codes',
+      subtitle: '',
+      description: 'The full message of each error code that production builds throw.',
+      urlPath: '/errors',
+      mdUrlPath: '/errors.md',
+      fullMarkdown: errorsMarkdown,
+    };
+
     // Build shared preamble for both files
     const preamble = [
       '# Base UI',
@@ -233,7 +253,15 @@ async function generateLlmsTxt() {
     };
 
     // Define specific orders for sections
-    const overviewOrder = ['quick-start', 'accessibility', 'releases', 'about'];
+    const overviewOrder = [
+      'quick-start',
+      'accessibility',
+      'releases',
+      'about',
+      'community',
+      // Newest version first, as on the releases page.
+      ...releases.map((release) => release.versionSlug),
+    ];
     const handbookOrder = ['styling', 'animation', 'composition'];
     const componentsOrder = Object.keys(metadataBySection.components).sort();
     const utilsOrder = Object.keys(metadataBySection.utils).sort();
@@ -242,8 +270,13 @@ async function generateLlmsTxt() {
     const mapOrderToMetadata = (orderArray, metadataObject) => {
       const metadataList = Object.values(metadataObject);
       const orderMap = new Map(orderArray.map((id, index) => [id, index]));
+      // Pages missing from the order list go last, by id, so the result doesn't depend on the
+      // order globby returns the files in.
       return metadataList.sort((a, b) => {
-        return (orderMap.get(a.id) ?? Infinity) - (orderMap.get(b.id) ?? Infinity);
+        return (
+          (orderMap.get(a.id) ?? Infinity) - (orderMap.get(b.id) ?? Infinity) ||
+          a.id.localeCompare(b.id)
+        );
       });
     };
 
@@ -265,6 +298,10 @@ async function generateLlmsTxt() {
         {
           title: 'Utilities',
           pages: mapOrderToMetadata(utilsOrder, metadataBySection.utils),
+        },
+        {
+          title: 'Troubleshooting',
+          pages: [errorsPage],
         },
       ],
     };

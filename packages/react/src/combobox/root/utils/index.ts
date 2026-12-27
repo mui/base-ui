@@ -34,6 +34,23 @@ export function createCollatorItemFilter(
 }
 
 /**
+ * Whether `query` matches `selectedLabel` when surrounding whitespace on either side is ignored.
+ */
+export function matchesSelectedLabel(
+  collatorFilter: Filter,
+  selectedLabel: string,
+  query: string,
+): boolean {
+  const trimmedSelected = selectedLabel.trim();
+  const trimmedQuery = query.trim();
+  return (
+    trimmedSelected !== '' &&
+    trimmedSelected.length === trimmedQuery.length &&
+    collatorFilter.contains(trimmedSelected, trimmedQuery)
+  );
+}
+
+/**
  * Enhanced filter for single selection mode using Intl.Collator that shows all items
  * when query is empty or matches the current selection, making it easier to browse options.
  */
@@ -55,11 +72,7 @@ export function createSingleSelectionCollatorFilter(
       selectedValue != null ? stringifyAsLabel(selectedValue, selectedValueToString) : '';
 
     // Handle case-insensitive matching consistently
-    if (
-      selectedString &&
-      collatorFilter.contains(selectedString, query) &&
-      selectedString.length === query.length
-    ) {
+    if (selectedString && matchesSelectedLabel(collatorFilter, selectedString, query)) {
       return true;
     }
 

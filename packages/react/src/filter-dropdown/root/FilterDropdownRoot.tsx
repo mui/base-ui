@@ -16,7 +16,7 @@ import type {
   FilterDropdownFilter,
   FilterDropdownRoot as FilterDropdownRootNamespace,
 } from './FilterDropdownRootContext';
-import { FilterDropdownStore } from '../store';
+import { createFilterDropdownStore } from '../store';
 
 /**
  * Holds the filter query, matches it against the registered items, and publishes the result. The
@@ -48,13 +48,21 @@ export function FilterDropdownRoot(props: FilterDropdownRoot.Props): React.JSX.E
   const [renderedListId, setRenderedListId] = React.useState<string | undefined>(undefined);
   const [inputFocusVisible, setInputFocusVisible] = React.useState(openedByKeyboard);
   const [keyboardModality, setKeyboardModality] = React.useState(openedByKeyboard);
+  const [previousOpen, setPreviousOpen] = React.useState(open);
   const [previousOpenedByKeyboard, setPreviousOpenedByKeyboard] = React.useState(openedByKeyboard);
 
-  // Both reset when the host reports a new value; doing it during render skips an extra commit.
   if (openedByKeyboard !== previousOpenedByKeyboard) {
     setPreviousOpenedByKeyboard(openedByKeyboard);
     setInputFocusVisible(openedByKeyboard);
     setKeyboardModality(openedByKeyboard);
+  }
+
+  // Two pointer opens can have keyboard interaction in between.
+  if (open !== previousOpen) {
+    setPreviousOpen(open);
+    if (open) {
+      setKeyboardModality(openedByKeyboard);
+    }
   }
 
   const {
@@ -64,7 +72,7 @@ export function FilterDropdownRoot(props: FilterDropdownRoot.Props): React.JSX.E
   } = useItemRegistry<symbol, FilterDropdownItemRegistration>();
 
   const defaultId = useBaseUiId();
-  const store = useRefWithInit(() => new FilterDropdownStore()).current;
+  const store = useRefWithInit(createFilterDropdownStore).current;
 
   // The count is published as items register, not with the next registry snapshot, so a
   // `Menu.Empty` mounting alongside the items never reads a stale zero.

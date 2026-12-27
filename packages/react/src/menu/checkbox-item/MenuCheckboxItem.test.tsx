@@ -382,8 +382,12 @@ describe('<Menu.CheckboxItem />', () => {
       const item = screen.getByRole('menuitemcheckbox');
       await user.click(item);
 
-      await user.keyboard('{Enter}');
-      await user.keyboard('{Enter}');
+      expect(item).toHaveAttribute('aria-checked', 'true');
+      await user.keyboard('{Escape}');
+      expect(trigger).toHaveAttribute('aria-expanded', 'false');
+      expect(screen.queryByRole('menu')).toBe(null);
+
+      await user.click(trigger);
 
       const itemAfterReopen = screen.getByRole('menuitemcheckbox');
       expect(itemAfterReopen).toHaveAttribute('aria-checked', 'true');
@@ -446,7 +450,7 @@ describe('<Menu.CheckboxItem />', () => {
       const handleKeyDown = vi.fn();
       const handleKeyUp = vi.fn();
 
-      await render(
+      const { user } = await render(
         <Menu.Root open>
           <Menu.Portal>
             <Menu.Positioner>
@@ -470,21 +474,12 @@ describe('<Menu.CheckboxItem />', () => {
       await act(() => item.focus());
       expect(item).toHaveFocus();
 
-      fireEvent.keyDown(item, { key: 'Enter' });
-      expect(handleKeyDown.mock.calls.length).toBe(0);
-      expect(handleClick.mock.calls.length).toBe(0);
-      expect(handleCheckedChange.mock.calls.length).toBe(0);
-
-      fireEvent.keyUp(item, { key: 'Space' });
-      expect(handleKeyUp.mock.calls.length).toBe(0);
-      expect(handleClick.mock.calls.length).toBe(0);
-      expect(handleCheckedChange.mock.calls.length).toBe(0);
-
-      fireEvent.click(item);
-      expect(handleKeyDown.mock.calls.length).toBe(0);
-      expect(handleKeyUp.mock.calls.length).toBe(0);
-      expect(handleClick.mock.calls.length).toBe(0);
-      expect(handleCheckedChange.mock.calls.length).toBe(0);
+      await user.keyboard('[Enter][Space]');
+      await user.click(item);
+      expect(handleKeyDown).not.toHaveBeenCalled();
+      expect(handleKeyUp).not.toHaveBeenCalled();
+      expect(handleClick).not.toHaveBeenCalled();
+      expect(handleCheckedChange).not.toHaveBeenCalled();
     });
   });
 });

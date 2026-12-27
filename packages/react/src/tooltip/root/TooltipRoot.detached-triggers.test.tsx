@@ -5,6 +5,7 @@ import * as ReactDOMServer from 'react-dom/server';
 import {
   createRenderer,
   detachedTriggersConformanceTests,
+  popupHoverConformanceTests,
   isJSDOM,
   resetBrowserPointer,
 } from '#test-utils';
@@ -32,7 +33,7 @@ describe('<Tooltip.Root />', () => {
     });
   });
 
-  const { render, renderToString } = createRenderer();
+  const { render, clock, renderToString } = createRenderer();
 
   it.skipIf(!isJSDOM)(
     'keeps a default-open root open until its detached trigger hydrates',
@@ -171,6 +172,17 @@ describe('<Tooltip.Root />', () => {
       }
     },
   );
+
+  popupHoverConformanceTests({
+    render,
+    clock,
+    parts: Tooltip,
+    openWith: 'focus',
+    directClose: [
+      { name: 'disableHoverablePopup', rootProps: { disableHoverablePopup: true } },
+      { name: 'trackCursorAxis="both"', rootProps: { trackCursorAxis: 'both' } },
+    ],
+  });
 
   detachedTriggersConformanceTests({
     render,

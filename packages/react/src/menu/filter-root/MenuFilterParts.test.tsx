@@ -173,7 +173,7 @@ describe('Menu filter parts conformance', () => {
 
     try {
       await expect(render(<Menu.Trigger />)).rejects.toThrow(
-        'Base UI: <Menu.Trigger> must be either used within a <Menu.Root> component or provided with a handle.',
+        '<Menu.Trigger> must be either used within a <Menu.Root> component or provided with a handle.',
       );
     } finally {
       errorSpy.mockRestore();
@@ -189,7 +189,7 @@ describe('Menu filter parts conformance', () => {
 
     try {
       await expect(render(element)).rejects.toThrow(
-        `Base UI: <Menu.${part}> must be placed in a menu wrapped in <Menu.FilterProvider>.`,
+        `<Menu.${part}> must be placed in a menu wrapped in <Menu.FilterProvider>.`,
       );
     } finally {
       errorSpy.mockRestore();

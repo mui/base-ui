@@ -514,8 +514,8 @@ describe('useRenderElement', () => {
     });
 
     // The Flight client hands a Client Component a `react.lazy` wrapper in place of a
-    // render element created in a Server Component. Skipped below React 19, whose
-    // Children.toArray() is the first to unwrap lazy elements.
+    // render element created in a Server Component. Skipped below React 19, whose Children
+    // API is the first to unwrap lazy elements.
     describe.skipIf(reactMajor < 19)('lazy-wrapped render element (Flight shape)', () => {
       function wrapLazy(
         element: React.ReactElement,
@@ -560,6 +560,26 @@ describe('useRenderElement', () => {
         expect(componentRef.current).toBe(element);
       });
 
+      it.each([
+        { name: 'an unkeyed', key: undefined },
+        { name: 'a keyed', key: 'item' },
+      ])(
+        'keeps $name element mounted when it alternates with the plain element',
+        async ({ key }) => {
+          const { container, setProps } = await render(
+            <TestComponent render={<div key={key} />} />,
+          );
+          const element = container.firstElementChild;
+          expect(element).not.toBe(null);
+
+          await setProps({ render: wrapLazy(<div key={key} />) });
+          expect(container.firstElementChild).toBe(element);
+
+          await setProps({ render: <div key={key} /> });
+          expect(container.firstElementChild).toBe(element);
+        },
+      );
+
       it('does not unwrap a pending element when disabled', async () => {
         const init = vi.fn(() => {
           throw new Promise(() => {});
@@ -579,8 +599,8 @@ describe('useRenderElement', () => {
         expect(init).not.toHaveBeenCalled();
       });
 
-      // `Children.toArray` drops nullish and boolean children but keeps strings and
-      // numbers, so both shapes have to survive as invalid render elements.
+      // A wrapper that unwraps to anything but an element, scalars included, is still
+      // reported as an invalid render element.
       it.each([
         ['null', null],
         ['false', false],

@@ -12,9 +12,7 @@ export const NavigationMenuItemContext = React.createContext<
 export function useNavigationMenuItemContext() {
   const value = React.useContext(NavigationMenuItemContext);
   if (!value) {
-    throw new Error(
-      'Base UI: NavigationMenuItem parts must be used within a <NavigationMenu.Item>.',
-    );
+    throw new Error('NavigationMenuItem parts must be used within a <NavigationMenu.Item>.');
   }
   return value;
 }

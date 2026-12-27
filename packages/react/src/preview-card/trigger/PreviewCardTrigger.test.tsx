@@ -1,10 +1,12 @@
-import { expect, vi, describe, it } from 'vitest';
+import { expect, vi, describe, it, beforeEach } from 'vitest';
 import { PreviewCard } from '@base-ui/react/preview-card';
 import { fireEvent, screen, waitFor } from '@mui/internal-test-utils';
-import { createRenderer, describeConformance, wait } from '#test-utils';
+import { createRenderer, describeConformance, resetBrowserPointer, wait } from '#test-utils';
 
 describe('<PreviewCard.Trigger />', () => {
   const { render } = createRenderer();
+
+  beforeEach(resetBrowserPointer);
 
   describeConformance(<PreviewCard.Trigger />, () => ({
     refInstanceof: window.HTMLAnchorElement,
@@ -18,7 +20,7 @@ describe('<PreviewCard.Trigger />', () => {
 
     try {
       await expect(render(<PreviewCard.Trigger />)).rejects.toThrow(
-        'Base UI: <PreviewCard.Trigger> must be either used within a <PreviewCard.Root> component or provided with a handle.',
+        '<PreviewCard.Trigger> must be either used within a <PreviewCard.Root> component or provided with a handle.',
       );
     } finally {
       errorSpy.mockRestore();

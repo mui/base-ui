@@ -41,7 +41,7 @@ export const DialogTrigger = fastComponentRef(function DialogTrigger(
   const store = handleStore ?? dialogRootStore;
   if (!store) {
     throw new Error(
-      'Base UI: <Dialog.Trigger> must be used within <Dialog.Root> or provided with a handle.',
+      '<Dialog.Trigger> must be used within <Dialog.Root> or provided with a handle.',
     );
   }
 

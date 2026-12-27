@@ -4,9 +4,11 @@ import { act, ignoreActWarnings, screen, waitFor } from '@mui/internal-test-util
 import { Dialog } from '@base-ui/react/dialog';
 import { Menu } from '@base-ui/react/menu';
 import { Popover } from '@base-ui/react/popover';
-import { createRenderer, isJSDOM } from '#test-utils';
+import { createRenderer, isJSDOM, resetBrowserPointer } from '#test-utils';
 
 describe.skipIf(isJSDOM)('useTriggerFocusGuards', () => {
+  beforeAll(resetBrowserPointer);
+
   const { render } = createRenderer();
 
   // Native Tab runs a microtask checkpoint between the trigger's blur and the guard's focus,
@@ -64,6 +66,41 @@ describe.skipIf(isJSDOM)('useTriggerFocusGuards', () => {
       });
       return trigger;
     }
+
+    it('moves focus after the trigger when tabbing forward from the popup during its exit animation', async () => {
+      await render(
+        <div>
+          <style>{`
+            .popup[data-ending-style] { animation: fade-out 60s forwards; }
+            @keyframes fade-out { to { opacity: 0; } }
+          `}</style>
+          <TestPopup className="popup" />
+          <button data-testid="after">After</button>
+        </div>,
+      );
+
+      await openPopup();
+      const inside = screen.getByTestId('inside');
+      await act(async () => inside.focus());
+      await user.keyboard('{Escape}');
+
+      expect(screen.getByTestId('popup')).toHaveAttribute('data-ending-style');
+      expect(inside).toHaveFocus();
+
+      await user.tab();
+
+      const after = screen.getByTestId('after');
+      expect(after).toHaveFocus();
+      // End the animation here, so slow key presses can't outlast it.
+      screen
+        .getByTestId('popup')
+        .getAnimations()
+        .forEach((animation) => animation.finish());
+      await waitFor(() => {
+        expect(screen.queryByTestId('popup')).toBe(null);
+      });
+      expect(after).toHaveFocus();
+    });
 
     describe.each(['forward', 'backward'] as const)('tabbing %s', (direction) => {
       /** Puts focus on the element the upcoming Tab should leave from. */
@@ -154,7 +191,14 @@ describe.skipIf(isJSDOM)('useTriggerFocusGuards', () => {
             }
 
             return (
-              <div>
+              // Menu opens on mouse down, so the trigger must not move before the mouse up.
+              <div
+                style={{
+                  display: 'flex',
+                  flexDirection: direction === 'backward' ? 'row-reverse' : 'row',
+                  justifyContent: direction === 'backward' ? 'flex-end' : 'flex-start',
+                }}
+              >
                 {direction === 'backward' && controls.reverse()}
                 <TestPopup tabIndex={-1} open={open} onOpenChange={setOpen} />
                 {direction === 'forward' && controls}

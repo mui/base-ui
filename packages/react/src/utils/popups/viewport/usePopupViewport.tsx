@@ -7,14 +7,15 @@ import { usePreviousValue } from '@base-ui/utils/usePreviousValue';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { ownerDocument } from '@base-ui/utils/owner';
-import type { ReactStore } from '@base-ui/utils/store';
-import type { Dimensions } from '@floating-ui/react-dom';
+import type { SelectorStore } from '@base-ui/utils/store';
+import type { AdaptiveOrigin, Dimensions } from '../positioning/types';
+import type { PopupStoreSelectors, PopupStoreState } from '../store';
 import { useAnimationsFinished } from '../../../internals/useAnimationsFinished';
 import type { StateAttributesMapping } from '../../../internals/getStateAttributesProps';
 import { usePopupAutoResize } from './usePopupAutoResize';
 import type { Side } from '../../../internals/useAnchorPositioning';
 import { useDirection } from '../../../direction-provider';
-import { adaptiveOrigin } from '../positioning/adaptiveOriginMiddleware';
+import { adaptiveOrigin } from '../positioning/adaptiveOrigin';
 import * as CommonPopupCssVars from './CommonPopupCssVars';
 import * as CommonViewportDataAttributes from './CommonViewportDataAttributes';
 
@@ -40,7 +41,14 @@ export interface PopupViewportState {
   transitioning: boolean;
 }
 
-type PopupViewportStore = Pick<ReactStore<any, any, any>, 'useState' | 'set'>;
+type PopupViewportStore = Pick<
+  SelectorStore<
+    PopupStoreState<unknown> & { adaptiveOrigin: AdaptiveOrigin | undefined },
+    unknown,
+    PopupStoreSelectors
+  >,
+  'useState' | 'set'
+>;
 
 export interface UsePopupViewportParameters {
   /**
@@ -312,30 +320,24 @@ export function getActivationDirection(offset: Offset | null): string | undefine
     return undefined;
   }
 
-  return `${getValueWithTolerance(offset.horizontal, 5, 'right', 'left')} ${getValueWithTolerance(offset.vertical, 5, 'down', 'up')}`;
+  return `${getValueWithTolerance(offset.horizontal, 'right', 'left')} ${getValueWithTolerance(offset.vertical, 'down', 'up')}`;
 }
 
 /**
  * Returns a label describing the value (positive/negative) treating values
- * within tolerance as zero.
+ * within a tolerance of 5 as zero.
  *
  * @param value Value to check
- * @param tolerance Tolerance to treat the value as zero.
  * @param positiveLabel
  * @param negativeLabel
- * @returns If 0 < abs(value) < tolerance, returns an empty string. Otherwise returns positiveLabel or negativeLabel.
+ * @returns If abs(value) <= 5, returns an empty string. Otherwise returns positiveLabel or negativeLabel.
  */
-function getValueWithTolerance(
-  value: number,
-  tolerance: number,
-  positiveLabel: string,
-  negativeLabel: string,
-) {
-  if (value > tolerance) {
+function getValueWithTolerance(value: number, positiveLabel: string, negativeLabel: string) {
+  if (value > 5) {
     return positiveLabel;
   }
 
-  if (value < -tolerance) {
+  if (value < -5) {
     return negativeLabel;
   }
 
@@ -349,18 +351,10 @@ export function calculateRelativePosition(from: Element, to: Element): Offset {
   const fromRect = from.getBoundingClientRect();
   const toRect = to.getBoundingClientRect();
 
-  const fromCenter = {
-    x: fromRect.left + fromRect.width / 2,
-    y: fromRect.top + fromRect.height / 2,
-  };
-  const toCenter = {
-    x: toRect.left + toRect.width / 2,
-    y: toRect.top + toRect.height / 2,
-  };
-
+  // The distance between the centers of the two elements.
   return {
-    horizontal: toCenter.x - fromCenter.x,
-    vertical: toCenter.y - fromCenter.y,
+    horizontal: toRect.left + toRect.width / 2 - (fromRect.left + fromRect.width / 2),
+    vertical: toRect.top + toRect.height / 2 - (fromRect.top + fromRect.height / 2),
   };
 }
 

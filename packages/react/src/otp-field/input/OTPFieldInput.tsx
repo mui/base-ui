@@ -9,15 +9,11 @@ import type { BaseUIComponentProps } from '../../internals/types';
 import { useDirection } from '../../internals/direction-context/DirectionContext';
 import { useSetFieldFocused } from '../../internals/field-root-context/useSetFieldFocused';
 import { useRenderElement } from '../../internals/useRenderElement';
-import {
-  createChangeEventDetails,
-  createGenericEventDetails,
-} from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
-import { useOTPFieldRootContext, getOTPFieldInputState } from '../root/OTPFieldRootContext';
+import { useOTPFieldRootContext } from '../root/OTPFieldRootContext';
 import type { OTPFieldRootState } from '../root/OTPFieldRoot';
 import { inputStateAttributesMapping } from '../utils/stateAttributesMapping';
-import { normalizeOTPValueWithDetails, removeOTPCharacter, replaceOTPValue } from '../utils/otp';
+import { removeOTPCharacter, replaceOTPValue } from '../utils/otp';
 
 /**
  * An individual OTP character input.
@@ -41,29 +37,24 @@ export const OTPFieldInput = React.forwardRef(function OTPFieldInput(
   const {
     activeIndex,
     autoComplete,
-    disabled,
     form,
     focusInput,
-    queueFocusInput,
-    getInputId,
     handleInputBlur,
     handleInputFocus,
+    id,
     inputMode,
     inputAriaLabelledBy,
     invalid,
-    length,
     mask,
     pattern,
-    reportValueInvalid,
-    readOnly,
-    required,
+    normalizeInput,
     normalizeValue,
     setFocused: setRootFocused,
     setValue,
     state,
     validationType,
-    value,
   } = useOTPFieldRootContext();
+  const { disabled, length, readOnly, required, value } = state;
 
   const { ref: listItemRef, index } = useCompositeListItem({ guess: true });
   const inputRef = React.useRef<HTMLInputElement | null>(null);
@@ -77,16 +68,19 @@ export const OTPFieldInput = React.forwardRef(function OTPFieldInput(
   const [composingValue, setComposingValue] = React.useState<string | null>(null);
 
   const slotValue = value[index] ?? '';
-  const inputState = getOTPFieldInputState(state, slotValue, index);
-  const slotAriaLabel = externalAriaLabel;
-  const inheritedLabel = externalAriaLabelledBy ?? inputAriaLabelledBy;
-  const ariaLabel = index === 0 ? undefined : slotAriaLabel;
+  const inputState: OTPFieldInputState = {
+    ...state,
+    value: slotValue,
+    index,
+    filled: slotValue !== '',
+  };
+  const ariaLabel = index === 0 ? undefined : externalAriaLabel;
 
   /* istanbul ignore else -- `process.env.NODE_ENV` is a build-time constant under test */
   if (process.env.NODE_ENV !== 'production') {
     // eslint-disable-next-line react-hooks/rules-of-hooks
     React.useEffect(() => {
-      if (index !== 0 || slotAriaLabel == null || inputRef.current?.labels?.length) {
+      if (index !== 0 || externalAriaLabel == null || inputRef.current?.labels?.length) {
         return;
       }
 
@@ -95,7 +89,7 @@ export const OTPFieldInput = React.forwardRef(function OTPFieldInput(
         '<OTPField.Input> ignores `aria-label` on the first input. Use a `<label>` or `<Field.Label>` to label the OTP field.',
         ownerStackMessage,
       );
-    }, [index, slotAriaLabel]);
+    }, [index, externalAriaLabel]);
   }
 
   function commitValue(
@@ -103,26 +97,14 @@ export const OTPFieldInput = React.forwardRef(function OTPFieldInput(
     reason: typeof REASONS.inputChange | typeof REASONS.inputPaste,
     event: React.SyntheticEvent<HTMLInputElement>,
   ) {
-    const [nextDigits, didRejectCharacters] = normalizeOTPValueWithDetails(
-      rawValue,
-      length,
-      validationType,
-      normalizeValue,
-    );
-
-    if (didRejectCharacters) {
-      reportValueInvalid(rawValue, createGenericEventDetails(reason, event.nativeEvent));
-    }
+    const nextDigits = normalizeInput(rawValue, reason, event.nativeEvent);
 
     if (nextDigits === '') {
       // Typed input edits the slot in place: clear it, or restore its character when every
       // typed character was rejected. An empty or fully rejected paste changes nothing.
       if (reason === REASONS.inputChange) {
         if (rawValue === '') {
-          setValue(
-            removeOTPCharacter(value, index),
-            createChangeEventDetails(REASONS.inputClear, event.nativeEvent),
-          );
+          setValue(removeOTPCharacter(value, index), REASONS.inputClear, event.nativeEvent);
         } else if (slotValue !== '') {
           event.currentTarget.value = slotValue;
           event.currentTarget.select();
@@ -131,18 +113,16 @@ export const OTPFieldInput = React.forwardRef(function OTPFieldInput(
       return;
     }
 
-    const committedValue = setValue(
+    setValue(
       replaceOTPValue(value, index, nextDigits, length, validationType, normalizeValue),
-      createChangeEventDetails(reason, event.nativeEvent),
+      reason,
+      event.nativeEvent,
+      Math.min(index + nextDigits.length, length - 1),
     );
-
-    if (committedValue != null) {
-      queueFocusInput(Math.min(index + nextDigits.length, length - 1), committedValue);
-    }
   }
 
   const inputProps: React.ComponentProps<'input'> = {
-    id: getInputId(index),
+    id: index === 0 || id == null ? id : `${id}-${index + 1}`,
     value: composingValue ?? slotValue,
     type: mask ? 'password' : 'text',
     inputMode,
@@ -158,7 +138,8 @@ export const OTPFieldInput = React.forwardRef(function OTPFieldInput(
     pattern,
     readOnly,
     required,
-    'aria-labelledby': ariaLabel == null ? inheritedLabel : undefined,
+    'aria-labelledby':
+      ariaLabel == null ? (externalAriaLabelledBy ?? inputAriaLabelledBy) : undefined,
     'aria-invalid': !disabled && invalid ? true : undefined,
     'aria-label': ariaLabel,
     onMouseDown(event) {
@@ -223,35 +204,26 @@ export const OTPFieldInput = React.forwardRef(function OTPFieldInput(
         return;
       }
 
-      const firstIndex = 0;
-      const lastIndex = Math.max(length - 1, firstIndex);
+      const lastIndex = Math.max(length - 1, 0);
       const endTargetIndex = Math.min(value.length, lastIndex);
       const hasBoundaryModifier = (event.ctrlKey || event.metaKey) && !event.altKey;
       const isRtl = direction === 'rtl';
-      const previousKey = isRtl ? 'ArrowRight' : 'ArrowLeft';
-      const nextKey = isRtl ? 'ArrowLeft' : 'ArrowRight';
+      let navigationIndex: number | undefined;
 
-      if (event.key === previousKey) {
-        stopEvent(event);
-        focusInput(hasBoundaryModifier ? firstIndex : Math.max(firstIndex, index - 1));
-        return;
+      // `focusInput` clamps the index to the rendered slots.
+      if (event.key === (isRtl ? 'ArrowRight' : 'ArrowLeft')) {
+        navigationIndex = hasBoundaryModifier ? 0 : index - 1;
+      } else if (event.key === (isRtl ? 'ArrowLeft' : 'ArrowRight')) {
+        navigationIndex = hasBoundaryModifier ? endTargetIndex : Math.min(lastIndex, index + 1);
+      } else if (event.key === 'Home' || event.key === 'ArrowUp') {
+        navigationIndex = 0;
+      } else if (event.key === 'End' || event.key === 'ArrowDown') {
+        navigationIndex = endTargetIndex;
       }
 
-      if (event.key === nextKey) {
+      if (navigationIndex != null) {
         stopEvent(event);
-        focusInput(hasBoundaryModifier ? endTargetIndex : Math.min(lastIndex, index + 1));
-        return;
-      }
-
-      if (event.key === 'Home' || event.key === 'ArrowUp') {
-        stopEvent(event);
-        focusInput(firstIndex);
-        return;
-      }
-
-      if (event.key === 'End' || event.key === 'ArrowDown') {
-        stopEvent(event);
-        focusInput(endTargetIndex);
+        focusInput(navigationIndex);
         return;
       }
 
@@ -260,19 +232,12 @@ export const OTPFieldInput = React.forwardRef(function OTPFieldInput(
       }
 
       function setKeyboardValue(nextValue: string, targetIndex: number) {
-        const committedValue = setValue(
-          nextValue,
-          createChangeEventDetails(REASONS.keyboard, event.nativeEvent),
-        );
-
-        if (committedValue != null) {
-          queueFocusInput(targetIndex, committedValue);
-        }
+        setValue(nextValue, REASONS.keyboard, event.nativeEvent, targetIndex);
       }
 
       if (event.key === 'Backspace' && hasBoundaryModifier) {
         stopEvent(event);
-        setKeyboardValue('', firstIndex);
+        setKeyboardValue('', 0);
         return;
       }
 
@@ -282,10 +247,9 @@ export const OTPFieldInput = React.forwardRef(function OTPFieldInput(
         return;
       }
 
-      const inputValue = event.currentTarget.value;
       const fullSelection =
         event.currentTarget.selectionStart === 0 &&
-        event.currentTarget.selectionEnd === inputValue.length;
+        event.currentTarget.selectionEnd === event.currentTarget.value.length;
 
       if (event.key.length === 1 && fullSelection && slotValue === event.key) {
         stopEvent(event);
@@ -297,7 +261,7 @@ export const OTPFieldInput = React.forwardRef(function OTPFieldInput(
 
       if (event.key === 'Backspace') {
         stopEvent(event);
-        const targetIndex = Math.max(firstIndex, index - 1);
+        const targetIndex = Math.max(0, index - 1);
         const deleteIndex = slotValue === '' ? targetIndex : index;
         setKeyboardValue(removeOTPCharacter(value, deleteIndex), targetIndex);
       }
@@ -329,14 +293,12 @@ export const OTPFieldInput = React.forwardRef(function OTPFieldInput(
     },
   };
 
-  const element = useRenderElement('input', componentProps, {
+  return useRenderElement('input', componentProps, {
     ref: [forwardedRef, listItemRef, inputRef],
     state: inputState,
     props: [inputProps, elementProps],
     stateAttributesMapping: inputStateAttributesMapping,
   });
-
-  return element;
 });
 
 export interface OTPFieldInputState extends Omit<OTPFieldRootState, 'filled' | 'value'> {

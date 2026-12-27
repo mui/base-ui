@@ -9,7 +9,9 @@ import {
   isJSDOM,
   popupConformanceTests,
   resetBrowserPointer,
+  popupDismissConformanceTests,
 } from '#test-utils';
+import type { PopupTestConfig } from '#test-utils';
 import { REASONS } from '../../internals/reasons';
 import { CLOSE_DELAY, OPEN_DELAY } from '../utils/constants';
 
@@ -24,11 +26,91 @@ describe('<PreviewCard.Root />', () => {
 
   const { render, clock } = createRenderer();
 
+  it('closes when the trigger that replaced its own unmounts', async () => {
+    function App(props: { trigger?: string }) {
+      return (
+        <PreviewCard.Root defaultOpen defaultTriggerId="a">
+          {props.trigger && (
+            <PreviewCard.Trigger key={props.trigger} id={props.trigger}>
+              Trigger
+            </PreviewCard.Trigger>
+          )}
+          <PreviewCard.Portal>
+            <PreviewCard.Positioner>
+              <PreviewCard.Popup data-testid="popup" />
+            </PreviewCard.Positioner>
+          </PreviewCard.Portal>
+        </PreviewCard.Root>
+      );
+    }
+    const { setProps } = await render(<App trigger="a" />);
+    await setProps({ trigger: 'b' });
+    await flushMicrotasks();
+    expect(screen.queryByTestId('popup')).not.toBe(null);
+
+    await setProps({ trigger: undefined });
+
+    await waitFor(() => {
+      expect(screen.queryByTestId('popup')).toBe(null);
+    });
+  });
+
+  it('keeps the payload while a controlled reopen moves to another trigger', async () => {
+    const handle = PreviewCard.createHandle<string>();
+    const payloads: Array<string | undefined> = [];
+    let setState!: (state: { open: boolean; triggerId: string | null }) => void;
+
+    function App() {
+      const [state, setStateInternal] = React.useState<{ open: boolean; triggerId: string | null }>(
+        {
+          open: true,
+          triggerId: 'first',
+        },
+      );
+      setState = setStateInternal;
+      return (
+        <React.Fragment>
+          <PreviewCard.Trigger handle={handle} id="first" payload="First">
+            First
+          </PreviewCard.Trigger>
+          <PreviewCard.Trigger handle={handle} id="second" payload="Second">
+            Second
+          </PreviewCard.Trigger>
+          <PreviewCard.Root handle={handle} open={state.open} triggerId={state.triggerId}>
+            {({ payload }) => {
+              payloads.push(payload);
+              return (
+                <PreviewCard.Portal>
+                  <PreviewCard.Positioner>
+                    <PreviewCard.Popup>{payload}</PreviewCard.Popup>
+                  </PreviewCard.Positioner>
+                </PreviewCard.Portal>
+              );
+            }}
+          </PreviewCard.Root>
+        </React.Fragment>
+      );
+    }
+
+    await render(<App />);
+    await act(async () => {
+      setState({ open: false, triggerId: null });
+    });
+
+    payloads.length = 0;
+    await act(async () => {
+      setState({ open: true, triggerId: 'second' });
+    });
+
+    expect(payloads).not.toContain(undefined);
+    expect(payloads.at(-1)).toBe('Second');
+  });
+
   async function tick(ms: number) {
     await advanceReactClock(clock, ms);
   }
 
-  popupConformanceTests({
+  const popupConfig: PopupTestConfig = {
     createComponent: (props) => (
       <PreviewCard.Root {...props.root}>
         <PreviewCard.Trigger href="#" {...props.trigger}>
@@ -43,6 +125,13 @@ describe('<PreviewCard.Root />', () => {
     ),
     render,
     triggerMouseAction: 'hover',
+  };
+
+  popupConformanceTests(popupConfig);
+
+  popupDismissConformanceTests({
+    ...popupConfig,
+    outsidePressEvent: { mouse: 'sloppy', touch: 'sloppy' },
   });
 
   describe('data-instant', () => {
@@ -184,8 +273,8 @@ describe('<PreviewCard.Root />', () => {
             <TestPreviewCard
               rootProps={{
                 open,
-                onOpenChange: (nextOpen) => {
-                  handleChange(open);
+                onOpenChange: (nextOpen, details) => {
+                  handleChange(nextOpen, details);
                   setOpen(nextOpen);
                 },
               }}
@@ -216,8 +305,16 @@ describe('<PreviewCard.Root />', () => {
 
         expect(screen.queryByText('Content')).toBe(null);
         expect(handleChange.mock.calls.length).toBe(2);
-        expect(handleChange.mock.calls[0][0]).toBe(false);
-        expect(handleChange.mock.calls[1][0]).toBe(true);
+        expect(handleChange).toHaveBeenNthCalledWith(
+          1,
+          true,
+          expect.objectContaining({ reason: REASONS.triggerHover, trigger }),
+        );
+        expect(handleChange).toHaveBeenNthCalledWith(
+          2,
+          false,
+          expect.objectContaining({ reason: REASONS.triggerHover, trigger }),
+        );
       });
 
       it('does not close after hovering out of a popup opened externally', async () => {
@@ -297,7 +394,7 @@ describe('<PreviewCard.Root />', () => {
               rootProps={{
                 open,
                 onOpenChange: (nextOpen) => {
-                  handleChange(open);
+                  handleChange(nextOpen);
                   setOpen(nextOpen);
                 },
               }}
@@ -330,8 +427,7 @@ describe('<PreviewCard.Root />', () => {
         await flushMicrotasks();
 
         expect(screen.getByText('Content')).not.toBe(null);
-        expect(handleChange).toHaveBeenCalledTimes(1);
-        expect(handleChange).toHaveBeenNthCalledWith(1, false);
+        expect(handleChange).toHaveBeenCalledExactlyOnceWith(true);
       });
     });
 
@@ -388,19 +484,19 @@ describe('<PreviewCard.Root />', () => {
     describe('prop: delay', () => {
       clock.withFakeTimers();
 
-      it('should open after delay with rest type by default', async () => {
+      it('opens after a fixed delay even if the pointer moves across the trigger', async () => {
         await render(<TestPreviewCard triggerProps={{ delay: 100 }} />);
 
         const trigger = screen.getByRole('link', { name: 'Link' });
 
         fireEvent.mouseEnter(trigger);
-        fireEvent.mouseMove(trigger);
-
-        await flushMicrotasks();
-
+        fireEvent.mouseMove(trigger, { clientX: 10 });
+        await tick(60);
+        fireEvent.mouseMove(trigger, { clientX: 30, movementX: 20 });
+        await tick(39);
         expect(screen.queryByText('Content')).toBe(null);
 
-        await tick(100);
+        await tick(1);
 
         await flushMicrotasks();
 
@@ -831,7 +927,7 @@ describe('<PreviewCard.Root />', () => {
   });
 
   describe('close requests', () => {
-    it('does not report a trigger for an Escape close', async () => {
+    it('reports the active trigger for an Escape close', async () => {
       const onOpenChange = vi.fn();
       const { user } = await render(
         <PreviewCard.Root defaultOpen onOpenChange={onOpenChange}>
@@ -849,7 +945,169 @@ describe('<PreviewCard.Root />', () => {
 
       expect(onOpenChange).toHaveBeenCalledTimes(1);
       expect(onOpenChange.mock.calls[0][1].reason).toBe(REASONS.escapeKey);
-      expect(onOpenChange.mock.calls[0][1].trigger).toBe(undefined);
+      expect(onOpenChange.mock.calls[0][1].trigger).toBe(screen.getByText('Trigger'));
+    });
+  });
+
+  describe('popup tree membership', () => {
+    function hoverInto(trigger: HTMLElement, positioner: HTMLElement) {
+      fireEvent.mouseLeave(trigger, { relatedTarget: positioner });
+      fireEvent.mouseEnter(positioner);
+    }
+
+    it('closes a nested preview card and its parent when the pointer leaves both', async () => {
+      await render(
+        <PreviewCard.Root>
+          <PreviewCard.Trigger href="#" delay={0} closeDelay={0}>
+            Outer
+          </PreviewCard.Trigger>
+          <PreviewCard.Portal>
+            <PreviewCard.Positioner data-testid="outer-positioner">
+              <PreviewCard.Popup data-testid="outer">
+                <PreviewCard.Root>
+                  <PreviewCard.Trigger href="#" delay={0} closeDelay={0}>
+                    Inner
+                  </PreviewCard.Trigger>
+                  <PreviewCard.Portal>
+                    <PreviewCard.Positioner data-testid="inner-positioner">
+                      <PreviewCard.Popup data-testid="inner">Inner content</PreviewCard.Popup>
+                    </PreviewCard.Positioner>
+                  </PreviewCard.Portal>
+                </PreviewCard.Root>
+              </PreviewCard.Popup>
+            </PreviewCard.Positioner>
+          </PreviewCard.Portal>
+        </PreviewCard.Root>,
+      );
+
+      const outerTrigger = screen.getByText('Outer');
+      fireEvent.mouseEnter(outerTrigger);
+      fireEvent.mouseMove(outerTrigger);
+      await waitFor(() => {
+        expect(screen.queryByTestId('outer')).not.toBe(null);
+      });
+      const outerPositioner = screen.getByTestId('outer-positioner');
+      hoverInto(outerTrigger, outerPositioner);
+
+      const innerTrigger = screen.getByText('Inner');
+      fireEvent.mouseEnter(innerTrigger);
+      fireEvent.mouseMove(innerTrigger);
+      await waitFor(() => {
+        expect(screen.queryByTestId('inner')).not.toBe(null);
+      });
+      const innerPositioner = screen.getByTestId('inner-positioner');
+      fireEvent.mouseLeave(innerTrigger, { relatedTarget: innerPositioner });
+      fireEvent.mouseLeave(outerPositioner, { relatedTarget: innerPositioner });
+      fireEvent.mouseEnter(innerPositioner);
+      await flushMicrotasks();
+
+      // Moving into the nested card keeps its parent open.
+      expect(screen.getByTestId('outer')).toBeVisible();
+      expect(screen.getByTestId('inner')).toBeVisible();
+
+      fireEvent.mouseLeave(innerPositioner, { relatedTarget: document.body });
+
+      await waitFor(() => {
+        expect(screen.queryByTestId('inner')).toBe(null);
+      });
+      await waitFor(() => {
+        expect(screen.queryByTestId('outer')).toBe(null);
+      });
+    });
+
+    it('closes on leave after a nested preview card closes once its portal unmounted while open', async () => {
+      function App({ innerOpen, innerPortal }: { innerOpen: boolean; innerPortal: boolean }) {
+        return (
+          <PreviewCard.Root>
+            <PreviewCard.Trigger href="#" delay={0} closeDelay={0}>
+              Outer
+            </PreviewCard.Trigger>
+            <PreviewCard.Portal>
+              <PreviewCard.Positioner data-testid="outer-positioner">
+                <PreviewCard.Popup data-testid="outer">
+                  <PreviewCard.Root open={innerOpen}>
+                    <PreviewCard.Trigger href="#">Inner</PreviewCard.Trigger>
+                    {innerPortal && (
+                      <PreviewCard.Portal>
+                        <PreviewCard.Positioner>
+                          <PreviewCard.Popup data-testid="inner">Inner content</PreviewCard.Popup>
+                        </PreviewCard.Positioner>
+                      </PreviewCard.Portal>
+                    )}
+                  </PreviewCard.Root>
+                </PreviewCard.Popup>
+              </PreviewCard.Positioner>
+            </PreviewCard.Portal>
+          </PreviewCard.Root>
+        );
+      }
+
+      const { setProps } = await render(<App innerOpen={false} innerPortal />);
+
+      const outerTrigger = screen.getByText('Outer');
+      fireEvent.mouseEnter(outerTrigger);
+      fireEvent.mouseMove(outerTrigger);
+      await waitFor(() => {
+        expect(screen.queryByTestId('outer')).not.toBe(null);
+      });
+      const outerPositioner = screen.getByTestId('outer-positioner');
+      hoverInto(outerTrigger, outerPositioner);
+
+      await setProps({ innerOpen: true, innerPortal: true });
+      expect(screen.getByTestId('inner')).toBeVisible();
+      // The nested card's portal unmounts while it's open, and then the card closes.
+      await setProps({ innerOpen: true, innerPortal: false });
+      await setProps({ innerOpen: false, innerPortal: false });
+      expect(screen.getByTestId('outer')).toBeVisible();
+
+      fireEvent.mouseLeave(outerPositioner, { relatedTarget: document.body });
+
+      await waitFor(() => {
+        expect(screen.queryByTestId('outer')).toBe(null);
+      });
+    });
+
+    it('closes on leave while a kept-mounted preview card nested in it is closed', async () => {
+      await render(
+        <PreviewCard.Root>
+          <PreviewCard.Trigger href="#" delay={0} closeDelay={0}>
+            Outer
+          </PreviewCard.Trigger>
+          <PreviewCard.Portal>
+            <PreviewCard.Positioner data-testid="outer-positioner">
+              <PreviewCard.Popup data-testid="outer">
+                <PreviewCard.Root>
+                  <PreviewCard.Trigger href="#" delay={0} closeDelay={0}>
+                    Inner
+                  </PreviewCard.Trigger>
+                  <PreviewCard.Portal keepMounted>
+                    <PreviewCard.Positioner>
+                      <PreviewCard.Popup data-testid="inner">Inner content</PreviewCard.Popup>
+                    </PreviewCard.Positioner>
+                  </PreviewCard.Portal>
+                </PreviewCard.Root>
+              </PreviewCard.Popup>
+            </PreviewCard.Positioner>
+          </PreviewCard.Portal>
+        </PreviewCard.Root>,
+      );
+
+      const outerTrigger = screen.getByText('Outer');
+      fireEvent.mouseEnter(outerTrigger);
+      fireEvent.mouseMove(outerTrigger);
+      await waitFor(() => {
+        expect(screen.queryByTestId('outer')).not.toBe(null);
+      });
+      const outerPositioner = screen.getByTestId('outer-positioner');
+      hoverInto(outerTrigger, outerPositioner);
+      // The nested card stays mounted while closed.
+      expect(screen.getByTestId('inner')).not.toBeVisible();
+
+      fireEvent.mouseLeave(outerPositioner, { relatedTarget: document.body });
+
+      await waitFor(() => {
+        expect(screen.queryByTestId('outer')).toBe(null);
+      });
     });
   });
 });

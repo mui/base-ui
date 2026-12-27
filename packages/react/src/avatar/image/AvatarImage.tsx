@@ -151,7 +151,6 @@ export const AvatarImage = React.forwardRef(function AvatarImage(
     transitionStatus: keepMounted && transitionStatus === 'ending' ? undefined : transitionStatus,
   };
 
-  const shouldRender = keepMounted || mounted;
   const sourceProps: React.ComponentPropsWithRef<'img'> = {};
 
   if (sizes !== undefined) {
@@ -164,19 +163,13 @@ export const AvatarImage = React.forwardRef(function AvatarImage(
     sourceProps.src = src;
   }
 
-  const element = useRenderElement('img', componentProps, {
+  return useRenderElement('img', componentProps, {
     state,
     ref: [forwardedRef, imageRef],
     props: [renderedStatusProps, elementProps, sourceProps],
     stateAttributesMapping,
-    enabled: shouldRender,
+    enabled: keepMounted || mounted,
   });
-
-  if (!shouldRender) {
-    return null;
-  }
-
-  return element;
 });
 
 export interface AvatarImageState extends AvatarRootState {

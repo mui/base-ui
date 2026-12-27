@@ -24,7 +24,7 @@ describe('<PreviewCard.Popup />', () => {
 
     try {
       await expect(render(<PreviewCard.Popup />)).rejects.toThrow(
-        'Base UI: PreviewCardRootContext is missing. PreviewCard parts must be placed within <PreviewCard.Root>.',
+        'PreviewCardRootContext is missing. PreviewCard parts must be placed within <PreviewCard.Root>.',
       );
     } finally {
       errorSpy.mockRestore();
@@ -44,7 +44,7 @@ describe('<PreviewCard.Popup />', () => {
           </PreviewCard.Root>,
         ),
       ).rejects.toThrow(
-        'Base UI: PreviewCardPositionerContext is missing. PreviewCardPositioner parts must be placed within <PreviewCard.Positioner>.',
+        'PreviewCardPositionerContext is missing. PreviewCardPositioner parts must be placed within <PreviewCard.Positioner>.',
       );
     } finally {
       errorSpy.mockRestore();

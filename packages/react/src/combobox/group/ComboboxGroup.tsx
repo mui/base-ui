@@ -3,7 +3,7 @@ import * as React from 'react';
 import type { BaseUIComponentProps } from '../../internals/types';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { ComboboxGroupContext } from './ComboboxGroupContext';
-import { GroupCollectionProvider } from '../collection/GroupCollectionContext';
+import { GroupCollectionContext } from '../collection/GroupCollectionContext';
 import { useComboboxRootContext } from '../root/ComboboxRootContext';
 
 /**
@@ -19,18 +19,9 @@ export const ComboboxGroup = React.forwardRef(function ComboboxGroup(
   const { render, className, style, items, ...elementProps } = componentProps;
 
   const store = useComboboxRootContext();
-  const grid = store.useState('grid');
+  const grid = store.useField('grid');
 
   const [labelId, setLabelId] = React.useState<string | undefined>();
-
-  const contextValue = React.useMemo(
-    () => ({
-      labelId,
-      setLabelId,
-      items,
-    }),
-    [labelId, setLabelId, items],
-  );
 
   const element = useRenderElement('div', componentProps, {
     ref: forwardedRef,
@@ -46,11 +37,15 @@ export const ComboboxGroup = React.forwardRef(function ComboboxGroup(
   });
 
   const wrappedElement = (
-    <ComboboxGroupContext.Provider value={contextValue}>{element}</ComboboxGroupContext.Provider>
+    <ComboboxGroupContext.Provider value={setLabelId}>{element}</ComboboxGroupContext.Provider>
   );
 
   if (items) {
-    return <GroupCollectionProvider items={items}>{wrappedElement}</GroupCollectionProvider>;
+    return (
+      <GroupCollectionContext.Provider value={items}>
+        {wrappedElement}
+      </GroupCollectionContext.Provider>
+    );
   }
 
   return wrappedElement;

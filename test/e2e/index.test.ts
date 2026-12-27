@@ -2,6 +2,8 @@ import { describe, it, beforeAll, afterAll } from 'vitest';
 import type { Page, Browser } from '@playwright/test';
 import { chromium, expect } from '@playwright/test';
 import '@mui/internal-test-utils/initPlaywrightMatchers';
+import { describePopupCompositions } from './popupCompositions';
+import { describePopupInteractions } from './popupInteractions';
 
 const BASE_URL = 'http://localhost:5173';
 
@@ -30,7 +32,7 @@ async function attemptGoto(page: Page, url: string): Promise<boolean> {
       // eslint-disable-next-line no-await-in-loop
       await page.goto(url);
       didNavigate = true;
-    } catch (error) {
+    } catch {
       // eslint-disable-next-line no-await-in-loop
       await delay(retryTimeoutMS);
     }
@@ -42,10 +44,14 @@ async function attemptGoto(page: Page, url: string): Promise<boolean> {
 describe('e2e', () => {
   let browser: Browser;
   let page: Page;
+  let touchPage: Page;
 
-  async function renderFixture(fixturePath: string) {
-    await page.goto(`${BASE_URL}/e2e-fixtures/${fixturePath}#no-dev`);
-    await page.waitForSelector('[data-testid="testcase"]:not([aria-busy="true"])');
+  async function renderFixture(fixturePath: string, targetPage = page) {
+    // The same URL with a hash wouldn't reload the page.
+    await targetPage.goto('about:blank');
+    await targetPage.goto(`${BASE_URL}/e2e-fixtures/${fixturePath}#no-dev`);
+    await targetPage.waitForSelector('[data-testid="testcase"]:not([aria-busy="true"])');
+    return targetPage;
   }
 
   beforeAll(async function beforeHook() {
@@ -53,6 +59,7 @@ describe('e2e', () => {
       headless: true,
     });
     page = await browser.newPage();
+    touchPage = await browser.newPage({ hasTouch: true });
     const isServerRunning = await attemptGoto(page, `${BASE_URL}#no-dev`);
     if (!isServerRunning) {
       throw new Error(
@@ -64,6 +71,9 @@ describe('e2e', () => {
   afterAll(async () => {
     await browser.close();
   });
+
+  describePopupInteractions(renderFixture);
+  describePopupCompositions(renderFixture, (path) => renderFixture(path, touchPage));
 
   describe('<Field />', () => {
     describe('validationMode=onChange', () => {

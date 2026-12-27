@@ -30,12 +30,7 @@ export function getPushedThumbValues(
     const minAllowed = nextValues[i - 1] + minValueDifference;
     const maxAllowed = max - (lastIndex - i) * minValueDifference;
     const initialValue = baseInitialValues[i];
-    let candidate = Math.max(nextValues[i], minAllowed);
-
-    if (initialValue < candidate) {
-      candidate = Math.max(initialValue, minAllowed);
-    }
-
+    const candidate = initialValue < values[i] ? initialValue : values[i];
     nextValues[i] = clamp(candidate, minAllowed, maxAllowed);
   }
 
@@ -43,12 +38,7 @@ export function getPushedThumbValues(
     const maxAllowed = nextValues[i + 1] - minValueDifference;
     const minAllowed = min + i * minValueDifference;
     const initialValue = baseInitialValues[i];
-    let candidate = Math.min(nextValues[i], maxAllowed);
-
-    if (initialValue > candidate) {
-      candidate = Math.min(initialValue, maxAllowed);
-    }
-
+    const candidate = initialValue > values[i] ? initialValue : values[i];
     nextValues[i] = clamp(candidate, minAllowed, maxAllowed);
   }
 

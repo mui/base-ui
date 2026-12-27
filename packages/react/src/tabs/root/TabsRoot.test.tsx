@@ -1,4 +1,4 @@
-import { expect, vi, describe, beforeEach, it } from 'vitest';
+import { expect, vi, describe, it } from 'vitest';
 import * as React from 'react';
 import { act, flushMicrotasks, fireEvent, screen, waitFor, within } from '@mui/internal-test-utils';
 import { DirectionProvider } from '@base-ui/react/direction-provider';
@@ -10,18 +10,6 @@ import { createRenderer, describeConformance, isJSDOM } from '#test-utils';
 
 describe('<Tabs.Root />', () => {
   const { render } = createRenderer();
-
-  beforeEach(function beforeHook({ skip }) {
-    const isSafari = /^((?!chrome|android).)*safari/i.test(navigator.userAgent);
-
-    // The test fails on Safari with just:
-    //
-    // container.scrollLeft = 200;
-    // expect(container.scrollLeft).toBe(200); 💥
-    if (isSafari) {
-      skip();
-    }
-  });
 
   describeConformance(<Tabs.Root value={0} />, () => ({
     render,
@@ -1975,9 +1963,9 @@ describe('<Tabs.Root />', () => {
       });
     });
 
-    it('should allow to focus first tab when there are no active tabs', async () => {
-      await render(
-        <Tabs.Root defaultValue={0}>
+    it('focuses the first tab on Tab when no tab is selected', async () => {
+      const { user } = await render(
+        <Tabs.Root defaultValue={null}>
           <Tabs.List>
             <Tabs.Tab value={0} />
             <Tabs.Tab value={1} />
@@ -1985,10 +1973,16 @@ describe('<Tabs.Root />', () => {
         </Tabs.Root>,
       );
 
-      expect(screen.getAllByRole('tab').map((tab) => tab.getAttribute('tabIndex'))).toEqual([
-        '0',
-        '-1',
-      ]);
+      const [first, second] = screen.getAllByRole('tab');
+      expect(first).toHaveAttribute('aria-selected', 'false');
+      expect(second).toHaveAttribute('aria-selected', 'false');
+      expect(first.tabIndex).toBe(0);
+      expect(second.tabIndex).toBe(-1);
+
+      await user.tab();
+      expect(first).toHaveFocus();
+      await user.keyboard('{ArrowRight}');
+      expect(second).toHaveFocus();
     });
   });
 

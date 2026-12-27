@@ -1,6 +1,6 @@
 'use client';
 import type * as React from 'react';
-import { EMPTY_OBJECT, EMPTY_ARRAY } from '@base-ui/utils/empty';
+import { EMPTY_ARRAY } from '@base-ui/utils/empty';
 import { useRenderElement } from '../../useRenderElement';
 import { useCompositeItem } from './useCompositeItem';
 import type { BaseUIComponentProps } from '../../types';
@@ -13,7 +13,7 @@ export function CompositeItem<Metadata, State extends Record<string, any>>(
     render,
     className,
     style,
-    state = EMPTY_OBJECT as State,
+    state,
     props = EMPTY_ARRAY,
     refs = EMPTY_ARRAY,
     metadata,

@@ -56,8 +56,8 @@ export const SliderIndicator = React.forwardRef(function SliderIndicator(
 ) {
   const { render, className, style: styleProp, ...elementProps } = componentProps;
 
-  const { indicatorPosition, inset, max, min, orientation, renderBeforeHydration, state, values } =
-    useSliderRootContext();
+  const { indicatorPosition, inset, renderBeforeHydration, state } = useSliderRootContext();
+  const { max, min, orientation, values } = state;
 
   const isHydrating = useIsHydrating();
 
@@ -73,7 +73,7 @@ export const SliderIndicator = React.forwardRef(function SliderIndicator(
     inset && renderBeforeHydration && isHydrating,
   );
 
-  const element = useRenderElement('div', componentProps, {
+  return useRenderElement('div', componentProps, {
     state,
     ref: forwardedRef,
     props: [
@@ -86,8 +86,6 @@ export const SliderIndicator = React.forwardRef(function SliderIndicator(
     ],
     stateAttributesMapping: sliderStateAttributesMapping,
   });
-
-  return element;
 });
 
 export interface SliderIndicatorState extends SliderRootState {}

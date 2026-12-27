@@ -32,7 +32,7 @@ describe('<Switch.Thumb />', () => {
 
     try {
       await expect(render(<Switch.Thumb />)).rejects.toThrow(
-        'Base UI: SwitchRootContext is missing. Switch parts must be placed within <Switch.Root>.',
+        'SwitchRootContext is missing. Switch parts must be placed within <Switch.Root>.',
       );
     } finally {
       errorSpy.mockRestore();

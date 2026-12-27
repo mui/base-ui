@@ -41,10 +41,8 @@ export const ComboboxChips = React.forwardRef(function ComboboxChips(
     ],
   });
 
-  const contextValue: ComboboxChipsContext = React.useMemo(() => ({ chipsRef }), []);
-
   return (
-    <ComboboxChipsContext.Provider value={contextValue}>
+    <ComboboxChipsContext.Provider value={chipsRef}>
       <CompositeList elementsRef={chipsRef}>{element}</CompositeList>
     </ComboboxChipsContext.Provider>
   );

@@ -71,19 +71,6 @@ export const AccordionItem = React.forwardRef(function AccordionItem(
     disabled,
   });
 
-  const collapsibleContext: CollapsibleRootContext = React.useMemo(
-    () => ({
-      ...collapsible,
-      onOpenChange,
-      state: {
-        open: collapsible.open,
-        disabled: collapsible.disabled,
-        transitionStatus: collapsible.transitionStatus,
-      },
-    }),
-    [collapsible, onOpenChange],
-  );
-
   const state: AccordionItemState = React.useMemo(
     () => ({
       ...rootState,
@@ -120,7 +107,7 @@ export const AccordionItem = React.forwardRef(function AccordionItem(
   });
 
   return (
-    <CollapsibleRootContext.Provider value={collapsibleContext}>
+    <CollapsibleRootContext.Provider value={collapsible}>
       <AccordionItemContext.Provider value={accordionItemContext}>
         {element}
       </AccordionItemContext.Provider>

@@ -444,7 +444,7 @@ describe('<Select.Item />', () => {
     const option = screen.getByRole('option', { name: 'two' });
 
     fireEvent.pointerEnter(option, { pointerType: 'mouse' });
-    fireEvent.mouseMove(option);
+    fireEvent.mouseMove(option, { movementX: 1 });
 
     await waitFor(() => {
       expect(option).toHaveAttribute('data-highlighted');

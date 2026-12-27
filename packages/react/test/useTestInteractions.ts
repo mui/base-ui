@@ -1,6 +1,9 @@
 import * as React from 'react';
 import type { ElementProps } from '../src/utils/popups/types';
-import { ACTIVE_KEY, FOCUSABLE_ATTRIBUTE, SELECTED_KEY } from '../src/utils/popups/constants';
+import { FOCUSABLE_ATTRIBUTE } from '../src/utils/popups/constants';
+
+const ACTIVE_KEY = 'active';
+const SELECTED_KEY = 'selected';
 
 export type ExtendedUserProps = {
   [ACTIVE_KEY]?: boolean | undefined;

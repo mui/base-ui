@@ -102,9 +102,9 @@ export function useFocus(store: PopupInteractionStore, props: UseFocusProps = {}
       }
     }
 
-    events.on('openchange', onOpenChangeLocal);
+    events.on('openChange', onOpenChangeLocal);
     return () => {
-      events.off('openchange', onOpenChangeLocal);
+      events.off('openChange', onOpenChangeLocal);
     };
   }, [events, enabled, store]);
 
@@ -229,8 +229,5 @@ export function useFocus(store: PopupInteractionStore, props: UseFocusProps = {}
     };
   }, [storeContext, delay, store, timeout]);
 
-  return React.useMemo(
-    () => (enabled ? { reference, trigger: reference } : {}),
-    [enabled, reference],
-  );
+  return React.useMemo(() => (enabled ? { reference } : {}), [enabled, reference]);
 }

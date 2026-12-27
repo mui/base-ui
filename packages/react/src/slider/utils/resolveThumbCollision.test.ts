@@ -199,7 +199,7 @@ describe('resolveThumbCollision', () => {
     const result = resolveThumbCollision(
       'swap',
       [20, 40],
-      [20, 40, 60],
+      [20, 40, 60, 80],
       [20, 40],
       1,
       70,
@@ -210,7 +210,7 @@ describe('resolveThumbCollision', () => {
     );
 
     expect(result).toEqual({
-      value: [20, 60, 70],
+      value: [20, 60, 70, 80],
       thumbIndex: 2,
       didSwap: true,
     });

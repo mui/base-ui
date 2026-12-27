@@ -4,7 +4,7 @@ import { act, screen, fireEvent } from '@mui/internal-test-utils';
 import { NumberField } from '@base-ui/react/number-field';
 import { Field } from '@base-ui/react/field';
 import { SafeReact } from '@base-ui/utils/safeReact';
-import { createRenderer, describeConformance } from '#test-utils';
+import { createRenderer, describeConformance, pasteText } from '#test-utils';
 import { REASONS } from '../../internals/reasons';
 
 describe('<NumberField.Input />', () => {
@@ -37,7 +37,7 @@ describe('<NumberField.Input />', () => {
 
     try {
       await expect(render(<NumberField.Input />)).rejects.toThrow(
-        'Base UI: NumberFieldRootContext is missing. NumberField parts must be placed within <NumberField.Root>.',
+        'NumberFieldRootContext is missing. NumberField parts must be placed within <NumberField.Root>.',
       );
     } finally {
       errorSpy.mockRestore();
@@ -51,6 +51,22 @@ describe('<NumberField.Input />', () => {
       </NumberField.Root>,
     );
     expect(screen.queryByRole('textbox')).not.toBe(null);
+  });
+
+  it('allows overriding the form provided by the root', async () => {
+    await render(
+      <React.Fragment>
+        <form id="root-form" />
+        <form id="input-form" data-testid="input-form" />
+        <NumberField.Root form="root-form">
+          <NumberField.Input form="input-form" />
+        </NumberField.Root>
+      </React.Fragment>,
+    );
+
+    expect(screen.getByRole<HTMLInputElement>('textbox').form).toBe(
+      screen.getByTestId('input-form'),
+    );
   });
 
   it('should not allow non-numeric characters on change', async () => {
@@ -886,7 +902,7 @@ describe('<NumberField.Input />', () => {
     expect((input as HTMLInputElement).value).toMatch(/^1[.,]5/);
   });
 
-  it('should apply default formatting after external change during typing', async () => {
+  it('formats an external change after clicking away from the input', async () => {
     const onValueChange = vi.fn();
 
     function Controlled() {
@@ -915,7 +931,9 @@ describe('<NumberField.Input />', () => {
     await user.keyboard('2.7');
     expect(input).toHaveValue('2.7');
 
+    expect(input).toHaveFocus();
     await user.click(screen.getByText('set pi'));
+    expect(input).not.toHaveFocus();
 
     expect(input).toHaveValue((3.14159265).toLocaleString());
 
@@ -1330,6 +1348,71 @@ describe('<NumberField.Input />', () => {
     expect(input).toHaveValue('1.239');
   });
 
+  it('reports a change when typing a trailing decimal separator over the stored value', async () => {
+    const onValueChange = vi.fn();
+    await render(
+      <NumberField.Root defaultValue={5} locale="en-US" onValueChange={onValueChange}>
+        <NumberField.Input />
+      </NumberField.Root>,
+    );
+
+    const input = screen.getByRole('textbox');
+    await act(async () => input.focus());
+    fireEvent.change(input, { target: { value: '5.' } });
+
+    expect(onValueChange.mock.calls.map((call) => call[0])).toEqual([5]);
+    expect(input).toHaveValue('5.');
+  });
+
+  it('keeps typed text across a controlled value change while editing', async () => {
+    function Controlled() {
+      const [value, setValue] = React.useState<number | null>(1);
+      return (
+        <NumberField.Root value={value} locale="en-US" onValueChange={setValue}>
+          <NumberField.Input />
+        </NumberField.Root>
+      );
+    }
+
+    await render(<Controlled />);
+
+    const input = screen.getByRole('textbox');
+    await act(async () => input.focus());
+    fireEvent.change(input, { target: { value: '2.50' } });
+    expect(input).toHaveValue('2.50');
+
+    await act(async () => input.blur());
+    expect(input).toHaveValue('2.5');
+  });
+
+  it('does not commit on blur after a boundary no-op step replaces unparseable text', async () => {
+    const onValueChange = vi.fn();
+    const onValueCommitted = vi.fn();
+    await render(
+      <NumberField.Root
+        defaultValue={10}
+        max={10}
+        onValueChange={onValueChange}
+        onValueCommitted={onValueCommitted}
+      >
+        <NumberField.Input />
+      </NumberField.Root>,
+    );
+
+    const input = screen.getByRole('textbox');
+    await act(async () => input.focus());
+    fireEvent.change(input, { target: { value: '-' } });
+    expect(input).toHaveValue('-');
+
+    fireEvent.keyDown(input, { key: 'ArrowUp' });
+    expect(input).toHaveValue('10');
+
+    await act(async () => input.blur());
+
+    expect(onValueChange).not.toHaveBeenCalled();
+    expect(onValueCommitted).not.toHaveBeenCalled();
+  });
+
   it('should preserve default numeric precision while formatting display on blur', async () => {
     const onValueChange = vi.fn();
     const onValueCommitted = vi.fn();
@@ -1479,6 +1562,110 @@ describe('<NumberField.Input />', () => {
     expect(onValueChange.mock.calls[0][0]).toBe(1234.5);
 
     expect(input.value).toBe((1234.5).toLocaleString('fr-FR'));
+  });
+
+  it.each([
+    {
+      name: 'types an alternate decimal',
+      locale: 'de-DE',
+      amount: 1.5,
+      startValue: 1234,
+      paste: false,
+      replacement: '1.5',
+    },
+    {
+      name: 'pastes a plain amount with grouping disabled',
+      locale: 'en-BE',
+      amount: 12345.67,
+      startValue: 1234,
+      paste: true,
+    },
+    {
+      name: 'pastes a plain amount with grouping enabled',
+      locale: 'en-BE',
+      amount: 12345.67,
+      startValue: 1234,
+      paste: true,
+      useGrouping: true,
+    },
+    {
+      name: 'deletes a digit from a thousands group',
+      locale: 'en-DE',
+      currency: 'JPY',
+      amount: 135,
+      startValue: 1235,
+      paste: false,
+      useGrouping: true,
+      selection: '2',
+      replacement: '',
+    },
+    {
+      name: 'pastes inside negative accounting affixes',
+      locale: 'en-US',
+      amount: 12345.67,
+      startValue: -1234,
+      paste: true,
+    },
+  ])('$name inside the existing currency label', async (row) => {
+    const { locale, amount, startValue, paste, useGrouping = false } = row;
+    const format = {
+      style: 'currency',
+      currency: row.currency ?? 'EUR',
+      useGrouping,
+      currencySign: 'accounting',
+    } as const;
+    const formatter = new Intl.NumberFormat(locale, format);
+    const onValueChange = vi.fn();
+    const onValueCommitted = vi.fn();
+
+    const { user } = await render(
+      <form aria-label="Price">
+        <NumberField.Root
+          name="price"
+          locale={locale}
+          format={format}
+          defaultValue={startValue}
+          onValueChange={onValueChange}
+          onValueCommitted={onValueCommitted}
+        >
+          <NumberField.Input />
+        </NumberField.Root>
+      </form>,
+    );
+
+    const input = screen.getByRole<HTMLInputElement>('textbox');
+    await user.click(input);
+    expect(input).toHaveValue(formatter.format(startValue));
+
+    const number = formatter
+      .formatToParts(startValue)
+      .filter(
+        ({ type }) =>
+          type === 'integer' || type === 'group' || type === 'decimal' || type === 'fraction',
+      )
+      .map(({ value }) => value)
+      .join('');
+    const selection = row.selection ?? number;
+    const start = input.value.indexOf(selection);
+    input.setSelectionRange(start, start + selection.length);
+
+    const text = row.replacement ?? new Intl.NumberFormat(locale).format(amount);
+    if (paste) {
+      pasteText(input, text);
+    } else {
+      await user.keyboard(text || '{Delete}');
+    }
+
+    expect(input.value).toBe(formatter.format(startValue).replace(selection, text));
+    const expected = Math.sign(startValue) * amount;
+    expect(onValueChange.mock.lastCall?.[0]).toBe(expected);
+
+    await user.tab();
+    expect(input).toHaveValue(formatter.format(expected));
+    expect(onValueCommitted.mock.lastCall?.[0]).toBe(expected);
+    expect(new FormData(screen.getByRole<HTMLFormElement>('form')).get('price')).toBe(
+      String(expected),
+    );
   });
 
   it('commits an edited negative pt-BR currency value on blur', async () => {
@@ -2026,30 +2213,33 @@ describe('<NumberField.Input />', () => {
 
       return {
         input,
-        pressMinus() {
+        pressSign(key = '-') {
           return input.dispatchEvent(
-            new window.KeyboardEvent('keydown', { key: '-', bubbles: true, cancelable: true }),
+            new window.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }),
           );
         },
       };
     }
 
     it('blocks a second minus sign when the existing one is not selected', async () => {
-      const { input, pressMinus } = await renderSigned();
+      const { input, pressSign } = await renderSigned();
       input.setSelectionRange(2, 2);
-      expect(pressMinus()).toBe(false);
+      expect(pressSign()).toBe(false);
     });
 
-    it('allows a minus sign that replaces the selected existing sign', async () => {
-      const { input, pressMinus } = await renderSigned();
+    it.each([
+      { name: 'minus', key: '-' },
+      { name: 'plus', key: '+' },
+    ])('allows a $name sign to replace the selected minus sign', async ({ key }) => {
+      const { input, pressSign } = await renderSigned();
       input.setSelectionRange(0, 1);
-      expect(pressMinus()).toBe(true);
+      expect(pressSign(key)).toBe(true);
     });
 
     it('allows a minus sign when the whole value is selected', async () => {
-      const { input, pressMinus } = await renderSigned();
+      const { input, pressSign } = await renderSigned();
       input.setSelectionRange(0, input.value.length);
-      expect(pressMinus()).toBe(true);
+      expect(pressSign()).toBe(true);
     });
   });
 

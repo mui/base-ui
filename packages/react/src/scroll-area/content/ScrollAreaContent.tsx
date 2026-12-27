@@ -7,6 +7,7 @@ import { useRenderElement } from '../../internals/useRenderElement';
 import { useScrollAreaRootContext } from '../root/ScrollAreaRootContext';
 import { scrollAreaStateAttributesMapping } from '../root/stateAttributes';
 import type { ScrollAreaRootState } from '../root/ScrollAreaRoot';
+import { SCROLL_AREA_CONTENT_CLASS_NAME } from '../../utils/styles';
 
 /**
  * A container for the content of the scroll area.
@@ -20,7 +21,7 @@ export const ScrollAreaContent = React.forwardRef(function ScrollAreaContent(
 ) {
   const { render, className, style, ...elementProps } = componentProps;
 
-  const { computeThumbPosition } = useScrollAreaViewportContext();
+  const computeThumbPosition = useScrollAreaViewportContext();
   const { hasMeasuredScrollbar, viewportState } = useScrollAreaRootContext();
 
   const contentWrapperRef = React.useRef<HTMLDivElement | null>(null);
@@ -33,19 +34,14 @@ export const ScrollAreaContent = React.forwardRef(function ScrollAreaContent(
 
     let hasInitialized = false;
     const resizeObserver = new ResizeObserver(() => {
-      if (!hasInitialized) {
-        hasInitialized = true;
-
-        // ResizeObserver fires once upon observing. Skip that initial call to avoid
-        // double-calculating the thumb position on mount, unless the content mounted
-        // after the viewport's initial measurement (in which case this fire is what
-        // brings the overflow state in sync).
-        if (!computeOnInitialResizeRef.current) {
-          return;
-        }
+      // ResizeObserver fires once upon observing. Skip that initial call to avoid
+      // double-calculating the thumb position on mount, unless the content mounted
+      // after the viewport's initial measurement (in which case this fire is what
+      // brings the overflow state in sync).
+      if (hasInitialized || computeOnInitialResizeRef.current) {
+        computeThumbPosition();
       }
-
-      computeThumbPosition();
+      hasInitialized = true;
     });
 
     if (contentWrapperRef.current) {
@@ -64,6 +60,7 @@ export const ScrollAreaContent = React.forwardRef(function ScrollAreaContent(
     props: [
       {
         role: 'presentation',
+        className: SCROLL_AREA_CONTENT_CLASS_NAME,
         style: {
           minWidth: 'fit-content',
         },

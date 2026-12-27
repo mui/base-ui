@@ -32,7 +32,6 @@ function createRootStore(referenceElement: HTMLElement) {
     positionerElement: document.createElement('div'),
     triggerElements: new PopupTriggerMap(),
     defaultPopupId: undefined,
-    nested: false,
     onOpenChange: vi.fn(),
   });
 }
@@ -40,12 +39,10 @@ function createRootStore(referenceElement: HTMLElement) {
 function App({
   enabled = true,
   axis,
-  useTriggerProps = false,
   openWithFocusEvent = false,
 }: {
   enabled?: boolean;
   axis?: 'both' | 'x' | 'y';
-  useTriggerProps?: boolean;
   openWithFocusEvent?: boolean;
 }) {
   const [isOpen, setIsOpen] = React.useState(false);
@@ -57,12 +54,10 @@ function App({
     enabled,
     axis,
   });
-  const { getReferenceProps, getTriggerProps, getFloatingProps } = useTestInteractions([
-    clientPoint,
-  ]);
+  const { getReferenceProps, getFloatingProps } = useTestInteractions([clientPoint]);
 
   const rect = elements.reference?.getBoundingClientRect();
-  const referenceProps = useTriggerProps ? getTriggerProps() : getReferenceProps();
+  const referenceProps = getReferenceProps();
 
   function handleButtonClick() {
     if (!openWithFocusEvent) {
@@ -119,25 +114,6 @@ function ClientPointStoreTest({
   useClientPoint(store, { enabled });
   return null;
 }
-
-test('updates position from trigger props', async () => {
-  render(<App useTriggerProps />);
-
-  await flushMicrotasks();
-
-  fireEvent(
-    screen.getByTestId('reference'),
-    new MouseEvent('mousemove', {
-      bubbles: true,
-      clientX: 400,
-      clientY: 200,
-    }),
-  );
-
-  await flushMicrotasks();
-
-  expectLocation({ x: 400, y: 200 });
-});
 
 test('uses trigger element when dom reference is missing', async () => {
   render(<App axis="x" />);
@@ -359,17 +335,25 @@ test('axis y', async () => {
 test.for([
   {
     axis: 'x',
+    point: { clientX: 500, clientY: 500 },
     atCursor: { x: 500, y: 20, width: 0, height: 40 },
     afterReferenceMoves: { x: 550, y: 70, width: 0, height: 40 },
   },
   {
     axis: 'y',
+    point: { clientX: 500, clientY: 500 },
     atCursor: { x: 10, y: 500, width: 30, height: 0 },
     afterReferenceMoves: { x: 60, y: 550, width: 30, height: 0 },
   },
+  {
+    axis: 'both',
+    point: { clientX: 0, clientY: 0 },
+    atCursor: { x: 0, y: 0, width: 0, height: 0 },
+    afterReferenceMoves: { x: 50, y: 50, width: 0, height: 0 },
+  },
 ] as const)(
-  'keeps the reference size on the untracked axis when tracking $axis',
-  async ({ axis, atCursor, afterReferenceMoves }) => {
+  'preserves cursor offsets and untracked dimensions when tracking $axis',
+  async ({ axis, point, atCursor, afterReferenceMoves }) => {
     render(<App axis={axis} />);
 
     const reference = screen.getByTestId('reference');
@@ -394,8 +378,7 @@ test.for([
       reference,
       new MouseEvent('mousemove', {
         bubbles: true,
-        clientX: 500,
-        clientY: 500,
+        ...point,
       }),
     );
     await flushMicrotasks();

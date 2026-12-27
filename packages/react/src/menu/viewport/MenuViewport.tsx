@@ -34,11 +34,7 @@ export const MenuViewport = React.forwardRef(function MenuViewport(
     children,
   });
 
-  const state: MenuViewportState = {
-    activationDirection: viewportState.activationDirection,
-    transitioning: viewportState.transitioning,
-    instant: instantType,
-  };
+  const state: MenuViewportState = { ...viewportState, instant: instantType };
 
   return useRenderElement('div', componentProps, {
     state,

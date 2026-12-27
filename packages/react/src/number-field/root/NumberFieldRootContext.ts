@@ -1,7 +1,11 @@
 'use client';
 import * as React from 'react';
 import type { NumberFieldRoot, NumberFieldRootState } from './NumberFieldRoot';
-import type { EventWithOptionalKeyState, IncrementValueParameters } from '../utils/types';
+import type {
+  EventWithOptionalKeyState,
+  IncrementValueParameters,
+  ValueChangeResult,
+} from '../utils/types';
 
 export type InputMode = 'numeric' | 'decimal' | 'text';
 
@@ -9,20 +13,24 @@ export interface NumberFieldRootContext {
   minWithDefault: number;
   maxWithDefault: number;
   id: string | undefined;
-  setValue: (value: number | null, details: NumberFieldRoot.ChangeEventDetails) => boolean;
+  form: string | undefined;
+  setValue: (
+    value: number | null,
+    details: NumberFieldRoot.ChangeEventDetails,
+  ) => ValueChangeResult;
   getStepAmount: (event?: EventWithOptionalKeyState) => number;
-  incrementValue: (amount: number, params: IncrementValueParameters) => boolean;
+  incrementValue: (params: IncrementValueParameters) => ValueChangeResult;
   inputRef: React.RefObject<HTMLInputElement | null>;
   focusInput: () => void;
   allowInputSyncRef: React.RefObject<boolean | null>;
+  draftValueRef: React.RefObject<number | null>;
   formatOptionsRef: React.RefObject<Intl.NumberFormatOptions | undefined>;
   valueRef: React.RefObject<number | null>;
-  lastChangedValueRef: React.RefObject<number | null>;
   hasPendingCommitRef: React.RefObject<boolean>;
   name: string | undefined;
   nameProp: string | undefined;
   inputMode: InputMode;
-  getAllowedNonNumericKeys: () => Set<string>;
+  allowNegative: boolean;
   min: number | undefined;
   max: number | undefined;
   setInputValue: React.Dispatch<React.SetStateAction<string>>;
@@ -43,7 +51,7 @@ export function useNumberFieldRootContext() {
   const context = React.useContext(NumberFieldRootContext);
   if (context === undefined) {
     throw new Error(
-      'Base UI: NumberFieldRootContext is missing. NumberField parts must be placed within <NumberField.Root>.',
+      'NumberFieldRootContext is missing. NumberField parts must be placed within <NumberField.Root>.',
     );
   }
 

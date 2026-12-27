@@ -11,11 +11,8 @@ import type { TransitionStatus } from '../../internals/useTransitionStatus';
 import { useOpenChangeComplete } from '../../internals/useOpenChangeComplete';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { transitionStatusMapping } from '../../internals/stateAttributesMapping';
-import {
-  getMaxScrollOffset,
-  normalizeScrollOffset,
-  SCROLL_EDGE_TOLERANCE_PX,
-} from '../../utils/scrollEdges';
+import { normalizeScrollOffset, SCROLL_EDGE_TOLERANCE_PX } from '../../utils/scrollEdges';
+import { getMaxScrollTop } from '../popup/utils';
 
 /**
  * @internal
@@ -29,19 +26,19 @@ export const SelectScrollArrow = React.forwardRef(function SelectScrollArrow(
   const isUp = direction === 'up';
 
   const store = useSelectRootContext();
-  const { side, scrollDownArrowRef, scrollUpArrowRef } = useSelectPositionerContext();
+  const { side } = useSelectPositionerContext();
 
-  const visibleSelector = isUp ? 'scrollUpArrowVisible' : 'scrollDownArrowVisible';
+  const visibleField = isUp ? 'scrollUpArrowVisible' : 'scrollDownArrowVisible';
 
-  const stateVisible = store.useState(visibleSelector);
-  const openMethod = store.useState('openMethod');
+  const stateVisible = store.useField(visibleField);
+  const openMethod = store.useField('openMethod');
 
   // Scroll arrows are disabled for touch modality as they are a hover-only element.
   const visible = stateVisible && openMethod !== 'touch';
 
   const timeout = useTimeout();
 
-  const scrollArrowRef = isUp ? scrollUpArrowRef : scrollDownArrowRef;
+  const scrollArrowRef = React.useRef<HTMLDivElement | null>(null);
 
   const { mounted, transitionStatus, setMounted } = useTransitionStatus(visible);
 
@@ -50,10 +47,7 @@ export const SelectScrollArrow = React.forwardRef(function SelectScrollArrow(
     store.set('hasScrollArrows', true);
 
     return () => {
-      store.context.scrollArrowsMountedCountRef.current = Math.max(
-        0,
-        store.context.scrollArrowsMountedCountRef.current - 1,
-      );
+      store.context.scrollArrowsMountedCountRef.current -= 1;
       if (store.context.scrollArrowsMountedCountRef.current === 0) {
         store.set('hasScrollArrows', false);
       }
@@ -99,7 +93,7 @@ export const SelectScrollArrow = React.forwardRef(function SelectScrollArrow(
         store.set('activeIndex', null);
         store.context.handleScrollArrowVisibility(scroller);
 
-        const maxScrollTop = getMaxScrollOffset(scroller.scrollHeight, scroller.clientHeight);
+        const maxScrollTop = getMaxScrollTop(scroller);
         const scrollTop = normalizeScrollOffset(scroller.scrollTop, maxScrollTop);
         const isScrolledToEdge = scrollTop === (isUp ? 0 : maxScrollTop);
         const items = store.context.listRef.current;
@@ -109,7 +103,6 @@ export const SelectScrollArrow = React.forwardRef(function SelectScrollArrow(
         }
 
         if (isScrolledToEdge) {
-          timeout.clear();
           return;
         }
 

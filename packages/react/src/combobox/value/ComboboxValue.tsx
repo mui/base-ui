@@ -14,10 +14,10 @@ export function ComboboxValue(props: ComboboxValue.Props): React.ReactElement {
 
   const store = useComboboxRootContext();
 
-  const itemToStringLabel = store.useState('itemToStringLabel');
-  const selectedValue = store.useState('selectedValue');
-  const items = store.useState('items');
-  const multiple = store.useState('selectionMode') === 'multiple';
+  const itemToStringLabel = store.useField('itemToStringLabel');
+  const selectedValue = store.useField('selectedValue');
+  const items = store.useField('items');
+  const multiple = store.useField('selectionMode') === 'multiple';
   const hasSelectedValue = store.useState('hasSelectedValue');
 
   const shouldCheckNullItemLabel = !hasSelectedValue && placeholder != null && childrenProp == null;
