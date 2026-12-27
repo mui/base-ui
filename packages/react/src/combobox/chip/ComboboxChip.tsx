@@ -45,6 +45,9 @@ export const ComboboxChip = React.forwardRef(function ComboboxChip(
     } else if (event.key === nextChipKey) {
       event.preventDefault();
       nextIndex = index < chipsRef.current.length - 1 ? index + 1 : undefined;
+    } else if (event.key === 'Home' || event.key === 'End') {
+      event.preventDefault();
+      nextIndex = event.key === 'Home' ? 0 : chipsRef.current.length - 1;
     } else if (event.key === 'Backspace' || event.key === 'Delete') {
       nextIndex = getIndexAfterChipRemoval(index, selectedValue.length);
 
