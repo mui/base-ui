@@ -12,6 +12,7 @@ describe('Composite', () => {
     // A 100x100 container scrolled to (100, 100) of 300x300, so it shows 100 to 200 on both axes.
     // The item is fully visible unless a row moves or resizes it.
     interface Fixture {
+      direction?: 'ltr' | 'rtl' | undefined;
       container?: Record<string, number> | undefined;
       containerStyle?: Partial<CSSStyleDeclaration> | undefined;
       item?: Record<string, number> | undefined;
@@ -24,7 +25,6 @@ describe('Composite', () => {
 
     interface Case extends Fixture {
       name: string;
-      direction?: 'ltr' | 'rtl' | undefined;
       orientation?: 'horizontal' | 'vertical' | 'both' | undefined;
       expected: { left: number; top: number };
     }
@@ -70,10 +70,75 @@ describe('Composite', () => {
       return { item, scrollTo };
     }
 
+    it.each<Fixture & { name: string }>([
+      { name: 'the item is visible' },
+      {
+        name: 'the container does not overflow',
+        container: { scrollWidth: 100, scrollHeight: 100, scrollLeft: 0, scrollTop: 0 },
+        item: { offsetLeft: 0, offsetTop: 0 },
+      },
+      {
+        name: 'scroll padding extends past the start',
+        container: { scrollLeft: 0, scrollTop: 0 },
+        containerStyle: { scrollPaddingLeft: '10px', scrollPaddingTop: '10px' },
+        item: { offsetLeft: 0, offsetTop: 0 },
+      },
+      {
+        name: 'scroll padding extends past the right edge in RTL',
+        direction: 'rtl',
+        container: { scrollLeft: 0 },
+        containerStyle: { direction: 'rtl', scrollPaddingRight: '10px' },
+        item: { offsetLeft: 80 },
+      },
+      {
+        name: 'scroll padding extends past the end',
+        container: { scrollLeft: 200, scrollTop: 200 },
+        containerStyle: { scrollPaddingRight: '10px', scrollPaddingBottom: '10px' },
+        item: { offsetLeft: 280, offsetTop: 280 },
+      },
+      {
+        name: 'fractional scroll padding extends past the left edge in RTL',
+        direction: 'rtl',
+        container: { scrollLeft: -200 },
+        containerStyle: { direction: 'rtl', scrollPaddingLeft: '0.25px' },
+        item: { offsetLeft: -200 },
+      },
+    ])('does not call scrollTo when $name', ({ direction = 'ltr', ...options }) => {
+      const { item, scrollTo } = setup(options);
+
+      scrollIntoViewIfNeeded(scrollContainer, item, direction, 'both');
+
+      expect(scrollTo).not.toHaveBeenCalled();
+    });
+
     it.each<Case>([
       {
-        name: 'keeps the scroll position when the item is visible',
-        expected: { left: 100, top: 100 },
+        name: 'scrolls towards negative offsets in a reversed list',
+        container: { scrollLeft: 0 },
+        containerStyle: { display: 'flex', flexDirection: 'row-reverse' },
+        item: { offsetLeft: -20 },
+        expected: { left: -20, top: 100 },
+      },
+      {
+        name: 'scrolls to a hidden item before the start in a wrap-reverse list',
+        container: { scrollTop: 0 },
+        containerStyle: { display: 'flex', flexWrap: 'wrap-reverse' },
+        item: { offsetTop: -100 },
+        expected: { left: 100, top: -100 },
+      },
+      {
+        name: 'scrolls to a hidden item past the end in an RTL list with vertical-lr writing',
+        direction: 'rtl',
+        container: { scrollLeft: 0 },
+        containerStyle: { direction: 'rtl', writingMode: 'vertical-lr' },
+        item: { offsetLeft: 200 },
+        expected: { left: 120, top: 100 },
+      },
+      {
+        name: 'preserves a fractional target within the scroll range',
+        item: { offsetTop: 190 },
+        containerStyle: { scrollPaddingBottom: '0.25px' },
+        expected: { left: 100, top: 110.25 },
       },
       {
         name: 'aligns the right edge with the right scroll margin and padding',
@@ -157,12 +222,6 @@ describe('Composite', () => {
         item: { offsetLeft: 190, offsetTop: 190 },
         orientation: 'horizontal',
         expected: { left: 110, top: 100 },
-      },
-      {
-        name: 'does not scroll an axis that does not overflow',
-        container: { scrollWidth: 100, scrollHeight: 100 },
-        item: { offsetLeft: 190, offsetTop: 190 },
-        expected: { left: 100, top: 100 },
       },
       {
         name: 'does not include a static scroll container distance from the page',
