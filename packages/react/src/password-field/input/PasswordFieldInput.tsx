@@ -37,7 +37,7 @@ export const PasswordFieldInput = React.forwardRef(function PasswordFieldInput(
   const { id: idProp, render, className, style, ...elementProps } = componentProps;
 
   const {
-    state: { revealed, disabled },
+    state: { revealed, disabled, readOnly },
     requestRevealed,
     fallbackInputId,
     setRenderedInputId,
@@ -115,7 +115,7 @@ export const PasswordFieldInput = React.forwardRef(function PasswordFieldInput(
     [handleFormEvent],
   );
 
-  const state: PasswordFieldInput.State = { ...control.state, revealed };
+  const state: PasswordFieldInput.State = { ...control.state, readOnly, revealed };
 
   const element = useRenderElement('input', componentProps, {
     ref: [forwardedRef, inputRef, registerIdRef, handleInputRef, control.ref],
@@ -129,6 +129,9 @@ export const PasswordFieldInput = React.forwardRef(function PasswordFieldInput(
         spellCheck: false,
       },
       ...control.props,
+      // The Root owns `readOnly`, so every part reflects it. Left out when the Root isn't
+      // read-only, so it doesn't turn off a `readOnly` spread onto the input.
+      readOnly ? { readOnly } : undefined,
       // Hides the browser's own reveal button, through the style rendered below.
       { className: styleHideNativeReveal.className },
       // The input owns `type`, so a spread `type` can't break switching. While revealed,
@@ -155,11 +158,15 @@ export interface PasswordFieldInputState extends InputState {
    * Whether the password is currently revealed as plain text.
    */
   revealed: boolean;
+  /**
+   * Whether the user should be unable to change the field value.
+   */
+  readOnly: boolean;
 }
 
 export interface PasswordFieldInputProps
   extends
-    Omit<InputProps, 'type' | 'disabled' | 'className' | 'style' | 'render'>,
+    Omit<InputProps, 'type' | 'disabled' | 'readOnly' | 'className' | 'style' | 'render'>,
     Pick<BaseUIComponentProps<'input', PasswordFieldInputState>, 'className' | 'style' | 'render'> {
   /**
    * The id of the input element.

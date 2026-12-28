@@ -26,6 +26,7 @@ export function PasswordFieldRoot(props: PasswordFieldRoot.Props) {
     defaultRevealed = false,
     onRevealedChange,
     disabled: disabledProp = false,
+    readOnly = false,
     children,
   } = props;
 
@@ -98,8 +99,8 @@ export function PasswordFieldRoot(props: PasswordFieldRoot.Props) {
   );
 
   const state: PasswordFieldRoot.State = React.useMemo(
-    () => ({ ...fieldState, disabled, revealed }),
-    [fieldState, disabled, revealed],
+    () => ({ ...fieldState, disabled, readOnly, revealed }),
+    [fieldState, disabled, readOnly, revealed],
   );
 
   const contextValue: PasswordFieldRootContext = React.useMemo(
@@ -126,6 +127,10 @@ export interface PasswordFieldRootState extends FieldRootState {
    * Whether the password is currently revealed as plain text.
    */
   revealed: boolean;
+  /**
+   * Whether the user should be unable to change the field value.
+   */
+  readOnly: boolean;
 }
 
 export interface PasswordFieldRootProps {
@@ -164,6 +169,12 @@ export interface PasswordFieldRootProps {
    * @default false
    */
   disabled?: boolean | undefined;
+  /**
+   * Whether the user should be unable to change the field value.
+   * The toggle can still reveal the password.
+   * @default false
+   */
+  readOnly?: boolean | undefined;
   /**
    * The parts of the password field.
    */

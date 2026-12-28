@@ -7,6 +7,10 @@ export const revealed = 'data-revealed';
  */
 export const disabled = 'data-disabled';
 /**
+ * Present when the password field is readonly.
+ */
+export const readonly = 'data-readonly';
+/**
  * Present when the input is in a valid state (when wrapped in Field.Root).
  */
 export const valid = 'data-valid';

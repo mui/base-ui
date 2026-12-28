@@ -52,6 +52,26 @@ describe('<PasswordField.Group />', () => {
     expect(screen.getByTestId('group')).toHaveAttribute('data-disabled');
   });
 
+  it.each([
+    { name: 'read-only', readOnly: true },
+    { name: 'editable', readOnly: false },
+  ])('reflects the read-only state when the Root is $name', async ({ readOnly }) => {
+    await render(
+      <PasswordField.Root readOnly={readOnly}>
+        <PasswordField.Group
+          data-testid="group"
+          className={(state) => (state.readOnly ? 'read-only' : 'editable')}
+        >
+          <PasswordField.Input />
+        </PasswordField.Group>
+      </PasswordField.Root>,
+    );
+
+    const group = screen.getByTestId('group');
+    expect(group.hasAttribute('data-readonly')).toBe(readOnly);
+    expect(group).toHaveClass(readOnly ? 'read-only' : 'editable');
+  });
+
   it('has data-disabled when a surrounding Field.Root is disabled', async () => {
     await render(
       <Field.Root disabled>

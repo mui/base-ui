@@ -96,6 +96,26 @@ describe('<PasswordField.ToggleIndicator />', () => {
     },
   );
 
+  it.each([
+    { name: 'read-only', readOnly: true },
+    { name: 'editable', readOnly: false },
+  ])('reflects the read-only state when the root is $name', async ({ readOnly }) => {
+    await render(
+      <PasswordField.Root readOnly={readOnly}>
+        <PasswordField.Toggle>
+          <PasswordField.ToggleIndicator
+            data-testid="indicator"
+            className={(state) => (state.readOnly ? 'read-only' : 'editable')}
+          />
+        </PasswordField.Toggle>
+      </PasswordField.Root>,
+    );
+
+    const indicator = screen.getByTestId('indicator');
+    expect(indicator.hasAttribute('data-readonly')).toBe(readOnly);
+    expect(indicator).toHaveClass(readOnly ? 'read-only' : 'editable');
+  });
+
   describe('prop: match', () => {
     it.each([
       { name: 'revealed', match: 'on' as const, initiallyRendered: false },
