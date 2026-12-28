@@ -25,8 +25,9 @@ export type ValuePopupState = PopupStoreState<unknown> & {
 
   /**
    * Whether the popup subtree is mounted while closed, so the items can register.
+   * Combobox sets `'items'` when the labels still come from its `items` prop, not the DOM.
    */
-  forceMounted: boolean;
+  forceMounted: boolean | 'items';
   openMethod: InteractionType | null;
   instantType: 'click' | 'dismiss' | undefined;
 

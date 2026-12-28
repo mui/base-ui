@@ -1,5 +1,6 @@
 'use client';
 import * as React from 'react';
+import * as ReactDOM from 'react-dom';
 import { useTimeout } from '@base-ui/utils/useTimeout';
 import { isElementDisabled } from '@base-ui/utils/isElementDisabled';
 import { ownerDocument } from '@base-ui/utils/owner';
@@ -114,13 +115,17 @@ export const ComboboxTrigger = React.forwardRef(function ComboboxTrigger(
     listRef: store.context.labelsRef,
     activeIndex,
     selectedIndex,
-    // Skip disabled items while matching so typeahead advances to the next selectable item
-    // (a click can never select a disabled item and native `<select>` skips them too). Resolve
-    // the disabled state from the item element via the attribute-only `isElementDisabled`. An
-    // unmounted item (e.g. an `items`-prop list, whose elements never mount while closed)
-    // reports no disabled state, so it stays matchable rather than dropping the whole list.
-    disabledIndices: (index) => {
-      const element = store.context.listRef.current[index];
+    // Only called for items whose label matches.
+    disabledIndices(index) {
+      const elements = store.context.listRef.current;
+      if (!elements[index] && !store.state.forceMounted) {
+        // With the `items` prop, the list isn't mounted yet, but only its items know whether
+        // they're disabled.
+        ReactDOM.flushSync(() => store.set('forceMounted', 'items'));
+      }
+
+      const element = elements[index];
+      // A virtualized item can still be missing.
       return element != null && isElementDisabled(element);
     },
     onMatch(index) {
