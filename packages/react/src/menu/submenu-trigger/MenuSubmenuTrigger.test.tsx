@@ -441,6 +441,60 @@ describe('<Menu.SubmenuTrigger />', () => {
     expect(after.top).toBeCloseTo(before.top, 0);
   });
 
+  it.skipIf(isJSDOM)(
+    'keeps an open submenu in place when its trigger renders nothing',
+    async () => {
+      const Host = React.forwardRef(function Host(
+        { shown, ...props }: React.ComponentPropsWithoutRef<'div'> & { shown: boolean },
+        ref: React.ForwardedRef<HTMLDivElement>,
+      ) {
+        return shown ? <div {...props} ref={ref} /> : null;
+      });
+
+      function App(props: { shown: boolean; sideOffset: number }) {
+        return (
+          <Menu.Root open>
+            <Menu.Trigger style={{ position: 'fixed', top: 100, left: 100 }}>Open</Menu.Trigger>
+            <Menu.Portal>
+              <Menu.Positioner>
+                <Menu.Popup>
+                  <Menu.SubmenuRoot open>
+                    <Menu.SubmenuTrigger render={<Host shown={props.shown} />}>
+                      More
+                    </Menu.SubmenuTrigger>
+                    <Menu.Portal>
+                      <Menu.Positioner sideOffset={props.sideOffset}>
+                        <Menu.Popup data-testid="submenu">
+                          <Menu.Item>Item</Menu.Item>
+                        </Menu.Popup>
+                      </Menu.Positioner>
+                    </Menu.Portal>
+                  </Menu.SubmenuRoot>
+                  <Menu.Item>Last</Menu.Item>
+                </Menu.Popup>
+              </Menu.Positioner>
+            </Menu.Portal>
+          </Menu.Root>
+        );
+      }
+
+      const { setProps } = await render(<App shown sideOffset={0} />);
+      const submenu = await screen.findByTestId('submenu');
+      await waitFor(() => expect(submenu.getBoundingClientRect().left).toBeGreaterThan(100));
+      await act(() => wait(50));
+      const before = submenu.getBoundingClientRect();
+
+      await setProps({ shown: false, sideOffset: 0 });
+      expect(screen.queryByRole('menuitem', { name: 'More' })).toBe(null);
+      await setProps({ shown: false, sideOffset: 4 });
+      await act(() => wait(50));
+
+      const after = submenu.getBoundingClientRect();
+      expect(after.left).toBeCloseTo(before.left, 0);
+      expect(after.top).toBeCloseTo(before.top, 0);
+    },
+  );
+
   it('throws when rendered outside Menu.SubmenuRoot', async () => {
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 

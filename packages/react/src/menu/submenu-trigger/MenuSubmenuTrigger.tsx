@@ -70,7 +70,17 @@ const MenuSubmenuTriggerPlain = React.forwardRef(function MenuSubmenuTriggerPlai
     closeDelay,
   });
 
-  // An open submenu stays where it is when its trigger is removed. The trigger claims it again when
+  // An open submenu stays where it is when its trigger's element is removed, even if the trigger
+  // itself stays mounted and renders nothing.
+  const handleTriggerElementRef = React.useCallback(
+    (element: HTMLElement | null) => {
+      triggerElementRef.current = element;
+      store.set('activeTriggerElement', element);
+    },
+    [store],
+  );
+
+  // The same goes for removing the whole trigger. The trigger claims the submenu again when
   // its id changes or it remounts, including while the submenu plays its exit transition.
   useIsoLayoutEffect(() => {
     if (store.select('mounted')) {
@@ -228,7 +238,7 @@ const MenuSubmenuTriggerPlain = React.forwardRef(function MenuSubmenuTriggerPlai
       // `getItemProps` stays last so `useButton` keeps gating consumer handlers while disabled.
       getItemProps,
     ],
-    ref: [forwardedRef, listItem.ref, itemRef, triggerElementRef, registerTrigger],
+    ref: [forwardedRef, listItem.ref, itemRef, handleTriggerElementRef, registerTrigger],
   });
 });
 
