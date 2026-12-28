@@ -42,7 +42,7 @@ export const SelectFilterList = React.forwardRef(function SelectFilterList(
   const labelId = store.useField('labelId');
   const multiple = store.useState('multiple');
   const readOnly = store.useField('readOnly');
-  const hasScrollArrows = store.useField('hasScrollArrows');
+  const hasScrollArrows = store.useState('hasScrollArrows');
   const openMethod = store.useField('openMethod');
   const setListElement = store.useStateSetter('listElement');
   const highlightedItemId = store.useState('highlightedItemId');
@@ -115,7 +115,7 @@ export const SelectFilterList = React.forwardRef(function SelectFilterList(
       // The list's scroll range changed with its content.
       const listElement = store.state.listElement;
       if (listElement) {
-        store.context.handleScrollArrowVisibility(listElement);
+        store.syncScrollArrows(listElement);
       }
     }
   });
@@ -148,7 +148,7 @@ export const SelectFilterList = React.forwardRef(function SelectFilterList(
       }
     },
     onScroll(event: React.UIEvent<HTMLDivElement>) {
-      store.context.scrollHandlerRef.current?.(event.currentTarget);
+      store.context.handleListScroll(event.currentTarget);
     },
     className:
       hasScrollArrows && openMethod !== 'touch' ? styleDisableScrollbar.className : undefined,

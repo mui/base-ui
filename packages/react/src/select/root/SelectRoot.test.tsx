@@ -8313,4 +8313,46 @@ describe('<Select.Root />', () => {
       },
     );
   });
+
+  it('only passes single items to isItemEqualToValue when a selected item is removed in multiple mode', async () => {
+    interface Item {
+      code: string;
+    }
+
+    const onValueChange = vi.fn();
+    const isItemEqualToValue = (a: Item, b: Item) => a.code.toLowerCase() === b.code.toLowerCase();
+
+    function App({ codes }: { codes: string[] }) {
+      return (
+        <Select.Root<Item, true>
+          open
+          multiple
+          defaultValue={[{ code: 'A' }, { code: 'B' }]}
+          isItemEqualToValue={isItemEqualToValue}
+          onValueChange={onValueChange}
+        >
+          <Select.Trigger>
+            <Select.Value />
+          </Select.Trigger>
+          <Select.Portal>
+            <Select.Positioner>
+              <Select.Popup>
+                {codes.map((code) => (
+                  <Select.Item key={code} value={{ code }}>
+                    {code}
+                  </Select.Item>
+                ))}
+              </Select.Popup>
+            </Select.Positioner>
+          </Select.Portal>
+        </Select.Root>
+      );
+    }
+
+    const { setProps } = await render(<App codes={['A', 'B', 'C']} />);
+    expect(screen.getAllByRole('option')).toHaveLength(3);
+
+    await setProps({ codes: ['A', 'C'] });
+    expect(onValueChange.mock.calls.map((call) => call[0])).toEqual([[{ code: 'A' }]]);
+  });
 });

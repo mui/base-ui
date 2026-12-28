@@ -14,11 +14,7 @@ import { useClick } from '../../utils/popups/interactions/useClick';
 import { useDismiss } from '../../utils/popups/interactions/useDismiss';
 import { useListNavigation } from '../../utils/popups/interactions/useListNavigation';
 import { usePopupTypeahead } from '../../utils/popups/interactions/usePopupTypeahead';
-import {
-  SelectDisabledContext,
-  SelectRootContext,
-  SelectSelectionContext,
-} from './SelectRootContext';
+import { SelectDisabledContext, SelectRootContext } from './SelectRootContext';
 import { useFieldRootContext } from '../../internals/field-root-context/FieldRootContext';
 import { useRegisterFieldControl } from '../../internals/field-register-control/useRegisterFieldControl';
 import { useLabelableId } from '../../internals/labelable-provider/useLabelableId';
@@ -44,8 +40,6 @@ import {
 } from '../../internals/itemEquality';
 import { useValueChanged } from '../../internals/useValueChanged';
 import { useOpenMethodTriggerProps } from '../../utils/popups/interactions/useOpenInteractionType';
-import { normalizeScrollOffset } from '../../utils/scrollEdges';
-import { getMaxScrollTop } from '../popup/utils';
 import { mergeProps } from '../../merge-props';
 import { NOOP } from '../../internals/noop';
 import { getHiddenInputType } from '../../internals/getHiddenInputType';
@@ -128,24 +122,6 @@ export function SelectRootInternal<Value, Multiple extends boolean | undefined =
     state: 'value',
   });
 
-  const listRef = React.useRef<Array<HTMLElement | null>>([]);
-  const labelsRef = React.useRef<Array<string | null>>([]);
-  const popupRef = React.useRef<HTMLDivElement | null>(null);
-  const scrollHandlerRef = React.useRef<((el: HTMLDivElement) => void) | null>(null);
-  const scrollArrowsMountedCountRef = React.useRef(0);
-  const valueRef = React.useRef<HTMLSpanElement | null>(null);
-  const valuesRef = React.useRef<Array<any>>([]);
-  const firstItemTextRef = React.useRef<HTMLElement | null>(null);
-  const itemTextRefsRef =
-    React.useRef<ReadonlyArray<React.RefObject<HTMLElement | null>>>(EMPTY_ARRAY);
-  const selectionRef = React.useRef({
-    allowSelectedMouseUp: false,
-    allowUnselectedMouseUp: false,
-    dragY: 0,
-  });
-  const alignItemWithTriggerActiveRef = React.useRef(false);
-  const initialValueRef = React.useRef(value);
-
   // Calls `onOpenChange` for every open change that isn't ignored, then applies the select's own
   // handling of an accepted change before the store commits it.
   const handleOpenChange = useStableCallback(
@@ -170,6 +146,21 @@ export function SelectRootInternal<Value, Multiple extends boolean | undefined =
     },
   );
 
+  const rootState = {
+    id: generatedId,
+    modal,
+    selectionMode: multiple ? ('multiple' as const) : ('single' as const),
+    disabled,
+    readOnly,
+    required,
+    highlightItemOnHover,
+    selectedValue: value,
+    items,
+    itemToStringLabel,
+    itemToStringValue,
+    isItemEqualToValue,
+  };
+
   const { store, open } = useSingleAnchorPopupRoot(
     {
       open: openProp,
@@ -183,19 +174,8 @@ export function SelectRootInternal<Value, Multiple extends boolean | undefined =
         {
           ...createInitialPopupStoreState(defaultPopupId),
           ...initialState,
-          id: generatedId,
+          ...rootState,
           labelId: undefined,
-          modal,
-          selectionMode: multiple ? 'multiple' : 'single',
-          disabled,
-          readOnly,
-          required,
-          highlightItemOnHover,
-          itemToStringLabel,
-          itemToStringValue,
-          isItemEqualToValue,
-          selectedValue: value,
-          items,
           forceMounted: false,
           openMethod: null,
           instantType: undefined,
@@ -207,7 +187,7 @@ export function SelectRootInternal<Value, Multiple extends boolean | undefined =
           popupSide: null,
           scrollUpArrowVisible: false,
           scrollDownArrowVisible: false,
-          hasScrollArrows: false,
+          scrollArrowCount: 0,
           keyboardOpen: false,
           navigateFromSelected: false,
           inputProps: EMPTY_OBJECT,
@@ -218,27 +198,28 @@ export function SelectRootInternal<Value, Multiple extends boolean | undefined =
         {
           ...createPopupStoreContext(),
           isItemEqualToValue,
+          getSelection: () => ({ value, multiple }),
           setValue: NOOP,
           onItemToggle: NOOP,
-          handleScrollArrowVisibility: NOOP,
+          handleListScroll: NOOP,
           syncHighlight: NOOP,
-          listRef,
-          popupRef,
-          scrollHandlerRef,
-          scrollArrowsMountedCountRef,
-          valueRef,
-          valuesRef,
-          labelsRef,
-          selectionRef,
-          firstItemTextRef,
-          itemTextRefsRef,
-          alignItemWithTriggerActiveRef,
-          initialValueRef,
+          listRef: { current: [] },
+          labelsRef: { current: [] },
+          valueRef: { current: null },
+          itemTextRefsRef: { current: EMPTY_ARRAY },
+          selectionRef: {
+            current: { allowSelectedMouseUp: false, allowUnselectedMouseUp: false, dragY: 0 },
+          },
+          alignItemWithTriggerActiveRef: { current: false },
+          initialValue: value,
           filterable,
+          virtualPress: false,
         },
         selectors,
       ),
   );
+
+  const { listRef, labelsRef } = store.context;
 
   const interactionTypeProps = useOpenMethodTriggerProps(open, (interactionType) => {
     store.set('openMethod', interactionType);
@@ -302,16 +283,6 @@ export function SelectRootInternal<Value, Multiple extends boolean | undefined =
     },
   );
 
-  const handleScrollArrowVisibility = useStableCallback((scroller: HTMLElement) => {
-    const maxScrollTop = getMaxScrollTop(scroller);
-    const scrollTop = normalizeScrollOffset(scroller.scrollTop, maxScrollTop);
-    const shouldShowUp = scrollTop > 0;
-    const shouldShowDown = scrollTop < maxScrollTop;
-
-    store.set('scrollUpArrowVisible', shouldShowUp);
-    store.set('scrollDownArrowVisible', shouldShowDown);
-  });
-
   // `readOnly` locks the value, not the interaction: the popup can be opened and browsed so the
   // user can see the available options and which one is selected. Committing a value is blocked
   // separately in `SelectItem` and in the hidden input's autofill handler.
@@ -342,7 +313,7 @@ export function SelectRootInternal<Value, Multiple extends boolean | undefined =
     if (filterable) {
       store.set('highlightedItem', item ?? undefined);
     }
-    const value = index === null ? undefined : valuesRef.current[index];
+    const value = index === null ? undefined : store.state.itemValues[index];
     const reported = reportedHighlightRef.current;
     // A hole is an index whose item hasn't registered its value yet; it syncs once it does.
     if (
@@ -413,15 +384,9 @@ export function SelectRootInternal<Value, Multiple extends boolean | undefined =
         }
         store.set('activeIndex', index);
       } else {
-        setValue(valuesRef.current[index], createChangeEventDetails(REASONS.none));
+        setValue(store.state.itemValues[index], createChangeEventDetails(REASONS.none));
       }
     },
-  });
-
-  // In a filterable select the input holds real focus, so it takes the navigation's reference
-  // props too.
-  useSyncedValues(store, {
-    inputProps: filterable ? (listNavigation.reference ?? EMPTY_OBJECT) : EMPTY_OBJECT,
   });
 
   // `Select.Trigger` applies the id itself from the store, so it's deliberately not merged here.
@@ -467,8 +432,8 @@ export function SelectRootInternal<Value, Multiple extends boolean | undefined =
   );
 
   useContextCallback(store.context, 'isItemEqualToValue', isItemEqualToValue);
+  useContextCallback(store.context, 'getSelection', () => ({ value, multiple }));
   useContextCallback(store.context, 'setValue', setValue);
-  useContextCallback(store.context, 'handleScrollArrowVisibility', handleScrollArrowVisibility);
   useContextCallback(store.context, 'syncHighlight', syncHighlight);
 
   // The prop bags must be in the store before the parts render. `useSyncedValues` writes in a
@@ -482,21 +447,13 @@ export function SelectRootInternal<Value, Multiple extends boolean | undefined =
   });
 
   useSyncedValues(store, {
-    id: generatedId,
-    modal,
-    selectionMode: multiple ? 'multiple' : 'single',
-    disabled,
-    readOnly,
-    required,
-    highlightItemOnHover,
-    selectedValue: value,
+    ...rootState,
+    // In a filterable select the input holds real focus, so it takes the navigation's reference
+    // props too.
+    inputProps: listNavigation.reference ?? EMPTY_OBJECT,
     popupProps,
     activeTriggerProps: mergedTriggerProps,
     itemRoot,
-    items,
-    itemToStringLabel,
-    itemToStringValue,
-    isItemEqualToValue,
   });
 
   const ref = useMergedRefs(inputRef, validation.inputRef);
@@ -513,13 +470,9 @@ export function SelectRootInternal<Value, Multiple extends boolean | undefined =
     ));
   }, [multiple, fieldStringValue, form, name, disabled]);
 
-  const selection = React.useMemo(() => ({ value, multiple }), [value, multiple]);
-
   return (
     <SelectRootContext.Provider value={store}>
-      <SelectSelectionContext.Provider value={selection}>
-        <SelectDisabledContext.Provider value={disabled}>{children}</SelectDisabledContext.Provider>
-      </SelectSelectionContext.Provider>
+      <SelectDisabledContext.Provider value={disabled}>{children}</SelectDisabledContext.Provider>
       <input
         {...validation.getValidationProps(disabled, {
           onFocus() {
@@ -549,19 +502,20 @@ export function SelectRootInternal<Value, Multiple extends boolean | undefined =
               // which browsers can autofill for primitive values like
               // `value="US">United States`.
               const nextValueLower = nextValue.toLowerCase();
-              let matchingIndex = valuesRef.current.findIndex(
+              const { itemValues } = store.state;
+              let matchingIndex = itemValues.findIndex(
                 (candidate) =>
                   stringifyAsValue(candidate, itemToStringValue).toLowerCase() === nextValueLower ||
                   stringifyAsLabel(candidate, itemToStringLabel).toLowerCase() === nextValueLower,
               );
 
               if (matchingIndex === -1) {
-                matchingIndex = valuesRef.current.findIndex(
+                matchingIndex = itemValues.findIndex(
                   (_, index) => labelsRef.current[index]?.toLowerCase() === nextValueLower,
                 );
               }
 
-              const matchingValue = valuesRef.current[matchingIndex];
+              const matchingValue = itemValues[matchingIndex];
               if (matchingValue != null) {
                 // `setValue` may be canceled by `onValueChange`; rely on `useValueChanged` to
                 // mark the field dirty and run validation only when the value actually changes.

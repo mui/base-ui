@@ -3,7 +3,6 @@ import * as React from 'react';
 
 export interface SelectItemContext {
   selected: boolean;
-  index: number;
   textRef: React.RefObject<HTMLElement | null>;
 }
 

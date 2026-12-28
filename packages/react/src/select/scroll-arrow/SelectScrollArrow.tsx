@@ -43,14 +43,10 @@ export const SelectScrollArrow = React.forwardRef(function SelectScrollArrow(
   const { mounted, transitionStatus, setMounted } = useTransitionStatus(visible);
 
   useIsoLayoutEffect(() => {
-    store.context.scrollArrowsMountedCountRef.current += 1;
-    store.set('hasScrollArrows', true);
+    store.set('scrollArrowCount', store.state.scrollArrowCount + 1);
 
     return () => {
-      store.context.scrollArrowsMountedCountRef.current -= 1;
-      if (store.context.scrollArrowsMountedCountRef.current === 0) {
-        store.set('hasScrollArrows', false);
-      }
+      store.set('scrollArrowCount', store.state.scrollArrowCount - 1);
     };
   }, [store]);
 
@@ -91,7 +87,7 @@ export const SelectScrollArrow = React.forwardRef(function SelectScrollArrow(
         }
 
         store.set('activeIndex', null);
-        store.context.handleScrollArrowVisibility(scroller);
+        store.syncScrollArrows(scroller);
 
         const maxScrollTop = getMaxScrollTop(scroller);
         const scrollTop = normalizeScrollOffset(scroller.scrollTop, maxScrollTop);
@@ -188,40 +184,25 @@ function getTargetScrollTop(
   maxScrollTop: number,
 ) {
   if (isUp) {
-    let firstVisibleIndex = 0;
     const visibleTop = scrollTop + scrollArrowHeight - SCROLL_EDGE_TOLERANCE_PX;
+    const firstVisibleIndex = items.findIndex((item) => item && item.offsetTop >= visibleTop);
+    const previousItem = items[firstVisibleIndex - 1];
 
-    for (let i = 0; i < items.length; i += 1) {
-      const item = items[i];
-      if (item && item.offsetTop >= visibleTop) {
-        firstVisibleIndex = i;
-        break;
-      }
-    }
-
-    const targetIndex = Math.max(0, firstVisibleIndex - 1);
-    const targetItem = items[targetIndex];
-    return targetIndex < firstVisibleIndex && targetItem
-      ? normalizeScrollOffset(targetItem.offsetTop - scrollArrowHeight, maxScrollTop)
+    return previousItem
+      ? normalizeScrollOffset(previousItem.offsetTop - scrollArrowHeight, maxScrollTop)
       : 0;
   }
 
-  let lastVisibleIndex = items.length - 1;
   const visibleBottom = scrollTop + clientHeight - scrollArrowHeight + SCROLL_EDGE_TOLERANCE_PX;
+  const nextIndex = items.findIndex(
+    (item) => item && item.offsetTop + item.offsetHeight > visibleBottom,
+  );
+  // A first item that is taller than the list is skipped, as aligning its end wouldn't scroll past it.
+  const nextItem = nextIndex === 0 ? items[1] : items[nextIndex];
 
-  for (let i = 0; i < items.length; i += 1) {
-    const item = items[i];
-    if (item && item.offsetTop + item.offsetHeight > visibleBottom) {
-      lastVisibleIndex = Math.max(0, i - 1);
-      break;
-    }
-  }
-
-  const targetIndex = Math.min(items.length - 1, lastVisibleIndex + 1);
-  const targetItem = items[targetIndex];
-  return targetIndex > lastVisibleIndex && targetItem
+  return nextItem
     ? normalizeScrollOffset(
-        targetItem.offsetTop + targetItem.offsetHeight - clientHeight + scrollArrowHeight,
+        nextItem.offsetTop + nextItem.offsetHeight - clientHeight + scrollArrowHeight,
         maxScrollTop,
       )
     : maxScrollTop;

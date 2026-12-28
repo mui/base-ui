@@ -55,8 +55,8 @@ export const SelectItemPlain = React.forwardRef(function SelectItem(
     isItemEqualToValue,
   } = store.useField('itemRoot');
   const disabled = selectDisabled || disabledProp;
-  const highlighted = store.useState('isActive', listItem.index);
-  const activeWhileOpen = store.useState('isActiveWhileOpen', listItem.index);
+  const activity = store.useState('itemActivity', listItem.index);
+  const highlighted = activity !== undefined;
   const selected = store.useState('isSelected', itemValue);
 
   const index = listItem.index;
@@ -108,7 +108,7 @@ export const SelectItemPlain = React.forwardRef(function SelectItem(
   const defaultProps: HTMLProps = {
     role: 'option',
     'aria-selected': selected,
-    tabIndex: activeWhileOpen ? 0 : -1,
+    tabIndex: activity === 'open' ? 0 : -1,
     onKeyDown() {
       store.set('activeIndex', index);
     },
@@ -199,10 +199,9 @@ export const SelectItemPlain = React.forwardRef(function SelectItem(
   const contextValue: SelectItemContext = React.useMemo(
     () => ({
       selected,
-      index,
       textRef,
     }),
-    [selected, index, textRef],
+    [selected, textRef],
   );
 
   return <SelectItemContext.Provider value={contextValue}>{element}</SelectItemContext.Provider>;
