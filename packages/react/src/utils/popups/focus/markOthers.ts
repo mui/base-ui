@@ -17,18 +17,10 @@ const markerCounts = new WeakMap<Element, number>();
 // Elements that the page hides itself.
 const uncontrolledElements = new WeakSet<Element>();
 
-function unwrapHost(node: Node | null): Element | null {
-  if (!node) {
-    return null;
-  }
-
-  return isShadowRoot(node) ? node.host : unwrapHost(node.parentNode);
-}
-
-function correctElements(parent: Element, targets: Iterable<Element>) {
-  return Array.from(targets, (target) =>
-    parent.contains(target) ? target : unwrapHost(target),
-  ).filter((target): target is Element => parent.contains(target));
+// The page only contains the outermost host of an element inside shadow roots.
+function getLightElement(element: Element): Element {
+  const root = element.getRootNode();
+  return isShadowRoot(root) ? getLightElement(root.host) : element;
 }
 
 function getOutsideElements(root: Element, avoidElements: Element[]) {
@@ -105,7 +97,7 @@ export function markOthers(
 ): Undo {
   const { ariaHidden = false, mark = true } = options;
   const { body } = ownerDocument(uncorrectedAvoidElements[0]);
-  const avoidElements = correctElements(body, uncorrectedAvoidElements);
+  const avoidElements = uncorrectedAvoidElements.map(getLightElement);
 
   return mergeCleanups(
     mark && hold(getOutsideElements(body, avoidElements), markerCounts, 'data-base-ui-inert', ''),
@@ -116,7 +108,7 @@ export function markOthers(
           avoidElements.concat(
             // `aria-live="off"` content is not a live region, so it is hidden like the rest of the
             // page.
-            correctElements(body, body.querySelectorAll('[aria-live]:not([aria-live="off" i])')),
+            ...body.querySelectorAll('[aria-live]:not([aria-live="off" i])'),
           ),
         ),
         ariaHiddenCounts,

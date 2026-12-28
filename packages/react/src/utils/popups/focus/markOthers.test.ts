@@ -397,3 +397,23 @@ test('uses shadow root host as avoid element when parent chain includes anchor',
 
   expect(outside.getAttribute('aria-hidden')).toBe(null);
 });
+
+test('keeps the page host of a target inside nested shadow roots exposed', () => {
+  const outside = document.createElement('div');
+  const outerHost = document.createElement('div');
+  document.body.append(outside, outerHost);
+
+  const innerHost = document.createElement('div');
+  outerHost.attachShadow({ mode: 'open' }).append(innerHost);
+
+  const target = document.createElement('div');
+  innerHost.attachShadow({ mode: 'open' }).append(target);
+
+  const cleanup = markOthers([target], { ariaHidden: true });
+
+  expect(outside).toHaveAttribute('aria-hidden', 'true');
+  expect(outerHost).not.toHaveAttribute('aria-hidden');
+  expect(outerHost).not.toHaveAttribute('data-base-ui-inert');
+
+  cleanup();
+});

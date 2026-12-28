@@ -17,6 +17,7 @@ import {
 } from '../focus/tabbable';
 import { createChangeEventDetails } from '../../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../../internals/reasons';
+import type { PopupInteractionStore } from '../types';
 import { createAttribute } from '../createAttribute';
 import { useRenderElement } from '../../../internals/useRenderElement';
 import type { UseRenderElementComponentProps } from '../../../internals/useRenderElement';
@@ -27,11 +28,7 @@ import { createFlushBeforePaint } from '../../../internals/createFlushBeforePain
 type FocusManagerState = null | {
   modal: boolean;
   open: boolean;
-  onOpenChange(
-    open: boolean,
-    data?: { reason?: string | undefined; event?: Event | undefined },
-  ): void;
-  domReference: Element | null;
+  store: PopupInteractionStore;
   closeOnFocusOut: boolean;
 };
 
@@ -320,11 +317,11 @@ export const FloatingPortal = React.forwardRef(function FloatingPortal(
       return;
     }
 
-    const { domReference, closeOnFocusOut, onOpenChange } = focusManagerState!;
-    (isAfter ? getNextTabbable : getPreviousTabbable)(domReference)?.focus();
+    const { closeOnFocusOut, store } = focusManagerState!;
+    (isAfter ? getNextTabbable : getPreviousTabbable)(store.select('anchorElement'))?.focus();
 
     if (isAfter && closeOnFocusOut) {
-      onOpenChange(false, createChangeEventDetails(REASONS.focusOut, event.nativeEvent));
+      store.setOpen(false, createChangeEventDetails(REASONS.focusOut, event.nativeEvent));
     }
   }
 

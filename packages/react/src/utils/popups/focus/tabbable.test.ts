@@ -1,7 +1,9 @@
-import { afterEach, it, expect } from 'vitest';
+import { afterEach, it, expect, vi } from 'vitest';
 import { isJSDOM } from '#test-utils';
 import { visuallyHidden, visuallyHiddenInput } from '@base-ui/utils/visuallyHidden';
 import {
+  disableFocusInside,
+  enableFocusInside,
   getNextTabbable,
   getPreviousTabbable,
   getTabbableNearElement,
@@ -22,6 +24,46 @@ it('includes basic tabbable controls and excludes hidden inputs', () => {
   document.body.append(button, input, hiddenInput);
 
   expect(tabbable(document.body)).toEqual([button, input]);
+});
+
+it.skipIf(isJSDOM)(
+  'finds tabbable controls in a form whose control name shadows a slot method',
+  () => {
+    const form = document.createElement('form');
+    const input = document.createElement('input');
+    const button = document.createElement('button');
+
+    // Named controls are exposed as properties of their form.
+    input.name = 'assignedElements';
+    form.append(input, button);
+    document.body.append(form);
+
+    expect(tabbable(document.body)).toEqual([input, button]);
+  },
+);
+
+it.skipIf(isJSDOM)('walks out of a form whose control name shadows `parentNode`', () => {
+  const form = document.createElement('form');
+  const input = document.createElement('input');
+  input.name = 'parentNode';
+  form.append(input);
+  document.body.append(form);
+
+  // An endless walk would hang the browser, so make it throw instead.
+  const { matches } = Element.prototype;
+  let calls = 0;
+  vi.spyOn(Element.prototype, 'matches').mockImplementation(function limitedMatches(
+    this: Element,
+    selector: string,
+  ) {
+    calls += 1;
+    if (calls > 10_000) {
+      throw new Error('Endless walk');
+    }
+    return matches.call(this, selector);
+  });
+
+  expect(tabbable(document.body)).toEqual([input]);
 });
 
 it('includes embedded focusable elements in the tab order', () => {
@@ -491,3 +533,15 @@ it.each([
     expect(getTabbableNearElement(anchor, direction === 1 ? -1 : 1)).toBe(other);
   },
 );
+
+it('restores the tab order of SVG links', () => {
+  document.body.innerHTML = '<div><svg><a href="#"><text>Link</text></a></svg></div>';
+  const container = document.querySelector('div')!;
+  const link = document.querySelector('a')!;
+
+  disableFocusInside(container);
+  expect(link).toHaveAttribute('tabindex', '-1');
+
+  enableFocusInside(container);
+  expect(link).not.toHaveAttribute('tabindex');
+});

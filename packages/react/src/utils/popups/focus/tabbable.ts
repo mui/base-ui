@@ -1,6 +1,6 @@
-import { getComputedStyle, getNodeName, isHTMLElement, isShadowRoot } from '@floating-ui/utils/dom';
+import { getComputedStyle, getNodeName } from '@floating-ui/utils/dom';
 import { ownerDocument } from '@base-ui/utils/owner';
-import { activeElement, contains } from '@base-ui/utils/shadowDom';
+import { activeElement, closest, contains } from '@base-ui/utils/shadowDom';
 import { isElementVisible } from '../../../internals/composite/listIndex';
 
 export type FocusableElement = HTMLElement | SVGElement;
@@ -8,64 +8,50 @@ export type FocusableElement = HTMLElement | SVGElement;
 const CANDIDATE_SELECTOR =
   'a[href],button,input,select,textarea,summary,details,iframe,object,embed,[tabindex],[contenteditable]:not([contenteditable="false"]),audio[controls],video[controls]';
 
+// The first `summary` child is the only one that toggles its `details`.
+const EXCLUDED_SELECTOR = 'input[type="hidden"],summary:not(details>summary:first-of-type)';
+
 function getParentElement(element: Element) {
-  const assignedSlot = (
-    element as Element & {
-      assignedSlot?: HTMLSlotElement | null | undefined;
-    }
-  ).assignedSlot;
-  if (assignedSlot) {
-    return assignedSlot;
-  }
-
-  if (element.parentElement) {
-    return element.parentElement;
-  }
-
-  const rootNode = element.getRootNode();
-  return isShadowRoot(rootNode) ? rootNode.host : null;
+  // A form exposes its named controls as properties, so prefer `parentElement` over `parentNode`: a
+  // control with that name would make the walk endless.
+  return element.assignedSlot ?? element.parentElement ?? closest(element.parentNode, '*');
 }
 
 function getDetailsSummary(details: Element) {
-  return Array.from(details.children).find((child) => getNodeName(child) === 'summary');
+  return details.querySelector(':scope>summary');
 }
 
 function isFocusableCandidate(element: Element | null): element is FocusableElement {
-  const nodeName = element ? getNodeName(element) : '';
-
   return (
     element != null &&
     element.matches(CANDIDATE_SELECTOR) &&
-    (nodeName !== 'summary' ||
-      (element.parentElement != null &&
-        getNodeName(element.parentElement) === 'details' &&
-        getDetailsSummary(element.parentElement) === element)) &&
-    (nodeName !== 'details' || getDetailsSummary(element) == null) &&
-    (nodeName !== 'input' || (element as HTMLInputElement).type !== 'hidden')
+    !element.matches(EXCLUDED_SELECTOR) &&
+    (getNodeName(element) !== 'details' || !getDetailsSummary(element))
   );
 }
 
 function isFocusableElement(element: Element | null): element is FocusableElement {
-  if (!isFocusableCandidate(element) || !element.isConnected || element.matches(':disabled')) {
+  if (
+    !isFocusableCandidate(element) ||
+    element.matches(':disabled') ||
+    element.matches('[inert],[hidden]') ||
+    !isElementVisible(element)
+  ) {
     return false;
   }
 
-  for (let current: Element | null = element; current; current = getParentElement(current)) {
-    const isAncestor = current !== element;
-    const isSlot = getNodeName(current) === 'slot';
-
-    if (current.hasAttribute('inert')) {
-      return false;
-    }
+  for (let ancestor = getParentElement(element); ancestor; ancestor = getParentElement(ancestor)) {
+    const nodeName = getNodeName(ancestor);
 
     if (
-      (isAncestor &&
-        getNodeName(current) === 'details' &&
-        !(current as HTMLDetailsElement).open &&
-        !contains(getDetailsSummary(current), element)) ||
-      current.hasAttribute('hidden') ||
-      (!isSlot &&
-        (isAncestor ? getComputedStyle(current).display === 'none' : !isElementVisible(current)))
+      ancestor.matches('[inert],[hidden]') ||
+      (nodeName === 'details' &&
+        !(ancestor as HTMLDetailsElement).open &&
+        !contains(getDetailsSummary(ancestor), element)) ||
+      // `checkVisibility()` already covers the ancestors.
+      (!element.checkVisibility &&
+        nodeName !== 'slot' &&
+        getComputedStyle(ancestor).display === 'none')
     ) {
       return false;
     }
@@ -74,70 +60,50 @@ function isFocusableElement(element: Element | null): element is FocusableElemen
   return true;
 }
 
-function getTabIndex(element: FocusableElement) {
-  const tabIndex = element.tabIndex;
-  if (tabIndex < 0) {
-    const nodeName = getNodeName(element);
-    if (
-      nodeName === 'details' ||
-      nodeName === 'audio' ||
-      nodeName === 'video' ||
-      (isHTMLElement(element) && element.isContentEditable)
-    ) {
-      return 0;
-    }
-  }
-
-  return tabIndex;
-}
-
-function getNamedRadioInput(element: FocusableElement) {
-  if (getNodeName(element) !== 'input') {
-    return null;
-  }
-
-  const input = element as HTMLInputElement;
-  return input.type === 'radio' && input.name !== '' ? input : null;
-}
-
-function isTabbableRadio(element: FocusableElement, candidates: FocusableElement[]) {
-  const input = getNamedRadioInput(element);
-  if (!input) {
-    return true;
-  }
-
-  const isInGroup = (candidate: FocusableElement) => {
-    const radio = getNamedRadioInput(candidate);
-    return radio?.name === input.name && radio.form === input.form;
-  };
-
+export function isInTabOrder(element: FocusableElement) {
   return (
-    (candidates.find(
-      (candidate) => isInGroup(candidate) && (candidate as HTMLInputElement).checked,
-    ) || candidates.find(isInGroup)) === input
+    element.tabIndex >= 0 ||
+    // Browsers can report `-1` for these even though they are tabbable.
+    element.matches('details,audio,video') ||
+    (element as HTMLElement).isContentEditable
   );
 }
 
-function getComposedChildren(container: ParentNode): Element[] {
-  if (isHTMLElement(container) && getNodeName(container) === 'slot') {
+function isTabbableRadio(element: FocusableElement, candidates: FocusableElement[]) {
+  const { name, form } = element as HTMLInputElement;
+
+  const isInGroup = (candidate: Element): candidate is HTMLInputElement =>
+    candidate.matches('input[type="radio"]') &&
+    (candidate as HTMLInputElement).name === name &&
+    (candidate as HTMLInputElement).form === form;
+
+  if (!name || !isInGroup(element)) {
+    return true;
+  }
+
+  return (
+    (candidates.find((candidate) => isInGroup(candidate) && candidate.checked) ||
+      candidates.find(isInGroup)) === element
+  );
+}
+
+function getComposedChildren(container: Element): Element[] {
+  // Check the name rather than the method: a form exposes its named controls as properties.
+  if (getNodeName(container) === 'slot') {
     const assignedElements = (container as HTMLSlotElement).assignedElements({ flatten: true });
     if (assignedElements.length > 0) {
       return assignedElements;
     }
   }
 
-  if (isHTMLElement(container) && container.shadowRoot) {
-    return Array.from(container.shadowRoot.children);
-  }
-
-  return Array.from(container.children);
+  return Array.from((container.shadowRoot ?? container).children);
 }
 
 /**
  * Appends the composed-tree descendants of `container` that pass `test` to `list`, in tree order.
  */
 function appendDescendants<T extends Element>(
-  container: ParentNode,
+  container: Element,
   test: (element: Element) => element is T,
   list: T[],
 ) {
@@ -151,7 +117,7 @@ function appendDescendants<T extends Element>(
 }
 
 export function isTabbable(element: Element | null) {
-  return isFocusableElement(element) && getTabIndex(element) >= 0;
+  return isFocusableElement(element) && isInTabOrder(element);
 }
 
 export function focusable(container: Element) {
@@ -163,7 +129,7 @@ export function focusable(container: Element) {
 export function tabbable(container: Element) {
   const candidates = focusable(container);
   return candidates.filter(
-    (element) => getTabIndex(element) >= 0 && isTabbableRadio(element, candidates),
+    (element) => isInTabOrder(element) && isTabbableRadio(element, candidates),
   );
 }
 
@@ -222,25 +188,21 @@ export function getTabbableNearElement(
 }
 
 export function isOutsideEvent(event: FocusEvent | React.FocusEvent, container?: Element) {
-  const containerElement = container || (event.currentTarget as Element);
-  const relatedTarget = event.relatedTarget as HTMLElement | null;
-  return !relatedTarget || !contains(containerElement, relatedTarget);
+  return !contains(container || (event.currentTarget as Element), event.relatedTarget as Element);
 }
 
 export function disableFocusInside(container: HTMLElement) {
-  const tabbableElements = tabbable(container);
-  tabbableElements.forEach((element) => {
+  tabbable(container).forEach((element) => {
     element.dataset.tabindex = element.getAttribute('tabindex') || '';
     element.setAttribute('tabindex', '-1');
   });
 }
 
 export function enableFocusInside(container: HTMLElement) {
-  const elements: HTMLElement[] = [];
+  const elements: FocusableElement[] = [];
   appendDescendants(
     container,
-    (element): element is HTMLElement =>
-      isHTMLElement(element) && element.matches('[data-tabindex]'),
+    (element): element is FocusableElement => element.hasAttribute('data-tabindex'),
     elements,
   );
   elements.forEach((element) => {
