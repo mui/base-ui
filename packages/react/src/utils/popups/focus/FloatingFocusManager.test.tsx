@@ -1,4 +1,4 @@
-import { expect, describe, it, vi } from 'vitest';
+import { expect, describe, it, onTestFinished, vi } from 'vitest';
 import * as React from 'react';
 import { act, fireEvent, flushMicrotasks, screen, waitFor } from '@mui/internal-test-utils';
 import { Combobox } from '@base-ui/react/combobox';
@@ -184,6 +184,94 @@ describe('FloatingFocusManager', () => {
   });
 
   describe('return focus', () => {
+    describe('inside a closed shadow root', () => {
+      // The test utilities see only the host as focused. Send the key to the active element
+      // inside the closed root so it bubbles through the popup or trigger.
+      async function press(root: ShadowRoot, key: string) {
+        await act(async () => {
+          root.activeElement!.dispatchEvent(
+            new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, composed: true }),
+          );
+        });
+      }
+
+      function createShadowContainer() {
+        const host = document.body.appendChild(document.createElement('div'));
+        onTestFinished(() => host.remove());
+        const root = host.attachShadow({ mode: 'closed' });
+        const container = root.appendChild(document.createElement('div'));
+        return { root, container };
+      }
+
+      it.each([
+        { name: 'unmounted', keepMounted: false },
+        { name: 'kept mounted', keepMounted: true },
+      ])(
+        'returns focus after ArrowDown and Escape when a menu is $name',
+        async ({ keepMounted }) => {
+          const { root, container } = createShadowContainer();
+          await render(
+            <Menu.Root>
+              <Menu.Trigger>Open</Menu.Trigger>
+              <Menu.Portal container={root} keepMounted={keepMounted}>
+                <Menu.Positioner>
+                  <Menu.Popup>
+                    <Menu.Item>First</Menu.Item>
+                  </Menu.Popup>
+                </Menu.Positioner>
+              </Menu.Portal>
+            </Menu.Root>,
+            { container },
+          );
+          const trigger = container.querySelector('button')!;
+          await act(async () => trigger.focus());
+          expect(root.activeElement).toBe(trigger);
+          await press(root, 'ArrowDown');
+          await waitFor(() => {
+            expect(root.activeElement?.textContent).toBe('First');
+          });
+          await press(root, 'Escape');
+          await waitFor(() => {
+            expect(root.activeElement).toBe(trigger);
+          });
+          expect(trigger).toHaveAttribute('aria-expanded', 'false');
+          expect(Boolean(root.querySelector('[role="menu"]'))).toBe(keepMounted);
+        },
+      );
+
+      it('leaves focus on an editor that autofocuses as the dialog portal unmounts', async () => {
+        const { root, container } = createShadowContainer();
+        function App() {
+          const [editing, setEditing] = React.useState(false);
+          return (
+            <Dialog.Root onOpenChange={(open) => setEditing(!open)}>
+              <Dialog.Trigger>Open</Dialog.Trigger>
+              {editing ? (
+                <input autoFocus />
+              ) : (
+                <Dialog.Portal container={root}>
+                  <Dialog.Popup>
+                    <Dialog.Close>Edit</Dialog.Close>
+                  </Dialog.Popup>
+                </Dialog.Portal>
+              )}
+            </Dialog.Root>
+          );
+        }
+        const { user } = await render(<App />, { container });
+        await user.click(container.querySelector('button')!);
+        await waitFor(() => {
+          expect(root.activeElement?.textContent).toBe('Edit');
+        });
+        await press(root, 'Escape');
+        await waitFor(() => {
+          expect(container.querySelector('input')).toBeInstanceOf(HTMLInputElement);
+        });
+        await flushMicrotasks();
+        expect(root.activeElement).toBe(container.querySelector('input'));
+      });
+    });
+
     it('goes past removed triggers to the newest remaining element', async () => {
       function App({ first, second }: { first: boolean; second: boolean }) {
         return (

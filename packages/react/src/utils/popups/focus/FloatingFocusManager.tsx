@@ -739,7 +739,9 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
 
     const { events } = store.context;
     const doc = ownerDocument(floatingFocusElement);
-    const elementFocusedBeforeOpen = activeElement(doc);
+    // The document only sees the host when focus is inside a closed shadow root.
+    const getActiveElement = () => activeElement(floatingFocusElement) ?? activeElement(doc);
+    const elementFocusedBeforeOpen = getActiveElement();
 
     // Only an explicit `null` interaction type represents a programmatic open.
     const preferPreviousFocus = propsRef.current.openInteractionType === null;
@@ -815,7 +817,7 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
     return () => {
       events.off('openChange', onOpenChangeLocal);
 
-      const activeEl = activeElement(doc);
+      const activeEl = getActiveElement();
       const isFocusInsideFloatingTree =
         contains(floating, activeEl) ||
         isInsideElement(activeEl) ||
@@ -859,7 +861,7 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
         preventReturnFocusRef.current = false;
 
         // A new target (such as an autoFocus input) can mount after cleanup in the same commit.
-        const hasFocusMoved = ![activeEl, doc.body].includes(activeElement(doc));
+        const hasFocusMoved = ![activeEl, doc.body].includes(getActiveElement());
 
         if (
           job.cancelled ||
