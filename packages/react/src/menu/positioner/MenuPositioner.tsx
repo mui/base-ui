@@ -5,7 +5,6 @@ import { useTimeout } from '@base-ui/utils/useTimeout';
 import { PopupTreeNode } from '../../utils/popups/tree/PopupTree';
 import { MenuPositionerContext } from './MenuPositionerContext';
 import { useMenuRootContext } from '../root/MenuRootContext';
-import type { MenuRoot } from '../root/MenuRoot';
 import type {
   Align,
   Side,
@@ -51,17 +50,11 @@ export const MenuPositioner = React.forwardRef(function MenuPositioner(
   const floatingParentNodeId = store.useState('popupParentNodeId');
   const domReference = store.useState('anchorElement');
 
-  let { anchor, side, sideOffset, align, alignOffset } = componentProps;
+  let { side, align } = componentProps;
   if (parent.type !== undefined) {
     align ??= 'start';
   }
-  if (parent.type === 'context-menu') {
-    anchor ??= parent.context?.anchor;
-    if (!side && align !== 'center') {
-      alignOffset ??= 2;
-      sideOffset ??= -5;
-    }
-  } else if (parent.type === 'menu') {
+  if (parent.type === 'menu') {
     side ??= 'inline-end';
   } else if (parent.type === 'menubar') {
     side ??= parent.context.orientation === 'vertical' ? 'inline-end' : 'bottom';
@@ -71,8 +64,6 @@ export const MenuPositioner = React.forwardRef(function MenuPositioner(
     parent.type === 'menu' ? POPUP_COLLISION_AVOIDANCE : DROPDOWN_COLLISION_AVOIDANCE;
   const collisionAvoidance = componentProps.collisionAvoidance ?? defaultCollisionAvoidance;
 
-  const contextMenu = parent.type === 'context-menu';
-
   const {
     element,
     positioning: positioner,
@@ -81,21 +72,13 @@ export const MenuPositioner = React.forwardRef(function MenuPositioner(
   } = usePopupPositioner(store, componentProps, {
     forwardedRef,
     positioning: {
-      anchor,
       collisionAvoidance,
       positionMethod: contextMenuContext ? 'fixed' : componentProps.positionMethod,
       side,
-      sideOffset,
       align,
-      alignOffset,
-      arrowPadding: contextMenu ? 0 : componentProps.arrowPadding,
-      shift: contextMenu
-        ? {
-            crossAxis: !('side' in collisionAvoidance && collisionAvoidance.side === 'flip'),
-            rootBoundary: 'layoutViewport',
-          }
-        : undefined,
       lazyFlip: virtualFocus ? 'placement' : false,
+      ...(parent.type === 'context-menu' &&
+        parent.context.getPositioning(componentProps, collisionAvoidance)),
     },
     state: { nested: parent.type === 'menu' },
   });
@@ -115,6 +98,8 @@ export const MenuPositioner = React.forwardRef(function MenuPositioner(
         ) {
           store.setOpen(false, createChangeEventDetails(REASONS.siblingOpen));
         }
+      } else if (details.nodeId === store.select('popupParentNodeId')) {
+        store.setOpen(false, createChangeEventDetails(details.reason ?? REASONS.siblingOpen));
       }
     }
 
@@ -124,27 +109,6 @@ export const MenuPositioner = React.forwardRef(function MenuPositioner(
       menuEvents.off('nodeOpenChange', onMenuOpenChange);
     };
   }, [store, menuEvents, floatingNodeId]);
-
-  React.useEffect(() => {
-    if (store.select('popupParentNodeId') == null) {
-      return undefined;
-    }
-
-    function onParentClose(details: MenuNodeOpenChangeDetails) {
-      if (details.open || details.nodeId !== store.select('popupParentNodeId')) {
-        return;
-      }
-
-      const reason: MenuRoot.ChangeEventReason = details.reason ?? REASONS.siblingOpen;
-      store.setOpen(false, createChangeEventDetails(reason));
-    }
-
-    menuEvents.on('nodeOpenChange', onParentClose);
-
-    return () => {
-      menuEvents.off('nodeOpenChange', onParentClose);
-    };
-  }, [menuEvents, store]);
 
   const closeTimeout = useTimeout();
 

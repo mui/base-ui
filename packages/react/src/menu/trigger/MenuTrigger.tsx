@@ -110,7 +110,7 @@ export const MenuTrigger = fastComponentRef(function MenuTrigger(
 
   React.useEffect(() => {
     if (!isOpenedByThisTrigger && parent.type === undefined) {
-      store.context.allowMouseUpTriggerRef.current = false;
+      store.select('allowMouseUpTriggerRef').current = false;
     }
   }, [store, isOpenedByThisTrigger, parent.type]);
 
@@ -122,14 +122,13 @@ export const MenuTrigger = fastComponentRef(function MenuTrigger(
     }
 
     allowMouseUpTriggerTimeout.clear();
-    store.context.allowMouseUpTriggerRef.current = false;
+    store.select('allowMouseUpTriggerRef').current = false;
 
     const mouseUpTarget = getTarget(mouseEvent) as Element | null;
 
     if (
       contains(triggerElementRef.current, mouseUpTarget) ||
-      contains(store.select('positionerElement'), mouseUpTarget) ||
-      mouseUpTarget === triggerElementRef.current
+      contains(store.select('positionerElement'), mouseUpTarget)
     ) {
       return;
     }
@@ -221,7 +220,7 @@ export const MenuTrigger = fastComponentRef(function MenuTrigger(
 
         // mousedown -> mouseup on menu item should not trigger it within 200ms.
         allowMouseUpTriggerTimeout.start(200, () => {
-          store.context.allowMouseUpTriggerRef.current = true;
+          store.select('allowMouseUpTriggerRef').current = true;
         });
 
         const doc = ownerDocument(event.currentTarget);
