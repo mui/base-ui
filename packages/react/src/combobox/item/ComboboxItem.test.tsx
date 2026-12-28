@@ -504,6 +504,44 @@ describe('<Combobox.Item />', () => {
       expect(screen.queryByRole('listbox')).toBe(null);
     });
 
+    it('keeps the ref of an item attached when filtering changes its index', async () => {
+      const ref = vi.fn();
+
+      function Items() {
+        return Combobox.useFilteredItems<string>().map((item) => (
+          <Combobox.Item key={item} value={item} ref={item === 'banana' ? ref : undefined}>
+            {item}
+          </Combobox.Item>
+        ));
+      }
+
+      const { user } = await render(
+        <Combobox.Root virtualized items={['apple', 'banana']} defaultOpen>
+          <Combobox.Input data-testid="input" />
+          <Combobox.Portal>
+            <Combobox.Positioner>
+              <Combobox.Popup>
+                <Combobox.List>
+                  <Items />
+                </Combobox.List>
+              </Combobox.Popup>
+            </Combobox.Positioner>
+          </Combobox.Portal>
+        </Combobox.Root>,
+      );
+
+      const banana = screen.getByRole('option', { name: 'banana' });
+      expect(banana.id).toMatch(/-1$/);
+      ref.mockClear();
+
+      await user.type(screen.getByTestId('input'), 'b');
+      await waitFor(() => expect(screen.queryByRole('option', { name: 'apple' })).toBe(null));
+
+      expect(screen.getByRole('option', { name: 'banana' })).toBe(banana);
+      expect(banana.id).toMatch(/-0$/);
+      expect(ref).not.toHaveBeenCalled();
+    });
+
     it('selects the clicked filtered item after filtering', async () => {
       const { user } = await render(<VirtualizedCombobox />);
 

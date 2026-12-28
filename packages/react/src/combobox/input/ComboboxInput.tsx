@@ -243,7 +243,7 @@ export const ComboboxInput = React.forwardRef(function ComboboxInput(
           if (nextValue === '' && !store.state.inputInsidePopup) {
             const clearDetails = createChangeEventDetails(REASONS.inputClear, nativeEvent);
 
-            // A composition commits its value, and with it the cleared selection, once it ends.
+            // Text that is still being composed doesn't change the selection.
             if (selectionMode === 'single' && !isComposing) {
               store.context.setSelectedValue(null, clearDetails);
             }

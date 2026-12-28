@@ -105,21 +105,31 @@ function createCollection<Item, Value extends ComboboxPrimitiveValue>(
   const { getValue, getLabel } = options;
 
   let valueToItem: Map<Value, Item> | null = null;
+  let values: Value[] | null = null;
+
+  function getLeafItems(): readonly Item[] {
+    return data ? flattenLeafItems<Item>(data) : EMPTY_ARRAY;
+  }
+
+  function getValues() {
+    values ??= getLeafItems().map(value);
+    return values;
+  }
 
   // Lazily indexes the collection's own `data`, so the accessors never run at creation.
   function ensureDerived() {
     if (valueToItem === null) {
       const derived = new Map<Value, Item>();
 
-      const leafItems = data ? flattenLeafItems<Item>(data) : EMPTY_ARRAY;
+      const derivedValues = getValues();
 
-      for (const item of leafItems) {
+      getLeafItems().forEach((item, index) => {
         // Skipped defensively: the data is documented as free of nullish entries.
         if (item == null) {
-          continue;
+          return;
         }
 
-        const derivedValue = getValue(item);
+        const derivedValue = derivedValues[index];
         // First occurrence wins, so a duplicated derived value resolves to one stable label.
         if (!derived.has(derivedValue)) {
           derived.set(derivedValue, item);
@@ -130,7 +140,7 @@ function createCollection<Item, Value extends ComboboxPrimitiveValue>(
               'carrying the value renders as selected. Return a unique value from `getValue`.',
           );
         }
-      }
+      });
 
       valueToItem = derived;
     }
@@ -152,6 +162,7 @@ function createCollection<Item, Value extends ComboboxPrimitiveValue>(
     // items rather than an empty list that filters everything away.
     data,
     value,
+    values: getValues,
     withData: (otherData) => createCollection(otherData, options, false),
     hasValue(itemValue: Value, isEqual: ItemEqualityComparer<Value>) {
       return findCollectionItem(ensureDerived(), itemValue, isEqual) !== undefined;

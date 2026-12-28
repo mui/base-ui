@@ -179,6 +179,13 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
   // store matches against, so they are withheld from the store.
   const storeItems = itemToValue ? undefined : items;
 
+  // The externally filtered items. Kept apart from the label function, whose fallback can be a new
+  // function on every render.
+  const externalWindow = React.useMemo(
+    () => (filteredItemsProp ? collection?.withData(filteredItemsProp) : undefined),
+    [collection, filteredItemsProp],
+  );
+
   // Labels selection values from current props only: collection data first, then the current
   // external window, then the prop. Nothing from a past window is remembered — keeping a value
   // resolvable over time means keeping its item in the collection's data.
@@ -187,15 +194,13 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
       return itemToStringLabelProp;
     }
 
-    const externalWindow = filteredItemsProp && collection.withData(filteredItemsProp);
-
     return (itemValue: Value) =>
       collection.label(itemValue, isItemEqualToValue, (unresolvedValue) =>
         externalWindow
           ? externalWindow.label(unresolvedValue, isItemEqualToValue, itemToStringLabelProp)
           : stringifyAsLabel(unresolvedValue, itemToStringLabelProp),
       );
-  }, [collection, itemToStringLabelProp, filteredItemsProp, isItemEqualToValue]);
+  }, [collection, itemToStringLabelProp, externalWindow, isItemEqualToValue]);
 
   const filterItemToString = React.useMemo<FilterItemToString | undefined>(() => {
     if (!collection) {
@@ -482,11 +487,14 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
    * The filtered items flattened across groups and projected to their selection values.
    */
   const flatFilteredValues: any[] = React.useMemo(() => {
+    if (externalWindow && filteredItems === filteredItemsProp) {
+      return externalWindow.values();
+    }
     // Explicit type argument: inferring it from a union of both shapes resolves `Item` to
     // `Group<Item>`, which tsc rejects and tsgo does not.
     const flat = flattenLeafItems<Item>(filteredItems);
     return itemToValue ? flat.map((item) => itemToValue(item)) : (flat as any[]);
-  }, [filteredItems, itemToValue]);
+  }, [filteredItems, filteredItemsProp, externalWindow, itemToValue]);
 
   useOnFirstRender(() => {
     // An inline list open on the first render never gets a closed pass of the closed-state

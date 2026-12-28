@@ -19,8 +19,13 @@ import {
   resolveSelectedIndex,
 } from '../../internals/itemEquality';
 
+interface ComboboxItemInnerProps extends ComboboxItem.Props {
+  /** The index of a virtualized item that doesn't provide one. */
+  inferredIndex?: number | undefined;
+}
+
 const ComboboxItemInner = React.forwardRef(function ComboboxItemInner(
-  componentProps: ComboboxItem.Props,
+  componentProps: ComboboxItemInnerProps,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
   const {
@@ -29,6 +34,7 @@ const ComboboxItemInner = React.forwardRef(function ComboboxItemInner(
     style,
     value: itemValue = null,
     index: indexProp,
+    inferredIndex,
     disabled: disabledProp = false,
     nativeButton = false,
     id: idProp,
@@ -39,7 +45,10 @@ const ComboboxItemInner = React.forwardRef(function ComboboxItemInner(
     guess: true,
     index: indexProp,
   });
-  const { index } = listItem;
+  // Filtering changes an inferred index, and registering it with the list would then reattach the
+  // item's refs.
+  const ownIndex = indexProp ?? inferredIndex;
+  const index = ownIndex ?? listItem.index;
 
   const store = useComboboxRootContext();
   const isRow = useComboboxRowContext();
@@ -68,7 +77,7 @@ const ComboboxItemInner = React.forwardRef(function ComboboxItemInner(
 
   useIsoLayoutEffect(() => {
     // The composite list tracks the items without an explicit index.
-    if (!hasRegistered || indexProp == null) {
+    if (!hasRegistered || ownIndex == null) {
       return undefined;
     }
 
@@ -78,7 +87,7 @@ const ComboboxItemInner = React.forwardRef(function ComboboxItemInner(
     return () => {
       delete list[index];
     };
-  }, [hasRegistered, index, indexProp, store]);
+  }, [hasRegistered, index, ownIndex, store]);
 
   useIsoLayoutEffect(() => {
     if (!hasRegistered || hasItems) {
@@ -207,9 +216,13 @@ const ComboboxItemVirtualizedIndex = React.forwardRef(function ComboboxItemVirtu
   const isItemEqualToValue = store.useField('isItemEqualToValue');
   const { flatFilteredValues } = useComboboxDerivedItemsContext();
 
-  const index = findItemIndex(flatFilteredValues, componentProps.value ?? null, isItemEqualToValue);
+  const inferredIndex = findItemIndex(
+    flatFilteredValues,
+    componentProps.value ?? null,
+    isItemEqualToValue,
+  );
 
-  return <ComboboxItemInner {...componentProps} index={index} ref={forwardedRef} />;
+  return <ComboboxItemInner {...componentProps} inferredIndex={inferredIndex} ref={forwardedRef} />;
 });
 
 /**

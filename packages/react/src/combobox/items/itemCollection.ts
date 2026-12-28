@@ -50,6 +50,8 @@ export interface ItemCollection<Item = any, Value = any> {
   value: (item: Item) => Value;
   /** Creates a collection of other items, such as externally filtered ones, with these accessors. */
   withData: (data: readonly Item[] | readonly Group<Item>[]) => ItemCollection<Item, Value>;
+  /** The projected value of every item, flattened across groups. */
+  values: () => Value[];
   /** Whether a projected value belongs to the collection's own data. */
   hasValue: (value: Value, isEqual: ItemEqualityComparer<Value>) => boolean;
   /** Resolves a source item's label while filtering in the source-item domain. */
