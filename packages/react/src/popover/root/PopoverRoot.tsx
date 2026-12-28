@@ -192,12 +192,9 @@ function PopoverInteractions({
   modal: boolean | 'trap-focus';
 }) {
   const dismiss = useDismiss(store, {
-    outsidePressEvent: {
-      // Ensure `aria-hidden` on outside elements is removed immediately
-      // on outside press when trapping focus.
-      mouse: modal === 'trap-focus' ? 'sloppy' : 'intentional',
-      touch: 'sloppy',
-    },
+    // Ensure `aria-hidden` on outside elements is removed immediately
+    // on outside press when trapping focus.
+    isIntentionalPress: (isTouch) => !isTouch && modal !== 'trap-focus',
   });
 
   // `useDismiss` is not given an `enabled` option, so it always returns both prop bags. Restore

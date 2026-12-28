@@ -48,7 +48,7 @@ export const NavigationMenuList = React.forwardRef(function NavigationMenuList(
 
   const dismiss = useDismiss(store, {
     enabled: interactionsEnabled,
-    outsidePressEvent: 'intentional',
+    isIntentionalPress: () => true,
     outsidePress(event) {
       const target = getTarget(event) as HTMLElement | null;
       return closest(target, `[${NAVIGATION_MENU_TRIGGER_IDENTIFIER}]`) === null;

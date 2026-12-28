@@ -24,20 +24,25 @@ import { createAttribute } from '../createAttribute';
 import { isEventTargetWithin, isRootElement } from '../element';
 import { isReactEvent, isVirtualClick } from '../event';
 
-type PressType = 'intentional' | 'sloppy';
-
 // Floating elements number themselves when they open, during render, which reaches parents before
 // their children. An Escape that reaches the document (focus is on `body` after a backdrop press,
 // for example) bypasses the floating elements' own `onKeyDown` handlers, and `stopPropagation()`
 // can't stop the other document listeners. So each open floating element records its number for the
 // event in the capture phase, and the newest one that doesn't let Escape bubble handles it, along
 // with any newer ones that do.
-let openCount = 0;
-const escapeLayers = new WeakMap<Event, number>();
 // The same numbering decides who owns a press: a press inside a floating element opened after this
 // one (a modal Dialog that isn't nested in its React tree, for example) belongs to that layer, so it
 // isn't an outside press here.
-const pressLayers = new WeakMap<Event, number>();
+let openCount = 0;
+const eventLayers = new WeakMap<Event, number>();
+
+function getEventLayer(event: Event) {
+  return eventLayers.get(event) ?? 0;
+}
+
+function claimEvent(event: Event, layer: number) {
+  eventLayers.set(event, Math.max(getEventLayer(event), layer));
+}
 
 const CAPTURED_EVENTS = [
   'pointerdown',
@@ -79,23 +84,12 @@ export interface UseDismissProps {
    */
   outsidePress?: ((event: MouseEvent | TouchEvent) => boolean) | undefined;
   /**
-   * The type of event to use to determine an outside "press".
-   * - `intentional` dismisses on an outside `click` whose press began while the floating element was open, ignoring the trailing click of a press that started before it opened. Touch requires minimal `touchmove`s, and press-less clicks (keyboard, assistive technology) are always accepted.
-   * - `sloppy` fires on `pointerdown` for mouse, while for touch it fires on `touchend` (within 1 second) or while scrolling away after `touchstart`.
+   * Whether an outside press has to be a complete click to dismiss the floating element. Every press
+   * is `sloppy` by default.
+   * - An intentional press dismisses on an outside `click` whose press began while the floating element was open, ignoring the trailing click of a press that started before it opened. Touch requires minimal `touchmove`s, and press-less clicks (keyboard, assistive technology) are always accepted.
+   * - A sloppy press dismisses on `pointerdown` for mouse, while for touch it does on `touchend` (within 1 second) or while scrolling away after `touchstart`.
    */
-  outsidePressEvent?:
-    | PressType
-    | {
-        mouse: PressType;
-        touch: PressType;
-      }
-    | (() =>
-        | PressType
-        | {
-            mouse: PressType;
-            touch: PressType;
-          })
-    | undefined;
+  isIntentionalPress?: ((isTouch: boolean) => boolean) | undefined;
   /**
    * Whether an Escape press keeps propagating to the floating elements opened earlier. It applies to
    * the ones above this one in the React tree, and to an Escape that reaches the document, even when
@@ -143,9 +137,13 @@ function createDismiss(
   // gesture (e.g. the drag-release that opened it), not a new outside press.
   let sawPressWhileOpen = false;
   let isTouch = false;
-  let touchState:
-    | { startX: number; startY: number; dismissOnTouchEnd: boolean; dismissOnMouseDown: boolean }
-    | undefined;
+
+  let isTouching = false;
+  let touchStartX = 0;
+  let touchStartY = 0;
+  let dismissOnTouchEnd = false;
+  // A touch held for a second no longer dismisses when it ends without moving.
+  let isLongTouch = false;
 
   const cancelDismissOnEndTimeout = new Timeout();
   const clearInsideReactTreeTimeout = new Timeout();
@@ -179,12 +177,17 @@ function createDismiss(
     );
   }
 
+  function hasBlockingChild(escapeKey?: boolean) {
+    return store.select('popupTree')?.hasBlockingChild(store.select('popupNodeId'), escapeKey);
+  }
+
   function isIntentional() {
-    const { outsidePressEvent = 'sloppy' } = getLatest().props;
-    const value = typeof outsidePressEvent === 'function' ? outsidePressEvent() : outsidePressEvent;
-    return (
-      (typeof value === 'string' ? value : value[isTouch ? 'touch' : 'mouse']) === 'intentional'
-    );
+    return getLatest().props.isIntentionalPress?.(isTouch) ?? false;
+  }
+
+  function clearSuppression() {
+    suppressionTimeout.clear();
+    suppressNextOutsideClick = false;
   }
 
   function closeOnEscapeKeyDown(event: React.KeyboardEvent<Element> | KeyboardEvent) {
@@ -204,8 +207,7 @@ function createDismiss(
       compositionTimeout.isStarted() ||
       native.isComposing ||
       native.keyCode === 229 ||
-      (!escapeKeyBubbles &&
-        store.select('popupTree')?.hasBlockingChild(store.select('popupNodeId'), true))
+      (!escapeKeyBubbles && hasBlockingChild(true))
     ) {
       return;
     }
@@ -230,8 +232,7 @@ function createDismiss(
       // A new press began outside the floating element and its trigger. Clear any
       // leftover drag-out suppression so this press's eventual click can dismiss.
       if (!isClick && !isWithinOwnElements(event)) {
-        suppressionTimeout.clear();
-        suppressNextOutsideClick = false;
+        clearSuppression();
       }
       clearInsideReactTree();
       return;
@@ -242,7 +243,7 @@ function createDismiss(
       return;
     }
 
-    if ((pressLayers.get(event) ?? 0) > layer) {
+    if (getEventLayer(event) > layer) {
       return;
     }
 
@@ -263,12 +264,12 @@ function createDismiss(
       );
 
       let rootAncestor: Element = target;
-      while (!isLastTraversableNode(rootAncestor)) {
-        const parent = getParentNode(rootAncestor);
-        if (isLastTraversableNode(parent) || !isElement(parent)) {
-          break;
-        }
-        rootAncestor = parent;
+      for (
+        let node: Node = target;
+        isElement(node) && !isLastTraversableNode(node);
+        node = getParentNode(node)
+      ) {
+        rootAncestor = node;
       }
 
       if (
@@ -303,16 +304,12 @@ function createDismiss(
       // outside click. Run this after inside-target checks so inside clicks
       // don't consume the one-shot suppression.
       if (suppressNextOutsideClick) {
-        suppressionTimeout.clear();
-        suppressNextOutsideClick = false;
+        clearSuppression();
         return;
       }
     }
 
-    if (
-      getLatest().props.outsidePress?.(event) === false ||
-      store.select('popupTree')?.hasBlockingChild(store.select('popupNodeId'))
-    ) {
+    if (getLatest().props.outsidePress?.(event) === false || hasBlockingChild()) {
       return;
     }
 
@@ -344,24 +341,21 @@ function createDismiss(
 
     if (type === 'touchstart') {
       if (touch && store.select('open')) {
-        const nextTouchState = {
-          startX: touch.clientX,
-          startY: touch.clientY,
-          dismissOnTouchEnd: false,
-          dismissOnMouseDown: true,
-        };
-        touchState = nextTouchState;
+        isTouching = true;
+        touchStartX = touch.clientX;
+        touchStartY = touch.clientY;
+        dismissOnTouchEnd = false;
+        isLongTouch = false;
+
         cancelDismissOnEndTimeout.start(1000, () => {
-          if (touchState) {
-            touchState.dismissOnTouchEnd = false;
-            touchState.dismissOnMouseDown = false;
-          }
+          dismissOnTouchEnd = false;
+          isLongTouch = true;
         });
       }
       return;
     }
 
-    if (!touchState) {
+    if (!isTouching) {
       return;
     }
 
@@ -370,13 +364,10 @@ function createDismiss(
         return;
       }
 
-      const distance = Math.hypot(
-        touch.clientX - touchState.startX,
-        touch.clientY - touchState.startY,
-      );
+      const distance = Math.hypot(touch.clientX - touchStartX, touch.clientY - touchStartY);
 
       if (distance > 5) {
-        touchState.dismissOnTouchEnd = true;
+        dismissOnTouchEnd = true;
       }
 
       if (distance <= 10) {
@@ -384,12 +375,12 @@ function createDismiss(
       }
     }
 
-    if (touchState.dismissOnTouchEnd) {
+    if (dismissOnTouchEnd) {
       closeOnPressOutside(event);
     }
 
     cancelDismissOnEndTimeout.clear();
-    touchState = undefined;
+    isTouching = false;
   }
 
   function handlePressEnd(event: PressEvent) {
@@ -443,7 +434,7 @@ function createDismiss(
     }
 
     if (isEventTargetWithin(event, store.select('positionerElement'))) {
-      pressLayers.set(event, Math.max(pressLayers.get(event) ?? 0, layer));
+      claimEvent(event, layer);
     }
 
     if (type === 'touchstart') {
@@ -461,7 +452,7 @@ function createDismiss(
         isTouch = event.pointerType === 'touch';
       }
 
-      if (type === 'mousedown' && touchState && !touchState.dismissOnMouseDown) {
+      if (type === 'mousedown' && isTouching && isLongTouch) {
         return;
       }
     }
@@ -550,13 +541,13 @@ function createDismiss(
         'keydown',
         (event) => {
           if (escapeKey && !bubbles) {
-            escapeLayers.set(event, Math.max(escapeLayers.get(event) ?? 0, layer));
+            claimEvent(event, layer);
           }
         },
         true,
       ),
       addEventListener(doc, 'keydown', (event) => {
-        if (layer >= (escapeLayers.get(event) ?? 0)) {
+        if (layer >= getEventLayer(event)) {
           closeOnEscapeKeyDown(event);
         }
       }),
@@ -575,10 +566,9 @@ function createDismiss(
 
     return () => {
       unsubscribe();
-      suppressionTimeout.clear();
+      clearSuppression();
       pressStartedInside = false;
       pressStartPrevented = false;
-      suppressNextOutsideClick = false;
     };
   }
 
@@ -587,7 +577,7 @@ function createDismiss(
     sawPressWhileOpen = false;
     compositionTimeout.clear();
     isTouch = false;
-    touchState = undefined;
+    isTouching = false;
   }
 
   function mount() {
