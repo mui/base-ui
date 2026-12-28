@@ -168,8 +168,15 @@ describe('<Slider.Indicator />', () => {
         expect(screen.getByTestId('thumb-0').getBoundingClientRect().left).not.toBe(edgeStart);
         await waitForAlignment();
 
-        await setProps({ thumbAlignment: 'edge' });
-        expect(screen.getByTestId('thumb-0').getBoundingClientRect().left).toBe(edgeStart);
+        // Sizes that change while centered must reach the indicator once it's edge-aligned again.
+        await setProps({ thumbAlignment: 'center', extraThumbSize: 30 });
+        await setProps({ thumbAlignment: 'edge', extraThumbSize: 30 });
+        // 20% of the remaining width moves the start thumb back 6px as it grows from 10px to 40px.
+        expect(screen.getByTestId('thumb-0').getBoundingClientRect().left).toBeCloseTo(
+          edgeStart - 6,
+        );
+        // Headless WebKit doesn't report the resize to observers until a frame is requested.
+        await waitForFrames();
         await waitForAlignment();
       });
 
