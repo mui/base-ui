@@ -1,18 +1,11 @@
 'use client';
 import * as React from 'react';
 import type { InteractionType } from '@base-ui/utils/useEnhancedClickHandler';
-import { FloatingFocusManager } from '../../utils/popups/focus/FloatingFocusManager';
 import { useDialogRootContext } from '../root/DialogRootContext';
-import { useRenderElement } from '../../internals/useRenderElement';
 import type { BaseUIComponentProps } from '../../internals/types';
 import type { TransitionStatus } from '../../internals/useTransitionStatus';
-import { useDialogPortalContext } from '../portal/DialogPortalContext';
-import { useOpenChangeComplete } from '../../internals/useOpenChangeComplete';
-import { useDialogPopupKeyDown } from './useDialogPopupKeyDown';
-import {
-  FOCUSABLE_POPUP_PROPS,
-  createDefaultInitialFocus,
-} from '../../utils/popups/popupStoreUtils';
+import { useDialogPopup } from './useDialogPopup';
+import { createDefaultInitialFocus } from '../../utils/popups/popupStoreUtils';
 import * as DialogPopupCssVars from './DialogPopupCssVars';
 import { dialogStateAttributesMapping } from '../utils/stateAttributesMapping';
 
@@ -26,94 +19,29 @@ export const DialogPopup = React.forwardRef(function DialogPopup(
   componentProps: DialogPopup.Props,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const {
-    render,
-    className,
-    style,
-    finalFocus,
-    initialFocus,
-    id: idProp,
-    ...elementProps
-  } = componentProps;
-
   const store = useDialogRootContext();
-  const onKeyDown = useDialogPopupKeyDown();
 
-  const descriptionElementId = store.useField('descriptionElementId');
-  const disablePointerDismissal = store.useField('disablePointerDismissal');
-  const rootPopupProps = store.useField('popupProps');
-  const modal = store.useField('modal');
   const mounted = store.useState('mounted');
-  const nested = store.useField('nested');
   const nestedOpenDialogCount = store.useField('nestedOpenDialogCount');
-  const open = store.useState('open');
-  const openMethod = store.useField('openMethod');
-  const titleElementId = store.useField('titleElementId');
-  const transitionStatus = store.useState('transitionStatus');
-  const role = store.useField('role');
-  const defaultPopupId = store.useState('defaultPopupId');
-
-  useDialogPortalContext();
-
-  useOpenChangeComplete({
-    open,
-    ref: store.context.popupRef,
-    onComplete() {
-      if (open) {
-        store.context.onOpenChangeComplete?.(true);
-      }
-    },
-  });
-
-  const resolvedInitialFocus =
-    initialFocus === undefined ? createDefaultInitialFocus(store.context.popupRef) : initialFocus;
-
-  const nestedDialogOpen = nestedOpenDialogCount > 0;
-
-  const setPopupElement = store.useStateSetter('popupElement');
 
   const state: DialogPopupState = {
-    open,
-    nested,
-    transitionStatus,
-    nestedDialogOpen,
+    open: store.useState('open'),
+    nested: store.useField('nested'),
+    transitionStatus: store.useState('transitionStatus'),
+    nestedDialogOpen: nestedOpenDialogCount > 0,
   };
 
-  const element = useRenderElement('div', componentProps, {
+  return useDialogPopup(
+    componentProps,
+    forwardedRef,
+    store,
+    mounted,
     state,
-    props: [
-      rootPopupProps,
-      {
-        id: idProp ?? defaultPopupId,
-        'aria-labelledby': titleElementId,
-        'aria-describedby': descriptionElementId,
-        role,
-        ...FOCUSABLE_POPUP_PROPS,
-        hidden: !mounted,
-        onKeyDown,
-        style: {
-          [DialogPopupCssVars.nestedDialogs]: nestedOpenDialogCount,
-        } as React.CSSProperties,
-      },
-      elementProps,
-    ],
-    ref: [forwardedRef, store.context.popupRef, setPopupElement],
-    stateAttributesMapping: dialogStateAttributesMapping,
-  });
-
-  return (
-    <FloatingFocusManager
-      store={store}
-      openInteractionType={openMethod}
-      disabled={!mounted}
-      closeOnFocusOut={!disablePointerDismissal}
-      initialFocus={resolvedInitialFocus}
-      returnFocus={finalFocus}
-      modal={modal !== false}
-      restoreFocus="popup"
-    >
-      {element}
-    </FloatingFocusManager>
+    dialogStateAttributesMapping,
+    {
+      [DialogPopupCssVars.nestedDialogs]: nestedOpenDialogCount,
+    } as React.CSSProperties,
+    createDefaultInitialFocus,
   );
 });
 
