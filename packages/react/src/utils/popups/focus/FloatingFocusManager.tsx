@@ -20,6 +20,7 @@ import { isVirtualClick, isVirtualPointerEvent, stopEvent } from '../event';
 import {
   tabbable,
   focusable,
+  isNonInteractiveContainer,
   isOutsideEvent,
   isTabbable,
   getNextTabbable,
@@ -271,6 +272,7 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
   const propsRef = useValueAsRef(props);
   const openRef = useValueAsRef(open);
 
+  const focusBeforePressRef = React.useRef<Element | null>(null);
   const outsidePressTargetRef = React.useRef<Element | null>(null);
   const preventReturnFocusRef = React.useRef(false);
   const pointerDownOutsideRef = React.useRef(false);
@@ -313,6 +315,11 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
   const getTabbableContent = useStableCallback(() =>
     floatingFocusElement ? tabbable(floatingFocusElement) : [],
   );
+
+  function getActiveElement(doc: Document) {
+    // The document only sees the host when focus is inside a closed shadow root.
+    return activeElement(floatingFocusElement ?? doc) ?? activeElement(doc);
+  }
 
   function isInsideElement(element: Element | null) {
     return getInsideElements()?.some((insideElement) => contains(insideElement, element));
@@ -366,6 +373,10 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
         (event) => {
           const target = getTarget(event) as Element | null;
           pointerDownOutsideRef.current = !isInside(target);
+          // A popup can dismiss on click, after the browser has already moved focus.
+          focusBeforePressRef.current = pointerDownOutsideRef.current
+            ? getActiveElement(doc)
+            : null;
           lastInteractionTypeRef.current = (event.pointerType as InteractionType) || 'keyboard';
 
           if (closest(target, `[${CLICK_TRIGGER_IDENTIFIER}]`)) {
@@ -672,6 +683,7 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
       return;
     }
 
+    focusBeforePressRef.current = null;
     outsidePressTargetRef.current = null;
     closeTypeRef.current = '';
     lastInteractionTypeRef.current = '';
@@ -739,9 +751,7 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
 
     const { events } = store.context;
     const doc = ownerDocument(floatingFocusElement);
-    // The document only sees the host when focus is inside a closed shadow root.
-    const getActiveElement = () => activeElement(floatingFocusElement) ?? activeElement(doc);
-    const elementFocusedBeforeOpen = getActiveElement();
+    const elementFocusedBeforeOpen = getActiveElement(doc);
 
     // Only an explicit `null` interaction type represents a programmatic open.
     const preferPreviousFocus = propsRef.current.openInteractionType === null;
@@ -817,7 +827,7 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
     return () => {
       events.off('openChange', onOpenChangeLocal);
 
-      const activeEl = getActiveElement();
+      const activeEl = getActiveElement(doc);
       const isFocusInsideFloatingTree =
         contains(floating, activeEl) ||
         isInsideElement(activeEl) ||
@@ -833,15 +843,15 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
       const resolvedTarget =
         typeof consumerTarget === 'object' ? resolveRef(consumerTarget) : consumerTarget;
 
-      // A press on plain text can focus its container. A control or a newly opened popup
-      // keeps focus. A reference that never lost focus hasn't received a focus transfer.
+      // Honor an explicit target if the press left focus where it was or just focused a
+      // container around plain text. A newly focused control or popup keeps focus.
       const pressed = outsidePressTargetRef.current;
       const preferExplicitTarget =
         resolvedTarget != null &&
         typeof resolvedTarget === 'object' &&
         (!pressed ||
-          activeEl === domReference ||
-          (contains(activeEl, pressed) && !isTabbable(activeEl)));
+          activeEl === focusBeforePressRef.current ||
+          (contains(activeEl, pressed) && isNonInteractiveContainer(activeEl)));
       const defaultReturnElement = getDefaultReturnElement();
       const defaultReturnPortal = closest(defaultReturnElement, '[data-base-ui-portal]');
       const floatingPortal = closest(floating, '[data-base-ui-portal]');
@@ -853,6 +863,7 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
       queueMicrotask(() => {
         if (pendingReturnFocusRef.current === job) {
           pendingReturnFocusRef.current = null;
+          focusBeforePressRef.current = null;
           outsidePressTargetRef.current = null;
         }
 
@@ -861,7 +872,7 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
         preventReturnFocusRef.current = false;
 
         // A new target (such as an autoFocus input) can mount after cleanup in the same commit.
-        const hasFocusMoved = ![activeEl, doc.body].includes(getActiveElement());
+        const hasFocusMoved = ![activeEl, doc.body].includes(getActiveElement(doc));
 
         if (
           job.cancelled ||

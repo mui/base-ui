@@ -1169,6 +1169,63 @@ describe('FloatingFocusManager', () => {
     describe.skipIf(isJSDOM)('when an outside press closes the popup', () => {
       const [{ renderPopup: renderMenu }] = PRESSED_POPUPS;
 
+      it.each([
+        { name: 'input', control: <input tabIndex={-1} data-testid="control" /> },
+        { name: 'button', control: <button type="button" tabIndex={-1} data-testid="control" /> },
+      ])('leaves focus on a pressed $name outside the tab order', async ({ control }) => {
+        await pressOutside(
+          <React.Fragment>
+            {renderMenu(finalRef)}
+            {control}
+            {finalButton}
+          </React.Fragment>,
+          'control',
+        );
+
+        expect(screen.getByTestId('control')).toHaveFocus();
+      });
+
+      it.each([
+        {
+          name: 'honors finalFocus when the press keeps focus on the editor',
+          prevent: true,
+          expected: 'final',
+        },
+        {
+          name: 'leaves focus on the field when the press moves it there',
+          prevent: false,
+          expected: 'field',
+        },
+      ])('$name', async ({ prevent, expected }) => {
+        const editorRef = React.createRef<HTMLInputElement>();
+        const { user } = await render(
+          <React.Fragment>
+            <input ref={editorRef} data-testid="editor" />
+            <Dialog.Root defaultOpen modal={false}>
+              <Dialog.Portal>
+                <Dialog.Popup data-testid="popup" initialFocus={editorRef} finalFocus={finalRef} />
+              </Dialog.Portal>
+            </Dialog.Root>
+            <input
+              data-testid="field"
+              onMouseDown={prevent ? (event) => event.preventDefault() : undefined}
+            />
+            {finalButton}
+          </React.Fragment>,
+        );
+
+        await waitFor(() => {
+          expect(screen.getByTestId('editor')).toHaveFocus();
+        });
+        expect(screen.getByTestId('popup')).toBeInTheDocument();
+        await user.click(screen.getByTestId('field'));
+        await waitFor(() => {
+          expect(screen.queryByTestId('popup')).toBe(null);
+        });
+        await flushMicrotasks();
+        expect(screen.getByTestId(expected)).toHaveFocus();
+      });
+
       const text = <p data-testid="text">Plain text</p>;
 
       const emptySelectPopup = (
