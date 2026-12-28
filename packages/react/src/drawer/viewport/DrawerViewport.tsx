@@ -29,7 +29,7 @@ import {
 import type { SwipeDirection, UseSwipeDismissProgressDetails } from '../../utils/useSwipeDismiss';
 import * as DrawerPopupCssVars from '../popup/DrawerPopupCssVars';
 import * as DrawerPopupDataAttributes from '../popup/DrawerPopupDataAttributes';
-import * as DrawerBackdropCssVars from '../backdrop/DrawerBackdropCssVars';
+import { setSwipeProgressStyles } from '../utils/setSwipeProgressStyles';
 import { DRAWER_CONTENT_ATTRIBUTE } from '../content/drawerContentAttribute';
 import { REASONS } from '../../internals/reasons';
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
@@ -175,6 +175,11 @@ export const DrawerViewport = React.forwardRef(function DrawerViewport(
     notifyParentSwipingChange?.(false);
   });
 
+  function setSwipeVisuals(swipeProgress: number, height: number) {
+    visualStateStore?.set({ swipeProgress, frontmostHeight: height });
+    setSwipeProgressStyles(backdropRef.current, swipeProgress, height);
+  }
+
   const applySwipeProgress = useStableCallback(
     (resolvedProgress: number, notifyParent: boolean) => {
       const isActive = open && !nested;
@@ -189,26 +194,7 @@ export const DrawerViewport = React.forwardRef(function DrawerViewport(
         }
       }
 
-      visualStateStore?.set({
-        swipeProgress,
-        frontmostHeight: swipeProgress > 0 ? frontmostHeight : 0,
-      });
-
-      const backdropElement = backdropRef.current;
-      if (!backdropElement) {
-        return;
-      }
-
-      const showProgress = isActive && swipeProgress > 0;
-      backdropElement.style.setProperty(
-        DrawerBackdropCssVars.swipeProgress,
-        showProgress ? `${swipeProgress}` : '0',
-      );
-      if (showProgress && frontmostHeight > 0) {
-        backdropElement.style.setProperty(DrawerPopupCssVars.height, `${frontmostHeight}px`);
-      } else {
-        backdropElement.style.removeProperty(DrawerPopupCssVars.height);
-      }
+      setSwipeVisuals(swipeProgress, swipeProgress > 0 ? frontmostHeight : 0);
     },
   );
 
@@ -240,7 +226,7 @@ export const DrawerViewport = React.forwardRef(function DrawerViewport(
       y: DrawerPopupCssVars.swipeMovementY,
     },
     onSwipeStart(event) {
-      if ('touches' in event || event.pointerType === 'touch') {
+      if ('touches' in event) {
         return;
       }
 
@@ -271,9 +257,8 @@ export const DrawerViewport = React.forwardRef(function DrawerViewport(
         return false;
       }
 
-      const nativeEvent = details.nativeEvent;
-      const touchLike = 'touches' in nativeEvent || nativeEvent.pointerType === 'touch';
-      const touchStartedInPopup = touchLike && touchStartedInPopupRef.current;
+      const isTouch = 'touches' in details.nativeEvent;
+      const touchStartedInPopup = isTouch && touchStartedInPopupRef.current;
 
       const elementAtPoint = getElementAtPoint(popupElement.getRootNode(), position.x, position.y);
       // Activation can be deferred until after a touch that started inside has left the popup.
@@ -281,14 +266,9 @@ export const DrawerViewport = React.forwardRef(function DrawerViewport(
         return false;
       }
 
-      if (
-        touchLike &&
-        shouldIgnoreSwipeForTextSelection(popupElement.ownerDocument, popupElement)
-      ) {
-        return false;
-      }
-
-      return true;
+      return (
+        !isTouch || !shouldIgnoreSwipeForTextSelection(popupElement.ownerDocument, popupElement)
+      );
     },
     onProgress(progress, details) {
       const swiping = swipingRef.current;
@@ -579,13 +559,7 @@ export const DrawerViewport = React.forwardRef(function DrawerViewport(
       return settleOnSnapPoint(closestSnapPoint);
     },
     onDismiss(event) {
-      visualStateStore?.set({ swipeProgress: 0, frontmostHeight: 0 });
-
-      const backdropElement = backdropRef.current;
-      if (backdropElement) {
-        backdropElement.style.setProperty(DrawerBackdropCssVars.swipeProgress, '0');
-        backdropElement.style.removeProperty(DrawerPopupCssVars.height);
-      }
+      setSwipeVisuals(0, 0);
 
       const dismissEventDetails: Parameters<typeof store.setOpen>[1] = createChangeEventDetails(
         REASONS.swipe,
@@ -661,7 +635,7 @@ export const DrawerViewport = React.forwardRef(function DrawerViewport(
         return;
       }
 
-      moveSwipeNative(event, resolvedRootElement);
+      moveSwipeNative(event);
     }
 
     return addEventListener(doc, 'touchmove', handleNativeTouchMove, {
@@ -761,9 +735,7 @@ export const DrawerViewport = React.forwardRef(function DrawerViewport(
   // The hook ends the gesture the same way for `pointerup` and `pointercancel`.
   function handlePointerEnd(event: React.PointerEvent) {
     ignoreNextTouchStartFromPenRef.current = false;
-    if (event.pointerType !== 'touch') {
-      swipe.pointerProps.onPointerUp?.(event);
-    }
+    swipe.pointerProps.onPointerUp?.(event);
   }
 
   return (
@@ -795,19 +767,9 @@ export const DrawerViewport = React.forwardRef(function DrawerViewport(
             return;
           }
 
-          if (event.pointerType === 'touch') {
-            return;
-          }
-
           swipe.pointerProps.onPointerDown?.(event);
         },
-        onPointerMove(event) {
-          if (event.pointerType === 'touch') {
-            return;
-          }
-
-          swipe.pointerProps.onPointerMove?.(event);
-        },
+        onPointerMove: swipe.pointerProps.onPointerMove,
         onPointerUp: handlePointerEnd,
         onPointerCancel: handlePointerEnd,
         onTouchStart(event) {

@@ -1025,4 +1025,32 @@ describe('<Drawer.Popup />', () => {
       }
     },
   );
+
+  it('leaves transform and transition out of the styles passed to `render` while not swiping', async () => {
+    await render(
+      <Drawer.Root open>
+        <Drawer.Portal>
+          <Drawer.Viewport>
+            <Drawer.Popup
+              data-testid="popup"
+              render={(props) => (
+                <div
+                  {...props}
+                  style={{
+                    transform: 'translateY(10px)',
+                    transition: 'transform 1s',
+                    ...props.style,
+                  }}
+                />
+              )}
+            />
+          </Drawer.Viewport>
+        </Drawer.Portal>
+      </Drawer.Root>,
+    );
+
+    const popup = screen.getByTestId('popup');
+    expect(popup.style.transform).toBe('translateY(10px)');
+    expect(popup.style.transition).toBe('transform 1s');
+  });
 });

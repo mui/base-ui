@@ -1906,4 +1906,40 @@ describe('<Drawer.SwipeArea />', () => {
 
     expect(handleOpenChange).not.toHaveBeenCalled();
   });
+
+  it.skipIf(isJSDOM)(
+    'measures the drag along the new axis when swipeDirection changes mid-swipe',
+    async () => {
+      function App({ swipeDirection }: { swipeDirection: 'right' | 'down' }) {
+        return (
+          <Drawer.Root swipeDirection={swipeDirection}>
+            <Drawer.SwipeArea data-testid="area" style={{ position: 'fixed', inset: 0 }} />
+            <Drawer.Portal>
+              <Drawer.Viewport>
+                <Drawer.Popup data-testid="popup" style={{ width: 200, height: 200 }}>
+                  Drawer
+                </Drawer.Popup>
+              </Drawer.Viewport>
+            </Drawer.Portal>
+          </Drawer.Root>
+        );
+      }
+
+      const { setProps } = await render(<App swipeDirection="right" />);
+      const area = screen.getByTestId('area');
+      const pointer = { button: 0, buttons: 1, pointerId: 1, pointerType: 'mouse', clientY: 100 };
+
+      firePointer.down(area, { ...pointer, clientX: 300, timeStamp: 1000 });
+      firePointer.move(area, { ...pointer, clientX: 250, timeStamp: 1016 });
+      await flushMicrotasks();
+      firePointer.move(area, { ...pointer, clientX: 200, timeStamp: 1032 });
+
+      const popup = screen.getByTestId('popup');
+      expect(popup.style.getPropertyValue('--drawer-swipe-movement-x')).toBe('100px');
+
+      await setProps({ swipeDirection: 'down' });
+      // The pointer hasn't moved vertically, so the drawer is still fully closed on that axis.
+      expect(popup.style.getPropertyValue('--drawer-swipe-movement-y')).toBe('200px');
+    },
+  );
 });
