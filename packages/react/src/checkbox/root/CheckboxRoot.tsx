@@ -309,31 +309,23 @@ export const CheckboxRoot = React.forwardRef(function CheckboxRoot(
           }
 
           const formToSubmit = inputRef.current?.form ?? null;
-          const currentTarget = event.currentTarget;
           const nativeEvent = event.nativeEvent;
-          const originalPreventDefault = event.preventDefault;
-          const originalNativePreventDefault = nativeEvent.preventDefault;
-          let preventDefaultCalledAfterPropagation = false;
-
-          event.preventDefault = () => {
-            preventDefaultCalledAfterPropagation = true;
-            originalPreventDefault.call(event);
-          };
-          nativeEvent.preventDefault = () => {
-            preventDefaultCalledAfterPropagation = true;
-            originalNativePreventDefault.call(nativeEvent);
-          };
+          const originalPreventDefault = nativeEvent.preventDefault;
+          let preventedByAncestor = false;
 
           // Enter should not activate/toggle the checkbox. Cancel the native button behavior
           // without setting React's synthetic `defaultPrevented`, so ancestor React handlers
-          // can still opt out by calling `preventDefault()` during propagation.
-          originalNativePreventDefault.call(nativeEvent);
+          // can still opt out by calling `preventDefault()` during propagation. The synthetic
+          // method calls the native one, so replacing that one catches both.
+          nativeEvent.preventDefault();
+          nativeEvent.preventDefault = () => {
+            preventedByAncestor = true;
+          };
 
-          ownerWindow(currentTarget).queueMicrotask(() => {
-            event.preventDefault = originalPreventDefault;
-            nativeEvent.preventDefault = originalNativePreventDefault;
+          ownerWindow(event.currentTarget).queueMicrotask(() => {
+            nativeEvent.preventDefault = originalPreventDefault;
 
-            if (!preventDefaultCalledAfterPropagation) {
+            if (!preventedByAncestor) {
               getDefaultFormSubmitter(formToSubmit)?.click();
             }
           });

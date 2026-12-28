@@ -1,7 +1,7 @@
 import { expect, vi, describe, it } from 'vitest';
 import * as React from 'react';
 import { platform } from '@base-ui/utils/platform';
-import { act, fireEvent, screen, waitFor } from '@mui/internal-test-utils';
+import { act, fireEvent, flushMicrotasks, screen, waitFor } from '@mui/internal-test-utils';
 import { Checkbox } from '@base-ui/react/checkbox';
 import { CheckboxGroup } from '@base-ui/react/checkbox-group';
 import { Field } from '@base-ui/react/field';
@@ -950,6 +950,19 @@ describe('<Checkbox.Root />', () => {
         expect(checkbox).toHaveAttribute('aria-checked', 'false');
       },
     );
+
+    it('restores the native `preventDefault` after an Enter press', async () => {
+      await render(<Checkbox.Root />);
+
+      const event = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+      const originalPreventDefault = event.preventDefault;
+
+      fireEvent(screen.getByRole('checkbox'), event);
+      expect(event.defaultPrevented).toBe(true);
+
+      await flushMicrotasks();
+      expect(event.preventDefault).toBe(originalPreventDefault);
+    });
 
     it.skipIf(isJSDOM)('submits the form with Enter when readOnly', async () => {
       const submitSpy = vi.fn((event) => {
