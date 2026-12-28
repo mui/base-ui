@@ -1,12 +1,18 @@
 import * as React from 'react';
 import * as ReactDOM from 'react-dom';
-import { expect, vi, describe, it, afterEach, onTestFinished } from 'vitest';
+import { expect, vi, describe, it, beforeEach, afterEach, onTestFinished } from 'vitest';
 import type { CDPSession } from '@vitest/browser-playwright';
 import { platform } from '@base-ui/utils/platform';
 import { ownerDocument } from '@base-ui/utils/owner';
 import { ScrollArea } from '@base-ui/react/scroll-area';
 import { DirectionProvider } from '@base-ui/react/direction-provider';
-import { createRenderer, isJSDOM, describeConformance, waitSingleFrame } from '#test-utils';
+import {
+  createRenderer,
+  isJSDOM,
+  describeConformance,
+  resetBrowserPointer,
+  waitSingleFrame,
+} from '#test-utils';
 import {
   act,
   fireEvent,
@@ -314,6 +320,9 @@ describe('<ScrollArea.Viewport />', () => {
 
   describe('data-scrolling attribute', () => {
     const { render: renderWithClock, clock } = createRenderer();
+
+    // A pointer resting over the viewport counts as user interaction.
+    beforeEach(resetBrowserPointer);
 
     clock.withFakeTimers();
 
