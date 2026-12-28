@@ -1,6 +1,7 @@
 'use client';
 import * as React from 'react';
 import { addEventListener } from '@base-ui/utils/addEventListener';
+import { clamp } from '@base-ui/utils/clamp';
 import type { BaseUIComponentProps, HTMLProps } from '../../internals/types';
 import { useScrollAreaRootContext } from '../root/ScrollAreaRootContext';
 import { ScrollAreaScrollbarContext } from './ScrollAreaScrollbarContext';
@@ -72,33 +73,29 @@ export const ScrollAreaScrollbar = React.forwardRef(function ScrollAreaScrollbar
         return;
       }
 
-      const horizontal = !vertical;
-      const scrollProperty = horizontal ? 'scrollLeft' : 'scrollTop';
-      const delta = horizontal ? event.deltaX : event.deltaY;
+      const scrollProperty = vertical ? 'scrollTop' : 'scrollLeft';
+      const delta = vertical ? event.deltaY : event.deltaX;
       if (delta === 0) {
         return;
       }
 
-      const maxScroll = horizontal
-        ? viewportEl.scrollWidth - viewportEl.clientWidth
-        : viewportEl.scrollHeight - viewportEl.clientHeight;
-      // RTL horizontal scrolling uses a negative `scrollLeft` range, from 0 to `-maxScroll`.
-      const minScroll = horizontal && direction === 'rtl' ? -maxScroll : 0;
-      const maxScrollValue = horizontal && direction === 'rtl' ? 0 : maxScroll;
+      const scrollDistance = vertical
+        ? viewportEl.scrollHeight - viewportEl.clientHeight
+        : viewportEl.scrollWidth - viewportEl.clientWidth;
+      // RTL horizontal scrolling uses a negative `scrollLeft` range, from 0 to `-scrollDistance`.
+      const minScroll = !vertical && direction === 'rtl' ? -scrollDistance : 0;
+      const maxScroll = minScroll + scrollDistance;
       const scrollValue = viewportEl[scrollProperty];
 
       // At an edge (or with no overflow), let the wheel event chain to the
       // parent/page instead of swallowing it via `preventDefault`.
-      if ((scrollValue <= minScroll && delta < 0) || (scrollValue >= maxScrollValue && delta > 0)) {
+      if ((scrollValue <= minScroll && delta < 0) || (scrollValue >= maxScroll && delta > 0)) {
         return;
       }
 
       event.preventDefault();
 
-      viewportEl[scrollProperty] = Math.min(
-        maxScrollValue,
-        Math.max(minScroll, scrollValue + delta),
-      );
+      viewportEl[scrollProperty] = clamp(scrollValue + delta, minScroll, maxScroll);
 
       handleScroll(viewportEl);
     }

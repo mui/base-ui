@@ -313,7 +313,7 @@ type Coords = { x: number; y: number };
 ### HiddenState
 
 ```typescript
-type HiddenState = { x: boolean; y: boolean; corner: boolean };
+type HiddenState = { x: boolean; y: boolean };
 ```
 
 ### OverflowEdges
