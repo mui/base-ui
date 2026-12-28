@@ -66,6 +66,27 @@ it.skipIf(isJSDOM)('walks out of a form whose control name shadows `parentNode`'
   expect(tabbable(document.body)).toEqual([input]);
 });
 
+it.each([
+  { name: 'from inside it', getContainer: (form: HTMLFormElement) => form },
+  { name: 'from outside it', getContainer: () => document.body },
+])(
+  'finds tabbable controls $name in a form whose control name shadows `matches`',
+  ({ getContainer }) => {
+    const form = document.createElement('form');
+    const input = document.createElement('input');
+    const button = document.createElement('button');
+    input.name = 'matches';
+    form.append(input, button);
+    document.body.append(form);
+    if (isJSDOM) {
+      // jsdom doesn't expose named controls as properties of their form.
+      Object.defineProperty(form, 'matches', { value: input });
+    }
+
+    expect(tabbable(getContainer(form))).toEqual([input, button]);
+  },
+);
+
 it('includes embedded focusable elements in the tab order', () => {
   const iframe = document.createElement('iframe');
 

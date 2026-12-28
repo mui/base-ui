@@ -701,6 +701,20 @@ describe('useRenderElement', () => {
     });
   });
 
+  it('passes an empty class name from the first props to `render`', async () => {
+    function Part(componentProps: BaseUIComponentProps<'div', {}>) {
+      return useRenderElement('div', componentProps, { props: { className: '' } });
+    }
+
+    const { container } = await render(
+      <Part
+        render={({ className = 'fallback', ...props }) => <div {...props} className={className} />}
+      />,
+    );
+
+    expect(container.firstElementChild).toHaveAttribute('class', '');
+  });
+
   describe('component props in `props`', () => {
     type State = { active: boolean };
 

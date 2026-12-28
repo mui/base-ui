@@ -62,7 +62,14 @@ export function useRenderElement<
   );
 
   if (props) {
-    for (const entry of Array.isArray(props) ? props : [props]) {
+    const entries = Array.isArray(props) ? props : [props];
+    const firstProps = entries[0] as React.HTMLAttributes<any> | undefined;
+    // Merging drops empty class names, but `render` still receives one that the first props set.
+    if (firstProps && firstProps !== componentProps && firstProps.className === '') {
+      outProps.className = '';
+    }
+
+    for (const entry of entries) {
       outProps = mergePropsInto(outProps, entry, entry === componentProps);
     }
   }

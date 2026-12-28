@@ -175,15 +175,27 @@ export function getGridRowNavigatedIndex(
   let rowIndex: number | undefined;
   if (hasDomRows) {
     const hasVirtualizedGaps = visibleItemCount < list.length;
-    rowIndex = getIndexInNextRow(rows, loopFocus && !hasVirtualizedGaps, loop);
+    rowIndex = getIndexInNextRow(
+      rows.length,
+      findRow(prevIndex),
+      (row) => rows[row],
+      loopFocus && !hasVirtualizedGaps,
+      loop,
+    );
 
     if (rowIndex === undefined && hasVirtualizedGaps) {
       // The next row may not be mounted, so infer the rows from the widest mounted one.
-      const inferredRows: number[][] = [];
-      for (let index = 0; index <= maxIndex; index += 1) {
-        (inferredRows[Math.floor(index / verticalCols)] ??= []).push(index);
-      }
-      rowIndex = getIndexInNextRow(inferredRows, loopFocus);
+      // Only the rows it visits are built, as a virtualized grid can have many.
+      rowIndex = getIndexInNextRow(
+        Math.floor(maxIndex / verticalCols) + 1,
+        Math.floor(prevIndex / verticalCols),
+        (row) => {
+          const start = row * verticalCols;
+          const length = Math.min(verticalCols, maxIndex + 1 - start);
+          return Array.from({ length }, (_, col) => start + col);
+        },
+        loopFocus,
+      );
     }
   }
 
@@ -217,39 +229,46 @@ export function getGridRowNavigatedIndex(
 
   return isIndexOutOfListBounds(list, nextIndex) ? prevIndex : nextIndex;
 
+  function findRow(index: number) {
+    return rows.findIndex((row) => row.includes(index));
+  }
+
   /** The enabled item closest to the current column in the next row that has one. */
   function getIndexInNextRow(
-    rows: number[][],
+    rowCount: number,
+    currentRow: number,
+    getRow: (row: number) => number[],
     wraps: boolean,
     onWrap?: (nextIndex: number) => number,
   ) {
-    const getRow = (index: number) => rows.findIndex((row) => row.includes(index));
-
-    let row = getRow(prevIndex);
-    if (row === -1) {
+    if (currentRow === -1) {
       return undefined;
     }
 
-    const colInRow = rows[row].indexOf(prevIndex);
-    const clampCol = () => Math.min(colInRow, rows[row].length - 1);
+    let row = currentRow;
+    const colInRow = getRow(row).indexOf(prevIndex);
 
-    for (let i = 0; i < rows.length; i += 1) {
+    for (let i = 0; i < rowCount; i += 1) {
       row += isUp ? -1 : 1;
 
-      if (!rows[row]) {
+      if (row < 0 || row >= rowCount) {
         if (!wraps) {
           return undefined;
         }
 
-        row = isUp ? rows.length - 1 : 0;
+        row = isUp ? rowCount - 1 : 0;
         if (onWrap) {
-          const returnedRow = getRow(onWrap(rows[row][clampCol()]));
+          const wrappedItems = getRow(row);
+          const returnedRow = findRow(
+            onWrap(wrappedItems[Math.min(colInRow, wrappedItems.length - 1)]),
+          );
           row = returnedRow === -1 ? row : returnedRow;
         }
       }
 
-      for (let col = clampCol(); col >= 0; col -= 1) {
-        const candidate = rows[row][col];
+      const items = getRow(row);
+      for (let col = Math.min(colInRow, items.length - 1); col >= 0; col -= 1) {
+        const candidate = items[col];
         if (!isListIndexDisabled(list, candidate, disabledIndices)) {
           return candidate;
         }

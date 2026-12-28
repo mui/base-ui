@@ -11,6 +11,11 @@ const CANDIDATE_SELECTOR =
 // The first `summary` child is the only one that toggles its `details`.
 const EXCLUDED_SELECTOR = 'input[type="hidden"],summary:not(details>summary:first-of-type)';
 
+// A form exposes its named controls as properties, which can shadow its own methods.
+function matches(element: Element, selector: string) {
+  return Element.prototype.matches.call(element, selector);
+}
+
 function getParentElement(element: Element) {
   // A form exposes its named controls as properties, so prefer `parentElement` over `parentNode`: a
   // control with that name would make the walk endless.
@@ -24,8 +29,8 @@ function getDetailsSummary(details: Element) {
 function isFocusableCandidate(element: Element | null): element is FocusableElement {
   return (
     element != null &&
-    element.matches(CANDIDATE_SELECTOR) &&
-    !element.matches(EXCLUDED_SELECTOR) &&
+    matches(element, CANDIDATE_SELECTOR) &&
+    !matches(element, EXCLUDED_SELECTOR) &&
     (getNodeName(element) !== 'details' || !getDetailsSummary(element))
   );
 }
@@ -33,8 +38,8 @@ function isFocusableCandidate(element: Element | null): element is FocusableElem
 function isFocusableElement(element: Element | null): element is FocusableElement {
   if (
     !isFocusableCandidate(element) ||
-    element.matches(':disabled') ||
-    element.matches('[inert],[hidden]') ||
+    matches(element, ':disabled') ||
+    matches(element, '[inert],[hidden]') ||
     !isElementVisible(element)
   ) {
     return false;
@@ -44,7 +49,7 @@ function isFocusableElement(element: Element | null): element is FocusableElemen
     const nodeName = getNodeName(ancestor);
 
     if (
-      ancestor.matches('[inert],[hidden]') ||
+      matches(ancestor, '[inert],[hidden]') ||
       (nodeName === 'details' &&
         !(ancestor as HTMLDetailsElement).open &&
         !contains(getDetailsSummary(ancestor), element)) ||
@@ -64,7 +69,7 @@ export function isInTabOrder(element: FocusableElement) {
   return (
     element.tabIndex >= 0 ||
     // Browsers can report `-1` for these even though they are tabbable.
-    element.matches('details,audio,video') ||
+    matches(element, 'details,audio,video') ||
     (element as HTMLElement).isContentEditable
   );
 }
@@ -73,7 +78,7 @@ function isTabbableRadio(element: FocusableElement, candidates: FocusableElement
   const { name, form } = element as HTMLInputElement;
 
   const isInGroup = (candidate: Element): candidate is HTMLInputElement =>
-    candidate.matches('input[type="radio"]') &&
+    matches(candidate, 'input[type="radio"]') &&
     (candidate as HTMLInputElement).name === name &&
     (candidate as HTMLInputElement).form === form;
 
