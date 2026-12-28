@@ -1,5 +1,6 @@
 'use client';
 import * as React from 'react';
+import { useForcedRerendering } from '@base-ui/utils/useForcedRerendering';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { ownerDocument, ownerWindow } from '@base-ui/utils/owner';
 import { closest, getTarget } from '@base-ui/utils/shadowDom';
@@ -141,8 +142,9 @@ export function useSwipeDismiss(options: UseSwipeDismissOptions): UseSwipeDismis
   const { enabled, movementCssVars } = options;
 
   const [swiping, setSwiping] = React.useState(false);
+  const rerender = useForcedRerendering();
   const getOptions = useStableCallback(() => options);
-  const [gesture] = React.useState(() => createSwipeGesture(getOptions, setSwiping));
+  const [gesture] = React.useState(() => createSwipeGesture(getOptions, setSwiping, rerender));
 
   const getDragStyles = React.useCallback(
     () => gesture.getDragStyles(movementCssVars),
@@ -161,11 +163,12 @@ export function useSwipeDismiss(options: UseSwipeDismissOptions): UseSwipeDismis
 
 /**
  * Creates the state machine for one swipeable element. It outlives renders, reads the latest
- * options through `getOptions`, and only touches React state when the swipe starts or ends.
+ * options through `getOptions`, and keeps pointer movement out of React state.
  */
 function createSwipeGesture(
   getOptions: () => UseSwipeDismissOptions,
   setSwipingState: (swiping: boolean) => void,
+  rerender: () => void,
 ) {
   let isSwiping = false;
 
@@ -319,6 +322,9 @@ function createSwipeGesture(
   }
 
   function reset() {
+    // A controlled drawer can reject dismissal a frame after swiping ended. Clearing the
+    // released offset then needs a render of its own to restore the popup's render props.
+    const wasReleased = !isSwiping && (delta.x !== 0 || delta.y !== 0);
     setSwiping(false);
     updateProgress(0);
     resetPendingState();
@@ -327,6 +333,9 @@ function createSwipeGesture(
     sawPrimaryButton = false;
     delta = { x: 0, y: 0 };
     syncDragStyles();
+    if (wasReleased) {
+      rerender();
+    }
   }
 
   function isAllowedToStart(
