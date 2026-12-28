@@ -154,6 +154,7 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
     (
       unvalidatedValue: number | null,
       details: NumberFieldRoot.ChangeEventDetails,
+      commit?: boolean,
       signedStep?: number,
       steps?: number,
     ): ValueChangeResult => {
@@ -210,12 +211,23 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
       // Formatting can change even if the numeric value hasn't, so ensure a re-render when needed.
       forceRender();
 
+      // Boundary no-ops don't commit.
+      if (commit && shouldFireChange) {
+        onValueCommitted(validatedValue, createGenericEventDetails(details.reason, details.event));
+      }
+
       return { value: validatedValue, changed: shouldFireChange };
     },
   );
 
   const incrementValue = useStableCallback(
-    ({ direction, event, reason, steps = 1 }: IncrementValueParameters): ValueChangeResult => {
+    ({
+      direction,
+      event,
+      reason,
+      steps = 1,
+      commit,
+    }: IncrementValueParameters): ValueChangeResult => {
       // Every step starts from the visible text when it holds unsaved edits, then the stepped
       // value replaces that text. Parsing the synced display instead would lose precision that
       // formatting rounded away, so synced text steps from the stored value.
@@ -228,12 +240,13 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
         // Seed an empty field with 0; `setValue` clamps it to the in-range value nearest 0
         // (e.g. `max` for a negative range). No `direction`: the seed isn't a step, so it must
         // not be directionally snapped.
-        return setValue(0, createChangeEventDetails(reason, nativeEvent));
+        return setValue(0, createChangeEventDetails(reason, nativeEvent), commit);
       }
 
       return setValue(
         prevValue,
         createChangeEventDetails(reason, nativeEvent, undefined, { direction }),
+        commit,
         getStepAmount(event as EventWithOptionalKeyState) * direction,
         steps,
       );
@@ -327,20 +340,18 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
         event.preventDefault();
 
         // Each wheel turn is a discrete, final change, so commit it immediately like keyboard
-        // steps (gated on an actual change so boundary no-ops don't commit).
-        const result = incrementValue({
+        // steps.
+        incrementValue({
           direction: delta > 0 ? -1 : 1,
           event,
           reason: REASONS.wheel,
+          commit: true,
         });
-        if (result.changed) {
-          onValueCommitted(result.value, createGenericEventDetails(REASONS.wheel, event));
-        }
       }
 
       return addEventListener(element, 'wheel', handleWheel);
     },
-    [allowWheelScrub, incrementValue, disabled, readOnly, onValueCommitted],
+    [allowWheelScrub, incrementValue, disabled, readOnly],
   );
 
   const state: NumberFieldRootState = React.useMemo(

@@ -88,10 +88,7 @@ export function useNumberFieldStepperButton(
         return;
       }
 
-      const result = incrementValue({ direction, event: event.nativeEvent, reason: pressReason });
-      if (result.changed) {
-        onValueCommitted(result.value, createGenericEventDetails(pressReason, event.nativeEvent));
-      }
+      incrementValue({ direction, event: event.nativeEvent, reason: pressReason, commit: true });
     },
     onPointerDown(event) {
       if (event.defaultPrevented || readOnly || event.button || disabled) {
