@@ -59,10 +59,18 @@ export function scrollIntoViewIfNeeded(
     direction === 'ltr',
   );
   const top = getScrollTarget(scrollContainer, element, false, orientation !== 'horizontal', false);
+  const scrollsLeft = left !== scrollContainer.scrollLeft;
+  const scrollsTop = top !== scrollContainer.scrollTop;
 
-  // Even a no-op scroll can cancel WebKit's pending scroll to a focused element.
-  if (left !== scrollContainer.scrollLeft || top !== scrollContainer.scrollTop) {
+  // In WebKit, `scrollTo` cancels a pending scroll to a focused element, even when the browser clamps
+  // or rounds the target back to the current position. The setters don't, but two of them in a row
+  // cancel the first axis of a smooth scroll.
+  if (scrollsLeft && scrollsTop) {
     scrollContainer.scrollTo({ left, top, behavior: 'auto' });
+  } else if (scrollsLeft) {
+    scrollContainer.scrollLeft = left;
+  } else if (scrollsTop) {
+    scrollContainer.scrollTop = top;
   }
 }
 
@@ -82,34 +90,25 @@ function getScrollTarget(
   const size = isHorizontal ? 'Width' : 'Height';
   const scroll = scrollContainer[`scroll${start}` as const];
   const clientSize = scrollContainer[`client${size}` as const];
-  const range = enabled ? scrollContainer[`scroll${size}` as const] - clientSize : 0;
 
-  if (range > 0) {
+  if (enabled && clientSize < scrollContainer[`scroll${size}` as const]) {
     const offset = getLayoutOffset(element, scrollContainer)[isHorizontal ? 'left' : 'top'];
     const containerStyles = getComputedStyle(scrollContainer);
     const elementStyles = getComputedStyle(element);
     const paddingStart = parseFloat(containerStyles[`scrollPadding${start}` as const]) || 0;
     const paddingEnd = parseFloat(containerStyles[`scrollPadding${end}` as const]) || 0;
     const startEdge = offset - (parseFloat(elementStyles[`scrollMargin${start}` as const]) || 0);
-    const offsetEnd = offset + element[`offset${size}` as const];
-    const endEdge = offsetEnd + (parseFloat(elementStyles[`scrollMargin${end}` as const]) || 0);
+    const endEdge =
+      offset +
+      element[`offset${size}` as const] +
+      (parseFloat(elementStyles[`scrollMargin${end}` as const]) || 0);
     const overflowsStart = startEdge < scroll + paddingStart;
 
-    // Scroll padding and margins can put the target beyond an edge we already reached. Other layouts
-    // can also reverse the scroll direction, so never skip while the element itself is cut off.
-    const isRtl = isHorizontal && containerStyles.direction === 'rtl';
-    const isReversed =
-      containerStyles.display.includes('flex') &&
-      containerStyles.flexDirection === (isHorizontal ? 'row-reverse' : 'column-reverse');
-    const scrollsNegative = isRtl !== isReversed;
-
     if (endEdge > scroll + clientSize - paddingEnd && (preferEnd || !overflowsStart)) {
-      const isAtEnd = scroll === (scrollsNegative ? 0 : range) && offsetEnd <= scroll + clientSize;
-      return isAtEnd ? scroll : endEdge - clientSize + paddingEnd;
+      return endEdge - clientSize + paddingEnd;
     }
     if (overflowsStart) {
-      const isAtStart = scroll === (scrollsNegative ? -range : 0) && offset >= scroll;
-      return isAtStart ? scroll : startEdge - paddingStart;
+      return startEdge - paddingStart;
     }
   }
 
