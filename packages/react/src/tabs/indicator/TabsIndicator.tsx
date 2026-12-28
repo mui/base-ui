@@ -10,7 +10,7 @@ import { getElementTransform } from '../../utils/getElementTransform';
 import { getLayoutOffset } from '../../internals/composite/composite';
 import type { BaseUIComponentProps } from '../../internals/types';
 import type { TabsRoot, TabsRootState } from '../root/TabsRoot';
-import { useTabsRootContext } from '../root/TabsRootContext';
+import { findTab, useTabsRootContext } from '../root/TabsRootContext';
 import { tabsStateAttributesMapping } from '../root/stateAttributesMapping';
 import { useTabsListContext } from '../list/TabsListContext';
 import type { TabsTab } from '../tab/TabsTab';
@@ -38,23 +38,33 @@ export const TabsIndicator = React.forwardRef(function TabsIndicator(
 ) {
   const { renderBeforeHydration = false, ...elementProps } = componentProps;
 
-  const { getTabElementBySelectedValue, orientation, tabActivationDirection, value } =
-    useTabsRootContext();
-
-  const { tabsListElement, registerIndicatorUpdateListener } = useTabsListContext();
+  const { orientation, tabActivationDirection, tabMap, value } = useTabsRootContext();
+  const { tabsListElement } = useTabsListContext();
 
   const rerender = useForcedRerendering();
 
   React.useEffect(() => {
-    return registerIndicatorUpdateListener(rerender);
-  }, [registerIndicatorUpdateListener, rerender]);
+    if (typeof ResizeObserver === 'undefined' || !tabsListElement) {
+      return undefined;
+    }
+
+    const resizeObserver = new ResizeObserver(rerender);
+    resizeObserver.observe(tabsListElement);
+    for (const tab of tabMap.keys()) {
+      resizeObserver.observe(tab as HTMLElement);
+    }
+
+    return () => {
+      resizeObserver.disconnect();
+    };
+  }, [rerender, tabMap, tabsListElement]);
 
   let activeTabPosition: TabsTab.Position | null = null;
   let activeTabSize: TabsTab.Size | null = null;
   let style: React.CSSProperties | undefined;
 
   if (value != null && tabsListElement != null) {
-    const activeTab = getTabElementBySelectedValue(value);
+    const activeTab = findTab(tabMap, value)?.[0];
 
     if (activeTab != null) {
       const { width, height } = getCssDimensions(activeTab);
