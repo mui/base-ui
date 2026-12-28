@@ -724,6 +724,56 @@ describe('<Toast.Root />', () => {
   );
 
   it.skipIf(isJSDOM)(
+    'clears the starting transform when a pressed root is reused for another toast',
+    async () => {
+      function App() {
+        const { add, toasts } = Toast.useToastManager();
+
+        return (
+          <React.Fragment>
+            <button type="button" onClick={() => add({ title: 'Saved', timeout: 0 })}>
+              add
+            </button>
+            <Toast.Viewport>
+              {toasts.map((toastItem, index) => (
+                <Toast.Root
+                  key={index}
+                  toast={toastItem}
+                  data-testid={`root-${index}`}
+                  swipeDirection="right"
+                  className="moved"
+                >
+                  <Toast.Title />
+                </Toast.Root>
+              ))}
+            </Toast.Viewport>
+            <style>{`.moved { transform: translateX(100px); }`}</style>
+          </React.Fragment>
+        );
+      }
+
+      await render(
+        <Toast.Provider>
+          <App />
+        </Toast.Provider>,
+      );
+
+      const addButton = screen.getByRole('button', { name: 'add' });
+      fireEvent.click(addButton);
+      const root = screen.getByTestId('root-0');
+
+      pressToast(root, { button: 0, pointerId: 1, clientX: 10, clientY: 10 });
+      expect(root.style.transform).toContain('translateX(100px)');
+
+      // The new toast comes first, so this root now renders it.
+      fireEvent.click(addButton);
+      expect(screen.getByTestId('root-1')).not.toBe(null);
+      expect(screen.getByTestId('root-0')).toBe(root);
+      expect(root.style.transform).toContain('translateX(0px)');
+    },
+  );
+
+  it.skipIf(isJSDOM)(
     'moves focus to the next toast when closing in an index-keyed list',
     async () => {
       const animationsDisabled = globalThis.BASE_UI_ANIMATIONS_DISABLED;

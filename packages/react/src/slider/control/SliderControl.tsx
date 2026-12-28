@@ -131,7 +131,8 @@ export const SliderControl = React.forwardRef(function SliderControl(
     const control = controlRef.current;
     const thumbIndex = gesture.thumbIndex;
 
-    if (!control || thumbIndex < 0 || thumbIndex >= values.length) {
+    // The ref keeps the control after it detaches, when it has no size to measure.
+    if (!control?.isConnected || thumbIndex < 0 || thumbIndex >= values.length) {
       return null;
     }
 

@@ -169,6 +169,7 @@ export const ToastRoot = React.forwardRef(function ToastRoot(
       // A retained root keeps component-local swipe state from its previous lifecycle;
       // clear it so the toast doesn't stay offset or exit in the swiped direction.
       setCurrentSwipeDirection(undefined);
+      setInitialTransform(RESTING_TRANSFORM);
       setResolvedMovement(RESTING_MOVEMENT);
     }
 
