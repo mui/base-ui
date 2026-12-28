@@ -19,6 +19,7 @@ import { scrollAreaStateAttributesMapping } from '../root/stateAttributes';
 import type { HiddenState, ScrollAreaRootState } from '../root/ScrollAreaRoot';
 import { normalizeScrollOffset } from '../../utils/scrollEdges';
 import { getFiniteAnimations } from '../../utils/getFiniteAnimations';
+import { registerCssProperties } from '../../utils/registerCssProperties';
 import * as ScrollAreaViewportCssVars from './ScrollAreaViewportCssVars';
 import * as ScrollAreaScrollbarCssVars from '../scrollbar/ScrollAreaScrollbarCssVars';
 
@@ -58,20 +59,7 @@ function removeCSSVariableInheritance() {
     return;
   }
 
-  if (typeof CSS !== 'undefined' && 'registerProperty' in CSS) {
-    OVERFLOW_EDGE_VARS.forEach((name) => {
-      try {
-        CSS.registerProperty({
-          name,
-          syntax: '<length>',
-          inherits: false,
-          initialValue: '0px',
-        });
-      } catch {
-        /* ignore already-registered */
-      }
-    });
-  }
+  registerCssProperties(OVERFLOW_EDGE_VARS.map((name) => [name, '<length>', '0px']));
 
   scrollAreaOverflowVarsRegistered = true;
 }
