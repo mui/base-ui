@@ -208,9 +208,11 @@ describe('FloatingFocusManager', () => {
         const trigger = container.querySelector('button')!;
         await user.click(trigger);
         const close = popupDoc.querySelector('button')!;
-        await waitFor(() => expect(popupDoc.activeElement).toBe(close));
+        // Compare outside `toBe`: printing an element from another realm reads its React props, and
+        // React 18 warns about that.
+        await waitFor(() => expect(popupDoc.activeElement === close).toBe(true));
         fireEvent.keyDown(close, { key: 'Escape' });
-        await waitFor(() => expect(triggerDoc.activeElement).toBe(trigger));
+        await waitFor(() => expect(triggerDoc.activeElement === trigger).toBe(true));
         expect(trigger).toHaveAttribute('aria-expanded', 'false');
       },
     );
