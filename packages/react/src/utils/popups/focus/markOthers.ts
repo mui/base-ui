@@ -12,46 +12,15 @@ const markerCounts = new WeakMap<Element, number>();
 // Elements that the page hides itself.
 const uncontrolledElements = new WeakSet<Element>();
 
-function hold(
-  elements: Element[],
-  counts: WeakMap<Element, number>,
-  attribute: string,
-  value: string,
-): Undo {
-  elements.forEach((element) => {
-    const count = counts.get(element) || 0;
-    const currentValue = element.getAttribute(attribute);
-
-    counts.set(element, count + 1);
-
-    if (currentValue === null || currentValue === 'false') {
-      element.setAttribute(attribute, value);
-    } else if (!count && value) {
-      uncontrolledElements.add(element);
-    }
-  });
-
-  return () => {
-    elements.forEach((element) => {
-      const count = counts.get(element)! - 1;
-      counts.set(element, count);
-
-      // Only `aria-hidden` has a value.
-      if (!count && !(value && uncontrolledElements.delete(element))) {
-        element.removeAttribute(attribute);
-      }
-    });
-  };
-}
-
 /**
  * Protect the popup subtree from inert markers. Passing an array also hides outside
  * content from screen readers, except for the extra elements and live regions.
+ * Pass false for mark to apply only the screen reader scope.
  */
 export function markOthers(
   avoidElements: Element[],
   ariaHiddenExcept?: (Element | null | undefined)[] | false,
-  mark = true,
+  mark?: boolean,
 ): Undo {
   const body = ownerDocument(avoidElements[0]).body;
   // Read the native DOM members from the right window. Named inputs can shadow them on a form.
@@ -78,29 +47,58 @@ export function markOthers(
     }
   }
 
-  function collectOutside(parent: Element, outside: Element[] = []) {
-    if (stopElements.has(parent)) {
-      return outside;
-    }
+  function hold(counts: WeakMap<Element, number>, attribute: string, value: string): Undo {
+    const outside: Element[] = [];
 
-    for (const node of Reflect.get(win.Element.prototype, 'children', parent)) {
-      if (getNodeName(node) === 'script') {
-        continue;
+    function walk(parent: Element) {
+      if (stopElements.has(parent)) {
+        return;
       }
 
-      if (keepElements.has(node)) {
-        collectOutside(node, outside);
-      } else {
-        outside.push(node);
+      for (const node of Reflect.get(win.Element.prototype, 'children', parent)) {
+        if (getNodeName(node) === 'script') {
+          continue;
+        }
+
+        if (keepElements.has(node)) {
+          walk(node);
+        } else {
+          outside.push(node);
+        }
       }
     }
 
-    return outside;
+    walk(body);
+
+    outside.forEach((element) => {
+      const count = counts.get(element) ?? 0;
+      const currentValue = element.getAttribute(attribute);
+
+      counts.set(element, count + 1);
+
+      if (currentValue === null || currentValue === 'false') {
+        element.setAttribute(attribute, value);
+      } else if (!count && value) {
+        uncontrolledElements.add(element);
+      }
+    });
+
+    return () => {
+      outside.forEach((element) => {
+        const count = counts.get(element)! - 1;
+        counts.set(element, count);
+
+        // Only `aria-hidden` has a value.
+        if (!count && !(value && uncontrolledElements.delete(element))) {
+          element.removeAttribute(attribute);
+        }
+      });
+    };
   }
 
   avoidElements.forEach(keep);
 
-  const releaseMarkers = mark && hold(collectOutside(body), markerCounts, 'data-base-ui-inert', '');
+  const releaseMarkers = mark !== false && hold(markerCounts, 'data-base-ui-inert', '');
 
   if (ariaHiddenExcept) {
     ariaHiddenExcept.forEach(keep);
@@ -110,6 +108,6 @@ export function markOthers(
 
   return mergeCleanups(
     releaseMarkers,
-    ariaHiddenExcept && hold(collectOutside(body), ariaHiddenCounts, 'aria-hidden', 'true'),
+    ariaHiddenExcept && hold(ariaHiddenCounts, 'aria-hidden', 'true'),
   );
 }

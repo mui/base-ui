@@ -40,6 +40,7 @@ export const ComboboxPopup = React.forwardRef(function ComboboxPopup(
   const transitionStatus = store.useState('transitionStatus');
   const inputInsidePopup = store.useField('inputInsidePopup');
   const inputElement = store.useField('inputElement');
+  const inputGroupElement = store.useField('inputGroupElement');
   const modal = store.useField('modal');
   const rootId = store.useField('id');
 
@@ -121,6 +122,7 @@ export const ComboboxPopup = React.forwardRef(function ComboboxPopup(
       openInteractionType={openMethod}
       initialFocus={resolvedInitialFocus}
       returnFocus={resolvedFinalFocus}
+      comboboxInputGroup={inputGroupElement}
       getInsideElements={() => [
         store.context.startDismissRef.current,
         store.context.endDismissRef.current,
@@ -188,6 +190,8 @@ export interface ComboboxPopupProps extends BaseUIComponentProps<'div', Combobox
    * - `RefObject`: Move focus to the ref element.
    * - `function`: Called with the interaction type (`mouse`, `touch`, `pen`, or `keyboard`).
    *   Return an element to focus, `true` to use the default behavior, or `false`/`undefined` to do nothing.
+   *
+   * If an outside press closes the popup and moves focus to another control or popup, focus stays there.
    */
   finalFocus?:
     | boolean

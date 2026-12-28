@@ -307,6 +307,11 @@ export const ComboboxInput = React.forwardRef(function ComboboxInput(
             return;
           }
 
+          // event.isComposing. The input method handles the key.
+          if (event.which === 229) {
+            return;
+          }
+
           const input = event.currentTarget;
           const scrollAmount = input.scrollWidth - input.clientWidth;
           const isRTL = direction === 'rtl';
@@ -378,11 +383,6 @@ export const ComboboxInput = React.forwardRef(function ComboboxInput(
           ) {
             event.preventDefault();
             chipsRef.current[chipsRef.current.length - 1]?.focus();
-          }
-
-          // event.isComposing
-          if (event.which === 229) {
-            return;
           }
 
           // Space types into a non-empty input, and otherwise selects the highlighted item.

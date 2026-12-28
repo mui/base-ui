@@ -283,7 +283,10 @@ function createHoverIntent(store: PopupInteractionStore) {
       let closedByHover = false;
 
       function open(event: MouseEvent, trigger: Element) {
-        if (latestOptions.current.shouldOpen?.() !== false) {
+        const { enabled, shouldOpen } = latestOptions.current;
+
+        // The trigger can be disabled during the open delay.
+        if (enabled !== false && shouldOpen?.() !== false) {
           store.setOpen(true, createChangeEventDetails(REASONS.triggerHover, event, trigger));
         }
       }
