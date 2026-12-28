@@ -898,6 +898,7 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
         // resolved again if it was removed with a popup's portal: a closing popup's elements are
         // still connected while its effects clean up, and must not be candidates. Inside a parent
         // modal, wait until the closing popup no longer marks the modal's own content.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
         const modalElement = parentModalRef.current;
         const returnElement =
           (typeof target === 'object' && target) ||

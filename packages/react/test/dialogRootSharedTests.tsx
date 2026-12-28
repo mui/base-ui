@@ -40,6 +40,7 @@ export function dialogRootSharedTests(config: DialogRootSharedTestsConfig) {
                     </Popup>
                   </Portal>
                 </Root>
+                <button>Save</button>
               </Dialog.Popup>
             </Dialog.Portal>
           </Dialog.Root>
@@ -70,6 +71,137 @@ export function dialogRootSharedTests(config: DialogRootSharedTestsConfig) {
       expect(childTrigger.isConnected).toBe(!removeTrigger);
       expect(parentPopup).toBeVisible();
       expect(parentTrigger).not.toHaveFocus();
+    });
+
+    it('returns focus to an earlier trigger inside the parent when the nested dialog unmounts', async () => {
+      function Test() {
+        const [showDelete, setShowDelete] = React.useState(true);
+        return (
+          <Dialog.Root defaultOpen>
+            <Dialog.Portal>
+              <Dialog.Popup>
+                <button>First</button>
+                <Root>
+                  <Trigger>Rename</Trigger>
+                  <Portal>
+                    <Popup>
+                      <Close>Done</Close>
+                    </Popup>
+                  </Portal>
+                </Root>
+                {showDelete && (
+                  <Root>
+                    <Trigger>Delete</Trigger>
+                    <Portal>
+                      <Popup>
+                        <Close onClick={() => setShowDelete(false)}>Confirm</Close>
+                      </Popup>
+                    </Portal>
+                  </Root>
+                )}
+              </Dialog.Popup>
+            </Dialog.Portal>
+          </Dialog.Root>
+        );
+      }
+
+      const { user } = await render(<Test />);
+      const renameTrigger = screen.getByRole('button', { name: 'Rename' });
+      await user.click(renameTrigger);
+      await user.click(screen.getByRole('button', { name: 'Done' }));
+      await waitFor(() => {
+        expect(renameTrigger).toHaveFocus();
+      });
+
+      await user.click(screen.getByRole('button', { name: 'Delete' }));
+      const confirm = screen.getByRole('button', { name: 'Confirm' });
+      await waitFor(() => {
+        expect(confirm).toHaveFocus();
+      });
+      await user.click(confirm);
+
+      await waitFor(() => {
+        expect(renameTrigger).toHaveFocus();
+      });
+      expect(screen.queryByRole('button', { name: 'Delete' })).toBe(null);
+    });
+
+    it('returns focus to the previously focused element when a non-modal parent stays open', async () => {
+      function Test() {
+        const [showTrigger, setShowTrigger] = React.useState(true);
+        return (
+          <Dialog.Root modal={false}>
+            <Dialog.Trigger>Open settings</Dialog.Trigger>
+            <Dialog.Portal>
+              <Dialog.Popup data-testid="parent-popup">
+                <Root>
+                  {showTrigger && <Trigger>Discard draft</Trigger>}
+                  <Portal>
+                    <Popup data-testid="child-popup">
+                      <Close onClick={() => setShowTrigger(false)}>Discard</Close>
+                    </Popup>
+                  </Portal>
+                </Root>
+              </Dialog.Popup>
+            </Dialog.Portal>
+          </Dialog.Root>
+        );
+      }
+
+      const { user } = await render(<Test />);
+      const parentTrigger = screen.getByRole('button', { name: 'Open settings' });
+      await user.click(parentTrigger);
+      await user.click(screen.getByRole('button', { name: 'Discard draft' }));
+      const close = screen.getByRole('button', { name: 'Discard' });
+      await waitFor(() => {
+        expect(close).toHaveFocus();
+      });
+
+      await user.click(close);
+
+      await waitFor(() => {
+        expect(parentTrigger).toHaveFocus();
+      });
+      expect(screen.queryByTestId('child-popup')).toBe(null);
+      expect(screen.getByTestId('parent-popup')).toBeVisible();
+    });
+
+    it('does not resolve the return target when the parent modality changes while open', async () => {
+      const finalFocus = vi.fn(() => true);
+
+      function Test({ modal }: { modal: boolean }) {
+        return (
+          <Dialog.Root modal={modal} defaultOpen>
+            <Dialog.Portal>
+              <Dialog.Popup>
+                <Root defaultOpen>
+                  <Portal>
+                    <Popup finalFocus={finalFocus}>
+                      <Close>Close</Close>
+                    </Popup>
+                  </Portal>
+                </Root>
+              </Dialog.Popup>
+            </Dialog.Portal>
+          </Dialog.Root>
+        );
+      }
+
+      const { setProps } = await render(<Test modal />);
+      const close = screen.getByRole('button', { name: 'Close' });
+      await waitFor(() => {
+        expect(close).toHaveFocus();
+      });
+
+      await setProps({ modal: false });
+      await act(async () => {
+        await new Promise((resolve) => {
+          setTimeout(resolve, 0);
+        });
+      });
+
+      expect(finalFocus).not.toHaveBeenCalled();
+      expect(close).toHaveFocus();
     });
 
     describe('prop: onOpenChange', () => {
