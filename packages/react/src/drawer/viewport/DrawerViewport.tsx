@@ -688,7 +688,7 @@ export const DrawerViewport = React.forwardRef(function DrawerViewport(
   useIsoLayoutEffect(() => {
     if (open) {
       // Skip `resetSwipe` while `Drawer.SwipeArea` is driving the open: it zeroes the popup's
-      // `--swipe-movement-*` (via `syncDragStyles(false)`), flashing it fully open for a frame.
+      // `--swipe-movement-*` (via `syncDragStyles()`), flashing it fully open for a frame.
       // `clearSwipeRelease` doesn't touch those vars, so always run it to clear any leftover
       // release state from a prior dismiss (e.g. when the popup is kept mounted).
       if (!swipeAreaActiveRef.current) {

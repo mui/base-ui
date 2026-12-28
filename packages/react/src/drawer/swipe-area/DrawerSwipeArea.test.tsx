@@ -1399,7 +1399,7 @@ describe('<Drawer.SwipeArea />', () => {
       // Regression guard for the swipe-area re-grab flash. When the swipe area drives the open, the
       // popup's `--drawer-swipe-movement-*` are written imperatively by `applySwipeMovement`, but
       // the viewport's open-reset effect would otherwise zero them
-      // (`resetSwipe` -> `syncDragStyles(false)`) on the same commit that flips `open` true,
+      // (`resetSwipe` -> `syncDragStyles()`) on the same commit that flips `open` true,
       // flashing the popup fully open for a frame. The shared `swipeAreaActiveRef` must make the
       // viewport skip that reset while the swipe area owns the gesture.
       //

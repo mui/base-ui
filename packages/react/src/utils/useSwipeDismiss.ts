@@ -146,17 +146,13 @@ export function useSwipeDismiss(options: UseSwipeDismissOptions): UseSwipeDismis
   const getOptions = useStableCallback(() => options);
   const [gesture] = React.useState(() => createSwipeGesture(getOptions, setSwiping, rerender));
 
-  const getDragStyles = React.useCallback(
-    () => gesture.getDragStyles(movementCssVars),
-    [gesture, movementCssVars],
-  );
-
   return {
     swiping,
     pointerProps: enabled ? gesture.pointerProps : {},
     touchProps: enabled ? gesture.touchProps : {},
     moveNative: gesture.moveNative,
-    getDragStyles,
+    // Not memoized: its new identity is what re-renders the popup through the viewport context.
+    getDragStyles: () => gesture.getDragStyles(movementCssVars),
     reset: gesture.reset,
   };
 }
