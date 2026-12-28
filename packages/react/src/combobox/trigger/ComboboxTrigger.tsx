@@ -6,11 +6,7 @@ import { contains, getTarget } from '@base-ui/utils/shadowDom';
 import type { BaseUIComponentProps, NativeButtonProps } from '../../internals/types';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { useButton } from '../../internals/use-button';
-import {
-  useComboboxDisabledContext,
-  useComboboxInputValueContext,
-  useComboboxRootContext,
-} from '../root/ComboboxRootContext';
+import { useComboboxDisabledContext, useComboboxRootContext } from '../root/ComboboxRootContext';
 import { triggerStateAttributesMapping } from '../utils/stateAttributesMapping';
 import { useFieldRootContext } from '../../internals/field-root-context/FieldRootContext';
 import { useSetFieldFocused } from '../../internals/field-root-context/useSetFieldFocused';
@@ -26,7 +22,7 @@ import type { Side } from '../../internals/useAnchorPositioning';
 import { useLabelableId } from '../../internals/labelable-provider/useLabelableId';
 import { resolveAriaLabelledBy } from '../../utils/resolveAriaLabelledBy';
 import { getComboboxPopupId } from '../root/utils';
-import { useListEmpty, usePopupSide } from '../utils/parts';
+import { useListEmpty } from '../utils/parts';
 
 /**
  * A button that opens the popup.
@@ -70,18 +66,15 @@ export const ComboboxTrigger = React.forwardRef(function ComboboxTrigger(
   const rootId = store.useField('id');
   const comboboxLabelId = store.useField('labelId');
   const open = store.useState('open');
-  const selectedValue = store.useField('selectedValue');
-  const activeIndex = store.useField('activeIndex');
+  const closedActiveIndex = store.useState('closedActiveIndex');
   const selectedIndex = store.useField('selectedIndex');
   const hasSelectedValue = store.useState('hasSelectedValue');
-
-  const inputValue = useComboboxInputValueContext();
 
   const focusTimeout = useTimeout();
 
   const disabled = fieldDisabled || comboboxDisabled || disabledProp;
   const listEmpty = useListEmpty();
-  const popupSide = usePopupSide(store);
+  const popupSide = store.useState('visiblePopupSide');
 
   const triggerRef = React.useRef<HTMLElement | null>(null);
   const setFocused = useSetFieldFocused(disabled, triggerRef);
@@ -111,7 +104,7 @@ export const ComboboxTrigger = React.forwardRef(function ComboboxTrigger(
     // gated on `readOnly`.
     enabled: !open && !readOnly && !comboboxDisabled && selectionMode === 'single',
     listRef: store.context.labelsRef,
-    activeIndex,
+    activeIndex: closedActiveIndex,
     selectedIndex,
     onMatch(index) {
       const nextSelectedValue = store.context.valuesRef.current[index];
@@ -186,8 +179,7 @@ export const ComboboxTrigger = React.forwardRef(function ComboboxTrigger(
           setFocused(false);
 
           if (validationMode === 'onBlur') {
-            const valueToValidate = selectionMode === 'none' ? inputValue : selectedValue;
-            validation.commit(valueToValidate);
+            validation.commit(store.context.getFieldValue());
           }
         },
         onMouseDown(event) {

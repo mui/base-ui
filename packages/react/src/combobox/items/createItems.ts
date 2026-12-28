@@ -3,7 +3,7 @@ import { error } from '@base-ui/utils/error';
 import { flattenLeafItems, stringifyAsLabel } from '../../internals/resolveValueLabel';
 import type { ItemEqualityComparer } from '../../internals/itemEquality';
 import { findCollectionItem } from './itemCollection';
-import type { ComboboxItemCollection } from './itemCollection';
+import type { ComboboxItemCollection, ItemCollection } from './itemCollection';
 
 export type ComboboxPrimitiveValue = string | number | bigint | boolean;
 
@@ -94,6 +94,14 @@ export function createComboboxItems<Item, Value extends ComboboxPrimitiveValue>(
   data: (ComboboxItemsData<Item> & RejectGroupShapedItems<Item>) | undefined,
   options: CreateComboboxItemsOptions<Item, Value>,
 ): ComboboxItemCollection<Item, Value> {
+  return createCollection(data, options, true) as unknown as ComboboxItemCollection<Item, Value>;
+}
+
+function createCollection<Item, Value extends ComboboxPrimitiveValue>(
+  data: ItemCollection<Item, Value>['data'],
+  options: CreateComboboxItemsOptions<Item, Value>,
+  warnDuplicates: boolean,
+): ItemCollection<Item, Value> {
   const { getValue, getLabel } = options;
 
   let valueToItem: Map<Value, Item> | null = null;
@@ -115,7 +123,7 @@ export function createComboboxItems<Item, Value extends ComboboxPrimitiveValue>(
         // First occurrence wins, so a duplicated derived value resolves to one stable label.
         if (!derived.has(derivedValue)) {
           derived.set(derivedValue, item);
-        } else if (process.env.NODE_ENV !== 'production') {
+        } else if (process.env.NODE_ENV !== 'production' && warnDuplicates) {
           error(
             `Two items passed to createItems() derived the value ${String(derivedValue)}, so selection and label ` +
               'resolution cannot tell them apart: the first item wins the label and every item ' +
@@ -144,6 +152,7 @@ export function createComboboxItems<Item, Value extends ComboboxPrimitiveValue>(
     // items rather than an empty list that filters everything away.
     data,
     value,
+    withData: (otherData) => createCollection(otherData, options, false),
     hasValue(itemValue: Value, isEqual: ItemEqualityComparer<Value>) {
       return findCollectionItem(ensureDerived(), itemValue, isEqual) !== undefined;
     },
@@ -160,5 +169,5 @@ export function createComboboxItems<Item, Value extends ComboboxPrimitiveValue>(
 
       return stringifyAsLabel(itemValue, fallback);
     },
-  } as unknown as ComboboxItemCollection<Item, Value>;
+  };
 }

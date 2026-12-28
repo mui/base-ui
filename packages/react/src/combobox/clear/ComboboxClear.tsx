@@ -48,18 +48,11 @@ export const ComboboxClear = React.forwardRef(function ComboboxClear(
   const readOnly = store.useField('readOnly');
   const open = store.useState('open');
   const selectedValue = store.useField('selectedValue');
-  const hasSelectionChips = store.useState('hasSelectionChips');
+  const hasSelectedValue = store.useState('hasSelectedValue');
 
   const inputValue = useComboboxInputValueContext();
 
-  let visible = false;
-  if (selectionMode === 'none') {
-    visible = inputValue !== '';
-  } else if (selectionMode === 'single') {
-    visible = selectedValue != null;
-  } else {
-    visible = hasSelectionChips;
-  }
+  const visible = selectionMode === 'none' ? inputValue !== '' : hasSelectedValue;
 
   const disabled = fieldDisabled || comboboxDisabled || disabledProp;
 
@@ -103,8 +96,6 @@ export const ComboboxClear = React.forwardRef(function ComboboxClear(
             return;
           }
 
-          const type = getHighlightReason(event);
-
           store.context.setInputValue(
             '',
             createChangeEventDetails(REASONS.clearPress, event.nativeEvent),
@@ -115,17 +106,14 @@ export const ComboboxClear = React.forwardRef(function ComboboxClear(
               Array.isArray(selectedValue) ? [] : null,
               createChangeEventDetails(REASONS.clearPress, event.nativeEvent),
             );
-            // A distinct object shape: `Store.update` iterates own keys, so passing an explicit
-            // `selectedIndex: undefined` would overwrite the state instead of leaving it alone.
-            store.context.setIndices({
-              activeIndex: null,
-              selectedIndex: null,
-              type,
-              event: event.nativeEvent,
-            });
-          } else {
-            store.context.setIndices({ activeIndex: null, type, event: event.nativeEvent });
           }
+
+          store.context.setIndices({
+            activeIndex: null,
+            ...(selectionMode !== 'none' && { selectedIndex: null }),
+            type: getHighlightReason(event),
+            event: event.nativeEvent,
+          });
 
           store.context.inputRef.current?.focus();
         },
