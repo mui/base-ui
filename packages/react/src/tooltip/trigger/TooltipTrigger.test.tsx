@@ -388,7 +388,7 @@ describe('<Tooltip.Trigger />', () => {
 
       fireEvent.blur(trigger);
       fireEvent.blur(window);
-      await wait(0);
+      await act(() => wait(0));
       expect(trigger).toHaveFocus();
       expect(screen.getByText('Details')).toBeVisible();
 
