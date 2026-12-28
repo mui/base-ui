@@ -3721,11 +3721,15 @@ describe('<Autocomplete.Root />', () => {
     await user.click(input);
     await user.keyboard('{ArrowDown}{ArrowDown}');
     expect(screen.getByRole('option', { name: 'b' })).toHaveAttribute('data-highlighted');
+    expect(onItemHighlighted).toHaveBeenLastCalledWith('b', expect.objectContaining({ index: 1 }));
 
     await setProps({ items: [] });
     await flushMicrotasks();
     expect(input).not.toHaveAttribute('aria-activedescendant');
-    expect(onItemHighlighted.mock.lastCall?.[0]).toBe(undefined);
+    expect(onItemHighlighted).toHaveBeenLastCalledWith(
+      undefined,
+      expect.objectContaining({ index: -1 }),
+    );
 
     await setProps({ items: ['x', 'y', 'z'] });
     await flushMicrotasks();

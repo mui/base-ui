@@ -429,9 +429,8 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
 
     const maxItems = limit > -1 ? limit : Infinity;
 
-    // The result may be `source` itself, which is readonly. The casts below are safe because the
-    // filtered items are never mutated: `<Combobox.Item>` only writes to `valuesRef` when `items`
-    // isn't provided.
+    // The result can be the caller's readonly array. Detach it from `valuesRef` before
+    // individual items start registering their values.
     function takeMatches(source: readonly Item[], max: number) {
       if (filterQuery === '') {
         return source.length > max ? source.slice(0, max) : source;
@@ -968,10 +967,16 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
   );
 
   useIsoLayoutEffect(() => {
-    if (items) {
-      valuesRef.current = flatFilteredValues;
-      listRef.current.length = flatFilteredValues.length;
+    if (!items) {
+      return undefined;
     }
+
+    valuesRef.current = flatFilteredValues;
+    listRef.current.length = flatFilteredValues.length;
+
+    return () => {
+      valuesRef.current = [];
+    };
   }, [items, flatFilteredValues]);
 
   useIsoLayoutEffect(() => {
