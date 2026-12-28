@@ -186,7 +186,10 @@ function createSwipeGesture(
   let maxDisplacement = 0;
   let cancelBaseline: Point = dragStartPos;
   let isCancelled = false;
-  let threshold: UseSwipeDismissOptions['swipeThreshold'];
+  // The option as the swipe started, and what it resolved to. A function resolves again once the
+  // direction is known, as the element can resize in between.
+  let swipeThreshold: UseSwipeDismissOptions['swipeThreshold'];
+  let threshold = DEFAULT_SWIPE_THRESHOLD;
 
   let startTime: number | null = null;
   let lastSample: (Point & { time: number }) | null = null;
@@ -226,13 +229,9 @@ function createSwipeGesture(
 
   function resolveThreshold(direction: SwipeDirection | undefined) {
     const element = getOptions().elementRef.current;
-    if (direction && element && typeof threshold === 'function') {
-      threshold = threshold({ element, direction });
+    if (direction && element && typeof swipeThreshold === 'function') {
+      threshold = Math.max(0, swipeThreshold({ element, direction }));
     }
-  }
-
-  function getThreshold() {
-    return typeof threshold === 'number' ? Math.max(0, threshold) : DEFAULT_SWIPE_THRESHOLD;
   }
 
   function updateProgress(nextProgress: number, details?: SwipeProgressDetailsInternal) {
@@ -363,7 +362,6 @@ function createSwipeGesture(
       elementRef,
       ignoreScrollableAncestors,
       ignoreSelectorWhenTouch = true,
-      swipeThreshold,
       onSwipeStart,
     } = getOptions();
     const element = elementRef.current;
@@ -394,7 +392,9 @@ function createSwipeGesture(
     lastSample = null;
     hasStationarySample = false;
     releaseVelocity = { x: 0, y: 0 };
-    threshold = swipeThreshold;
+    swipeThreshold = getOptions().swipeThreshold;
+    threshold =
+      typeof swipeThreshold === 'number' ? Math.max(0, swipeThreshold) : DEFAULT_SWIPE_THRESHOLD;
     delta = { x: 0, y: 0 };
 
     if (element) {
@@ -720,7 +720,7 @@ function createSwipeGesture(
         position.x - cancelBaseline.x,
         position.y - cancelBaseline.y,
       );
-      if (displacement > getThreshold()) {
+      if (displacement > threshold) {
         isCancelled = false;
       } else if (shouldCancelReverseSwipe(directions, maxDisplacement, displacement)) {
         // Mark that a change-of-mind has occurred
@@ -801,7 +801,7 @@ function createSwipeGesture(
       releaseVelocityY: releaseVelocity.y,
     });
     if (dismissDirection === undefined && !isCancelled) {
-      dismissDirection = getDismissDirection(directions, deltaX, deltaY, getThreshold());
+      dismissDirection = getDismissDirection(directions, deltaX, deltaY, threshold);
     }
 
     if (dismissDirection) {

@@ -846,6 +846,41 @@ describe('useSwipeDismiss', () => {
     expect(laggingStyles.transform).toMatch(/translate3d\(0px, ?40px, ?0(?:px)?\)/);
   });
 
+  it('resolves a swipeThreshold function again once the direction is known', async () => {
+    const onDismiss = vi.fn();
+    let size = 10;
+
+    function SwipeBoxThreshold() {
+      const ref = React.useRef<HTMLDivElement>(null);
+      const swipe = useSwipeDismiss({
+        enabled: true,
+        directions: ['down'],
+        elementRef: ref,
+        movementCssVars: { x: '--x', y: '--y' },
+        swipeThreshold: () => size,
+        onDismiss,
+      });
+
+      return (
+        <div data-testid="el" ref={ref} style={swipe.getDragStyles()} {...swipe.pointerProps} />
+      );
+    }
+
+    await render(<SwipeBoxThreshold />);
+    const element = screen.getByTestId('el');
+    const pointer = { pointerId: 1, pointerType: 'mouse', buttons: 1, clientX: 0 };
+
+    firePointer.down(element, { ...pointer, button: 0, clientY: 0, timeStamp: 1000 });
+    await flushMicrotasks();
+    size = 200;
+    firePointer.move(element, { ...pointer, clientY: 1, timeStamp: 2000 });
+    firePointer.move(element, { ...pointer, clientY: 100, timeStamp: 4000 });
+    firePointer.up(element, { ...pointer, buttons: 0, clientY: 100, timeStamp: 6000 });
+    await flushMicrotasks();
+
+    expect(onDismiss).not.toHaveBeenCalled();
+  });
+
   it('respects custom swipeThreshold', async () => {
     const onDismiss = vi.fn();
 
