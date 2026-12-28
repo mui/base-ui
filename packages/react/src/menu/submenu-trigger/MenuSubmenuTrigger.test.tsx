@@ -429,12 +429,12 @@ describe('<Menu.SubmenuTrigger />', () => {
     const { setProps } = await render(<App showTrigger />);
     const submenu = await screen.findByTestId('submenu');
     await waitFor(() => expect(submenu.getBoundingClientRect().left).toBeGreaterThan(100));
-    await wait(50);
+    await act(() => wait(50));
     const before = submenu.getBoundingClientRect();
 
     await setProps({ showTrigger: false });
     expect(screen.queryByRole('menuitem', { name: 'More' })).toBe(null);
-    await wait(50);
+    await act(() => wait(50));
 
     const after = submenu.getBoundingClientRect();
     expect(after.left).toBeCloseTo(before.left, 0);
@@ -862,7 +862,7 @@ describe('<Menu.SubmenuTrigger />', () => {
         await act(async () => screen.getByRole('menuitem', { name: 'More' }).focus());
         await user.keyboard('{ArrowRight}');
         await waitFor(() => expect(screen.getByRole('menuitem', { name: 'Alpha' })).toHaveFocus());
-        await wait(50);
+        await act(() => wait(50));
 
         await user.keyboard('{Escape}');
         // The submenu is still mounted for its exit transition.
