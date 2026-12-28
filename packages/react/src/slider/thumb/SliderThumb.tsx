@@ -330,8 +330,22 @@ export const SliderThumb = React.forwardRef(function SliderThumb(
     cssWritingMode = rtl ? 'vertical-rl' : 'vertical-lr';
   }
 
-  const ariaLabel =
-    typeof getAriaLabelProp === 'function' ? getAriaLabelProp(index) : ariaLabelProp;
+  let ariaLabel = ariaLabelProp;
+  if (typeof getAriaLabelProp === 'function') {
+    ariaLabel = thumbValue !== undefined ? getAriaLabelProp(index) : undefined;
+  }
+
+  let ariaValueText: string | undefined;
+  if (typeof getAriaValueTextProp !== 'function') {
+    ariaValueText =
+      ariaValueTextProp ?? getDefaultAriaValueText(sliderValues, index, format, formatLocale);
+  } else if (thumbValue !== undefined) {
+    ariaValueText = getAriaValueTextProp(
+      formatNumber(thumbValue, formatLocale, format),
+      thumbValue,
+      index,
+    );
+  }
 
   const inputProps = mergeProps<'input'>(
     {
@@ -340,11 +354,7 @@ export const SliderThumb = React.forwardRef(function SliderThumb(
       'aria-describedby': ariaDescribedByProp,
       'aria-orientation': orientation,
       'aria-valuenow': thumbValue,
-      'aria-valuetext':
-        typeof getAriaValueTextProp === 'function'
-          ? getAriaValueTextProp(formatNumber(thumbValue, formatLocale, format), thumbValue, index)
-          : (ariaValueTextProp ??
-            getDefaultAriaValueText(sliderValues, index, format, formatLocale)),
+      'aria-valuetext': ariaValueText,
       disabled,
       form,
       id: inputId,
