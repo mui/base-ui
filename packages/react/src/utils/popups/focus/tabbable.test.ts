@@ -132,6 +132,29 @@ it.each([
   },
 );
 
+it.skipIf(isJSDOM)(
+  'finds and toggles the controls of a form with a control named `children`',
+  () => {
+    const form = document.createElement('form');
+    const input = document.createElement('input');
+    const button = document.createElement('button');
+
+    input.name = 'children';
+    form.tabIndex = 0;
+    form.append(input, button);
+    document.body.append(form);
+
+    expect(Reflect.get(form, 'children')).toBe(input);
+    expect(tabbable(document.body)).toEqual([form, input, button]);
+
+    disableFocusInside(document.body);
+    expect(tabbable(document.body)).toEqual([]);
+
+    enableFocusInside(document.body);
+    expect(tabbable(document.body)).toEqual([form, input, button]);
+  },
+);
+
 it('includes embedded focusable elements in the tab order', () => {
   const iframe = document.createElement('iframe');
 

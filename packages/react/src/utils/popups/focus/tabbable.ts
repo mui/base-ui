@@ -108,7 +108,9 @@ function getComposedChildren(container: Element): Element[] {
     }
   }
 
-  return Array.from((container.shadowRoot ?? container).children);
+  return Array.from(
+    container.shadowRoot?.children ?? Reflect.get(Element.prototype, 'children', container),
+  );
 }
 
 /**
