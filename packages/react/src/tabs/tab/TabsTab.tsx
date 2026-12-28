@@ -30,13 +30,10 @@ export const TabsTab = React.forwardRef(function TabsTab(
   forwardedRef: React.ForwardedRef<HTMLElement>,
 ) {
   const {
-    className,
     disabled = false,
-    render,
     value,
     id: idProp,
     nativeButton = true,
-    style,
     ...elementProps
   } = componentProps;
 
@@ -177,7 +174,7 @@ export const TabsTab = React.forwardRef(function TabsTab(
     tabActivationDirection,
   };
 
-  const element = useRenderElement('button', componentProps, {
+  const element = useRenderElement('button', elementProps, {
     state,
     ref: [forwardedRef, buttonRef, compositeRef, observeTabElement],
     props: [

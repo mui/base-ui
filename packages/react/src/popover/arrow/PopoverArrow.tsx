@@ -17,8 +17,6 @@ export const PopoverArrow = React.forwardRef(function PopoverArrow(
   componentProps: PopoverArrow.Props,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const { render, className, style, ...elementProps } = componentProps;
-
   const store = usePopoverRootContext();
   const open = store.useState('open');
   const { arrowRef, side, align, arrowUncentered, arrowStyles } = usePopoverPositionerContext();
@@ -33,7 +31,7 @@ export const PopoverArrow = React.forwardRef(function PopoverArrow(
   const element = useRenderElement('div', componentProps, {
     state,
     ref: [forwardedRef, arrowRef],
-    props: [{ style: arrowStyles, 'aria-hidden': true }, elementProps],
+    props: [{ style: arrowStyles, 'aria-hidden': true }, componentProps],
     stateAttributesMapping: popupStateMapping,
   });
 

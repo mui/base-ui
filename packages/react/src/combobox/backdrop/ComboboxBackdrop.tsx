@@ -16,8 +16,6 @@ export const ComboboxBackdrop = React.forwardRef(function ComboboxBackdrop(
   componentProps: ComboboxBackdrop.Props,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const { render, className, style, ...elementProps } = componentProps;
-
   const store = useComboboxRootContext();
 
   const open = store.useState('open');
@@ -42,7 +40,7 @@ export const ComboboxBackdrop = React.forwardRef(function ComboboxBackdrop(
           WebkitUserSelect: 'none',
         },
       },
-      elementProps,
+      componentProps,
     ],
   });
 });

@@ -36,13 +36,7 @@ export const TabsIndicator = React.forwardRef(function TabsIndicator(
   componentProps: TabsIndicator.Props,
   forwardedRef: React.ForwardedRef<HTMLSpanElement>,
 ) {
-  const {
-    className,
-    render,
-    renderBeforeHydration = false,
-    style: styleProp,
-    ...elementProps
-  } = componentProps;
+  const { renderBeforeHydration = false, ...elementProps } = componentProps;
 
   const { getTabElementBySelectedValue, orientation, tabActivationDirection, value } =
     useTabsRootContext();
@@ -129,7 +123,7 @@ export const TabsIndicator = React.forwardRef(function TabsIndicator(
     tabActivationDirection,
   };
 
-  const element = useRenderElement('span', componentProps, {
+  const element = useRenderElement('span', elementProps, {
     state,
     ref: forwardedRef,
     props: [

@@ -29,9 +29,6 @@ const ComboboxItemInner = React.forwardRef(function ComboboxItemInner(
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
   const {
-    render,
-    className,
-    style,
     value: itemValue = null,
     index: indexProp,
     inferredIndex,
@@ -195,7 +192,7 @@ const ComboboxItemInner = React.forwardRef(function ComboboxItemInner(
     },
   };
 
-  const element = useRenderElement('div', componentProps, {
+  const element = useRenderElement('div', elementProps, {
     ref: [buttonRef, forwardedRef, listItem.ref, itemRef],
     state,
     props: [itemProps, defaultProps, elementProps, getButtonProps],

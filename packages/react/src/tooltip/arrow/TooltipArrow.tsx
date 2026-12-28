@@ -17,8 +17,6 @@ export const TooltipArrow = React.forwardRef(function TooltipArrow(
   componentProps: TooltipArrow.Props,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const { render, className, style, ...elementProps } = componentProps;
-
   const store = useTooltipRootContext();
   const { arrowRef, side, align, arrowUncentered, arrowStyles } = useTooltipPositionerContext();
 
@@ -36,7 +34,7 @@ export const TooltipArrow = React.forwardRef(function TooltipArrow(
   const element = useRenderElement('div', componentProps, {
     state,
     ref: [forwardedRef, arrowRef],
-    props: [{ style: arrowStyles, 'aria-hidden': true }, elementProps],
+    props: [{ style: arrowStyles, 'aria-hidden': true }, componentProps],
     stateAttributesMapping: popupStateMapping,
   });
 

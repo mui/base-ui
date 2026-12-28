@@ -17,8 +17,6 @@ export const PreviewCardArrow = React.forwardRef(function PreviewCardArrow(
   componentProps: PreviewCardArrow.Props,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const { render, className, style, ...elementProps } = componentProps;
-
   const store = usePreviewCardRootContext();
   const { arrowRef, side, align, arrowUncentered, arrowStyles } = usePreviewCardPositionerContext();
 
@@ -34,7 +32,7 @@ export const PreviewCardArrow = React.forwardRef(function PreviewCardArrow(
   const element = useRenderElement('div', componentProps, {
     state,
     ref: [arrowRef, forwardedRef],
-    props: [{ style: arrowStyles, 'aria-hidden': true }, elementProps],
+    props: [{ style: arrowStyles, 'aria-hidden': true }, componentProps],
     stateAttributesMapping: popupStateMapping,
   });
 

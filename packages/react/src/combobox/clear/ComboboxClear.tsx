@@ -31,12 +31,9 @@ export const ComboboxClear = React.forwardRef(function ComboboxClear(
   forwardedRef: React.ForwardedRef<HTMLButtonElement>,
 ) {
   const {
-    render,
-    className,
     disabled: disabledProp = false,
     nativeButton = true,
     keepMounted = false,
-    style,
     ...elementProps
   } = componentProps;
 
@@ -80,7 +77,7 @@ export const ComboboxClear = React.forwardRef(function ComboboxClear(
     },
   });
 
-  const element = useRenderElement('button', componentProps, {
+  const element = useRenderElement('button', elementProps, {
     state,
     ref: [forwardedRef, buttonRef, store.context.clearRef],
     props: [

@@ -1,5 +1,4 @@
-import * as React from 'react';
-import { unwrapLazyRenderProp } from './useRenderElement';
+import { getRenderElementProps } from './useRenderElement';
 
 interface ResolveRenderedAriaLabelProps {
   'aria-label'?: string | undefined;
@@ -14,13 +13,6 @@ interface ResolveRenderedAriaLabelProps {
  * @internal
  */
 export function resolveRenderedAriaLabel(props: ResolveRenderedAriaLabelProps) {
-  const render = unwrapLazyRenderProp(props.render);
-  if (React.isValidElement(render)) {
-    const renderProps = render.props as { 'aria-label'?: string | undefined };
-    if (Object.hasOwn(renderProps, 'aria-label')) {
-      return renderProps['aria-label'];
-    }
-  }
-
-  return props['aria-label'];
+  const renderProps = getRenderElementProps(props.render);
+  return (renderProps && 'aria-label' in renderProps ? renderProps : props)['aria-label'];
 }

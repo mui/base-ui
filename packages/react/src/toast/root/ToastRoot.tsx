@@ -52,14 +52,7 @@ export const ToastRoot = React.forwardRef(function ToastRoot(
   componentProps: ToastRoot.Props,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const {
-    toast,
-    render,
-    className,
-    swipeDirection = ['down', 'right'],
-    style,
-    ...elementProps
-  } = componentProps;
+  const { toast, swipeDirection = ['down', 'right'], ...elementProps } = componentProps;
 
   const isAnchored = toast.positionerProps?.anchor !== undefined;
 
@@ -452,7 +445,7 @@ export const ToastRoot = React.forwardRef(function ToastRoot(
     swipeDirection: currentSwipeDirection,
   };
 
-  const element = useRenderElement('div', componentProps, {
+  const element = useRenderElement('div', elementProps, {
     ref: [forwardedRef, rootRef],
     state,
     stateAttributesMapping: toastRootStateAttributesMapping,

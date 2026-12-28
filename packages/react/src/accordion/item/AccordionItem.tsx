@@ -27,12 +27,9 @@ export const AccordionItem = React.forwardRef(function AccordionItem(
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
   const {
-    className,
     disabled: disabledProp = false,
     onOpenChange: onOpenChangeProp,
-    render,
     value: valueProp,
-    style,
     ...elementProps
   } = componentProps;
 
@@ -99,7 +96,7 @@ export const AccordionItem = React.forwardRef(function AccordionItem(
     [defaultTriggerId, isOpen, state, setTriggerId, triggerId],
   );
 
-  const element = useRenderElement('div', componentProps, {
+  const element = useRenderElement('div', elementProps, {
     state,
     ref: [forwardedRef, listItemRef],
     props: elementProps,

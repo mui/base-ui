@@ -16,14 +16,14 @@ export const PopoverDescription = React.forwardRef(function PopoverDescription(
   componentProps: PopoverDescription.Props,
   forwardedRef: React.ForwardedRef<HTMLParagraphElement>,
 ) {
-  const { render, className, style, id: idProp, ...elementProps } = componentProps;
+  const { id: idProp, ...elementProps } = componentProps;
 
   const store = usePopoverRootContext();
 
   const setDescriptionId = useStoreIdSetter(store, 'descriptionElementId');
   const id = useRegisteredLabelId(componentProps, setDescriptionId);
 
-  const element = useRenderElement('p', componentProps, {
+  const element = useRenderElement('p', elementProps, {
     ref: forwardedRef,
     props: [{ id }, elementProps],
   });

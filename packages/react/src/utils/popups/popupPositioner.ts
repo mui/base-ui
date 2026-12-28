@@ -87,9 +87,6 @@ export function usePopupPositioner<State extends PopupPositionerState>(
   options: UsePopupPositionerOptions<State>,
 ): UsePopupPositionerReturnValue {
   const {
-    render,
-    className,
-    style,
     anchor,
     positionMethod,
     side,
@@ -158,10 +155,9 @@ export function usePopupPositioner<State extends PopupPositionerState>(
     ],
   );
 
-  const element = usePositioner(componentProps, state, {
+  const element = usePositioner(elementProps, state, {
     styles: positioning.positionerStyles,
     transitionStatus,
-    props: elementProps,
     refs: [forwardedRef, store.useStateSetter('positionerElement')],
     hidden: !mounted,
     inert: options.inert ?? !open,

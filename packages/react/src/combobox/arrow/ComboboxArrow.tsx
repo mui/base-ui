@@ -17,8 +17,6 @@ export const ComboboxArrow = React.forwardRef(function ComboboxArrow(
   componentProps: ComboboxArrow.Props,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const { render, className, style, ...elementProps } = componentProps;
-
   const store = useComboboxRootContext();
   const { arrowRef, side, align, arrowUncentered, arrowStyles } = useComboboxPositionerContext();
 
@@ -35,11 +33,13 @@ export const ComboboxArrow = React.forwardRef(function ComboboxArrow(
     ref: [arrowRef, forwardedRef],
     stateAttributesMapping: popupStateMapping,
     state,
-    props: {
-      style: arrowStyles,
-      'aria-hidden': true,
-      ...elementProps,
-    },
+    props: [
+      {
+        style: arrowStyles,
+        'aria-hidden': true,
+      },
+      componentProps,
+    ],
   });
 });
 

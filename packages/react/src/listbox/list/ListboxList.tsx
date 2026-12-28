@@ -29,7 +29,7 @@ export const ListboxList = React.forwardRef(function ListboxList(
   componentProps: ListboxList.Props,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const { className, render, style, children, ...elementProps } = componentProps;
+  const { children, ...elementProps } = componentProps;
 
   const store = useListboxRootContext();
 
@@ -214,7 +214,7 @@ export const ListboxList = React.forwardRef(function ListboxList(
     store.flushItemChanges();
   });
 
-  const element = useRenderElement('div', componentProps, {
+  const element = useRenderElement('div', elementProps, {
     ref: [forwardedRef, setListElement],
     state,
     props: [

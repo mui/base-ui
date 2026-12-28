@@ -20,14 +20,7 @@ export const TabsList = React.forwardRef(function TabsList(
   componentProps: TabsList.Props,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const {
-    activateOnFocus = false,
-    className,
-    loopFocus = true,
-    render,
-    style,
-    ...elementProps
-  } = componentProps;
+  const { activateOnFocus = false, loopFocus = true, ...elementProps } = componentProps;
 
   const { orientation, setTabMap, tabActivationDirection } = useTabsRootContext();
 
@@ -109,9 +102,7 @@ export const TabsList = React.forwardRef(function TabsList(
   return (
     <TabsListContext.Provider value={tabsListContextValue}>
       <CompositeRoot
-        render={render}
-        className={className}
-        style={style}
+        componentProps={elementProps}
         state={state}
         refs={[forwardedRef, setTabsListElement]}
         props={[defaultProps, elementProps]}

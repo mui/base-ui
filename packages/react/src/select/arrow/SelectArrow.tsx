@@ -17,8 +17,6 @@ export const SelectArrow = React.forwardRef(function SelectArrow(
   componentProps: SelectArrow.Props,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const { render, className, style, ...elementProps } = componentProps;
-
   const store = useSelectRootContext();
   const { side, align, arrowRef, arrowStyles, arrowUncentered, alignItemWithTriggerActive } =
     useSelectPositionerContext();
@@ -35,7 +33,7 @@ export const SelectArrow = React.forwardRef(function SelectArrow(
   const element = useRenderElement('div', componentProps, {
     state,
     ref: [arrowRef, forwardedRef],
-    props: [{ style: arrowStyles, 'aria-hidden': true }, elementProps],
+    props: [{ style: arrowStyles, 'aria-hidden': true }, componentProps],
     stateAttributesMapping: popupTransitionStateMapping,
   });
 

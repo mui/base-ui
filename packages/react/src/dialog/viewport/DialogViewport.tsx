@@ -17,7 +17,7 @@ export const DialogViewport = React.forwardRef(function DialogViewport(
   componentProps: DialogViewport.Props,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const { render, className, style, children, ...elementProps } = componentProps;
+  const { children, ...elementProps } = componentProps;
 
   const keepMounted = useDialogPortalContext();
   const store = useDialogRootContext();
@@ -39,7 +39,7 @@ export const DialogViewport = React.forwardRef(function DialogViewport(
     nestedDialogOpen,
   };
 
-  return useRenderElement('div', componentProps, {
+  return useRenderElement('div', elementProps, {
     enabled: keepMounted || mounted,
     state,
     ref: [forwardedRef, setViewportElement],

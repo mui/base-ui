@@ -72,9 +72,6 @@ export const OTPFieldRoot = React.forwardRef(function OTPFieldRoot(
     required = false,
     name: nameProp,
     onValueInvalid,
-    render,
-    className,
-    style,
     ...elementProps
   } = componentProps;
 
@@ -397,7 +394,7 @@ export const OTPFieldRoot = React.forwardRef(function OTPFieldRoot(
     ],
   );
 
-  const element = useRenderElement('div', componentProps, {
+  const element = useRenderElement('div', elementProps, {
     ref: [forwardedRef, rootRef],
     state,
     props: [

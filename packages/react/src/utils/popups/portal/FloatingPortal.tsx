@@ -74,7 +74,6 @@ export interface UseFloatingPortalNodeProps {
   container?:
     HTMLElement | ShadowRoot | null | React.RefObject<HTMLElement | ShadowRoot | null> | undefined;
   componentProps: UseRenderElementComponentProps<any>;
-  elementProps?: React.HTMLAttributes<HTMLDivElement> | undefined;
   children?: React.ReactNode;
 }
 
@@ -91,7 +90,7 @@ export interface UseFloatingPortalNodeResult {
 export function useFloatingPortalNode(
   props: UseFloatingPortalNodeProps,
 ): UseFloatingPortalNodeResult {
-  const { ref, container: containerProp, componentProps, elementProps, children } = props;
+  const { ref, container: containerProp, componentProps, children } = props;
 
   const uniqueId = useId();
   const portalContext = usePortalContext();
@@ -178,7 +177,7 @@ export function useFloatingPortalNode(
         id: uniqueId,
         [attr]: '',
       },
-      elementProps,
+      componentProps,
     ],
   });
 
@@ -232,8 +231,7 @@ export const FloatingPortal = React.forwardRef(function FloatingPortal(
   componentProps: FloatingPortal.Props<any>,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const { render, className, style, children, container, portalOwnerRole, ...elementProps } =
-    componentProps;
+  const { children, container, portalOwnerRole, ...elementProps } = componentProps;
 
   const {
     node: portalNode,
@@ -242,8 +240,7 @@ export const FloatingPortal = React.forwardRef(function FloatingPortal(
   } = useFloatingPortalNode({
     container,
     ref: forwardedRef,
-    componentProps,
-    elementProps,
+    componentProps: elementProps,
     children,
   });
 

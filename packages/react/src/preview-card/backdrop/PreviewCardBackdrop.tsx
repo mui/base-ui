@@ -16,8 +16,6 @@ export const PreviewCardBackdrop = React.forwardRef(function PreviewCardBackdrop
   componentProps: PreviewCardBackdrop.Props,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const { render, className, style, ...elementProps } = componentProps;
-
   const store = usePreviewCardRootContext();
   const open = store.useState('open');
   const mounted = store.useState('mounted');
@@ -41,7 +39,7 @@ export const PreviewCardBackdrop = React.forwardRef(function PreviewCardBackdrop
           WebkitUserSelect: 'none',
         },
       },
-      elementProps,
+      componentProps,
     ],
     stateAttributesMapping: popupTransitionStateMapping,
   });

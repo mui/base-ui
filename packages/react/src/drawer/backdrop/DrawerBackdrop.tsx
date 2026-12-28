@@ -18,7 +18,7 @@ export const DrawerBackdrop = React.forwardRef(function DrawerBackdrop(
   componentProps: DrawerBackdrop.Props,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const { render, className, style, forceRender = false, ...elementProps } = componentProps;
+  const { forceRender = false, ...elementProps } = componentProps;
 
   const store = useDialogRootContext();
 
@@ -32,7 +32,7 @@ export const DrawerBackdrop = React.forwardRef(function DrawerBackdrop(
     transitionStatus,
   };
 
-  return useRenderElement('div', componentProps, {
+  return useRenderElement('div', elementProps, {
     state,
     ref: [store.context.backdropRef, forwardedRef],
     stateAttributesMapping: popupTransitionStateMapping,

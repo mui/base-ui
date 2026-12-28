@@ -8,7 +8,6 @@ import type { TransitionStatus } from '../../../internals/useTransitionStatus';
 interface UsePositionerOptions {
   styles: React.CSSProperties;
   transitionStatus: TransitionStatus;
-  props?: React.ComponentProps<'div'> | undefined;
   refs?: React.Ref<HTMLDivElement> | (React.Ref<HTMLDivElement> | undefined)[] | undefined;
   hidden?: boolean | undefined;
   inert?: boolean | undefined;
@@ -21,7 +20,7 @@ interface UsePositionerOptions {
 export function usePositioner<State extends Record<string, any>>(
   componentProps: UseRenderElementComponentProps<State>,
   state: State,
-  { styles, transitionStatus, props, refs, hidden, inert = false }: UsePositionerOptions,
+  { styles, transitionStatus, refs, hidden, inert = false }: UsePositionerOptions,
 ) {
   const style: React.CSSProperties = { ...styles };
 
@@ -35,7 +34,7 @@ export function usePositioner<State extends Record<string, any>>(
     props: [
       { role: 'presentation', hidden, style },
       getDisabledMountTransitionStyles(transitionStatus),
-      props,
+      componentProps,
     ],
     stateAttributesMapping: popupStateMapping,
   });

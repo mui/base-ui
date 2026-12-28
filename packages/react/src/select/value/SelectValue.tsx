@@ -20,14 +20,7 @@ export const SelectValue = React.forwardRef(function SelectValue(
   componentProps: SelectValue.Props,
   forwardedRef: React.ForwardedRef<HTMLSpanElement>,
 ) {
-  const {
-    className,
-    render,
-    children: childrenProp,
-    placeholder,
-    style,
-    ...elementProps
-  } = componentProps;
+  const { children: childrenProp, placeholder, ...elementProps } = componentProps;
 
   const store = useSelectRootContext();
 
@@ -57,7 +50,7 @@ export const SelectValue = React.forwardRef(function SelectValue(
     children = resolveSelectedLabel(value, items, itemToStringLabel);
   }
 
-  return useRenderElement('span', componentProps, {
+  return useRenderElement('span', elementProps, {
     state,
     ref: [forwardedRef, store.context.valueRef],
     props: [{ children }, elementProps],

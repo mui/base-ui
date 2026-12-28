@@ -92,9 +92,7 @@ export const SliderThumb = React.forwardRef(function SliderThumb(
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
   const {
-    render,
     children: childrenProp,
-    className,
     'aria-describedby': ariaDescribedByProp,
     'aria-label': ariaLabelProp,
     'aria-labelledby': ariaLabelledByProp,
@@ -109,7 +107,6 @@ export const SliderThumb = React.forwardRef(function SliderThumb(
     onFocus: onFocusProp,
     onKeyDown: onKeyDownProp,
     tabIndex: tabIndexProp,
-    style,
     ...elementProps
   } = componentProps;
 
@@ -472,7 +469,7 @@ export const SliderThumb = React.forwardRef(function SliderThumb(
 
   const mergedInputRef = useMergedRefs(inputRef, validation.inputRef, inputRefProp);
 
-  return useRenderElement('div', componentProps, {
+  return useRenderElement('div', elementProps, {
     state: { ...state, disabled },
     ref: [forwardedRef, listItemRef, thumbRef],
     props: [

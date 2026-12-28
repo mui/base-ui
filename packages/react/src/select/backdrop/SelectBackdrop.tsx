@@ -16,8 +16,6 @@ export const SelectBackdrop = React.forwardRef(function SelectBackdrop(
   componentProps: SelectBackdrop.Props,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const { render, className, style, ...elementProps } = componentProps;
-
   const store = useSelectRootContext();
 
   const open = store.useState('open');
@@ -41,7 +39,7 @@ export const SelectBackdrop = React.forwardRef(function SelectBackdrop(
           WebkitUserSelect: 'none',
         },
       },
-      elementProps,
+      componentProps,
     ],
     stateAttributesMapping: popupTransitionStateMapping,
   });

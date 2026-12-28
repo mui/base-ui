@@ -17,8 +17,6 @@ export const PopoverBackdrop = React.forwardRef(function PopoverBackdrop(
   props: PopoverBackdrop.Props,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const { render, className, style, ...elementProps } = props;
-
   const store = usePopoverRootContext();
 
   const open = store.useState('open');
@@ -44,7 +42,7 @@ export const PopoverBackdrop = React.forwardRef(function PopoverBackdrop(
           WebkitUserSelect: 'none',
         },
       },
-      elementProps,
+      props,
     ],
     stateAttributesMapping: popupTransitionStateMapping,
   });

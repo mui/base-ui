@@ -16,7 +16,7 @@ export const DialogBackdrop = React.forwardRef(function DialogBackdrop(
   componentProps: DialogBackdrop.Props,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const { render, className, style, forceRender = false, ...elementProps } = componentProps;
+  const { forceRender = false, ...elementProps } = componentProps;
 
   const store = useDialogRootContext();
 
@@ -30,7 +30,7 @@ export const DialogBackdrop = React.forwardRef(function DialogBackdrop(
     transitionStatus,
   };
 
-  return useRenderElement('div', componentProps, {
+  return useRenderElement('div', elementProps, {
     state,
     ref: [store.context.backdropRef, forwardedRef],
     stateAttributesMapping: popupTransitionStateMapping,

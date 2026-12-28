@@ -19,8 +19,6 @@ export const SelectItemText = React.memo(
     const { index, textRef } = useSelectItemContext();
     const store = useSelectRootContext();
 
-    const { render, className, style, ...elementProps } = componentProps;
-
     const localRef = React.useCallback(
       (node: HTMLElement | null) => {
         if (!node) {
@@ -36,7 +34,7 @@ export const SelectItemText = React.memo(
 
     return useRenderElement('div', componentProps, {
       ref: [localRef, forwardedRef, textRef],
-      props: elementProps,
+      props: componentProps,
     });
   }),
 );

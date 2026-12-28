@@ -51,8 +51,6 @@ export const NumberFieldInput = React.forwardRef(function NumberFieldInput(
   componentProps: NumberFieldInput.Props,
   forwardedRef: React.ForwardedRef<HTMLInputElement>,
 ) {
-  const { render, className, style, ...elementProps } = componentProps;
-
   const {
     allowInputSyncRef,
     draftValueRef,
@@ -407,7 +405,7 @@ export const NumberFieldInput = React.forwardRef(function NumberFieldInput(
   return useRenderElement('input', componentProps, {
     ref: [forwardedRef, inputRef],
     state,
-    props: [inputProps, elementProps, (props) => validation.getValidationProps(disabled, props)],
+    props: [inputProps, componentProps, (props) => validation.getValidationProps(disabled, props)],
     stateAttributesMapping,
   });
 });

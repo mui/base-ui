@@ -18,8 +18,6 @@ export const MenuBackdrop = React.forwardRef(function MenuBackdrop(
   componentProps: MenuBackdrop.Props,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const { render, className, style, ...elementProps } = componentProps;
-
   const { store } = useMenuRootContext();
   const open = store.useState('open');
   const mounted = store.useState('mounted');
@@ -49,7 +47,7 @@ export const MenuBackdrop = React.forwardRef(function MenuBackdrop(
           WebkitUserSelect: 'none',
         },
       },
-      elementProps,
+      componentProps,
     ],
   });
 });
