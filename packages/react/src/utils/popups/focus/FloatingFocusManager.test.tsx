@@ -1171,6 +1171,12 @@ describe('FloatingFocusManager', () => {
 
       const text = <p data-testid="text">Plain text</p>;
 
+      const emptySelectPopup = (
+        <Select.Positioner>
+          <Select.Popup data-testid="other popup">No items</Select.Popup>
+        </Select.Positioner>
+      );
+
       const OTHER_POPUPS = [
         {
           component: 'Menu',
@@ -1192,11 +1198,16 @@ describe('FloatingFocusManager', () => {
           other: (
             <Select.Root modal={false}>
               <Select.Trigger data-testid="other trigger">Other</Select.Trigger>
-              <Select.Portal>
-                <Select.Positioner>
-                  <Select.Popup data-testid="other popup">No items</Select.Popup>
-                </Select.Positioner>
-              </Select.Portal>
+              <Select.Portal>{emptySelectPopup}</Select.Portal>
+            </Select.Root>
+          ),
+        },
+        {
+          component: 'Select without items or a portal',
+          other: (
+            <Select.Root modal={false}>
+              <Select.Trigger data-testid="other trigger">Other</Select.Trigger>
+              {emptySelectPopup}
             </Select.Root>
           ),
         },
