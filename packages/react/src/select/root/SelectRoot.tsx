@@ -206,6 +206,7 @@ export function SelectRootInternal<Value, Multiple extends boolean | undefined =
           listRef: { current: [] },
           labelsRef: { current: [] },
           valueRef: { current: null },
+          valuesRef: { current: EMPTY_ARRAY },
           itemTextRefsRef: { current: EMPTY_ARRAY },
           selectionRef: {
             current: { allowSelectedMouseUp: false, allowUnselectedMouseUp: false, dragY: 0 },
@@ -219,7 +220,7 @@ export function SelectRootInternal<Value, Multiple extends boolean | undefined =
       ),
   );
 
-  const { listRef, labelsRef } = store.context;
+  const { listRef, labelsRef, valuesRef } = store.context;
 
   const interactionTypeProps = useOpenMethodTriggerProps(open, (interactionType) => {
     store.set('openMethod', interactionType);
@@ -313,7 +314,7 @@ export function SelectRootInternal<Value, Multiple extends boolean | undefined =
     if (filterable) {
       store.set('highlightedItem', item ?? undefined);
     }
-    const value = index === null ? undefined : store.state.itemValues[index];
+    const value = index === null ? undefined : valuesRef.current[index];
     const reported = reportedHighlightRef.current;
     // A hole is an index whose item hasn't registered its value yet; it syncs once it does.
     if (
@@ -384,7 +385,7 @@ export function SelectRootInternal<Value, Multiple extends boolean | undefined =
         }
         store.set('activeIndex', index);
       } else {
-        setValue(store.state.itemValues[index], createChangeEventDetails(REASONS.none));
+        setValue(valuesRef.current[index], createChangeEventDetails(REASONS.none));
       }
     },
   });
@@ -502,7 +503,7 @@ export function SelectRootInternal<Value, Multiple extends boolean | undefined =
               // which browsers can autofill for primitive values like
               // `value="US">United States`.
               const nextValueLower = nextValue.toLowerCase();
-              const { itemValues } = store.state;
+              const itemValues = valuesRef.current;
               let matchingIndex = itemValues.findIndex(
                 (candidate) =>
                   stringifyAsValue(candidate, itemToStringValue).toLowerCase() === nextValueLower ||

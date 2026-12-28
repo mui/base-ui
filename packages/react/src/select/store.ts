@@ -71,6 +71,11 @@ export type SelectStoreContext = ValuePopupContext<SelectRoot.OpenChangeEventDet
     allowSelectedMouseUp: boolean;
     dragY: number;
   }>;
+  /**
+   * The latest values of the mounted items in list order. Unlike `itemValues`, it also follows an
+   * item whose value is replaced by an equal one.
+   */
+  readonly valuesRef: React.RefObject<readonly any[]>;
   /** The text elements of the mounted items in list order, as the list last published them. */
   readonly itemTextRefsRef: React.RefObject<ReadonlyArray<React.RefObject<HTMLElement | null>>>;
   readonly alignItemWithTriggerActiveRef: React.RefObject<boolean>;

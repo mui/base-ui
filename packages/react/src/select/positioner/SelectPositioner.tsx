@@ -138,7 +138,7 @@ export const SelectPositioner = React.forwardRef(function SelectPositioner(
     inert: !open,
   });
 
-  const { itemTextRefsRef } = store.context;
+  const { valuesRef, itemTextRefsRef } = store.context;
   const setItemValues = store.useStateSetter('itemValues');
   const itemElementsRef = React.useRef<Element[]>(EMPTY_ARRAY);
 
@@ -163,6 +163,8 @@ export const SelectPositioner = React.forwardRef(function SelectPositioner(
       const isNewItem = (itemValue: unknown, index: number) =>
         index >= previousValues.length ||
         !compareItemEquality(itemValue, previousValues[index], isItemEqualToValue);
+      const itemsChanged =
+        previousValues.length !== itemValues.length || itemValues.some(isNewItem);
       // An item that newly holds the current value takes the selected index, as when the
       // selected option mounts after the value changed. Items that were already there keep it,
       // so a selection or a controlled change while open doesn't move list navigation.
@@ -172,9 +174,12 @@ export const SelectPositioner = React.forwardRef(function SelectPositioner(
           findSelectionIndex([itemValue], value, isItemEqualToValue, multiple) !== null,
       );
 
+      valuesRef.current = itemValues;
       itemTextRefsRef.current = itemTextRefs;
       store.update({
-        itemValues,
+        // Equal items keep the published array, so the selection isn't compared with each of them
+        // again. Interactions read the latest values from `valuesRef`.
+        itemValues: itemsChanged ? itemValues : previousValues,
         selectionAnchor: selectsNewItem ? value : store.state.selectionAnchor,
       });
       store.context.syncHighlight();
@@ -224,11 +229,12 @@ export const SelectPositioner = React.forwardRef(function SelectPositioner(
   // are cleared here.
   useIsoLayoutEffect(
     () => () => {
+      valuesRef.current = EMPTY_ARRAY;
       itemTextRefsRef.current = EMPTY_ARRAY;
       itemElementsRef.current = EMPTY_ARRAY;
       setItemValues(EMPTY_ARRAY);
     },
-    [itemTextRefsRef, setItemValues],
+    [valuesRef, itemTextRefsRef, setItemValues],
   );
 
   const contextValue: SelectPositionerContext = React.useMemo(

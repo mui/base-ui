@@ -2001,6 +2001,49 @@ describe('<Select.Root />', () => {
     });
   });
 
+  it('keeps the selection when an equal value object replaces an option', async () => {
+    const isItemEqualToValue = vi.fn((a: { id: number }, b: { id: number }) => a.id === b.id);
+    const items = Array.from({ length: 50 }, (_, id) => ({ id }));
+    const defaultValue = items.slice(0, 20);
+
+    function App({ first }: { first: { id: number } }) {
+      return (
+        <Select.Root
+          multiple
+          open
+          defaultValue={defaultValue}
+          isItemEqualToValue={isItemEqualToValue}
+        >
+          <Select.Trigger>
+            <Select.Value>value</Select.Value>
+          </Select.Trigger>
+          <Select.Portal>
+            <Select.Positioner>
+              <Select.Popup>
+                {[first, ...items.slice(1)].map((item) => (
+                  <Select.Item key={item.id} value={item}>
+                    {item.id}
+                  </Select.Item>
+                ))}
+              </Select.Popup>
+            </Select.Positioner>
+          </Select.Portal>
+        </Select.Root>
+      );
+    }
+
+    const { setProps } = await render(<App first={items[0]} />);
+    expect(screen.getAllByRole('option', { selected: true })).toHaveLength(20);
+    isItemEqualToValue.mockClear();
+
+    await setProps({ first: { id: 0 } });
+
+    expect(screen.getAllByRole('option', { selected: true })).toHaveLength(20);
+    // Comparing every selected value with the options again takes over 200 calls per pass.
+    expect(isItemEqualToValue.mock.calls.length).toBeGreaterThan(0);
+    expect(isItemEqualToValue.mock.calls.length).toBeLessThan(200);
+  });
+
   it('does not invoke isItemEqualToValue with the value array in multiple mode when empty', async () => {
     const items = [
       { value: 'a', label: 'a' },

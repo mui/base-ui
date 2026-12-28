@@ -130,7 +130,7 @@ export function SelectFilterDropdown(props: SelectFilterDropdownProps) {
         return;
       }
       const index = findItemIndex(
-        store.state.itemValues,
+        store.context.valuesRef.current,
         toggled.value,
         store.state.isItemEqualToValue,
       );
