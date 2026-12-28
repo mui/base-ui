@@ -356,12 +356,12 @@ describe('<Menu.SubmenuTrigger />', () => {
     const { setProps } = await render(<App id="first" />);
 
     const submenuTrigger = screen.getByText('More');
-    expect(storeRef.current!.context.triggerElements.getById('first')).toBe(submenuTrigger);
+    expect(storeRef.current!.context.triggerElements.get('first')).toBe(submenuTrigger);
 
     await setProps({ id: 'second' });
 
-    expect(storeRef.current!.context.triggerElements.getById('first')).toBeUndefined();
-    expect(storeRef.current!.context.triggerElements.getById('second')).toBe(submenuTrigger);
+    expect(storeRef.current!.context.triggerElements.get('first')).toBeUndefined();
+    expect(storeRef.current!.context.triggerElements.get('second')).toBe(submenuTrigger);
     expect(storeRef.current!.context.triggerElements.size).toBe(1);
   });
 
