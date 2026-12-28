@@ -1,6 +1,6 @@
 'use client';
 import * as React from 'react';
-import { getComputedStyle, getParentNode, isElement } from '@floating-ui/utils/dom';
+import { getComputedStyle } from '@floating-ui/utils/dom';
 import { addEventListener } from '@base-ui/utils/addEventListener';
 import { platform } from '@base-ui/utils/platform';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
@@ -28,6 +28,7 @@ import { useToolbarRootContext } from '../../toolbar/root/ToolbarRootContext';
 import { COMPOSITE_KEYS } from '../../internals/composite/composite';
 import { getDisabledMountTransitionStyles } from '../../internals/getDisabledMountTransitionStyles';
 import { SCROLL_EDGE_TOLERANCE_PX } from '../../utils/scrollEdges';
+import { getCssZoom } from '../../utils/getCssZoom';
 import { useCSPContext } from '../../internals/csp-context/CSPContext';
 import { useDirection } from '../../internals/direction-context/DirectionContext';
 import * as SelectPositionerCssVars from '../positioner/SelectPositionerCssVars';
@@ -521,21 +522,7 @@ function restorePositionerStyles(
 
 function getViewportSize(positioner: HTMLElement) {
   const { documentElement } = ownerDocument(positioner);
-  // Transforms affect element rects but leave the layout viewport unchanged. In browsers
-  // without currentCSSZoom, accumulate only the CSS zoom factors along the portal's ancestry.
-  let zoom = positioner.currentCSSZoom;
-  if (!zoom) {
-    zoom = 1;
-    let node: Node = positioner;
-    while (isElement(node)) {
-      zoom *= parseFloat(getComputedStyle(node).zoom) || 1;
-      const parent = getParentNode(node);
-      if (parent === node) {
-        break;
-      }
-      node = parent;
-    }
-  }
+  const zoom = getCssZoom(positioner);
 
   return {
     width: documentElement.clientWidth / zoom,

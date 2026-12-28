@@ -8,6 +8,7 @@ import {
 } from '@floating-ui/dom';
 import type { ElementRects } from '@floating-ui/dom';
 import { ownerWindow } from '@base-ui/utils/owner';
+import { platform } from '@base-ui/utils/platform';
 import { clamp } from '@base-ui/utils/clamp';
 import {
   getAlignment,
@@ -19,8 +20,17 @@ import {
 import { getComputedStyle } from '@floating-ui/utils/dom';
 import type { UseAnchorPositioningParameters } from '../../../internals/useAnchorPositioning';
 import { getCssDimensions } from '../../getCssDimensions';
+import { getCssZoom } from '../../getCssZoom';
 import * as CommonPositionerCssVars from './CommonPositionerCssVars';
-import type { Align, PhysicalSide, Placement, PositionStyles, ReferenceType, Side } from './types';
+import type {
+  Align,
+  PhysicalSide,
+  Placement,
+  PositionStyles,
+  Rect,
+  ReferenceType,
+  Side,
+} from './types';
 
 /**
  * What the Positioner renders: everything here is compared by value to skip renders.
@@ -85,7 +95,8 @@ export async function computePosition(
   } = params;
 
   const { style } = positioner;
-  const dpr = ownerWindow(positioner).devicePixelRatio || 1;
+  const win = ownerWindow(positioner);
+  const dpr = win.devicePixelRatio || 1;
   const round = (value: number) => Math.round(value * dpr) / dpr;
 
   const shiftsSide = avoidSide === 'shift';
@@ -103,8 +114,28 @@ export async function computePosition(
     flipPadding[edge] = padding[edge] + (sideParam === getOppositePlacement(edge) ? 2 : 1);
   });
 
+  // Older WebKit excludes CSS zoom from client rects. Convert the visual viewport
+  // to the same units so Floating UI can detect collisions at the right and bottom edges.
+  let rootBoundary: Rect | undefined;
+  if (
+    platform.engine.webkit &&
+    !('currentCSSZoom' in positioner) &&
+    win.visualViewport?.scale === 1
+  ) {
+    const zoom = getCssZoom(positioner);
+    if (zoom !== 1) {
+      rootBoundary = {
+        x: 0,
+        y: 0,
+        width: win.visualViewport.width / zoom,
+        height: win.visualViewport.height / zoom,
+      };
+    }
+  }
+
   const collision = {
     boundary: (collisionBoundary !== 'clipping-ancestors' && collisionBoundary) || undefined,
+    rootBoundary,
     padding,
   };
 
@@ -128,7 +159,7 @@ export async function computePosition(
     canShift &&
     shift({
       ...collision,
-      rootBoundary: shiftParam?.rootBoundary,
+      rootBoundary: shiftParam?.rootBoundary ?? rootBoundary,
       mainAxis: avoidAlign !== 'none',
       crossAxis: crossShift,
       limiter: isDetachable
@@ -230,6 +261,7 @@ export async function computePosition(
           const { width, height } = rects.reference;
           const overflow = await state.platform.detectOverflow(state, {
             elementContext: 'reference',
+            rootBoundary,
           });
           anchorHidden =
             overflow.top >= height ||

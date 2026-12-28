@@ -347,6 +347,49 @@ describe('<Select.Popup />', () => {
     },
   );
 
+  it.skipIf(isJSDOM)(
+    'keeps the selected item above a bottom-edge trigger at 150% CSS zoom',
+    async () => {
+      const docEl = document.documentElement;
+      const previousZoom = docEl.style.zoom;
+
+      try {
+        docEl.style.zoom = '1.5';
+        const { user } = await render(
+          <Select.Root defaultValue="last">
+            <Select.Trigger style={{ position: 'fixed', bottom: 24, left: 40, height: 32 }}>
+              <Select.Value />
+            </Select.Trigger>
+            <Select.Portal>
+              <Select.Positioner data-testid="positioner">
+                <Select.Popup>
+                  <Select.Item value="first" style={{ height: 32 }}>
+                    <Select.ItemText>First</Select.ItemText>
+                  </Select.Item>
+                  <Select.Item value="last" style={{ height: 32 }}>
+                    <Select.ItemText>Last</Select.ItemText>
+                  </Select.Item>
+                </Select.Popup>
+              </Select.Positioner>
+            </Select.Portal>
+          </Select.Root>,
+        );
+
+        const trigger = screen.getByRole('combobox');
+        await user.click(trigger);
+        const selected = await screen.findByRole('option', { selected: true });
+        await waitFor(() => {
+          expect(screen.getByTestId('positioner')).toHaveAttribute('data-side', 'top');
+        });
+        const rect = selected.getBoundingClientRect();
+        expect(rect.top).toBeGreaterThanOrEqual(0);
+        expect(rect.bottom).toBeLessThanOrEqual(trigger.getBoundingClientRect().top + 1);
+      } finally {
+        docEl.style.zoom = previousZoom;
+      }
+    },
+  );
+
   describe.skipIf(isJSDOM)('scaled select', () => {
     const scale = 0.8;
 
