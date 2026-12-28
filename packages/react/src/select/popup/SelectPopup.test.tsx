@@ -348,7 +348,7 @@ describe('<Select.Popup />', () => {
   );
 
   it.skipIf(isJSDOM)(
-    'keeps the selected item above a bottom-edge trigger at 150% CSS zoom',
+    'keeps the selected item above a bottom-edge trigger at 150% CSS zoom and after zoom resets',
     async () => {
       const docEl = document.documentElement;
       const previousZoom = docEl.style.zoom;
@@ -357,12 +357,14 @@ describe('<Select.Popup />', () => {
         docEl.style.zoom = '1.5';
         const { user } = await render(
           <Select.Root defaultValue="last">
-            <Select.Trigger style={{ position: 'fixed', bottom: 24, left: 40, height: 32 }}>
+            <Select.Trigger
+              style={{ position: 'fixed', bottom: 24, right: 12, width: 90, height: 32 }}
+            >
               <Select.Value />
             </Select.Trigger>
             <Select.Portal>
               <Select.Positioner data-testid="positioner">
-                <Select.Popup>
+                <Select.Popup style={{ width: 180 }}>
                   <Select.Item value="first" style={{ height: 32 }}>
                     <Select.ItemText>First</Select.ItemText>
                   </Select.Item>
@@ -384,9 +386,52 @@ describe('<Select.Popup />', () => {
         const rect = selected.getBoundingClientRect();
         expect(rect.top).toBeGreaterThanOrEqual(0);
         expect(rect.bottom).toBeLessThanOrEqual(trigger.getBoundingClientRect().top + 1);
+        const triggerRect = trigger.getBoundingClientRect();
+        expect(rect.right).toBeGreaterThan(triggerRect.left + triggerRect.width / 2);
+
+        docEl.style.zoom = '1';
+        fireEvent(window, new UIEvent('resize'));
+        const unzoomedTrigger = trigger.getBoundingClientRect();
+        await waitFor(() => {
+          expect(selected.getBoundingClientRect().right).toBeGreaterThan(
+            unzoomedTrigger.left + unzoomedTrigger.width / 2,
+          );
+        });
+        expect(selected.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+          unzoomedTrigger.top + 1,
+        );
       } finally {
         docEl.style.zoom = previousZoom;
       }
+    },
+  );
+
+  it.skipIf(isJSDOM)(
+    'keeps the popup above the right-edge trigger when only the positioner is zoomed',
+    async () => {
+      await render(
+        <Select.Root open>
+          <Select.Trigger style={{ position: 'fixed', bottom: 10, right: 12, width: 90 }}>
+            Trigger
+          </Select.Trigger>
+          <Select.Portal>
+            <Select.Positioner data-testid="positioner" style={{ zoom: 1.5 }}>
+              <Select.Popup style={{ width: 180 }}>
+                <Select.Item value="first">First</Select.Item>
+              </Select.Popup>
+            </Select.Positioner>
+          </Select.Portal>
+        </Select.Root>,
+      );
+
+      const positioner = screen.getByTestId('positioner');
+      await waitFor(() => {
+        expect(positioner).toHaveAttribute('data-side', 'top');
+      });
+      const trigger = screen.getByRole('combobox').getBoundingClientRect();
+      expect(positioner.getBoundingClientRect().right).toBeGreaterThan(
+        trigger.left + trigger.width / 2,
+      );
     },
   );
 

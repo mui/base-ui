@@ -247,6 +247,18 @@ export function positionerConformanceTests(config: PositionerTestConfig) {
       );
     });
 
+    it('does not mark the anchor hidden when only the positioner is zoomed', async () => {
+      await render(
+        <div style={{ position: 'fixed', bottom: 10, left: 40 }}>
+          {prepareComponent({ positioner: { style: { zoom: 1.5 } } })}
+        </div>,
+      );
+
+      const positioner = screen.getByTestId('positioner');
+      await waitForPositioned(positioner);
+      expect(positioner).not.toHaveAttribute('data-anchor-hidden');
+    });
+
     it('marks the anchor hidden while a scrolling ancestor clips it', async () => {
       await render(
         <div data-testid="scroller" style={{ height: 60, overflow: 'auto' }}>
@@ -405,6 +417,7 @@ export function positionerConformanceTests(config: PositionerTestConfig) {
 
 export interface PositionerTestProps {
   'data-testid': string;
+  style?: React.CSSProperties;
   side?: Side;
   align?: Align;
   sideOffset?: number | OffsetFunction;

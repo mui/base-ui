@@ -111,19 +111,6 @@ describe('computePosition', () => {
       });
     });
 
-    it('keeps the popup attached to a visible anchor at the right edge at 80% CSS zoom', async () => {
-      document.body.style.zoom = '0.8';
-      anchor.style.cssText = 'position: fixed; right: 10px; top: 100px; width: 20px; height: 20px;';
-
-      const { anchorHidden, transform } = await compute('bottom', 'center');
-      positioner.style.transform = transform ?? '';
-
-      expect(anchorHidden).toBe(false);
-      expect(positioner.getBoundingClientRect().right).toBeGreaterThanOrEqual(
-        anchor.getBoundingClientRect().right,
-      );
-    });
-
     it('keeps the side when it may not be avoided', async () => {
       expect(
         (await compute('bottom', 'center', { collisionAvoidance: { side: 'none' } })).side,

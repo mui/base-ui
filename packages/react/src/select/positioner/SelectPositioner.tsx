@@ -14,6 +14,7 @@ import type {
   UseAnchorPositioningSharedParameters,
 } from '../../internals/useAnchorPositioning';
 import { SelectPositionerContext } from './SelectPositionerContext';
+import type { SelectAlignment } from './SelectPositionerContext';
 import { AnchoredBackdrop } from '../../utils/popups/AnchoredBackdrop';
 import { DROPDOWN_COLLISION_AVOIDANCE } from '../../internals/constants';
 import { clearStyles } from '../popup/utils';
@@ -50,7 +51,7 @@ export const SelectPositioner = React.forwardRef(function SelectPositioner(
     align,
     sideOffset,
     alignOffset,
-    collisionBoundary,
+    collisionBoundary = 'clipping-ancestors',
     collisionPadding,
     arrowPadding,
     sticky,
@@ -75,13 +76,15 @@ export const SelectPositioner = React.forwardRef(function SelectPositioner(
   const triggerElement = store.useField('triggerElement');
   const transitionStatus = store.useState('transitionStatus');
 
-  const [controlledAlignItemWithTrigger, setControlledAlignItemWithTrigger] =
-    React.useState(alignItemWithTrigger);
+  const [alignment, setAlignment] = React.useState<SelectAlignment>({ alignItemWithTrigger });
   const alignItemWithTriggerActive =
-    mounted && controlledAlignItemWithTrigger && openMethod !== 'touch';
+    mounted && alignment.alignItemWithTrigger && openMethod !== 'touch';
 
-  if (!mounted && controlledAlignItemWithTrigger !== alignItemWithTrigger) {
-    setControlledAlignItemWithTrigger(alignItemWithTrigger);
+  if (
+    !mounted &&
+    (alignment.alignItemWithTrigger !== alignItemWithTrigger || alignment.fallbackBoundary)
+  ) {
+    setAlignment({ alignItemWithTrigger });
   }
 
   React.useImperativeHandle(
@@ -106,7 +109,10 @@ export const SelectPositioner = React.forwardRef(function SelectPositioner(
     align,
     alignOffset,
     arrowPadding,
-    collisionBoundary,
+    collisionBoundary:
+      collisionBoundary === 'clipping-ancestors' && !anchor
+        ? alignment.fallbackBoundary
+        : collisionBoundary,
     collisionPadding,
     sticky,
     disableAnchorTracking: disableAnchorTracking ?? alignItemWithTriggerActive,
@@ -242,9 +248,9 @@ export const SelectPositioner = React.forwardRef(function SelectPositioner(
       ...positioning,
       side: renderedSide,
       alignItemWithTriggerActive,
-      setControlledAlignItemWithTrigger,
+      setAlignment,
     }),
-    [positioning, renderedSide, alignItemWithTriggerActive, setControlledAlignItemWithTrigger],
+    [positioning, renderedSide, alignItemWithTriggerActive],
   );
 
   return (
