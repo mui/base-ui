@@ -158,6 +158,7 @@ Renders a `<div>` element.
 | Attribute     | Type | Description                               |
 | :------------ | :--- | :---------------------------------------- |
 | data-disabled | -    | Present when the radio group is disabled. |
+| data-readonly | -    | Present when the radio group is readonly. |
 
 ### RadioGroup.Props
 
@@ -228,6 +229,8 @@ Data attributes of [RadioGroup](#radiogroup).
 declare namespace RadioGroupDataAttributes {
   /** Present when the radio group is disabled. */
   const disabled: 'data-disabled';
+  /** Present when the radio group is readonly. */
+  const readonly: 'data-readonly';
 }
 ```
 

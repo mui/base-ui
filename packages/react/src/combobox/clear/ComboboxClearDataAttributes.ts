@@ -12,6 +12,10 @@ export const popupOpen = CommonTriggerDataAttributes.popupOpen;
  */
 export const disabled = 'data-disabled';
 /**
+ * Present when the component is readonly.
+ */
+export const readonly = 'data-readonly';
+/**
  * Present when the clear button is visible.
  */
 export const visible = 'data-visible';

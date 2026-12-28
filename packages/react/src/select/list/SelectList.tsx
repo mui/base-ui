@@ -40,7 +40,10 @@ export const SelectListPlain = React.forwardRef(function SelectList(
 
   const setListElement = store.useStateSetter('listElement');
 
+  const state: SelectListState = { readOnly };
+
   return useRenderElement('div', componentProps, {
+    state,
     ref: [forwardedRef, setListElement],
     props: [defaultProps, elementProps],
   });
@@ -62,7 +65,12 @@ export const SelectList = React.forwardRef(function SelectList(
 
 export interface SelectListProps extends BaseUIComponentProps<'div', SelectListState> {}
 
-export interface SelectListState {}
+export interface SelectListState {
+  /**
+   * Whether the user should be unable to choose a different option from the select popup.
+   */
+  readOnly: boolean;
+}
 
 export namespace SelectList {
   export type Props = SelectListProps;

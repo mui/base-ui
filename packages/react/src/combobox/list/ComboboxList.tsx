@@ -54,6 +54,7 @@ export const ComboboxList = React.forwardRef(function ComboboxList(
 
   const state: ComboboxListState = {
     empty,
+    readOnly,
   };
 
   const defaultPopupId = store.useState('defaultPopupId');
@@ -115,6 +116,10 @@ export interface ComboboxListState {
    * Whether the list is empty.
    */
   empty: boolean;
+  /**
+   * Whether the user should be unable to choose a different option from the popup.
+   */
+  readOnly: boolean;
 }
 
 export interface ComboboxListProps extends Omit<

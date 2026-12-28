@@ -11,12 +11,22 @@ import { refocusOwner } from '../utils/refocusOwner';
 /**
  * @internal
  */
-export const FilterDropdownList = React.forwardRef(function FilterDropdownList(
-  componentProps: FilterDropdownList.Props,
+export const FilterDropdownList = React.forwardRef(function FilterDropdownList<
+  State extends Record<string, any> = FilterDropdownListState,
+>(
+  componentProps: FilterDropdownListProps<State>,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
   // `id` is resolved by `useRenderedId`, which also honors an id on the `render` element.
-  const { render, className, style, id: idProp, internalProps, ...elementProps } = componentProps;
+  const {
+    render,
+    className,
+    style,
+    id: idProp,
+    internalProps,
+    state,
+    ...elementProps
+  } = componentProps;
 
   const context = useFilterDropdownRootContext();
 
@@ -65,6 +75,7 @@ export const FilterDropdownList = React.forwardRef(function FilterDropdownList(
   };
 
   return useRenderElement('div', componentProps, {
+    state,
     ref: [forwardedRef, registerIdRef],
     props: [
       defaultProps,
@@ -81,20 +92,28 @@ export const FilterDropdownList = React.forwardRef(function FilterDropdownList(
       },
     ],
   });
-});
+}) as {
+  <State extends Record<string, any> = FilterDropdownListState>(
+    props: FilterDropdownListProps<State> & React.RefAttributes<HTMLDivElement>,
+  ): React.JSX.Element;
+};
 
 export interface FilterDropdownListState {}
 
-export interface FilterDropdownListProps extends BaseUIComponentProps<
-  'div',
-  FilterDropdownListState
-> {
+export interface FilterDropdownListProps<
+  State extends Record<string, any> = FilterDropdownListState,
+> extends BaseUIComponentProps<'div', State> {
   id?: string | undefined;
   /**
    * The host's own props, kept apart from the consumer's so that `className` and `style`
    * functions are resolved rather than merged as strings.
    */
   internalProps?: HTMLProps | undefined;
+  /**
+   * The host's state, passed to `className`, `style` and `render`, and reflected in data
+   * attributes.
+   */
+  state?: State | undefined;
 }
 
 export namespace FilterDropdownList {

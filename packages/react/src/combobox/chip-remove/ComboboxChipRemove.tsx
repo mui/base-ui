@@ -48,6 +48,7 @@ export const ComboboxChipRemove = React.forwardRef(function ComboboxChipRemove(
 
   const state: ComboboxChipRemoveState = {
     disabled,
+    readOnly,
   };
 
   function removeChip(
@@ -120,6 +121,10 @@ export interface ComboboxChipRemoveState {
    * Whether the component should ignore user interaction.
    */
   disabled: boolean;
+  /**
+   * Whether the user should be unable to remove the chip.
+   */
+  readOnly: boolean;
 }
 
 export interface ComboboxChipRemoveProps

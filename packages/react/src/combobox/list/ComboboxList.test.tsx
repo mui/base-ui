@@ -110,6 +110,28 @@ describe('<Combobox.List />', () => {
     expect(screen.getByRole('listbox')).toHaveAttribute('aria-readonly', 'true');
   });
 
+  it('has data-readonly only while the combobox is readOnly', async () => {
+    const { setProps } = await render(
+      <Combobox.Root readOnly defaultOpen>
+        <Combobox.Portal>
+          <Combobox.Positioner>
+            <Combobox.Popup>
+              <Combobox.List>
+                <Combobox.Item value="a">a</Combobox.Item>
+              </Combobox.List>
+            </Combobox.Popup>
+          </Combobox.Positioner>
+        </Combobox.Portal>
+      </Combobox.Root>,
+    );
+
+    const list = screen.getByRole('listbox');
+    expect(list).toHaveAttribute('data-readonly', '');
+
+    await setProps({ readOnly: false });
+    expect(list).not.toHaveAttribute('data-readonly');
+  });
+
   it('does not prevent Enter when no item is highlighted', async () => {
     await render(
       <Combobox.Root defaultOpen>

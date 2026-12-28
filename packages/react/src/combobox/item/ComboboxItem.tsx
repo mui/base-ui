@@ -141,6 +141,7 @@ function ComboboxItemInner(props: ComboboxItemInnerProps) {
 
   const state: ComboboxItemState = {
     disabled,
+    readOnly,
     selected,
     highlighted,
   };
@@ -278,6 +279,10 @@ export interface ComboboxItemState {
    * Whether the item should ignore user interaction.
    */
   disabled: boolean;
+  /**
+   * Whether the user should be unable to choose a different option from the popup.
+   */
+  readOnly: boolean;
   /**
    * Whether the item is selected.
    */

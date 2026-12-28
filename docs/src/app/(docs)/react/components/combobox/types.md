@@ -393,6 +393,7 @@ Renders a `<button>` element.
 | :------------------ | :--- | :-------------------------------------------- |
 | data-popup-open     | -    | Present when the corresponding popup is open. |
 | data-disabled       | -    | Present when the button is disabled.          |
+| data-readonly       | -    | Present when the component is readonly.       |
 | data-visible        | -    | Present when the clear button is visible.     |
 | data-starting-style | -    | Present when the button begins animating in.  |
 | data-ending-style   | -    | Present when the button is animating out.     |
@@ -409,6 +410,8 @@ type ComboboxClearState = {
   open: boolean;
   /** Whether the component should ignore user interaction. */
   disabled: boolean;
+  /** Whether the user should be unable to clear the value. */
+  readOnly: boolean;
   /** Whether the clear button should be visible. */
   visible: boolean;
   /** The transition status of the component. */
@@ -432,9 +435,10 @@ Renders a `<div>` element.
 
 **List Data Attributes:**
 
-| Attribute  | Type | Description                     |
-| :--------- | :--- | :------------------------------ |
-| data-empty | -    | Present when the list is empty. |
+| Attribute     | Type | Description                             |
+| :------------ | :--- | :-------------------------------------- |
+| data-readonly | -    | Present when the component is readonly. |
+| data-empty    | -    | Present when the list is empty.         |
 
 ### List.Props
 
@@ -446,6 +450,8 @@ Re-export of [List](#list) props.
 type ComboboxListState = {
   /** Whether the list is empty. */
   empty: boolean;
+  /** Whether the user should be unable to choose a different option from the popup. */
+  readOnly: boolean;
 };
 ```
 
@@ -635,6 +641,7 @@ Renders a `<div>` element.
 | :------------------ | :------------------------------------------------------------------------- | :-------------------------------------------------------------------- |
 | data-open           | -                                                                          | Present when the popup is open.                                       |
 | data-closed         | -                                                                          | Present when the popup is closed.                                     |
+| data-readonly       | -                                                                          | Present when the component is readonly.                               |
 | data-anchor-hidden  | -                                                                          | Present when the anchor is hidden.                                    |
 | data-align          | `'start' \| 'center' \| 'end'`                                             | Indicates how the popup is aligned relative to specified side.        |
 | data-empty          | -                                                                          | Present when the items list is empty.                                 |
@@ -665,6 +672,8 @@ type ComboboxPopupState = {
   empty: boolean;
   /** Whether transitions should be skipped. */
   instant: 'click' | 'dismiss' | undefined;
+  /** Whether the user should be unable to choose a different option from the popup. */
+  readOnly: boolean;
 };
 ```
 
@@ -731,11 +740,12 @@ Renders a `<div>` element.
 
 **Item Data Attributes:**
 
-| Attribute        | Type | Description                           |
-| :--------------- | :--- | :------------------------------------ |
-| data-selected    | -    | Present when the item is selected.    |
-| data-highlighted | -    | Present when the item is highlighted. |
-| data-disabled    | -    | Present when the item is disabled.    |
+| Attribute        | Type | Description                             |
+| :--------------- | :--- | :-------------------------------------- |
+| data-selected    | -    | Present when the item is selected.      |
+| data-highlighted | -    | Present when the item is highlighted.   |
+| data-disabled    | -    | Present when the item is disabled.      |
+| data-readonly    | -    | Present when the component is readonly. |
 
 ### Item.Props
 
@@ -747,6 +757,8 @@ Re-export of [Item](#item) props.
 type ComboboxItemState = {
   /** Whether the item should ignore user interaction. */
   disabled: boolean;
+  /** Whether the user should be unable to choose a different option from the popup. */
+  readOnly: boolean;
   /** Whether the item is selected. */
   selected: boolean;
   /** Whether the item is highlighted. */
@@ -1048,9 +1060,10 @@ Renders a `<button>` element.
 
 **ChipRemove Data Attributes:**
 
-| Attribute     | Type | Description                          |
-| :------------ | :--- | :----------------------------------- |
-| data-disabled | -    | Present when the button is disabled. |
+| Attribute     | Type | Description                             |
+| :------------ | :--- | :-------------------------------------- |
+| data-disabled | -    | Present when the button is disabled.    |
+| data-readonly | -    | Present when the component is readonly. |
 
 ### ChipRemove.Props
 
@@ -1062,6 +1075,8 @@ Re-export of [ChipRemove](#chipremove) props.
 type ComboboxChipRemoveState = {
   /** Whether the component should ignore user interaction. */
   disabled: boolean;
+  /** Whether the user should be unable to remove the chip. */
+  readOnly: boolean;
 };
 ```
 
@@ -1299,6 +1314,8 @@ Data attributes of [ChipRemove](#chipremove).
 declare namespace ComboboxChipRemoveDataAttributes {
   /** Present when the button is disabled. */
   const disabled: 'data-disabled';
+  /** Present when the component is readonly. */
+  const readonly: 'data-readonly';
 }
 ```
 
@@ -1312,6 +1329,8 @@ declare namespace ComboboxClearDataAttributes {
   const popupOpen: 'data-popup-open';
   /** Present when the button is disabled. */
   const disabled: 'data-disabled';
+  /** Present when the component is readonly. */
+  const readonly: 'data-readonly';
   /** Present when the clear button is visible. */
   const visible: 'data-visible';
   /** Present when the button begins animating in. */
@@ -1444,6 +1463,8 @@ declare namespace ComboboxItemDataAttributes {
   const highlighted: 'data-highlighted';
   /** Present when the item is disabled. */
   const disabled: 'data-disabled';
+  /** Present when the component is readonly. */
+  const readonly: 'data-readonly';
 }
 ```
 
@@ -1470,6 +1491,8 @@ Data attributes of [List](#list).
 declare namespace ComboboxListDataAttributes {
   /** Present when the list is empty. */
   const empty: 'data-empty';
+  /** Present when the component is readonly. */
+  const readonly: 'data-readonly';
 }
 ```
 
@@ -1506,6 +1529,8 @@ declare namespace ComboboxPopupDataAttributes {
    * @type 'click' | 'dismiss'
    */
   const instant: 'data-instant';
+  /** Present when the component is readonly. */
+  const readonly: 'data-readonly';
 }
 ```
 
