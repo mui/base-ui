@@ -65,14 +65,18 @@ function resolveSnapPointHeight(
 }
 
 /**
- * Returns the index of the value closest to `target`, or `-1` if `values` is empty.
+ * Returns the first snap point index closest to `target`, or `-1` for an empty list.
  */
-export function closestSnapPointIndex(values: number[], target: number): number {
+export function closestSnapPointIndex(
+  points: ResolvedDrawerSnapPoint[],
+  target: number,
+  property: 'height' | 'offset' = 'offset',
+): number {
   let closestIndex = -1;
   let closestDistance = Infinity;
 
-  for (let index = 0; index < values.length; index += 1) {
-    const distance = Math.abs(values[index] - target);
+  for (let index = 0; index < points.length; index += 1) {
+    const distance = Math.abs(points[index][property] - target);
     if (distance < closestDistance) {
       closestDistance = distance;
       closestIndex = index;
@@ -153,12 +157,7 @@ export function useDrawerSnapPoints() {
       return undefined;
     }
 
-    return resolvedSnapPoints[
-      closestSnapPointIndex(
-        resolvedSnapPoints.map((point) => point.height),
-        height,
-      )
-    ];
+    return resolvedSnapPoints[closestSnapPointIndex(resolvedSnapPoints, height, 'height')];
   }, [activeSnapPoint, popupHeight, resolvedSnapPoints, rootFontSize, viewportHeight]);
 
   return {

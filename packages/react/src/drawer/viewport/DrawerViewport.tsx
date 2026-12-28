@@ -19,7 +19,6 @@ import {
   getSnapPointSwipeMovement,
   useDrawerSnapPoints,
 } from '../root/useDrawerSnapPoints';
-import type { ResolvedDrawerSnapPoint } from '../root/useDrawerSnapPoints';
 import { useDrawerProviderContext } from '../provider/DrawerProviderContext';
 import {
   AXIS_SWIPE_IGNORE_SELECTORS,
@@ -119,23 +118,14 @@ export const DrawerViewport = React.forwardRef(function DrawerViewport(
   const virtualKeyboard = useDrawerVirtualKeyboardContext();
 
   const snapPointRange = React.useMemo(() => {
-    if (
-      !snapPoints ||
-      snapPoints.length < 2 ||
-      resolvedSnapPoints.length < 2 ||
-      (swipeDirection !== 'down' && swipeDirection !== 'up')
-    ) {
+    if (resolvedSnapPoints.length < 2 || (swipeDirection !== 'down' && swipeDirection !== 'up')) {
       return null;
     }
 
-    const offsets = resolvedSnapPoints.map((point) => point.offset).sort((a, b) => a - b);
-
-    const minOffset = offsets[0];
-    const nextOffset = offsets[1];
-    const range = nextOffset - minOffset;
-
-    return { minOffset, range };
-  }, [resolvedSnapPoints, snapPoints, swipeDirection]);
+    const orderedPoints = [...resolvedSnapPoints].sort((a, b) => a.offset - b.offset);
+    const minOffset = orderedPoints[0].offset;
+    return { minOffset, range: orderedPoints[1].offset - minOffset, orderedPoints };
+  }, [resolvedSnapPoints, swipeDirection]);
 
   const snapPointProgress =
     snapPointRange && activeSnapPointOffset !== null
@@ -463,120 +453,75 @@ export const DrawerViewport = React.forwardRef(function DrawerViewport(
         releaseVelocityX,
         releaseVelocityY,
       );
-      if (dragDirection !== 0 && Math.abs(dragDelta) >= MIN_SWIPE_THRESHOLD) {
-        const velocityDirection = Math.sign(resolvedDirectionalVelocity);
-        if (velocityDirection !== 0 && velocityDirection !== dragDirection) {
-          // Ignore touch reversals that would otherwise flip the snap decision.
-          resolvedDirectionalVelocity = getDisplacement(swipeDirection, velocityX, velocityY);
-        }
+      // Ignore touch reversals that would otherwise flip the snap decision.
+      if (
+        Math.abs(dragDelta) >= MIN_SWIPE_THRESHOLD &&
+        dragDirection * resolvedDirectionalVelocity < 0
+      ) {
+        resolvedDirectionalVelocity = getDisplacement(swipeDirection, velocityX, velocityY);
       }
 
       const currentOffset = activeSnapPointOffset ?? 0;
-      const dragTargetOffset = clamp(currentOffset + dragDelta, 0, popupHeight);
-      const velocityOffset =
+      let targetOffset = clamp(currentOffset + dragDelta, 0, popupHeight);
+      if (
+        !snapToSequentialPoints &&
         Math.abs(resolvedDirectionalVelocity) >= SNAP_VELOCITY_THRESHOLD
-          ? clamp(resolvedDirectionalVelocity, -MAX_SNAP_VELOCITY, MAX_SNAP_VELOCITY) *
-            SNAP_VELOCITY_MULTIPLIER
-          : 0;
-      const targetOffset = snapToSequentialPoints
-        ? dragTargetOffset
-        : clamp(dragTargetOffset + velocityOffset, 0, popupHeight);
-      const snapPointEventDetails = createChangeEventDetails(REASONS.swipe, event);
-
-      const settleInPlace = (): false => {
-        // Reset nested swipe state now: the hook's trailing progress update is deduped
-        // when the drag never produced dismissal progress, so it may not fire.
-        applySwipeProgress(0, true);
-        clearSwipeRelease();
-        return false;
-      };
-
-      const settleOnSnapPoint = (snapPoint: ResolvedDrawerSnapPoint): false => {
-        setActiveSnapPoint(snapPoint.value, snapPointEventDetails);
-        return settleInPlace();
-      };
-
-      const closeFromSnapPoints = (fallbackSnapPoint: ResolvedDrawerSnapPoint) => {
-        // An unattributed gesture (e.g. a mostly horizontal flick) may settle on a snap
-        // point but never dismisses the drawer.
-        if (!direction) {
-          return settleOnSnapPoint(fallbackSnapPoint);
-        }
-        setActiveSnapPoint(null, snapPointEventDetails);
-        if (snapPointEventDetails.isCanceled) {
-          // A canceled null snap point rejects dismissal before exit styles start.
-          return settleInPlace();
-        }
-        pendingSwipeCloseSnapPointRef.current = activeSnapPoint;
-        startSwipeRelease(swipeDirection);
-        return swipeDirection;
-      };
-
-      if (snapToSequentialPoints) {
-        const orderedSnapPoints = [...resolvedSnapPoints].sort(
-          (first, second) => first.offset - second.offset,
-        );
-        const orderedOffsets = orderedSnapPoints.map((point) => point.offset);
-        const currentIndex = closestSnapPointIndex(orderedOffsets, currentOffset);
-        let targetSnapPoint =
-          orderedSnapPoints[closestSnapPointIndex(orderedOffsets, targetOffset)];
-
-        const velocityDirection = Math.sign(resolvedDirectionalVelocity);
-        const shouldAdvance =
-          dragDirection !== 0 &&
-          velocityDirection !== 0 &&
-          velocityDirection === dragDirection &&
-          Math.abs(resolvedDirectionalVelocity) >= SNAP_VELOCITY_THRESHOLD;
-        let effectiveTargetOffset = targetOffset;
-
-        if (shouldAdvance) {
-          const adjacentIndex = clamp(
-            currentIndex + dragDirection,
-            0,
-            orderedSnapPoints.length - 1,
-          );
-          if (adjacentIndex !== currentIndex) {
-            const adjacentPoint = orderedSnapPoints[adjacentIndex];
-            const shouldForceAdjacent =
-              dragDirection > 0
-                ? targetOffset < adjacentPoint.offset
-                : targetOffset > adjacentPoint.offset;
-            if (shouldForceAdjacent) {
-              targetSnapPoint = adjacentPoint;
-              effectiveTargetOffset = adjacentPoint.offset;
-            }
-          } else if (dragDirection > 0) {
-            return closeFromSnapPoints(targetSnapPoint);
-          }
-        }
-
-        const closeDistance = Math.abs(effectiveTargetOffset - popupHeight);
-        const snapDistance = Math.abs(effectiveTargetOffset - targetSnapPoint.offset);
-        if (closeDistance < snapDistance) {
-          return closeFromSnapPoints(targetSnapPoint);
-        }
-
-        return settleOnSnapPoint(targetSnapPoint);
+      ) {
+        const velocityOffset =
+          clamp(resolvedDirectionalVelocity, -MAX_SNAP_VELOCITY, MAX_SNAP_VELOCITY) *
+          SNAP_VELOCITY_MULTIPLIER;
+        targetOffset = clamp(targetOffset + velocityOffset, 0, popupHeight);
       }
 
-      const closestSnapPoint =
-        resolvedSnapPoints[
-          closestSnapPointIndex(
-            resolvedSnapPoints.map((point) => point.offset),
-            targetOffset,
-          )
-        ];
+      // Equidistant points use offset order for sequential snapping and declaration order otherwise.
+      const points =
+        snapToSequentialPoints && snapPointRange
+          ? snapPointRange.orderedPoints
+          : resolvedSnapPoints;
+      let targetSnapPoint = points[closestSnapPointIndex(points, targetOffset)];
+      let shouldClose = false;
 
-      if (resolvedDirectionalVelocity >= FAST_SWIPE_VELOCITY && dragDelta > 0) {
-        return closeFromSnapPoints(closestSnapPoint);
+      if (snapToSequentialPoints) {
+        // Only a fast release in the direction of the drag can force the next point.
+        if (dragDirection * resolvedDirectionalVelocity >= SNAP_VELOCITY_THRESHOLD) {
+          const currentIndex = closestSnapPointIndex(points, currentOffset);
+          const adjacentPoint = points[currentIndex + dragDirection];
+          if (!adjacentPoint) {
+            shouldClose = dragDirection > 0;
+          } else if (
+            dragDirection > 0
+              ? targetOffset < adjacentPoint.offset
+              : targetOffset > adjacentPoint.offset
+          ) {
+            targetSnapPoint = adjacentPoint;
+            targetOffset = adjacentPoint.offset;
+          }
+        }
+      } else {
+        shouldClose = resolvedDirectionalVelocity >= FAST_SWIPE_VELOCITY && dragDelta > 0;
       }
 
       const closeDistance = Math.abs(targetOffset - popupHeight);
-      if (closeDistance < Math.abs(targetOffset - closestSnapPoint.offset)) {
-        return closeFromSnapPoints(closestSnapPoint);
+      const snapDistance = Math.abs(targetOffset - targetSnapPoint.offset);
+      const snapPointEventDetails = createChangeEventDetails(REASONS.swipe, event);
+
+      // An unattributed gesture may settle on a snap point but never dismisses the drawer.
+      if (direction && (shouldClose || closeDistance < snapDistance)) {
+        setActiveSnapPoint(null, snapPointEventDetails);
+        if (!snapPointEventDetails.isCanceled) {
+          pendingSwipeCloseSnapPointRef.current = activeSnapPoint;
+          startSwipeRelease(swipeDirection);
+          return swipeDirection;
+        }
+      } else {
+        setActiveSnapPoint(targetSnapPoint.value, snapPointEventDetails);
       }
 
-      return settleOnSnapPoint(closestSnapPoint);
+      // Reset nested swipe state now: the hook's trailing progress update is deduped
+      // when the drag never produced dismissal progress, so it may not fire.
+      applySwipeProgress(0, true);
+      clearSwipeRelease();
+      return false;
     },
     onDismiss(event) {
       visualStateStore?.set({ swipeProgress: 0, frontmostHeight: 0 });

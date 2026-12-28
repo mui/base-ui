@@ -18,12 +18,22 @@ describe('getSnapPointSwipeMovement', () => {
 });
 
 describe('closestSnapPointIndex', () => {
-  it('returns the closest value and keeps the first value on ties', () => {
-    expect(closestSnapPointIndex([100, 200, 300], 240)).toBe(1);
-    expect(closestSnapPointIndex([100, 200], 150)).toBe(0);
+  const points = [
+    { value: '300px', height: 300, offset: 100 },
+    { value: '200px', height: 200, offset: 200 },
+    { value: '100px', height: 100, offset: 300 },
+  ];
+
+  it('uses offsets by default and keeps the first point on ties', () => {
+    expect(closestSnapPointIndex(points, 280)).toBe(2);
+    expect(closestSnapPointIndex(points, 150)).toBe(0);
   });
 
-  it('returns -1 when there are no values', () => {
+  it('can match the active height instead of the offset', () => {
+    expect(closestSnapPointIndex(points, 120, 'height')).toBe(2);
+  });
+
+  it('returns -1 when there are no points', () => {
     expect(closestSnapPointIndex([], 100)).toBe(-1);
   });
 });
