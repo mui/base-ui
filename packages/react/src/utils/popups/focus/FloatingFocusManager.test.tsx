@@ -184,6 +184,37 @@ describe('FloatingFocusManager', () => {
   });
 
   describe('return focus', () => {
+    it.skipIf(isJSDOM).each([{ name: 'popup' }, { name: 'trigger' }])(
+      'returns focus on Escape when only the $name is inside an iframe',
+      async ({ name }) => {
+        const iframe = document.body.appendChild(document.createElement('iframe'));
+        onTestFinished(() => iframe.remove());
+        const frame = iframe.contentDocument!;
+        const triggerDoc = name === 'trigger' ? frame : document;
+        const popupDoc = name === 'popup' ? frame : document;
+        const container = triggerDoc.body.appendChild(triggerDoc.createElement('div'));
+        onTestFinished(() => container.remove());
+        const { user } = await render(
+          <Dialog.Root>
+            <Dialog.Trigger>Open</Dialog.Trigger>
+            <Dialog.Portal container={popupDoc.body}>
+              <Dialog.Popup>
+                <Dialog.Close>Close</Dialog.Close>
+              </Dialog.Popup>
+            </Dialog.Portal>
+          </Dialog.Root>,
+          { container },
+        );
+        const trigger = container.querySelector('button')!;
+        await user.click(trigger);
+        const close = popupDoc.querySelector('button')!;
+        await waitFor(() => expect(popupDoc.activeElement).toBe(close));
+        fireEvent.keyDown(close, { key: 'Escape' });
+        await waitFor(() => expect(triggerDoc.activeElement).toBe(trigger));
+        expect(trigger).toHaveAttribute('aria-expanded', 'false');
+      },
+    );
+
     describe('inside a closed shadow root', () => {
       // The test utilities see only the host as focused. Send the key to the active element
       // inside the closed root so it bubbles through the popup or trigger.

@@ -751,10 +751,12 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
     // The trigger and popup can live in different roots. Keep the popup's root
     // through unmount since the document only sees the host of a closed root.
     const root = floatingFocusElement.getRootNode();
+    // Across frames, compare focus and body in the same document.
+    const reference = domReference && ownerDocument(domReference) === doc ? domReference : doc;
 
     function getActiveElement() {
       const focused = isShadowRoot(root) && root.activeElement;
-      return activeElement(focused || domReference || doc) ?? activeElement(doc);
+      return activeElement(focused || reference) ?? activeElement(doc);
     }
 
     const elementFocusedBeforeOpen = getActiveElement();
