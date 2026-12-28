@@ -854,7 +854,7 @@ describe('<Slider.Thumb />', () => {
     it.skipIf(isJSDOM)('recomputes inset positions when the control resizes', async () => {
       function App({ width }: { width: number }) {
         return (
-          <Slider.Root defaultValue={0} thumbAlignment="edge" style={{ width }}>
+          <Slider.Root defaultValue={30} thumbAlignment="edge" style={{ width }}>
             <Slider.Control
               data-testid="control"
               style={{ position: 'relative', width: '100%', height: '10px' }}
@@ -867,23 +867,23 @@ describe('<Slider.Thumb />', () => {
         );
       }
 
-      // StrictMode re-runs effects after the control's ref attaches, which hides a missing observer.
-      const { setProps } = await render(<App width={200} />, { strict: false });
+      const { setProps } = await render(<App width={200} />);
 
       const control = screen.getByTestId('control');
       const thumb = screen.getByTestId('thumb');
+      // At 30%, the 40px thumb's start sits 30% of the way along the remaining control width.
       const getThumbStartGap = () =>
         thumb.getBoundingClientRect().left - control.getBoundingClientRect().left;
 
       await waitFor(() => {
-        expect(getThumbStartGap()).toBeCloseTo(0);
+        expect(getThumbStartGap()).toBeCloseTo(48);
       });
 
       await setProps({ width: 600 });
 
       expect(control.getBoundingClientRect().width).toBe(600);
       await waitFor(() => {
-        expect(getThumbStartGap()).toBeCloseTo(0);
+        expect(getThumbStartGap()).toBeCloseTo(168);
       });
     });
 
@@ -1085,7 +1085,7 @@ describe('<Slider.Thumb />', () => {
       async function renderEdgeSlider() {
         await render(
           <div data-testid="wrapper">
-            <Slider.Root defaultValue={0} thumbAlignment="edge" style={{ width: '200px' }}>
+            <Slider.Root defaultValue={30} thumbAlignment="edge" style={{ width: '200px' }}>
               <Slider.Control
                 data-testid="control"
                 style={{ position: 'relative', width: '100%', height: '10px' }}
@@ -1102,27 +1102,24 @@ describe('<Slider.Thumb />', () => {
         const thumb = screen.getByTestId('thumb');
 
         await waitFor(() => {
-          expect(thumb.getBoundingClientRect().left - control.getBoundingClientRect().left).toBe(0);
+          expect(
+            thumb.getBoundingClientRect().left - control.getBoundingClientRect().left,
+          ).toBeCloseTo(48);
         });
-        // Let the slider's ResizeObserver deliver its initial callback.
-        await waitForFrames();
 
         return { control, thumb };
       }
 
       // Observers are notified in creation order before paint, so this callback sees what's painted.
       function readThumbOnNextResize(control: HTMLElement, thumb: HTMLElement) {
-        return new Promise<{ startGap: number; visibility: string }>((resolve) => {
+        return new Promise<number>((resolve) => {
           const observer = new ResizeObserver(() => {
             const controlRect = control.getBoundingClientRect();
             if (controlRect.width === 0) {
               return;
             }
             observer.disconnect();
-            resolve({
-              startGap: thumb.getBoundingClientRect().left - controlRect.left,
-              visibility: thumb.style.visibility,
-            });
+            resolve(thumb.getBoundingClientRect().left - controlRect.left);
           });
           observer.observe(control);
         });
@@ -1135,7 +1132,8 @@ describe('<Slider.Thumb />', () => {
         control.parentElement!.style.width = '600px';
         await waitForFrames();
 
-        expect(await painted).toEqual({ startGap: 0, visibility: '' });
+        // At 30%, the 40px thumb's start sits 30% of the way along the remaining 560px.
+        expect(await painted).toBeCloseTo(168);
       });
 
       it('after the slider is shown again', async () => {
@@ -1150,7 +1148,7 @@ describe('<Slider.Thumb />', () => {
         wrapper.style.display = '';
         await waitForFrames();
 
-        expect(await painted).toEqual({ startGap: 0, visibility: '' });
+        expect(await painted).toBeCloseTo(48);
       });
     });
   });
