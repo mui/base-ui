@@ -2,10 +2,9 @@
 import * as React from 'react';
 import { useSelectPositionerContext } from '../positioner/SelectPositionerContext';
 import { useSelectRootContext } from '../root/SelectRootContext';
+import { usePopupArrow } from '../../utils/popups/usePopupArrow';
 import type { BaseUIComponentProps } from '../../internals/types';
 import type { Align, Side } from '../../internals/useAnchorPositioning';
-import { popupTransitionStateMapping } from '../../utils/popups/popupStateMapping';
-import { useRenderElement } from '../../internals/useRenderElement';
 
 /**
  * Displays an element positioned against the select popup anchor.
@@ -18,30 +17,16 @@ export const SelectArrow = React.forwardRef(function SelectArrow(
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
   const store = useSelectRootContext();
-  const { side, align, arrowRef, arrowStyles, arrowUncentered, alignItemWithTriggerActive } =
-    useSelectPositionerContext();
+  const positioning = useSelectPositionerContext();
 
-  const open = store.useState('open');
+  const element = usePopupArrow(
+    positioning,
+    { open: store.useState('open') },
+    componentProps,
+    forwardedRef,
+  );
 
-  const state: SelectArrowState = {
-    open,
-    side,
-    align,
-    uncentered: arrowUncentered,
-  };
-
-  const element = useRenderElement('div', componentProps, {
-    state,
-    ref: [arrowRef, forwardedRef],
-    props: [{ style: arrowStyles, 'aria-hidden': true }, componentProps],
-    stateAttributesMapping: popupTransitionStateMapping,
-  });
-
-  if (alignItemWithTriggerActive) {
-    return null;
-  }
-
-  return element;
+  return positioning.alignItemWithTriggerActive ? null : element;
 });
 
 export interface SelectArrowState {

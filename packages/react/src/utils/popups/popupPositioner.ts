@@ -111,19 +111,9 @@ export function usePopupPositioner<State extends PopupPositionerState>(
   const adaptiveOrigin = store.useState('adaptiveOrigin');
 
   const positioning = useAnchorPositioning({
-    anchor,
+    ...componentProps,
     interactionStore: store,
-    positionMethod,
     mounted,
-    side,
-    sideOffset,
-    align,
-    alignOffset,
-    arrowPadding,
-    collisionBoundary,
-    collisionPadding,
-    sticky,
-    disableAnchorTracking,
     collisionAvoidance: collisionAvoidance ?? POPUP_COLLISION_AVOIDANCE,
     adaptiveOrigin,
     ...positioningOverrides,

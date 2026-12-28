@@ -1,10 +1,9 @@
 'use client';
 import * as React from 'react';
 import { useDialogRootContext } from '../root/DialogRootContext';
-import { useRenderElement } from '../../internals/useRenderElement';
 import type { TransitionStatus } from '../../internals/useTransitionStatus';
+import { usePopupBackdrop } from '../../utils/popups/usePopupBackdrop';
 import type { BaseUIComponentProps } from '../../internals/types';
-import { popupTransitionStateMapping } from '../../utils/popups/popupStateMapping';
 
 /**
  * An overlay displayed beneath the popup.
@@ -19,34 +18,15 @@ export const DialogBackdrop = React.forwardRef(function DialogBackdrop(
   const { forceRender = false, ...elementProps } = componentProps;
 
   const store = useDialogRootContext();
-
-  const open = store.useState('open');
   const nested = store.useField('nested');
-  const mounted = store.useState('mounted');
-  const transitionStatus = store.useState('transitionStatus');
 
-  const state: DialogBackdropState = {
-    open,
-    transitionStatus,
-  };
-
-  return useRenderElement('div', elementProps, {
-    state,
-    ref: [store.context.backdropRef, forwardedRef],
-    stateAttributesMapping: popupTransitionStateMapping,
-    props: [
-      {
-        role: 'presentation',
-        hidden: !mounted,
-        style: {
-          userSelect: 'none',
-          WebkitUserSelect: 'none',
-        },
-      },
-      elementProps,
-    ],
-    enabled: forceRender || !nested,
-  });
+  return usePopupBackdrop(
+    store,
+    elementProps,
+    [store.context.backdropRef, forwardedRef],
+    undefined,
+    forceRender || !nested,
+  );
 });
 
 export interface DialogBackdropProps extends BaseUIComponentProps<'div', DialogBackdropState> {

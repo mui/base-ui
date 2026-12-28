@@ -1,10 +1,9 @@
 'use client';
 import * as React from 'react';
 import { usePopoverRootContext } from '../root/PopoverRootContext';
+import { usePopupBackdrop } from '../../utils/popups/usePopupBackdrop';
 import type { BaseUIComponentProps } from '../../internals/types';
-import { popupTransitionStateMapping } from '../../utils/popups/popupStateMapping';
 import type { TransitionStatus } from '../../internals/useTransitionStatus';
-import { useRenderElement } from '../../internals/useRenderElement';
 import { REASONS } from '../../internals/reasons';
 
 /**
@@ -18,36 +17,11 @@ export const PopoverBackdrop = React.forwardRef(function PopoverBackdrop(
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
   const store = usePopoverRootContext();
-
-  const open = store.useState('open');
-  const mounted = store.useState('mounted');
-  const transitionStatus = store.useState('transitionStatus');
   const openReason = store.useField('openChangeReason');
 
-  const state: PopoverBackdropState = {
-    open,
-    transitionStatus,
-  };
-
-  const element = useRenderElement('div', props, {
-    state,
-    ref: forwardedRef,
-    props: [
-      {
-        role: 'presentation',
-        hidden: !mounted,
-        style: {
-          pointerEvents: openReason === REASONS.triggerHover ? 'none' : undefined,
-          userSelect: 'none',
-          WebkitUserSelect: 'none',
-        },
-      },
-      props,
-    ],
-    stateAttributesMapping: popupTransitionStateMapping,
+  return usePopupBackdrop(store, props, forwardedRef, {
+    pointerEvents: openReason === REASONS.triggerHover ? 'none' : undefined,
   });
-
-  return element;
 });
 
 export interface PopoverBackdropState {

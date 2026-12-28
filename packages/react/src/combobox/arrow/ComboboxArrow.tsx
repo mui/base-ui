@@ -2,10 +2,9 @@
 import * as React from 'react';
 import { useComboboxPositionerContext } from '../positioner/ComboboxPositionerContext';
 import { useComboboxRootContext } from '../root/ComboboxRootContext';
-import { useRenderElement } from '../../internals/useRenderElement';
 import type { Side, Align } from '../../internals/useAnchorPositioning';
+import { usePopupArrow } from '../../utils/popups/usePopupArrow';
 import type { BaseUIComponentProps } from '../../internals/types';
-import { popupStateMapping } from '../../utils/popups/popupStateMapping';
 
 /**
  * Displays an element positioned against the anchor.
@@ -18,29 +17,9 @@ export const ComboboxArrow = React.forwardRef(function ComboboxArrow(
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
   const store = useComboboxRootContext();
-  const { arrowRef, side, align, arrowUncentered, arrowStyles } = useComboboxPositionerContext();
+  const positioning = useComboboxPositionerContext();
 
-  const open = store.useState('open');
-
-  const state: ComboboxArrowState = {
-    open,
-    side,
-    align,
-    uncentered: arrowUncentered,
-  };
-
-  return useRenderElement('div', componentProps, {
-    ref: [arrowRef, forwardedRef],
-    stateAttributesMapping: popupStateMapping,
-    state,
-    props: [
-      {
-        style: arrowStyles,
-        'aria-hidden': true,
-      },
-      componentProps,
-    ],
-  });
+  return usePopupArrow(positioning, { open: store.useState('open') }, componentProps, forwardedRef);
 });
 
 export interface ComboboxArrowState {

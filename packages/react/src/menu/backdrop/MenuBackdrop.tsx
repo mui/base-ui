@@ -1,9 +1,8 @@
 'use client';
 import * as React from 'react';
 import { useMenuRootContext } from '../root/MenuRootContext';
-import { useRenderElement } from '../../internals/useRenderElement';
+import { usePopupBackdrop } from '../../utils/popups/usePopupBackdrop';
 import type { BaseUIComponentProps } from '../../internals/types';
-import { popupTransitionStateMapping } from '../../utils/popups/popupStateMapping';
 import type { TransitionStatus } from '../../internals/useTransitionStatus';
 import { useContextMenuRootContext } from '../../context-menu/root/ContextMenuRootContext';
 import { REASONS } from '../../internals/reasons';
@@ -19,37 +18,16 @@ export const MenuBackdrop = React.forwardRef(function MenuBackdrop(
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
   const { store } = useMenuRootContext();
-  const open = store.useState('open');
-  const mounted = store.useState('mounted');
-  const transitionStatus = store.useState('transitionStatus');
   const lastOpenChangeReason = store.useState('lastOpenChangeReason');
 
   const contextMenuContext = useContextMenuRootContext();
 
-  const state: MenuBackdropState = {
-    open,
-    transitionStatus,
-  };
-
-  return useRenderElement('div', componentProps, {
-    ref: contextMenuContext?.backdropRef
-      ? [forwardedRef, contextMenuContext.backdropRef]
-      : forwardedRef,
-    state,
-    stateAttributesMapping: popupTransitionStateMapping,
-    props: [
-      {
-        role: 'presentation',
-        hidden: !mounted,
-        style: {
-          pointerEvents: lastOpenChangeReason === REASONS.triggerHover ? 'none' : undefined,
-          userSelect: 'none',
-          WebkitUserSelect: 'none',
-        },
-      },
-      componentProps,
-    ],
-  });
+  return usePopupBackdrop(
+    store,
+    componentProps,
+    contextMenuContext?.backdropRef ? [forwardedRef, contextMenuContext.backdropRef] : forwardedRef,
+    { pointerEvents: lastOpenChangeReason === REASONS.triggerHover ? 'none' : undefined },
+  );
 });
 
 export interface MenuBackdropState {

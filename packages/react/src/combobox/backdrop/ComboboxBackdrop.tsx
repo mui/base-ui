@@ -1,10 +1,9 @@
 'use client';
 import * as React from 'react';
+import { usePopupBackdrop } from '../../utils/popups/usePopupBackdrop';
 import type { BaseUIComponentProps } from '../../internals/types';
 import { useComboboxRootContext } from '../root/ComboboxRootContext';
-import { popupTransitionStateMapping } from '../../utils/popups/popupStateMapping';
 import type { TransitionStatus } from '../../internals/useTransitionStatus';
-import { useRenderElement } from '../../internals/useRenderElement';
 
 /**
  * An overlay displayed beneath the popup.
@@ -18,31 +17,7 @@ export const ComboboxBackdrop = React.forwardRef(function ComboboxBackdrop(
 ) {
   const store = useComboboxRootContext();
 
-  const open = store.useState('open');
-  const mounted = store.useState('mounted');
-  const transitionStatus = store.useState('transitionStatus');
-
-  const state: ComboboxBackdropState = {
-    open,
-    transitionStatus,
-  };
-
-  return useRenderElement('div', componentProps, {
-    state,
-    ref: forwardedRef,
-    stateAttributesMapping: popupTransitionStateMapping,
-    props: [
-      {
-        role: 'presentation',
-        hidden: !mounted,
-        style: {
-          userSelect: 'none',
-          WebkitUserSelect: 'none',
-        },
-      },
-      componentProps,
-    ],
-  });
+  return usePopupBackdrop(store, componentProps, forwardedRef);
 });
 
 export interface ComboboxBackdropProps extends BaseUIComponentProps<'div', ComboboxBackdropState> {}

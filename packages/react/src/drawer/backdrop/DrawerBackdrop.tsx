@@ -1,10 +1,9 @@
 'use client';
 import * as React from 'react';
 import { useDialogRootContext } from '../../dialog/root/DialogRootContext';
-import { useRenderElement } from '../../internals/useRenderElement';
 import type { TransitionStatus } from '../../internals/useTransitionStatus';
+import { usePopupBackdrop } from '../../utils/popups/usePopupBackdrop';
 import type { BaseUIComponentProps } from '../../internals/types';
-import { popupTransitionStateMapping } from '../../utils/popups/popupStateMapping';
 import * as DrawerPopupCssVars from '../popup/DrawerPopupCssVars';
 import * as DrawerBackdropCssVars from './DrawerBackdropCssVars';
 
@@ -21,37 +20,20 @@ export const DrawerBackdrop = React.forwardRef(function DrawerBackdrop(
   const { forceRender = false, ...elementProps } = componentProps;
 
   const store = useDialogRootContext();
-
   const open = store.useState('open');
   const nested = store.useField('nested');
-  const mounted = store.useState('mounted');
-  const transitionStatus = store.useState('transitionStatus');
 
-  const state: DrawerBackdropState = {
-    open,
-    transitionStatus,
-  };
-
-  return useRenderElement('div', elementProps, {
-    state,
-    ref: [store.context.backdropRef, forwardedRef],
-    stateAttributesMapping: popupTransitionStateMapping,
-    props: [
-      {
-        role: 'presentation',
-        hidden: !mounted,
-        style: {
-          pointerEvents: !open ? 'none' : undefined,
-          userSelect: 'none',
-          WebkitUserSelect: 'none',
-          [DrawerBackdropCssVars.swipeProgress]: '0',
-          [DrawerPopupCssVars.swipeStrength]: '1',
-        } as React.CSSProperties,
-      },
-      elementProps,
-    ],
-    enabled: forceRender || !nested,
-  });
+  return usePopupBackdrop(
+    store,
+    elementProps,
+    [store.context.backdropRef, forwardedRef],
+    {
+      pointerEvents: !open ? 'none' : undefined,
+      [DrawerBackdropCssVars.swipeProgress]: '0',
+      [DrawerPopupCssVars.swipeStrength]: '1',
+    } as React.CSSProperties,
+    forceRender || !nested,
+  );
 });
 
 export interface DrawerBackdropProps extends BaseUIComponentProps<'div', DrawerBackdropState> {

@@ -2,10 +2,9 @@
 import * as React from 'react';
 import { usePreviewCardPositionerContext } from '../positioner/PreviewCardPositionerContext';
 import { usePreviewCardRootContext } from '../root/PreviewCardContext';
+import { usePopupArrow } from '../../utils/popups/usePopupArrow';
 import type { BaseUIComponentProps } from '../../internals/types';
 import type { Align, Side } from '../../internals/useAnchorPositioning';
-import { popupStateMapping } from '../../utils/popups/popupStateMapping';
-import { useRenderElement } from '../../internals/useRenderElement';
 
 /**
  * Displays an element positioned against the preview card anchor.
@@ -18,25 +17,9 @@ export const PreviewCardArrow = React.forwardRef(function PreviewCardArrow(
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
   const store = usePreviewCardRootContext();
-  const { arrowRef, side, align, arrowUncentered, arrowStyles } = usePreviewCardPositionerContext();
+  const positioning = usePreviewCardPositionerContext();
 
-  const open = store.useState('open');
-
-  const state: PreviewCardArrowState = {
-    open,
-    side,
-    align,
-    uncentered: arrowUncentered,
-  };
-
-  const element = useRenderElement('div', componentProps, {
-    state,
-    ref: [arrowRef, forwardedRef],
-    props: [{ style: arrowStyles, 'aria-hidden': true }, componentProps],
-    stateAttributesMapping: popupStateMapping,
-  });
-
-  return element;
+  return usePopupArrow(positioning, { open: store.useState('open') }, componentProps, forwardedRef);
 });
 
 export interface PreviewCardArrowState {
