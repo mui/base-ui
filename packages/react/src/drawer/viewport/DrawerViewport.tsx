@@ -148,6 +148,15 @@ export const DrawerViewport = React.forwardRef(function DrawerViewport(
     swipeDirections.push(swipeDirection === 'down' ? 'up' : 'down');
   }
 
+  const positionsFromSnapPoint = hasSnapPoints && swipeDirection === 'down';
+  const dampSnapPointMovement = React.useCallback(
+    (movement: { x: number; y: number }, inverse?: boolean) => ({
+      x: movement.x,
+      y: getSnapPointSwipeMovement(activeSnapPointOffset ?? 0, movement.y, inverse),
+    }),
+    [activeSnapPointOffset],
+  );
+
   const setSwipeDismissed = useStableCallback((dismissed: boolean) => {
     popupRef.current?.toggleAttribute(DrawerPopupDataAttributes.swipeDismiss, dismissed);
     backdropRef.current?.toggleAttribute(DrawerPopupDataAttributes.swipeDismiss, dismissed);
@@ -235,6 +244,9 @@ export const DrawerViewport = React.forwardRef(function DrawerViewport(
     ignoreScrollableAncestors: true,
     // Snap point navigation in the opposite direction never takes over from a scroll container.
     scrollEdgeDirections: [swipeDirection],
+    // Snap point CSS positions a downward drawer from the movement variable, damped past fully open.
+    positionFromMovementVars: positionsFromSnapPoint,
+    dampDragDelta: positionsFromSnapPoint ? dampSnapPointMovement : undefined,
     movementCssVars: {
       x: DrawerPopupCssVars.swipeMovementX,
       y: DrawerPopupCssVars.swipeMovementY,
@@ -295,17 +307,6 @@ export const DrawerViewport = React.forwardRef(function DrawerViewport(
 
       if (swiping) {
         updateNestedSwipeActive(details);
-      }
-
-      if (swiping && swipeDirection === 'down' && hasSnapPoints && details) {
-        const popupElement = popupRef.current;
-        if (popupElement) {
-          popupElement.style.removeProperty('transform');
-          popupElement.style.setProperty(
-            DrawerPopupCssVars.swipeMovementY,
-            `${getSnapPointSwipeMovement(activeSnapPointOffset ?? 0, details.deltaY)}px`,
-          );
-        }
       }
 
       let resolvedProgress = progress;
