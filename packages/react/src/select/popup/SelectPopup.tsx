@@ -1,6 +1,6 @@
 'use client';
 import * as React from 'react';
-import { rectToClientRect } from '@floating-ui/utils';
+import { getComputedStyle, getParentNode, isElement } from '@floating-ui/utils/dom';
 import { addEventListener } from '@base-ui/utils/addEventListener';
 import { platform } from '@base-ui/utils/platform';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
@@ -10,7 +10,6 @@ import { useAnimationFrame } from '@base-ui/utils/useAnimationFrame';
 import type { InteractionType } from '@base-ui/utils/useEnhancedClickHandler';
 import { clamp } from '@base-ui/utils/clamp';
 import { platform as floatingPlatform } from '@floating-ui/dom';
-import type { ClientRectObject } from '@floating-ui/dom';
 import { FloatingFocusManager } from '../../utils/popups/focus/FloatingFocusManager';
 import { usePopupOpenComplete } from '../../utils/popups/popupStoreUtils';
 import type { FloatingFocusManagerProps } from '../../utils/popups/focus/FloatingFocusManager';
@@ -33,6 +32,12 @@ import { useCSPContext } from '../../internals/csp-context/CSPContext';
 import { useDirection } from '../../internals/direction-context/DirectionContext';
 import * as SelectPositionerCssVars from '../positioner/SelectPositionerCssVars';
 import { useSelectFilterImpl } from '../filter-root/SelectFilterContext';
+
+const TRANSFORM_STYLE_RESETS = [
+  ['transform', 'none'],
+  ['scale', '1'],
+  ['translate', '0 0'],
+] as const;
 
 interface SelectPopupPlainProps extends SelectPopupProps {
   /** A filter root's own initial focus target; the plain default focuses the highlighted item. */
@@ -94,16 +99,14 @@ export const SelectPopupPlain = React.forwardRef(function SelectPopup(
       return;
     }
 
-    const scale = getScale(positionerElement);
+    const scale = getPositionerScale(positionerElement);
     const currentHeight = positionerElement.getBoundingClientRect().height / scale.y;
-    const doc = ownerDocument(positionerElement);
-    const win = ownerWindow(positionerElement);
-    const positionerStyles = win.getComputedStyle(positionerElement);
+    const positionerStyles = getComputedStyle(positionerElement);
     const marginTop = parseFloat(positionerStyles.marginTop);
     const marginBottom = parseFloat(positionerStyles.marginBottom);
-    const maxPopupHeight = getMaxPopupHeight(win.getComputedStyle(store.context.popupRef.current));
+    const maxPopupHeight = getMaxPopupHeight(getComputedStyle(store.context.popupRef.current));
     const maxAvailableHeight = Math.min(
-      doc.documentElement.clientHeight - marginTop - marginBottom,
+      getViewportSize(positionerElement).height - marginTop - marginBottom,
       maxPopupHeight,
     );
 
@@ -237,9 +240,8 @@ export const SelectPopupPlain = React.forwardRef(function SelectPopup(
       return;
     }
 
-    // Ensure we remove any transforms that can affect the location of the popup
-    // and therefore the calculations.
-    const restoreTransformStyles = unsetTransformStyles(popupElement);
+    const restorePopup = unsetTransformStyles(popupElement);
+    let restorePositioner: (() => void) | undefined;
 
     try {
       const { selectedIndex } = store.state;
@@ -262,12 +264,20 @@ export const SelectPopupPlain = React.forwardRef(function SelectPopup(
       const positionerStyles = win.getComputedStyle(positionerElement);
       const popupStyles = win.getComputedStyle(popupElement);
 
-      const doc = ownerDocument(triggerElement);
-      const scale = getScale(triggerElement);
-      const triggerRect = normalizeRect(triggerElement.getBoundingClientRect(), scale);
+      // Static transforms affect the selected text's offset. Opening animations and
+      // the positioner's own transform must be excluded from its layout measurements.
+      let staticTextRect: DOMRect | undefined;
+      if (TRANSFORM_STYLE_RESETS.some(([property]) => positionerStyles[property] !== 'none')) {
+        if (valueElement && !hasTransformAnimation(positionerElement)) {
+          staticTextRect = textElement?.getBoundingClientRect();
+        }
+        restorePositioner = unsetTransformStyles(positionerElement);
+      }
 
-      const positionerRect = normalizeRect(positionerElement.getBoundingClientRect(), scale);
-      const triggerHeight = triggerRect.height;
+      const scale = getPositionerScale(positionerElement);
+      const triggerRect = triggerElement.getBoundingClientRect();
+      const positionerRect = positionerElement.getBoundingClientRect();
+      const positionerHeight = positionerRect.height / scale.y;
       const scroller = listElement || popupElement;
       const scrollHeight = scroller.scrollHeight;
 
@@ -284,39 +294,31 @@ export const SelectPopupPlain = React.forwardRef(function SelectPopup(
       const paddingRight = 5;
       const triggerCollisionThreshold = 20;
 
-      const viewportHeight = doc.documentElement.clientHeight - marginTop - marginBottom;
-      const viewportWidth = doc.documentElement.clientWidth;
-      const availableSpaceBeneathTrigger = viewportHeight - triggerRect.bottom + triggerHeight;
+      const viewport = getViewportSize(positionerElement);
+      const viewportHeight = viewport.height - marginTop - marginBottom;
 
-      let textRect: ClientRectObject | undefined;
+      // Compute the alignment in viewport coordinates, then convert the result to CSS pixels.
       let alignedLeft =
         direction === 'rtl' ? triggerRect.right - positionerRect.width : triggerRect.left;
-      let offsetY = 0;
-
+      let alignedTop = triggerRect.top;
+      let textOffset: number | undefined;
       if (textElement && valueElement) {
-        const valueRect = normalizeRect(valueElement.getBoundingClientRect(), scale);
-        textRect = normalizeRect(textElement.getBoundingClientRect(), scale);
-
-        alignedLeft =
-          positionerRect.left +
-          (direction === 'rtl' ? valueRect.right - textRect.right : valueRect.left - textRect.left);
-        const valueCenterFromTriggerTop = valueRect.top - triggerRect.top + valueRect.height / 2;
-        const textCenterFromPositionerTop = textRect.top - positionerRect.top + textRect.height / 2;
-
-        offsetY = textCenterFromPositionerTop - valueCenterFromTriggerTop;
+        const valueRect = valueElement.getBoundingClientRect();
+        const textRect = staticTextRect ?? textElement.getBoundingClientRect();
+        const edge = direction === 'rtl' ? 'right' : 'left';
+        alignedLeft = positionerRect.left + (valueRect[edge] - textRect[edge]);
+        textOffset = centerY(textRect) - positionerRect.top;
+        alignedTop = centerY(valueRect) - textOffset;
       }
 
-      const idealHeight = availableSpaceBeneathTrigger + offsetY + marginBottom + borderBottom;
+      const idealHeight = viewport.height - marginTop - alignedTop / scale.y + borderBottom;
       let height = Math.min(viewportHeight, idealHeight);
-      const maxHeight = viewportHeight - marginTop - marginBottom;
       const scrollTop = idealHeight - height;
 
-      const maxRight = viewportWidth - paddingRight;
-
       positionerElement.style.left = `${clamp(
-        alignedLeft,
+        alignedLeft / scale.x,
         paddingLeft,
-        maxRight - positionerRect.width,
+        viewport.width - paddingRight - positionerRect.width / scale.x,
       )}px`;
       positionerElement.style.height = `${height}px`;
       // `none` (not the invalid `auto`) so the explicit height governs in align mode and isn't
@@ -330,14 +332,14 @@ export const SelectPopupPlain = React.forwardRef(function SelectPopup(
       const isTopPositioned = scrollTop >= maxScrollTop - SCROLL_EDGE_TOLERANCE_PX;
 
       if (isTopPositioned) {
-        height = Math.min(viewportHeight, positionerRect.height) - (scrollTop - maxScrollTop);
+        height = Math.min(viewportHeight, positionerHeight) - (scrollTop - maxScrollTop);
       }
 
       // When the trigger is too close to the top or bottom of the viewport, or the minHeight is
       // reached, we fallback to aligning the popup to the trigger as the UX is poor otherwise.
       const fallbackToAlignPopupToTrigger =
-        triggerRect.top < triggerCollisionThreshold ||
-        triggerRect.bottom > viewportHeight - triggerCollisionThreshold ||
+        triggerRect.top / scale.y < triggerCollisionThreshold ||
+        triggerRect.bottom / scale.y > viewportHeight - triggerCollisionThreshold ||
         Math.ceil(height) + SCROLL_EDGE_TOLERANCE_PX < Math.min(scrollHeight, minHeight);
 
       // Safari doesn't position the popup correctly when pinch-zoomed.
@@ -353,7 +355,7 @@ export const SelectPopupPlain = React.forwardRef(function SelectPopup(
 
       if (isTopPositioned) {
         const topOffset = Math.max(0, viewportHeight - idealHeight);
-        positionerElement.style.top = positionerRect.height >= maxHeight ? '0' : `${topOffset}px`;
+        positionerElement.style.top = positionerHeight >= viewportHeight ? '0' : `${topOffset}px`;
         positionerElement.style.height = `${height}px`;
         scroller.scrollTop = getMaxScrollTop(scroller);
       } else {
@@ -361,17 +363,11 @@ export const SelectPopupPlain = React.forwardRef(function SelectPopup(
         scroller.scrollTop = scrollTop;
       }
 
-      if (textRect) {
-        const popupTop = positionerRect.top;
-        const popupHeight = positionerRect.height;
-        const textCenterY = textRect.top + textRect.height / 2;
-
-        const clampedY = clamp(
-          popupHeight > 0 ? ((textCenterY - popupTop) / popupHeight) * 100 : 50,
-          0,
-          100,
-        );
-
+      if (textOffset !== undefined) {
+        const clampedY =
+          positionerRect.height > 0
+            ? clamp((textOffset / positionerRect.height) * 100, 0, 100)
+            : 50;
         popupElement.style.setProperty(SelectPositionerCssVars.transformOrigin, `50% ${clampedY}%`);
       }
 
@@ -390,7 +386,8 @@ export const SelectPopupPlain = React.forwardRef(function SelectPopup(
         store.set('activeIndex', 0);
       }
     } finally {
-      restoreTransformStyles();
+      restorePositioner?.();
+      restorePopup();
     }
   }, [
     store,
@@ -547,48 +544,64 @@ function getMaxPopupHeight(popupStyles: CSSStyleDeclaration) {
   return maxHeightStyle.endsWith('px') ? parseFloat(maxHeightStyle) || Infinity : Infinity;
 }
 
-function getScale(element: HTMLElement) {
-  // The platform API is async-capable, but the DOM platform returns a plain scale object.
-  return floatingPlatform.getScale(element) as { x: number; y: number };
-}
-
-function normalizeRect(
-  rect: DOMRect | DOMRectReadOnly,
-  scale: { x: number; y: number },
-): ClientRectObject {
-  return rectToClientRect({
-    x: rect.x / scale.x,
-    y: rect.y / scale.y,
-    width: rect.width / scale.x,
-    height: rect.height / scale.y,
-  });
-}
-
-const TRANSFORM_STYLE_RESETS = [
-  ['transform', 'none'],
-  ['scale', '1'],
-  ['translate', '0 0'],
-] as const;
-
-type TransformStyleProperty = (typeof TRANSFORM_STYLE_RESETS)[number][0];
-
-function unsetTransformStyles(popupElement: HTMLElement) {
-  const { style } = popupElement;
-  const originalStyles = {} as Record<TransformStyleProperty, string>;
-
-  for (const [property, value] of TRANSFORM_STYLE_RESETS) {
-    originalStyles[property] = style.getPropertyValue(property);
-    style.setProperty(property, value, 'important');
+function getViewportSize(positioner: HTMLElement) {
+  const { documentElement } = ownerDocument(positioner);
+  // Transforms affect element rects but leave the layout viewport unchanged. In browsers
+  // without currentCSSZoom, accumulate only the CSS zoom factors along the portal's ancestry.
+  let zoom = positioner.currentCSSZoom;
+  if (!zoom) {
+    zoom = 1;
+    let node: Node = positioner;
+    while (isElement(node)) {
+      zoom *= parseFloat(getComputedStyle(node).zoom) || 1;
+      const parent = getParentNode(node);
+      if (parent === node) {
+        break;
+      }
+      node = parent;
+    }
   }
 
+  return {
+    width: documentElement.clientWidth / zoom,
+    height: documentElement.clientHeight / zoom,
+  };
+}
+
+function getPositionerScale(positioner: HTMLElement) {
+  // The platform API is async-capable, but the DOM platform returns a plain scale object.
+  return floatingPlatform.getScale(positioner) as { x: number; y: number };
+}
+
+function centerY(rect: DOMRect) {
+  return rect.top + rect.height / 2;
+}
+
+function hasTransformAnimation(element: HTMLElement) {
+  const win = ownerWindow(element);
+  return element
+    .getAnimations?.()
+    .some(
+      ({ effect }) =>
+        effect instanceof win.KeyframeEffect &&
+        effect
+          .getKeyframes()
+          .some((frame) => TRANSFORM_STYLE_RESETS.some(([property]) => property in frame)),
+    );
+}
+
+function unsetTransformStyles(element: HTMLElement) {
+  const { style } = element;
+  const originalStyles = TRANSFORM_STYLE_RESETS.map(([property, reset]) => {
+    const value = style.getPropertyValue(property);
+    const priority = style.getPropertyPriority(property);
+    style.setProperty(property, reset, 'important');
+    return [property, value, priority] as const;
+  });
+
   return () => {
-    for (const [property] of TRANSFORM_STYLE_RESETS) {
-      const originalValue = originalStyles[property];
-      if (originalValue) {
-        style.setProperty(property, originalValue);
-      } else {
-        style.removeProperty(property);
-      }
+    for (const [property, value, priority] of originalStyles) {
+      style.setProperty(property, value, priority);
     }
   };
 }
