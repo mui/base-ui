@@ -1,16 +1,10 @@
 // Modified to add conditional `aria-hidden` support:
 // https://github.com/theKashey/aria-hidden/blob/9220c8f4a4fd35f63bee5510a9f41a37264382d4/src/index.ts
 import { getNodeName, isShadowRoot } from '@floating-ui/utils/dom';
-import { NOOP } from '@base-ui/utils/empty';
 import { mergeCleanups } from '@base-ui/utils/mergeCleanups';
-import { ownerDocument } from '@base-ui/utils/owner';
+import { ownerDocument, ownerWindow } from '@base-ui/utils/owner';
 
 type Undo = () => void;
-
-interface MarkOthersOptions {
-  ariaHidden?: boolean | undefined;
-  mark?: boolean | undefined;
-}
 
 const ariaHiddenCounts = new WeakMap<Element, number>();
 const markerCounts = new WeakMap<Element, number>();
@@ -50,65 +44,72 @@ function hold(
   };
 }
 
-export function markOthers(avoidElements: Element[], options: MarkOthersOptions = {}): Undo {
-  const { ariaHidden = false, mark = true } = options;
-  if (!mark && !ariaHidden) {
-    return NOOP;
-  }
-
-  const { body } = ownerDocument(avoidElements[0]);
+/**
+ * Protect the popup subtree from inert markers. Passing an array also hides outside
+ * content from screen readers, except for the extra elements and live regions.
+ */
+export function markOthers(
+  avoidElements: Element[],
+  ariaHiddenExcept?: (Element | null | undefined)[] | false,
+  mark = true,
+): Undo {
+  const body = ownerDocument(avoidElements[0]).body;
+  // Read the native DOM members from the right window. Named inputs can shadow them on a form.
+  const win = ownerWindow(body);
   const keepElements = new Set<Element>();
   const stopElements = new Set<Element>();
 
-  function keep(target: Element) {
+  function keep(target: Element | null | undefined) {
+    if (!target) {
+      return;
+    }
+
     // The walk only visits light DOM descendants of body. Detached targets have no effect.
-    const root = target.getRootNode();
+    const root = win.Node.prototype.getRootNode.call(target);
     const element = isShadowRoot(root) ? root.host : target;
 
     stopElements.add(element);
-    let node: Element | null = element;
-    while (node && !keepElements.has(node)) {
+    for (
+      let node: Element | null = element;
+      node && !keepElements.has(node);
+      node = Reflect.get(win.Node.prototype, 'parentElement', node)
+    ) {
       keepElements.add(node);
-      node = node.parentElement;
     }
   }
 
-  function getOutsideElements() {
-    const outside: Element[] = [];
+  function collectOutside(parent: Element, outside: Element[] = []) {
+    if (stopElements.has(parent)) {
+      return outside;
+    }
 
-    function walk(parent: Element) {
-      if (stopElements.has(parent)) {
-        return;
+    for (const node of Reflect.get(win.Element.prototype, 'children', parent)) {
+      if (getNodeName(node) === 'script') {
+        continue;
       }
 
-      for (const node of parent.children) {
-        if (getNodeName(node) === 'script') {
-          continue;
-        }
-
-        if (keepElements.has(node)) {
-          walk(node);
-        } else {
-          outside.push(node);
-        }
+      if (keepElements.has(node)) {
+        collectOutside(node, outside);
+      } else {
+        outside.push(node);
       }
     }
 
-    walk(body);
     return outside;
   }
 
   avoidElements.forEach(keep);
 
-  const releaseMarkers = mark && hold(getOutsideElements(), markerCounts, 'data-base-ui-inert', '');
+  const releaseMarkers = mark && hold(collectOutside(body), markerCounts, 'data-base-ui-inert', '');
 
-  if (ariaHidden) {
+  if (ariaHiddenExcept) {
+    ariaHiddenExcept.forEach(keep);
     // Live regions are exempt from aria-hidden, but still get inert markers.
     body.querySelectorAll('[aria-live]:not([aria-live="off" i])').forEach(keep);
   }
 
   return mergeCleanups(
     releaseMarkers,
-    ariaHidden && hold(getOutsideElements(), ariaHiddenCounts, 'aria-hidden', 'true'),
+    ariaHiddenExcept && hold(collectOutside(body), ariaHiddenCounts, 'aria-hidden', 'true'),
   );
 }
