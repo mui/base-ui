@@ -280,6 +280,8 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
     // highlighted instead of returning to the open anchor.
     toggledValue?: any;
   }>(null);
+  // The restore to request if the app itself clears the query after an item press.
+  const itemPressHighlightRef = React.useRef<typeof pendingQueryHighlightRef.current>(null);
 
   /**
    * Contains the currently visible list of item values post-filtering.
@@ -730,6 +732,7 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
           // Defer index updates until after the filtered items have been derived to ensure
           // `onItemHighlighted` receives the latest item.
           pendingQueryHighlightRef.current = { hasQuery };
+          itemPressHighlightRef.current = null;
 
           // Virtualized lists own their scroller. Reset regular lists directly so a stale
           // composite registry cannot select a reordered item and scrolling cannot escape
@@ -948,6 +951,14 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
           return;
         }
 
+        // A newly selected item stays highlighted through the clear; a deselection
+        // falls back to the standard selection anchor.
+        itemPressHighlightRef.current = {
+          hasQuery: false,
+          selection: true,
+          toggledValue: isCurrentlySelected ? undefined : itemValue,
+        };
+
         if (store.state.inputInsidePopup) {
           setInputValue(
             '',
@@ -955,12 +966,6 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
               isItemPress: true,
             }),
           );
-          // A newly selected item stays highlighted through the clear; a deselection
-          // falls back to the standard selection anchor.
-          const pendingHighlight = pendingQueryHighlightRef.current;
-          if (pendingHighlight && !isCurrentlySelected) {
-            pendingHighlight.toggledValue = itemValue;
-          }
         } else {
           store.setOpen(false, eventDetails);
         }
@@ -1088,6 +1093,13 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
   }, [open]);
 
   const syncHighlight = useStableCallback(() => {
+    if (!open && !inline) {
+      itemPressHighlightRef.current = null;
+    } else if (itemPressHighlightRef.current && String(inputValue).trim() === '') {
+      pendingQueryHighlightRef.current = itemPressHighlightRef.current;
+      itemPressHighlightRef.current = null;
+    }
+
     if (lastHighlight.query !== listQuery || pendingQueryHighlightRef.current) {
       lastHighlight.query = null;
     }
@@ -1187,6 +1199,18 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
                       isMultiple,
                     ),
               );
+
+              if (toggledIndex !== -1) {
+                // Follow the picked item if the results for the empty query load later.
+                if (
+                  lastHighlight.index !== toggledIndex ||
+                  lastHighlight.value !== registry[toggledIndex]
+                ) {
+                  emitHighlight(registry[toggledIndex], toggledIndex, REASONS.none);
+                }
+                lastHighlight.query = listQuery;
+                lastHighlight.selection = currentSelectedValue;
+              }
             } else if (clearedBySelection) {
               store.set('activeIndex', null);
             } else if (autoHighlightMode === 'always') {
