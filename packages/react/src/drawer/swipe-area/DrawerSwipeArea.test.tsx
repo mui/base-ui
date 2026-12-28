@@ -1908,8 +1908,9 @@ describe('<Drawer.SwipeArea />', () => {
   });
 
   it.skipIf(isJSDOM)(
-    'measures the drag along the new axis when swipeDirection changes mid-swipe',
+    'clears horizontal movement without applying it vertically when swipeDirection changes',
     async () => {
+      // Use a square popup to isolate movement from changes in popup size.
       function App({ swipeDirection }: { swipeDirection: 'right' | 'down' }) {
         return (
           <Drawer.Root swipeDirection={swipeDirection}>
@@ -1938,7 +1939,7 @@ describe('<Drawer.SwipeArea />', () => {
       expect(popup.style.getPropertyValue('--drawer-swipe-movement-x')).toBe('100px');
 
       await setProps({ swipeDirection: 'down' });
-      // The pointer hasn't moved vertically, so the drawer is still fully closed on that axis.
+      expect(popup.style.getPropertyValue('--drawer-swipe-movement-x')).toBe('0px');
       expect(popup.style.getPropertyValue('--drawer-swipe-movement-y')).toBe('200px');
     },
   );
