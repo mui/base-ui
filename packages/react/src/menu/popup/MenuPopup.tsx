@@ -25,6 +25,7 @@ import { resolvePopupLabel } from '../../internals/resolvePopupLabel';
 import { MenuFilterImplContext, useMenuFilterImpl } from '../filter-root/MenuFilterContext';
 import type { MenuFilterParentHandoff } from '../filter-root/MenuFilterContext';
 import { getMenuTreeEvents } from '../utils/menuTreeEvents';
+import { MenuDrilldownProvider } from '../drilldown/MenuDrilldownContext';
 
 interface MenuPopupPlainProps extends MenuPopup.Props {
   /** A filter root's own initial focus target; the plain default focuses the popup or its list. */
@@ -45,6 +46,7 @@ export const MenuPopupPlain = React.forwardRef(function MenuPopupPlain(
     finalFocus,
     id: idProp,
     initialFocus: initialFocusProp,
+    children,
     ...elementProps
   } = componentProps;
 
@@ -175,7 +177,10 @@ export const MenuPopupPlain = React.forwardRef(function MenuPopupPlain(
       },
       getDisabledMountTransitionStyles(transitionStatus),
       elementProps,
-      { 'data-rootownerid': rootId } as Record<string, string>,
+      {
+        'data-rootownerid': rootId,
+        children: <MenuDrilldownProvider rootStore={store}>{children}</MenuDrilldownProvider>,
+      } as Record<string, unknown>,
     ],
   });
 

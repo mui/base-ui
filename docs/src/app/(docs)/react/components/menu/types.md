@@ -564,8 +564,8 @@ type MenuItemState = {
 ### Viewport
 
 A viewport for displaying content transitions.
-This component is only required if one popup can be opened by multiple triggers, its content
-changes based on the trigger, and switching between them is animated.
+This component is required if one popup can be opened by multiple triggers and switching between
+them is animated, or to animate transitions between inline drilldown submenus.
 Renders a `<div>` element.
 
 **Viewport Props:**
@@ -1321,6 +1321,85 @@ type MenuLinkItemState = {
 };
 ```
 
+### SubmenuBack
+
+A menu item inside a `<Menu.SubmenuRoot>` that closes the current submenu and returns focus to
+its trigger in the parent menu.
+Renders a `<div>` element.
+
+**SubmenuBack Props:**
+
+| Prop         | Type                                                                                           | Default | Description                                                                                                                                                                                   |
+| :----------- | :--------------------------------------------------------------------------------------------- | :------ | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| label        | `string`                                                                                       | -       | Overrides the text used for keyboard text navigation and filtering.&#xA;Falls back to the rendered text when not provided.                                                                    |
+| onClick      | `((event: BaseUIEvent<React.MouseEvent<HTMLDivElement, MouseEvent>>) => void)`                 | -       | The click handler for the back item.                                                                                                                                                          |
+| nativeButton | `boolean`                                                                                      | `false` | Whether the component renders a native `<button>` element when replacing it&#xA;via the `render` prop.&#xA;Set to `true` if the rendered element is a native button.                          |
+| disabled     | `boolean`                                                                                      | `false` | Whether the component should ignore user interaction.                                                                                                                                         |
+| className    | `string \| ((state: Menu.SubmenuBack.State) => string \| undefined)`                           | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.                                                                                      |
+| style        | `React.CSSProperties \| ((state: Menu.SubmenuBack.State) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                                                   |
+| render       | `ReactElement \| ((props: HTMLProps, state: Menu.SubmenuBack.State) => ReactElement)`          | -       | Allows you to replace the component's HTML element&#xA;with a different tag, or compose it with another component. Accepts a `ReactElement` or a function that returns the element to render. |
+
+**SubmenuBack Data Attributes:**
+
+| Attribute        | Type | Description                                |
+| :--------------- | :--- | :----------------------------------------- |
+| data-highlighted | -    | Present when the back item is highlighted. |
+| data-disabled    | -    | Present when the back item is disabled.    |
+
+### SubmenuBack.Props
+
+Re-export of [SubmenuBack](#submenuback) props.
+
+### SubmenuBack.State
+
+```typescript
+type MenuSubmenuBackState = {
+  /** Whether the item should ignore user interaction. */
+  disabled: boolean;
+  /** Whether the item is highlighted. */
+  highlighted: boolean;
+};
+```
+
+### SubmenuPanel
+
+Renders an inline, non-cascading submenu panel inside the enclosing menu's popup.
+Use inside `<Menu.SubmenuRoot>` instead of `<Menu.Portal>`, `<Menu.Positioner>`, and `<Menu.Popup>`.
+Renders a `<div>` element.
+
+**SubmenuPanel Props:**
+
+| Prop        | Type                                                                                            | Default | Description                                                                                                                                                                                   |
+| :---------- | :---------------------------------------------------------------------------------------------- | :------ | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| children    | `React.ReactNode`                                                                               | -       | The content of the submenu panel.                                                                                                                                                             |
+| className   | `string \| ((state: Menu.SubmenuPanel.State) => string \| undefined)`                           | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.                                                                                      |
+| style       | `React.CSSProperties \| ((state: Menu.SubmenuPanel.State) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                                                   |
+| keepMounted | `boolean`                                                                                       | `false` | Whether to keep the panel mounted in the DOM while closed.                                                                                                                                    |
+| render      | `ReactElement \| ((props: HTMLProps, state: Menu.SubmenuPanel.State) => ReactElement)`          | -       | Allows you to replace the component's HTML element&#xA;with a different tag, or compose it with another component. Accepts a `ReactElement` or a function that returns the element to render. |
+
+**SubmenuPanel Data Attributes:**
+
+| Attribute   | Type | Description                                                    |
+| :---------- | :--- | :------------------------------------------------------------- |
+| data-open   | -    | Present when the submenu panel is open.                        |
+| data-closed | -    | Present when the submenu panel is closed.                      |
+| data-nested | -    | Present when the submenu panel is nested inside a parent menu. |
+
+### SubmenuPanel.Props
+
+Re-export of [SubmenuPanel](#submenupanel) props.
+
+### SubmenuPanel.State
+
+```typescript
+type MenuSubmenuPanelState = {
+  /** Whether the submenu panel is currently open. */
+  open: boolean;
+  /** Whether the panel is nested inside a parent menu. */
+  nested: boolean;
+};
+```
+
 ### useFilter
 
 **Parameters:**
@@ -1672,6 +1751,34 @@ declare namespace MenuSeparatorDataAttributes {
 }
 ```
 
+### MenuSubmenuBackDataAttributes
+
+Data attributes of [SubmenuBack](#submenuback).
+
+```typescript
+declare namespace MenuSubmenuBackDataAttributes {
+  /** Present when the back item is highlighted. */
+  const highlighted: 'data-highlighted';
+  /** Present when the back item is disabled. */
+  const disabled: 'data-disabled';
+}
+```
+
+### MenuSubmenuPanelDataAttributes
+
+Data attributes of [SubmenuPanel](#submenupanel).
+
+```typescript
+declare namespace MenuSubmenuPanelDataAttributes {
+  /** Present when the submenu panel is open. */
+  const open: 'data-open';
+  /** Present when the submenu panel is closed. */
+  const closed: 'data-closed';
+  /** Present when the submenu panel is nested inside a parent menu. */
+  const nested: 'data-nested';
+}
+```
+
 ### MenuSubmenuTriggerDataAttributes
 
 Data attributes of [SubmenuTrigger](#submenutrigger).
@@ -1805,6 +1912,8 @@ type PayloadChildRenderFunction = (arg: { payload: unknown | undefined }) => Rea
 - `Menu.RadioItemIndicator`: `Menu.RadioItemIndicator`, `Menu.RadioItemIndicator.Props`, `Menu.RadioItemIndicator.State`
 - `Menu.Root`: `Menu.Root`, `Menu.Root.State`, `Menu.Root.Props`, `Menu.Root.Actions`, `Menu.Root.ChangeEventReason`, `Menu.Root.ChangeEventDetails`, `Menu.Root.HighlightEventReason`, `Menu.Root.HighlightEventDetails`, `Menu.Root.Orientation`
 - `Menu.SubmenuRoot`: `Menu.SubmenuRoot`, `Menu.SubmenuRoot.Props`, `Menu.SubmenuRoot.State`, `Menu.SubmenuRoot.ChangeEventReason`, `Menu.SubmenuRoot.ChangeEventDetails`
+- `Menu.SubmenuBack`: `Menu.SubmenuBack`, `Menu.SubmenuBack.Props`, `Menu.SubmenuBack.State`
+- `Menu.SubmenuPanel`: `Menu.SubmenuPanel`, `Menu.SubmenuPanel.Props`, `Menu.SubmenuPanel.State`
 - `Menu.Trigger`: `Menu.Trigger`, `Menu.Trigger.Props`, `Menu.Trigger.State`
 - `Menu.Viewport`: `Menu.Viewport`, `Menu.Viewport.Props`, `Menu.Viewport.State`
 - `Menu.Separator`: `Menu.Separator`, `Menu.Separator.Props`, `Menu.Separator.State`
@@ -1817,7 +1926,7 @@ type PayloadChildRenderFunction = (arg: { payload: unknown | undefined }) => Rea
 - `Menu.Clear`: `Menu.Clear`, `Menu.Clear.State`, `Menu.Clear.Props`
 - `Menu.Empty`: `Menu.Empty`, `Menu.Empty.State`, `Menu.Empty.Props`
 - `Menu.useFilter`
-- `Default`: `MenuFilter`, `MenuFilterOptions`, `MenuArrowDataAttributes`, `MenuBackdropDataAttributes`, `MenuCheckboxItemDataAttributes`, `MenuCheckboxItemIndicatorDataAttributes`, `MenuItemDataAttributes`, `MenuLinkItemDataAttributes`, `MenuPopupDataAttributes`, `MenuPositionerCssVariables`, `MenuPositionerDataAttributes`, `MenuRadioGroupDataAttributes`, `MenuRadioItemDataAttributes`, `MenuRadioItemIndicatorDataAttributes`, `MenuTriggerDataAttributes`, `MenuViewportCssVariables`, `MenuViewportDataAttributes`, `MenuSeparatorDataAttributes`, `MenuSubmenuTriggerDataAttributes`, `MenuInputDataAttributes`, `MenuClearDataAttributes`, `MenuRootState`, `MenuRootProps`, `MenuRootActions`, `MenuRootChangeEventReason`, `MenuRootChangeEventDetails`, `MenuRootHighlightEventReason`, `MenuRootHighlightEventDetails`, `MenuRootOrientation`, `MenuParent`, `MenuArrowState`, `MenuArrowProps`, `MenuBackdropState`, `MenuBackdropProps`, `MenuCheckboxItemState`, `MenuCheckboxItemProps`, `MenuCheckboxItemChangeEventReason`, `MenuCheckboxItemChangeEventDetails`, `MenuCheckboxItemIndicatorProps`, `MenuCheckboxItemIndicatorState`, `MenuGroupLabelProps`, `MenuGroupLabelState`, `MenuGroupProps`, `MenuGroupState`, `MenuItemState`, `MenuItemProps`, `MenuLinkItemState`, `MenuLinkItemProps`, `MenuPopupProps`, `MenuPopupState`, `MenuPortalState`, `MenuPortalProps`, `MenuPositionerState`, `MenuPositionerProps`, `MenuRadioGroupProps`, `MenuRadioGroupState`, `MenuRadioGroupChangeEventReason`, `MenuRadioGroupChangeEventDetails`, `MenuRadioItemState`, `MenuRadioItemProps`, `MenuRadioItemIndicatorProps`, `MenuRadioItemIndicatorState`, `MenuSubmenuRootProps`, `MenuSubmenuRootState`, `MenuSubmenuRootChangeEventReason`, `MenuSubmenuRootChangeEventDetails`, `MenuTriggerProps`, `MenuTriggerState`, `MenuSubmenuTriggerState`, `MenuSubmenuTriggerProps`, `MenuViewportState`, `MenuViewportProps`, `MenuFilterProviderState`, `MenuFilterProviderProps`, `MenuFilterProviderChangeEventReason`, `MenuFilterProviderChangeEventDetails`, `MenuInputState`, `MenuInputProps`, `MenuListState`, `MenuListProps`, `MenuClearState`, `MenuClearProps`, `MenuEmptyState`, `MenuEmptyProps`
+- `Default`: `MenuFilter`, `MenuFilterOptions`, `MenuArrowDataAttributes`, `MenuBackdropDataAttributes`, `MenuCheckboxItemDataAttributes`, `MenuCheckboxItemIndicatorDataAttributes`, `MenuItemDataAttributes`, `MenuLinkItemDataAttributes`, `MenuPopupDataAttributes`, `MenuPositionerCssVariables`, `MenuPositionerDataAttributes`, `MenuRadioGroupDataAttributes`, `MenuRadioItemDataAttributes`, `MenuRadioItemIndicatorDataAttributes`, `MenuTriggerDataAttributes`, `MenuViewportCssVariables`, `MenuViewportDataAttributes`, `MenuSeparatorDataAttributes`, `MenuSubmenuTriggerDataAttributes`, `MenuSubmenuBackDataAttributes`, `MenuSubmenuPanelDataAttributes`, `MenuInputDataAttributes`, `MenuClearDataAttributes`, `MenuRootState`, `MenuRootProps`, `MenuRootActions`, `MenuRootChangeEventReason`, `MenuRootChangeEventDetails`, `MenuRootHighlightEventReason`, `MenuRootHighlightEventDetails`, `MenuRootOrientation`, `MenuParent`, `MenuArrowState`, `MenuArrowProps`, `MenuBackdropState`, `MenuBackdropProps`, `MenuCheckboxItemState`, `MenuCheckboxItemProps`, `MenuCheckboxItemChangeEventReason`, `MenuCheckboxItemChangeEventDetails`, `MenuCheckboxItemIndicatorProps`, `MenuCheckboxItemIndicatorState`, `MenuGroupLabelProps`, `MenuGroupLabelState`, `MenuGroupProps`, `MenuGroupState`, `MenuItemState`, `MenuItemProps`, `MenuLinkItemState`, `MenuLinkItemProps`, `MenuPopupProps`, `MenuPopupState`, `MenuPortalState`, `MenuPortalProps`, `MenuPositionerState`, `MenuPositionerProps`, `MenuRadioGroupProps`, `MenuRadioGroupState`, `MenuRadioGroupChangeEventReason`, `MenuRadioGroupChangeEventDetails`, `MenuRadioItemState`, `MenuRadioItemProps`, `MenuRadioItemIndicatorProps`, `MenuRadioItemIndicatorState`, `MenuSubmenuRootProps`, `MenuSubmenuRootState`, `MenuSubmenuRootChangeEventReason`, `MenuSubmenuRootChangeEventDetails`, `MenuSubmenuBackState`, `MenuSubmenuBackProps`, `MenuSubmenuPanelState`, `MenuSubmenuPanelProps`, `MenuTriggerProps`, `MenuTriggerState`, `MenuSubmenuTriggerState`, `MenuSubmenuTriggerProps`, `MenuViewportState`, `MenuViewportProps`, `MenuFilterProviderState`, `MenuFilterProviderProps`, `MenuFilterProviderChangeEventReason`, `MenuFilterProviderChangeEventDetails`, `MenuInputState`, `MenuInputProps`, `MenuListState`, `MenuListProps`, `MenuClearState`, `MenuClearProps`, `MenuEmptyState`, `MenuEmptyProps`
 
 ## Canonical Types
 
@@ -1867,6 +1976,10 @@ Maps `Canonical`: `Alias` — Use Canonical when its namespace is already import
 - `Menu.SubmenuRoot.State`: `MenuSubmenuRootState`
 - `Menu.SubmenuRoot.ChangeEventReason`: `MenuSubmenuRootChangeEventReason`
 - `Menu.SubmenuRoot.ChangeEventDetails`: `MenuSubmenuRootChangeEventDetails`
+- `Menu.SubmenuBack.Props`: `MenuSubmenuBackProps`
+- `Menu.SubmenuBack.State`: `MenuSubmenuBackState`
+- `Menu.SubmenuPanel.Props`: `MenuSubmenuPanelProps`
+- `Menu.SubmenuPanel.State`: `MenuSubmenuPanelState`
 - `Menu.Trigger.Props`: `MenuTriggerProps`
 - `Menu.Trigger.State`: `MenuTriggerState`
 - `Menu.Viewport.Props`: `MenuViewportProps`

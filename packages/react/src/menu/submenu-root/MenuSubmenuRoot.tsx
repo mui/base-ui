@@ -1,5 +1,6 @@
 'use client';
 import * as React from 'react';
+import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { MenuRootInternal } from '../root/MenuRoot';
 import type { MenuRoot } from '../root/MenuRoot';
 import { useMenuRootContext } from '../root/MenuRootContext';
@@ -8,8 +9,6 @@ import { MenuFilterProviderContext } from '../filter-provider/MenuFilterProvider
 
 // Kept for the exported types: `export type *` in `../index.ts` exposes it.
 export type { useMenuSubmenuRootContext } from './MenuSubmenuRootContext';
-
-const EMPTY_SUBMENU_ROOT_CONTEXT = {};
 
 /**
  * Groups all parts of a submenu.
@@ -21,6 +20,26 @@ export function MenuSubmenuRoot(props: MenuSubmenuRoot.Props): React.JSX.Element
   // Throws when the submenu isn't inside a menu.
   useMenuRootContext();
   const filterProvider = React.useContext(MenuFilterProviderContext);
+  const inlinePanelCountRef = React.useRef(0);
+  const [isInline, setIsInline] = React.useState(false);
+
+  const registerInlinePanel = useStableCallback(() => {
+    inlinePanelCountRef.current += 1;
+    if (inlinePanelCountRef.current === 1) {
+      setIsInline(true);
+    }
+    return () => {
+      inlinePanelCountRef.current -= 1;
+      if (inlinePanelCountRef.current === 0) {
+        setIsInline(false);
+      }
+    };
+  });
+
+  const submenuRootContext = React.useMemo<MenuSubmenuRootContext>(
+    () => ({ isInline, registerInlinePanel }),
+    [isInline, registerInlinePanel],
+  );
 
   if (filterProvider !== null) {
     const FilterSubmenuRoot = filterProvider.SubmenuRoot;
@@ -33,7 +52,7 @@ export function MenuSubmenuRoot(props: MenuSubmenuRoot.Props): React.JSX.Element
   }
 
   return (
-    <MenuSubmenuRootContext.Provider value={EMPTY_SUBMENU_ROOT_CONTEXT}>
+    <MenuSubmenuRootContext.Provider value={submenuRootContext}>
       <MenuRootInternal {...props} isSubmenu />
     </MenuSubmenuRootContext.Provider>
   );

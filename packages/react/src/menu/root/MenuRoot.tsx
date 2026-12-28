@@ -161,6 +161,7 @@ export const MenuRootInternal = fastComponent(function MenuRootInternal<Payload>
   const parent = store.useField('parent');
   const activeIndex = store.useField('activeIndex');
   const keyboardOpen = store.useField('keyboardOpen');
+  const drilldownChildOpen = store.useField('drilldownChildOpen');
 
   const allowOutsidePressDismissalRef = React.useRef(parent.type !== 'context-menu');
   const allowOutsidePressDismissalTimeout = useTimeout();
@@ -332,7 +333,7 @@ export const MenuRootInternal = fastComponent(function MenuRootInternal<Payload>
   const hasParentList = parent.type === 'menubar' || (!virtualFocus && parent.type === 'menu');
 
   const listNavigation = useListNavigation(store, {
-    enabled: !disabled,
+    enabled: !disabled && !drilldownChildOpen,
     listRef: store.context.itemDomElements,
     activeIndex,
     virtual: virtualFocus,
@@ -368,7 +369,7 @@ export const MenuRootInternal = fastComponent(function MenuRootInternal<Payload>
 
   const typeahead = usePopupTypeahead(store, {
     // Under virtual focus the input owns typing, so typeahead would race the filter query.
-    enabled: !disabled && !virtualFocus,
+    enabled: !disabled && !virtualFocus && !drilldownChildOpen,
     listRef: store.context.itemLabels,
     elementsRef: store.context.itemDomElements,
     activeIndex,
