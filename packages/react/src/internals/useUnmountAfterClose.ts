@@ -21,7 +21,7 @@ export interface UseUnmountAfterCloseParameters {
   preventUnmountOnClose: boolean;
   /**
    * Writes `preventUnmountOnClose`. Opening starts a new close cycle, so the hook clears it
-   * whenever `open` becomes `true`.
+   * whenever `open` becomes `true`. Must be stable.
    */
   setPreventUnmountOnClose: (preventUnmountOnClose: boolean) => void;
   /**
@@ -55,12 +55,11 @@ export function useUnmountAfterClose(parameters: UseUnmountAfterCloseParameters)
     open,
     ref,
     preventUnmountOnClose,
-    setPreventUnmountOnClose: setPreventUnmountOnCloseParam,
+    setPreventUnmountOnClose,
     onUnmount,
     animateInitialOpen,
     subscribeToAttach,
   } = parameters;
-  const setPreventUnmountOnClose = useStableCallback(setPreventUnmountOnCloseParam);
 
   const { mounted, setMounted, transitionStatus } = useTransitionStatus(
     open,

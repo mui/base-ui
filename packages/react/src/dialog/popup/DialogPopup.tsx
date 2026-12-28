@@ -7,11 +7,11 @@ import { useRenderElement } from '../../internals/useRenderElement';
 import type { BaseUIComponentProps } from '../../internals/types';
 import type { TransitionStatus } from '../../internals/useTransitionStatus';
 import { useDialogPortalContext } from '../portal/DialogPortalContext';
-import { useOpenChangeComplete } from '../../internals/useOpenChangeComplete';
 import { useDialogPopupKeyDown } from './useDialogPopupKeyDown';
 import {
   FOCUSABLE_POPUP_PROPS,
   createDefaultInitialFocus,
+  usePopupOpenComplete,
 } from '../../utils/popups/popupStoreUtils';
 import * as DialogPopupCssVars from './DialogPopupCssVars';
 import { dialogStateAttributesMapping } from '../utils/stateAttributesMapping';
@@ -55,15 +55,7 @@ export const DialogPopup = React.forwardRef(function DialogPopup(
 
   useDialogPortalContext();
 
-  useOpenChangeComplete({
-    open,
-    ref: store.context.popupRef,
-    onComplete() {
-      if (open) {
-        store.context.onOpenChangeComplete?.(true);
-      }
-    },
-  });
+  usePopupOpenComplete(store, open);
 
   const resolvedInitialFocus =
     initialFocus === undefined ? createDefaultInitialFocus(store.context.popupRef) : initialFocus;
