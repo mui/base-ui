@@ -1365,6 +1365,85 @@ describe('FloatingFocusManager', () => {
       expect(screen.getByTestId(expected)).toHaveFocus();
     });
 
+    it('uses an explicit target after an outside press that did not close the dialog', async () => {
+      function App() {
+        const [open, setOpen] = React.useState(false);
+        const [confirming, setConfirming] = React.useState(false);
+        return (
+          <React.Fragment>
+            <Dialog.Root
+              open={open}
+              onOpenChange={(nextOpen) => (nextOpen ? setOpen(true) : setConfirming(true))}
+            >
+              <Dialog.Trigger>Open</Dialog.Trigger>
+              <Dialog.Portal>
+                <Dialog.Backdrop data-testid="backdrop" />
+                <Dialog.Popup data-testid="popup" finalFocus={finalRef}>
+                  <input data-testid="editor" />
+                </Dialog.Popup>
+              </Dialog.Portal>
+            </Dialog.Root>
+            <Dialog.Root open={confirming} onOpenChange={setConfirming}>
+              <Dialog.Portal>
+                <Dialog.Popup>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setConfirming(false);
+                      setOpen(false);
+                    }}
+                  >
+                    Discard
+                  </button>
+                </Dialog.Popup>
+              </Dialog.Portal>
+            </Dialog.Root>
+            {finalButton}
+          </React.Fragment>
+        );
+      }
+
+      const { user } = await render(<App />);
+      await user.click(screen.getByText('Open'));
+      await waitFor(() => expect(screen.getByTestId('editor')).toHaveFocus());
+
+      fireEvent.pointerDown(screen.getByTestId('backdrop'), { pointerType: 'mouse' });
+      fireEvent.mouseDown(screen.getByTestId('backdrop'));
+      fireEvent.click(screen.getByTestId('backdrop'));
+      await waitFor(() => expect(screen.getByText('Discard')).toHaveFocus());
+      expect(screen.getByTestId('popup')).toHaveAttribute('data-open');
+
+      await user.keyboard('{Enter}');
+      await waitFor(() => expect(screen.queryByTestId('popup')).toBe(null));
+      await flushMicrotasks();
+      expect(screen.getByTestId('final')).toHaveFocus();
+    });
+
+    it.each(PRESSED_POPUPS.filter(({ component }) => component !== 'Combobox'))(
+      'leaves focus on the trigger after Shift+Tab out of a $component',
+      async ({ renderPopup }) => {
+        const { user } = await render(
+          <React.Fragment>
+            {renderPopup(finalRef)}
+            {finalButton}
+          </React.Fragment>,
+        );
+        await waitFor(() => {
+          expect(screen.getByTestId('popup')).toContainElement(
+            document.activeElement as HTMLElement,
+          );
+        });
+
+        await user.keyboard('{Shift>}{Tab}{/Shift}');
+        // A closed Select keeps its popup mounted.
+        await waitFor(() => {
+          expect(screen.getByTestId('trigger')).toHaveAttribute('aria-expanded', 'false');
+        });
+        await flushMicrotasks();
+        expect(screen.getByTestId('trigger')).toHaveFocus();
+      },
+    );
+
     it.skipIf(isJSDOM)(
       'keeps keyboard focus in a dialog opened by a menu item during exit',
       async () => {

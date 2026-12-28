@@ -365,8 +365,8 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
         doc,
         'pointerdown',
         (event) => {
+          respectFocusRef.current = !open;
           if (!open) {
-            respectFocusRef.current = true;
             return;
           }
           const target = getTarget(event) as Element | null;
@@ -386,8 +386,8 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
         'keydown',
         (event) => {
           // Don't undo navigation or typing that started during the exit animation.
-          if (!open && (event.key === 'Tab' || event.key.length === 1)) {
-            respectFocusRef.current = true;
+          if (open || event.key === 'Tab' || event.key.length === 1) {
+            respectFocusRef.current = !open;
           }
           lastInteractionTypeRef.current = 'keyboard';
         },
