@@ -834,6 +834,7 @@ describe('<Avatar.Image />', () => {
       await waitFor(() => {
         expect(screen.queryByText('JD')).toBe(null);
       });
+      expect(onLoadingStatusChange).toHaveBeenLastCalledWith('loaded');
       onLoadingStatusChange.mockClear();
 
       // The browser reports `complete === false` synchronously after the source changes, which
