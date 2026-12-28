@@ -289,8 +289,6 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
     portalContext?.beforeInsideRef,
   );
 
-  const blurTimeout = useTimeout();
-
   // Set until the next tick after a press on the reference or a click trigger. Buttons lose focus
   // when pressing them in Safari, so focus leaving during it doesn't close the popup.
   const isPointerDownRef = React.useRef(false);
@@ -489,7 +487,7 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
     const { context } = store;
 
     // Strict Mode can replay a dialog's focus effect, so focus leaves the popup twice before
-    // either microtask runs. Mark each event, because the first microtask clears the shared flag.
+    // either microtask runs. Track each focusout separately.
     const insideFocusOutEvents = new WeakSet<FocusEvent>();
 
     function handleFocusOutside(event: FocusEvent) {
@@ -509,9 +507,9 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
           handleTabIndex(floatingFocusElement);
         }
 
-        // https://github.com/floating-ui/floating-ui/issues/3060
+        // Leave the press marker for useDismiss. In a closed shadow root, removing the
+        // focused button can run this microtask before its click reaches the host.
         if (insideFocusOutEvents.has(event) || context.insideReactTree) {
-          context.insideReactTree = false;
           return;
         }
 
@@ -567,17 +565,12 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
       });
     }
 
-    function markInsideReactTree(event: FocusEvent) {
+    function markInsideFocusOut(event: FocusEvent) {
       if (pointerDownOutsideRef.current) {
         return;
       }
 
       insideFocusOutEvents.add(event);
-      context.insideReactTree = true;
-
-      blurTimeout.start(0, () => {
-        context.insideReactTree = false;
-      });
     }
 
     const anchorElement = isHTMLElement(domReference) && domReference;
@@ -586,9 +579,7 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
       anchorElement && addEventListener(anchorElement, 'focusout', handleFocusOutside),
       anchorElement && addEventListener(anchorElement, 'pointerdown', handlePointerDown),
       floating && addEventListener(floating, 'focusout', handleFocusOutside),
-      floating &&
-        portalContext &&
-        addEventListener(floating, 'focusout', markInsideReactTree, true),
+      floating && portalContext && addEventListener(floating, 'focusout', markInsideFocusOut, true),
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `isInside` reads the values below
   }, [

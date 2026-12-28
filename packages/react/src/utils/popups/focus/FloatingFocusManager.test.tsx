@@ -3,11 +3,12 @@ import * as React from 'react';
 import { act, fireEvent, flushMicrotasks, screen, waitFor } from '@mui/internal-test-utils';
 import { Combobox } from '@base-ui/react/combobox';
 import { Dialog } from '@base-ui/react/dialog';
+import { Drawer } from '@base-ui/react/drawer';
 import { Menu } from '@base-ui/react/menu';
 import { Menubar } from '@base-ui/react/menubar';
 import { Popover } from '@base-ui/react/popover';
 import { Select } from '@base-ui/react/select';
-import { createRenderer, isJSDOM, waitSingleFrame } from '#test-utils';
+import { createRenderer, isJSDOM, resetBrowserPointer, waitSingleFrame } from '#test-utils';
 
 const POPUPS = [
   { name: 'Dialog', Popup: Dialog, Positioner: Dialog.Viewport },
@@ -183,6 +184,57 @@ describe('FloatingFocusManager', () => {
     });
   });
 
+  function createShadowContainer() {
+    const host = document.body.appendChild(document.createElement('div'));
+    onTestFinished(() => host.remove());
+    const root = host.attachShadow({ mode: 'closed' });
+    const container = root.appendChild(document.createElement('div'));
+    return { root, container };
+  }
+
+  it
+    .skipIf(isJSDOM)
+    .each([...POPUPS, { name: 'Drawer', Popup: Drawer, Positioner: Drawer.Viewport }])(
+    'keeps a $name open in a closed shadow root when Enter removes the focused button',
+    async ({ Popup, Positioner }) => {
+      const { userEvent: browserUser } = await import('vitest/browser');
+      await resetBrowserPointer();
+      const { root, container } = createShadowContainer();
+
+      function App() {
+        const [removed, setRemoved] = React.useState(false);
+        return (
+          <Popup.Root defaultOpen>
+            <Popup.Portal container={root}>
+              <Positioner>
+                <Popup.Popup initialFocus data-testid="popup">
+                  {!removed && (
+                    <button type="button" onClick={() => setRemoved(true)}>
+                      Remove
+                    </button>
+                  )}
+                  <button type="button">Keep</button>
+                </Popup.Popup>
+              </Positioner>
+            </Popup.Portal>
+          </Popup.Root>
+        );
+      }
+
+      await render(<App />, { container });
+      const popup = root.querySelector('[data-testid="popup"]')!;
+      const remove = popup.querySelector('button')!;
+      await waitFor(() => expect(root.activeElement).toBe(remove));
+
+      // A native key press lets the browser run focusout microtasks before the click
+      // reaches the shadow host.
+      await act(() => browserUser.keyboard('{Enter}'));
+      expect(remove.isConnected).toBe(false);
+      await waitFor(() => expect(root.activeElement).toBe(popup));
+      expect(popup).toHaveAttribute('data-open');
+    },
+  );
+
   describe('return focus', () => {
     it.skipIf(isJSDOM).each([{ name: 'popup' }, { name: 'trigger' }])(
       'returns focus on Escape when only the $name is inside an iframe',
@@ -226,14 +278,6 @@ describe('FloatingFocusManager', () => {
             new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, composed: true }),
           );
         });
-      }
-
-      function createShadowContainer() {
-        const host = document.body.appendChild(document.createElement('div'));
-        onTestFinished(() => host.remove());
-        const root = host.attachShadow({ mode: 'closed' });
-        const container = root.appendChild(document.createElement('div'));
-        return { root, container };
       }
 
       it.each([
