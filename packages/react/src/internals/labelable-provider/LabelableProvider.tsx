@@ -34,27 +34,11 @@ export const LabelableProvider: React.FC<LabelableProvider.Props> = function Lab
       }
 
       setControlIdState((prev) => {
-        if (registrations.size === 0) {
-          // A hidden subtree (React Activity, a re-suspending Suspense) destroys effects but keeps
-          // its DOM, so preserve its selected control.
-          return prev;
-        }
-
-        let nextControlId: string | null | undefined;
-
-        for (const id of registrations.values()) {
-          // Keep the current selection while it is still registered, so rapid unmount/remount
-          // cycles don't churn it.
-          if (id === prev) {
-            return prev;
-          }
-
-          if (nextControlId === undefined) {
-            nextControlId = id;
-          }
-        }
-
-        return nextControlId;
+        const ids: Array<string | null | undefined> = Array.from(registrations.values());
+        // Keep the current selection while it is still registered, so rapid unmount/remount
+        // cycles don't churn it. Also keep it when nothing is registered: a hidden subtree (React
+        // Activity, a re-suspending Suspense) destroys effects but keeps its DOM.
+        return ids.length === 0 || ids.includes(prev) ? prev : ids[0];
       });
     },
   );
