@@ -144,12 +144,6 @@ export const SliderRoot = React.forwardRef(function SliderRoot<
     }
   });
 
-  const registerFieldControlRef = useStableCallback((element: HTMLElement | null) => {
-    if (element) {
-      controlRef.current = element;
-    }
-  });
-
   const range = Array.isArray(valueUnwrapped);
 
   const values = React.useMemo(() => {
@@ -295,7 +289,6 @@ export const SliderRoot = React.forwardRef(function SliderRoot<
       locale,
       name,
       onValueCommitted,
-      registerFieldControlRef,
       renderBeforeHydration: thumbAlignment === 'edge',
       setActive,
       setDragging,
@@ -321,7 +314,6 @@ export const SliderRoot = React.forwardRef(function SliderRoot<
       name,
       onValueCommitted,
       range,
-      registerFieldControlRef,
       setActive,
       setValue,
       state,

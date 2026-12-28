@@ -1021,4 +1021,28 @@ describe('<Slider.Control />', () => {
       );
     });
   });
+
+  it.skipIf(isJSDOM)(
+    'moves an edge-aligned thumb when its ref callback changes on every render',
+    async () => {
+      function App({ value }: { value: number }) {
+        return (
+          <Slider.Root value={value} thumbAlignment="edge" style={{ width: 100 }}>
+            <Slider.Control ref={() => {}} style={{ width: 100, height: 10 }}>
+              <Slider.Track style={{ width: 100, height: 10 }}>
+                <Slider.Thumb data-testid="thumb" style={{ width: 10, height: 10 }} />
+              </Slider.Track>
+            </Slider.Control>
+          </Slider.Root>
+        );
+      }
+
+      const { setProps } = await render(<App value={0} />);
+      const thumb = screen.getByTestId('thumb');
+      await waitFor(() => expect(thumb.style.getPropertyValue('--position')).toBe('5%'));
+
+      await setProps({ value: 100 });
+      expect(thumb.style.getPropertyValue('--position')).toBe('95%');
+    },
+  );
 });
