@@ -5,16 +5,8 @@ import { isElementVisible } from '../../../internals/composite/listIndex';
 
 export type FocusableElement = HTMLElement | SVGElement;
 
-const NATIVE_FOCUSABLE_SELECTOR =
-  'a[href],button,input,select,textarea,summary,details,iframe,object,embed,[contenteditable]:not([contenteditable="false"]),audio[controls],video[controls]';
-
-const CANDIDATE_SELECTOR = `${NATIVE_FOCUSABLE_SELECTOR},[tabindex]`;
-
-export function isNonInteractiveContainer(element: Element | null) {
-  return (
-    isHTMLElement(element) && element.tabIndex < 0 && !element.matches(NATIVE_FOCUSABLE_SELECTOR)
-  );
-}
+const CANDIDATE_SELECTOR =
+  'a[href],button,input,select,textarea,summary,details,iframe,object,embed,[tabindex],[contenteditable]:not([contenteditable="false"]),audio[controls],video[controls]';
 
 function getParentElement(element: Element) {
   const assignedSlot = (

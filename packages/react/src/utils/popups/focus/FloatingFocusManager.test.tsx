@@ -187,7 +187,7 @@ describe('FloatingFocusManager', () => {
     describe('inside a closed shadow root', () => {
       // The test utilities see only the host as focused. Send the key to the active element
       // inside the closed root so it bubbles through the popup or trigger.
-      async function press(root: ShadowRoot, key: string) {
+      async function press(root: ShadowRoot | Document, key: string) {
         await act(async () => {
           root.activeElement!.dispatchEvent(
             new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, composed: true }),
@@ -204,16 +204,18 @@ describe('FloatingFocusManager', () => {
       }
 
       it.each([
-        { name: 'unmounted', keepMounted: false },
-        { name: 'kept mounted', keepMounted: true },
+        { name: 'unmounted', keepMounted: false, defaultPortal: false },
+        { name: 'kept mounted', keepMounted: true, defaultPortal: false },
+        { name: 'portaled into the document', keepMounted: false, defaultPortal: true },
       ])(
         'returns focus after ArrowDown and Escape when a menu is $name',
-        async ({ keepMounted }) => {
+        async ({ keepMounted, defaultPortal }) => {
           const { root, container } = createShadowContainer();
+          const portal = defaultPortal ? document : root;
           await render(
             <Menu.Root>
               <Menu.Trigger>Open</Menu.Trigger>
-              <Menu.Portal container={root} keepMounted={keepMounted}>
+              <Menu.Portal container={defaultPortal ? undefined : root} keepMounted={keepMounted}>
                 <Menu.Positioner>
                   <Menu.Popup>
                     <Menu.Item>First</Menu.Item>
@@ -228,14 +230,14 @@ describe('FloatingFocusManager', () => {
           expect(root.activeElement).toBe(trigger);
           await press(root, 'ArrowDown');
           await waitFor(() => {
-            expect(root.activeElement?.textContent).toBe('First');
+            expect(portal.activeElement?.textContent).toBe('First');
           });
-          await press(root, 'Escape');
+          await press(portal, 'Escape');
           await waitFor(() => {
             expect(root.activeElement).toBe(trigger);
           });
           expect(trigger).toHaveAttribute('aria-expanded', 'false');
-          expect(Boolean(root.querySelector('[role="menu"]'))).toBe(keepMounted);
+          expect(Boolean(portal.querySelector('[role="menu"]'))).toBe(keepMounted);
         },
       );
 
@@ -1149,21 +1151,6 @@ describe('FloatingFocusManager', () => {
           expect(screen.getByTestId('field')).toHaveFocus();
         },
       );
-
-      it.each(EXPLICIT_TARGETS)(
-        'moves focus when the press landed on a container that is not a control with $name',
-        async ({ finalFocus }) => {
-          await pressOutside(
-            <div tabIndex={-1} data-testid="container">
-              {renderPopup(finalFocus)}
-              {finalButton}
-            </div>,
-            'container',
-          );
-
-          expect(screen.getByTestId('final')).toHaveFocus();
-        },
-      );
     });
 
     describe.skipIf(isJSDOM)('when an outside press closes the popup', () => {
@@ -1184,49 +1171,6 @@ describe('FloatingFocusManager', () => {
 
         expect(screen.getByTestId('control')).toHaveFocus();
       });
-
-      it.each([
-        {
-          name: 'honors finalFocus when the press keeps focus on the editor',
-          prevent: true,
-          expected: 'final',
-        },
-        {
-          name: 'leaves focus on the field when the press moves it there',
-          prevent: false,
-          expected: 'field',
-        },
-      ])('$name', async ({ prevent, expected }) => {
-        const editorRef = React.createRef<HTMLInputElement>();
-        const { user } = await render(
-          <React.Fragment>
-            <input ref={editorRef} data-testid="editor" />
-            <Dialog.Root defaultOpen modal={false}>
-              <Dialog.Portal>
-                <Dialog.Popup data-testid="popup" initialFocus={editorRef} finalFocus={finalRef} />
-              </Dialog.Portal>
-            </Dialog.Root>
-            <input
-              data-testid="field"
-              onMouseDown={prevent ? (event) => event.preventDefault() : undefined}
-            />
-            {finalButton}
-          </React.Fragment>,
-        );
-
-        await waitFor(() => {
-          expect(screen.getByTestId('editor')).toHaveFocus();
-        });
-        expect(screen.getByTestId('popup')).toBeInTheDocument();
-        await user.click(screen.getByTestId('field'));
-        await waitFor(() => {
-          expect(screen.queryByTestId('popup')).toBe(null);
-        });
-        await flushMicrotasks();
-        expect(screen.getByTestId(expected)).toHaveFocus();
-      });
-
-      const text = <p data-testid="text">Plain text</p>;
 
       const emptySelectPopup = (
         <Select.Positioner>
@@ -1293,26 +1237,6 @@ describe('FloatingFocusManager', () => {
           expect(screen.getByTestId('other popup')).toContainElement(
             document.activeElement as HTMLElement,
           );
-        },
-      );
-
-      it.each(EXPLICIT_TARGETS)(
-        'moves focus when the press landed on the dialog around the popup with $name',
-        async ({ finalFocus }) => {
-          await pressOutside(
-            <Dialog.Root defaultOpen>
-              <Dialog.Portal>
-                <Dialog.Popup>
-                  {renderMenu(finalFocus)}
-                  {text}
-                  {finalButton}
-                </Dialog.Popup>
-              </Dialog.Portal>
-            </Dialog.Root>,
-            'text',
-          );
-
-          expect(screen.getByTestId('final')).toHaveFocus();
         },
       );
     });
@@ -1395,24 +1319,114 @@ describe('FloatingFocusManager', () => {
       },
     );
 
-    it.each(DEFAULT_TARGETS)(
-      'moves to the next menu of a menubar with the arrow keys with $name',
-      async ({ finalFocus }) => {
-        const { user } = await render(
-          <Menubar>
-            {['File', 'Edit'].map((label) => (
-              <Menu.Root key={label}>
-                <Menu.Trigger>{label}</Menu.Trigger>
+    // Finish the animation only after the keyboard interaction, even on a slow runner.
+    const exitStyle = (
+      <style>{`
+        @keyframes exit { to { opacity: 0; } }
+        [data-testid="exiting"][data-ending-style] { animation: exit 10s linear; }
+      `}</style>
+    );
+
+    async function finishExit(popup: HTMLElement) {
+      expect(popup).toHaveAttribute('data-ending-style');
+      popup.getAnimations().forEach((animation) => animation.finish());
+      await waitFor(() => expect(popup.isConnected).toBe(false));
+      await flushMicrotasks();
+    }
+
+    it.skipIf(isJSDOM).each([
+      { name: 'Tab', key: '{Tab}', expected: 'next' },
+      { name: 'typing', key: 'a', expected: 'editor' },
+    ])('respects $name during a controlled dialog exit', async ({ key, expected }) => {
+      globalThis.BASE_UI_ANIMATIONS_DISABLED = false;
+      function App({ open }: { open: boolean }) {
+        return (
+          <React.Fragment>
+            {exitStyle}
+            <input data-testid="editor" />
+            <input data-testid="next" />
+            <Dialog.Root open={open} modal={false}>
+              <Dialog.Portal>
+                <Dialog.Popup initialFocus={false} finalFocus={finalRef} data-testid="exiting" />
+              </Dialog.Portal>
+            </Dialog.Root>
+            {finalButton}
+          </React.Fragment>
+        );
+      }
+      const { user, rerender } = await render(<App open />);
+      await focus(screen.getByTestId('editor'));
+      await rerender(<App open={false} />);
+      const popup = screen.getByTestId('exiting');
+      expect(popup).toHaveAttribute('data-ending-style');
+      await user.keyboard(key);
+      expect(screen.getByTestId(expected)).toHaveFocus();
+      await finishExit(popup);
+      expect(screen.getByTestId(expected)).toHaveFocus();
+    });
+
+    it.skipIf(isJSDOM)(
+      'keeps keyboard focus in a dialog opened by a menu item during exit',
+      async () => {
+        globalThis.BASE_UI_ANIMATIONS_DISABLED = false;
+        function App() {
+          const [open, setOpen] = React.useState(false);
+          return (
+            <React.Fragment>
+              {exitStyle}
+              <Menu.Root defaultOpen modal={false}>
+                <Menu.Trigger>Open</Menu.Trigger>
                 <Menu.Portal>
                   <Menu.Positioner>
-                    <Menu.Popup data-testid={`${label} popup`} finalFocus={finalFocus}>
-                      <Menu.Item>{`${label} item`}</Menu.Item>
+                    <Menu.Popup data-testid="exiting" finalFocus={finalRef}>
+                      <Menu.Item onClick={() => setOpen(true)}>Edit</Menu.Item>
                     </Menu.Popup>
                   </Menu.Positioner>
                 </Menu.Portal>
               </Menu.Root>
-            ))}
-          </Menubar>,
+              <Dialog.Root open={open} onOpenChange={setOpen}>
+                <Dialog.Portal>
+                  <Dialog.Popup>
+                    <input data-testid="editor" />
+                  </Dialog.Popup>
+                </Dialog.Portal>
+              </Dialog.Root>
+              {finalButton}
+            </React.Fragment>
+          );
+        }
+        const { user } = await render(<App />);
+        const menu = screen.getByRole('menu');
+        await waitFor(() => expect(menu).toContainElement(document.activeElement as HTMLElement));
+        await user.keyboard('{ArrowDown}{Enter}');
+        const editor = await screen.findByTestId('editor');
+        await waitFor(() => expect(editor).toHaveFocus());
+        await finishExit(menu);
+        expect(editor).toHaveFocus();
+      },
+    );
+
+    it.each([...DEFAULT_TARGETS, ...EXPLICIT_TARGETS])(
+      'moves to the next menu of a menubar with the arrow keys with $name',
+      async ({ finalFocus }) => {
+        const { user } = await render(
+          <React.Fragment>
+            <Menubar>
+              {['File', 'Edit'].map((label) => (
+                <Menu.Root key={label}>
+                  <Menu.Trigger>{label}</Menu.Trigger>
+                  <Menu.Portal>
+                    <Menu.Positioner>
+                      <Menu.Popup data-testid={`${label} popup`} finalFocus={finalFocus}>
+                        <Menu.Item>{`${label} item`}</Menu.Item>
+                      </Menu.Popup>
+                    </Menu.Positioner>
+                  </Menu.Portal>
+                </Menu.Root>
+              ))}
+            </Menubar>
+            {finalButton}
+          </React.Fragment>,
         );
 
         await user.click(screen.getByText('File'));
