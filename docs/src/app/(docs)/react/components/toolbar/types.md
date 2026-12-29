@@ -75,7 +75,7 @@ Renders an `<input>` element.
 | Attribute        | Type                         | Description                                             |
 | :--------------- | :--------------------------- | :------------------------------------------------------ |
 | data-orientation | `'horizontal' \| 'vertical'` | Indicates the orientation of the toolbar.               |
-| data-disabled    | -                            | Present when the input is disabled.                     |
+| data-disabled    | -                            | Present when the toolbar is disabled.                   |
 | data-focusable   | -                            | Present when the input remains focusable when disabled. |
 
 ### Input.Props
@@ -114,7 +114,7 @@ Renders a `<div>` element.
 | Attribute        | Type                         | Description                               |
 | :--------------- | :--------------------------- | :---------------------------------------- |
 | data-orientation | `'horizontal' \| 'vertical'` | Indicates the orientation of the toolbar. |
-| data-disabled    | -                            | Present when the group is disabled.       |
+| data-disabled    | -                            | Present when the toolbar is disabled.     |
 
 ### Group.Props
 
@@ -185,7 +185,7 @@ Renders a `<button>` element.
 | Attribute        | Type                         | Description                                              |
 | :--------------- | :--------------------------- | :------------------------------------------------------- |
 | data-orientation | `'horizontal' \| 'vertical'` | Indicates the orientation of the toolbar.                |
-| data-disabled    | -                            | Present when the button is disabled.                     |
+| data-disabled    | -                            | Present when the toolbar is disabled.                    |
 | data-focusable   | -                            | Present when the button remains focusable when disabled. |
 
 ### Button.Props
@@ -251,7 +251,7 @@ Data attributes of [Button](#button).
 
 ```typescript
 declare namespace ToolbarButtonDataAttributes {
-  /** Present when the button is disabled. */
+  /** Present when the toolbar is disabled. */
   const disabled: 'data-disabled';
   /**
    * Indicates the orientation of the toolbar.
@@ -269,7 +269,7 @@ Data attributes of [Group](#group).
 
 ```typescript
 declare namespace ToolbarGroupDataAttributes {
-  /** Present when the group is disabled. */
+  /** Present when the toolbar is disabled. */
   const disabled: 'data-disabled';
   /**
    * Indicates the orientation of the toolbar.
@@ -285,7 +285,7 @@ Data attributes of [Input](#input).
 
 ```typescript
 declare namespace ToolbarInputDataAttributes {
-  /** Present when the input is disabled. */
+  /** Present when the toolbar is disabled. */
   const disabled: 'data-disabled';
   /**
    * Indicates the orientation of the toolbar.
