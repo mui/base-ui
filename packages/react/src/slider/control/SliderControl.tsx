@@ -131,8 +131,7 @@ export const SliderControl = React.forwardRef(function SliderControl(
     const control = controlRef.current;
     const thumbIndex = gesture.thumbIndex;
 
-    // The ref keeps the control after it detaches, when it has no size to measure.
-    if (!control?.isConnected || thumbIndex < 0 || thumbIndex >= values.length) {
+    if (!control || thumbIndex < 0 || thumbIndex >= values.length) {
       return null;
     }
 
@@ -144,8 +143,9 @@ export const SliderControl = React.forwardRef(function SliderControl(
     const insetThumbOffset = gesture.insetThumbOffset;
     const controlSize =
       (vertical ? height : width) - offsetStart - offsetEnd - insetThumbOffset * 2;
-    // Suspense can hide a connected control mid-drag. Keep the last measurable value.
-    if (controlSize <= 0) {
+    // The control can be removed or hidden by Suspense mid-drag. Keep the last measurable value.
+    // A press isn't in the ref yet, so it still starts on a control without a size.
+    if (controlSize <= 0 && gestureRef.current === gesture) {
       return null;
     }
 

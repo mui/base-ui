@@ -657,6 +657,28 @@ describe('<Tabs.Indicator />', () => {
       expect(observe).toHaveBeenCalledExactlyOnceWith(screen.getByRole('tab', { name: 'Two' }));
     });
 
+    it('stops observing only the removed tab when the list shrinks', async () => {
+      function App({ extra }: { extra: boolean }) {
+        return (
+          <Tabs.Root defaultValue="one">
+            <Tabs.List>
+              <Tabs.Tab value="one">One</Tabs.Tab>
+              {extra && <Tabs.Tab value="two">Two</Tabs.Tab>}
+              <Tabs.Indicator />
+            </Tabs.List>
+          </Tabs.Root>
+        );
+      }
+
+      const unobserve = vi.spyOn(ResizeObserver.prototype, 'unobserve');
+      const { setProps } = await render(<App extra />);
+      const removedTab = screen.getByRole('tab', { name: 'Two' });
+      unobserve.mockClear();
+
+      await setProps({ extra: false });
+      expect(unobserve).toHaveBeenCalledExactlyOnceWith(removedTab);
+    });
+
     it('updates position when a new tab is inserted and then resized', async () => {
       function TestTabs({ insertedTabWidth }: { insertedTabWidth: number | null }) {
         return (

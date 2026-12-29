@@ -667,6 +667,30 @@ describe('<Slider.Control />', () => {
   );
 
   describe('press lifecycle', () => {
+    it('starts a press on a control without a measurable size', async () => {
+      const onValueChange = vi.fn();
+
+      await render(
+        <Slider.Root defaultValue={20} onValueChange={onValueChange}>
+          <Slider.Control data-testid="control" style={{ width: 0 }}>
+            <Slider.Thumb />
+          </Slider.Control>
+        </Slider.Root>,
+      );
+
+      const control = screen.getByTestId('control');
+      // Synthetic pointer ids can't be captured.
+      control.setPointerCapture = () => {};
+      expect(control.getBoundingClientRect().width).toBe(0);
+
+      fireEvent.pointerDown(control, { pointerId: 1, button: 0, buttons: 1, clientX: 50 });
+
+      expect(control).toHaveAttribute('data-dragging');
+      expect(onValueChange).toHaveBeenCalledOnce();
+      expect(onValueChange.mock.calls[0][0]).toBe(100);
+      await waitFor(() => expect(screen.getByRole('slider')).toHaveFocus());
+    });
+
     it('moves the closest thumb on a track press after a press was abandoned by disabling the slider', async () => {
       const onValueCommitted = vi.fn();
 

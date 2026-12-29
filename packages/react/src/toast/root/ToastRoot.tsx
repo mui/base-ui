@@ -190,7 +190,7 @@ export const ToastRoot = React.forwardRef(function ToastRoot(
 
   const handleSwipeEnd = useStableCallback((event: React.PointerEvent | PointerEvent) => {
     const gesture = gestureRef.current;
-    if (event.pointerId !== gesture?.pointerId) {
+    if (!gesture || event.pointerId !== gesture.pointerId) {
       return;
     }
 
@@ -263,7 +263,7 @@ export const ToastRoot = React.forwardRef(function ToastRoot(
 
   function handlePointerMove(event: React.PointerEvent) {
     const gesture = gestureRef.current;
-    if (event.pointerId !== gesture?.pointerId) {
+    if (!gesture || event.pointerId !== gesture.pointerId) {
       return;
     }
 

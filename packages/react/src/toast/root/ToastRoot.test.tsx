@@ -1,4 +1,4 @@
-import { expect, describe, it } from 'vitest';
+import { expect, describe, it, onTestFinished } from 'vitest';
 import * as React from 'react';
 import * as ReactDOM from 'react-dom';
 import { Toast } from '@base-ui/react/toast';
@@ -1369,6 +1369,30 @@ describe('<Toast.Root />', () => {
         expect(screen.queryByTestId('toast-root')).toBe(null);
       });
     });
+
+    // Testing Library falls back to a plain `Event` where `PointerEvent` isn't implemented.
+    it.each(['pointermove', 'pointerup'])(
+      'ignores a %s without a pointer id when no swipe is active',
+      async (type) => {
+        const handleError = vi.fn();
+        window.addEventListener('error', handleError);
+        onTestFinished(() => window.removeEventListener('error', handleError));
+
+        await render(
+          <Toast.Provider>
+            <Toast.Viewport>
+              <SwipeTestToast swipeDirection="right" />
+            </Toast.Viewport>
+            <SwipeTestButton />
+          </Toast.Provider>,
+        );
+
+        fireEvent.click(screen.getByRole('button', { name: 'add toast' }));
+        fireEvent(screen.getByTestId('toast-root'), new Event(type, { bubbles: true }));
+
+        expect(handleError).not.toHaveBeenCalled();
+      },
+    );
 
     it('does not start a swipe from a non-primary pointer button', async () => {
       await render(
