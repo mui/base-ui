@@ -3039,7 +3039,10 @@ describe('<Listbox.Root />', () => {
         await type('w');
         const newYork = screen.getByRole('option', { name: 'New York' });
         expect(newYork).toHaveFocus();
+        const getLabel = vi.spyOn(ListboxStore.prototype, 'getLabelAt');
         await type(' ');
+        // Capture and bubble share the match, starting after Chicago.
+        expect(getLabel).toHaveBeenCalledTimes(1);
         fireEvent.keyUp(newYork, { key: ' ' });
         await type('j');
 

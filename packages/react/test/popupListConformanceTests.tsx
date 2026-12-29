@@ -877,7 +877,7 @@ export function popupListConformanceTests(config: PopupListTestConfig) {
           expect(spies.activated).toEqual(['Bravo']);
         });
 
-        it('searches with Space instead of activating while a label matches with it', async () => {
+        it('continues a search without activating an item when Space repeats', async () => {
           const spies = createSpies();
           const { user } = await renderList({
             ...spies.options,
@@ -887,7 +887,17 @@ export function popupListConformanceTests(config: PopupListTestConfig) {
           await user.keyboard('{ArrowDown}');
           await waitForOpen();
 
-          await user.keyboard('new w');
+          await user.keyboard('new');
+          const file = screen.getByRole(itemRole, { name: 'New file' });
+          await waitFor(() => expect(file).toHaveFocus());
+
+          fireEvent.keyDown(file, { key: ' ' });
+          expect(file).toHaveFocus();
+          fireEvent.keyDown(file, { key: ' ', repeat: true });
+          fireEvent.keyUp(file, { key: ' ' });
+          expect(spies.activated).toEqual([]);
+
+          await user.keyboard('w');
 
           await waitFor(() => {
             expect(getHighlightedText()).toBe('New window');

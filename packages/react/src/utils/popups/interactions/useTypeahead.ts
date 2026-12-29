@@ -45,6 +45,10 @@ export interface UseTypeaheadProps {
    * without passing `elementsRef`.
    */
   disabledIndices?: DisabledIndices | undefined;
+  /** How long to keep the search between keys, in milliseconds. Defaults to one second. */
+  resetMs?: number | undefined;
+  /** Whether a typed space also matches other whitespace in a label. Defaults to true. */
+  normalizeSpaces?: boolean | undefined;
   /**
    * Whether typing keys are stopped from reaching other handlers. A Space that continues the search
    * is always stopped.
@@ -59,7 +63,7 @@ export interface UseTypeaheadReturnValue {
    */
   onKeyDown: (event: React.KeyboardEvent) => void;
   /**
-   * Whether the key is a Space that continues the search, because an item matches with it.
+   * Whether Space continues a search or repeats a held key.
    * Any other Space activates the focused item or trigger.
    */
   isSearchSpace: (event: React.KeyboardEvent) => boolean;
@@ -70,12 +74,13 @@ export interface UseTypeaheadReturnValue {
 }
 
 // A label can contain spaces that no key types, such as a non-breaking one.
-function normalizeText(text: string) {
-  return text.toLowerCase().replace(/\s/g, ' ');
+function normalizeText(text: string, normalizeSpaces: boolean) {
+  const lower = text.toLowerCase();
+  return normalizeSpaces ? lower.replace(/\s/g, ' ') : lower;
 }
 
 /**
- * Matches items as the user types. The search resets after a one-second pause. Typing the same
+ * Matches items as the user types. The search resets after a pause. Typing the same
  * letter again cycles through the items that start with it. Space only joins the search when an
  * item matches with it.
  */
@@ -97,15 +102,21 @@ function createTypeahead(
   let matchIndex = 0;
 
   function getMatchingIndex(string: string, start: number) {
-    const { getCount, getLabel, elementsRef, disabledIndices = EMPTY_ARRAY } = getProps();
+    const {
+      getCount,
+      getLabel,
+      elementsRef,
+      disabledIndices = EMPTY_ARRAY,
+      normalizeSpaces = true,
+    } = getProps();
 
     const count = getCount();
-    const lowerString = normalizeText(string);
+    const lowerString = normalizeText(string, normalizeSpaces);
 
     for (let offset = 0; offset < count; offset += 1) {
       const index = (start + offset) % count;
       if (
-        normalizeText(getLabel(index) ?? '').startsWith(lowerString) &&
+        normalizeText(getLabel(index) ?? '', normalizeSpaces).startsWith(lowerString) &&
         // `disabledIndices` is always passed, so an `aria-disabled` element isn't skipped.
         !isListIndexDisabled(elementsRef?.current ?? EMPTY_ARRAY, index, disabledIndices)
       ) {
@@ -116,18 +127,33 @@ function createTypeahead(
     return -1;
   }
 
+  // Capture decides whether to suppress activation. Reuse that lookup when the same key
+  // bubbles, especially for Listbox where reading a label can walk the item's DOM.
+  let spaceMatch: { event: KeyboardEvent; index: number } | undefined;
+
+  function getSpaceMatch(event: React.KeyboardEvent) {
+    if (!search) {
+      return -1;
+    }
+    if (spaceMatch?.event !== event.nativeEvent) {
+      spaceMatch = { event: event.nativeEvent, index: getMatchingIndex(`${search} `, startIndex) };
+    }
+    return spaceMatch.index;
+  }
+
   function isSearchSpace(event: React.KeyboardEvent) {
-    return event.key === ' ' && search !== '' && getMatchingIndex(`${search} `, 0) !== -1;
+    return event.key === ' ' && (event.repeat || getSpaceMatch(event) !== -1);
   }
 
   function endSession() {
+    spaceMatch = undefined;
     timeout.clear();
     search = '';
   }
 
   return {
     onKeyDown(event) {
-      const { getActiveIndex, onMatch, stopTypingKeys } = getProps();
+      const { getActiveIndex, onMatch, stopTypingKeys, resetMs = TYPEAHEAD_RESET_MS } = getProps();
 
       const { key } = event;
 
@@ -137,8 +163,16 @@ function createTypeahead(
         return;
       }
 
+      let index: number | undefined;
       if (key === ' ') {
-        if (!isSearchSpace(event)) {
+        // Holding Space must not turn a search into a press on the first repeat.
+        if (event.repeat) {
+          stopEvent(event);
+          return;
+        }
+        index = getSpaceMatch(event);
+        spaceMatch = undefined;
+        if (index === -1) {
           endSession();
           return;
         }
@@ -157,7 +191,7 @@ function createTypeahead(
         return;
       }
 
-      if (stopTypingKeys) {
+      if (stopTypingKeys && key !== ' ') {
         stopEvent(event);
       }
 
@@ -171,9 +205,9 @@ function createTypeahead(
       }
 
       search += key;
-      timeout.start(TYPEAHEAD_RESET_MS, endSession);
+      timeout.start(resetMs, endSession);
 
-      const index = getMatchingIndex(search, startIndex);
+      index ??= getMatchingIndex(search, startIndex);
 
       if (index !== -1) {
         onMatch(index, event);

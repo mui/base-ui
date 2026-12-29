@@ -62,7 +62,7 @@ describe('<Menu.SubmenuRoot />', () => {
     opensAlongsideOtherInstances: false,
   });
 
-  it('activates an item with Space while the parent menu could continue its search with it', async () => {
+  it('ends the parent search when entering a submenu inside the parent popup', async () => {
     const onClick = vi.fn();
 
     function App() {
@@ -103,6 +103,14 @@ describe('<Menu.SubmenuRoot />', () => {
     });
     expect(onClick).not.toHaveBeenCalled();
 
+    await user.keyboard('[ArrowLeft]');
+    await waitFor(() => expect(submenuTrigger).toHaveFocus());
+    expect(screen.queryByRole('menuitem', { name: 'Favorites' })).toBe(null);
+
+    // The parent would otherwise consume Space as part of "Add to playlist".
+    await user.keyboard('[Space]');
+    const reopenedItem = await screen.findByRole('menuitem', { name: 'Favorites' });
+    await waitFor(() => expect(reopenedItem).toHaveFocus());
     await user.keyboard('[Space]');
     expect(onClick).toHaveBeenCalledTimes(1);
   });
