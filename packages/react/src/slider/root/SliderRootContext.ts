@@ -50,7 +50,6 @@ export interface SliderRootContext {
     data: SliderRoot.CommitEventDetails,
   ) => void;
   renderBeforeHydration: boolean;
-  registerFieldControlRef: React.RefCallback<Element> | null;
   setActive: (index: number) => void;
   setDragging: React.Dispatch<React.SetStateAction<boolean>>;
   setIndicatorPosition: React.Dispatch<React.SetStateAction<(number | undefined)[]>>;

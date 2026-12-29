@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import * as React from 'react';
 import { act, render, waitFor } from '@testing-library/react';
 import { flushMicrotasks } from '@mui/internal-test-utils';
@@ -67,7 +67,7 @@ describe('useImplicitActiveTrigger', () => {
       </React.Fragment>,
     );
 
-    expect(store.context.triggerElements.getById('trigger')).toBe(element);
+    expect(store.context.triggerElements.get('trigger')).toBe(element);
     expect(store.state.triggerCount).toBe(0);
     expect(store.state.activeTriggerId).toBe(null);
 
@@ -140,7 +140,7 @@ describe('useImplicitActiveTrigger', () => {
       <TestForwardedTrigger id="trigger" store={store} element={element} payload="from trigger" />,
     );
 
-    expect(store.context.triggerElements.getById('trigger')).toBe(element);
+    expect(store.context.triggerElements.get('trigger')).toBe(element);
     expect(store.state.activeTriggerId).toBe(null);
     expect(store.state.activeTriggerElement).toBe(null);
     expect(store.state.payload).toBe('programmatic');
@@ -171,7 +171,7 @@ describe('useImplicitActiveTrigger', () => {
       expect(store.setOpen).toHaveBeenCalledTimes(1);
     });
 
-    expect(store.context.triggerElements.getById('trigger')).toBeUndefined();
+    expect(store.context.triggerElements.get('trigger')).toBeUndefined();
     expect(store.state.activeTriggerId).toBe(null);
     expect(store.state.activeTriggerElement).toBe(null);
     expect(store.setOpen).toHaveBeenCalledWith(false, expect.objectContaining({ reason: 'none' }));
@@ -268,7 +268,7 @@ describe('useImplicitActiveTrigger', () => {
         <CloseOnActiveTriggerUnmountTest key="root" store={store} />,
       ]);
 
-      expect(store.context.triggerElements.getById('first')).toBe(replacement);
+      expect(store.context.triggerElements.get('first')).toBe(replacement);
       expect(store.state.open).toBe(true);
       expect(store.setOpen).not.toHaveBeenCalled();
     },
@@ -316,7 +316,7 @@ describe('useImplicitActiveTrigger', () => {
 
     await flushMicrotasks();
 
-    expect(store.context.triggerElements.getById('second')).toBe(second);
+    expect(store.context.triggerElements.get('second')).toBe(second);
     expect(store.state.activeTriggerElement).toBe(second);
     expect(store.state.open).toBe(true);
     expect(store.setOpen).not.toHaveBeenCalled();
@@ -368,13 +368,70 @@ describe('useImplicitActiveTrigger', () => {
 
     await flushMicrotasks();
 
-    expect(store.context.triggerElements.getById('first')).toBe(replacement);
-    expect(store.context.triggerElements.getById('second')).toBe(second);
+    expect(store.context.triggerElements.get('first')).toBe(replacement);
+    expect(store.context.triggerElements.get('second')).toBe(second);
     expect(store.state.triggerCount).toBe(2);
     expect(store.state.activeTriggerId).toBe('first');
     expect(store.state.activeTriggerElement).toBe(replacement);
     expect(store.state.open).toBe(true);
     expect(store.setOpen).not.toHaveBeenCalled();
+  });
+
+  it('keeps the popup open when a trigger with the same id registers later in the same tick', async () => {
+    const store = createTestPopupStore();
+    const first = document.createElement('button');
+    const replacement = document.createElement('button');
+
+    store.update({ open: true, activeTriggerId: 'first', activeTriggerElement: first });
+
+    const root = <CloseOnActiveTriggerUnmountTest key="root" store={store} />;
+    const { rerender } = render([
+      <TestTrigger key="first" id="first" store={store} element={first} />,
+      root,
+    ]);
+
+    // Two commits, so the trigger is missing when the first one is reconciled.
+    rerender([root]);
+    expect(store.context.triggerElements.get('first')).toBe(undefined);
+
+    rerender([
+      <TestTrigger key="replacement" id="first" store={store} element={replacement} />,
+      root,
+    ]);
+
+    await flushMicrotasks();
+
+    expect(store.setOpen).not.toHaveBeenCalled();
+    expect(store.state.open).toBe(true);
+    expect(store.state.activeTriggerElement).toBe(replacement);
+  });
+
+  it('keeps the ownership of an unregistered trigger when closing is canceled', async () => {
+    const store = createTestPopupStore();
+    const first = document.createElement('button');
+
+    store.setOpen = vi.fn((_open, eventDetails) => {
+      eventDetails.cancel();
+    });
+
+    store.update({ open: true, activeTriggerId: 'first', activeTriggerElement: first });
+
+    const root = <CloseOnActiveTriggerUnmountTest key="root" store={store} />;
+    const { rerender } = render([
+      <TestTrigger key="first" id="first" store={store} element={first} />,
+      root,
+    ]);
+
+    rerender([root]);
+
+    await waitFor(() => {
+      expect(store.setOpen).toHaveBeenCalledTimes(1);
+    });
+    await flushMicrotasks();
+
+    expect(store.state.open).toBe(true);
+    expect(store.state.activeTriggerId).toBe('first');
+    expect(store.state.activeTriggerElement).toBe(first);
   });
 
   it('keeps the popup open when the active trigger element is registered with another id', async () => {
@@ -477,8 +534,8 @@ describe('useImplicitActiveTrigger', () => {
 
     expect(store.setOpen).not.toHaveBeenCalled();
     expect(store.state.open).toBe(true);
-    expect(store.context.triggerElements.getById('first')).toBeUndefined();
-    expect(store.context.triggerElements.getById('second')).toBe(second);
+    expect(store.context.triggerElements.get('first')).toBeUndefined();
+    expect(store.context.triggerElements.get('second')).toBe(second);
     expect(store.state.triggerCount).toBe(1);
     expect(store.state.activeTriggerId).toBe('first');
     expect(store.state.activeTriggerElement).toBe(first);

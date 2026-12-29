@@ -1,7 +1,5 @@
 'use client';
 import * as React from 'react';
-import { useStableCallback } from '@base-ui/utils/useStableCallback';
-import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { EMPTY_ARRAY } from '@base-ui/utils/empty';
 import type { BaseUIComponentProps, HTMLProps } from '../../internals/types';
 import type { TabsRootState } from '../root/TabsRoot';
@@ -20,66 +18,12 @@ export const TabsList = React.forwardRef(function TabsList(
   componentProps: TabsList.Props,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const {
-    activateOnFocus = false,
-    className,
-    loopFocus = true,
-    render,
-    style,
-    ...elementProps
-  } = componentProps;
+  const { activateOnFocus = false, loopFocus = true, ...elementProps } = componentProps;
 
   const { orientation, setTabMap, tabActivationDirection } = useTabsRootContext();
 
   const [highlightedTabIndex, setHighlightedTabIndex] = React.useState(0);
   const [tabsListElement, setTabsListElement] = React.useState<HTMLElement | null>(null);
-
-  const indicatorUpdateListenersRef = React.useRef(new Set<() => void>());
-  const tabResizeObserverElementsRef = React.useRef(new Set<HTMLElement>());
-  const resizeObserverRef = React.useRef<ResizeObserver | null>(null);
-
-  useIsoLayoutEffect(() => {
-    if (typeof ResizeObserver === 'undefined') {
-      return undefined;
-    }
-
-    const resizeObserver = new ResizeObserver(() => {
-      indicatorUpdateListenersRef.current.forEach((listener) => {
-        listener();
-      });
-    });
-
-    resizeObserverRef.current = resizeObserver;
-
-    if (tabsListElement) {
-      resizeObserver.observe(tabsListElement);
-    }
-
-    tabResizeObserverElementsRef.current.forEach((element) => {
-      resizeObserver.observe(element);
-    });
-
-    return () => {
-      resizeObserver.disconnect();
-      resizeObserverRef.current = null;
-    };
-  }, [tabsListElement]);
-
-  const registerIndicatorUpdateListener = useStableCallback((listener: () => void) => {
-    indicatorUpdateListenersRef.current.add(listener);
-    return () => {
-      indicatorUpdateListenersRef.current.delete(listener);
-    };
-  });
-
-  const registerTabResizeObserverElement = useStableCallback((element: HTMLElement) => {
-    tabResizeObserverElementsRef.current.add(element);
-    resizeObserverRef.current?.observe(element);
-    return () => {
-      tabResizeObserverElementsRef.current.delete(element);
-      resizeObserverRef.current?.unobserve(element);
-    };
-  });
 
   const state: TabsListState = {
     orientation,
@@ -94,24 +38,15 @@ export const TabsList = React.forwardRef(function TabsList(
   const tabsListContextValue: TabsListContext = React.useMemo(
     () => ({
       activateOnFocus,
-      registerIndicatorUpdateListener,
-      registerTabResizeObserverElement,
       tabsListElement,
     }),
-    [
-      activateOnFocus,
-      registerIndicatorUpdateListener,
-      registerTabResizeObserverElement,
-      tabsListElement,
-    ],
+    [activateOnFocus, tabsListElement],
   );
 
   return (
     <TabsListContext.Provider value={tabsListContextValue}>
       <CompositeRoot
-        render={render}
-        className={className}
-        style={style}
+        componentProps={elementProps}
         state={state}
         refs={[forwardedRef, setTabsListElement]}
         props={[defaultProps, elementProps]}

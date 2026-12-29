@@ -15,8 +15,6 @@ export const ScrollAreaThumb = React.forwardRef(function ScrollAreaThumb(
   componentProps: ScrollAreaThumb.Props,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const { render, className, style, ...elementProps } = componentProps;
-
   const { thumbYRef, thumbXRef, handlePointerUp, scrollingX, scrollingY, hasMeasuredScrollbar } =
     useScrollAreaRootContext();
 
@@ -44,7 +42,7 @@ export const ScrollAreaThumb = React.forwardRef(function ScrollAreaThumb(
             : { width: 'var(--scroll-area-thumb-width)' }),
         },
       },
-      elementProps,
+      componentProps,
     ],
   });
 

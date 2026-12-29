@@ -34,8 +34,6 @@ export const RadioGroup = React.forwardRef(function RadioGroup<Value>(
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
   const {
-    render,
-    className,
     disabled: disabledProp,
     readOnly,
     required,
@@ -46,7 +44,6 @@ export const RadioGroup = React.forwardRef(function RadioGroup<Value>(
     name: nameProp,
     inputRef: inputRefProp,
     id: idProp,
-    style,
     ...elementProps
   } = componentProps;
 
@@ -246,9 +243,7 @@ export const RadioGroup = React.forwardRef(function RadioGroup<Value>(
   return (
     <RadioGroupContext.Provider value={contextValue}>
       <CompositeRoot
-        render={render}
-        className={className}
-        style={style}
+        componentProps={elementProps}
         state={state}
         props={[
           defaultProps,

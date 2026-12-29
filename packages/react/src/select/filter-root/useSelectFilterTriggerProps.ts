@@ -6,7 +6,6 @@ import { isVirtualPointerEvent } from '../../utils/popups/event';
 import { getFloatingFocusElement } from '../../utils/popups/element';
 import type { BaseUIEvent, HTMLProps } from '../../internals/types';
 import { useSelectRootContext } from '../root/SelectRootContext';
-import { useSelectFilterNavigationContext } from './SelectFilterContext';
 import { useSelectFilterKeyDown } from './useSelectFilterKeyDown';
 
 /**
@@ -20,7 +19,6 @@ export function useSelectFilterTriggerProps(): HTMLProps {
   const open = store.useState('open');
   const positionerElement = store.useState('positionerElement');
   const { focusOwnerRef } = useFilterDropdownRootContext();
-  const { virtualPressRef } = useSelectFilterNavigationContext();
   // The trigger only relays the vertical arrows, which navigate whether or not the input has text.
   const handleInputKeyDown = useSelectFilterKeyDown(false);
 
@@ -29,7 +27,7 @@ export function useSelectFilterTriggerProps(): HTMLProps {
       'aria-haspopup': 'dialog',
       'aria-controls': open ? getFloatingFocusElement(positionerElement)?.id : undefined,
       onPointerDown(event: React.PointerEvent<HTMLElement>) {
-        virtualPressRef.current = isVirtualPointerEvent(event.nativeEvent);
+        store.context.virtualPress = isVirtualPointerEvent(event.nativeEvent);
       },
       onKeyDown(event: BaseUIEvent<React.KeyboardEvent<HTMLElement>>) {
         const focusOwner = focusOwnerRef.current;
@@ -47,6 +45,6 @@ export function useSelectFilterTriggerProps(): HTMLProps {
         }
       },
     }),
-    [open, positionerElement, store, focusOwnerRef, virtualPressRef, handleInputKeyDown],
+    [open, positionerElement, store, focusOwnerRef, handleInputKeyDown],
   );
 }

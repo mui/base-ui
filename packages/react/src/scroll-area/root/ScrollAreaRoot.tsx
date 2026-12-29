@@ -35,13 +35,7 @@ export const ScrollAreaRoot = React.forwardRef(function ScrollAreaRoot(
   componentProps: ScrollAreaRoot.Props,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const {
-    render,
-    className,
-    overflowEdgeThreshold: overflowEdgeThresholdProp,
-    style,
-    ...elementProps
-  } = componentProps;
+  const { overflowEdgeThreshold: overflowEdgeThresholdProp, ...elementProps } = componentProps;
 
   const { xStart, xEnd, yStart, yEnd } = normalizeOverflowEdgeThreshold(overflowEdgeThresholdProp);
 
@@ -55,7 +49,6 @@ export const ScrollAreaRoot = React.forwardRef(function ScrollAreaRoot(
   const [hovering, setHovering] = React.useState(false);
   const [scrollingX, setScrollingX] = React.useState(false);
   const [scrollingY, setScrollingY] = React.useState(false);
-  const [touchModality, setTouchModality] = React.useState(false);
   const [hasMeasuredScrollbar, setHasMeasuredScrollbar] = React.useState(false);
   const [cornerSize, setCornerSize] = React.useState<Size>(DEFAULT_SIZE);
   const [thumbSize, setThumbSize] = React.useState<Size>(DEFAULT_SIZE);
@@ -70,6 +63,7 @@ export const ScrollAreaRoot = React.forwardRef(function ScrollAreaRoot(
   const thumbXRef = React.useRef<HTMLDivElement | null>(null);
   const cornerRef = React.useRef<HTMLDivElement | null>(null);
 
+  const touchModalityRef = React.useRef(false);
   const dragRef = React.useRef<{
     pointerId: number;
     vertical: boolean;
@@ -223,7 +217,7 @@ export const ScrollAreaRoot = React.forwardRef(function ScrollAreaRoot(
   });
 
   function handleTouchModalityChange(event: React.PointerEvent) {
-    setTouchModality(event.pointerType === 'touch');
+    touchModalityRef.current = event.pointerType === 'touch';
   }
 
   function handlePointerEnterOrMove(event: React.PointerEvent) {
@@ -246,7 +240,7 @@ export const ScrollAreaRoot = React.forwardRef(function ScrollAreaRoot(
       overflowYEnd: overflowEdges.yEnd,
       cornerHidden: hiddenState.corner,
     }),
-    [scrollingX, scrollingY, hiddenState.x, hiddenState.y, hiddenState.corner, overflowEdges],
+    [scrollingX, scrollingY, hiddenState, overflowEdges],
   );
 
   const props: HTMLProps = {
@@ -264,7 +258,7 @@ export const ScrollAreaRoot = React.forwardRef(function ScrollAreaRoot(
     },
   };
 
-  const element = useRenderElement('div', componentProps, {
+  const element = useRenderElement('div', elementProps, {
     state,
     ref: [forwardedRef, rootRef],
     props: [props, elementProps],
@@ -283,7 +277,7 @@ export const ScrollAreaRoot = React.forwardRef(function ScrollAreaRoot(
       setThumbSize,
       hasMeasuredScrollbar,
       setHasMeasuredScrollbar,
-      touchModality,
+      touchModalityRef,
       cornerRef,
       scrollingX,
       scrollingY,
@@ -309,7 +303,6 @@ export const ScrollAreaRoot = React.forwardRef(function ScrollAreaRoot(
       cornerSize,
       thumbSize,
       hasMeasuredScrollbar,
-      touchModality,
       scrollingX,
       scrollingY,
       hovering,

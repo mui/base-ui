@@ -6,11 +6,10 @@ import type { BaseUIComponentProps } from '../../internals/types';
 import type { Align, Side } from '../../internals/useAnchorPositioning';
 import { popupTransitionStateMapping } from '../../utils/popups/popupStateMapping';
 import type { TransitionStatus } from '../../internals/useTransitionStatus';
-import { useOpenChangeComplete } from '../../internals/useOpenChangeComplete';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { getDisabledMountTransitionStyles } from '../../internals/getDisabledMountTransitionStyles';
 import { useHoverPopupInteraction } from '../../utils/popups/interactions/useHoverPopupInteraction';
-import { FOCUSABLE_POPUP_PROPS } from '../../utils/popups/popupStoreUtils';
+import { FOCUSABLE_POPUP_PROPS, usePopupOpenComplete } from '../../utils/popups/popupStoreUtils';
 
 /**
  * A container for the tooltip contents.
@@ -22,27 +21,17 @@ export const TooltipPopup = React.forwardRef(function TooltipPopup(
   componentProps: TooltipPopup.Props,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const { render, className, style, ...elementProps } = componentProps;
-
   const store = useTooltipRootContext();
   const { side, align } = useTooltipPositionerContext();
 
   const open = store.useState('open');
   const instantType = store.useState('instantType');
   const transitionStatus = store.useState('transitionStatus');
-  const popupProps = store.useState('popupProps');
-  const disabled = store.useState('disabled');
-  const closeDelay = store.useState('closeDelay');
+  const popupProps = store.useField('popupProps');
+  const disabled = store.useField('disabled');
+  const closeDelay = store.useField('closeDelay');
 
-  useOpenChangeComplete({
-    open,
-    ref: store.context.popupRef,
-    onComplete() {
-      if (open) {
-        store.context.onOpenChangeComplete?.(true);
-      }
-    },
-  });
+  usePopupOpenComplete(store, open);
 
   useHoverPopupInteraction(store, {
     enabled: !disabled,
@@ -66,7 +55,7 @@ export const TooltipPopup = React.forwardRef(function TooltipPopup(
       FOCUSABLE_POPUP_PROPS,
       popupProps,
       getDisabledMountTransitionStyles(transitionStatus),
-      elementProps,
+      componentProps,
     ],
     stateAttributesMapping: popupTransitionStateMapping,
   });

@@ -4,13 +4,13 @@ import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { useFloating as usePosition } from '@floating-ui/react-dom';
 import type { VirtualElement } from '@floating-ui/react-dom';
 import { isElement } from '@floating-ui/utils/dom';
+import type { PopupInteractionStore } from '../../src/utils/popups/types';
 import type {
   PopupPositioningContext,
-  PopupInteractionStore,
   ReferenceType,
   UseFloatingOptions,
   UseFloatingReturn,
-} from '../types';
+} from './types';
 
 /**
  * Provides data to position a floating element and context to add interactions.

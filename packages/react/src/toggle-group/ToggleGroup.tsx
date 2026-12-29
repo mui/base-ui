@@ -29,9 +29,6 @@ export const ToggleGroup = React.forwardRef(function ToggleGroup<Value extends s
     orientation = 'horizontal',
     multiple = false,
     value: valueProp,
-    className,
-    render,
-    style,
     ...elementProps
   } = componentProps;
 
@@ -94,7 +91,7 @@ export const ToggleGroup = React.forwardRef(function ToggleGroup<Value extends s
     role: 'group',
   };
 
-  const element = useRenderElement('div', componentProps, {
+  const element = useRenderElement('div', elementProps, {
     enabled: Boolean(toolbarContext),
     state,
     ref: forwardedRef,
@@ -107,9 +104,7 @@ export const ToggleGroup = React.forwardRef(function ToggleGroup<Value extends s
         element
       ) : (
         <CompositeRoot
-          render={render}
-          className={className}
-          style={style}
+          componentProps={elementProps}
           state={state}
           refs={[forwardedRef]}
           props={[defaultProps, elementProps]}

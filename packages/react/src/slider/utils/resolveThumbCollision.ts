@@ -83,30 +83,21 @@ export function resolveThumbCollision(
     targetIndex > pressedIndex
       ? Math.max(nextValue, candidateValues[targetIndex])
       : Math.min(nextValue, candidateValues[targetIndex]);
-  const adjustedValues = getPushedThumbValues(
-    candidateValues,
-    targetIndex,
-    nextValueForTarget,
-    min,
-    max,
-    step,
-    minStepsBetweenValues,
-    initialValuesForPush,
-  );
 
-  // The previously pressed thumb stays in its original slot when focus moves to its neighbor.
-  const previousValue = adjustedValues[pressedIndex - 1];
-  const nextValueAfter = adjustedValues[pressedIndex + 1];
-  const neighborLowerBound = Math.max(
-    previousValue != null ? previousValue + minValueDifference : min,
-    min + pressedIndex * minValueDifference,
-  );
-  const neighborUpperBound = Math.min(
-    nextValueAfter != null ? nextValueAfter - minValueDifference : max,
-    max - (adjustedValues.length - 1 - pressedIndex) * minValueDifference,
-  );
-  const restoredValue = clamp(pressedValueAfterClamp, neighborLowerBound, neighborUpperBound);
-  adjustedValues[pressedIndex] = Number(restoredValue.toFixed(12));
-
-  return { value: adjustedValues, thumbIndex: targetIndex, didSwap: true };
+  // The previously pressed thumb stays in its original slot, pushed only as far as its neighbor
+  // needs, when focus moves to that neighbor.
+  return {
+    value: getPushedThumbValues(
+      candidateValues,
+      targetIndex,
+      nextValueForTarget,
+      min,
+      max,
+      step,
+      minStepsBetweenValues,
+      initialValuesForPush,
+    ),
+    thumbIndex: targetIndex,
+    didSwap: true,
+  };
 }

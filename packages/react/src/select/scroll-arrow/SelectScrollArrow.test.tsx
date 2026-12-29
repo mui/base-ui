@@ -1,6 +1,7 @@
 import { expect, vi, describe, it, beforeEach, afterEach } from 'vitest';
+import * as React from 'react';
 import { Select } from '@base-ui/react/select';
-import { act, fireEvent, screen } from '@mui/internal-test-utils';
+import { act, fireEvent, reactMajor, screen } from '@mui/internal-test-utils';
 import { createRenderer } from '#test-utils';
 
 const DEFAULT_ITEM_OFFSETS = [0, 40, 80, 120, 160, 200, 240, 280, 320, 360];
@@ -75,6 +76,83 @@ describe('<Select.ScrollArrow />', () => {
 
   afterEach(() => {
     vi.useRealTimers();
+  });
+
+  it.skipIf(reactMajor < 18)('updates the scroll arrows while a replacement suspends', async () => {
+    const load = vi.fn(() => new Promise<never>(() => {}));
+    const Pending = React.lazy(load);
+
+    function App() {
+      const [replace, setReplace] = React.useState(false);
+      return (
+        <Select.Root open modal={false}>
+          <Select.Trigger>Open</Select.Trigger>
+          <button onClick={() => React.startTransition(() => setReplace(true))}>Replace</button>
+          <Select.Portal>
+            <Select.Positioner alignItemWithTrigger={false}>
+              <React.Suspense fallback={null}>
+                <Select.Popup key={String(replace)}>
+                  <Select.ScrollUpArrow keepMounted data-testid="up" />
+                  <Select.List>
+                    {replace ? <Pending /> : <Select.Item value="a">A</Select.Item>}
+                  </Select.List>
+                </Select.Popup>
+              </React.Suspense>
+            </Select.Positioner>
+          </Select.Portal>
+        </Select.Root>
+      );
+    }
+
+    await render(<App />);
+    const list = screen.getByRole('listbox');
+    fireEvent.click(screen.getByText('Replace'));
+    expect(load).toHaveBeenCalled();
+    expect(screen.getByRole('listbox')).toBe(list);
+    expect(screen.getByTestId('up')).not.toHaveAttribute('data-visible');
+
+    stubScroller(list, { scrollHeight: 400, clientHeight: 200 }, () => 100, vi.fn());
+    fireEvent.scroll(list);
+    expect(screen.getByTestId('up')).toHaveAttribute('data-visible');
+  });
+
+  it('does not recheck the selection when a second scroll arrow mounts', async () => {
+    const isItemEqualToValue = vi.fn((a: string, b: string) => a === b);
+
+    function Arrows() {
+      const [showDown, setShowDown] = React.useState(false);
+      return (
+        <React.Fragment>
+          <Select.ScrollUpArrow />
+          <button onClick={() => setShowDown(true)}>Add arrow</button>
+          {showDown && <Select.ScrollDownArrow keepMounted data-testid="down" />}
+        </React.Fragment>
+      );
+    }
+
+    await render(
+      <Select.Root open multiple defaultValue={['a']} isItemEqualToValue={isItemEqualToValue}>
+        <Select.Trigger>Open</Select.Trigger>
+        <Select.Portal>
+          <Select.Positioner alignItemWithTrigger={false}>
+            <Select.Popup>
+              <Arrows />
+              <Select.List>
+                <Select.Item value="a">A</Select.Item>
+              </Select.List>
+            </Select.Popup>
+          </Select.Positioner>
+        </Select.Portal>
+      </Select.Root>,
+    );
+
+    expect(screen.getByRole('option', { selected: true })).toHaveTextContent('A');
+    expect(isItemEqualToValue).toHaveBeenCalled();
+    expect(screen.queryByTestId('down')).toBe(null);
+    isItemEqualToValue.mockClear();
+    fireEvent.click(screen.getByText('Add arrow'));
+    expect(screen.getByTestId('down')).toBeInTheDocument();
+    expect(isItemEqualToValue).not.toHaveBeenCalled();
   });
 
   /**

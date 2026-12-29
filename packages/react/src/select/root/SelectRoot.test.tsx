@@ -17,21 +17,17 @@ import {
   hoverItem,
   createRenderer,
   hiddenInputSizeTests,
-  hiddenInputTypeTests,
   isJSDOM,
   isScrollLocked,
-  popupConformanceTests,
-  popupListConformanceTests,
   pressWithTouch,
   wait,
   waitSingleFrame,
-  popupDismissConformanceTests,
 } from '#test-utils';
-import type { PopupTestConfig } from '#test-utils';
 import { Field } from '@base-ui/react/field';
 import { Form } from '@base-ui/react/form';
 import { REASONS } from '../../internals/reasons';
 import { useSelectRootContext } from './SelectRootContext';
+import { hiddenInputTypeTests } from '../../../test/hiddenInputTypeTests';
 
 describe('<Select.Root />', () => {
   beforeEach(() => {
@@ -435,75 +431,6 @@ describe('<Select.Root />', () => {
       });
       expect(screen.queryByRole('listbox')).toBe(null);
       expect(onOpenChangeComplete.mock.calls.filter(([open]) => !open)).toHaveLength(1);
-    });
-  });
-  describe('conformance', () => {
-    beforeEach(() => {
-      ignoreActWarnings();
-    });
-
-    const popupConfig: PopupTestConfig = {
-      createComponent: (props) => (
-        <Select.Root {...props.root}>
-          <Select.Trigger {...props.trigger}>
-            <Select.Value />
-          </Select.Trigger>
-          <Select.Portal {...props.portal}>
-            <Select.Positioner>
-              <Select.Popup {...props.popup}>
-                <Select.Item>Item</Select.Item>
-              </Select.Popup>
-            </Select.Positioner>
-          </Select.Portal>
-        </Select.Root>
-      ),
-      render,
-      triggerMouseAction: 'click',
-      expectedPopupRole: 'listbox',
-      modal: true,
-      alwaysMounted: 'only-after-open',
-    };
-
-    popupConformanceTests(popupConfig);
-
-    popupDismissConformanceTests({
-      ...popupConfig,
-      outsidePressEvent: { mouse: 'sloppy', touch: 'sloppy' },
-      ignoresElementsAddedWhileOpen: true,
-    });
-
-    // The suite owns the scroller geometry, which item-aligned positioning would override.
-    popupListConformanceTests({
-      createComponent: ({ root, items, disabledItems, scrollerStyle, itemStyle, onItemClick }) => (
-        <Select.Root {...root}>
-          <Select.Trigger data-testid="trigger">
-            <Select.Value />
-          </Select.Trigger>
-          <Select.Portal>
-            <Select.Positioner alignItemWithTrigger={false}>
-              <Select.Popup data-testid="popup">
-                <Select.List data-testid="scroller" style={scrollerStyle}>
-                  {items.map((item) => (
-                    <Select.Item
-                      key={item}
-                      value={item}
-                      disabled={disabledItems.includes(item)}
-                      style={itemStyle}
-                      onClick={onItemClick}
-                    >
-                      <Select.ItemText>{item}</Select.ItemText>
-                    </Select.Item>
-                  ))}
-                </Select.List>
-              </Select.Popup>
-            </Select.Positioner>
-          </Select.Portal>
-        </Select.Root>
-      ),
-      render,
-      itemRole: 'option',
-      selectable: true,
-      listEnd: 'stop',
     });
   });
 
@@ -1623,6 +1550,37 @@ describe('<Select.Root />', () => {
     expect(trigger).toHaveTextContent('a');
   });
 
+  it('closes when Tab leaves a popup that has no portal', async () => {
+    const { user } = await render(
+      <div>
+        <Select.Root defaultValue="a">
+          <Select.Trigger data-testid="trigger">
+            <Select.Value />
+          </Select.Trigger>
+          <Select.Positioner>
+            <Select.Popup data-testid="popup">
+              <Select.Item value="a">a</Select.Item>
+              <Select.Item value="b">b</Select.Item>
+            </Select.Popup>
+          </Select.Positioner>
+        </Select.Root>
+        <input data-testid="next" />
+      </div>,
+    );
+    await user.click(screen.getByTestId('trigger'));
+    const item = await screen.findByRole('option', { name: 'a' });
+    await waitFor(() => {
+      expect(item).toHaveFocus();
+    });
+
+    await user.tab();
+
+    expect(screen.getByTestId('next')).toHaveFocus();
+    await waitFor(() => {
+      expect(screen.getByTestId('trigger')).toHaveAttribute('aria-expanded', 'false');
+    });
+  });
+
   it('redirects focus to the trigger when the hidden input is focused', async () => {
     await render(
       <Select.Root name="select">
@@ -2041,6 +1999,49 @@ describe('<Select.Root />', () => {
     await waitFor(() => {
       expect(trigger).not.toHaveAttribute('data-dirty');
     });
+  });
+
+  it('keeps the selection when an equal value object replaces an option', async () => {
+    const isItemEqualToValue = vi.fn((a: { id: number }, b: { id: number }) => a.id === b.id);
+    const items = Array.from({ length: 50 }, (_, id) => ({ id }));
+    const defaultValue = items.slice(0, 20);
+
+    function App({ first }: { first: { id: number } }) {
+      return (
+        <Select.Root
+          multiple
+          open
+          defaultValue={defaultValue}
+          isItemEqualToValue={isItemEqualToValue}
+        >
+          <Select.Trigger>
+            <Select.Value>value</Select.Value>
+          </Select.Trigger>
+          <Select.Portal>
+            <Select.Positioner>
+              <Select.Popup>
+                {[first, ...items.slice(1)].map((item) => (
+                  <Select.Item key={item.id} value={item}>
+                    {item.id}
+                  </Select.Item>
+                ))}
+              </Select.Popup>
+            </Select.Positioner>
+          </Select.Portal>
+        </Select.Root>
+      );
+    }
+
+    const { setProps } = await render(<App first={items[0]} />);
+    expect(screen.getAllByRole('option', { selected: true })).toHaveLength(20);
+    isItemEqualToValue.mockClear();
+
+    await setProps({ first: { id: 0 } });
+
+    expect(screen.getAllByRole('option', { selected: true })).toHaveLength(20);
+    // Comparing every selected value with the options again takes over 200 calls per pass.
+    expect(isItemEqualToValue.mock.calls.length).toBeGreaterThan(0);
+    expect(isItemEqualToValue.mock.calls.length).toBeLessThan(200);
   });
 
   it('does not invoke isItemEqualToValue with the value array in multiple mode when empty', async () => {
@@ -5912,6 +5913,40 @@ describe('<Select.Root />', () => {
   });
 
   describe('typeahead', () => {
+    it('commits the latest equal value object on a closed trigger', async () => {
+      const onValueChange = vi.fn();
+      const original = { id: 1, label: 'Apple', revision: 1 };
+      const replacement = { ...original, revision: 2 };
+
+      function App({ item }: { item: typeof original }) {
+        return (
+          <Select.Root<typeof original>
+            isItemEqualToValue={(a, b) => a.id === b.id}
+            onValueChange={onValueChange}
+          >
+            <Select.Trigger>Choose</Select.Trigger>
+            <Select.Portal>
+              <Select.Positioner>
+                <Select.Popup>
+                  <Select.Item value={item}>{item.label}</Select.Item>
+                </Select.Popup>
+              </Select.Positioner>
+            </Select.Portal>
+          </Select.Root>
+        );
+      }
+
+      const { user, setProps } = await render(<App item={original} />);
+      const trigger = screen.getByRole('combobox');
+      await act(async () => trigger.focus());
+      // Focus mounts the closed list asynchronously. Register the original item first.
+      await screen.findByText('Apple');
+      await setProps({ item: replacement });
+      expect(trigger).toHaveAttribute('aria-expanded', 'false');
+      await user.keyboard('a');
+      expect(onValueChange.mock.calls[0]?.[0]).toBe(replacement);
+    });
+
     it('matches an item by its label when the rendered text differs', async () => {
       const { user } = await render(
         <Select.Root>
@@ -5990,6 +6025,80 @@ describe('<Select.Root />', () => {
       expect(screen.getByTestId('value').textContent).toBe('avocado');
     });
 
+    it.each([
+      { name: 'opens with Space right after typing', keys: 'b ', value: 'banana', open: true },
+      {
+        name: 'continues the search with Space while a label matches with it',
+        keys: 'new j',
+        value: 'new jersey',
+        open: false,
+      },
+    ])('$name on a closed trigger', async ({ keys, value, open }) => {
+      const { user } = await render(
+        <Select.Root>
+          <Select.Trigger data-testid="trigger">
+            <Select.Value data-testid="value" />
+          </Select.Trigger>
+          <Select.Portal>
+            <Select.Positioner>
+              <Select.Popup>
+                <Select.Item value="apple">apple</Select.Item>
+                <Select.Item value="banana">banana</Select.Item>
+                <Select.Item value="new york">new york</Select.Item>
+                <Select.Item value="new jersey">new jersey</Select.Item>
+              </Select.Popup>
+            </Select.Positioner>
+          </Select.Portal>
+        </Select.Root>,
+      );
+
+      const trigger = screen.getByTestId('trigger');
+      await act(async () => trigger.focus());
+      await flushMicrotasks();
+      expect(trigger).toHaveAttribute('aria-expanded', 'false');
+
+      await user.keyboard(keys);
+
+      expect(screen.getByTestId('value').textContent).toBe(value);
+      expect(trigger).toHaveAttribute('aria-expanded', String(open));
+    });
+
+    it.skipIf(isJSDOM)(
+      'starts a new search after Space selects an item in a multiple select',
+      async () => {
+        const { user } = await render(
+          <Select.Root multiple open>
+            <Select.Trigger />
+            <Select.Portal>
+              <Select.Positioner>
+                <Select.Popup>
+                  <Select.Item value="apple">apple</Select.Item>
+                  <Select.Item value="banana">banana</Select.Item>
+                  <Select.Item value="cherry">cherry</Select.Item>
+                </Select.Popup>
+              </Select.Positioner>
+            </Select.Portal>
+          </Select.Root>,
+        );
+
+        const [apple, banana, cherry] = screen.getAllByRole('option');
+        await act(async () => apple.focus());
+
+        await user.keyboard('b');
+        await waitFor(() => {
+          expect(banana).toHaveFocus();
+        });
+
+        await user.keyboard('[Space]');
+        expect(banana).toHaveAttribute('aria-selected', 'true');
+
+        await user.keyboard('c');
+        await waitFor(() => {
+          expect(cherry).toHaveFocus();
+        });
+      },
+    );
+
     it.skipIf(isJSDOM)(
       'does not trigger selection when Space is pressed during text navigation',
       async () => {
@@ -6032,6 +6141,39 @@ describe('<Select.Root />', () => {
         });
       },
     );
+
+    it('continues the search on a closed trigger after a letter commits a value', async () => {
+      const { user } = await render(
+        <Select.Root
+          items={['Belgium', 'Brazil', 'Romania'].map((value) => ({ value, label: value }))}
+        >
+          <Select.Trigger data-testid="trigger">
+            <Select.Value />
+          </Select.Trigger>
+          <Select.Portal>
+            <Select.Positioner>
+              <Select.Popup>
+                <Select.List>
+                  <Select.Item value="Belgium">Belgium</Select.Item>
+                  <Select.Item value="Brazil">Brazil</Select.Item>
+                  <Select.Item value="Romania">Romania</Select.Item>
+                </Select.List>
+              </Select.Popup>
+            </Select.Positioner>
+          </Select.Portal>
+        </Select.Root>,
+      );
+
+      const trigger = screen.getByTestId('trigger');
+      await act(async () => trigger.focus());
+
+      await user.keyboard('b');
+      expect(trigger).toHaveTextContent('Belgium');
+
+      await user.keyboard('r');
+      expect(trigger).toHaveTextContent('Brazil');
+      expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    });
 
     it('skips disabled items and commits the next match via typeahead on a closed trigger', async () => {
       function App() {
@@ -8174,5 +8316,120 @@ describe('<Select.Root />', () => {
       // rebuild trigger props when the highlight moves.
       expect(triggerRenders).toBe(0);
     });
+  });
+
+  describe('item render cost', () => {
+    it.each([
+      { name: 'single', multiple: false, Wrapper: React.Fragment, input: null },
+      { name: 'multiple', multiple: true, Wrapper: React.Fragment, input: null },
+      {
+        name: 'filterable',
+        multiple: false,
+        Wrapper: Select.FilterProvider,
+        input: <Select.Input />,
+      },
+    ])(
+      'does not re-render an item without a highlight when a $name select opens or closes',
+      async ({ multiple, Wrapper, input }) => {
+        let itemRenders = 0;
+
+        const { user } = await render(
+          <Wrapper>
+            <Select.Root multiple={multiple} modal={false}>
+              <Select.Trigger data-testid="trigger">
+                <Select.Value />
+              </Select.Trigger>
+              <Select.Portal>
+                <Select.Positioner>
+                  <Select.Popup>
+                    {input}
+                    <Select.List>
+                      {['a', 'b', 'c'].map((value) => (
+                        <Select.Item
+                          key={value}
+                          value={value}
+                          render={(props) => {
+                            // Opening highlights the first item, which has to re-render.
+                            if (value === 'c') {
+                              itemRenders += 1;
+                            }
+                            return <div {...props} />;
+                          }}
+                        >
+                          {value}
+                        </Select.Item>
+                      ))}
+                    </Select.List>
+                  </Select.Popup>
+                </Select.Positioner>
+              </Select.Portal>
+            </Select.Root>
+          </Wrapper>,
+        );
+        const trigger = screen.getByTestId('trigger');
+
+        // The items stay mounted after the first opening.
+        await act(async () => trigger.focus());
+        await user.keyboard('{Enter}');
+        await flushMicrotasks();
+        await user.keyboard('{Escape}');
+        await flushMicrotasks();
+        expect(trigger).toHaveAttribute('aria-expanded', 'false');
+        expect(itemRenders).toBeGreaterThan(0);
+
+        itemRenders = 0;
+        await user.keyboard('{Enter}');
+        await flushMicrotasks();
+        expect(trigger).toHaveAttribute('aria-expanded', 'true');
+        expect(itemRenders).toBe(0);
+
+        await user.keyboard('{Escape}');
+        await flushMicrotasks();
+        expect(trigger).toHaveAttribute('aria-expanded', 'false');
+        expect(itemRenders).toBe(0);
+      },
+    );
+  });
+
+  it('only passes single items to isItemEqualToValue when a selected item is removed in multiple mode', async () => {
+    interface Item {
+      code: string;
+    }
+
+    const onValueChange = vi.fn();
+    const isItemEqualToValue = (a: Item, b: Item) => a.code.toLowerCase() === b.code.toLowerCase();
+
+    function App({ codes }: { codes: string[] }) {
+      return (
+        <Select.Root<Item, true>
+          open
+          multiple
+          defaultValue={[{ code: 'A' }, { code: 'B' }]}
+          isItemEqualToValue={isItemEqualToValue}
+          onValueChange={onValueChange}
+        >
+          <Select.Trigger>
+            <Select.Value />
+          </Select.Trigger>
+          <Select.Portal>
+            <Select.Positioner>
+              <Select.Popup>
+                {codes.map((code) => (
+                  <Select.Item key={code} value={{ code }}>
+                    {code}
+                  </Select.Item>
+                ))}
+              </Select.Popup>
+            </Select.Positioner>
+          </Select.Portal>
+        </Select.Root>
+      );
+    }
+
+    const { setProps } = await render(<App codes={['A', 'B', 'C']} />);
+    expect(screen.getAllByRole('option')).toHaveLength(3);
+
+    await setProps({ codes: ['A', 'C'] });
+    expect(onValueChange.mock.calls.map((call) => call[0])).toEqual([[{ code: 'A' }]]);
   });
 });

@@ -15,12 +15,9 @@ export const Button = React.forwardRef(function Button(
   forwardedRef: React.ForwardedRef<HTMLElement>,
 ) {
   const {
-    render,
-    className,
     disabled = false,
     focusableWhenDisabled = false,
     nativeButton = true,
-    style,
     ...elementProps
   } = componentProps;
 
@@ -34,7 +31,7 @@ export const Button = React.forwardRef(function Button(
     disabled,
   };
 
-  return useRenderElement('button', componentProps, {
+  return useRenderElement('button', elementProps, {
     state,
     ref: [forwardedRef, buttonRef],
     props: [elementProps, getButtonProps],
