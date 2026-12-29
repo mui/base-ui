@@ -12,15 +12,7 @@ const MenuLinkItemPlain = React.forwardRef(function MenuLinkItemPlain(
   componentProps: MenuLinkItem.Props,
   forwardedRef: React.ForwardedRef<Element>,
 ) {
-  const {
-    render,
-    className,
-    id: idProp,
-    label,
-    closeOnClick = false,
-    style,
-    ...elementProps
-  } = componentProps;
+  const { id: idProp, label, closeOnClick = false, ...elementProps } = componentProps;
 
   const { store } = useMenuRootContext();
 
@@ -41,7 +33,7 @@ const MenuLinkItemPlain = React.forwardRef(function MenuLinkItemPlain(
 
   const state: MenuLinkItemState = { highlighted };
 
-  return useRenderElement('a', componentProps, {
+  return useRenderElement('a', elementProps, {
     state,
     props: [itemProps, elementProps, getItemProps],
     ref: [itemRef, forwardedRef, listItem.ref],

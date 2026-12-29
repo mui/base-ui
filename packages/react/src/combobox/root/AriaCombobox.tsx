@@ -1305,13 +1305,10 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
 
   const dismiss = useDismiss(store.interactions, {
     enabled: !disabled && !inline,
-    outsidePressEvent: {
-      mouse: 'sloppy',
-      // The visual viewport (affected by the mobile software keyboard) can be
-      // somewhat small. The user may want to scroll the screen to see more of
-      // the popup.
-      touch: 'intentional',
-    },
+    // The visual viewport (affected by the mobile software keyboard) can be
+    // somewhat small. The user may want to scroll the screen to see more of
+    // the popup.
+    isIntentionalPress: (isTouch) => isTouch,
     // Without a popup, let the Escape key bubble the event up to other popups' handlers.
     escapeKeyBubbles: inline,
     outsidePress(event) {

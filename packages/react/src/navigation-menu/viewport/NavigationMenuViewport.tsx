@@ -73,7 +73,7 @@ export const NavigationMenuViewport = React.forwardRef(function NavigationMenuVi
   componentProps: NavigationMenuViewport.Props,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const { render, className, style, children, id: idProp, ...elementProps } = componentProps;
+  const { children, id: idProp, ...elementProps } = componentProps;
 
   const id = useId(idProp);
 
@@ -95,7 +95,7 @@ export const NavigationMenuViewport = React.forwardRef(function NavigationMenuVi
     }
   }, [domReference, prevTriggerElementRef]);
 
-  const element = useRenderElement('div', componentProps, {
+  const element = useRenderElement('div', elementProps, {
     ref: [forwardedRef, setViewportElement],
     props: [
       {

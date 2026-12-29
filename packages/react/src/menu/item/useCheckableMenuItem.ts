@@ -21,14 +21,11 @@ export function useCheckableMenuItem(
   onPress: (eventDetails: MenuRoot.ChangeEventDetails) => void,
 ) {
   const {
-    render,
-    className,
     id,
     label,
     nativeButton = false,
     disabled: disabledProp = false,
     closeOnClick = false,
-    style,
     ...elementProps
   } = componentProps;
 
@@ -42,7 +39,7 @@ export function useCheckableMenuItem(
     [disabled, highlighted, checked],
   );
 
-  const element = useRenderElement('div', componentProps, {
+  const element = useRenderElement('div', elementProps, {
     state,
     stateAttributesMapping: itemMapping,
     props: [

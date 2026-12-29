@@ -26,8 +26,6 @@ export const ContextMenuTrigger = React.forwardRef(function ContextMenuTrigger(
   componentProps: ContextMenuTrigger.Props,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const { render, className, style, ...elementProps } = componentProps;
-
   const {
     setAnchor,
     storeRef,
@@ -205,7 +203,7 @@ export const ContextMenuTrigger = React.forwardRef(function ContextMenuTrigger(
           WebkitTouchCallout: 'none',
         },
       },
-      elementProps,
+      componentProps,
     ],
     stateAttributesMapping: pressableTriggerOpenStateMapping,
   });

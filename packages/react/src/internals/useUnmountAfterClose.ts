@@ -61,12 +61,7 @@ export function useUnmountAfterClose(parameters: UseUnmountAfterCloseParameters)
     subscribeToAttach,
   } = parameters;
 
-  const { mounted, setMounted, transitionStatus } = useTransitionStatus(
-    open,
-    false,
-    false,
-    animateInitialOpen,
-  );
+  const { mounted, setMounted, transitionStatus } = useTransitionStatus(open, animateInitialOpen);
 
   // Opening starts a new close cycle. Derive during render so the close-completion hook below
   // reads the value on the same pass, and clear the stored value so it doesn't leak into the next

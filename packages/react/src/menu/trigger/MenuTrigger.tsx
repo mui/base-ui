@@ -43,9 +43,6 @@ export const MenuTrigger = fastComponentRef(function MenuTrigger(
   forwardedRef: React.ForwardedRef<HTMLElement>,
 ) {
   const {
-    render,
-    className,
-    style,
     disabled: disabledProp = false,
     nativeButton = true,
     id: idProp,
@@ -233,7 +230,7 @@ export const MenuTrigger = fastComponentRef(function MenuTrigger(
     getButtonProps,
   ];
 
-  const element = useRenderElement('button', componentProps, {
+  const element = useRenderElement('button', elementProps, {
     enabled: !isInMenubar,
     stateAttributesMapping: pressableTriggerOpenStateMapping,
     state,
@@ -246,9 +243,7 @@ export const MenuTrigger = fastComponentRef(function MenuTrigger(
       <menubar.Trigger
         store={store}
         focusEnabled={!disabled && parentMenubarHasSubmenuOpen}
-        render={render}
-        className={className}
-        style={style}
+        componentProps={elementProps}
         state={state}
         refs={ref}
         getProps={getProps}

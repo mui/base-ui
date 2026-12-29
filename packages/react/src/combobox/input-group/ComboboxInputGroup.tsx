@@ -21,8 +21,6 @@ export const ComboboxInputGroup = React.forwardRef(function ComboboxInputGroup(
   componentProps: ComboboxInputGroup.Props,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const { render, className, style, ...elementProps } = componentProps;
-
   const { state: fieldState } = useFieldRootContext();
   const store = useComboboxRootContext();
 
@@ -60,7 +58,7 @@ export const ComboboxInputGroup = React.forwardRef(function ComboboxInputGroup(
           });
         },
       },
-      elementProps,
+      componentProps,
     ],
     state,
     stateAttributesMapping: triggerStateAttributesMapping,

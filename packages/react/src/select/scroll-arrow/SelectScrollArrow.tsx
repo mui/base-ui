@@ -21,7 +21,7 @@ export const SelectScrollArrow = React.forwardRef(function SelectScrollArrow(
   componentProps: SelectScrollArrow.Props,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const { render, className, style, direction, keepMounted, ...elementProps } = componentProps;
+  const { direction, keepMounted, ...elementProps } = componentProps;
 
   const isUp = direction === 'up';
 
@@ -128,7 +128,7 @@ export const SelectScrollArrow = React.forwardRef(function SelectScrollArrow(
     },
   };
 
-  const element = useRenderElement('div', componentProps, {
+  const element = useRenderElement('div', elementProps, {
     ref: [forwardedRef, scrollArrowRef],
     state,
     props: [defaultProps, elementProps],

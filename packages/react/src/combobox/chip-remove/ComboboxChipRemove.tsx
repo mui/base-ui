@@ -21,14 +21,7 @@ export const ComboboxChipRemove = React.forwardRef(function ComboboxChipRemove(
   componentProps: ComboboxChipRemove.Props,
   forwardedRef: React.ForwardedRef<HTMLButtonElement>,
 ) {
-  const {
-    render,
-    className,
-    disabled: disabledProp = false,
-    nativeButton = true,
-    style,
-    ...elementProps
-  } = componentProps;
+  const { disabled: disabledProp = false, nativeButton = true, ...elementProps } = componentProps;
 
   const store = useComboboxRootContext();
   const index = useComboboxChipContext();
@@ -83,7 +76,7 @@ export const ComboboxChipRemove = React.forwardRef(function ComboboxChipRemove(
     return eventDetails;
   }
 
-  const element = useRenderElement('button', componentProps, {
+  const element = useRenderElement('button', elementProps, {
     ref: [forwardedRef, buttonRef],
     state,
     props: [

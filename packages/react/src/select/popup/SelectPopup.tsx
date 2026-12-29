@@ -48,7 +48,7 @@ export const SelectPopupPlain = React.forwardRef(function SelectPopup(
   componentProps: SelectPopupPlainProps,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const { render, className, style, finalFocus, initialFocus, ...elementProps } = componentProps;
+  const { finalFocus, initialFocus, ...elementProps } = componentProps;
 
   const store = useSelectRootContext();
   const multiple = store.useState('multiple');
@@ -446,7 +446,7 @@ export const SelectPopupPlain = React.forwardRef(function SelectPopup(
       !listElement && alignItemWithTriggerActive ? styleDisableScrollbar.className : undefined,
   };
 
-  const element = useRenderElement('div', componentProps, {
+  const element = useRenderElement('div', elementProps, {
     ref: [forwardedRef, store.context.popupRef, store.useStateSetter('popupElement')],
     state,
     stateAttributesMapping: popupTransitionStateMapping,

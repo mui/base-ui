@@ -62,7 +62,7 @@ export function usePopupViewport<Instant extends string | undefined>(
   store: PopupViewportStore<Instant>,
   side: Side,
 ) {
-  const { render, className, style, children, ...elementProps } = componentProps;
+  const { children, ...elementProps } = componentProps;
   const instant = store.useState('instantType');
 
   const direction = useDirection();
@@ -267,7 +267,7 @@ export function usePopupViewport<Instant extends string | undefined>(
     instant,
   };
 
-  return useRenderElement('div', componentProps, {
+  return useRenderElement('div', elementProps, {
     state,
     ref: forwardedRef,
     props: [elementProps, { children: childrenToRender }],

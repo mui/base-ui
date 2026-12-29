@@ -26,14 +26,7 @@ export function useNumberFieldStepperButton(
   forwardedRef: React.ForwardedRef<HTMLButtonElement>,
   isIncrement: boolean,
 ) {
-  const {
-    render,
-    className,
-    disabled: disabledProp = false,
-    nativeButton = true,
-    style,
-    ...elementProps
-  } = componentProps;
+  const { disabled: disabledProp = false, nativeButton = true, ...elementProps } = componentProps;
 
   const {
     id,
@@ -125,7 +118,7 @@ export function useNumberFieldStepperButton(
     focusableWhenDisabled: true,
   });
 
-  return useRenderElement('button', componentProps, {
+  return useRenderElement('button', elementProps, {
     ref: [forwardedRef, buttonRef],
     state: { ...state, disabled },
     props: [props, elementProps, getButtonProps],

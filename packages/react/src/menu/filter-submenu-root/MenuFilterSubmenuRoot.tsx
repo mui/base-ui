@@ -146,7 +146,7 @@ function MenuFilterSubmenuNavigation(props: MenuFilterSubmenuNavigationProps) {
   const handleReturnFocus = useStableCallback(() => {
     // A plain parent has no input to return to. Focus the trigger this submenu opened from, as a
     // plain submenu does, so a hover close doesn't strand focus on the body.
-    const [ownTrigger] = store.context.triggerElements.elements();
+    const [ownTrigger] = store.context.triggerElements.values();
     return getReturnElement() ?? (isHTMLElement(ownTrigger) ? ownTrigger : null);
   });
 

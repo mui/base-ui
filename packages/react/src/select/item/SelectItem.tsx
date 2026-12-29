@@ -24,9 +24,6 @@ export const SelectItemPlain = React.forwardRef(function SelectItem(
   forwardedRef: React.ForwardedRef<HTMLElement>,
 ) {
   const {
-    render,
-    className,
-    style,
     value: itemValue = null,
     label,
     disabled: disabledProp = false,
@@ -193,7 +190,7 @@ export const SelectItemPlain = React.forwardRef(function SelectItem(
     },
   };
 
-  const element = useRenderElement('div', componentProps, {
+  const element = useRenderElement('div', elementProps, {
     ref: [buttonRef, forwardedRef, listItem.ref, itemRef],
     state,
     props: [itemProps, defaultProps, elementProps, getButtonProps],

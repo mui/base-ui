@@ -31,9 +31,6 @@ const MenuSubmenuTriggerPlain = React.forwardRef(function MenuSubmenuTriggerPlai
   forwardedRef: React.ForwardedRef<HTMLElement>,
 ) {
   const {
-    render,
-    className,
-    style,
     label,
     id: idProp,
     nativeButton = false,
@@ -190,7 +187,7 @@ const MenuSubmenuTriggerPlain = React.forwardRef(function MenuSubmenuTriggerPlai
     ? { onKeyDown: submenuRootContext.onTriggerKeyDown }
     : undefined;
 
-  return useRenderElement('div', componentProps, {
+  return useRenderElement('div', elementProps, {
     state,
     stateAttributesMapping: triggerOpenStateMapping,
     props: [

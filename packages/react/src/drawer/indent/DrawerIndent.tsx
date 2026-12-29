@@ -28,8 +28,6 @@ export const DrawerIndent = React.forwardRef(function DrawerIndent(
   componentProps: DrawerIndent.Props,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const { render, className, style, ...elementProps } = componentProps;
-
   const providerContext = useDrawerProviderContext();
 
   const active = providerContext?.active ?? false;
@@ -70,7 +68,7 @@ export const DrawerIndent = React.forwardRef(function DrawerIndent(
           [DrawerBackdropCssVars.swipeProgress]: '0',
         } as React.CSSProperties,
       },
-      elementProps,
+      componentProps,
     ],
     stateAttributesMapping,
   });

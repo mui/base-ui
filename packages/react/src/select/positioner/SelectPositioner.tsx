@@ -43,8 +43,6 @@ export const SelectPositioner = React.forwardRef(function SelectPositioner(
 ) {
   const {
     anchor,
-    className,
-    render,
     // `useAnchorPositioning` applies the same defaults to the undefined values; the names
     // remain destructured to exclude the props from `elementProps`.
     positionMethod,
@@ -59,7 +57,6 @@ export const SelectPositioner = React.forwardRef(function SelectPositioner(
     disableAnchorTracking,
     alignItemWithTrigger: alignItemWithTriggerProp = true,
     collisionAvoidance = DROPDOWN_COLLISION_AVOIDANCE,
-    style,
     ...elementProps
   } = componentProps;
 
@@ -134,10 +131,9 @@ export const SelectPositioner = React.forwardRef(function SelectPositioner(
 
   const setPositionerElement = store.useStateSetter('positionerElement');
 
-  const element = usePositioner(componentProps, state, {
+  const element = usePositioner(elementProps, state, {
     styles: positionerStyles,
     transitionStatus,
-    props: elementProps,
     refs: [forwardedRef, setPositionerElement],
     hidden: !mounted,
     inert: !open,

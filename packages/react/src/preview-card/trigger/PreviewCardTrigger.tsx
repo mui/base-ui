@@ -24,17 +24,7 @@ export const PreviewCardTrigger = fastComponentRef(function PreviewCardTrigger(
   componentProps: PreviewCardTrigger.Props,
   forwardedRef: React.ForwardedRef<HTMLAnchorElement>,
 ) {
-  const {
-    render,
-    className,
-    delay,
-    closeDelay,
-    id: idProp,
-    payload,
-    handle,
-    style,
-    ...elementProps
-  } = componentProps;
+  const { delay, closeDelay, id: idProp, payload, handle, ...elementProps } = componentProps;
 
   const rootStore = usePreviewCardRootContext(true);
   const handleStore = usePopupHandleStore(handle);
@@ -83,7 +73,7 @@ export const PreviewCardTrigger = fastComponentRef(function PreviewCardTrigger(
     isOpenedByThisTrigger,
   );
 
-  const element = useRenderElement('a', componentProps, {
+  const element = useRenderElement('a', elementProps, {
     state,
     ref: [forwardedRef, registerTrigger, triggerElementRef],
     props: [
