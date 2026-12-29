@@ -639,33 +639,29 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
       ...(portalNode?.querySelectorAll('[data-base-ui-portal]') ?? []),
     ];
 
-    return mergeCleanups(
-      markOthers(portalElements),
-      (modal || isUntrappedTypeableCombobox) &&
-        markOthers(
-          [
-            ...portalElements,
-            beforeGuardRef.current,
-            afterGuardRef.current,
-            portalContext?.beforeOutsideRef.current,
-            portalContext?.afterOutsideRef.current,
-            ...(getInsideElements() ?? []),
-            tree
-              ?.ancestors(store.select('popupNodeId'))
-              .find((node) => isTypeableCombobox(node.context?.elements.domReference || null))
-              ?.context?.elements.domReference,
-            previousFocusableElement,
-            nextFocusableElement?.current,
-            isUntrappedTypeableCombobox && contains(comboboxInputGroup, domReference)
-              ? comboboxInputGroup
-              : null,
-            // Keep the input's `<label>`s exposed so it keeps its accessible name.
-            ...(isUntrappedTypeableCombobox
-              ? [domReference, ...((domReference as HTMLInputElement).labels ?? [])]
-              : []),
-          ].filter((element) => element != null),
-          { ariaHidden: true, mark: false },
-        ),
+    return markOthers(
+      portalElements,
+      (modal || isUntrappedTypeableCombobox) && [
+        beforeGuardRef.current,
+        afterGuardRef.current,
+        portalContext?.beforeOutsideRef.current,
+        portalContext?.afterOutsideRef.current,
+        ...(getInsideElements() ?? []),
+        tree
+          ?.ancestors(store.select('popupNodeId'))
+          .find((node) => isTypeableCombobox(node.context?.elements.domReference || null))?.context
+          ?.elements.domReference,
+        previousFocusableElement,
+        nextFocusableElement?.current,
+        // Keep controls in the input group and the input's labels exposed.
+        ...(isUntrappedTypeableCombobox
+          ? [
+              contains(comboboxInputGroup, domReference) ? comboboxInputGroup : null,
+              domReference,
+              ...((domReference as HTMLInputElement).labels ?? []),
+            ]
+          : []),
+      ],
     );
   }, [
     open,
