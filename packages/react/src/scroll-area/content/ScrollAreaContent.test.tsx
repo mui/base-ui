@@ -195,6 +195,31 @@ describe('<ScrollArea.Content />', () => {
     await waitFor(() => expect(root).toHaveAttribute('data-has-overflow-y'));
   });
 
+  it.skipIf(isJSDOM)(
+    'returns the viewport to the tab order when replacement content grows',
+    async () => {
+      const renderArea = (element: React.ReactElement, height: number) => (
+        <ScrollArea.Root style={{ width: 100, height: 100 }}>
+          <ScrollArea.Viewport data-testid="viewport" style={{ width: '100%', height: '100%' }}>
+            <ScrollArea.Content render={element} style={{ height }} />
+          </ScrollArea.Viewport>
+        </ScrollArea.Root>
+      );
+
+      const { rerender, user } = await render(renderArea(<div />, 500));
+      const viewport = screen.getByTestId('viewport');
+      await waitFor(() => expect(viewport).toHaveAttribute('tabindex', '0'));
+
+      await rerender(renderArea(<section />, 50));
+      await waitFor(() => expect(viewport).toHaveAttribute('tabindex', '-1'));
+
+      await rerender(renderArea(<section />, 500));
+      await waitFor(() => expect(viewport).toHaveAttribute('tabindex', '0'));
+      await user.tab();
+      expect(viewport).toHaveFocus();
+    },
+  );
+
   it('supports a custom content renderer that does not forward its ref', async () => {
     const ContentWithoutRef = React.forwardRef<
       HTMLDivElement,

@@ -1,6 +1,6 @@
 'use client';
 import * as React from 'react';
-import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
+import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import type { BaseUIComponentProps } from '../../internals/types';
 import { useScrollAreaViewportContext } from '../viewport/ScrollAreaViewportContext';
 import { useRenderElement } from '../../internals/useRenderElement';
@@ -24,37 +24,30 @@ export const ScrollAreaContent = React.forwardRef(function ScrollAreaContent(
   const computeThumbPosition = useScrollAreaViewportContext();
   const { hasMeasuredScrollbar, viewportState } = useScrollAreaRootContext();
 
-  const contentWrapperRef = React.useRef<HTMLDivElement | null>(null);
-  const computeOnInitialResizeRef = React.useRef(hasMeasuredScrollbar);
-
-  useIsoLayoutEffect(() => {
-    if (typeof ResizeObserver === 'undefined') {
+  // The render prop can replace the content element without remounting this part.
+  const observeContent = useStableCallback((element: HTMLElement | null) => {
+    if (!element || typeof ResizeObserver === 'undefined') {
       return undefined;
     }
 
-    let hasInitialized = false;
+    // The viewport's initial measurement already covers content present on mount.
+    // For nodes attached later, compute overflow on the first notification too.
+    let shouldCompute = hasMeasuredScrollbar;
     const resizeObserver = new ResizeObserver(() => {
-      // ResizeObserver fires once upon observing. Skip that initial call to avoid
-      // double-calculating the thumb position on mount, unless the content mounted
-      // after the viewport's initial measurement (in which case this fire is what
-      // brings the overflow state in sync).
-      if (hasInitialized || computeOnInitialResizeRef.current) {
+      if (shouldCompute) {
         computeThumbPosition();
       }
-      hasInitialized = true;
+      shouldCompute = true;
     });
-
-    if (contentWrapperRef.current) {
-      resizeObserver.observe(contentWrapperRef.current);
-    }
+    resizeObserver.observe(element);
 
     return () => {
       resizeObserver.disconnect();
     };
-  }, [computeThumbPosition]);
+  });
 
   const element = useRenderElement('div', componentProps, {
-    ref: [forwardedRef, contentWrapperRef],
+    ref: [forwardedRef, observeContent],
     state: viewportState,
     stateAttributesMapping: scrollAreaStateAttributesMapping,
     props: [
