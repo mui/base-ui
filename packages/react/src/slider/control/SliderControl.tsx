@@ -144,6 +144,11 @@ export const SliderControl = React.forwardRef(function SliderControl(
     const insetThumbOffset = gesture.insetThumbOffset;
     const controlSize =
       (vertical ? height : width) - offsetStart - offsetEnd - insetThumbOffset * 2;
+    // Suspense can hide a connected control mid-drag. Keep the last measurable value.
+    if (controlSize <= 0) {
+      return null;
+    }
+
     const fingerPosition = fingerCoords[vertical ? 'y' : 'x'] - (gesture.thumbCenterOffset ?? 0);
 
     const valueSize = vertical
