@@ -40,7 +40,6 @@ import {
 import type { ReturnFocusSession } from './returnFocus';
 import { AFTER_CONTENT, BEFORE_CONTENT, focusRoute, getFocusRoute } from './focusRoute';
 import {
-  hasCloseRequestSince,
   invalidateCloseRequest,
   markCloseRequest,
   noteFocusMove,
@@ -607,7 +606,7 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
       return;
     }
 
-    const closeRequestMark = markCloseRequest(store.context);
+    const { openSession } = store.context;
     lastInteractionTypeRef.current = '';
 
     const doc = ownerDocument(floatingFocusElement);
@@ -645,11 +644,10 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
           const currentActiveElement = activeElement(doc);
 
           return (
-            // If the floating element has closed before this runs — e.g. tabbing out of a
-            // kept-mounted popup — don't pull focus back onto the initial element after it has
-            // legitimately moved elsewhere.
-            openRef.current &&
-            !hasCloseRequestSince(store.context, closeRequestMark) &&
+            // A controlled popup may refuse a close request. Only an actual close or a
+            // subsequent opening invalidates this frame.
+            store.select('open') &&
+            store.context.openSession === openSession &&
             (hadFocusInside ||
               currentActiveElement === elToFocus ||
               !contains(floatingFocusElement, currentActiveElement))
@@ -657,7 +655,7 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
         },
       });
     });
-  }, [disabled, open, floatingFocusElement, propsRef, openRef, store]);
+  }, [disabled, open, floatingFocusElement, propsRef, store]);
 
   // A return-focus queued by the effect cleanup. If the effect re-arms in the same commit, a
   // dependency changed while the popup stayed open, so the cleanup was not a close.
@@ -683,6 +681,7 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
     // earlier ones belong to an earlier session, whose job may not have run yet (a reopen in the
     // close commit).
     const since = pending ? pending.since : markCloseRequest(store.context);
+    const { openSession } = store.context;
 
     const doc = ownerDocument(floatingFocusElement);
     // The trigger and popup can live in different roots. Keep the popup's root
@@ -757,6 +756,10 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
           isPreventScrollSupported(doc),
         );
         const run = () => {
+          // A held press can outlive a whole reopen and close, leaving the popup closed again.
+          if (intent?.settle && store.context.openSession !== openSession) {
+            return;
+          }
           const activeEl = getActiveElement();
           if (store.select('open') && !intent?.type && floatingFocusElement.isConnected) {
             return;

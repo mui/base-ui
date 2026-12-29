@@ -89,6 +89,8 @@ export interface PopupInteractionReader {
  * code that can run against them only reads these fields.
  */
 export interface PopupInteractionContext {
+  /** Replaced by BasePopupStore on each transition from closed to open. */
+  openSession?: object | undefined;
   closeRequest?: CloseRequest | undefined;
   focusRoute?: FocusRoute | undefined;
   readonly events: PopupEvents;

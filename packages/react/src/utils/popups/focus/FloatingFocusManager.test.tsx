@@ -8,7 +8,13 @@ import { Menu } from '@base-ui/react/menu';
 import { Menubar } from '@base-ui/react/menubar';
 import { Popover } from '@base-ui/react/popover';
 import { Select } from '@base-ui/react/select';
-import { createRenderer, isJSDOM, resetBrowserPointer, waitSingleFrame } from '#test-utils';
+import {
+  createRenderer,
+  holdFrames,
+  isJSDOM,
+  resetBrowserPointer,
+  waitSingleFrame,
+} from '#test-utils';
 
 const POPUPS = [
   { name: 'Dialog', Popup: Dialog, Positioner: Dialog.Viewport },
@@ -130,6 +136,30 @@ describe('FloatingFocusManager', () => {
       expect(initialFocus.mock.calls).toEqual([['']]);
     });
 
+    it('focuses a controlled dialog that refuses a close before the first frame', async () => {
+      const actionsRef = React.createRef<Dialog.Root.Actions>();
+      const onOpenChange = vi.fn();
+      const runFrames = holdFrames();
+
+      await render(
+        <Dialog.Root open actionsRef={actionsRef} onOpenChange={onOpenChange}>
+          <Dialog.Portal>
+            <Dialog.Popup>
+              <button>Inside</button>
+            </Dialog.Popup>
+          </Dialog.Portal>
+        </Dialog.Root>,
+      );
+
+      const button = screen.getByRole('button', { name: 'Inside' });
+      expect(button).not.toHaveFocus();
+      await act(async () => actionsRef.current!.close());
+      expect(onOpenChange).toHaveBeenCalledWith(false, expect.anything());
+      await runFrames();
+
+      expect(button).toHaveFocus();
+    });
+
     it('does not move focus into a kept-mounted popup that closed before the next frame', async () => {
       const initialFocus = vi.fn(() => true);
 
@@ -148,16 +178,13 @@ describe('FloatingFocusManager', () => {
       const { rerender } = await render(<App open={false} />);
       const focusSpy = vi.spyOn(screen.getByTestId('inside'), 'focus');
 
-      const frames: FrameRequestCallback[] = [];
-      vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) =>
-        frames.push(callback),
-      );
+      const runFrames = holdFrames();
 
       await rerender(<App open />);
       expect(initialFocus).toHaveBeenCalledTimes(1);
 
       await rerender(<App open={false} />);
-      await act(async () => frames.forEach((callback) => callback(0)));
+      await runFrames();
 
       expect(focusSpy).not.toHaveBeenCalled();
     });

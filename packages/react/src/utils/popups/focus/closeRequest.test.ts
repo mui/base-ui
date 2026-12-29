@@ -3,7 +3,6 @@ import { createChangeEventDetails } from '../../../internals/createBaseUIEventDe
 import { REASONS } from '../../../internals/reasons';
 import { PopupTriggerMap } from '../popupTriggerMap';
 import {
-  hasCloseRequestSince,
   invalidateCloseRequest,
   markCloseRequest,
   noteFocusMove,
@@ -31,8 +30,7 @@ function dispatchOpen(store: FloatingRootStore) {
   store.setOpen(true, createChangeEventDetails(REASONS.triggerPress));
 }
 
-// Close request lifetime as event sequences. A mark is a focus session starting (or initial
-// focus being scheduled); a take is the session's return job, once its close has committed.
+// A focus session marks the request when it starts and takes it once the close commits.
 describe('FloatingRootStore close requests', () => {
   it('records a close with its event and reason', () => {
     const store = createStore();
@@ -90,7 +88,6 @@ describe('FloatingRootStore close requests', () => {
     dispatchClose(store);
     const session = markCloseRequest(store.context);
 
-    expect(hasCloseRequestSince(store.context, session)).toBe(false);
     expect(takeCloseRequest(store.context, session)).toBe(undefined);
 
     const event = dispatchClose(store);
@@ -115,7 +112,6 @@ describe('FloatingRootStore close requests', () => {
     dispatchClose(store, new KeyboardEvent('keydown', { key: 'Tab' }));
     invalidateCloseRequest(store.context, new PointerEvent('pointerdown'));
 
-    expect(hasCloseRequestSince(store.context, session)).toBe(false);
     expect(takeCloseRequest(store.context, session)).toBe(undefined);
   });
 

@@ -10,7 +10,7 @@ import { Menu } from '@base-ui/react/menu';
 import { NavigationMenu } from '@base-ui/react/navigation-menu';
 import { Popover } from '@base-ui/react/popover';
 import { Select } from '@base-ui/react/select';
-import { createRenderer, holdExit, isJSDOM, wait } from '#test-utils';
+import { createRenderer, firePointer, holdExit, isJSDOM, wait } from '#test-utils';
 
 /** Records every element that receives focus from now until the test ends. */
 function recordFocusedElements() {
@@ -114,6 +114,61 @@ describe('FloatingFocusManager: focus return at close', () => {
       expect(focusSpy.mock.calls).toEqual([[{ preventScroll: true }]]);
     });
   });
+
+  // jsdom doesn't support preventScroll, so an outside press never schedules a focus return.
+  it.skipIf(isJSDOM)(
+    'discards a held outside press when the menu reopens and closes before release',
+    async () => {
+      const exit = holdExit();
+      const first = React.createRef<HTMLButtonElement>();
+      const second = React.createRef<HTMLButtonElement>();
+
+      function App({ open, target }: { open: boolean; target?: 'first' | 'second' }) {
+        return (
+          <div>
+            <Menu.Root modal={false} open={open}>
+              <Menu.Trigger>Trigger</Menu.Trigger>
+              <Menu.Portal>
+                <Menu.Positioner>
+                  <Menu.Popup data-testid="popup" finalFocus={target === 'first' ? first : second}>
+                    <Menu.Item>Item</Menu.Item>
+                  </Menu.Popup>
+                </Menu.Positioner>
+              </Menu.Portal>
+            </Menu.Root>
+            <button ref={first}>First</button>
+            {target && <button ref={second}>Second</button>}
+            <div data-testid="outside" />
+          </div>
+        );
+      }
+
+      const { rerender } = await render(<App open target="first" />);
+      await waitFor(() => expectFocusInside('popup'));
+      const outside = screen.getByTestId('outside');
+      await act(async () => {
+        firePointer.down(outside, { pointerType: 'mouse', button: 0, timeStamp: 10 });
+      });
+      await rerender(<App open={false} target="first" />);
+      expect(screen.getByTestId('popup')).toHaveAttribute('data-ending-style');
+      expect(first.current).not.toHaveFocus();
+
+      await rerender(<App open target="second" />);
+      await waitFor(() => expectFocusInside('popup'));
+      await rerender(<App open={false} target="second" />);
+      await exit.release();
+      expect(second.current).toHaveFocus();
+
+      // Removing the new target leaves focus on the body, where a late return could take it.
+      await rerender(<App open={false} />);
+      expect(document.body).toHaveFocus();
+      await act(async () => {
+        firePointer.up(outside, { pointerType: 'mouse', button: 0, timeStamp: 100 });
+        await wait(0);
+      });
+      expect(document.body).toHaveFocus();
+    },
+  );
 
   describe('reopened in the close commit', () => {
     function ReopeningPopover(props: { reopenRef: React.RefObject<boolean> }) {

@@ -3,7 +3,13 @@ import { expect, vi, describe, it } from 'vitest';
 import { act, fireEvent, flushMicrotasks, screen, waitFor } from '@mui/internal-test-utils';
 import type { InteractionType } from '@base-ui/utils/useEnhancedClickHandler';
 import type { createRenderer } from '#test-utils';
-import { isJSDOM, pressWithScreenReader, tapWithTouch, waitSingleFrame } from '#test-utils';
+import {
+  holdFrames,
+  isJSDOM,
+  pressWithScreenReader,
+  tapWithTouch,
+  waitSingleFrame,
+} from '#test-utils';
 
 /**
  * Focus management of a popup through its public parts:
@@ -1127,26 +1133,6 @@ export function popupFocusConformanceTests(config: PopupFocusConformanceTestsCon
       );
     });
   }
-}
-
-// Holds the animation frames requested from now on until the test runs them.
-function holdFrames() {
-  const frames = new Map<number, FrameRequestCallback>();
-  let lastId = 0;
-  vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => {
-    lastId += 1;
-    frames.set(lastId, callback);
-    return lastId;
-  });
-  vi.spyOn(window, 'cancelAnimationFrame').mockImplementation((id) => {
-    frames.delete(id);
-  });
-  return () =>
-    act(async () => {
-      vi.mocked(window.requestAnimationFrame).mockRestore();
-      vi.mocked(window.cancelAnimationFrame).mockRestore();
-      frames.forEach((callback) => callback(performance.now()));
-    });
 }
 
 function isHiddenFromAssistiveTechnology(element: Element) {

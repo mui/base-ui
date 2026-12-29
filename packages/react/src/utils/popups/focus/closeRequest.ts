@@ -55,11 +55,6 @@ export function noteFocusMove(store: RequestStore) {
   }
 }
 
-/** Whether a request newer than `mark` is pending. */
-export function hasCloseRequestSince(store: RequestStore, mark: CloseRequestMark) {
-  return !!store.closeRequest && store.closeRequest !== mark;
-}
-
 /** Takes the pending request if it is newer than `mark`. */
 export function takeCloseRequest(
   store: RequestStore,
