@@ -39,7 +39,7 @@ const ComboboxItemInner = React.forwardRef(function ComboboxItemInner(
     nativeButton = false,
     id: idProp,
     ...elementProps
-  }: ComboboxItem.Props & { id?: string | undefined } = componentProps;
+  }: ComboboxItemInnerProps & { id?: string | undefined } = componentProps;
 
   const listItem = useCompositeListItem({
     guess: true,
