@@ -41,8 +41,7 @@ export type State = ValuePopupState & {
   scrollUpArrowVisible: boolean;
   scrollDownArrowVisible: boolean;
 
-  /** How many scroll arrow parts are rendered, visible or not. */
-  scrollArrowCount: number;
+  hasScrollArrows: boolean;
 
   // A filterable select keeps real focus on its input and navigates the list virtually.
   keyboardOpen: boolean;
@@ -65,6 +64,9 @@ export type State = ValuePopupState & {
  * `selectors`, so writing to a ref never notifies subscribers.
  */
 export type SelectStoreContext = ValuePopupContext<SelectRoot.OpenChangeEventDetails> & {
+  /** Only the presence of scroll arrows affects the list's scrollbar. */
+  scrollArrowCount: number;
+  readonly scrollHandlerRef: React.RefObject<((scroller: HTMLDivElement) => void) | null>;
   readonly valueRef: React.RefObject<HTMLSpanElement | null>;
   readonly selectionRef: React.RefObject<{
     allowUnselectedMouseUp: boolean;
@@ -107,8 +109,6 @@ export type SelectStoreContext = ValuePopupContext<SelectRoot.OpenChangeEventDet
   ) => void;
   /** Called with the item a multiple select's press toggled, once the change is accepted. */
   onItemToggle: (itemValue: unknown, eventDetails: SelectRoot.ChangeEventDetails) => void;
-  /** Grows an aligned popup as its list scrolls, and updates the scroll arrows. */
-  handleListScroll: (scroller: HTMLElement) => void;
   /**
    * Publishes the highlighted element for a filterable select, and reports the highlighted item
    * through `onItemHighlighted` if it changed.
@@ -159,7 +159,6 @@ export const selectors = {
     // keep a previously selected item marked as selected.
     return compareItemEquality(itemValue, selectedValue, comparer);
   },
-  hasScrollArrows: (state: State) => state.scrollArrowCount > 0,
   highlightedItemId: (state: State) => state.highlightedItem?.id || undefined,
 };
 

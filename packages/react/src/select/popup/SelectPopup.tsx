@@ -3,7 +3,7 @@ import * as React from 'react';
 import { getComputedStyle, getParentNode, isElement } from '@floating-ui/utils/dom';
 import { addEventListener } from '@base-ui/utils/addEventListener';
 import { platform } from '@base-ui/utils/platform';
-import { useContextCallback } from '@base-ui/utils/store';
+import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { ownerDocument, ownerWindow } from '@base-ui/utils/owner';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { useAnimationFrame } from '@base-ui/utils/useAnimationFrame';
@@ -83,7 +83,7 @@ export const SelectPopupPlain = React.forwardRef(function SelectPopup(
 
   const scrollArrowFrame = useAnimationFrame();
 
-  useContextCallback(store.context, 'handleListScroll', (scroller) => {
+  const handleScroll = useStableCallback((scroller: HTMLDivElement) => {
     const popupElement = store.context.popupRef.current;
     if (!positionerElement || !popupElement || !initialPlacedRef.current) {
       return;
@@ -153,6 +153,9 @@ export const SelectPopupPlain = React.forwardRef(function SelectPopup(
 
     store.syncScrollArrows(scroller);
   });
+
+  // A suspended replacement must leave the visible popup's scroll handler in place.
+  React.useImperativeHandle(store.context.scrollHandlerRef, () => handleScroll, [handleScroll]);
 
   usePopupOpenComplete(store, open);
 
@@ -397,7 +400,7 @@ export const SelectPopupPlain = React.forwardRef(function SelectPopup(
       if (listElement) {
         return;
       }
-      store.context.handleListScroll(event.currentTarget);
+      handleScroll(event.currentTarget);
     },
     ...(alignItemWithTriggerActive && {
       style: listElement ? { height: '100%' } : LIST_FUNCTIONAL_STYLES,

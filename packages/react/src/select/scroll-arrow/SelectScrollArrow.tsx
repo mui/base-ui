@@ -43,10 +43,14 @@ export const SelectScrollArrow = React.forwardRef(function SelectScrollArrow(
   const { mounted, transitionStatus, setMounted } = useTransitionStatus(visible);
 
   useIsoLayoutEffect(() => {
-    store.set('scrollArrowCount', store.state.scrollArrowCount + 1);
+    store.context.scrollArrowCount += 1;
+    store.set('hasScrollArrows', true);
 
     return () => {
-      store.set('scrollArrowCount', store.state.scrollArrowCount - 1);
+      store.context.scrollArrowCount -= 1;
+      if (store.context.scrollArrowCount === 0) {
+        store.set('hasScrollArrows', false);
+      }
     };
   }, [store]);
 

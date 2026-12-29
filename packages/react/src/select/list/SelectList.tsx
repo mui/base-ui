@@ -17,7 +17,7 @@ export const SelectListPlain = React.forwardRef(function SelectList(
   const readOnly = store.useField('readOnly');
   const { alignItemWithTriggerActive } = useSelectPositionerContext();
 
-  const hasScrollArrows = store.useState('hasScrollArrows');
+  const hasScrollArrows = store.useField('hasScrollArrows');
   const openMethod = store.useField('openMethod');
   const id = store.useField('id');
 
@@ -27,7 +27,7 @@ export const SelectListPlain = React.forwardRef(function SelectList(
     'aria-multiselectable': multiple || undefined,
     'aria-readonly': readOnly || undefined,
     onScroll(event) {
-      store.context.handleListScroll(event.currentTarget);
+      store.context.scrollHandlerRef.current?.(event.currentTarget);
     },
     ...(alignItemWithTriggerActive && {
       style: LIST_FUNCTIONAL_STYLES,

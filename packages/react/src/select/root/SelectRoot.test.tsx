@@ -5913,6 +5913,40 @@ describe('<Select.Root />', () => {
   });
 
   describe('typeahead', () => {
+    it('commits the latest equal value object on a closed trigger', async () => {
+      const onValueChange = vi.fn();
+      const original = { id: 1, label: 'Apple', revision: 1 };
+      const replacement = { ...original, revision: 2 };
+
+      function App({ item }: { item: typeof original }) {
+        return (
+          <Select.Root<typeof original>
+            isItemEqualToValue={(a, b) => a.id === b.id}
+            onValueChange={onValueChange}
+          >
+            <Select.Trigger>Choose</Select.Trigger>
+            <Select.Portal>
+              <Select.Positioner>
+                <Select.Popup>
+                  <Select.Item value={item}>{item.label}</Select.Item>
+                </Select.Popup>
+              </Select.Positioner>
+            </Select.Portal>
+          </Select.Root>
+        );
+      }
+
+      const { user, setProps } = await render(<App item={original} />);
+      const trigger = screen.getByRole('combobox');
+      await act(async () => trigger.focus());
+      // Focus mounts the closed list asynchronously. Register the original item first.
+      await screen.findByText('Apple');
+      await setProps({ item: replacement });
+      expect(trigger).toHaveAttribute('aria-expanded', 'false');
+      await user.keyboard('a');
+      expect(onValueChange.mock.calls[0]?.[0]).toBe(replacement);
+    });
+
     it('matches an item by its label when the rendered text differs', async () => {
       const { user } = await render(
         <Select.Root>
