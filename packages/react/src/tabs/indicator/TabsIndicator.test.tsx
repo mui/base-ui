@@ -635,6 +635,28 @@ describe('<Tabs.Indicator />', () => {
       expect(bubble).not.toHaveAttribute('hidden');
     });
 
+    it('only starts observing the added tab when the list grows', async () => {
+      function App({ extra }: { extra: boolean }) {
+        return (
+          <Tabs.Root defaultValue="one">
+            <Tabs.List>
+              <Tabs.Tab value="one">One</Tabs.Tab>
+              {extra && <Tabs.Tab value="two">Two</Tabs.Tab>}
+              <Tabs.Indicator />
+            </Tabs.List>
+          </Tabs.Root>
+        );
+      }
+
+      const observe = vi.spyOn(ResizeObserver.prototype, 'observe');
+      const { setProps } = await render(<App extra={false} />);
+      expect(observe).toHaveBeenCalledWith(screen.getByRole('tab', { name: 'One' }));
+      observe.mockClear();
+
+      await setProps({ extra: true });
+      expect(observe).toHaveBeenCalledExactlyOnceWith(screen.getByRole('tab', { name: 'Two' }));
+    });
+
     it('updates position when a new tab is inserted and then resized', async () => {
       function TestTabs({ insertedTabWidth }: { insertedTabWidth: number | null }) {
         return (
