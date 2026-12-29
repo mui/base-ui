@@ -139,12 +139,14 @@ export const ScrollAreaViewport = React.forwardRef(function ScrollAreaViewport(
 
     const scrollbarYEl = scrollbarYRef.current;
     const scrollbarXEl = scrollbarXRef.current;
-    const nextHiddenState = getHiddenState(viewportEl);
+    const x = viewportWidth >= contentWidth;
+    const y = viewportHeight >= contentHeight;
+    const nextHiddenState: HiddenState = { x, y, corner: x || y };
 
     // Both stay 0 when either scrollbar is hidden.
     let nextCornerWidth = 0;
     let nextCornerHeight = 0;
-    if (!nextHiddenState.x && !nextHiddenState.y) {
+    if (!nextHiddenState.corner) {
       nextCornerWidth = scrollbarYEl?.offsetWidth || 0;
       nextCornerHeight = scrollbarXEl?.offsetHeight || 0;
     }
@@ -219,20 +221,19 @@ export const ScrollAreaViewport = React.forwardRef(function ScrollAreaViewport(
         return undefined;
       }
 
-      let hasInitialized = false;
+      // Content mounted after the first measurement may bring a new scrollbar even if
+      // the viewport dimensions haven't changed. Only skip the initial mount notification.
+      let shouldMeasure = lastMeasuredViewportMetricsRef.current.length > 0;
       const resizeObserver = new ResizeObserver(() => {
-        // The observer fires once upon observing. Skip that call when the dimensions match the
-        // last measurement. Otherwise they changed since, or the element mounted later, and
-        // this call is what brings the overflow state in sync.
         const viewport = viewportRef.current;
         if (
           viewport &&
-          (hasInitialized ||
+          (shouldMeasure ||
             getViewportMetrics(viewport).join() !== lastMeasuredViewportMetricsRef.current.join())
         ) {
           computeThumbPosition();
         }
-        hasInitialized = true;
+        shouldMeasure = true;
       });
       resizeObserver.observe(element);
 
@@ -370,13 +371,6 @@ export interface ScrollAreaViewportState extends ScrollAreaRootState {}
 export namespace ScrollAreaViewport {
   export type Props = ScrollAreaViewportProps;
   export type State = ScrollAreaViewportState;
-}
-
-function getHiddenState(viewport: HTMLElement): HiddenState {
-  return {
-    y: viewport.clientHeight >= viewport.scrollHeight,
-    x: viewport.clientWidth >= viewport.scrollWidth,
-  };
 }
 
 function getViewportMetrics(viewportEl: HTMLElement) {

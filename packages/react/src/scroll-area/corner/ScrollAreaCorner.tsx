@@ -33,7 +33,7 @@ export const ScrollAreaCorner = React.forwardRef(function ScrollAreaCorner(
     ],
   });
 
-  if (hiddenState.x || hiddenState.y) {
+  if (hiddenState.corner) {
     return null;
   }
 

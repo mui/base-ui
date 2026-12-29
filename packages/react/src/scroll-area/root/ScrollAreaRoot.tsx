@@ -17,7 +17,7 @@ import * as ScrollAreaRootCssVars from './ScrollAreaRootCssVars';
 const DEFAULT_COORDS = { x: 0, y: 0 };
 const DEFAULT_SIZE = { width: 0, height: 0 };
 const DEFAULT_OVERFLOW_EDGES = { xStart: false, xEnd: false, yStart: false, yEnd: false };
-const DEFAULT_HIDDEN_STATE = { x: true, y: true };
+const DEFAULT_HIDDEN_STATE = { x: true, y: true, corner: true };
 
 export type HiddenState = typeof DEFAULT_HIDDEN_STATE;
 export type OverflowEdges = typeof DEFAULT_OVERFLOW_EDGES;
@@ -292,9 +292,9 @@ export const ScrollAreaRoot = React.forwardRef(function ScrollAreaRoot(
       overflowXEnd: overflowEdges.xEnd,
       overflowYStart: overflowEdges.yStart,
       overflowYEnd: overflowEdges.yEnd,
-      cornerHidden: hiddenState.x || hiddenState.y,
+      cornerHidden: hiddenState.corner,
     }),
-    [scrollingX, scrollingY, hiddenState.x, hiddenState.y, overflowEdges],
+    [scrollingX, scrollingY, hiddenState, overflowEdges],
   );
 
   const props: HTMLProps = {
