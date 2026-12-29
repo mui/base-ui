@@ -30,10 +30,9 @@ export const ContextMenuTrigger = React.forwardRef(function ContextMenuTrigger(
 
   const {
     setAnchor,
-    actionsRef,
+    storeRef,
     internalBackdropRef,
     backdropRef,
-    positionerRef,
     allowMouseUpTriggerRef,
     initialCursorPointRef,
     rootId,
@@ -67,7 +66,7 @@ export const ContextMenuTrigger = React.forwardRef(function ContextMenuTrigger(
     });
 
     allowMouseUpRef.current = false;
-    actionsRef.current?.setOpen(true, createChangeEventDetails(REASONS.triggerPress, event));
+    storeRef.current?.setOpen(true, createChangeEventDetails(REASONS.triggerPress, event));
 
     allowMouseUpTimeout.start(LONG_PRESS_DELAY, () => {
       allowMouseUpRef.current = true;
@@ -102,7 +101,7 @@ export const ContextMenuTrigger = React.forwardRef(function ContextMenuTrigger(
 
         const mouseUpTarget = getTarget(mouseEvent) as Element | null;
 
-        if (contains(positionerRef.current, mouseUpTarget)) {
+        if (contains(storeRef.current?.state.positionerElement, mouseUpTarget)) {
           return;
         }
 
@@ -110,10 +109,7 @@ export const ContextMenuTrigger = React.forwardRef(function ContextMenuTrigger(
           return;
         }
 
-        actionsRef.current?.setOpen(
-          false,
-          createChangeEventDetails(REASONS.cancelOpen, mouseEvent),
-        );
+        storeRef.current?.setOpen(false, createChangeEventDetails(REASONS.cancelOpen, mouseEvent));
       },
       { once: true, signal: mouseUpAbortController.signal },
     );

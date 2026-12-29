@@ -47,7 +47,7 @@ export const MenuRootInternal = fastComponent(function MenuRootInternal<Payload>
   const {
     children,
     open: openProp,
-    onItemHighlighted: onItemHighlightedProp,
+    onItemHighlighted,
     defaultOpen = false,
     disabled: disabledProp = false,
     modal: modalProp,
@@ -80,10 +80,6 @@ export const MenuRootInternal = fastComponent(function MenuRootInternal<Payload>
       };
     }
 
-    if (menubarContext) {
-      return menubarContext.parent;
-    }
-
     // Ensure this is not a Menu nested inside ContextMenu.Trigger.
     // ContextMenu parentContext is always undefined as ContextMenu.Root is instantiated with
     // <MenuRootContext.Provider value={undefined}>
@@ -94,9 +90,7 @@ export const MenuRootInternal = fastComponent(function MenuRootInternal<Payload>
       };
     }
 
-    return {
-      type: undefined,
-    };
+    return menubarContext?.parent ?? { type: undefined };
   }, [contextMenuContext, enclosingMenuStore, menubarContext, isSubmenu]);
 
   const rootId = useBaseUiId();
@@ -155,7 +149,6 @@ export const MenuRootInternal = fastComponent(function MenuRootInternal<Payload>
   const floatingTreeRoot = store.useState('popupTree');
 
   const activeTriggerElement = store.useState('activeTriggerElement');
-  const positionerElement = store.useState('positionerElement');
   const hoverEnabled = store.useField('hoverEnabled');
   const disabled = store.useState('disabled');
   const parent = store.useField('parent');
@@ -200,7 +193,7 @@ export const MenuRootInternal = fastComponent(function MenuRootInternal<Payload>
   // every subsequent transition. Clear it once the enter phase settles, unless an interactive
   // open change already replaced it.
   React.useEffect(() => {
-    if (seededInstantType === undefined) {
+    if (seededInstantType === undefined || (open && transitionStatus !== undefined)) {
       return undefined;
     }
 
@@ -215,20 +208,11 @@ export const MenuRootInternal = fastComponent(function MenuRootInternal<Payload>
     // one). Nothing is left to protect once closing starts — the exit's suppression was already
     // decided at its trigger commit — so clear now or the next reopen renders a stale
     // `[data-instant]`.
-    if (!open) {
-      clearSeededInstantType();
-      return undefined;
-    }
-
-    if (transitionStatus !== undefined) {
-      return undefined;
-    }
-
     // With no popup element (e.g. its subtree is suspended or waiting on data), there is no
     // enter transition to protect, and `useAnimationsFinished` would return without invoking the
     // callback — a ref assignment alone would never rerun this effect, leaving the seed stuck.
     // Clear immediately: a popup that appears after the reveal settles is page-load-like content.
-    if (store.context.popupRef.current == null) {
+    if (!open || store.context.popupRef.current == null) {
       clearSeededInstantType();
       return undefined;
     }
@@ -242,15 +226,11 @@ export const MenuRootInternal = fastComponent(function MenuRootInternal<Payload>
   }, [seededInstantType, open, transitionStatus, runOnceAnimationsFinish, store]);
 
   useIsoLayoutEffect(() => {
-    if (contextMenuContext && !parentMenuRootContext) {
-      // This is a context menu root.
-      // It doesn't support detached triggers yet, so we have to sync the parent context manually.
-      store.set('parent', {
-        type: 'context-menu',
-        context: contextMenuContext,
-      });
+    // Context menus don't support detached triggers yet, so no trigger forwards the parent.
+    if (parentFromContext.type === 'context-menu') {
+      store.set('parent', parentFromContext);
     }
-  }, [contextMenuContext, parentMenuRootContext, store]);
+  }, [parentFromContext, store]);
 
   React.useEffect(() => {
     if (!open) {
@@ -302,28 +282,21 @@ export const MenuRootInternal = fastComponent(function MenuRootInternal<Payload>
     };
   }, [store, getCommittedOpenState]);
 
-  const ctx = parent.type === 'context-menu' ? parent.context : undefined;
-
-  React.useImperativeHandle<HTMLElement | null, HTMLElement | null>(
-    ctx?.positionerRef,
-    () => positionerElement,
-    [positionerElement],
+  React.useImperativeHandle(
+    parent.type === 'context-menu' ? parent.context.storeRef : undefined,
+    () => store,
+    [store],
   );
-
-  React.useImperativeHandle(ctx?.actionsRef, () => ({ setOpen: store.setOpen }), [store]);
 
   const dismiss = useDismiss(store, {
     enabled: !disabled,
     escapeKeyBubbles: closeParentOnEsc && parent.type === 'menu',
     outsidePress() {
-      if (
+      return (
         parent.type !== 'context-menu' ||
-        store.context.lastOpenChangeEvent?.type === 'contextmenu'
-      ) {
-        return true;
-      }
-
-      return allowOutsidePressDismissalRef.current;
+        store.context.lastOpenChangeEvent?.type === 'contextmenu' ||
+        allowOutsidePressDismissalRef.current
+      );
     },
   });
 
@@ -383,8 +356,6 @@ export const MenuRootInternal = fastComponent(function MenuRootInternal<Payload>
     },
   });
 
-  const onItemHighlighted = useStableCallback(onItemHighlightedProp);
-
   const lastHighlightIndexRef = React.useRef(-1);
 
   // Runs when `activeIndex` commits and again when the item registry settles, since an index
@@ -415,10 +386,7 @@ export const MenuRootInternal = fastComponent(function MenuRootInternal<Payload>
     const { highlightReason, highlightEvent } = store.context;
     store.context.highlightReason = REASONS.none;
     store.context.highlightEvent = undefined;
-    if (!onItemHighlightedProp) {
-      return;
-    }
-    onItemHighlighted(
+    onItemHighlighted?.(
       item,
       createGenericEventDetails(highlightReason, highlightEvent, {
         label:
@@ -433,46 +401,41 @@ export const MenuRootInternal = fastComponent(function MenuRootInternal<Payload>
     syncHighlightedItem();
   }, [activeIndex, syncHighlightedItem]);
 
-  // Under virtual focus an element inside the popup holds real focus, so it takes the
-  // navigation's reference props too.
-  useSyncedValues(store, {
-    inputProps: virtualFocus ? (listNavigation.reference ?? EMPTY_OBJECT) : EMPTY_OBJECT,
-  });
-
-  const activeTriggerProps = React.useMemo(() => {
-    const mergedProps = mergeProps(
+  const activeTriggerProps = React.useMemo(
+    () =>
+      mergeProps(
+        typeahead.reference,
+        listNavigation.reference,
+        dismiss.reference,
+        {
+          'aria-haspopup': 'menu',
+          'aria-expanded': open,
+          onMouseMove() {
+            store.set('allowMouseEnter', true);
+          },
+        },
+        interactionTypeProps,
+      ),
+    [
+      store,
       typeahead.reference,
       listNavigation.reference,
       dismiss.reference,
-      {
-        onMouseMove() {
-          store.set('allowMouseEnter', true);
-        },
-      },
       interactionTypeProps,
-    );
+      open,
+    ],
+  );
 
-    mergedProps['aria-haspopup'] = 'menu';
-    mergedProps['aria-expanded'] = open;
-
-    return mergedProps;
-  }, [
-    store,
-    typeahead.reference,
-    listNavigation.reference,
-    dismiss.reference,
-    interactionTypeProps,
-    open,
-  ]);
-
-  const inactiveTriggerProps = React.useMemo(() => {
-    const mergedProps = mergeProps(listNavigation.reference, dismiss.trigger, interactionTypeProps);
-
-    mergedProps['aria-haspopup'] = 'menu';
-    mergedProps['aria-expanded'] = false;
-
-    return mergedProps;
-  }, [listNavigation.reference, dismiss.trigger, interactionTypeProps]);
+  const inactiveTriggerProps = React.useMemo(
+    () =>
+      mergeProps(
+        listNavigation.reference,
+        dismiss.trigger,
+        { 'aria-haspopup': 'menu', 'aria-expanded': false },
+        interactionTypeProps,
+      ),
+    [listNavigation.reference, dismiss.trigger, interactionTypeProps],
+  );
 
   // The initial render has no store subscribers yet. Seed these props before triggers render so
   // the synchronization effect below doesn't make every trigger render twice in the first commit.
@@ -493,9 +456,7 @@ export const MenuRootInternal = fastComponent(function MenuRootInternal<Payload>
             }
           },
           onClick() {
-            if (store.state.hoverEnabled) {
-              store.set('hoverEnabled', false);
-            }
+            store.set('hoverEnabled', false);
           },
           onKeyDown(event: React.KeyboardEvent) {
             // The Menubar's CompositeRoot ignores keys from its portaled menus, so forward them
@@ -520,6 +481,9 @@ export const MenuRootInternal = fastComponent(function MenuRootInternal<Payload>
     inactiveTriggerProps,
     popupProps,
     itemProps,
+    // Under virtual focus an element inside the popup holds real focus, so it takes the
+    // navigation's reference props too.
+    inputProps: (virtualFocus && listNavigation.reference) || EMPTY_OBJECT,
   });
 
   const context: MenuRootContext<Payload> = React.useMemo(
