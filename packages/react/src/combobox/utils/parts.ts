@@ -2,6 +2,7 @@
 import { useComboboxDerivedItemsContext } from '../root/ComboboxRootContext';
 import type { ComboboxStore } from '../store';
 import type { Side } from '../../internals/useAnchorPositioning';
+import { dispatchClickWithModifiers } from '../../utils/dispatchClickWithModifiers';
 
 /**
  * The popup side is only meaningful while the positioner is mounted, as the store retains the
@@ -52,7 +53,18 @@ export function clickHighlightedItem(
 
   if (listItem) {
     store.context.selectionEventRef.current = nativeEvent;
-    listItem.click();
+    // A plain `click()` reports no modifiers, so a link item cannot tell that
+    // Ctrl/Cmd+Enter asked for a new tab. Forward those two modifiers as a
+    // constructed click; every other activation keeps the plain click.
+    if (
+      (nativeEvent.ctrlKey || nativeEvent.metaKey) &&
+      !nativeEvent.shiftKey &&
+      !nativeEvent.altKey
+    ) {
+      dispatchClickWithModifiers(listItem, nativeEvent);
+    } else {
+      listItem.click();
+    }
     store.context.selectionEventRef.current = null;
   }
 }

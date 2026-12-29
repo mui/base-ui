@@ -295,8 +295,26 @@ export const ComboboxInput = React.forwardRef(function ComboboxInput(
           }
         },
         onKeyDown(event) {
+          // Ctrl/Cmd+Enter activates the highlighted item like Enter, carrying the
+          // modifier so a link item opens in a new tab. It is only forwarded while
+          // an item is highlighted; with no highlight it stays ignored, as before,
+          // instead of closing the popup or submitting a surrounding form.
+          const isModifiedEnter =
+            event.key === 'Enter' &&
+            (event.ctrlKey || event.metaKey) &&
+            !event.shiftKey &&
+            !event.altKey;
+
           if (event.ctrlKey || event.shiftKey || event.altKey || event.metaKey) {
-            return;
+            if (
+              !isModifiedEnter ||
+              disabled ||
+              readOnly ||
+              !open ||
+              store.state.activeIndex === null
+            ) {
+              return;
+            }
           }
 
           if (disabled || readOnly) {
