@@ -16,10 +16,17 @@ import { createRenderer, isJSDOM, resetBrowserPointer } from '#test-utils';
  */
 
 type Action =
-  'Tab' | 'Shift+Tab' | 'Enter' | 'Escape' | 'ArrowDown' | `click ${string}` | `hover ${string}`;
+  | 'Tab'
+  | 'Shift+Tab'
+  | 'Enter'
+  | 'Escape'
+  | 'ArrowDown'
+  | `focus ${string}`
+  | `click ${string}`
+  | `hover ${string}`;
 
 interface Step {
-  /** A key to press, or a labeled element to click or hover. */
+  /** A key to press, or a labeled element to focus, click or hover. */
   action: Action;
   /** The labeled element that should have focus afterwards. */
   focus: string;
@@ -45,10 +52,21 @@ function useLabels() {
   };
 }
 
-function Button(props: { name: string; onClick?: () => void; ref?: React.Ref<HTMLButtonElement> }) {
+function Button(props: {
+  name: string;
+  onClick?: () => void;
+  buttonRef?: React.Ref<HTMLButtonElement>;
+}) {
   const { label } = useLabels();
+  // WebKit can skip buttons without an explicit tabIndex during native Tab navigation.
   return (
-    <button ref={props.ref} type="button" onClick={props.onClick} {...label(props.name)}>
+    <button
+      ref={props.buttonRef}
+      type="button"
+      tabIndex={0}
+      onClick={props.onClick}
+      {...label(props.name)}
+    >
       {props.name}
     </button>
   );
@@ -201,7 +219,7 @@ const scenarios: Scenario[] = [
       );
     },
     steps: [
-      { action: 'click Before', focus: 'Before' },
+      { action: 'focus Before', focus: 'Before' },
       { action: 'hover Trigger', focus: 'Before', open: ['Popover'] },
       {
         action: 'Tab',
@@ -233,7 +251,7 @@ const scenarios: Scenario[] = [
       );
     },
     steps: [
-      { action: 'click Before', focus: 'Before' },
+      { action: 'focus Before', focus: 'Before' },
       { action: 'Tab', focus: 'Trigger' },
       { action: 'hover Trigger', focus: 'Trigger', open: ['Popover'] },
       {
@@ -270,7 +288,7 @@ const scenarios: Scenario[] = [
       );
     },
     steps: [
-      { action: 'click Before', focus: 'Before' },
+      { action: 'focus Before', focus: 'Before' },
       { action: 'Tab', focus: 'Trigger' },
       { action: 'Enter', focus: 'Item 1', open: ['Popover'] },
       { action: 'Tab', focus: 'Item 2', open: ['Popover'] },
@@ -302,7 +320,7 @@ const scenarios: Scenario[] = [
       const anchorRef = React.useRef<HTMLButtonElement>(null);
       return (
         <div>
-          <Button name="Open popover" ref={anchorRef} onClick={() => setOpen(true)} />
+          <Button name="Open popover" buttonRef={anchorRef} onClick={() => setOpen(true)} />
           <Popover.Root open={open} onOpenChange={setOpen}>
             <Popover.Portal>
               <Popover.Positioner sideOffset={8} anchor={anchorRef}>
@@ -349,7 +367,7 @@ const scenarios: Scenario[] = [
       );
     },
     steps: [
-      { action: 'click Before', focus: 'Before' },
+      { action: 'focus Before', focus: 'Before' },
       { action: 'Tab', focus: 'Trigger' },
       { action: 'Enter', focus: 'Item 1', open: ['Popover'] },
       { action: 'Tab', focus: 'Item 2', open: ['Popover'] },
@@ -375,7 +393,7 @@ const scenarios: Scenario[] = [
       );
     },
     steps: [
-      { action: 'click Before', focus: 'Before' },
+      { action: 'focus Before', focus: 'Before' },
       { action: 'Tab', focus: 'Trigger' },
       { action: 'Tab', focus: 'After', note: 'The hidden popover is skipped.' },
       { action: 'Shift+Tab', focus: 'Trigger' },
@@ -401,7 +419,7 @@ const scenarios: Scenario[] = [
       );
     },
     steps: [
-      { action: 'click Before', focus: 'Before' },
+      { action: 'focus Before', focus: 'Before' },
       {
         action: 'hover Trigger',
         focus: 'Menu popup',
@@ -444,7 +462,7 @@ const scenarios: Scenario[] = [
       );
     },
     steps: [
-      { action: 'click Before', focus: 'Before' },
+      { action: 'focus Before', focus: 'Before' },
       { action: 'Tab', focus: 'Select' },
       { action: 'Enter', focus: 'Apple', open: ['Select'] },
       { action: 'ArrowDown', focus: 'Banana', open: ['Select'] },
@@ -468,7 +486,7 @@ const scenarios: Scenario[] = [
       );
     },
     steps: [
-      { action: 'click Before', focus: 'Before' },
+      { action: 'focus Before', focus: 'Before' },
       { action: 'Tab', focus: 'Input' },
       { action: 'ArrowDown', focus: 'Input', open: ['Combobox'] },
       { action: 'Tab', focus: 'After', note: 'Tab closes the list and moves on.' },
@@ -509,7 +527,7 @@ const scenarios: Scenario[] = [
       );
     },
     steps: [
-      { action: 'click Before', focus: 'Before' },
+      { action: 'focus Before', focus: 'Before' },
       { action: 'Tab', focus: 'Trigger' },
       { action: 'Enter', focus: 'Search', open: ['Combobox'] },
       { action: 'Tab', focus: 'After', note: 'Tab closes the popup and moves on.' },
@@ -531,7 +549,7 @@ const scenarios: Scenario[] = [
       );
     },
     steps: [
-      { action: 'click Before', focus: 'Before' },
+      { action: 'focus Before', focus: 'Before' },
       { action: 'Tab', focus: 'Trigger' },
       { action: 'Enter', focus: 'Item 1', open: ['Dialog'] },
       { action: 'Tab', focus: 'Close', open: ['Dialog'] },
@@ -565,7 +583,7 @@ const scenarios: Scenario[] = [
       );
     },
     steps: [
-      { action: 'click Before', focus: 'Before' },
+      { action: 'focus Before', focus: 'Before' },
       { action: 'Tab', focus: 'Trigger' },
       { action: 'Enter', focus: 'Item 1', open: ['Dialog'] },
       { action: 'Tab', focus: 'Close', open: ['Dialog'] },
@@ -649,7 +667,7 @@ const scenarios: Scenario[] = [
       );
     },
     steps: [
-      { action: 'click Before', focus: 'Before' },
+      { action: 'focus Before', focus: 'Before' },
       { action: 'Tab', focus: 'Outer' },
       { action: 'Enter', focus: 'Inside before', open: ['Outer'] },
       { action: 'Tab', focus: 'Inner', open: ['Outer'] },
@@ -680,7 +698,7 @@ const scenarios: Scenario[] = [
       );
     },
     steps: [
-      { action: 'click Before', focus: 'Before' },
+      { action: 'focus Before', focus: 'Before' },
       { action: 'Tab', focus: 'Outer' },
       { action: 'Enter', focus: 'Inner', open: ['Outer'] },
       { action: 'Enter', focus: 'Inner item', open: ['Outer', 'Inner'] },
@@ -712,7 +730,7 @@ const scenarios: Scenario[] = [
       );
     },
     steps: [
-      { action: 'click Before', focus: 'Before' },
+      { action: 'focus Before', focus: 'Before' },
       { action: 'Tab', focus: 'Outer' },
       { action: 'Enter', focus: 'Inside before', open: ['Outer'] },
       { action: 'Tab', focus: 'Menu', open: ['Outer'] },
@@ -739,7 +757,7 @@ const scenarios: Scenario[] = [
       );
     },
     steps: [
-      { action: 'click Before', focus: 'Before' },
+      { action: 'focus Before', focus: 'Before' },
       { action: 'Tab', focus: 'Outer' },
       { action: 'Enter', focus: 'Menu', open: ['Outer'] },
       { action: 'Enter', focus: 'Item 1', open: ['Outer', 'Menu'] },
@@ -771,7 +789,7 @@ const scenarios: Scenario[] = [
       );
     },
     steps: [
-      { action: 'click Before', focus: 'Before' },
+      { action: 'focus Before', focus: 'Before' },
       { action: 'Tab', focus: 'Outer' },
       { action: 'Enter', focus: 'Inside before', open: ['Outer'] },
       { action: 'Tab', focus: 'Input', open: ['Outer'] },
@@ -797,7 +815,7 @@ const scenarios: Scenario[] = [
       );
     },
     steps: [
-      { action: 'click Before', focus: 'Before' },
+      { action: 'focus Before', focus: 'Before' },
       { action: 'Tab', focus: 'Outer' },
       { action: 'Enter', focus: 'Input', open: ['Outer'] },
       { action: 'ArrowDown', focus: 'Input', open: ['Outer', 'Combobox'] },
@@ -846,7 +864,7 @@ const scenarios: Scenario[] = [
       );
     },
     steps: [
-      { action: 'click Before', focus: 'Before' },
+      { action: 'focus Before', focus: 'Before' },
       { action: 'Tab', focus: 'File' },
       { action: 'Tab', focus: 'After', note: 'The other menus are reached with arrow keys.' },
       { action: 'Shift+Tab', focus: 'File' },
@@ -905,7 +923,9 @@ describe.skipIf(isJSDOM)('focus route scenarios', () => {
       /* eslint-disable no-await-in-loop */
       for (const [index, step] of scenario.steps.entries()) {
         const { action } = step;
-        if (action.startsWith('click ') || action.startsWith('hover ')) {
+        if (action.startsWith('focus ')) {
+          document.querySelector<HTMLElement>(`[data-label="${action.slice(6)}"]`)!.focus();
+        } else if (action.startsWith('click ') || action.startsWith('hover ')) {
           const target = document.querySelector<HTMLElement>(`[data-label="${action.slice(6)}"]`)!;
           await (action.startsWith('click ') ? user.click(target) : user.hover(target));
         } else {

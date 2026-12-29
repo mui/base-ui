@@ -7,6 +7,7 @@ import { Dialog } from '@base-ui/react/dialog';
 import {
   createRenderer,
   filterablePopupConformanceTests,
+  holdExit,
   hoverItem,
   isJSDOM,
   resetBrowserPointer,
@@ -1395,6 +1396,39 @@ describe('<Select.FilterProvider><Select.Root/></Select.FilterProvider>', () => 
   });
 
   describe('typing on the closed trigger', () => {
+    it.each(['fin', 'jap'])(
+      'uses the full collection for typeahead while exiting with query %s',
+      async (query) => {
+        const exit = holdExit();
+        const onValueChange = vi.fn();
+        const { user } = await render(
+          <form aria-label="Location">
+            <Test
+              root={{ name: 'country', onValueChange }}
+              items={[
+                { value: 'fr', label: 'France' },
+                { value: 'fi', label: 'Finland' },
+                { value: 'jp', label: 'Japan' },
+              ]}
+            />
+          </form>,
+        );
+        await user.click(screen.getByTestId('trigger'));
+        await waitFor(() => expect(screen.getByRole('searchbox')).toHaveFocus());
+        await user.keyboard(query);
+        await waitFor(() => expect(screen.getAllByRole('option')).toHaveLength(1));
+        await user.keyboard('{Escape}');
+        await waitFor(() => expect(screen.getByTestId('trigger')).toHaveFocus());
+        expect(screen.getByTestId('popup')).toHaveAttribute('data-ending-style');
+
+        await user.keyboard('f');
+        expect(onValueChange).toHaveBeenCalledExactlyOnceWith('fr', expect.anything());
+        expect(screen.getByTestId('value')).toHaveTextContent('France');
+        await exit.release();
+        expect(screen.getByRole('form')).toHaveFormValues({ country: 'fr' });
+      },
+    );
+
     it('selects the matching item without opening, like a plain select', async () => {
       const onValueChange = vi.fn();
       const { user } = await render(<Test root={{ onValueChange }} />);

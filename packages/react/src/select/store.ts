@@ -107,6 +107,7 @@ export type SelectStoreContext = ValuePopupContext<SelectRoot.OpenChangeEventDet
     eventDetails: SelectRoot.ChangeEventDetails,
     toggledItem?: { value: unknown },
   ) => void;
+  prepareTypeahead?: (() => void) | undefined;
   /** Called with the item a multiple select's press toggled, once the change is accepted. */
   onItemToggle: (itemValue: unknown, eventDetails: SelectRoot.ChangeEventDetails) => void;
   /**

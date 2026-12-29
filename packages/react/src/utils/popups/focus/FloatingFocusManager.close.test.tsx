@@ -40,7 +40,7 @@ function HoverPopover(props: { finalFocus?: Popover.Popup.Props['finalFocus'] })
         <Popover.Portal>
           <Popover.Positioner>
             <Popover.Popup data-testid="popup" finalFocus={props.finalFocus}>
-              <button data-testid="inside">Inside</button>
+              <input data-testid="inside" aria-label="Inside" />
             </Popover.Popup>
           </Popover.Positioner>
         </Popover.Portal>
@@ -358,6 +358,7 @@ describe('FloatingFocusManager: focus return at close', () => {
         await waitFor(() => expectFocusInside('parent-popup'));
         await user.click(screen.getByText('Child trigger'));
         await waitFor(() => expectFocusInside('child-popup'));
+        const focus = vi.spyOn(screen.getByText('Continue'), 'focus');
         const focused = recordFocusedElements();
         await user.click(screen.getByText('Close both'));
         expect(finalFocus).toHaveBeenCalledTimes(mode === 'explicit' ? 1 : 0);
@@ -365,6 +366,7 @@ describe('FloatingFocusManager: focus return at close', () => {
         expect(focused).toEqual(expected);
         await exit.release();
         expect(focused).toEqual(expected);
+        expect(focus).toHaveBeenCalledTimes(mode === 'explicit' ? 1 : 0);
       },
     );
 
@@ -762,8 +764,11 @@ describe('FloatingFocusManager: focus return at close', () => {
               <Dialog.Root modal={false} disablePointerDismissal>
                 <Dialog.Trigger data-testid="other-trigger">Other</Dialog.Trigger>
                 <Dialog.Portal>
-                  <Dialog.Popup data-testid="other-popup">
-                    <button data-testid="other-inside">Other inside</button>
+                  <Dialog.Popup
+                    data-testid="other-popup"
+                    style={{ position: 'fixed', right: 20, top: 60 }}
+                  >
+                    <input data-testid="other-inside" aria-label="Other inside" />
                   </Dialog.Popup>
                 </Dialog.Portal>
               </Dialog.Root>
@@ -982,7 +987,8 @@ describe('FloatingFocusManager: focus return at close', () => {
 
         await render(<FlushingPopover />);
         const trigger = screen.getByRole('button', { name: 'Trigger' });
-        await user.click(trigger);
+        trigger.focus();
+        await user.keyboard('{Enter}');
         await screen.findByTestId('popup');
         expect(trigger).toHaveFocus();
         const focused = recordFocusedElements();

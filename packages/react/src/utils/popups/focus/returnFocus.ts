@@ -133,6 +133,7 @@ export function getCloseIntent(
     return null;
   }
   const { event, reason, nested } = request;
+  const tab = event.type === 'keydown' && (event as KeyboardEvent).key === 'Tab';
   const outsidePress = reason === REASONS.outsidePress;
   let settle: CloseIntent['settle'];
   if (outsidePress) {
@@ -148,8 +149,8 @@ export function getCloseIntent(
     // focus already moved, and its destination wins even over an explicit `finalFocus`.
     handoff:
       (reason === REASONS.focusOut && event instanceof ownerWindow(getTarget(event)).FocusEvent) ||
-      (event.type === 'keydown' && (event as KeyboardEvent).key === 'Tab'),
-    tab: event.type === 'keydown' && (event as KeyboardEvent).key === 'Tab',
+      tab,
+    tab,
     moved: !!request.moved,
     suppress:
       (reason === REASONS.triggerHover && event.type === 'mouseleave') ||
@@ -251,8 +252,7 @@ export function getReturnTarget(
  * @param session What the manager knew when its popup opened.
  * @param intent What the close meant; `null` without a request.
  * @param returnFocus The `returnFocus` value when the popup closed.
- * @param explicit Whether `returnFocus` is an explicit consumer target. Inferred from its type
- *   when undefined.
+ * @param explicit Whether `returnFocus` is an explicit consumer target.
  * @param activeEl The focused element.
  * @param ownsFocus Whether `activeEl` is in this popup's floating tree.
  * @param ownedFocusAtClose Whether focus was in the floating tree when the close committed,
@@ -264,7 +264,7 @@ export function getReturnFocusAction(
   session: ReturnFocusSession,
   intent: CloseIntent | null,
   returnFocus: ReturnFocusValue,
-  explicit: boolean | undefined,
+  explicit: boolean,
   activeEl: Element | null,
   ownsFocus: boolean,
   ownedFocusAtClose: boolean,
@@ -279,35 +279,30 @@ export function getReturnFocusAction(
   const atBody = isBody(activeEl);
   // A same-commit removal drops focus on body; the close's snapshot still knows it was ours.
   const inside = ownsFocus || (atBody && ownedFocusAtClose);
-  const closeType = intent?.type ?? '';
-  // The return element if it is tabbable, otherwise its first tabbable child,
-  // otherwise the return element itself (which may not be tabbable at all).
-  const target = getFirstTabbableElement(getReturnTarget(session, returnFocus));
-  const isExplicit = explicit ?? (returnFocus != null && typeof returnFocus === 'object');
-
-  // `returnFocus={false}` resolves to no target.
+  // A virtual trigger can consume Tab without moving focus out of the closing popup.
+  const handedOff =
+    intent?.handoff && (intent.tab ? !atBody && !ownsFocus : !inside || !intent.moved);
   if (
-    isHTMLElement(target) &&
     !intent?.suppress &&
-    // The user or a guard moved focus away; respect it unless focus has come back inside.
-    !(intent?.handoff && (!inside || !intent.moved) && (!intent.tab || !atBody)) &&
+    !handedOff &&
     (session.managed || inside) &&
-    // If the focus moved somewhere else after mount, avoid returning focus
-    // since it likely entered a different element which should be
-    // respected: https://github.com/floating-ui/floating-ui/issues/2607
-    (isExplicit || target === activeEl || atBody || inside) &&
-    // Another modal popup opened in the same interaction (e.g. a menu item opening a dialog)
-    // has hidden the target from assistive tech; its initial focus owns focus now. Not when
-    // this popup reopened: its own outside hiding mustn't cancel the close's return.
-    (isExplicit || open || !closest(target, '[aria-hidden="true"]')) &&
-    // The press has finished moving focus. A control the user focused takes precedence.
     !(intent?.settle && !inside && !atBody)
   ) {
-    const options: FocusOptions = { preventScroll: true };
-    if (closeType === 'keyboard') {
-      options.focusVisible = true;
+    // Only search for a tabbable descendant when the close can actually return focus.
+    const target = getFirstTabbableElement(getReturnTarget(session, returnFocus));
+    if (
+      isHTMLElement(target) &&
+      (explicit || target === activeEl || atBody || inside) &&
+      // An outside press can open a modal without ever focusing its opener in Safari.
+      // Even an explicit target behind that modal must not take focus from it.
+      (open || (explicit && !intent?.settle) || !closest(target, '[aria-hidden="true"]'))
+    ) {
+      const options: FocusOptions = { preventScroll: true };
+      if (intent?.type === 'keyboard') {
+        options.focusVisible = true;
+      }
+      return [target, options];
     }
-    return [target, options];
   }
 
   // Safari may randomly scroll to the bottom of the page if an input inside a popup has

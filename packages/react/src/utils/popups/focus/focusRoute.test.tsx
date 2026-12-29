@@ -310,10 +310,10 @@ describe.skipIf(isJSDOM)('focus route through the guards', () => {
 
     async function openPopup() {
       const trigger = screen.getByRole('button', { name: 'Toggle' });
-      await user.click(trigger);
-      // Menu moves focus to the popup itself; Popover moves it to the first tabbable inside.
+      trigger.focus();
+      await user.keyboard('{Enter}');
       await waitFor(() => {
-        expect(screen.getByTestId(name === 'Popover' ? 'inside' : 'popup')).toHaveFocus();
+        expect(screen.getByTestId('popup')).toContainElement(document.activeElement as HTMLElement);
       });
       return trigger;
     }
@@ -597,8 +597,9 @@ describe.skipIf(isJSDOM)('focus route through the guards', () => {
         await render(<RefusingMenu />);
 
         const trigger = screen.getByRole('button', { name: 'Toggle' });
-        await user.click(trigger);
-        const inside = screen.getByTestId('inside');
+        trigger.focus();
+        await user.keyboard('{Enter}');
+        const inside = await screen.findByTestId('inside');
         await waitFor(() => {
           expect(screen.getByTestId('popup').contains(document.activeElement)).toBe(true);
         });

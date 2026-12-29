@@ -2,6 +2,7 @@ import { ignoreActWarnings, fireEvent, screen, waitFor } from '@mui/internal-tes
 import { beforeAll, beforeEach, afterEach, expect, vi, describe, it } from 'vitest';
 import {
   holdExit,
+  resetBrowserPointer,
   createRenderer,
   describeConformance,
   isJSDOM,
@@ -88,6 +89,8 @@ describe('<PreviewCard.Positioner />', () => {
       ignoreActWarnings();
     });
 
+    afterEach(resetBrowserPointer);
+
     it('does not keep focus inside the closing card', async () => {
       holdExit();
       await render(
@@ -98,7 +101,7 @@ describe('<PreviewCard.Positioner />', () => {
           <PreviewCard.Portal>
             <PreviewCard.Positioner data-testid="positioner">
               <PreviewCard.Popup data-testid="popup">
-                <button>Inside</button>
+                <input aria-label="Inside" />
               </PreviewCard.Popup>
             </PreviewCard.Positioner>
           </PreviewCard.Portal>
@@ -110,9 +113,9 @@ describe('<PreviewCard.Positioner />', () => {
       await waitFor(() => {
         expect(positioner).toHaveAttribute('data-open');
       });
-      const button = screen.getByRole('button', { name: 'Inside' });
-      await user.click(button);
-      expect(button).toHaveFocus();
+      const input = screen.getByRole('textbox', { name: 'Inside' });
+      await user.click(input);
+      expect(input).toHaveFocus();
 
       await user.keyboard('{Escape}');
       await waitFor(() => {
@@ -121,7 +124,7 @@ describe('<PreviewCard.Positioner />', () => {
       expect(positioner).toHaveAttribute('inert');
 
       await waitFor(() => {
-        expect(button).not.toHaveFocus();
+        expect(input).not.toHaveFocus();
       });
       expect(positioner).not.toContainElement(document.activeElement as HTMLElement | null);
     });
@@ -770,7 +773,9 @@ describe('<PreviewCard.Positioner />', () => {
     it('positions the popup relative to the side-aligned rect when opened via focus', async () => {
       const sideOffset = 5;
       const inlinePopupHeight = 40;
-      const { user } = await render(
+      ignoreActWarnings();
+      const { userEvent } = await import('vitest/browser');
+      await render(
         <div style={{ ...multilineWrapperStyle, marginTop: 100 }}>
           <PreviewCard.Root>
             <PreviewCard.Trigger
@@ -800,7 +805,7 @@ describe('<PreviewCard.Positioner />', () => {
       const targetRect = triggerRects[0];
       const expectedY = targetRect.top - inlinePopupHeight - sideOffset;
 
-      await user.tab();
+      await userEvent.tab();
 
       const positioner = screen.getByTestId('positioner');
 
@@ -858,7 +863,9 @@ describe('<PreviewCard.Positioner />', () => {
         );
       }
 
-      const { user } = await render(<Test />);
+      ignoreActWarnings();
+      const { userEvent } = await import('vitest/browser');
+      await render(<Test />);
       const trigger = screen.getByTestId('trigger');
       const triggerRects = trigger.getClientRects();
 
@@ -874,7 +881,7 @@ describe('<PreviewCard.Positioner />', () => {
       const targetRect = triggerRects[0];
       const expectedY = targetRect.top - inlinePopupHeight - sideOffset;
 
-      await user.tab();
+      await userEvent.tab();
 
       const positioner = screen.getByTestId('positioner');
 

@@ -1,5 +1,6 @@
 'use client';
 import * as React from 'react';
+import * as ReactDOM from 'react-dom';
 import { useContextCallback, useSyncedValues } from '@base-ui/utils/store';
 import { useControlled } from '@base-ui/utils/useControlled';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
@@ -106,6 +107,18 @@ export function SelectFilterDropdown(props: SelectFilterDropdownProps) {
     onValueChange: handleValueChange,
   });
 
+  // The exiting list retains its matches until a closed-trigger key needs the full
+  // collection. Register the options before typeahead reads their labels and values.
+  const [restoreItems, setRestoreItems] = React.useState(false);
+  if (restoreItems && open) {
+    setRestoreItems(false);
+  }
+  useContextCallback(store.context, 'prepareTypeahead', () => {
+    if (mounted && !restoreItems && query.trim() !== '' && filter !== null) {
+      ReactDOM.flushSync(() => setRestoreItems(true));
+    }
+  });
+
   useSyncedValues(store, { navigateFromSelected: value === '' && !queryChanged });
 
   useKeyboardOpenReset(store, open, keyboardOpen);
@@ -153,7 +166,7 @@ export function SelectFilterDropdown(props: SelectFilterDropdownProps) {
         value={value}
         // A query kept while fully closed would leave only its matches registered for the
         // trigger's typeahead.
-        query={mounted ? query : ''}
+        query={mounted && !restoreItems ? query : ''}
         onValueChange={handleValueChange}
         filter={filter}
         autoHighlight={autoHighlight}

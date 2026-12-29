@@ -71,6 +71,10 @@ const ClosedReturnTargetContext = React.createContext<React.RefObject<
   (() => Element | null) | null
 > | null>(null);
 
+function noReturnTarget() {
+  return null;
+}
+
 function handleTabIndex(floatingFocusElement: HTMLElement) {
   const tabIndex = floatingFocusElement.getAttribute('tabindex');
 
@@ -724,8 +728,7 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
       const job = { cancelled: false, requests };
       pendingReturnFocusRef.current = job;
 
-      // A child can run first when both popups close. Share one decision, including an explicit
-      // opt-out, and wait until refs, props and any synchronous onOpenChange have committed.
+      // Wait until refs, props and any synchronous onOpenChange have committed.
       function resolveReturn() {
         const request = requests.pending;
         if (request) {
@@ -755,27 +758,45 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
         return decision;
       }
       beforeUnmountRef.current = getDecision;
+      // A child portaled outside its parent may be the only manager that owns focus.
+      // Whichever manager reaches the parent's target first handles the return for both.
+      let returned = false;
       closedReturnTargetRef.current = () => {
+        if (returned) {
+          return null;
+        }
         const { getDefaultReturnFocus, value } = getDecision();
-        return getReturnTarget(session, getDefaultReturnFocus?.() ?? value);
+        const target = getReturnTarget(session, getDefaultReturnFocus?.() ?? value);
+        returned = !!target;
+        return target;
       };
 
       queueMicrotask(() => {
         if (job.cancelled) {
           return;
         }
+        beforeUnmountRef.current = null;
+        // Release the session after the other managers in this commit have run.
+        const resolveTarget = closedReturnTargetRef.current;
+        queueMicrotask(() => {
+          if (closedReturnTargetRef.current === resolveTarget) {
+            closedReturnTargetRef.current = noReturnTarget;
+          }
+        });
         const { intent, value, getDefaultReturnFocus } = getDecision();
+        const explicit = !getDefaultReturnFocus && value != null && typeof value === 'object';
         takeCloseRequest(store.context, requests);
         const run = () => {
           // A held press can outlive a whole reopen and close, leaving the popup closed again.
-          if (intent?.settle && store.context.openSession !== openSession) {
+          if (returned || (intent?.settle && store.context.openSession !== openSession)) {
             return;
           }
           const activeEl = getActiveElement();
           if (store.select('open') && !intent?.type && floatingFocusElement.isConnected) {
             return;
           }
-          if (value && typeof value === 'object' && !isOwnFocus(activeEl)) {
+          const ownsFocus = isOwnFocus(activeEl);
+          if (explicit && !ownsFocus) {
             const popup = closest(
               activeEl,
               `[${FOCUSABLE_ATTRIBUTE}][data-open],[data-popup-open][aria-expanded="true"]`,
@@ -794,7 +815,7 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
             focusedAtClose !== doc.body &&
             activeEl === doc.body &&
             !focusedAtClose?.isConnected &&
-            (getDefaultReturnFocus || value == null || typeof value !== 'object')
+            !explicit
           ) {
             return;
           }
@@ -802,15 +823,16 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
             session,
             intent,
             getDefaultReturnFocus?.() ?? value,
-            getDefaultReturnFocus ? false : undefined,
+            explicit,
             activeEl,
-            isOwnFocus(activeEl),
+            ownsFocus,
             ownedFocusAtClose,
             store.select('open'),
           );
           if (action) {
             const [element, focusOptions] = action;
             if (focusOptions) {
+              returned = true;
               element.focus(focusOptions);
             } else {
               element.blur();
@@ -866,14 +888,14 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
     portalContext.setFocusManagerState({
       modal,
       open,
-      route: getFocusRoute(store),
+      route,
       onGuardFocus: handleGuardFocus,
     });
 
     return () => {
       portalContext.setFocusManagerState(null);
     };
-  }, [disabled, portalContext, modal, open, store, handleGuardFocus]);
+  }, [disabled, portalContext, modal, open, route, handleGuardFocus]);
 
   // Keep the floating element tabIndex in sync and clear stale focus records.
   useIsoLayoutEffect(() => {

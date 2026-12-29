@@ -372,10 +372,12 @@ describe('<Select.Root />', () => {
     it('closes through the `close` action so `onOpenChange` can opt out', async () => {
       const actionsRef = React.createRef<Select.Root.Actions>();
       const reasons: string[] = [];
+      const onOpenChangeComplete = vi.fn();
       await render(
         <Popup
           defaultOpen
           actionsRef={actionsRef}
+          onOpenChangeComplete={onOpenChangeComplete}
           onOpenChange={(open, details) => {
             reasons.push(details.reason);
             if (!open) {
@@ -392,6 +394,7 @@ describe('<Select.Root />', () => {
 
       act(() => actionsRef.current!.unmount());
       expect(screen.queryByRole('listbox')).toBe(null);
+      expect(onOpenChangeComplete.mock.calls.filter(([open]) => !open)).toHaveLength(1);
     });
 
     it('ignores `unmount` while the popup is open', async () => {

@@ -76,7 +76,7 @@ const escape = () => new KeyboardEvent('keydown', { key: 'Escape' });
 const enter = () => new KeyboardEvent('keydown', { key: 'Enter' });
 const focusout = () => new FocusEvent('focusout');
 const mouseleave = () => new MouseEvent('mouseleave');
-const touchend = () => new TouchEvent('touchend');
+const touchend = () => Object.assign(new Event('touchend'), { touches: [] });
 
 function request(
   reason: string,
@@ -484,6 +484,18 @@ const rows: Row[] = [
     expected: { focus: 'final' },
   },
 
+  {
+    name: 'an outside press opens a modal before the opener takes focus',
+    request: () => request(REASONS.outsidePress, pointerdown()),
+    pressed: true,
+    focus: 'body',
+    ownedFocusAtClose: true,
+    pageHidden: true,
+    returnFocus: 'final',
+    settle: SETTLE_RELEASE,
+    expected: null,
+  },
+
   // Passive session: a hover-opened Popover
   {
     name: 'a passive session closed with Escape after focus moved inside',
@@ -532,7 +544,7 @@ describe('focus return decision', () => {
       createSession({ managed: !row.passive }),
       intent,
       returnFocus,
-      row.explicit,
+      row.explicit ?? row.returnFocus === 'final',
       activeElement,
       ownsFocus,
       row.ownedFocusAtClose ?? ownsFocus,
@@ -686,6 +698,25 @@ describe('return target', () => {
     expect(getReturnTarget(createSession(), result)).toBe(expected && elements[expected]);
   });
 
+  it('skips target resolution when an outside press has moved focus', () => {
+    const resolveParent = vi.fn(() => elements.final);
+    const session = createSession({
+      reference: null,
+      before: null,
+      parent: { current: resolveParent },
+    });
+    const intent = getCloseIntent(
+      request(REASONS.outsidePress, pointerdown()),
+      'mouse',
+      true,
+      () => true,
+    );
+    expect(
+      getReturnFocusAction(session, intent, true, false, elements.outside, false, true, false),
+    ).toBeNull();
+    expect(resolveParent).not.toHaveBeenCalled();
+  });
+
   it('is focused through its first tabbable descendant', () => {
     const wrapper = document.createElement('div');
     wrapper.append(elements.final);
@@ -695,7 +726,7 @@ describe('return target', () => {
       session,
       null,
       true,
-      undefined,
+      false,
       elements.inside,
       true,
       true,

@@ -30,8 +30,19 @@ export function useSelectFilterTriggerProps(): HTMLProps {
         store.context.virtualPress = isVirtualPointerEvent(event.nativeEvent);
       },
       onKeyDown(event: BaseUIEvent<React.KeyboardEvent<HTMLElement>>) {
+        if (!store.select('open')) {
+          if (
+            isTypingKey(event) &&
+            !store.state.disabled &&
+            !store.state.readOnly &&
+            !store.select('multiple')
+          ) {
+            store.context.prepareTypeahead?.();
+          }
+          return;
+        }
         const focusOwner = focusOwnerRef.current;
-        if (!store.select('open') || !focusOwner) {
+        if (!focusOwner) {
           return;
         }
 
