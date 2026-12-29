@@ -5948,6 +5948,80 @@ describe('<Select.Root />', () => {
       expect(screen.getByTestId('value').textContent).toBe('avocado');
     });
 
+    it.each([
+      { name: 'opens with Space right after typing', keys: 'b ', value: 'banana', open: true },
+      {
+        name: 'continues the search with Space while a label matches with it',
+        keys: 'new j',
+        value: 'new jersey',
+        open: false,
+      },
+    ])('$name on a closed trigger', async ({ keys, value, open }) => {
+      const { user } = await render(
+        <Select.Root>
+          <Select.Trigger data-testid="trigger">
+            <Select.Value data-testid="value" />
+          </Select.Trigger>
+          <Select.Portal>
+            <Select.Positioner>
+              <Select.Popup>
+                <Select.Item value="apple">apple</Select.Item>
+                <Select.Item value="banana">banana</Select.Item>
+                <Select.Item value="new york">new york</Select.Item>
+                <Select.Item value="new jersey">new jersey</Select.Item>
+              </Select.Popup>
+            </Select.Positioner>
+          </Select.Portal>
+        </Select.Root>,
+      );
+
+      const trigger = screen.getByTestId('trigger');
+      await act(async () => trigger.focus());
+      await flushMicrotasks();
+      expect(trigger).toHaveAttribute('aria-expanded', 'false');
+
+      await user.keyboard(keys);
+
+      expect(screen.getByTestId('value').textContent).toBe(value);
+      expect(trigger).toHaveAttribute('aria-expanded', String(open));
+    });
+
+    it.skipIf(isJSDOM)(
+      'starts a new search after Space selects an item in a multiple select',
+      async () => {
+        const { user } = await render(
+          <Select.Root multiple open>
+            <Select.Trigger />
+            <Select.Portal>
+              <Select.Positioner>
+                <Select.Popup>
+                  <Select.Item value="apple">apple</Select.Item>
+                  <Select.Item value="banana">banana</Select.Item>
+                  <Select.Item value="cherry">cherry</Select.Item>
+                </Select.Popup>
+              </Select.Positioner>
+            </Select.Portal>
+          </Select.Root>,
+        );
+
+        const [apple, banana, cherry] = screen.getAllByRole('option');
+        await act(async () => apple.focus());
+
+        await user.keyboard('b');
+        await waitFor(() => {
+          expect(banana).toHaveFocus();
+        });
+
+        await user.keyboard('[Space]');
+        expect(banana).toHaveAttribute('aria-selected', 'true');
+
+        await user.keyboard('c');
+        await waitFor(() => {
+          expect(cherry).toHaveFocus();
+        });
+      },
+    );
+
     it.skipIf(isJSDOM)(
       'does not trigger selection when Space is pressed during text navigation',
       async () => {
@@ -8165,5 +8239,78 @@ describe('<Select.Root />', () => {
       // rebuild trigger props when the highlight moves.
       expect(triggerRenders).toBe(0);
     });
+  });
+
+  describe('item render cost', () => {
+    it.each([
+      { name: 'single', multiple: false, Wrapper: React.Fragment, input: null },
+      { name: 'multiple', multiple: true, Wrapper: React.Fragment, input: null },
+      {
+        name: 'filterable',
+        multiple: false,
+        Wrapper: Select.FilterProvider,
+        input: <Select.Input />,
+      },
+    ])(
+      'does not re-render an item without a highlight when a $name select opens or closes',
+      async ({ multiple, Wrapper, input }) => {
+        let itemRenders = 0;
+
+        const { user } = await render(
+          <Wrapper>
+            <Select.Root multiple={multiple} modal={false}>
+              <Select.Trigger data-testid="trigger">
+                <Select.Value />
+              </Select.Trigger>
+              <Select.Portal>
+                <Select.Positioner>
+                  <Select.Popup>
+                    {input}
+                    <Select.List>
+                      {['a', 'b', 'c'].map((value) => (
+                        <Select.Item
+                          key={value}
+                          value={value}
+                          render={(props) => {
+                            // Opening highlights the first item, which has to re-render.
+                            if (value === 'c') {
+                              itemRenders += 1;
+                            }
+                            return <div {...props} />;
+                          }}
+                        >
+                          {value}
+                        </Select.Item>
+                      ))}
+                    </Select.List>
+                  </Select.Popup>
+                </Select.Positioner>
+              </Select.Portal>
+            </Select.Root>
+          </Wrapper>,
+        );
+        const trigger = screen.getByTestId('trigger');
+
+        // The items stay mounted after the first opening.
+        await act(async () => trigger.focus());
+        await user.keyboard('{Enter}');
+        await flushMicrotasks();
+        await user.keyboard('{Escape}');
+        await flushMicrotasks();
+        expect(trigger).toHaveAttribute('aria-expanded', 'false');
+        expect(itemRenders).toBeGreaterThan(0);
+
+        itemRenders = 0;
+        await user.keyboard('{Enter}');
+        await flushMicrotasks();
+        expect(trigger).toHaveAttribute('aria-expanded', 'true');
+        expect(itemRenders).toBe(0);
+
+        await user.keyboard('{Escape}');
+        await flushMicrotasks();
+        expect(trigger).toHaveAttribute('aria-expanded', 'false');
+        expect(itemRenders).toBe(0);
+      },
+    );
   });
 });

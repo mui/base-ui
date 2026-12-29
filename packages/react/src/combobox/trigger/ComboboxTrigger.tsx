@@ -1,5 +1,6 @@
 'use client';
 import * as React from 'react';
+import { isElementDisabled } from '@base-ui/utils/isElementDisabled';
 import { useTimeout } from '@base-ui/utils/useTimeout';
 import { ownerDocument } from '@base-ui/utils/owner';
 import { contains, getTarget } from '@base-ui/utils/shadowDom';
@@ -60,6 +61,7 @@ export const ComboboxTrigger = React.forwardRef(function ComboboxTrigger(
   const required = store.useField('required');
   const positionerElement = store.useState('positionerElement');
   const listElement = store.useField('listElement');
+  const virtualized = store.useField('virtualized');
   const storedPopupId = store.useField('popupElementId');
   const triggerProps = store.useState('triggerProps', true);
   const inputInsidePopup = store.useField('inputInsidePopup');
@@ -104,6 +106,12 @@ export const ComboboxTrigger = React.forwardRef(function ComboboxTrigger(
     // gated on `readOnly`.
     enabled: !open && !readOnly && !comboboxDisabled && selectionMode === 'single',
     listRef: store.context.labelsRef,
+    // Don't match additional whitespace in labels when we can't check every item's disabled state (#5776).
+    normalizeSpaces: listElement != null && !virtualized,
+    disabledIndices(index) {
+      const element = store.context.listRef.current[index];
+      return element != null && isElementDisabled(element);
+    },
     activeIndex: closedActiveIndex,
     selectedIndex,
     onMatch(index) {

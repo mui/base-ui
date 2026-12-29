@@ -2,12 +2,7 @@
 import * as React from 'react';
 import { useSelectRootContext } from '../root/SelectRootContext';
 import { useCompositeListItem } from '../../internals/composite/list/useCompositeListItem';
-import type {
-  BaseUIComponentProps,
-  BaseUIEvent,
-  HTMLProps,
-  NonNativeButtonProps,
-} from '../../internals/types';
+import type { BaseUIComponentProps, HTMLProps, NonNativeButtonProps } from '../../internals/types';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { SelectItemContext } from './SelectItemContext';
 import { useButton } from '../../internals/use-button';
@@ -117,14 +112,8 @@ export const SelectItemPlain = React.forwardRef(function SelectItem(
     role: 'option',
     'aria-selected': selected,
     tabIndex: activeWhileOpen ? 0 : -1,
-    onKeyDown(event: BaseUIEvent<React.KeyboardEvent>) {
+    onKeyDown() {
       store.set('activeIndex', index);
-
-      if (event.key === ' ' && store.context.typingRef.current) {
-        // `useButton` skips Space activation for `role="option"` items when the keydown
-        // is `defaultPrevented`, keeping typeahead spaces from committing a selection.
-        event.preventDefault();
-      }
     },
     onClick(event) {
       const isMouseClick = pointerTypeRef.current !== 'touch';
