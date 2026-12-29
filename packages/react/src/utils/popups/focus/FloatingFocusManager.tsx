@@ -75,8 +75,9 @@ function isInsideElement(props: FloatingFocusManagerProps, element: Element | nu
   return props.getInsideElements?.().some((insideElement) => contains(insideElement, element));
 }
 
-function noReturnTarget() {
-  return null;
+function deferredReturnTarget(element: Element | null) {
+  const target = element && new WeakRef(element);
+  return () => target?.deref() ?? null;
 }
 
 function handleTabIndex(floatingFocusElement: HTMLElement) {
@@ -776,9 +777,10 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
         beforeUnmountRef.current = null;
         // Release the session after the other managers in this commit have run.
         const resolveTarget = closedReturnTargetRef.current;
+        let deferredTarget: Element | null = null;
         queueMicrotask(() => {
           if (closedReturnTargetRef.current === resolveTarget) {
-            closedReturnTargetRef.current = noReturnTarget;
+            closedReturnTargetRef.current = deferredReturnTarget(returned ? null : deferredTarget);
           }
         });
         const { intent, value, getDefaultReturnFocus } = getDecision();
@@ -827,6 +829,18 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
             ownedFocusAtClose,
             store.select('open'),
           );
+          // A nested modal can still hide our destination until its parent unmounts.
+          // Let that child finish the return without retaining this session through exit.
+          if (
+            !action &&
+            ownsFocus &&
+            !contains(floating, activeEl) &&
+            !intent?.suppress &&
+            !intent?.handoff &&
+            !intent?.settle
+          ) {
+            deferredTarget = getReturnTarget(session, getDefaultReturnFocus?.() ?? value);
+          }
           if (action) {
             const [element, focusOptions] = action;
             if (focusOptions) {

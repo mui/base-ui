@@ -81,13 +81,18 @@ export function isInTabOrder(element: FocusableElement) {
   );
 }
 
-function isTabbableRadio(element: FocusableElement, candidates: FocusableElement[]) {
+function isTabbableRadio(
+  element: FocusableElement,
+  candidates: FocusableElement[],
+  checkFocusable = false,
+) {
   const { name, form } = element as HTMLInputElement;
 
   const isInGroup = (candidate: Element): candidate is HTMLInputElement =>
     matches(candidate, 'input[type="radio"]') &&
     (candidate as HTMLInputElement).name === name &&
-    (candidate as HTMLInputElement).form === form;
+    (candidate as HTMLInputElement).form === form &&
+    (!checkFocusable || isFocusableElement(candidate));
 
   if (!name || !isInGroup(element)) {
     return true;
@@ -174,7 +179,7 @@ export function getTabbableNearElement(
     return null;
   }
 
-  const candidates = list.filter(isFocusableElement);
+  // Only a named radio needs to check the focusability of other group members.
   for (let offset = 1; offset < list.length; offset += 1) {
     const position = index + direction * offset;
     const element = list[wrap ? (position + list.length) % list.length : position];
@@ -184,7 +189,7 @@ export function getTabbableNearElement(
     if (
       !exclude.some((node) => contains(node, element)) &&
       isTabbable(element) &&
-      isTabbableRadio(element, candidates)
+      isTabbableRadio(element, list, true)
     ) {
       return element;
     }

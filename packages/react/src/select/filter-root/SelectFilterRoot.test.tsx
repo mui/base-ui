@@ -1444,6 +1444,32 @@ describe('<Select.FilterProvider><Select.Root/></Select.FilterProvider>', () => 
       },
     );
 
+    it('ignores the highlight retained during exit when the query is empty', async () => {
+      const exit = holdExit();
+      const onValueChange = vi.fn();
+      const { user } = await render(
+        <Test
+          root={{ onValueChange }}
+          items={[
+            { value: 'fr', label: 'France' },
+            { value: 'fi', label: 'Finland' },
+          ]}
+        />,
+      );
+      const trigger = screen.getByTestId('trigger');
+      await act(() => trigger.focus());
+      await user.keyboard('{ArrowDown}');
+      await waitFor(() =>
+        expect(screen.getByRole('option', { name: 'France' })).toHaveAttribute('data-highlighted'),
+      );
+      await user.keyboard('{Escape}');
+      await waitFor(() => expect(trigger).toHaveFocus());
+      expect(screen.getByTestId('popup')).toHaveAttribute('data-ending-style');
+      await user.keyboard('f');
+      await exit.release();
+      expect(onValueChange).toHaveBeenCalledExactlyOnceWith('fr', expect.anything());
+    });
+
     it('selects the matching item without opening, like a plain select', async () => {
       const onValueChange = vi.fn();
       const { user } = await render(<Test root={{ onValueChange }} />);

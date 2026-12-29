@@ -301,6 +301,7 @@ describe('FloatingFocusManager: focus return at close', () => {
     function NestedDialogs(props: {
       childContainer?: HTMLElement | undefined;
       onCloseBoth?: () => void;
+      keepChildOpen?: boolean;
       finalFocus?: Dialog.Popup.Props['finalFocus'];
     }) {
       const [parentOpen, setParentOpen] = React.useState(false);
@@ -334,12 +335,14 @@ describe('FloatingFocusManager: focus return at close', () => {
                     >
                       <button
                         onClick={() => {
-                          setChildOpen(false);
+                          if (!props.keepChildOpen) {
+                            setChildOpen(false);
+                          }
                           setParentOpen(false);
                           props.onCloseBoth?.();
                         }}
                       >
-                        Close both
+                        {props.keepChildOpen ? 'Close parent' : 'Close both'}
                       </button>
                     </Dialog.Popup>
                   </Dialog.Portal>
@@ -376,6 +379,30 @@ describe('FloatingFocusManager: focus return at close', () => {
         await exit.release();
         expect(focused).toEqual(expected);
         expect(focus).toHaveBeenCalledTimes(mode === 'explicit' ? 1 : 0);
+      },
+    );
+
+    it.each(['default', 'explicit'] as const)(
+      'restores the %s destination when the child stays open until the parent unmounts',
+      async (mode) => {
+        const exit = holdExit();
+        const target = React.createRef<HTMLButtonElement>();
+        const { user } = await render(
+          <div>
+            <button ref={target}>Continue</button>
+            <NestedDialogs keepChildOpen finalFocus={mode === 'explicit' ? target : undefined} />
+          </div>,
+        );
+        const trigger = screen.getByText('Parent trigger');
+        const destination = mode === 'explicit' ? target.current! : trigger;
+        await user.click(trigger);
+        await waitFor(() => expectFocusInside('parent-popup'));
+        await user.click(screen.getByText('Child trigger'));
+        await waitFor(() => expectFocusInside('child-popup'));
+        await user.click(screen.getByText('Close parent'));
+        expect(screen.getByTestId('parent-popup')).toHaveAttribute('data-ending-style');
+        await exit.release();
+        await waitFor(() => expect(destination).toHaveFocus());
       },
     );
 
@@ -651,6 +678,7 @@ describe('FloatingFocusManager: focus return at close', () => {
             await wait(50);
 
             expectFocusInside('other-popup');
+            expect(screen.getByTestId('popup')).toHaveAttribute('data-ending-style');
             expect(focused).not.toContain(screen.getByTestId('final-focus'));
           },
         );
@@ -667,6 +695,7 @@ describe('FloatingFocusManager: focus return at close', () => {
           await wait(50);
 
           expectFocusInside('other-popup');
+          expect(screen.getByTestId('popup')).toHaveAttribute('data-ending-style');
           expect(focused).not.toContain(screen.getByTestId('final-focus'));
         });
 
@@ -701,6 +730,7 @@ describe('FloatingFocusManager: focus return at close', () => {
 
           expect(screen.getByTestId('other-trigger')).toHaveFocus();
           expect(screen.getByTestId('other-popup')).toBeVisible();
+          expect(screen.getByTestId('popup')).toHaveAttribute('data-ending-style');
           expect(focused).not.toContain(screen.getByTestId('final-focus'));
         });
       });
@@ -747,6 +777,7 @@ describe('FloatingFocusManager: focus return at close', () => {
 
         expect(screen.getByTestId('other-trigger')).toHaveFocus();
         expect(screen.getByTestId('other-trigger')).toHaveAttribute('aria-expanded', 'true');
+        expect(screen.getByTestId('popup')).toHaveAttribute('data-ending-style');
         expect(focused).not.toContain(screen.getByTestId('final-focus'));
       });
 
@@ -784,6 +815,7 @@ describe('FloatingFocusManager: focus return at close', () => {
         await wait(50);
 
         expectFocusInside('other-popup');
+        expect(screen.getByTestId('popup')).toHaveAttribute('data-ending-style');
         expect(focused).not.toContain(screen.getByTestId('final-focus'));
       });
 

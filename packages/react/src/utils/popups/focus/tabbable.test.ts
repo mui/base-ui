@@ -651,3 +651,14 @@ it('falls back to the anchor only when wrapping finds nothing else tabbable', ()
   expect(getTabbableNearElement(anchor, 1, [excluded])).toBe(anchor);
   expect(getTabbableNearElement(anchor, -1, [excluded], false)).toBe(null);
 });
+
+it('does not measure unrelated controls when searching for a nearby tab stop', () => {
+  const anchor = document.createElement('button');
+  const next = document.createElement('input');
+  const unrelated = document.createElement('input');
+  const checkVisibility = vi.fn(() => true);
+  unrelated.checkVisibility = checkVisibility;
+  document.body.append(anchor, next, unrelated);
+  expect(getTabbableNearElement(anchor, 1)).toBe(next);
+  expect(checkVisibility).not.toHaveBeenCalled();
+});
