@@ -27,6 +27,7 @@ import {
   shouldCancelReverseSwipe,
   updateSwipeCancelBaseline,
 } from '../../utils/useSwipeDismiss';
+import type { SwipeDirection } from '../../utils/useSwipeDismiss';
 import { getElementTransform } from '../../utils/getElementTransform';
 import * as ToastRootCssVars from './ToastRootCssVars';
 import * as ToastRootDataAttributes from './ToastRootDataAttributes';
@@ -38,6 +39,27 @@ export const toastRootStateAttributesMapping: StateAttributesMapping<ToastRootSt
   },
 };
 
+interface ToastGesture {
+  readonly pointerId: number;
+  readonly abortController: AbortController;
+  /** Null until the first move, which sets it. */
+  start: Point | null;
+  /** The axis the swipe is locked to when both are swipeable. */
+  lockedAxis: 'horizontal' | 'vertical' | null;
+  hasMoved: boolean;
+  direction: SwipeDirection | undefined;
+  maxDisplacement: number;
+  cancelBaseline: Point;
+  cancelled: boolean;
+}
+
+interface Point {
+  x: number;
+  y: number;
+}
+
+const RESTING_TRANSFORM = { x: 0, y: 0, scale: 1 };
+const RESTING_MOVEMENT = { x: 0, y: 0 };
 const SWIPE_THRESHOLD = 40;
 const MIN_DRAG_THRESHOLD = 1;
 const TOAST_SWIPE_IGNORE_SELECTOR = `${BASE_UI_SWIPE_IGNORE_SELECTOR},${LEGACY_SWIPE_IGNORE_SELECTOR}`;
@@ -56,7 +78,7 @@ export const ToastRoot = React.forwardRef(function ToastRoot(
 
   const isAnchored = toast.positionerProps?.anchor !== undefined;
 
-  let swipeDirections: ('up' | 'down' | 'left' | 'right')[] = [];
+  let swipeDirections: SwipeDirection[] = [];
   if (!isAnchored) {
     swipeDirections = Array.isArray(swipeDirection) ? swipeDirection : [swipeDirection];
   }
@@ -66,32 +88,19 @@ export const ToastRoot = React.forwardRef(function ToastRoot(
   const store = useToastProviderContext();
 
   const [currentSwipeDirection, setCurrentSwipeDirection] = React.useState<
-    'up' | 'down' | 'left' | 'right' | undefined
+    SwipeDirection | undefined
   >(undefined);
   const [isSwiping, setIsSwiping] = React.useState(false);
-  const [isRealSwipe, setIsRealSwipe] = React.useState(false);
-  const [dragOffset, setDragOffset] = React.useState({ x: 0, y: 0 });
-  const [initialTransform, setInitialTransform] = React.useState({ x: 0, y: 0, scale: 1 });
+  // Swipe movement relative to the transform the toast had when the swipe started.
+  const [movement, setMovement] = React.useState<Point>(RESTING_MOVEMENT);
+  const [initialTransform, setInitialTransform] = React.useState(RESTING_TRANSFORM);
   const [titleId, setTitleId] = React.useState<string | undefined>();
   const [descriptionId, setDescriptionId] = React.useState<string | undefined>();
-  const [lockedDirection, setLockedDirection] = React.useState<'horizontal' | 'vertical' | null>(
-    null,
-  );
 
   const rootRef = React.useRef<HTMLDivElement | null>(null);
   const lastToastIdRef = React.useRef<string | undefined>(undefined);
-  const dragStartPosRef = React.useRef({ x: 0, y: 0 });
-  const initialTransformRef = React.useRef({ x: 0, y: 0, scale: 1 });
-  const intendedSwipeDirectionRef = React.useRef<'up' | 'down' | 'left' | 'right' | undefined>(
-    undefined,
-  );
-  const maxSwipeDisplacementRef = React.useRef(0);
-  const cancelledSwipeRef = React.useRef(false);
-  const swipeCancelBaselineRef = React.useRef({ x: 0, y: 0 });
-  const isFirstPointerMoveRef = React.useRef(false);
-  const dragOffsetRef = React.useRef({ x: 0, y: 0 });
-  const activePointerIdRef = React.useRef<number | null>(null);
-  const dragAbortControllerRef = React.useRef<AbortController | null>(null);
+  const gestureRef = React.useRef<ToastGesture | null>(null);
+  const movementRef = React.useRef(movement);
 
   const domIndex = store.useState('toastIndex', toast.id);
   const visibleIndex = store.useState('toastVisibleIndex', toast.id);
@@ -160,52 +169,46 @@ export const ToastRoot = React.forwardRef(function ToastRoot(
       // A retained root keeps component-local swipe state from its previous lifecycle;
       // clear it so the toast doesn't stay offset or exit in the swiped direction.
       setCurrentSwipeDirection(undefined);
-      setInitialTransform({ x: 0, y: 0, scale: 1 });
-      setResolvedDragOffset({ x: 0, y: 0 });
+      setInitialTransform(RESTING_TRANSFORM);
+      setResolvedMovement(RESTING_MOVEMENT);
     }
 
     lastToastIdRef.current = toast.id;
     recalculateHeight();
   }, [recalculateHeight, toast.id, toast.transitionStatus]);
 
-  function setResolvedDragOffset(nextDragOffset: { x: number; y: number }) {
-    dragOffsetRef.current = nextDragOffset;
-    setDragOffset(nextDragOffset);
+  function setResolvedMovement(nextMovement: Point) {
+    movementRef.current = nextMovement;
+    setMovement(nextMovement);
   }
 
   useIsoLayoutEffect(() => {
     return () => {
-      dragAbortControllerRef.current?.abort();
+      gestureRef.current?.abortController.abort();
     };
   }, []);
 
   const handleSwipeEnd = useStableCallback((event: React.PointerEvent | PointerEvent) => {
-    if (event.pointerId !== activePointerIdRef.current) {
+    const gesture = gestureRef.current;
+    if (!gesture || event.pointerId !== gesture.pointerId) {
       return;
     }
 
-    activePointerIdRef.current = null;
-    dragAbortControllerRef.current?.abort();
-    dragAbortControllerRef.current = null;
+    gestureRef.current = null;
+    gesture.abortController.abort();
     setIsSwiping(false);
-    setIsRealSwipe(false);
-    setLockedDirection(null);
 
-    const resolvedInitialTransform = initialTransformRef.current;
-    const resolvedDragOffset = dragOffsetRef.current;
-    const deltaX = resolvedDragOffset.x - resolvedInitialTransform.x;
-    const deltaY = resolvedDragOffset.y - resolvedInitialTransform.y;
+    const { x, y } = movementRef.current;
     const dismissDirection =
-      event.type === 'pointercancel' || cancelledSwipeRef.current
+      event.type === 'pointercancel' || gesture.cancelled
         ? undefined
-        : getDismissDirection(swipeDirections, deltaX, deltaY, SWIPE_THRESHOLD);
+        : getDismissDirection(swipeDirections, x, y, SWIPE_THRESHOLD);
 
+    setCurrentSwipeDirection(dismissDirection);
     if (dismissDirection) {
-      setCurrentSwipeDirection(dismissDirection);
       store.closeToast(toast.id);
     } else {
-      setResolvedDragOffset({ x: resolvedInitialTransform.x, y: resolvedInitialTransform.y });
-      setCurrentSwipeDirection(undefined);
+      setResolvedMovement(RESTING_MOVEMENT);
     }
   });
 
@@ -229,136 +232,109 @@ export const ToastRoot = React.forwardRef(function ToastRoot(
       return;
     }
 
-    cancelledSwipeRef.current = false;
-    intendedSwipeDirectionRef.current = undefined;
-    maxSwipeDisplacementRef.current = 0;
-    activePointerIdRef.current = event.pointerId;
-    dragStartPosRef.current = { x: event.clientX, y: event.clientY };
-    swipeCancelBaselineRef.current = dragStartPosRef.current;
-
     const element = event.currentTarget;
+    const { pointerId } = event;
 
-    const transform = getElementTransform(element);
-    initialTransformRef.current = transform;
-    setInitialTransform(transform);
-    setResolvedDragOffset({
-      x: transform.x,
-      y: transform.y,
-    });
+    gestureRef.current?.abortController.abort();
+    const abortController = new AbortController();
+    gestureRef.current = {
+      pointerId,
+      abortController,
+      start: null,
+      lockedAxis: null,
+      hasMoved: false,
+      direction: undefined,
+      maxDisplacement: 0,
+      cancelBaseline: { x: event.clientX, y: event.clientY },
+      cancelled: false,
+    };
 
+    setInitialTransform(getElementTransform(element));
+    setResolvedMovement(RESTING_MOVEMENT);
     store.set('hovering', true);
     setIsSwiping(true);
-    setIsRealSwipe(false);
-    setLockedDirection(null);
-    isFirstPointerMoveRef.current = true;
-
-    dragAbortControllerRef.current?.abort();
-    const dragAbortController = new AbortController();
-    dragAbortControllerRef.current = dragAbortController;
 
     const doc = ownerDocument(element);
-    doc.addEventListener('pointerup', handleSwipeEnd, { signal: dragAbortController.signal });
-    doc.addEventListener('pointercancel', handleSwipeEnd, { signal: dragAbortController.signal });
+    doc.addEventListener('pointerup', handleSwipeEnd, { signal: abortController.signal });
+    doc.addEventListener('pointercancel', handleSwipeEnd, { signal: abortController.signal });
 
-    element.setPointerCapture?.(event.pointerId);
+    element.setPointerCapture?.(pointerId);
   }
 
   function handlePointerMove(event: React.PointerEvent) {
-    if (event.pointerId !== activePointerIdRef.current) {
+    const gesture = gestureRef.current;
+    if (!gesture || event.pointerId !== gesture.pointerId) {
       return;
     }
 
     // Prevent text selection on Safari
     event.preventDefault();
 
-    if (isFirstPointerMoveRef.current) {
-      // Adjust the starting position to the current position on the first move
-      // to account for the delay between pointerdown and the first pointermove on iOS.
-      dragStartPosRef.current = { x: event.clientX, y: event.clientY };
-      isFirstPointerMoveRef.current = false;
-    }
+    const position = { x: event.clientX, y: event.clientY };
+    // Adjust the starting position to the current position on the first move
+    // to account for the delay between pointerdown and the first pointermove on iOS.
+    gesture.start ??= position;
+    gesture.cancelBaseline = updateSwipeCancelBaseline(gesture.cancelBaseline, position, {
+      x: event.movementX,
+      y: event.movementY,
+    });
 
-    const { clientY, clientX, movementX, movementY } = event;
-
-    swipeCancelBaselineRef.current = updateSwipeCancelBaseline(
-      swipeCancelBaselineRef.current,
-      { x: clientX, y: clientY },
-      { x: movementX, y: movementY },
-    );
-
-    const deltaX = clientX - dragStartPosRef.current.x;
-    const deltaY = clientY - dragStartPosRef.current.y;
-    const cancelDeltaY = clientY - swipeCancelBaselineRef.current.y;
-    const cancelDeltaX = clientX - swipeCancelBaselineRef.current.x;
+    const deltaX = position.x - gesture.start.x;
+    const deltaY = position.y - gesture.start.y;
 
     const hasHorizontal = swipeDirections.includes('left') || swipeDirections.includes('right');
     const hasVertical = swipeDirections.includes('up') || swipeDirections.includes('down');
-    let resolvedLockedDirection = lockedDirection;
 
-    if (!isRealSwipe && Math.hypot(deltaX, deltaY) >= MIN_DRAG_THRESHOLD) {
-      setIsRealSwipe(true);
-      // `lockedDirection` is always reset alongside `isRealSwipe`, so it is
-      // still `null` here. Locking is only meaningful when both axes are
-      // swipeable; otherwise the single axis already constrains the gesture.
+    if (!gesture.hasMoved && Math.hypot(deltaX, deltaY) >= MIN_DRAG_THRESHOLD) {
+      gesture.hasMoved = true;
+      // Locking is only meaningful when both axes are swipeable; otherwise the single axis
+      // already constrains the gesture.
       if (hasHorizontal && hasVertical) {
-        resolvedLockedDirection = Math.abs(deltaX) > Math.abs(deltaY) ? 'horizontal' : 'vertical';
-        setLockedDirection(resolvedLockedDirection);
+        gesture.lockedAxis = Math.abs(deltaX) > Math.abs(deltaY) ? 'horizontal' : 'vertical';
       }
     }
 
-    if (!intendedSwipeDirectionRef.current) {
-      let candidate: 'up' | 'down' | 'left' | 'right' | undefined;
-      if (resolvedLockedDirection === 'vertical') {
-        if (deltaY !== 0) {
-          candidate = deltaY > 0 ? 'down' : 'up';
-        }
-      } else if (resolvedLockedDirection === 'horizontal') {
-        if (deltaX !== 0) {
-          candidate = deltaX > 0 ? 'right' : 'left';
-        }
-      } else if (Math.abs(deltaX) >= Math.abs(deltaY)) {
+    const { direction, lockedAxis } = gesture;
+
+    if (!direction) {
+      const isHorizontal = lockedAxis
+        ? lockedAxis === 'horizontal'
+        : Math.abs(deltaX) >= Math.abs(deltaY);
+      let candidate: SwipeDirection;
+      if (isHorizontal) {
         candidate = deltaX > 0 ? 'right' : 'left';
       } else {
         candidate = deltaY > 0 ? 'down' : 'up';
       }
 
-      if (candidate && swipeDirections.includes(candidate)) {
-        intendedSwipeDirectionRef.current = candidate;
-        maxSwipeDisplacementRef.current = getDisplacement(candidate, deltaX, deltaY);
+      // A locked axis without movement on it doesn't tell the direction yet.
+      const isResolved = !lockedAxis || (isHorizontal ? deltaX : deltaY) !== 0;
+      if (isResolved && swipeDirections.includes(candidate)) {
+        gesture.direction = candidate;
+        gesture.maxDisplacement = getDisplacement(candidate, deltaX, deltaY);
         setCurrentSwipeDirection(candidate);
       }
     } else {
-      const direction = intendedSwipeDirectionRef.current;
-      const currentDisplacement = getDisplacement(direction, cancelDeltaX, cancelDeltaY);
+      const displacement = getDisplacement(
+        direction,
+        position.x - gesture.cancelBaseline.x,
+        position.y - gesture.cancelBaseline.y,
+      );
 
-      if (currentDisplacement > SWIPE_THRESHOLD) {
-        cancelledSwipeRef.current = false;
-        setCurrentSwipeDirection(direction);
-      } else if (
-        shouldCancelReverseSwipe(
-          swipeDirections,
-          maxSwipeDisplacementRef.current,
-          currentDisplacement,
-        )
-      ) {
+      if (displacement > SWIPE_THRESHOLD) {
+        gesture.cancelled = false;
+      } else if (shouldCancelReverseSwipe(swipeDirections, gesture.maxDisplacement, displacement)) {
         // Mark that a change-of-mind has occurred
-        cancelledSwipeRef.current = true;
+        gesture.cancelled = true;
       }
     }
 
-    const dampedDelta = applyDirectionalDamping(deltaX, deltaY, swipeDirections);
-    let newOffsetX = initialTransformRef.current.x;
-    let newOffsetY = initialTransformRef.current.y;
+    const damped = applyDirectionalDamping(deltaX, deltaY, swipeDirections);
 
-    if (resolvedLockedDirection !== 'vertical' && hasHorizontal) {
-      newOffsetX += dampedDelta.x;
-    }
-
-    if (resolvedLockedDirection !== 'horizontal' && hasVertical) {
-      newOffsetY += dampedDelta.y;
-    }
-
-    setResolvedDragOffset({ x: newOffsetX, y: newOffsetY });
+    setResolvedMovement({
+      x: hasHorizontal && lockedAxis !== 'vertical' ? damped.x : 0,
+      y: hasVertical && lockedAxis !== 'horizontal' ? damped.y : 0,
+    });
   }
 
   function handleKeyDown(event: React.KeyboardEvent) {
@@ -378,10 +354,7 @@ export const ToastRoot = React.forwardRef(function ToastRoot(
     }
 
     function preventDefaultTouchStart(event: TouchEvent) {
-      if (
-        activePointerIdRef.current === null ||
-        !contains(element, getTarget(event) as HTMLElement | null)
-      ) {
+      if (!gestureRef.current || !contains(element, getTarget(event) as HTMLElement | null)) {
         return;
       }
 
@@ -413,10 +386,10 @@ export const ToastRoot = React.forwardRef(function ToastRoot(
       // While swiping, freeze the element at its current visual transform so it doesn't snap to the
       // end position.
       transform: isSwiping
-        ? `translateX(${dragOffset.x}px) translateY(${dragOffset.y}px) scale(${initialTransform.scale})`
+        ? `translateX(${initialTransform.x + movement.x}px) translateY(${initialTransform.y + movement.y}px) scale(${initialTransform.scale})`
         : undefined,
-      [ToastRootCssVars.swipeMovementX as string]: `${dragOffset.x - initialTransform.x}px`,
-      [ToastRootCssVars.swipeMovementY as string]: `${dragOffset.y - initialTransform.y}px`,
+      [ToastRootCssVars.swipeMovementX as string]: `${movement.x}px`,
+      [ToastRootCssVars.swipeMovementY as string]: `${movement.y}px`,
       [ToastRootCssVars.index as string]:
         toast.transitionStatus === 'ending' ? domIndex : visibleIndex,
       [ToastRootCssVars.offsetY as string]: `${offsetY}px`,

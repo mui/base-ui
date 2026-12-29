@@ -12,7 +12,7 @@ import { useRenderElement } from '../../internals/useRenderElement';
 import type { BaseUIComponentProps } from '../../internals/types';
 import { useCompositeListItem } from '../../internals/composite/list/useCompositeListItem';
 import { tabsStateAttributesMapping } from '../root/stateAttributesMapping';
-import { useTabsRootContext } from '../root/TabsRootContext';
+import { findTab, useTabsRootContext } from '../root/TabsRootContext';
 import type { TabsRootState } from '../root/TabsRoot';
 import type { TabsTab } from '../tab/TabsTab';
 import * as TabsPanelDataAttributes from './TabsPanelDataAttributes';
@@ -36,7 +36,7 @@ export const TabsPanel = React.forwardRef(function TabsPanel(
 
   const {
     value: selectedValue,
-    getTabIdByPanelValue,
+    tabMap,
     orientation,
     tabActivationDirection,
     registerMountedTabPanel,
@@ -50,7 +50,7 @@ export const TabsPanel = React.forwardRef(function TabsPanel(
   const { mounted, transitionStatus, setMounted } = useTransitionStatus(open);
   const hidden = !mounted;
 
-  const correspondingTabId = getTabIdByPanelValue(value);
+  const correspondingTabId = findTab(tabMap, value)?.[1].id;
 
   const state: TabsPanelState = {
     hidden,

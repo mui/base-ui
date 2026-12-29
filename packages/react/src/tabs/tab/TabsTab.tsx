@@ -2,7 +2,6 @@
 import * as React from 'react';
 import { ownerDocument } from '@base-ui/utils/owner';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
-import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { activeElement, contains } from '@base-ui/utils/shadowDom';
 import { useBaseUiId } from '../../internals/useBaseUiId';
 import { resolveRenderedId } from '../../internals/resolveRenderedId';
@@ -39,14 +38,13 @@ export const TabsTab = React.forwardRef(function TabsTab(
 
   const {
     value: activeTabValue,
-    getTabPanelIdByValue,
+    mountedTabPanels,
     onValueChange,
     orientation,
     tabActivationDirection,
   } = useTabsRootContext();
 
-  const { activateOnFocus, registerTabResizeObserverElement, tabsListElement } =
-    useTabsListContext();
+  const { activateOnFocus, tabsListElement } = useTabsListContext();
 
   const { highlightedIndex, onHighlightedIndexChange } = useCompositeRootContext();
 
@@ -68,15 +66,6 @@ export const TabsTab = React.forwardRef(function TabsTab(
   const active = value === activeTabValue;
 
   const isNavigatingRef = React.useRef(false);
-  const unobserveTabElementRef = React.useRef<(() => void) | null>(null);
-
-  // Registered from the ref callback rather than an effect so the observer
-  // follows the rendered element when the `render` prop swaps the host element.
-  const observeTabElement = useStableCallback((element: HTMLElement | null) => {
-    unobserveTabElementRef.current?.();
-    unobserveTabElementRef.current = element ? registerTabResizeObserverElement(element) : null;
-  });
-
   // Keep the highlighted item in sync with the currently active tab
   // when the value prop changes externally (controlled mode)
   useIsoLayoutEffect(() => {
@@ -112,7 +101,7 @@ export const TabsTab = React.forwardRef(function TabsTab(
     focusableWhenDisabled: true,
   });
 
-  const tabPanelId = getTabPanelIdByValue(value);
+  const tabPanelId = mountedTabPanels.get(value);
 
   // Secondary presses (context menu, middle click) may focus the tab, but
   // must not activate it with `activateOnFocus`.
@@ -176,7 +165,7 @@ export const TabsTab = React.forwardRef(function TabsTab(
 
   const element = useRenderElement('button', elementProps, {
     state,
-    ref: [forwardedRef, buttonRef, compositeRef, observeTabElement],
+    ref: [forwardedRef, buttonRef, compositeRef],
     props: [
       compositeProps,
       {
