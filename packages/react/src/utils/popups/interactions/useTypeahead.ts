@@ -109,12 +109,14 @@ function createTypeahead(
     } = getProps();
 
     const count = getCount();
-    const lowerString = normalizeText(string, normalizeSpaces);
+    // Whitespace in a label only matters when the search includes whitespace too.
+    const matchSpaces = normalizeSpaces && /\s/.test(string);
+    const lowerString = normalizeText(string, matchSpaces);
 
     for (let offset = 0; offset < count; offset += 1) {
       const index = (start + offset) % count;
       if (
-        normalizeText(getLabel(index) ?? '', normalizeSpaces).startsWith(lowerString) &&
+        normalizeText(getLabel(index) ?? '', matchSpaces).startsWith(lowerString) &&
         // `disabledIndices` is always passed, so an `aria-disabled` element isn't skipped.
         !isListIndexDisabled(elementsRef?.current ?? EMPTY_ARRAY, index, disabledIndices)
       ) {
