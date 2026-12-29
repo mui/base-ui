@@ -29,7 +29,7 @@ function expectFocusInside(testId: string) {
   expect(screen.getByTestId(testId)).toContainElement(document.activeElement as HTMLElement);
 }
 
-function HoverPopover() {
+function HoverPopover(props: { finalFocus?: Popover.Popup.Props['finalFocus'] }) {
   return (
     <div>
       <input aria-label="Elsewhere" data-testid="elsewhere" />
@@ -39,7 +39,7 @@ function HoverPopover() {
         </Popover.Trigger>
         <Popover.Portal>
           <Popover.Positioner>
-            <Popover.Popup data-testid="popup">
+            <Popover.Popup data-testid="popup" finalFocus={props.finalFocus}>
               <button data-testid="inside">Inside</button>
             </Popover.Popup>
           </Popover.Positioner>
@@ -219,8 +219,82 @@ describe('FloatingFocusManager: focus return at close', () => {
     });
   });
 
+  it.each(['mounts', 'becomes the target'] as const)(
+    'focuses a button that %s when an uncontrolled dialog closes',
+    async (change) => {
+      holdExit();
+      const target = React.createRef<HTMLButtonElement>();
+
+      function App() {
+        const [saved, setSaved] = React.useState(false);
+        return (
+          <div>
+            {(saved || change !== 'mounts') && <button ref={target}>Continue</button>}
+            <Dialog.Root onOpenChange={(open) => setSaved(!open)}>
+              <Dialog.Trigger>Open</Dialog.Trigger>
+              <Dialog.Portal>
+                <Dialog.Popup
+                  data-testid="popup"
+                  finalFocus={saved || change === 'mounts' ? target : false}
+                >
+                  <Dialog.Close>Save</Dialog.Close>
+                </Dialog.Popup>
+              </Dialog.Portal>
+            </Dialog.Root>
+          </div>
+        );
+      }
+
+      const { user } = await render(<App />);
+      await user.click(screen.getByText('Open'));
+      await waitFor(() => expect(screen.getByText('Save')).toHaveFocus());
+      await user.click(screen.getByText('Save'));
+      expect(screen.getByTestId('popup')).toHaveAttribute('data-ending-style');
+      expect(target.current).toHaveFocus();
+    },
+  );
+
+  it.each([true, false])(
+    'passes the Escape close type to finalFocus when onOpenChange flushes synchronously (animated: %s)',
+    async (animated) => {
+      globalThis.BASE_UI_ANIMATIONS_DISABLED = !animated;
+      if (animated) {
+        holdExit();
+      }
+      const target = React.createRef<HTMLButtonElement>();
+      const finalFocus = vi.fn((type: string) => (type === 'keyboard' ? target.current : false));
+      function App() {
+        const [open, setOpen] = React.useState(true);
+        return (
+          <div>
+            <button ref={target}>Continue</button>
+            <Dialog.Root
+              open={open}
+              onOpenChange={(next) => ReactDOM.flushSync(() => setOpen(next))}
+            >
+              <Dialog.Portal>
+                <Dialog.Popup finalFocus={finalFocus}>
+                  <button>Inside</button>
+                </Dialog.Popup>
+              </Dialog.Portal>
+            </Dialog.Root>
+          </div>
+        );
+      }
+
+      const { user } = await render(<App />);
+      await waitFor(() => expect(screen.getByText('Inside')).toHaveFocus());
+      await user.keyboard('{Escape}');
+      expect(finalFocus.mock.calls).toEqual([['keyboard']]);
+      expect(target.current).toHaveFocus();
+    },
+  );
+
   describe('nested Dialogs closed together', () => {
-    function NestedDialogs(props: { childContainer: HTMLElement | undefined }) {
+    function NestedDialogs(props: {
+      childContainer?: HTMLElement | undefined;
+      finalFocus?: Dialog.Popup.Props['finalFocus'];
+    }) {
       const [parentOpen, setParentOpen] = React.useState(false);
       const [childOpen, setChildOpen] = React.useState(false);
       return (
@@ -240,6 +314,7 @@ describe('FloatingFocusManager: focus return at close', () => {
               {/* Positioned so each popup stacks above its dialog's backdrop. */}
               <Dialog.Popup
                 data-testid="parent-popup"
+                finalFocus={props.finalFocus}
                 style={{ position: 'fixed', top: 40, left: 40 }}
               >
                 <Dialog.Root open={childOpen} onOpenChange={setChildOpen}>
@@ -266,6 +341,32 @@ describe('FloatingFocusManager: focus return at close', () => {
         </div>
       );
     }
+
+    it.each(['disabled', 'explicit'] as const)(
+      'respects the parent’s %s finalFocus throughout the exit',
+      async (mode) => {
+        const exit = holdExit();
+        const target = React.createRef<HTMLButtonElement>();
+        const finalFocus = vi.fn(() => target.current);
+        const { user } = await render(
+          <div>
+            <button ref={target}>Continue</button>
+            <NestedDialogs finalFocus={mode === 'disabled' ? false : finalFocus} />
+          </div>,
+        );
+        await user.click(screen.getByText('Open parent programmatically'));
+        await waitFor(() => expectFocusInside('parent-popup'));
+        await user.click(screen.getByText('Child trigger'));
+        await waitFor(() => expectFocusInside('child-popup'));
+        const focused = recordFocusedElements();
+        await user.click(screen.getByText('Close both'));
+        expect(finalFocus).toHaveBeenCalledTimes(mode === 'explicit' ? 1 : 0);
+        const expected = mode === 'explicit' ? [target.current] : [];
+        expect(focused).toEqual(expected);
+        await exit.release();
+        expect(focused).toEqual(expected);
+      },
+    );
 
     it.each([
       { container: 'the default container', getContainer: () => undefined },
@@ -915,6 +1016,19 @@ describe('FloatingFocusManager: focus return at close', () => {
           expect(trigger).toHaveFocus();
         });
         expect(screen.getByTestId('popup')).toHaveAttribute('data-ending-style');
+      });
+
+      it('skips finalFocus on hover leave', async () => {
+        const finalFocus = vi.fn(() => true);
+        await render(<HoverPopover finalFocus={finalFocus} />);
+        const trigger = await hoverOpen(user);
+        const focused = recordFocusedElements();
+        await user.hover(screen.getByTestId('away'));
+        await waitFor(() =>
+          expect(screen.getByTestId('popup')).toHaveAttribute('data-ending-style'),
+        );
+        expect(finalFocus).not.toHaveBeenCalled();
+        expect(focused).not.toContain(trigger);
       });
 
       it('does not focus the trigger when the pointer leaves with focus inside', async () => {

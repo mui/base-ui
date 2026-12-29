@@ -1,6 +1,5 @@
 import type { BaseUIChangeEventDetails } from '../../../internals/createBaseUIEventDetails';
 import type { FloatingUIOpenChangeDetails } from '../../../internals/types';
-import { recordCloseRequest } from '../focus/closeRequest';
 import { isClickLikeEvent } from '../event';
 import type { PopupInteractionContext } from '../types';
 
@@ -15,7 +14,7 @@ import type { PopupInteractionContext } from '../types';
  * @param triggerChanged Whether the change moves the open popup to another trigger.
  */
 export function dispatchOpenChange(
-  context: Pick<PopupInteractionContext, 'openEvent' | 'events' | 'closeRequest'>,
+  context: Pick<PopupInteractionContext, 'openEvent' | 'events'>,
   open: boolean,
   newOpen: boolean,
   eventDetails: BaseUIChangeEventDetails<string>,
@@ -42,6 +41,5 @@ export function dispatchOpenChange(
     triggerElement: eventDetails.trigger,
   };
 
-  recordCloseRequest(context, details);
   context.events.emit('openChange', details);
 }

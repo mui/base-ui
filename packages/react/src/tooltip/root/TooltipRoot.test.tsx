@@ -35,6 +35,29 @@ describe('<Tooltip.Root />', () => {
 
   const { render, clock } = createRenderer();
 
+  it('does not retain the click that removes a trigger during a delayed open', async () => {
+    const handle = Tooltip.createHandle();
+    function App() {
+      const [show, setShow] = React.useState(true);
+      return (
+        <div>
+          <Tooltip.Root handle={handle} />
+          {show && (
+            <Tooltip.Trigger handle={handle} delay={1000} onClick={() => setShow(false)}>
+              Remove
+            </Tooltip.Trigger>
+          )}
+        </div>
+      );
+    }
+
+    const { user } = await render(<App />);
+    const trigger = screen.getByText('Remove');
+    await user.click(trigger);
+    expect(trigger).not.toBeInTheDocument();
+    expect(handle.store.context.closeRequest).toBeUndefined();
+  });
+
   it('closes inside a popover on leave while another popover nested there is open', async () => {
     await render(
       <Popover.Root defaultOpen>

@@ -30,22 +30,21 @@ import {
   addPreviouslyFocusedElement,
   clearDisconnectedPreviouslyFocusedElements,
   getCloseIntent,
-  getEventType,
-  getDefaultReturnTarget,
   getPreviouslyFocusedElement,
   getReturnFocusAction,
+  getReturnTarget,
   isPreventScrollSupported,
   SETTLE_RELEASE,
 } from './returnFocus';
-import type { ReturnFocusSession } from './returnFocus';
+import type { ReturnFocusSession, ReturnFocusValue } from './returnFocus';
 import { AFTER_CONTENT, BEFORE_CONTENT, focusRoute, getFocusRoute } from './focusRoute';
 import {
   invalidateCloseRequest,
-  markCloseRequest,
   noteFocusMove,
+  startCloseRequestSession,
   takeCloseRequest,
 } from './closeRequest';
-import type { CloseRequestMark } from './closeRequest';
+import type { CloseRequestSession } from './closeRequest';
 
 // Calls `callback` once the press in progress is released. The next press, key or window blur
 // also resolve it, so a lost `pointerup` can't strand the return.
@@ -661,8 +660,9 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
   // dependency changed while the popup stayed open, so the cleanup was not a close.
   const pendingReturnFocusRef = React.useRef<{
     cancelled: boolean;
-    since: CloseRequestMark;
+    requests: CloseRequestSession;
   } | null>(null);
+  const beforeUnmountRef = React.useRef<(() => void) | null>(null);
 
   // Track return focus targets and restore focus when the floating element closes. The policy
   // lives in `returnFocus.ts`; this effect samples its facts, schedules it and moves focus.
@@ -676,11 +676,9 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
     if (pending) {
       pending.cancelled = true;
     }
+    beforeUnmountRef.current = null;
     pendingReturnFocusRef.current = null;
-    // A re-arm continues the session. A new one takes only the close requests made from now on:
-    // earlier ones belong to an earlier session, whose job may not have run yet (a reopen in the
-    // close commit).
-    const since = pending ? pending.since : markCloseRequest(store.context);
+    const requests = pending?.requests ?? startCloseRequestSession(store.context);
     const { openSession } = store.context;
 
     const doc = ownerDocument(floatingFocusElement);
@@ -723,38 +721,51 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
       const focusedAtClose = getActiveElement();
       const ownedFocusAtClose = isOwnFocus(focusedAtClose);
       const pressed = pointerPressedRef.current;
-      // eslint-disable-next-line react-hooks/exhaustive-deps
-      const { returnFocus = true, getDefaultReturnFocus } = propsRef.current;
-      // Read consumer refs before React detaches them. An internal target can depend on the
-      // replacement trigger, so resolve it after the close commits.
-      const pendingRequest = markCloseRequest(store.context);
-      const closeType =
-        pendingRequest && pendingRequest !== since
-          ? getEventType(pendingRequest.details.nativeEvent, lastInteractionTypeRef.current)
-          : '';
-      const resolved =
-        !disabled && typeof returnFocus === 'function' ? returnFocus(closeType) : returnFocus;
-      const value = typeof resolved === 'object' && resolved ? resolveRef(resolved) : resolved;
-      const returnFocusValue =
-        getDefaultReturnFocus ?? (typeof value === 'function' ? value : () => value);
-      closedReturnTargetRef.current = () => getDefaultReturnTarget(session);
-
-      const job = { cancelled: false, since };
+      const job = { cancelled: false, requests };
       pendingReturnFocusRef.current = job;
+
+      // A child can run first when both popups close. Share one decision, including an explicit
+      // opt-out, and wait until refs, props and any synchronous onOpenChange have committed.
+      function resolveReturn() {
+        const request = requests.pending;
+        if (request) {
+          request.nested = store.select('popupParentNodeId') != null;
+        }
+        const intent = getCloseIntent(request, lastInteractionTypeRef.current, pressed, () =>
+          isPreventScrollSupported(doc),
+        );
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- Read the props committed by the close.
+        const { returnFocus = true, getDefaultReturnFocus } = propsRef.current;
+        let value: ReturnFocusValue;
+        if (intent?.suppress && disabled) {
+          value = false;
+        } else if (typeof returnFocus === 'function') {
+          value = returnFocus(intent?.type ?? '');
+        } else {
+          value = typeof returnFocus === 'object' ? returnFocus.current : returnFocus;
+        }
+        return { intent, value, getDefaultReturnFocus };
+      }
+
+      // When an open popup is removed or replaced directly there is no closing render.
+      // Its callback still needs the outgoing trigger and popup refs.
+      let decision = !disabled && store.select('open') ? resolveReturn() : undefined;
+      function getDecision() {
+        decision ??= resolveReturn();
+        return decision;
+      }
+      beforeUnmountRef.current = getDecision;
+      closedReturnTargetRef.current = () => {
+        const { getDefaultReturnFocus, value } = getDecision();
+        return getReturnTarget(session, getDefaultReturnFocus?.() ?? value);
+      };
 
       queueMicrotask(() => {
         if (job.cancelled) {
           return;
         }
-        // Taken when the job runs: a consumer's `flushSync` inside `onOpenChange` commits the
-        // close before the store records the request.
-        const request = takeCloseRequest(store.context, since);
-        if (request) {
-          request.details.nested = store.select('popupParentNodeId') != null;
-        }
-        const intent = getCloseIntent(request, lastInteractionTypeRef.current, pressed, () =>
-          isPreventScrollSupported(doc),
-        );
+        const { intent, value, getDefaultReturnFocus } = getDecision();
+        takeCloseRequest(store.context, requests);
         const run = () => {
           // A held press can outlive a whole reopen and close, leaving the popup closed again.
           if (intent?.settle && store.context.openSession !== openSession) {
@@ -790,7 +801,7 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
           const action = getReturnFocusAction(
             session,
             intent,
-            returnFocusValue,
+            getDefaultReturnFocus?.() ?? value,
             getDefaultReturnFocus ? false : undefined,
             activeEl,
             isOwnFocus(activeEl),
@@ -836,6 +847,14 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
     store,
     parentClosedReturnTargetRef,
   ]);
+
+  // An immediate unmount can precede the close microtask. Resolve the callback while it can
+  // still inspect refs inside the popup, after the return job above has been queued.
+  useIsoLayoutEffect(() => {
+    return () => {
+      beforeUnmountRef.current?.();
+    };
+  }, []);
 
   // Synchronize the focus manager state (modal, closeOnFocusOut, open, etc.) to the
   // FloatingPortal context, which uses it to decide whether to render its own guards.

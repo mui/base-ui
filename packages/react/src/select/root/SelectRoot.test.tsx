@@ -97,6 +97,32 @@ describe('<Select.Root />', () => {
     );
   });
 
+  it('unmounts an initially open list when dismissed before the trigger receives focus', async () => {
+    function App() {
+      const [open, setOpen] = React.useState(true);
+      return (
+        <div>
+          <button>Outside</button>
+          <Select.Root open={open} onOpenChange={setOpen} modal={false}>
+            <Select.Trigger>Open</Select.Trigger>
+            <Select.Portal>
+              <Select.Positioner>
+                <Select.Popup finalFocus={false}>
+                  <Select.Item value="apple">Apple</Select.Item>
+                </Select.Popup>
+              </Select.Positioner>
+            </Select.Portal>
+          </Select.Root>
+        </div>
+      );
+    }
+
+    const { user } = await render(<App />);
+    const list = await screen.findByRole('listbox');
+    await user.click(screen.getByText('Outside'));
+    await waitFor(() => expect(list).not.toBeInTheDocument());
+  });
+
   describe('closing before the popup attaches', () => {
     it('finishes closing when a layout effect closes it on mount', async () => {
       const onOpenChangeComplete = vi.fn();

@@ -176,8 +176,7 @@ export function SelectRootInternal<Value, Multiple extends boolean | undefined =
           ...initialState,
           ...rootState,
           labelId: undefined,
-          // A controlled Select can close in a layout effect before its trigger receives focus.
-          forceMounted: initialState.openProp === true,
+          forceMounted: false,
           openMethod: null,
           instantType: undefined,
           activeIndex: null,

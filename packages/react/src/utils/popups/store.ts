@@ -490,9 +490,21 @@ export abstract class BasePopupStore<
       }
     };
 
+    // A controlled popup can unmount inside onOpenChange (flushSync). Its finalFocus callback
+    // needs the interaction before the handler returns, while refs inside the popup still exist.
+    const session = nextOpen ? undefined : this.context.closeRequest;
+    const previous = session?.pending;
+    const request = session && { event: details.event, reason: details.reason };
+    if (session) {
+      session.pending = request;
+    }
+
     this.context.onOpenChange?.(nextOpen, details);
 
     if (details.isCanceled) {
+      if (session && session.pending === request) {
+        session.pending = previous;
+      }
       return;
     }
 

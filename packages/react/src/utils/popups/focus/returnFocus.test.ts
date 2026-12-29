@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { InteractionType } from '@base-ui/utils/useEnhancedClickHandler';
 import { REASONS } from '../../../internals/reasons';
-import type { FloatingFocusManagerProps } from './FloatingFocusManager';
 import {
   addPreviouslyFocusedElement,
   getCloseIntent,
@@ -10,7 +9,7 @@ import {
   SETTLE_RELEASE,
   SETTLE_TASK,
 } from './returnFocus';
-import type { ReturnFocusSession } from './returnFocus';
+import type { ReturnFocusSession, ReturnFocusValue } from './returnFocus';
 import type { CloseRequest } from './closeRequest';
 
 type ElementName =
@@ -89,7 +88,9 @@ function request(
     elements[extra.target].dispatchEvent(event);
   }
   return {
-    details: { open: false, reason, nativeEvent: event, nested: !!extra?.nested },
+    event,
+    reason,
+    nested: !!extra?.nested,
     moved: !!extra?.moved,
   } satisfies CloseRequest;
 }
@@ -520,9 +521,9 @@ describe('focus return decision', () => {
     const intent = getCloseIntent(row.request?.(), '', !!row.pressed, () => !row.noPreventScroll);
     expect(intent?.settle).toBe(row.settle);
 
-    let returnFocus: FloatingFocusManagerProps['returnFocus'] = true;
+    let returnFocus: ReturnFocusValue = true;
     if (row.returnFocus === 'final') {
-      returnFocus = { current: elements.final };
+      returnFocus = elements.final;
     } else if (row.returnFocus === false) {
       returnFocus = false;
     }
@@ -556,6 +557,7 @@ describe('focus return decision', () => {
 
 describe('close intent', () => {
   it.each<{ name: string; event: () => Event; interactionType: InteractionType; type: string }>([
+    { name: 'a mouse leave', event: mouseleave, interactionType: '', type: 'mouse' },
     { name: 'a key', event: escape, interactionType: 'mouse', type: 'keyboard' },
     { name: 'a pointer press', event: pointerdown, interactionType: 'keyboard', type: 'mouse' },
     { name: 'a tap', event: touchend, interactionType: '', type: 'touch' },
@@ -595,11 +597,8 @@ describe('close intent', () => {
 });
 
 describe('return target', () => {
-  function getTarget(
-    session: Partial<ReturnFocusSession>,
-    returnFocus: FloatingFocusManagerProps['returnFocus'] = true,
-  ) {
-    return getReturnTarget(createSession(session), returnFocus, 'keyboard');
+  function getTarget(session: Partial<ReturnFocusSession>, returnFocus: ReturnFocusValue = true) {
+    return getReturnTarget(createSession(session), returnFocus);
   }
 
   // The trigger of a nested popup sits inside its closing parent.
@@ -663,18 +662,19 @@ describe('return target', () => {
   });
 
   it('is an explicit element when it is usable', () => {
-    expect(getTarget({}, { current: elements.final })).toBe(elements.final);
+    expect(getTarget({}, elements.final)).toBe(elements.final);
   });
 
   it('is the default when the explicit element is unusable', () => {
     elements.final.setAttribute('inert', '');
-    expect(getTarget({}, { current: elements.final })).toBe(elements.trigger);
+    expect(getTarget({}, elements.final)).toBe(elements.trigger);
   });
 
-  it('passes the close type to a function and uses its result', () => {
-    const returnFocus = vi.fn(() => elements.final);
-    expect(getTarget({}, returnFocus)).toBe(elements.final);
-    expect(returnFocus).toHaveBeenCalledWith('keyboard');
+  it('respects a closed parent that opted out even with no trigger', () => {
+    addPreviouslyFocusedElement(elements.final);
+    expect(getTarget({ reference: null, before: null, parent: { current: () => null } })).toBe(
+      null,
+    );
   });
 
   it.each([
@@ -682,8 +682,8 @@ describe('return target', () => {
     { result: true, expected: 'trigger' },
     { result: false, expected: null },
     { result: undefined, expected: null },
-  ] as const)('treats a function returning $result as $expected', ({ result, expected }) => {
-    expect(getTarget({}, () => result)).toBe(expected && elements[expected]);
+  ] as const)('treats a resolved $result as $expected', ({ result, expected }) => {
+    expect(getReturnTarget(createSession(), result)).toBe(expected && elements[expected]);
   });
 
   it('is focused through its first tabbable descendant', () => {

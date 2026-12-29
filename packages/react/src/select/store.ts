@@ -176,6 +176,11 @@ export class SelectStore extends ValuePopupStore<
   // update that changes them, so every reader in a commit sees one consistent index.
   override setState(newState: Readonly<State>): void {
     const previous = this.state;
+    // A controlled close can arrive before the portal attaches. Keep the list mounted so its
+    // items can register even though the trigger hasn't received focus yet.
+    if (previous.openProp && newState.openProp === false && !previous.popupElement) {
+      newState = { ...newState, forceMounted: true };
+    }
     // A value set as the popup opens, such as from `onOpenChange`, can land a render after it, so
     // the anchor freezes only once the open transition settles. A reopen during the exit
     // animation goes from `'ending'` straight to settled, without `'starting'`.

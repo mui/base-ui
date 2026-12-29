@@ -4,8 +4,6 @@ import { platform } from '@base-ui/utils/platform';
 import type { InteractionType } from '@base-ui/utils/useEnhancedClickHandler';
 import { closest, getTarget } from '@base-ui/utils/shadowDom';
 import { REASONS } from '../../../internals/reasons';
-import { resolveRef } from '../../resolveRef';
-import type { FloatingFocusManagerProps } from './FloatingFocusManager';
 import type { CloseRequest } from './closeRequest';
 import { isTypeableElement } from '../element';
 import { isVirtualClick, isVirtualPointerEvent } from '../event';
@@ -62,6 +60,8 @@ export interface ReturnFocusSession {
   parent: { readonly current: (() => Element | null) | null } | null;
 }
 
+export type ReturnFocusValue = boolean | HTMLElement | null | void;
+
 /** Focus the element with the options, or blur it when there are none. */
 export type ReturnFocusAction = [element: HTMLElement, focusOptions?: FocusOptions] | null;
 
@@ -85,7 +85,7 @@ export function isPreventScrollSupported(doc: Document) {
   return supported;
 }
 
-export function getEventType(event: Event, lastInteractionType?: InteractionType): InteractionType {
+function getEventType(event: Event, lastInteractionType?: InteractionType): InteractionType {
   const win = ownerWindow(getTarget(event));
   if (event instanceof win.KeyboardEvent) {
     return 'keyboard';
@@ -107,8 +107,10 @@ export function getEventType(event: Event, lastInteractionType?: InteractionType
     return 'touch';
   }
   if (event instanceof win.MouseEvent) {
-    // onClick events may not contain pointer events, and will fall through to here
-    return lastInteractionType || (event.detail === 0 ? 'keyboard' : 'mouse');
+    // Only a click without a click count can represent keyboard activation.
+    return event.type === 'click'
+      ? lastInteractionType || (event.detail === 0 ? 'keyboard' : 'mouse')
+      : 'mouse';
   }
   return '';
 }
@@ -130,9 +132,7 @@ export function getCloseIntent(
   if (!request) {
     return null;
   }
-  const { details } = request;
-  const event = details.nativeEvent;
-  const reason = details.reason;
+  const { event, reason, nested } = request;
   const outsidePress = reason === REASONS.outsidePress;
   let settle: CloseIntent['settle'];
   if (outsidePress) {
@@ -154,9 +154,9 @@ export function getCloseIntent(
     suppress:
       (reason === REASONS.triggerHover && event.type === 'mouseleave') ||
       // A sibling menu opened and its initial focus owns focus.
-      (reason === REASONS.siblingOpen && !details.nested) ||
+      (reason === REASONS.siblingOpen && !nested) ||
       (outsidePress &&
-        !details.nested &&
+        !nested &&
         !isVirtualClick(event as MouseEvent) &&
         !isVirtualPointerEvent(event as PointerEvent) &&
         !preventScroll()),
@@ -212,46 +212,35 @@ function getFirstTabbableElement(container: Element | null) {
   return tabbable(container)[0] || container;
 }
 
-/**
- * The session's default target: its usable reference or focused-before element, else the closed
- * ancestor's target. A closing descendant reaches it through the parent link.
- */
-export function getDefaultReturnTarget(session: ReturnFocusSession): Element | null {
-  const { reference, before } = session;
-  const referenceTarget = isUsableReturnElement(reference) ? reference : null;
-  const beforeTarget = isUsableReturnElement(before) && !isBody(before) ? before : null;
-
-  return (
-    (session.preferBefore ? beforeTarget || referenceTarget : referenceTarget || beforeTarget) ||
-    session.parent?.current?.() ||
-    null
-  );
-}
-
-/**
- * The element `returnFocus` resolves to, falling back to the session's default target and then
- * the focused-before history. Usable targets only.
- */
+/** Falls back from the resolved target to the session's default and then focus history. */
 export function getReturnTarget(
   session: ReturnFocusSession,
-  returnFocus: FloatingFocusManagerProps['returnFocus'],
-  closeType: InteractionType,
+  resolved: ReturnFocusValue,
 ): Element | null {
-  const resolved = typeof returnFocus === 'function' ? returnFocus(closeType) : returnFocus;
-
   if (resolved === undefined || resolved === false) {
     return null;
   }
+  if (resolved !== true && isUsableReturnElement(resolved)) {
+    return resolved;
+  }
 
-  // `true`, or `null` and an empty ref, use the default target.
-  const explicitTarget = resolved === true ? null : resolveRef(resolved);
-  return (
-    (isUsableReturnElement(explicitTarget) ? explicitTarget : null) ||
-    getDefaultReturnTarget(session) ||
-    ((!session.reference || (!session.parent && closest(session.reference, '[hidden],[inert]'))) &&
-      getPreviouslyFocusedElement(true)) ||
-    null
-  );
+  const { reference, before, parent } = session;
+  const referenceTarget = isUsableReturnElement(reference) ? reference : null;
+  const beforeTarget = isUsableReturnElement(before) && !isBody(before) ? before : null;
+  const target = session.preferBefore
+    ? beforeTarget || referenceTarget
+    : referenceTarget || beforeTarget;
+  if (target) {
+    return target;
+  }
+  // An ancestor that declined focus return also rules out a fallback from global history.
+  if (parent?.current) {
+    return parent.current();
+  }
+  if (!reference || (!parent && closest(reference, '[hidden],[inert]'))) {
+    return getPreviouslyFocusedElement(true) ?? null;
+  }
+  return null;
 }
 
 /**
@@ -274,7 +263,7 @@ export function getReturnTarget(
 export function getReturnFocusAction(
   session: ReturnFocusSession,
   intent: CloseIntent | null,
-  returnFocus: FloatingFocusManagerProps['returnFocus'],
+  returnFocus: ReturnFocusValue,
   explicit: boolean | undefined,
   activeEl: Element | null,
   ownsFocus: boolean,
@@ -293,10 +282,8 @@ export function getReturnFocusAction(
   const closeType = intent?.type ?? '';
   // The return element if it is tabbable, otherwise its first tabbable child,
   // otherwise the return element itself (which may not be tabbable at all).
-  const resolved = typeof returnFocus === 'function' ? returnFocus(closeType) : returnFocus;
-  const value = typeof resolved === 'object' && resolved ? resolveRef(resolved) : resolved;
-  const target = getFirstTabbableElement(getReturnTarget(session, () => value, closeType));
-  const isExplicit = explicit ?? (value != null && typeof value === 'object');
+  const target = getFirstTabbableElement(getReturnTarget(session, returnFocus));
+  const isExplicit = explicit ?? (returnFocus != null && typeof returnFocus === 'object');
 
   // `returnFocus={false}` resolves to no target.
   if (
