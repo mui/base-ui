@@ -559,6 +559,12 @@ export abstract class BasePopupStore<
     const changed = openProp !== this.appliedOpenProp;
     this.appliedOpenProp = openProp;
 
+    // A close is emitted even when it matches the last request, as a popup that only the prop opened
+    // never made one.
+    if (changed && openProp !== undefined && !(openProp && this.state.open)) {
+      this.context.events.emit('openPropChange', openProp);
+    }
+
     if (openProp === undefined || openProp === this.state.open) {
       return;
     }

@@ -481,7 +481,10 @@ describe.skipIf(!isJSDOM)('useHoverTriggerInteraction', () => {
         expect(screen.getByRole('tooltip')).toBeInTheDocument();
       });
 
-      it('still opens when the parent ignores a focus open during the delay', async () => {
+      it.each([
+        { name: 'during the delay', previousHover: false },
+        { name: 'during the delay, after a hover too short to open it', previousHover: true },
+      ])('still opens when the parent ignores a focus open $name', async ({ previousHover }) => {
         let store!: PopupInteractionStore;
 
         function ControlledApp() {
@@ -496,7 +499,12 @@ describe.skipIf(!isJSDOM)('useHoverTriggerInteraction', () => {
             },
           });
           store = context.rootStore;
-          const hoverProps = useHoverTriggerInteraction(store, { delay: 500, triggerElementRef });
+          const hoverProps = useHoverTriggerInteraction(store, {
+            delay: 500,
+            closeDelay: 500,
+            disableSafePolygon: true,
+            triggerElementRef,
+          });
           useHoverPopupInteraction(store);
 
           return (
@@ -515,6 +523,10 @@ describe.skipIf(!isJSDOM)('useHoverTriggerInteraction', () => {
 
         render(<ControlledApp />);
         const trigger = screen.getByRole('button');
+        if (previousHover) {
+          fireEvent.mouseEnter(trigger);
+          fireEvent.mouseLeave(trigger);
+        }
         fireEvent.mouseEnter(trigger);
         await act(async () => {
           store.setOpen(

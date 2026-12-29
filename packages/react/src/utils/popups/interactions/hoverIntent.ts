@@ -106,6 +106,8 @@ function createHoverIntent(store: PopupInteractionStore) {
   const { events, triggerElements } = context;
 
   const openChangeTimeout = new Timeout();
+  // Whether `openChangeTimeout` last started to close the popup rather than open it.
+  let isCloseTimeout = false;
   const restTimeout = new Timeout();
   const childCloseTimeout = new Timeout();
 
@@ -113,6 +115,10 @@ function createHoverIntent(store: PopupInteractionStore) {
   let pointerType: string | undefined;
   let activeOptions: HoverTriggerOptions | undefined;
   let interactedInside = false;
+
+  // The open event of a session that the `open` prop ended. The context keeps it, as a press on the
+  // trigger still reads it, but it says nothing about how the popup opens next.
+  let endedOpenEvent: Event | undefined;
 
   let canRest = false;
   let restPending = false;
@@ -122,14 +128,20 @@ function createHoverIntent(store: PopupInteractionStore) {
 
   let blockedElements: PointerEventsElement[] | undefined;
 
+  function getOpenEventType() {
+    const { openEvent } = context;
+
+    return openEvent === endedOpenEvent ? undefined : openEvent?.type;
+  }
+
   function isOpenedByHover() {
-    const type = context.openEvent?.type;
+    const type = getOpenEventType();
 
     return type?.includes('mouse') && type !== 'mousedown';
   }
 
   function isClickLikeOpen() {
-    return interactedInside || ['click', 'mousedown'].includes(context.openEvent?.type as string);
+    return interactedInside || ['click', 'mousedown'].includes(getOpenEventType() as string);
   }
 
   function clearRest() {
@@ -156,9 +168,17 @@ function createHoverIntent(store: PopupInteractionStore) {
    * and rest detection. Mouse movement can't open the popup until a trigger is entered again.
    */
   function cancel() {
-    stopSafePolygon();
-    cancelPendingOpen();
+    release();
     canRest = false;
+  }
+
+  /**
+   * Clears the timers and the safe polygon, such as when a trigger unmounts or moves to another
+   * store.
+   */
+  function release() {
+    cancelPendingOpen();
+    stopSafePolygon();
   }
 
   /**
@@ -205,6 +225,7 @@ function createHoverIntent(store: PopupInteractionStore) {
     openChangeTimeout.clear();
 
     if (closeDelay) {
+      isCloseTimeout = true;
       openChangeTimeout.start(closeDelay, () => close(event));
     } else {
       close(event);
@@ -239,10 +260,33 @@ function createHoverIntent(store: PopupInteractionStore) {
   // cancels a pending open. The emitter lives as long as this intent, so it needs no cleanup.
   events.on('droppedClose', cancel);
 
+  // A close still pending from a hover too short to open the popup must not close it once something
+  // else opens it. A pending hover open stays, as the parent can ignore this request.
+  events.on('openChange', (details) => {
+    if (details.open && isCloseTimeout && !store.select('open')) {
+      openChangeTimeout.clear();
+    }
+  });
+
+  events.on('openPropChange', (open) => {
+    if (!open) {
+      // A pointer resting on the trigger can open a popup that hover opened again, but not one that
+      // a press opened.
+      if (isClickLikeOpen()) {
+        canRest = false;
+      }
+
+      endedOpenEvent = context.openEvent;
+    }
+
+    release();
+  });
+
   return {
     cancelPendingOpen,
     block,
     unblock,
+    release,
 
     /**
      * Forgets the interaction once the popup has closed.
@@ -252,14 +296,6 @@ function createHoverIntent(store: PopupInteractionStore) {
       restPending = false;
       interactedInside = false;
       unblock();
-    },
-
-    /**
-     * Clears the timers and the safe polygon when a trigger unmounts or moves to another store.
-     */
-    release() {
-      cancelPendingOpen();
-      stopSafePolygon();
     },
 
     /**
@@ -401,6 +437,7 @@ function createHoverIntent(store: PopupInteractionStore) {
               open(event, trigger!);
             } else if (!isOpen) {
               if (delay) {
+                isCloseTimeout = false;
                 openChangeTimeout.start(delay, () => open(event, trigger!));
               } else if (!(resolve(restMs) > 0)) {
                 open(event, trigger!);

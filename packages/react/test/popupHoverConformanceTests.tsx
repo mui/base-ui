@@ -485,59 +485,121 @@ export function popupHoverConformanceTests({
       });
     });
 
-    // Unless the popup stays mounted, the close from that hover still runs.
-    it.each([
-      { name: openWith, byParent: false },
-      { name: 'the parent', byParent: true },
-      { name: 'the parent (previously hover-opened)', byParent: true, previousHover: true },
-    ])(
-      'keeps keepMounted A open from $name after a hover too short to open it',
-      async ({ byParent, previousHover }) => {
-        const { trigger, changes, setParent, hoverFirst, openWithoutHover } = await setup({
-          controlled: 'both',
-          keepMounted: true,
-          openDelay: 300,
-          firstDelay: 1000,
-        });
-
-        if (previousHover) {
-          await hoverFirst();
-          await advance(300);
-          await leaveFirst();
-        } else {
-          await setParent({ open: true });
-        }
-        expect(trigger.a).toHaveAttribute('data-popup-open');
-        await setParent({ open: false });
-        changes.mockClear();
-        expect(trigger.a).not.toHaveAttribute('data-popup-open');
-
-        await hoverFirst();
-        await leaveFirst();
-        expect(changes).not.toHaveBeenCalled();
-
-        if (byParent) {
-          await setParent({ open: true });
-        } else {
-          await openWithoutHover(trigger.a);
-          // Preview Card also waits for the open delay on focus.
-          await advance(300);
-        }
-
-        expect(trigger.a).toHaveAttribute('data-popup-open');
-        changes.mockClear();
-
-        await advance(1500);
-        expect(trigger.a).toHaveAttribute('data-popup-open');
-        expect(changes).not.toHaveBeenCalled();
-      },
-    );
-
     describe.each([
       { name: 'an unmounted popup', keepMounted: false, exiting: false },
       { name: 'a keepMounted popup', keepMounted: true, exiting: false },
       { name: 'a popup that is still exiting', keepMounted: false, exiting: true },
     ])('opening $name', ({ keepMounted, exiting }) => {
+      it.each([
+        { name: openWith, byParent: false },
+        { name: 'the parent', byParent: true },
+        { name: 'the parent (previously hover-opened)', byParent: true, previousHover: true },
+      ])(
+        'keeps A open from $name after a hover too short to open it',
+        async ({ byParent, previousHover }) => {
+          const { trigger, changes, setParent, hoverFirst, openWithoutHover } = await setup({
+            controlled: 'both',
+            keepMounted,
+            exiting,
+            openDelay: 300,
+            firstDelay: 1000,
+          });
+
+          if (previousHover) {
+            await hoverFirst();
+            await advance(300);
+            await leaveFirst();
+          } else {
+            await setParent({ open: true });
+          }
+          expect(trigger.a).toHaveAttribute('data-popup-open');
+          await setParent({ open: false });
+          changes.mockClear();
+          expect(trigger.a).not.toHaveAttribute('data-popup-open');
+
+          await hoverFirst();
+          await leaveFirst();
+          expect(changes).not.toHaveBeenCalled();
+
+          if (byParent) {
+            await setParent({ open: true });
+          } else {
+            await openWithoutHover(trigger.a);
+            // Preview Card also waits for the open delay on focus.
+            await advance(300);
+          }
+
+          expect(trigger.a).toHaveAttribute('data-popup-open');
+          changes.mockClear();
+
+          await advance(1500);
+          expect(trigger.a).toHaveAttribute('data-popup-open');
+          expect(changes).not.toHaveBeenCalled();
+        },
+      );
+
+      it.each([
+        { name: 'hover', hover: true },
+        { name: openWith, hover: false },
+      ])(
+        'keeps A open when the pointer leaves it after the parent closes it from $name, then opens it',
+        async ({ hover }) => {
+          const { trigger, changes, setParent, hoverFirst, openWithoutHover } = await setup({
+            controlled: 'both',
+            firstDelay: 300,
+            keepMounted,
+            exiting,
+          });
+
+          if (hover) {
+            await hoverFirst();
+          } else {
+            await openWithoutHover(trigger.a);
+          }
+          expect(trigger.a).toHaveAttribute('data-popup-open');
+
+          await setParent({ open: false });
+          expect(trigger.a).not.toHaveAttribute('data-popup-open');
+          await leaveFirst();
+          await setParent({ open: true });
+          expect(trigger.a).toHaveAttribute('data-popup-open');
+          changes.mockClear();
+
+          await advance(500);
+          expect(trigger.a).toHaveAttribute('data-popup-open');
+          expect(changes).not.toHaveBeenCalled();
+        },
+      );
+
+      it('keeps A open when the pointer leaves the popup after the parent closes it from hover, then opens it', async () => {
+        const { trigger, changes, setParent, hoverFirst } = await setup({
+          controlled: 'both',
+          keepMounted,
+          exiting,
+        });
+
+        await hoverFirst();
+        expect(trigger.a).toHaveAttribute('data-popup-open');
+        await setParent({ open: false });
+        expect(trigger.a).not.toHaveAttribute('data-popup-open');
+        await setParent({ open: true });
+        expect(trigger.a).toHaveAttribute('data-popup-open');
+        changes.mockClear();
+
+        const positioner = screen.getByTestId('positioner');
+        enterWithMouse(positioner, { clientX: 500, clientY: 320 });
+        fireEvent.mouseLeave(positioner, {
+          relatedTarget: document.body,
+          clientX: 200,
+          clientY: 450,
+        });
+        await moveAway();
+        await advance(500);
+
+        expect(trigger.a).toHaveAttribute('data-popup-open');
+        expect(changes).not.toHaveBeenCalled();
+      });
+
       describe('during the close delay', () => {
         async function setupPendingClose() {
           const result = await setup({
@@ -564,10 +626,7 @@ export function popupHoverConformanceTests({
         });
 
         it.each([
-          // The old close still runs if the popup stays mounted.
-          ...(keepMounted || exiting
-            ? []
-            : [{ name: 'closes and opens the popup', updates: [{ open: false }, { open: true }] }]),
+          { name: 'closes and opens the popup', updates: [{ open: false }, { open: true }] },
           {
             name: 'closes the popup, replaces the triggers and opens it',
             updates: [{ open: false }, { triggersKey: 1 }, { open: true }],
@@ -655,6 +714,25 @@ export function popupHoverConformanceTests({
     });
 
     describe('changes from the parent', () => {
+      it(`opens A on hover after the parent closes it from ${openWith}`, async () => {
+        const { trigger, changes, setParent, hoverFirst, openWithoutHover } = await setup({
+          controlled: 'both',
+          openDelay: 100,
+        });
+
+        await openWithoutHover(trigger.a);
+        // Preview Card also waits for the open delay on focus.
+        await advance(100);
+        expect(trigger.a).toHaveAttribute('data-popup-open');
+        await setParent({ open: false });
+        expect(trigger.a).not.toHaveAttribute('data-popup-open');
+
+        await hoverFirst();
+        await advance(100);
+        expect(trigger.a).toHaveAttribute('data-popup-open');
+        expect(changes).toHaveBeenLastCalledWith(true, 'trigger-hover', 'a');
+      });
+
       it('keeps the popup open when it accepts C later, after the pointer left through B', async () => {
         const { trigger, responses, changes, openWithoutHover } =
           await leaveThroughRefusedB(ignoreSecond);
@@ -771,6 +849,27 @@ export function popupHoverConformanceTests({
             expect(changes).toHaveBeenCalledTimes(1);
           },
         );
+      });
+
+      it('closes A after the close delay when it accepts A after the pointer left', async () => {
+        const { trigger, changes, hoverFirst } = await setup({
+          controlled: 'both',
+          responses: { a: 150 },
+          queueResponses: true,
+          firstDelay: 300,
+        });
+
+        await hoverFirst();
+        expect(changes.mock.calls).toEqual([[true, 'trigger-hover', 'a']]);
+        await leaveFirst();
+        expect(trigger.a).not.toHaveAttribute('data-popup-open');
+
+        await advance(150);
+        expect(trigger.a).toHaveAttribute('data-popup-open');
+
+        await advance(500);
+        expect(trigger.a).not.toHaveAttribute('data-popup-open');
+        expect(changes).toHaveBeenLastCalledWith(false, 'trigger-hover', 'a');
       });
 
       it('does not open A later when the pointer leaves before that', async () => {

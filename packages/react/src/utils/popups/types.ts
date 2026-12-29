@@ -28,6 +28,11 @@ export interface PopupEventMap {
    * pending hover open is cancelled.
    */
   droppedClose: undefined;
+  /**
+   * The `open` prop closed the popup, or opened it without a matching request, emitted by the popup
+   * store with the new `open` prop. The parent can do either by itself, which emits no `openChange`.
+   */
+  openPropChange: boolean;
 }
 
 export type PopupEvents = EventEmitter<PopupEventMap>;
