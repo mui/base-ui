@@ -259,6 +259,25 @@ function App() {
 }
 ```
 
+## Behavior while animating out
+
+A popup that is playing its exit animation is already closed, even though it's still rendered.
+While it animates out:
+
+- It's [inert](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Global_attributes/inert): hidden from assistive technology and out of reach of the keyboard.
+- Pointer events pass through it to whatever is underneath.
+- Popups that manage focus return it to the trigger or the popup's `finalFocus` target when they close. An outside press finishes before focus returns.
+  If the user closed the popup by moving focus somewhere else, for example by pressing <kbd>Tab</kbd> or clicking another control, focus stays there.
+  A popup that closes because the pointer left it, such as one opened on hover, doesn't move focus.
+
+Because focus leaves right away, an input inside a closing popup can't be typed into during the exit animation.
+This applies to [filterable Select](/react/components/select#filtering) and [filterable Menu](/react/components/menu#filtering), as well as Combobox and Autocomplete with the input inside the popup.
+A [Drawer](/react/components/drawer) being swiped becomes inert when the swipe ends.
+
+The closing popup stays visible but no longer responds to the user, so keep exit animations short.
+
+Navigation Menu, Tooltip, and Toast aren't made inert. They stay in the accessibility tree until their exit animation ends.
+
 export const metadata = {
   keywords: [
     'Base UI Animation',

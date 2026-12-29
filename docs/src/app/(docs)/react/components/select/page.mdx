@@ -234,6 +234,8 @@ import { DemoSelectGrouped } from './demos/grouped';
 
 Wrap `<Select.Root>` in `<Select.FilterProvider>`, add `<Select.Input>` to the popup, and put the items inside `<Select.List>`.
 
+When the popup closes, focus normally returns to the trigger and the input stops accepting text, even during an exit animation. See [Behavior while animating out](/react/handbook/animation#behavior-while-animating-out).
+
 ```jsx title="Filterable select"
 <Select.FilterProvider>
   <Select.Root items={countries}>
