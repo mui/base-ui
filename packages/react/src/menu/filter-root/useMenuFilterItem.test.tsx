@@ -56,6 +56,37 @@ describe('filtered Menu items', () => {
     expect(radioItem).toHaveAttribute('aria-checked', 'true');
   });
 
+  it('clears and reattaches the forwarded ref as the item stops and starts matching', async () => {
+    const ref = React.createRef<HTMLElement>();
+    const { user } = await render(
+      <Menu.FilterProvider>
+        <Menu.Root open>
+          <Menu.Portal>
+            <Menu.Positioner>
+              <Menu.Popup>
+                <Menu.Input aria-label="Filter actions" />
+                <Menu.List>
+                  <Menu.Item ref={ref}>Rename</Menu.Item>
+                  <Menu.Item>Delete</Menu.Item>
+                </Menu.List>
+              </Menu.Popup>
+            </Menu.Positioner>
+          </Menu.Portal>
+        </Menu.Root>
+      </Menu.FilterProvider>,
+    );
+
+    const input = screen.getByRole('searchbox', { name: 'Filter actions' });
+    expect(ref.current).toBe(screen.getByRole('menuitem', { name: 'Rename' }));
+
+    await user.type(input, 'delete');
+    expect(screen.queryByRole('menuitem', { name: 'Rename' })).toBeNull();
+    expect(ref.current).toBeNull();
+
+    await user.clear(input);
+    expect(ref.current).toBe(screen.getByRole('menuitem', { name: 'Rename' }));
+  });
+
   describe('item text resolution', () => {
     it('matches text that a descendant rendered after the item registered', async () => {
       let setLabel: (label: string) => void = () => {};

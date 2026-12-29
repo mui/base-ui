@@ -1,11 +1,24 @@
 import { beforeAll, expect, vi, describe, it, onTestFinished } from 'vitest';
 import * as React from 'react';
-import { act, fireEvent, ignoreActWarnings, screen, waitFor } from '@mui/internal-test-utils';
+import {
+  act,
+  fireEvent,
+  ignoreActWarnings,
+  reactMajor,
+  screen,
+  waitFor,
+} from '@mui/internal-test-utils';
 import { Menu } from '@base-ui/react/menu';
 import { ownerDocument } from '@base-ui/utils/owner';
 import { activeElement, contains } from '@base-ui/utils/shadowDom';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { describeConformance, createRenderer, isJSDOM, resetBrowserPointer } from '#test-utils';
+
+const Activity = (
+  React as typeof React & {
+    Activity: React.ComponentType<{ mode: 'visible' | 'hidden'; children: React.ReactNode }>;
+  }
+).Activity;
 
 describe('<Menu.Item />', () => {
   beforeAll(resetBrowserPointer);
@@ -428,6 +441,59 @@ describe('<Menu.Item />', () => {
   });
 
   describe('disabled state', () => {
+    describe.skipIf(reactMajor < 19)('inside a hidden Activity', () => {
+      it.each([
+        { name: 'enables', disabled: false },
+        { name: 'disables', disabled: true },
+      ])('$name the item when the root changes while it is hidden', async ({ disabled }) => {
+        const onClick = vi.fn();
+        let setHidden: (hidden: boolean) => void = () => {};
+
+        function Actions() {
+          const [hidden, setHiddenState] = React.useState(false);
+          setHidden = setHiddenState;
+          return (
+            <Activity mode={hidden ? 'hidden' : 'visible'}>
+              <Menu.Item onClick={onClick}>Rename</Menu.Item>
+            </Activity>
+          );
+        }
+
+        function Example(props: { disabled: boolean; children: React.ReactNode }) {
+          return (
+            <Menu.Root open disabled={props.disabled}>
+              <Menu.Portal>
+                <Menu.Positioner>
+                  <Menu.Popup>{props.children}</Menu.Popup>
+                </Menu.Positioner>
+              </Menu.Portal>
+            </Menu.Root>
+          );
+        }
+
+        // Strict Mode's second render reads the refreshed store value and hides a stale read.
+        const { setProps, user } = await render(
+          <Example disabled={!disabled}>
+            <Actions />
+          </Example>,
+          { strict: false },
+        );
+        expect(screen.getByRole('menuitem').hasAttribute('aria-disabled')).toBe(!disabled);
+
+        await act(async () => setHidden(true));
+        expect(screen.queryByRole('menuitem')).toBe(null);
+
+        await setProps({ disabled });
+        await act(async () => setHidden(false));
+
+        const item = screen.getByRole('menuitem');
+        expect(item.hasAttribute('aria-disabled')).toBe(disabled);
+
+        await user.click(item);
+        expect(onClick.mock.calls.length).toBe(disabled ? 0 : 1);
+      });
+    });
+
     it('can be focused but not interacted with when disabled', async () => {
       const handleClick = vi.fn();
       const handleKeyDown = vi.fn();
