@@ -855,7 +855,9 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
 
       const preferExplicitTarget =
         !respectFocusRef.current && resolvedTarget != null && typeof resolvedTarget === 'object';
-      const defaultReturnElement = getDefaultReturnElement();
+      // Inside a parent modal, wait until everything removed with the popup is disconnected.
+      const hasParentModal = parentModalRef.current != null;
+      const defaultReturnElement = hasParentModal ? null : getDefaultReturnElement();
       const defaultReturnPortal = closest(defaultReturnElement, '[data-base-ui-portal]');
       const floatingPortal = closest(floating, '[data-base-ui-portal]');
       const isFocusInsidePortal = contains(floatingPortal, activeEl);
@@ -907,13 +909,12 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
 
         // `true`, and `null` in case of an empty ref, fall back to the default element. That is
         // resolved again if it was removed with a popup's portal: a closing popup's elements are
-        // still connected while its effects clean up, and must not be candidates. Inside a parent
-        // modal, always resolve it again, as anything else removed with the popup is too.
+        // still connected while its effects clean up, and must not be candidates.
         // eslint-disable-next-line react-hooks/exhaustive-deps
         const modalElement = parentModalRef.current;
         const returnElement =
           (typeof target === 'object' && target) ||
-          (modalElement || defaultReturnPortal?.isConnected === false
+          (hasParentModal || defaultReturnPortal?.isConnected === false
             ? getDefaultReturnElement()
             : defaultReturnElement);
 
