@@ -1,6 +1,7 @@
+import { platform as floatingPlatform } from '@floating-ui/dom';
+import type { Platform, Rect } from '@floating-ui/dom';
 import { getComputedStyle, getParentNode, isElement } from '@floating-ui/utils/dom';
 import { ownerDocument, ownerWindow } from '@base-ui/utils/owner';
-import { platform } from '@base-ui/utils/platform';
 import type { ReferenceType } from '../../utils/popups/positioning/types';
 import { getMaxScrollOffset } from '../../utils/scrollEdges';
 
@@ -45,15 +46,25 @@ export function getViewportSize(positioner: HTMLElement, zoom = getCssZoom(posit
   };
 }
 
-// Older WebKit reports unzoomed client rects. Adjust the viewport for each positioning
-// pass so Floating UI can still intersect it with the current clipping ancestors.
-export function getFallbackViewport(positioner: HTMLElement, reference: ReferenceType) {
-  if (
-    !platform.engine.webkit ||
-    positioner.currentCSSZoom ||
-    (ownerWindow(positioner).visualViewport?.scale ?? 1) !== 1 ||
-    !isElement(reference)
-  ) {
+export function getPositionerScale(positioner: HTMLElement) {
+  // The platform API is async-capable, but the DOM platform returns a plain scale object.
+  return floatingPlatform.getScale(positioner) as { x: number; y: number };
+}
+
+function scaleRect(rect: Rect, scale: number) {
+  return {
+    x: rect.x * scale,
+    y: rect.y * scale,
+    width: rect.width * scale,
+    height: rect.height * scale,
+  };
+}
+
+export function getFallbackPlatform(
+  positioner: HTMLElement,
+  reference: ReferenceType,
+): Platform | undefined {
+  if ((ownerWindow(positioner).visualViewport?.scale ?? 1) !== 1 || !isElement(reference)) {
     return undefined;
   }
 
@@ -62,7 +73,41 @@ export function getFallbackViewport(positioner: HTMLElement, reference: Referenc
     return undefined;
   }
 
-  return { x: 0, y: 0, ...getViewportSize(positioner, zoom) };
+  // Older WebKit leaves client rects unzoomed. Intersect the unzoomed viewport with
+  // the current clipping ancestors on each positioning pass.
+  const scale = getPositionerScale(positioner).x;
+  if (Math.abs(scale - 1) < Math.abs(scale - zoom)) {
+    const viewport = { x: 0, y: 0, ...getViewportSize(positioner, zoom) };
+    return {
+      ...floatingPlatform,
+      getClippingRect(args) {
+        return floatingPlatform.getClippingRect.call(
+          this,
+          args.element === positioner ? { ...args, rootBoundary: viewport } : args,
+        );
+      },
+    };
+  }
+
+  // WebKitGTK scales client rects without exposing currentCSSZoom. Floating UI
+  // already accounts for scale when the offset parent is an element.
+  if (isElement(floatingPlatform.getOffsetParent(positioner))) {
+    return undefined;
+  }
+
+  return {
+    ...floatingPlatform,
+    async getElementRects(args) {
+      const rects = await floatingPlatform.getElementRects(args);
+      return { ...rects, reference: scaleRect(rects.reference, 1 / zoom) };
+    },
+    convertOffsetParentRelativeRectToViewportRelativeRect(args) {
+      return floatingPlatform.convertOffsetParentRelativeRectToViewportRelativeRect({
+        ...args,
+        rect: scaleRect(args.rect, zoom),
+      });
+    },
+  };
 }
 
 export const LIST_FUNCTIONAL_STYLES = {

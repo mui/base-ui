@@ -9,7 +9,6 @@ import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { useAnimationFrame } from '@base-ui/utils/useAnimationFrame';
 import type { InteractionType } from '@base-ui/utils/useEnhancedClickHandler';
 import { clamp } from '@base-ui/utils/clamp';
-import { platform as floatingPlatform } from '@floating-ui/dom';
 import { FloatingFocusManager } from '../../utils/popups/focus/FloatingFocusManager';
 import { usePopupOpenComplete } from '../../utils/popups/popupStoreUtils';
 import type { FloatingFocusManagerProps } from '../../utils/popups/focus/FloatingFocusManager';
@@ -21,7 +20,13 @@ import type { TransitionStatus } from '../../internals/useTransitionStatus';
 import { useSelectPositionerContext } from '../positioner/SelectPositionerContext';
 import { styleDisableScrollbar } from '../../utils/styles';
 import { useRenderElement } from '../../internals/useRenderElement';
-import { clearStyles, getMaxScrollTop, getViewportSize, LIST_FUNCTIONAL_STYLES } from './utils';
+import {
+  clearStyles,
+  getMaxScrollTop,
+  getPositionerScale,
+  getViewportSize,
+  LIST_FUNCTIONAL_STYLES,
+} from './utils';
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
 import { useToolbarRootContext } from '../../toolbar/root/ToolbarRootContext';
@@ -517,11 +522,6 @@ function restorePositionerStyles(
 ) {
   clearStyles(positionerElement, originalStylesRef.current);
   originalStylesRef.current = null;
-}
-
-function getPositionerScale(positioner: HTMLElement) {
-  // The platform API is async-capable, but the DOM platform returns a plain scale object.
-  return floatingPlatform.getScale(positioner) as { x: number; y: number };
 }
 
 function centerY(rect: DOMRect) {

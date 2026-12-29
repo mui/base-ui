@@ -5,7 +5,7 @@ import { areArraysEqual } from '@base-ui/utils/areArraysEqual';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { autoUpdate } from '@floating-ui/dom';
-import type { Middleware } from '@floating-ui/dom';
+import type { Middleware, Platform } from '@floating-ui/dom';
 import { isElement } from '@floating-ui/utils/dom';
 import type { PositioningInteractionStore } from '../utils/popups/types';
 import {
@@ -231,7 +231,7 @@ export function useAnchorPositioning(
     sticky,
     arrowPadding,
     adaptiveOrigin,
-    params.getRootBoundary,
+    params.getPositioningPlatform,
     collisionAvoidance.side,
     collisionAvoidance.align,
     collisionAvoidance.fallbackAxisSide,
@@ -523,9 +523,8 @@ export interface UseAnchorPositioningParameters extends UseAnchorPositioningShar
   interactionStore: PositioningInteractionStore;
   mounted: boolean;
   adaptiveOrigin?: AdaptiveOrigin | undefined;
-  /** Resolves the viewport for this positioning pass, independently of clipping ancestors. */
-  getRootBoundary?:
-    ((positioner: HTMLElement, reference: ReferenceType) => Rect | undefined) | undefined;
+  getPositioningPlatform?:
+    ((positioner: HTMLElement, reference: ReferenceType) => Platform | undefined) | undefined;
   collisionAvoidance: CollisionAvoidance;
   shift?:
     | {

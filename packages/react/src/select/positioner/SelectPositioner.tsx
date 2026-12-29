@@ -1,6 +1,7 @@
 'use client';
 import * as React from 'react';
 import { EMPTY_ARRAY } from '@base-ui/utils/empty';
+import { platform } from '@base-ui/utils/platform';
 import { inertValue } from '@base-ui/utils/inertValue';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
@@ -16,7 +17,7 @@ import type {
 import { SelectPositionerContext } from './SelectPositionerContext';
 import { AnchoredBackdrop } from '../../utils/popups/AnchoredBackdrop';
 import { DROPDOWN_COLLISION_AVOIDANCE } from '../../internals/constants';
-import { clearStyles, getFallbackViewport } from '../popup/utils';
+import { clearStyles, getFallbackPlatform } from '../popup/utils';
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
 import {
@@ -107,12 +108,15 @@ export const SelectPositioner = React.forwardRef(function SelectPositioner(
     alignOffset,
     arrowPadding,
     collisionBoundary,
-    getRootBoundary:
+    getPositioningPlatform:
+      platform.engine.webkit &&
       alignItemWithTrigger &&
       !controlledAlignItemWithTrigger &&
       !anchor &&
-      collisionBoundary === 'clipping-ancestors'
-        ? getFallbackViewport
+      collisionBoundary === 'clipping-ancestors' &&
+      positionerElement &&
+      !('currentCSSZoom' in positionerElement)
+        ? getFallbackPlatform
         : undefined,
     collisionPadding,
     sticky,

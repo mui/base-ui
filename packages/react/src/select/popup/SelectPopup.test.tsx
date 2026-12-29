@@ -1,4 +1,4 @@
-import { expect, describe, it, afterEach, beforeEach, vi } from 'vitest';
+import { expect, describe, it, afterEach, beforeEach, onTestFinished, vi } from 'vitest';
 import * as React from 'react';
 import { platform } from '@base-ui/utils/platform';
 import { Select } from '@base-ui/react/select';
@@ -355,22 +355,20 @@ describe('<Select.Popup />', () => {
       docEl.style.zoom = previousZoom;
     });
 
-    async function openSelect({ hideZoom = false, overflow = 'visible' } = {}) {
-      const zoomRef = hideZoom ? hideCurrentCSSZoom : undefined;
+    async function openSelect({ defaultValue = 'last', overflow = 'visible' } = {}) {
       const { user } = await render(
-        <Select.Root defaultValue="last">
+        <Select.Root defaultValue={defaultValue}>
           <div
             data-testid="viewport"
             style={{ position: 'fixed', inset: 0, pointerEvents: 'none' }}
           />
           <Select.Trigger
-            ref={zoomRef}
             style={{ position: 'fixed', bottom: 24, right: 12, width: 90, height: 32 }}
           >
             <Select.Value />
           </Select.Trigger>
           <Select.Portal data-testid="portal" style={{ overflow }}>
-            <Select.Positioner data-testid="positioner" ref={zoomRef}>
+            <Select.Positioner data-testid="positioner">
               <Select.Popup style={{ width: 180 }}>
                 <Select.Item value="first" style={{ height: 32 }}>
                   <Select.ItemText>First</Select.ItemText>
@@ -392,15 +390,34 @@ describe('<Select.Popup />', () => {
         expect(positioner).toHaveAttribute('data-side', 'top');
       });
 
-      async function waitForAboveTrigger() {
+      async function waitForAboveTrigger(item = selected) {
         const { top } = trigger.getBoundingClientRect();
         await waitFor(() => {
-          expect(Math.abs(selected.getBoundingClientRect().bottom - top)).toBeLessThan(1);
+          expect(Math.abs(item.getBoundingClientRect().bottom - top)).toBeLessThan(1);
         });
       }
 
-      return { trigger, selected, waitForAboveTrigger };
+      return { user, trigger, selected, positioner, waitForAboveTrigger };
     }
+
+    it('keeps the last item above the trigger after selecting it and reopening at 150% zoom', async () => {
+      docEl.style.zoom = '1.5';
+      const {
+        user,
+        trigger,
+        selected: first,
+        waitForAboveTrigger,
+      } = await openSelect({ defaultValue: 'first' });
+      expect(first).toHaveTextContent('First');
+      await user.click(screen.getByRole('option', { name: 'Last' }));
+      expect(trigger).toHaveAttribute('aria-expanded', 'false');
+      expect(trigger).toHaveTextContent('last');
+
+      await user.click(trigger);
+      const selected = await screen.findByRole('option', { selected: true });
+      expect(selected).toHaveTextContent('Last');
+      await waitForAboveTrigger(selected);
+    });
 
     it.each([
       { name: 'increases', from: '1', to: '1.5' },
@@ -431,7 +448,14 @@ describe('<Select.Popup />', () => {
     it.skipIf(!platform.engine.webkit)(
       'uses unzoomed client rects when zoom increases without currentCSSZoom',
       async () => {
-        const { trigger, selected, waitForAboveTrigger } = await openSelect({ hideZoom: true });
+        const descriptor = Object.getOwnPropertyDescriptor(Element.prototype, 'currentCSSZoom');
+        if (descriptor) {
+          Reflect.deleteProperty(Element.prototype, 'currentCSSZoom');
+          onTestFinished(() => {
+            Object.defineProperty(Element.prototype, 'currentCSSZoom', descriptor);
+          });
+        }
+        const { trigger, selected, positioner, waitForAboveTrigger } = await openSelect();
         const zoom = 1.5;
         const width = docEl.clientWidth / zoom;
         const height = docEl.clientHeight / zoom;
@@ -450,6 +474,10 @@ describe('<Select.Popup />', () => {
 
         await waitForAboveTrigger();
         expect(selected.getBoundingClientRect().right).toBeLessThanOrEqual(width);
+        // The default collision padding reserves 5px on each side.
+        expect(parseFloat(positioner.style.getPropertyValue('--available-width'))).toBeCloseTo(
+          width - 10,
+        );
       },
     );
 
