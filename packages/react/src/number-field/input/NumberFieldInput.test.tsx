@@ -105,6 +105,24 @@ describe('<NumberField.Input />', () => {
     expect(input).toHaveValue('123');
   });
 
+  it.each([
+    { name: 'Tab', init: { key: 'Tab' } },
+    { name: 'Home without min', init: { key: 'Home' } },
+    { name: 'End without max', init: { key: 'End' } },
+    { name: 'Ctrl+A', init: { key: 'a', ctrlKey: true } },
+  ])('leaves $name to the browser', async ({ init }) => {
+    await render(
+      <NumberField.Root defaultValue={5}>
+        <NumberField.Input />
+      </NumberField.Root>,
+    );
+    const input = screen.getByRole('textbox');
+    await act(async () => input.focus());
+
+    expect(fireEvent.keyDown(input, init)).toBe(true);
+    expect(input).toHaveValue('5');
+  });
+
   it('should increment on keydown ArrowUp', async () => {
     await render(
       <NumberField.Root defaultValue={0}>

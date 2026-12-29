@@ -31,16 +31,6 @@ import { REASONS } from '../../internals/reasons';
 import { hasNumberFormatRoundingOptions, removeFloatingPointErrors } from '../utils/validate';
 import type { ValueChangeResult } from '../utils/types';
 
-const NAVIGATE_KEYS = new Set([
-  'Backspace',
-  'Delete',
-  'ArrowLeft',
-  'ArrowRight',
-  'Tab',
-  'Enter',
-  'Escape',
-]);
-
 /**
  * The native input control in the number field.
  * Renders an `<input>` element.
@@ -109,6 +99,38 @@ export const NumberFieldInput = React.forwardRef(function NumberFieldInput(
 
     validation.change(value);
   });
+
+  // Only individual characters need locale-specific validation. Navigation and shortcuts
+  // shouldn't have to discover the formatter's symbols.
+  function isAllowedCharacter(key: string, input: HTMLInputElement) {
+    if (isNumeralChar(key)) {
+      return true;
+    }
+
+    const details = getNumberLocaleDetails(locale, formatOptionsRef.current);
+    if (!details[keySet].includes(key)) {
+      return false;
+    }
+
+    const isSign = SIGN_RE.test(key);
+    if (!isSign && ![details.decimal, details.currency, details.percentSign].includes(key)) {
+      return true;
+    }
+
+    // A sign or formatting symbol can replace the existing one in the selection.
+    const index = isSign ? inputValue.search(SIGN_RE) : inputValue.indexOf(key);
+    if (index < 0) {
+      return true;
+    }
+
+    const { selectionStart, selectionEnd } = input;
+    return (
+      selectionStart != null &&
+      selectionEnd != null &&
+      selectionStart <= index &&
+      index < selectionEnd
+    );
+  }
 
   const inputProps: React.ComponentProps<'input'> = {
     id,
@@ -269,86 +291,57 @@ export const NumberFieldInput = React.forwardRef(function NumberFieldInput(
       }
     },
     onKeyDown(event) {
-      if (event.defaultPrevented || readOnly || disabled) {
-        return;
-      }
-
-      const nativeEvent = event.nativeEvent;
-
-      const details = getNumberLocaleDetails(locale, formatOptionsRef.current);
-      const allowedKeys = details[keySet];
-      let isAllowedNonNumericKey = event.key.length === 1 && allowedKeys.includes(event.key);
-
-      const { decimal, currency, percentSign } = details;
-      const { selectionStart, selectionEnd } = event.currentTarget;
-
-      // A sign or formatting symbol can replace the existing one in the selection.
-      const key = event.key;
-      if (
-        isAllowedNonNumericKey &&
-        (SIGN_RE.test(key) || [decimal, currency, percentSign].includes(key))
-      ) {
-        const index = SIGN_RE.test(key) ? inputValue.search(SIGN_RE) : inputValue.indexOf(key);
-        isAllowedNonNumericKey =
-          index < 0 ||
-          (selectionStart != null &&
-            selectionEnd != null &&
-            selectionStart <= index &&
-            index < selectionEnd);
-      }
-
-      // Alt+ArrowUp/ArrowDown selects smallStep, so don't treat it as a bypass modifier.
-      const isStepKey = event.key === 'ArrowUp' || event.key === 'ArrowDown';
+      const { key, nativeEvent } = event;
+      const isStepKey = key === 'ArrowUp' || key === 'ArrowDown';
 
       if (
-        // Allow composition events (e.g., pinyin)
-        // event.nativeEvent.isComposing does not work in Safari:
+        event.defaultPrevented ||
+        readOnly ||
+        disabled ||
+        // Allow composition events (e.g., pinyin). isComposing does not work in Safari:
         // https://bugs.webkit.org/show_bug.cgi?id=165004
         event.which === 229 ||
+        // Alt+ArrowUp/ArrowDown selects smallStep.
         (event.altKey && !isStepKey) ||
         event.ctrlKey ||
-        event.metaKey ||
-        isAllowedNonNumericKey ||
-        isNumeralChar(event.key) ||
-        NAVIGATE_KEYS.has(event.key)
+        event.metaKey
       ) {
         return;
       }
 
-      // Home/End jump to the corresponding bound, but only when that bound is defined.
-      let boundaryValue: number | null = null;
-      if (event.key === 'Home' && min != null) {
+      // Leave named keys to the browser except stepping and jumps to a defined bound.
+      let boundaryValue: number | undefined;
+      if (key === 'Home') {
         boundaryValue = min;
-      } else if (event.key === 'End' && max != null) {
+      } else if (key === 'End') {
         boundaryValue = max;
       }
 
-      // Let the browser handle multi-character keys we don't act on (PageUp, Insert, F-keys,
-      // Home/End without min/max); invalid single characters are still blocked below.
-      if (event.key.length > 1 && !isStepKey && boundaryValue === null) {
+      if (key.length > 1 && !isStepKey && boundaryValue == null) {
         return;
       }
 
-      // Prevent insertion of text or caret from moving.
+      if (key.length === 1 && isAllowedCharacter(key, event.currentTarget)) {
+        return;
+      }
+
       event.preventDefault();
       event.stopPropagation();
-
-      // An invalid single character stops here: its insertion is prevented and nothing changes.
-      if (!isStepKey && boundaryValue === null) {
-        return;
-      }
 
       let result: ValueChangeResult;
       if (isStepKey) {
         result = incrementValue({
-          direction: event.key === 'ArrowUp' ? 1 : -1,
+          direction: key === 'ArrowUp' ? 1 : -1,
           event: nativeEvent,
           reason: REASONS.keyboard,
         });
-      } else {
+      } else if (boundaryValue != null) {
         // The jump replaces any unsaved text with the bound.
         allowInputSyncRef.current = true;
         result = setValue(boundaryValue, createChangeEventDetails(REASONS.keyboard, nativeEvent));
+      } else {
+        // Block invalid characters without changing the value.
+        return;
       }
 
       if (result.changed) {
