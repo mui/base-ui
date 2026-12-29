@@ -71,6 +71,10 @@ const ClosedReturnTargetContext = React.createContext<React.RefObject<
   (() => Element | null) | null
 > | null>(null);
 
+function isInsideElement(props: FloatingFocusManagerProps, element: Element | null) {
+  return props.getInsideElements?.().some((insideElement) => contains(insideElement, element));
+}
+
 function noReturnTarget() {
   return null;
 }
@@ -265,19 +269,13 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
     });
   }
 
-  function isInsideElement(element: Element | null) {
-    return propsRef.current
-      .getInsideElements?.()
-      .some((insideElement) => contains(insideElement, element));
-  }
-
   function isInside(element: Element | null) {
     return (
       route.some((ref) => ref.current != null && ref.current === element) ||
       contains(floating, element) ||
       contains(domReference, element) ||
       contains(portalNode, element) ||
-      isInsideElement(element)
+      isInsideElement(propsRef.current, element)
     );
   }
 
@@ -715,7 +713,7 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
       return !!(
         contains(floating, activeEl) ||
         contains(portalNode, activeEl) ||
-        propsRef.current.getInsideElements?.().some((element) => contains(element, activeEl)) ||
+        isInsideElement(propsRef.current, activeEl) ||
         tree?.descendantContains(store.select('popupNodeId'), activeEl, true)
       );
     }

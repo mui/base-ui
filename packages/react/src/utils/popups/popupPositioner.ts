@@ -151,7 +151,7 @@ export function usePopupPositioner<State extends PopupPositionerState>(
     refs: [forwardedRef, store.useStateSetter('positionerElement')],
     hidden: !mounted,
     closed: options.disablePointerEvents === undefined && !open,
-    disablePointerEvents: options.disablePointerEvents,
+    disablePointerEvents: !open || options.disablePointerEvents,
   });
 
   return { element, positioning, open, mounted };

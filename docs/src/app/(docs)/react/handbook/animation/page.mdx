@@ -265,7 +265,7 @@ A popup that is playing its exit animation is already closed, even though it's s
 While it animates out:
 
 - It's [inert](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Global_attributes/inert): hidden from assistive technology and out of reach of the keyboard.
-- Pointer events pass through it to whatever is underneath.
+- Pointer events pass through the popup itself. A separate backdrop can still intercept them.
 - Popups that manage focus return it to the trigger or the popup's `finalFocus` target when they close. An outside press finishes before focus returns.
   If the user closed the popup by moving focus somewhere else, for example by pressing <kbd>Tab</kbd> or clicking another control, focus stays there.
   A popup that closes because the pointer left it, such as one opened on hover, doesn't move focus.

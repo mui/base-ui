@@ -113,7 +113,7 @@ describe('<Drawer.Popup />', () => {
       // The swipe handlers capture the pointer on the popup, so it must not go inert under a drag
       // the user is still performing.
       it('stays interactive while a swipe is in progress after closing, and becomes inert on release', async () => {
-        holdExit();
+        const exit = holdExit();
         const { setProps } = await render(<TestDrawer open />);
         const popup = screen.getByTestId('popup');
         const rect = popup.getBoundingClientRect();
@@ -146,6 +146,7 @@ describe('<Drawer.Popup />', () => {
         expect(popup).not.toHaveAttribute('data-swiping');
         expect(popup).toHaveAttribute('inert');
 
+        await exit.release();
         await waitFor(() => expect(popup).not.toBeInTheDocument());
       });
     });

@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { beforeEach, beforeAll, describe, expect, it } from 'vitest';
 import { ignoreActWarnings, waitFor } from '@mui/internal-test-utils';
 import { Combobox } from '@base-ui/react/combobox';
 import { Dialog } from '@base-ui/react/dialog';
@@ -908,9 +908,7 @@ describe.skipIf(isJSDOM)('focus route scenarios', () => {
     ({ userEvent: user } = await import('vitest/browser'));
   });
 
-  afterEach(async () => {
-    await resetBrowserPointer();
-  });
+  beforeEach(resetBrowserPointer);
 
   it.each(scenarios.map((scenario) => [scenario.title, scenario] as const))(
     '%s',

@@ -260,6 +260,7 @@ describe('focusRoute', () => {
 });
 
 describe.skipIf(isJSDOM)('focus route through the guards', () => {
+  beforeAll(resetBrowserPointer);
   const { render } = createRenderer();
 
   // Native Tab runs a microtask checkpoint between the trigger's blur and the guard's focus,

@@ -286,16 +286,18 @@ export function getReturnFocusAction(
     !intent?.suppress &&
     !handedOff &&
     (session.managed || inside) &&
-    !(intent?.settle && !inside && !atBody)
+    // A child whose focus already moved outside must leave its parent's return to the
+    // parent. Resolving the parent's target here would claim it without focusing it.
+    (inside || atBody || (!intent?.settle && (explicit || !session.parent?.current)))
   ) {
     // Only search for a tabbable descendant when the close can actually return focus.
     const target = getFirstTabbableElement(getReturnTarget(session, returnFocus));
     if (
       isHTMLElement(target) &&
       (explicit || target === activeEl || atBody || inside) &&
-      // An outside press can open a modal without ever focusing its opener in Safari.
-      // Even an explicit target behind that modal must not take focus from it.
-      (open || (explicit && !intent?.settle) || !closest(target, '[aria-hidden="true"]'))
+      // A new modal owns focus even before its initial focus runs. A reopened popup's
+      // own outside hiding must not block its return.
+      (open || !closest(target, '[aria-hidden="true"]'))
     ) {
       const options: FocusOptions = { preventScroll: true };
       if (intent?.type === 'keyboard') {

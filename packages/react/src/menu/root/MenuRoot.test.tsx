@@ -93,19 +93,29 @@ describe('<Menu.Root />', () => {
       },
     );
 
-    it.each(['pointer', 'keyboard'] as const)(
-      'moves focus into a dialog opened from an item with the %s, without focusing the trigger',
-      async (modality) => {
+    it.each([
+      { modality: 'pointer', explicit: false },
+      { modality: 'keyboard', explicit: false },
+      { modality: 'pointer', explicit: true },
+      { modality: 'keyboard', explicit: true },
+    ])(
+      'moves focus directly into a dialog opened with the $modality (explicit finalFocus: $explicit)',
+      async ({ modality, explicit }) => {
+        const target = React.createRef<HTMLButtonElement>();
+        const handleTargetFocus = vi.fn();
         function App() {
           const [dialogOpen, setDialogOpen] = React.useState(false);
 
           return (
             <div>
+              <button ref={target} onFocus={handleTargetFocus}>
+                Continue
+              </button>
               <Menu.Root>
                 <Menu.Trigger>Toggle</Menu.Trigger>
                 <Menu.Portal>
                   <Menu.Positioner>
-                    <Menu.Popup data-testid="popup">
+                    <Menu.Popup data-testid="popup" finalFocus={explicit ? target : undefined}>
                       <Menu.Item onClick={() => setDialogOpen(true)}>Open dialog</Menu.Item>
                     </Menu.Popup>
                   </Menu.Positioner>
@@ -158,6 +168,7 @@ describe('<Menu.Root />', () => {
         // The dialog owns focus as soon as it opens; the closing menu doesn't hand it to the
         // trigger first (which would flash a focus-triggered tooltip over the dialog).
         expect(handleTriggerFocus).not.toHaveBeenCalled();
+        expect(handleTargetFocus).not.toHaveBeenCalled();
       },
     );
 

@@ -10,7 +10,14 @@ import { Menu } from '@base-ui/react/menu';
 import { NavigationMenu } from '@base-ui/react/navigation-menu';
 import { Popover } from '@base-ui/react/popover';
 import { Select } from '@base-ui/react/select';
-import { createRenderer, firePointer, holdExit, isJSDOM, wait } from '#test-utils';
+import {
+  createRenderer,
+  firePointer,
+  holdExit,
+  isJSDOM,
+  resetBrowserPointer,
+  wait,
+} from '#test-utils';
 
 /** Records every element that receives focus from now until the test ends. */
 function recordFocusedElements() {
@@ -293,6 +300,7 @@ describe('FloatingFocusManager: focus return at close', () => {
   describe('nested Dialogs closed together', () => {
     function NestedDialogs(props: {
       childContainer?: HTMLElement | undefined;
+      onCloseBoth?: () => void;
       finalFocus?: Dialog.Popup.Props['finalFocus'];
     }) {
       const [parentOpen, setParentOpen] = React.useState(false);
@@ -328,6 +336,7 @@ describe('FloatingFocusManager: focus return at close', () => {
                         onClick={() => {
                           setChildOpen(false);
                           setParentOpen(false);
+                          props.onCloseBoth?.();
                         }}
                       >
                         Close both
@@ -369,6 +378,30 @@ describe('FloatingFocusManager: focus return at close', () => {
         expect(focus).toHaveBeenCalledTimes(mode === 'explicit' ? 1 : 0);
       },
     );
+
+    it('honors the parent target when a control takes focus as both dialogs close', async () => {
+      const exit = holdExit();
+      const target = React.createRef<HTMLButtonElement>();
+      function Test() {
+        const [closed, setClosed] = React.useState(false);
+        return (
+          <div>
+            <button ref={target}>Continue</button>
+            <NestedDialogs finalFocus={target} onCloseBoth={() => setClosed(true)} />
+            {closed && <input autoFocus aria-label="New field" />}
+          </div>
+        );
+      }
+      const { user } = await render(<Test />);
+      await user.click(screen.getByText('Open parent programmatically'));
+      await waitFor(() => expectFocusInside('parent-popup'));
+      await user.click(screen.getByText('Child trigger'));
+      await waitFor(() => expectFocusInside('child-popup'));
+      await user.click(screen.getByText('Close both'));
+      expect(target.current).toHaveFocus();
+      await exit.release();
+      expect(target.current).toHaveFocus();
+    });
 
     it.each([
       { container: 'the default container', getContainer: () => undefined },
@@ -425,6 +458,8 @@ describe('FloatingFocusManager: focus return at close', () => {
     beforeEach(() => {
       ignoreActWarnings();
     });
+
+    beforeEach(resetBrowserPointer);
 
     describe('outside press', () => {
       beforeEach(() => {
@@ -782,11 +817,14 @@ describe('FloatingFocusManager: focus return at close', () => {
         await user.click(screen.getByRole('button', { name: 'Trigger' }));
         await waitFor(() => expectFocusInside('popup'));
 
+        const focused = recordFocusedElements();
         await user.click(screen.getByTestId('other-inside'), { delay: 100 });
-
-        await waitFor(() => {
-          expect(screen.getByTestId('other-inside')).toHaveFocus();
-        });
+        await waitFor(() =>
+          expect(screen.getByTestId('popup')).toHaveAttribute('data-ending-style'),
+        );
+        await wait(50);
+        expect(screen.getByTestId('other-inside')).toHaveFocus();
+        expect(focused).not.toContain(screen.getByTestId('final-focus'));
       });
     });
 

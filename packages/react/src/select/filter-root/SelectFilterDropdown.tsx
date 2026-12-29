@@ -56,11 +56,13 @@ export function SelectFilterDropdown(props: SelectFilterDropdownProps) {
   // Navigation starts from the selected option until the query changes during this open. It
   // stays off through the exit, so closing doesn't highlight the selected option.
   const [queryChanged, setQueryChanged] = React.useState(false);
+  const [restoreItems, setRestoreItems] = React.useState(false);
   const [previousOpen, setPreviousOpen] = React.useState(open);
   if (open !== previousOpen) {
     setPreviousOpen(open);
     if (open) {
       setQueryChanged(false);
+      setRestoreItems(false);
     }
   }
 
@@ -102,19 +104,16 @@ export function SelectFilterDropdown(props: SelectFilterDropdownProps) {
 
   const query = useFilterDropdownCloseQuery({
     open,
-    mounted,
+    // External filtering needs the consumer's reset to register the complete list.
+    mounted: mounted && !(restoreItems && filter === null),
     value,
     onValueChange: handleValueChange,
   });
 
   // The exiting list retains its matches until a closed-trigger key needs the full
   // collection. Register the options before typeahead reads their labels and values.
-  const [restoreItems, setRestoreItems] = React.useState(false);
-  if (restoreItems && open) {
-    setRestoreItems(false);
-  }
   useContextCallback(store.context, 'prepareTypeahead', () => {
-    if (mounted && !restoreItems && query.trim() !== '' && filter !== null) {
+    if (mounted && !restoreItems && query !== '') {
       ReactDOM.flushSync(() => setRestoreItems(true));
     }
   });

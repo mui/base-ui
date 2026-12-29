@@ -1396,23 +1396,38 @@ describe('<Select.FilterProvider><Select.Root/></Select.FilterProvider>', () => 
   });
 
   describe('typing on the closed trigger', () => {
-    it.each(['fin', 'jap'])(
-      'uses the full collection for typeahead while exiting with query %s',
-      async (query) => {
+    it.each([
+      { query: 'fin', external: false },
+      { query: 'jap', external: false },
+      { query: 'fin', external: true },
+      { query: 'jap', external: true },
+    ])(
+      'uses the full collection for typeahead while exiting with query $query (external: $external)',
+      async ({ query, external }) => {
         const exit = holdExit();
         const onValueChange = vi.fn();
-        const { user } = await render(
-          <form aria-label="Location">
-            <Test
-              root={{ name: 'country', onValueChange }}
-              items={[
-                { value: 'fr', label: 'France' },
-                { value: 'fi', label: 'Finland' },
-                { value: 'jp', label: 'Japan' },
-              ]}
-            />
-          </form>,
-        );
+        const items = [
+          { value: 'fr', label: 'France' },
+          { value: 'fi', label: 'Finland' },
+          { value: 'jp', label: 'Japan' },
+        ];
+        function App() {
+          const [value, setValue] = React.useState('');
+          return (
+            <form aria-label="Location">
+              <Test
+                provider={external ? { filter: null, value, onValueChange: setValue } : {}}
+                root={{ name: 'country', items, onValueChange }}
+                items={
+                  external
+                    ? items.filter((item) => item.label.toLowerCase().includes(value))
+                    : items
+                }
+              />
+            </form>
+          );
+        }
+        const { user } = await render(<App />);
         await user.click(screen.getByTestId('trigger'));
         await waitFor(() => expect(screen.getByRole('searchbox')).toHaveFocus());
         await user.keyboard(query);

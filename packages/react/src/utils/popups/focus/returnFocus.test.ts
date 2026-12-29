@@ -481,7 +481,7 @@ const rows: Row[] = [
     ownedFocusAtClose: true,
     pageHidden: true,
     returnFocus: 'final',
-    expected: { focus: 'final' },
+    expected: null,
   },
 
   {
