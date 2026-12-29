@@ -271,6 +271,7 @@ export const SelectPopupPlain = React.forwardRef(function SelectPopup(
 
       const { style: inlineStyle } = positionerElement;
       originalPositionerStylesRef.current ??= {
+        // Fallback positioning translates from the viewport origin.
         top: inlineStyle.top || '0',
         left: inlineStyle.left || '0',
         bottom: inlineStyle.bottom,
@@ -316,12 +317,15 @@ export const SelectPopupPlain = React.forwardRef(function SelectPopup(
         return;
       }
 
+      // Only pin one edge. The scroll handler uses it to decide which way to grow.
       if (isTopPositioned) {
         const topOffset = Math.max(0, viewportHeight - idealHeight);
+        inlineStyle.bottom = '';
         inlineStyle.top = positionerHeight >= viewportHeight ? '0' : `${topOffset}px`;
         inlineStyle.height = `${height}px`;
         scroller.scrollTop = getMaxScrollTop(scroller);
       } else {
+        inlineStyle.top = '';
         inlineStyle.bottom = '0';
         scroller.scrollTop = scrollTop;
       }
