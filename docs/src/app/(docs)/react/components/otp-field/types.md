@@ -175,8 +175,8 @@ Renders an `<input>` element.
 | data-dirty    | -    | Present when the OTP field's value has changed (when wrapped in Field.Root).    |
 | data-touched  | -    | Present when the OTP field has been touched (when wrapped in Field.Root).       |
 | data-complete | -    | Present when all slots are filled.                                              |
-| data-filled   | -    | Present when the input contains a character.                                    |
-| data-focused  | -    | Present when any OTP field input is focused.                                    |
+| data-filled   | -    | Present when the OTP field contains at least one character.                     |
+| data-focused  | -    | Present when one of the OTP field inputs is focused.                            |
 
 ### Input.Props
 
@@ -256,8 +256,6 @@ Data attributes of [Input](#input).
 declare namespace OTPFieldInputDataAttributes {
   /** Present when all slots are filled. */
   const complete: 'data-complete';
-  /** Present when the input contains a character. */
-  const filled: 'data-filled';
   /** Present when the OTP field is disabled. */
   const disabled: 'data-disabled';
   /** Present when the OTP field is readonly. */
@@ -272,7 +270,9 @@ declare namespace OTPFieldInputDataAttributes {
   const touched: 'data-touched';
   /** Present when the OTP field's value has changed (when wrapped in Field.Root). */
   const dirty: 'data-dirty';
-  /** Present when any OTP field input is focused. */
+  /** Present when the OTP field contains at least one character. */
+  const filled: 'data-filled';
+  /** Present when one of the OTP field inputs is focused. */
   const focused: 'data-focused';
 }
 ```
