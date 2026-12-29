@@ -1,5 +1,5 @@
 import { expect, onTestFinished } from 'vitest';
-// TODO Temporal: Replace with `@base-ui/react/types` import when Temporal components will become public.
+// TODO: Replace with `@base-ui/react/types` import when Temporal components will become public.
 import type {
   TemporalAdapter,
   TemporalSupportedObject,

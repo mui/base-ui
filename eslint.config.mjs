@@ -20,6 +20,7 @@ const baseConfig = createBaseConfig({
   baseDirectory: dirname,
   markdown: true,
   consistentTypeImports: true,
+  todoConditions: true,
 });
 
 // Flat config replaces rule options rather than merging them, so any block that sets
@@ -95,7 +96,7 @@ export default defineConfig(
      * their own groups.
      */
     rules: {
-      // @TODO: Remove this once we move away from namespaces
+      // TODO: Remove this once we move away from namespaces
       '@typescript-eslint/no-namespace': 'off',
       'import/export': 'off', // FIXME: Maximum call stack exceeded
       'no-restricted-imports': [
@@ -118,7 +119,7 @@ export default defineConfig(
 
       // Modern browsers imply rel="noopener" for target="_blank", so no rel is required.
       // See https://github.com/mui/material-ui/pull/40447
-      // TODO move to mui/mui-public.
+      // TODO: move to mui/mui-public.
       'react/jsx-no-target-blank': 'off',
 
       // This prevents us from creating components like `<h1 {...props} />`

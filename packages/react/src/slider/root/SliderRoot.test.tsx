@@ -287,7 +287,7 @@ describe('<Slider.Root />', () => {
       expect(blurSpy).toHaveBeenCalled();
     });
 
-    // TODO: Don't skip once a fix for https://github.com/jsdom/jsdom/issues/3029 is released.
+    // TODO [jsdom/jsdom#3029]: Don't skip in jsdom.
     it.skipIf(isJSDOM || isWebKit)(
       'should not respond to drag events after becoming disabled',
       async () => {
@@ -317,7 +317,7 @@ describe('<Slider.Root />', () => {
       },
     );
 
-    // TODO: Don't skip once a fix for https://github.com/jsdom/jsdom/issues/3029 is released.
+    // TODO [jsdom/jsdom#3029]: Don't skip in jsdom.
     it.skipIf(isJSDOM || isWebKit)('should not respond to drag events if disabled', async () => {
       await render(<TestSlider defaultValue={21} data-testid="slider-root" disabled />);
 
