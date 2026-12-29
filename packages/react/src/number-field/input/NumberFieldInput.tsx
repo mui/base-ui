@@ -15,6 +15,7 @@ import {
   getNumberLocaleDetails,
   isNumeralChar,
   parseNumber,
+  parseNumberInput,
   ANY_MINUS_DETECT_RE,
   SIGN_RE,
   FORMAT_CONTROL_DETECT_RE,
@@ -177,7 +178,11 @@ export const NumberFieldInput = React.forwardRef(function NumberFieldInput(
       // authoritative numeric value rather than re-parsing it: rounded text discards precision,
       // and compact text (`1.2K`) can't be reversed (e.g. focus/blur with no edits, or blur after
       // a programmatic change).
-      let committed = hadManualInput ? parseNumber(inputValue, locale, formatOptions) : value;
+      let committed = hadManualInput ? parseNumberInput(inputValue, locale, formatOptions) : value;
+      if (committed === undefined) {
+        setInputValue(formatNumber(value, locale, formatOptions));
+        return;
+      }
       if (hadManualInput && committed === null) {
         return;
       }
