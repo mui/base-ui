@@ -126,6 +126,95 @@ export function dialogRootSharedTests(config: DialogRootSharedTestsConfig) {
       expect(screen.queryByRole('button', { name: 'Delete' })).toBe(null);
     });
 
+    it.each([
+      {
+        name: 'the element around the nested dialog is removed',
+        removeRow: true,
+        target: 'rename',
+      },
+      { name: 'the nested trigger is disabled', disableTrigger: true, target: 'rename' },
+      { name: 'the nested trigger is hidden', hideTrigger: true, target: 'rename' },
+      {
+        name: 'the earlier trigger is disabled too',
+        removeRow: true,
+        disableRename: true,
+        target: 'parent-popup',
+      },
+      {
+        name: 'the earlier trigger is hidden too',
+        removeRow: true,
+        hideRename: true,
+        target: 'parent-popup',
+      },
+    ])(
+      'returns focus to an available element inside the parent when $name',
+      async ({ removeRow, disableTrigger, hideTrigger, disableRename, hideRename, target }) => {
+        function Test() {
+          const [confirmed, setConfirmed] = React.useState(false);
+          return (
+            <Dialog.Root>
+              <Dialog.Trigger>Open settings</Dialog.Trigger>
+              <Dialog.Portal>
+                <Dialog.Popup data-testid="parent-popup">
+                  <Root>
+                    <Trigger
+                      data-testid="rename"
+                      disabled={confirmed && disableRename}
+                      style={{ display: confirmed && hideRename ? 'none' : undefined }}
+                    >
+                      Rename
+                    </Trigger>
+                    <Portal>
+                      <Popup>
+                        <Close>Done</Close>
+                      </Popup>
+                    </Portal>
+                  </Root>
+                  {!(confirmed && removeRow) && (
+                    <div>
+                      <Root>
+                        <Trigger
+                          disabled={confirmed && disableTrigger}
+                          style={{ display: confirmed && hideTrigger ? 'none' : undefined }}
+                        >
+                          Delete
+                        </Trigger>
+                        <Portal>
+                          <Popup data-testid="child-popup">
+                            <Close onClick={() => setConfirmed(true)}>Confirm</Close>
+                          </Popup>
+                        </Portal>
+                      </Root>
+                    </div>
+                  )}
+                </Dialog.Popup>
+              </Dialog.Portal>
+            </Dialog.Root>
+          );
+        }
+
+        const { user } = await render(<Test />);
+        await user.click(screen.getByRole('button', { name: 'Open settings' }));
+        await user.click(screen.getByRole('button', { name: 'Rename' }));
+        await user.click(screen.getByRole('button', { name: 'Done' }));
+        await waitFor(() => {
+          expect(screen.getByTestId('rename')).toHaveFocus();
+        });
+        await user.click(screen.getByRole('button', { name: 'Delete' }));
+        const confirm = screen.getByRole('button', { name: 'Confirm' });
+        await waitFor(() => {
+          expect(confirm).toHaveFocus();
+        });
+
+        await user.click(confirm);
+
+        await waitFor(() => {
+          expect(screen.getByTestId(target)).toHaveFocus();
+        });
+        expect(screen.queryByTestId('child-popup')).toBe(null);
+      },
+    );
+
     it('returns focus inside the parent when the trigger is removed in a shadow root', async () => {
       const host = document.body.appendChild(document.createElement('div'));
       onTestFinished(() => host.remove());

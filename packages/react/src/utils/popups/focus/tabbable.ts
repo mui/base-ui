@@ -42,7 +42,7 @@ function isFocusableCandidate(element: Element | null): element is FocusableElem
   );
 }
 
-function isFocusableElement(element: Element | null): element is FocusableElement {
+export function isFocusable(element: Element | null): element is FocusableElement {
   if (
     !isFocusableCandidate(element) ||
     matches(element, ':disabled') ||
@@ -131,13 +131,13 @@ function appendDescendants<T extends Element>(
 }
 
 export function isTabbable(element: Element | null) {
-  return isFocusableElement(element) && isInTabOrder(element);
+  return isFocusable(element) && isInTabOrder(element);
 }
 
 export function focusable(container: Element) {
   const candidates: FocusableElement[] = [];
   appendDescendants(container, isFocusableCandidate, candidates);
-  return candidates.filter(isFocusableElement);
+  return candidates.filter(isFocusable);
 }
 
 export function tabbable(container: Element) {
@@ -186,7 +186,7 @@ export function getTabbableNearElement(
     return null;
   }
 
-  const candidates = list.filter(isFocusableElement);
+  const candidates = list.filter(isFocusable);
   for (let offset = 1; offset < list.length; offset += 1) {
     const element = list[(index + direction * offset + list.length) % list.length];
     if (

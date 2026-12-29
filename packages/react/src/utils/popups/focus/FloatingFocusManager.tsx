@@ -22,6 +22,7 @@ import {
   focusable,
   isOutsideEvent,
   isInTabOrder,
+  isFocusable,
   isTabbable,
   getNextTabbable,
   getPreviousTabbable,
@@ -86,12 +87,12 @@ function getPreviouslyFocusedElement(skipHidden?: boolean, within?: Element | nu
   for (let i = previouslyFocusedElements.length - 1; i >= 0; i -= 1) {
     const element = previouslyFocusedElements[i].deref();
 
-    // The marker skips elements outside an open popup, such as behind a modal. It isn't set inside
-    // shadow roots, and a closing popup can still mark its parent, so `within` replaces it.
     if (
       element?.isConnected &&
-      (!within || contains(within, element)) &&
-      !(skipHidden && closest(element, within ? '[hidden]' : '[hidden],[data-base-ui-inert]'))
+      (within
+        ? contains(within, element) && isFocusable(element)
+        : // The marker skips elements outside an open popup, such as behind a modal.
+          !(skipHidden && closest(element, '[hidden],[data-base-ui-inert]')))
     ) {
       return element;
     }
@@ -815,12 +816,20 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
 
       const modalElement = parentModalRef.current;
 
+      // Stay inside a parent modal that is still open, on an element that can take focus.
+      if (modalElement?.isConnected) {
+        return (
+          candidates.find(
+            (element) => element && (isFocusable(element) || tabbable(element).length > 0),
+          ) ||
+          getPreviouslyFocusedElement(true, modalElement) ||
+          modalElement
+        );
+      }
+
       return (
         candidates.find((element) => element && element.isConnected) ||
-        // Stay inside a parent modal that is still open.
-        (modalElement?.isConnected
-          ? getPreviouslyFocusedElement(true, modalElement) || modalElement
-          : getPreviouslyFocusedElement()) ||
+        getPreviouslyFocusedElement() ||
         null
       );
     }
@@ -898,12 +907,13 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
 
         // `true`, and `null` in case of an empty ref, fall back to the default element. That is
         // resolved again if it was removed with a popup's portal: a closing popup's elements are
-        // still connected while its effects clean up, and must not be candidates.
+        // still connected while its effects clean up, and must not be candidates. Inside a parent
+        // modal, always resolve it again, as anything else removed with the popup is too.
         // eslint-disable-next-line react-hooks/exhaustive-deps
         const modalElement = parentModalRef.current;
         const returnElement =
           (typeof target === 'object' && target) ||
-          (defaultReturnPortal?.isConnected === false
+          (modalElement || defaultReturnPortal?.isConnected === false
             ? getDefaultReturnElement()
             : defaultReturnElement);
 
