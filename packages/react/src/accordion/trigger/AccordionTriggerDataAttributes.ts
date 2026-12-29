@@ -1,8 +1,4 @@
-/**
- * Indicates the index of the accordion item.
- * @type {number}
- */
-export const index = 'data-index';
+export { index } from '../item/AccordionItemDataAttributes';
 /**
  * Present when the accordion panel is open.
  */
