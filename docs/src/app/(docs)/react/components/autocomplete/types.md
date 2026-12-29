@@ -293,7 +293,7 @@ Renders an `<input>` element.
 | data-dirty      | -                                                                                  | Present when the component's value has changed (when wrapped in Field.Root).       |
 | data-touched    | -                                                                                  | Present when the component has been touched (when wrapped in Field.Root).          |
 | data-filled     | -                                                                                  | Present when the component has a value (when wrapped in Field.Root).               |
-| data-focused    | -                                                                                  | Present when the input is focused (when wrapped in Field.Root).                    |
+| data-focused    | -                                                                                  | Present when the component is focused (when wrapped in Field.Root).                |
 
 ### Input.Props
 
@@ -1114,7 +1114,7 @@ declare namespace AutocompleteInputDataAttributes {
   const dirty: 'data-dirty';
   /** Present when the component has a value (when wrapped in Field.Root). */
   const filled: 'data-filled';
-  /** Present when the input is focused (when wrapped in Field.Root). */
+  /** Present when the component is focused (when wrapped in Field.Root). */
   const focused: 'data-focused';
   /** Present when the corresponding items list is empty. */
   const listEmpty: 'data-list-empty';
