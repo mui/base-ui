@@ -15,25 +15,6 @@ export function getComboboxPopupId(rootId: string | null | undefined) {
 }
 
 /**
- * Enhanced filter using Intl.Collator for more robust string matching.
- * Uses the provided `itemToStringLabel` function if available, otherwise falls back to:
- * • When `item` is an object with a `value` property, that property is used.
- * • When `item` is a primitive (e.g. `string`), it is used directly.
- */
-export function createCollatorItemFilter(
-  collatorFilter: Filter,
-  itemToStringLabel?: FilterItemToString,
-) {
-  return (item: any, query: string) => {
-    if (item == null) {
-      return false;
-    }
-
-    return collatorFilter.contains(item, query, itemToStringLabel);
-  };
-}
-
-/**
  * Whether `query` matches `selectedLabel` when surrounding whitespace on either side is ignored.
  */
 export function matchesSelectedLabel(
@@ -51,31 +32,27 @@ export function matchesSelectedLabel(
 }
 
 /**
- * Enhanced filter for single selection mode using Intl.Collator that shows all items
- * when query is empty or matches the current selection, making it easier to browse options.
+ * Keep all items visible while the query matches the single selection.
+ * Each call to `contains` can supply its own label formatter.
  */
-export function createSingleSelectionCollatorFilter(
-  collatorFilter: Filter,
-  itemToStringLabel?: FilterItemToString,
-  selectedValue?: any,
-) {
-  return (item: any, query: string) => {
-    if (item == null) {
-      return false;
-    }
-    if (!query) {
-      return true;
-    }
+export function createComboboxFilter(coreFilter: Filter, selectedValue?: any): Filter {
+  return {
+    ...coreFilter,
+    contains(item, query, itemToString?: FilterItemToString) {
+      if (item == null) {
+        return false;
+      }
+      if (!query) {
+        return true;
+      }
+      if (selectedValue != null) {
+        const label = stringifyAsLabel(selectedValue, itemToString?.selected ?? itemToString);
+        if (matchesSelectedLabel(coreFilter, label, query)) {
+          return true;
+        }
+      }
 
-    const selectedValueToString = itemToStringLabel?.selected ?? itemToStringLabel;
-    const selectedString =
-      selectedValue != null ? stringifyAsLabel(selectedValue, selectedValueToString) : '';
-
-    // Handle case-insensitive matching consistently
-    if (selectedString && matchesSelectedLabel(collatorFilter, selectedString, query)) {
-      return true;
-    }
-
-    return collatorFilter.contains(item, query, itemToStringLabel);
+      return coreFilter.contains(item, query, itemToString);
+    },
   };
 }

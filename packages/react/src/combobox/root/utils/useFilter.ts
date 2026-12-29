@@ -1,6 +1,6 @@
 'use client';
 import * as React from 'react';
-import { createCollatorItemFilter, createSingleSelectionCollatorFilter } from './index';
+import { createComboboxFilter } from './index';
 import { getFilter } from '../../../internals/filter';
 import type { Filter, GetFilterParameters as UseFilterOptions } from '../../../internals/filter';
 
@@ -32,15 +32,8 @@ export function useComboboxFilter(options: UseComboboxFilterOptions = {}): Filte
 
   const coreFilter = getFilter(collatorOptions);
 
-  const contains: Filter['contains'] = React.useCallback(
-    (item: any, query: string, itemToString?: (item: any) => string) => {
-      if (multiple) {
-        return createCollatorItemFilter(coreFilter, itemToString)(item, query);
-      }
-      return createSingleSelectionCollatorFilter(coreFilter, itemToString, value)(item, query);
-    },
-    [coreFilter, value, multiple],
+  return React.useMemo(
+    () => createComboboxFilter(coreFilter, multiple ? undefined : value),
+    [coreFilter, multiple, value],
   );
-
-  return React.useMemo(() => ({ ...coreFilter, contains }), [contains, coreFilter]);
 }
