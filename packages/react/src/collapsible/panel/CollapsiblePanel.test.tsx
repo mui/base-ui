@@ -485,6 +485,9 @@ describe('<Collapsible.Panel />', () => {
       let animationStarted = false;
       const animation = new Animation(new KeyframeEffect(null, [], 10_000), document.timeline);
       animation.play();
+      // Keeps the panel closing, since finishing the close resets the size to `auto`.
+      const closeAnimation = new Animation(new KeyframeEffect(null, [], 10_000), document.timeline);
+      closeAnimation.play();
 
       function ResolveAnimationOnClose({ open }: { open: boolean }) {
         useIsoLayoutEffect(() => {
@@ -504,7 +507,7 @@ describe('<Collapsible.Panel />', () => {
               return [animation];
             }
 
-            return [];
+            return [closeAnimation];
           };
         }
       };
@@ -531,10 +534,14 @@ describe('<Collapsible.Panel />', () => {
 
         const panel = screen.getByText(PANEL_CONTENT);
 
+        await waitFor(() => {
+          expect(animationStarted).toBe(true);
+        });
+        // Close at the start of a frame. The next frame measures the panel again, which would hide
+        // a lost size.
         await act(async () => {
           await waitForAnimationFrame();
         });
-        expect(animationStarted).toBe(true);
 
         fireEvent.click(screen.getByRole('button', { name: 'Trigger' }));
         await flushMicrotasks();
@@ -542,6 +549,7 @@ describe('<Collapsible.Panel />', () => {
         expect(panel.style.getPropertyValue('--collapsible-panel-height')).toMatch(/px$/);
       } finally {
         animation.cancel();
+        closeAnimation.cancel();
         abortSpy.mockRestore();
         globalThis.BASE_UI_ANIMATIONS_DISABLED = animationsDisabled;
       }

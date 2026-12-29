@@ -10,7 +10,7 @@ import {
   waitFor,
 } from '@mui/internal-test-utils';
 import type { createRenderer } from '#test-utils';
-import { enterWithMouse, isJSDOM, tapWithTouch, wait } from '#test-utils';
+import { enterWithMouse, isJSDOM, tapWithTouch, wait, waitSingleFrame } from '#test-utils';
 import { REASONS } from '../src/internals/reasons';
 
 // StrictMode replays effects in development, which reports an instant open completion twice.
@@ -261,10 +261,11 @@ export function popupConformanceTests(config: PopupTestConfig) {
             }),
           );
 
+          vi.useFakeTimers();
           enterWithMouse(getTrigger());
           await act(async () => {
             actionsRef.current!.close();
-            await wait(200);
+            await vi.advanceTimersByTimeAsync(200);
           });
 
           expect(handleOpenChange).not.toHaveBeenCalled();
@@ -293,10 +294,11 @@ export function popupConformanceTests(config: PopupTestConfig) {
           expect(getPopup()).not.toHaveAttribute('data-open');
           handleOpenChange.mockClear();
 
+          vi.useFakeTimers();
           enterWithMouse(getTrigger());
           await act(async () => {
             actionsRef.current!.close();
-            await wait(200);
+            await vi.advanceTimersByTimeAsync(200);
           });
 
           expect(handleOpenChange).not.toHaveBeenCalled();
@@ -324,9 +326,10 @@ export function popupConformanceTests(config: PopupTestConfig) {
           expect(getPopup()).not.toHaveAttribute('data-open');
           handleOpenChange.mockClear();
 
+          vi.useFakeTimers();
           enterWithMouse(getTrigger());
           await act(async () => {
-            await wait(200);
+            await vi.advanceTimersByTimeAsync(200);
           });
 
           expect(handleOpenChange).toHaveBeenCalledWith(true, expect.anything());
@@ -343,10 +346,11 @@ export function popupConformanceTests(config: PopupTestConfig) {
           );
           const trigger = getTrigger();
 
+          vi.useFakeTimers();
           enterWithMouse(trigger);
           fireEvent.mouseLeave(trigger);
           await act(async () => {
-            await wait(200);
+            await vi.advanceTimersByTimeAsync(200);
           });
 
           expect(handleOpenChange).not.toHaveBeenCalled();
@@ -362,9 +366,10 @@ export function popupConformanceTests(config: PopupTestConfig) {
             }),
           );
 
+          vi.useFakeTimers();
           enterWithMouse(getTrigger());
           await act(async () => {
-            await wait(200);
+            await vi.advanceTimersByTimeAsync(200);
           });
 
           expect(handleOpenChange).toHaveBeenCalledWith(true, expect.anything());
@@ -424,6 +429,7 @@ export function popupConformanceTests(config: PopupTestConfig) {
         async ({ closes, synchronous }) => {
           const onOpenChangeComplete = vi.fn();
           const handleClose = vi.fn();
+          let finishAwaiting = () => {};
 
           function App() {
             const [open, setOpen] = React.useState(true);
@@ -446,7 +452,9 @@ export function popupConformanceTests(config: PopupTestConfig) {
                   if (synchronous) {
                     eventDetails.preventUnmountOnClose();
                   }
-                  await wait(50);
+                  await new Promise<void>((resolve) => {
+                    finishAwaiting = resolve;
+                  });
                   if (!synchronous) {
                     eventDetails.preventUnmountOnClose();
                   }
@@ -464,12 +472,11 @@ export function popupConformanceTests(config: PopupTestConfig) {
             await user.keyboard('[Escape]');
           }
           expect(handleClose).toHaveBeenCalledTimes(closes);
+          await act(async () => finishAwaiting());
           await waitFor(() => {
             expect(getTrigger()).not.toHaveAttribute('data-popup-open');
           });
-          await act(async () => {
-            await wait(100);
-          });
+          await flushFrames();
 
           expect(onOpenChangeComplete).not.toHaveBeenCalledWith(false);
           expect(getPopup()).not.toBe(null);
@@ -758,11 +765,11 @@ export function popupConformanceTests(config: PopupTestConfig) {
             }
 
             .${className}[data-open] {
-              animation: ${animationName}-enter 200ms;
+              animation: ${animationName}-enter 10s;
             }
 
             .${className}[data-ending-style] {
-              animation: ${animationName}-exit 200ms;
+              animation: ${animationName}-exit 10s;
             }
           `;
 
@@ -783,6 +790,12 @@ export function popupConformanceTests(config: PopupTestConfig) {
             .getAnimations()
             .some((animation) => animation.playState === 'running');
 
+        const finishAnimations = () => {
+          getPopup()!
+            .getAnimations()
+            .forEach((animation) => animation.finish());
+        };
+
         it('is not called on close when onOpenChange prevents unmounting after an await', async () => {
           globalThis.BASE_UI_ANIMATIONS_DISABLED = false;
           const onOpenChangeComplete = vi.fn();
@@ -790,7 +803,7 @@ export function popupConformanceTests(config: PopupTestConfig) {
             <div>
               <style>
                 {`@keyframes ${animationName}-exit { to { opacity: 0; } }
-                  .${className}[data-ending-style] { animation: ${animationName}-exit 200ms; }`}
+                  .${className}[data-ending-style] { animation: ${animationName}-exit 10s; }`}
               </style>
               {prepareComponent({
                 root: {
@@ -813,9 +826,9 @@ export function popupConformanceTests(config: PopupTestConfig) {
           await waitFor(() => {
             expect(getPopup()).toHaveAttribute('data-ending-style');
           });
-          await act(async () => {
-            await wait(400);
-          });
+          expect(isAnimating()).toBe(true);
+          finishAnimations();
+          await flushFrames();
 
           expect(onOpenChangeComplete).not.toHaveBeenCalledWith(false);
           expect(getPopup()).not.toBe(null);
@@ -835,6 +848,7 @@ export function popupConformanceTests(config: PopupTestConfig) {
           // Read synchronously after the check above: the animation is still running.
           expect(onOpenChangeComplete).not.toHaveBeenCalled();
 
+          finishAnimations();
           await waitFor(() => {
             expect(onOpenChangeComplete).toHaveBeenCalled();
           });
@@ -847,6 +861,7 @@ export function popupConformanceTests(config: PopupTestConfig) {
           const { setProps } = await render(
             <AnimatedPopup open onOpenChangeComplete={onOpenChangeComplete} />,
           );
+          finishAnimations();
           await waitFor(() => {
             expect(onOpenChangeComplete).toHaveBeenCalled();
           });
@@ -861,6 +876,7 @@ export function popupConformanceTests(config: PopupTestConfig) {
           });
           expect(onOpenChangeComplete).not.toHaveBeenCalled();
 
+          finishAnimations();
           await waitFor(expectPopupClosed);
           expect(onOpenChangeComplete.mock.calls).toEqual([[false]]);
         });
@@ -905,7 +921,7 @@ export function popupConformanceTests(config: PopupTestConfig) {
             }
 
             .animation-test-popup-${animationName}[data-ending-style] {
-              animation: ${animationName} 150ms;
+              animation: ${animationName} 10s;
             }
           `;
 
@@ -936,12 +952,23 @@ export function popupConformanceTests(config: PopupTestConfig) {
           expect(getPopup()).not.toBeInaccessible();
 
           // ...and is hidden once it finishes.
+          getPopup()!
+            .getAnimations()
+            .forEach((animation) => animation.finish());
           await waitFor(() => {
             expect(getPopup()).toBeInaccessible();
           });
         },
       );
     });
+  });
+}
+
+// Long enough for a close without an exit animation to complete.
+async function flushFrames() {
+  await act(async () => {
+    await waitSingleFrame();
+    await waitSingleFrame();
   });
 }
 

@@ -15,11 +15,11 @@ import {
   popupConformanceTests,
   popupDismissConformanceTests,
   popupFocusConformanceTests,
-  portalConformanceTests,
   resetBrowserPointer,
 } from '#test-utils';
 import type { PopupTestConfig } from '#test-utils';
 import { REASONS } from '../../internals/reasons';
+import { portalConformanceTests } from '../../../test/portalConformanceTests';
 
 vi.mock('@base-ui/utils/platform', async () => {
   const actual =

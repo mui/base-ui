@@ -12,6 +12,7 @@ import {
   describeConformance,
   isJSDOM,
   popupDismissConformanceTests,
+  waitSingleFrame,
 } from '#test-utils';
 import { REASONS } from '../../internals/reasons';
 import { PATIENT_CLICK_THRESHOLD } from '../../internals/constants';
@@ -2063,6 +2064,62 @@ describe('<NavigationMenu.Root />', () => {
     });
   });
 
+  describe('hovering after another interaction', () => {
+    async function hover(trigger: HTMLElement) {
+      fireEvent.mouseEnter(trigger);
+      fireEvent.mouseMove(trigger);
+      clock.tick(OPEN_DELAY);
+      await flushMicrotasks();
+    }
+
+    it('closes when the pointer leaves a clicked trigger that it returned to from another one', async () => {
+      await render(<TestNavigationMenu />);
+      const trigger1 = screen.getByTestId('trigger-1');
+      const trigger2 = screen.getByTestId('trigger-2');
+
+      fireEvent.click(trigger1);
+      await flushMicrotasks();
+      expect(trigger1).toHaveAttribute('aria-expanded', 'true');
+
+      await hover(trigger2);
+      expect(trigger2).toHaveAttribute('aria-expanded', 'true');
+
+      fireEvent.mouseLeave(trigger2, { relatedTarget: document.body });
+      fireEvent.mouseEnter(trigger1);
+      fireEvent.mouseMove(trigger1);
+      await flushMicrotasks();
+      expect(trigger1).toHaveAttribute('aria-expanded', 'true');
+
+      fireEvent.mouseLeave(trigger1, { relatedTarget: document.body });
+      clock.tick(500);
+      await flushMicrotasks();
+      expect(trigger1).toHaveAttribute('aria-expanded', 'false');
+    });
+
+    it('stays open when an arrow key opens an item that the pointer left before', async () => {
+      await render(<TestNavigationMenu closeDelay={650} />);
+      const trigger1 = screen.getByTestId('trigger-1');
+      const trigger2 = screen.getByTestId('trigger-2');
+
+      await act(async () => trigger1.focus());
+      await hover(trigger1);
+      expect(trigger1).toHaveAttribute('aria-expanded', 'true');
+
+      fireEvent.mouseLeave(trigger1, { relatedTarget: document.body });
+      fireEvent.mouseMove(document.body);
+      await hover(trigger2);
+      expect(trigger2).toHaveAttribute('aria-expanded', 'true');
+
+      fireEvent.keyDown(trigger1, { key: 'ArrowDown' });
+      await flushMicrotasks();
+      expect(trigger1).toHaveAttribute('aria-expanded', 'true');
+
+      clock.tick(1500);
+      await flushMicrotasks();
+      expect(trigger1).toHaveAttribute('aria-expanded', 'true');
+    });
+  });
+
   describe('prop: closeDelay', () => {
     it('respects custom closeDelay value', async () => {
       const customCloseDelay = 100;
@@ -3870,68 +3927,64 @@ describe('<NavigationMenu.Root />', () => {
       });
 
       it('keeps inline mutation resize interruptible when content updates again mid-transition', async () => {
-        const previousAnimationsDisabled = globalThis.BASE_UI_ANIMATIONS_DISABLED;
+        const restoreResizeObserver = mockResizeObserver();
         globalThis.BASE_UI_ANIMATIONS_DISABLED = false;
 
         try {
-          await render(
-            <TestInlineNestedNavigationMenuWithDynamicContent initialContentStage={1} />,
-          );
-          const trigger1 = screen.getByTestId('trigger-1');
-
-          fireEvent.click(trigger1);
-          await flushMicrotasks();
-
+          await render(<TestInlineNestedNavigationMenuWithDynamicContent />);
+          fireEvent.click(screen.getByTestId('trigger-1'));
           const popupRoot = screen.getByTestId('popup-root');
           const positioner = screen.getByTestId('positioner');
-          // Content changes while the popup is still starting size it to the content directly,
-          // so the mid-transition update below must happen after the popup has opened.
+
+          // Flush the opening frame and let the popup return to auto sizing.
+          await act(async () => {
+            await waitSingleFrame();
+          });
           await waitFor(() => {
-            expect(popupRoot).not.toHaveAttribute('data-starting-style');
+            expect(popupRoot.style.getPropertyValue('--popup-height')).toBe('auto');
           });
+
           const animations = mockAnimations(popupRoot);
-
-          const popupWidth = 250;
-          const popupHeightValues = [190, 260];
-          let popupHeight = 260;
-
-          Object.defineProperty(popupRoot, 'offsetWidth', {
-            configurable: true,
-            get: () => popupWidth,
-          });
+          let contentHeight = 220;
+          Object.defineProperty(popupRoot, 'offsetWidth', { configurable: true, value: 250 });
           Object.defineProperty(popupRoot, 'offsetHeight', {
             configurable: true,
-            get: () => {
-              const nextHeight = popupHeightValues.shift();
-              if (nextHeight != null) {
-                popupHeight = nextHeight;
-              }
-
-              return popupHeight;
-            },
+            // Mid-transition the popup is 190px tall. Clearing its fixed size reveals the content.
+            get: () =>
+              popupRoot.style.getPropertyValue('--popup-height').endsWith('px')
+                ? 190
+                : contentHeight,
           });
 
-          popupRoot.style.setProperty('--popup-width', '250px');
-          popupRoot.style.setProperty('--popup-height', '220px');
-          positioner.style.setProperty('--positioner-width', '250px');
-          positioner.style.setProperty('--positioner-height', '220px');
-
-          const setPropertySpy = vi.spyOn(positioner.style, 'setProperty');
-
+          const insert = screen.getByTestId('insert-content');
           animations.start();
-          fireEvent.click(screen.getByTestId('insert-content'));
-          await flushMicrotasks();
+          fireEvent.click(insert);
+          await waitFor(() => {
+            expect(getPopupSizeVars(popupRoot, positioner)).toMatchObject({
+              popupHeight: '220px',
+              positionerHeight: '220px',
+            });
+          });
 
-          expect(screen.getByTestId('extra-content-2')).not.toBe(null);
-          expect(
-            setPropertySpy.mock.calls.some(
-              (call) => call[0] === '--positioner-height' && call[1] === '190px',
-            ),
-          ).toBe(true);
+          contentHeight = 260;
+          fireEvent.click(insert);
+          // Let the mutation observer run before the next animation frame.
+          await Promise.resolve();
+
+          expect(screen.getByTestId('extra-content-2')).toBeInTheDocument();
+          expect(getPopupSizeVars(popupRoot, positioner)).toMatchObject({
+            popupHeight: '190px',
+            positionerHeight: '190px',
+          });
+          await waitFor(() => {
+            expect(getPopupSizeVars(popupRoot, positioner)).toMatchObject({
+              popupHeight: '260px',
+              positionerHeight: '260px',
+            });
+          });
 
           await act(async () => {
-            animations.finish();
-            await flushMicrotasks();
+            await animations.finish();
           });
 
           await waitFor(() => {
@@ -3940,10 +3993,8 @@ describe('<NavigationMenu.Root />', () => {
               positionerHeight: '260px',
             });
           });
-
-          setPropertySpy.mockRestore();
         } finally {
-          globalThis.BASE_UI_ANIMATIONS_DISABLED = previousAnimationsDisabled;
+          restoreResizeObserver();
         }
       });
 

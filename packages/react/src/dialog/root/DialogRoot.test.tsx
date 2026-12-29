@@ -1,4 +1,4 @@
-import { expect, vi, describe, beforeEach, it, afterEach, onTestFinished } from 'vitest';
+import { beforeAll, expect, vi, describe, beforeEach, it, afterEach, onTestFinished } from 'vitest';
 import type { CDPSession } from '@vitest/browser-playwright';
 import * as React from 'react';
 import * as ReactDOM from 'react-dom';
@@ -15,6 +15,7 @@ import {
   wait,
   popupDismissConformanceTests,
   fireTouch,
+  resetBrowserPointer,
 } from '#test-utils';
 import type { PopupTestConfig } from '#test-utils';
 import { Menu } from '@base-ui/react/menu';
@@ -32,6 +33,8 @@ import { DialogStore } from '../store/DialogStore';
 import { DialogInteractions } from './useDialogRoot';
 
 describe('<Dialog.Root />', () => {
+  beforeAll(resetBrowserPointer);
+
   const { render } = createRenderer();
 
   beforeEach(() => {
@@ -1854,6 +1857,42 @@ describe('<Dialog.Root />', () => {
     expect(onPopoverOpenChange.mock.calls[0][1].reason).toBe(REASONS.escapeKey);
     expect(screen.queryByTestId('parent')).not.toBe(null);
   });
+
+  it.each([{ mode: 'open' }, { mode: 'closed' }] as const)(
+    'returns focus to the trigger inside a shadow root with mode $mode',
+    async ({ mode }) => {
+      const host = document.body.appendChild(document.createElement('div'));
+      const shadowRoot = host.attachShadow({ mode });
+      const container = shadowRoot.appendChild(document.createElement('div'));
+      onTestFinished(() => host.remove());
+
+      const { user } = await render(
+        <Dialog.Root>
+          <Dialog.Trigger>Open</Dialog.Trigger>
+          <Dialog.Portal container={shadowRoot}>
+            <Dialog.Popup>
+              <Dialog.Close>Close</Dialog.Close>
+            </Dialog.Popup>
+          </Dialog.Portal>
+        </Dialog.Root>,
+        { container },
+      );
+      const trigger = container.querySelector('button')!;
+
+      await user.click(trigger);
+      await waitFor(() => {
+        expect(shadowRoot.activeElement?.textContent).toBe('Close');
+      });
+
+      await user.click(shadowRoot.activeElement!);
+      await waitFor(() => {
+        expect(shadowRoot.querySelector('[role="dialog"]')).toBe(null);
+      });
+      await waitFor(() => {
+        expect(shadowRoot.activeElement).toBe(trigger);
+      });
+    },
+  );
 
   describe('closed shadow root', () => {
     const reactGlobals = globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean };

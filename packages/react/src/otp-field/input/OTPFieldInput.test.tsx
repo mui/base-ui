@@ -453,6 +453,28 @@ describe('<OTPField.Input />', () => {
     expect(inputs[5]).toHaveFocus();
   });
 
+  it.each([
+    { name: 'Ctrl + 1', key: '1', ctrlKey: true },
+    { name: 'Cmd + 1', key: '1', metaKey: true },
+    { name: 'Ctrl + V', key: 'v', ctrlKey: true, validationType: 'alphanumeric' },
+    { name: 'Cmd + V', key: 'v', metaKey: true, validationType: 'alphanumeric' },
+  ] as const)(
+    'leaves $name on a slot holding the same character to the browser',
+    async ({ name, validationType, ...init }) => {
+      await render(<OTPFieldTest validationType={validationType} defaultValue={init.key} />);
+
+      const [input] = screen.getAllByRole<HTMLInputElement>('textbox');
+
+      await act(async () => {
+        input.focus();
+      });
+      expect(input.selectionEnd).toBe(1);
+
+      expect(fireEvent.keyDown(input, init)).toBe(true);
+      expect(input).toHaveFocus();
+    },
+  );
+
   it('does not reselect the final slot when typing the same character', async () => {
     const { user } = await render(<OTPFieldTest defaultValue="123456" />);
 

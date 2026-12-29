@@ -1,9 +1,9 @@
-import { ReactStore } from '@base-ui/utils/store';
+import { SelectorStore } from '@base-ui/utils/store';
 
 type SelectorFunction<State> = (state: State, ...args: any[]) => any;
 
 /**
- * An inert popup `ReactStore` whose state and context are frozen and whose mutators (including
+ * An inert popup `SelectorStore` whose state and context are frozen and whose mutators (including
  * `setOpen`) are no-ops.
  *
  * Used as a fallback store while detached from the component root; context values may still hold
@@ -13,7 +13,7 @@ export class NullStore<
   State extends object,
   Context = Record<string, never>,
   Selectors extends Record<string, SelectorFunction<State>> = Record<string, never>,
-> extends ReactStore<State, Context, Selectors> {
+> extends SelectorStore<State, Context, Selectors> {
   constructor(state: State, context: Context, selectors?: Selectors) {
     super(Object.freeze(state), Object.freeze(context), selectors);
   }

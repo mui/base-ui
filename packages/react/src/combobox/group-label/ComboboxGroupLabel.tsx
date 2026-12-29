@@ -15,13 +15,13 @@ export const ComboboxGroupLabel = React.forwardRef(function ComboboxGroupLabel(
   componentProps: ComboboxGroupLabel.Props,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const { render, className, style, id: idProp, ...elementProps } = componentProps;
+  const { id: idProp, ...elementProps } = componentProps;
 
   const setLabelId = useComboboxGroupContext();
 
   const id = useRegisteredLabelId(componentProps, setLabelId);
 
-  const element = useRenderElement('div', componentProps, {
+  const element = useRenderElement('div', elementProps, {
     ref: forwardedRef,
     props: [{ id, 'aria-hidden': true }, elementProps],
   });

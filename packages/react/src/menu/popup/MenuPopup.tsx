@@ -3,6 +3,7 @@ import * as React from 'react';
 import { isHTMLElement } from '@floating-ui/utils/dom';
 import type { InteractionType } from '@base-ui/utils/useEnhancedClickHandler';
 import { FloatingFocusManager } from '../../utils/popups/focus/FloatingFocusManager';
+import { usePopupOpenComplete } from '../../utils/popups/popupStoreUtils';
 import { useHoverPopupInteraction } from '../../utils/popups/interactions/useHoverPopupInteraction';
 import type { FloatingFocusManagerProps } from '../../utils/popups/focus/FloatingFocusManager';
 import { useMenuRootContext } from '../root/MenuRootContext';
@@ -13,7 +14,6 @@ import type { BaseUIComponentProps } from '../../internals/types';
 import type { Side, Align } from '../../internals/useAnchorPositioning';
 import type { TransitionStatus } from '../../internals/useTransitionStatus';
 import { popupTransitionStateMapping } from '../../utils/popups/popupStateMapping';
-import { useOpenChangeComplete } from '../../internals/useOpenChangeComplete';
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
 import { useToolbarRootContext } from '../../toolbar/root/ToolbarRootContext';
@@ -39,9 +39,6 @@ export const MenuPopupPlain = React.forwardRef(function MenuPopupPlain(
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
   const {
-    render,
-    className,
-    style,
     finalFocus,
     id: idProp,
     initialFocus: initialFocusProp,
@@ -92,15 +89,7 @@ export const MenuPopupPlain = React.forwardRef(function MenuPopupPlain(
     };
   }
 
-  useOpenChangeComplete({
-    open,
-    ref: store.context.popupRef,
-    onComplete() {
-      if (open) {
-        store.context.onOpenChangeComplete?.(true);
-      }
-    },
-  });
+  usePopupOpenComplete(store, open);
 
   React.useEffect(() => {
     function handleClose(event: {
@@ -145,7 +134,7 @@ export const MenuPopupPlain = React.forwardRef(function MenuPopupPlain(
     instant: instantType,
   };
 
-  const element = useRenderElement('div', componentProps, {
+  const element = useRenderElement('div', elementProps, {
     state,
     ref: [forwardedRef, store.context.popupRef, setPopupElement, registerIdRef],
     stateAttributesMapping: popupTransitionStateMapping,
@@ -265,6 +254,8 @@ export interface MenuPopupProps extends BaseUIComponentProps<'div', MenuPopupSta
    * - `RefObject`: Move focus to the ref element.
    * - `function`: Called with the interaction type (`mouse`, `touch`, `pen`, or `keyboard`).
    *   Return an element to focus, `true` to use the default behavior, or `false`/`undefined` to do nothing.
+   *
+   * If an outside press closes the popup and moves focus to another control or popup, focus stays there.
    */
   finalFocus?:
     | boolean

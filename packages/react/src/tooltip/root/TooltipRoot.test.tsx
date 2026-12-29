@@ -605,6 +605,7 @@ describe('<Tooltip.Root />', () => {
                 details.preventUnmountOnClose();
               },
             }}
+            triggerProps={{ delay: 0 }}
           />,
         );
 

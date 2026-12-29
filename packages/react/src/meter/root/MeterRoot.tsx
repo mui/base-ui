@@ -26,10 +26,7 @@ export const MeterRoot = React.forwardRef(function MeterRoot(
     max = 100,
     min = 0,
     value: valueProp,
-    render,
-    className,
     children,
-    style,
     ...elementProps
   } = componentProps;
 
@@ -76,7 +73,7 @@ export const MeterRoot = React.forwardRef(function MeterRoot(
     [clampedValue, format, locale, percentageValue, setLabelId, valueProp],
   );
 
-  const element = useRenderElement('div', componentProps, {
+  const element = useRenderElement('div', elementProps, {
     ref: forwardedRef,
     props: [defaultProps, elementProps],
   });

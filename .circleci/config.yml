@@ -130,7 +130,7 @@ jobs:
     parallelism: << parameters.shards >>
     executor:
       name: code-infra/mui-node-browser
-      playwright-img-version: v1.65.1-noble
+      playwright-img-version: v1.66.1-noble
     steps:
       - checkout
       - code-infra/install-deps:
@@ -146,7 +146,7 @@ jobs:
     resource_class: medium+
     executor:
       name: code-infra/mui-node-browser
-      playwright-img-version: v1.65.1-noble
+      playwright-img-version: v1.66.1-noble
     steps:
       - checkout
       - code-infra/install-deps
@@ -160,7 +160,7 @@ jobs:
     <<: *default-job
     executor:
       name: code-infra/mui-node-browser
-      playwright-img-version: v1.65.1-noble
+      playwright-img-version: v1.66.1-noble
     steps:
       - checkout
       - code-infra/install-deps
@@ -219,7 +219,7 @@ jobs:
     resource_class: large
     executor:
       name: code-infra/mui-node-browser
-      playwright-img-version: v1.65.1-noble
+      playwright-img-version: v1.66.1-noble
     steps:
       - checkout
       - code-infra/install-deps
@@ -236,7 +236,7 @@ jobs:
     <<: *default-job
     executor:
       name: code-infra/mui-node-browser
-      playwright-img-version: v1.65.1-noble
+      playwright-img-version: v1.66.1-noble
     # Building both sides is most of the setup time, and more logical CPUs leave the browser less to
     # contend with while sampling. The `benchmark` CLI warns below 3.
     resource_class: large
@@ -259,8 +259,9 @@ jobs:
           name: Run benchmarks
           no_output_timeout: 30m
           # Only the smoke benchmarks, to keep a pull request's check short; the other benchmark files
-          # are left to a fuller run.
-          command: pnpm test:benchmark smoke --baseline "$(cat .benchmark-baseline-sha)"
+          # are left to a fuller run. The build leaves out the Markdown docs that `release:build` adds to
+          # the package.
+          command: pnpm test:benchmark smoke --baseline "$(cat .benchmark-baseline-sha)" --build-cmd "pnpm build --skip-nx-cache"
       - run:
           name: Upload the benchmark report
           # Also after a failed run, so the comment says what happened.

@@ -9,8 +9,6 @@ export const SelectGroupPlain = React.forwardRef(function SelectGroup(
   componentProps: SelectGroup.Props,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const { render, className, style, ...elementProps } = componentProps;
-
   const [labelId, setLabelId] = React.useState<string | undefined>();
 
   const contextValue: SelectGroupContext = React.useMemo(
@@ -28,7 +26,7 @@ export const SelectGroupPlain = React.forwardRef(function SelectGroup(
         role: 'group',
         'aria-labelledby': labelId,
       },
-      elementProps,
+      componentProps,
     ],
   });
 

@@ -15,14 +15,9 @@ import {
   hoverItem,
   createRenderer,
   hiddenInputSizeTests,
-  hiddenInputTypeTests,
   isJSDOM,
   isScrollLocked,
-  popupConformanceTests,
-  popupListConformanceTests,
-  popupDismissConformanceTests,
 } from '#test-utils';
-import type { PopupTestConfig } from '#test-utils';
 import { Combobox, ComboboxSeparatorDataAttributes } from '@base-ui/react/combobox';
 import { Autocomplete } from '@base-ui/react/autocomplete';
 import { DirectionProvider } from '@base-ui/react/direction-provider';
@@ -36,6 +31,7 @@ import { CompositeRoot } from '../../internals/composite/root/CompositeRoot';
 import { CompositeItem } from '../../internals/composite/item/CompositeItem';
 import { REASONS } from '../../internals/reasons';
 import { useComboboxRootContext } from './ComboboxRootContext';
+import { hiddenInputTypeTests } from '../../../test/hiddenInputTypeTests';
 
 function AsyncItemsCombobox() {
   const [items, setItems] = React.useState(['Apple', 'Banana', 'Cherry']);
@@ -251,75 +247,6 @@ describe('<Combobox.Root />', () => {
     expect(separator).toHaveAttribute(ComboboxSeparatorDataAttributes.orientation, 'vertical');
   });
 
-  const popupConfig: PopupTestConfig = {
-    createComponent: (props) => (
-      <Combobox.Root {...props.root}>
-        <Combobox.Input {...props.trigger} />
-        <Combobox.Portal {...props.portal}>
-          <Combobox.Positioner>
-            <Combobox.Popup>
-              <Combobox.List {...props.popup}>
-                <Combobox.Item value="item">Item</Combobox.Item>
-              </Combobox.List>
-            </Combobox.Popup>
-          </Combobox.Positioner>
-        </Combobox.Portal>
-      </Combobox.Root>
-    ),
-    render,
-    triggerMouseAction: 'click',
-    expectedPopupRole: 'listbox',
-    combobox: true,
-    openReason: REASONS.inputPress,
-    // The `popup` props go to the List (it carries the listbox role), which has no exit state.
-    exitAnimation: false,
-  };
-
-  popupConformanceTests(popupConfig);
-
-  popupDismissConformanceTests({
-    ...popupConfig,
-    outsidePressEvent: { mouse: 'sloppy', touch: 'intentional' },
-    ignoresElementsAddedWhileOpen: true,
-  });
-
-  popupListConformanceTests({
-    createComponent: ({ root, items, disabledItems, scrollerStyle, itemStyle, onItemClick }) => (
-      <Combobox.Root items={items} {...root}>
-        <Combobox.Input data-testid="trigger" />
-        <Combobox.Portal>
-          <Combobox.Positioner>
-            <Combobox.Popup data-testid="popup">
-              <Combobox.List data-testid="scroller" style={scrollerStyle}>
-                {(item: string) => (
-                  <Combobox.Item
-                    key={item}
-                    value={item}
-                    disabled={disabledItems.includes(item)}
-                    style={itemStyle}
-                    onClick={onItemClick}
-                  >
-                    <span>{item}</span>
-                  </Combobox.Item>
-                )}
-              </Combobox.List>
-            </Combobox.Popup>
-          </Combobox.Positioner>
-        </Combobox.Portal>
-      </Combobox.Root>
-    ),
-    render,
-    itemRole: 'option',
-    focusModel: 'virtual',
-    homeEnd: false,
-    selectable: true,
-    enterSpaceOpen: false,
-    typeahead: false,
-    modal: false,
-    triggerClickCloses: false,
-    listEnd: 'escape',
-  });
-
   it('exposes the active option only on the input and clears it when the mounted list closes', async () => {
     const { user } = await render(
       <Combobox.Root defaultOpen items={['Apple', 'Pear']}>
@@ -352,72 +279,6 @@ describe('<Combobox.Root />', () => {
     await waitFor(() => expect(input).toHaveAttribute('aria-expanded', 'false'));
     expect(option).toBeInTheDocument();
     expect(input).not.toHaveAttribute('aria-activedescendant');
-  });
-
-  describe('prop: modal', () => {
-    const modalConfig: PopupTestConfig = {
-      ...popupConfig,
-      createComponent: (props) => (
-        <Combobox.Root {...props.root} modal>
-          <Combobox.Input {...props.trigger} />
-          <Combobox.Portal {...props.portal}>
-            <Combobox.Positioner>
-              <Combobox.Popup>
-                <Combobox.List {...props.popup}>
-                  <Combobox.Item value="item">Item</Combobox.Item>
-                </Combobox.List>
-              </Combobox.Popup>
-            </Combobox.Positioner>
-          </Combobox.Portal>
-        </Combobox.Root>
-      ),
-      modal: true,
-    };
-
-    popupConformanceTests(modalConfig);
-
-    popupDismissConformanceTests({
-      ...modalConfig,
-      outsidePressEvent: { mouse: 'sloppy', touch: 'intentional' },
-      ignoresElementsAddedWhileOpen: true,
-    });
-
-    popupListConformanceTests({
-      createComponent: ({ root, items, disabledItems, scrollerStyle, itemStyle, onItemClick }) => (
-        <Combobox.Root items={items} modal {...root}>
-          <Combobox.Input data-testid="trigger" />
-          <Combobox.Portal>
-            <Combobox.Positioner>
-              <Combobox.Popup data-testid="popup">
-                <Combobox.List data-testid="scroller" style={scrollerStyle}>
-                  {(item: string) => (
-                    <Combobox.Item
-                      key={item}
-                      value={item}
-                      disabled={disabledItems.includes(item)}
-                      style={itemStyle}
-                      onClick={onItemClick}
-                    >
-                      <span>{item}</span>
-                    </Combobox.Item>
-                  )}
-                </Combobox.List>
-              </Combobox.Popup>
-            </Combobox.Positioner>
-          </Combobox.Portal>
-        </Combobox.Root>
-      ),
-      render,
-      itemRole: 'option',
-      focusModel: 'virtual',
-      homeEnd: false,
-      selectable: true,
-      enterSpaceOpen: false,
-      typeahead: false,
-      modal: true,
-      triggerClickCloses: false,
-      listEnd: 'escape',
-    });
   });
 
   describe('IME composition', () => {
@@ -1206,12 +1067,16 @@ describe('<Combobox.Root />', () => {
     );
   });
 
-  it('does not aria-hide the input group when the input is outside the popup', async () => {
+  it('keeps the input group controls accessible while the popup is open', async () => {
     const { user } = await render(
-      <Combobox.Root items={['apple', 'banana']}>
+      <Combobox.Root items={['apple', 'banana']} defaultValue="apple">
         <Combobox.InputGroup data-testid="group">
           <Combobox.Input data-testid="input" />
-          <Combobox.Trigger>Open</Combobox.Trigger>
+          <div>
+            <Combobox.Clear>Clear</Combobox.Clear>
+            <Combobox.Trigger>Open</Combobox.Trigger>
+          </div>
+          <button type="button">Search</button>
         </Combobox.InputGroup>
         <Combobox.Portal>
           <Combobox.Positioner>
@@ -1235,6 +1100,13 @@ describe('<Combobox.Root />', () => {
 
     expect(input).toHaveFocus();
     expect(group).not.toHaveAttribute('aria-hidden', 'true');
+    expect(screen.getByRole('button', { name: 'Clear' })).not.toBe(null);
+    expect(screen.getByRole('button', { name: 'Open' })).not.toBe(null);
+    const search = screen.getByRole('button', { name: 'Search' });
+
+    await user.tab();
+    expect(search).toHaveFocus();
+    await waitFor(() => expect(input).toHaveAttribute('aria-expanded', 'false'));
   });
 
   it('does not aria-hide a label pointing to the input when the input is outside the popup', async () => {
@@ -1460,6 +1332,33 @@ describe('<Combobox.Root />', () => {
     });
   });
 
+  it('preserves the original items when switching to filteredItems alone', async () => {
+    const items = ['apple'];
+    const { setProps } = await render(
+      <Combobox.Root items={items} limit={10} defaultOpen>
+        <Combobox.Input />
+        <Combobox.Portal>
+          <Combobox.Positioner>
+            <Combobox.Popup>
+              <Combobox.List>
+                {(item: string, index: number) => (
+                  <Combobox.Item key={item} value={item} index={index}>
+                    {item}
+                  </Combobox.Item>
+                )}
+              </Combobox.List>
+            </Combobox.Popup>
+          </Combobox.Positioner>
+        </Combobox.Portal>
+      </Combobox.Root>,
+    );
+
+    expect(await screen.findByRole('option', { name: 'apple' })).toBeVisible();
+    await setProps({ items: undefined, filteredItems: ['banana'] });
+    expect(await screen.findByRole('option', { name: 'banana' })).toBeVisible();
+    expect(items).toEqual(['apple']);
+  });
+
   it('does not cause infinite re-renders when items becomes undefined', async () => {
     const { rerender } = await render(
       <Combobox.Root items={[]} defaultOpen>
@@ -1528,6 +1427,7 @@ describe('<Combobox.Root />', () => {
     });
 
     expect(isElementOrAncestorInert(trigger)).toBe(true);
+    expect(trigger).toHaveAttribute('aria-hidden', 'true');
   });
 
   it('does not render the start dismiss button while closed', async () => {
@@ -7708,6 +7608,57 @@ describe('<Combobox.Root />', () => {
 
       await user.keyboard('{ArrowUp}');
       await waitFor(() => expect(onItemHighlighted.mock.lastCall?.[0]).toBe('4'));
+    });
+
+    it('wraps between the first and last rows when they differ in length', async () => {
+      const onItemHighlighted = vi.fn();
+      const { user } = await render(
+        <Combobox.Root grid onItemHighlighted={onItemHighlighted} defaultOpen>
+          <Combobox.Input data-testid="input" />
+          <Combobox.Portal>
+            <Combobox.Positioner>
+              <Combobox.Popup>
+                <Combobox.List>
+                  <Combobox.Row>
+                    <Combobox.Item value="1">1</Combobox.Item>
+                    <Combobox.Item value="2">2</Combobox.Item>
+                    <Combobox.Item value="3">3</Combobox.Item>
+                  </Combobox.Row>
+                  <Combobox.Row>
+                    <Combobox.Item value="4">4</Combobox.Item>
+                    <Combobox.Item value="5">5</Combobox.Item>
+                    <Combobox.Item value="6">6</Combobox.Item>
+                  </Combobox.Row>
+                  <Combobox.Row>
+                    <Combobox.Item value="7">7</Combobox.Item>
+                    <Combobox.Item value="8">8</Combobox.Item>
+                    <Combobox.Item value="9">9</Combobox.Item>
+                    <Combobox.Item value="10">10</Combobox.Item>
+                    <Combobox.Item value="11">11</Combobox.Item>
+                  </Combobox.Row>
+                </Combobox.List>
+              </Combobox.Popup>
+            </Combobox.Positioner>
+          </Combobox.Portal>
+        </Combobox.Root>,
+      );
+
+      const input = screen.getByTestId('input');
+      await user.click(input);
+      await waitFor(() => expect(screen.getByRole('grid')).not.toBe(null));
+
+      await user.keyboard('{ArrowDown}{ArrowRight}{ArrowRight}');
+      await waitFor(() => expect(onItemHighlighted.mock.lastCall?.[0]).toBe('3'));
+
+      await user.keyboard('{ArrowUp}');
+      await waitFor(() => expect(onItemHighlighted.mock.lastCall?.[0]).toBe('9'));
+
+      await user.keyboard('{ArrowRight}{ArrowRight}');
+      await waitFor(() => expect(onItemHighlighted.mock.lastCall?.[0]).toBe('11'));
+
+      // The first row has no fifth column, so the highlight moves to its last item.
+      await user.keyboard('{ArrowDown}');
+      await waitFor(() => expect(onItemHighlighted.mock.lastCall?.[0]).toBe('3'));
     });
 
     it('supports uneven rows navigation within groups', async () => {

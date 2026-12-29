@@ -1,7 +1,8 @@
 import { describe } from 'vitest';
 import * as React from 'react';
 import { Drawer } from '@base-ui/react/drawer';
-import { createRenderer, portalConformanceTests } from '#test-utils';
+import { createRenderer } from '#test-utils';
+import { portalConformanceTests } from '../../../test/portalConformanceTests';
 
 describe('<Drawer.Portal />', () => {
   const { render } = createRenderer();

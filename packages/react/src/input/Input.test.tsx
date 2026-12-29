@@ -1,6 +1,7 @@
 import { describe } from 'vitest';
 import { Input } from '@base-ui/react/input';
-import { createRenderer, describeConformance, fieldControlConformanceTests } from '#test-utils';
+import { createRenderer, describeConformance } from '#test-utils';
+import { fieldControlConformanceTests } from '../../test/fieldControlConformanceTests';
 
 describe('<Input />', () => {
   const { render } = createRenderer();

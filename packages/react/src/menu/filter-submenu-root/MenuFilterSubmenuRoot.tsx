@@ -7,9 +7,9 @@ import { activeElement, contains } from '@base-ui/utils/shadowDom';
 import { isHTMLElement } from '@floating-ui/utils/dom';
 import type { MenuSubmenuRoot, MenuSubmenuRootProps } from '../submenu-root/MenuSubmenuRoot';
 import { MenuRootInternal } from '../root/MenuRoot';
-import type { MenuRoot } from '../root/MenuRoot';
 import type { MenuFilterProviderOptions } from '../filter-provider/MenuFilterProviderOptions';
 import { useMenuRootContext } from '../root/MenuRootContext';
+import type { MenuRootContext } from '../root/MenuRootContext';
 import { MenuFilterDropdown } from '../filter-root/MenuFilterDropdown';
 import { isKeyboardOpen } from '../../utils/isKeyboardOpen';
 import { useMenuFilterRoot } from '../filter-root/useMenuFilterRoot';
@@ -25,7 +25,6 @@ import { createChangeEventDetails } from '../../internals/createBaseUIEventDetai
 import { REASONS } from '../../internals/reasons';
 import { moveHighlightFrom } from '../filter-root/moveHighlightFrom';
 import { MenuSubmenuRootContext } from '../submenu-root/MenuSubmenuRootContext';
-import type { MenuStore } from '../store/MenuStore';
 
 type ParentReference = { reference: HTMLElement; trigger: HTMLElement };
 type TriggerKeyDownEvent = BaseUIEvent<React.KeyboardEvent<HTMLElement>>;
@@ -110,11 +109,7 @@ export function MenuFilterSubmenuRoot(props: MenuFilterSubmenuRootProps): React.
       onOpenChange={handleOpenChange}
     >
       <MenuFilterSubmenuNavigation
-        parentStore={parentStore}
-        parentVirtualFocus={parent.virtualFocus}
-        parentAllowEscape={parent.virtualFocus && parent.allowEscape}
-        parentOrientation={parent.orientation}
-        parentLoopFocus={parent.loopFocus}
+        parent={parent}
         getReturnElement={() =>
           parentReferenceRef.current?.reference ??
           (parent.virtualFocus ? parentStore.context.virtualFocusRef?.current : null) ??
@@ -131,28 +126,15 @@ export function MenuFilterSubmenuRoot(props: MenuFilterSubmenuRootProps): React.
 
 interface MenuFilterSubmenuNavigationProps {
   children: React.ReactNode;
-  parentStore: MenuStore<unknown>;
-  parentVirtualFocus: boolean;
-  parentAllowEscape: boolean;
-  parentOrientation: MenuRoot.Orientation;
-  parentLoopFocus: boolean;
+  parent: MenuRootContext;
   onSubmenuEnter(trigger: HTMLElement, event: KeyboardEvent): void;
   onSubmenuExit(event: KeyboardEvent): void;
   getReturnElement(): HTMLElement | null;
 }
 
 function MenuFilterSubmenuNavigation(props: MenuFilterSubmenuNavigationProps) {
-  const {
-    children,
-    parentStore,
-    parentVirtualFocus,
-    parentAllowEscape,
-    parentOrientation,
-    parentLoopFocus,
-    onSubmenuEnter,
-    onSubmenuExit,
-    getReturnElement,
-  } = props;
+  const { children, parent, onSubmenuEnter, onSubmenuExit, getReturnElement } = props;
+  const { store: parentStore, orientation: parentOrientation } = parent;
 
   const { store, orientation } = useMenuRootContext();
   const direction = useDirection();
@@ -164,7 +146,7 @@ function MenuFilterSubmenuNavigation(props: MenuFilterSubmenuNavigationProps) {
   const handleReturnFocus = useStableCallback(() => {
     // A plain parent has no input to return to. Focus the trigger this submenu opened from, as a
     // plain submenu does, so a hover close doesn't strand focus on the body.
-    const [ownTrigger] = store.context.triggerElements.elements();
+    const [ownTrigger] = store.context.triggerElements.values();
     return getReturnElement() ?? (isHTMLElement(ownTrigger) ? ownTrigger : null);
   });
 
@@ -194,10 +176,10 @@ function MenuFilterSubmenuNavigation(props: MenuFilterSubmenuNavigationProps) {
     const item = moveHighlightFrom(parentStore, from, event, {
       orientation: parentOrientation,
       rtl: direction === 'rtl',
-      loopFocus: parentLoopFocus,
-      allowEscape: parentAllowEscape,
+      loopFocus: parent.loopFocus,
+      allowEscape: parent.virtualFocus && parent.allowEscape,
     });
-    if (!parentVirtualFocus) {
+    if (!parent.virtualFocus) {
       item?.focus({ preventScroll: true });
     }
   }
@@ -248,7 +230,7 @@ function MenuFilterSubmenuNavigation(props: MenuFilterSubmenuNavigationProps) {
 
     const open = store.select('open');
     const isRtl = direction === 'rtl';
-    const isCloseKey = isCrossOrientationCloseKey(event.key, orientation, isRtl, false);
+    const isCloseKey = isCrossOrientationCloseKey(event.key, orientation, isRtl);
 
     if (open && isCloseKey) {
       close(event);
@@ -282,12 +264,7 @@ function MenuFilterSubmenuNavigation(props: MenuFilterSubmenuNavigationProps) {
     if (event.which === 229) {
       return;
     }
-    const isCloseKey = isCrossOrientationCloseKey(
-      event.key,
-      orientation,
-      direction === 'rtl',
-      false,
-    );
+    const isCloseKey = isCrossOrientationCloseKey(event.key, orientation, direction === 'rtl');
     if (isCloseKey) {
       close(event);
     }

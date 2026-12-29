@@ -4,9 +4,11 @@ import { act, ignoreActWarnings, screen, waitFor } from '@mui/internal-test-util
 import { Dialog } from '@base-ui/react/dialog';
 import { Menu } from '@base-ui/react/menu';
 import { Popover } from '@base-ui/react/popover';
-import { createRenderer, isJSDOM } from '#test-utils';
+import { createRenderer, isJSDOM, resetBrowserPointer } from '#test-utils';
 
 describe.skipIf(isJSDOM)('useTriggerFocusGuards', () => {
+  beforeAll(resetBrowserPointer);
+
   const { render } = createRenderer();
 
   // Native Tab runs a microtask checkpoint between the trigger's blur and the guard's focus,

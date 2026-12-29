@@ -5,6 +5,7 @@ import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { useMenuFilterImpl } from '../filter-root/MenuFilterContext';
 import { MenuRadioGroupContext } from './MenuRadioGroupContext';
 import { MenuGroupContext } from '../group/MenuGroupContext';
+import { useMenuRootContext } from '../root/MenuRootContext';
 import { useRenderElement } from '../../internals/useRenderElement';
 import type { BaseUIComponentProps } from '../../internals/types';
 import type { MenuRoot } from '../root/MenuRoot';
@@ -17,16 +18,17 @@ export const MenuRadioGroupPlain = React.forwardRef(function MenuRadioGroupPlain
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
   const {
-    render,
-    className,
     value: valueProp,
     defaultValue,
     onValueChange: onValueChangeProp,
-    disabled = false,
-    style,
+    disabled: disabledProp = false,
     'aria-labelledby': ariaLabelledByProp,
     ...elementProps
   } = componentProps;
+
+  const { store } = useMenuRootContext();
+  const rootDisabled = store.useState('disabled');
+  const disabled = disabledProp || rootDisabled;
 
   const [labelId, setLabelId] = React.useState<string | undefined>(undefined);
 
@@ -50,15 +52,17 @@ export const MenuRadioGroupPlain = React.forwardRef(function MenuRadioGroupPlain
 
   const state: MenuRadioGroupState = { disabled };
 
-  const element = useRenderElement('div', componentProps, {
+  const element = useRenderElement('div', elementProps, {
     state,
     ref: forwardedRef,
-    props: {
-      role: 'group',
-      'aria-labelledby': ariaLabelledByProp ?? labelId,
-      'aria-disabled': disabled || undefined,
-      ...elementProps,
-    },
+    props: [
+      {
+        role: 'group',
+        'aria-labelledby': ariaLabelledByProp ?? labelId,
+        'aria-disabled': disabled || undefined,
+      },
+      elementProps,
+    ],
   });
 
   const context: MenuRadioGroupContext = React.useMemo(

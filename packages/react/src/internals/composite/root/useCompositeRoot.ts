@@ -120,11 +120,11 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
     }
 
     const focusedElement = activeElement(ownerDocument(rootRef.current));
-    const activeItem =
-      elements.find((compositeElement) => compositeElement === focusedElement) ??
-      elements.find((compositeElement) => compositeElement?.hasAttribute(ACTIVE_COMPOSITE_ITEM)) ??
-      null;
-    const activeIndex = activeItem ? elements.indexOf(activeItem) : -1;
+    const focusedIndex = getElementIndex(elements, focusedElement);
+    const activeIndex =
+      focusedIndex === -1
+        ? elements.findIndex((element) => element?.hasAttribute(ACTIVE_COMPOSITE_ITEM))
+        : focusedIndex;
 
     let nextIndex = activeIndex;
 
@@ -133,7 +133,7 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
     // entry point. Move the tab stop to an enabled item. If every item is disabled, keep
     // it where it is. A focused item keeps the tab stop either way.
     if (
-      (!activeItem || activeItem !== focusedElement) &&
+      focusedIndex === -1 &&
       isListIndexDisabled(
         elements,
         activeIndex === -1 ? highlightedIndex : activeIndex,
@@ -154,7 +154,7 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
       onHighlightedIndexChange(nextIndex);
     }
 
-    return activeItem;
+    return elements[activeIndex] ?? null;
   });
 
   const onMapChange = useStableCallback((map: Map<Element, CompositeMetadata<any>>) => {
@@ -171,7 +171,7 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
       // Items added or removed around the highlighted one shift its index, so the tab stop would
       // otherwise move to a different item and navigation would resume from the wrong position.
       const nextIndex = elements.indexOf(highlightedElementRef.current);
-      const focusedIndex = focusedElement ? elements.indexOf(focusedElement as HTMLElement) : -1;
+      const focusedIndex = getElementIndex(elements, focusedElement);
 
       if (nextIndex === -1 && focusedIndex !== -1) {
         onHighlightedIndexChange(focusedIndex);
@@ -212,7 +212,7 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
     }
     const elements = elementsRef.current;
     if (isListIndexDisabled(elements, highlightedIndex, disabledIndices)) {
-      const firstEnabledIndex = findNonDisabledListIndex(elements, { disabledIndices });
+      const firstEnabledIndex = getMinListIndex(elementsRef, disabledIndices);
       if (!isIndexOutOfListBounds(elements, firstEnabledIndex)) {
         onHighlightedIndexChange(firstEnabledIndex);
       }
@@ -225,15 +225,6 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
     onHighlightedIndexChange,
   ]);
 
-  const wrappedOnLoop = useStableCallback(
-    (event: React.KeyboardEvent, prevIndex: number, nextIndex: number) => {
-      if (!onLoop) {
-        return nextIndex;
-      }
-      return onLoop(event, prevIndex, nextIndex, elementsRef);
-    },
-  );
-
   // Stable so that `relayKeyboardEvent` does not invalidate identity-sensitive
   // consumers (the `CompositeRootContext` value and trigger data forwarding).
   const onKeyDown = useStableCallback((event: React.KeyboardEvent) => {
@@ -242,12 +233,7 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
       return;
     }
 
-    if (isModifierKeySet(event, modifierKeys)) {
-      return;
-    }
-
-    const element = rootRef.current;
-    if (!element) {
+    if (!rootRef.current || isModifierKeySet(event, modifierKeys)) {
       return;
     }
 
@@ -291,25 +277,22 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
         loopFocus,
         maxIndex,
         minIndex,
-        onLoop: wrappedOnLoop,
+        onLoop:
+          onLoop &&
+          ((loopEvent, prevIndex, loopIndex) =>
+            onLoop(loopEvent, prevIndex, loopIndex, elementsRef)),
         orientation,
         rtl: isRtl,
       });
     }
 
     const isForwardKey =
-      (orientation !== 'vertical' && event.key === horizontalForwardKey) ||
-      (orientation !== 'horizontal' && event.key === ARROW_DOWN);
+      event.key === forwardKey || (orientation === 'both' && event.key === ARROW_DOWN);
     const isBackwardKey =
-      (orientation !== 'vertical' && event.key === horizontalBackwardKey) ||
-      (orientation !== 'horizontal' && event.key === ARROW_UP);
+      event.key === backwardKey || (orientation === 'both' && event.key === ARROW_UP);
 
-    if (enableHomeAndEndKeys) {
-      if (event.key === HOME) {
-        nextIndex = minIndex;
-      } else if (event.key === END) {
-        nextIndex = maxIndex;
-      }
+    if (isHomeOrEnd) {
+      nextIndex = event.key === HOME ? minIndex : maxIndex;
     }
 
     if (nextIndex === highlightedIndex && (isForwardKey || isBackwardKey)) {
@@ -390,6 +373,11 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
   };
 }
 
+function getElementIndex(elements: Array<HTMLElement | null>, element: Element | null) {
+  // The list can have empty slots, which are not a match for a missing element.
+  return element ? elements.indexOf(element as HTMLElement) : -1;
+}
+
 // Resolves the item that should hold the tab stop: the active item when it can take focus,
 // otherwise the first item that can. Falls back to index 0 by default so an all-disabled composite
 // keeps the index in range and regains a tab stop as soon as one of its items becomes focusable.
@@ -424,13 +412,7 @@ function getFallbackIndex(
 }
 
 function isModifierKeySet(event: React.KeyboardEvent, ignoredModifierKeys: ModifierKey[]) {
-  for (const key of MODIFIER_KEYS) {
-    if (ignoredModifierKeys.includes(key)) {
-      continue;
-    }
-    if (event.getModifierState(key)) {
-      return true;
-    }
-  }
-  return false;
+  return MODIFIER_KEYS.some(
+    (key) => !ignoredModifierKeys.includes(key) && event.getModifierState(key),
+  );
 }

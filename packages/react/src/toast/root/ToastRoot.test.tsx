@@ -1,9 +1,9 @@
-import { expect, describe, it } from 'vitest';
+import { expect, describe, it, onTestFinished } from 'vitest';
 import * as React from 'react';
 import * as ReactDOM from 'react-dom';
 import { Toast } from '@base-ui/react/toast';
 import { act, screen, fireEvent, waitFor, within } from '@mui/internal-test-utils';
-import { createRenderer, describeConformance, isJSDOM } from '#test-utils';
+import { createRenderer, describeConformance, isJSDOM, waitSingleFrame } from '#test-utils';
 import type { ToastManagerAddOptions } from '../useToastManager';
 import { List, Button } from '../utils/test-utils';
 import { toastRootStateAttributesMapping } from './ToastRoot';
@@ -84,6 +84,7 @@ function simulateSwipe(
 
 describe('<Toast.Root />', () => {
   const { render } = createRenderer();
+  const { render: renderNonStrict } = createRenderer({ strict: false });
 
   describeConformance(<Toast.Root toast={toast} />, () => ({
     refInstanceof: window.HTMLDivElement,
@@ -148,6 +149,43 @@ describe('<Toast.Root />', () => {
       expect(viewport.style.getPropertyValue('--toast-frontmost-height')).toBe('30px');
     },
   );
+
+  it.skipIf(isJSDOM)('does not update the toasts when observing an unchanged height', async () => {
+    const renderedToasts = new Set<Toast.Root.ToastObject[]>();
+
+    function Stack() {
+      const { toasts } = Toast.useToastManager();
+      renderedToasts.add(toasts);
+      return toasts.map((item) => (
+        <Toast.Root key={item.id} toast={item} data-testid="root">
+          <Toast.Content style={{ height: 20 }} />
+        </Toast.Root>
+      ));
+    }
+
+    const manager = Toast.createToastManager();
+    await renderNonStrict(
+      <Toast.Provider toastManager={manager} timeout={0}>
+        <Toast.Viewport>
+          <Stack />
+        </Toast.Viewport>
+      </Toast.Provider>,
+    );
+
+    await act(async () => {
+      manager.add({ title: 'Toast' });
+    });
+
+    // Let the initial `ResizeObserver` callback run.
+    await act(async () => {
+      await waitSingleFrame();
+      await waitSingleFrame();
+    });
+
+    expect(screen.getByTestId('root').style.getPropertyValue('--toast-height')).toBe('20px');
+    // The empty list, the added toast, and the measured toast.
+    expect(renderedToasts.size).toBe(3);
+  });
 
   it('keeps dynamic title and description ids synchronized with mounted label parts', async () => {
     function App() {
@@ -682,6 +720,56 @@ describe('<Toast.Root />', () => {
       } finally {
         globalThis.BASE_UI_ANIMATIONS_DISABLED = animationsDisabled;
       }
+    },
+  );
+
+  it.skipIf(isJSDOM)(
+    'clears the starting transform when a pressed root is reused for another toast',
+    async () => {
+      function App() {
+        const { add, toasts } = Toast.useToastManager();
+
+        return (
+          <React.Fragment>
+            <button type="button" onClick={() => add({ title: 'Saved', timeout: 0 })}>
+              add
+            </button>
+            <Toast.Viewport>
+              {toasts.map((toastItem, index) => (
+                <Toast.Root
+                  key={index}
+                  toast={toastItem}
+                  data-testid={`root-${index}`}
+                  swipeDirection="right"
+                  className="moved"
+                >
+                  <Toast.Title />
+                </Toast.Root>
+              ))}
+            </Toast.Viewport>
+            <style>{`.moved { transform: translateX(100px); }`}</style>
+          </React.Fragment>
+        );
+      }
+
+      await render(
+        <Toast.Provider>
+          <App />
+        </Toast.Provider>,
+      );
+
+      const addButton = screen.getByRole('button', { name: 'add' });
+      fireEvent.click(addButton);
+      const root = screen.getByTestId('root-0');
+
+      pressToast(root, { button: 0, pointerId: 1, clientX: 10, clientY: 10 });
+      expect(root.style.transform).toContain('translateX(100px)');
+
+      // The new toast comes first, so this root now renders it.
+      fireEvent.click(addButton);
+      expect(screen.getByTestId('root-1')).not.toBe(null);
+      expect(screen.getByTestId('root-0')).toBe(root);
+      expect(root.style.transform).toContain('translateX(0px)');
     },
   );
 
@@ -1281,6 +1369,30 @@ describe('<Toast.Root />', () => {
         expect(screen.queryByTestId('toast-root')).toBe(null);
       });
     });
+
+    // Testing Library falls back to a plain `Event` where `PointerEvent` isn't implemented.
+    it.each(['pointermove', 'pointerup'])(
+      'ignores a %s without a pointer id when no swipe is active',
+      async (type) => {
+        const handleError = vi.fn();
+        window.addEventListener('error', handleError);
+        onTestFinished(() => window.removeEventListener('error', handleError));
+
+        await render(
+          <Toast.Provider>
+            <Toast.Viewport>
+              <SwipeTestToast swipeDirection="right" />
+            </Toast.Viewport>
+            <SwipeTestButton />
+          </Toast.Provider>,
+        );
+
+        fireEvent.click(screen.getByRole('button', { name: 'add toast' }));
+        fireEvent(screen.getByTestId('toast-root'), new Event(type, { bubbles: true }));
+
+        expect(handleError).not.toHaveBeenCalled();
+      },
+    );
 
     it('does not start a swipe from a non-primary pointer button', async () => {
       await render(

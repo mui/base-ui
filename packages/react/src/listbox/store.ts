@@ -1,5 +1,5 @@
 import type * as React from 'react';
-import { ReactStore } from '@base-ui/utils/store';
+import { SelectorStore } from '@base-ui/utils/store';
 import type { ListboxRoot } from './root/ListboxRoot';
 import { createChangeEventDetails } from '../internals/createBaseUIEventDetails';
 import { ListFocus } from './utils/listFocus';
@@ -66,7 +66,7 @@ export const selectors = {
   isSelected: (state: State, itemValue: any) => getSelectedValueSet(state.value).has(itemValue),
 };
 
-export class ListboxStore extends ReactStore<Readonly<State>, Context, typeof selectors> {
+export class ListboxStore extends SelectorStore<Readonly<State>, Context, typeof selectors> {
   constructor(rootState: RootState) {
     super(
       {

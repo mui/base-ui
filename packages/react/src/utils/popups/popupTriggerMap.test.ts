@@ -7,9 +7,9 @@ describe('PopupTriggerMap', () => {
     const map = new PopupTriggerMap();
     const button = document.createElement('button');
 
-    map.add('trigger', button);
+    map.set('trigger', button);
 
-    expect(map.getById('trigger')).toBe(button);
+    expect(map.get('trigger')).toBe(button);
     expect(map.hasElement(button)).toBe(true);
     expect(map.hasMatchingElement((el) => el === button)).toBe(true);
     expect(map.size).toBe(1);
@@ -20,10 +20,10 @@ describe('PopupTriggerMap', () => {
     const first = document.createElement('button');
     const second = document.createElement('button');
 
-    map.add('trigger', first);
-    map.add('trigger', second);
+    map.set('trigger', first);
+    map.set('trigger', second);
 
-    expect(map.getById('trigger')).toBe(second);
+    expect(map.get('trigger')).toBe(second);
     expect(map.hasElement(first)).toBe(false);
     expect(map.hasElement(second)).toBe(true);
     expect(map.size).toBe(1);
@@ -33,10 +33,10 @@ describe('PopupTriggerMap', () => {
     const map = new PopupTriggerMap();
     const button = document.createElement('button');
 
-    map.add('trigger', button);
+    map.set('trigger', button);
     map.delete('trigger');
 
-    expect(map.getById('trigger')).toBeUndefined();
+    expect(map.get('trigger')).toBeUndefined();
     expect(map.hasElement(button)).toBe(false);
     expect(map.hasMatchingElement((el) => el === button)).toBe(false);
     expect(map.size).toBe(0);
@@ -46,10 +46,10 @@ describe('PopupTriggerMap', () => {
     const map = new PopupTriggerMap();
     const button = document.createElement('button');
 
-    map.add('trigger', button);
-    map.add('trigger', button);
+    map.set('trigger', button);
+    map.set('trigger', button);
 
-    expect(map.getById('trigger')).toBe(button);
+    expect(map.get('trigger')).toBe(button);
     expect(map.size).toBe(1);
   });
 
@@ -61,8 +61,8 @@ describe('PopupTriggerMap', () => {
     const button = document.createElement('button');
 
     try {
-      map.add('first', button);
-      expect(() => map.add('second', button)).toThrow(
+      map.set('first', button);
+      expect(() => map.set('second', button)).toThrow(
         'Base UI: A trigger element cannot be registered under multiple IDs in PopupTriggerMap.',
       );
     } finally {
@@ -74,11 +74,11 @@ describe('PopupTriggerMap', () => {
     const map = new PopupTriggerMap();
     const button = document.createElement('button');
 
-    map.add('first', button);
+    map.set('first', button);
     map.delete('first');
 
-    expect(() => map.add('second', button)).not.toThrow();
-    expect(map.getById('second')).toBe(button);
+    expect(() => map.set('second', button)).not.toThrow();
+    expect(map.get('second')).toBe(button);
     expect(map.size).toBe(1);
   });
 
@@ -87,11 +87,11 @@ describe('PopupTriggerMap', () => {
     const first = document.createElement('button');
     const second = document.createElement('button');
 
-    map.add('first', first);
-    map.add('second', second);
+    map.set('first', first);
+    map.set('second', second);
     map.delete('second');
 
-    expect(() => map.add('other', first)).toThrow(
+    expect(() => map.set('other', first)).toThrow(
       'Base UI: A trigger element cannot be registered under multiple IDs in PopupTriggerMap.',
     );
   });
@@ -101,13 +101,13 @@ describe('PopupTriggerMap', () => {
     const first = document.createElement('button');
     const second = document.createElement('button');
 
-    map.add('trigger', first);
+    map.set('trigger', first);
     // `first` is no longer registered under `trigger`, so it may claim another id.
-    map.add('trigger', second);
+    map.set('trigger', second);
 
-    expect(() => map.add('other', first)).not.toThrow();
-    expect(map.getById('other')).toBe(first);
-    expect(map.getById('trigger')).toBe(second);
+    expect(() => map.set('other', first)).not.toThrow();
+    expect(map.get('other')).toBe(first);
+    expect(map.get('trigger')).toBe(second);
     expect(map.size).toBe(2);
   });
 
@@ -115,10 +115,10 @@ describe('PopupTriggerMap', () => {
     const map = new PopupTriggerMap();
     const button = document.createElement('button');
 
-    map.add('first', button);
-    map.add('first', button);
+    map.set('first', button);
+    map.set('first', button);
 
-    expect(() => map.add('second', button)).toThrow(
+    expect(() => map.set('second', button)).toThrow(
       'Base UI: A trigger element cannot be registered under multiple IDs in PopupTriggerMap.',
     );
   });
@@ -133,10 +133,10 @@ describe('PopupTriggerMap', () => {
       const button = document.createElement('button');
 
       try {
-        map.add('first', button);
-        expect(() => map.add('second', button)).not.toThrow();
-        expect(map.getById('first')).toBe(button);
-        expect(map.getById('second')).toBe(button);
+        map.set('first', button);
+        expect(() => map.set('second', button)).not.toThrow();
+        expect(map.get('first')).toBe(button);
+        expect(map.get('second')).toBe(button);
         expect(map.hasElement(button)).toBe(true);
         expect(map.size).toBe(2);
       } finally {

@@ -10,10 +10,10 @@ import {
   popupConformanceTests,
   popupDismissConformanceTests,
   popupFocusConformanceTests,
-  portalConformanceTests,
 } from '#test-utils';
 import type { PopupTestConfig } from '#test-utils';
 import { useDialogRootContext } from '../../dialog/root/DialogRootContext';
+import { portalConformanceTests } from '../../../test/portalConformanceTests';
 
 describe('<AlertDialog.Root />', () => {
   const { render } = createRenderer();

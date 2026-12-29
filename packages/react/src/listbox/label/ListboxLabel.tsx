@@ -17,11 +17,9 @@ export const ListboxLabel = React.forwardRef(function ListboxLabel(
   componentProps: ListboxLabel.Props,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const { render, className, style, ...elementProps } = componentProps;
-  const elementPropsWithoutId = elementProps as typeof elementProps & {
+  const { id: ignoredId, ...elementProps } = componentProps as typeof componentProps & {
     id?: string | undefined;
   };
-  delete elementPropsWithoutId.id;
 
   const store = useListboxRootContext();
   const rootId = store.useField('id');
@@ -40,13 +38,13 @@ export const ListboxLabel = React.forwardRef(function ListboxLabel(
 
   const labelProps = useLabel({
     id: defaultLabelId,
-    render,
+    render: componentProps.render,
     setLabelId,
     focusControl: focusList,
     labelsFieldControl: false,
   });
 
-  return useRenderElement('div', componentProps, {
+  return useRenderElement('div', elementProps, {
     ref: forwardedRef,
     props: [labelProps, elementProps],
   });

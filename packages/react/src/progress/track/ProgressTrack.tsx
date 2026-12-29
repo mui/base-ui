@@ -16,14 +16,12 @@ export const ProgressTrack = React.forwardRef(function ProgressTrack(
   componentProps: ProgressTrack.Props,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const { render, className, style, ...elementProps } = componentProps;
-
   const { state } = useProgressRootContext();
 
   const element = useRenderElement('div', componentProps, {
     state,
     ref: forwardedRef,
-    props: elementProps,
+    props: componentProps,
     stateAttributesMapping: progressStateAttributesMapping,
   });
 
