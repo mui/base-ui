@@ -135,7 +135,7 @@ export const TooltipTrigger = fastComponentRef(function TooltipTrigger(
 
       // Only close hover-opened parents. Focus/click-like opens remain owned by
       // their original interaction and should not be clobbered by nested hover.
-      if (store.select('open') && store.select('lastOpenChangeReason') === REASONS.triggerHover) {
+      if (store.select('open') && store.state.openReason === REASONS.triggerHover) {
         store.setOpen(false, createChangeEventDetails(REASONS.triggerHover, event));
       }
       return;

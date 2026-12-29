@@ -17,7 +17,7 @@ export const PopoverBackdrop = React.forwardRef(function PopoverBackdrop(
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
   const store = usePopoverRootContext();
-  const openReason = store.useField('openChangeReason');
+  const openReason = store.useField('openReason');
 
   return usePopupBackdrop(store, props, forwardedRef, {
     pointerEvents: openReason === REASONS.triggerHover ? 'none' : undefined,

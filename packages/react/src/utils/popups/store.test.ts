@@ -283,6 +283,40 @@ function createDetails(reason: string, trigger?: Element) {
 }
 
 describe('BasePopupStore', () => {
+  describe('openReason', () => {
+    it('keeps the opener through exit and clears it on unmount', () => {
+      const store = new TestPopupStore(() => {});
+      store.setOpen(true, createDetails(REASONS.triggerHover));
+      store.setOpen(false, createDetails(REASONS.escapeKey));
+      expect(store.state.openChangeReason).toBe(REASONS.escapeKey);
+      expect(store.state.openReason).toBe(REASONS.triggerHover);
+
+      store.resetOnUnmount();
+      expect(store.state.openReason).toBe(null);
+    });
+
+    it('clears the reason when the prop reopens a popup after a close request', () => {
+      const store = new TestPopupStore(() => {}, { openProp: true });
+      store.setOpen(true, createDetails(REASONS.triggerHover));
+      store.setOpen(false, createDetails(REASONS.escapeKey));
+      store.applyOpenProp(true);
+      expect(store.state.openReason).toBe(REASONS.triggerHover);
+
+      store.applyOpenProp(false);
+      store.applyOpenProp(true);
+      expect(store.state.openReason).toBe(null);
+    });
+
+    it('keeps the reason of an open requested while the controlled close was pending', () => {
+      const store = new TestPopupStore(() => {}, { openProp: true });
+      store.setOpen(false, createDetails(REASONS.escapeKey));
+      store.setOpen(true, createDetails(REASONS.triggerHover));
+      store.applyOpenProp(false);
+      store.applyOpenProp(true);
+      expect(store.state.openReason).toBe(REASONS.triggerHover);
+    });
+  });
+
   describe('applyOpenProp', () => {
     it('keeps the state of a request the prop accepts', () => {
       const store = new TestPopupStore(() => {}, { open: true, openProp: true });
