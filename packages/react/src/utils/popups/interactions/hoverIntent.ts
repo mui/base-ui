@@ -443,15 +443,18 @@ function createHoverIntent(store: PopupInteractionStore) {
               return;
             }
 
+            // Nothing to keep open. A later close request would cancel the pending open of the next
+            // trigger, when it's entered while the popup is exiting.
+            if (!store.select('open')) {
+              cancelPendingOpen();
+              close(event);
+              return;
+            }
+
             const options = latestOptions.current;
             const positioning = context.positioning ?? options.getPositioning?.();
 
             if (!options.disableSafePolygon && positioning) {
-              if (!store.select('open')) {
-                openTimeout.clear();
-                closeTimeout.clear();
-              }
-
               const currentTrigger = triggerElementRef.current;
               const doc = ownerDocument(store.select('anchorElement'));
 

@@ -350,9 +350,12 @@ export function detachedTriggersConformanceTests(config: DetachedTriggersTestCon
               },
             );
 
-            it.skipIf(isJSDOM)(
-              'opens on a trigger entered while the popup is still exiting',
-              async () => {
+            it.skipIf(isJSDOM).each([
+              { name: 'directly from the previous one', hasGap: false },
+              { name: 'across a gap', hasGap: true },
+            ])(
+              'opens on a trigger entered $name while the popup is still exiting',
+              async ({ hasGap }) => {
                 globalThis.BASE_UI_ANIMATIONS_DISABLED = false;
                 const { user } = await render(
                   <React.Fragment>
@@ -371,12 +374,19 @@ export function detachedTriggersConformanceTests(config: DetachedTriggersTestCon
                 enterWithMouse(getTrigger(1));
                 const popup = await screen.findByTestId('popup');
                 await user.keyboard('{Escape}');
-                fireEvent.mouseLeave(getTrigger(1), { relatedTarget: getTrigger(2) });
+                const rect = getTrigger(1).getBoundingClientRect();
+                fireEvent.mouseLeave(getTrigger(1), {
+                  relatedTarget: hasGap ? document.body : getTrigger(2),
+                  clientX: rect.left + rect.width / 2,
+                  clientY: rect.top + rect.height / 2,
+                });
                 await waitFor(() => {
                   expect(popup.getAnimations()).toHaveLength(1);
                 });
 
                 enterWithMouse(getTrigger(2));
+                // A safe polygon left behind by the first trigger would follow this.
+                fireEvent.mouseMove(document.body, { clientX: 500, clientY: 500 });
                 expect(popup).toHaveAttribute('data-ending-style');
                 popup.getAnimations()[0].finish();
                 await waitFor(() => {
