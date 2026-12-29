@@ -57,6 +57,8 @@ export type State = ValuePopupState & {
  * `selectors`, so writing to a ref never notifies subscribers.
  */
 export type ComboboxStoreContext = ValuePopupContext<AriaCombobox.OpenChangeEventDetails> & {
+  /** Item values in list order. */
+  readonly valuesRef: React.RefObject<Array<any>>;
   /** The popup element. */
   readonly popupRef: React.RefObject<HTMLDivElement | null>;
   /** The empty-state element. */

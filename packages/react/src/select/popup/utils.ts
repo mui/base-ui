@@ -1,6 +1,9 @@
 import { getMaxScrollOffset } from '../../utils/scrollEdges';
 
-export function clearStyles(element: HTMLElement | null, originalStyles: React.CSSProperties) {
+export function clearStyles(
+  element: HTMLElement | null,
+  originalStyles: React.CSSProperties | null,
+) {
   if (element) {
     Object.assign(element.style, originalStyles);
   }

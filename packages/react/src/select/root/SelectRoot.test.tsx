@@ -2001,6 +2001,49 @@ describe('<Select.Root />', () => {
     });
   });
 
+  it('keeps the selection when an equal value object replaces an option', async () => {
+    const isItemEqualToValue = vi.fn((a: { id: number }, b: { id: number }) => a.id === b.id);
+    const items = Array.from({ length: 50 }, (_, id) => ({ id }));
+    const defaultValue = items.slice(0, 20);
+
+    function App({ first }: { first: { id: number } }) {
+      return (
+        <Select.Root
+          multiple
+          open
+          defaultValue={defaultValue}
+          isItemEqualToValue={isItemEqualToValue}
+        >
+          <Select.Trigger>
+            <Select.Value>value</Select.Value>
+          </Select.Trigger>
+          <Select.Portal>
+            <Select.Positioner>
+              <Select.Popup>
+                {[first, ...items.slice(1)].map((item) => (
+                  <Select.Item key={item.id} value={item}>
+                    {item.id}
+                  </Select.Item>
+                ))}
+              </Select.Popup>
+            </Select.Positioner>
+          </Select.Portal>
+        </Select.Root>
+      );
+    }
+
+    const { setProps } = await render(<App first={items[0]} />);
+    expect(screen.getAllByRole('option', { selected: true })).toHaveLength(20);
+    isItemEqualToValue.mockClear();
+
+    await setProps({ first: { id: 0 } });
+
+    expect(screen.getAllByRole('option', { selected: true })).toHaveLength(20);
+    // Comparing every selected value with the options again takes over 200 calls per pass.
+    expect(isItemEqualToValue.mock.calls.length).toBeGreaterThan(0);
+    expect(isItemEqualToValue.mock.calls.length).toBeLessThan(200);
+  });
+
   it('does not invoke isItemEqualToValue with the value array in multiple mode when empty', async () => {
     const items = [
       { value: 'a', label: 'a' },
@@ -5870,6 +5913,40 @@ describe('<Select.Root />', () => {
   });
 
   describe('typeahead', () => {
+    it('commits the latest equal value object on a closed trigger', async () => {
+      const onValueChange = vi.fn();
+      const original = { id: 1, label: 'Apple', revision: 1 };
+      const replacement = { ...original, revision: 2 };
+
+      function App({ item }: { item: typeof original }) {
+        return (
+          <Select.Root<typeof original>
+            isItemEqualToValue={(a, b) => a.id === b.id}
+            onValueChange={onValueChange}
+          >
+            <Select.Trigger>Choose</Select.Trigger>
+            <Select.Portal>
+              <Select.Positioner>
+                <Select.Popup>
+                  <Select.Item value={item}>{item.label}</Select.Item>
+                </Select.Popup>
+              </Select.Positioner>
+            </Select.Portal>
+          </Select.Root>
+        );
+      }
+
+      const { user, setProps } = await render(<App item={original} />);
+      const trigger = screen.getByRole('combobox');
+      await act(async () => trigger.focus());
+      // Focus mounts the closed list asynchronously. Register the original item first.
+      await screen.findByText('Apple');
+      await setProps({ item: replacement });
+      expect(trigger).toHaveAttribute('aria-expanded', 'false');
+      await user.keyboard('a');
+      expect(onValueChange.mock.calls[0]?.[0]).toBe(replacement);
+    });
+
     it('matches an item by its label when the rendered text differs', async () => {
       const { user } = await render(
         <Select.Root>
@@ -8312,5 +8389,47 @@ describe('<Select.Root />', () => {
         expect(itemRenders).toBe(0);
       },
     );
+  });
+
+  it('only passes single items to isItemEqualToValue when a selected item is removed in multiple mode', async () => {
+    interface Item {
+      code: string;
+    }
+
+    const onValueChange = vi.fn();
+    const isItemEqualToValue = (a: Item, b: Item) => a.code.toLowerCase() === b.code.toLowerCase();
+
+    function App({ codes }: { codes: string[] }) {
+      return (
+        <Select.Root<Item, true>
+          open
+          multiple
+          defaultValue={[{ code: 'A' }, { code: 'B' }]}
+          isItemEqualToValue={isItemEqualToValue}
+          onValueChange={onValueChange}
+        >
+          <Select.Trigger>
+            <Select.Value />
+          </Select.Trigger>
+          <Select.Portal>
+            <Select.Positioner>
+              <Select.Popup>
+                {codes.map((code) => (
+                  <Select.Item key={code} value={{ code }}>
+                    {code}
+                  </Select.Item>
+                ))}
+              </Select.Popup>
+            </Select.Positioner>
+          </Select.Portal>
+        </Select.Root>
+      );
+    }
+
+    const { setProps } = await render(<App codes={['A', 'B', 'C']} />);
+    expect(screen.getAllByRole('option')).toHaveLength(3);
+
+    await setProps({ codes: ['A', 'C'] });
+    expect(onValueChange.mock.calls.map((call) => call[0])).toEqual([[{ code: 'A' }]]);
   });
 });

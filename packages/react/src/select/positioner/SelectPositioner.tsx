@@ -4,7 +4,7 @@ import { EMPTY_ARRAY } from '@base-ui/utils/empty';
 import { inertValue } from '@base-ui/utils/inertValue';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
-import { useSelectRootContext, useSelectSelectionContext } from '../root/SelectRootContext';
+import { useSelectRootContext } from '../root/SelectRootContext';
 import { CompositeList } from '../../internals/composite/list/CompositeList';
 import type { BaseUIComponentProps } from '../../internals/types';
 import { useAnchorPositioning } from '../../internals/useAnchorPositioning';
@@ -61,7 +61,6 @@ export const SelectPositioner = React.forwardRef(function SelectPositioner(
   } = componentProps;
 
   const store = useSelectRootContext();
-  const selection = useSelectSelectionContext();
 
   // A filterable popup holds an input above the list, so it never overlaps the trigger.
   const { filterable } = store.context;
@@ -159,8 +158,7 @@ export const SelectPositioner = React.forwardRef(function SelectPositioner(
       const itemValues = publishedItems.map((item) => item.value);
       const itemTextRefs = publishedItems.map((item) => item.textRef);
 
-      // `selection` is this render's value: the store's copy syncs after this layout effect.
-      const { value, multiple } = selection;
+      const { value, multiple } = store.context.getSelection();
       const { isItemEqualToValue } = store.context;
       const isNewItem = (itemValue: unknown, index: number) =>
         index >= previousValues.length ||
@@ -178,11 +176,12 @@ export const SelectPositioner = React.forwardRef(function SelectPositioner(
 
       valuesRef.current = itemValues;
       itemTextRefsRef.current = itemTextRefs;
-      if (selectsNewItem) {
-        store.update({ itemValues, selectionAnchor: value });
-      } else if (itemsChanged) {
-        setItemValues(itemValues);
-      }
+      store.update({
+        // Equal items keep the published array, so the selection isn't compared with each of them
+        // again. Interactions read the latest values from `valuesRef`.
+        itemValues: itemsChanged ? itemValues : previousValues,
+        selectionAnchor: selectsNewItem ? value : store.state.selectionAnchor,
+      });
       store.context.syncHighlight();
 
       // Filtering unmounts options without removing them from the select: the value stays, and
@@ -200,11 +199,8 @@ export const SelectPositioner = React.forwardRef(function SelectPositioner(
           findItemIndex(itemValues, itemValue, isItemEqualToValue) !== -1;
 
         if (!multiple && value != null && !hasItem(value)) {
-          const initialSelectedValue = store.context.initialValueRef.current;
-          const nextValue =
-            initialSelectedValue != null && hasItem(initialSelectedValue)
-              ? initialSelectedValue
-              : null;
+          const { initialValue } = store.context;
+          const nextValue = initialValue != null && hasItem(initialValue) ? initialValue : null;
           store.context.setValue(nextValue, eventDetails);
         }
 
