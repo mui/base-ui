@@ -22,10 +22,8 @@ export const CollapsiblePanel = React.forwardRef(function CollapsiblePanel(
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
   const {
-    className,
     hiddenUntilFound: hiddenUntilFoundProp,
     keepMounted: keepMountedProp,
-    render,
     id: idProp,
     style,
     ...elementProps
@@ -67,34 +65,27 @@ export const CollapsiblePanel = React.forwardRef(function CollapsiblePanel(
 
   const resolvedStyle = resolveStyle(style, panelState);
 
-  const element = useRenderElement(
-    'div',
-    {
-      ...componentProps,
-      style: undefined,
-    },
-    {
-      state: panelState,
-      ref,
-      props: [
-        props,
-        {
-          style: {
-            [CollapsiblePanelCssVars.collapsiblePanelHeight as string]:
-              height === undefined ? 'auto' : `${height}px`,
-            [CollapsiblePanelCssVars.collapsiblePanelWidth as string]:
-              width === undefined ? 'auto' : `${width}px`,
-          },
+  const element = useRenderElement('div', elementProps, {
+    state: panelState,
+    ref,
+    props: [
+      props,
+      {
+        style: {
+          [CollapsiblePanelCssVars.collapsiblePanelHeight as string]:
+            height === undefined ? 'auto' : `${height}px`,
+          [CollapsiblePanelCssVars.collapsiblePanelWidth as string]:
+            width === undefined ? 'auto' : `${width}px`,
         },
-        elementProps,
-        resolvedStyle ? { style: resolvedStyle } : undefined,
-        // Resolve the public `style` prop so temporary `animationName: 'none'`
-        // can still win after user's inline styles have been merged.
-        shouldPreventOpenAnimation ? { style: { animationName: 'none' } } : undefined,
-      ],
-      stateAttributesMapping: collapsibleStateAttributesMapping,
-    },
-  );
+      },
+      elementProps,
+      resolvedStyle ? { style: resolvedStyle } : undefined,
+      // Resolve the public `style` prop so temporary `animationName: 'none'`
+      // can still win after user's inline styles have been merged.
+      shouldPreventOpenAnimation ? { style: { animationName: 'none' } } : undefined,
+    ],
+    stateAttributesMapping: collapsibleStateAttributesMapping,
+  });
 
   return shouldRender ? element : null;
 });

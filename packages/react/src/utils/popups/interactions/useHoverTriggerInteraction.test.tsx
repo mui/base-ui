@@ -199,7 +199,7 @@ describe.skipIf(!isJSDOM)('useHoverTriggerInteraction', () => {
                 refs.setReference(node);
                 triggerElementRef.current = node;
                 if (node) {
-                  context.rootStore.context.triggerElements.add('trigger', node);
+                  context.rootStore.context.triggerElements.set('trigger', node);
                 }
               }}
             >
@@ -210,7 +210,7 @@ describe.skipIf(!isJSDOM)('useHoverTriggerInteraction', () => {
             data-testid="other-trigger"
             ref={(node) => {
               if (node) {
-                context.rootStore.context.triggerElements.add('other-trigger', node);
+                context.rootStore.context.triggerElements.set('other-trigger', node);
               }
             }}
           />
@@ -291,7 +291,7 @@ describe.skipIf(!isJSDOM)('useHoverTriggerInteraction', () => {
               data-trigger-disabled
               ref={(node) => {
                 if (node) {
-                  context.rootStore.context.triggerElements.add('disabled-trigger', node);
+                  context.rootStore.context.triggerElements.set('disabled-trigger', node);
                 }
               }}
             />
@@ -617,6 +617,36 @@ describe.skipIf(!isJSDOM)('useHoverTriggerInteraction', () => {
       expect(screen.getByRole('tooltip')).toBeInTheDocument();
 
       spy.mockRestore();
+    });
+
+    it.each([
+      { name: 'delay', options: { delay: 100 } },
+      { name: 'restMs', options: { restMs: 100 } },
+    ])('does not open when it is disabled during $name', async ({ options }) => {
+      const { rerender } = render(<App {...options} />);
+      const button = screen.getByRole('button');
+      const hover = async () => {
+        fireEvent.mouseEnter(button);
+        fireEvent.mouseMove(button);
+        await act(async () => {
+          vi.advanceTimersByTime(99);
+        });
+      };
+
+      await hover();
+      rerender(<App {...options} enabled={false} />);
+      await act(async () => {
+        vi.advanceTimersByTime(1);
+      });
+      expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+
+      rerender(<App {...options} />);
+      await hover();
+      expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+      await act(async () => {
+        vi.advanceTimersByTime(1);
+      });
+      expect(screen.getByRole('tooltip')).toBeInTheDocument();
     });
 
     it('restMs does not reset timer for minor mouse movement', async () => {

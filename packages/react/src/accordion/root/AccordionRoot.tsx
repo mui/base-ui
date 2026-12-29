@@ -26,8 +26,6 @@ export const AccordionRoot = React.forwardRef(function AccordionRoot<Value = any
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
   const {
-    render,
-    className,
     disabled = false,
     hiddenUntilFound: hiddenUntilFoundProp,
     keepMounted: keepMountedProp,
@@ -37,7 +35,6 @@ export const AccordionRoot = React.forwardRef(function AccordionRoot<Value = any
     orientation = 'vertical',
     value: valueProp,
     defaultValue: defaultValueProp,
-    style,
     ...elementProps
   } = componentProps;
 
@@ -109,7 +106,7 @@ export const AccordionRoot = React.forwardRef(function AccordionRoot<Value = any
     [disabled, handleValueChange, hiddenUntilFoundProp, keepMountedProp, state, value],
   );
 
-  const element = useRenderElement('div', componentProps, {
+  const element = useRenderElement('div', elementProps, {
     state,
     ref: forwardedRef,
     props: elementProps,

@@ -24,8 +24,6 @@ export const DrawerIndentBackground = React.forwardRef(function DrawerIndentBack
   componentProps: DrawerIndentBackground.Props,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const { render, className, style, ...elementProps } = componentProps;
-
   const providerContext = useDrawerProviderContext();
   const active = providerContext?.active ?? false;
 
@@ -36,7 +34,7 @@ export const DrawerIndentBackground = React.forwardRef(function DrawerIndentBack
   return useRenderElement('div', componentProps, {
     ref: forwardedRef,
     state,
-    props: elementProps,
+    props: componentProps,
     stateAttributesMapping,
   });
 });

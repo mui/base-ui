@@ -51,7 +51,6 @@ export const CheckboxRoot = React.forwardRef(function CheckboxRoot(
 ) {
   const {
     checked: checkedProp,
-    className,
     defaultChecked = false,
     'aria-labelledby': ariaLabelledByProp,
     disabled: disabledProp = false,
@@ -63,12 +62,10 @@ export const CheckboxRoot = React.forwardRef(function CheckboxRoot(
     onCheckedChange,
     parent = false,
     readOnly = false,
-    render,
     required = false,
     uncheckedValue,
     value: valueProp,
     nativeButton = false,
-    style,
     ...elementProps
   } = componentProps;
 
@@ -270,7 +267,7 @@ export const CheckboxRoot = React.forwardRef(function CheckboxRoot(
 
   const stateAttributesMapping = getCheckboxStateAttributesMapping(state);
 
-  const element = useRenderElement('span', componentProps, {
+  const element = useRenderElement('span', elementProps, {
     state,
     ref: [buttonRef, controlRef, forwardedRef],
     props: [

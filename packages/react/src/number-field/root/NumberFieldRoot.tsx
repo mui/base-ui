@@ -71,10 +71,7 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
     allowOutOfRange = false,
     format,
     locale,
-    render,
-    className,
     inputRef: inputRefProp,
-    style,
     ...elementProps
   } = componentProps;
 
@@ -410,7 +407,7 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
     ],
   );
 
-  const element = useRenderElement('div', componentProps, {
+  const element = useRenderElement('div', elementProps, {
     ref: forwardedRef,
     state,
     props: elementProps,

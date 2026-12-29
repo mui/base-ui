@@ -390,6 +390,11 @@ describe('<Popover.Root />', () => {
           );
         }
 
+        if (!isJSDOM) {
+          // Real pointer events can still arrive after the click resolves, outside `act`.
+          ignoreActWarnings();
+        }
+
         const { user } = await render(<Test />);
         async function click(element: HTMLElement) {
           if (isJSDOM) {
@@ -1033,10 +1038,12 @@ describe('<Popover.Root />', () => {
               </div>,
             );
 
-            const inputInside = screen.getByTestId('input-inside');
-            await act(async () => inputInside.focus());
+            // The popup takes focus on a frame after it opens. Let that settle so it can't move focus
+            // back off the trigger.
+            await waitFor(() => {
+              expect(screen.getByTestId('input-inside')).toHaveFocus();
+            });
 
-            await wait(50);
             await user.tab({ shift: true });
 
             await waitFor(() => {
@@ -1237,10 +1244,12 @@ describe('<Popover.Root />', () => {
               </div>,
             );
 
-            const inputInside = screen.getByTestId('input-inside');
-            await act(async () => inputInside.focus());
+            // The popup takes focus on a frame after it opens. Let that settle so it can't move focus
+            // back off the trigger.
+            await waitFor(() => {
+              expect(screen.getByTestId('input-inside')).toHaveFocus();
+            });
 
-            await wait(50);
             await user.tab({ shift: true });
 
             await waitFor(() => {

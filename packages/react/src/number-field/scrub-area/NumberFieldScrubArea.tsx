@@ -43,12 +43,9 @@ export const NumberFieldScrubArea = React.forwardRef(function NumberFieldScrubAr
   forwardedRef: React.ForwardedRef<HTMLSpanElement>,
 ) {
   const {
-    render,
-    className,
     direction = 'horizontal',
     pixelSensitivity = 2,
     teleportDistance,
-    style,
     ...elementProps
   } = componentProps;
 
@@ -340,7 +337,7 @@ export const NumberFieldScrubArea = React.forwardRef(function NumberFieldScrubAr
     },
   };
 
-  const element = useRenderElement('span', componentProps, {
+  const element = useRenderElement('span', elementProps, {
     ref: [forwardedRef, scrubAreaRef],
     state,
     props: [defaultProps, elementProps],

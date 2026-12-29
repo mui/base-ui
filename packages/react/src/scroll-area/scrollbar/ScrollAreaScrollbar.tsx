@@ -21,14 +21,7 @@ export const ScrollAreaScrollbar = React.forwardRef(function ScrollAreaScrollbar
   componentProps: ScrollAreaScrollbar.Props,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const {
-    render,
-    className,
-    orientation = 'vertical',
-    keepMounted = false,
-    style,
-    ...elementProps
-  } = componentProps;
+  const { orientation = 'vertical', keepMounted = false, ...elementProps } = componentProps;
 
   const {
     hovering,
@@ -151,7 +144,7 @@ export const ScrollAreaScrollbar = React.forwardRef(function ScrollAreaScrollbar
     },
   };
 
-  const element = useRenderElement('div', componentProps, {
+  const element = useRenderElement('div', elementProps, {
     ref: [forwardedRef, vertical ? scrollbarYRef : scrollbarXRef],
     state,
     props: [props, elementProps],

@@ -19,8 +19,6 @@ export const ScrollAreaContent = React.forwardRef(function ScrollAreaContent(
   componentProps: ScrollAreaContent.Props,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const { render, className, style, ...elementProps } = componentProps;
-
   const computeThumbPosition = useScrollAreaViewportContext();
   const { hasMeasuredScrollbar, viewportState } = useScrollAreaRootContext();
 
@@ -65,7 +63,7 @@ export const ScrollAreaContent = React.forwardRef(function ScrollAreaContent(
           minWidth: 'fit-content',
         },
       },
-      elementProps,
+      componentProps,
     ],
   });
 

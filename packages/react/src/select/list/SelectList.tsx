@@ -12,8 +12,6 @@ export const SelectListPlain = React.forwardRef(function SelectList(
   componentProps: SelectList.Props,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const { render, className, style, ...elementProps } = componentProps;
-
   const store = useSelectRootContext();
   const multiple = store.useState('multiple');
   const readOnly = store.useField('readOnly');
@@ -42,7 +40,7 @@ export const SelectListPlain = React.forwardRef(function SelectList(
 
   return useRenderElement('div', componentProps, {
     ref: [forwardedRef, setListElement],
-    props: [defaultProps, elementProps],
+    props: [defaultProps, componentProps],
   });
 });
 

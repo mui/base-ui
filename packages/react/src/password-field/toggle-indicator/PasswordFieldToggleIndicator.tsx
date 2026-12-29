@@ -19,7 +19,7 @@ export const PasswordFieldToggleIndicator = React.forwardRef(function PasswordFi
   componentProps: PasswordFieldToggleIndicator.Props,
   forwardedRef: React.ForwardedRef<HTMLSpanElement>,
 ) {
-  const { match, render, className, style, ...elementProps } = componentProps;
+  const { match, ...elementProps } = componentProps;
 
   const {
     state: { revealed, disabled: rootDisabled },
@@ -51,7 +51,7 @@ export const PasswordFieldToggleIndicator = React.forwardRef(function PasswordFi
 
   // Disabled while unmounted so a render element is never resolved, or suspended on, for an
   // indicator that isn't shown.
-  return useRenderElement('span', componentProps, {
+  return useRenderElement('span', elementProps, {
     enabled: mounted,
     ref: [forwardedRef, indicatorRef],
     state,

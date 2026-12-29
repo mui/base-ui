@@ -15,8 +15,6 @@ export const ToastArrow = React.forwardRef(function ToastArrow(
   componentProps: ToastArrow.Props,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const { className, render, style, ...elementProps } = componentProps;
-
   const { arrowRef, side, align, arrowUncentered, arrowStyles } = useToastPositionerContext();
 
   const state: ToastArrowState = {
@@ -28,7 +26,7 @@ export const ToastArrow = React.forwardRef(function ToastArrow(
   return useRenderElement('div', componentProps, {
     state,
     ref: [forwardedRef, arrowRef],
-    props: [{ style: arrowStyles, 'aria-hidden': true }, elementProps],
+    props: [{ style: arrowStyles, 'aria-hidden': true }, componentProps],
   });
 });
 

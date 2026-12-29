@@ -74,8 +74,6 @@ export const SliderControl = React.forwardRef(function SliderControl(
   componentProps: SliderControl.Props,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const { render: renderProp, className, style, ...elementProps } = componentProps;
-
   const {
     inset,
     isArrayValue,
@@ -537,7 +535,7 @@ export const SliderControl = React.forwardRef(function SliderControl(
           }
         },
       },
-      elementProps,
+      componentProps,
     ],
     stateAttributesMapping: sliderStateAttributesMapping,
   });

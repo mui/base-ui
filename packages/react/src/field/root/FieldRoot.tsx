@@ -30,8 +30,6 @@ const FieldRootInner = React.forwardRef(function FieldRootInner(
   const { fields, errors, validationMode: formValidationMode, submitCountRef } = useFormContext();
 
   const {
-    render,
-    className,
     validate: validateProp,
     validationDebounceTime = 0,
     validationMode = formValidationMode,
@@ -41,7 +39,6 @@ const FieldRootInner = React.forwardRef(function FieldRootInner(
     dirty: dirtyProp,
     touched: touchedProp,
     actionsRef,
-    style,
     ...elementProps
   } = componentProps;
 
@@ -191,7 +188,7 @@ const FieldRootInner = React.forwardRef(function FieldRootInner(
     ],
   );
 
-  const element = useRenderElement('div', componentProps, {
+  const element = useRenderElement('div', elementProps, {
     ref: forwardedRef,
     state,
     props: elementProps,

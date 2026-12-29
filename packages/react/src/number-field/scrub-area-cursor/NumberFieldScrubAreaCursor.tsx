@@ -30,8 +30,6 @@ export const NumberFieldScrubAreaCursor = React.forwardRef(function NumberFieldS
   componentProps: NumberFieldScrubAreaCursor.Props,
   forwardedRef: React.ForwardedRef<HTMLSpanElement>,
 ) {
-  const { render, className, style, ...elementProps } = componentProps;
-
   const { state } = useNumberFieldRootContext();
   const { isScrubbing, isTouchInput, isPointerLockDenied, scrubAreaCursorRef } =
     useNumberFieldScrubAreaContext();
@@ -50,7 +48,7 @@ export const NumberFieldScrubAreaCursor = React.forwardRef(function NumberFieldS
         role: 'presentation',
         style: CURSOR_STYLE,
       },
-      elementProps,
+      componentProps,
     ],
     stateAttributesMapping,
   });

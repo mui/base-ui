@@ -1,7 +1,7 @@
 import { expect, describe, it } from 'vitest';
 import * as React from 'react';
 import { Tooltip } from '@base-ui/react/tooltip';
-import { act, screen, waitFor } from '@mui/internal-test-utils';
+import { act, fireEvent, screen, waitFor } from '@mui/internal-test-utils';
 import {
   createRenderer,
   describeConformance,
@@ -82,6 +82,11 @@ describe('<Tooltip.Viewport />', () => {
     await waitFor(() => {
       expect(positioner).toHaveAttribute('data-side', 'left');
     });
+    // Transitions are disabled while the popup mounts, so only later updates see one.
+    await waitFor(() => {
+      expect(positioner.style.transition).toBe('');
+    });
+    fireEvent(window, new Event('resize'));
 
     // A transitioning popup on the left side is positioned from the right edge so a size change
     // keeps its far edge in place.

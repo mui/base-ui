@@ -32,7 +32,7 @@ export const TabsPanel = React.forwardRef(function TabsPanel(
   componentProps: TabsPanel.Props,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const { className, value, render, keepMounted = false, style, ...elementProps } = componentProps;
+  const { value, keepMounted = false, ...elementProps } = componentProps;
 
   const {
     value: selectedValue,
@@ -61,7 +61,7 @@ export const TabsPanel = React.forwardRef(function TabsPanel(
 
   const panelRef = React.useRef<HTMLDivElement | null>(null);
 
-  const element = useRenderElement('div', componentProps, {
+  const element = useRenderElement('div', elementProps, {
     state,
     ref: [forwardedRef, listItemRef, panelRef],
     props: [

@@ -86,8 +86,6 @@ export const ScrollAreaViewport = React.forwardRef(function ScrollAreaViewport(
   componentProps: ScrollAreaViewport.Props,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const { render, className, style, ...elementProps } = componentProps;
-
   const {
     viewportRef,
     scrollbarYRef,
@@ -335,7 +333,7 @@ export const ScrollAreaViewport = React.forwardRef(function ScrollAreaViewport(
   const element = useRenderElement('div', componentProps, {
     ref: [forwardedRef, viewportRef],
     state: viewportState,
-    props: [props, elementProps],
+    props: [props, componentProps],
     stateAttributesMapping: scrollAreaStateAttributesMapping,
   });
 

@@ -26,13 +26,10 @@ export const TabsRoot = React.forwardRef(function TabsRoot(
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
   const {
-    className,
     defaultValue: defaultValueProp = 0,
     onValueChange: onValueChangeProp,
     orientation = 'horizontal',
-    render,
     value: valueProp,
-    style,
     ...elementProps
   } = componentProps;
 
@@ -298,7 +295,7 @@ export const TabsRoot = React.forwardRef(function TabsRoot(
     tabActivationDirection,
   };
 
-  const element = useRenderElement('div', componentProps, {
+  const element = useRenderElement('div', elementProps, {
     state,
     ref: forwardedRef,
     props: elementProps,

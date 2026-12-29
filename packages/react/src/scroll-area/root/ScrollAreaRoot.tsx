@@ -35,13 +35,7 @@ export const ScrollAreaRoot = React.forwardRef(function ScrollAreaRoot(
   componentProps: ScrollAreaRoot.Props,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const {
-    render,
-    className,
-    overflowEdgeThreshold: overflowEdgeThresholdProp,
-    style,
-    ...elementProps
-  } = componentProps;
+  const { overflowEdgeThreshold: overflowEdgeThresholdProp, ...elementProps } = componentProps;
 
   const { xStart, xEnd, yStart, yEnd } = normalizeOverflowEdgeThreshold(overflowEdgeThresholdProp);
 
@@ -318,7 +312,7 @@ export const ScrollAreaRoot = React.forwardRef(function ScrollAreaRoot(
     },
   };
 
-  const element = useRenderElement('div', componentProps, {
+  const element = useRenderElement('div', elementProps, {
     state,
     ref: [forwardedRef, rootRef],
     props: [props, elementProps],

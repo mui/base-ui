@@ -16,14 +16,12 @@ export const AccordionHeader = React.forwardRef(function AccordionHeader(
   componentProps: AccordionHeader.Props,
   forwardedRef: React.ForwardedRef<HTMLHeadingElement>,
 ) {
-  const { render, className, style, ...elementProps } = componentProps;
-
   const { state } = useAccordionItemContext();
 
   const element = useRenderElement('h3', componentProps, {
     state,
     ref: forwardedRef,
-    props: elementProps,
+    props: componentProps,
     stateAttributesMapping: accordionStateAttributesMapping,
   });
 

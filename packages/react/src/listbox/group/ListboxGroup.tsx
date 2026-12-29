@@ -14,8 +14,6 @@ export const ListboxGroup = React.forwardRef(function ListboxGroup(
   componentProps: ListboxGroup.Props,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const { className, render, style, ...elementProps } = componentProps;
-
   const [labelId, setLabelId] = React.useState<string | undefined>();
 
   const contextValue: ListboxGroupContext = React.useMemo(
@@ -32,7 +30,7 @@ export const ListboxGroup = React.forwardRef(function ListboxGroup(
         role: 'group',
         'aria-labelledby': labelId,
       },
-      elementProps,
+      componentProps,
     ],
   });
 

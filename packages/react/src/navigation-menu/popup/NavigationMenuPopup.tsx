@@ -21,7 +21,7 @@ export const NavigationMenuPopup = React.forwardRef(function NavigationMenuPopup
   componentProps: NavigationMenuPopup.Props,
   forwardedRef: React.ForwardedRef<HTMLElement>,
 ) {
-  const { render, className, style, id: idProp, ...elementProps } = componentProps;
+  const { id: idProp, ...elementProps } = componentProps;
 
   const { open, transitionStatus, setPopupElement } = useNavigationMenuRootContext();
   const positioning = useNavigationMenuPositionerContext();
@@ -43,7 +43,7 @@ export const NavigationMenuPopup = React.forwardRef(function NavigationMenuPopup
     positioning.side === (direction === 'rtl' ? 'inline-end' : 'inline-start');
   const isOriginSide = positioning.side === 'top' || isPhysicalLeft;
 
-  return useRenderElement('nav', componentProps, {
+  return useRenderElement('nav', elementProps, {
     state,
     ref: [forwardedRef, setPopupElement, positioning.popupSizeRef],
     props: [
