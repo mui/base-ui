@@ -662,3 +662,20 @@ it('does not measure unrelated controls when searching for a nearby tab stop', (
   expect(getTabbableNearElement(anchor, 1)).toBe(next);
   expect(checkVisibility).not.toHaveBeenCalled();
 });
+
+it('measures a radio group at most once in addition to visiting its members', () => {
+  const anchor = document.createElement('button');
+  const checkVisibility = vi.fn(() => true);
+  const radios = Array.from({ length: 10 }, () => {
+    const radio = document.createElement('input');
+    radio.type = 'radio';
+    radio.name = 'group';
+    radio.checkVisibility = checkVisibility;
+    return radio;
+  });
+  const last = radios[radios.length - 1];
+  last.checked = true;
+  document.body.append(anchor, ...radios);
+  expect(getTabbableNearElement(anchor, 1)).toBe(last);
+  expect(checkVisibility.mock.calls.length).toBeLessThanOrEqual(radios.length * 2);
+});

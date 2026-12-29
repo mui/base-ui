@@ -916,6 +916,8 @@ describe('FloatingFocusManager: focus return at close', () => {
       });
 
       it('does not reuse a refused close once the user presses inside again', async () => {
+        const refused = vi.fn();
+        const finalFocus = vi.fn(() => true);
         function RefusingPopover(props: { closed?: boolean }) {
           const [open, setOpen] = React.useState(false);
           return (
@@ -923,16 +925,18 @@ describe('FloatingFocusManager: focus return at close', () => {
               {/* Refuses every close request; only the `closed` prop closes it. */}
               <Popover.Root
                 open={open && !props.closed}
-                onOpenChange={(nextOpen) => {
+                onOpenChange={(nextOpen, details) => {
                   if (nextOpen) {
                     setOpen(true);
+                  } else {
+                    refused(details.reason);
                   }
                 }}
               >
                 <Popover.Trigger>Trigger</Popover.Trigger>
                 <Popover.Portal>
                   <Popover.Positioner>
-                    <Popover.Popup data-testid="popup">
+                    <Popover.Popup data-testid="popup" finalFocus={finalFocus}>
                       <button data-testid="inside">Inside</button>
                     </Popover.Popup>
                   </Popover.Positioner>
@@ -952,6 +956,7 @@ describe('FloatingFocusManager: focus return at close', () => {
 
         // A keyboard focus-out close, refused. The focus guards wrap focus back inside.
         await user.tab();
+        expect(refused).toHaveBeenCalledWith('focus-out');
         expect(trigger).toHaveAttribute('aria-expanded', 'true');
 
         await user.click(screen.getByTestId('inside'));
@@ -962,6 +967,7 @@ describe('FloatingFocusManager: focus return at close', () => {
           expect(trigger).toHaveFocus();
         });
         // No focus ring: the refused keyboard close didn't outlive the press.
+        expect(finalFocus).toHaveBeenCalledExactlyOnceWith('');
         expect(focusSpy.mock.calls).toEqual([[{ preventScroll: true }]]);
       });
 
