@@ -44,8 +44,7 @@ export const TabsIndicator = React.forwardRef(function TabsIndicator(
     ...elementProps
   } = componentProps;
 
-  const { getTabElementBySelectedValue, orientation, tabActivationDirection, value } =
-    useTabsRootContext();
+  const { getTabElementBySelectedValue, state: rootState, value } = useTabsRootContext();
 
   const { tabsListElement, registerIndicatorUpdateListener } = useTabsListContext();
 
@@ -123,10 +122,9 @@ export const TabsIndicator = React.forwardRef(function TabsIndicator(
     activeTabSize != null && activeTabSize.width > 0 && activeTabSize.height > 0;
 
   const state: TabsIndicatorState = {
-    orientation,
+    ...rootState,
     activeTabPosition,
     activeTabSize,
-    tabActivationDirection,
   };
 
   const element = useRenderElement('span', componentProps, {

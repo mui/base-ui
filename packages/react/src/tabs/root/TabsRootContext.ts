@@ -14,10 +14,6 @@ export interface TabsRootContext {
    */
   onValueChange: (value: TabsTab.Value, eventDetails: TabsRoot.ChangeEventDetails) => void;
   /**
-   * The component orientation (layout flow direction).
-   */
-  orientation: 'horizontal' | 'vertical';
-  /**
    * Gets the element of the Tab with the given value.
    */
   getTabElementBySelectedValue: (selectedValue: TabsTab.Value) => HTMLElement | null;
@@ -32,9 +28,9 @@ export interface TabsRootContext {
   registerMountedTabPanel: (panelValue: TabsTab.Value, panelId: string) => () => void;
   setTabMap: (map: Map<Node, CompositeMetadata<TabsTab.Metadata>>) => void;
   /**
-   * The position of the active tab relative to the previously active tab.
+   * The shared root state, spread into each part's state.
    */
-  tabActivationDirection: TabsTab.ActivationDirection;
+  state: TabsRoot.State;
 }
 
 /**

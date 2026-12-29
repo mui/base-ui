@@ -37,8 +37,7 @@ export const TabsPanel = React.forwardRef(function TabsPanel(
   const {
     value: selectedValue,
     getTabIdByPanelValue,
-    orientation,
-    tabActivationDirection,
+    state: rootState,
     registerMountedTabPanel,
   } = useTabsRootContext();
 
@@ -54,8 +53,7 @@ export const TabsPanel = React.forwardRef(function TabsPanel(
 
   const state: TabsPanelState = {
     hidden,
-    orientation,
-    tabActivationDirection,
+    ...rootState,
     transitionStatus,
   };
 

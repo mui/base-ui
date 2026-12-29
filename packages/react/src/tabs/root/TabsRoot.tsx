@@ -168,16 +168,23 @@ export const TabsRoot = React.forwardRef(function TabsRoot(
     [tabMap],
   );
 
+  const state: TabsRootState = React.useMemo(
+    () => ({
+      orientation,
+      tabActivationDirection,
+    }),
+    [orientation, tabActivationDirection],
+  );
+
   const tabsContextValue: TabsRootContext = React.useMemo(
     () => ({
       getTabElementBySelectedValue,
       getTabIdByPanelValue,
       getTabPanelIdByValue,
       onValueChange,
-      orientation,
       registerMountedTabPanel,
       setTabMap,
-      tabActivationDirection,
+      state,
       value,
     }),
     [
@@ -185,10 +192,9 @@ export const TabsRoot = React.forwardRef(function TabsRoot(
       getTabIdByPanelValue,
       getTabPanelIdByValue,
       onValueChange,
-      orientation,
       registerMountedTabPanel,
       setTabMap,
-      tabActivationDirection,
+      state,
       value,
     ],
   );
@@ -292,11 +298,6 @@ export const TabsRoot = React.forwardRef(function TabsRoot(
       shouldNotifyInitialValueChangeRef.current = false;
     }
   }, [isControlled, notifyAutomaticValueChange, setValue, tabMap, value]);
-
-  const state: TabsRootState = {
-    orientation,
-    tabActivationDirection,
-  };
 
   const element = useRenderElement('div', componentProps, {
     state,

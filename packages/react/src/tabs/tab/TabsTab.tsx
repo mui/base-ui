@@ -44,8 +44,7 @@ export const TabsTab = React.forwardRef(function TabsTab(
     value: activeTabValue,
     getTabPanelIdByValue,
     onValueChange,
-    orientation,
-    tabActivationDirection,
+    state: rootState,
   } = useTabsRootContext();
 
   const { activateOnFocus, registerTabResizeObserverElement, tabsListElement } =
@@ -173,8 +172,7 @@ export const TabsTab = React.forwardRef(function TabsTab(
   const state: TabsTabState = {
     disabled,
     active,
-    orientation,
-    tabActivationDirection,
+    ...rootState,
   };
 
   const element = useRenderElement('button', componentProps, {
