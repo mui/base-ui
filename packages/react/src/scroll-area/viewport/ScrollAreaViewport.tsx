@@ -86,8 +86,6 @@ export const ScrollAreaViewport = React.forwardRef(function ScrollAreaViewport(
   componentProps: ScrollAreaViewport.Props,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const { render, className, style, ...elementProps } = componentProps;
-
   const {
     viewportRef,
     scrollbarYRef,
@@ -103,7 +101,7 @@ export const ScrollAreaViewport = React.forwardRef(function ScrollAreaViewport(
     hiddenState,
     setHasMeasuredScrollbar,
     handleScroll,
-    touchModality,
+    touchModalityRef,
     setHovering,
     setOverflowEdges,
     overflowEdgeThreshold,
@@ -141,7 +139,9 @@ export const ScrollAreaViewport = React.forwardRef(function ScrollAreaViewport(
 
     const scrollbarYEl = scrollbarYRef.current;
     const scrollbarXEl = scrollbarXRef.current;
-    const nextHiddenState = getHiddenState(viewportEl);
+    const x = viewportWidth >= contentWidth;
+    const y = viewportHeight >= contentHeight;
+    const nextHiddenState: HiddenState = { x, y, corner: x || y };
 
     // Both stay 0 when either scrollbar is hidden.
     let nextCornerWidth = 0;
@@ -215,6 +215,35 @@ export const ScrollAreaViewport = React.forwardRef(function ScrollAreaViewport(
     );
   });
 
+  const observeResize = React.useCallback(
+    (element: HTMLElement | null) => {
+      if (typeof ResizeObserver === 'undefined' || !element) {
+        return undefined;
+      }
+
+      // Content mounted after the first measurement may bring a new scrollbar even if
+      // the viewport dimensions haven't changed. Only skip the initial mount notification.
+      let shouldMeasure = lastMeasuredViewportMetricsRef.current.length > 0;
+      const resizeObserver = new ResizeObserver(() => {
+        const viewport = viewportRef.current;
+        if (
+          viewport &&
+          (shouldMeasure ||
+            getViewportMetrics(viewport).join() !== lastMeasuredViewportMetricsRef.current.join())
+        ) {
+          computeThumbPosition();
+        }
+        shouldMeasure = true;
+      });
+      resizeObserver.observe(element);
+
+      return () => {
+        resizeObserver.disconnect();
+      };
+    },
+    [computeThumbPosition, viewportRef],
+  );
+
   useStyleRegistrationEffect(removeCSSVariableInheritance, []);
 
   useIsoLayoutEffect(() => {
@@ -241,24 +270,10 @@ export const ScrollAreaViewport = React.forwardRef(function ScrollAreaViewport(
 
   useIsoLayoutEffect(() => {
     const viewport = viewportRef.current;
-    if (typeof ResizeObserver === 'undefined' || !viewport) {
+    const disconnect = observeResize(viewport);
+    if (!viewport || !disconnect) {
       return undefined;
     }
-
-    let hasInitialized = false;
-    const resizeObserver = new ResizeObserver(() => {
-      // Avoid duplicate mount-time recompute when observer data matches what the mount
-      // scheduling pass already measured. If dimensions changed before the first observer
-      // delivery, keep the recompute so overflow transitions stay in sync.
-      if (
-        hasInitialized ||
-        getViewportMetrics(viewport).join() !== lastMeasuredViewportMetricsRef.current.join()
-      ) {
-        computeThumbPosition();
-      }
-      hasInitialized = true;
-    });
-    resizeObserver.observe(viewport);
 
     // Wait for subtree animations to finish, then recompute thumb geometry that
     // may have been affected by transform-based animations.
@@ -282,10 +297,10 @@ export const ScrollAreaViewport = React.forwardRef(function ScrollAreaViewport(
     });
 
     return () => {
-      resizeObserver.disconnect();
+      disconnect();
       waitForAnimationsTimeout.clear();
     };
-  }, [computeThumbPosition, viewportRef, waitForAnimationsTimeout]);
+  }, [computeThumbPosition, observeResize, viewportRef, waitForAnimationsTimeout]);
 
   function handleUserInteraction() {
     programmaticScrollRef.current = false;
@@ -312,7 +327,7 @@ export const ScrollAreaViewport = React.forwardRef(function ScrollAreaViewport(
       // gesture (not even `touchstart`), so scrolls cannot be attributed to
       // the user through events. Treat every scroll in touch modality as
       // user-driven instead.
-      if (touchModality || !programmaticScrollRef.current) {
+      if (touchModalityRef.current || !programmaticScrollRef.current) {
         handleScroll(viewportRef.current);
       }
 
@@ -335,12 +350,12 @@ export const ScrollAreaViewport = React.forwardRef(function ScrollAreaViewport(
   const element = useRenderElement('div', componentProps, {
     ref: [forwardedRef, viewportRef],
     state: viewportState,
-    props: [props, elementProps],
+    props: [props, componentProps],
     stateAttributesMapping: scrollAreaStateAttributesMapping,
   });
 
   return (
-    <ScrollAreaViewportContext.Provider value={computeThumbPosition}>
+    <ScrollAreaViewportContext.Provider value={observeResize}>
       {element}
     </ScrollAreaViewportContext.Provider>
   );
@@ -356,17 +371,6 @@ export interface ScrollAreaViewportState extends ScrollAreaRootState {}
 export namespace ScrollAreaViewport {
   export type Props = ScrollAreaViewportProps;
   export type State = ScrollAreaViewportState;
-}
-
-function getHiddenState(viewport: HTMLElement): HiddenState {
-  const y = viewport.clientHeight >= viewport.scrollHeight;
-  const x = viewport.clientWidth >= viewport.scrollWidth;
-
-  return {
-    y,
-    x,
-    corner: y || x,
-  };
 }
 
 function getViewportMetrics(viewportEl: HTMLElement) {

@@ -52,8 +52,6 @@ export const NavigationMenuPositioner = React.forwardRef(function NavigationMenu
   } = useNavigationMenuRootContext();
 
   const {
-    className,
-    render,
     anchor,
     positionMethod,
     side = 'bottom',
@@ -66,7 +64,6 @@ export const NavigationMenuPositioner = React.forwardRef(function NavigationMenu
     arrowPadding,
     sticky,
     disableAnchorTracking,
-    style,
     ...elementProps
   } = componentProps;
 
@@ -186,10 +183,9 @@ export const NavigationMenuPositioner = React.forwardRef(function NavigationMenu
     return addEventListener(win, 'resize', handleResize);
   }, [open, initialInstantTimeout, resizeTimeout, positionerElement]);
 
-  const element = usePositioner(componentProps, state, {
+  const element = usePositioner(elementProps, state, {
     styles: positioning.positionerStyles,
     transitionStatus,
-    props: elementProps,
     refs: [forwardedRef, setPositionerElement, popupSize.positionerRef],
     hidden: !mounted,
     inert: !open,

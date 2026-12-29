@@ -32,15 +32,7 @@ export function useFieldControlRegistration(params: UseFieldControlRegistrationP
 
   const getValueForForm = useStableCallback(() => {
     const registration = registrationRef.current;
-    if (!registration) {
-      return undefined;
-    }
-
-    if (registration.getValue) {
-      return registration.getValue();
-    }
-
-    return registration.value;
+    return registration?.getValue ? registration.getValue() : registration?.value;
   });
 
   function getRegistrationValue(registration: FieldControlRegistration) {
@@ -50,13 +42,7 @@ export function useFieldControlRegistration(params: UseFieldControlRegistrationP
   const validate = useStableCallback(() => {
     const registration = registrationRef.current;
     markedDirtyRef.current = true;
-
-    if (!registration) {
-      commit(validityData.value);
-      return;
-    }
-
-    commit(getRegistrationValue(registration));
+    commit(registration ? getRegistrationValue(registration) : validityData.value);
   });
 
   const refreshRegistration = useStableCallback((registration: FieldControlRegistration) => {

@@ -2,12 +2,7 @@
 import * as React from 'react';
 import { useSelectRootContext } from '../root/SelectRootContext';
 import { useCompositeListItem } from '../../internals/composite/list/useCompositeListItem';
-import type {
-  BaseUIComponentProps,
-  BaseUIEvent,
-  HTMLProps,
-  NonNativeButtonProps,
-} from '../../internals/types';
+import type { BaseUIComponentProps, HTMLProps, NonNativeButtonProps } from '../../internals/types';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { SelectItemContext } from './SelectItemContext';
 import { useButton } from '../../internals/use-button';
@@ -29,9 +24,6 @@ export const SelectItemPlain = React.forwardRef(function SelectItem(
   forwardedRef: React.ForwardedRef<HTMLElement>,
 ) {
   const {
-    render,
-    className,
-    style,
     value: itemValue = null,
     label,
     disabled: disabledProp = false,
@@ -63,8 +55,8 @@ export const SelectItemPlain = React.forwardRef(function SelectItem(
     isItemEqualToValue,
   } = store.useField('itemRoot');
   const disabled = selectDisabled || disabledProp;
-  const highlighted = store.useState('isActive', listItem.index);
-  const activeWhileOpen = store.useState('isActiveWhileOpen', listItem.index);
+  const activity = store.useState('itemActivity', listItem.index);
+  const highlighted = activity !== undefined;
   const selected = store.useState('isSelected', itemValue);
 
   const index = listItem.index;
@@ -116,15 +108,9 @@ export const SelectItemPlain = React.forwardRef(function SelectItem(
   const defaultProps: HTMLProps = {
     role: 'option',
     'aria-selected': selected,
-    tabIndex: activeWhileOpen ? 0 : -1,
-    onKeyDown(event: BaseUIEvent<React.KeyboardEvent>) {
+    tabIndex: activity === 'open' ? 0 : -1,
+    onKeyDown() {
       store.set('activeIndex', index);
-
-      if (event.key === ' ' && store.context.typingRef.current) {
-        // `useButton` skips Space activation for `role="option"` items when the keydown
-        // is `defaultPrevented`, keeping typeahead spaces from committing a selection.
-        event.preventDefault();
-      }
     },
     onClick(event) {
       const isMouseClick = pointerTypeRef.current !== 'touch';
@@ -204,7 +190,7 @@ export const SelectItemPlain = React.forwardRef(function SelectItem(
     },
   };
 
-  const element = useRenderElement('div', componentProps, {
+  const element = useRenderElement('div', elementProps, {
     ref: [buttonRef, forwardedRef, listItem.ref, itemRef],
     state,
     props: [itemProps, defaultProps, elementProps, getButtonProps],
@@ -213,10 +199,9 @@ export const SelectItemPlain = React.forwardRef(function SelectItem(
   const contextValue: SelectItemContext = React.useMemo(
     () => ({
       selected,
-      index,
       textRef,
     }),
-    [selected, index, textRef],
+    [selected, textRef],
   );
 
   return <SelectItemContext.Provider value={contextValue}>{element}</SelectItemContext.Provider>;

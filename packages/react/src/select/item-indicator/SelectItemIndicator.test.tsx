@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { expect, describe, it } from 'vitest';
 import { Select } from '@base-ui/react/select';
-import { screen, waitFor } from '@mui/internal-test-utils';
+import { act, screen, waitFor } from '@mui/internal-test-utils';
 import { createRenderer, describeConformance, isJSDOM } from '#test-utils';
 
 describe('<Select.ItemIndicator />', () => {
@@ -83,7 +83,7 @@ describe('<Select.ItemIndicator />', () => {
         <React.Fragment>
           <style>
             {`@keyframes indicator-exit { to { opacity: 0; } }
-              [data-testid="indicator"][data-ending-style] { animation: indicator-exit 100ms; }`}
+              [data-testid="indicator"][data-ending-style] { animation: indicator-exit 10s; }`}
           </style>
           <TestComponent value={value} keepMounted />
         </React.Fragment>
@@ -97,6 +97,9 @@ describe('<Select.ItemIndicator />', () => {
 
     await waitFor(() => {
       expect(indicator).toHaveAttribute('data-ending-style');
+    });
+    await act(async () => {
+      indicator.getAnimations().forEach((animation) => animation.finish());
     });
     await waitFor(() => {
       expect(indicator).not.toHaveAttribute('data-ending-style');

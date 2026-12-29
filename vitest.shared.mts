@@ -70,6 +70,9 @@ const config: UserWorkspaceConfig = {
       },
     },
     browser,
+    // One real pointer action can take over a second in Firefox on CI, so tests with several of them
+    // run past the default 15 seconds.
+    ...(environment === 'firefox' && { testTimeout: 30_000 }),
     env: {
       VITEST: 'true',
     },

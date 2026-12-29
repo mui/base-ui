@@ -9,7 +9,10 @@ import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { useValueAsRef } from '@base-ui/utils/useValueAsRef';
 import { warn } from '@base-ui/utils/warn';
 import { ownerWindow } from '@base-ui/utils/owner';
-import type { HTMLProps } from '../../internals/types';
+import type { BaseUIComponentProps, HTMLProps } from '../../internals/types';
+import type { StateAttributesMapping } from '../../internals/getStateAttributesProps';
+import { useRenderElement } from '../../internals/useRenderElement';
+import { resolveStyle } from '../../utils/resolveStyle';
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
 import { useOpenChangeComplete } from '../../internals/useOpenChangeComplete';
@@ -30,10 +33,25 @@ const EMPTY_DIMENSIONS: Dimensions = {
   width: undefined,
 };
 
-export function useCollapsiblePanel(
-  parameters: UseCollapsiblePanelParameters,
-): UseCollapsiblePanelReturnValue {
-  const { externalRef, hiddenUntilFound, id: idParam, keepMounted } = parameters;
+/**
+ * Opens, measures and closes the panel of a Collapsible or an Accordion item, and renders it.
+ */
+export function useCollapsiblePanel<State extends object>(
+  elementProps: BaseUIComponentProps<'div', State & CollapsiblePanelTransitionState>,
+  parameters: UseCollapsiblePanelParameters<State>,
+) {
+  const {
+    externalRef,
+    hiddenUntilFound,
+    id: idParam,
+    keepMounted,
+    state: rootState,
+    heightVariable,
+    widthVariable,
+    props,
+    style,
+    stateAttributesMapping,
+  } = parameters;
 
   const {
     defaultPanelId,
@@ -172,11 +190,6 @@ export function useCollapsiblePanel(
         animationType === 'css-transition' ? resetLayoutStyles(panel) : undefined;
       setMeasuredDimensions(getDimensions(panel));
 
-      if (animationType === 'css-animation') {
-        const restoreAnimationName = setTemporaryStyle(panel, 'animation-name', 'none');
-        restoreAnimationName();
-      }
-
       if (skipNextOpen && animationType !== 'none') {
         const restoreDuration = setTemporaryStyle(
           panel,
@@ -226,11 +239,6 @@ export function useCollapsiblePanel(
 
       if (nextDimensions && (nextDimensions.height > 0 || nextDimensions.width > 0)) {
         setMeasuredDimensions(nextDimensions);
-
-        if (animationType === 'css-animation') {
-          const restoreAnimationName = setTemporaryStyle(panel, 'animation-name', 'none');
-          restoreAnimationName();
-        }
       } else {
         setMounted(false);
       }
@@ -413,21 +421,37 @@ export function useCollapsiblePanel(
     [latestOpenRef, onOpenChange, setOpen],
   );
 
-  return {
-    height: renderedDimensions.height,
-    props: {
-      ...(shouldPersistHiddenTransitionStyles
-        ? { [CollapsiblePanelDataAttributes.startingStyle]: '' }
-        : undefined),
-      hidden,
-      id: idParam ?? defaultPanelId,
-    },
+  const { height, width } = renderedDimensions;
+
+  const state = { ...rootState, transitionStatus: panelTransitionStatus };
+  const resolvedStyle = resolveStyle(style, state);
+
+  const element = useRenderElement('div', elementProps, {
+    state,
     ref: mergedPanelRef,
-    shouldPreventOpenAnimation,
-    shouldRender: keepMounted || hiddenUntilFound || mounted || open,
-    transitionStatus: panelTransitionStatus,
-    width: renderedDimensions.width,
-  };
+    props: [
+      {
+        ...(shouldPersistHiddenTransitionStyles
+          ? { [CollapsiblePanelDataAttributes.startingStyle]: '' }
+          : undefined),
+        hidden,
+        id: idParam ?? defaultPanelId,
+        style: {
+          [heightVariable]: height === undefined ? 'auto' : `${height}px`,
+          [widthVariable]: width === undefined ? 'auto' : `${width}px`,
+        },
+        ...props,
+      },
+      elementProps,
+      resolvedStyle ? { style: resolvedStyle } : undefined,
+      // Resolve the public `style` prop so temporary `animationName: 'none'`
+      // can still win after user's inline styles have been merged.
+      shouldPreventOpenAnimation ? { style: { animationName: 'none' } } : undefined,
+    ],
+    stateAttributesMapping,
+  });
+
+  return keepMounted || hiddenUntilFound || mounted || open ? element : null;
 }
 
 function getDimensions(element: HTMLElement) {
@@ -523,7 +547,11 @@ function resetLayoutStyles(element: HTMLElement): () => void {
   };
 }
 
-export interface UseCollapsiblePanelParameters {
+interface CollapsiblePanelTransitionState {
+  transitionStatus: TransitionStatus;
+}
+
+export interface UseCollapsiblePanelParameters<State> {
   externalRef: React.ForwardedRef<HTMLDivElement>;
   /**
    * Allows the browser's built-in page search to find and expand the panel contents.
@@ -541,14 +569,19 @@ export interface UseCollapsiblePanelParameters {
    * This prop is ignored when `hiddenUntilFound` is used.
    */
   keepMounted: boolean;
-}
-
-export interface UseCollapsiblePanelReturnValue {
-  height: number | undefined;
-  props: HTMLProps;
-  ref: React.Ref<HTMLDivElement>;
-  shouldPreventOpenAnimation: boolean;
-  shouldRender: boolean;
-  transitionStatus: TransitionStatus;
-  width: number | undefined;
+  /**
+   * The state of the item, without the panel's own transition status.
+   */
+  state: State;
+  /**
+   * The CSS variables that hold the panel's size.
+   */
+  heightVariable: string;
+  widthVariable: string;
+  /**
+   * Default props of the panel element, which `elementProps` can override.
+   */
+  props?: HTMLProps | undefined;
+  style: BaseUIComponentProps<'div', State & CollapsiblePanelTransitionState>['style'];
+  stateAttributesMapping: StateAttributesMapping<State & CollapsiblePanelTransitionState>;
 }

@@ -16,14 +16,14 @@ export const DialogDescription = React.forwardRef(function DialogDescription(
   componentProps: DialogDescription.Props,
   forwardedRef: React.ForwardedRef<HTMLParagraphElement>,
 ) {
-  const { render, className, style, id: idProp, ...elementProps } = componentProps;
+  const { id: idProp, ...elementProps } = componentProps;
 
   const store = useDialogRootContext();
 
   const setDescriptionId = useStoreIdSetter(store, 'descriptionElementId');
   const id = useRegisteredLabelId(componentProps, setDescriptionId);
 
-  return useRenderElement('p', componentProps, {
+  return useRenderElement('p', elementProps, {
     ref: forwardedRef,
     props: [{ id }, elementProps],
   });

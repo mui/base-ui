@@ -39,7 +39,7 @@ export const ToastViewport = React.forwardRef(function ToastViewport(
   componentProps: ToastViewport.Props,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const { render, className, style, children, ...elementProps } = componentProps;
+  const { children, ...elementProps } = componentProps;
 
   const store = useToastProviderContext();
   const windowFocusTimeout = useTimeout();
@@ -272,7 +272,7 @@ export const ToastViewport = React.forwardRef(function ToastViewport(
 
   const focusGuard = !isEmpty && prevFocusElement && <FocusGuard onFocus={handleFocusGuard} />;
 
-  const element = useRenderElement('div', componentProps, {
+  const element = useRenderElement('div', elementProps, {
     ref: [forwardedRef, store.setViewport],
     state,
     props: [

@@ -17,14 +17,7 @@ export const NavigationMenuLink = React.forwardRef(function NavigationMenuLink(
   componentProps: NavigationMenuLink.Props,
   forwardedRef: React.ForwardedRef<HTMLAnchorElement>,
 ) {
-  const {
-    className,
-    render,
-    active = false,
-    closeOnClick = false,
-    style,
-    ...elementProps
-  } = componentProps;
+  const { active = false, closeOnClick = false, ...elementProps } = componentProps;
 
   const { setValue } = useNavigationMenuRootContext();
   const handleBlur = useFocusOutClose();
@@ -44,10 +37,8 @@ export const NavigationMenuLink = React.forwardRef(function NavigationMenuLink(
 
   return (
     <CompositeItem
+      componentProps={elementProps}
       tag="a"
-      render={render}
-      className={className}
-      style={style}
       state={state}
       refs={[forwardedRef]}
       props={[defaultProps, elementProps]}

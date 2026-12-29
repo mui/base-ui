@@ -4,29 +4,17 @@ import { useMenuFilterItem } from '../filter-root/MenuFilterContext';
 import { useMenuRootContext } from '../root/MenuRootContext';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { useBaseUiId } from '../../internals/useBaseUiId';
-import type { BaseUIComponentProps, HTMLProps } from '../../internals/types';
+import type { BaseUIComponentProps } from '../../internals/types';
 import { useCompositeListItem } from '../../internals/composite/list/useCompositeListItem';
-import { useMenuItemCommonProps } from '../item/useMenuItemCommonProps';
-import { useButton } from '../../internals/use-button';
-import { mergeProps } from '../../merge-props';
+import { useMenuItem } from '../item/useMenuItem';
 
 const MenuLinkItemPlain = React.forwardRef(function MenuLinkItemPlain(
   componentProps: MenuLinkItem.Props,
   forwardedRef: React.ForwardedRef<Element>,
 ) {
-  const {
-    render,
-    className,
-    id: idProp,
-    label,
-    closeOnClick = false,
-    style,
-    ...elementProps
-  } = componentProps;
+  const { id: idProp, label, closeOnClick = false, ...elementProps } = componentProps;
 
   const { store } = useMenuRootContext();
-
-  const linkRef = React.useRef<HTMLAnchorElement | null>(null);
 
   const listItem = useCompositeListItem({ guess: true, label });
   const id = useBaseUiId(idProp);
@@ -34,28 +22,21 @@ const MenuLinkItemPlain = React.forwardRef(function MenuLinkItemPlain(
   const highlighted = store.useState('isActive', listItem.index);
   const itemProps = store.useField('itemProps');
 
-  const { getButtonProps, buttonRef } = useButton({
-    native: false,
-    composite: true,
-  });
-
-  const commonProps = useMenuItemCommonProps({
+  // A link has no disabled state, so a disabled root doesn't disable it either.
+  const { getItemProps, itemRef } = useMenuItem({
     closeOnClick,
+    disabled: false,
     highlighted,
     id,
-    itemRef: linkRef,
+    nativeButton: false,
   });
-
-  function getItemProps(externalProps?: HTMLProps): HTMLProps {
-    return mergeProps<'a'>(commonProps, externalProps, getButtonProps);
-  }
 
   const state: MenuLinkItemState = { highlighted };
 
-  return useRenderElement('a', componentProps, {
+  return useRenderElement('a', elementProps, {
     state,
     props: [itemProps, elementProps, getItemProps],
-    ref: [linkRef, buttonRef, forwardedRef, listItem.ref],
+    ref: [itemRef, forwardedRef, listItem.ref],
   });
 });
 

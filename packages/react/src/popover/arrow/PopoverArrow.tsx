@@ -3,9 +3,8 @@ import * as React from 'react';
 import { usePopoverPositionerContext } from '../positioner/PopoverPositionerContext';
 import { usePopoverRootContext } from '../root/PopoverRootContext';
 import type { Align, Side } from '../../internals/useAnchorPositioning';
+import { usePopupArrow } from '../../utils/popups/usePopupArrow';
 import type { BaseUIComponentProps } from '../../internals/types';
-import { popupStateMapping } from '../../utils/popups/popupStateMapping';
-import { useRenderElement } from '../../internals/useRenderElement';
 
 /**
  * Displays an element positioned against the popover anchor.
@@ -17,27 +16,10 @@ export const PopoverArrow = React.forwardRef(function PopoverArrow(
   componentProps: PopoverArrow.Props,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const { render, className, style, ...elementProps } = componentProps;
-
   const store = usePopoverRootContext();
-  const open = store.useState('open');
-  const { arrowRef, side, align, arrowUncentered, arrowStyles } = usePopoverPositionerContext();
+  const positioning = usePopoverPositionerContext();
 
-  const state: PopoverArrowState = {
-    open,
-    side,
-    align,
-    uncentered: arrowUncentered,
-  };
-
-  const element = useRenderElement('div', componentProps, {
-    state,
-    ref: [forwardedRef, arrowRef],
-    props: [{ style: arrowStyles, 'aria-hidden': true }, elementProps],
-    stateAttributesMapping: popupStateMapping,
-  });
-
-  return element;
+  return usePopupArrow(positioning, { open: store.useState('open') }, componentProps, forwardedRef);
 });
 
 export interface PopoverArrowState {
