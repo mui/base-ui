@@ -24,11 +24,9 @@ export const AccordionPanel = React.forwardRef(function AccordionPanel(
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
   const {
-    className,
     hiddenUntilFound: hiddenUntilFoundProp,
     keepMounted: keepMountedProp,
     id: idProp,
-    render,
     style,
     ...elementProps
   } = componentProps;
@@ -73,36 +71,29 @@ export const AccordionPanel = React.forwardRef(function AccordionPanel(
   };
   const resolvedStyle = resolveStyle(style, panelState);
 
-  const element = useRenderElement(
-    'div',
-    {
-      ...componentProps,
-      style: undefined,
-    },
-    {
-      state: panelState,
-      ref,
-      props: [
-        props,
-        {
-          'aria-labelledby': triggerId,
-          role: 'region',
-          style: {
-            [AccordionPanelCssVars.accordionPanelHeight as string]:
-              height === undefined ? 'auto' : `${height}px`,
-            [AccordionPanelCssVars.accordionPanelWidth as string]:
-              width === undefined ? 'auto' : `${width}px`,
-          },
+  const element = useRenderElement('div', elementProps, {
+    state: panelState,
+    ref,
+    props: [
+      props,
+      {
+        'aria-labelledby': triggerId,
+        role: 'region',
+        style: {
+          [AccordionPanelCssVars.accordionPanelHeight as string]:
+            height === undefined ? 'auto' : `${height}px`,
+          [AccordionPanelCssVars.accordionPanelWidth as string]:
+            width === undefined ? 'auto' : `${width}px`,
         },
-        elementProps,
-        resolvedStyle ? { style: resolvedStyle } : undefined,
-        // Resolve the public `style` prop so temporary `animationName: 'none'`
-        // can still win after user's inline styles have been merged.
-        shouldPreventOpenAnimation ? { style: { animationName: 'none' } } : undefined,
-      ],
-      stateAttributesMapping: accordionStateAttributesMapping,
-    },
-  );
+      },
+      elementProps,
+      resolvedStyle ? { style: resolvedStyle } : undefined,
+      // Resolve the public `style` prop so temporary `animationName: 'none'`
+      // can still win after user's inline styles have been merged.
+      shouldPreventOpenAnimation ? { style: { animationName: 'none' } } : undefined,
+    ],
+    stateAttributesMapping: accordionStateAttributesMapping,
+  });
 
   return shouldRender ? element : null;
 });

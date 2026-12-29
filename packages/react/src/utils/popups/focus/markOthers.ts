@@ -19,7 +19,8 @@ const uncontrolledElements = new WeakSet<Element>();
 
 // The page only contains the outermost host of an element inside shadow roots.
 function getLightElement(element: Element): Element {
-  const root = element.getRootNode();
+  // A form exposes its named controls as properties, which can shadow its own methods.
+  const root = Node.prototype.getRootNode.call(element);
   return isShadowRoot(root) ? getLightElement(root.host) : element;
 }
 

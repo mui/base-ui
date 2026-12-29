@@ -10,8 +10,7 @@ import type { DisabledIndices } from '../../../internals/composite/listIndex';
  * don't minify, and the signature is locked to the caller via `typeof` on the
  * `grid` option of `useListNavigation`.
  *
- * Only moves across rows, whatever the `orientation`: `useListNavigation` handles the horizontal
- * keys as steps through the list.
+ * Only moves across rows: `useListNavigation` handles the horizontal keys as steps through the list.
  *
  * The injected grid navigator only ever operates on a uniform 1x1 grid (sizes are
  * always `1x1` and packing is never dense), so the cell-map machinery that supports
@@ -24,9 +23,7 @@ export function gridNavigation(
   event: React.KeyboardEvent,
   prevIndex: number,
   listRef: React.RefObject<Array<HTMLElement | null>>,
-  orientation: 'horizontal' | 'vertical' | 'both',
   loopFocus: boolean,
-  rtl: boolean,
   disabledIndices: DisabledIndices | undefined,
   minIndex: number,
   maxIndex: number,

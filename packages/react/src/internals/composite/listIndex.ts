@@ -152,6 +152,7 @@ export function getGridRowNavigatedIndex(
   let currentRowEl: Element | null = null;
   let hasRoleRow = false;
   let visibleItemCount = 0;
+  let maxRowLength = 0;
 
   list.forEach((el, index) => {
     if (el == null) {
@@ -166,11 +167,11 @@ export function getGridRowNavigatedIndex(
 
     hasRoleRow ||= rowEl != null;
     visibleItemCount += 1;
-    rows[rows.length - 1].push(index);
+    maxRowLength = Math.max(maxRowLength, rows[rows.length - 1].push(index));
   });
 
   const hasDomRows = hasRoleRow && rows.some((row) => row.length !== cols);
-  const verticalCols = hasRoleRow ? Math.max(...rows.map((row) => row.length)) : cols;
+  const verticalCols = hasRoleRow ? maxRowLength : cols;
 
   let rowIndex: number | undefined;
   if (hasDomRows) {

@@ -22,7 +22,7 @@ function getDevElementIds(map: PopupTriggerMap) {
 /**
  * Data structure to keep track of popup trigger elements by their IDs.
  *
- * Element lookups iterate the id map rather than maintaining a parallel Set. Registration is O(1),
+ * Element lookups iterate the entries rather than maintaining a parallel Set. Registration is O(1),
  * while `hasElement` and `hasMatchingElement` are linear in the number of triggers.
  */
 export class PopupTriggerMap extends Map<string, Element> {

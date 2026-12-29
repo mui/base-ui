@@ -762,5 +762,20 @@ describe('useRenderElement', () => {
       expect(element.style.color).toBe('blue');
       expect(element.style.padding).toBe(padding);
     });
+
+    it('leaves out a `style` function that resolves to nothing', async () => {
+      let renderedStyle: unknown = 'not rendered';
+      await render(
+        <Direct
+          style={() => undefined}
+          render={(props) => {
+            renderedStyle = props.style;
+            return <div {...props} />;
+          }}
+        />,
+      );
+
+      expect(renderedStyle).toBe(undefined);
+    });
   });
 });

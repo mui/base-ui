@@ -87,6 +87,7 @@ export function usePopupPositioner<State extends PopupPositionerState>(
   options: UsePopupPositionerOptions<State>,
 ): UsePopupPositionerReturnValue {
   const {
+    // Only read to keep the positioning props out of `elementProps`.
     anchor,
     positionMethod,
     side,

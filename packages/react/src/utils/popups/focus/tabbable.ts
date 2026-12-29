@@ -1,6 +1,6 @@
-import { getComputedStyle, getNodeName } from '@floating-ui/utils/dom';
+import { getComputedStyle, getNodeName, isShadowRoot } from '@floating-ui/utils/dom';
 import { ownerDocument } from '@base-ui/utils/owner';
-import { activeElement, closest, contains } from '@base-ui/utils/shadowDom';
+import { activeElement, contains } from '@base-ui/utils/shadowDom';
 import { isElementVisible } from '../../../internals/composite/listIndex';
 
 export type FocusableElement = HTMLElement | SVGElement;
@@ -11,15 +11,22 @@ const CANDIDATE_SELECTOR =
 // The first `summary` child is the only one that toggles its `details`.
 const EXCLUDED_SELECTOR = 'input[type="hidden"],summary:not(details>summary:first-of-type)';
 
-// A form exposes its named controls as properties, which can shadow its own methods.
+// A form exposes its named controls as properties, which can shadow the built-in ones. These helpers
+// go through the prototype so a control's name can't break the walk or make it endless.
 function matches(element: Element, selector: string) {
   return Element.prototype.matches.call(element, selector);
 }
 
-function getParentElement(element: Element) {
-  // A form exposes its named controls as properties, so prefer `parentElement` over `parentNode`: a
-  // control with that name would make the walk endless.
-  return element.assignedSlot ?? element.parentElement ?? closest(element.parentNode, '*');
+function getParentElement(element: Element): Element | null {
+  const parent =
+    Reflect.get(Element.prototype, 'assignedSlot', element) ??
+    Reflect.get(Element.prototype, 'parentElement', element);
+  if (parent) {
+    return parent;
+  }
+
+  const root = Node.prototype.getRootNode.call(element);
+  return isShadowRoot(root) ? root.host : null;
 }
 
 function getDetailsSummary(details: Element) {
@@ -207,7 +214,7 @@ export function enableFocusInside(container: HTMLElement) {
   const elements: FocusableElement[] = [];
   appendDescendants(
     container,
-    (element): element is FocusableElement => element.hasAttribute('data-tabindex'),
+    (element): element is FocusableElement => matches(element, '[data-tabindex]'),
     elements,
   );
   elements.forEach((element) => {

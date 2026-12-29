@@ -55,7 +55,8 @@ export function useRenderElement<
   const className = resolveClassName(componentProps.className, state);
   const style = resolveStyle(componentProps.style, state);
 
-  // `getStateAttributesProps` returns a new object, so `outProps` is always mutable.
+  // `outProps` is mutated below. `getStateAttributesProps` returns a new object, and a function in
+  // `props` must return either a new object or the one it receives.
   let outProps: React.HTMLAttributes<any> & React.RefAttributes<any> = getStateAttributesProps(
     state,
     params.stateAttributesMapping,

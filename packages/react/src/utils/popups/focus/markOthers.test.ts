@@ -1,4 +1,5 @@
 import { expect, afterEach, test } from 'vitest';
+import { isJSDOM } from '#test-utils';
 import { markOthers } from './markOthers';
 
 afterEach(() => {
@@ -416,4 +417,25 @@ test('keeps the page host of a target inside nested shadow roots exposed', () =>
   expect(outerHost).not.toHaveAttribute('data-base-ui-inert');
 
   cleanup();
+});
+
+// jsdom doesn't let a form's named controls shadow its built-in properties.
+test.skipIf(isJSDOM)('hides the page around a form with a control named `getRootNode`', () => {
+  const outside = document.createElement('div');
+  const form = document.createElement('form');
+  const input = document.createElement('input');
+  input.name = 'getRootNode';
+  form.append(input);
+  document.body.append(outside, form);
+
+  expect(Reflect.get(form, 'getRootNode')).toBe(input);
+
+  const cleanup = markOthers([form], { ariaHidden: true });
+
+  expect(outside).toHaveAttribute('aria-hidden', 'true');
+  expect(form).not.toHaveAttribute('aria-hidden');
+
+  cleanup();
+
+  expect(outside).not.toHaveAttribute('aria-hidden');
 });

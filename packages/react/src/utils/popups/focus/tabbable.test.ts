@@ -12,6 +12,7 @@ import {
 } from './tabbable';
 
 afterEach(() => {
+  vi.restoreAllMocks();
   document.body.innerHTML = '';
 });
 
@@ -42,29 +43,73 @@ it.skipIf(isJSDOM)(
   },
 );
 
-it.skipIf(isJSDOM)('walks out of a form whose control name shadows `parentNode`', () => {
-  const form = document.createElement('form');
-  const input = document.createElement('input');
-  input.name = 'parentNode';
-  form.append(input);
-  document.body.append(form);
+// jsdom doesn't let a form's named controls shadow its built-in properties.
+it.skipIf(isJSDOM).each([
+  { name: 'assignedSlot', type: 'text', container: 'the page' },
+  { name: 'assignedSlot', type: 'hidden', container: 'the page' },
+  { name: 'parentElement', type: 'text', container: 'the page' },
+  { name: 'parentElement', type: 'hidden', container: 'the page' },
+  { name: 'parentNode', type: 'text', container: 'the page' },
+  { name: 'parentNode', type: 'text', container: 'a shadow root' },
+  { name: 'getRootNode', type: 'text', container: 'a shadow root' },
+])(
+  'walks out of a form inside $container with a $type control named $name',
+  ({ name, type, container }) => {
+    const form = document.createElement('form');
+    const input = document.createElement('input');
+    const button = document.createElement('button');
+    input.name = name;
+    input.type = type;
+    form.append(input, button);
 
-  // An endless walk would hang the browser, so make it throw instead.
-  const { matches } = Element.prototype;
-  let calls = 0;
-  vi.spyOn(Element.prototype, 'matches').mockImplementation(function limitedMatches(
-    this: Element,
-    selector: string,
-  ) {
-    calls += 1;
-    if (calls > 10_000) {
-      throw new Error('Endless walk');
+    if (container === 'a shadow root') {
+      const host = document.createElement('div');
+      host.attachShadow({ mode: 'open' }).append(form);
+      document.body.append(host);
+    } else {
+      document.body.append(form);
     }
-    return matches.call(this, selector);
-  });
 
-  expect(tabbable(document.body)).toEqual([input]);
-});
+    expect(Reflect.get(form, name)).toBe(input);
+
+    // An endless walk would hang the browser, so make it throw instead.
+    const { matches } = Element.prototype;
+    let calls = 0;
+    vi.spyOn(Element.prototype, 'matches').mockImplementation(function limitedMatches(
+      this: Element,
+      selector: string,
+    ) {
+      calls += 1;
+      if (calls > 10_000) {
+        throw new Error('Endless walk');
+      }
+      return matches.call(this, selector);
+    });
+
+    expect(tabbable(document.body)).toEqual(type === 'hidden' ? [button] : [input, button]);
+  },
+);
+
+it.skipIf(isJSDOM)(
+  'restores the tab order around a form with a control named `hasAttribute`',
+  () => {
+    const button = document.createElement('button');
+    const form = document.createElement('form');
+    const input = document.createElement('input');
+    input.type = 'hidden';
+    input.name = 'hasAttribute';
+    form.append(input);
+    document.body.append(button, form);
+
+    expect(Reflect.get(form, 'hasAttribute')).toBe(input);
+
+    disableFocusInside(document.body);
+    expect(button).toHaveAttribute('tabindex', '-1');
+
+    enableFocusInside(document.body);
+    expect(button).not.toHaveAttribute('tabindex');
+  },
+);
 
 it.each([
   { name: 'from inside it', getContainer: (form: HTMLFormElement) => form },

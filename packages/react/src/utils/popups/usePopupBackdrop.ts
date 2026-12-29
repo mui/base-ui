@@ -4,6 +4,7 @@ import type { SelectorStore } from '@base-ui/utils/store';
 import { useRenderElement } from '../../internals/useRenderElement';
 import type { TransitionStatus } from '../../internals/useTransitionStatus';
 import type { BaseUIComponentProps } from '../../internals/types';
+import { resolveStyle } from '../resolveStyle';
 import { popupTransitionStateMapping } from './popupStateMapping';
 
 /**
@@ -24,19 +25,23 @@ export function usePopupBackdrop(
   >,
   componentProps: BaseUIComponentProps<'div', any>,
   ref: React.Ref<HTMLDivElement> | React.Ref<HTMLDivElement>[],
-  style?: React.CSSProperties,
+  style?: React.CSSProperties | ((state: { open: boolean }) => React.CSSProperties),
   enabled?: boolean,
 ) {
   const mounted = store.useState('mounted');
+  const state = {
+    open: store.useState('open'),
+    transitionStatus: store.useState('transitionStatus'),
+  };
 
   return useRenderElement('div', componentProps, {
-    state: { open: store.useState('open'), transitionStatus: store.useState('transitionStatus') },
+    state,
     ref,
     props: [
       {
         role: 'presentation',
         hidden: !mounted,
-        style: { ...style, userSelect: 'none', WebkitUserSelect: 'none' },
+        style: { ...resolveStyle(style, state), userSelect: 'none', WebkitUserSelect: 'none' },
       },
       componentProps,
     ],
