@@ -1,6 +1,5 @@
 'use client';
 import * as React from 'react';
-import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import type { BaseUIComponentProps } from '../../internals/types';
 import { useScrollAreaViewportContext } from '../viewport/ScrollAreaViewportContext';
 import { useRenderElement } from '../../internals/useRenderElement';
@@ -19,35 +18,11 @@ export const ScrollAreaContent = React.forwardRef(function ScrollAreaContent(
   componentProps: ScrollAreaContent.Props,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const { render, className, style, ...elementProps } = componentProps;
-
-  const computeThumbPosition = useScrollAreaViewportContext();
-  const { hasMeasuredScrollbar, viewportState } = useScrollAreaRootContext();
-
-  // The render prop can replace the content element without remounting this part.
-  const observeContent = useStableCallback((element: HTMLElement | null) => {
-    if (!element || typeof ResizeObserver === 'undefined') {
-      return undefined;
-    }
-
-    // The viewport's initial measurement already covers content present on mount.
-    // For nodes attached later, compute overflow on the first notification too.
-    let shouldCompute = hasMeasuredScrollbar;
-    const resizeObserver = new ResizeObserver(() => {
-      if (shouldCompute) {
-        computeThumbPosition();
-      }
-      shouldCompute = true;
-    });
-    resizeObserver.observe(element);
-
-    return () => {
-      resizeObserver.disconnect();
-    };
-  });
+  const observeResize = useScrollAreaViewportContext();
+  const { viewportState } = useScrollAreaRootContext();
 
   const element = useRenderElement('div', componentProps, {
-    ref: [forwardedRef, observeContent],
+    ref: [forwardedRef, observeResize],
     state: viewportState,
     stateAttributesMapping: scrollAreaStateAttributesMapping,
     props: [
@@ -58,7 +33,7 @@ export const ScrollAreaContent = React.forwardRef(function ScrollAreaContent(
           minWidth: 'fit-content',
         },
       },
-      elementProps,
+      componentProps,
     ],
   });
 

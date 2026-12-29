@@ -32,14 +32,7 @@ export const CollapsibleTrigger = React.forwardRef(function CollapsibleTrigger(
     disabled: contextDisabled,
   } = useCollapsibleRootContext();
 
-  const {
-    className,
-    disabled: disabledProp,
-    render,
-    nativeButton = true,
-    style,
-    ...elementProps
-  } = componentProps;
+  const { disabled: disabledProp, nativeButton = true, ...elementProps } = componentProps;
 
   const disabled = disabledProp || contextDisabled;
 
@@ -48,7 +41,7 @@ export const CollapsibleTrigger = React.forwardRef(function CollapsibleTrigger(
     native: nativeButton,
   });
 
-  return useRenderElement('button', componentProps, {
+  return useRenderElement('button', elementProps, {
     state: { ...state, disabled },
     ref: [forwardedRef, buttonRef],
     props: [

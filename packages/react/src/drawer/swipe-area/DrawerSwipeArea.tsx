@@ -55,14 +55,7 @@ export const DrawerSwipeArea = React.forwardRef(function DrawerSwipeArea(
   componentProps: DrawerSwipeArea.Props,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const {
-    render,
-    className,
-    style,
-    disabled = false,
-    swipeDirection: swipeDirectionProp,
-    ...elementProps
-  } = componentProps;
+  const { disabled = false, swipeDirection: swipeDirectionProp, ...elementProps } = componentProps;
 
   const store = useDialogRootContext();
   const { swipeDirection, frontmostHeight, swipeAreaActiveRef } = useDrawerRootContext();
@@ -341,7 +334,7 @@ export const DrawerSwipeArea = React.forwardRef(function DrawerSwipeArea(
     disabled,
   };
 
-  return useRenderElement('div', componentProps, {
+  return useRenderElement('div', elementProps, {
     state,
     ref: [forwardedRef, swipeAreaRef, registerTrigger],
     stateAttributesMapping,

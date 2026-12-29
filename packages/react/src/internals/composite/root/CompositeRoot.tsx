@@ -6,6 +6,7 @@ import type { CompositeMetadata } from '../list/CompositeList';
 import { useCompositeRoot } from './useCompositeRoot';
 import { CompositeRootContext } from './CompositeRootContext';
 import { useRenderElement } from '../../useRenderElement';
+import type { UseRenderElementComponentProps } from '../../useRenderElement';
 import type { BaseUIComponentProps, BaseUIEvent } from '../../types';
 import type { ModifierKey } from '../composite';
 import type { CompositeGridNavigator } from './gridNavigation';
@@ -16,9 +17,6 @@ export function CompositeRoot<Metadata extends {}, State extends Record<string, 
   componentProps: CompositeRoot.Props<Metadata, State>,
 ) {
   const {
-    render,
-    className,
-    style,
     refs = EMPTY_ARRAY,
     props = EMPTY_ARRAY as any[],
     state,
@@ -36,6 +34,7 @@ export function CompositeRoot<Metadata extends {}, State extends Record<string, 
     disabledIndices,
     modifierKeys,
     highlightItemOnHover = false,
+    componentProps: partProps,
     tag = 'div',
     ...elementProps
   } = componentProps;
@@ -65,7 +64,7 @@ export function CompositeRoot<Metadata extends {}, State extends Record<string, 
     modifierKeys,
   });
 
-  const element = useRenderElement(tag, componentProps, {
+  const element = useRenderElement(tag, partProps ?? elementProps, {
     state,
     ref: refs,
     props: [defaultProps, ...props, elementProps],
@@ -115,6 +114,11 @@ export interface CompositeRootProps<Metadata, State extends Record<string, any>>
   stateAttributesMapping?: StateAttributesMapping<State> | undefined;
   refs?: React.Ref<HTMLElement | null>[] | undefined;
   tag?: keyof React.JSX.IntrinsicElements | undefined;
+  /**
+   * The props of the part rendering this element. Their `render`, `className` and `style` apply to
+   * it, and are left out where `props` includes this object.
+   */
+  componentProps?: UseRenderElementComponentProps<State> | undefined;
   orientation?: 'horizontal' | 'vertical' | 'both' | undefined;
   grid?: CompositeGridNavigator | undefined;
   loopFocus?: boolean | undefined;

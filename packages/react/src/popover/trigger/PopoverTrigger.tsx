@@ -33,9 +33,6 @@ export const PopoverTrigger = fastComponentRef(function PopoverTrigger(
   forwardedRef: React.ForwardedRef<HTMLElement>,
 ) {
   const {
-    render,
-    className,
-    style,
     disabled = false,
     nativeButton = true,
     handle,
@@ -114,7 +111,7 @@ export const PopoverTrigger = fastComponentRef(function PopoverTrigger(
     open: isOpenedByThisTrigger,
   };
 
-  const element = useRenderElement('button', componentProps, {
+  const element = useRenderElement('button', elementProps, {
     state,
     ref: [buttonRef, forwardedRef, registerTrigger, triggerElementRef],
     props: [

@@ -18,14 +18,7 @@ export const PopoverClose = React.forwardRef(function PopoverClose(
   componentProps: PopoverClose.Props,
   forwardedRef: React.ForwardedRef<HTMLButtonElement>,
 ) {
-  const {
-    render,
-    className,
-    style,
-    disabled = false,
-    nativeButton = true,
-    ...elementProps
-  } = componentProps;
+  const { disabled = false, nativeButton = true, ...elementProps } = componentProps;
 
   const { buttonRef, getButtonProps } = useButton({
     disabled,
@@ -36,7 +29,7 @@ export const PopoverClose = React.forwardRef(function PopoverClose(
   const store = usePopoverRootContext();
   useClosePartRegistration();
 
-  const element = useRenderElement('button', componentProps, {
+  const element = useRenderElement('button', elementProps, {
     ref: [forwardedRef, buttonRef],
     props: [
       {

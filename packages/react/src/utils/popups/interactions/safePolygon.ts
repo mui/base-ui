@@ -92,12 +92,6 @@ export function safePolygon({
     return !!tree?.descendants(nodeId).length;
   }
 
-  function closeIfNoOpenChild() {
-    if (!hasOpenChildNode()) {
-      onClose();
-    }
-  }
-
   // Swaps the axes for a floating element placed to the side, so that the sides that face each
   // other are always `top` and `bottom`.
   function getRect(element: Element) {
@@ -171,7 +165,7 @@ export function safePolygon({
     // ignored.
     // A constant of 1 handles floating point rounding errors.
     if (isBefore ? leaveMain >= refMainEnd - 1 : leaveMain <= refMainStart + 1) {
-      closeIfNoOpenChild();
+      onClose();
       return;
     }
 
@@ -196,7 +190,7 @@ export function safePolygon({
         !(isBetween(cross, refStart, refEnd) && isBetween(main, refMainStart, refMainEnd))) ||
       (!isLeave && isCursorMovingSlowly(clientX, clientY))
     ) {
-      closeIfNoOpenChild();
+      onClose();
       return;
     }
 
@@ -227,9 +221,13 @@ export function safePolygon({
       (crosses(start, startEdge, end, endEdge) !== crosses(end, endEdge, pointOne, pointMain));
 
     if (!isInside) {
-      closeIfNoOpenChild();
+      onClose();
     } else if (!hasLanded) {
-      timeout.start(40, closeIfNoOpenChild);
+      timeout.start(40, () => {
+        if (!hasOpenChildNode()) {
+          onClose();
+        }
+      });
     }
   };
 }

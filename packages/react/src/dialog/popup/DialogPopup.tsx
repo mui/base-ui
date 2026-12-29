@@ -26,15 +26,7 @@ export const DialogPopup = React.forwardRef(function DialogPopup(
   componentProps: DialogPopup.Props,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const {
-    render,
-    className,
-    style,
-    finalFocus,
-    initialFocus,
-    id: idProp,
-    ...elementProps
-  } = componentProps;
+  const { finalFocus, initialFocus, id: idProp, ...elementProps } = componentProps;
 
   const store = useDialogRootContext();
   const onKeyDown = useDialogPopupKeyDown();
@@ -71,7 +63,7 @@ export const DialogPopup = React.forwardRef(function DialogPopup(
     nestedDialogOpen,
   };
 
-  const element = useRenderElement('div', componentProps, {
+  const element = useRenderElement('div', elementProps, {
     state,
     props: [
       rootPopupProps,

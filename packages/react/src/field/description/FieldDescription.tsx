@@ -20,7 +20,7 @@ export const FieldDescription = React.forwardRef(function FieldDescription(
   componentProps: FieldDescription.Props,
   forwardedRef: React.ForwardedRef<HTMLParagraphElement>,
 ) {
-  const { render, id: idProp, className, style, ...elementProps } = componentProps;
+  const { id: idProp, ...elementProps } = componentProps;
 
   const defaultId = useBaseUiId(idProp);
   const id = resolveRenderedId(componentProps, defaultId) || undefined;
@@ -35,7 +35,7 @@ export const FieldDescription = React.forwardRef(function FieldDescription(
 
   useFieldMessageId(id);
 
-  const element = useRenderElement('p', componentProps, {
+  const element = useRenderElement('p', elementProps, {
     ref: forwardedRef,
     state,
     props: [{ id }, elementProps],

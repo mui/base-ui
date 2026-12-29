@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { unwrapLazyRenderProp } from './useRenderElement';
+import { getRenderElementProps } from './useRenderElement';
 
 interface ResolveRenderedIdProps {
   id?: string | undefined;
@@ -14,15 +14,8 @@ interface ResolveRenderedIdProps {
  * them.
  */
 export function resolveRenderedId(props: ResolveRenderedIdProps, fallbackId: string | undefined) {
-  const render = unwrapLazyRenderProp(props.render);
-  if (React.isValidElement(render)) {
-    const renderProps = render.props as { id?: string | undefined };
-    if (Object.hasOwn(renderProps, 'id')) {
-      return renderProps.id ?? '';
-    }
-  }
-
-  return props.id ?? fallbackId;
+  const renderProps = getRenderElementProps(props.render);
+  return renderProps && 'id' in renderProps ? (renderProps.id ?? '') : (props.id ?? fallbackId);
 }
 
 /**

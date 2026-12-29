@@ -18,13 +18,10 @@ export const MenuRadioGroupPlain = React.forwardRef(function MenuRadioGroupPlain
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
   const {
-    render,
-    className,
     value: valueProp,
     defaultValue,
     onValueChange: onValueChangeProp,
     disabled: disabledProp = false,
-    style,
     'aria-labelledby': ariaLabelledByProp,
     ...elementProps
   } = componentProps;
@@ -55,15 +52,17 @@ export const MenuRadioGroupPlain = React.forwardRef(function MenuRadioGroupPlain
 
   const state: MenuRadioGroupState = { disabled };
 
-  const element = useRenderElement('div', componentProps, {
+  const element = useRenderElement('div', elementProps, {
     state,
     ref: forwardedRef,
-    props: {
-      role: 'group',
-      'aria-labelledby': ariaLabelledByProp ?? labelId,
-      'aria-disabled': disabled || undefined,
-      ...elementProps,
-    },
+    props: [
+      {
+        role: 'group',
+        'aria-labelledby': ariaLabelledByProp ?? labelId,
+        'aria-disabled': disabled || undefined,
+      },
+      elementProps,
+    ],
   });
 
   const context: MenuRadioGroupContext = React.useMemo(

@@ -899,7 +899,7 @@ describe('<Drawer.SwipeArea />', () => {
         expect(swipeArea).toHaveAttribute('id');
       });
 
-      expect(storeRef.current!.context.triggerElements.getById(swipeArea.id)).toBe(swipeArea);
+      expect(storeRef.current!.context.triggerElements.get(swipeArea.id)).toBe(swipeArea);
     } finally {
       useIdMockState.returnUndefined = false;
     }
@@ -920,12 +920,12 @@ describe('<Drawer.SwipeArea />', () => {
     const { setProps } = await render(<App id="first" />);
 
     const swipeArea = screen.getByTestId('swipe-area');
-    expect(storeRef.current!.context.triggerElements.getById('first')).toBe(swipeArea);
+    expect(storeRef.current!.context.triggerElements.get('first')).toBe(swipeArea);
 
     await setProps({ id: 'second' });
 
-    expect(storeRef.current!.context.triggerElements.getById('first')).toBeUndefined();
-    expect(storeRef.current!.context.triggerElements.getById('second')).toBe(swipeArea);
+    expect(storeRef.current!.context.triggerElements.get('first')).toBeUndefined();
+    expect(storeRef.current!.context.triggerElements.get('second')).toBe(swipeArea);
     expect(storeRef.current!.context.triggerElements.size).toBe(1);
   });
 

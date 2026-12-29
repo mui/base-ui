@@ -876,6 +876,61 @@ describe('<Select.Popup />', () => {
     },
   );
 
+  it.skipIf(isJSDOM).each([
+    { name: 'undefined', top: undefined },
+    { name: '0', top: 0 },
+  ])('grows from the bottom after reopening with top: $name on the positioner', async ({ top }) => {
+    const rowStyle = { display: 'flex', alignItems: 'center', height: 32 };
+    const { user } = await render(
+      <Select.Root defaultValue="first">
+        <Select.Trigger style={{ ...rowStyle, position: 'fixed', top: 100, left: 40 }}>
+          <Select.Value data-testid="value" />
+        </Select.Trigger>
+        <Select.Portal>
+          <Select.Positioner data-testid="positioner" style={{ top }}>
+            <Select.Popup>
+              <Select.List>
+                <Select.Item value="first" style={rowStyle}>
+                  <Select.ItemText data-testid="text">First</Select.ItemText>
+                </Select.Item>
+                <Select.Item value="second" style={{ height: '200vh' }}>
+                  Second
+                </Select.Item>
+              </Select.List>
+            </Select.Popup>
+          </Select.Positioner>
+        </Select.Portal>
+      </Select.Root>,
+    );
+
+    await user.tab();
+    await user.keyboard('{Enter}');
+    const positioner = screen.getByTestId('positioner');
+    const value = screen.getByTestId('value');
+    const text = screen.getByTestId('text');
+    await waitFor(() => expect(positioner.style.bottom).toBe('0px'));
+    expect(Math.abs(getCenterY(value) - getCenterY(text))).toBeLessThan(1);
+
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(positioner).toHaveAttribute('hidden'));
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(positioner.style.bottom).toBe('0px'));
+    expect(Math.abs(getCenterY(value) - getCenterY(text))).toBeLessThan(1);
+
+    // The popup grows until it runs out of room, then the list scrolls the remaining distance.
+    const list = screen.getByRole('listbox');
+    const before = positioner.getBoundingClientRect();
+    const distance = 120;
+    list.scrollTop = distance;
+    fireEvent.scroll(list);
+    const after = positioner.getBoundingClientRect();
+    const growth = after.height - before.height;
+    expect(Math.abs(after.bottom - before.bottom)).toBeLessThan(1);
+    expect(growth).toBeGreaterThan(0);
+    expect(list.scrollTop).toBeGreaterThan(0);
+    expect(Math.abs(list.scrollTop + growth - distance)).toBeLessThan(1);
+  });
+
   it.skipIf(isJSDOM)('keeps item text aligned with the trigger after reopening', async () => {
     const itemStyle: React.CSSProperties = {
       padding: '8px 16px 8px 10px',

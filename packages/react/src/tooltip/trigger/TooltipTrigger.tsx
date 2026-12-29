@@ -42,9 +42,6 @@ export const TooltipTrigger = fastComponentRef(function TooltipTrigger(
   forwardedRef: React.ForwardedRef<Element>,
 ) {
   const {
-    render,
-    className,
-    style,
     handle,
     payload,
     disabled: disabledProp,
@@ -180,7 +177,7 @@ export const TooltipTrigger = fastComponentRef(function TooltipTrigger(
 
   const state: TooltipTriggerState = { open: isOpenedByThisTrigger };
 
-  const element = useRenderElement('button', componentProps, {
+  const element = useRenderElement('button', elementProps, {
     state,
     ref: [forwardedRef, registerTrigger, triggerElementRef],
     props: [

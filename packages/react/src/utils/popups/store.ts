@@ -534,8 +534,7 @@ export abstract class BasePopupStore<
     }
 
     return (
-      this.context.triggerElements.getById(activeTriggerId) ??
-      activeTriggerElementSelector(this.state)
+      this.context.triggerElements.get(activeTriggerId) ?? activeTriggerElementSelector(this.state)
     );
   }
 

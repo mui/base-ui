@@ -18,11 +18,8 @@ export const ToolbarInput = React.forwardRef(function ToolbarInput(
   forwardedRef: React.ForwardedRef<HTMLInputElement>,
 ) {
   const {
-    className,
     focusableWhenDisabled = true,
-    render,
     disabled: disabledProp = false,
-    style,
     ...elementProps
   } = componentProps;
 
@@ -63,10 +60,8 @@ export const ToolbarInput = React.forwardRef(function ToolbarInput(
 
   return (
     <CompositeItem
+      componentProps={elementProps}
       tag="input"
-      render={render}
-      className={className}
-      style={style}
       metadata={itemMetadata}
       state={state}
       refs={[forwardedRef]}

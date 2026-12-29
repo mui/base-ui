@@ -17,14 +17,7 @@ export const FilterDropdownClear = React.forwardRef(function FilterDropdownClear
   componentProps: FilterDropdownClear.Props,
   forwardedRef: React.ForwardedRef<HTMLButtonElement>,
 ) {
-  const {
-    render,
-    className,
-    style,
-    disabled: disabledProp = false,
-    nativeButton = true,
-    ...elementProps
-  } = componentProps;
+  const { disabled: disabledProp = false, nativeButton = true, ...elementProps } = componentProps;
 
   const context = useFilterDropdownRootContext();
   const value = useFilterDropdownValueContext();
@@ -40,7 +33,7 @@ export const FilterDropdownClear = React.forwardRef(function FilterDropdownClear
     disabled,
   };
 
-  return useRenderElement('button', componentProps, {
+  return useRenderElement('button', elementProps, {
     enabled: visible,
     state,
     ref: [forwardedRef, buttonRef],

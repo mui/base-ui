@@ -8,7 +8,7 @@ import type { UseTypeaheadProps, UseTypeaheadReturnValue } from './useTypeahead'
 const LABELS = ['ab', 'b', 'c'];
 
 function List(
-  props: Pick<UseTypeaheadProps, 'onMatch' | 'onTyping' | 'stopTypingKeys'> &
+  props: Pick<UseTypeaheadProps, 'onMatch' | 'stopTypingKeys'> &
     Partial<Pick<UseTypeaheadProps, 'getLabel'>> & {
       actionsRef: React.RefObject<UseTypeaheadReturnValue | null>;
     },
@@ -30,17 +30,17 @@ describe('useTypeahead', () => {
 
   function renderList(props: Partial<Pick<UseTypeaheadProps, 'stopTypingKeys' | 'getLabel'>> = {}) {
     const onMatch = vi.fn();
-    const onTyping = vi.fn();
     const actionsRef = React.createRef<UseTypeaheadReturnValue>();
-    return render(
-      <List actionsRef={actionsRef} onMatch={onMatch} onTyping={onTyping} {...props} />,
-    ).then(() => ({ onMatch, onTyping, actions: actionsRef.current! }));
+    return render(<List actionsRef={actionsRef} onMatch={onMatch} {...props} />).then(() => ({
+      onMatch,
+      actions: actionsRef.current!,
+    }));
   }
 
   function type(key: string) {
     const list = screen.getByRole('listbox');
     list.focus();
-    fireEvent.keyDown(list, { key });
+    return fireEvent.keyDown(list, { key });
   }
 
   describe('prop: stopTypingKeys', () => {
@@ -83,11 +83,10 @@ describe('useTypeahead', () => {
     { name: 'Alt', event: { key: 'a', altKey: true } },
     { name: 'a function key', event: { key: 'F2' } },
   ])('ignores $name without consuming the next letter', async ({ event }) => {
-    const { onMatch, onTyping } = await renderList({ stopTypingKeys: true });
+    const { onMatch } = await renderList({ stopTypingKeys: true });
     const list = screen.getByRole('listbox');
     list.focus();
     expect(fireEvent.keyDown(list, event)).toBe(true);
-    expect(onTyping).not.toHaveBeenCalled();
     expect(onMatch).not.toHaveBeenCalled();
 
     type('b');
@@ -113,42 +112,14 @@ describe('useTypeahead', () => {
     expect(onMatch.mock.calls.map(([index]) => index)).toEqual([0, 0]);
   });
 
-  it.each([{ name: 'endSession' as const }, { name: 'reset' as const }])(
-    '$name starts a new search with the next key',
-    async ({ name }) => {
-      const { onMatch, actions } = await renderList();
+  it('starts a new search with the next key after endSession', async () => {
+    const { onMatch, actions } = await renderList();
 
-      type('a');
-      actions[name]();
-      type('b');
-
-      expect(onMatch.mock.calls.map(([index]) => index)).toEqual([0, 1]);
-    },
-  );
-
-  it('continues an unmatched search after a navigation key', async () => {
-    const { onTyping, actions } = await renderList({ stopTypingKeys: true });
-
+    type('a');
+    actions.endSession();
     type('b');
-    type(' ');
-    expect(actions.isTyping()).toBe(true);
-    expect(onTyping).toHaveBeenLastCalledWith(true);
 
-    type('ArrowDown');
-    expect(onTyping).toHaveBeenLastCalledWith(false);
-    expect(actions.isTyping()).toBe(true);
-  });
-
-  describe('endSession', () => {
-    it('reports that typing stopped', async () => {
-      const { onTyping, actions } = await renderList({ stopTypingKeys: true });
-      type('a');
-      expect(onTyping).toHaveBeenLastCalledWith(true);
-
-      actions.endSession();
-
-      expect(onTyping).toHaveBeenLastCalledWith(false);
-    });
+    expect(onMatch.mock.calls.map(([index]) => index)).toEqual([0, 1]);
   });
 
   describe('search timeout', () => {
@@ -156,36 +127,79 @@ describe('useTypeahead', () => {
     clock.withFakeTimers();
 
     it.each([
-      { name: 'continues the search', delay: 749, expectedIndex: 0 },
-      { name: 'starts a new search', delay: 750, expectedIndex: 1 },
-    ])('$name after $delay ms', async ({ delay, expectedIndex }) => {
+      { name: 'continues the search just before', delay: 999, expected: 0 },
+      { name: 'starts a new search after', delay: 1000, expected: 1 },
+    ])('$name the timeout', async ({ delay, expected }) => {
       const onMatch = vi.fn();
       await renderWithClock(<List actionsRef={React.createRef()} onMatch={onMatch} />);
 
       type('a');
-      expect(onMatch).toHaveBeenCalledWith(0, expect.anything());
       clock.tick(delay);
       type('b');
 
       // "ab" still matches the first label, whereas "b" alone matches the second.
-      expect(onMatch.mock.calls.map(([index]) => index)).toEqual([0, expectedIndex]);
+      expect(onMatch.mock.calls.map(([index]) => index)).toEqual([0, expected]);
+    });
+  });
+
+  describe('Space', () => {
+    const labels = ['New file', 'New folder', 'folder'];
+    const getLabel = (index: number) => labels[index];
+
+    it('continues the search when an item matches with it', async () => {
+      const { onMatch } = await renderList({ getLabel });
+
+      for (const key of 'new') {
+        type(key);
+      }
+      expect(type(' ')).toBe(false);
+      type('f');
+      type('o');
+
+      // "new f" matches both files, and "new fo" only the folder.
+      expect(onMatch.mock.lastCall?.[0]).toBe(1);
     });
 
-    it('cancels the pending end of a search that matched nothing', async () => {
-      const onTyping = vi.fn();
-      const actionsRef = React.createRef<UseTypeaheadReturnValue>();
-      await renderWithClock(<List actionsRef={actionsRef} onTyping={onTyping} onMatch={vi.fn()} />);
+    it('matches a non-breaking space in a label', async () => {
+      const { onMatch } = await renderList({
+        getLabel: (index) => labels[index].replace(' ', '\u00a0'),
+      });
 
-      type('x');
-      expect(onTyping).toHaveBeenCalledTimes(1);
-      clock.tick(750);
-      expect(onTyping).toHaveBeenCalledTimes(2);
+      for (const key of 'new') {
+        type(key);
+      }
+      expect(type(' ')).toBe(false);
+      type('f');
+      type('o');
 
-      type('x');
-      expect(onTyping).toHaveBeenCalledTimes(3);
-      actionsRef.current!.reset();
-      clock.tick(750);
-      expect(onTyping).toHaveBeenCalledTimes(3);
+      expect(onMatch.mock.lastCall?.[0]).toBe(1);
+    });
+
+    it.each(['ArrowDown', 'ArrowUp', 'Home', 'End'])(
+      'activates instead of continuing the search after %s',
+      async (key) => {
+        await renderList({ getLabel });
+
+        for (const letter of 'new') {
+          type(letter);
+        }
+        type(key);
+
+        expect(type(' ')).toBe(true);
+      },
+    );
+
+    it('ends the search and keeps its default action when no item matches with it', async () => {
+      const { onMatch } = await renderList({ getLabel });
+
+      type('n');
+      expect(onMatch).toHaveBeenCalledTimes(1);
+      expect(type(' ')).toBe(true);
+      expect(onMatch).toHaveBeenCalledTimes(1);
+
+      // Neither "n f" nor " f" would match.
+      type('f');
+      expect(onMatch.mock.lastCall?.[0]).toBe(2);
     });
   });
 });

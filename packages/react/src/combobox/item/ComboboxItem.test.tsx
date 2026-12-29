@@ -504,6 +504,44 @@ describe('<Combobox.Item />', () => {
       expect(screen.queryByRole('listbox')).toBe(null);
     });
 
+    it('keeps the ref of an item attached when filtering changes its index', async () => {
+      const ref = vi.fn();
+
+      function Items() {
+        return Combobox.useFilteredItems<string>().map((item) => (
+          <Combobox.Item key={item} value={item} ref={item === 'banana' ? ref : undefined}>
+            {item}
+          </Combobox.Item>
+        ));
+      }
+
+      const { user } = await render(
+        <Combobox.Root virtualized items={['apple', 'banana']} defaultOpen>
+          <Combobox.Input data-testid="input" />
+          <Combobox.Portal>
+            <Combobox.Positioner>
+              <Combobox.Popup>
+                <Combobox.List>
+                  <Items />
+                </Combobox.List>
+              </Combobox.Popup>
+            </Combobox.Positioner>
+          </Combobox.Portal>
+        </Combobox.Root>,
+      );
+
+      const banana = screen.getByRole('option', { name: 'banana' });
+      expect(banana.id).toMatch(/-1$/);
+      ref.mockClear();
+
+      await user.type(screen.getByTestId('input'), 'b');
+      await waitFor(() => expect(screen.queryByRole('option', { name: 'apple' })).toBe(null));
+
+      expect(screen.getByRole('option', { name: 'banana' })).toBe(banana);
+      expect(banana.id).toMatch(/-0$/);
+      expect(ref).not.toHaveBeenCalled();
+    });
+
     it('selects the clicked filtered item after filtering', async () => {
       const { user } = await render(<VirtualizedCombobox />);
 
@@ -644,6 +682,115 @@ describe('<Combobox.Item />', () => {
     });
   });
 
+  describe('changing how items are indexed at runtime', () => {
+    const fruits = ['apple', 'banana', 'cherry'];
+
+    function Fruits(props: { virtualized: boolean; indexed: boolean }) {
+      return (
+        <Combobox.Root virtualized={props.virtualized} items={fruits} defaultValue="banana">
+          <Combobox.Input data-testid="input" />
+          <Combobox.Portal>
+            <Combobox.Positioner>
+              <Combobox.Popup>
+                <Combobox.List>
+                  {fruits.map((fruit, index) => (
+                    <Combobox.Item
+                      key={fruit}
+                      value={fruit}
+                      index={props.indexed ? index : undefined}
+                    >
+                      {fruit}
+                    </Combobox.Item>
+                  ))}
+                </Combobox.List>
+              </Combobox.Popup>
+            </Combobox.Positioner>
+          </Combobox.Portal>
+        </Combobox.Root>
+      );
+    }
+
+    it.each([
+      {
+        name: 'virtualized turns on without an index',
+        from: { virtualized: false, indexed: false },
+        to: { virtualized: true, indexed: false },
+      },
+      {
+        name: 'virtualized turns off without an index',
+        from: { virtualized: true, indexed: false },
+        to: { virtualized: false, indexed: false },
+      },
+      {
+        name: 'virtualized turns on with an index',
+        from: { virtualized: false, indexed: true },
+        to: { virtualized: true, indexed: true },
+      },
+      {
+        name: 'virtualized turns off with an index',
+        from: { virtualized: true, indexed: true },
+        to: { virtualized: false, indexed: true },
+      },
+      {
+        name: 'a virtualized item gains an index',
+        from: { virtualized: true, indexed: false },
+        to: { virtualized: true, indexed: true },
+      },
+      {
+        name: 'a virtualized item loses its index',
+        from: { virtualized: true, indexed: true },
+        to: { virtualized: true, indexed: false },
+      },
+      {
+        name: 'a non-virtualized item gains an index',
+        from: { virtualized: false, indexed: false },
+        to: { virtualized: false, indexed: true },
+      },
+      {
+        name: 'a non-virtualized item loses its index',
+        from: { virtualized: false, indexed: true },
+        to: { virtualized: false, indexed: false },
+      },
+    ])('keeps selection and highlight working when $name', async ({ from, to }) => {
+      const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+      const { user, setProps } = await render(<Fruits {...from} />);
+
+      const input = screen.getByTestId('input');
+      await user.click(input);
+      await waitFor(() =>
+        expect(screen.getByRole('option', { name: 'banana' })).toHaveAttribute(
+          'aria-selected',
+          'true',
+        ),
+      );
+
+      await setProps(to);
+      await flushMicrotasks();
+
+      expect(consoleError).not.toHaveBeenCalled();
+      expect(screen.getByRole('option', { name: 'banana' })).toHaveAttribute(
+        'aria-selected',
+        'true',
+      );
+
+      const cherry = screen.getByRole('option', { name: 'cherry' });
+      await hoverItem(user, cherry);
+      await waitFor(() => expect(cherry).toHaveAttribute('data-highlighted'));
+      expect(input).toHaveAttribute('aria-activedescendant', cherry.id);
+
+      await user.keyboard('{ArrowUp}');
+      await waitFor(() =>
+        expect(screen.getByRole('option', { name: 'banana' })).toHaveAttribute('data-highlighted'),
+      );
+      expect(cherry).not.toHaveAttribute('data-highlighted');
+
+      await user.keyboard('{ArrowUp}{Enter}');
+      await waitFor(() => expect(input).toHaveValue('apple'));
+      expect(consoleError).not.toHaveBeenCalled();
+    });
+  });
+
   // A keystroke that doesn't change which items match must not re-render the items that stay
   // mounted. Items used to re-render on every keystroke because they subscribed to the
   // derived-items context, whose identity changes per keystroke. This guards the split that keeps
@@ -698,6 +845,49 @@ describe('<Combobox.Item />', () => {
       await waitFor(() => expect(screen.getByTestId('input')).toHaveValue('a'));
       expect(screen.getAllByRole('option')).toHaveLength(3);
 
+      expect(renderSpy).not.toHaveBeenCalled();
+    });
+
+    it('does not re-render virtualized items that provide an index', async () => {
+      const items = ['apple', 'apricot', 'avocado'];
+      const renderSpy = vi.fn();
+
+      const LoggingItem = React.forwardRef(function LoggingItem(
+        props: any,
+        ref: React.ForwardedRef<HTMLDivElement>,
+      ) {
+        const { state, ...other } = props;
+        renderSpy();
+        return <div {...other} ref={ref} />;
+      });
+
+      const loggingItem = <LoggingItem />;
+
+      await render(
+        <Combobox.Root virtualized items={items} defaultOpen>
+          <Combobox.Input data-testid="input" />
+          <Combobox.Portal>
+            <Combobox.Positioner>
+              <Combobox.Popup>
+                <Combobox.List>
+                  {items.map((item, index) => (
+                    <Combobox.Item key={item} value={item} index={index} render={loggingItem}>
+                      {item}
+                    </Combobox.Item>
+                  ))}
+                </Combobox.List>
+              </Combobox.Popup>
+            </Combobox.Positioner>
+          </Combobox.Portal>
+        </Combobox.Root>,
+      );
+
+      await waitFor(() => expect(screen.getAllByRole('option')).toHaveLength(3));
+      renderSpy.mockClear();
+
+      fireEvent.change(screen.getByTestId('input'), { target: { value: 'a' } });
+
+      await waitFor(() => expect(screen.getByTestId('input')).toHaveValue('a'));
       expect(renderSpy).not.toHaveBeenCalled();
     });
   });

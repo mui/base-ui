@@ -16,14 +16,12 @@ export const PasswordFieldGroup = React.forwardRef(function PasswordFieldGroup(
   componentProps: PasswordFieldGroup.Props,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const { render, className, style, ...elementProps } = componentProps;
-
   const { state } = usePasswordFieldRootContext();
 
   return useRenderElement('div', componentProps, {
     ref: forwardedRef,
     state,
-    props: elementProps,
+    props: componentProps,
     stateAttributesMapping: fieldValidityMapping,
   });
 });

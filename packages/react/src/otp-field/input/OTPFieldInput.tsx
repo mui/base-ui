@@ -28,9 +28,6 @@ export const OTPFieldInput = React.forwardRef(function OTPFieldInput(
   const {
     'aria-label': externalAriaLabel,
     'aria-labelledby': externalAriaLabelledBy,
-    render,
-    className,
-    style,
     ...elementProps
   } = componentProps;
 
@@ -293,7 +290,7 @@ export const OTPFieldInput = React.forwardRef(function OTPFieldInput(
     },
   };
 
-  return useRenderElement('input', componentProps, {
+  return useRenderElement('input', elementProps, {
     ref: [forwardedRef, listItemRef, inputRef],
     state: inputState,
     props: [inputProps, elementProps],
