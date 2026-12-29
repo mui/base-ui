@@ -1,15 +1,10 @@
 'use client';
 import * as React from 'react';
-import {
-  getComputedStyle,
-  getNearestOverflowAncestor,
-  getParentNode,
-  isElement,
-} from '@floating-ui/utils/dom';
+import { getComputedStyle } from '@floating-ui/utils/dom';
 import { addEventListener } from '@base-ui/utils/addEventListener';
 import { platform } from '@base-ui/utils/platform';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
-import { ownerDocument, ownerWindow } from '@base-ui/utils/owner';
+import { ownerWindow } from '@base-ui/utils/owner';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { useAnimationFrame } from '@base-ui/utils/useAnimationFrame';
 import type { InteractionType } from '@base-ui/utils/useEnhancedClickHandler';
@@ -26,7 +21,7 @@ import type { TransitionStatus } from '../../internals/useTransitionStatus';
 import { useSelectPositionerContext } from '../positioner/SelectPositionerContext';
 import { styleDisableScrollbar } from '../../utils/styles';
 import { useRenderElement } from '../../internals/useRenderElement';
-import { clearStyles, getMaxScrollTop, LIST_FUNCTIONAL_STYLES } from './utils';
+import { clearStyles, getMaxScrollTop, getViewportSize, LIST_FUNCTIONAL_STYLES } from './utils';
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
 import { useToolbarRootContext } from '../../toolbar/root/ToolbarRootContext';
@@ -59,8 +54,13 @@ export const SelectPopupPlain = React.forwardRef(function SelectPopup(
   const multiple = store.useState('multiple');
   const readOnly = store.useField('readOnly');
   const highlightItemOnHover = store.useField('highlightItemOnHover');
-  const { side, align, alignItemWithTriggerActive, isPositioned, setAlignment } =
-    useSelectPositionerContext();
+  const {
+    side,
+    align,
+    alignItemWithTriggerActive,
+    isPositioned,
+    setControlledAlignItemWithTrigger,
+  } = useSelectPositionerContext();
   const insideToolbar = useToolbarRootContext(true) != null;
   const direction = useDirection();
 
@@ -313,12 +313,7 @@ export const SelectPopupPlain = React.forwardRef(function SelectPopup(
 
       if (fallbackToAlignPopupToTrigger || isPinchZoomed) {
         restorePositionerStyles(positionerElement, originalPositionerStylesRef);
-        setAlignment({
-          alignItemWithTrigger: false,
-          fallbackBoundary: isPinchZoomed
-            ? undefined
-            : getFallbackBoundary(positionerElement, triggerElement, viewport.zoom),
-        });
+        setControlledAlignItemWithTrigger(false);
         return;
       }
 
@@ -367,7 +362,7 @@ export const SelectPopupPlain = React.forwardRef(function SelectPopup(
     positionerElement,
     triggerElement,
     alignItemWithTriggerActive,
-    setAlignment,
+    setControlledAlignItemWithTrigger,
     scrollArrowFrame,
     listElement,
     highlightItemOnHover,
@@ -522,57 +517,6 @@ function restorePositionerStyles(
 ) {
   clearStyles(positionerElement, originalStylesRef.current);
   originalStylesRef.current = null;
-}
-
-function getViewportSize(element: HTMLElement) {
-  const { documentElement } = ownerDocument(element);
-  // Transforms affect element rects but leave the layout viewport unchanged. In browsers
-  // without currentCSSZoom, accumulate only the CSS zoom factors along the element's ancestry.
-  let zoom = element.currentCSSZoom;
-  if (!zoom) {
-    zoom = 1;
-    let node: Node = element;
-    while (isElement(node)) {
-      zoom *= parseFloat(getComputedStyle(node).zoom) || 1;
-      const parent = getParentNode(node);
-      if (parent === node) {
-        break;
-      }
-      node = parent;
-    }
-  }
-
-  return {
-    zoom,
-    width: documentElement.clientWidth / zoom,
-    height: documentElement.clientHeight / zoom,
-  };
-}
-
-// Older WebKit excludes CSS zoom from client rects. Only constrain anchored placement
-// when both elements share that coordinate system and the viewport is the clipping ancestor.
-function getFallbackBoundary(positioner: HTMLElement, trigger: HTMLElement, zoom: number) {
-  if (
-    !platform.engine.webkit ||
-    positioner.currentCSSZoom ||
-    zoom <= 1 ||
-    getViewportSize(trigger).zoom !== zoom ||
-    getNearestOverflowAncestor(positioner) !== ownerDocument(positioner).body
-  ) {
-    return undefined;
-  }
-
-  // Anchored placement stays open across resizes, which can also change the CSS zoom.
-  return {
-    x: 0,
-    y: 0,
-    get width() {
-      return getViewportSize(positioner).width;
-    },
-    get height() {
-      return getViewportSize(positioner).height;
-    },
-  };
 }
 
 function getPositionerScale(positioner: HTMLElement) {

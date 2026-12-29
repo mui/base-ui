@@ -1,17 +1,11 @@
 'use client';
 import * as React from 'react';
-import type { Rect } from '@floating-ui/dom';
 import type { Side, UseAnchorPositioningReturnValue } from '../../internals/useAnchorPositioning';
-
-export interface SelectAlignment {
-  alignItemWithTrigger: boolean;
-  fallbackBoundary?: Rect | undefined;
-}
 
 export interface SelectPositionerContext extends Omit<UseAnchorPositioningReturnValue, 'side'> {
   side: 'none' | Side;
   alignItemWithTriggerActive: boolean;
-  setAlignment: (alignment: SelectAlignment) => void;
+  setControlledAlignItemWithTrigger: React.Dispatch<React.SetStateAction<boolean>>;
 }
 
 export const SelectPositionerContext = React.createContext<SelectPositionerContext | undefined>(

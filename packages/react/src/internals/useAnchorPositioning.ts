@@ -231,6 +231,7 @@ export function useAnchorPositioning(
     sticky,
     arrowPadding,
     adaptiveOrigin,
+    params.getRootBoundary,
     collisionAvoidance.side,
     collisionAvoidance.align,
     collisionAvoidance.fallbackAxisSide,
@@ -522,6 +523,9 @@ export interface UseAnchorPositioningParameters extends UseAnchorPositioningShar
   interactionStore: PositioningInteractionStore;
   mounted: boolean;
   adaptiveOrigin?: AdaptiveOrigin | undefined;
+  /** Resolves the viewport for this positioning pass, independently of clipping ancestors. */
+  getRootBoundary?:
+    ((positioner: HTMLElement, reference: ReferenceType) => Rect | undefined) | undefined;
   collisionAvoidance: CollisionAvoidance;
   shift?:
     | {

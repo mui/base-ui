@@ -14,10 +14,9 @@ import type {
   UseAnchorPositioningSharedParameters,
 } from '../../internals/useAnchorPositioning';
 import { SelectPositionerContext } from './SelectPositionerContext';
-import type { SelectAlignment } from './SelectPositionerContext';
 import { AnchoredBackdrop } from '../../utils/popups/AnchoredBackdrop';
 import { DROPDOWN_COLLISION_AVOIDANCE } from '../../internals/constants';
-import { clearStyles } from '../popup/utils';
+import { clearStyles, getFallbackViewport } from '../popup/utils';
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
 import {
@@ -76,15 +75,13 @@ export const SelectPositioner = React.forwardRef(function SelectPositioner(
   const triggerElement = store.useField('triggerElement');
   const transitionStatus = store.useState('transitionStatus');
 
-  const [alignment, setAlignment] = React.useState<SelectAlignment>({ alignItemWithTrigger });
+  const [controlledAlignItemWithTrigger, setControlledAlignItemWithTrigger] =
+    React.useState(alignItemWithTrigger);
   const alignItemWithTriggerActive =
-    mounted && alignment.alignItemWithTrigger && openMethod !== 'touch';
+    mounted && controlledAlignItemWithTrigger && openMethod !== 'touch';
 
-  if (
-    !mounted &&
-    (alignment.alignItemWithTrigger !== alignItemWithTrigger || alignment.fallbackBoundary)
-  ) {
-    setAlignment({ alignItemWithTrigger });
+  if (!mounted && controlledAlignItemWithTrigger !== alignItemWithTrigger) {
+    setControlledAlignItemWithTrigger(alignItemWithTrigger);
   }
 
   React.useImperativeHandle(
@@ -109,10 +106,14 @@ export const SelectPositioner = React.forwardRef(function SelectPositioner(
     align,
     alignOffset,
     arrowPadding,
-    collisionBoundary:
-      collisionBoundary === 'clipping-ancestors' && !anchor
-        ? alignment.fallbackBoundary
-        : collisionBoundary,
+    collisionBoundary,
+    getRootBoundary:
+      alignItemWithTrigger &&
+      !controlledAlignItemWithTrigger &&
+      !anchor &&
+      collisionBoundary === 'clipping-ancestors'
+        ? getFallbackViewport
+        : undefined,
     collisionPadding,
     sticky,
     disableAnchorTracking: disableAnchorTracking ?? alignItemWithTriggerActive,
@@ -248,9 +249,9 @@ export const SelectPositioner = React.forwardRef(function SelectPositioner(
       ...positioning,
       side: renderedSide,
       alignItemWithTriggerActive,
-      setAlignment,
+      setControlledAlignItemWithTrigger,
     }),
-    [positioning, renderedSide, alignItemWithTriggerActive],
+    [positioning, renderedSide, alignItemWithTriggerActive, setControlledAlignItemWithTrigger],
   );
 
   return (

@@ -18,7 +18,7 @@ function getCenterY(element: HTMLElement) {
   return rect.top + rect.height / 2;
 }
 
-function hideCurrentCSSZoom(node: HTMLDivElement | null) {
+function hideCurrentCSSZoom(node: HTMLElement | null) {
   if (node) {
     Object.defineProperty(node, 'currentCSSZoom', { value: undefined, configurable: true });
   }
@@ -347,64 +347,140 @@ describe('<Select.Popup />', () => {
     },
   );
 
-  it.skipIf(isJSDOM)(
-    'keeps the selected item above a bottom-edge trigger at 150% CSS zoom and after zoom resets',
-    async () => {
-      const docEl = document.documentElement;
-      const previousZoom = docEl.style.zoom;
+  describe.skipIf(isJSDOM)('anchored fallback at high CSS zoom', () => {
+    const docEl = document.documentElement;
+    const previousZoom = docEl.style.zoom;
 
-      try {
-        docEl.style.zoom = '1.5';
-        const { user } = await render(
-          <Select.Root defaultValue="last">
-            <Select.Trigger
-              style={{ position: 'fixed', bottom: 24, right: 12, width: 90, height: 32 }}
-            >
-              <Select.Value />
-            </Select.Trigger>
-            <Select.Portal>
-              <Select.Positioner data-testid="positioner">
-                <Select.Popup style={{ width: 180 }}>
-                  <Select.Item value="first" style={{ height: 32 }}>
-                    <Select.ItemText>First</Select.ItemText>
-                  </Select.Item>
-                  <Select.Item value="last" style={{ height: 32 }}>
-                    <Select.ItemText>Last</Select.ItemText>
-                  </Select.Item>
-                </Select.Popup>
-              </Select.Positioner>
-            </Select.Portal>
-          </Select.Root>,
-        );
+    afterEach(() => {
+      docEl.style.zoom = previousZoom;
+    });
 
-        const trigger = screen.getByRole('combobox');
-        await user.click(trigger);
-        const selected = await screen.findByRole('option', { selected: true });
+    async function openSelect({ hideZoom = false, overflow = 'visible' } = {}) {
+      const zoomRef = hideZoom ? hideCurrentCSSZoom : undefined;
+      const { user } = await render(
+        <Select.Root defaultValue="last">
+          <div
+            data-testid="viewport"
+            style={{ position: 'fixed', inset: 0, pointerEvents: 'none' }}
+          />
+          <Select.Trigger
+            ref={zoomRef}
+            style={{ position: 'fixed', bottom: 24, right: 12, width: 90, height: 32 }}
+          >
+            <Select.Value />
+          </Select.Trigger>
+          <Select.Portal data-testid="portal" style={{ overflow }}>
+            <Select.Positioner data-testid="positioner" ref={zoomRef}>
+              <Select.Popup style={{ width: 180 }}>
+                <Select.Item value="first" style={{ height: 32 }}>
+                  <Select.ItemText>First</Select.ItemText>
+                </Select.Item>
+                <Select.Item value="last" style={{ height: 32 }}>
+                  <Select.ItemText>Last</Select.ItemText>
+                </Select.Item>
+              </Select.Popup>
+            </Select.Positioner>
+          </Select.Portal>
+        </Select.Root>,
+      );
+
+      const trigger = screen.getByRole('combobox');
+      await user.click(trigger);
+      const selected = await screen.findByRole('option', { selected: true });
+      const positioner = screen.getByTestId('positioner');
+      await waitFor(() => {
+        expect(positioner).toHaveAttribute('data-side', 'top');
+      });
+
+      async function waitForAboveTrigger() {
+        const { top } = trigger.getBoundingClientRect();
         await waitFor(() => {
-          expect(screen.getByTestId('positioner')).toHaveAttribute('data-side', 'top');
+          expect(Math.abs(selected.getBoundingClientRect().bottom - top)).toBeLessThan(1);
         });
-        const rect = selected.getBoundingClientRect();
-        expect(rect.top).toBeGreaterThanOrEqual(0);
-        expect(rect.bottom).toBeLessThanOrEqual(trigger.getBoundingClientRect().top + 1);
-        const triggerRect = trigger.getBoundingClientRect();
-        expect(rect.right).toBeGreaterThan(triggerRect.left + triggerRect.width / 2);
-
-        docEl.style.zoom = '1';
-        fireEvent(window, new UIEvent('resize'));
-        const unzoomedTrigger = trigger.getBoundingClientRect();
-        await waitFor(() => {
-          expect(selected.getBoundingClientRect().right).toBeGreaterThan(
-            unzoomedTrigger.left + unzoomedTrigger.width / 2,
-          );
-        });
-        expect(selected.getBoundingClientRect().bottom).toBeLessThanOrEqual(
-          unzoomedTrigger.top + 1,
-        );
-      } finally {
-        docEl.style.zoom = previousZoom;
       }
-    },
-  );
+
+      return { trigger, selected, waitForAboveTrigger };
+    }
+
+    it.each([
+      { name: 'increases', from: '1', to: '1.5' },
+      { name: 'resets', from: '1.5', to: '1' },
+    ])(
+      'keeps the selected item above the bottom-right trigger when zoom $name',
+      async ({ from, to }) => {
+        docEl.style.zoom = from;
+        const { trigger, selected, waitForAboveTrigger } = await openSelect();
+        const viewport = screen.getByTestId('viewport');
+
+        async function checkPlacement() {
+          const triggerRect = trigger.getBoundingClientRect();
+          await waitForAboveTrigger();
+          const rect = selected.getBoundingClientRect();
+          expect(rect.top).toBeGreaterThanOrEqual(0);
+          expect(rect.right).toBeGreaterThan(triggerRect.left + triggerRect.width / 2);
+          expect(rect.right).toBeLessThanOrEqual(viewport.getBoundingClientRect().right);
+        }
+
+        await checkPlacement();
+        docEl.style.zoom = to;
+        fireEvent(window, new UIEvent('resize'));
+        await checkPlacement();
+      },
+    );
+
+    it.skipIf(!platform.engine.webkit)(
+      'uses unzoomed client rects when zoom increases without currentCSSZoom',
+      async () => {
+        const { trigger, selected, waitForAboveTrigger } = await openSelect({ hideZoom: true });
+        const zoom = 1.5;
+        const width = docEl.clientWidth / zoom;
+        const height = docEl.clientHeight / zoom;
+        // Older WebKit exposes zoom in computed styles but leaves client rects unscaled.
+        const getComputedStyle = window.getComputedStyle;
+        vi.spyOn(window, 'getComputedStyle').mockImplementation((element, pseudo) => {
+          const style = getComputedStyle(element, pseudo);
+          if (element === docEl) {
+            Object.defineProperty(style, 'zoom', { value: String(zoom), configurable: true });
+          }
+          return style;
+        });
+        trigger.style.right = `${docEl.clientWidth - width + 12}px`;
+        trigger.style.bottom = `${docEl.clientHeight - height + 24}px`;
+        fireEvent(window, new UIEvent('resize'));
+
+        await waitForAboveTrigger();
+        expect(selected.getBoundingClientRect().right).toBeLessThanOrEqual(width);
+      },
+    );
+
+    it('keeps the selected item in view when the positioner escapes a static overflow ancestor', async () => {
+      docEl.style.zoom = '1.5';
+      const { selected, waitForAboveTrigger } = await openSelect({ overflow: 'hidden' });
+      await waitForAboveTrigger();
+      expect(selected.getBoundingClientRect().right).toBeLessThanOrEqual(
+        screen.getByTestId('viewport').getBoundingClientRect().right,
+      );
+    });
+
+    it('respects a portal that starts clipping while open', async () => {
+      docEl.style.zoom = '1.5';
+      const { trigger, selected, waitForAboveTrigger } = await openSelect();
+      const portal = screen.getByTestId('portal');
+      Object.assign(portal.style, {
+        position: 'fixed',
+        inset: 0,
+        height: '200px',
+        overflow: 'hidden',
+      });
+      trigger.style.top = '144px';
+      fireEvent(window, new UIEvent('resize'));
+
+      await waitForAboveTrigger();
+      expect(selected.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+        portal.getBoundingClientRect().bottom,
+      );
+    });
+  });
 
   it.skipIf(isJSDOM)(
     'keeps the popup above the right-edge trigger when only the positioner is zoomed',

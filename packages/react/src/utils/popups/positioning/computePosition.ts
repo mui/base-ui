@@ -104,6 +104,7 @@ export async function computePosition(
   });
 
   const collision = {
+    rootBoundary: params.getRootBoundary?.(positioner, reference),
     boundary: (collisionBoundary !== 'clipping-ancestors' && collisionBoundary) || undefined,
     padding,
   };
@@ -128,7 +129,7 @@ export async function computePosition(
     canShift &&
     shift({
       ...collision,
-      rootBoundary: shiftParam?.rootBoundary,
+      rootBoundary: shiftParam?.rootBoundary ?? collision.rootBoundary,
       mainAxis: avoidAlign !== 'none',
       crossAxis: crossShift,
       limiter: isDetachable
