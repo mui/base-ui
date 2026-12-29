@@ -1,5 +1,7 @@
 import { CommonPopupDataAttributes } from '../../utils/popups/popupStateMapping';
 
+export { instant } from '../popup/SelectPopupDataAttributes';
+
 /**
  * Present when the select popup is open.
  */
@@ -22,8 +24,3 @@ export const side = CommonPopupDataAttributes.side;
  * @type {'start' | 'center' | 'end'}
  */
 export const align = CommonPopupDataAttributes.align;
-/**
- * Present if animations should be instant.
- * @type {'click' | 'dismiss'}
- */
-export const instant = 'data-instant';
