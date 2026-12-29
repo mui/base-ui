@@ -9,7 +9,7 @@ import { useComboboxRootContext } from '../root/ComboboxRootContext';
 import type { Side } from '../../internals/useAnchorPositioning';
 import { triggerStateAttributesMapping } from '../utils/stateAttributesMapping';
 import { handleInputPress } from '../utils/handleInputPress';
-import { useListEmpty, usePopupSide } from '../utils/parts';
+import { useListEmpty } from '../utils/parts';
 
 /**
  * A wrapper for the input and its associated controls.
@@ -32,7 +32,7 @@ export const ComboboxInputGroup = React.forwardRef(function ComboboxInputGroup(
   const hasSelectedValue = store.useState('hasSelectedValue');
   const selectionMode = store.useField('selectionMode');
 
-  const popupSide = usePopupSide(store);
+  const popupSide = store.useState('visiblePopupSide');
   const disabled = comboboxDisabled;
   const listEmpty = useListEmpty();
   const placeholder = selectionMode === 'none' ? false : !hasSelectedValue;

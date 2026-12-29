@@ -10,6 +10,7 @@ import {
   positionerConformanceTests,
 } from '#test-utils';
 import { Autocomplete, AutocompleteSeparatorDataAttributes } from '@base-ui/react/autocomplete';
+import { Dialog } from '@base-ui/react/dialog';
 import { Field } from '@base-ui/react/field';
 import { Form } from '@base-ui/react/form';
 import { Input } from '@base-ui/react/input';
@@ -3635,5 +3636,103 @@ describe('<Autocomplete.Root />', () => {
         screen.getByTestId('description').id,
       );
     });
+  });
+
+  it.each([
+    { autoHighlight: 'always' as const, expected: 'apple' },
+    { autoHighlight: false, expected: null },
+  ])(
+    'does not highlight the last pressed item after clearing the text with autoHighlight=$autoHighlight',
+    async ({ autoHighlight, expected }) => {
+      const { user } = await render(
+        <Autocomplete.Root
+          items={['apple', 'banana', 'cherry']}
+          autoHighlight={autoHighlight}
+          openOnInputClick
+        >
+          <Autocomplete.Input data-testid="input" />
+          <Autocomplete.Portal>
+            <Autocomplete.Positioner>
+              <Autocomplete.Popup>
+                <Autocomplete.List>
+                  {(item: string) => (
+                    <Autocomplete.Item key={item} value={item}>
+                      {item}
+                    </Autocomplete.Item>
+                  )}
+                </Autocomplete.List>
+              </Autocomplete.Popup>
+            </Autocomplete.Positioner>
+          </Autocomplete.Portal>
+        </Autocomplete.Root>,
+      );
+
+      const input = screen.getByTestId('input');
+      await user.click(input);
+      await user.click(await screen.findByRole('option', { name: 'banana' }));
+      await waitFor(() => expect(screen.queryByRole('listbox')).toBe(null));
+      expect(input).toHaveValue('banana');
+
+      await user.click(input);
+      await screen.findByRole('listbox');
+      await user.clear(input);
+      await waitFor(() => expect(screen.getAllByRole('option')).toHaveLength(3));
+      await flushMicrotasks();
+
+      const highlightedLabels = screen
+        .getAllByRole('option')
+        .filter((option) => option.hasAttribute('data-highlighted'))
+        .map((option) => option.textContent);
+      expect(highlightedLabels).toEqual(expected == null ? [] : [expected]);
+    },
+  );
+
+  it('clears the highlight when the items of an inline list in a dialog become empty', async () => {
+    const onItemHighlighted = vi.fn();
+
+    function App({ items }: { items: string[] }) {
+      return (
+        <Dialog.Root open>
+          <Dialog.Portal>
+            <Dialog.Popup>
+              <Autocomplete.Root
+                inline
+                autoHighlight
+                items={items}
+                onItemHighlighted={onItemHighlighted}
+              >
+                <Autocomplete.Input data-testid="input" />
+                <Autocomplete.List>
+                  {(item: string) => (
+                    <Autocomplete.Item key={item} value={item}>
+                      {item}
+                    </Autocomplete.Item>
+                  )}
+                </Autocomplete.List>
+              </Autocomplete.Root>
+            </Dialog.Popup>
+          </Dialog.Portal>
+        </Dialog.Root>
+      );
+    }
+
+    const { user, setProps } = await render(<App items={['a', 'b', 'c']} />);
+    const input = screen.getByTestId('input');
+    await user.click(input);
+    await user.keyboard('{ArrowDown}{ArrowDown}');
+    expect(screen.getByRole('option', { name: 'b' })).toHaveAttribute('data-highlighted');
+    expect(onItemHighlighted).toHaveBeenLastCalledWith('b', expect.objectContaining({ index: 1 }));
+
+    await setProps({ items: [] });
+    await flushMicrotasks();
+    expect(input).not.toHaveAttribute('aria-activedescendant');
+    expect(onItemHighlighted).toHaveBeenLastCalledWith(
+      undefined,
+      expect.objectContaining({ index: -1 }),
+    );
+
+    await setProps({ items: ['x', 'y', 'z'] });
+    await flushMicrotasks();
+    expect(screen.getByRole('option', { name: 'y' })).not.toHaveAttribute('data-highlighted');
   });
 });

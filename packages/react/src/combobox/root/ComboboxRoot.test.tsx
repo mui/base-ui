@@ -1332,6 +1332,33 @@ describe('<Combobox.Root />', () => {
     });
   });
 
+  it('preserves the original items when switching to filteredItems alone', async () => {
+    const items = ['apple'];
+    const { setProps } = await render(
+      <Combobox.Root items={items} limit={10} defaultOpen>
+        <Combobox.Input />
+        <Combobox.Portal>
+          <Combobox.Positioner>
+            <Combobox.Popup>
+              <Combobox.List>
+                {(item: string, index: number) => (
+                  <Combobox.Item key={item} value={item} index={index}>
+                    {item}
+                  </Combobox.Item>
+                )}
+              </Combobox.List>
+            </Combobox.Popup>
+          </Combobox.Positioner>
+        </Combobox.Portal>
+      </Combobox.Root>,
+    );
+
+    expect(await screen.findByRole('option', { name: 'apple' })).toBeVisible();
+    await setProps({ items: undefined, filteredItems: ['banana'] });
+    expect(await screen.findByRole('option', { name: 'banana' })).toBeVisible();
+    expect(items).toEqual(['apple']);
+  });
+
   it('does not cause infinite re-renders when items becomes undefined', async () => {
     const { rerender } = await render(
       <Combobox.Root items={[]} defaultOpen>
