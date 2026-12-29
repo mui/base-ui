@@ -101,16 +101,13 @@ export const ComboboxTrigger = React.forwardRef(function ComboboxTrigger(
     currentPointerTypeRef.current = event.pointerType;
   }
 
-  // With unmounted or virtualized items, the trigger knows the labels but can't check every
-  // item's disabled state. Keep the previous matching rules until #5776 is resolved.
-  const canCheckDisabled = listElement != null && !virtualized;
   const { reference: triggerTypeaheadProps } = usePopupTypeahead(store.interactions, {
     // Typeahead on a closed trigger commits a value rather than moving a highlight, so it stays
     // gated on `readOnly`.
     enabled: !open && !readOnly && !comboboxDisabled && selectionMode === 'single',
     listRef: store.context.labelsRef,
-    resetMs: canCheckDisabled ? undefined : 750,
-    normalizeSpaces: canCheckDisabled,
+    // Don't match additional whitespace in labels when we can't check every item's disabled state (#5776).
+    normalizeSpaces: listElement != null && !virtualized,
     disabledIndices(index) {
       const element = store.context.listRef.current[index];
       return element != null && isElementDisabled(element);

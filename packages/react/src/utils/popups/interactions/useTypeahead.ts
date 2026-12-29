@@ -45,8 +45,6 @@ export interface UseTypeaheadProps {
    * without passing `elementsRef`.
    */
   disabledIndices?: DisabledIndices | undefined;
-  /** How long to keep the search between keys, in milliseconds. Defaults to one second. */
-  resetMs?: number | undefined;
   /** Whether a typed space also matches other whitespace in a label. Defaults to true. */
   normalizeSpaces?: boolean | undefined;
   /**
@@ -80,7 +78,7 @@ function normalizeText(text: string, normalizeSpaces: boolean) {
 }
 
 /**
- * Matches items as the user types. The search resets after a pause. Typing the same
+ * Matches items as the user types. The search resets after a one-second pause. Typing the same
  * letter again cycles through the items that start with it. Space only joins the search when an
  * item matches with it.
  */
@@ -153,7 +151,7 @@ function createTypeahead(
 
   return {
     onKeyDown(event) {
-      const { getActiveIndex, onMatch, stopTypingKeys, resetMs = TYPEAHEAD_RESET_MS } = getProps();
+      const { getActiveIndex, onMatch, stopTypingKeys } = getProps();
 
       const { key } = event;
 
@@ -205,7 +203,7 @@ function createTypeahead(
       }
 
       search += key;
-      timeout.start(resetMs, endSession);
+      timeout.start(TYPEAHEAD_RESET_MS, endSession);
 
       index ??= getMatchingIndex(search, startIndex);
 

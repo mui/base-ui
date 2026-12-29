@@ -972,52 +972,75 @@ describe('<Combobox.Trigger />', () => {
   });
 
   describe('typeahead', () => {
-    describe('disabled matches', () => {
+    describe('search timeout', () => {
       const { render: renderWithClock, clock } = createRenderer();
       clock.withFakeTimers();
 
       it.each([
-        { name: 'unmounted', keepMounted: false, expected: 'Lemon' },
-        { name: 'mounted', keepMounted: true, expected: 'Blackberry' },
-      ])(
-        'avoids extending the search to a disabled option with $name items',
-        async ({ keepMounted, expected }) => {
-          const items = ['Banana', 'Blueberry', 'Blackberry', 'Lemon'];
-          await renderWithClock(
-            <Combobox.Root items={items}>
-              <Combobox.Trigger>
-                <Combobox.Value />
-              </Combobox.Trigger>
-              <Combobox.Portal keepMounted={keepMounted}>
-                <Combobox.Positioner>
-                  <Combobox.Popup>
-                    <Combobox.Input />
-                    <Combobox.List>
-                      {(item: string) => (
-                        <Combobox.Item key={item} value={item} disabled={item === 'Blueberry'}>
-                          {item}
-                        </Combobox.Item>
-                      )}
-                    </Combobox.List>
-                  </Combobox.Popup>
-                </Combobox.Positioner>
-              </Combobox.Portal>
-            </Combobox.Root>,
-          );
-          const trigger = screen.getByRole('combobox');
-          await act(async () => trigger.focus());
-          clock.tick(1);
-          fireEvent.keyDown(trigger, { key: 'b' });
-          expect(trigger).toHaveTextContent('Banana');
-          clock.tick(850);
-          fireEvent.keyDown(trigger, { key: 'l' });
-          expect(trigger).toHaveTextContent(expected);
-          expect(trigger).toHaveAttribute('aria-expanded', 'false');
-          expect(screen.queryAllByRole('option', { hidden: true })).toHaveLength(
-            keepMounted ? items.length : 0,
-          );
+        {
+          name: 'continues the search with unmounted items',
+          keepMounted: false,
+          delay: 999,
+          expected: 'Blueberry',
         },
-      );
+        {
+          name: 'skips disabled mounted items',
+          keepMounted: true,
+          delay: 999,
+          expected: 'Blackberry',
+        },
+        {
+          name: 'starts a new search with unmounted items',
+          keepMounted: false,
+          delay: 1000,
+          expected: 'Lemon',
+        },
+        {
+          name: 'starts a new search with mounted items',
+          keepMounted: true,
+          delay: 1000,
+          expected: 'Lemon',
+        },
+      ])('$name after $delay ms', async ({ keepMounted, delay, expected }) => {
+        const items = ['Banana', 'Blueberry', 'Blackberry', 'Lemon'];
+        await renderWithClock(
+          <Combobox.Root items={items}>
+            <Combobox.Trigger>
+              <Combobox.Value />
+            </Combobox.Trigger>
+            <Combobox.Portal keepMounted={keepMounted}>
+              <Combobox.Positioner>
+                <Combobox.Popup>
+                  <Combobox.Input />
+                  <Combobox.List>
+                    {(item: string) => (
+                      <Combobox.Item
+                        key={item}
+                        value={item}
+                        disabled={keepMounted && item === 'Blueberry'}
+                      >
+                        {item}
+                      </Combobox.Item>
+                    )}
+                  </Combobox.List>
+                </Combobox.Popup>
+              </Combobox.Positioner>
+            </Combobox.Portal>
+          </Combobox.Root>,
+        );
+        const trigger = screen.getByRole('combobox');
+        await act(async () => trigger.focus());
+        clock.tick(1);
+        fireEvent.keyDown(trigger, { key: 'b' });
+        expect(trigger).toHaveTextContent('Banana');
+        clock.tick(delay);
+        fireEvent.keyDown(trigger, { key: 'l' });
+        expect(trigger).toHaveTextContent(expected);
+        expect(trigger).toHaveAttribute('aria-expanded', 'false');
+        expect(screen.queryAllByRole('option', { hidden: true })).toHaveLength(
+          keepMounted ? items.length : 0,
+        );
+      });
     });
 
     it('does not commit a disabled unmounted option with a non-breaking space', async () => {
