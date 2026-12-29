@@ -38,6 +38,11 @@ export const DialogBackdrop = React.forwardRef(function DialogBackdrop(
       {
         role: 'presentation',
         hidden: !mounted,
+        onMouseDown(event: React.MouseEvent) {
+          // Prevent the press from moving focus to the body while a
+          // non-dismissible dialog stays open.
+          event.preventDefault();
+        },
         style: {
           userSelect: 'none',
           WebkitUserSelect: 'none',
