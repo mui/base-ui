@@ -1920,6 +1920,59 @@ describe('<Tooltip.Root />', () => {
         expect(screen.getByTestId('popup')).not.toHaveAttribute('data-closed');
       },
     );
+
+    it.skipIf(isJSDOM)(
+      'reopens a parent entered from a nested trigger while its popup is still exiting',
+      async () => {
+        globalThis.BASE_UI_ANIMATIONS_DISABLED = false;
+
+        await render(
+          <React.Fragment>
+            <style>{`
+              @keyframes test-exit { to { opacity: 0; } }
+              [data-testid='popup'][data-ending-style] { animation: test-exit 10s; }
+            `}</style>
+            <Tooltip.Root>
+              <Tooltip.Trigger data-testid="outer-trigger" render={<span />} delay={500}>
+                <span data-testid="area">Outer</span>
+                <Tooltip.Root>
+                  <Tooltip.Trigger data-testid="inner-trigger" delay={10_000}>
+                    Inner
+                  </Tooltip.Trigger>
+                </Tooltip.Root>
+              </Tooltip.Trigger>
+              <Tooltip.Portal>
+                <Tooltip.Positioner>
+                  <Tooltip.Popup data-testid="popup">Content</Tooltip.Popup>
+                </Tooltip.Positioner>
+              </Tooltip.Portal>
+            </Tooltip.Root>
+          </React.Fragment>,
+        );
+
+        const area = screen.getByTestId('area');
+        const innerTrigger = screen.getByTestId('inner-trigger');
+        enterWithMouse(screen.getByTestId('outer-trigger'));
+        const popup = await screen.findByTestId('popup');
+        enterWithMouse(innerTrigger);
+        fireEvent.mouseOver(innerTrigger);
+        await waitFor(() => {
+          expect(popup.getAnimations()).toHaveLength(1);
+        });
+
+        fireEvent.mouseLeave(innerTrigger, { relatedTarget: area });
+        fireEvent.mouseOver(area);
+        expect(popup).toHaveAttribute('data-ending-style');
+        popup.getAnimations()[0].finish();
+        await waitFor(() => {
+          expect(popup.isConnected).toBe(false);
+        });
+
+        await waitFor(() => {
+          expect(screen.queryByTestId('popup')).not.toBe(null);
+        });
+      },
+    );
   });
 });
 

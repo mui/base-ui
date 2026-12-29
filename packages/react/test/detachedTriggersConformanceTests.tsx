@@ -349,6 +349,46 @@ export function detachedTriggersConformanceTests(config: DetachedTriggersTestCon
                 expect(onOpenChange).toHaveBeenCalledTimes(1);
               },
             );
+
+            it.skipIf(isJSDOM)(
+              'opens on a trigger entered while the popup is still exiting',
+              async () => {
+                globalThis.BASE_UI_ANIMATIONS_DISABLED = false;
+                const { user } = await render(
+                  <React.Fragment>
+                    <style>{`
+                      @keyframes test-exit { to { opacity: 0; } }
+                      [data-testid='popup'][data-ending-style] { animation: test-exit 10s; }
+                    `}</style>
+                    <Fixture
+                      mode={mode}
+                      handle={getHandle()}
+                      triggerProps={{ ...hoverTriggerProps, delay: 500 }}
+                    />
+                  </React.Fragment>,
+                );
+
+                enterWithMouse(getTrigger(1));
+                const popup = await screen.findByTestId('popup');
+                await user.keyboard('{Escape}');
+                fireEvent.mouseLeave(getTrigger(1), { relatedTarget: getTrigger(2) });
+                await waitFor(() => {
+                  expect(popup.getAnimations()).toHaveLength(1);
+                });
+
+                enterWithMouse(getTrigger(2));
+                expect(popup).toHaveAttribute('data-ending-style');
+                popup.getAnimations()[0].finish();
+                await waitFor(() => {
+                  expect(popup.isConnected).toBe(false);
+                });
+
+                await waitFor(() => {
+                  expect(screen.queryByTestId('popup')).not.toBe(null);
+                });
+                expectActiveTrigger(2);
+              },
+            );
           });
 
           it('sets the payload of the active trigger and renders content based on it', async () => {

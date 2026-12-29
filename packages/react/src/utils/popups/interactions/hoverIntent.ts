@@ -105,7 +105,8 @@ function createHoverIntent(store: PopupInteractionStore) {
   const { context } = store;
   const { events, triggerElements } = context;
 
-  const openChangeTimeout = new Timeout();
+  const openTimeout = new Timeout();
+  const closeTimeout = new Timeout();
   const restTimeout = new Timeout();
   const childCloseTimeout = new Timeout();
 
@@ -138,10 +139,11 @@ function createHoverIntent(store: PopupInteractionStore) {
   }
 
   /**
-   * Cancels a pending hover open: the open delay and rest detection.
+   * Cancels a pending hover open or close: both delays and rest detection.
    */
   function cancelPendingOpen() {
-    openChangeTimeout.clear();
+    openTimeout.clear();
+    closeTimeout.clear();
     clearRest();
   }
 
@@ -208,10 +210,11 @@ function createHoverIntent(store: PopupInteractionStore) {
   function closeWithDelay(event: MouseEvent, delay: HoverTriggerOptions['closeDelay']) {
     const closeDelay = isMouseLikePointerType(pointerType) && resolve(delay);
 
-    openChangeTimeout.clear();
+    openTimeout.clear();
+    closeTimeout.clear();
 
     if (closeDelay) {
-      openChangeTimeout.start(closeDelay, () => close(event));
+      closeTimeout.start(closeDelay, () => close(event));
     } else {
       close(event);
     }
@@ -420,7 +423,7 @@ function createHoverIntent(store: PopupInteractionStore) {
               open(event, trigger!);
             } else if (!isOpen) {
               if (delay) {
-                openChangeTimeout.start(delay, () => open(event, trigger!));
+                openTimeout.start(delay, () => open(event, trigger!));
               } else if (!(resolve(restMs) > 0)) {
                 open(event, trigger!);
               }
@@ -445,7 +448,8 @@ function createHoverIntent(store: PopupInteractionStore) {
 
             if (!options.disableSafePolygon && positioning) {
               if (!store.select('open')) {
-                openChangeTimeout.clear();
+                openTimeout.clear();
+                closeTimeout.clear();
               }
 
               const currentTrigger = triggerElementRef.current;
@@ -563,7 +567,8 @@ function createHoverIntent(store: PopupInteractionStore) {
 
       return mergeCleanups(
         addEventListener(positioner, 'mouseenter', () => {
-          openChangeTimeout.clear();
+          openTimeout.clear();
+          closeTimeout.clear();
           unblock();
 
           childCloseTimeout.clear();
@@ -620,7 +625,13 @@ function createHoverIntent(store: PopupInteractionStore) {
      */
     releasePopup() {
       childCloseTimeout.clear();
-      cancelPendingOpen();
+      closeTimeout.clear();
+
+      // Once closed, a pending open belongs to a trigger entered while the popup was exiting.
+      if (store.select('open')) {
+        cancelPendingOpen();
+      }
+
       unblock();
     },
   };
