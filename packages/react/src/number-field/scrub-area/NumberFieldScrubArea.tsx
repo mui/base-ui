@@ -190,7 +190,9 @@ export const NumberFieldScrubArea = React.forwardRef(function NumberFieldScrubAr
         // The effects below can tear down and re-run without unmounting (`<Activity>`), which
         // clears the ref while `isScrubbing` stays `true` and re-attaches this listener. The ref
         // is the source of truth for whether a pointer is actually down.
-        if (!isScrubbingRef.current) {
+        // Once released, ignore moves too: Firefox reports the cursor's jump back from the pointer
+        // lock as a move while the delayed release is still pending.
+        if (!isScrubbingRef.current || exitPointerLockTimeout.isStarted()) {
           return;
         }
 
