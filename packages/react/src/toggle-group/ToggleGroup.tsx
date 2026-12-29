@@ -7,7 +7,7 @@ import { useRenderElement } from '../internals/useRenderElement';
 import type { BaseUIComponentProps, HTMLProps, Orientation } from '../internals/types';
 import { CompositeRoot } from '../internals/composite/root/CompositeRoot';
 import { useToolbarRootContext } from '../toolbar/root/ToolbarRootContext';
-import { useToolbarGroupContext } from '../toolbar/group/ToolbarGroupContext';
+import { ToolbarGroupDisabledContext } from '../toolbar/group/ToolbarGroupContext';
 import { ToggleGroupContext } from './ToggleGroupContext';
 import type { BaseUIChangeEventDetails } from '../internals/createBaseUIEventDetails';
 import type { REASONS } from '../internals/reasons';
@@ -36,12 +36,12 @@ export const ToggleGroup = React.forwardRef(function ToggleGroup<Value extends s
   } = componentProps;
 
   const toolbarContext = useToolbarRootContext(true);
-  const toolbarGroupContext = useToolbarGroupContext();
+  const toolbarGroupDisabled = React.useContext(ToolbarGroupDisabledContext);
 
   // Use the raw prop to distinguish an omitted value from the empty default.
   const isValueInitialized = valueProp !== undefined || defaultValueProp !== undefined;
 
-  const disabled = toolbarContext?.disabled || toolbarGroupContext?.disabled || disabledProp;
+  const disabled = toolbarContext?.disabled || toolbarGroupDisabled || disabledProp;
 
   const [groupValue, setValueState] = useControlled({
     controlled: valueProp,

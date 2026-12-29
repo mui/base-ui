@@ -4,7 +4,7 @@ import { useRenderElement } from '../../internals/useRenderElement';
 import type { BaseUIComponentProps } from '../../internals/types';
 import { useToolbarRootContext } from '../root/ToolbarRootContext';
 import type { ToolbarRootState } from '../root/ToolbarRoot';
-import { ToolbarGroupContext } from './ToolbarGroupContext';
+import { ToolbarGroupDisabledContext } from './ToolbarGroupContext';
 
 /**
  * Groups several toolbar items or toggles.
@@ -28,13 +28,6 @@ export const ToolbarGroup = React.forwardRef(function ToolbarGroup(
 
   const disabled = toolbarDisabled || disabledProp;
 
-  const contextValue: ToolbarGroupContext = React.useMemo(
-    () => ({
-      disabled,
-    }),
-    [disabled],
-  );
-
   const state: ToolbarRootState = {
     disabled,
     orientation,
@@ -47,7 +40,9 @@ export const ToolbarGroup = React.forwardRef(function ToolbarGroup(
   });
 
   return (
-    <ToolbarGroupContext.Provider value={contextValue}>{element}</ToolbarGroupContext.Provider>
+    <ToolbarGroupDisabledContext.Provider value={disabled}>
+      {element}
+    </ToolbarGroupDisabledContext.Provider>
   );
 });
 

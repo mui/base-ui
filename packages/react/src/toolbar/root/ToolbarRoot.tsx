@@ -45,7 +45,7 @@ export const ToolbarRoot = React.forwardRef(function ToolbarRoot(
     return output;
   }, [itemMap]);
 
-  const toolbarRootContext: ToolbarRootContext = React.useMemo(
+  const state: ToolbarRootState = React.useMemo(
     () => ({
       disabled,
       orientation,
@@ -53,15 +53,13 @@ export const ToolbarRoot = React.forwardRef(function ToolbarRoot(
     [disabled, orientation],
   );
 
-  const state: ToolbarRootState = { disabled, orientation };
-
   const defaultProps: HTMLProps = {
     'aria-orientation': orientation,
     role: 'toolbar',
   };
 
   return (
-    <ToolbarRootContext.Provider value={toolbarRootContext}>
+    <ToolbarRootContext.Provider value={state}>
       <CompositeRoot
         render={render}
         className={className}
