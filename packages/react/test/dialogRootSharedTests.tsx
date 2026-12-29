@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { expect, vi, describe, it } from 'vitest';
+import { expect, vi, describe, it, onTestFinished } from 'vitest';
 import { act, screen, waitFor } from '@mui/internal-test-utils';
 import type { AlertDialog } from '@base-ui/react/alert-dialog';
 import { Dialog } from '@base-ui/react/dialog';
@@ -124,6 +124,98 @@ export function dialogRootSharedTests(config: DialogRootSharedTestsConfig) {
         expect(renameTrigger).toHaveFocus();
       });
       expect(screen.queryByRole('button', { name: 'Delete' })).toBe(null);
+    });
+
+    it('returns focus inside the parent when the trigger is removed in a shadow root', async () => {
+      const host = document.body.appendChild(document.createElement('div'));
+      onTestFinished(() => host.remove());
+      const shadowRoot = host.attachShadow({ mode: 'open' });
+      const container = shadowRoot.appendChild(document.createElement('div'));
+
+      function Test() {
+        const [showTrigger, setShowTrigger] = React.useState(true);
+        return (
+          <Dialog.Root>
+            <Dialog.Trigger id="parent-trigger">Open settings</Dialog.Trigger>
+            <Dialog.Portal container={shadowRoot}>
+              <Dialog.Popup id="parent-popup">
+                <Root>
+                  {showTrigger && <Trigger id="child-trigger">Discard draft</Trigger>}
+                  <Portal container={shadowRoot}>
+                    <Popup id="child-popup">
+                      <Close id="child-close" onClick={() => setShowTrigger(false)}>
+                        Discard
+                      </Close>
+                    </Popup>
+                  </Portal>
+                </Root>
+              </Dialog.Popup>
+            </Dialog.Portal>
+          </Dialog.Root>
+        );
+      }
+
+      async function press(id: string) {
+        const button = shadowRoot.getElementById(id)!;
+        await act(async () => {
+          button.focus();
+          button.click();
+        });
+      }
+
+      await render(<Test />, { container });
+      await press('parent-trigger');
+      await waitFor(() => {
+        expect(shadowRoot.activeElement?.id).toBe('child-trigger');
+      });
+      await press('child-trigger');
+      await waitFor(() => {
+        expect(shadowRoot.activeElement?.id).toBe('child-close');
+      });
+
+      await press('child-close');
+
+      await waitFor(() => {
+        expect(shadowRoot.activeElement?.id).toBe('parent-popup');
+      });
+      expect(shadowRoot.getElementById('child-popup')).toBe(null);
+    });
+
+    it('focuses the first tabbable element when `finalFocus` is the parent popup', async () => {
+      function Test() {
+        const popupRef = React.useRef<HTMLDivElement>(null);
+        return (
+          <Dialog.Root defaultOpen>
+            <Dialog.Portal>
+              <Dialog.Popup ref={popupRef}>
+                <button>First</button>
+                <Root>
+                  <Trigger>Discard draft</Trigger>
+                  <Portal>
+                    <Popup finalFocus={popupRef}>
+                      <Close>Discard</Close>
+                    </Popup>
+                  </Portal>
+                </Root>
+              </Dialog.Popup>
+            </Dialog.Portal>
+          </Dialog.Root>
+        );
+      }
+
+      const { user } = await render(<Test />);
+      const first = screen.getByRole('button', { name: 'First' });
+      await user.click(screen.getByRole('button', { name: 'Discard draft' }));
+      const close = screen.getByRole('button', { name: 'Discard' });
+      await waitFor(() => {
+        expect(close).toHaveFocus();
+      });
+
+      await user.click(close);
+
+      await waitFor(() => {
+        expect(first).toHaveFocus();
+      });
     });
 
     it('returns focus to the previously focused element when a non-modal parent stays open', async () => {

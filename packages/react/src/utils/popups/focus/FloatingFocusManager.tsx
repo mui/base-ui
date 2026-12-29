@@ -82,14 +82,16 @@ function addPreviouslyFocusedElement(element: Element | null) {
   }
 }
 
-function getPreviouslyFocusedElement(skipHidden?: boolean) {
+function getPreviouslyFocusedElement(skipHidden?: boolean, within?: Element | null) {
   for (let i = previouslyFocusedElements.length - 1; i >= 0; i -= 1) {
     const element = previouslyFocusedElements[i].deref();
 
-    // The marker skips elements outside an open popup, such as behind a modal.
+    // The marker skips elements outside an open popup, such as behind a modal. It isn't set inside
+    // shadow roots, and a closing popup can still mark its parent, so `within` replaces it.
     if (
       element?.isConnected &&
-      !(skipHidden && closest(element, '[hidden],[data-base-ui-inert]'))
+      (!within || contains(within, element)) &&
+      !(skipHidden && closest(element, within ? '[hidden]' : '[hidden],[data-base-ui-inert]'))
     ) {
       return element;
     }
@@ -815,9 +817,9 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
 
       return (
         candidates.find((element) => element && element.isConnected) ||
-        // Skip the content behind an open parent modal, which it marks.
+        // Stay inside a parent modal that is still open.
         (modalElement?.isConnected
-          ? getPreviouslyFocusedElement(true) || modalElement
+          ? getPreviouslyFocusedElement(true, modalElement) || modalElement
           : getPreviouslyFocusedElement()) ||
         null
       );
@@ -896,21 +898,23 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
 
         // `true`, and `null` in case of an empty ref, fall back to the default element. That is
         // resolved again if it was removed with a popup's portal: a closing popup's elements are
-        // still connected while its effects clean up, and must not be candidates. Inside a parent
-        // modal, wait until the closing popup no longer marks the modal's own content.
+        // still connected while its effects clean up, and must not be candidates.
         // eslint-disable-next-line react-hooks/exhaustive-deps
         const modalElement = parentModalRef.current;
         const returnElement =
           (typeof target === 'object' && target) ||
-          (modalElement || defaultReturnPortal?.isConnected === false
+          (defaultReturnPortal?.isConnected === false
             ? getDefaultReturnElement()
             : defaultReturnElement);
 
         // `returnElement` if it is tabbable, otherwise its first tabbable child,
         // otherwise `returnElement` itself (which may not be tabbable at all). The parent modal
-        // fallback focuses the popup itself, like `restoreFocus="popup"`.
+        // fallback focuses the popup itself, like `restoreFocus="popup"`, unless it's the explicit
+        // target.
         let elToFocus =
-          returnElement && returnElement !== modalElement && !isTabbable(returnElement)
+          returnElement &&
+          (returnElement !== modalElement || returnElement === target) &&
+          !isTabbable(returnElement)
             ? tabbable(returnElement)[0] || returnElement
             : returnElement;
 
