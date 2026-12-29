@@ -7627,13 +7627,14 @@ describe('<Combobox.Root />', () => {
                   <Combobox.Row>
                     <Combobox.Item value="4">4</Combobox.Item>
                     <Combobox.Item value="5">5</Combobox.Item>
+                    <Combobox.Item value="6">6</Combobox.Item>
                   </Combobox.Row>
                   <Combobox.Row>
-                    <Combobox.Item value="6">6</Combobox.Item>
                     <Combobox.Item value="7">7</Combobox.Item>
                     <Combobox.Item value="8">8</Combobox.Item>
                     <Combobox.Item value="9">9</Combobox.Item>
                     <Combobox.Item value="10">10</Combobox.Item>
+                    <Combobox.Item value="11">11</Combobox.Item>
                   </Combobox.Row>
                 </Combobox.List>
               </Combobox.Popup>
@@ -7650,10 +7651,10 @@ describe('<Combobox.Root />', () => {
       await waitFor(() => expect(onItemHighlighted.mock.lastCall?.[0]).toBe('3'));
 
       await user.keyboard('{ArrowUp}');
-      await waitFor(() => expect(onItemHighlighted.mock.lastCall?.[0]).toBe('8'));
+      await waitFor(() => expect(onItemHighlighted.mock.lastCall?.[0]).toBe('9'));
 
       await user.keyboard('{ArrowRight}{ArrowRight}');
-      await waitFor(() => expect(onItemHighlighted.mock.lastCall?.[0]).toBe('10'));
+      await waitFor(() => expect(onItemHighlighted.mock.lastCall?.[0]).toBe('11'));
 
       // The first row has no fifth column, so the highlight moves to its last item.
       await user.keyboard('{ArrowDown}');
