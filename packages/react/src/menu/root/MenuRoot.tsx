@@ -408,32 +408,17 @@ export const MenuRootInternal = fastComponent(function MenuRootInternal<Payload>
         listNavigation.reference,
         dismiss.reference,
         {
-          'aria-haspopup': 'menu',
-          'aria-expanded': open,
           onMouseMove() {
             store.set('allowMouseEnter', true);
           },
         },
         interactionTypeProps,
       ),
-    [
-      store,
-      typeahead.reference,
-      listNavigation.reference,
-      dismiss.reference,
-      interactionTypeProps,
-      open,
-    ],
+    [store, typeahead.reference, listNavigation.reference, dismiss.reference, interactionTypeProps],
   );
 
   const inactiveTriggerProps = React.useMemo(
-    () =>
-      mergeProps(
-        listNavigation.reference,
-        dismiss.trigger,
-        { 'aria-haspopup': 'menu', 'aria-expanded': false },
-        interactionTypeProps,
-      ),
+    () => mergeProps(listNavigation.reference, dismiss.trigger, interactionTypeProps),
     [listNavigation.reference, dismiss.trigger, interactionTypeProps],
   );
 
