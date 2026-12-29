@@ -1399,7 +1399,7 @@ describe('<Drawer.SwipeArea />', () => {
       // Regression guard for the swipe-area re-grab flash. When the swipe area drives the open, the
       // popup's `--drawer-swipe-movement-*` are written imperatively by `applySwipeMovement`, but
       // the viewport's open-reset effect would otherwise zero them
-      // (`resetSwipe` -> `syncDragStyles(false)`) on the same commit that flips `open` true,
+      // (`resetSwipe` -> `syncDragStyles()`) on the same commit that flips `open` true,
       // flashing the popup fully open for a frame. The shared `swipeAreaActiveRef` must make the
       // viewport skip that reset while the swipe area owns the gesture.
       //
@@ -1906,4 +1906,41 @@ describe('<Drawer.SwipeArea />', () => {
 
     expect(handleOpenChange).not.toHaveBeenCalled();
   });
+
+  it.skipIf(isJSDOM)(
+    'clears horizontal movement without applying it vertically when swipeDirection changes',
+    async () => {
+      // Use a square popup to isolate movement from changes in popup size.
+      function App({ swipeDirection }: { swipeDirection: 'right' | 'down' }) {
+        return (
+          <Drawer.Root swipeDirection={swipeDirection}>
+            <Drawer.SwipeArea data-testid="area" style={{ position: 'fixed', inset: 0 }} />
+            <Drawer.Portal>
+              <Drawer.Viewport>
+                <Drawer.Popup data-testid="popup" style={{ width: 200, height: 200 }}>
+                  Drawer
+                </Drawer.Popup>
+              </Drawer.Viewport>
+            </Drawer.Portal>
+          </Drawer.Root>
+        );
+      }
+
+      const { setProps } = await render(<App swipeDirection="right" />);
+      const area = screen.getByTestId('area');
+      const pointer = { button: 0, buttons: 1, pointerId: 1, pointerType: 'mouse', clientY: 100 };
+
+      firePointer.down(area, { ...pointer, clientX: 300, timeStamp: 1000 });
+      firePointer.move(area, { ...pointer, clientX: 250, timeStamp: 1016 });
+      await flushMicrotasks();
+      firePointer.move(area, { ...pointer, clientX: 200, timeStamp: 1032 });
+
+      const popup = screen.getByTestId('popup');
+      expect(popup.style.getPropertyValue('--drawer-swipe-movement-x')).toBe('100px');
+
+      await setProps({ swipeDirection: 'down' });
+      expect(popup.style.getPropertyValue('--drawer-swipe-movement-x')).toBe('0px');
+      expect(popup.style.getPropertyValue('--drawer-swipe-movement-y')).toBe('200px');
+    },
+  );
 });

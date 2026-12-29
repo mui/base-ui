@@ -6,7 +6,7 @@ import type { StateAttributesMapping } from '../../internals/getStateAttributesP
 import { useRenderElement } from '../../internals/useRenderElement';
 import { useDrawerProviderContext } from '../provider/DrawerProviderContext';
 import * as DrawerBackdropCssVars from '../backdrop/DrawerBackdropCssVars';
-import * as DrawerPopupCssVars from '../popup/DrawerPopupCssVars';
+import { setSwipeProgressStyles } from '../utils/setSwipeProgressStyles';
 
 const stateAttributesMapping: StateAttributesMapping<DrawerIndentState> = {
   active(value): Record<string, string> | null {
@@ -45,16 +45,7 @@ export const DrawerIndent = React.forwardRef(function DrawerIndent(
 
     const syncVisualState = () => {
       const { swipeProgress, frontmostHeight } = visualStateStore.getSnapshot();
-      element.style.setProperty(
-        DrawerBackdropCssVars.swipeProgress,
-        swipeProgress <= 0 ? '0' : `${swipeProgress}`,
-      );
-
-      if (frontmostHeight <= 0) {
-        element.style.removeProperty(DrawerPopupCssVars.height);
-      } else {
-        element.style.setProperty(DrawerPopupCssVars.height, `${frontmostHeight}px`);
-      }
+      setSwipeProgressStyles(element, swipeProgress, frontmostHeight);
     };
 
     syncVisualState();
@@ -62,8 +53,7 @@ export const DrawerIndent = React.forwardRef(function DrawerIndent(
     const unsubscribe = visualStateStore.subscribe(syncVisualState);
     return () => {
       unsubscribe();
-      element.style.setProperty(DrawerBackdropCssVars.swipeProgress, '0');
-      element.style.removeProperty(DrawerPopupCssVars.height);
+      setSwipeProgressStyles(element, 0, 0);
     };
   }, [visualStateStore]);
 
