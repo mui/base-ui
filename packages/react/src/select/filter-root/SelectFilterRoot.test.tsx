@@ -1,6 +1,5 @@
 import * as React from 'react';
 import { expect, vi, describe, beforeEach, it, onTestFinished } from 'vitest';
-import { platform } from '@base-ui/utils/platform';
 import { act, fireEvent, ignoreActWarnings, screen, waitFor } from '@mui/internal-test-utils';
 import { Select } from '@base-ui/react/select';
 import { Field } from '@base-ui/react/field';
@@ -1431,7 +1430,7 @@ describe('<Select.FilterProvider><Select.Root/></Select.FilterProvider>', () => 
     });
 
     it.skipIf(isJSDOM)(
-      'does not select a matching item when typing in the input while it animates out',
+      'does not select a matching item when a key reaches the input while it animates out',
       async () => {
         globalThis.BASE_UI_ANIMATIONS_DISABLED = false;
         const style = document.createElement('style');
@@ -1451,13 +1450,10 @@ describe('<Select.FilterProvider><Select.Root/></Select.FilterProvider>', () => 
         await waitFor(() => {
           expect(screen.getByRole('dialog')).toHaveAttribute('data-ending-style');
         });
-        if (platform.engine.webkit) {
-          // The closing popup blurs its input in WebKit, but the user can still press it again.
-          await act(async () => input.focus());
-        }
-        expect(input).toHaveFocus();
-
-        await user.keyboard('j');
+        expect(screen.getByTestId('trigger')).toHaveFocus();
+        await act(async () => {
+          input.dispatchEvent(new KeyboardEvent('keydown', { key: 'j', bubbles: true }));
+        });
 
         expect(onValueChange).not.toHaveBeenCalled();
       },

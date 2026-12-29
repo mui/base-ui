@@ -1,4 +1,12 @@
 import { expect, vi, describe, beforeEach, it } from 'vitest';
+import {
+  holdExit,
+  hoverItem,
+  createRenderer,
+  hiddenInputSizeTests,
+  isJSDOM,
+  isScrollLocked,
+} from '#test-utils';
 import * as React from 'react';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import * as ReactDOM from 'react-dom';
@@ -11,13 +19,6 @@ import {
   ignoreActWarnings,
   reactMajor,
 } from '@mui/internal-test-utils';
-import {
-  hoverItem,
-  createRenderer,
-  hiddenInputSizeTests,
-  isJSDOM,
-  isScrollLocked,
-} from '#test-utils';
 import { Combobox, ComboboxSeparatorDataAttributes } from '@base-ui/react/combobox';
 import { Autocomplete } from '@base-ui/react/autocomplete';
 import { DirectionProvider } from '@base-ui/react/direction-provider';
@@ -157,6 +158,113 @@ describe('<Combobox.Root />', () => {
   });
 
   const { render, renderToString } = createRenderer();
+  describe('while closing', () => {
+    type User = Awaited<ReturnType<typeof render>>['user'];
+
+    describe('input inside popup', () => {
+      it.each([
+        {
+          modality: 'keyboard',
+          async select(user: User, option: HTMLElement) {
+            await user.keyboard('{ArrowDown}');
+            await waitFor(() => expect(option).toHaveAttribute('data-highlighted'));
+            await user.keyboard('{Enter}');
+          },
+        },
+        {
+          modality: 'pointer',
+          async select(user: User, option: HTMLElement) {
+            await user.click(option);
+          },
+        },
+      ])(
+        'returns focus to the trigger when an item is selected with the $modality',
+        async ({ select }) => {
+          const exit = holdExit();
+          const { user } = await render(
+            <Combobox.Root items={['apple', 'banana']}>
+              <Combobox.Trigger data-testid="trigger">
+                <Combobox.Value placeholder="Pick" />
+              </Combobox.Trigger>
+              <Combobox.Portal>
+                <Combobox.Positioner data-testid="positioner">
+                  <Combobox.Popup data-testid="popup" aria-label="Fruits">
+                    <Combobox.Input data-testid="input" />
+                    <Combobox.List>
+                      {(item: string) => (
+                        <Combobox.Item key={item} value={item}>
+                          {item}
+                        </Combobox.Item>
+                      )}
+                    </Combobox.List>
+                  </Combobox.Popup>
+                </Combobox.Positioner>
+              </Combobox.Portal>
+            </Combobox.Root>,
+          );
+          const trigger = screen.getByTestId('trigger');
+          await user.click(trigger);
+          const input = await screen.findByTestId('input');
+          await waitFor(() => expect(input).toHaveFocus());
+          const popup = screen.getByTestId('popup');
+
+          await select(user, screen.getByRole('option', { name: 'apple' }));
+
+          await waitFor(() => expect(trigger).toHaveFocus());
+          expect(trigger).toHaveTextContent('apple');
+          expect(popup).toHaveAttribute('data-ending-style');
+          expect(screen.getByTestId('positioner')).toHaveAttribute('inert');
+
+          await exit.release();
+          expect(screen.queryByTestId('popup')).toBe(null);
+          expect(trigger).toHaveFocus();
+        },
+      );
+    });
+
+    it('keeps focus and the typed query in an input outside the popup, and reopens when typing', async () => {
+      holdExit();
+      const { user } = await render(
+        <Combobox.Root items={['apple', 'apricot', 'banana']}>
+          <Combobox.Input data-testid="input" />
+          <Combobox.Portal>
+            <Combobox.Positioner data-testid="positioner">
+              <Combobox.Popup data-testid="popup">
+                <Combobox.List>
+                  {(item: string) => (
+                    <Combobox.Item key={item} value={item}>
+                      {item}
+                    </Combobox.Item>
+                  )}
+                </Combobox.List>
+              </Combobox.Popup>
+            </Combobox.Positioner>
+          </Combobox.Portal>
+        </Combobox.Root>,
+      );
+
+      const input = screen.getByTestId('input');
+      await user.click(input);
+      await user.keyboard('ap');
+      const popup = await screen.findByTestId('popup');
+      const positioner = screen.getByTestId('positioner');
+
+      await user.keyboard('{Escape}');
+
+      await waitFor(() => expect(popup).toHaveAttribute('data-ending-style'));
+      expect(positioner).toHaveAttribute('inert');
+      expect(input).toHaveFocus();
+
+      await user.keyboard('p');
+
+      await waitFor(() => expect(popup).not.toHaveAttribute('data-ending-style'));
+      expect(positioner).not.toHaveAttribute('inert');
+      expect(input).toHaveFocus();
+      expect(input).toHaveValue('app');
+      await waitFor(() => expect(screen.getAllByRole('option')).toHaveLength(1));
+      expect(screen.getByRole('option', { name: 'apple' })).not.toBe(null);
+    });
+  });
 
   describe('closing before the popup attaches', () => {
     it('unmounts the popup when a layout effect closes it on mount', async () => {
@@ -1003,7 +1111,7 @@ describe('<Combobox.Root />', () => {
     );
 
     it.skipIf(isJSDOM)(
-      'preserves a typed query when input reopens single-select during the close animation',
+      'prevents the inert input from reopening single-select during the close animation',
       async ({ onTestFinished }) => {
         globalThis.BASE_UI_ANIMATIONS_DISABLED = false;
 
@@ -1056,13 +1164,11 @@ describe('<Combobox.Root />', () => {
         const popup = screen.getByTestId('popup');
         await waitFor(() => expect(popup).toHaveAttribute('data-ending-style'));
 
-        input.focus();
-        await user.type(input, 'b', { skipClick: true });
-
-        await waitFor(() => expect(popup).not.toHaveAttribute('data-ending-style'));
-        expect(input).toHaveValue('apb');
-        expect(screen.getByRole('status')).toHaveTextContent('No matches');
-        expect(screen.queryByRole('option')).toBe(null);
+        await act(async () => input.focus());
+        await user.keyboard('b');
+        expect(input).not.toHaveFocus();
+        expect(popup).toHaveAttribute('data-ending-style');
+        expect(input).toHaveValue('ap');
       },
     );
   });
@@ -8558,63 +8664,62 @@ describe('<Combobox.Root />', () => {
     );
 
     it.skipIf(isJSDOM)(
-      'keeps filtered popup content stable when input changes during the close animation',
-      async ({ onTestFinished }) => {
-        globalThis.BASE_UI_ANIMATIONS_DISABLED = false;
-
-        onTestFinished(() => {
-          globalThis.BASE_UI_ANIMATIONS_DISABLED = true;
-        });
-
-        const style = `
-          @keyframes combobox-close-test {
-            to {
-              opacity: 0;
-            }
-          }
-
-          .animation-test-popup[data-ending-style] {
-            animation: combobox-close-test 10s linear;
-          }
-        `;
+      'keeps filtered popup content stable during the close animation while keystrokes miss the inert input',
+      async () => {
+        // Holds the close animation, so the reopen always interrupts it.
+        holdExit();
 
         const { user } = await render(
-          <React.Fragment>
-            {/* eslint-disable-next-line react/no-danger */}
-            <style dangerouslySetInnerHTML={{ __html: style }} />
-            <Combobox.Root multiple items={['apple', 'apricot', 'banana']}>
-              <Combobox.Trigger data-testid="trigger">Open</Combobox.Trigger>
-              <Combobox.Portal>
-                <Combobox.Positioner>
-                  <Combobox.Popup data-testid="popup" className="animation-test-popup">
-                    <Combobox.Input data-testid="input" />
-                    <Combobox.List>
-                      {(item: string) => (
-                        <Combobox.Item key={item} value={item}>
-                          {item}
-                        </Combobox.Item>
-                      )}
-                    </Combobox.List>
-                  </Combobox.Popup>
-                </Combobox.Positioner>
-              </Combobox.Portal>
-            </Combobox.Root>
-          </React.Fragment>,
+          <Combobox.Root multiple items={['apple', 'apricot', 'banana']}>
+            <Combobox.Trigger data-testid="trigger">Open</Combobox.Trigger>
+            <Combobox.Portal>
+              <Combobox.Positioner>
+                <Combobox.Popup data-testid="popup">
+                  <Combobox.Input data-testid="input" />
+                  <Combobox.List>
+                    {(item: string) => (
+                      <Combobox.Item key={item} value={item}>
+                        {item}
+                      </Combobox.Item>
+                    )}
+                  </Combobox.List>
+                </Combobox.Popup>
+              </Combobox.Positioner>
+            </Combobox.Portal>
+          </Combobox.Root>,
         );
 
-        await user.click(screen.getByTestId('trigger'));
+        const trigger = screen.getByTestId('trigger');
+        await user.click(trigger);
         const input = await screen.findByTestId('input');
+        await waitFor(() => expect(input).toHaveFocus());
         await user.type(input, 'ap');
         await user.keyboard('{Escape}');
 
         const popup = screen.getByTestId('popup');
         await waitFor(() => expect(popup).toHaveAttribute('data-ending-style'));
+        await waitFor(() => expect(trigger).toHaveFocus());
 
-        await user.clear(input);
+        // The closing input cannot take focus back, so the keystrokes land on the trigger.
+        await act(async () => input.focus());
+        await user.keyboard('{Backspace}{Backspace}');
 
+        expect(trigger).toHaveFocus();
+        expect(input).toHaveValue('ap');
         expect(screen.getByText('apple')).not.toBe(null);
         expect(screen.getByText('apricot')).not.toBe(null);
         expect(screen.queryByText('banana')).toBe(null);
+
+        await user.click(trigger);
+
+        await waitFor(() => expect(popup).not.toHaveAttribute('data-ending-style'));
+        await waitFor(() => expect(input).toHaveFocus());
+
+        await user.keyboard('ban');
+
+        expect(input).toHaveValue('ban');
+        await waitFor(() => expect(screen.getAllByRole('option')).toHaveLength(1));
+        expect(screen.getByRole('option', { name: 'banana' })).not.toBe(null);
       },
     );
 

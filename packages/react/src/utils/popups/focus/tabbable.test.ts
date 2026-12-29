@@ -4,8 +4,6 @@ import { visuallyHidden, visuallyHiddenInput } from '@base-ui/utils/visuallyHidd
 import {
   disableFocusInside,
   enableFocusInside,
-  getNextTabbable,
-  getPreviousTabbable,
   getTabbableNearElement,
   isTabbable,
   tabbable,
@@ -515,30 +513,6 @@ it('keeps radios with the same name in different forms in separate groups', () =
   expect(tabbable(document.body)).toEqual(radios);
 });
 
-it('finds the first and last controls of the page when focus is on the body', () => {
-  const first = document.createElement('button');
-  const reference = document.createElement('button');
-  const last = document.createElement('button');
-  document.body.append(first, reference, last);
-  expect(document.body).toHaveFocus();
-
-  expect(getNextTabbable(reference)).toBe(first);
-  expect(getPreviousTabbable(reference)).toBe(last);
-});
-
-it('falls back to the reference when no control precedes or follows the focused one', () => {
-  const reference = document.createElement('button');
-  reference.tabIndex = -1;
-
-  const only = document.createElement('button');
-  document.body.append(reference, only);
-
-  only.focus();
-
-  expect(getNextTabbable(reference)).toBe(reference);
-  expect(getPreviousTabbable(reference)).toBe(reference);
-});
-
 it('treats slotted elements inside inert shadow content as untabbable', () => {
   const host = document.createElement('div');
   const shadowRoot = host.attachShadow({ mode: 'open' });
@@ -633,4 +607,47 @@ it('restores the tab order of SVG links', () => {
 
   enableFocusInside(container);
   expect(link).not.toHaveAttribute('tabindex');
+});
+
+it('finds the neighbours of a focus guard made untabbable by inert', () => {
+  const first = document.createElement('button');
+  const before = document.createElement('button');
+  const container = document.createElement('div');
+  const guard = document.createElement('span');
+  const after = document.createElement('button');
+  const last = document.createElement('button');
+  guard.tabIndex = 0;
+  container.setAttribute('inert', '');
+  container.append(guard);
+  document.body.append(first, before, container, after, last);
+  guard.focus();
+
+  // The search starts from the anchor, not from the focused element.
+  expect(getTabbableNearElement(guard, 1)).toBe(after);
+  expect(getTabbableNearElement(guard, -1)).toBe(before);
+});
+
+it.each([1, -1] as const)(
+  'wraps around the end of the document only when allowed in direction=%s',
+  (direction) => {
+    const anchor = document.createElement('span');
+    const near = document.createElement('button');
+    const far = document.createElement('button');
+    anchor.tabIndex = 0;
+    document.body.append(...(direction === 1 ? [far, near, anchor] : [anchor, near, far]));
+
+    expect(getTabbableNearElement(anchor, direction)).toBe(far);
+    expect(getTabbableNearElement(anchor, direction, [], false)).toBe(null);
+  },
+);
+
+it('falls back to the anchor only when wrapping finds nothing else tabbable', () => {
+  const anchor = document.createElement('span');
+  const excluded = document.createElement('div');
+  anchor.tabIndex = 0;
+  excluded.append(document.createElement('button'));
+  document.body.append(excluded, anchor);
+
+  expect(getTabbableNearElement(anchor, 1, [excluded])).toBe(anchor);
+  expect(getTabbableNearElement(anchor, -1, [excluded], false)).toBe(null);
 });

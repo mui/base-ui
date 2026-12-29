@@ -33,7 +33,7 @@ export const TooltipPositioner = React.forwardRef(function TooltipPositioner(
     forwardedRef,
     positioning: { side: componentProps.side ?? 'top' },
     state: { instant: trackCursorAxis !== 'none' ? 'tracking-cursor' : instantType },
-    inert: !open || trackCursorAxis === 'both' || disableHoverablePopup,
+    disablePointerEvents: !open || trackCursorAxis === 'both' || disableHoverablePopup,
   });
 
   return (

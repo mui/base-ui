@@ -1,8 +1,5 @@
-import { expect, vi, describe, beforeEach, it } from 'vitest';
-import * as React from 'react';
-import { flushMicrotasks, screen, waitFor, within } from '@mui/internal-test-utils';
-import { AlertDialog } from '@base-ui/react/alert-dialog';
 import {
+  closingPopupConformanceTests,
   createRenderer,
   detachedTriggersConformanceTests,
   dialogRootSharedTests,
@@ -11,6 +8,10 @@ import {
   popupDismissConformanceTests,
   popupFocusConformanceTests,
 } from '#test-utils';
+import { expect, vi, describe, beforeEach, it } from 'vitest';
+import * as React from 'react';
+import { flushMicrotasks, screen, waitFor, within } from '@mui/internal-test-utils';
+import { AlertDialog } from '@base-ui/react/alert-dialog';
 import type { PopupTestConfig } from '#test-utils';
 import { useDialogRootContext } from '../../dialog/root/DialogRootContext';
 import { portalConformanceTests } from '../../../test/portalConformanceTests';
@@ -39,6 +40,10 @@ describe('<AlertDialog.Root />', () => {
   };
 
   popupConformanceTests(popupConfig);
+  closingPopupConformanceTests({
+    ...popupConfig,
+    closing: { inert: 'popup', returnFocus: true, focusGuards: true },
+  });
 
   popupDismissConformanceTests({
     ...popupConfig,

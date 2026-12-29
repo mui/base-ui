@@ -19,7 +19,12 @@ import { useBaseUiId } from '../../internals/useBaseUiId';
 import { FocusGuard } from '../../utils/popups/focus/FocusGuard';
 import { useTriggerDataForwarding } from '../../utils/popups/popupStoreUtils';
 import { usePopupHandleStore } from '../../utils/popups/usePopupHandleStore';
-import { useTriggerFocusGuards } from '../../utils/popups/useTriggerFocusGuards';
+import {
+  getFocusRoute,
+  focusRoute,
+  BEFORE_TRIGGER,
+  AFTER_TRIGGER,
+} from '../../utils/popups/focus/focusRoute';
 import { useOpenMethodTriggerProps } from '../../utils/popups/interactions/useOpenInteractionType';
 
 /**
@@ -101,10 +106,8 @@ export const PopoverTrigger = fastComponentRef(function PopoverTrigger(
     native: nativeButton,
   });
 
-  const { handlePreFocusGuardFocus, handleFocusTargetFocus } = useTriggerFocusGuards(
-    store,
-    triggerElementRef,
-  );
+  const route = hasFocusGuards ? getFocusRoute(store) : null;
+  const handleGuardFocus = (event: React.FocusEvent<HTMLElement>) => focusRoute(store, event);
 
   const state: PopoverTriggerState = {
     disabled,
@@ -137,16 +140,9 @@ export const PopoverTrigger = fastComponentRef(function PopoverTrigger(
   // `element` keeps its position, so React keeps its DOM node when the focus guards mount.
   return (
     <React.Fragment>
-      {hasFocusGuards && (
-        <FocusGuard
-          ref={store.context.beforeTriggerFocusGuardRef}
-          onFocus={handlePreFocusGuardFocus}
-        />
-      )}
+      {route && <FocusGuard ref={route[BEFORE_TRIGGER]} onFocus={handleGuardFocus} />}
       {element}
-      {hasFocusGuards && (
-        <FocusGuard ref={store.context.triggerFocusTargetRef} onFocus={handleFocusTargetFocus} />
-      )}
+      {route && <FocusGuard ref={route[AFTER_TRIGGER]} onFocus={handleGuardFocus} />}
     </React.Fragment>
   );
 }) as PopoverTrigger;

@@ -7,6 +7,7 @@ import { EMPTY_OBJECT } from '@base-ui/utils/empty';
 import { platform } from '@base-ui/utils/platform';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { getTarget } from '@base-ui/utils/shadowDom';
+import { getFocusRoute, BEFORE_CONTENT } from '../../utils/popups/focus/focusRoute';
 import { useMenuFilterItem } from '../filter-root/MenuFilterContext';
 import { mergeProps } from '../../merge-props';
 import { useClick } from '../../utils/popups/interactions/useClick';
@@ -98,7 +99,7 @@ const MenuSubmenuTriggerPlain = React.forwardRef(function MenuSubmenuTriggerPlai
     }
 
     function handleGuardFocusOut(event: FocusEvent) {
-      if (getTarget(event) === store.context.beforeContentFocusGuardRef.current) {
+      if (getTarget(event) === getFocusRoute(store)[BEFORE_CONTENT].current) {
         focusReturnedThroughGuardRef.current = event.relatedTarget === triggerElementRef.current;
       }
     }
@@ -177,11 +178,10 @@ const MenuSubmenuTriggerPlain = React.forwardRef(function MenuSubmenuTriggerPlai
   const state: MenuSubmenuTriggerState = { disabled, highlighted, open };
 
   const openMethod = store.useField('openMethod');
-  const lastOpenChangeReason = store.useState('lastOpenChangeReason');
+  const openReason = store.useField('openReason');
   // Arrow keys open the submenu through list navigation without dispatching a click, so
   // `openMethod` stays null there; Enter and Space do dispatch one and report `keyboard`.
-  const openedByKeyboard =
-    lastOpenChangeReason === REASONS.listNavigation || openMethod === 'keyboard';
+  const openedByKeyboard = openReason === REASONS.listNavigation || openMethod === 'keyboard';
   const shouldOmitExpanded = open && openedByKeyboard && platform.screenReader.voiceOver;
   const submenuKeyDownProps = submenuRootContext?.onTriggerKeyDown
     ? { onKeyDown: submenuRootContext.onTriggerKeyDown }

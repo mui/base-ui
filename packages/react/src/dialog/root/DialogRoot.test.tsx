@@ -1,13 +1,5 @@
-import { beforeAll, expect, vi, describe, beforeEach, it, afterEach, onTestFinished } from 'vitest';
-import type { CDPSession } from '@vitest/browser-playwright';
-import * as React from 'react';
-import * as ReactDOM from 'react-dom';
-import * as ReactDOMClient from 'react-dom/client';
-import { act, fireEvent, screen, waitFor, flushMicrotasks } from '@mui/internal-test-utils';
-import { AlertDialog } from '@base-ui/react/alert-dialog';
-import { Combobox } from '@base-ui/react/combobox';
-import { Dialog } from '@base-ui/react/dialog';
 import {
+  closingPopupConformanceTests,
   createRenderer,
   dialogRootSharedTests,
   isJSDOM,
@@ -17,6 +9,15 @@ import {
   fireTouch,
   resetBrowserPointer,
 } from '#test-utils';
+import { beforeAll, expect, vi, describe, beforeEach, it, afterEach, onTestFinished } from 'vitest';
+import type { CDPSession } from '@vitest/browser-playwright';
+import * as React from 'react';
+import * as ReactDOM from 'react-dom';
+import * as ReactDOMClient from 'react-dom/client';
+import { act, fireEvent, screen, waitFor, flushMicrotasks } from '@mui/internal-test-utils';
+import { AlertDialog } from '@base-ui/react/alert-dialog';
+import { Combobox } from '@base-ui/react/combobox';
+import { Dialog } from '@base-ui/react/dialog';
 import type { PopupTestConfig } from '#test-utils';
 import { Menu } from '@base-ui/react/menu';
 import { Popover } from '@base-ui/react/popover';
@@ -57,6 +58,25 @@ describe('<Dialog.Root />', () => {
   };
 
   popupConformanceTests(popupConfig);
+  closingPopupConformanceTests({
+    ...popupConfig,
+    closing: { inert: 'popup', returnFocus: true, focusGuards: true },
+  });
+  describe('non-modal', () => {
+    closingPopupConformanceTests({
+      createComponent: (props) => (
+        <Dialog.Root modal={false} {...props.root}>
+          <Dialog.Trigger {...props.trigger}>Open dialog</Dialog.Trigger>
+          <Dialog.Portal {...props.portal}>
+            <Dialog.Popup {...props.popup}>Dialog</Dialog.Popup>
+          </Dialog.Portal>
+        </Dialog.Root>
+      ),
+      render,
+      triggerMouseAction: 'click',
+      closing: { inert: 'popup', returnFocus: true, focusGuards: true },
+    });
+  });
 
   popupDismissConformanceTests({
     ...popupConfig,

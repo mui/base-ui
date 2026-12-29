@@ -1,5 +1,6 @@
 'use client';
 import * as React from 'react';
+import { inertValue } from '@base-ui/utils/inertValue';
 import { error } from '@base-ui/utils/error';
 import { SafeReact } from '@base-ui/utils/safeReact';
 import type { InteractionType } from '@base-ui/utils/useEnhancedClickHandler';
@@ -331,6 +332,8 @@ export const DrawerPopup = React.forwardRef(function DrawerPopup(
         role,
         ...FOCUSABLE_POPUP_PROPS,
         hidden: !mounted,
+        // Keep pointer capture until the swipe ends if a controlled drawer closes mid-gesture.
+        inert: inertValue(!open && !swiping),
         onKeyDown,
         style: {
           ...dragStyles,

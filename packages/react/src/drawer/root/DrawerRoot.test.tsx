@@ -1,12 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import * as React from 'react';
 import {
-  Drawer,
-  DrawerCloseDataAttributes,
-  DrawerTriggerDataAttributes,
-} from '@base-ui/react/drawer';
-import { act, fireEvent, flushMicrotasks, screen, waitFor } from '@mui/internal-test-utils';
-import {
+  closingPopupConformanceTests,
   createRenderer,
   detachedTriggersConformanceTests,
   firePointer,
@@ -15,6 +8,14 @@ import {
   popupDismissConformanceTests,
   waitSingleFrame,
 } from '#test-utils';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import * as React from 'react';
+import {
+  Drawer,
+  DrawerCloseDataAttributes,
+  DrawerTriggerDataAttributes,
+} from '@base-ui/react/drawer';
+import { act, fireEvent, flushMicrotasks, screen, waitFor } from '@mui/internal-test-utils';
 import type { PopupTestConfig } from '#test-utils';
 import { REASONS } from '../../internals/reasons';
 import { useDrawerProviderContext } from '../provider/DrawerProviderContext';
@@ -619,6 +620,10 @@ describe('<Drawer.Root />', () => {
   };
 
   popupConformanceTests(popupConfig);
+  closingPopupConformanceTests({
+    ...popupConfig,
+    closing: { inert: 'popup', returnFocus: true, focusGuards: true },
+  });
 
   popupDismissConformanceTests({
     ...popupConfig,

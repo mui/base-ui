@@ -1,5 +1,6 @@
 'use client';
 import * as React from 'react';
+import { inertValue } from '@base-ui/utils/inertValue';
 import type { InteractionType } from '@base-ui/utils/useEnhancedClickHandler';
 import { FloatingFocusManager } from '../../utils/popups/focus/FloatingFocusManager';
 import { useDialogRootContext } from '../root/DialogRootContext';
@@ -74,6 +75,7 @@ export const DialogPopup = React.forwardRef(function DialogPopup(
         role,
         ...FOCUSABLE_POPUP_PROPS,
         hidden: !mounted,
+        inert: inertValue(!open),
         onKeyDown,
         style: {
           [DialogPopupCssVars.nestedDialogs]: nestedOpenDialogCount,

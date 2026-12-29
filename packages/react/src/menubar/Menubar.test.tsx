@@ -1,7 +1,7 @@
-import { afterEach, expect, vi, describe, beforeEach, it, onTestFinished } from 'vitest';
-import * as React from 'react';
-import { act, fireEvent, screen, waitFor } from '@mui/internal-test-utils';
+import { ignoreActWarnings, act, fireEvent, screen, waitFor } from '@mui/internal-test-utils';
+import { beforeAll, afterEach, expect, vi, describe, beforeEach, it, onTestFinished } from 'vitest';
 import {
+  holdExit,
   createRenderer,
   describeConformance,
   isJSDOM,
@@ -10,6 +10,7 @@ import {
   resetBrowserPointer,
   wait,
 } from '#test-utils';
+import * as React from 'react';
 import { platform } from '@base-ui/utils/platform';
 import { Menubar } from '@base-ui/react/menubar';
 import { DirectionProvider } from '@base-ui/react/direction-provider';
@@ -23,6 +24,97 @@ describe('<Menubar />', () => {
   });
 
   const { render } = createRenderer();
+  describe.skipIf(isJSDOM)('while a menu is closing', () => {
+    let user: Awaited<typeof import('vitest/browser')>['userEvent'];
+    beforeAll(async () => {
+      ({ userEvent: user } = await import('vitest/browser'));
+    });
+
+    beforeEach(() => {
+      ignoreActWarnings();
+      // Each assertion sees the previous menu mid-exit.
+      holdExit();
+    });
+
+    function ClosingMenubar() {
+      return (
+        <Menubar>
+          <Menu.Root>
+            <Menu.Trigger data-testid="file-trigger">File</Menu.Trigger>
+            <Menu.Portal>
+              <Menu.Positioner data-testid="file-positioner">
+                <Menu.Popup data-testid="file-popup">
+                  <Menu.Item data-testid="file-item">Open</Menu.Item>
+                </Menu.Popup>
+              </Menu.Positioner>
+            </Menu.Portal>
+          </Menu.Root>
+          <Menu.Root>
+            <Menu.Trigger data-testid="edit-trigger">Edit</Menu.Trigger>
+            <Menu.Portal>
+              <Menu.Positioner data-testid="edit-positioner">
+                <Menu.Popup data-testid="edit-popup">
+                  <Menu.Item>Copy</Menu.Item>
+                </Menu.Popup>
+              </Menu.Positioner>
+            </Menu.Portal>
+          </Menu.Root>
+        </Menubar>
+      );
+    }
+
+    function getActiveElement() {
+      return document.activeElement as HTMLElement | null;
+    }
+
+    async function expectFileMenuToStayClosed() {
+      await waitFor(() => {
+        expect(screen.getByTestId('file-popup')).toHaveAttribute('data-ending-style');
+      });
+      expect(screen.getByTestId('file-positioner')).toHaveAttribute('inert');
+      // Give a stray focus return to the File trigger the chance to reopen its menu.
+      await wait(100);
+      expect(screen.getByTestId('file-trigger')).not.toHaveAttribute('data-popup-open');
+      expect(screen.getByTestId('file-positioner')).toHaveAttribute('inert');
+    }
+
+    it('keeps the previous menu closed when hovering another trigger', async () => {
+      await render(<ClosingMenubar />);
+
+      await user.click(screen.getByTestId('file-trigger'));
+      await waitFor(() => {
+        expect(screen.getByTestId('file-popup')).toHaveFocus();
+      });
+
+      await user.hover(screen.getByTestId('edit-trigger'));
+
+      await waitFor(() => {
+        expect(screen.getByTestId('edit-popup')).toContainElement(getActiveElement());
+      });
+      await expectFileMenuToStayClosed();
+      expect(screen.getByTestId('edit-popup')).toContainElement(getActiveElement());
+    });
+
+    it('keeps the previous menu closed when ArrowRight opens the next one', async () => {
+      await render(<ClosingMenubar />);
+
+      await act(async () => {
+        screen.getByTestId('file-trigger').focus();
+      });
+      await user.keyboard('{ArrowDown}');
+      await waitFor(() => {
+        expect(screen.getByTestId('file-item')).toHaveFocus();
+      });
+
+      await user.keyboard('{ArrowRight}');
+
+      await waitFor(() => {
+        expect(screen.getByTestId('edit-popup')).toContainElement(getActiveElement());
+      });
+      await expectFileMenuToStayClosed();
+      expect(screen.getByTestId('edit-popup')).toContainElement(getActiveElement());
+    });
+  });
 
   describeConformance(<Menubar />, () => ({
     render: (node) => {

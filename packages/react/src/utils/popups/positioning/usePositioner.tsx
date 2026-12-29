@@ -1,4 +1,5 @@
 'use client';
+import { inertValue } from '@base-ui/utils/inertValue';
 import { popupStateMapping } from '../popupStateMapping';
 import { useRenderElement } from '../../../internals/useRenderElement';
 import type { UseRenderElementComponentProps } from '../../../internals/useRenderElement';
@@ -10,7 +11,8 @@ interface UsePositionerOptions {
   transitionStatus: TransitionStatus;
   refs?: React.Ref<HTMLDivElement> | (React.Ref<HTMLDivElement> | undefined)[] | undefined;
   hidden?: boolean | undefined;
-  inert?: boolean | undefined;
+  closed?: boolean | undefined;
+  disablePointerEvents?: boolean | undefined;
 }
 
 /**
@@ -20,11 +22,18 @@ interface UsePositionerOptions {
 export function usePositioner<State extends Record<string, any>>(
   componentProps: UseRenderElementComponentProps<State>,
   state: State,
-  { styles, transitionStatus, refs, hidden, inert = false }: UsePositionerOptions,
+  {
+    styles,
+    transitionStatus,
+    refs,
+    hidden,
+    closed = false,
+    disablePointerEvents,
+  }: UsePositionerOptions,
 ) {
   const style: React.CSSProperties = { ...styles };
 
-  if (inert) {
+  if (closed || disablePointerEvents) {
     style.pointerEvents = 'none';
   }
 
@@ -32,7 +41,7 @@ export function usePositioner<State extends Record<string, any>>(
     state,
     ref: refs,
     props: [
-      { role: 'presentation', hidden, style },
+      { role: 'presentation', hidden, style, inert: inertValue(closed) },
       getDisabledMountTransitionStyles(transitionStatus),
       componentProps,
     ],

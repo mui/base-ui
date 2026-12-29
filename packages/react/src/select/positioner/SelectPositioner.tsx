@@ -135,7 +135,7 @@ export const SelectPositioner = React.forwardRef(function SelectPositioner(
     transitionStatus,
     refs: [forwardedRef, setPositionerElement],
     hidden: !mounted,
-    inert: !open,
+    closed: !open,
   });
 
   const { valuesRef, itemTextRefsRef } = store.context;

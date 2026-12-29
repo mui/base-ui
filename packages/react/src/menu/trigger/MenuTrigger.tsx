@@ -20,7 +20,12 @@ import { useCompositeRootContext } from '../../internals/composite/root/Composit
 import { findRootOwnerId } from '../utils/findRootOwnerId';
 import { usePopupHandleStore } from '../../utils/popups/usePopupHandleStore';
 import { useTriggerDataForwarding } from '../../utils/popups/popupStoreUtils';
-import { useTriggerFocusGuards } from '../../utils/popups/useTriggerFocusGuards';
+import {
+  getFocusRoute,
+  focusRoute,
+  BEFORE_TRIGGER,
+  AFTER_TRIGGER,
+} from '../../utils/popups/focus/focusRoute';
 import { useBaseUiId } from '../../internals/useBaseUiId';
 import { REASONS } from '../../internals/reasons';
 import type { MenuHandle } from '../store/MenuHandle';
@@ -147,7 +152,7 @@ export const MenuTrigger = fastComponentRef(function MenuTrigger(
   React.useEffect(() => {
     const doc = ownerDocument(triggerElementRef.current);
 
-    if (isOpenedByThisTrigger && store.select('lastOpenChangeReason') === REASONS.triggerHover) {
+    if (isOpenedByThisTrigger && store.state.openReason === REASONS.triggerHover) {
       doc.addEventListener('mouseup', handleDocumentMouseUp, { once: true });
 
       return () => {
@@ -175,9 +180,9 @@ export const MenuTrigger = fastComponentRef(function MenuTrigger(
   });
 
   // Whether to ignore clicks to open the menu.
-  // `lastOpenChangeReason` doesn't need to be reactive here, as we need to run this
+  // `openReason` doesn't need to be reactive here, as we need to run this
   // only when `isOpenedByThisTrigger` changes.
-  const stickIfOpen = useStickIfOpen(isOpenedByThisTrigger, store.select('lastOpenChangeReason'));
+  const stickIfOpen = useStickIfOpen(isOpenedByThisTrigger, store.state.openReason);
 
   const click = useClick(store, {
     enabled: !disabled,
@@ -191,10 +196,8 @@ export const MenuTrigger = fastComponentRef(function MenuTrigger(
   // A filterable menu keeps real focus inside its popup and publishes what its trigger needs.
   const filterTriggerProps = store.useField('filterTriggerProps');
 
-  const { handlePreFocusGuardFocus, handleFocusTargetFocus } = useTriggerFocusGuards(
-    store,
-    triggerElementRef,
-  );
+  const route = isOpenedByThisTrigger ? getFocusRoute(store) : null;
+  const handleGuardFocus = (event: React.FocusEvent<HTMLElement>) => focusRoute(store, event);
 
   const state: MenuTriggerState = {
     disabled,
@@ -254,16 +257,9 @@ export const MenuTrigger = fastComponentRef(function MenuTrigger(
   // `element` keeps its position, so React keeps its DOM node when the focus guards mount.
   return (
     <React.Fragment>
-      {isOpenedByThisTrigger && (
-        <FocusGuard
-          ref={store.context.beforeTriggerFocusGuardRef}
-          onFocus={handlePreFocusGuardFocus}
-        />
-      )}
+      {route && <FocusGuard ref={route[BEFORE_TRIGGER]} onFocus={handleGuardFocus} />}
       {element}
-      {isOpenedByThisTrigger && (
-        <FocusGuard ref={store.context.triggerFocusTargetRef} onFocus={handleFocusTargetFocus} />
-      )}
+      {route && <FocusGuard ref={route[AFTER_TRIGGER]} onFocus={handleGuardFocus} />}
     </React.Fragment>
   );
 }) as MenuTrigger;

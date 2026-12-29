@@ -1436,6 +1436,8 @@ describe('FloatingFocusManager', () => {
       await rerender(<App open={false} />);
       const popup = screen.getByTestId('exiting');
       expect(popup).toHaveAttribute('data-ending-style');
+      expect(screen.getByTestId('final')).toHaveFocus();
+      await focus(screen.getByTestId('editor'));
       await user.keyboard(key);
       expect(screen.getByTestId(expected)).toHaveFocus();
       await finishExit(popup);

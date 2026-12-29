@@ -2,7 +2,6 @@
 import * as React from 'react';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import type { InteractionType } from '@base-ui/utils/useEnhancedClickHandler';
-import { isHTMLElement } from '@floating-ui/utils/dom';
 import { FloatingFocusManager } from '../../utils/popups/focus/FloatingFocusManager';
 import { useHoverPopupInteraction } from '../../utils/popups/interactions/useHoverPopupInteraction';
 import { usePopoverRootContext } from '../root/PopoverRootContext';
@@ -59,7 +58,6 @@ export const PopoverPopup = React.forwardRef(function PopoverPopup(
   const mounted = store.useState('mounted');
   const isFocusManagerModal = store.useState('isFocusManagerModal');
   const isFocusManagerSuspended = store.useState('isFocusManagerSuspended');
-  const activeTriggerElement = store.useState('activeTriggerElement');
   const defaultPopupId = store.useState('defaultPopupId');
   const disabled = store.useField('disabled');
   const openOnHover = store.useField('openOnHover');
@@ -116,12 +114,7 @@ export const PopoverPopup = React.forwardRef(function PopoverPopup(
       initialFocus={resolvedInitialFocus}
       returnFocus={finalFocus}
       restoreFocus="popup"
-      getInsideElements={() => [store.context.beforeTriggerFocusGuardRef.current]}
-      previousFocusableElement={
-        isHTMLElement(activeTriggerElement) ? activeTriggerElement : undefined
-      }
-      nextFocusableElement={store.context.triggerFocusTargetRef}
-      beforeContentFocusGuardRef={store.context.beforeContentFocusGuardRef}
+      followsTrigger
     >
       <ClosePartContext.Provider value={registerClosePart}>{element}</ClosePartContext.Provider>
     </FloatingFocusManager>

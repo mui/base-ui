@@ -1,4 +1,15 @@
 import { expect, vi, describe, beforeEach, it } from 'vitest';
+import {
+  holdExit,
+  hoverItem,
+  createRenderer,
+  hiddenInputSizeTests,
+  isJSDOM,
+  isScrollLocked,
+  pressWithTouch,
+  wait,
+  waitSingleFrame,
+} from '#test-utils';
 import * as React from 'react';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import * as ReactDOM from 'react-dom';
@@ -13,16 +24,6 @@ import {
   ignoreActWarnings,
   reactMajor,
 } from '@mui/internal-test-utils';
-import {
-  hoverItem,
-  createRenderer,
-  hiddenInputSizeTests,
-  isJSDOM,
-  isScrollLocked,
-  pressWithTouch,
-  wait,
-  waitSingleFrame,
-} from '#test-utils';
 import { Field } from '@base-ui/react/field';
 import { Form } from '@base-ui/react/form';
 import { REASONS } from '../../internals/reasons';
@@ -35,6 +36,66 @@ describe('<Select.Root />', () => {
   });
 
   const { render, renderToString } = createRenderer();
+  describe('while closing', () => {
+    type User = Awaited<ReturnType<typeof render>>['user'];
+
+    function TestSelect() {
+      return (
+        <Select.Root>
+          <Select.Trigger data-testid="trigger">
+            <Select.Value placeholder="Pick" />
+          </Select.Trigger>
+          <Select.Portal>
+            <Select.Positioner data-testid="positioner">
+              <Select.Popup data-testid="popup">
+                <Select.Item value="a">a</Select.Item>
+                <Select.Item value="b">b</Select.Item>
+              </Select.Popup>
+            </Select.Positioner>
+          </Select.Portal>
+        </Select.Root>
+      );
+    }
+
+    it.each([
+      {
+        modality: 'keyboard',
+        async select(user: User, option: HTMLElement) {
+          await user.keyboard('{ArrowDown}');
+          await waitFor(() => expect(option).toHaveFocus());
+          await user.keyboard('{Enter}');
+        },
+      },
+      {
+        modality: 'pointer',
+        async select(user: User, option: HTMLElement) {
+          await user.click(option);
+        },
+      },
+    ])(
+      'returns focus to the trigger when an item is selected with the $modality',
+      async ({ select }) => {
+        const exit = holdExit();
+        const { user } = await render(<TestSelect />);
+        const trigger = screen.getByTestId('trigger');
+        await user.click(trigger);
+        const popup = await screen.findByTestId('popup');
+        await waitFor(() => expect(popup.contains(document.activeElement)).toBe(true));
+
+        await select(user, screen.getByRole('option', { name: 'a' }));
+
+        await waitFor(() => expect(trigger).toHaveFocus());
+        expect(trigger).toHaveTextContent('a');
+        expect(popup).toHaveAttribute('data-ending-style');
+        expect(screen.getByTestId('positioner')).toHaveAttribute('inert');
+
+        await exit.release();
+        // Select keeps its popup mounted, hidden, once it has opened.
+        expect(screen.getByTestId('positioner')).toHaveAttribute('hidden');
+        expect(trigger).toHaveFocus();
+      },
+    );
+  });
 
   describe('closing before the popup attaches', () => {
     it('finishes closing when a layout effect closes it on mount', async () => {

@@ -188,7 +188,7 @@ export const NavigationMenuPositioner = React.forwardRef(function NavigationMenu
     transitionStatus,
     refs: [forwardedRef, setPositionerElement, popupSize.positionerRef],
     hidden: !mounted,
-    inert: !open,
+    disablePointerEvents: !open,
   });
 
   return (
