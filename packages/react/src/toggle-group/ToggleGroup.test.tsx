@@ -1,3 +1,4 @@
+import * as React from 'react';
 import { expect, vi, describe, it } from 'vitest';
 import { act, screen } from '@mui/internal-test-utils';
 import { DirectionProvider } from '@base-ui/react/direction-provider';
@@ -241,6 +242,105 @@ describe('<ToggleGroup />', () => {
       await setProps({ changed: true });
       expect(screen.getByTestId('two')).toHaveAttribute('tabindex', '-1');
       expect(screen.getByTestId('three')).toHaveAttribute('tabindex', '0');
+    });
+
+    it.each([
+      { name: 'has `display: contents`', props: { display: 'contents' } },
+      { name: 'has an inline callback ref', props: { inlineRef: true } },
+    ])('moves off a toggle hidden with styles when the group $name', async ({ props }) => {
+      const { display, inlineRef } = props;
+      function App({ hidden }: { hidden: boolean }) {
+        return (
+          <ToggleGroup style={{ display }} ref={inlineRef ? () => {} : undefined}>
+            <Toggle
+              value="one"
+              data-testid="one"
+              style={{ display: hidden ? 'none' : undefined }}
+            />
+            <Toggle value="two" data-testid="two" />
+          </ToggleGroup>
+        );
+      }
+
+      const { setProps, user } = await render(<App hidden={false} />);
+      expect(screen.getByTestId('one')).toHaveAttribute('tabindex', '0');
+
+      await setProps({ hidden: true });
+      await user.tab();
+      expect(screen.getByTestId('two')).toHaveFocus();
+    });
+
+    it('moves to a toggle added as the only enabled toggle becomes disabled', async () => {
+      function App({ changed }: { changed: boolean }) {
+        return (
+          <ToggleGroup>
+            <Toggle value="one" data-testid="one" disabled />
+            <Toggle value="two" data-testid="two" disabled={changed} />
+            {changed && <Toggle value="three" data-testid="three" />}
+          </ToggleGroup>
+        );
+      }
+
+      const { setProps, user } = await render(<App changed={false} />);
+      expect(screen.getByTestId('two')).toHaveAttribute('tabindex', '0');
+
+      await setProps({ changed: true });
+      await user.tab();
+      expect(screen.getByTestId('three')).toHaveFocus();
+    });
+
+    it.each([
+      { name: 'returns to a toggle that is enabled again', focusFallback: false, expected: 'two' },
+      {
+        name: 'stays on a toggle focused before the previous one is enabled again',
+        focusFallback: true,
+        expected: 'one',
+      },
+    ])('$name', async ({ focusFallback, expected }) => {
+      function App({ disabled }: { disabled: boolean }) {
+        return (
+          <ToggleGroup>
+            <Toggle value="one" data-testid="one" />
+            <Toggle value="two" data-testid="two" disabled={disabled} />
+          </ToggleGroup>
+        );
+      }
+
+      const { setProps } = await render(<App disabled={false} />);
+      await act(async () => screen.getByTestId('two').focus());
+      await act(async () => screen.getByTestId('two').blur());
+
+      await setProps({ disabled: true });
+      expect(screen.getByTestId('one')).toHaveAttribute('tabindex', '0');
+
+      if (focusFallback) {
+        await act(async () => screen.getByTestId('one').focus());
+        await act(async () => screen.getByTestId('one').blur());
+      }
+
+      await setProps({ disabled: false });
+      expect(screen.getByTestId(expected)).toHaveAttribute('tabindex', '0');
+    });
+
+    it('moves to a toggle enabled on its own in a disabled group', async () => {
+      let enable = () => {};
+      function EnabledLater() {
+        const [disabled, setDisabled] = React.useState(true);
+        enable = () => setDisabled(false);
+        return <Toggle value="two" data-testid="two" disabled={disabled} />;
+      }
+
+      const { user } = await render(
+        <ToggleGroup>
+          <Toggle value="one" data-testid="one" disabled />
+          <EnabledLater />
+        </ToggleGroup>,
+      );
+      expect(screen.getByTestId('one')).toHaveAttribute('tabindex', '0');
+
+      await act(async () => enable());
+      await user.tab();
+      expect(screen.getByTestId('two')).toHaveFocus();
     });
 
     it('moves off a focused toggle that becomes disabled', async () => {

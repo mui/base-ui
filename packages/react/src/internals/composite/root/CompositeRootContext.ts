@@ -17,8 +17,11 @@ export interface CompositeRootContext {
    * Call it when an item's active or disabled state changes after mount.
    */
   syncTabStop: () => void;
-  /** Moves the tab stop only when the item holding it can no longer take focus. */
-  revalidateTabStop: () => void;
+  /**
+   * Moves the tab stop when the item holding it can no longer take focus, and back once it can.
+   * Every item calls it when it renders.
+   */
+  revalidateTabStop: (element: HTMLElement | null) => void;
 }
 
 export const CompositeRootContext = React.createContext<CompositeRootContext | undefined>(

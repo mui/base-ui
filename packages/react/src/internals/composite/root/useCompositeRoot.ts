@@ -26,7 +26,6 @@ import {
   scrollIntoViewIfNeeded,
 } from '../composite';
 import type { ModifierKey } from '../composite';
-import { isElementVisible } from '../listIndex';
 import { ACTIVE_COMPOSITE_ITEM, COMPOSITE_ROOT_ATTRIBUTE } from '../constants';
 import type { CompositeMetadata } from '../list/CompositeList';
 import type { HTMLProps } from '../../types';
@@ -97,6 +96,9 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
   const elementsRef = React.useRef<Array<HTMLElement | null>>([]);
   const hasSetDefaultIndexRef = React.useRef(false);
   const highlightedElementRef = React.useRef<HTMLElement | null>(null);
+  // The item that should hold the tab stop but can't take focus. It's also the highlighted item
+  // when no other item can take focus either.
+  const displacedElementRef = React.useRef<HTMLElement | null>(null);
 
   const highlightedIndex = externalHighlightedIndex ?? internalHighlightedIndex;
   const onHighlightedIndexChange = useStableCallback((index, shouldScrollIntoView?: boolean) => {
@@ -109,7 +111,7 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
   });
 
   // Moves the tab stop to the item that should hold it: the focused item, otherwise the active
-  // item, otherwise the highlighted one.
+  // item, otherwise the one that last gave it up, otherwise the highlighted one.
   const syncTabStop = useStableCallback(() => {
     const elements = elementsRef.current;
 
@@ -120,57 +122,66 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
     }
 
     const focusedElement = activeElement(ownerDocument(rootRef.current));
-    let focusedIndex = getElementIndex(elements, focusedElement);
+    const focusedIndex = getElementIndex(elements, focusedElement);
     // Browsers blur a natively disabled or hidden element only after this commit. The empty array
     // leaves out `aria-disabled` items, which keep focus.
-    if (focusedIndex !== -1 && isListIndexDisabled(elements, focusedIndex, EMPTY_ARRAY)) {
-      focusedIndex = -1;
-    }
-    const activeIndex =
-      focusedIndex === -1
-        ? elements.findIndex((element) => element?.hasAttribute(ACTIVE_COMPOSITE_ITEM))
-        : focusedIndex;
+    const isFocused =
+      focusedIndex !== -1 && !isListIndexDisabled(elements, focusedIndex, EMPTY_ARRAY);
+    const activeIndex = isFocused
+      ? focusedIndex
+      : elements.findIndex((element) => element?.hasAttribute(ACTIVE_COMPOSITE_ITEM));
 
     let nextIndex = activeIndex;
+    if (nextIndex === -1) {
+      nextIndex = getElementIndex(elements, displacedElementRef.current);
+    }
+    if (nextIndex === -1) {
+      nextIndex = highlightedIndex;
+    }
 
     // A disabled item should not hold the single roving tab stop: a natively disabled
     // element is removed from the tab order, and an aria-disabled one should not be the
     // entry point. Move the tab stop to an enabled item. If every item is disabled, keep
     // it where it is. A focused item keeps the tab stop either way.
-    if (
-      focusedIndex === -1 &&
-      isListIndexDisabled(
-        elements,
-        activeIndex === -1 ? highlightedIndex : activeIndex,
-        disabledIndices,
-      )
-    ) {
-      nextIndex = getFallbackIndex(elements, disabledIndices, -1);
-      // No item can take focus while an ancestor hides the composite, so choose the tab stop
-      // it needs once shown.
-      if (nextIndex === -1) {
-        nextIndex = isElementVisible(rootRef.current)
-          ? activeIndex
-          : getFallbackIndex(elements, disabledIndices, activeIndex, true);
+    let displacedElement: HTMLElement | null = null;
+    if (!isFocused && isListIndexDisabled(elements, nextIndex, disabledIndices)) {
+      displacedElement = elements[nextIndex];
+      const fallbackIndex = getFallbackIndex(elements, disabledIndices, -1);
+      if (fallbackIndex !== -1) {
+        nextIndex = fallbackIndex;
+      } else if (isListIndexDisabled(elements, nextIndex, disabledIndices, true)) {
+        // No item can take focus, for example while an ancestor hides the composite, so choose the
+        // tab stop it needs once shown.
+        nextIndex = getFallbackIndex(elements, disabledIndices, nextIndex, true);
       }
     }
 
-    if (nextIndex !== -1) {
+    if (activeIndex !== -1 || nextIndex !== highlightedIndex) {
       onHighlightedIndexChange(nextIndex);
     }
+    displacedElementRef.current = displacedElement;
 
     return elements[activeIndex] ?? null;
   });
 
-  // Moves the tab stop off the highlighted item when it can no longer take focus. While an ancestor
-  // hides the whole composite, only the item's own state counts, so the tab stop isn't lost.
-  const revalidateTabStop = useStableCallback(() => {
+  // Called by each item when it renders. Syncs the tab stop when its holder can no longer take
+  // focus, or when an item that should hold it can again.
+  const revalidateTabStop = useStableCallback((element: HTMLElement | null) => {
     const elements = elementsRef.current;
+    const highlightedElement = highlightedElementRef.current ?? elements[highlightedIndex];
+    const displacedElement = displacedElementRef.current;
+    const isHighlighted = element === highlightedElement;
+
     if (
-      isListIndexDisabled(elements, highlightedIndex, disabledIndices) &&
-      (isElementVisible(rootRef.current) ||
-        isListIndexDisabled(elements, highlightedIndex, disabledIndices, true))
+      !isHighlighted &&
+      (!displacedElement ||
+        (displacedElement !== element && displacedElement !== highlightedElement))
     ) {
+      return;
+    }
+
+    const index = getElementIndex(elements, element);
+    if (isListIndexDisabled(elements, index, disabledIndices) === isHighlighted) {
       syncTabStop();
     }
   });
@@ -366,6 +377,7 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
       const focusedIndex = elementsRef.current.indexOf(target as HTMLElement | null);
       if (focusedIndex !== -1) {
         onHighlightedIndexChange(focusedIndex);
+        displacedElementRef.current = null;
       }
 
       if (target == null || !isNativeInput(target)) {

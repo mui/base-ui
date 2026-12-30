@@ -188,6 +188,30 @@ describe('<Tabs.List />', () => {
       expect(screen.getByText('Tab 0')).toHaveFocus();
     });
 
+    it('takes the tab stop back when it is shown again', async () => {
+      function App({ hidden }: { hidden: boolean }) {
+        return (
+          <Tabs.Root defaultValue={1}>
+            <Tabs.List activateOnFocus>
+              <Tabs.Tab value={0}>Tab 0</Tabs.Tab>
+              <Tabs.Tab value={1} hidden={hidden}>
+                Tab 1
+              </Tabs.Tab>
+            </Tabs.List>
+          </Tabs.Root>
+        );
+      }
+
+      const { setProps, user } = await render(<App hidden={false} />);
+      await setProps({ hidden: true });
+      expect(screen.getByText('Tab 0')).toHaveAttribute('tabindex', '0');
+
+      await setProps({ hidden: false });
+      await user.tab();
+      expect(screen.getByText('Tab 1')).toHaveFocus();
+      expect(screen.getByText('Tab 1')).toHaveAttribute('aria-selected', 'true');
+    });
+
     it('does not take the tab stop when it is selected', async () => {
       const { setProps, user } = await render(<TestComponent hidden value={2} />);
       expect(screen.getByText('Tab 2')).toHaveAttribute('tabindex', '0');
