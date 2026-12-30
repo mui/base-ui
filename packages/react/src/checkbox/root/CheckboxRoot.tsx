@@ -246,9 +246,7 @@ export const CheckboxRoot = React.forwardRef(function CheckboxRoot(
     },
     // React <19 sets an empty value if `undefined` is passed explicitly
     // To avoid this, we only set the value if it's defined
-    valueProp !== undefined
-      ? { value: (groupContext ? checked && valueProp : valueProp) || '' }
-      : EMPTY_OBJECT,
+    valueProp !== undefined ? { value: valueProp } : EMPTY_OBJECT,
     getDescriptionProps,
     (props) => validation.getValidationProps(disabled, props),
   );

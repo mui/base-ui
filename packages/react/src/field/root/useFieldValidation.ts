@@ -66,6 +66,28 @@ function findRepresentativeInput(
   return fallback;
 }
 
+/**
+ * Browsers never report `valueMissing` for radios without a `name`. When an unnamed required group
+ * has no selection, returns a named copy that does, along with the browser's localized message.
+ */
+function resolveUnnamedRadio(input: HTMLInputElement | null, inputs: RegisteredInputs) {
+  const radios = Array.from(inputs.keys());
+
+  if (
+    input?.type !== 'radio' ||
+    input.name ||
+    radios.some((radio) => radio.checked) ||
+    !radios.some((radio) => radio.required)
+  ) {
+    return input;
+  }
+
+  const copy = input.cloneNode() as HTMLInputElement;
+  copy.name = 'radio';
+  copy.required = true;
+  return copy;
+}
+
 function makeState(customError: boolean): Record<keyof ValidityState, boolean> {
   return { ...DEFAULT_VALIDITY_STATE, valid: !customError, customError };
 }
@@ -172,7 +194,10 @@ export function useFieldValidation(
     // `inputRef` is the fallback only when no inputs are registered.
     function resolveRepresentativeInput() {
       return registeredInputs.size > 0
-        ? findRepresentativeInput(registeredInputs, elementRef.current)
+        ? resolveUnnamedRadio(
+            findRepresentativeInput(registeredInputs, elementRef.current),
+            registeredInputs,
+          )
         : inputRef.current;
     }
 

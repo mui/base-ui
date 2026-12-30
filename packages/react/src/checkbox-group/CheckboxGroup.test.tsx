@@ -1567,6 +1567,104 @@ describe('<CheckboxGroup />', () => {
       expect(handleSubmit).toHaveBeenCalledExactlyOnceWith(['fuji-apple', 'gala-apple']);
     });
 
+    it('submits the value of a newly ticked checkbox when the form is submitted from onCheckedChange', async () => {
+      const submittedValues: FormDataEntryValue[][] = [];
+
+      function App() {
+        const formRef = React.useRef<HTMLFormElement>(null);
+        return (
+          <form
+            ref={formRef}
+            onSubmit={(event) => {
+              event.preventDefault();
+              submittedValues.push(new FormData(event.currentTarget).getAll('apple'));
+            }}
+          >
+            <CheckboxGroup>
+              <Checkbox.Root
+                name="apple"
+                value="fuji-apple"
+                data-testid="button"
+                onCheckedChange={() => formRef.current?.requestSubmit()}
+              />
+            </CheckboxGroup>
+          </form>
+        );
+      }
+
+      const { user } = await render(<App />);
+
+      await user.click(screen.getByTestId('button'));
+      expect(submittedValues).toEqual([['fuji-apple']]);
+
+      await user.click(screen.getByTestId('button'));
+      expect(submittedValues).toEqual([['fuji-apple'], []]);
+    });
+
+    it('validates the group upon form submission when the field has no name', async () => {
+      const validate = vi.fn((value: unknown) =>
+        (value as string[]).length === 0 ? 'Pick one' : null,
+      );
+      const onFormSubmit = vi.fn();
+
+      const { user } = await render(
+        <Form onFormSubmit={onFormSubmit}>
+          <Field.Root validate={validate}>
+            <CheckboxGroup>
+              <Checkbox.Root value="apple" data-testid="button" />
+            </CheckboxGroup>
+            <Field.Error data-testid="error" />
+          </Field.Root>
+          <button type="submit">Submit</button>
+        </Form>,
+      );
+
+      await user.click(screen.getByText('Submit'));
+
+      expect(validate).toHaveBeenLastCalledWith([], {});
+      expect(screen.getByTestId('error')).toHaveTextContent('Pick one');
+      expect(screen.getByTestId('button')).toHaveFocus();
+      expect(onFormSubmit).not.toHaveBeenCalled();
+
+      await user.click(screen.getByTestId('button'));
+      await user.click(screen.getByText('Submit'));
+
+      expect(screen.queryByTestId('error')).toBe(null);
+      expect(onFormSubmit).toHaveBeenCalledTimes(1);
+      expect(onFormSubmit.mock.lastCall?.[0]).toEqual({});
+    });
+
+    it('keeps errors from Form when the controlled value is recreated with the same items', async () => {
+      const errors = { fruits: 'Server error' };
+
+      function App() {
+        const [value, setValue] = React.useState(['apple']);
+        return (
+          <Form errors={errors}>
+            <Field.Root name="fruits">
+              <CheckboxGroup value={value} onValueChange={setValue}>
+                <Checkbox.Root value="apple" />
+                <Checkbox.Root value="banana" data-testid="banana" />
+              </CheckboxGroup>
+              <Field.Error data-testid="error" />
+            </Field.Root>
+            <button type="button" onClick={() => setValue([...value])}>
+              Recreate
+            </button>
+          </Form>
+        );
+      }
+
+      const { user } = await render(<App />);
+      expect(screen.getByTestId('error')).toHaveTextContent('Server error');
+
+      await user.click(screen.getByText('Recreate'));
+      expect(screen.getByTestId('error')).toHaveTextContent('Server error');
+
+      await user.click(screen.getByTestId('banana'));
+      expect(screen.queryByTestId('error')).toBe(null);
+    });
+
     it('is validated as a group upon form submission', async () => {
       const validateSpy = vi.fn();
 

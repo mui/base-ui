@@ -1918,6 +1918,74 @@ describe('<RadioGroup />', () => {
       expect(error).toHaveTextContent('required');
     });
 
+    // jsdom treats every unnamed radio as its own required group, unlike browsers.
+    it.skipIf(isJSDOM).each([
+      { name: 'the group is required', groupRequired: true, radioRequired: false },
+      { name: 'only one radio is required', groupRequired: false, radioRequired: true },
+    ])(
+      'blocks submission of an unnamed group without a selection when $name',
+      async ({ groupRequired, radioRequired }) => {
+        const onFormSubmit = vi.fn();
+
+        function App() {
+          const [value, setValue] = React.useState<string | null>(null);
+          return (
+            <Form onFormSubmit={onFormSubmit}>
+              <Field.Root>
+                <RadioGroup required={groupRequired} value={value} onValueChange={setValue}>
+                  <Radio.Root value="a" data-testid="a" />
+                  <Radio.Root value="b" data-testid="b" required={radioRequired} />
+                </RadioGroup>
+                <Field.Error match="valueMissing" data-testid="error" />
+              </Field.Root>
+              <button type="button" onClick={() => setValue(null)}>
+                Clear
+              </button>
+              <button type="submit">Submit</button>
+            </Form>
+          );
+        }
+
+        const { user } = await render(<App />);
+
+        await user.click(screen.getByText('Submit'));
+        expect(onFormSubmit).not.toHaveBeenCalled();
+        expect(screen.getByTestId('error').textContent).not.toBe('');
+        expect(screen.getByTestId('a')).toHaveFocus();
+
+        await user.click(screen.getByTestId('b'));
+        expect(screen.queryByTestId('error')).toBe(null);
+        await user.click(screen.getByText('Submit'));
+        expect(onFormSubmit).toHaveBeenCalledTimes(1);
+
+        await user.click(screen.getByText('Clear'));
+        await user.click(screen.getByText('Submit'));
+        expect(onFormSubmit).toHaveBeenCalledTimes(1);
+        expect(screen.getByTestId('error').textContent).not.toBe('');
+      },
+    );
+
+    it.skipIf(isJSDOM)(
+      'submits an unnamed required group when a radio with a null value is selected',
+      async () => {
+        const onFormSubmit = vi.fn();
+        const { user } = await render(
+          <Form onFormSubmit={onFormSubmit}>
+            <Field.Root>
+              <RadioGroup required defaultValue={null}>
+                <Radio.Root value="a" />
+                <Radio.Root value={null} />
+              </RadioGroup>
+            </Field.Root>
+            <button type="submit">Submit</button>
+          </Form>,
+        );
+
+        await user.click(screen.getByText('Submit'));
+        expect(onFormSubmit).toHaveBeenCalledTimes(1);
+      },
+    );
+
     it('submits null to onFormSubmit when no radio is selected', async () => {
       const handleSubmit = vi.fn();
 
