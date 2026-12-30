@@ -38,6 +38,7 @@ import type {
   ReasonToEvent,
 } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
+import { useValueChanged } from '../../internals/useValueChanged';
 import { handleHiddenInputInvalid } from '../../internals/handleHiddenInputInvalid';
 
 /**
@@ -76,8 +77,6 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
   } = componentProps;
 
   const {
-    setDirty,
-    validityData,
     disabled: fieldDisabled,
     setFilled,
     name: fieldName,
@@ -130,13 +129,20 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
   // The number the unsaved typed text parsed to when it was typed. Parsing the text again later
   // could read it differently, since `locale` and `format` may have changed since.
   const draftValueRef = React.useRef<number | null>(null);
+  // Values reported from unsaved text that `value` hasn't caught up with yet.
+  const reportedValuesRef = React.useRef<(number | null)[]>([]);
 
   // During SSR, the value is formatted on the server, whose locale may differ from the client's
   // locale. This causes a hydration mismatch, which we manually suppress. This is preferable to
   // rendering an empty input field and then updating it with the formatted value, as the user
   // can still see the value prior to hydration, even if it's not formatted correctly.
   const [inputValue, setInputValue] = React.useState(() => formatNumber(value, locale, format));
+  const [unparseableText, setUnparseableText] = React.useState<string | null>(null);
   const [inputMode, setInputMode] = React.useState<InputMode>('numeric');
+
+  // Unparseable text (a lone `-`) submits as empty, like a native number input, rather than as the
+  // previous number. `value` keeps that number, so `onValueChange` doesn't fire on the way to `-5`.
+  const formValue = inputValue === unparseableText ? null : value;
 
   const allowNegative = minWithDefault < 0 || allowOutOfRange;
 
@@ -188,15 +194,19 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
         (isInputReason && (unvalidatedValue !== value || allowInputSyncRef.current === false));
 
       if (shouldFireChange) {
+        if (!allowInputSyncRef.current) {
+          reportedValuesRef.current.push(validatedValue);
+        }
+
         onValueChangeProp?.(validatedValue, details);
 
         if (details.isCanceled) {
+          reportedValuesRef.current.pop();
           // Report a vetoed change as not applied, so callers don't commit a value never stored.
           return { value: valueRef.current, changed: false, canceled: true };
         }
 
         setValueUnwrapped(validatedValue);
-        setDirty(validatedValue !== validityData.initialValue);
         hasPendingCommitRef.current = true;
       }
 
@@ -253,6 +263,24 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
     },
   );
 
+  const previousInputValueRef = React.useRef(inputValue);
+
+  // An external change (such as a reset) replaces unsaved text, which blur would otherwise commit
+  // over it. A parent that mirrors a reported value late, or adjusts it while handling the edit,
+  // isn't an external change.
+  useValueChanged(value, () => {
+    if (allowInputSyncRef.current) {
+      return;
+    }
+
+    const reportedIndex = reportedValuesRef.current.indexOf(value);
+    if (reportedIndex !== -1) {
+      reportedValuesRef.current.splice(0, reportedIndex + 1);
+    } else if (inputValue === previousInputValueRef.current) {
+      allowInputSyncRef.current = true;
+    }
+  });
+
   // We need to update the input value when the external `value` prop changes. This ends up acting
   // as a single source of truth to update the input value, bypassing the need to manually set it in
   // each event handler.
@@ -264,12 +292,15 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
   // value still can be formatted differently.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useIsoLayoutEffect(function syncFormattedInputValueOnValueChange() {
+    previousInputValueRef.current = inputValue;
+
     // This ensures the value is only updated on blur rather than every keystroke, but still
     // allows the input value to be updated when the value is changed externally.
     if (!allowInputSyncRef.current) {
       return;
     }
 
+    reportedValuesRef.current = [];
     const nextInputValue = formatNumber(value, locale, format);
 
     if (nextInputValue !== inputValue) {
@@ -390,6 +421,8 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
       min,
       max,
       setInputValue,
+      setUnparseableText,
+      formValue,
       locale,
       setIsScrubbing,
       state,
@@ -412,6 +445,7 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
       allowNegative,
       min,
       max,
+      formValue,
       locale,
       state,
       onValueCommitted,
@@ -441,9 +475,8 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
             const nextValue = event.currentTarget.valueAsNumber;
             const parsedValue = Number.isNaN(nextValue) ? null : nextValue;
 
-            // `setValue` updates the dirty flag from the stored (clamped) value, so validate with
-            // that same value rather than the raw autofilled one. A canceled change validates the
-            // value the field kept.
+            // Validate the stored (clamped) value rather than the raw autofilled one. A canceled
+            // change validates the value the field kept.
             const result = setValue(
               parsedValue,
               createChangeEventDetails(REASONS.none, event.nativeEvent),
@@ -456,7 +489,7 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
         type="number"
         form={form}
         name={name}
-        value={value ?? ''}
+        value={formValue ?? ''}
         min={min}
         max={max}
         // stepMismatch validation is broken unless an explicit `min` is added.

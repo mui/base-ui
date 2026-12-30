@@ -66,6 +66,8 @@ export const NumberFieldInput = React.forwardRef(function NumberFieldInput(
     setValue,
     state,
     setInputValue,
+    setUnparseableText,
+    formValue,
     locale,
     inputRef,
     onValueCommitted,
@@ -75,8 +77,15 @@ export const NumberFieldInput = React.forwardRef(function NumberFieldInput(
   const keySet = allowNegative ? 'signedKeys' : 'keys';
 
   const { clearErrors } = useFormContext();
-  const { validationMode, setTouched, invalid, shouldValidateOnChange, validation } =
-    useFieldRootContext();
+  const {
+    validationMode,
+    setTouched,
+    setDirty,
+    validityData,
+    invalid,
+    shouldValidateOnChange,
+    validation,
+  } = useFieldRootContext();
   const { labelId } = useLabelableContext();
 
   const setFocused = useSetFieldFocused(disabled, inputRef);
@@ -84,7 +93,7 @@ export const NumberFieldInput = React.forwardRef(function NumberFieldInput(
   const blockRevalidationRef = React.useRef(false);
   const pendingCaretRef = React.useRef<number | null>(null);
 
-  useRegisterFieldControl(inputRef, value, undefined, !disabled, nameProp);
+  useRegisterFieldControl(inputRef, formValue, undefined, !disabled, nameProp);
 
   // After a paste splices text into the controlled value, the browser would otherwise drop the
   // caret at the end of the new value. Restore it just after the inserted text.
@@ -96,15 +105,16 @@ export const NumberFieldInput = React.forwardRef(function NumberFieldInput(
     }
   });
 
-  useValueChanged(value, () => {
+  useValueChanged(formValue, () => {
     clearErrors(name);
+    setDirty(formValue !== validityData.initialValue);
 
     if (blockRevalidationRef.current && !shouldValidateOnChange()) {
       blockRevalidationRef.current = false;
       return;
     }
 
-    validation.change(value);
+    validation.change(formValue);
   });
 
   const inputProps: React.ComponentProps<'input'> = {
@@ -249,7 +259,9 @@ export const NumberFieldInput = React.forwardRef(function NumberFieldInput(
 
       setInputValue(targetValue);
 
-      if (parsedValue !== null) {
+      if (parsedValue === null) {
+        setUnparseableText(targetValue);
+      } else {
         setValue(parsedValue, createChangeEventDetails(REASONS.inputChange, event.nativeEvent));
       }
     },
@@ -375,10 +387,18 @@ export const NumberFieldInput = React.forwardRef(function NumberFieldInput(
       const parsedValue = parseNumber(nextText, locale, formatOptionsRef.current);
 
       if (parsedValue !== null) {
+        const previousAllowInputSync = allowInputSyncRef.current;
         allowInputSyncRef.current = false;
+        const result = setValue(
+          parsedValue,
+          createChangeEventDetails(REASONS.inputPaste, event.nativeEvent),
+        );
+        if (result.canceled) {
+          allowInputSyncRef.current = previousAllowInputSync;
+          return;
+        }
         draftValueRef.current = parsedValue;
         pendingCaretRef.current = selectionStart + pastedData.length;
-        setValue(parsedValue, createChangeEventDetails(REASONS.inputPaste, event.nativeEvent));
         setInputValue(nextText);
       }
     },

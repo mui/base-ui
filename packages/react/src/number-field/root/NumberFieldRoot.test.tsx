@@ -87,6 +87,146 @@ describe('<NumberField />', () => {
     });
   });
 
+  describe('external value changes while editing', () => {
+    it('replaces the typed text when the controlled value is reset', async () => {
+      const onValueChange = vi.fn();
+      const onValueCommitted = vi.fn();
+      function App() {
+        const [value, setValue] = React.useState<number | null>(null);
+        return (
+          <div>
+            <NumberField
+              value={value}
+              onValueChange={(nextValue) => {
+                onValueChange(nextValue);
+                setValue(nextValue);
+              }}
+              onValueCommitted={onValueCommitted}
+            />
+            <button onClick={() => setValue(null)}>reset</button>
+          </div>
+        );
+      }
+
+      await render(<App />);
+      const input = screen.getByRole('textbox');
+      await act(async () => input.focus());
+      fireEvent.change(input, { target: { value: '7' } });
+      expect(input).toHaveValue('7');
+
+      fireEvent.click(screen.getByText('reset'));
+      expect(input).toHaveFocus();
+      expect(input).toHaveValue('');
+
+      await act(async () => input.blur());
+      expect(input).toHaveValue('');
+      expect(onValueChange.mock.calls.map((call) => call[0])).toEqual([7]);
+      expect(onValueCommitted.mock.calls.map((call) => call[0])).toEqual([null]);
+    });
+
+    it('commits the value the parent adjusted in an effect on blur', async () => {
+      const onValueCommitted = vi.fn();
+      function App() {
+        const [value, setValue] = React.useState<number | null>(null);
+        React.useEffect(() => {
+          setValue((prev) => prev && Math.min(prev, 10));
+        }, [value]);
+        return (
+          <NumberField value={value} onValueChange={setValue} onValueCommitted={onValueCommitted} />
+        );
+      }
+
+      await render(<App />);
+      const input = screen.getByRole('textbox');
+      await act(async () => input.focus());
+      fireEvent.change(input, { target: { value: '12' } });
+      expect(input).toHaveValue('10');
+      expect(onValueCommitted).not.toHaveBeenCalled();
+
+      await act(async () => input.blur());
+      expect(onValueCommitted.mock.calls.map((call) => call[0])).toEqual([10]);
+    });
+
+    it('replaces unparseable text when the controlled value changes', async () => {
+      const { setProps } = await render(<NumberField value={5} />);
+      const input = screen.getByRole('textbox');
+      await act(async () => input.focus());
+      fireEvent.change(input, { target: { value: '-' } });
+      expect(input).toHaveValue('-');
+
+      await setProps({ value: 3 });
+      expect(input).toHaveValue('3');
+    });
+
+    it('keeps the typed text when the parent adjusts the value it was given', async () => {
+      function App() {
+        const [value, setValue] = React.useState<number | null>(null);
+        return (
+          <NumberField
+            value={value}
+            onValueChange={(nextValue) => setValue(nextValue && Math.max(nextValue, 10))}
+          />
+        );
+      }
+
+      await render(<App />);
+      const input = screen.getByRole('textbox');
+      await act(async () => input.focus());
+      fireEvent.change(input, { target: { value: '1' } });
+      expect(input).toHaveValue('1');
+
+      fireEvent.change(input, { target: { value: '15' } });
+      await act(async () => input.blur());
+      expect(input).toHaveValue('15');
+    });
+
+    it('keeps the typed text when the parent mirrors earlier values late', async () => {
+      const { setProps } = await render(<NumberField value={null} />);
+      const input = screen.getByRole('textbox');
+      await act(async () => input.focus());
+      fireEvent.change(input, { target: { value: '1' } });
+      fireEvent.change(input, { target: { value: '12' } });
+
+      await setProps({ value: 1 });
+      expect(input).toHaveValue('12');
+
+      await setProps({ value: 12 });
+      expect(input).toHaveValue('12');
+
+      await setProps({ value: 1 });
+      expect(input).toHaveValue('1');
+    });
+
+    it('replaces the typed text with a value that was typed earlier but canceled', async () => {
+      const { setProps } = await render(
+        <NumberField value={1} onValueChange={(_value, details) => details.cancel()} />,
+      );
+      const input = screen.getByRole('textbox');
+      await act(async () => input.focus());
+      fireEvent.change(input, { target: { value: '5' } });
+      fireEvent.change(input, { target: { value: '56' } });
+      expect(input).toHaveValue('56');
+
+      await setProps({ value: 5 });
+      expect(input).toHaveValue('5');
+    });
+
+    it('replaces the typed text with a value from an earlier edit the parent never mirrored', async () => {
+      const { setProps } = await render(<NumberField value={1} />);
+      const input = screen.getByRole('textbox');
+      await act(async () => input.focus());
+      fireEvent.change(input, { target: { value: '7' } });
+      await act(async () => input.blur());
+
+      await act(async () => input.focus());
+      fireEvent.change(input, { target: { value: '8' } });
+      expect(input).toHaveValue('8');
+
+      await setProps({ value: 7 });
+      expect(input).toHaveValue('7');
+    });
+  });
+
   it('blocks submission when step mismatch occurs', async () => {
     await render(
       <form data-testid="form">
@@ -2083,6 +2223,75 @@ describe('<NumberField />', () => {
     });
   });
 
+  describe('submitting unparseable text', () => {
+    it('submits an empty value instead of the previous number', async () => {
+      const onValueChange = vi.fn();
+      await render(
+        <form aria-label="Order">
+          <NumberField name="amount" defaultValue={5} onValueChange={onValueChange} />
+        </form>,
+      );
+      const input = screen.getByRole('textbox');
+      const form = screen.getByRole<HTMLFormElement>('form');
+      await act(async () => input.focus());
+      expect(new FormData(form).get('amount')).toBe('5');
+
+      fireEvent.change(input, { target: { value: '-' } });
+      expect(new FormData(form).get('amount')).toBe('');
+      expect(onValueChange).not.toHaveBeenCalled();
+
+      fireEvent.change(input, { target: { value: '-5' } });
+      expect(new FormData(form).get('amount')).toBe('-5');
+      expect(onValueChange.mock.calls.map((call) => call[0])).toEqual([-5]);
+    });
+
+    it('submits the previous number again once its text is restored on blur', async () => {
+      const onFormSubmit = vi.fn();
+      await render(
+        <Form aria-label="Order" onFormSubmit={onFormSubmit}>
+          <Field.Root name="amount">
+            <NumberField defaultValue={5} />
+          </Field.Root>
+        </Form>,
+      );
+      const input = screen.getByRole('textbox');
+      const form = screen.getByRole<HTMLFormElement>('form');
+      await act(async () => input.focus());
+
+      fireEvent.change(input, { target: { value: '-' } });
+      fireEvent.submit(form);
+      expect(onFormSubmit.mock.lastCall?.[0]).toEqual({ amount: null });
+
+      await act(async () => input.blur());
+      expect(input).toHaveValue('5');
+      fireEvent.submit(form);
+      expect(onFormSubmit.mock.lastCall?.[0]).toEqual({ amount: 5 });
+    });
+
+    it('blocks submission of a required field until its text is restored', async () => {
+      const onFormSubmit = vi.fn();
+      await render(
+        <Form aria-label="Order" onFormSubmit={onFormSubmit}>
+          <Field.Root name="amount">
+            <NumberField defaultValue={5} required />
+            <Field.Error data-testid="error" />
+          </Field.Root>
+        </Form>,
+      );
+      const input = screen.getByRole('textbox');
+      await act(async () => input.focus());
+
+      fireEvent.change(input, { target: { value: '-' } });
+      fireEvent.submit(screen.getByRole('form'));
+      expect(onFormSubmit).not.toHaveBeenCalled();
+      expect(screen.queryByTestId('error')).not.toBe(null);
+
+      await act(async () => input.blur());
+      expect(input).toHaveValue('5');
+      expect(screen.queryByTestId('error')).toBe(null);
+    });
+  });
+
   describe('Form', () => {
     it('should include the input value in the form submission', async ({ skip }) => {
       if (isJSDOM) {
@@ -2510,6 +2719,49 @@ describe('<NumberField />', () => {
       fireEvent.change(input, { target: { value: '1' } });
 
       expect(input).toHaveAttribute('data-dirty', '');
+    });
+
+    it('updates [data-dirty] when the controlled value changes externally', async () => {
+      function App() {
+        const [value, setValue] = React.useState<number | null>(1);
+        return (
+          <Field.Root>
+            <NumberField value={value} onValueChange={setValue} />
+            <button onClick={() => setValue(2)}>change</button>
+            <button onClick={() => setValue(1)}>reset</button>
+          </Field.Root>
+        );
+      }
+
+      await render(<App />);
+      const input = screen.getByRole('textbox');
+      expect(input).not.toHaveAttribute('data-dirty');
+
+      fireEvent.click(screen.getByText('change'));
+      expect(input).toHaveAttribute('data-dirty', '');
+
+      fireEvent.click(screen.getByText('reset'));
+      expect(input).not.toHaveAttribute('data-dirty');
+
+      fireEvent.change(input, { target: { value: '7' } });
+      expect(input).toHaveAttribute('data-dirty', '');
+
+      fireEvent.click(screen.getByText('reset'));
+      expect(input).not.toHaveAttribute('data-dirty');
+    });
+
+    it('does not set [data-dirty] when the parent rejects a change', async () => {
+      const onValueChange = vi.fn();
+      await render(
+        <Field.Root>
+          <NumberField value={1} onValueChange={onValueChange} />
+        </Field.Root>,
+      );
+
+      fireEvent.click(screen.getByRole('button', { name: 'Increase' }));
+
+      expect(onValueChange.mock.lastCall?.[0]).toBe(2);
+      expect(screen.getByRole('textbox')).not.toHaveAttribute('data-dirty');
     });
 
     describe('[data-filled]', () => {
@@ -3490,6 +3742,54 @@ describe('<NumberField />', () => {
 
       expect(input).toHaveValue('1235');
       expect(onValueChange.mock.lastCall?.[0]).toBe(1235);
+    });
+
+    it('leaves the field unchanged when the paste is canceled', async () => {
+      const onValueChange = vi.fn((_value, details) => {
+        if (details.reason === REASONS.inputPaste) {
+          details.cancel();
+        }
+      });
+      const onValueCommitted = vi.fn();
+      await render(
+        <NumberField
+          defaultValue={123}
+          onValueChange={onValueChange}
+          onValueCommitted={onValueCommitted}
+        />,
+      );
+      const input = screen.getByRole<HTMLInputElement>('textbox');
+
+      await act(async () => input.focus());
+      input.setSelectionRange(3, 3);
+      pasteText(input, '5');
+      expect(onValueChange.mock.calls.map((call) => call[0])).toEqual([1235]);
+      expect(input).toHaveValue('123');
+
+      await act(async () => input.blur());
+      expect(input).toHaveValue('123');
+      expect(onValueChange).toHaveBeenCalledOnce();
+      expect(onValueCommitted).not.toHaveBeenCalled();
+    });
+
+    it('keeps the unsaved text when a paste over it is canceled', async () => {
+      const onValueChange = vi.fn((_value, details) => {
+        if (details.reason === REASONS.inputPaste) {
+          details.cancel();
+        }
+      });
+      await render(<NumberField onValueChange={onValueChange} />);
+      const input = screen.getByRole<HTMLInputElement>('textbox');
+
+      await act(async () => input.focus());
+      fireEvent.change(input, { target: { value: '1.50' } });
+      input.setSelectionRange(4, 4);
+      pasteText(input, '9');
+      expect(onValueChange.mock.lastCall?.[0]).toBe(1.509);
+      expect(input).toHaveValue('1.50');
+
+      fireEvent.keyDown(input, { key: 'ArrowUp' });
+      expect(onValueChange.mock.lastCall?.[0]).toBe(2.5);
     });
 
     it('replaces the selected range when pasting over a selection', async () => {
