@@ -1876,39 +1876,51 @@ describe('<CheckboxGroup />', () => {
       expect(screen.queryByTestId('error')).toBe(null);
     });
 
-    it('drops a debounced validation when returning to the value that was rejected', async () => {
-      const validate = vi.fn((value: unknown) =>
-        (value as string[]).length === 0 ? 'Pick one' : null,
-      );
-      const { user } = await render(
-        <Form>
-          <Field.Root
-            name="fruit"
-            validationMode="onChange"
-            validationDebounceTime={100}
-            validate={validate}
-          >
-            <CheckboxGroup>
-              <Checkbox.Root value="apple" data-testid="apple" />
-            </CheckboxGroup>
-            <Field.Error data-testid="error" />
-          </Field.Root>
-          <button type="submit">Submit</button>
-        </Form>,
-      );
+    it.each([
+      { name: 'a debounced', validationDebounceTime: 50 },
+      { name: 'an async', validationDebounceTime: 0 },
+    ])(
+      'revalidates a rejected value that is restored during $name validation',
+      async ({ validationDebounceTime }) => {
+        const { user } = await render(
+          <Form>
+            <Field.Root name="kind">
+              <Field.Control defaultValue="pizza" />
+            </Field.Root>
+            <Field.Root
+              name="fruit"
+              validationMode="onChange"
+              validationDebounceTime={validationDebounceTime}
+              validate={(value, formValues) => {
+                if ((value as string[]).length > 0) {
+                  return new Promise(() => {});
+                }
+                return formValues.kind === 'pizza' ? 'Pick one' : null;
+              }}
+            >
+              <CheckboxGroup>
+                <Checkbox.Root value="apple" data-testid="apple" />
+              </CheckboxGroup>
+              <Field.Error data-testid="error" />
+            </Field.Root>
+            <button type="submit">Submit</button>
+          </Form>,
+        );
 
-      await user.click(screen.getByText('Submit'));
-      expect(screen.getByTestId('error')).toHaveTextContent('Pick one');
+        await user.click(screen.getByText('Submit'));
+        expect(screen.getByTestId('error')).toHaveTextContent('Pick one');
 
-      await user.click(screen.getByTestId('apple'));
-      await user.click(screen.getByTestId('apple'));
-      await new Promise((resolve) => {
-        setTimeout(resolve, 250);
-      });
+        fireEvent.change(screen.getByRole('textbox'), { target: { value: 'salad' } });
+        fireEvent.click(screen.getByTestId('apple'));
+        expect(screen.getByTestId('apple')).toHaveAttribute('aria-checked', 'true');
+        fireEvent.click(screen.getByTestId('apple'));
+        expect(screen.getByTestId('apple')).toHaveAttribute('aria-checked', 'false');
 
-      expect(screen.getByTestId('error')).toHaveTextContent('Pick one');
-      expect(validate).not.toHaveBeenCalledWith(['apple'], expect.anything());
-    });
+        await waitFor(() => {
+          expect(screen.queryByTestId('error')).toBe(null);
+        });
+      },
+    );
 
     it.each([
       { name: 'ticking', target: 'c' },

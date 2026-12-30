@@ -47,6 +47,7 @@ export const CheckboxGroup = React.forwardRef(function CheckboxGroup(
     name: fieldName,
     state: fieldState,
     validation,
+    validationMode,
     setFilled,
     setDirty,
     validityData,
@@ -155,8 +156,10 @@ export const CheckboxGroup = React.forwardRef(function CheckboxGroup(
 
     setDirty(!areArraysEqual(value, initialValue));
 
-    // Submitting from a change handler may have already rejected this value. Keep that error.
+    // `onBlur` mode clears errors on change without validating. Keep the error if submitting from a
+    // change handler already rejected this value.
     const rejected =
+      validationMode === 'onBlur' &&
       validityData.state.valid === false &&
       Array.isArray(validityData.value) &&
       areArraysEqual(value, validityData.value);
