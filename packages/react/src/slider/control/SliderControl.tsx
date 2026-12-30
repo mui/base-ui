@@ -94,6 +94,16 @@ export const SliderControl = React.forwardRef(function SliderControl(
   const range = values.length > 1;
   const vertical = orientation === 'vertical';
 
+  const disabledIndices = React.useMemo(() => {
+    const indices = new Set<number>();
+    thumbMap.forEach((thumb) => {
+      if (thumb.disabled) {
+        indices.add(thumb.valueIndex ?? thumb.index);
+      }
+    });
+    return indices;
+  }, [thumbMap]);
+
   const stylesRef = React.useRef<CSSStyleDeclaration>(null);
   // A ref callback that changes on every render detaches before the thumbs' layout effects
   // measure the control, so keep the element instead of clearing it.
@@ -124,12 +134,6 @@ export const SliderControl = React.forwardRef(function SliderControl(
     );
   }
 
-  function isThumbDisabled(valueIndex: number) {
-    return Array.from(thumbMap.values()).some(
-      (thumb) => thumb.disabled && (thumb.valueIndex ?? thumb.index) === valueIndex,
-    );
-  }
-
   function getFingerState(
     gesture: SliderGesture,
     fingerCoords: Coords,
@@ -137,7 +141,12 @@ export const SliderControl = React.forwardRef(function SliderControl(
     const control = controlRef.current;
     const thumbIndex = gesture.thumbIndex;
 
-    if (!control || thumbIndex < 0 || thumbIndex >= values.length || isThumbDisabled(thumbIndex)) {
+    if (
+      !control ||
+      thumbIndex < 0 ||
+      thumbIndex >= values.length ||
+      disabledIndices.has(thumbIndex)
+    ) {
       return null;
     }
 
@@ -171,8 +180,9 @@ export const SliderControl = React.forwardRef(function SliderControl(
     }
 
     // Disabled thumbs can't be pushed, so stop where the thumbs in between still fit.
-    values.forEach((value, i) => {
-      if (i !== thumbIndex && isThumbDisabled(i)) {
+    disabledIndices.forEach((i) => {
+      const value = values[i];
+      if (value !== undefined) {
         const bound = value + (thumbIndex - i) * step * minStepsBetweenValues;
         newValue = i < thumbIndex ? Math.max(newValue, bound) : Math.min(newValue, bound);
       }
@@ -182,7 +192,7 @@ export const SliderControl = React.forwardRef(function SliderControl(
 
     return resolveThumbCollision(
       // Swapping would hand the drag over to the disabled thumb.
-      isThumbDisabled(neighborIndex) ? 'none' : thumbCollisionBehavior,
+      disabledIndices.has(neighborIndex) ? 'none' : thumbCollisionBehavior,
       values,
       latestValuesRef.current,
       gesture.pressedValues,
@@ -210,7 +220,7 @@ export const SliderControl = React.forwardRef(function SliderControl(
       while (
         closestThumbIndex > 0 &&
         values[closestThumbIndex - 1] === max &&
-        !isThumbDisabled(closestThumbIndex - 1)
+        !disabledIndices.has(closestThumbIndex - 1)
       ) {
         closestThumbIndex -= 1;
       }
