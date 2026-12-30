@@ -36,7 +36,7 @@ export interface NumberFieldRootContext {
   max: number | undefined;
   setInputValue: React.Dispatch<React.SetStateAction<string>>;
   setUnparseableText: React.Dispatch<React.SetStateAction<string | null>>;
-  /** The value the field submits and validates. */
+  /** The value the field submits: `null` while the text is unparseable. */
   formValue: number | null;
   locale: Intl.LocalesArgument;
   setIsScrubbing: React.Dispatch<React.SetStateAction<boolean>>;

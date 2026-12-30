@@ -82,6 +82,7 @@ export const NumberFieldInput = React.forwardRef(function NumberFieldInput(
     setTouched,
     setDirty,
     validityData,
+    state: fieldState,
     invalid,
     shouldValidateOnChange,
     validation,
@@ -105,16 +106,34 @@ export const NumberFieldInput = React.forwardRef(function NumberFieldInput(
     }
   });
 
-  useValueChanged(formValue, () => {
+  const hasInitialValueRef = React.useRef(false);
+
+  useValueChanged(value, () => {
     clearErrors(name);
-    setDirty(formValue !== validityData.initialValue);
+    if (hasInitialValueRef.current) {
+      setDirty(value !== validityData.initialValue);
+    }
 
     if (blockRevalidationRef.current && !shouldValidateOnChange()) {
       blockRevalidationRef.current = false;
       return;
     }
 
-    validation.change(formValue);
+    validation.change(value);
+  });
+
+  // The field captures its initial value when the control is first enabled, in the same commit.
+  useIsoLayoutEffect(() => {
+    hasInitialValueRef.current ||= !disabled;
+  }, [disabled]);
+
+  // Submitting unparseable text validates it as empty, so once blur restores the number, any error
+  // has to be checked against that number.
+  const isUnparseable = formValue !== value;
+  useValueChanged(isUnparseable, () => {
+    if (!isUnparseable && !fieldState.focused && validityData.state.valid === false) {
+      validation.commit(value);
+    }
   });
 
   const inputProps: React.ComponentProps<'input'> = {

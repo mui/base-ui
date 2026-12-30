@@ -147,16 +147,22 @@ describe('<NumberField />', () => {
       expect(onValueCommitted.mock.calls.map((call) => call[0])).toEqual([10]);
     });
 
-    it('replaces unparseable text when the controlled value changes', async () => {
-      const { setProps } = await render(<NumberField value={5} />);
-      const input = screen.getByRole('textbox');
-      await act(async () => input.focus());
-      fireEvent.change(input, { target: { value: '-' } });
-      expect(input).toHaveValue('-');
+    it.each([
+      { value: 3, expected: '3' },
+      { value: null, expected: '' },
+    ])(
+      'replaces unparseable text when the value changes to $value',
+      async ({ value, expected }) => {
+        const { setProps } = await render(<NumberField value={5} />);
+        const input = screen.getByRole('textbox');
+        await act(async () => input.focus());
+        fireEvent.change(input, { target: { value: '-' } });
+        expect(input).toHaveValue('-');
 
-      await setProps({ value: 3 });
-      expect(input).toHaveValue('3');
-    });
+        await setProps({ value });
+        expect(input).toHaveValue(expected);
+      },
+    );
 
     it('keeps the typed text when the parent adjusts the value it was given', async () => {
       function App() {
@@ -180,50 +186,45 @@ describe('<NumberField />', () => {
       expect(input).toHaveValue('15');
     });
 
-    it('keeps the typed text when the parent mirrors earlier values late', async () => {
+    it('keeps the typed text when the parent mirrors the last value late', async () => {
       const { setProps } = await render(<NumberField value={null} />);
       const input = screen.getByRole('textbox');
       await act(async () => input.focus());
       fireEvent.change(input, { target: { value: '1' } });
-      fireEvent.change(input, { target: { value: '12' } });
+      fireEvent.change(input, { target: { value: '1.50' } });
 
-      await setProps({ value: 1 });
-      expect(input).toHaveValue('12');
-
-      await setProps({ value: 12 });
-      expect(input).toHaveValue('12');
+      await setProps({ value: 1.5 });
+      expect(input).toHaveValue('1.50');
 
       await setProps({ value: 1 });
       expect(input).toHaveValue('1');
     });
 
-    it('replaces the typed text with a value that was typed earlier but canceled', async () => {
-      const { setProps } = await render(
-        <NumberField value={1} onValueChange={(_value, details) => details.cancel()} />,
-      );
+    it('applies a reset to an earlier value when the parent rounds what it is given', async () => {
+      function App() {
+        const [value, setValue] = React.useState<number | null>(1);
+        return (
+          <div>
+            <NumberField
+              value={value}
+              locale="en-US"
+              onValueChange={(nextValue) => setValue(nextValue && Math.round(nextValue))}
+            />
+            <button onClick={() => setValue(1)}>reset</button>
+          </div>
+        );
+      }
+
+      await render(<App />);
       const input = screen.getByRole('textbox');
       await act(async () => input.focus());
-      fireEvent.change(input, { target: { value: '5' } });
-      fireEvent.change(input, { target: { value: '56' } });
-      expect(input).toHaveValue('56');
+      fireEvent.change(input, { target: { value: '1.' } });
+      fireEvent.change(input, { target: { value: '1.5' } });
+      expect(input).toHaveValue('1.5');
 
-      await setProps({ value: 5 });
-      expect(input).toHaveValue('5');
-    });
-
-    it('replaces the typed text with a value from an earlier edit the parent never mirrored', async () => {
-      const { setProps } = await render(<NumberField value={1} />);
-      const input = screen.getByRole('textbox');
-      await act(async () => input.focus());
-      fireEvent.change(input, { target: { value: '7' } });
+      fireEvent.click(screen.getByText('reset'));
       await act(async () => input.blur());
-
-      await act(async () => input.focus());
-      fireEvent.change(input, { target: { value: '8' } });
-      expect(input).toHaveValue('8');
-
-      await setProps({ value: 7 });
-      expect(input).toHaveValue('7');
+      expect(input).toHaveValue('1');
     });
   });
 
@@ -2764,6 +2765,28 @@ describe('<NumberField />', () => {
       expect(screen.getByRole('textbox')).not.toHaveAttribute('data-dirty');
     });
 
+    it('keeps a field pristine when it is enabled with a new value', async () => {
+      function App(props: { value: number; disabled: boolean }) {
+        return (
+          <Field.Root>
+            <NumberField {...props} />
+          </Field.Root>
+        );
+      }
+
+      const { setProps } = await render(<App value={1} disabled />);
+      const input = screen.getByRole('textbox');
+
+      await setProps({ value: 2, disabled: true });
+      expect(input).not.toHaveAttribute('data-dirty');
+
+      await setProps({ value: 1, disabled: false });
+      expect(input).not.toHaveAttribute('data-dirty');
+
+      await setProps({ value: 2, disabled: false });
+      expect(input).toHaveAttribute('data-dirty', '');
+    });
+
     describe('[data-filled]', () => {
       it('adds [data-filled] attribute when filled', async () => {
         await render(
@@ -3158,6 +3181,57 @@ describe('<NumberField />', () => {
       expect(input).not.toHaveAttribute('disabled');
     });
 
+    it('keeps the error of the number restored on blur', async () => {
+      await render(
+        <form aria-label="Order">
+          <Field.Root
+            validationMode="onBlur"
+            validate={(value) => (value === 5 ? 'Unavailable' : null)}
+          >
+            <NumberField name="amount" defaultValue={5} />
+            <Field.Error data-testid="error" />
+          </Field.Root>
+        </form>,
+      );
+      const input = screen.getByRole('textbox');
+      const form = screen.getByRole<HTMLFormElement>('form');
+      await act(async () => input.focus());
+      await act(async () => input.blur());
+      expect(screen.getByTestId('error')).toHaveTextContent('Unavailable');
+
+      await act(async () => input.focus());
+      fireEvent.change(input, { target: { value: '-' } });
+      expect(input).toHaveValue('-');
+      await act(async () => input.blur());
+
+      expect(input).toHaveValue('5');
+      expect(screen.queryByTestId('error')).not.toBe(null);
+      expect(form.checkValidity()).toBe(false);
+    });
+
+    it('waits for blur to validate a number typed over an invalid one', async () => {
+      const validate = vi.fn((value: unknown) => (value === 5 ? 'Unavailable' : null));
+      await render(
+        <Field.Root validationMode="onBlur" validate={validate}>
+          <NumberField defaultValue={5} />
+          <Field.Error data-testid="error" />
+        </Field.Root>,
+      );
+      const input = screen.getByRole('textbox');
+      await act(async () => input.focus());
+      await act(async () => input.blur());
+      expect(screen.queryByTestId('error')).not.toBe(null);
+      validate.mockClear();
+
+      await act(async () => input.focus());
+      fireEvent.change(input, { target: { value: '-' } });
+      fireEvent.change(input, { target: { value: '-5' } });
+      expect(validate).not.toHaveBeenCalled();
+
+      await act(async () => input.blur());
+      expect(validate.mock.calls.map((call) => call[0])).toEqual([-5]);
+    });
+
     it('is validated with latest value when validationMode=onBlur', async () => {
       const validate = vi.fn(() => 'error');
 
@@ -3346,6 +3420,29 @@ describe('<NumberField />', () => {
 
       expect(screen.getByRole('textbox')).toHaveValue('7');
       expect(onValueChange.mock.lastCall?.[0]).toBe(7);
+    });
+
+    it.each([
+      { name: 'unparseable', text: '-' },
+      { name: 'unsaved', text: '2' },
+    ])('replaces $name text with an autofilled value', async ({ text }) => {
+      await render(
+        <form aria-label="Order">
+          <NumberField name="amount" defaultValue={5} />
+        </form>,
+      );
+      const input = screen.getByRole('textbox');
+      const form = screen.getByRole<HTMLFormElement>('form');
+      await act(async () => input.focus());
+      fireEvent.change(input, { target: { value: text } });
+      expect(input).toHaveValue(text);
+
+      fireEvent.change(getHiddenInput(), { target: { value: '8' } });
+      expect(new FormData(form).get('amount')).toBe('8');
+      expect(input).toHaveValue('8');
+
+      await act(async () => input.blur());
+      expect(new FormData(form).get('amount')).toBe('8');
     });
 
     it('validates the autofilled value even when the change is canceled', async () => {

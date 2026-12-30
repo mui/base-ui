@@ -129,8 +129,7 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
   // The number the unsaved typed text parsed to when it was typed. Parsing the text again later
   // could read it differently, since `locale` and `format` may have changed since.
   const draftValueRef = React.useRef<number | null>(null);
-  // Values reported from unsaved text that `value` hasn't caught up with yet.
-  const reportedValuesRef = React.useRef<(number | null)[]>([]);
+  const reportedValueRef = React.useRef<number | null>(undefined);
 
   // During SSR, the value is formatted on the server, whose locale may differ from the client's
   // locale. This causes a hydration mismatch, which we manually suppress. This is preferable to
@@ -194,16 +193,17 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
         (isInputReason && (unvalidatedValue !== value || allowInputSyncRef.current === false));
 
       if (shouldFireChange) {
-        if (!allowInputSyncRef.current) {
-          reportedValuesRef.current.push(validatedValue);
-        }
-
+        reportedValueRef.current = validatedValue;
         onValueChangeProp?.(validatedValue, details);
 
         if (details.isCanceled) {
-          reportedValuesRef.current.pop();
           // Report a vetoed change as not applied, so callers don't commit a value never stored.
           return { value: valueRef.current, changed: false, canceled: true };
+        }
+
+        // Autofill replaces unsaved text.
+        if (details.reason === REASONS.none) {
+          allowInputSyncRef.current = true;
         }
 
         setValueUnwrapped(validatedValue);
@@ -266,17 +266,10 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
   const previousInputValueRef = React.useRef(inputValue);
 
   // An external change (such as a reset) replaces unsaved text, which blur would otherwise commit
-  // over it. A parent that mirrors a reported value late, or adjusts it while handling the edit,
-  // isn't an external change.
+  // over it. A parent that mirrors the last reported value late, or adjusts it while handling the
+  // edit, isn't an external change.
   useValueChanged(value, () => {
-    if (allowInputSyncRef.current) {
-      return;
-    }
-
-    const reportedIndex = reportedValuesRef.current.indexOf(value);
-    if (reportedIndex !== -1) {
-      reportedValuesRef.current.splice(0, reportedIndex + 1);
-    } else if (inputValue === previousInputValueRef.current) {
+    if (value !== reportedValueRef.current && inputValue === previousInputValueRef.current) {
       allowInputSyncRef.current = true;
     }
   });
@@ -300,7 +293,6 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
       return;
     }
 
-    reportedValuesRef.current = [];
     const nextInputValue = formatNumber(value, locale, format);
 
     if (nextInputValue !== inputValue) {
