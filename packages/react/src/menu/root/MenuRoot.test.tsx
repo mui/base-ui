@@ -1249,6 +1249,61 @@ describe('<Menu.Root />', () => {
       await user.keyboard('[Enter]');
       expect(screen.queryByText('b')).toBe(null);
     });
+
+    it('keeps the item that replaced a removed one highlighted when an item is inserted before it', async () => {
+      function RecentFiles() {
+        const [files, setFiles] = React.useState(['a', 'b', 'c', 'd']);
+        return (
+          <React.Fragment>
+            <button type="button" onClick={() => setFiles(['new', ...files])}>
+              Insert
+            </button>
+            <Menu.Root modal={false}>
+              <Menu.Trigger>Open</Menu.Trigger>
+              <Menu.Portal>
+                <Menu.Positioner>
+                  <Menu.Popup>
+                    {files.map((file) => (
+                      <Menu.Item
+                        key={file}
+                        closeOnClick={false}
+                        onClick={() => setFiles(files.filter((other) => other !== file))}
+                      >
+                        {file}
+                      </Menu.Item>
+                    ))}
+                  </Menu.Popup>
+                </Menu.Positioner>
+              </Menu.Portal>
+            </Menu.Root>
+          </React.Fragment>
+        );
+      }
+
+      const { user } = await renderFakeTimers(<RecentFiles />);
+      await act(async () => screen.getByText('Open').focus());
+      await user.keyboard('[ArrowDown]');
+      await waitFor(() => {
+        expect(screen.getByText('a')).toHaveFocus();
+      });
+      await user.keyboard('[ArrowDown][Enter]');
+      const itemC = screen.getByText('c');
+      await waitFor(() => {
+        expect(itemC).toHaveFocus();
+      });
+
+      // Inserts without moving focus or pressing outside.
+      fireEvent.click(screen.getByText('Insert'), { detail: 1 });
+      await flushMicrotasks();
+      expect(screen.getByText('new')).toBeInTheDocument();
+      expect(itemC).toHaveFocus();
+      expect(itemC).toHaveAttribute('data-highlighted');
+
+      await user.keyboard('[ArrowDown]');
+      await waitFor(() => {
+        expect(screen.getByText('d')).toHaveFocus();
+      });
+    });
   });
 
   describe('when the trigger is removed together with its open popup', () => {

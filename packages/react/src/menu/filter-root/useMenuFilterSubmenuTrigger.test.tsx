@@ -9,11 +9,12 @@ describe('<Menu.SubmenuTrigger />', () => {
   const { render } = createRenderer();
 
   it.each([
-    { name: 'with autoHighlight', autoHighlight: true, keys: '[Enter]' },
-    { name: 'after ArrowDown', autoHighlight: false, keys: '[ArrowDown][Enter]' },
+    { name: 'with autoHighlight', autoHighlight: true, hover: false, keys: '[Enter]' },
+    { name: 'and it is hovered', autoHighlight: true, hover: true, keys: '[Enter]' },
+    { name: 'after ArrowDown', autoHighlight: false, hover: false, keys: '[ArrowDown][Enter]' },
   ])(
     'does not activate a filtered-out trigger while its submenu closes $name',
-    async ({ autoHighlight, keys }) => {
+    async ({ autoHighlight, hover, keys }) => {
       const onSelect = vi.fn();
       const { user } = await render(
         <Menu.FilterProvider autoHighlight={autoHighlight}>
@@ -60,6 +61,12 @@ describe('<Menu.SubmenuTrigger />', () => {
       });
       expect(submenuTrigger).toBeInTheDocument();
       expect(submenuTrigger).not.toHaveAttribute('data-highlighted');
+
+      if (hover) {
+        // The click left the pointer over the trigger.
+        await user.unhover(submenuTrigger);
+        await user.hover(submenuTrigger);
+      }
 
       await user.keyboard(keys);
 

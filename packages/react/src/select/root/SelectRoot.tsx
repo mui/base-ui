@@ -357,6 +357,8 @@ export function SelectRootInternal<Value, Multiple extends boolean | undefined =
     onNavigate(nextActiveIndex, event) {
       // Retain the highlight while transitioning out.
       if (nextActiveIndex === null && !open) {
+        // Items that changed before closing must not stop a reopen from moving to the selected one.
+        navigatedValuesRef.current = store.state.itemValues;
         return;
       }
 

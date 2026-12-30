@@ -969,6 +969,69 @@ describe('<Select.Root />', () => {
       expect(optionA).not.toHaveAttribute('data-highlighted');
     });
 
+    it.skipIf(isJSDOM)(
+      'returns to the selected item when reopened while closing after options were added',
+      async ({ onTestFinished }) => {
+        globalThis.BASE_UI_ANIMATIONS_DISABLED = false;
+        onTestFinished(() => {
+          globalThis.BASE_UI_ANIMATIONS_DISABLED = true;
+        });
+
+        function ReopenedSelect(props: { open: boolean; options: string[] }) {
+          return (
+            <Select.Root open={props.open} defaultValue="a" modal={false}>
+              <style>
+                {
+                  '@keyframes select-reopen{to{opacity:0}}[role="listbox"][data-ending-style]{animation:select-reopen 10s linear}'
+                }
+              </style>
+              <Select.Trigger data-testid="trigger" />
+              <Select.Portal>
+                <Select.Positioner>
+                  <Select.Popup>
+                    {props.options.map((option) => (
+                      <Select.Item key={option} value={option}>
+                        {option}
+                      </Select.Item>
+                    ))}
+                  </Select.Popup>
+                </Select.Positioner>
+              </Select.Portal>
+            </Select.Root>
+          );
+        }
+
+        const { user, setProps } = await render(<ReopenedSelect open options={['a', 'b', 'c']} />);
+        const optionA = screen.getByRole('option', { name: 'a' });
+        const optionC = screen.getByRole('option', { name: 'c' });
+        await waitFor(() => {
+          expect(optionA).toHaveFocus();
+        });
+        await user.keyboard('{ArrowDown}{ArrowDown}');
+        await waitFor(() => {
+          expect(optionC).toHaveFocus();
+        });
+
+        const options = ['a', 'b', 'c', 'd'];
+        await setProps({ open: true, options });
+        await setProps({ open: false, options });
+        await waitFor(() => {
+          expect(screen.getByRole('listbox', { hidden: true })).toHaveAttribute(
+            'data-ending-style',
+          );
+        });
+        expect(optionC).toHaveAttribute('data-highlighted');
+
+        await setProps({ open: true, options });
+        await waitFor(() => {
+          expect(optionA).toHaveAttribute('data-highlighted');
+        });
+        await waitFor(() => {
+          expect(optionA).toHaveFocus();
+        });
+      },
+    );
+
     it('highlights an item whose value changes to the selected value after navigating', async () => {
       function ChangingSelect(props: { firstValue: string }) {
         return (

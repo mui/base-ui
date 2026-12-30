@@ -199,6 +199,11 @@ export const MenuPositioner = React.forwardRef(function MenuPositioner(
     }
 
     syncHighlightedItem();
+
+    // Another item can take the highlighted index, such as when the highlighted one is removed.
+    const { activeIndex } = store.state;
+    store.context.activeItem =
+      activeIndex === null ? undefined : store.context.itemDomElements.current[activeIndex];
   });
 
   return (

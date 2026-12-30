@@ -79,7 +79,7 @@ type Context = PopupStoreContext<MenuRoot.ChangeEventDetails> & {
   highlightReason: MenuRoot.HighlightEventReason;
   /** The event that caused the next `activeIndex` write, reported along with `highlightReason`. */
   highlightEvent: Event | undefined;
-  /** The item at `activeIndex` when it was last set. */
+  /** The item at `activeIndex` when the index was last set or the items last changed. */
   activeItem: HTMLElement | null | undefined;
   /** The item last committed as highlighted, kept in every menu so reasons compare against it. */
   reportedItem: HTMLElement | undefined;
