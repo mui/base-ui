@@ -65,16 +65,27 @@ export class ListFocus<E = Event> {
    */
   moveTo(index: number, event: E | undefined) {
     const { store } = this;
-    const element = this.getElement(index);
+    let element = this.getElement(index);
     if (!element && !(index >= 0 && index < this.getDataCount())) {
       return false;
     }
     this.cancel();
+    // Highlighting calls `onItemHighlighted`, which can render other items synchronously. Focus is
+    // still on the previous item then, so the destination has to be known by that time.
+    const pending: PendingFocus = { value: store.getValueAt(index), lastIndex: index, held: false };
+    this.pending = pending;
     store.highlightItem(index, event);
+    if (this.pending !== pending) {
+      // The item took focus as soon as it rendered.
+      return true;
+    }
+    if (!element?.isConnected) {
+      element = this.getElement(store.indexOfValue(pending.value));
+    }
     if (element) {
+      this.pending = null;
       focusAndReveal(element, false);
     } else {
-      this.pending = { value: store.getValueAt(index), lastIndex: index, held: false };
       store.state.listElement?.focus({ preventScroll: true });
     }
     return true;
@@ -148,6 +159,11 @@ export class ListFocus<E = Event> {
       this.awaitingItem = null;
       return;
     }
+    // Focus was about to move from this item to another one, which takes it once it renders.
+    if (this.pending) {
+      listElement.focus({ preventScroll: true });
+      return;
+    }
     const index = this.store.indexOfValue(value);
     this.pending = {
       value,
@@ -186,20 +202,23 @@ export class ListFocus<E = Event> {
     const dataCount = this.getDataCount();
 
     if (!store.state.itemFocused) {
+      const awaitingItem = listHasFocus && !store.state.disabled ? this.awaitingItem : null;
       // While the window doesn't have focus, the list keeps the document's focus for an item that
       // stopped rendering, so the tab stop stays on that item while it's still in the data.
       const activeIndex = store.getActiveIndex();
-      if (listHasFocus && activeIndex !== null && activeIndex < dataCount) {
+      if (!awaitingItem && listHasFocus && activeIndex !== null && activeIndex < dataCount) {
         return;
       }
       const tabStopIndex = store.getTabStopIndex();
       store.setActiveIndex(tabStopIndex);
-      if (this.awaitingItem && !store.state.disabled && listHasFocus) {
+      if (awaitingItem) {
         const element = this.getElement(tabStopIndex);
         if (element) {
-          const { fromPress } = this.awaitingItem;
           this.awaitingItem = null;
-          focusAndReveal(element, fromPress);
+          focusAndReveal(element, awaitingItem.fromPress);
+        } else if (dataCount > 0 && !awaitingItem.fromPress) {
+          // The data loaded before the item rendered, so highlight it to have it scrolled into view.
+          this.moveTo(tabStopIndex, undefined);
         }
       }
       return;
@@ -209,6 +228,10 @@ export class ListFocus<E = Event> {
     // follows the focused item to its new position.
     const focusedIndex = focusedElement ? getIndex(focusedElement) : undefined;
     if (focusedIndex != null) {
+      // Unless focus is about to move from it to an item that's in the list.
+      if (this.pending && store.indexOfValue(this.pending.value) !== -1) {
+        return;
+      }
       store.setActiveIndex(focusedIndex);
       return;
     }

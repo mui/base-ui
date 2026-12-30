@@ -211,9 +211,14 @@ export const ListboxList = React.forwardRef(function ListboxList(
     if (event.target === event.currentTarget && store.isHoldingFocus()) {
       const modifiers = resolveItemKeyPress(event, { multiple, mac: platform.os.mac });
       if (modifiers && !(event.key === ' ' && isTypeaheadKey(event))) {
+        // Like an item's own button, ignore a press that a handler canceled.
+        if (prevented || event.defaultPrevented) {
+          endSession();
+          return;
+        }
         event.preventDefault();
         // Holding the key presses the item once, not on every repeat.
-        if (!prevented && !event.repeat) {
+        if (!event.repeat) {
           endSession();
           store.pressHeldItem(modifiers, event.nativeEvent);
         }

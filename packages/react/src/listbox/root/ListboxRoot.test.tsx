@@ -4304,6 +4304,126 @@ describe('<Listbox.Root />', () => {
       expect(indexOf.mock.calls.length).toBeLessThan(numbers.length);
     });
 
+    describe('when highlighting an item renders other items synchronously', () => {
+      it.each([
+        { name: 'an unrendered item', previous: 'stays rendered', keep: true, overscan: false },
+        { name: 'an unrendered item', previous: 'stops rendering', keep: false, overscan: false },
+        { name: 'a rendered item', previous: 'stays rendered', keep: true, overscan: true },
+        { name: 'a rendered item', previous: 'stops rendering', keep: false, overscan: true },
+      ])('moves focus to $name while the previous one $previous', async ({ keep, overscan }) => {
+        const last = ALL_ITEMS.length - 1;
+        const handleItemHighlighted = vi.fn();
+        const handleValueChange = vi.fn();
+        function App() {
+          const [center, setCenter] = React.useState(0);
+          const rendered = ALL_ITEMS.filter(
+            (_, index) =>
+              Math.abs(index - center) <= 2 ||
+              (keep && index === 0) ||
+              (overscan && index === last),
+          );
+          return (
+            <Listbox.Root
+              items={ALL_ITEMS}
+              onValueChange={handleValueChange}
+              onItemHighlighted={(itemValue, { index }) => {
+                handleItemHighlighted(itemValue);
+                if (index !== -1) {
+                  ReactDOM.flushSync(() => setCenter(index));
+                }
+              }}
+            >
+              <Listbox.List>
+                {rendered.map((item) => (
+                  <Listbox.Item key={item} value={item}>
+                    {item}
+                  </Listbox.Item>
+                ))}
+              </Listbox.List>
+            </Listbox.Root>
+          );
+        }
+        await render(<App />);
+        await act(async () => screen.getByRole('option', { name: 'Item 0' }).focus());
+        expect(screen.queryAllByRole('option', { name: 'Item 99' })).toHaveLength(overscan ? 1 : 0);
+
+        fireEvent.keyDown(document.activeElement as HTMLElement, { key: 'End' });
+
+        const lastItem = screen.getByRole('option', { name: 'Item 99' });
+        expect(lastItem).toHaveFocus();
+        expect(lastItem).toHaveAttribute('data-highlighted');
+        expect(handleItemHighlighted.mock.calls).toEqual([['Item 0'], ['Item 99']]);
+
+        fireEvent.keyDown(lastItem, { key: 'Enter' });
+        expect(handleValueChange.mock.calls.map((call) => call[0])).toEqual(['Item 99']);
+      });
+    });
+
+    describe('when the list has focus before the data loads', () => {
+      function App(props: {
+        items: string[];
+        rendered: string[];
+        onItemHighlighted?: Listbox.Root.Props<string>['onItemHighlighted'];
+      }) {
+        return (
+          <Listbox.Root
+            items={props.items}
+            defaultValue="Item 50"
+            onItemHighlighted={props.onItemHighlighted}
+          >
+            <Listbox.Label>Items</Listbox.Label>
+            <Listbox.List>
+              {props.rendered.map((item) => (
+                <Listbox.Item key={item} value={item}>
+                  {item}
+                </Listbox.Item>
+              ))}
+            </Listbox.List>
+          </Listbox.Root>
+        );
+      }
+
+      it('highlights the selected item when it is not rendered, which takes focus once it is', async () => {
+        const handleItemHighlighted = vi.fn();
+        const { setProps, user } = await render(
+          <App items={[]} rendered={[]} onItemHighlighted={handleItemHighlighted} />,
+        );
+        await user.click(screen.getByText('Items'));
+        expect(screen.getByRole('listbox')).toHaveFocus();
+        expect(handleItemHighlighted).not.toHaveBeenCalled();
+
+        await setProps({ items: ALL_ITEMS });
+
+        expect(screen.getByRole('listbox')).toHaveFocus();
+        expect(handleItemHighlighted.mock.calls).toEqual([
+          ['Item 50', expect.objectContaining({ index: 50 })],
+        ]);
+
+        await setProps({ items: ALL_ITEMS, rendered: ['Item 49', 'Item 50'] });
+
+        expect(screen.getByRole('option', { name: 'Item 50' })).toHaveFocus();
+      });
+
+      it('leaves the scroll position alone after a press on the list', async () => {
+        const handleItemHighlighted = vi.fn();
+        const { setProps } = await render(
+          <App items={[]} rendered={[]} onItemHighlighted={handleItemHighlighted} />,
+        );
+        const list = screen.getByRole('listbox');
+        fireEvent.pointerDown(list);
+        await act(async () => list.focus());
+        fireEvent.pointerUp(list);
+
+        await setProps({ items: ALL_ITEMS });
+        expect(list).toHaveFocus();
+        expect(handleItemHighlighted).not.toHaveBeenCalled();
+
+        await setProps({ items: ALL_ITEMS, rendered: ['Item 49', 'Item 50'] });
+
+        expect(screen.getByRole('option', { name: 'Item 50' })).toHaveFocus();
+      });
+    });
+
     describe('while the item that receives focus is not rendered', () => {
       async function moveToUnrenderedItem(props: React.ComponentProps<typeof VirtualList> = {}) {
         const view = await render(<VirtualList follow={false} {...props} />);
@@ -4678,26 +4798,52 @@ describe('<Listbox.Root />', () => {
       });
 
       it.each([
-        { name: 'presses the item', prevent: false, calls: 1 },
-        { name: 'does not press the item', prevent: true, calls: 0 },
-      ])(
-        '$name when a list handler calls preventBaseUIHandler: $prevent',
-        async ({ prevent, calls }) => {
-          const handleValueChange = vi.fn();
-          const list = await holdFocusFor(2, {
-            onValueChange: handleValueChange,
-            onListKeyDown(event) {
-              if (prevent && event.key === ' ') {
-                (event as BaseUIEvent<React.KeyboardEvent>).preventBaseUIHandler();
-              }
-            },
-          });
-
-          fireEvent.keyDown(list, { key: ' ' });
-
-          expect(handleValueChange).toHaveBeenCalledTimes(calls);
+        { name: 'presses the item with Space', key: ' ', calls: 1, defaultPrevented: true },
+        { name: 'presses the item with Enter', key: 'Enter', calls: 1, defaultPrevented: true },
+        {
+          name: 'ignores Space when a handler calls preventBaseUIHandler',
+          key: ' ',
+          cancelWith: 'preventBaseUIHandler' as const,
+          calls: 0,
+          defaultPrevented: false,
         },
-      );
+        {
+          name: 'ignores Enter when a handler calls preventBaseUIHandler',
+          key: 'Enter',
+          cancelWith: 'preventBaseUIHandler' as const,
+          calls: 0,
+          defaultPrevented: false,
+        },
+        {
+          name: 'ignores Space when a handler calls preventDefault',
+          key: ' ',
+          cancelWith: 'preventDefault' as const,
+          calls: 0,
+          defaultPrevented: true,
+        },
+        {
+          name: 'ignores Enter when a handler calls preventDefault',
+          key: 'Enter',
+          cancelWith: 'preventDefault' as const,
+          calls: 0,
+          defaultPrevented: true,
+        },
+      ])('$name', async ({ key, cancelWith, calls, defaultPrevented }) => {
+        const handleValueChange = vi.fn();
+        const list = await holdFocusFor(2, {
+          onValueChange: handleValueChange,
+          onListKeyDown(event) {
+            if (cancelWith && event.key === key) {
+              (event as BaseUIEvent<React.KeyboardEvent>)[cancelWith]();
+            }
+          },
+        });
+
+        const notPrevented = fireEvent.keyDown(list, { key });
+
+        expect(handleValueChange).toHaveBeenCalledTimes(calls);
+        expect(notPrevented).toBe(!defaultPrevented);
+      });
     });
 
     describe('with a collection of objects', () => {
