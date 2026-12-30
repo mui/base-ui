@@ -2783,6 +2783,32 @@ describe('<NumberField />', () => {
       expect(input).toHaveAttribute('data-dirty', '');
     });
 
+    it('keeps updating [data-dirty] while the field is disabled after being enabled', async () => {
+      function App(props: NumberFieldBase.Root.Props) {
+        return (
+          <Field.Root>
+            <NumberField {...props} />
+          </Field.Root>
+        );
+      }
+
+      const { setProps } = await render(<App value={1} disabled={false} />);
+      const input = screen.getByRole('textbox');
+      expect(input).not.toHaveAttribute('data-dirty');
+
+      await setProps({ value: 2, disabled: false });
+      expect(input).toHaveAttribute('data-dirty', '');
+
+      await setProps({ value: 2, disabled: true });
+      expect(input).toHaveAttribute('data-dirty', '');
+
+      await setProps({ value: 1, disabled: true });
+      expect(input).not.toHaveAttribute('data-dirty');
+
+      await setProps({ value: 1, disabled: false });
+      expect(input).not.toHaveAttribute('data-dirty');
+    });
+
     it('keeps a field pristine when it is enabled with a new value', async () => {
       function App(props: { value: number; disabled: boolean }) {
         return (

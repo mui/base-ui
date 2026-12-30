@@ -139,7 +139,7 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
 
   // Unparseable text (a lone `-`) submits as empty, like a native number input, rather than as the
   // previous number. `value` keeps that number, so `onValueChange` doesn't fire on the way to `-5`.
-  // A number set since then submits, even while the text is still showing.
+  // If `value` is now a different number, that number submits, even while the text is still showing.
   const formValue = inputValue === unparseable?.text && value === unparseable.value ? null : value;
 
   const allowNegative = minWithDefault < 0 || allowOutOfRange;
