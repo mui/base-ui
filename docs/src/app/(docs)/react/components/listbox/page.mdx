@@ -115,6 +115,71 @@ import { DemoListboxOptInSelection } from './demos/opt-in-selection';
 
 <DemoListboxOptInSelection />
 
+### Items
+
+Pass `items` to `<Listbox.Root>` when the rendered `<Listbox.Item>` parts don't represent every item in the list, such as in a [virtualized](#virtualized) list. In a filtered list, pass only the items that match the filter.
+
+```jsx title="Passing items"
+const fonts = ['Sans-serif', 'Serif', 'Monospace'];
+
+<Listbox.Root items={fonts}>
+  <Listbox.List>
+    {fonts.map((font) => (
+      <Listbox.Item key={font} value={font}>
+        {font}
+      </Listbox.Item>
+    ))}
+  </Listbox.List>
+</Listbox.Root>;
+```
+
+The listbox reads each item's value, label, and disabled state from `items` instead of the rendered `<Listbox.Item>` parts. Primitive items, such as strings and numbers, are used as both value and label. Object items require [`Listbox.createItems()`](#custom-data) to define their value, label, and disabled state.
+
+### Custom data
+
+Use `Listbox.createItems()` with `getValue` and `getLabel` to derive each item's value, such as an ID, and typeahead label from your objects. Add `isDisabled` to disable items. Pass the derived value to the `value` prop of `<Listbox.Item>`:
+
+```tsx title="Custom data"
+interface User {
+  id: string;
+  name: string;
+  active: boolean;
+}
+
+function UserList({ users }: { users: User[] }) {
+  const [value, setValue] = React.useState<string | null>(null);
+  // @highlight-start
+  const items = React.useMemo(
+    () =>
+      Listbox.createItems(users, {
+        getValue: (user) => user.id,
+        getLabel: (user) => user.name,
+        isDisabled: (user) => !user.active,
+      }),
+    [users],
+  );
+  // @highlight-end
+  const selectedUser = value === null ? undefined : items.get(value);
+
+  return (
+    <div>
+      <Listbox.Root items={items} value={value} onValueChange={setValue}>
+        <Listbox.List>
+          {users.map((user) => (
+            <Listbox.Item key={user.id} value={user.id}>
+              {user.name}
+            </Listbox.Item>
+          ))}
+        </Listbox.List>
+      </Listbox.Root>
+      <p>Selected: {selectedUser?.name}</p>
+    </div>
+  );
+}
+```
+
+Selection uses the derived values, and `items.get()` returns the object for a value.
+
 ### Grouped
 
 Organize related items with `<Listbox.Group>` and `<Listbox.GroupLabel>` to add section headings to the list.
@@ -122,6 +187,18 @@ Organize related items with `<Listbox.Group>` and `<Listbox.GroupLabel>` to add 
 import { DemoListboxGrouped } from './demos/grouped';
 
 <DemoListboxGrouped />
+
+### Virtualized
+
+Render large lists with a virtualization library such as `@tanstack/react-virtual`. Pass every item to `items` so that keyboard navigation, typeahead, and selection reach the items that aren't rendered, and scroll to the highlighted item in `onItemHighlighted` when it isn't rendered. A rendered item scrolls into view on its own when it receives focus. Keep the focused item rendered while it's scrolled out of view, so that it keeps focus and assistive technology can still read it. With `items`, each item sets its `aria-setsize` and `aria-posinset` attributes, so assistive technology announces its position among all the items.
+
+To group the items, call `groupBy()` on the collection that [`Listbox.createItems()`](#custom-data) returns, with a function that returns the key of each item's group, such as the group's ID. The key is a string or a number. Items with the same key form a group, and groups are in the order their first items appear. The grouped collection's `groups` has each group's key and items, to render them by group or to build the rows a virtualizer lays out.
+
+The collection's `indexOf()` counts the items in the order of the groups, without their headings, as does the `index` that `onItemHighlighted` reports.
+
+import { DemoListboxVirtualized } from './demos/virtualized';
+
+<DemoListboxVirtualized />
 
 ## API reference
 
@@ -154,6 +231,12 @@ import { TypesListbox } from './types';
 ### GroupLabel
 
 <TypesListbox.GroupLabel />
+
+## createItems
+
+Creates a collection for the `items` prop of `<Listbox.Root>` from data of any shape.
+
+<TypesListbox.createItems hideDescription />
 
 export const metadata = {
   keywords: [

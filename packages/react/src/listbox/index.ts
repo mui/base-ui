@@ -32,6 +32,14 @@ export type {
   ListboxGroupLabelProps as ListboxPreviewGroupLabelProps,
   ListboxGroupLabelState as ListboxPreviewGroupLabelState,
 } from './group-label/ListboxGroupLabel';
+export type {
+  CreateListboxItemsOptions,
+  ListboxGroupedItemCollection,
+  ListboxItemCollection,
+  ListboxItemGroup,
+  ListboxPrimitiveValue,
+} from './items/createItems';
+
 export * as ListboxPreviewListDataAttributes from './list/ListboxListDataAttributes';
 export * as ListboxPreviewItemDataAttributes from './item/ListboxItemDataAttributes';
 export * as ListboxPreviewItemIndicatorDataAttributes from './item-indicator/ListboxItemIndicatorDataAttributes';
