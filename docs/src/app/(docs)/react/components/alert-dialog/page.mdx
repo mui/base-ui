@@ -120,10 +120,11 @@ const demoAlertDialog = AlertDialog.createHandle<{ message: string }>();
 
 You can control the alert dialog's open state externally using the `open` and `onOpenChange` props on `<AlertDialog.Root>`.
 This allows you to manage the alert dialog's visibility based on your application's state.
-Base UI tracks which trigger the user activates. To choose a trigger programmatically, give `<AlertDialog.Trigger>` an `id` and pass that ID to `triggerId` on `<AlertDialog.Root>`.
+By default, Base UI tracks which trigger the user activates. To choose a trigger programmatically, give `<AlertDialog.Trigger>` an `id` and pass that ID to `triggerId` on `<AlertDialog.Root>`.
 
 Note that there is no separate `onTriggerIdChange` prop.
 Instead, the `onOpenChange` callback receives an additional argument, `eventDetails`, which contains the trigger element that initiated the state change.
+While `triggerId` is set, it takes precedence, so update it when the user activates a different trigger.
 
 import { DemoAlertDialogDetachedTriggersControlled } from './demos/detached-triggers-controlled';
 

@@ -389,39 +389,35 @@ If the operation fails, the returned promise rejects and the loading toast updat
 Handle the rejection with `catch` or `try`/`catch` when using `await`.
 
 ```tsx title="Description configuration"
-const promise = toastManager.promise(
-  new Promise((resolve) => {
-    setTimeout(() => resolve('world!'), 1000);
-  }),
-  {
+toastManager
+  .promise(saveDocument(), {
     // Each string sets the toast description
-    loading: 'Loading…',
-    success: (data) => `Hello ${data}`,
-    error: (err) => `Error: ${err}`,
-  },
-);
+    loading: 'Saving…',
+    success: (doc) => `Saved ${doc.title}`,
+    error: (err) => `Error: ${err.message}`,
+  })
+  .catch(() => {
+    // The toast already displays the error
+  });
 ```
 
 The `loading` state accepts the [`add` method options](#toastmanageraddoptions). The `success` and `error` states accept the [`update` method options](#toastmanagerupdateoptions):
 
 ```tsx title="Method options configuration"
-const promise = toastManager.promise(
-  new Promise((resolve) => {
-    setTimeout(() => resolve('world!'), 1000);
-  }),
-  {
+toastManager
+  .promise(saveDocument(), {
     loading: {
       id: 'my-toast',
-      title: 'Loading…',
-      description: 'The promise is loading.',
+      title: 'Saving…',
+      description: 'Your document is being saved.',
     },
     success: {
-      title: 'Success',
-      description: 'The promise resolved successfully.',
+      title: 'Saved',
+      description: 'Your document is up to date.',
     },
     error: {
       title: 'Error',
-      description: 'The promise rejected.',
+      description: 'Your document could not be saved.',
       actionProps: {
         children: 'Contact support',
         onClick() {
@@ -429,8 +425,10 @@ const promise = toastManager.promise(
         },
       },
     },
-  },
-);
+  })
+  .catch(() => {
+    // The toast already displays the error
+  });
 ```
 
 Providing `loading.id` lets you update or close the toast by that ID. Reusing an ID updates the existing toast in place instead of adding another.

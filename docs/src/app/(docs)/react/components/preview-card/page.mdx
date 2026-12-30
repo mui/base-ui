@@ -139,10 +139,11 @@ const demoPreviewCard = PreviewCard.createHandle<{ title: string }>();
 
 You can control the preview card's open state externally using the `open` and `onOpenChange` props on `<PreviewCard.Root>`.
 This allows you to manage the preview card's visibility based on your application's state.
-Base UI tracks which trigger the user activates. To choose a trigger programmatically, give `<PreviewCard.Trigger>` an `id` and pass that ID to `triggerId` on `<PreviewCard.Root>`.
+By default, Base UI tracks which trigger the user activates. To choose a trigger programmatically, give `<PreviewCard.Trigger>` an `id` and pass that ID to `triggerId` on `<PreviewCard.Root>`.
 
 Note that there is no separate `onTriggerIdChange` prop.
 Instead, the `onOpenChange` callback receives an additional argument, `eventDetails`, which contains the trigger element that initiated the state change.
+While `triggerId` is set, it takes precedence, so update it when the user activates a different trigger.
 
 import { DemoPreviewCardDetachedTriggersControlled } from './demos/detached-triggers-controlled';
 
@@ -155,10 +156,25 @@ This includes animating its position, size, and content.
 
 #### Position and Size
 
-To animate the preview card's position, transition `transform` on `<PreviewCard.Positioner>`.
-When you use `<PreviewCard.Viewport>`, transition `left`, `right`, `top`, and `bottom` instead. The positioner uses these properties in place of `transform` to stay aligned as the popup changes size.
+Wrap the content in `<PreviewCard.Viewport>`, then transition the positioner's inset properties and the popup's size:
 
-To animate size changes between triggers, wrap the content in `<PreviewCard.Viewport>`. Set the positioner's width and height to `var(--positioner-width)` and `var(--positioner-height)`. On the popup, use `var(--popup-width, auto)` and `var(--popup-height, auto)` and transition `width` and `height`.
+```css title="Animating position and size"
+.Positioner {
+  width: var(--positioner-width);
+  height: var(--positioner-height);
+  transition: 0.35s;
+  transition-property: top, left, right, bottom;
+}
+
+.Popup {
+  width: var(--popup-width, auto);
+  height: var(--popup-height, auto);
+  transition: 0.35s;
+  transition-property: width, height;
+}
+```
+
+Without `<PreviewCard.Viewport>`, the preview card is positioned with `transform`, so transition that property on the positioner instead.
 
 #### Content
 

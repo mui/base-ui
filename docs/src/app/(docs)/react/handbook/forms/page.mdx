@@ -54,20 +54,6 @@ If no visible label is rendered, provide `aria-label` on the actual form control
 
 The first `<OTPField.Input>` ignores `aria-label`. Use a visually hidden `<Field.Label>` or a native `<label>` instead. See [Labeling an OTP field](/react/components/otp-field#labeling-an-otp-field).
 
-```tsx title="Using a visually hidden label with Tailwind CSS"
-import { OTPField } from '@base-ui/react/otp-field';
-
-<div>
-  <label className="sr-only" htmlFor="code">
-    Verification code
-  </label>
-  <OTPField.Root id="code" length={2}>
-    <OTPField.Input />
-    <OTPField.Input aria-label="Character 2 of 2" />
-  </OTPField.Root>
-</div>;
-```
-
 ### Describing the control
 
 `<Field.Description>` automatically assigns an accessible description:
@@ -290,7 +276,7 @@ import { Select } from '@base-ui/react/select';
 
 ## Custom validation
 
-Pass a synchronous or asynchronous function to `validate` on `<Field.Root>`.
+Pass a synchronous or asynchronous function to `validate` on `<Field.Root>`. On blur and first submission, it runs only if native validation passes.
 
 Use the `validationMode` prop to configure when validation is performed:
 
@@ -318,8 +304,12 @@ import { Field } from '@base-ui/react/field';
       return 'Reserved for system use.';
     }
 
-    const isAvailable = await checkAvailability(value);
-    return isAvailable ? null : `${value} is unavailable.`;
+    try {
+      const isAvailable = await checkAvailability(String(value));
+      return isAvailable ? null : `${value} is unavailable.`;
+    } catch {
+      return 'Could not check availability. Try again.';
+    }
   }}
 >
   <Field.Label>Username</Field.Label>
@@ -498,7 +488,11 @@ Pass `handleSubmit` to a native `<form noValidate>` so React Hook Form handles v
 const { control, handleSubmit } = useForm({ defaultValues: { username: '' } });
 
 async function submitForm(data: { username: string }) {
-  await fetch('/api/profile', { method: 'POST', body: JSON.stringify(data) });
+  await fetch('/api/profile', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(data),
+  });
 }
 
 // @highlight-text "noValidate" "handleSubmit(submitForm)"
@@ -628,7 +622,11 @@ const form = useForm({
   defaultValues: { username: '' },
   // @highlight-start
   onSubmit: async ({ value }) => {
-    await fetch('/api/profile', { method: 'POST', body: JSON.stringify(value) });
+    await fetch('/api/profile', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(value),
+    });
   },
   // @highlight-end
 });

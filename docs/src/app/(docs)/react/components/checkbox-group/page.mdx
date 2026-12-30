@@ -84,13 +84,12 @@ Native buttons with wrapping labels are supported by using the `render` callback
 
 ### Parent checkbox
 
-The group identifies each child by its `value`, falling back to its name.
-When `<Field.Root>` supplies a shared name, give each child a distinct `value`.
-
 To control all the checkboxes in a group with a parent checkbox, pass an array of all child values to `allValues` on `<CheckboxGroup>` and set `parent` on the parent `<Checkbox.Root>`.
 This works with both controlled and uncontrolled groups.
 
 The group controls the parent checkbox's [indeterminate](/react/components/checkbox#CheckboxRoot-indeterminate) state when some, but not all, child checkboxes are checked.
+
+Each child is identified by its `value`, falling back to its name. When `<Field.Root>` supplies a shared name, give each child a distinct `value`.
 
 import { DemoCheckboxGroupParent } from './demos/parent';
 

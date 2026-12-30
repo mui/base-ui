@@ -196,12 +196,12 @@ Renders a `<button>` element.
 | data-disabled    | -                                                                                  | Present when the select is disabled.                                               |
 | data-readonly    | -                                                                                  | Present when the select is readonly.                                               |
 | data-required    | -                                                                                  | Present when the select is required.                                               |
-| data-valid       | -                                                                                  | Present when the select is in a valid state (when wrapped in Field.Root).          |
-| data-invalid     | -                                                                                  | Present when the select is in an invalid state (when wrapped in Field.Root).       |
-| data-dirty       | -                                                                                  | Present when the select's value has changed (when wrapped in Field.Root).          |
-| data-touched     | -                                                                                  | Present when the select has been touched (when wrapped in Field.Root).             |
-| data-filled      | -                                                                                  | Present when the select has a value (when wrapped in Field.Root).                  |
-| data-focused     | -                                                                                  | Present when the select trigger is focused (when wrapped in Field.Root).           |
+| data-valid       | -                                                                                  | Present when the enclosing field is valid.                                         |
+| data-invalid     | -                                                                                  | Present when the enclosing field is invalid.                                       |
+| data-dirty       | -                                                                                  | Present when the enclosing field's value has changed.                              |
+| data-touched     | -                                                                                  | Present when the enclosing field has been touched.                                 |
+| data-filled      | -                                                                                  | Present when the enclosing field has a value.                                      |
+| data-focused     | -                                                                                  | Present when the enclosing field has focus.                                        |
 | data-placeholder | -                                                                                  | Present when the select doesn't have a value.                                      |
 
 ### Trigger.Props
@@ -1368,17 +1368,17 @@ declare namespace SelectTriggerDataAttributes {
   const popupSide: 'data-popup-side';
   /** Present when the select is required. */
   const required: 'data-required';
-  /** Present when the select is in a valid state (when wrapped in Field.Root). */
+  /** Present when the enclosing field is valid. */
   const valid: 'data-valid';
-  /** Present when the select is in an invalid state (when wrapped in Field.Root). */
+  /** Present when the enclosing field is invalid. */
   const invalid: 'data-invalid';
-  /** Present when the select has been touched (when wrapped in Field.Root). */
+  /** Present when the enclosing field has been touched. */
   const touched: 'data-touched';
-  /** Present when the select's value has changed (when wrapped in Field.Root). */
+  /** Present when the enclosing field's value has changed. */
   const dirty: 'data-dirty';
-  /** Present when the select has a value (when wrapped in Field.Root). */
+  /** Present when the enclosing field has a value. */
   const filled: 'data-filled';
-  /** Present when the select trigger is focused (when wrapped in Field.Root). */
+  /** Present when the enclosing field has focus. */
   const focused: 'data-focused';
   /** Present when the select doesn't have a value. */
   const placeholder: 'data-placeholder';

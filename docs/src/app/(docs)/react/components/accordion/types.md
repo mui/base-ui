@@ -173,6 +173,7 @@ Renders a `<div>` element.
 **`value` Prop Example:**
 
 ```tsx
+// Item "a" is initially open, and item "b" is initially closed
 <Accordion.Root defaultValue={['a']}>
   <Accordion.Item value="a" />
   <Accordion.Item value="b" />

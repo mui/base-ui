@@ -236,7 +236,7 @@ function ReactHookForm() {
         control={control}
         rules={{
           required: 'This field is required.',
-          validate: (value) => value == null || Number.isInteger(value) || 'Enter a whole number.',
+          validate: (value) => Number.isInteger(value) || 'Enter a whole number.',
         }}
         render={({
           field: { ref, name, value, onBlur, onChange },

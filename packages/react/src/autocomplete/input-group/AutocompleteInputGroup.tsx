@@ -27,6 +27,10 @@ export interface AutocompleteInputGroupState extends FieldRoot.State {
    */
   readOnly: boolean;
   /**
+   * Whether the autocomplete is required.
+   */
+  required: boolean;
+  /**
    * Indicates which side the corresponding popup is positioned relative to its anchor.
    */
   popupSide: Side | null;

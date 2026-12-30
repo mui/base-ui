@@ -500,7 +500,8 @@ export interface NumberFieldRootProps extends Omit<
   allowOutOfRange?: boolean | undefined;
   /**
    * The small step value of the input element when incrementing while the alt key is held.
-   * When `snapOnStep` is enabled, steps start at `min` or zero if omitted.
+   * When `snapOnStep` is enabled, the value snaps to multiples of this step, counted from `min`,
+   * or from zero when `min` is not set.
    * @default 0.1
    */
   smallStep?: number | undefined;
@@ -513,7 +514,8 @@ export interface NumberFieldRootProps extends Omit<
   step?: number | 'any' | undefined;
   /**
    * The large step value of the input element when incrementing while the shift key is held.
-   * When `snapOnStep` is enabled, steps start at `min` or zero if omitted.
+   * When `snapOnStep` is enabled, the value snaps to multiples of this step, counted from `min`,
+   * or from zero when `min` is not set.
    * @default 10
    */
   largeStep?: number | undefined;
@@ -558,8 +560,8 @@ export interface NumberFieldRootProps extends Omit<
    */
   allowWheelScrub?: boolean | undefined;
   /**
-   * Whether to snap to the next step in the direction of the change, starting from `min`
-   * or zero if omitted. With Alt held, the result snaps to the nearest small step.
+   * Whether to snap to the next step in the direction of the change. Steps are counted from `min`,
+   * or from zero when `min` is not set. With Alt held, the result snaps to the nearest small step.
    * @default false
    */
   snapOnStep?: boolean | undefined;

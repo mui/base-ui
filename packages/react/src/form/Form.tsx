@@ -214,7 +214,8 @@ export interface FormProps<
    */
   errors?: FormContext['errors'] | undefined;
   /**
-   * Event handler called with the values of named fields registered through `<Field.Root>`.
+   * Event handler called when the form is submitted.
+   * Receives the values of named fields registered through `<Field.Root>`.
    * `preventDefault()` is called on the native submit event when used.
    */
   onFormSubmit?:

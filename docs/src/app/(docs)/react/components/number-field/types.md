@@ -21,10 +21,10 @@ Renders a `<div>` element.
 | allowOutOfRange  | `boolean`                                                                                      | `false` | When true, direct text entry may be outside the `min`/`max` range without clamping,&#xA;so native range underflow/overflow validation can occur.&#xA;Step-based interactions (keyboard arrows, buttons, wheel, scrub) still clamp.                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | form             | `string`                                                                                       | -       | Identifies the form that owns both the visible input and the hidden numeric input.&#xA;Useful when the number field is rendered outside the form.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | locale           | `Intl.LocalesArgument`                                                                         | -       | The locale of the input element.&#xA;Defaults to the user's runtime locale.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| snapOnStep       | `boolean`                                                                                      | `false` | Whether to snap to the next step in the direction of the change, starting from `min`&#xA;or zero if omitted. With Alt held, the result snaps to the nearest small step.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| snapOnStep       | `boolean`                                                                                      | `false` | Whether to snap to the next step in the direction of the change. Steps are counted from `min`,&#xA;or from zero when `min` is not set. With Alt held, the result snaps to the nearest small step.                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | step             | `number \| 'any'`                                                                              | `1`     | Amount to increment and decrement with the buttons and arrow keys, or to scrub with pointer movement in the scrub area.&#xA;To always enable step validation on form submission, specify the `min` prop explicitly in conjunction with this prop.&#xA;Specify `step="any"` to always disable step validation; interactive stepping then uses a base amount of `1`, while the alt and shift keys still step by `smallStep` and `largeStep`.                                                                                                                                                                                                                     |
-| smallStep        | `number`                                                                                       | `0.1`   | The small step value of the input element when incrementing while the alt key is held.&#xA;When `snapOnStep` is enabled, steps start at `min` or zero if omitted.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| largeStep        | `number`                                                                                       | `10`    | The large step value of the input element when incrementing while the shift key is held.&#xA;When `snapOnStep` is enabled, steps start at `min` or zero if omitted.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| smallStep        | `number`                                                                                       | `0.1`   | The small step value of the input element when incrementing while the alt key is held.&#xA;When `snapOnStep` is enabled, the value snaps to multiples of this step, counted from `min`,&#xA;or from zero when `min` is not set.                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| largeStep        | `number`                                                                                       | `10`    | The large step value of the input element when incrementing while the shift key is held.&#xA;When `snapOnStep` is enabled, the value snaps to multiples of this step, counted from `min`,&#xA;or from zero when `min` is not set.                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | min              | `number`                                                                                       | -       | The minimum value of the input element.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | max              | `number`                                                                                       | -       | The maximum value of the input element.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | allowWheelScrub  | `boolean`                                                                                      | `false` | Whether to allow the user to scrub the input value with the mouse wheel while focused and&#xA;hovering over the input.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
@@ -40,18 +40,18 @@ Renders a `<div>` element.
 
 **Root Data Attributes:**
 
-| Attribute      | Type | Description                                                                        |
-| :------------- | :--- | :--------------------------------------------------------------------------------- |
-| data-disabled  | -    | Present when the number field is disabled.                                         |
-| data-readonly  | -    | Present when the number field is readonly.                                         |
-| data-required  | -    | Present when the number field is required.                                         |
-| data-valid     | -    | Present when the number field is in a valid state (when wrapped in Field.Root).    |
-| data-invalid   | -    | Present when the number field is in an invalid state (when wrapped in Field.Root). |
-| data-dirty     | -    | Present when the number field's value has changed (when wrapped in Field.Root).    |
-| data-touched   | -    | Present when the number field has been touched (when wrapped in Field.Root).       |
-| data-filled    | -    | Present when the number field is filled (when wrapped in Field.Root).              |
-| data-focused   | -    | Present when the number field is focused (when wrapped in Field.Root).             |
-| data-scrubbing | -    | Present while scrubbing.                                                           |
+| Attribute      | Type | Description                                           |
+| :------------- | :--- | :---------------------------------------------------- |
+| data-disabled  | -    | Present when the number field is disabled.            |
+| data-readonly  | -    | Present when the number field is readonly.            |
+| data-required  | -    | Present when the number field is required.            |
+| data-valid     | -    | Present when the enclosing field is valid.            |
+| data-invalid   | -    | Present when the enclosing field is invalid.          |
+| data-dirty     | -    | Present when the enclosing field's value has changed. |
+| data-touched   | -    | Present when the enclosing field has been touched.    |
+| data-filled    | -    | Present when the enclosing field has a value.         |
+| data-focused   | -    | Present when the enclosing field has focus.           |
+| data-scrubbing | -    | Present while scrubbing.                              |
 
 ### Root.Props
 
@@ -180,18 +180,18 @@ Renders an `<input>` element.
 
 **Input Data Attributes:**
 
-| Attribute      | Type | Description                                                                        |
-| :------------- | :--- | :--------------------------------------------------------------------------------- |
-| data-disabled  | -    | Present when the number field is disabled.                                         |
-| data-readonly  | -    | Present when the number field is readonly.                                         |
-| data-required  | -    | Present when the number field is required.                                         |
-| data-valid     | -    | Present when the number field is in a valid state (when wrapped in Field.Root).    |
-| data-invalid   | -    | Present when the number field is in an invalid state (when wrapped in Field.Root). |
-| data-dirty     | -    | Present when the number field's value has changed (when wrapped in Field.Root).    |
-| data-touched   | -    | Present when the number field has been touched (when wrapped in Field.Root).       |
-| data-filled    | -    | Present when the number field is filled (when wrapped in Field.Root).              |
-| data-focused   | -    | Present when the number field is focused (when wrapped in Field.Root).             |
-| data-scrubbing | -    | Present while scrubbing.                                                           |
+| Attribute      | Type | Description                                           |
+| :------------- | :--- | :---------------------------------------------------- |
+| data-disabled  | -    | Present when the number field is disabled.            |
+| data-readonly  | -    | Present when the number field is readonly.            |
+| data-required  | -    | Present when the number field is required.            |
+| data-valid     | -    | Present when the enclosing field is valid.            |
+| data-invalid   | -    | Present when the enclosing field is invalid.          |
+| data-dirty     | -    | Present when the enclosing field's value has changed. |
+| data-touched   | -    | Present when the enclosing field has been touched.    |
+| data-filled    | -    | Present when the enclosing field has a value.         |
+| data-focused   | -    | Present when the enclosing field has focus.           |
+| data-scrubbing | -    | Present while scrubbing.                              |
 
 ### Input.Props
 
@@ -241,18 +241,18 @@ Renders a `<div>` element.
 
 **Group Data Attributes:**
 
-| Attribute      | Type | Description                                                                        |
-| :------------- | :--- | :--------------------------------------------------------------------------------- |
-| data-disabled  | -    | Present when the number field is disabled.                                         |
-| data-readonly  | -    | Present when the number field is readonly.                                         |
-| data-required  | -    | Present when the number field is required.                                         |
-| data-valid     | -    | Present when the number field is in a valid state (when wrapped in Field.Root).    |
-| data-invalid   | -    | Present when the number field is in an invalid state (when wrapped in Field.Root). |
-| data-dirty     | -    | Present when the number field's value has changed (when wrapped in Field.Root).    |
-| data-touched   | -    | Present when the number field has been touched (when wrapped in Field.Root).       |
-| data-filled    | -    | Present when the number field is filled (when wrapped in Field.Root).              |
-| data-focused   | -    | Present when the number field is focused (when wrapped in Field.Root).             |
-| data-scrubbing | -    | Present while scrubbing.                                                           |
+| Attribute      | Type | Description                                           |
+| :------------- | :--- | :---------------------------------------------------- |
+| data-disabled  | -    | Present when the number field is disabled.            |
+| data-readonly  | -    | Present when the number field is readonly.            |
+| data-required  | -    | Present when the number field is required.            |
+| data-valid     | -    | Present when the enclosing field is valid.            |
+| data-invalid   | -    | Present when the enclosing field is invalid.          |
+| data-dirty     | -    | Present when the enclosing field's value has changed. |
+| data-touched   | -    | Present when the enclosing field has been touched.    |
+| data-filled    | -    | Present when the enclosing field has a value.         |
+| data-focused   | -    | Present when the enclosing field has focus.           |
+| data-scrubbing | -    | Present while scrubbing.                              |
 
 ### Group.Props
 
@@ -298,25 +298,25 @@ Renders a `<span>` element.
 | :--------------- | :-------------------------------------------------------------------------------------------------- | :------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | direction        | `'horizontal' \| 'vertical'`                                                                        | `'horizontal'` | Cursor movement direction in the scrub area.                                                                                                                                                  |
 | pixelSensitivity | `number`                                                                                            | `2`            | Determines how many pixels the cursor must move before the value changes.&#xA;A higher value will make scrubbing less sensitive.                                                              |
-| teleportDistance | `number`                                                                                            | -              | Extends the cursor's wrapping area beyond each edge of the scrub area&#xA;by half the specified distance in pixels.                                                                           |
+| teleportDistance | `number`                                                                                            | -              | How far the cursor can move past the scrub area before it loops around, in pixels,&#xA;split evenly between opposite sides. By default, it loops at the edges of the viewport.                |
 | className        | `string \| ((state: NumberField.ScrubArea.State) => string \| undefined)`                           | -              | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.                                                                                      |
 | style            | `React.CSSProperties \| ((state: NumberField.ScrubArea.State) => React.CSSProperties \| undefined)` | -              | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                                                   |
 | render           | `ReactElement \| ((props: HTMLProps, state: NumberField.ScrubArea.State) => ReactElement)`          | -              | Allows you to replace the component's HTML element&#xA;with a different tag, or compose it with another component. Accepts a `ReactElement` or a function that returns the element to render. |
 
 **ScrubArea Data Attributes:**
 
-| Attribute      | Type | Description                                                                        |
-| :------------- | :--- | :--------------------------------------------------------------------------------- |
-| data-disabled  | -    | Present when the number field is disabled.                                         |
-| data-readonly  | -    | Present when the number field is readonly.                                         |
-| data-required  | -    | Present when the number field is required.                                         |
-| data-valid     | -    | Present when the number field is in a valid state (when wrapped in Field.Root).    |
-| data-invalid   | -    | Present when the number field is in an invalid state (when wrapped in Field.Root). |
-| data-dirty     | -    | Present when the number field's value has changed (when wrapped in Field.Root).    |
-| data-touched   | -    | Present when the number field has been touched (when wrapped in Field.Root).       |
-| data-filled    | -    | Present when the number field is filled (when wrapped in Field.Root).              |
-| data-focused   | -    | Present when the number field is focused (when wrapped in Field.Root).             |
-| data-scrubbing | -    | Present while scrubbing.                                                           |
+| Attribute      | Type | Description                                           |
+| :------------- | :--- | :---------------------------------------------------- |
+| data-disabled  | -    | Present when the number field is disabled.            |
+| data-readonly  | -    | Present when the number field is readonly.            |
+| data-required  | -    | Present when the number field is required.            |
+| data-valid     | -    | Present when the enclosing field is valid.            |
+| data-invalid   | -    | Present when the enclosing field is invalid.          |
+| data-dirty     | -    | Present when the enclosing field's value has changed. |
+| data-touched   | -    | Present when the enclosing field has been touched.    |
+| data-filled    | -    | Present when the enclosing field has a value.         |
+| data-focused   | -    | Present when the enclosing field has focus.           |
+| data-scrubbing | -    | Present while scrubbing.                              |
 
 ### ScrubArea.Props
 
@@ -369,18 +369,18 @@ in Safari to avoid a layout shift that this notification causes there.
 
 **ScrubAreaCursor Data Attributes:**
 
-| Attribute      | Type | Description                                                                        |
-| :------------- | :--- | :--------------------------------------------------------------------------------- |
-| data-disabled  | -    | Present when the number field is disabled.                                         |
-| data-readonly  | -    | Present when the number field is readonly.                                         |
-| data-required  | -    | Present when the number field is required.                                         |
-| data-valid     | -    | Present when the number field is in a valid state (when wrapped in Field.Root).    |
-| data-invalid   | -    | Present when the number field is in an invalid state (when wrapped in Field.Root). |
-| data-dirty     | -    | Present when the number field's value has changed (when wrapped in Field.Root).    |
-| data-touched   | -    | Present when the number field has been touched (when wrapped in Field.Root).       |
-| data-filled    | -    | Present when the number field is filled (when wrapped in Field.Root).              |
-| data-focused   | -    | Present when the number field is focused (when wrapped in Field.Root).             |
-| data-scrubbing | -    | Present while scrubbing.                                                           |
+| Attribute      | Type | Description                                           |
+| :------------- | :--- | :---------------------------------------------------- |
+| data-disabled  | -    | Present when the number field is disabled.            |
+| data-readonly  | -    | Present when the number field is readonly.            |
+| data-required  | -    | Present when the number field is required.            |
+| data-valid     | -    | Present when the enclosing field is valid.            |
+| data-invalid   | -    | Present when the enclosing field is invalid.          |
+| data-dirty     | -    | Present when the enclosing field's value has changed. |
+| data-touched   | -    | Present when the enclosing field has been touched.    |
+| data-filled    | -    | Present when the enclosing field has a value.         |
+| data-focused   | -    | Present when the enclosing field has focus.           |
+| data-scrubbing | -    | Present while scrubbing.                              |
 
 ### ScrubAreaCursor.Props
 
@@ -431,18 +431,18 @@ Renders a `<button>` element.
 
 **Decrement Data Attributes:**
 
-| Attribute      | Type | Description                                                                        |
-| :------------- | :--- | :--------------------------------------------------------------------------------- |
-| data-disabled  | -    | Present when the number field is disabled.                                         |
-| data-readonly  | -    | Present when the number field is readonly.                                         |
-| data-required  | -    | Present when the number field is required.                                         |
-| data-valid     | -    | Present when the number field is in a valid state (when wrapped in Field.Root).    |
-| data-invalid   | -    | Present when the number field is in an invalid state (when wrapped in Field.Root). |
-| data-dirty     | -    | Present when the number field's value has changed (when wrapped in Field.Root).    |
-| data-touched   | -    | Present when the number field has been touched (when wrapped in Field.Root).       |
-| data-filled    | -    | Present when the number field is filled (when wrapped in Field.Root).              |
-| data-focused   | -    | Present when the number field is focused (when wrapped in Field.Root).             |
-| data-scrubbing | -    | Present while scrubbing.                                                           |
+| Attribute      | Type | Description                                           |
+| :------------- | :--- | :---------------------------------------------------- |
+| data-disabled  | -    | Present when the number field is disabled.            |
+| data-readonly  | -    | Present when the number field is readonly.            |
+| data-required  | -    | Present when the number field is required.            |
+| data-valid     | -    | Present when the enclosing field is valid.            |
+| data-invalid   | -    | Present when the enclosing field is invalid.          |
+| data-dirty     | -    | Present when the enclosing field's value has changed. |
+| data-touched   | -    | Present when the enclosing field has been touched.    |
+| data-filled    | -    | Present when the enclosing field has a value.         |
+| data-focused   | -    | Present when the enclosing field has focus.           |
+| data-scrubbing | -    | Present while scrubbing.                              |
 
 ### Decrement.Props
 
@@ -493,18 +493,18 @@ Renders a `<button>` element.
 
 **Increment Data Attributes:**
 
-| Attribute      | Type | Description                                                                        |
-| :------------- | :--- | :--------------------------------------------------------------------------------- |
-| data-disabled  | -    | Present when the number field is disabled.                                         |
-| data-readonly  | -    | Present when the number field is readonly.                                         |
-| data-required  | -    | Present when the number field is required.                                         |
-| data-valid     | -    | Present when the number field is in a valid state (when wrapped in Field.Root).    |
-| data-invalid   | -    | Present when the number field is in an invalid state (when wrapped in Field.Root). |
-| data-dirty     | -    | Present when the number field's value has changed (when wrapped in Field.Root).    |
-| data-touched   | -    | Present when the number field has been touched (when wrapped in Field.Root).       |
-| data-filled    | -    | Present when the number field is filled (when wrapped in Field.Root).              |
-| data-focused   | -    | Present when the number field is focused (when wrapped in Field.Root).             |
-| data-scrubbing | -    | Present while scrubbing.                                                           |
+| Attribute      | Type | Description                                           |
+| :------------- | :--- | :---------------------------------------------------- |
+| data-disabled  | -    | Present when the number field is disabled.            |
+| data-readonly  | -    | Present when the number field is readonly.            |
+| data-required  | -    | Present when the number field is required.            |
+| data-valid     | -    | Present when the enclosing field is valid.            |
+| data-invalid   | -    | Present when the enclosing field is invalid.          |
+| data-dirty     | -    | Present when the enclosing field's value has changed. |
+| data-touched   | -    | Present when the enclosing field has been touched.    |
+| data-filled    | -    | Present when the enclosing field has a value.         |
+| data-focused   | -    | Present when the enclosing field has focus.           |
+| data-scrubbing | -    | Present while scrubbing.                              |
 
 ### Increment.Props
 
@@ -555,17 +555,17 @@ declare namespace NumberFieldDecrementDataAttributes {
   const readonly: 'data-readonly';
   /** Present when the number field is required. */
   const required: 'data-required';
-  /** Present when the number field is in a valid state (when wrapped in Field.Root). */
+  /** Present when the enclosing field is valid. */
   const valid: 'data-valid';
-  /** Present when the number field is in an invalid state (when wrapped in Field.Root). */
+  /** Present when the enclosing field is invalid. */
   const invalid: 'data-invalid';
-  /** Present when the number field has been touched (when wrapped in Field.Root). */
+  /** Present when the enclosing field has been touched. */
   const touched: 'data-touched';
-  /** Present when the number field's value has changed (when wrapped in Field.Root). */
+  /** Present when the enclosing field's value has changed. */
   const dirty: 'data-dirty';
-  /** Present when the number field is filled (when wrapped in Field.Root). */
+  /** Present when the enclosing field has a value. */
   const filled: 'data-filled';
-  /** Present when the number field is focused (when wrapped in Field.Root). */
+  /** Present when the enclosing field has focus. */
   const focused: 'data-focused';
 }
 ```
@@ -584,17 +584,17 @@ declare namespace NumberFieldGroupDataAttributes {
   const readonly: 'data-readonly';
   /** Present when the number field is required. */
   const required: 'data-required';
-  /** Present when the number field is in a valid state (when wrapped in Field.Root). */
+  /** Present when the enclosing field is valid. */
   const valid: 'data-valid';
-  /** Present when the number field is in an invalid state (when wrapped in Field.Root). */
+  /** Present when the enclosing field is invalid. */
   const invalid: 'data-invalid';
-  /** Present when the number field has been touched (when wrapped in Field.Root). */
+  /** Present when the enclosing field has been touched. */
   const touched: 'data-touched';
-  /** Present when the number field's value has changed (when wrapped in Field.Root). */
+  /** Present when the enclosing field's value has changed. */
   const dirty: 'data-dirty';
-  /** Present when the number field is filled (when wrapped in Field.Root). */
+  /** Present when the enclosing field has a value. */
   const filled: 'data-filled';
-  /** Present when the number field is focused (when wrapped in Field.Root). */
+  /** Present when the enclosing field has focus. */
   const focused: 'data-focused';
 }
 ```
@@ -613,17 +613,17 @@ declare namespace NumberFieldIncrementDataAttributes {
   const readonly: 'data-readonly';
   /** Present when the number field is required. */
   const required: 'data-required';
-  /** Present when the number field is in a valid state (when wrapped in Field.Root). */
+  /** Present when the enclosing field is valid. */
   const valid: 'data-valid';
-  /** Present when the number field is in an invalid state (when wrapped in Field.Root). */
+  /** Present when the enclosing field is invalid. */
   const invalid: 'data-invalid';
-  /** Present when the number field has been touched (when wrapped in Field.Root). */
+  /** Present when the enclosing field has been touched. */
   const touched: 'data-touched';
-  /** Present when the number field's value has changed (when wrapped in Field.Root). */
+  /** Present when the enclosing field's value has changed. */
   const dirty: 'data-dirty';
-  /** Present when the number field is filled (when wrapped in Field.Root). */
+  /** Present when the enclosing field has a value. */
   const filled: 'data-filled';
-  /** Present when the number field is focused (when wrapped in Field.Root). */
+  /** Present when the enclosing field has focus. */
   const focused: 'data-focused';
 }
 ```
@@ -642,17 +642,17 @@ declare namespace NumberFieldInputDataAttributes {
   const readonly: 'data-readonly';
   /** Present when the number field is required. */
   const required: 'data-required';
-  /** Present when the number field is in a valid state (when wrapped in Field.Root). */
+  /** Present when the enclosing field is valid. */
   const valid: 'data-valid';
-  /** Present when the number field is in an invalid state (when wrapped in Field.Root). */
+  /** Present when the enclosing field is invalid. */
   const invalid: 'data-invalid';
-  /** Present when the number field has been touched (when wrapped in Field.Root). */
+  /** Present when the enclosing field has been touched. */
   const touched: 'data-touched';
-  /** Present when the number field's value has changed (when wrapped in Field.Root). */
+  /** Present when the enclosing field's value has changed. */
   const dirty: 'data-dirty';
-  /** Present when the number field is filled (when wrapped in Field.Root). */
+  /** Present when the enclosing field has a value. */
   const filled: 'data-filled';
-  /** Present when the number field is focused (when wrapped in Field.Root). */
+  /** Present when the enclosing field has focus. */
   const focused: 'data-focused';
 }
 ```
@@ -671,17 +671,17 @@ declare namespace NumberFieldRootDataAttributes {
   const readonly: 'data-readonly';
   /** Present when the number field is required. */
   const required: 'data-required';
-  /** Present when the number field is in a valid state (when wrapped in Field.Root). */
+  /** Present when the enclosing field is valid. */
   const valid: 'data-valid';
-  /** Present when the number field is in an invalid state (when wrapped in Field.Root). */
+  /** Present when the enclosing field is invalid. */
   const invalid: 'data-invalid';
-  /** Present when the number field has been touched (when wrapped in Field.Root). */
+  /** Present when the enclosing field has been touched. */
   const touched: 'data-touched';
-  /** Present when the number field's value has changed (when wrapped in Field.Root). */
+  /** Present when the enclosing field's value has changed. */
   const dirty: 'data-dirty';
-  /** Present when the number field is filled (when wrapped in Field.Root). */
+  /** Present when the enclosing field has a value. */
   const filled: 'data-filled';
-  /** Present when the number field is focused (when wrapped in Field.Root). */
+  /** Present when the enclosing field has focus. */
   const focused: 'data-focused';
 }
 ```
@@ -700,17 +700,17 @@ declare namespace NumberFieldScrubAreaCursorDataAttributes {
   const readonly: 'data-readonly';
   /** Present when the number field is required. */
   const required: 'data-required';
-  /** Present when the number field is in a valid state (when wrapped in Field.Root). */
+  /** Present when the enclosing field is valid. */
   const valid: 'data-valid';
-  /** Present when the number field is in an invalid state (when wrapped in Field.Root). */
+  /** Present when the enclosing field is invalid. */
   const invalid: 'data-invalid';
-  /** Present when the number field has been touched (when wrapped in Field.Root). */
+  /** Present when the enclosing field has been touched. */
   const touched: 'data-touched';
-  /** Present when the number field's value has changed (when wrapped in Field.Root). */
+  /** Present when the enclosing field's value has changed. */
   const dirty: 'data-dirty';
-  /** Present when the number field is filled (when wrapped in Field.Root). */
+  /** Present when the enclosing field has a value. */
   const filled: 'data-filled';
-  /** Present when the number field is focused (when wrapped in Field.Root). */
+  /** Present when the enclosing field has focus. */
   const focused: 'data-focused';
 }
 ```
@@ -729,17 +729,17 @@ declare namespace NumberFieldScrubAreaDataAttributes {
   const readonly: 'data-readonly';
   /** Present when the number field is required. */
   const required: 'data-required';
-  /** Present when the number field is in a valid state (when wrapped in Field.Root). */
+  /** Present when the enclosing field is valid. */
   const valid: 'data-valid';
-  /** Present when the number field is in an invalid state (when wrapped in Field.Root). */
+  /** Present when the enclosing field is invalid. */
   const invalid: 'data-invalid';
-  /** Present when the number field has been touched (when wrapped in Field.Root). */
+  /** Present when the enclosing field has been touched. */
   const touched: 'data-touched';
-  /** Present when the number field's value has changed (when wrapped in Field.Root). */
+  /** Present when the enclosing field's value has changed. */
   const dirty: 'data-dirty';
-  /** Present when the number field is filled (when wrapped in Field.Root). */
+  /** Present when the enclosing field has a value. */
   const filled: 'data-filled';
-  /** Present when the number field is focused (when wrapped in Field.Root). */
+  /** Present when the enclosing field has focus. */
   const focused: 'data-focused';
 }
 ```

@@ -49,7 +49,7 @@ export interface ToolbarGroupState extends ToolbarRootState {}
 
 export interface ToolbarGroupProps extends BaseUIComponentProps<'div', ToolbarGroupState> {
   /**
-   * Whether to disable toolbar buttons and inputs in this group. Links remain enabled.
+   * Whether to disable all items in the group except links.
    * @default false
    */
   disabled?: boolean | undefined;

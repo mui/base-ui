@@ -231,10 +231,11 @@ const demoDialog = Dialog.createHandle<{ text: string }>();
 
 You can control the dialog's open state externally using the `open` and `onOpenChange` props on `<Dialog.Root>`.
 This allows you to manage the dialog's visibility based on your application's state.
-Base UI tracks which trigger the user activates. To choose a trigger programmatically, give `<Dialog.Trigger>` an `id` and pass that ID to `triggerId` on `<Dialog.Root>`.
+By default, Base UI tracks which trigger the user activates. To choose a trigger programmatically, give `<Dialog.Trigger>` an `id` and pass that ID to `triggerId` on `<Dialog.Root>`.
 
 Note that there is no separate `onTriggerIdChange` prop.
 Instead, the `onOpenChange` callback receives an additional argument, `eventDetails`, which contains the trigger element that initiated the state change.
+While `triggerId` is set, it takes precedence, so update it when the user activates a different trigger.
 
 import { DemoDialogDetachedTriggersControlled } from './demos/detached-triggers-controlled';
 

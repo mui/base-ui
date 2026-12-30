@@ -16,22 +16,22 @@ export const orientation = 'data-orientation';
  */
 export const disabled = 'data-disabled';
 /**
- * Present when the slider is in a valid state (when wrapped in Field.Root).
+ * Present when the enclosing field is valid.
  */
 export const valid = 'data-valid';
 /**
- * Present when the slider is in an invalid state (when wrapped in Field.Root).
+ * Present when the enclosing field is invalid.
  */
 export const invalid = 'data-invalid';
 /**
- * Present when the slider has been touched (when wrapped in Field.Root).
+ * Present when the enclosing field has been touched.
  */
 export const touched = 'data-touched';
 /**
- * Present when the slider's value has changed (when wrapped in Field.Root).
+ * Present when the enclosing field's value has changed.
  */
 export const dirty = 'data-dirty';
 /**
- * Present when the slider is focused (when wrapped in Field.Root).
+ * Present when the enclosing field has focus.
  */
 export const focused = 'data-focused';

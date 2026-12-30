@@ -93,7 +93,7 @@ export interface ToolbarRootState {
 
 export interface ToolbarRootProps extends BaseUIComponentProps<'div', ToolbarRootState> {
   /**
-   * Whether to disable toolbar buttons and inputs. Links remain enabled.
+   * Whether to disable all items in the toolbar except links.
    * @default false
    */
   disabled?: boolean | undefined;
