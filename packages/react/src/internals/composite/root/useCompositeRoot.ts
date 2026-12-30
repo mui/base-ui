@@ -119,8 +119,9 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
     const elements = elementsRef.current;
 
     // An item removed in this commit stays listed until the list flushes. When it held the tab
-    // stop, the flush decides where the tab stop goes.
-    if (elements[highlightedIndex]?.isConnected === false) {
+    // stop, the flush decides where the tab stop goes. The list is empty until the flush when a
+    // suspended composite is shown again.
+    if (elements.length === 0 || elements[highlightedIndex]?.isConnected === false) {
       return null;
     }
 
@@ -178,7 +179,7 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
   // focus, or when an item that should hold it can again.
   const revalidateTabStop = useStableCallback((element: HTMLElement | null) => {
     const elements = elementsRef.current;
-    const highlightedElement = highlightedElementRef.current ?? elements[highlightedIndex];
+    const highlightedElement = elements[highlightedIndex];
     const isHighlighted = element === highlightedElement;
 
     if (!isHighlighted && element !== displacedElementRef.current && !isTabStopLostRef.current) {
@@ -234,6 +235,11 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
         );
       } else {
         onHighlightedIndexChange(nextIndex);
+        // The item can't check itself while the list is empty. `disabledIndices` can be outdated
+        // here, and has its own effect below.
+        if (!disabledIndices && isListIndexDisabled(elements, nextIndex)) {
+          syncTabStop();
+        }
       }
       return;
     }
@@ -246,7 +252,7 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
   useIsoLayoutEffect(() => {
     // `disabledIndices` resolves a render after the items change (Toolbar derives it from item
     // metadata through a state update), so the checks the items made can be outdated.
-    if (disabledIndices && hasSetDefaultIndexRef.current) {
+    if (disabledIndices) {
       syncTabStop();
     }
   }, [disabledIndices, syncTabStop]);
@@ -412,7 +418,6 @@ function isVisibleItself(element: HTMLElement) {
   const parent = element.parentElement;
   // `visibility` is inherited, so it's the element's own only when its parent is visible.
   return (
-    element.isConnected &&
     styles.display !== 'none' &&
     (!isHiddenByStyles(styles) || (parent != null && isHiddenByStyles(getComputedStyle(parent))))
   );

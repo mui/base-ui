@@ -240,6 +240,26 @@ describe('<Toolbar.Root />', () => {
       },
     );
 
+    it('stays on its item when another is added before hidden and disabled ones', async () => {
+      function App({ added }: { added: boolean }) {
+        return (
+          <Toolbar.Root>
+            {added && <Toolbar.Button key="zero" data-testid="zero" />}
+            <Toolbar.Button key="one" hidden />
+            <Toolbar.Button key="two" data-testid="two" />
+            <Toolbar.Button key="three" disabled focusableWhenDisabled={false} />
+          </Toolbar.Root>
+        );
+      }
+
+      const { setProps } = await render(<App added={false} />);
+      expect(screen.getByTestId('two')).toHaveAttribute('tabindex', '0');
+
+      await setProps({ added: true });
+      expect(screen.getByTestId('two')).toHaveAttribute('tabindex', '0');
+      expect(screen.getByTestId('zero')).toHaveAttribute('tabindex', '-1');
+    });
+
     it('returns to an item that is enabled again', async () => {
       function App({ disabled }: { disabled: boolean }) {
         return (

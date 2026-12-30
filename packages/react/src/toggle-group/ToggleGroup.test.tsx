@@ -446,6 +446,85 @@ describe('<ToggleGroup />', () => {
       },
     );
 
+    describe('when the group suspends and is shown again', () => {
+      const pending = new Promise(() => {});
+      function Suspender({ suspended }: { suspended?: boolean }) {
+        if (suspended) {
+          throw pending;
+        }
+        return null;
+      }
+
+      function App(props: { suspended?: boolean; children: React.ReactNode }) {
+        return (
+          <React.Suspense fallback={<div data-testid="fallback" />}>
+            <Suspender suspended={props.suspended} />
+            {props.children}
+          </React.Suspense>
+        );
+      }
+
+      function createGroup(disabledOne: boolean, disabledTwo: boolean) {
+        return (
+          <ToggleGroup>
+            <Toggle value="one" data-testid="one" disabled={disabledOne} />
+            <Toggle value="two" data-testid="two" disabled={disabledTwo} />
+          </ToggleGroup>
+        );
+      }
+
+      it('moves off a toggle that becomes disabled', async () => {
+        const { setProps } = await render(<App>{createGroup(false, false)}</App>);
+        expect(screen.getByTestId('one')).toHaveAttribute('tabindex', '0');
+
+        await setProps({ suspended: true });
+        expect(screen.getByTestId('fallback')).toBeInTheDocument();
+
+        await setProps({ suspended: false, children: createGroup(true, false) });
+        expect(screen.getByTestId('two')).toHaveAttribute('tabindex', '0');
+      });
+
+      it('returns to a toggle that is enabled again', async () => {
+        const { setProps } = await render(<App>{createGroup(false, false)}</App>);
+        const group = createGroup(true, false);
+        await setProps({ children: group });
+        expect(screen.getByTestId('two')).toHaveAttribute('tabindex', '0');
+
+        await setProps({ suspended: true, children: group });
+        expect(screen.getByTestId('fallback')).toBeInTheDocument();
+
+        await setProps({ suspended: false, children: group });
+        expect(screen.getByTestId('two')).toHaveAttribute('tabindex', '0');
+
+        await setProps({ children: createGroup(false, false) });
+        expect(screen.getByTestId('one')).toHaveAttribute('tabindex', '0');
+      });
+
+      it('moves to a toggle enabled on its own', async () => {
+        let enable = () => {};
+        function OwnToggle() {
+          const [disabled, setDisabled] = React.useState(true);
+          enable = () => setDisabled(false);
+          return <Toggle value="two" data-testid="two" disabled={disabled} />;
+        }
+
+        const group = (
+          <ToggleGroup>
+            <Toggle value="one" data-testid="one" disabled />
+            <OwnToggle />
+          </ToggleGroup>
+        );
+        const { setProps, user } = await render(<App>{group}</App>, { strict: false });
+        await setProps({ suspended: true, children: group });
+        expect(screen.getByTestId('fallback')).toBeInTheDocument();
+        await setProps({ suspended: false, children: group });
+
+        await act(async () => enable());
+        await user.tab();
+        expect(screen.getByTestId('two')).toHaveFocus();
+      });
+    });
+
     it.skipIf(isJSDOM)(
       'returns to a toggle disabled and enabled again while an ancestor hides the group',
       async () => {
