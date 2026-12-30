@@ -118,10 +118,21 @@ export interface MenuCommittedOpenState {
 const selectors = {
   ...popupStoreSelectors,
   adaptiveOrigin: selectAdaptiveOrigin,
-  disabled: (state: State<unknown>) =>
-    state.parent.type === 'menubar'
-      ? state.parent.context.disabled || state.disabled
-      : state.disabled,
+  disabled: (state: State<unknown>): boolean => {
+    if (state.disabled) {
+      return true;
+    }
+
+    if (state.parent.type === 'menu') {
+      return state.parent.store.select('disabled');
+    }
+
+    if (state.parent.type === 'menubar') {
+      return state.parent.context.disabled;
+    }
+
+    return false;
+  },
   modal: (state: State<unknown>) =>
     (state.parent.type === undefined || state.parent.type === 'context-menu') &&
     (state.modal ?? true),
@@ -256,6 +267,7 @@ export class MenuStore<Payload> extends BasePopupStore<
 
     const getSharedState = () =>
       [
+        parent.store.select('disabled'),
         parent.store.select('rootId'),
         parent.store.select('popupTree'),
         parent.store.select('keyboardEventRelay'),

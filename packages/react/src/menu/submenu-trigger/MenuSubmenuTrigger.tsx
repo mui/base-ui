@@ -113,9 +113,8 @@ const MenuSubmenuTriggerPlain = React.forwardRef(function MenuSubmenuTriggerPlai
   }, [open, positionerElement, store]);
 
   const rootDisabled = store.useState('disabled');
-  const parentDisabled = parentMenuStore.useState('disabled');
 
-  const disabled = disabledProp || rootDisabled || parentDisabled;
+  const disabled = disabledProp || rootDisabled;
 
   if (process.env.NODE_ENV !== 'production') {
     // eslint-disable-next-line react-hooks/rules-of-hooks
