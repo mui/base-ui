@@ -41,7 +41,7 @@ export const DrawerIndentBackground = React.forwardRef(function DrawerIndentBack
 
 export interface DrawerIndentBackgroundState {
   /**
-   * Whether any drawer within the nearest <Drawer.Provider> is open.
+   * Whether any drawer within the nearest `<Drawer.Provider>` is open.
    */
   active: boolean;
 }

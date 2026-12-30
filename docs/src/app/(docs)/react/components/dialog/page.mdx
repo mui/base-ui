@@ -54,7 +54,7 @@ By default, Dialog is an uncontrolled component that manages its own state.
 </Dialog.Root>
 ```
 
-Use `open` and `onOpenChange` props if you need to access or control the state of the dialog.
+To read or control the dialog's open state, use the `open` and `onOpenChange` props on `<Dialog.Root>`.
 For example, you can control the dialog state in order to open it imperatively from another place in your app.
 
 ```tsx title="Controlled dialog"
@@ -143,14 +143,17 @@ import { DemoDialogUncontained } from './demos/uncontained';
 
 ### Detached triggers
 
-A dialog can be controlled by a trigger located either inside or outside the `<Dialog.Root>` component.
-For simple, one-off interactions, place the `<Dialog.Trigger>` inside `<Dialog.Root>`, as shown in the example at the top of this page.
+Place the `<Dialog.Trigger>` inside `<Dialog.Root>` for simple, one-off interactions, as shown in the example at the top of this page.
+A trigger can also control the dialog from outside `<Dialog.Root>`.
 
 However, if defining the dialog's content next to its trigger is not practical, you can use a detached trigger.
 This involves placing the `<Dialog.Trigger>` outside of `<Dialog.Root>` and linking them with a `handle` created by the `Dialog.createHandle()` function.
 
-The imperative methods on the handle, such as `open()` and `openWithPayload()`, require a `<Dialog.Root>` using the same handle to be mounted.
-Calls made while no root is attached to the handle — before one mounts, or after it unmounts — are ignored. Each time a root mounts, it starts from fresh state: a call made while no root was attached is not replayed, and no open state carries over from a previous mount.
+Call the handle's imperative methods, such as `open()` and `openWithPayload()`, only while a `<Dialog.Root>` with the same handle is mounted.
+The handle ignores calls made before a root mounts or after it unmounts.
+
+Each time a root mounts, it starts from a fresh state.
+It doesn't replay calls made while no root was attached, and it doesn't keep the open state of a previous mount.
 
 ```jsx title="Detached triggers"
 const demoDialog = Dialog.createHandle();
@@ -194,7 +197,7 @@ const demoDialog = Dialog.createHandle();
 ```
 
 The dialog can render different content depending on which trigger opened it.
-This is achieved by passing a `payload` to the `<Dialog.Trigger>` and using the function-as-a-child pattern in `<Dialog.Root>`.
+To do this, set the `payload` prop on `<Dialog.Trigger>` and use the function-as-a-child pattern in `<Dialog.Root>`.
 
 The payload can be strongly typed by providing a type argument to the `createHandle()` function:
 

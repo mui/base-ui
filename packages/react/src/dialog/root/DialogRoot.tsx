@@ -34,8 +34,8 @@ export interface DialogRootProps<Payload = unknown> {
    */
   defaultOpen?: boolean | undefined;
   /**
-   * Determines if the dialog enters a modal state when open.
-   * - `true`: user interaction is limited to just the dialog: focus is trapped, document page scroll is locked, and pointer interactions on outside elements are disabled.
+   * Whether the dialog enters a modal state when open.
+   * - `true`: user interaction is limited to the dialog: focus is trapped, document page scroll is locked, and pointer interactions on outside elements are disabled.
    * - `false`: user interaction with the rest of the document is allowed.
    * - `'trap-focus'`: focus is trapped inside the dialog, but document page scroll is not locked and pointer interactions outside of it remain enabled.
    *
@@ -62,14 +62,14 @@ export interface DialogRootProps<Payload = unknown> {
    * A ref to imperative actions.
    * - `unmount`: Ends the closing phase of the dialog after an externally controlled closing animation finishes.
    * Call `preventUnmountOnClose()` in `onOpenChange` first, otherwise the dialog completes closing on its own.
-   * Whether it leaves the DOM is decided by `keepMounted` on the portal.
+   * The `keepMounted` prop on the portal decides whether it leaves the DOM.
    * - `close`: Closes the dialog imperatively when called.
    */
   actionsRef?: React.RefObject<DialogRoot.Actions | null> | undefined;
   /**
    * A handle to associate the dialog with a trigger.
-   * If specified, allows external triggers to control the dialog's open state.
-   * Can be created with the Dialog.createHandle() method.
+   * If specified, lets detached triggers control the dialog's open state.
+   * Create one with `Dialog.createHandle()`.
    */
   handle?: DialogHandle<Payload> | undefined;
   /**

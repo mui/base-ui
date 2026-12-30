@@ -82,7 +82,8 @@ interface KeyboardTouchTarget {
 const KEYBOARD_TAP_BLOCKED = Symbol('KeyboardTapBlocked');
 
 /**
- * Provides keyboard-aware focus and scroll handling for bottom-sheet drawers with form fields.
+ * Handles focus and scrolling for the form fields of a bottom sheet drawer while a software keyboard is open.
+ * Doesn't render its own HTML element.
  *
  * Documentation: [Base UI Drawer](https://base-ui.com/react/components/drawer)
  */

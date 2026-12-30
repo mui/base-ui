@@ -22,7 +22,7 @@ export interface AlertDialogTriggerProps<Payload = unknown> extends Omit<
 > {
   /**
    * A handle to associate the trigger with an alert dialog.
-   * Can be created with the AlertDialog.createHandle() method.
+   * Create one with `AlertDialog.createHandle()`.
    */
   handle?: AlertDialogHandle<Payload> | undefined;
 }
