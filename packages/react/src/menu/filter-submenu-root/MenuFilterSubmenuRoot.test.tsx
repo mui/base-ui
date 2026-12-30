@@ -18,6 +18,14 @@ vi.mock('@base-ui/utils/platform', async (importOriginal) =>
   }),
 );
 
+// Mounting precedes the focus handoff. Until then the parent receives navigation keys.
+async function waitForSubmenuFocus(filterable: boolean) {
+  const child = filterable
+    ? await screen.findByRole('searchbox', { name: 'Filter child actions' })
+    : await screen.findByRole('menuitem', { name: 'Child' });
+  await waitFor(() => expect(child).toHaveFocus());
+}
+
 describe('<Menu.FilterProvider><Menu.SubmenuRoot/></Menu.FilterProvider>', () => {
   beforeEach(resetBrowserPointer);
 
@@ -692,14 +700,6 @@ describe('closing a filtered submenu from the keyboard', () => {
     return props.filterable ? <Menu.FilterProvider>{submenu}</Menu.FilterProvider> : submenu;
   }
 
-  // Mounting precedes the focus handoff. Until then ArrowLeft goes to the parent.
-  async function waitForSubmenuFocus(filterable: boolean) {
-    const child = filterable
-      ? await screen.findByRole('searchbox', { name: 'Filter child actions' })
-      : await screen.findByRole('menuitem', { name: 'Child' });
-    await waitFor(() => expect(child).toHaveFocus());
-  }
-
   it.each([
     { parentFilterable: false, submenuFilterable: false },
     { parentFilterable: false, submenuFilterable: true },
@@ -968,7 +968,7 @@ describe('Ctrl+N and Ctrl+P on Apple platforms', () => {
         expect(trigger).toHaveAttribute('data-highlighted');
       });
       await user.keyboard('[ArrowRight]');
-      await screen.findByTestId('submenu');
+      await waitForSubmenuFocus(submenuFilterable);
 
       await user.keyboard('{Control>}p{/Control}');
 
