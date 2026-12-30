@@ -227,7 +227,7 @@ Renders a `<button>` element.
 | data-dirty       | -                                                                                  | Present when the component's value has changed (when wrapped in Field.Root).       |
 | data-touched     | -                                                                                  | Present when the component has been touched (when wrapped in Field.Root).          |
 | data-filled      | -                                                                                  | Present when the component has a value (when wrapped in Field.Root).               |
-| data-focused     | -                                                                                  | Present when the trigger is focused (when wrapped in Field.Root).                  |
+| data-focused     | -                                                                                  | Present when the component is focused (when wrapped in Field.Root).                |
 | data-placeholder | -                                                                                  | Present when the combobox doesn't have a value.                                    |
 
 ### Trigger.Props
@@ -315,7 +315,7 @@ Renders an `<input>` element.
 | data-dirty      | -                                                                                  | Present when the component's value has changed (when wrapped in Field.Root).       |
 | data-touched    | -                                                                                  | Present when the component has been touched (when wrapped in Field.Root).          |
 | data-filled     | -                                                                                  | Present when the component has a value (when wrapped in Field.Root).               |
-| data-focused    | -                                                                                  | Present when the input is focused (when wrapped in Field.Root).                    |
+| data-focused    | -                                                                                  | Present when the component is focused (when wrapped in Field.Root).                |
 
 ### Input.Props
 
@@ -1014,7 +1014,7 @@ Renders a `<div>` element.
 
 | Attribute     | Type | Description                             |
 | :------------ | :--- | :-------------------------------------- |
-| data-disabled | -    | Present when the chip is disabled.      |
+| data-disabled | -    | Present when the component is disabled. |
 | data-readonly | -    | Present when the component is readonly. |
 
 ### Chip.Props
@@ -1284,7 +1284,7 @@ Data attributes of [Chip](#chip).
 
 ```typescript
 declare namespace ComboboxChipDataAttributes {
-  /** Present when the chip is disabled. */
+  /** Present when the component is disabled. */
   const disabled: 'data-disabled';
   /** Present when the component is readonly. */
   const readonly: 'data-readonly';
@@ -1387,7 +1387,7 @@ declare namespace ComboboxInputDataAttributes {
   const dirty: 'data-dirty';
   /** Present when the component has a value (when wrapped in Field.Root). */
   const filled: 'data-filled';
-  /** Present when the input is focused (when wrapped in Field.Root). */
+  /** Present when the component is focused (when wrapped in Field.Root). */
   const focused: 'data-focused';
   /** Present when the corresponding items list is empty. */
   const listEmpty: 'data-list-empty';
@@ -1626,7 +1626,7 @@ declare namespace ComboboxTriggerDataAttributes {
   const dirty: 'data-dirty';
   /** Present when the component has a value (when wrapped in Field.Root). */
   const filled: 'data-filled';
-  /** Present when the trigger is focused (when wrapped in Field.Root). */
+  /** Present when the component is focused (when wrapped in Field.Root). */
   const focused: 'data-focused';
   /** Present when the corresponding items list is empty. */
   const listEmpty: 'data-list-empty';
