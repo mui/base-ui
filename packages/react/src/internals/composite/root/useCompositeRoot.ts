@@ -147,7 +147,7 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
     // A disabled item should not hold the single roving tab stop: a natively disabled
     // element is removed from the tab order, and an aria-disabled one should not be the
     // entry point. Move the tab stop to an enabled item. If every item is disabled, keep
-    // it where it is. A focused item keeps the tab stop either way.
+    // it where it is.
     let displacedElement: HTMLElement | null = null;
     let isTabStopLost = false;
     if (!isFocused && isListIndexDisabled(elements, nextIndex, disabledIndices)) {
@@ -179,7 +179,9 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
   // focus, or when an item that should hold it can again.
   const revalidateTabStop = useStableCallback((element: HTMLElement | null) => {
     const elements = elementsRef.current;
-    const highlightedElement = elements[highlightedIndex];
+    // The ref is current as soon as the tab stop moves. The index is from the last render, so with it
+    // alone, every later item in the same commit could run a full sync.
+    const highlightedElement = highlightedElementRef.current ?? elements[highlightedIndex];
     const isHighlighted = element === highlightedElement;
 
     if (!isHighlighted && element !== displacedElementRef.current && !isTabStopLostRef.current) {
