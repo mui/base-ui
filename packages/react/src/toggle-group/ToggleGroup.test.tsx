@@ -472,6 +472,24 @@ describe('<ToggleGroup />', () => {
       });
     });
 
+    it.skipIf(isJSDOM)('skips a toggle with `visibility: hidden` in a hidden group', async () => {
+      function App({ hidden }: { hidden: boolean }) {
+        return (
+          <ToggleGroup hidden={hidden}>
+            <Toggle value="one" data-testid="one" style={{ visibility: 'hidden' }} />
+            <Toggle value="two" data-testid="two" />
+          </ToggleGroup>
+        );
+      }
+
+      // Strict Mode runs the mount effects twice, which forgets that the first toggle was skipped.
+      const { setProps } = await render(<App hidden={false} />, { strict: false });
+      expect(screen.getByTestId('two')).toHaveAttribute('tabindex', '0');
+
+      await setProps({ hidden: true });
+      expect(screen.getByTestId('two')).toHaveAttribute('tabindex', '0');
+    });
+
     it('moves off a focused toggle that becomes disabled', async () => {
       function App({ disabled }: { disabled: boolean }) {
         return (

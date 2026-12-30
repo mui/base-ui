@@ -1,5 +1,6 @@
 'use client';
 import * as React from 'react';
+import { getComputedStyle } from '@floating-ui/utils/dom';
 import { isElementDisabled } from '@base-ui/utils/isElementDisabled';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { useMergedRefs } from '@base-ui/utils/useMergedRefs';
@@ -26,6 +27,7 @@ import {
   scrollIntoViewIfNeeded,
 } from '../composite';
 import type { ModifierKey } from '../composite';
+import { isHiddenByStyles } from '../listIndex';
 import { ACTIVE_COMPOSITE_ITEM, COMPOSITE_ROOT_ATTRIBUTE } from '../constants';
 import type { CompositeMetadata } from '../list/CompositeList';
 import type { HTMLProps } from '../../types';
@@ -156,10 +158,10 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
       isTabStopLost = fallbackIndex === -1;
       if (!isTabStopLost) {
         nextIndex = fallbackIndex;
-      } else if (isListIndexDisabled(elements, nextIndex, disabledIndices, true)) {
+      } else if (isListIndexDisabled(elements, nextIndex, disabledIndices, isVisibleItself)) {
         // No item can take focus, for example while an ancestor hides the composite, so choose the
         // tab stop it needs once shown.
-        nextIndex = getFallbackIndex(elements, disabledIndices, nextIndex, true);
+        nextIndex = getFallbackIndex(elements, disabledIndices, nextIndex, isVisibleItself);
       }
     }
 
@@ -183,13 +185,8 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
       return;
     }
 
-    const isDisabled = (item: HTMLElement | null, ignoreAncestorVisibility?: boolean) =>
-      isListIndexDisabled(
-        elements,
-        getElementIndex(elements, item),
-        disabledIndices,
-        ignoreAncestorVisibility,
-      );
+    const isDisabled = (item: HTMLElement | null, isVisible?: typeof isVisibleItself) =>
+      isListIndexDisabled(elements, getElementIndex(elements, item), disabledIndices, isVisible);
 
     // Showing a hidden ancestor doesn't render the items, so an enabled item can take the tab stop
     // while hidden, unless the highlighted item is enabled too and only needs to be shown. Without
@@ -197,9 +194,9 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
     if (
       isHighlighted
         ? isDisabled(element)
-        : !isDisabled(element, true) &&
+        : !isDisabled(element, isVisibleItself) &&
           (element === displacedElementRef.current ||
-            isDisabled(highlightedElement, true) ||
+            isDisabled(highlightedElement, isVisibleItself) ||
             !isDisabled(element))
     ) {
       syncTabStop();
@@ -409,6 +406,17 @@ function getElementIndex(elements: Array<HTMLElement | null>, element: Element |
   return element ? elements.indexOf(element as HTMLElement) : -1;
 }
 
+// Whether the element is visible apart from what its ancestors hide.
+function isVisibleItself(element: HTMLElement) {
+  const styles = getComputedStyle(element);
+  const parent = element.parentElement;
+  // `visibility` is inherited, so it's the element's own only when its parent is visible.
+  return (
+    styles.display !== 'none' &&
+    (!isHiddenByStyles(styles) || (parent != null && isHiddenByStyles(getComputedStyle(parent))))
+  );
+}
+
 // Resolves the item that should hold the tab stop: the active item when it can take focus,
 // otherwise the first item that can. Falls back to index 0 by default so an all-disabled composite
 // keeps the index in range and regains a tab stop as soon as one of its items becomes focusable.
@@ -416,17 +424,14 @@ function getFallbackIndex(
   elements: Array<HTMLElement | null>,
   disabledIndices?: number[],
   defaultIndex = 0,
-  ignoreAncestorVisibility = false,
+  isVisible?: typeof isVisibleItself,
 ) {
   let fallbackIndex = -1;
 
   for (let index = 0; index < elements.length; index += 1) {
     const element = elements[index];
 
-    if (
-      !element ||
-      isListIndexDisabled(elements, index, disabledIndices, ignoreAncestorVisibility)
-    ) {
+    if (!element || isListIndexDisabled(elements, index, disabledIndices, isVisible)) {
       continue;
     }
 
