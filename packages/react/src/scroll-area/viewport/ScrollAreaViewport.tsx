@@ -217,7 +217,14 @@ export const ScrollAreaViewport = React.forwardRef(function ScrollAreaViewport(
 
   const observeResize = React.useCallback(
     (element: HTMLElement | null) => {
-      if (typeof ResizeObserver === 'undefined' || !element) {
+      if (!element) {
+        // Removing the content can change overflow without resizing the viewport.
+        // There is no replacement element to deliver a resize notification.
+        computeThumbPosition();
+        return undefined;
+      }
+
+      if (typeof ResizeObserver === 'undefined') {
         return undefined;
       }
 
