@@ -2,6 +2,7 @@
 import * as React from 'react';
 import type { BaseUIComponentProps } from '../../internals/types';
 import { useRenderElement } from '../../internals/useRenderElement';
+import { useVirtualizedGroupWarning } from '../../internals/virtualization/useVirtualizedGroupWarning';
 import { ListboxGroupContext } from './ListboxGroupContext';
 
 /**
@@ -14,6 +15,12 @@ export const ListboxGroup = React.forwardRef(function ListboxGroup(
   componentProps: ListboxGroup.Props,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
+  if (process.env.NODE_ENV !== 'production') {
+    // The build-time environment never changes during a component's lifetime.
+    // eslint-disable-next-line react-hooks/rules-of-hooks
+    useVirtualizedGroupWarning('Listbox');
+  }
+
   const [labelId, setLabelId] = React.useState<string | undefined>();
 
   const contextValue: ListboxGroupContext = React.useMemo(

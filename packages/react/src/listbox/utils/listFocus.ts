@@ -24,6 +24,11 @@ export interface ListFocusStore<E> {
   setActiveIndex: (index: number) => void;
   /** The item that receives focus when the list does. */
   getTabStopIndex: () => number;
+  /**
+   * Scrolls to an item, rendered or not. Returns `false` when the list can't, and the item's own
+   * element is scrolled into view instead.
+   */
+  scrollToItem: (index: number) => boolean;
 }
 
 interface PendingFocus {
@@ -32,10 +37,10 @@ interface PendingFocus {
   /** Where the item last was, which is where focus stays when the item is removed. */
   lastIndex: number;
   /**
-   * Whether the item had focus and stopped rendering, as opposed to focus moving to an item that
-   * isn't rendered yet.
+   * Whether to scroll the item into view when it renders. The list stays where it is for an item
+   * that had focus and stopped rendering, since the user didn't ask to go back to it.
    */
-  held: boolean;
+  reveal: boolean;
 }
 
 /**
@@ -72,20 +77,26 @@ export class ListFocus<E = Event> {
     this.cancel();
     // Highlighting calls `onItemHighlighted`, which can render other items synchronously. Focus is
     // still on the previous item then, so the destination has to be known by that time.
-    const pending: PendingFocus = { value: store.getValueAt(index), lastIndex: index, held: false };
+    const pending: PendingFocus = {
+      value: store.getValueAt(index),
+      lastIndex: index,
+      reveal: true,
+    };
     this.pending = pending;
     store.highlightItem(index, event);
     if (this.pending !== pending) {
       // The item took focus as soon as it rendered.
       return true;
     }
+    const destination = store.indexOfValue(pending.value);
     if (!element?.isConnected) {
-      element = this.getElement(store.indexOfValue(pending.value));
+      element = this.getElement(destination);
     }
     if (element) {
       this.pending = null;
-      focusAndReveal(element, false);
-    } else if (this.getDataCount() > 0 && store.indexOfValue(pending.value) !== -1) {
+      this.focusElement(element, destination, true);
+    } else if (this.getDataCount() > 0 && destination !== -1) {
+      pending.reveal = !store.scrollToItem(destination);
       store.state.listElement?.focus({ preventScroll: true });
     } else {
       // Highlighting the item removed it, so there's nothing to hold focus for.
@@ -109,7 +120,7 @@ export class ListFocus<E = Event> {
     const element = this.getElement(index);
     if (element) {
       this.awaitingItem = null;
-      focusAndReveal(element, fromPress);
+      this.focusElement(element, index, !fromPress);
     } else if (this.getDataCount() === 0) {
       this.awaitingItem = { fromPress };
     } else if (!fromPress) {
@@ -140,9 +151,7 @@ export class ListFocus<E = Event> {
     if (!listElement || activeElement(listElement) !== listElement) {
       return;
     }
-    // The user didn't ask to go back to an item that the list held focus for, so the list stays
-    // where it was scrolled to.
-    focusAndReveal(element, pending.held);
+    this.focusElement(element, index, pending.reveal);
   }
 
   /**
@@ -174,7 +183,7 @@ export class ListFocus<E = Event> {
       // An item that's no longer recorded has already given up its position, which is the tab
       // stop's, since the item has focus.
       lastIndex: index === -1 ? (this.store.getActiveIndex() ?? -1) : index,
-      held: true,
+      reveal: false,
     };
     listElement.focus({ preventScroll: true });
     // A list that can't take focus has nothing to hold.
@@ -219,7 +228,7 @@ export class ListFocus<E = Event> {
         const element = this.getElement(tabStopIndex);
         if (element) {
           this.awaitingItem = null;
-          focusAndReveal(element, awaitingItem.fromPress);
+          this.focusElement(element, tabStopIndex, !awaitingItem.fromPress);
         } else if (dataCount > 0 && !awaitingItem.fromPress) {
           // The data loaded before the item rendered, so highlight it to have it scrolled into view.
           this.moveTo(tabStopIndex, undefined);
@@ -282,6 +291,19 @@ export class ListFocus<E = Event> {
     }
   }
 
+  /**
+   * Focuses an item, and scrolls it into view by the smallest amount with `reveal`, since browsers
+   * choose their own position for an element that `focus()` reveals, such as the middle of the
+   * list.
+   */
+  private focusElement(element: HTMLElement, index: number, reveal: boolean) {
+    element.focus({ preventScroll: true });
+    if (reveal && !this.store.scrollToItem(index)) {
+      // Not available in JSDOM.
+      element.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+    }
+  }
+
   private getElement(index: number) {
     return this.store.context.elementsRef.current[index];
   }
@@ -306,17 +328,5 @@ export class ListFocus<E = Event> {
       }
     }
     return null;
-  }
-}
-
-/**
- * Focuses an item and scrolls it into view by the smallest amount, since browsers choose their own
- * position for an element that `focus()` reveals, such as the middle of the list.
- */
-function focusAndReveal(element: HTMLElement, preventScroll: boolean) {
-  element.focus({ preventScroll: true });
-  if (!preventScroll) {
-    // Not available in JSDOM.
-    element.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
   }
 }
