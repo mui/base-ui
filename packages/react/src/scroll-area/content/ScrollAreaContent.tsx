@@ -21,8 +21,32 @@ export const ScrollAreaContent = React.forwardRef(function ScrollAreaContent(
   const observeResize = useScrollAreaViewportContext();
   const { viewportState } = useScrollAreaRootContext();
 
+  const contentRef = React.useMemo(() => {
+    let current: HTMLElement | null = null;
+    let observed: HTMLElement | null = null;
+    let disconnect: (() => void) | undefined;
+
+    function syncObserver() {
+      if (current !== observed) {
+        disconnect?.();
+        observed = current;
+        disconnect = observeResize(current);
+      }
+    }
+
+    return (node: HTMLElement | null) => {
+      current = node;
+      if (node) {
+        syncObserver();
+      } else {
+        // A new forwarded ref detaches and reattaches the same node in one commit.
+        queueMicrotask(syncObserver);
+      }
+    };
+  }, [observeResize]);
+
   const element = useRenderElement('div', componentProps, {
-    ref: [forwardedRef, observeResize],
+    ref: [forwardedRef, contentRef],
     state: viewportState,
     stateAttributesMapping: scrollAreaStateAttributesMapping,
     props: [

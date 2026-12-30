@@ -196,6 +196,37 @@ describe('<ScrollArea.Content />', () => {
   });
 
   it.skipIf(isJSDOM)(
+    'keeps observing the same content when the forwarded ref changes',
+    async () => {
+      const observe = vi.spyOn(ResizeObserver.prototype, 'observe');
+      const disconnect = vi.spyOn(ResizeObserver.prototype, 'disconnect');
+
+      const renderArea = (ref?: React.Ref<HTMLDivElement>) => (
+        <ScrollArea.Root>
+          <ScrollArea.Viewport>{ref && <ScrollArea.Content ref={ref} />}</ScrollArea.Viewport>
+        </ScrollArea.Root>
+      );
+
+      const first = React.createRef<HTMLDivElement>();
+      const second = React.createRef<HTMLDivElement>();
+      const { rerender } = await render(renderArea(first));
+      const content = first.current;
+      expect(observe).toHaveBeenCalledWith(content);
+      observe.mockClear();
+      disconnect.mockClear();
+
+      await rerender(renderArea(second));
+      expect(first.current).toBe(null);
+      expect(second.current).toBe(content);
+      expect(disconnect).not.toHaveBeenCalled();
+      expect(observe).not.toHaveBeenCalledWith(content);
+
+      await rerender(renderArea());
+      await waitFor(() => expect(disconnect).toHaveBeenCalledTimes(1));
+    },
+  );
+
+  it.skipIf(isJSDOM)(
     'returns the viewport to the tab order when replacement content grows',
     async () => {
       const renderArea = (element: React.ReactElement, height: number) => (
