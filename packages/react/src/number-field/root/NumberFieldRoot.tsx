@@ -220,9 +220,7 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
     },
   );
 
-  const [initialValue] = React.useState(value);
-
-  const resetRef = useFormReset((eventDetails) => {
+  const resetRef = useFormReset(value, (initialValue, eventDetails) => {
     // The initial value is restored as is, without clamping or rounding it again. A native reset
     // fires no `change` event, so it isn't a commit.
     if (value !== initialValue) {

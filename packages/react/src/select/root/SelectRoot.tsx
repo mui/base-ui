@@ -459,9 +459,9 @@ export function SelectRootInternal<Value, Multiple extends boolean | undefined =
     itemRoot,
   });
 
-  const resetRef = useFormReset((eventDetails) => {
-    if (isSelectedValueDirty(value, initialValueRef.current, isItemEqualToValue)) {
-      setValue(initialValueRef.current, eventDetails);
+  const resetRef = useFormReset(value, (initialValue, eventDetails) => {
+    if (isSelectedValueDirty(value, initialValue, isItemEqualToValue)) {
+      setValue(initialValue, eventDetails);
     }
   });
   const ref = useMergedRefs(inputRef, validation.inputRef, resetRef);

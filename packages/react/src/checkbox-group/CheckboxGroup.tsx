@@ -122,29 +122,15 @@ export const CheckboxGroup = React.forwardRef(function CheckboxGroup(
     setFilled(value.length > 0);
   }, [value, setFilled]);
 
-  const [initialValue] = React.useState(value);
-
-  const resetRef = useFormReset((eventDetails, inputs) => {
-    const form = eventDetails.event.target;
-    // Checkboxes associated with another form keep their state.
-    const kept = inputs.filter((input) => input.form !== form).map((input) => input.value);
-    const nextValue = kept.length
-      ? initialValue
-          .filter((item) => !kept.includes(item))
-          .concat(value.filter((item) => kept.includes(item)))
-      : initialValue;
-    if (!areArraysEqual(value, nextValue)) {
-      setValue(nextValue, eventDetails);
+  const resetRef = useFormReset(value, (initialValue, eventDetails) => {
+    if (areArraysEqual(value, initialValue)) {
+      return false;
     }
-    if (eventDetails.isCanceled) {
-      return;
-    }
-    if (externalValue === undefined) {
-      for (const input of inputs) {
-        // Lets reads right after `form.reset()` see the restored state before React commits.
-        input.defaultChecked = nextValue.includes(input.value);
-      }
-    }
+    setValue(initialValue, eventDetails);
+    return (
+      externalValue === undefined &&
+      ((input) => initialValue.includes(input.getAttribute('value') ?? input.name))
+    );
   });
 
   useValueChanged(value, () => {

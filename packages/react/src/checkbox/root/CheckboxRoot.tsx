@@ -175,16 +175,14 @@ export const CheckboxRoot = React.forwardRef(function CheckboxRoot(
     setCheckedState(nextChecked);
   }
 
-  const [initialChecked] = React.useState(checked);
-  const resetRef = useFormReset((eventDetails, [input]) => {
-    if (checked !== initialChecked) {
-      setChecked(initialChecked, eventDetails);
+  const resetRef = useFormReset(checked, (initialChecked, eventDetails) => {
+    if (checked === initialChecked) {
+      return false;
     }
-    // Lets reads right after `form.reset()` see the restored state before React commits.
-    if ((groupChecked ?? checkedProp) === undefined && !eventDetails.isCanceled) {
-      input.defaultChecked = initialChecked;
-    }
+    setChecked(initialChecked, eventDetails);
+    return checkedProp === undefined && (() => initialChecked);
   });
+
   const mergedInputRef = useMergedRefs(
     inputRefProp,
     inputRef,
@@ -205,8 +203,7 @@ export const CheckboxRoot = React.forwardRef(function CheckboxRoot(
     if (inputRef.current) {
       // Re-assert on `checked` changes too: clicking the input natively resets `indeterminate`.
       inputRef.current.indeterminate = computedIndeterminate;
-      // Keep the `checked` attribute in sync so a native form reset leaves the input matching
-      // `checked`.
+      // See `useFormReset`.
       inputRef.current.defaultChecked = checked;
     }
     // Inside a group, the group derives the filled state from its value.

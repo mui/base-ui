@@ -296,8 +296,7 @@ export const OTPFieldRoot = React.forwardRef(function OTPFieldRoot(
   );
 
   // The hidden input carries the `form` attribute, unlike the slot inputs.
-  const [initialValue] = React.useState(value);
-  const resetRef = useFormReset((eventDetails) => {
+  const resetRef = useFormReset(value, (initialValue, eventDetails) => {
     if (
       initialValue !== valueRef.current &&
       setValue(initialValue, REASONS.formReset, eventDetails.event) === null

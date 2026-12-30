@@ -2300,6 +2300,29 @@ describe('<Checkbox.Root />', () => {
       expect(controlledInput.checked).toBe(true);
     });
 
+    it('keeps the input in sync when the reset is canceled twice', async () => {
+      await render(
+        <form data-testid="form">
+          <Checkbox.Root
+            name="terms"
+            onCheckedChange={(_, eventDetails) => {
+              if (eventDetails.reason === 'form-reset') {
+                eventDetails.cancel();
+              }
+            }}
+          />
+        </form>,
+      );
+
+      const input = document.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+      fireEvent.click(screen.getByRole('checkbox'));
+      await resetForm();
+      await resetForm();
+
+      expect(screen.getByRole('checkbox')).toHaveAttribute('aria-checked', 'true');
+      expect(input.checked).toBe(true);
+    });
+
     it('keeps the value and field state when the reset change is canceled', async () => {
       await render(
         <form data-testid="form">

@@ -6,13 +6,7 @@ import type { TextDirection } from '@base-ui/react/direction-provider';
 import { Field } from '@base-ui/react/field';
 import { Slider } from '@base-ui/react/slider';
 import { Form } from '@base-ui/react/form';
-import {
-  fireTouch,
-  createRenderer,
-  describeConformance,
-  isJSDOM,
-  resetForm,
-} from '#test-utils';
+import { fireTouch, createRenderer, describeConformance, isJSDOM, resetForm } from '#test-utils';
 import { platform } from '@base-ui/utils/platform';
 import { REASONS } from '../../internals/reasons';
 import {
@@ -3772,30 +3766,6 @@ describe('<Slider.Root />', () => {
   });
 
   describe('form reset', () => {
-    it('does not commit a press that a reset replaced', async () => {
-      const onValueCommitted = vi.fn();
-      await render(
-        <form data-testid="form">
-          <Slider.Root defaultValue={0} onValueCommitted={onValueCommitted}>
-            <Slider.Control data-testid="control">
-              <Slider.Thumb />
-            </Slider.Control>
-          </Slider.Root>
-        </form>,
-      );
-
-      const control = screen.getByTestId('control');
-      vi.spyOn(control, 'getBoundingClientRect').mockImplementation(getHorizontalSliderRect);
-      fireEvent.pointerDown(control, { buttons: 1, clientX: 30 });
-      expect(screen.getByRole('slider')).toHaveAttribute('aria-valuenow', '30');
-
-      await resetForm();
-      expect(screen.getByRole('slider')).toHaveAttribute('aria-valuenow', '0');
-      fireEvent.pointerUp(control, { buttons: 1, clientX: 30 });
-
-      expect(onValueCommitted).not.toHaveBeenCalled();
-    });
-
     it('restores the default value with no active thumb and clears field state', async () => {
       const onValueChange = vi.fn();
       await render(

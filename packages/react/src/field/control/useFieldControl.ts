@@ -75,9 +75,7 @@ export function useFieldControl(componentProps: FieldControl.Props): UseFieldCon
   // The DOM value is always a string, so dirty comparisons must serialize the controlled value.
   const serializedValue = value == null ? undefined : String(value);
 
-  const [resetValue] = React.useState(serializedValue);
-
-  const resetRef = useFormReset((eventDetails, [input]) => {
+  const resetRef = useFormReset(serializedValue, (resetValue, eventDetails, input) => {
     // React keeps a controlled input's `value` attribute in sync, so the browser won't restore it.
     let nextValue = resetValue ?? '';
     if (!isControlled) {

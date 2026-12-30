@@ -97,7 +97,7 @@ export function useFieldValidation(
     shouldValidateOnChange,
     validationMode,
     field: { fields, key: fieldKey },
-    resettingRef,
+    resetting,
   } = params;
 
   const { getDescriptionProps } = useLabelableContext();
@@ -129,18 +129,18 @@ export function useFieldValidation(
     return (element && registeredInputs.get(element)?.controlRef.current) || null;
   });
 
-  function clearCustomValidity() {
-    const record = customValidityRef.current;
-    customValidityRef.current = null;
-    // Replacement transfers ownership; barred controls hide `validationMessage`.
-    if (record && (!record[0].willValidate || record[0].validationMessage === record[1])) {
-      record[0].setCustomValidity(record[2]);
-    }
-  }
-
   const commit = useStableCallback(async (value: unknown, revalidate = false) => {
     validationCommitIdRef.current += 1;
     const validationCommitId = validationCommitIdRef.current;
+
+    function clearCustomValidity() {
+      const record = customValidityRef.current;
+      customValidityRef.current = null;
+      // Replacement transfers ownership; barred controls hide `validationMessage`.
+      if (record && (!record[0].willValidate || record[0].validationMessage === record[1])) {
+        record[0].setCustomValidity(record[2]);
+      }
+    }
 
     function publish(
       validityState: FieldValidityData['state'],
@@ -166,6 +166,13 @@ export function useFieldValidation(
       }
 
       setValidityData(nextValidityData);
+    }
+
+    if (resetting) {
+      timeout.clear();
+      clearCustomValidity();
+      publish(DEFAULT_VALIDITY_STATE, []);
+      return;
     }
 
     // A field can own several inputs (such as a checkbox or radio group), but only the last-mounted
@@ -305,8 +312,7 @@ export function useFieldValidation(
   const change = useStableCallback((value: unknown, cancelPending = false) => {
     timeout.clear();
     validationCommitIdRef.current += 1;
-    if (cancelPending || resettingRef.current) {
-      clearCustomValidity();
+    if (cancelPending) {
       return;
     }
 
@@ -363,7 +369,7 @@ export interface UseFieldValidationParameters {
   /**
    * Whether a form reset is restoring the field, which skips validating the restored value.
    */
-  resettingRef: React.RefObject<boolean>;
+  resetting: boolean;
 }
 
 export interface UseFieldValidationReturnValue {

@@ -1467,24 +1467,20 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [store, ...Object.values(syncedValues)]);
 
-  const [initialSelectedValue] = React.useState(selectedValue);
   const [initialInputValue] = React.useState(inputValue);
-
-  const resetRef = useFormReset((eventDetails) => {
-    // Without its own input value, an input outside the popup shows the label of a single selection.
-    const showsLabel = single && !inputInsidePopup && !hasInputValue;
+  const resetRef = useFormReset(selectedValue, (initialSelectedValue, eventDetails) => {
     if (
       selectionMode !== 'none' &&
       isSelectedValueDirty(selectedValue, initialSelectedValue, isItemEqualToValue)
     ) {
       setSelectedValue(initialSelectedValue, eventDetails);
       // Restoring the selection already restores its label.
-      if (showsLabel || eventDetails.isCanceled) {
+      if (inputTracksSelection || eventDetails.isCanceled) {
         return;
       }
     }
     // Labels can resolve after mount, so read the current one instead of the initial input value.
-    const nextInputValue = showsLabel ? selectedLabelString : String(initialInputValue);
+    const nextInputValue = inputTracksSelection ? selectedLabelString : String(initialInputValue);
     if (inputValue !== nextInputValue) {
       setInputValue(
         nextInputValue,

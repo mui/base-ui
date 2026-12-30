@@ -10,7 +10,7 @@ export async function resetForm(form = screen.getByTestId<HTMLFormElement>('form
 }
 
 /**
- * Clicks a reset button with a trusted click, which lets React commit between the `reset` event
+ * Activates a reset button with a trusted event, which lets React commit between the `reset` event
  * and the browser restoring default values. Browser-only.
  */
 export async function clickResetButton(button = screen.getByRole('button', { name: 'Reset' })) {
@@ -20,7 +20,9 @@ export async function clickResetButton(button = screen.getByRole('button', { nam
   // `act()` would defer React's commit past the restore, hiding the ordering under test.
   reactGlobals.IS_REACT_ACT_ENVIRONMENT = false;
   try {
-    await userEvent.click(button);
+    // Firefox can drop a real mouse click late in a long test file.
+    button.focus();
+    await userEvent.keyboard('{Enter}');
   } finally {
     reactGlobals.IS_REACT_ACT_ENVIRONMENT = actEnvironment;
   }

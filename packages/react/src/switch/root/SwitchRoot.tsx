@@ -105,16 +105,12 @@ export const SwitchRoot = React.forwardRef(function SwitchRoot(
     }
   }
 
-  const [initialChecked] = React.useState(checked);
-
-  const resetRef = useFormReset((eventDetails, [input]) => {
-    if (checked !== initialChecked) {
-      setChecked(initialChecked, eventDetails);
+  const resetRef = useFormReset(checked, (initialChecked, eventDetails) => {
+    if (checked === initialChecked) {
+      return false;
     }
-    // Lets reads right after `form.reset()` see the restored state before React commits.
-    if (checkedProp === undefined && !eventDetails.isCanceled) {
-      input.defaultChecked = initialChecked;
-    }
+    setChecked(initialChecked, eventDetails);
+    return checkedProp === undefined && (() => initialChecked);
   });
 
   const handleInputRef = useMergedRefs(inputRef, externalInputRef, validation.inputRef, resetRef);

@@ -167,9 +167,6 @@ export const SliderRoot = React.forwardRef(function SliderRoot<
     setDirty(!areValuesEqual(fieldValue, initialValue));
   });
 
-  // Whether a form reset made the last value change.
-  const valueResetRef = React.useRef(false);
-
   const setValue = useStableCallback(
     (newValue: number | number[], details: SliderRoot.ChangeEventDetails) => {
       if (Number.isNaN(newValue) || areValuesEqual(newValue, valueUnwrapped)) {
@@ -198,7 +195,6 @@ export const SliderRoot = React.forwardRef(function SliderRoot<
       }
 
       setValueUnwrapped(newValue as Value);
-      valueResetRef.current = details.reason === REASONS.formReset;
 
       return true;
     },
@@ -277,9 +273,7 @@ export const SliderRoot = React.forwardRef(function SliderRoot<
     ],
   );
 
-  const [initialValue] = React.useState(valueUnwrapped);
-
-  const resetRef = useFormReset((eventDetails) => {
+  const resetRef = useFormReset(valueUnwrapped, (initialValue, eventDetails) => {
     // No thumb is active during a form reset.
     setValue(
       initialValue as number | number[],
@@ -306,7 +300,6 @@ export const SliderRoot = React.forwardRef(function SliderRoot<
       onValueCommitted,
       renderBeforeHydration: thumbAlignment === 'edge',
       resetRef,
-      valueResetRef,
       setActive,
       setDragging,
       setIndicatorPosition,

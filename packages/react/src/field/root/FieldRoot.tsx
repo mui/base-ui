@@ -131,7 +131,7 @@ const FieldRootInner = React.forwardRef(function FieldRootInner(
     [disabled, touched, dirty, valid, filled, focused],
   );
 
-  const resettingRef = React.useRef(false);
+  const [resetting, setResetting] = React.useState(false);
 
   const validation = useFieldValidation({
     setValidityData,
@@ -144,7 +144,7 @@ const FieldRootInner = React.forwardRef(function FieldRootInner(
     shouldValidateOnChange,
     validationMode,
     field,
-    resettingRef,
+    resetting,
   });
 
   const [validateFieldControl, registerFieldControl] = useFieldControlRegistration({
@@ -159,29 +159,17 @@ const FieldRootInner = React.forwardRef(function FieldRootInner(
     validityData,
   });
 
-  const [resetCount, bumpResetCount] = React.useReducer((count: number) => count + 1, 0);
-  const reset = useStableCallback(() => {
-    resettingRef.current = true;
-    bumpResetCount();
-  });
-
-  // Parent layout effects run after the control's, so the control restoring its value doesn't
-  // start validation in between.
-  useValueChanged(resetCount, () => {
-    resettingRef.current = false;
-    validation.change(undefined, true);
-    if (dirtyProp === undefined) {
-      markedDirtyRef.current = false;
+  // Runs after the control's effects, which don't validate the restored value while resetting.
+  useValueChanged(resetting, () => {
+    if (resetting) {
+      validation.commit(null);
+      markedDirtyRef.current = !!dirtyProp;
+      submitCountRef.current = 0;
+      setResetting(false);
+      setDirty(false);
+      setTouched(false);
+      clearErrors(effectiveName);
     }
-    setDirty(false);
-    setTouched(false);
-    setValidityData((prev) => ({
-      ...prev,
-      state: DEFAULT_VALIDITY_STATE,
-      error: '',
-      errors: [],
-    }));
-    clearErrors(effectiveName);
   });
 
   React.useImperativeHandle(actionsRef, () => ({ validate: validateFieldControl }), [
@@ -205,7 +193,7 @@ const FieldRootInner = React.forwardRef(function FieldRootInner(
       state,
       registerFieldControl,
       validation,
-      reset,
+      setResetting,
     }),
     [
       invalid,
@@ -221,7 +209,6 @@ const FieldRootInner = React.forwardRef(function FieldRootInner(
       state,
       registerFieldControl,
       validation,
-      reset,
     ],
   );
 

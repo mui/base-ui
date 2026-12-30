@@ -179,24 +179,18 @@ export const RadioGroup = React.forwardRef(function RadioGroup<Value>(
     }
   });
 
-  const [initialValue] = React.useState(checkedValue);
-
-  const resetRef = useFormReset((eventDetails, inputs) => {
-    if (checkedValue !== initialValue) {
-      if (initialValue === undefined) {
-        // `onValueChange` has no way to report "no value", so an empty initial state is restored
-        // without it.
-        setCheckedValueUnwrapped(undefined);
-      } else {
-        setCheckedValue(initialValue, eventDetails);
-      }
+  const resetRef = useFormReset(checkedValue, (initialValue, eventDetails) => {
+    if (checkedValue === initialValue) {
+      return false;
     }
-    if (externalValue === undefined && !eventDetails.isCanceled) {
-      for (const input of inputs) {
-        // Lets reads right after `form.reset()` see the restored state before React commits.
-        input.defaultChecked = initialValue != null && input.value === serializeValue(initialValue);
-      }
+    if (initialValue === undefined) {
+      // `onValueChange` has no way to report "no value", so an empty initial state is restored
+      // without it.
+      setCheckedValueUnwrapped(undefined);
+    } else {
+      setCheckedValue(initialValue, eventDetails);
     }
+    return externalValue === undefined && ((input) => input.value === serializeValue(initialValue));
   });
 
   const ariaLabelledby = labelId ?? fieldsetContext?.legendId;

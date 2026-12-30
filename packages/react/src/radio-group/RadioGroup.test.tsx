@@ -2495,6 +2495,54 @@ describe('<RadioGroup />', () => {
   });
 
   describe('form reset', () => {
+    it('keeps an initially selected `null` radio checked', async () => {
+      await render(
+        <form data-testid="form">
+          <RadioGroup name="fruit" defaultValue={null}>
+            <Radio.Root value={null} />
+            <Radio.Root value="a" />
+          </RadioGroup>
+        </form>,
+      );
+      const form = screen.getByTestId<HTMLFormElement>('form');
+      expect(new FormData(form).get('fruit')).toBe('');
+
+      await resetForm();
+
+      expect(new FormData(form).get('fruit')).toBe('');
+    });
+
+    it('keeps the inputs in sync when a radio is disabled after a canceled reset', async () => {
+      function App({ disabled }: { disabled: boolean }) {
+        return (
+          <form data-testid="form">
+            <RadioGroup
+              name="fruit"
+              defaultValue="a"
+              onValueChange={(_, eventDetails) => {
+                if (eventDetails.reason === 'form-reset') {
+                  eventDetails.cancel();
+                }
+              }}
+            >
+              <Radio.Root value="a" disabled={disabled} />
+              <Radio.Root value="b" data-testid="b" />
+            </RadioGroup>
+          </form>
+        );
+      }
+      const { setProps } = await render(<App disabled={false} />);
+      const form = screen.getByTestId<HTMLFormElement>('form');
+      fireEvent.click(screen.getByTestId('b'));
+      await resetForm();
+      expect(new FormData(form).get('fruit')).toBe('b');
+
+      await setProps({ disabled: true });
+
+      expect(screen.getByTestId('b')).toHaveAttribute('aria-checked', 'true');
+      expect(new FormData(form).get('fruit')).toBe('b');
+    });
+
     it('submits the restored state right after form.reset()', async () => {
       await render(
         <form data-testid="form">

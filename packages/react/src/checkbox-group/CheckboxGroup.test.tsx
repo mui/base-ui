@@ -2312,29 +2312,88 @@ describe('<CheckboxGroup />', () => {
       expect(screen.getByTestId('b')).toHaveAttribute('aria-checked', 'false');
     });
 
-    it('keeps the state of checkboxes associated with another form', async () => {
-      const onValueChange = vi.fn();
+    it('keeps the inputs in sync when a sibling changes after a canceled reset', async () => {
       await render(
-        <div>
-          <form id="form-a" data-testid="form" />
-          <form id="form-b" />
-          <CheckboxGroup defaultValue={['b']} onValueChange={onValueChange}>
-            <Checkbox.Root value="a" form="form-a" data-testid="a" />
-            <Checkbox.Root value="b" form="form-b" data-testid="b" />
+        <form data-testid="form">
+          <CheckboxGroup
+            defaultValue={['a']}
+            onValueChange={(_, eventDetails) => {
+              if (eventDetails.reason === 'form-reset') {
+                eventDetails.cancel();
+              }
+            }}
+          >
+            <Checkbox.Root value="a" name="a" data-testid="a" />
+            <Checkbox.Root value="b" name="b" data-testid="b" />
           </CheckboxGroup>
-        </div>,
+        </form>,
       );
 
-      fireEvent.click(screen.getByTestId('a'));
+      const form = screen.getByTestId<HTMLFormElement>('form');
       fireEvent.click(screen.getByTestId('b'));
-      expect(screen.getByTestId('a')).toHaveAttribute('aria-checked', 'true');
+      await resetForm();
+      await resetForm();
+      expect([...new FormData(form).keys()]).toEqual(['a', 'b']);
+
+      fireEvent.click(screen.getByTestId('a'));
+
+      expect(screen.getByTestId('b')).toHaveAttribute('aria-checked', 'true');
+      expect([...new FormData(form).keys()]).toEqual(['b']);
+    });
+
+    it('keeps a checkbox without a `value` checked', async () => {
+      await render(
+        <form data-testid="form">
+          <CheckboxGroup defaultValue={['a']}>
+            <Checkbox.Root name="a" />
+            <Checkbox.Root name="b" data-testid="b" />
+          </CheckboxGroup>
+        </form>,
+      );
+      const form = screen.getByTestId<HTMLFormElement>('form');
+
+      await resetForm();
+      expect([...new FormData(form).keys()]).toEqual(['a']);
+
+      fireEvent.click(screen.getByTestId('b'));
+      expect([...new FormData(form).keys()]).toEqual(['a', 'b']);
+
+      let submitted: string[] = [];
+      await act(async () => {
+        form.reset();
+        submitted = [...new FormData(form).keys()];
+      });
+
+      expect(submitted).toEqual(['a']);
+    });
+
+    it('restores a checkbox mounted after the value changed', async () => {
+      function App({ showB }: { showB: boolean }) {
+        return (
+          <form data-testid="form">
+            <CheckboxGroup defaultValue={['b']} allValues={['a', 'b']}>
+              <Checkbox.Root parent data-testid="parent" />
+              <Checkbox.Root value="a" name="a" />
+              {showB && <Checkbox.Root value="b" name="b" data-testid="b" />}
+            </CheckboxGroup>
+          </form>
+        );
+      }
+      const { setProps } = await render(<App showB={false} />);
+      const form = screen.getByTestId<HTMLFormElement>('form');
+      const parent = screen.getByTestId('parent');
+      fireEvent.click(parent);
+      fireEvent.click(parent);
+      expect(parent).toHaveAttribute('aria-checked', 'false');
+
+      await setProps({ showB: true });
       expect(screen.getByTestId('b')).toHaveAttribute('aria-checked', 'false');
+      expect([...new FormData(form).keys()]).toEqual([]);
 
       await resetForm();
 
-      expect(onValueChange.mock.lastCall?.[0]).toEqual([]);
-      expect(screen.getByTestId('a')).toHaveAttribute('aria-checked', 'false');
-      expect(screen.getByTestId('b')).toHaveAttribute('aria-checked', 'false');
+      expect(screen.getByTestId('b')).toHaveAttribute('aria-checked', 'true');
+      expect([...new FormData(form).keys()]).toEqual(['b']);
     });
 
     it('restarts the parent checkbox cycle when the value is already at its initial value', async () => {
