@@ -4,8 +4,8 @@ import type { BaseUIComponentProps } from '../../internals/types';
 import { useToastLabelPart } from '../utils/useToastLabelPart';
 
 /**
- * A description that describes the toast.
- * Can be used as the default message for the toast when no title is provided.
+ * A paragraph with additional information about the toast.
+ * Shows the `description` of the toast unless it has children of its own.
  * Renders a `<p>` element.
  *
  * Documentation: [Base UI Toast](https://base-ui.com/react/components/toast)
@@ -19,7 +19,8 @@ export const ToastDescription = React.forwardRef(function ToastDescription(
 
 export interface ToastDescriptionState {
   /**
-   * The type of the toast.
+   * The type of the toast, from its `type` option.
+   * It's `undefined` when the toast has no type.
    */
   type: string | undefined;
 }
