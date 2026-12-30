@@ -131,6 +131,74 @@ describe('<Slider.Thumb />', () => {
         (1000).toLocaleString('de-DE', format),
       );
     });
+
+    it('does not call getAriaValueText before a range thumb index is registered', async () => {
+      const getAriaValueText = vi.fn(
+        (_formatted: string, value: number, _index: number) => `${value.toFixed(0)}%`,
+      );
+
+      await render(
+        <Slider.Root defaultValue={[20, 40]}>
+          <Slider.Control>
+            <Slider.Thumb getAriaValueText={getAriaValueText} />
+            <Slider.Thumb getAriaValueText={getAriaValueText} />
+          </Slider.Control>
+        </Slider.Root>,
+      );
+
+      const sliders = screen.getAllByRole('slider');
+      expect(sliders[0]).toHaveAttribute('aria-valuetext', '20%');
+      expect(sliders[1]).toHaveAttribute('aria-valuetext', '40%');
+      for (const [, value, index] of getAriaValueText.mock.calls) {
+        expect(value).not.toBeUndefined();
+        expect(index).toBeGreaterThanOrEqual(0);
+      }
+    });
+
+    it('does not call getAriaLabel before a range thumb index is registered', async () => {
+      const labels = [{ name: 'Minimum' }, { name: 'Maximum' }];
+      const getAriaLabel = vi.fn((index: number) => labels[index].name);
+
+      await render(
+        <Slider.Root defaultValue={[20, 40]}>
+          <Slider.Control>
+            <Slider.Thumb getAriaLabel={getAriaLabel} />
+            <Slider.Thumb getAriaLabel={getAriaLabel} />
+          </Slider.Control>
+        </Slider.Root>,
+      );
+
+      const sliders = screen.getAllByRole('slider');
+      expect(sliders[0]).toHaveAttribute('aria-label', 'Minimum');
+      expect(sliders[1]).toHaveAttribute('aria-label', 'Maximum');
+      for (const [index] of getAriaLabel.mock.calls) {
+        expect(index).toBeGreaterThanOrEqual(0);
+      }
+    });
+
+    it('does not call getAriaLabel when thumb index exceeds slider values', async () => {
+      const labels = [{ name: 'Minimum' }, { name: 'Maximum' }];
+      const getAriaLabel = vi.fn((index: number) => labels[index].name);
+
+      await render(
+        <Slider.Root defaultValue={[20, 40]}>
+          <Slider.Control>
+            <Slider.Thumb getAriaLabel={getAriaLabel} />
+            <Slider.Thumb getAriaLabel={getAriaLabel} />
+            <Slider.Thumb getAriaLabel={getAriaLabel} />
+          </Slider.Control>
+        </Slider.Root>,
+      );
+
+      const sliders = screen.getAllByRole('slider');
+      expect(sliders[0]).toHaveAttribute('aria-label', 'Minimum');
+      expect(sliders[1]).toHaveAttribute('aria-label', 'Maximum');
+      expect(sliders[2]).not.toHaveAttribute('aria-label');
+      for (const [index] of getAriaLabel.mock.calls) {
+        expect(index).toBeGreaterThanOrEqual(0);
+        expect(index).toBeLessThan(labels.length);
+      }
+    });
   });
 
   describe('prop: onKeyDown', () => {

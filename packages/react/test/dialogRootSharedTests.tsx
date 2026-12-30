@@ -309,83 +309,146 @@ export function dialogRootSharedTests(config: DialogRootSharedTestsConfig) {
       });
     });
 
-    it('returns focus inside the parent when a nested dialog was open from the start', async () => {
-      const { user } = await render(
-        <Dialog.Root>
-          <Dialog.Trigger>Open settings</Dialog.Trigger>
-          <Dialog.Portal>
-            <Dialog.Popup data-testid="parent-popup">
-              <button>Save</button>
-              <Root defaultOpen>
-                <Portal>
-                  <Popup data-testid="child-popup">
-                    <Close>Confirm</Close>
-                  </Popup>
-                </Portal>
-              </Root>
-            </Dialog.Popup>
-          </Dialog.Portal>
-        </Dialog.Root>,
-      );
+    it.each([
+      { name: 'inside the popup', sibling: false },
+      { name: 'beside the portal', sibling: true },
+    ])(
+      'restores focus when the nested dialog mounts $name with its parent',
+      async ({ sibling }) => {
+        function Test() {
+          const [open, setOpen] = React.useState(false);
+          const child = (
+            <Root defaultOpen>
+              <Portal>
+                <Popup data-testid="child-popup">
+                  <Close>Confirm</Close>
+                </Popup>
+              </Portal>
+            </Root>
+          );
+          return (
+            <React.Fragment>
+              <button onClick={() => setOpen(true)}>Open settings</button>
+              {open && (
+                <Dialog.Root defaultOpen>
+                  <Dialog.Portal>
+                    <Dialog.Popup data-testid="parent-popup">
+                      <button>Save</button>
+                      {!sibling && child}
+                    </Dialog.Popup>
+                  </Dialog.Portal>
+                  {sibling && child}
+                </Dialog.Root>
+              )}
+            </React.Fragment>
+          );
+        }
+        const { user } = await render(<Test />);
+        const parentTrigger = screen.getByRole('button', { name: 'Open settings' });
+        await act(async () => parentTrigger.focus());
+        await user.keyboard('{Enter}');
+        const confirm = screen.getByText('Confirm');
+        await waitFor(() => {
+          expect(confirm).toHaveFocus();
+        });
 
-      const parentTrigger = screen.getByRole('button', { name: 'Open settings' });
-      await act(async () => parentTrigger.focus());
-      await user.keyboard('{Enter}');
-      const confirm = screen.getByRole('button', { name: 'Confirm' });
-      await waitFor(() => {
-        expect(confirm).toHaveFocus();
-      });
+        await user.keyboard('{Enter}');
 
-      await user.click(confirm);
+        await waitFor(() => {
+          expect(screen.getByTestId('parent-popup')).toContainElement(
+            document.activeElement as HTMLElement,
+          );
+        });
+        expect(screen.queryByTestId('child-popup')).toBe(null);
+      },
+    );
 
-      await waitFor(() => {
-        expect(screen.getByTestId('parent-popup')).toContainElement(
-          document.activeElement as HTMLElement,
+    it.each([
+      { name: 'the same shadow root', portaled: false },
+      { name: 'the document body', portaled: true },
+    ])(
+      'restores focus inside a shadow root when the nested dialog opens in $name',
+      async ({ portaled }) => {
+        const host = document.body.appendChild(document.createElement('div'));
+        onTestFinished(() => host.remove());
+        const shadowRoot = host.attachShadow({ mode: 'open' });
+        const childRoot = portaled ? document : shadowRoot;
+        const container = shadowRoot.appendChild(document.createElement('div'));
+
+        await render(
+          <Dialog.Root>
+            <Dialog.Trigger id="parent-trigger">Open settings</Dialog.Trigger>
+            <Dialog.Portal container={shadowRoot}>
+              <Dialog.Popup id="parent-popup">
+                <Root defaultOpen>
+                  <Portal container={portaled ? document.body : shadowRoot}>
+                    <Popup>
+                      <Close id="child-close">Confirm</Close>
+                    </Popup>
+                  </Portal>
+                </Root>
+              </Dialog.Popup>
+            </Dialog.Portal>
+          </Dialog.Root>,
+          { container },
         );
-      });
-      expect(screen.queryByTestId('child-popup')).toBe(null);
-    });
 
-    it('returns focus inside the parent when a nested dialog was open from the start in a shadow root', async () => {
-      const host = document.body.appendChild(document.createElement('div'));
-      onTestFinished(() => host.remove());
-      const shadowRoot = host.attachShadow({ mode: 'open' });
-      const container = shadowRoot.appendChild(document.createElement('div'));
+        const parentTrigger = shadowRoot.getElementById('parent-trigger')!;
+        await act(async () => {
+          parentTrigger.focus();
+          parentTrigger.click();
+        });
+        await waitFor(() => {
+          expect(childRoot.activeElement?.id).toBe('child-close');
+        });
 
-      await render(
-        <Dialog.Root>
-          <Dialog.Trigger id="parent-trigger">Open settings</Dialog.Trigger>
-          <Dialog.Portal container={shadowRoot}>
-            <Dialog.Popup id="parent-popup">
-              <Root defaultOpen>
-                <Portal container={shadowRoot}>
-                  <Popup>
-                    <Close id="child-close">Confirm</Close>
-                  </Popup>
-                </Portal>
-              </Root>
-            </Dialog.Popup>
-          </Dialog.Portal>
-        </Dialog.Root>,
-        { container },
+        const close = childRoot.getElementById('child-close')!;
+        await act(async () => close.click());
+
+        await waitFor(() => {
+          expect(shadowRoot.activeElement?.id).toBe('parent-popup');
+        });
+        expect(close.isConnected).toBe(false);
+      },
+    );
+
+    it('does not restore focus to a modal in another document when the trigger is disabled', async () => {
+      const frame = document.body.appendChild(document.createElement('iframe'));
+      onTestFinished(() => frame.remove());
+      const frameDocument = frame.contentDocument!;
+      function Test() {
+        const [disabled, setDisabled] = React.useState(false);
+        return (
+          <React.Fragment>
+            <Dialog.Root defaultOpen>
+              <Dialog.Portal container={frameDocument.body}>
+                <Dialog.Popup>
+                  <button>Preview</button>
+                </Dialog.Popup>
+              </Dialog.Portal>
+            </Dialog.Root>
+            <Root>
+              <Trigger disabled={disabled}>Open</Trigger>
+              <Portal>
+                <Popup>
+                  <Close onClick={() => setDisabled(true)}>Close</Close>
+                </Popup>
+              </Portal>
+            </Root>
+          </React.Fragment>
+        );
+      }
+
+      const { user } = await render(<Test />);
+      await waitFor(() =>
+        expect(frameDocument.activeElement).toBe(frameDocument.querySelector('button')),
       );
-
-      const parentTrigger = shadowRoot.getElementById('parent-trigger')!;
-      await act(async () => {
-        parentTrigger.focus();
-        parentTrigger.click();
-      });
-      await waitFor(() => {
-        expect(shadowRoot.activeElement?.id).toBe('child-close');
-      });
-
-      const close = shadowRoot.getElementById('child-close')!;
-      await act(async () => close.click());
-
-      await waitFor(() => {
-        expect(shadowRoot.activeElement?.id).toBe('parent-popup');
-      });
+      await user.click(screen.getByText('Open'));
+      const close = screen.getByText('Close');
+      await waitFor(() => expect(close).toHaveFocus());
+      await user.click(close);
       expect(close.isConnected).toBe(false);
+      expect(document.activeElement).not.toBe(frame);
     });
 
     it('returns focus to an earlier trigger in a popover that is open over the parent', async () => {
