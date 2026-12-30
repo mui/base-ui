@@ -122,16 +122,19 @@ export const NumberFieldInput = React.forwardRef(function NumberFieldInput(
     validation.change(value);
   });
 
-  // Submitting unparseable text validates it as empty. Once the text holds the same number again,
-  // check any error against that number, since the hook above only runs when `value` changes.
+  // Unparseable text submits as empty. Once the text holds the same number again, replace the outcome
+  // of that submit, since the hook above only runs when `value` changes.
   const isUnparseable = formValue !== value;
   useValueChanged(isUnparseable, () => {
-    if (
-      !isUnparseable &&
-      value === previousValueRef.current &&
-      validityData.state.valid === false
-    ) {
+    if (isUnparseable || value !== previousValueRef.current) {
+      return;
+    }
+
+    clearErrors(name);
+    if (validityData.state.valid === false) {
       validation.commit(value);
+    } else {
+      validation.change(value);
     }
   });
 

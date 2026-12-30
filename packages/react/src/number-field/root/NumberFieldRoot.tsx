@@ -265,22 +265,30 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
     },
   );
 
-  const previousInputValueRef = React.useRef(inputValue);
+  // A parent can also respond to an edit from a layout effect or an effect. Updates made in the same
+  // effect flush share a commit, so updating state in each one marks the commits that respond to the
+  // text change: `editKey` is new in those commits only.
+  const [layoutInputValue, setLayoutInputValue] = React.useState(inputValue);
+  const [effectInputValue, setEffectInputValue] = React.useState(inputValue);
+  useIsoLayoutEffect(() => setLayoutInputValue(inputValue), [inputValue]);
+  React.useEffect(() => setEffectInputValue(inputValue), [inputValue]);
+  const editKey = React.useMemo(
+    () => [inputValue, layoutInputValue, effectInputValue],
+    [inputValue, layoutInputValue, effectInputValue],
+  );
+  const previousEditKeyRef = React.useRef(editKey);
 
   // An external change (such as a reset) replaces unsaved text, which blur would otherwise commit
   // over it. A parent that adjusts a reported value while handling the edit, or mirrors it late,
   // isn't an external change.
   useValueChanged(value, () => {
-    if (inputValue !== previousInputValueRef.current) {
-      reportedValuesRef.current = [];
-      return;
-    }
-
     const reportedIndex = reportedValuesRef.current.indexOf(value);
-    if (reportedIndex === -1) {
-      allowInputSyncRef.current = true;
-    } else {
+    if (reportedIndex !== -1) {
       reportedValuesRef.current.splice(0, reportedIndex + 1);
+    } else if (editKey !== previousEditKeyRef.current) {
+      reportedValuesRef.current = [];
+    } else {
+      allowInputSyncRef.current = true;
     }
   });
 
@@ -295,7 +303,7 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
   // value still can be formatted differently.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useIsoLayoutEffect(function syncFormattedInputValueOnValueChange() {
-    previousInputValueRef.current = inputValue;
+    previousEditKeyRef.current = editKey;
 
     // This ensures the value is only updated on blur rather than every keystroke, but still
     // allows the input value to be updated when the value is changed externally.
