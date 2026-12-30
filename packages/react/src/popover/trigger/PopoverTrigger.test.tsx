@@ -333,9 +333,13 @@ describe('<Popover.Trigger />', () => {
       const trigger = screen.getByRole('button', { name: 'Open' });
 
       hover(trigger);
+      await flushMicrotasks();
+      expect(trigger).toHaveAttribute('data-popup-open');
+      expect(trigger).not.toHaveAttribute('data-pressed');
+
       fireEvent.click(trigger);
       await flushMicrotasks();
-      expect(screen.queryByText('Content')).not.toBe(null);
+      expect(trigger).toHaveAttribute('data-pressed');
 
       await closeThroughProp();
 
@@ -369,7 +373,6 @@ describe('<Popover.Trigger />', () => {
     });
 
     it('does not reopen a retained popover from a hover delay that was pending when a click opened it, once it is closed through the `open` prop', async () => {
-      // A popup that unmounts on close disposes of the pending timer with it.
       await renderFakeTimers(<ControlledPopover keepMounted />);
       const trigger = screen.getByRole('button', { name: 'Open' });
 
@@ -387,6 +390,46 @@ describe('<Popover.Trigger />', () => {
       await flushMicrotasks();
 
       expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    });
+
+    it('drops a delayed hover close when hover is disabled before Escape closes the popover', async () => {
+      function App({ openOnHover }: { openOnHover: boolean }) {
+        return (
+          <Popover.Root>
+            <Popover.Trigger openOnHover={openOnHover} delay={0} closeDelay={1000}>
+              Open
+            </Popover.Trigger>
+            <Popover.Portal>
+              <Popover.Positioner>
+                <Popover.Popup>Content</Popover.Popup>
+              </Popover.Positioner>
+            </Popover.Portal>
+          </Popover.Root>
+        );
+      }
+
+      const { rerender } = await renderFakeTimers(<App openOnHover />, { strict: false });
+      const trigger = screen.getByRole('button', { name: 'Open' });
+      enterWithMouse(trigger);
+      await flushMicrotasks();
+      fireEvent.mouseLeave(trigger, { relatedTarget: document.body, clientY: -100 });
+      fireEvent.mouseMove(document.body, { clientX: -100, clientY: -100 });
+      clock.tick(100);
+      await flushMicrotasks();
+      expect(trigger).toHaveAttribute('data-popup-open');
+
+      await rerender(<App openOnHover={false} />);
+      await act(async () => trigger.focus());
+      fireEvent.keyDown(trigger, { key: 'Escape' });
+      await flushMicrotasks();
+      expect(screen.queryByText('Content')).toBe(null);
+
+      fireEvent.click(trigger);
+      await flushMicrotasks();
+      expect(trigger).toHaveAttribute('data-pressed');
+      clock.tick(1000);
+      await flushMicrotasks();
+      expect(trigger).toHaveAttribute('data-popup-open');
     });
   });
 

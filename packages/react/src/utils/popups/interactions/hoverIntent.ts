@@ -1,5 +1,6 @@
 'use client';
 import * as ReactDOM from 'react-dom';
+import { NOOP } from '@base-ui/utils/empty';
 import { ownerDocument } from '@base-ui/utils/owner';
 import { addEventListener } from '@base-ui/utils/addEventListener';
 import { mergeCleanups } from '@base-ui/utils/mergeCleanups';
@@ -8,7 +9,7 @@ import { closest, contains, getTarget } from '@base-ui/utils/shadowDom';
 import { isElement } from '@floating-ui/utils/dom';
 import { createChangeEventDetails } from '../../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../../internals/reasons';
-import type { FloatingUIOpenChangeDetails, HTMLProps } from '../../../internals/types';
+import type { HTMLProps } from '../../../internals/types';
 import type { PopupInteractionStore, PopupInteractionContext } from '../types';
 import type { PopupTreeRegistry } from '../tree/PopupTreeRegistry';
 import { isInteractiveElement, isTargetInsideEnabledTrigger } from '../element';
@@ -113,6 +114,7 @@ function createHoverIntent(store: PopupInteractionStore) {
   let pointerType: string | undefined;
   let activeOptions: HoverTriggerOptions | undefined;
   let interactedInside = false;
+  let closedByHover = false;
 
   // The open event of a session that the `open` prop ended. The context keeps it, as a press on the
   // trigger still reads it, but it says nothing about how the popup opens next.
@@ -261,14 +263,19 @@ function createHoverIntent(store: PopupInteractionStore) {
   // cancels a pending open. The emitter lives as long as this intent, so it needs no cleanup.
   events.on('droppedClose', cancel);
 
+  // A trigger can stop listening for hover while its close delay is still pending.
   events.on('openChange', (details) => {
+    closedByHover = !details.open && details.reason === REASONS.triggerHover;
     if (!details.open) {
       session += 1;
+      cancel();
     }
   });
 
   events.on('openPropChange', (open) => {
-    if (!open) {
+    if (open) {
+      closedByHover = false;
+    } else {
       // A pointer resting on the trigger can open a popup that hover opened again, but not one that
       // a press opened.
       if (isClickLikeOpen()) {
@@ -314,9 +321,6 @@ function createHoverIntent(store: PopupInteractionStore) {
       triggerElementRef: Latest<Element | null>,
     ): [props: HTMLProps, attach: () => () => void] {
       const polygonTimeout = new Timeout();
-
-      // Whether the last close was caused by hovering out of a trigger.
-      let closedByHover = false;
 
       function open(event: MouseEvent, trigger: Element) {
         const { enabled, shouldOpen } = latestOptions.current;
@@ -396,21 +400,10 @@ function createHoverIntent(store: PopupInteractionStore) {
         },
 
         () => {
-          function onOpenChange(details: FloatingUIOpenChangeDetails) {
-            closedByHover = !details.open && details.reason === REASONS.triggerHover;
-
-            if (!details.open) {
-              cancel();
-            }
-          }
-
-          events.on('openChange', onOpenChange);
-          const stopListening = () => events.off('openChange', onOpenChange);
-
           const trigger = triggerElementRef.current as HTMLElement | null;
 
           if (!isElement(trigger)) {
-            return stopListening;
+            return NOOP;
           }
 
           function onMouseEnter(event: MouseEvent) {
@@ -515,7 +508,6 @@ function createHoverIntent(store: PopupInteractionStore) {
           const { isSubmenuTrigger } = latestOptions.current;
 
           return mergeCleanups(
-            stopListening,
             isSubmenuTrigger &&
               addEventListener(trigger, 'mousemove', onMouseEnter, { once: true }),
             addEventListener(trigger, 'mouseenter', onMouseEnter),
