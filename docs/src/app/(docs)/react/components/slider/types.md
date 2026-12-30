@@ -36,16 +36,16 @@ Renders a `<div>` element.
 
 **Root Data Attributes:**
 
-| Attribute        | Type                         | Description                                                                  |
-| :--------------- | :--------------------------- | :--------------------------------------------------------------------------- |
-| data-dragging    | -                            | Present while the user is dragging.                                          |
-| data-orientation | `'horizontal' \| 'vertical'` | Indicates the orientation of the slider.                                     |
-| data-disabled    | -                            | Present when the slider is disabled.                                         |
-| data-valid       | -                            | Present when the slider is in a valid state (when wrapped in Field.Root).    |
-| data-invalid     | -                            | Present when the slider is in an invalid state (when wrapped in Field.Root). |
-| data-dirty       | -                            | Present when the slider's value has changed (when wrapped in Field.Root).    |
-| data-touched     | -                            | Present when the slider has been touched (when wrapped in Field.Root).       |
-| data-focused     | -                            | Present when the slider is focused (when wrapped in Field.Root).             |
+| Attribute        | Type                         | Description                                           |
+| :--------------- | :--------------------------- | :---------------------------------------------------- |
+| data-dragging    | -                            | Present while the user is dragging.                   |
+| data-orientation | `'horizontal' \| 'vertical'` | Indicates the orientation of the slider.              |
+| data-disabled    | -                            | Present when the slider is disabled.                  |
+| data-valid       | -                            | Present when the enclosing field is valid.            |
+| data-invalid     | -                            | Present when the enclosing field is invalid.          |
+| data-dirty       | -                            | Present when the enclosing field's value has changed. |
+| data-touched     | -                            | Present when the enclosing field has been touched.    |
+| data-focused     | -                            | Present when the enclosing field has focus.           |
 
 ### Root.Props
 
@@ -162,16 +162,16 @@ Renders an `<output>` element.
 
 **Value Data Attributes:**
 
-| Attribute        | Type                         | Description                                                                  |
-| :--------------- | :--------------------------- | :--------------------------------------------------------------------------- |
-| data-dragging    | -                            | Present while the user is dragging.                                          |
-| data-orientation | `'horizontal' \| 'vertical'` | Indicates the orientation of the slider.                                     |
-| data-disabled    | -                            | Present when the slider is disabled.                                         |
-| data-valid       | -                            | Present when the slider is in a valid state (when wrapped in Field.Root).    |
-| data-invalid     | -                            | Present when the slider is in an invalid state (when wrapped in Field.Root). |
-| data-dirty       | -                            | Present when the slider's value has changed (when wrapped in Field.Root).    |
-| data-touched     | -                            | Present when the slider has been touched (when wrapped in Field.Root).       |
-| data-focused     | -                            | Present when the slider is focused (when wrapped in Field.Root).             |
+| Attribute        | Type                         | Description                                           |
+| :--------------- | :--------------------------- | :---------------------------------------------------- |
+| data-dragging    | -                            | Present while the user is dragging.                   |
+| data-orientation | `'horizontal' \| 'vertical'` | Indicates the orientation of the slider.              |
+| data-disabled    | -                            | Present when the slider is disabled.                  |
+| data-valid       | -                            | Present when the enclosing field is valid.            |
+| data-invalid     | -                            | Present when the enclosing field is invalid.          |
+| data-dirty       | -                            | Present when the enclosing field's value has changed. |
+| data-touched     | -                            | Present when the enclosing field has been touched.    |
+| data-focused     | -                            | Present when the enclosing field has focus.           |
 
 ### Value.Props
 
@@ -234,16 +234,16 @@ Renders a `<div>` element.
 
 **Indicator Data Attributes:**
 
-| Attribute        | Type                         | Description                                                                  |
-| :--------------- | :--------------------------- | :--------------------------------------------------------------------------- |
-| data-dragging    | -                            | Present while the user is dragging.                                          |
-| data-orientation | `'horizontal' \| 'vertical'` | Indicates the orientation of the slider.                                     |
-| data-disabled    | -                            | Present when the slider is disabled.                                         |
-| data-valid       | -                            | Present when the slider is in a valid state (when wrapped in Field.Root).    |
-| data-invalid     | -                            | Present when the slider is in an invalid state (when wrapped in Field.Root). |
-| data-dirty       | -                            | Present when the slider's value has changed (when wrapped in Field.Root).    |
-| data-touched     | -                            | Present when the slider has been touched (when wrapped in Field.Root).       |
-| data-focused     | -                            | Present when the slider is focused (when wrapped in Field.Root).             |
+| Attribute        | Type                         | Description                                           |
+| :--------------- | :--------------------------- | :---------------------------------------------------- |
+| data-dragging    | -                            | Present while the user is dragging.                   |
+| data-orientation | `'horizontal' \| 'vertical'` | Indicates the orientation of the slider.              |
+| data-disabled    | -                            | Present when the slider is disabled.                  |
+| data-valid       | -                            | Present when the enclosing field is valid.            |
+| data-invalid     | -                            | Present when the enclosing field is invalid.          |
+| data-dirty       | -                            | Present when the enclosing field's value has changed. |
+| data-touched     | -                            | Present when the enclosing field has been touched.    |
+| data-focused     | -                            | Present when the enclosing field has focus.           |
 
 ### Indicator.Props
 
@@ -306,16 +306,16 @@ Renders a `<div>` element.
 
 **Track Data Attributes:**
 
-| Attribute        | Type                         | Description                                                                  |
-| :--------------- | :--------------------------- | :--------------------------------------------------------------------------- |
-| data-dragging    | -                            | Present while the user is dragging.                                          |
-| data-orientation | `'horizontal' \| 'vertical'` | Indicates the orientation of the slider.                                     |
-| data-disabled    | -                            | Present when the slider is disabled.                                         |
-| data-valid       | -                            | Present when the slider is in a valid state (when wrapped in Field.Root).    |
-| data-invalid     | -                            | Present when the slider is in an invalid state (when wrapped in Field.Root). |
-| data-dirty       | -                            | Present when the slider's value has changed (when wrapped in Field.Root).    |
-| data-touched     | -                            | Present when the slider has been touched (when wrapped in Field.Root).       |
-| data-focused     | -                            | Present when the slider is focused (when wrapped in Field.Root).             |
+| Attribute        | Type                         | Description                                           |
+| :--------------- | :--------------------------- | :---------------------------------------------------- |
+| data-dragging    | -                            | Present while the user is dragging.                   |
+| data-orientation | `'horizontal' \| 'vertical'` | Indicates the orientation of the slider.              |
+| data-disabled    | -                            | Present when the slider is disabled.                  |
+| data-valid       | -                            | Present when the enclosing field is valid.            |
+| data-invalid     | -                            | Present when the enclosing field is invalid.          |
+| data-dirty       | -                            | Present when the enclosing field's value has changed. |
+| data-touched     | -                            | Present when the enclosing field has been touched.    |
+| data-focused     | -                            | Present when the enclosing field has focus.           |
 
 ### Track.Props
 
@@ -397,17 +397,17 @@ Renders a `<div>` element and a nested `<input type="range">`.
 
 **Thumb Data Attributes:**
 
-| Attribute        | Type                         | Description                                                                  |
-| :--------------- | :--------------------------- | :--------------------------------------------------------------------------- |
-| data-dragging    | -                            | Present while the user is dragging.                                          |
-| data-orientation | `'horizontal' \| 'vertical'` | Indicates the orientation of the slider.                                     |
-| data-disabled    | -                            | Present when the thumb or the slider is disabled.                            |
-| data-valid       | -                            | Present when the slider is in a valid state (when wrapped in Field.Root).    |
-| data-invalid     | -                            | Present when the slider is in an invalid state (when wrapped in Field.Root). |
-| data-dirty       | -                            | Present when the slider's value has changed (when wrapped in Field.Root).    |
-| data-touched     | -                            | Present when the slider has been touched (when wrapped in Field.Root).       |
-| data-focused     | -                            | Present when the slider is focused (when wrapped in Field.Root).             |
-| data-index       | -                            | Indicates the index of the thumb in range sliders.                           |
+| Attribute        | Type                         | Description                                           |
+| :--------------- | :--------------------------- | :---------------------------------------------------- |
+| data-dragging    | -                            | Present while the user is dragging.                   |
+| data-orientation | `'horizontal' \| 'vertical'` | Indicates the orientation of the slider.              |
+| data-disabled    | -                            | Present when the thumb or the slider is disabled.     |
+| data-valid       | -                            | Present when the enclosing field is valid.            |
+| data-invalid     | -                            | Present when the enclosing field is invalid.          |
+| data-dirty       | -                            | Present when the enclosing field's value has changed. |
+| data-touched     | -                            | Present when the enclosing field has been touched.    |
+| data-focused     | -                            | Present when the enclosing field has focus.           |
+| data-index       | -                            | Indicates the index of the thumb in range sliders.    |
 
 ### Thumb.Props
 
@@ -470,16 +470,16 @@ Renders a `<div>` element.
 
 **Control Data Attributes:**
 
-| Attribute        | Type                         | Description                                                                  |
-| :--------------- | :--------------------------- | :--------------------------------------------------------------------------- |
-| data-dragging    | -                            | Present while the user is dragging.                                          |
-| data-orientation | `'horizontal' \| 'vertical'` | Indicates the orientation of the slider.                                     |
-| data-disabled    | -                            | Present when the slider is disabled.                                         |
-| data-valid       | -                            | Present when the slider is in a valid state (when wrapped in Field.Root).    |
-| data-invalid     | -                            | Present when the slider is in an invalid state (when wrapped in Field.Root). |
-| data-dirty       | -                            | Present when the slider's value has changed (when wrapped in Field.Root).    |
-| data-touched     | -                            | Present when the slider has been touched (when wrapped in Field.Root).       |
-| data-focused     | -                            | Present when the slider is focused (when wrapped in Field.Root).             |
+| Attribute        | Type                         | Description                                           |
+| :--------------- | :--------------------------- | :---------------------------------------------------- |
+| data-dragging    | -                            | Present while the user is dragging.                   |
+| data-orientation | `'horizontal' \| 'vertical'` | Indicates the orientation of the slider.              |
+| data-disabled    | -                            | Present when the slider is disabled.                  |
+| data-valid       | -                            | Present when the enclosing field is valid.            |
+| data-invalid     | -                            | Present when the enclosing field is invalid.          |
+| data-dirty       | -                            | Present when the enclosing field's value has changed. |
+| data-touched     | -                            | Present when the enclosing field has been touched.    |
+| data-focused     | -                            | Present when the enclosing field has focus.           |
 
 ### Control.Props
 
@@ -539,6 +539,19 @@ Renders a `<div>` element.
 | className | `string \| ((state: Slider.Root.State) => string \| undefined)`                           | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.                                                                                      |
 | style     | `React.CSSProperties \| ((state: Slider.Root.State) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                                                   |
 | render    | `ReactElement \| ((props: HTMLProps, state: Slider.Root.State) => ReactElement)`          | -       | Allows you to replace the component's HTML element&#xA;with a different tag, or compose it with another component. Accepts a `ReactElement` or a function that returns the element to render. |
+
+**Label Data Attributes:**
+
+| Attribute        | Type                         | Description                                           |
+| :--------------- | :--------------------------- | :---------------------------------------------------- |
+| data-dragging    | -                            | Present while the user is dragging.                   |
+| data-orientation | `'horizontal' \| 'vertical'` | Indicates the orientation of the slider.              |
+| data-disabled    | -                            | Present when the slider is disabled.                  |
+| data-valid       | -                            | Present when the enclosing field is valid.            |
+| data-invalid     | -                            | Present when the enclosing field is invalid.          |
+| data-dirty       | -                            | Present when the enclosing field's value has changed. |
+| data-touched     | -                            | Present when the enclosing field has been touched.    |
+| data-focused     | -                            | Present when the enclosing field has focus.           |
 
 ### Label.Props
 
@@ -603,15 +616,15 @@ declare namespace SliderControlDataAttributes {
   const orientation: 'data-orientation';
   /** Present when the slider is disabled. */
   const disabled: 'data-disabled';
-  /** Present when the slider is in a valid state (when wrapped in Field.Root). */
+  /** Present when the enclosing field is valid. */
   const valid: 'data-valid';
-  /** Present when the slider is in an invalid state (when wrapped in Field.Root). */
+  /** Present when the enclosing field is invalid. */
   const invalid: 'data-invalid';
-  /** Present when the slider has been touched (when wrapped in Field.Root). */
+  /** Present when the enclosing field has been touched. */
   const touched: 'data-touched';
-  /** Present when the slider's value has changed (when wrapped in Field.Root). */
+  /** Present when the enclosing field's value has changed. */
   const dirty: 'data-dirty';
-  /** Present when the slider is focused (when wrapped in Field.Root). */
+  /** Present when the enclosing field has focus. */
   const focused: 'data-focused';
 }
 ```
@@ -631,15 +644,43 @@ declare namespace SliderIndicatorDataAttributes {
   const orientation: 'data-orientation';
   /** Present when the slider is disabled. */
   const disabled: 'data-disabled';
-  /** Present when the slider is in a valid state (when wrapped in Field.Root). */
+  /** Present when the enclosing field is valid. */
   const valid: 'data-valid';
-  /** Present when the slider is in an invalid state (when wrapped in Field.Root). */
+  /** Present when the enclosing field is invalid. */
   const invalid: 'data-invalid';
-  /** Present when the slider has been touched (when wrapped in Field.Root). */
+  /** Present when the enclosing field has been touched. */
   const touched: 'data-touched';
-  /** Present when the slider's value has changed (when wrapped in Field.Root). */
+  /** Present when the enclosing field's value has changed. */
   const dirty: 'data-dirty';
-  /** Present when the slider is focused (when wrapped in Field.Root). */
+  /** Present when the enclosing field has focus. */
+  const focused: 'data-focused';
+}
+```
+
+### SliderLabelDataAttributes
+
+Data attributes of [Label](#label).
+
+```typescript
+declare namespace SliderLabelDataAttributes {
+  /** Present while the user is dragging. */
+  const dragging: 'data-dragging';
+  /**
+   * Indicates the orientation of the slider.
+   * @type 'horizontal' | 'vertical'
+   */
+  const orientation: 'data-orientation';
+  /** Present when the slider is disabled. */
+  const disabled: 'data-disabled';
+  /** Present when the enclosing field is valid. */
+  const valid: 'data-valid';
+  /** Present when the enclosing field is invalid. */
+  const invalid: 'data-invalid';
+  /** Present when the enclosing field has been touched. */
+  const touched: 'data-touched';
+  /** Present when the enclosing field's value has changed. */
+  const dirty: 'data-dirty';
+  /** Present when the enclosing field has focus. */
   const focused: 'data-focused';
 }
 ```
@@ -668,15 +709,15 @@ declare namespace SliderRootDataAttributes {
   const orientation: 'data-orientation';
   /** Present when the slider is disabled. */
   const disabled: 'data-disabled';
-  /** Present when the slider is in a valid state (when wrapped in Field.Root). */
+  /** Present when the enclosing field is valid. */
   const valid: 'data-valid';
-  /** Present when the slider is in an invalid state (when wrapped in Field.Root). */
+  /** Present when the enclosing field is invalid. */
   const invalid: 'data-invalid';
-  /** Present when the slider has been touched (when wrapped in Field.Root). */
+  /** Present when the enclosing field has been touched. */
   const touched: 'data-touched';
-  /** Present when the slider's value has changed (when wrapped in Field.Root). */
+  /** Present when the enclosing field's value has changed. */
   const dirty: 'data-dirty';
-  /** Present when the slider is focused (when wrapped in Field.Root). */
+  /** Present when the enclosing field has focus. */
   const focused: 'data-focused';
 }
 ```
@@ -698,15 +739,15 @@ declare namespace SliderThumbDataAttributes {
   const orientation: 'data-orientation';
   /** Present when the thumb or the slider is disabled. */
   const disabled: 'data-disabled';
-  /** Present when the slider is in a valid state (when wrapped in Field.Root). */
+  /** Present when the enclosing field is valid. */
   const valid: 'data-valid';
-  /** Present when the slider is in an invalid state (when wrapped in Field.Root). */
+  /** Present when the enclosing field is invalid. */
   const invalid: 'data-invalid';
-  /** Present when the slider has been touched (when wrapped in Field.Root). */
+  /** Present when the enclosing field has been touched. */
   const touched: 'data-touched';
-  /** Present when the slider's value has changed (when wrapped in Field.Root). */
+  /** Present when the enclosing field's value has changed. */
   const dirty: 'data-dirty';
-  /** Present when the slider is focused (when wrapped in Field.Root). */
+  /** Present when the enclosing field has focus. */
   const focused: 'data-focused';
 }
 ```
@@ -726,15 +767,15 @@ declare namespace SliderTrackDataAttributes {
   const orientation: 'data-orientation';
   /** Present when the slider is disabled. */
   const disabled: 'data-disabled';
-  /** Present when the slider is in a valid state (when wrapped in Field.Root). */
+  /** Present when the enclosing field is valid. */
   const valid: 'data-valid';
-  /** Present when the slider is in an invalid state (when wrapped in Field.Root). */
+  /** Present when the enclosing field is invalid. */
   const invalid: 'data-invalid';
-  /** Present when the slider has been touched (when wrapped in Field.Root). */
+  /** Present when the enclosing field has been touched. */
   const touched: 'data-touched';
-  /** Present when the slider's value has changed (when wrapped in Field.Root). */
+  /** Present when the enclosing field's value has changed. */
   const dirty: 'data-dirty';
-  /** Present when the slider is focused (when wrapped in Field.Root). */
+  /** Present when the enclosing field has focus. */
   const focused: 'data-focused';
 }
 ```
@@ -754,15 +795,15 @@ declare namespace SliderValueDataAttributes {
   const orientation: 'data-orientation';
   /** Present when the slider is disabled. */
   const disabled: 'data-disabled';
-  /** Present when the slider is in a valid state (when wrapped in Field.Root). */
+  /** Present when the enclosing field is valid. */
   const valid: 'data-valid';
-  /** Present when the slider is in an invalid state (when wrapped in Field.Root). */
+  /** Present when the enclosing field is invalid. */
   const invalid: 'data-invalid';
-  /** Present when the slider has been touched (when wrapped in Field.Root). */
+  /** Present when the enclosing field has been touched. */
   const touched: 'data-touched';
-  /** Present when the slider's value has changed (when wrapped in Field.Root). */
+  /** Present when the enclosing field's value has changed. */
   const dirty: 'data-dirty';
-  /** Present when the slider is focused (when wrapped in Field.Root). */
+  /** Present when the enclosing field has focus. */
   const focused: 'data-focused';
 }
 ```
@@ -794,7 +835,7 @@ type Orientation = 'horizontal' | 'vertical';
 - `Slider.Track`: `Slider.Track`, `Slider.Track.State`, `Slider.Track.Props`
 - `Slider.Thumb`: `Slider.Thumb`, `Slider.Thumb.State`, `Slider.Thumb.Props`
 - `Slider.Indicator`: `Slider.Indicator`, `Slider.Indicator.State`, `Slider.Indicator.Props`
-- `Default`: `SliderRootDataAttributes`, `SliderValueDataAttributes`, `SliderControlDataAttributes`, `SliderTrackDataAttributes`, `SliderThumbDataAttributes`, `SliderIndicatorDataAttributes`, `SliderRootState`, `SliderRootProps`, `SliderRootChangeEventCustomProperties`, `SliderRootChangeEventReason`, `SliderRootChangeEventDetails`, `SliderRootCommitEventReason`, `SliderRootCommitEventDetails`, `SliderLabelState`, `SliderLabelProps`, `SliderValueState`, `SliderValueProps`, `SliderControlState`, `SliderControlProps`, `SliderTrackState`, `SliderTrackProps`, `ThumbMetadata`, `SliderThumbState`, `SliderThumbProps`, `SliderIndicatorState`, `SliderIndicatorProps`
+- `Default`: `SliderRootDataAttributes`, `SliderLabelDataAttributes`, `SliderValueDataAttributes`, `SliderControlDataAttributes`, `SliderTrackDataAttributes`, `SliderThumbDataAttributes`, `SliderIndicatorDataAttributes`, `SliderRootState`, `SliderRootProps`, `SliderRootChangeEventCustomProperties`, `SliderRootChangeEventReason`, `SliderRootChangeEventDetails`, `SliderRootCommitEventReason`, `SliderRootCommitEventDetails`, `SliderLabelState`, `SliderLabelProps`, `SliderValueState`, `SliderValueProps`, `SliderControlState`, `SliderControlProps`, `SliderTrackState`, `SliderTrackProps`, `ThumbMetadata`, `SliderThumbState`, `SliderThumbProps`, `SliderIndicatorState`, `SliderIndicatorProps`
 
 ## Canonical Types
 

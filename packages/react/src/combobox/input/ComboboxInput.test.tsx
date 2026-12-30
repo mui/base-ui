@@ -284,6 +284,20 @@ describe('<Combobox.Input />', () => {
       const input = screen.getByTestId('input');
       expect(input).toHaveAttribute('aria-required', 'true');
     });
+
+    it('applies the data-required style hook only when required', async () => {
+      const { setProps } = await render(
+        <Combobox.Root required>
+          <Combobox.Input data-testid="input" />
+        </Combobox.Root>,
+      );
+
+      const input = screen.getByTestId('input');
+      expect(input).toHaveAttribute('data-required', '');
+
+      await setProps({ required: false });
+      expect(input).not.toHaveAttribute('data-required');
+    });
   });
 
   describe('onOpenChange reason', () => {

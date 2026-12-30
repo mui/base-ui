@@ -228,6 +228,7 @@ export const SelectTrigger = React.forwardRef(function SelectTrigger(
     disabled,
     value,
     readOnly,
+    required,
     popupSide,
     placeholder: !hasSelectedValue,
   };
@@ -249,6 +250,10 @@ export interface SelectTriggerState extends FieldRootState {
    * Whether the select popup is readonly.
    */
   readOnly: boolean;
+  /**
+   * Whether the select is required.
+   */
+  required: boolean;
   /**
    * Indicates which side the corresponding popup is positioned relative to its anchor.
    */
