@@ -930,6 +930,36 @@ describe('<Switch.Root />', () => {
       expect(switchElement).toHaveAttribute('data-disabled');
     });
 
+    it('should receive disabled prop from Field.Item', async () => {
+      const handleCheckedChange = vi.fn();
+      const { user } = await render(
+        <form data-testid="form">
+          <Field.Root>
+            <Field.Item disabled>
+              <Field.Label data-testid="label">Notifications</Field.Label>
+              <Switch.Root
+                name="notifications"
+                onCheckedChange={handleCheckedChange}
+                defaultChecked
+              />
+            </Field.Item>
+          </Field.Root>
+        </form>,
+      );
+
+      const switchElement = screen.getByRole('switch');
+      expect(switchElement).toHaveAttribute('data-disabled');
+      expect(switchElement).toHaveAttribute('aria-disabled', 'true');
+
+      await user.click(switchElement);
+      await user.click(screen.getByTestId('label'));
+      expect(handleCheckedChange).toHaveBeenCalledTimes(0);
+      expect(switchElement).toHaveAttribute('aria-checked', 'true');
+
+      const formData = new FormData(screen.getByTestId<HTMLFormElement>('form'));
+      expect(formData.has('notifications')).toBe(false);
+    });
+
     it('should receive name prop from Field.Root', async () => {
       await render(
         <Field.Root name="field-switch">
