@@ -1,4 +1,3 @@
-import { EMPTY_OBJECT } from '@base-ui/utils/empty';
 import type { REASONS } from './reasons';
 
 interface ReasonToEventMap {
@@ -139,7 +138,6 @@ export function createChangeEventDetails<
 ): BaseUIChangeEventDetails<Reason, CustomProperties> {
   let canceled = false;
   let allowPropagation = false;
-  const custom = customProperties ?? (EMPTY_OBJECT as CustomProperties);
   const details: BaseUIChangeEventDetail<Reason, CustomProperties> = {
     reason,
     event: (event ?? new Event('base-ui')) as ReasonToEvent<Reason>,
@@ -156,7 +154,7 @@ export function createChangeEventDetails<
       return allowPropagation;
     },
     trigger,
-    ...custom,
+    ...(customProperties as CustomProperties),
   };
   return details as BaseUIChangeEventDetails<Reason, CustomProperties>;
 }
@@ -169,11 +167,10 @@ export function createGenericEventDetails<
   event?: ReasonToEvent<Reason>,
   customProperties?: CustomProperties,
 ): BaseUIGenericEventDetails<Reason, CustomProperties> {
-  const custom = customProperties ?? (EMPTY_OBJECT as CustomProperties);
   const details: BaseUIGenericEventDetail<Reason, CustomProperties> = {
     reason,
     event: (event ?? new Event('base-ui')) as ReasonToEvent<Reason>,
-    ...custom,
+    ...(customProperties as CustomProperties),
   };
   return details as BaseUIGenericEventDetails<Reason, CustomProperties>;
 }

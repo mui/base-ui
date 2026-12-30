@@ -4,7 +4,7 @@ import { EMPTY_ARRAY } from '@base-ui/utils/empty';
 import { inertValue } from '@base-ui/utils/inertValue';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
-import { useSelectRootContext, useSelectSelectionContext } from '../root/SelectRootContext';
+import { useSelectRootContext } from '../root/SelectRootContext';
 import { CompositeList } from '../../internals/composite/list/CompositeList';
 import type { BaseUIComponentProps } from '../../internals/types';
 import { useAnchorPositioning } from '../../internals/useAnchorPositioning';
@@ -14,7 +14,7 @@ import type {
   UseAnchorPositioningSharedParameters,
 } from '../../internals/useAnchorPositioning';
 import { SelectPositionerContext } from './SelectPositionerContext';
-import { InternalBackdrop } from '../../utils/popups/InternalBackdrop';
+import { AnchoredBackdrop } from '../../utils/popups/AnchoredBackdrop';
 import { DROPDOWN_COLLISION_AVOIDANCE } from '../../internals/constants';
 import { clearStyles } from '../popup/utils';
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
@@ -43,8 +43,6 @@ export const SelectPositioner = React.forwardRef(function SelectPositioner(
 ) {
   const {
     anchor,
-    className,
-    render,
     // `useAnchorPositioning` applies the same defaults to the undefined values; the names
     // remain destructured to exclude the props from `elementProps`.
     positionMethod,
@@ -59,12 +57,10 @@ export const SelectPositioner = React.forwardRef(function SelectPositioner(
     disableAnchorTracking,
     alignItemWithTrigger: alignItemWithTriggerProp = true,
     collisionAvoidance = DROPDOWN_COLLISION_AVOIDANCE,
-    style,
     ...elementProps
   } = componentProps;
 
   const store = useSelectRootContext();
-  const selection = useSelectSelectionContext();
 
   // A filterable popup holds an input above the list, so it never overlaps the trigger.
   const { filterable } = store.context;
@@ -72,11 +68,11 @@ export const SelectPositioner = React.forwardRef(function SelectPositioner(
 
   const open = store.useState('open');
   const mounted = store.useState('mounted');
-  const modal = store.useState('modal');
-  const openMethod = store.useState('openMethod');
-  const instantType = store.useState('instantType');
+  const modal = store.useField('modal');
+  const openMethod = store.useField('openMethod');
+  const instantType = store.useField('instantType');
   const positionerElement = store.useState('positionerElement');
-  const triggerElement = store.useState('triggerElement');
+  const triggerElement = store.useField('triggerElement');
   const transitionStatus = store.useState('transitionStatus');
 
   const [controlledAlignItemWithTrigger, setControlledAlignItemWithTrigger] =
@@ -115,7 +111,6 @@ export const SelectPositioner = React.forwardRef(function SelectPositioner(
     sticky,
     disableAnchorTracking: disableAnchorTracking ?? alignItemWithTriggerActive,
     collisionAvoidance,
-    keepMounted: true,
   });
 
   const renderedSide = alignItemWithTriggerActive ? 'none' : positioning.side;
@@ -135,10 +130,9 @@ export const SelectPositioner = React.forwardRef(function SelectPositioner(
 
   const setPositionerElement = store.useStateSetter('positionerElement');
 
-  const element = usePositioner(componentProps, state, {
+  const element = usePositioner(elementProps, state, {
     styles: positionerStyles,
     transitionStatus,
-    props: elementProps,
     refs: [forwardedRef, setPositionerElement],
     hidden: !mounted,
     inert: !open,
@@ -164,8 +158,7 @@ export const SelectPositioner = React.forwardRef(function SelectPositioner(
       const itemValues = publishedItems.map((item) => item.value);
       const itemTextRefs = publishedItems.map((item) => item.textRef);
 
-      // `selection` is this render's value: the store's copy syncs after this layout effect.
-      const { value, multiple } = selection;
+      const { value, multiple } = store.context.getSelection();
       const { isItemEqualToValue } = store.context;
       const isNewItem = (itemValue: unknown, index: number) =>
         index >= previousValues.length ||
@@ -183,11 +176,12 @@ export const SelectPositioner = React.forwardRef(function SelectPositioner(
 
       valuesRef.current = itemValues;
       itemTextRefsRef.current = itemTextRefs;
-      if (selectsNewItem) {
-        store.update({ itemValues, selectionAnchor: value });
-      } else if (itemsChanged) {
-        setItemValues(itemValues);
-      }
+      store.update({
+        // Equal items keep the published array, so the selection isn't compared with each of them
+        // again. Interactions read the latest values from `valuesRef`.
+        itemValues: itemsChanged ? itemValues : previousValues,
+        selectionAnchor: selectsNewItem ? value : store.state.selectionAnchor,
+      });
       store.context.syncHighlight();
 
       // Filtering unmounts options without removing them from the select: the value stays, and
@@ -205,11 +199,8 @@ export const SelectPositioner = React.forwardRef(function SelectPositioner(
           findItemIndex(itemValues, itemValue, isItemEqualToValue) !== -1;
 
         if (!multiple && value != null && !hasItem(value)) {
-          const initialSelectedValue = store.context.initialValueRef.current;
-          const nextValue =
-            initialSelectedValue != null && hasItem(initialSelectedValue)
-              ? initialSelectedValue
-              : null;
+          const { initialValue } = store.context;
+          const nextValue = initialValue != null && hasItem(initialValue) ? initialValue : null;
           store.context.setValue(nextValue, eventDetails);
         }
 
@@ -263,7 +254,7 @@ export const SelectPositioner = React.forwardRef(function SelectPositioner(
       onMapChange={onMapChange}
     >
       <SelectPositionerContext.Provider value={contextValue}>
-        {mounted && modal && <InternalBackdrop inert={inertValue(!open)} cutout={triggerElement} />}
+        {mounted && modal && <AnchoredBackdrop inert={inertValue(!open)} cutout={triggerElement} />}
         {element}
       </SelectPositionerContext.Provider>
     </CompositeList>

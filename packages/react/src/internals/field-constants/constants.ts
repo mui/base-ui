@@ -33,12 +33,8 @@ export const DEFAULT_FIELD_ROOT_STATE: FieldRootState = {
 
 export const fieldValidityMapping = {
   valid(value: boolean | null): Record<string, string> | null {
-    if (value === null) {
-      return null;
-    }
-    if (value) {
-      return { [FieldControlDataAttributes.valid]: '' };
-    }
-    return { [FieldControlDataAttributes.invalid]: '' };
+    return value === null
+      ? null
+      : { [value ? FieldControlDataAttributes.valid : FieldControlDataAttributes.invalid]: '' };
   },
 };

@@ -87,7 +87,10 @@ export function fastComponent<P extends object, E extends HTMLElement, R extends
 
     return result;
   };
-  FastComponent.displayName = (fn as any).displayName || fn.name;
+  if (process.env.NODE_ENV !== 'production') {
+    FastComponent.displayName = (fn as any).displayName || fn.name;
+  }
+
   return FastComponent as unknown as typeof fn;
 }
 

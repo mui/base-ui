@@ -1,5 +1,6 @@
 'use client';
 import * as React from 'react';
+import { useContextCallback } from '@base-ui/utils/store';
 import { isElement } from '@floating-ui/utils/dom';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { useScrollLock } from '@base-ui/utils/useScrollLock';
@@ -19,8 +20,8 @@ export function DialogInteractions({
 }) {
   const open = store.useState('open');
   const mounted = store.useState('mounted');
-  const disablePointerDismissal = store.useState('disablePointerDismissal');
-  const modal = store.useState('modal');
+  const disablePointerDismissal = store.useField('disablePointerDismissal');
+  const modal = store.useField('modal');
   const popupElement = store.useState('popupElement');
 
   const [ownNestedOpenDialogs, setOwnNestedOpenDialogs] = React.useState(0);
@@ -28,16 +29,13 @@ export function DialogInteractions({
   const isTopmost = ownNestedOpenDialogs === 0;
 
   const dismiss = useDismiss(store, {
-    outsidePressEvent() {
-      if (store.context.internalBackdropRef.current || store.context.backdropRef.current) {
-        return 'intentional';
-      }
-      // Ensure `aria-hidden` on outside elements is removed immediately
-      // on outside press when trapping focus.
-      return {
-        mouse: modal === 'trap-focus' ? 'sloppy' : 'intentional',
-        touch: 'sloppy',
-      };
+    isIntentionalPress(isTouch) {
+      return (
+        !!(store.context.internalBackdropRef.current || store.context.backdropRef.current) ||
+        // Ensure `aria-hidden` on outside elements is removed immediately
+        // on outside press when trapping focus.
+        (!isTouch && modal !== 'trap-focus')
+      );
     },
     outsidePress(event) {
       if (!store.context.outsidePressEnabledRef.current) {
@@ -90,10 +88,10 @@ export function DialogInteractions({
 
   // Listen for nested open/close events on this store to maintain the counts.
   // A close notification is an open notification with zeroed counts.
-  store.useContextCallback('onNestedDialogOpen', (dialogCount, drawerCount) => {
+  useContextCallback(store.context, 'onNestedDialogOpen', (dialogCount, drawerCount) => {
     // A handle-backed root keeps these interactions mounted while closed. Ignore nested roots that
     // open meanwhile so their counts don't carry into the next open session.
-    if (!store.select('open') && !store.select('mounted')) {
+    if (!store.select('open') && !store.state.mounted) {
       return;
     }
     setOwnNestedOpenDialogs(dialogCount);

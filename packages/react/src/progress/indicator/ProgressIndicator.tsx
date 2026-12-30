@@ -16,8 +16,6 @@ export const ProgressIndicator = React.forwardRef(function ProgressIndicator(
   componentProps: ProgressIndicator.Props,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const { render, className, style, ...elementProps } = componentProps;
-
   const { percentageValue, state } = useProgressRootContext();
 
   const indicatorStyle: React.CSSProperties =
@@ -36,7 +34,7 @@ export const ProgressIndicator = React.forwardRef(function ProgressIndicator(
       {
         style: indicatorStyle,
       },
-      elementProps,
+      componentProps,
     ],
     stateAttributesMapping: progressStateAttributesMapping,
   });

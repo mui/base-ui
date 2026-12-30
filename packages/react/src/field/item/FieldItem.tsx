@@ -18,13 +18,7 @@ export const FieldItem = React.forwardRef(function FieldItem(
   componentProps: FieldItem.Props,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const {
-    render,
-    className,
-    style,
-    disabled: disabledProp = false,
-    ...elementProps
-  } = componentProps;
+  const { disabled: disabledProp = false, ...elementProps } = componentProps;
 
   const { state: fieldState, disabled: rootDisabled } = useFieldRootContext(false);
 
@@ -33,7 +27,7 @@ export const FieldItem = React.forwardRef(function FieldItem(
 
   const fieldItemContext: FieldItemContext = React.useMemo(() => ({ disabled }), [disabled]);
 
-  const element = useRenderElement('div', componentProps, {
+  const element = useRenderElement('div', elementProps, {
     ref: forwardedRef,
     state,
     props: elementProps,

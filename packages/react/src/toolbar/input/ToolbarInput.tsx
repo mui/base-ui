@@ -1,7 +1,7 @@
 'use client';
 import * as React from 'react';
 import type { BaseUIComponentProps, HTMLProps } from '../../internals/types';
-import { useFocusableWhenDisabled } from '../../utils/useFocusableWhenDisabled';
+import { getFocusableWhenDisabledProps } from '../../utils/getFocusableWhenDisabledProps';
 import type { ToolbarRootState } from '../root/ToolbarRoot';
 import { useToolbarRootContext } from '../root/ToolbarRootContext';
 import { useToolbarGroupContext } from '../group/ToolbarGroupContext';
@@ -18,11 +18,8 @@ export const ToolbarInput = React.forwardRef(function ToolbarInput(
   forwardedRef: React.ForwardedRef<HTMLInputElement>,
 ) {
   const {
-    className,
     focusableWhenDisabled = true,
-    render,
     disabled: disabledProp = false,
-    style,
     ...elementProps
   } = componentProps;
 
@@ -37,7 +34,7 @@ export const ToolbarInput = React.forwardRef(function ToolbarInput(
     [disabled, focusableWhenDisabled],
   );
 
-  const { props: focusableWhenDisabledProps } = useFocusableWhenDisabled({
+  const focusableWhenDisabledProps = getFocusableWhenDisabledProps({
     composite: true,
     disabled,
     focusableWhenDisabled,
@@ -63,10 +60,8 @@ export const ToolbarInput = React.forwardRef(function ToolbarInput(
 
   return (
     <CompositeItem
+      componentProps={elementProps}
       tag="input"
-      render={render}
-      className={className}
-      style={style}
       metadata={itemMetadata}
       state={state}
       refs={[forwardedRef]}

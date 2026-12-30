@@ -17,6 +17,7 @@ export interface NumberFieldRootContext {
   setValue: (
     value: number | null,
     details: NumberFieldRoot.ChangeEventDetails,
+    commit?: boolean,
   ) => ValueChangeResult;
   getStepAmount: (event?: EventWithOptionalKeyState) => number;
   incrementValue: (params: IncrementValueParameters) => ValueChangeResult;

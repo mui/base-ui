@@ -557,6 +557,32 @@ describe('<ScrollArea.Root />', () => {
       expect(new DOMMatrixReadOnly(thumb.style.transform).m41).toBeLessThan(0);
     });
 
+    it('remeasures the resized scrollbar when content replaces an equally tall placeholder', async () => {
+      function App({ ready }: { ready: boolean }) {
+        return (
+          <ScrollArea.Root style={{ width: 200, height: 200 }}>
+            <ScrollArea.Viewport style={{ width: 200, height: 200 }}>
+              {ready ? (
+                <ScrollArea.Content style={{ height: 400 }} />
+              ) : (
+                <div style={{ height: 400 }} />
+              )}
+            </ScrollArea.Viewport>
+            <ScrollArea.Scrollbar style={{ height: ready ? 100 : 200, width: 10 }}>
+              <ScrollArea.Thumb data-testid="thumb" />
+            </ScrollArea.Scrollbar>
+          </ScrollArea.Root>
+        );
+      }
+
+      const { setProps } = await render(<App ready={false} />);
+      const thumb = screen.getByTestId('thumb');
+      await waitFor(() => expect(thumb.offsetHeight).toBe(100));
+
+      await setProps({ ready: true });
+      await waitFor(() => expect(thumb.offsetHeight).toBe(50));
+    });
+
     it('measures content mounted after the viewport initial measurement', async () => {
       function App() {
         const [show, setShow] = React.useState(false);

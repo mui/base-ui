@@ -15,13 +15,12 @@ export const FloatingPortalLite = React.forwardRef(function FloatingPortalLite(
   componentProps: FloatingPortalLite.Props<any>,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const { children, container, className, render, style, ...elementProps } = componentProps;
+  const { children, container, ...elementProps } = componentProps;
 
   const { subtree } = useFloatingPortalNode({
     container,
     ref: forwardedRef,
-    componentProps,
-    elementProps,
+    componentProps: elementProps,
     children,
   });
 

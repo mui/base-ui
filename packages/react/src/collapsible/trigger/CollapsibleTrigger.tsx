@@ -4,8 +4,8 @@ import { triggerOpenStateMapping } from '../../utils/collapsibleOpenStateMapping
 import type { StateAttributesMapping } from '../../internals/getStateAttributesProps';
 import { transitionStatusMapping } from '../../internals/stateAttributesMapping';
 import type { BaseUIComponentProps, NativeButtonProps } from '../../internals/types';
-import { useCollapsibleTrigger } from './useCollapsibleTrigger';
 import type { CollapsibleRootState } from '../root/CollapsibleRoot';
+import { useCollapsibleTrigger } from './useCollapsibleTrigger';
 
 const stateAttributesMapping: StateAttributesMapping<CollapsibleRootState> = {
   ...triggerOpenStateMapping,

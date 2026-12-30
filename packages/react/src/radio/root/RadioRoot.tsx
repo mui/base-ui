@@ -40,8 +40,6 @@ export const RadioRoot = React.forwardRef(function RadioRoot<Value>(
   forwardedRef: React.ForwardedRef<HTMLElement>,
 ) {
   const {
-    render,
-    className,
     disabled: disabledProp = false,
     readOnly: readOnlyProp = false,
     required: requiredProp = false,
@@ -50,7 +48,6 @@ export const RadioRoot = React.forwardRef(function RadioRoot<Value>(
     inputRef: inputRefProp,
     nativeButton = false,
     id: idProp,
-    style,
     ...elementProps
   } = componentProps;
 
@@ -253,7 +250,7 @@ export const RadioRoot = React.forwardRef(function RadioRoot<Value>(
       : EMPTY_OBJECT,
   ];
 
-  const element = useRenderElement('span', componentProps, {
+  const element = useRenderElement('span', elementProps, {
     enabled: !isRadioGroup,
     state,
     ref: refs,
@@ -265,10 +262,8 @@ export const RadioRoot = React.forwardRef(function RadioRoot<Value>(
     <RadioRootContext.Provider value={state}>
       {isRadioGroup ? (
         <CompositeItem
+          componentProps={elementProps}
           tag="span"
-          render={render}
-          className={className}
-          style={style}
           state={state}
           refs={refs}
           props={props}

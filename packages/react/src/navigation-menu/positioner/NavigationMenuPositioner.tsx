@@ -25,7 +25,7 @@ import { useAnchorPositioning } from '../../internals/useAnchorPositioning';
 import { useFloatingRootStore } from '../../utils/popups/floating-root/useFloatingRootStore';
 import { NavigationMenuPositionerContext } from './NavigationMenuPositionerContext';
 import { DROPDOWN_COLLISION_AVOIDANCE, POPUP_COLLISION_AVOIDANCE } from '../../internals/constants';
-import { adaptiveOrigin } from '../../utils/popups/positioning/adaptiveOriginMiddleware';
+import { adaptiveOrigin } from '../../utils/popups/positioning/adaptiveOrigin';
 import { usePositioner } from '../../utils/popups/positioning/usePositioner';
 import { useNavigationMenuPopupSize } from '../popup/useNavigationMenuPopupSize';
 
@@ -52,8 +52,6 @@ export const NavigationMenuPositioner = React.forwardRef(function NavigationMenu
   } = useNavigationMenuRootContext();
 
   const {
-    className,
-    render,
     anchor,
     positionMethod,
     side = 'bottom',
@@ -66,7 +64,6 @@ export const NavigationMenuPositioner = React.forwardRef(function NavigationMenu
     arrowPadding,
     sticky,
     disableAnchorTracking,
-    style,
     ...elementProps
   } = componentProps;
 
@@ -127,7 +124,6 @@ export const NavigationMenuPositioner = React.forwardRef(function NavigationMenu
     collisionPadding,
     sticky,
     disableAnchorTracking,
-    keepMounted,
     interactionStore,
     collisionAvoidance,
     shift: { rootBoundary: 'layoutViewport' },
@@ -187,10 +183,9 @@ export const NavigationMenuPositioner = React.forwardRef(function NavigationMenu
     return addEventListener(win, 'resize', handleResize);
   }, [open, initialInstantTimeout, resizeTimeout, positionerElement]);
 
-  const element = usePositioner(componentProps, state, {
+  const element = usePositioner(elementProps, state, {
     styles: positioning.positionerStyles,
     transitionStatus,
-    props: elementProps,
     refs: [forwardedRef, setPositionerElement, popupSize.positionerRef],
     hidden: !mounted,
     inert: !open,

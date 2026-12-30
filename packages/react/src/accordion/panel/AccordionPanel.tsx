@@ -7,6 +7,7 @@ import type { AccordionRoot } from '../root/AccordionRoot';
 import type { AccordionItemState } from '../item/AccordionItem';
 import { useAccordionItemContext } from '../item/AccordionItemContext';
 import { accordionStateAttributesMapping } from '../item/stateAttributesMapping';
+import * as AccordionPanelCssVars from './AccordionPanelCssVars';
 import type { TransitionStatus } from '../../internals/useTransitionStatus';
 
 /**
@@ -23,19 +24,12 @@ export const AccordionPanel = React.forwardRef(function AccordionPanel(
   const { state, triggerId } = useAccordionItemContext();
 
   return useCollapsiblePanel(
-    {
-      'aria-labelledby': triggerId,
-      role: 'region',
-      ...componentProps,
-    },
+    { 'aria-labelledby': triggerId, role: 'region', ...componentProps },
     forwardedRef,
     accordionStateAttributesMapping,
-    '--accordion-panel',
-    {
-      hiddenUntilFound,
-      keepMounted,
-      itemState: state,
-    },
+    AccordionPanelCssVars.accordionPanelHeight,
+    AccordionPanelCssVars.accordionPanelWidth,
+    { hiddenUntilFound, keepMounted, itemState: state },
   );
 });
 

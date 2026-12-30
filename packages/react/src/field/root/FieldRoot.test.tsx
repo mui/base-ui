@@ -64,6 +64,25 @@ describe('<Field.Root />', () => {
     render,
   }));
 
+  it.each([
+    { name: 'Field.Control', control: <Field.Control />, labelled: false },
+    { name: 'labelled Field.Control', control: <Field.Control /> },
+    { name: 'labelled Checkbox', control: <Checkbox.Root /> },
+    { name: 'labelled Switch', control: <Switch.Root /> },
+    { name: 'labelled Radio', control: <Radio.Root value="a" /> },
+  ])('mounts a $name with at most one follow-up commit', async ({ control, labelled = true }) => {
+    const phases: string[] = [];
+
+    await renderNonStrict(
+      <React.Profiler id="field" onRender={(_, phase) => phases.push(phase)}>
+        <Field.Root>{labelled ? <Field.Label>Label{control}</Field.Label> : control}</Field.Root>
+      </React.Profiler>,
+    );
+
+    expect(phases[0]).toBe('mount');
+    expect(phases.length).toBeLessThanOrEqual(2);
+  });
+
   it('updates label association when replacing one control with another', async () => {
     function TestCase() {
       const [showB, setShowB] = React.useState(false);

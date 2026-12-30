@@ -19,8 +19,8 @@ export const MenuFilterPopup = React.forwardRef(function MenuFilterPopup(
   const { store, orientation } = useMenuRootContext();
 
   const open = store.useState('open');
-  const parent = store.useState('parent');
-  const openMethod = store.useState('openMethod');
+  const parent = store.useField('parent');
+  const openMethod = store.useField('openMethod');
   const lastOpenChangeReason = store.useState('lastOpenChangeReason');
 
   const interactionProps = useFilterDropdownPopup(orientation, 'Menu');

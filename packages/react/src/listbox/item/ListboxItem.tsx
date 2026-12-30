@@ -30,9 +30,6 @@ export const ListboxItem = React.memo(
     forwardedRef: React.ForwardedRef<HTMLElement>,
   ) {
     const {
-      render,
-      className,
-      style,
       value: itemValue,
       label,
       disabled: disabledProp,
@@ -56,7 +53,7 @@ export const ListboxItem = React.memo(
       metadata,
     });
 
-    const rootDisabled = store.useState('disabled');
+    const rootDisabled = store.useField('disabled');
     const active = store.useState('isActive', listItem.index);
     const highlighted = store.useState('isHighlighted', listItem.index);
     const selected = store.useState('isSelected', itemValue);
@@ -211,7 +208,7 @@ export const ListboxItem = React.memo(
       },
     };
 
-    const element = useRenderElement('div', componentProps, {
+    const element = useRenderElement('div', elementProps, {
       ref: [buttonRef, forwardedRef, listItem.ref, itemRef],
       state,
       props: [

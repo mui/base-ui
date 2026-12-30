@@ -4,6 +4,7 @@ import type { BaseUIComponentProps } from '../../internals/types';
 import type { CollapsibleRootState } from '../root/CollapsibleRoot';
 import { collapsibleStateAttributesMapping } from '../root/stateAttributesMapping';
 import { useCollapsiblePanel } from './useCollapsiblePanel';
+import * as CollapsiblePanelCssVars from './CollapsiblePanelCssVars';
 import type { TransitionStatus } from '../../internals/useTransitionStatus';
 
 /**
@@ -20,7 +21,8 @@ export const CollapsiblePanel = React.forwardRef(function CollapsiblePanel(
     componentProps,
     forwardedRef,
     collapsibleStateAttributesMapping,
-    '--collapsible-panel',
+    CollapsiblePanelCssVars.collapsiblePanelHeight,
+    CollapsiblePanelCssVars.collapsiblePanelWidth,
   );
 });
 

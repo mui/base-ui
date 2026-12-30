@@ -21,13 +21,10 @@ export const CollapsibleRoot = React.forwardRef(function CollapsibleRoot(
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
   const {
-    render,
-    className,
     defaultOpen = false,
     disabled = false,
     onOpenChange: onOpenChangeProp,
     open,
-    style,
     ...elementProps
   } = componentProps;
 
@@ -40,7 +37,7 @@ export const CollapsibleRoot = React.forwardRef(function CollapsibleRoot(
     disabled,
   });
 
-  const element = useRenderElement('div', componentProps, {
+  const element = useRenderElement('div', elementProps, {
     state: collapsible.state,
     ref: forwardedRef,
     props: elementProps,

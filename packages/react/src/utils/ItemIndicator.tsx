@@ -14,7 +14,7 @@ export const ItemIndicator = React.memo(
     componentProps: ItemIndicatorProps,
     forwardedRef: React.ForwardedRef<HTMLSpanElement>,
   ) {
-    const { render, className, style, keepMounted, selected, ...elementProps } = componentProps;
+    const { keepMounted, selected, ...elementProps } = componentProps;
 
     const indicatorRef = React.useRef<HTMLSpanElement | null>(null);
 
@@ -25,7 +25,7 @@ export const ItemIndicator = React.memo(
       transitionStatus,
     };
 
-    const element = useRenderElement('span', componentProps, {
+    const element = useRenderElement('span', elementProps, {
       ref: [forwardedRef, indicatorRef],
       state,
       props: [

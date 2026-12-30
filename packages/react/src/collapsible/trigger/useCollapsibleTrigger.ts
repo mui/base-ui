@@ -5,21 +5,15 @@ import type { StateAttributesMapping } from '../../internals/getStateAttributesP
 import { useButton } from '../../internals/use-button';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { useCollapsibleRootContext } from '../root/CollapsibleRootContext';
+import type { CollapsibleRootState } from '../root/CollapsibleRoot';
 
-export function useCollapsibleTrigger<State extends Record<string, any>>(
+export function useCollapsibleTrigger<State extends Record<string, any> = CollapsibleRootState>(
   componentProps: BaseUIComponentProps<'button', State> & NativeButtonProps,
   forwardedRef: React.ForwardedRef<any>,
   stateAttributesMapping: StateAttributesMapping<State>,
   itemState?: State,
 ) {
-  const {
-    className,
-    disabled: disabledProp,
-    render,
-    nativeButton = true,
-    style,
-    ...elementProps
-  } = componentProps;
+  const { disabled: disabledProp, nativeButton = true, ...elementProps } = componentProps;
 
   const { panelId, handleTrigger, state: collapsibleState } = useCollapsibleRootContext();
   const { open, disabled: contextDisabled } = collapsibleState;
@@ -31,7 +25,7 @@ export function useCollapsibleTrigger<State extends Record<string, any>>(
     native: nativeButton,
   });
 
-  return useRenderElement('button', componentProps, {
+  return useRenderElement('button', elementProps, {
     state: { ...(itemState ?? (collapsibleState as unknown as State)), disabled },
     ref: [forwardedRef, buttonRef],
     props: [

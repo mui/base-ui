@@ -23,14 +23,11 @@ export const Form = React.forwardRef(function Form<
   FormValues extends Record<string, any> = Record<string, any>,
 >(componentProps: Form.Props<FormValues>, forwardedRef: React.ForwardedRef<HTMLFormElement>) {
   const {
-    render,
-    className,
     validationMode = 'onSubmit',
     errors: externalErrors,
     onSubmit,
     onFormSubmit,
     actionsRef,
-    style,
     ...elementProps
   } = componentProps;
 
@@ -102,7 +99,7 @@ export const Form = React.forwardRef(function Form<
     [fields],
   );
 
-  const element = useRenderElement('form', componentProps, {
+  const element = useRenderElement('form', elementProps, {
     ref: [forwardedRef, elementRef],
     props: [
       {

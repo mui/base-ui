@@ -10,15 +10,9 @@ import { isMouseLikePointerType } from '../event';
 
 function createVirtualElement(
   domElement: Element | null | undefined,
-  {
-    axis,
-    storeContext,
-    pointerType,
-  }: {
-    axis: 'x' | 'y' | 'both';
-    storeContext: Pick<PopupInteractionContext, 'openEvent'>;
-    pointerType: string | undefined;
-  },
+  axis: 'x' | 'y' | 'both',
+  context: Pick<PopupInteractionContext, 'openEvent'>,
+  pointerType: string | undefined,
   { clientX: x, clientY: y }: Pick<MouseEvent, 'clientX' | 'clientY'>,
 ) {
   const trackX = axis !== 'y';
@@ -33,7 +27,7 @@ function createVirtualElement(
       const rect = domElement?.getBoundingClientRect() ?? { x: 0, y: 0, width: 0, height: 0 };
       const followCursor =
         firstRead ||
-        (['mouseenter', 'mousemove'].includes(storeContext.openEvent?.type || '') &&
+        (['mouseenter', 'mousemove'].includes(context.openEvent?.type || '') &&
           pointerType !== 'touch');
 
       if (firstRead) {
@@ -107,11 +101,9 @@ export function useClientPoint(
         'anchorOverride',
         createVirtualElement(
           referenceElement ?? domReference,
-          {
-            axis,
-            storeContext,
-            pointerType,
-          },
+          axis,
+          storeContext,
+          pointerType,
           event,
         ),
       );

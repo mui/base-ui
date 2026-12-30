@@ -20,27 +20,27 @@ export const SelectLabel = React.forwardRef(function SelectLabel(
   componentProps: SelectLabel.Props,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const { render, className, style, ...elementProps } = componentProps;
   // Keep label id derived from the root and ignore runtime `id` overrides from untyped consumers.
-  const elementPropsWithoutId = elementProps as typeof elementProps & { id?: string | undefined };
-  delete elementPropsWithoutId.id;
+  const { id: ignoredId, ...elementProps } = componentProps as typeof componentProps & {
+    id?: string | undefined;
+  };
 
   const fieldRootContext = useFieldRootContext();
   const store = useSelectRootContext();
 
-  const triggerElement = store.useState('triggerElement');
-  const rootId = store.useState('id');
+  const triggerElement = store.useField('triggerElement');
+  const rootId = store.useField('id');
   const defaultLabelId = getDefaultLabelId(rootId);
 
   const setLabelId = useStoreIdSetter(store, 'labelId');
   const labelProps = useLabel({
     id: defaultLabelId,
-    render,
+    render: componentProps.render,
     fallbackControlId: triggerElement?.id ?? rootId,
     setLabelId,
   });
 
-  return useRenderElement('div', componentProps, {
+  return useRenderElement('div', elementProps, {
     ref: forwardedRef,
     state: fieldRootContext.state,
     props: [labelProps, elementProps],

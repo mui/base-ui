@@ -21,7 +21,7 @@ export const CheckboxIndicator = React.forwardRef(function CheckboxIndicator(
   componentProps: CheckboxIndicator.Props,
   forwardedRef: React.ForwardedRef<HTMLSpanElement>,
 ) {
-  const { render, className, style, keepMounted = false, ...elementProps } = componentProps;
+  const { keepMounted = false, ...elementProps } = componentProps;
 
   const rootState = useCheckboxRootContext();
 
@@ -53,7 +53,7 @@ export const CheckboxIndicator = React.forwardRef(function CheckboxIndicator(
     ...transitionStatusMapping,
   };
 
-  return useRenderElement('span', componentProps, {
+  return useRenderElement('span', elementProps, {
     enabled: keepMounted || mounted,
     ref: [forwardedRef, indicatorRef],
     state,

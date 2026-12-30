@@ -1756,6 +1756,10 @@ describe('<Menu.FilterProvider><Menu.Root/></Menu.FilterProvider>', () => {
 
         const { user } = await render(<Test />);
         const input = screen.getByRole('searchbox', { name: 'Filter fruit' });
+        // The parent menu takes focus on a frame after it opens, which would blur the input.
+        await waitFor(() => {
+          expect(screen.getByRole('menuitem', { name: 'Fruit' })).toHaveFocus();
+        });
         await user.click(input);
         await user.type(input, 'ap');
         await waitFor(() => {

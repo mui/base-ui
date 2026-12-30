@@ -7,11 +7,11 @@ import { useRenderElement } from '../../internals/useRenderElement';
 import type { BaseUIComponentProps } from '../../internals/types';
 import type { TransitionStatus } from '../../internals/useTransitionStatus';
 import { useDialogPortalContext } from '../portal/DialogPortalContext';
-import { useOpenChangeComplete } from '../../internals/useOpenChangeComplete';
 import { useDialogPopupKeyDown } from './useDialogPopupKeyDown';
 import {
   FOCUSABLE_POPUP_PROPS,
   createDefaultInitialFocus,
+  usePopupOpenComplete,
 } from '../../utils/popups/popupStoreUtils';
 import * as DialogPopupCssVars from './DialogPopupCssVars';
 import { dialogStateAttributesMapping } from '../utils/stateAttributesMapping';
@@ -26,44 +26,28 @@ export const DialogPopup = React.forwardRef(function DialogPopup(
   componentProps: DialogPopup.Props,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const {
-    render,
-    className,
-    style,
-    finalFocus,
-    initialFocus,
-    id: idProp,
-    ...elementProps
-  } = componentProps;
+  const { finalFocus, initialFocus, id: idProp, ...elementProps } = componentProps;
 
   const store = useDialogRootContext();
   const onKeyDown = useDialogPopupKeyDown();
 
-  const descriptionElementId = store.useState('descriptionElementId');
-  const disablePointerDismissal = store.useState('disablePointerDismissal');
-  const rootPopupProps = store.useState('popupProps');
-  const modal = store.useState('modal');
+  const descriptionElementId = store.useField('descriptionElementId');
+  const disablePointerDismissal = store.useField('disablePointerDismissal');
+  const rootPopupProps = store.useField('popupProps');
+  const modal = store.useField('modal');
   const mounted = store.useState('mounted');
-  const nested = store.useState('nested');
-  const nestedOpenDialogCount = store.useState('nestedOpenDialogCount');
+  const nested = store.useField('nested');
+  const nestedOpenDialogCount = store.useField('nestedOpenDialogCount');
   const open = store.useState('open');
-  const openMethod = store.useState('openMethod');
-  const titleElementId = store.useState('titleElementId');
+  const openMethod = store.useField('openMethod');
+  const titleElementId = store.useField('titleElementId');
   const transitionStatus = store.useState('transitionStatus');
-  const role = store.useState('role');
+  const role = store.useField('role');
   const defaultPopupId = store.useState('defaultPopupId');
 
   useDialogPortalContext();
 
-  useOpenChangeComplete({
-    open,
-    ref: store.context.popupRef,
-    onComplete() {
-      if (open) {
-        store.context.onOpenChangeComplete?.(true);
-      }
-    },
-  });
+  usePopupOpenComplete(store, open);
 
   const resolvedInitialFocus =
     initialFocus === undefined ? createDefaultInitialFocus(store.context.popupRef) : initialFocus;
@@ -79,7 +63,7 @@ export const DialogPopup = React.forwardRef(function DialogPopup(
     nestedDialogOpen,
   };
 
-  const element = useRenderElement('div', componentProps, {
+  const element = useRenderElement('div', elementProps, {
     state,
     props: [
       rootPopupProps,
@@ -142,6 +126,8 @@ export interface DialogPopupProps extends BaseUIComponentProps<'div', DialogPopu
    * - `RefObject`: Move focus to the ref element.
    * - `function`: Called with the interaction type (`mouse`, `touch`, `pen`, or `keyboard`).
    *   Return an element to focus, `true` to use the default behavior, `null` to fall back to the default behavior, or `false`/`undefined` to do nothing.
+   *
+   * If an outside press closes the popup and moves focus to another control or popup, focus stays there.
    */
   finalFocus?:
     | boolean

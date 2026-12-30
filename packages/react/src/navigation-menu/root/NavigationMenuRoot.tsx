@@ -50,9 +50,6 @@ export const NavigationMenuRoot = React.forwardRef(function NavigationMenuRoot<V
     closeDelay = 50,
     orientation = 'horizontal',
     onOpenChangeComplete,
-    className,
-    render,
-    style,
     ...elementProps
   } = componentProps;
 
@@ -251,11 +248,7 @@ export const NavigationMenuRoot = React.forwardRef(function NavigationMenuRoot<V
 
   const jsx = (
     <NavigationMenuRootContext.Provider value={contextValue}>
-      <TreeContext
-        componentProps={componentProps}
-        elementProps={elementProps}
-        forwardedRef={forwardedRef}
-      />
+      <TreeContext componentProps={elementProps} forwardedRef={forwardedRef} />
     </NavigationMenuRootContext.Provider>
   );
 
@@ -265,9 +258,8 @@ export const NavigationMenuRoot = React.forwardRef(function NavigationMenuRoot<V
   <Value = any>(props: NavigationMenuRoot.Props<Value>): React.JSX.Element;
 };
 
-function TreeContext<Value>(props: {
-  componentProps: NavigationMenuRoot.Props<Value>;
-  elementProps: React.ComponentProps<'nav'>;
+function TreeContext(props: {
+  componentProps: BaseUIComponentProps<'nav', NavigationMenuRootState>;
   forwardedRef: React.ForwardedRef<HTMLElement>;
 }) {
   const nodeId = usePopupNodeId();
@@ -278,7 +270,7 @@ function TreeContext<Value>(props: {
   const element = useRenderElement(nested ? 'div' : 'nav', props.componentProps, {
     state,
     ref: [props.forwardedRef, rootRef],
-    props: props.elementProps,
+    props: props.componentProps,
   });
 
   return (

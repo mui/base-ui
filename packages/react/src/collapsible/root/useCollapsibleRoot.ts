@@ -4,9 +4,9 @@ import { useControlled } from '@base-ui/utils/useControlled';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
-import { useTransitionStatus } from '../../internals/useTransitionStatus';
-import type { CollapsibleRoot, CollapsibleRootState } from './CollapsibleRoot';
+import { useCollapsibleTransitionStatus } from './useCollapsibleTransitionStatus';
 import { useFallbackId } from './useFallbackId';
+import type { CollapsibleRoot, CollapsibleRootState } from './CollapsibleRoot';
 
 export function useCollapsibleRoot(
   parameters: UseCollapsibleRootParameters,
@@ -20,7 +20,7 @@ export function useCollapsibleRoot(
     state: 'open',
   });
 
-  const { mounted, setMounted, transitionStatus } = useTransitionStatus(open, true, true);
+  const { mounted, setMounted, transitionStatus } = useCollapsibleTransitionStatus(open);
 
   const [defaultPanelId, panelId, setPanelIdState] = useFallbackId();
 
@@ -47,11 +47,7 @@ export function useCollapsibleRoot(
       setMounted,
       setOpen,
       setPanelIdState,
-      state: {
-        open,
-        disabled,
-        transitionStatus,
-      },
+      state: { open, disabled, transitionStatus },
     }),
     [
       defaultPanelId,
@@ -110,5 +106,3 @@ export interface UseCollapsibleRootReturnValue {
   setPanelIdState: React.Dispatch<React.SetStateAction<string | null | undefined>>;
   state: CollapsibleRootState;
 }
-
-export interface UseCollapsibleRootState {}
