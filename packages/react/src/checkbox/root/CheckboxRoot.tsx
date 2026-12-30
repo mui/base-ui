@@ -157,7 +157,7 @@ export const CheckboxRoot = React.forwardRef(function CheckboxRoot(
   const mergedInputRef = useMergedRefs(inputRefProp, inputRef, parent ? undefined : registerInput);
   const ariaLabelledBy = useAriaLabelledBy(
     ariaLabelledByProp,
-    labelId,
+    ownsControlId ? labelId : undefined,
     inputRef,
     !nativeButton,
     controlId,
