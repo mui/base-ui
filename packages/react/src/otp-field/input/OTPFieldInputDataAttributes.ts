@@ -19,19 +19,19 @@ export const readonly = 'data-readonly';
  */
 export const required = 'data-required';
 /**
- * Present when the OTP field is in a valid state (when wrapped in Field.Root).
+ * Present when the enclosing field is valid.
  */
 export const valid = 'data-valid';
 /**
- * Present when the OTP field is in an invalid state (when wrapped in Field.Root).
+ * Present when the enclosing field is invalid.
  */
 export const invalid = 'data-invalid';
 /**
- * Present when the OTP field has been touched (when wrapped in Field.Root).
+ * Present when the enclosing field has been touched.
  */
 export const touched = 'data-touched';
 /**
- * Present when the OTP field's value has changed (when wrapped in Field.Root).
+ * Present when the enclosing field's value has changed.
  */
 export const dirty = 'data-dirty';
 /**

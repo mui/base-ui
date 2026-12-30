@@ -138,9 +138,10 @@ export interface AccordionItemProps
    * open state.
    * @example
    * ```tsx
-   * <Accordion.Root value={['a']}>
-   *   <Accordion.Item value="a" /> // initially open
-   *   <Accordion.Item value="b" /> // initially closed
+   * // Item "a" is initially open, and item "b" is initially closed
+   * <Accordion.Root defaultValue={['a']}>
+   *   <Accordion.Item value="a" />
+   *   <Accordion.Item value="b" />
    * </Accordion.Root>
    * ```
    */

@@ -204,12 +204,12 @@ Renders a `<button>` element.
 | data-disabled   | -                                                                                  | Present when the component is disabled.                                            |
 | data-readonly   | -                                                                                  | Present when the component is readonly.                                            |
 | data-required   | -                                                                                  | Present when the component is required.                                            |
-| data-valid      | -                                                                                  | Present when the component is in a valid state (when wrapped in Field.Root).       |
-| data-invalid    | -                                                                                  | Present when the component is in an invalid state (when wrapped in Field.Root).    |
-| data-dirty      | -                                                                                  | Present when the component's value has changed (when wrapped in Field.Root).       |
-| data-touched    | -                                                                                  | Present when the component has been touched (when wrapped in Field.Root).          |
-| data-filled     | -                                                                                  | Present when the component has a value (when wrapped in Field.Root).               |
-| data-focused    | -                                                                                  | Present when the trigger is focused (when wrapped in Field.Root).                  |
+| data-valid      | -                                                                                  | Present when the enclosing field is valid.                                         |
+| data-invalid    | -                                                                                  | Present when the enclosing field is invalid.                                       |
+| data-dirty      | -                                                                                  | Present when the enclosing field's value has changed.                              |
+| data-touched    | -                                                                                  | Present when the enclosing field has been touched.                                 |
+| data-filled     | -                                                                                  | Present when the enclosing field has a value.                                      |
+| data-focused    | -                                                                                  | Present when the enclosing field has focus.                                        |
 
 ### Trigger.Props
 
@@ -288,12 +288,12 @@ Renders an `<input>` element.
 | data-disabled   | -                                                                                  | Present when the component is disabled.                                            |
 | data-readonly   | -                                                                                  | Present when the component is readonly.                                            |
 | data-required   | -                                                                                  | Present when the component is required.                                            |
-| data-valid      | -                                                                                  | Present when the component is in a valid state (when wrapped in Field.Root).       |
-| data-invalid    | -                                                                                  | Present when the component is in an invalid state (when wrapped in Field.Root).    |
-| data-dirty      | -                                                                                  | Present when the component's value has changed (when wrapped in Field.Root).       |
-| data-touched    | -                                                                                  | Present when the component has been touched (when wrapped in Field.Root).          |
-| data-filled     | -                                                                                  | Present when the component has a value (when wrapped in Field.Root).               |
-| data-focused    | -                                                                                  | Present when the input is focused (when wrapped in Field.Root).                    |
+| data-valid      | -                                                                                  | Present when the enclosing field is valid.                                         |
+| data-invalid    | -                                                                                  | Present when the enclosing field is invalid.                                       |
+| data-dirty      | -                                                                                  | Present when the enclosing field's value has changed.                              |
+| data-touched    | -                                                                                  | Present when the enclosing field has been touched.                                 |
+| data-filled     | -                                                                                  | Present when the enclosing field has a value.                                      |
+| data-focused    | -                                                                                  | Present when the enclosing field has focus.                                        |
 
 ### Input.Props
 
@@ -486,7 +486,8 @@ type AutocompleteBackdropState = {
 
 ### Positioner
 
-Positions the popup against the trigger.
+Positions the popup against the input group or input by default.
+When the input is inside the popup, the trigger is the default anchor.
 Renders a `<div>` element.
 
 **Positioner Props:**
@@ -1104,17 +1105,17 @@ declare namespace AutocompleteInputDataAttributes {
   const popupSide: 'data-popup-side';
   /** Present when the component is required. */
   const required: 'data-required';
-  /** Present when the component is in a valid state (when wrapped in Field.Root). */
+  /** Present when the enclosing field is valid. */
   const valid: 'data-valid';
-  /** Present when the component is in an invalid state (when wrapped in Field.Root). */
+  /** Present when the enclosing field is invalid. */
   const invalid: 'data-invalid';
-  /** Present when the component has been touched (when wrapped in Field.Root). */
+  /** Present when the enclosing field has been touched. */
   const touched: 'data-touched';
-  /** Present when the component's value has changed (when wrapped in Field.Root). */
+  /** Present when the enclosing field's value has changed. */
   const dirty: 'data-dirty';
-  /** Present when the component has a value (when wrapped in Field.Root). */
+  /** Present when the enclosing field has a value. */
   const filled: 'data-filled';
-  /** Present when the input is focused (when wrapped in Field.Root). */
+  /** Present when the enclosing field has focus. */
   const focused: 'data-focused';
   /** Present when the corresponding items list is empty. */
   const listEmpty: 'data-list-empty';
@@ -1307,17 +1308,17 @@ declare namespace AutocompleteTriggerDataAttributes {
   const popupSide: 'data-popup-side';
   /** Present when the component is required. */
   const required: 'data-required';
-  /** Present when the component is in a valid state (when wrapped in Field.Root). */
+  /** Present when the enclosing field is valid. */
   const valid: 'data-valid';
-  /** Present when the component is in an invalid state (when wrapped in Field.Root). */
+  /** Present when the enclosing field is invalid. */
   const invalid: 'data-invalid';
-  /** Present when the component has been touched (when wrapped in Field.Root). */
+  /** Present when the enclosing field has been touched. */
   const touched: 'data-touched';
-  /** Present when the component's value has changed (when wrapped in Field.Root). */
+  /** Present when the enclosing field's value has changed. */
   const dirty: 'data-dirty';
-  /** Present when the component has a value (when wrapped in Field.Root). */
+  /** Present when the enclosing field has a value. */
   const filled: 'data-filled';
-  /** Present when the trigger is focused (when wrapped in Field.Root). */
+  /** Present when the enclosing field has focus. */
   const focused: 'data-focused';
   /** Present when the corresponding items list is empty. */
   const listEmpty: 'data-list-empty';
