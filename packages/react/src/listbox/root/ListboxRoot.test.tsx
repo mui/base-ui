@@ -4424,6 +4424,39 @@ describe('<Listbox.Root />', () => {
       });
     });
 
+    it('checks only the items that leave the range when it shrinks', async () => {
+      const isDisabled = vi.fn(() => false);
+      const items = Listbox.createItems(ALL_ITEMS, {
+        getValue: (item) => item,
+        getLabel: (item) => item,
+        isDisabled,
+      });
+      const handleValueChange = vi.fn();
+      await render(
+        <Listbox.Root multiple items={items} onValueChange={handleValueChange}>
+          <Listbox.List>
+            {ALL_ITEMS.slice(-5).map((item) => (
+              <Listbox.Item key={item} value={item}>
+                {item}
+              </Listbox.Item>
+            ))}
+          </Listbox.List>
+        </Listbox.Root>,
+      );
+      await act(async () => screen.getByRole('option', { name: 'Item 97' }).focus());
+      fireEvent.keyDown(document.activeElement as HTMLElement, {
+        key: 'ArrowDown',
+        shiftKey: true,
+      });
+      expect(handleValueChange.mock.lastCall?.[0]).toEqual(['Item 97', 'Item 98']);
+      isDisabled.mockClear();
+
+      fireEvent.keyDown(document.activeElement as HTMLElement, { key: 'ArrowUp', shiftKey: true });
+
+      expect(handleValueChange.mock.lastCall?.[0]).toEqual(['Item 97']);
+      expect(isDisabled.mock.calls.length).toBeLessThan(ALL_ITEMS.length / 2);
+    });
+
     describe('while the item that receives focus is not rendered', () => {
       async function moveToUnrenderedItem(props: React.ComponentProps<typeof VirtualList> = {}) {
         const view = await render(<VirtualList follow={false} {...props} />);

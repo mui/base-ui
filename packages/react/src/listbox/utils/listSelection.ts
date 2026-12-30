@@ -248,13 +248,11 @@ function resizeRange(store: ListboxStore, previousRange: any[] | null, range: an
     leaving.delete(item);
   }
 
-  // Keep filtered-out and disabled selections. Looking up each value separately would
-  // scan the rendered items once per value.
+  // Keep filtered-out and disabled selections.
   const removed = new Set<any>();
-  const count = store.getCount();
-  for (let i = 0; i < count && removed.size < leaving.size; i += 1) {
-    const item = enabledValueAt(store, i);
-    if (leaving.has(item)) {
+  for (const item of leaving) {
+    const index = store.indexOfValue(item);
+    if (index !== -1 && !store.isItemDisabled(index)) {
       removed.add(item);
     }
   }
