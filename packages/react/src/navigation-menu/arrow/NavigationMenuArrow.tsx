@@ -4,7 +4,7 @@ import { useNavigationMenuPositionerContext } from '../positioner/NavigationMenu
 import { useNavigationMenuRootContext } from '../root/NavigationMenuRootContext';
 import type { Align, Side } from '../../internals/useAnchorPositioning';
 import type { BaseUIComponentProps } from '../../internals/types';
-import { usePopupArrow } from '../../utils/popups/popupParts';
+import { usePopupArrow } from '../../utils/popups/usePopupArrow';
 import { getDisabledMountTransitionStyles } from '../../internals/getDisabledMountTransitionStyles';
 
 /**
@@ -18,10 +18,15 @@ export const NavigationMenuArrow = React.forwardRef(function NavigationMenuArrow
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
   const { open, transitionStatus } = useNavigationMenuRootContext();
+  const positioning = useNavigationMenuPositionerContext();
 
-  return usePopupArrow(componentProps, forwardedRef, open, useNavigationMenuPositionerContext(), {
-    extraProps: getDisabledMountTransitionStyles(transitionStatus),
-  });
+  return usePopupArrow(
+    positioning,
+    { open },
+    componentProps,
+    forwardedRef,
+    getDisabledMountTransitionStyles(transitionStatus),
+  );
 });
 
 export interface NavigationMenuArrowState {

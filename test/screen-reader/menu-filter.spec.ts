@@ -7,6 +7,10 @@ test.use({ screenReaderStartOptions: { capture: true } });
 // A successful retry must not hide an intermittent opening-announcement regression.
 test.describe.configure({ retries: 0 });
 
+// Capturing waits for a second of silence after every command, and typing is a command per character.
+// Skip it where the test doesn't check the speech. The next captured command stops leftover speech.
+const SILENT = { capture: false };
+
 for (const activation of ['Enter', 'screen reader activation'] as const) {
   for (const attempt of [1, 2, 3]) {
     test(`announces the first action and exposes the filter input with ${activation} (${attempt})`, async ({
@@ -51,14 +55,14 @@ for (const activation of ['Enter', 'screen reader activation'] as const) {
       await expect(input).not.toHaveAttribute('aria-activedescendant');
       expect(await screenReader.lastSpokenPhrase()).toMatch(/filter actions.*(?:edit|search)/i);
 
-      await screenReader.type('Save');
+      await screenReader.type('Save', SILENT);
       await expect(input).toHaveValue('Save');
       await expect(page.getByRole('menuitem', { name: 'New file', exact: true })).toBeHidden();
 
       await screenReader.press('ArrowDown');
       expect(await screenReader.lastSpokenPhrase()).toMatch(/\bsave(?:,|$)/i);
 
-      await screenReader.press('Escape');
+      await screenReader.press('Escape', SILENT);
       await expect(page.getByRole('button', { name: 'Actions' })).toBeFocused();
     });
   }
@@ -73,7 +77,8 @@ test('announces the first submenu action and its filter input in the navigation 
   await screenReader.navigateToWebContent();
   await navigateToItem(screenReader, /actions/i);
   await screenReader.press('Enter');
-  await screenReader.type('Move');
+  await screenReader.type('Move', SILENT);
+  await expect(page.getByRole('searchbox', { name: 'Filter actions' })).toHaveValue('Move');
   await screenReader.press('ArrowDown');
   await screenReader.press('ArrowRight');
 
@@ -87,11 +92,11 @@ test('announces the first submenu action and its filter input in the navigation 
   await expect(input).not.toHaveAttribute('aria-activedescendant');
   expect(await screenReader.lastSpokenPhrase()).toMatch(/filter folders.*(?:edit|search)/i);
 
-  await screenReader.type('Projects');
+  await screenReader.type('Projects', SILENT);
   await expect(input).toHaveValue('Projects');
   await screenReader.press('ArrowDown');
   expect(await screenReader.lastSpokenPhrase()).toMatch(/projects/i);
 
-  await screenReader.press('Escape');
+  await screenReader.press('Escape', SILENT);
   await expect(page.getByRole('searchbox', { name: 'Filter actions' })).toBeFocused();
 });

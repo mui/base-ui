@@ -48,7 +48,7 @@ class TestHandle extends BasePopupHandle<FakeStore, FakeStore, string | null | u
 
 function registerTrigger(store: FakeStore, id: string) {
   const element = document.createElement('button');
-  store.context.triggerElements.add(id, element);
+  store.context.triggerElements.set(id, element);
   return element;
 }
 

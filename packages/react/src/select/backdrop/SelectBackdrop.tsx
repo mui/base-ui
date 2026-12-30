@@ -1,9 +1,9 @@
 'use client';
 import * as React from 'react';
+import { usePopupBackdrop } from '../../utils/popups/usePopupBackdrop';
 import type { BaseUIComponentProps } from '../../internals/types';
 import { useSelectRootContext } from '../root/SelectRootContext';
 import type { TransitionStatus } from '../../internals/useTransitionStatus';
-import { usePopupBackdrop } from '../../utils/popups/popupParts';
 
 /**
  * An overlay displayed beneath the select popup.
@@ -15,7 +15,9 @@ export const SelectBackdrop = React.forwardRef(function SelectBackdrop(
   componentProps: SelectBackdrop.Props,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  return usePopupBackdrop(componentProps, forwardedRef, useSelectRootContext());
+  const store = useSelectRootContext();
+
+  return usePopupBackdrop(store, componentProps, forwardedRef);
 });
 
 export interface SelectBackdropState {

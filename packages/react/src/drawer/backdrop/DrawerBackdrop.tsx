@@ -2,10 +2,18 @@
 import * as React from 'react';
 import { useDialogRootContext } from '../../dialog/root/DialogRootContext';
 import type { TransitionStatus } from '../../internals/useTransitionStatus';
+import { usePopupBackdrop } from '../../utils/popups/usePopupBackdrop';
 import type { BaseUIComponentProps } from '../../internals/types';
-import { usePopupBackdrop } from '../../utils/popups/popupParts';
 import * as DrawerPopupCssVars from '../popup/DrawerPopupCssVars';
 import * as DrawerBackdropCssVars from './DrawerBackdropCssVars';
+
+function getBackdropStyle({ open }: { open: boolean }) {
+  return {
+    pointerEvents: !open ? 'none' : undefined,
+    [DrawerBackdropCssVars.swipeProgress]: '0',
+    [DrawerPopupCssVars.swipeStrength]: '1',
+  } as React.CSSProperties;
+}
 
 /**
  * An overlay displayed beneath the popup.
@@ -17,20 +25,18 @@ export const DrawerBackdrop = React.forwardRef(function DrawerBackdrop(
   componentProps: DrawerBackdrop.Props,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const { forceRender = false, ...backdropProps } = componentProps;
-  const store = useDialogRootContext();
-  const open = store.useState('open');
-  const nested = store.useState('nested');
+  const { forceRender = false, ...elementProps } = componentProps;
 
-  return usePopupBackdrop(backdropProps, forwardedRef, store, {
-    ref: store.context.backdropRef,
-    enabled: forceRender || !nested,
-    style: {
-      pointerEvents: !open ? 'none' : undefined,
-      [DrawerBackdropCssVars.swipeProgress]: '0',
-      [DrawerPopupCssVars.swipeStrength]: '1',
-    } as React.CSSProperties,
-  });
+  const store = useDialogRootContext();
+  const nested = store.useField('nested');
+
+  return usePopupBackdrop(
+    store,
+    elementProps,
+    [store.context.backdropRef, forwardedRef],
+    getBackdropStyle,
+    forceRender || !nested,
+  );
 });
 
 export interface DrawerBackdropProps extends BaseUIComponentProps<'div', DrawerBackdropState> {

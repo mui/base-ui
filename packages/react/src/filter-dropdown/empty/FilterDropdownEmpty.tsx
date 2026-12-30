@@ -15,8 +15,6 @@ export const FilterDropdownEmpty = React.forwardRef(function FilterDropdownEmpty
   componentProps: FilterDropdownEmpty.Props,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const { render, className, style, ...elementProps } = componentProps;
-
   const { store } = useFilterDropdownItemContext();
 
   const isEmpty = useStore(store, selectors.isEmpty);
@@ -42,7 +40,7 @@ export const FilterDropdownEmpty = React.forwardRef(function FilterDropdownEmpty
         'aria-live': 'polite',
         'aria-atomic': true,
       },
-      elementProps,
+      componentProps,
     ],
   });
 });

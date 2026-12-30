@@ -1,5 +1,6 @@
 'use client';
 import * as React from 'react';
+import { useSyncedValues } from '@base-ui/utils/store';
 import { fastComponent } from '@base-ui/utils/fastHooks';
 import { useDismiss } from '../../utils/popups/interactions/useDismiss';
 import { PopupTree } from '../../utils/popups/tree/PopupTree';
@@ -35,7 +36,7 @@ const PopoverRootComponent = fastComponent(function PopoverRootComponent<Payload
 
   usePopupRootSync(store, open);
 
-  store.useSyncedValues({
+  useSyncedValues(store, {
     modal,
   });
 
@@ -191,12 +192,9 @@ function PopoverInteractions({
   modal: boolean | 'trap-focus';
 }) {
   const dismiss = useDismiss(store, {
-    outsidePressEvent: {
-      // Ensure `aria-hidden` on outside elements is removed immediately
-      // on outside press when trapping focus.
-      mouse: modal === 'trap-focus' ? 'sloppy' : 'intentional',
-      touch: 'sloppy',
-    },
+    // Ensure `aria-hidden` on outside elements is removed immediately
+    // on outside press when trapping focus.
+    isIntentionalPress: (isTouch) => !isTouch && modal !== 'trap-focus',
   });
 
   // `useDismiss` is not given an `enabled` option, so it always returns both prop bags. Restore

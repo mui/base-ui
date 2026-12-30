@@ -20,9 +20,6 @@ export function DrawerProvider(props: DrawerProvider.Props) {
 
   const setDrawerOpen = useStableCallback((drawer: object, open: boolean) => {
     const openDrawers = openDrawersRef.current;
-    if (openDrawers.has(drawer) === open) {
-      return;
-    }
 
     const wasActive = openDrawers.size > 0;
     if (open) {
@@ -77,31 +74,15 @@ function createVisualStateStore(): DrawerVisualStateStore {
 
   return {
     getSnapshot: () => state,
-    set(nextState) {
-      let nextSwipeProgress = state.swipeProgress;
-      if (nextState.swipeProgress !== undefined) {
-        nextSwipeProgress = Number.isFinite(nextState.swipeProgress) ? nextState.swipeProgress : 0;
-      }
+    set({ swipeProgress = state.swipeProgress, frontmostHeight = state.frontmostHeight }) {
+      swipeProgress = Number.isFinite(swipeProgress) ? swipeProgress : 0;
+      frontmostHeight = Number.isFinite(frontmostHeight) ? frontmostHeight : 0;
 
-      let nextFrontmostHeight = state.frontmostHeight;
-      if (nextState.frontmostHeight !== undefined) {
-        nextFrontmostHeight = Number.isFinite(nextState.frontmostHeight)
-          ? nextState.frontmostHeight
-          : 0;
-      }
-
-      if (
-        nextSwipeProgress === state.swipeProgress &&
-        nextFrontmostHeight === state.frontmostHeight
-      ) {
+      if (swipeProgress === state.swipeProgress && frontmostHeight === state.frontmostHeight) {
         return;
       }
 
-      state = {
-        swipeProgress: nextSwipeProgress,
-        frontmostHeight: nextFrontmostHeight,
-      };
-
+      state = { swipeProgress, frontmostHeight };
       listeners.forEach((listener) => {
         listener();
       });

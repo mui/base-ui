@@ -1,9 +1,9 @@
 'use client';
 import * as React from 'react';
 import { usePreviewCardRootContext } from '../root/PreviewCardContext';
+import { usePopupBackdrop } from '../../utils/popups/usePopupBackdrop';
 import type { BaseUIComponentProps } from '../../internals/types';
 import type { TransitionStatus } from '../../internals/useTransitionStatus';
-import { usePopupBackdrop } from '../../utils/popups/popupParts';
 
 /**
  * A presentational overlay displayed beneath the popup.
@@ -17,9 +17,7 @@ export const PreviewCardBackdrop = React.forwardRef(function PreviewCardBackdrop
 ) {
   const store = usePreviewCardRootContext();
 
-  return usePopupBackdrop(componentProps, forwardedRef, store, {
-    style: { pointerEvents: 'none' },
-  });
+  return usePopupBackdrop(store, componentProps, forwardedRef, { pointerEvents: 'none' });
 });
 
 export interface PreviewCardBackdropState {

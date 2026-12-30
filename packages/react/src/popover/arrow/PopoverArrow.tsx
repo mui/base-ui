@@ -3,8 +3,8 @@ import * as React from 'react';
 import { usePopoverPositionerContext } from '../positioner/PopoverPositionerContext';
 import { usePopoverRootContext } from '../root/PopoverRootContext';
 import type { Align, Side } from '../../internals/useAnchorPositioning';
+import { usePopupArrow } from '../../utils/popups/usePopupArrow';
 import type { BaseUIComponentProps } from '../../internals/types';
-import { usePopupArrow } from '../../utils/popups/popupParts';
 
 /**
  * Displays an element positioned against the popover anchor.
@@ -17,12 +17,9 @@ export const PopoverArrow = React.forwardRef(function PopoverArrow(
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
   const store = usePopoverRootContext();
-  return usePopupArrow(
-    componentProps,
-    forwardedRef,
-    store.useState('open'),
-    usePopoverPositionerContext(),
-  );
+  const positioning = usePopoverPositionerContext();
+
+  return usePopupArrow(positioning, { open: store.useState('open') }, componentProps, forwardedRef);
 });
 
 export interface PopoverArrowState {

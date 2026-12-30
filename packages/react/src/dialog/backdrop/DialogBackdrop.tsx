@@ -2,8 +2,8 @@
 import * as React from 'react';
 import { useDialogRootContext } from '../root/DialogRootContext';
 import type { TransitionStatus } from '../../internals/useTransitionStatus';
+import { usePopupBackdrop } from '../../utils/popups/usePopupBackdrop';
 import type { BaseUIComponentProps } from '../../internals/types';
-import { usePopupBackdrop } from '../../utils/popups/popupParts';
 
 /**
  * An overlay displayed beneath the popup.
@@ -15,14 +15,18 @@ export const DialogBackdrop = React.forwardRef(function DialogBackdrop(
   componentProps: DialogBackdrop.Props,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const { forceRender = false, ...backdropProps } = componentProps;
-  const store = useDialogRootContext();
-  const nested = store.useState('nested');
+  const { forceRender = false, ...elementProps } = componentProps;
 
-  return usePopupBackdrop(backdropProps, forwardedRef, store, {
-    ref: store.context.backdropRef,
-    enabled: forceRender || !nested,
-  });
+  const store = useDialogRootContext();
+  const nested = store.useField('nested');
+
+  return usePopupBackdrop(
+    store,
+    elementProps,
+    [store.context.backdropRef, forwardedRef],
+    undefined,
+    forceRender || !nested,
+  );
 });
 
 export interface DialogBackdropProps extends BaseUIComponentProps<'div', DialogBackdropState> {

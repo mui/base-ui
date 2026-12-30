@@ -2,9 +2,9 @@
 import * as React from 'react';
 import { usePreviewCardPositionerContext } from '../positioner/PreviewCardPositionerContext';
 import { usePreviewCardRootContext } from '../root/PreviewCardContext';
+import { usePopupArrow } from '../../utils/popups/usePopupArrow';
 import type { BaseUIComponentProps } from '../../internals/types';
 import type { Align, Side } from '../../internals/useAnchorPositioning';
-import { usePopupArrow } from '../../utils/popups/popupParts';
 
 /**
  * Displays an element positioned against the preview card anchor.
@@ -17,12 +17,9 @@ export const PreviewCardArrow = React.forwardRef(function PreviewCardArrow(
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
   const store = usePreviewCardRootContext();
-  return usePopupArrow(
-    componentProps,
-    forwardedRef,
-    store.useState('open'),
-    usePreviewCardPositionerContext(),
-  );
+  const positioning = usePreviewCardPositionerContext();
+
+  return usePopupArrow(positioning, { open: store.useState('open') }, componentProps, forwardedRef);
 });
 
 export interface PreviewCardArrowState {

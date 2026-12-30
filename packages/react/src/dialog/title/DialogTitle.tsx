@@ -1,8 +1,10 @@
 'use client';
 import * as React from 'react';
 import { useDialogRootContext } from '../root/DialogRootContext';
+import { useRenderElement } from '../../internals/useRenderElement';
+import { useRegisteredLabelId } from '../../utils/useRegisteredLabelId';
+import { useStoreIdSetter } from '../../utils/useStoreIdSetter';
 import type { BaseUIComponentProps } from '../../internals/types';
-import { usePopupLabelElement } from '../../utils/popups/popupParts';
 
 /**
  * A heading that labels the dialog.
@@ -14,7 +16,17 @@ export const DialogTitle = React.forwardRef(function DialogTitle(
   componentProps: DialogTitle.Props,
   forwardedRef: React.ForwardedRef<HTMLHeadingElement>,
 ) {
-  return usePopupLabelElement('h2', componentProps, forwardedRef, useDialogRootContext());
+  const { id: idProp, ...elementProps } = componentProps;
+
+  const store = useDialogRootContext();
+
+  const setTitleId = useStoreIdSetter(store, 'titleElementId');
+  const id = useRegisteredLabelId(componentProps, setTitleId);
+
+  return useRenderElement('h2', elementProps, {
+    ref: forwardedRef,
+    props: [{ id }, elementProps],
+  });
 });
 
 export interface DialogTitleProps extends BaseUIComponentProps<'h2', DialogTitleState> {}

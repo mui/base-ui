@@ -2,9 +2,9 @@
 import * as React from 'react';
 import { useSelectPositionerContext } from '../positioner/SelectPositionerContext';
 import { useSelectRootContext } from '../root/SelectRootContext';
+import { usePopupArrow } from '../../utils/popups/usePopupArrow';
 import type { BaseUIComponentProps } from '../../internals/types';
 import type { Align, Side } from '../../internals/useAnchorPositioning';
-import { usePopupArrow } from '../../utils/popups/popupParts';
 
 /**
  * Displays an element positioned against the select popup anchor.
@@ -17,15 +17,16 @@ export const SelectArrow = React.forwardRef(function SelectArrow(
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
   const store = useSelectRootContext();
-  const positioner = useSelectPositionerContext();
+  const positioning = useSelectPositionerContext();
 
-  const element = usePopupArrow(componentProps, forwardedRef, store.useState('open'), positioner);
+  const element = usePopupArrow(
+    positioning,
+    { open: store.useState('open') },
+    componentProps,
+    forwardedRef,
+  );
 
-  if (positioner.alignItemWithTriggerActive) {
-    return null;
-  }
-
-  return element;
+  return positioning.alignItemWithTriggerActive ? null : element;
 });
 
 export interface SelectArrowState {

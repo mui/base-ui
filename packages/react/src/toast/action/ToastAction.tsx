@@ -16,14 +16,7 @@ export const ToastAction = React.forwardRef(function ToastAction(
   componentProps: ToastAction.Props,
   forwardedRef: React.ForwardedRef<HTMLButtonElement>,
 ) {
-  const {
-    render,
-    className,
-    style,
-    disabled,
-    nativeButton = true,
-    ...elementProps
-  } = componentProps;
+  const { disabled, nativeButton = true, ...elementProps } = componentProps;
 
   const { toast } = useToastRootContext();
 
@@ -38,7 +31,7 @@ export const ToastAction = React.forwardRef(function ToastAction(
     type: toast.type,
   };
 
-  const element = useRenderElement('button', componentProps, {
+  const element = useRenderElement('button', elementProps, {
     ref: [forwardedRef, buttonRef],
     state,
     props: [

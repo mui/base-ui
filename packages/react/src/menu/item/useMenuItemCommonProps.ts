@@ -1,6 +1,5 @@
 'use client';
 import type * as React from 'react';
-import { platform } from '@base-ui/utils/platform';
 import type { HTMLProps } from '../../internals/types';
 import { REASONS } from '../../internals/reasons';
 import { useContextMenuRootContext } from '../../context-menu/root/ContextMenuRootContext';
@@ -52,7 +51,6 @@ export function useMenuItemCommonProps(params: UseMenuItemCommonPropsParameters)
     isSubmenuTrigger && rootContext.parent.type === 'menu' ? rootContext.parent.store : store;
   const ariaSelected = listStore.useState('webkitAriaSelected', highlighted);
   const nodeId = listStore.useState('popupNodeId');
-  const typingRef = listStore.context.typingRef;
 
   const menuEvents = getMenuTreeEvents(store.useState('popupTree'));
   const highlightedWhileOpen = store.useState('highlightedWhileOpen', highlighted);
@@ -67,11 +65,6 @@ export function useMenuItemCommonProps(params: UseMenuItemCommonPropsParameters)
     'aria-selected': ariaSelected,
     // Real focus stays on the input or list that owns virtual navigation.
     onMouseDown: virtualFocus ? preventMouseDownDefault : undefined,
-    onKeyDown(event: React.KeyboardEvent) {
-      if (event.key === ' ' && typingRef.current) {
-        event.preventDefault();
-      }
-    },
     onMouseMove(event: React.MouseEvent) {
       if (!nodeId) {
         return;
@@ -90,28 +83,11 @@ export function useMenuItemCommonProps(params: UseMenuItemCommonPropsParameters)
       }
     },
     onMouseUp(event: React.MouseEvent) {
-      if (contextMenuContext) {
-        const initialCursorPoint = contextMenuContext.initialCursorPointRef.current;
-        contextMenuContext.initialCursorPointRef.current = null;
-        if (
-          initialCursorPoint &&
-          Math.abs(event.clientX - initialCursorPoint.x) <= 1 &&
-          Math.abs(event.clientY - initialCursorPoint.y) <= 1
-        ) {
-          return;
-        }
-
-        // On non-macOS platforms, this mouseup belongs to the right-click gesture
-        // that opened the context menu, so it must not activate an item.
-        if (!platform.os.mac && event.button === 2) {
-          return;
-        }
-      }
-
       if (
+        !contextMenuContext?.isOpeningRelease(event) &&
         itemRef.current &&
         !isSubmenuTrigger &&
-        store.context.allowMouseUpTriggerRef.current &&
+        store.select('allowMouseUpTriggerRef').current &&
         (!contextMenuContext || event.button === 2)
       ) {
         // Drag release has no mousedown on this item. Focus it before activation so

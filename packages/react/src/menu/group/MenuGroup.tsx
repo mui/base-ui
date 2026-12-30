@@ -12,17 +12,17 @@ export const MenuGroupPlain = React.forwardRef(function MenuGroupPlain(
   componentProps: MenuGroup.Props,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const { render, className, style, ...elementProps } = componentProps;
-
   const [labelId, setLabelId] = React.useState<string | undefined>(undefined);
 
   const element = useRenderElement('div', componentProps, {
     ref: forwardedRef,
-    props: {
-      role: 'group',
-      'aria-labelledby': labelId,
-      ...elementProps,
-    },
+    props: [
+      {
+        role: 'group',
+        'aria-labelledby': labelId,
+      },
+      componentProps,
+    ],
   });
 
   return <MenuGroupContext.Provider value={setLabelId}>{element}</MenuGroupContext.Provider>;

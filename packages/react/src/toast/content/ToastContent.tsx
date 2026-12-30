@@ -15,8 +15,6 @@ export const ToastContent = React.forwardRef(function ToastContent(
   componentProps: ToastContent.Props,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const { render, className, style, ...elementProps } = componentProps;
-
   const { visibleIndex, expanded, recalculateHeight } = useToastRootContext();
 
   const contentRef = React.useRef<HTMLDivElement | null>(null);
@@ -51,7 +49,7 @@ export const ToastContent = React.forwardRef(function ToastContent(
   return useRenderElement('div', componentProps, {
     ref: [forwardedRef, contentRef],
     state,
-    props: elementProps,
+    props: componentProps,
   });
 });
 

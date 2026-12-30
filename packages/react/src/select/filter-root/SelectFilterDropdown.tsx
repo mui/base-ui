@@ -1,5 +1,6 @@
 'use client';
 import * as React from 'react';
+import { useContextCallback, useSyncedValues } from '@base-ui/utils/store';
 import { useControlled } from '@base-ui/utils/useControlled';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
@@ -12,7 +13,7 @@ import { findItemIndex } from '../../internals/itemEquality';
 import { useSelectRootContext } from '../root/SelectRootContext';
 import type { SelectFilterProvider } from '../filter-provider/SelectFilterProvider';
 import type { SelectFilterProviderOptions } from '../filter-provider/SelectFilterProviderOptions';
-import { SelectFilterImplContext, SelectFilterNavigationContext } from './SelectFilterContext';
+import { SelectFilterImplContext } from './SelectFilterContext';
 import { SELECT_FILTER_IMPL } from './SelectFilterImpl';
 
 export interface SelectFilterDropdownProps extends SelectFilterProviderOptions {
@@ -39,10 +40,10 @@ export function SelectFilterDropdown(props: SelectFilterDropdownProps) {
 
   const open = store.useState('open');
   const mounted = store.useState('mounted');
-  const disabled = store.useState('disabled');
-  const keyboardOpen = store.useState('keyboardOpen');
-  const id = store.useState('id');
-  const triggerElement = store.useState('triggerElement');
+  const disabled = store.useField('disabled');
+  const keyboardOpen = store.useField('keyboardOpen');
+  const id = store.useField('id');
+  const triggerElement = store.useField('triggerElement');
 
   const [value, setValue] = useControlled({
     controlled: valueProp,
@@ -64,7 +65,6 @@ export function SelectFilterDropdown(props: SelectFilterDropdownProps) {
 
   // The value a multiple select toggled while filtering, to highlight once the query clears.
   const toggledItemRef = React.useRef<{ value: unknown } | null>(null);
-  const virtualPressRef = React.useRef(false);
 
   const handleValueChange = useStableCallback(
     (nextValue: string, eventDetails: SelectFilterProvider.ChangeEventDetails) => {
@@ -82,7 +82,7 @@ export function SelectFilterDropdown(props: SelectFilterDropdownProps) {
 
   // Like a combobox with its input in the popup, a multiple select clears the query when an item
   // is pressed.
-  store.useContextCallback('onItemToggle', (itemValue, eventDetails) => {
+  useContextCallback(store.context, 'onItemToggle', (itemValue, eventDetails) => {
     if (value.trim() === '') {
       return;
     }
@@ -106,7 +106,7 @@ export function SelectFilterDropdown(props: SelectFilterDropdownProps) {
     onValueChange: handleValueChange,
   });
 
-  store.useSyncedValue('navigateFromSelected', value === '' && !queryChanged);
+  useSyncedValues(store, { navigateFromSelected: value === '' && !queryChanged });
 
   useKeyboardOpenReset(store, open, keyboardOpen);
 
@@ -140,39 +140,31 @@ export function SelectFilterDropdown(props: SelectFilterDropdownProps) {
     });
   });
 
-  // Read by every option, so it holds nothing that changes with the highlight.
-  const navigationContext: SelectFilterNavigationContext = React.useMemo(
-    () => ({ virtualPressRef }),
-    [],
-  );
-
   // Trust the rendered element's id once it exists: an explicitly empty id must not fall back to a
   // registered id that no element carries.
   const triggerId = triggerElement ? triggerElement.id || null : id;
 
   return (
     <SelectFilterImplContext.Provider value={SELECT_FILTER_IMPL}>
-      <SelectFilterNavigationContext.Provider value={navigationContext}>
-        <FilterDropdownRoot
-          open={open}
-          openedByKeyboard={keyboardOpen}
-          disabled={disabled}
-          value={value}
-          // A query kept while fully closed would leave only its matches registered for the
-          // trigger's typeahead.
-          query={mounted ? query : ''}
-          onValueChange={handleValueChange}
-          filter={filter}
-          autoHighlight={autoHighlight}
-          locale={locale}
-          triggerId={triggerId}
-          listRef={store.context.listRef}
-          getActiveIndex={getActiveIndex}
-          setActiveIndex={setActiveIndex}
-        >
-          {children}
-        </FilterDropdownRoot>
-      </SelectFilterNavigationContext.Provider>
+      <FilterDropdownRoot
+        open={open}
+        openedByKeyboard={keyboardOpen}
+        disabled={disabled}
+        value={value}
+        // A query kept while fully closed would leave only its matches registered for the
+        // trigger's typeahead.
+        query={mounted ? query : ''}
+        onValueChange={handleValueChange}
+        filter={filter}
+        autoHighlight={autoHighlight}
+        locale={locale}
+        triggerId={triggerId}
+        listRef={store.context.listRef}
+        getActiveIndex={getActiveIndex}
+        setActiveIndex={setActiveIndex}
+      >
+        {children}
+      </FilterDropdownRoot>
     </SelectFilterImplContext.Provider>
   );
 }

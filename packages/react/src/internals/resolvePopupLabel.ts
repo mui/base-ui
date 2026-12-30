@@ -1,5 +1,4 @@
-import * as React from 'react';
-import { unwrapLazyRenderProp } from './useRenderElement';
+import { getRenderElementProps } from './useRenderElement';
 
 interface PopupLabelProps {
   'aria-label'?: string | undefined;
@@ -12,10 +11,7 @@ export function resolvePopupLabel(
   activeTriggerElement: Element | null,
   activeTriggerId: string | null,
 ) {
-  const render = unwrapLazyRenderProp(props.render);
-  const renderedElementProps = React.isValidElement(render)
-    ? (render.props as React.HTMLAttributes<HTMLElement>)
-    : undefined;
+  const renderedElementProps = getRenderElementProps(props.render);
   const ariaLabel = props['aria-label'] ?? renderedElementProps?.['aria-label'];
   let ariaLabelledBy = props['aria-labelledby'] ?? renderedElementProps?.['aria-labelledby'];
 

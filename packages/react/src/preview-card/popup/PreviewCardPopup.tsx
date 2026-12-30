@@ -9,8 +9,7 @@ import type { TransitionStatus } from '../../internals/useTransitionStatus';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { getDisabledMountTransitionStyles } from '../../internals/getDisabledMountTransitionStyles';
 import { useHoverPopupInteraction } from '../../utils/popups/interactions/useHoverPopupInteraction';
-import { FOCUSABLE_POPUP_PROPS } from '../../utils/popups/popupStoreUtils';
-import { usePopupOpenChangeComplete } from '../../utils/popups/popupParts';
+import { FOCUSABLE_POPUP_PROPS, usePopupOpenComplete } from '../../utils/popups/popupStoreUtils';
 
 /**
  * A container for the preview card contents.
@@ -22,18 +21,16 @@ export const PreviewCardPopup = React.forwardRef(function PreviewCardPopup(
   componentProps: PreviewCardPopup.Props,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const { className, render, style, ...elementProps } = componentProps;
-
   const store = usePreviewCardRootContext();
   const { side, align } = usePreviewCardPositionerContext();
 
   const open = store.useState('open');
   const instantType = store.useState('instantType');
   const transitionStatus = store.useState('transitionStatus');
-  const popupProps = store.useState('popupProps');
-  const closeDelay = store.useState('closeDelay');
+  const popupProps = store.useField('popupProps');
+  const closeDelay = store.useField('closeDelay');
 
-  usePopupOpenChangeComplete(store, open);
+  usePopupOpenComplete(store, open);
 
   useHoverPopupInteraction(store, {
     closeDelay,
@@ -54,7 +51,7 @@ export const PreviewCardPopup = React.forwardRef(function PreviewCardPopup(
       FOCUSABLE_POPUP_PROPS,
       popupProps,
       getDisabledMountTransitionStyles(transitionStatus),
-      elementProps,
+      componentProps,
     ],
     stateAttributesMapping: popupTransitionStateMapping,
   });

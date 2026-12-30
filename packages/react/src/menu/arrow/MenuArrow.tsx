@@ -3,8 +3,8 @@ import * as React from 'react';
 import { useMenuPositionerContext } from '../positioner/MenuPositionerContext';
 import { useMenuRootContext } from '../root/MenuRootContext';
 import type { Side, Align } from '../../internals/useAnchorPositioning';
+import { usePopupArrow } from '../../utils/popups/usePopupArrow';
 import type { BaseUIComponentProps } from '../../internals/types';
-import { usePopupArrow } from '../../utils/popups/popupParts';
 
 /**
  * Displays an element positioned against the menu anchor.
@@ -17,12 +17,9 @@ export const MenuArrow = React.forwardRef(function MenuArrow(
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
   const { store } = useMenuRootContext();
-  return usePopupArrow(
-    componentProps,
-    forwardedRef,
-    store.useState('open'),
-    useMenuPositionerContext(),
-  );
+  const positioning = useMenuPositionerContext();
+
+  return usePopupArrow(positioning, { open: store.useState('open') }, componentProps, forwardedRef);
 });
 
 export interface MenuArrowState {

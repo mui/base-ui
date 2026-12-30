@@ -47,17 +47,3 @@ export function useSelectFilterPart(part: string) {
 export function useUnfilteredTriggerProps(): HTMLProps {
   return EMPTY_OBJECT;
 }
-
-export interface SelectFilterNavigationContext {
-  /** Whether the trigger was last pressed by a screen reader. */
-  virtualPressRef: React.RefObject<boolean>;
-}
-
-// The engine's own context check fires first when a part renders outside the provider.
-export const SelectFilterNavigationContext = React.createContext<SelectFilterNavigationContext>({
-  virtualPressRef: { current: false },
-});
-
-export function useSelectFilterNavigationContext(): SelectFilterNavigationContext {
-  return React.useContext(SelectFilterNavigationContext);
-}

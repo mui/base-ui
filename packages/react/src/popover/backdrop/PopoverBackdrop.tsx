@@ -1,9 +1,9 @@
 'use client';
 import * as React from 'react';
 import { usePopoverRootContext } from '../root/PopoverRootContext';
+import { usePopupBackdrop } from '../../utils/popups/usePopupBackdrop';
 import type { BaseUIComponentProps } from '../../internals/types';
 import type { TransitionStatus } from '../../internals/useTransitionStatus';
-import { usePopupBackdrop } from '../../utils/popups/popupParts';
 import { REASONS } from '../../internals/reasons';
 
 /**
@@ -17,12 +17,10 @@ export const PopoverBackdrop = React.forwardRef(function PopoverBackdrop(
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
   const store = usePopoverRootContext();
-  const openReason = store.useState('openChangeReason');
+  const openReason = store.useField('openChangeReason');
 
-  return usePopupBackdrop(props, forwardedRef, store, {
-    style: {
-      pointerEvents: openReason === REASONS.triggerHover ? 'none' : undefined,
-    },
+  return usePopupBackdrop(store, props, forwardedRef, {
+    pointerEvents: openReason === REASONS.triggerHover ? 'none' : undefined,
   });
 });
 

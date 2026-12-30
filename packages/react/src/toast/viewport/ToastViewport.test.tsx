@@ -1,4 +1,4 @@
-import { expect, vi, describe, it } from 'vitest';
+import { beforeAll, expect, vi, describe, it } from 'vitest';
 import * as React from 'react';
 import * as ReactDOM from 'react-dom';
 import type { UserEvent } from '@testing-library/user-event';
@@ -9,11 +9,14 @@ import {
   isJSDOM,
   resetBrowserPointer,
   wait,
+  waitSingleFrame,
 } from '#test-utils';
 import { act, fireEvent, screen, waitFor, within } from '@mui/internal-test-utils';
 import { List, Button } from '../utils/test-utils';
 
 describe('<Toast.Viewport />', () => {
+  beforeAll(resetBrowserPointer);
+
   const { render } = createRenderer();
 
   describeConformance(<Toast.Viewport />, () => ({
@@ -255,6 +258,11 @@ describe('<Toast.Viewport />', () => {
       // eslint-disable-next-line testing-library/no-unnecessary-act
       await act(async () => {
         await userEvent.click(element);
+      });
+      // A toast that lands under the resting pointer gets a hover event on a following frame.
+      await act(async () => {
+        await waitSingleFrame();
+        await waitSingleFrame();
       });
     }
 
@@ -2049,7 +2057,7 @@ describe('<Toast.Viewport />', () => {
       const manager = Toast.createToastManager();
 
       await render(
-        <Toast.Provider toastManager={manager} timeout={300}>
+        <Toast.Provider toastManager={manager} timeout={0}>
           <Toast.Viewport>
             <TitleList />
           </Toast.Viewport>
@@ -2057,16 +2065,24 @@ describe('<Toast.Viewport />', () => {
       );
 
       await act(async () => {
-        manager.add({ id: 'toast', title: 'title' });
+        manager.add({ id: 'hovered', title: 'hovered' });
+      });
+      // eslint-disable-next-line testing-library/no-unnecessary-act
+      await act(async () => {
+        await userEvent.hover(screen.getByTestId('hovered-title'));
+      });
+      // Add the timed toast once hovered, so a slow pointer action can't outlast its timer.
+      await act(async () => {
+        manager.add({ id: 'toast', title: 'title', timeout: 300 });
       });
       expect(document.activeElement).toBe(document.body);
 
       // Real browser input (vitest/browser) updates React state outside Testing Library's act.
       // eslint-disable-next-line testing-library/no-unnecessary-act
       await act(async () => {
-        await userEvent.click(screen.getByTestId('toast-title'));
+        await userEvent.click(screen.getByTestId('hovered-title'));
       });
-      expect(screen.getByTestId('toast')).toHaveFocus();
+      expect(screen.getByTestId('hovered')).toHaveFocus();
 
       await act(async () => {
         await wait(600);
@@ -2083,7 +2099,7 @@ describe('<Toast.Viewport />', () => {
       const manager = Toast.createToastManager();
 
       await render(
-        <Toast.Provider toastManager={manager} timeout={300}>
+        <Toast.Provider toastManager={manager} timeout={0}>
           <Toast.Viewport data-testid="viewport">
             <TitleList />
           </Toast.Viewport>
@@ -2091,14 +2107,17 @@ describe('<Toast.Viewport />', () => {
       );
 
       await act(async () => {
-        manager.add({ id: 'toast', title: 'title' });
+        manager.add({ id: 'hovered', title: 'hovered' });
       });
 
       // eslint-disable-next-line testing-library/no-unnecessary-act
       await act(async () => {
-        await userEvent.hover(screen.getByTestId('toast'));
+        await userEvent.hover(screen.getByTestId('hovered'));
       });
       expect(screen.getByTestId('viewport')).toHaveAttribute('data-expanded');
+      await act(async () => {
+        manager.add({ id: 'toast', title: 'title', timeout: 300 });
+      });
 
       // Focusing an element in the parent frame blurs this window for real.
       const parentInput = window.parent.document.createElement('input');

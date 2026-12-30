@@ -279,7 +279,7 @@ describe('<Menu.Root /> without a trigger', () => {
       await waitFor(() => expect(screen.getByRole('menuitem', { name: 'Nested' })).toHaveFocus());
       expect(changed).not.toHaveBeenCalled();
       const tree = menuStore!.select('popupTree');
-      const menuNodeId = menuStore!.select('popupNodeId');
+      const menuNodeId = menuStore!.state.popupNodeId;
       expect(tree.nodes.filter((node) => node.id === menuNodeId)).toHaveLength(1);
       expect(tree.nodes.some((node) => node.parentId === menuNodeId)).toBe(true);
       await user.keyboard('{Escape}');

@@ -1,5 +1,6 @@
 'use client';
 import * as React from 'react';
+import { useContextCallback } from '@base-ui/utils/store';
 import { useForcedRerendering } from '@base-ui/utils/useForcedRerendering';
 import { platform } from '@base-ui/utils/platform';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
@@ -9,7 +10,6 @@ import type { BaseUIComponentProps, BaseUIEvent, HTMLProps } from '../../interna
 import { useRenderElement } from '../../internals/useRenderElement';
 import { makeEventPreventable } from '../../merge-props';
 import { useDirection } from '../../internals/direction-context';
-import { TYPEAHEAD_RESET_MS } from '../../internals/constants';
 import { CompositeList } from '../../internals/composite/list/CompositeList';
 import { useTypeahead } from '../../utils/popups/interactions/useTypeahead';
 import { useListboxRootContext } from '../root/ListboxRootContext';
@@ -29,15 +29,15 @@ export const ListboxList = React.forwardRef(function ListboxList(
   componentProps: ListboxList.Props,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const { className, render, style, children, ...elementProps } = componentProps;
+  const { children, ...elementProps } = componentProps;
 
   const store = useListboxRootContext();
 
-  const id = store.useState('id');
-  const labelId = store.useState('labelId');
-  const orientation = store.useState('orientation');
-  const disabled = store.useState('disabled');
-  const multiple = store.useState('multiple');
+  const id = store.useField('id');
+  const labelId = store.useField('labelId');
+  const orientation = store.useField('orientation');
+  const disabled = store.useField('disabled');
+  const multiple = store.useField('multiple');
   const direction = useDirection();
   const { elementsRef } = store.context;
   const matchedItemRef = React.useRef<HTMLElement | null>(null);
@@ -46,14 +46,13 @@ export const ListboxList = React.forwardRef(function ListboxList(
   // after a pause, and typing the same letter again cycles through the items that start with it.
   const {
     onKeyDown: handleTypeahead,
-    isTyping,
+    isSearchSpace,
     endSession,
   } = useTypeahead({
     getLabel: (index) => store.getLabelAt(index),
     getCount: () => store.getCount(),
     elementsRef,
     getActiveIndex: () => store.state.activeIndex,
-    resetMs: TYPEAHEAD_RESET_MS,
     onMatch(index, event) {
       event.preventDefault();
       matchedItemRef.current = elementsRef.current[index];
@@ -84,7 +83,7 @@ export const ListboxList = React.forwardRef(function ListboxList(
       !event.ctrlKey &&
       !event.metaKey &&
       !event.altKey &&
-      (event.key !== ' ' || (!event.shiftKey && isTyping()))
+      (event.key !== ' ' || (!event.shiftKey && isSearchSpace(event)))
     );
   }
 
@@ -163,7 +162,7 @@ export const ListboxList = React.forwardRef(function ListboxList(
     store.context.pointerPressed = false;
     endSession();
   });
-  store.useContextCallback('finishPreventedKeyDown', finishPreventedKeyDown);
+  useContextCallback(store.context, 'finishPreventedKeyDown', finishPreventedKeyDown);
 
   function handleKeyDown(event: React.KeyboardEvent) {
     if (disabled || !isEventFromCurrentTarget(event)) {
@@ -199,9 +198,9 @@ export const ListboxList = React.forwardRef(function ListboxList(
 
   // Keeps the tab stop on an item that exists. Runs when the selection or the rendered items
   // change.
-  const value = store.useState('value');
+  const value = store.useField('value');
   const requestItemSync = useForcedRerendering();
-  store.useContextCallback('requestItemSync', requestItemSync);
+  useContextCallback(store.context, 'requestItemSync', requestItemSync);
   const syncActiveItem = useStableCallback(
     (map?: Map<Element, RenderedItem & { index: number }>) => {
       store.syncRenderedItems(map);
@@ -215,7 +214,7 @@ export const ListboxList = React.forwardRef(function ListboxList(
     store.flushItemChanges();
   });
 
-  const element = useRenderElement('div', componentProps, {
+  const element = useRenderElement('div', elementProps, {
     ref: [forwardedRef, setListElement],
     state,
     props: [

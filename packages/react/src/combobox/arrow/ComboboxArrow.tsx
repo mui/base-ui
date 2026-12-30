@@ -3,8 +3,8 @@ import * as React from 'react';
 import { useComboboxPositionerContext } from '../positioner/ComboboxPositionerContext';
 import { useComboboxRootContext } from '../root/ComboboxRootContext';
 import type { Side, Align } from '../../internals/useAnchorPositioning';
+import { usePopupArrow } from '../../utils/popups/usePopupArrow';
 import type { BaseUIComponentProps } from '../../internals/types';
-import { usePopupArrow } from '../../utils/popups/popupParts';
 
 /**
  * Displays an element positioned against the anchor.
@@ -17,12 +17,9 @@ export const ComboboxArrow = React.forwardRef(function ComboboxArrow(
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
   const store = useComboboxRootContext();
-  return usePopupArrow(
-    componentProps,
-    forwardedRef,
-    store.useState('open'),
-    useComboboxPositionerContext(),
-  );
+  const positioning = useComboboxPositionerContext();
+
+  return usePopupArrow(positioning, { open: store.useState('open') }, componentProps, forwardedRef);
 });
 
 export interface ComboboxArrowState {

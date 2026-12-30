@@ -1,11 +1,11 @@
 'use client';
 import * as React from 'react';
 import { useMenuRootContext } from '../root/MenuRootContext';
+import { usePopupBackdrop } from '../../utils/popups/usePopupBackdrop';
 import type { BaseUIComponentProps } from '../../internals/types';
 import type { TransitionStatus } from '../../internals/useTransitionStatus';
 import { useContextMenuRootContext } from '../../context-menu/root/ContextMenuRootContext';
 import { REASONS } from '../../internals/reasons';
-import { usePopupBackdrop } from '../../utils/popups/popupParts';
 
 /**
  * An overlay displayed beneath the menu popup.
@@ -19,14 +19,15 @@ export const MenuBackdrop = React.forwardRef(function MenuBackdrop(
 ) {
   const { store } = useMenuRootContext();
   const lastOpenChangeReason = store.useState('lastOpenChangeReason');
+
   const contextMenuContext = useContextMenuRootContext();
 
-  return usePopupBackdrop(componentProps, forwardedRef, store, {
-    ref: contextMenuContext?.backdropRef,
-    style: {
-      pointerEvents: lastOpenChangeReason === REASONS.triggerHover ? 'none' : undefined,
-    },
-  });
+  return usePopupBackdrop(
+    store,
+    componentProps,
+    contextMenuContext?.backdropRef ? [forwardedRef, contextMenuContext.backdropRef] : forwardedRef,
+    { pointerEvents: lastOpenChangeReason === REASONS.triggerHover ? 'none' : undefined },
+  );
 });
 
 export interface MenuBackdropState {

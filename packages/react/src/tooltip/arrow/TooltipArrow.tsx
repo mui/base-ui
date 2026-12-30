@@ -1,9 +1,9 @@
 'use client';
 import * as React from 'react';
 import { useTooltipPositionerContext } from '../positioner/TooltipPositionerContext';
+import { usePopupArrow } from '../../utils/popups/usePopupArrow';
 import type { BaseUIComponentProps } from '../../internals/types';
 import type { Side, Align } from '../../internals/useAnchorPositioning';
-import { usePopupArrow } from '../../utils/popups/popupParts';
 import { useTooltipRootContext } from '../root/TooltipRootContext';
 
 /**
@@ -17,12 +17,14 @@ export const TooltipArrow = React.forwardRef(function TooltipArrow(
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
   const store = useTooltipRootContext();
-  const open = store.useState('open');
-  const instant = store.useState('instantType');
+  const positioning = useTooltipPositionerContext();
 
-  return usePopupArrow(componentProps, forwardedRef, open, useTooltipPositionerContext(), {
-    state: { instant },
-  });
+  return usePopupArrow(
+    positioning,
+    { open: store.useState('open'), instant: store.useState('instantType') },
+    componentProps,
+    forwardedRef,
+  );
 });
 
 export interface TooltipArrowState {
