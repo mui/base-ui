@@ -1,7 +1,7 @@
 'use client';
 import * as React from 'react';
 import { inertValue } from '@base-ui/utils/inertValue';
-import { activeElement, contains } from '@base-ui/utils/shadowDom';
+import { activeElement } from '@base-ui/utils/shadowDom';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { useTimeout } from '@base-ui/utils/useTimeout';
 import { PopupTreeNode } from '../../utils/popups/tree/PopupTree';
@@ -194,7 +194,7 @@ export const MenuPositioner = React.forwardRef(function MenuPositioner(
   const handleMapChange = useStableCallback(() => {
     // Items added, removed or reordered can move the focused item, and the highlight follows it.
     const { activeItem } = store.context;
-    if (activeItem && contains(positionerElement, activeElement(activeItem))) {
+    if (activeItem && activeItem === activeElement(activeItem)) {
       store.highlightItem(activeItem, REASONS.none);
     }
 

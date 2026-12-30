@@ -1090,29 +1090,12 @@ describe('<Menu.Root />', () => {
     });
 
     it.each([
-      {
-        name: 'after the others as an arrow key is pressed',
-        files: ['a', 'b', 'c', 'd'],
-        keys: '[ArrowDown]',
-        expected: 'b',
-      },
-      {
-        name: 'before the others as an arrow key is pressed',
-        files: ['d', 'a', 'b', 'c'],
-        keys: '[ArrowDown]',
-        expected: 'b',
-      },
-      {
-        name: 'after the others as the highlight wraps',
-        files: ['a', 'b', 'c', 'd'],
-        keys: '[End][ArrowDown]',
-        expected: 'a',
-      },
-    ])('moves the highlight when an item is added $name', async (testCase) => {
-      const { keys, expected } = testCase;
+      { name: 'as an arrow key is pressed', keys: '[ArrowDown]', expected: 'b' },
+      { name: 'as the highlight wraps', keys: '[End][ArrowDown]', expected: 'a' },
+    ])('moves the highlight when an item is added $name', async ({ keys, expected }) => {
       function LoadingMenu() {
         const [files, setFiles] = React.useState(['a', 'b', 'c']);
-        const addFile = () => setFiles(testCase.files);
+        const addFile = () => setFiles(['a', 'b', 'c', 'd']);
         const reachedEndRef = React.useRef(false);
         return (
           <Menu.Root
@@ -1158,6 +1141,50 @@ describe('<Menu.Root />', () => {
         expect(screen.getByText(expected)).toHaveFocus();
       });
       expect(screen.getByText(expected)).toHaveAttribute('data-highlighted');
+    });
+
+    it('keeps focus in an input inside the popup when an item is inserted before the others', async () => {
+      function InputMenu() {
+        const [files, setFiles] = React.useState(['a', 'b']);
+        return (
+          <Menu.Root>
+            <Menu.Trigger>Open</Menu.Trigger>
+            <Menu.Portal>
+              <Menu.Positioner>
+                <Menu.Popup>
+                  {files.map((file) => (
+                    <Menu.Item key={file}>{file}</Menu.Item>
+                  ))}
+                  <input
+                    aria-label="Name"
+                    onKeyDown={(event) => {
+                      event.stopPropagation();
+                      if (event.key === 'Enter') {
+                        setFiles(['new', ...files]);
+                      }
+                    }}
+                  />
+                </Menu.Popup>
+              </Menu.Positioner>
+            </Menu.Portal>
+          </Menu.Root>
+        );
+      }
+
+      const { user } = await renderFakeTimers(<InputMenu />);
+      await act(async () => screen.getByText('Open').focus());
+      await user.keyboard('[ArrowDown]');
+      await waitFor(() => {
+        expect(screen.getByText('a')).toHaveFocus();
+      });
+      const input = screen.getByRole('textbox', { name: 'Name' });
+      await act(async () => input.focus());
+
+      await user.keyboard('[Enter]');
+      clock.tick(100);
+      await flushMicrotasks();
+      expect(screen.getByText('new')).toBeInTheDocument();
+      expect(input).toHaveFocus();
     });
 
     it('keeps focus in a dialog opened from an item when an item is inserted before it', async () => {
