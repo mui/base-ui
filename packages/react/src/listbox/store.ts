@@ -259,7 +259,7 @@ export class ListboxStore extends SelectorStore<Readonly<State>, Context, typeof
   focusItem(index: number, value: any, event: FocusEvent) {
     const focusedIndex = this.focus.getFocusedIndex(this.getItemIndex(index, value));
     this.highlightItem(focusedIndex, event);
-    this.focus.itemFocused();
+    this.focus.cancel();
   }
 
   /**
