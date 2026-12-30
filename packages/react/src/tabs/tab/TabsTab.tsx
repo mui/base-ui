@@ -101,7 +101,7 @@ export const TabsTab = React.forwardRef(function TabsTab(
     focusableWhenDisabled: true,
   });
 
-  const tabPanelId = mountedTabPanels.get(value);
+  const tabPanelId = mountedTabPanels.get(value)?.id;
 
   // Secondary presses (context menu, middle click) may focus the tab, but
   // must not activate it with `activateOnFocus`.

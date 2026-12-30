@@ -3,6 +3,7 @@ import * as React from 'react';
 import { inertValue } from '@base-ui/utils/inertValue';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { useBaseUiId } from '../../internals/useBaseUiId';
+import { resolveRenderedId } from '../../internals/resolveRenderedId';
 import type { StateAttributesMapping } from '../../internals/getStateAttributesProps';
 import { transitionStatusMapping } from '../../internals/stateAttributesMapping';
 import { useOpenChangeComplete } from '../../internals/useOpenChangeComplete';
@@ -40,9 +41,12 @@ export const TabsPanel = React.forwardRef(function TabsPanel(
     orientation,
     tabActivationDirection,
     registerMountedTabPanel,
+    updateMountedTabPanelId,
   } = useTabsRootContext();
 
-  const id = useBaseUiId();
+  const generatedId = useBaseUiId();
+  // An explicitly supplied id takes precedence over the generated id in the rendered props.
+  const id = resolveRenderedId(elementProps, 'id' in elementProps ? '' : generatedId) || undefined;
 
   const { ref: listItemRef, index } = useCompositeListItem();
 
@@ -68,7 +72,7 @@ export const TabsPanel = React.forwardRef(function TabsPanel(
       {
         'aria-labelledby': correspondingTabId,
         hidden,
-        id,
+        id: generatedId,
         role: 'tabpanel',
         tabIndex: open ? 0 : -1,
         inert: inertValue(!open),
@@ -91,15 +95,19 @@ export const TabsPanel = React.forwardRef(function TabsPanel(
   });
 
   useIsoLayoutEffect(() => {
-    // On React 17 `useId` resolves in a passive effect, so `id` is still
-    // undefined during this layout effect on the first commit. Skip the
-    // registration until the effect re-runs with the resolved id.
-    if (id == null || (!open && !keepMounted)) {
+    // On React 17 the generated id resolves in a passive effect.
+    if (generatedId == null || (!open && !keepMounted)) {
       return undefined;
     }
 
-    return registerMountedTabPanel(value, id);
-  }, [open, keepMounted, value, id, registerMountedTabPanel]);
+    return registerMountedTabPanel(value, generatedId);
+  }, [open, keepMounted, value, generatedId, registerMountedTabPanel]);
+
+  useIsoLayoutEffect(() => {
+    if (generatedId != null && (open || keepMounted)) {
+      updateMountedTabPanelId(value, generatedId, id);
+    }
+  }, [open, keepMounted, value, generatedId, id, updateMountedTabPanelId]);
 
   if (!keepMounted && !mounted) {
     return null;
