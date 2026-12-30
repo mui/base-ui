@@ -2205,6 +2205,45 @@ describe('<NumberField />', () => {
       expect(new FormData(form).get('amount')).toBe('7');
     });
 
+    it('submits a number the parent sets back while the text is unparseable', async () => {
+      const submitted: Array<number | null> = [];
+      function App(props: NumberFieldBase.Root.Props) {
+        return (
+          <Form
+            aria-label="Order"
+            onFormSubmit={(values) => submitted.push(values.amount as number | null)}
+          >
+            <Field.Root name="amount">
+              <NumberField required {...props} />
+            </Field.Root>
+          </Form>
+        );
+      }
+
+      const { setProps } = await render(<App value={5} />);
+      const input = screen.getByRole('textbox');
+      const form = screen.getByRole<HTMLFormElement>('form');
+      await act(async () => input.focus());
+      fireEvent.change(input, { target: { value: '-' } });
+      expect(new FormData(form).get('amount')).toBe('');
+      fireEvent.submit(form);
+      expect(submitted).toEqual([]);
+
+      await setProps({ value: 7 });
+      fireEvent.submit(form);
+      expect(submitted).toEqual([7]);
+
+      await setProps({ value: 5 });
+      expect(input).toHaveValue('-');
+      expect(new FormData(form).get('amount')).toBe('5');
+      fireEvent.submit(form);
+      expect(submitted).toEqual([7, 5]);
+
+      // Typing it again starts over.
+      fireEvent.change(input, { target: { value: '--' } });
+      expect(new FormData(form).get('amount')).toBe('');
+    });
+
     it.each([
       {
         name: 'pasted',
