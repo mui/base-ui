@@ -66,7 +66,7 @@ export const NumberFieldInput = React.forwardRef(function NumberFieldInput(
     setValue,
     state,
     setInputValue,
-    setUnparseableText,
+    setUnparseable,
     formValue,
     locale,
     inputRef,
@@ -106,7 +106,6 @@ export const NumberFieldInput = React.forwardRef(function NumberFieldInput(
   });
 
   const hasInitialValueRef = React.useRef(false);
-  const previousValueRef = React.useRef(value);
 
   useValueChanged(value, () => {
     clearErrors(name);
@@ -122,11 +121,23 @@ export const NumberFieldInput = React.forwardRef(function NumberFieldInput(
     validation.change(value);
   });
 
-  // Unparseable text submits as empty. Once the text holds the same number again, replace the outcome
-  // of that submit, since the hook above only runs when `value` changes.
+  // Unparseable text validates as empty. Once the text holds the same number again, replace the
+  // outcome of any validation that ran meanwhile, since the hook above only runs when `value` changes.
   const isUnparseable = formValue !== value;
+  const unparseableStartRef = React.useRef({ value, validityData });
+
   useValueChanged(isUnparseable, () => {
-    if (isUnparseable || value !== previousValueRef.current) {
+    const start = unparseableStartRef.current;
+    if (isUnparseable) {
+      unparseableStartRef.current = { value, validityData };
+      return;
+    }
+
+    if (
+      value !== start.value ||
+      validityData === start.validityData ||
+      validityData.value !== null
+    ) {
       return;
     }
 
@@ -139,10 +150,9 @@ export const NumberFieldInput = React.forwardRef(function NumberFieldInput(
   });
 
   useIsoLayoutEffect(() => {
-    previousValueRef.current = value;
     // The field captures its initial value when the control is first enabled, in the same commit.
     hasInitialValueRef.current ||= !disabled;
-  }, [value, disabled]);
+  }, [disabled]);
 
   const inputProps: React.ComponentProps<'input'> = {
     id,
@@ -287,7 +297,7 @@ export const NumberFieldInput = React.forwardRef(function NumberFieldInput(
       setInputValue(targetValue);
 
       if (parsedValue === null) {
-        setUnparseableText(targetValue);
+        setUnparseable({ text: targetValue, value });
       } else {
         setValue(parsedValue, createChangeEventDetails(REASONS.inputChange, event.nativeEvent));
       }

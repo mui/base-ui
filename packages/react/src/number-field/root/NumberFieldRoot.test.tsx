@@ -1,5 +1,6 @@
 import { expect, vi, describe, it } from 'vitest';
 import * as React from 'react';
+import * as ReactDOM from 'react-dom';
 import { act, screen, fireEvent, flushMicrotasks, waitFor } from '@mui/internal-test-utils';
 import { NumberField as NumberFieldBase } from '@base-ui/react/number-field';
 import { Field } from '@base-ui/react/field';
@@ -2184,6 +2185,71 @@ describe('<NumberField />', () => {
       expect(onValueChange.mock.calls.map((call) => call[0])).toEqual([-5]);
     });
 
+    it('submits a number the parent sets while the text is unparseable', async () => {
+      function App(props: NumberFieldBase.Root.Props) {
+        return (
+          <form aria-label="Order">
+            <NumberField name="amount" {...props} />
+          </form>
+        );
+      }
+
+      const { setProps } = await render(<App value={5} />);
+      const input = screen.getByRole('textbox');
+      const form = screen.getByRole<HTMLFormElement>('form');
+      await act(async () => input.focus());
+      fireEvent.change(input, { target: { value: '-' } });
+
+      await setProps({ value: 7 });
+      expect(input).toHaveValue('-');
+      expect(new FormData(form).get('amount')).toBe('7');
+    });
+
+    it.each([
+      {
+        name: 'pasted',
+        enter: (input: HTMLInputElement) => {
+          input.select();
+          pasteText(input, '7');
+        },
+      },
+      {
+        name: 'autofilled',
+        enter: () =>
+          fireEvent.change(document.querySelector('input[type=number]')!, {
+            target: { value: '7' },
+          }),
+      },
+    ])('submits a number $name over the text from inside onValueChange', async ({ enter }) => {
+      const onFormSubmit = vi.fn();
+      function App() {
+        const [value, setValue] = React.useState<number | null>(5);
+        return (
+          <Form aria-label="Order" onFormSubmit={onFormSubmit}>
+            <Field.Root name="amount">
+              <NumberField
+                value={value}
+                required
+                onValueChange={(nextValue) => {
+                  ReactDOM.flushSync(() => setValue(nextValue));
+                  fireEvent.submit(screen.getByRole('form'));
+                }}
+              />
+            </Field.Root>
+          </Form>
+        );
+      }
+
+      await render(<App />);
+      const input = screen.getByRole<HTMLInputElement>('textbox');
+      await act(async () => input.focus());
+      fireEvent.change(input, { target: { value: '-' } });
+      enter(input);
+
+      expect(input).toHaveValue('7');
+      expect(onFormSubmit.mock.calls.map((call) => call[0])).toEqual([{ amount: 7 }]);
+    });
+
     it('submits the previous number again once its text is restored on blur', async () => {
       const onFormSubmit = vi.fn();
       await render(
@@ -2701,6 +2767,20 @@ describe('<NumberField />', () => {
 
       expect(onValueChange.mock.lastCall?.[0]).toBe(2);
       expect(screen.getByRole('textbox')).not.toHaveAttribute('data-dirty');
+    });
+
+    it('sets [data-dirty] when blur rounds the initial value', async () => {
+      await render(
+        <Field.Root>
+          <NumberField defaultValue={1.239} format={{ maximumFractionDigits: 2 }} />
+        </Field.Root>,
+      );
+      const input = screen.getByRole('textbox');
+      await act(async () => input.focus());
+      expect(input).not.toHaveAttribute('data-dirty');
+
+      await act(async () => input.blur());
+      expect(input).toHaveAttribute('data-dirty', '');
     });
 
     it('keeps a field pristine when it is enabled with a new value', async () => {
@@ -3277,6 +3357,146 @@ describe('<NumberField />', () => {
       await waitFor(() => {
         expect(validate).toHaveBeenCalledExactlyOnceWith(6, expect.anything());
       });
+    });
+
+    it.each([
+      {
+        name: 'typed again',
+        restore: (input: HTMLInputElement) => fireEvent.change(input, { target: { value: '5' } }),
+      },
+      { name: 'restored on blur', restore: (input: HTMLInputElement) => input.blur() },
+    ])('keeps the server error of a number that is $name without a submit', async ({ restore }) => {
+      await render(
+        <Form errors={{ amount: 'Taken' }}>
+          <Field.Root name="amount">
+            <NumberField defaultValue={5} />
+            <Field.Error data-testid="error" />
+          </Field.Root>
+        </Form>,
+      );
+      const input = screen.getByRole<HTMLInputElement>('textbox');
+      await act(async () => input.focus());
+      fireEvent.change(input, { target: { value: '-' } });
+      expect(input).toHaveValue('-');
+      await act(async () => {
+        restore(input);
+      });
+
+      expect(input).toHaveValue('5');
+      expect(screen.getByTestId('error')).toHaveTextContent('Taken');
+    });
+
+    it.each([
+      { when: 'after', resolveFirst: false },
+      { when: 'before', resolveFirst: true },
+    ])(
+      'keeps a pending validation that resolves $when the number is restored on blur',
+      async ({ resolveFirst }) => {
+        const pending: Array<() => void> = [];
+        await render(
+          <Field.Root
+            validationMode="onBlur"
+            validate={(value) =>
+              new Promise<string | null>((resolve) => {
+                pending.push(() => resolve(value === 5 ? 'Unavailable' : null));
+              })
+            }
+          >
+            <NumberField defaultValue={5} />
+            <Field.Error data-testid="error" />
+          </Field.Root>,
+        );
+        const input = screen.getByRole('textbox');
+        const resolveAll = () => act(async () => pending.forEach((resolve) => resolve()));
+        await act(async () => input.focus());
+        await act(async () => input.blur());
+
+        await act(async () => input.focus());
+        fireEvent.change(input, { target: { value: '-' } });
+        if (resolveFirst) {
+          await resolveAll();
+        }
+        await act(async () => input.blur());
+        expect(input).toHaveValue('5');
+
+        await resolveAll();
+        expect(screen.getByTestId('error')).toHaveTextContent('Unavailable');
+        // The number wasn't validated again.
+        expect(pending).toHaveLength(1);
+      },
+    );
+
+    it.each([
+      { name: 'rechecks the same number', emptyError: 'Required', text: '5', calls: [null, 5] },
+      { name: 'does not check a new number', emptyError: 'Required', text: '7', calls: [null] },
+      { name: 'does not check the number', emptyError: null, text: '5', calls: [null] },
+    ])(
+      '$name typed after empty text was validated as $emptyError',
+      async ({ emptyError, text, calls }) => {
+        const actionsRef = React.createRef<Field.Root.Actions>();
+        const validate = vi.fn((value: unknown) => (value === null ? emptyError : 'Unavailable'));
+        await render(
+          <Field.Root actionsRef={actionsRef} validate={validate}>
+            <NumberField defaultValue={5} />
+          </Field.Root>,
+        );
+        const input = screen.getByRole('textbox');
+        await act(async () => input.focus());
+        fireEvent.change(input, { target: { value: '-' } });
+        await act(async () => actionsRef.current?.validate());
+        fireEvent.change(input, { target: { value: text } });
+
+        expect(validate.mock.calls.map((call) => call[0])).toEqual(calls);
+      },
+    );
+
+    it('validates a number on change when it is typed again after empty text was validated', async () => {
+      const actionsRef = React.createRef<Field.Root.Actions>();
+      await render(
+        <Field.Root
+          actionsRef={actionsRef}
+          validationMode="onChange"
+          validate={(value) => (value === 5 ? 'Unavailable' : null)}
+        >
+          <NumberField defaultValue={5} />
+          <Field.Error data-testid="error" />
+        </Field.Root>,
+      );
+      const input = screen.getByRole('textbox');
+      await act(async () => input.focus());
+      fireEvent.change(input, { target: { value: '-' } });
+      await act(async () => actionsRef.current?.validate());
+      expect(screen.queryByTestId('error')).toBe(null);
+
+      fireEvent.change(input, { target: { value: '5' } });
+      expect(screen.getByTestId('error')).toHaveTextContent('Unavailable');
+    });
+
+    it('ignores a pending actionsRef validation of empty text once the number is typed again', async () => {
+      const actionsRef = React.createRef<Field.Root.Actions>();
+      const pending: Array<() => void> = [];
+      await render(
+        <Field.Root
+          actionsRef={actionsRef}
+          validate={(value) =>
+            new Promise<string | null>((resolve) => {
+              pending.push(() => resolve(value === null ? 'Required' : null));
+            })
+          }
+        >
+          <NumberField defaultValue={5} />
+          <Field.Error data-testid="error" />
+        </Field.Root>,
+      );
+      const input = screen.getByRole('textbox');
+      await act(async () => input.focus());
+      fireEvent.change(input, { target: { value: '-' } });
+      await act(async () => actionsRef.current?.validate());
+      expect(pending).toHaveLength(1);
+
+      fireEvent.change(input, { target: { value: '5' } });
+      await act(async () => pending.forEach((resolve) => resolve()));
+      expect(screen.queryByTestId('error')).toBe(null);
     });
 
     it('keeps the error of an invalid number that is typed again', async () => {

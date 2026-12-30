@@ -9,6 +9,12 @@ import type {
 
 export type InputMode = 'numeric' | 'decimal' | 'text';
 
+export interface UnparseableText {
+  text: string;
+  /** The number the field held when the text was typed. */
+  value: number | null;
+}
+
 export interface NumberFieldRootContext {
   minWithDefault: number;
   maxWithDefault: number;
@@ -35,7 +41,7 @@ export interface NumberFieldRootContext {
   min: number | undefined;
   max: number | undefined;
   setInputValue: React.Dispatch<React.SetStateAction<string>>;
-  setUnparseableText: React.Dispatch<React.SetStateAction<string | null>>;
+  setUnparseable: React.Dispatch<React.SetStateAction<UnparseableText | null>>;
   /** The value the field submits: `null` while the text is unparseable. */
   formValue: number | null;
   locale: Intl.LocalesArgument;

@@ -12,7 +12,7 @@ import { ownerDocument } from '@base-ui/utils/owner';
 import { platform } from '@base-ui/utils/platform';
 import { formatNumber } from '@base-ui/utils/formatNumber';
 import { activeElement } from '@base-ui/utils/shadowDom';
-import type { InputMode } from './NumberFieldRootContext';
+import type { InputMode, UnparseableText } from './NumberFieldRootContext';
 import { NumberFieldRootContext } from './NumberFieldRootContext';
 import { useFieldRootContext } from '../../internals/field-root-context/FieldRootContext';
 import { useFormContext } from '../../internals/form-context/FormContext';
@@ -134,12 +134,13 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
   // rendering an empty input field and then updating it with the formatted value, as the user
   // can still see the value prior to hydration, even if it's not formatted correctly.
   const [inputValue, setInputValue] = React.useState(() => formatNumber(value, locale, format));
-  const [unparseableText, setUnparseableText] = React.useState<string | null>(null);
+  const [unparseable, setUnparseable] = React.useState<UnparseableText | null>(null);
   const [inputMode, setInputMode] = React.useState<InputMode>('numeric');
 
   // Unparseable text (a lone `-`) submits as empty, like a native number input, rather than as the
   // previous number. `value` keeps that number, so `onValueChange` doesn't fire on the way to `-5`.
-  const formValue = inputValue === unparseableText ? null : value;
+  // A number set since then submits, even while the text is still showing.
+  const formValue = inputValue === unparseable?.text && value === unparseable.value ? null : value;
 
   const allowNegative = minWithDefault < 0 || allowOutOfRange;
 
@@ -397,7 +398,7 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
       min,
       max,
       setInputValue,
-      setUnparseableText,
+      setUnparseable,
       formValue,
       locale,
       setIsScrubbing,
