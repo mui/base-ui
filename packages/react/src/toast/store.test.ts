@@ -262,6 +262,25 @@ describe('ToastStore', () => {
     expect(onRemove).toHaveBeenCalledTimes(1);
   });
 
+  it.each([
+    { name: 'a different id', newId: 'b' },
+    { name: 'the same id', newId: 'a' },
+  ])('keeps a toast added from onRemove with $name', ({ newId }) => {
+    const store = createStore([]);
+    store.addToast({
+      id: 'a',
+      title: 'Original',
+      onRemove: () => {
+        store.addToast({ id: newId, title: 'Replacement' });
+      },
+    });
+    store.closeToast('a');
+
+    store.removeToast('a');
+
+    expect(store.state.toasts).toMatchObject([{ id: newId, title: 'Replacement' }]);
+  });
+
   describe('limit', () => {
     it('recomputes limited flags when the limit changes', () => {
       // Ordered newest-first, matching how `addToast` prepends.
