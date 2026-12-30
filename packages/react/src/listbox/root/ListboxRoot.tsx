@@ -197,6 +197,14 @@ type ListboxOutputValue<Value, Multiple extends boolean | 'opt-in' | undefined> 
 
 type ListboxItemValue<Value, Multiple> = Multiple extends true | 'opt-in' ? Value : Value | null;
 
+/**
+ * An array of `Value`, which must be primitives. The value type is inferred from `readonly Value[]`
+ * as a whole. Inferring it from `Value & ListboxPrimitiveValue` instead would have a lower priority
+ * than an empty selection, which infers `never`.
+ */
+type ListboxPrimitiveItems<Value> = readonly Value[] &
+  ([Value] extends [ListboxPrimitiveValue] ? unknown : readonly ListboxPrimitiveValue[]);
+
 export interface ListboxRootProps<Value, Multiple extends boolean | 'opt-in' | undefined = false> {
   children?: React.ReactNode;
   /**
@@ -274,8 +282,7 @@ export interface ListboxRootProps<Value, Multiple extends boolean | 'opt-in' | u
    *
    * @type readonly Value[] | ListboxItemCollection<any, Value>
    */
-  items?:
-    readonly (Value & ListboxPrimitiveValue)[] | ListboxItemCollection<any, Value> | undefined;
+  items?: ListboxPrimitiveItems<Value> | ListboxItemCollection<any, Value> | undefined;
 }
 
 export interface ListboxRootState {}

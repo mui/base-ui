@@ -172,6 +172,17 @@ const sizes = Listbox.createItems([{ id: 's' as 's' | 'm' }], {
 // @ts-expect-error -- the value isn't one of the items
 <Listbox.Root items={sizes} multiple defaultValue={['l']} />;
 
+declare const sizeNames: readonly ('s' | 'm')[];
+<Listbox.Root items={sizeNames} defaultValue="s" />;
+// @ts-expect-error -- the value isn't one of the items
+<Listbox.Root items={sizeNames} defaultValue="l" />;
+
+// Props that may have `items`.
+declare const optionalItems: { items?: readonly string[] };
+<Listbox.Root {...optionalItems} multiple defaultValue={[]} />;
+declare const stringProps: Listbox.Root.Props<string>;
+<Listbox.Root {...stringProps} onValueChange={(value: string | null) => value} />;
+
 // A component that passes its props on.
 function Wrapper<Value, Multiple extends boolean | 'opt-in' | undefined = false>(
   props: Listbox.Root.Props<Value, Multiple>,
@@ -179,6 +190,24 @@ function Wrapper<Value, Multiple extends boolean | 'opt-in' | undefined = false>
   return <Listbox.Root {...props} />;
 }
 <Wrapper items={fruits} defaultValue="a" />;
+<Wrapper items={fruits} multiple defaultValue={[]} />;
+<Wrapper
+  items={['a', 'b']}
+  multiple
+  defaultValue={[]}
+  onValueChange={(value) => {
+    expectType<string[], typeof value>(value);
+  }}
+/>;
+<Wrapper multiple defaultValue={[{ id: 'a' }]} />;
+// @ts-expect-error -- objects go through `Listbox.createItems()`
+<Wrapper items={[{ id: 'a' }]} />;
+
+// A component that isn't generic.
+function LooseWrapper(props: React.ComponentProps<typeof Listbox.Root>) {
+  return <Listbox.Root {...props} />;
+}
+<LooseWrapper items={['a', 'b']} defaultValue="a" />;
 
 // @ts-expect-error -- other data goes through `Listbox.createItems()`
 <Listbox.Root items={[{ id: 'a' }]} />;
