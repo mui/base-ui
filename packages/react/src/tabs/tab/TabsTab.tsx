@@ -46,7 +46,7 @@ export const TabsTab = React.forwardRef(function TabsTab(
 
   const { activateOnFocus, tabsListElement } = useTabsListContext();
 
-  const { highlightedIndex, onHighlightedIndexChange } = useCompositeRootContext();
+  const { highlightedIndex, onHighlightedIndexChange, syncTabStop } = useCompositeRootContext();
 
   const defaultId = useBaseUiId(idProp);
   const id = resolveRenderedId(componentProps, defaultId) || undefined;
@@ -92,8 +92,18 @@ export const TabsTab = React.forwardRef(function TabsTab(
     // Keyboard focus (tabIndex) should remain on an enabled tab even when a disabled tab is selected.
     if (!disabled) {
       onHighlightedIndexChange(index);
+      // Moves it to another tab when this one is hidden.
+      syncTabStop();
     }
-  }, [active, index, highlightedIndex, onHighlightedIndexChange, disabled, tabsListElement]);
+  }, [
+    active,
+    index,
+    highlightedIndex,
+    onHighlightedIndexChange,
+    syncTabStop,
+    disabled,
+    tabsListElement,
+  ]);
 
   const { getButtonProps, buttonRef } = useButton({
     disabled,

@@ -12,6 +12,7 @@ const testCompositeContext: CompositeRootContext = {
   highlightItemOnHover: false,
   relayKeyboardEvent: NOOP,
   syncTabStop: NOOP,
+  revalidateTabStop: NOOP,
 };
 
 const testToolbarContext: ToolbarRootContext = {

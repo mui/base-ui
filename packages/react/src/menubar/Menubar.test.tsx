@@ -1359,6 +1359,32 @@ describe('<Menubar />', () => {
       expect(editTrigger).toHaveFocus();
     });
 
+    it('moves the tab stop when the trigger holding it becomes disabled', async () => {
+      function App({ disabled }: { disabled: boolean }) {
+        return (
+          <Menubar>
+            <Menu.Root>
+              <Menu.Trigger disabled={disabled} data-testid="file-trigger">
+                File
+              </Menu.Trigger>
+            </Menu.Root>
+            <Menu.Root>
+              <Menu.Trigger data-testid="edit-trigger">Edit</Menu.Trigger>
+            </Menu.Root>
+          </Menubar>
+        );
+      }
+
+      const { setProps, user } = await render(<App disabled={false} />);
+      expect(screen.getByTestId('file-trigger')).toHaveAttribute('tabindex', '0');
+
+      await setProps({ disabled: true });
+      expect(screen.getByTestId('file-trigger')).toHaveAttribute('tabindex', '-1');
+
+      await user.tab();
+      expect(screen.getByTestId('edit-trigger')).toHaveFocus();
+    });
+
     it('disables menu items while the menubar is disabled', async () => {
       const handleClick = vi.fn();
       const { user } = await render(

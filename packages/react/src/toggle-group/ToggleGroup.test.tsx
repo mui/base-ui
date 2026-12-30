@@ -198,6 +198,136 @@ describe('<ToggleGroup />', () => {
     });
   });
 
+  describe('tab stop', () => {
+    it.each([
+      { name: 'disabled', props: { disabled: true } },
+      { name: 'hidden', props: { hidden: true } },
+      { name: 'hidden with styles', props: { style: { display: 'none' } } },
+    ])('moves off a toggle that becomes $name', async ({ props }) => {
+      function App({ first }: { first?: Toggle.Props<string> }) {
+        return (
+          <ToggleGroup>
+            <Toggle value="one" data-testid="one" {...first} />
+            <Toggle value="two" data-testid="two" />
+          </ToggleGroup>
+        );
+      }
+
+      const { setProps, user } = await render(<App />);
+      expect(screen.getByTestId('one')).toHaveAttribute('tabindex', '0');
+
+      await setProps({ first: props });
+      expect(screen.getByTestId('one')).toHaveAttribute('tabindex', '-1');
+
+      await user.tab();
+      expect(screen.getByTestId('two')).toHaveFocus();
+    });
+
+    it('moves off a toggle that becomes disabled as a preceding toggle is removed', async () => {
+      function App({ changed }: { changed: boolean }) {
+        return (
+          <ToggleGroup>
+            {!changed && <Toggle value="one" data-testid="one" />}
+            <Toggle value="two" data-testid="two" disabled={changed} />
+            <Toggle value="three" data-testid="three" />
+          </ToggleGroup>
+        );
+      }
+
+      const { setProps } = await render(<App changed={false} />);
+      await act(async () => screen.getByTestId('two').focus());
+      expect(screen.getByTestId('two')).toHaveAttribute('tabindex', '0');
+
+      await setProps({ changed: true });
+      expect(screen.getByTestId('two')).toHaveAttribute('tabindex', '-1');
+      expect(screen.getByTestId('three')).toHaveAttribute('tabindex', '0');
+    });
+
+    it('moves off a focused toggle that becomes disabled', async () => {
+      function App({ disabled }: { disabled: boolean }) {
+        return (
+          <ToggleGroup>
+            <Toggle value="one" data-testid="one" />
+            <Toggle value="two" data-testid="two" disabled={disabled} />
+          </ToggleGroup>
+        );
+      }
+
+      const { setProps } = await render(<App disabled={false} />);
+      await act(async () => screen.getByTestId('two').focus());
+      expect(screen.getByTestId('two')).toHaveAttribute('tabindex', '0');
+
+      await setProps({ disabled: true });
+      expect(screen.getByTestId('one')).toHaveAttribute('tabindex', '0');
+      expect(screen.getByTestId('two')).toHaveAttribute('tabindex', '-1');
+    });
+
+    it('stays on a focused non-native toggle that becomes disabled', async () => {
+      function App({ disabled }: { disabled: boolean }) {
+        return (
+          <ToggleGroup>
+            <Toggle value="one" data-testid="one" />
+            <Toggle
+              value="two"
+              data-testid="two"
+              nativeButton={false}
+              render={<span />}
+              disabled={disabled}
+            />
+          </ToggleGroup>
+        );
+      }
+
+      const { setProps } = await render(<App disabled={false} />);
+      await act(async () => screen.getByTestId('two').focus());
+      expect(screen.getByTestId('two')).toHaveAttribute('tabindex', '0');
+
+      await setProps({ disabled: true });
+      expect(screen.getByTestId('two')).toHaveFocus();
+      expect(screen.getByTestId('two')).toHaveAttribute('tabindex', '0');
+    });
+
+    it('moves to the first toggle that becomes enabled in a disabled group', async () => {
+      function App({ disabled }: { disabled: boolean }) {
+        return (
+          <ToggleGroup>
+            <Toggle value="one" data-testid="one" disabled />
+            <Toggle value="two" data-testid="two" disabled={disabled} />
+          </ToggleGroup>
+        );
+      }
+
+      const { setProps, user } = await render(<App disabled />);
+      expect(screen.getByTestId('one')).toHaveAttribute('tabindex', '0');
+
+      await setProps({ disabled: false });
+      await user.tab();
+      expect(screen.getByTestId('two')).toHaveFocus();
+    });
+
+    // JSDOM can't tell that an ancestor hides the item.
+    it.skipIf(isJSDOM)('is kept when the group re-renders while an ancestor hides it', async () => {
+      function App({ hidden }: { hidden: boolean }) {
+        return (
+          <div hidden={hidden}>
+            <ToggleGroup>
+              <Toggle value="one" data-testid="one" />
+              <Toggle value="two" data-testid="two" />
+            </ToggleGroup>
+          </div>
+        );
+      }
+
+      const { setProps } = await render(<App hidden={false} />);
+      await act(async () => screen.getByTestId('two').focus());
+      await act(async () => screen.getByTestId('two').blur());
+      expect(screen.getByTestId('two')).toHaveAttribute('tabindex', '0');
+
+      await setProps({ hidden: true });
+      expect(screen.getByTestId('two')).toHaveAttribute('tabindex', '0');
+    });
+  });
+
   describe('prop: orientation', () => {
     it('vertical', async () => {
       await render(

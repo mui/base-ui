@@ -995,6 +995,37 @@ describe('<RadioGroup />', () => {
     });
   });
 
+  describe('tab stop', () => {
+    it.each([
+      { name: 'checked radio', value: 'b' },
+      { name: 'first enabled radio', value: 'c' },
+    ])('moves to the $name when the focused native radio is disabled', async ({ value }) => {
+      function App({ disabled }: { disabled: boolean }) {
+        return (
+          <RadioGroup value={value}>
+            <Radio.Root value="a" nativeButton render={<button />} disabled />
+            <Radio.Root value="b" nativeButton render={<button />} data-testid="b" />
+            <Radio.Root
+              value="c"
+              nativeButton
+              render={<button />}
+              data-testid="c"
+              disabled={disabled}
+            />
+          </RadioGroup>
+        );
+      }
+
+      const { setProps } = await render(<App disabled={false} />);
+      await act(async () => screen.getByTestId('c').focus());
+      expect(screen.getByTestId('c')).toHaveAttribute('tabindex', '0');
+
+      await setProps({ disabled: true });
+      expect(screen.getByTestId('b')).toHaveAttribute('tabindex', '0');
+      expect(screen.getByTestId('c')).toHaveAttribute('tabindex', '-1');
+    });
+  });
+
   describe('prop: value', () => {
     function Group({ value }: { value: string }) {
       return (

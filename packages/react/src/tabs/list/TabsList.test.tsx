@@ -157,6 +157,49 @@ describe('<Tabs.List />', () => {
     });
   });
 
+  describe('hidden selected tab', () => {
+    function TestComponent({ hidden, value = 1 }: { hidden: boolean; value?: number }) {
+      return (
+        <Tabs.Root value={value}>
+          <Tabs.List>
+            <Tabs.Tab value={0}>Tab 0</Tabs.Tab>
+            <Tabs.Tab value={1} hidden={hidden}>
+              Tab 1
+            </Tabs.Tab>
+            <Tabs.Tab value={2}>Tab 2</Tabs.Tab>
+          </Tabs.List>
+        </Tabs.Root>
+      );
+    }
+
+    it('does not hold the tab stop on mount', async () => {
+      const { user } = await render(<TestComponent hidden />);
+
+      await user.tab();
+      expect(screen.getByText('Tab 0')).toHaveFocus();
+    });
+
+    it('gives up the tab stop when it becomes hidden', async () => {
+      const { setProps, user } = await render(<TestComponent hidden={false} />);
+      expect(screen.getByText('Tab 1')).toHaveAttribute('tabindex', '0');
+
+      await setProps({ hidden: true });
+      await user.tab();
+      expect(screen.getByText('Tab 0')).toHaveFocus();
+    });
+
+    it('does not take the tab stop when it is selected', async () => {
+      const { setProps, user } = await render(<TestComponent hidden value={2} />);
+      expect(screen.getByText('Tab 2')).toHaveAttribute('tabindex', '0');
+
+      await setProps({ value: 1 });
+      expect(screen.getByText('Tab 1')).toHaveAttribute('tabindex', '-1');
+
+      await user.tab();
+      expect(screen.getByText('Tab 0')).toHaveFocus();
+    });
+  });
+
   describe('roving focus after tab removal', () => {
     it('moves the tab stop off a hidden successor when the highlighted tab is removed', async () => {
       function TestComponent({ showMiddleTab }: { showMiddleTab: boolean }) {
@@ -185,6 +228,27 @@ describe('<Tabs.List />', () => {
 
       const tabs = screen.getAllByRole('tab', { hidden: true });
       expect(tabs.map((tab) => tab.tabIndex)).toEqual([0, -1, -1]);
+    });
+
+    it('moves the tab stop to a preceding tab selected as the highlighted tab is removed', async () => {
+      function TestComponent({ value, showMiddleTab }: { value: number; showMiddleTab: boolean }) {
+        return (
+          <Tabs.Root value={value}>
+            <Tabs.List>
+              <Tabs.Tab value={0}>Tab 0</Tabs.Tab>
+              {showMiddleTab && <Tabs.Tab value={1}>Tab 1</Tabs.Tab>}
+              <Tabs.Tab value={2}>Tab 2</Tabs.Tab>
+            </Tabs.List>
+          </Tabs.Root>
+        );
+      }
+
+      const { setProps } = await render(<TestComponent value={1} showMiddleTab />);
+      expect(screen.getByText('Tab 1')).toHaveAttribute('tabindex', '0');
+
+      await setProps({ value: 0, showMiddleTab: false });
+      expect(screen.getByText('Tab 0')).toHaveAttribute('tabindex', '0');
+      expect(screen.getByText('Tab 2')).toHaveAttribute('tabindex', '-1');
     });
 
     it('can fall back to a tab that is focusable when disabled', async () => {

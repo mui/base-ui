@@ -157,6 +157,48 @@ describe('<Toolbar.Root />', () => {
     });
   });
 
+  describe('tab stop', () => {
+    it.each([
+      { name: 'disabled', props: { disabled: true, focusableWhenDisabled: false } },
+      { name: 'hidden', props: { hidden: true } },
+    ])('moves off an item that becomes $name', async ({ props }) => {
+      function App({ first }: { first?: Toolbar.Button.Props }) {
+        return (
+          <Toolbar.Root>
+            <Toolbar.Button data-testid="one" {...first} />
+            <Toolbar.Button data-testid="two" />
+          </Toolbar.Root>
+        );
+      }
+
+      const { setProps, user } = await render(<App />);
+      expect(screen.getByTestId('one')).toHaveAttribute('tabindex', '0');
+
+      await setProps({ first: props });
+      expect(screen.getByTestId('one')).toHaveAttribute('tabindex', '-1');
+
+      await user.tab();
+      expect(screen.getByTestId('two')).toHaveFocus();
+    });
+
+    it('stays on an item that becomes disabled but is focusable when disabled', async () => {
+      function App({ disabled }: { disabled: boolean }) {
+        return (
+          <Toolbar.Root>
+            <Toolbar.Button data-testid="one" disabled={disabled} />
+            <Toolbar.Button data-testid="two" />
+          </Toolbar.Root>
+        );
+      }
+
+      const { setProps, user } = await render(<App disabled={false} />);
+      await setProps({ disabled: true });
+
+      await user.tab();
+      expect(screen.getByTestId('one')).toHaveFocus();
+    });
+  });
+
   describe.skipIf(isJSDOM)('prop: focusableWhenDisabled', () => {
     function expectFocusedWhenDisabled(element: Element) {
       expect(element).toHaveAttribute('data-disabled');

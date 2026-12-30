@@ -120,7 +120,12 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
     }
 
     const focusedElement = activeElement(ownerDocument(rootRef.current));
-    const focusedIndex = getElementIndex(elements, focusedElement);
+    let focusedIndex = getElementIndex(elements, focusedElement);
+    // Browsers blur a natively disabled or hidden element only after this commit. The empty array
+    // leaves out `aria-disabled` items, which keep focus.
+    if (focusedIndex !== -1 && isListIndexDisabled(elements, focusedIndex, EMPTY_ARRAY)) {
+      focusedIndex = -1;
+    }
     const activeIndex =
       focusedIndex === -1
         ? elements.findIndex((element) => element?.hasAttribute(ACTIVE_COMPOSITE_ITEM))
@@ -157,6 +162,19 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
     return elements[activeIndex] ?? null;
   });
 
+  // Moves the tab stop off the highlighted item when it can no longer take focus. While an ancestor
+  // hides the whole composite, only the item's own state counts, so the tab stop isn't lost.
+  const revalidateTabStop = useStableCallback(() => {
+    const elements = elementsRef.current;
+    if (
+      isListIndexDisabled(elements, highlightedIndex, disabledIndices) &&
+      (isElementVisible(rootRef.current) ||
+        isListIndexDisabled(elements, highlightedIndex, disabledIndices, true))
+    ) {
+      syncTabStop();
+    }
+  });
+
   const onMapChange = useStableCallback((map: Map<Element, CompositeMetadata<any>>) => {
     if (map.size === 0) {
       return;
@@ -185,7 +203,8 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
         } else {
           highlightedElementRef.current = replacement;
         }
-      } else if (nextIndex !== highlightedIndex) {
+      } else {
+        // Always set, as an item can move the tab stop earlier in this commit using an old index.
         onHighlightedIndexChange(nextIndex);
       }
       return;
@@ -370,6 +389,7 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
     onMapChange,
     relayKeyboardEvent: onKeyDown,
     syncTabStop,
+    revalidateTabStop,
   };
 }
 

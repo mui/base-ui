@@ -49,6 +49,7 @@ export function CompositeRoot<Metadata extends {}, State extends Record<string, 
     onMapChange: onMapChangeUnwrapped,
     relayKeyboardEvent,
     syncTabStop,
+    revalidateTabStop,
   } = useCompositeRoot({
     grid,
     loopFocus,
@@ -78,6 +79,7 @@ export function CompositeRoot<Metadata extends {}, State extends Record<string, 
       highlightItemOnHover,
       relayKeyboardEvent,
       syncTabStop,
+      revalidateTabStop,
     }),
     [
       highlightedIndex,
@@ -85,6 +87,7 @@ export function CompositeRoot<Metadata extends {}, State extends Record<string, 
       highlightItemOnHover,
       relayKeyboardEvent,
       syncTabStop,
+      revalidateTabStop,
     ],
   );
 
