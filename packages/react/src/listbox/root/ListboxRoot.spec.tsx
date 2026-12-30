@@ -137,6 +137,49 @@ fruits.get(1);
 // @ts-expect-error -- the values are the array's items
 <Listbox.Root items={['a', 'b']} defaultValue={1} />;
 
+// An empty selection doesn't change the type of the value, which comes from the items.
+<Listbox.Root
+  items={['a', 'b']}
+  multiple
+  defaultValue={[]}
+  onValueChange={(value) => {
+    expectType<string[], typeof value>(value);
+  }}
+/>;
+<Listbox.Root items={['a', 'b']} multiple value={[]} />;
+<Listbox.Root items={['a', 'b']} multiple="opt-in" defaultValue={[]} />;
+<Listbox.Root items={fruits} multiple defaultValue={[]} />;
+<Listbox.Root items={['a', 'b']} defaultValue={null} />;
+
+// Neither do items that are still loading.
+declare const loadingNames: string[] | undefined;
+<Listbox.Root items={loadingNames} multiple defaultValue={[]} />;
+<Listbox.Root items={undefined} multiple defaultValue={['a']} />;
+
+// Values with literal types.
+const sizes = Listbox.createItems([{ id: 's' as 's' | 'm' }], {
+  getValue: (size) => size.id,
+  getLabel: (size) => size.id,
+});
+<Listbox.Root
+  items={sizes}
+  multiple
+  defaultValue={['s']}
+  onValueChange={(value) => {
+    expectType<('s' | 'm')[], typeof value>(value);
+  }}
+/>;
+// @ts-expect-error -- the value isn't one of the items
+<Listbox.Root items={sizes} multiple defaultValue={['l']} />;
+
+// A component that passes its props on.
+function Wrapper<Value, Multiple extends boolean | 'opt-in' | undefined = false>(
+  props: Listbox.Root.Props<Value, Multiple>,
+) {
+  return <Listbox.Root {...props} />;
+}
+<Wrapper items={fruits} defaultValue="a" />;
+
 // @ts-expect-error -- other data goes through `Listbox.createItems()`
 <Listbox.Root items={[{ id: 'a' }]} />;
 

@@ -37,6 +37,14 @@ const PLAIN_ITEM_OPTIONS: CreateListboxItemsOptions<ListboxPrimitiveValue, Listb
  * Documentation: [Base UI Listbox](https://base-ui.com/react/components/listbox)
  */
 export function ListboxRoot<Value, Multiple extends boolean | 'opt-in' | undefined = false>(
+  // The items decide the type of the value, so an empty or widened selection doesn't change it.
+  props: Omit<ListboxRoot.Props<NoInfer<Value>, Multiple>, 'items'> &
+    Pick<ListboxRoot.Props<Value, Multiple>, 'items'> & { items: unknown },
+): React.JSX.Element;
+export function ListboxRoot<Value, Multiple extends boolean | 'opt-in' | undefined = false>(
+  props: ListboxRoot.Props<Value, Multiple>,
+): React.JSX.Element;
+export function ListboxRoot<Value, Multiple extends boolean | 'opt-in' | undefined = false>(
   props: ListboxRoot.Props<Value, Multiple>,
 ): React.JSX.Element {
   const {
