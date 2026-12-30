@@ -2,6 +2,7 @@
 import * as React from 'react';
 import { useControlled } from '@base-ui/utils/useControlled';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
+import { useRefWithInit } from '@base-ui/utils/useRefWithInit';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { EMPTY_ARRAY } from '@base-ui/utils/empty';
 import { areArraysEqual } from '@base-ui/utils/areArraysEqual';
@@ -95,11 +96,13 @@ export const CheckboxGroup = React.forwardRef(function CheckboxGroup(
     [getInputControl],
   );
 
+  const changedInputs = useRefWithInit(() => new Map<HTMLInputElement, string>()).current;
+
   // Inputs change before React re-renders, so submitting from a change handler has to read them.
   const getLiveValue = useStableCallback(() => {
     let liveValue = value;
-    for (const [input, { value: inputValue }] of validation.registeredInputs) {
-      if (inputValue !== undefined && input.checked !== value.includes(inputValue)) {
+    for (const [input, inputValue] of changedInputs) {
+      if (input.checked !== value.includes(inputValue)) {
         liveValue = input.checked
           ? liveValue.concat(inputValue)
           : liveValue.filter((item) => item !== inputValue);
@@ -165,9 +168,10 @@ export const CheckboxGroup = React.forwardRef(function CheckboxGroup(
       parent,
       disabled,
       validation,
+      changedInputs,
       registerControlId,
     }),
-    [allValues, value, parent, disabled, validation, registerControlId],
+    [allValues, value, parent, disabled, validation, changedInputs, registerControlId],
   );
 
   const element = useRenderElement('div', elementProps, {

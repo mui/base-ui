@@ -2,7 +2,7 @@ import { expect, vi, describe, it } from 'vitest';
 import * as React from 'react';
 import * as ReactDOM from 'react-dom';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
-import { screen, fireEvent, waitFor } from '@mui/internal-test-utils';
+import { screen, fireEvent, waitFor, reactMajor } from '@mui/internal-test-utils';
 import { CheckboxGroup } from '@base-ui/react/checkbox-group';
 import { Checkbox } from '@base-ui/react/checkbox';
 import { Field } from '@base-ui/react/field';
@@ -1723,6 +1723,161 @@ describe('<CheckboxGroup />', () => {
 
       expect(formValues).toEqual([['apple'], []]);
       expect(nativeValues).toEqual(formValues);
+    });
+
+    // React 19 resets the form's inputs once an action finishes.
+    it.skipIf(isJSDOM || reactMajor < 19)(
+      'validates the group value when submitting again after a form action',
+      async () => {
+        const action = vi.fn(async () => {});
+        const validate = vi.fn((value: unknown) =>
+          (value as string[]).length === 0 ? 'Pick one' : null,
+        );
+
+        const { user } = await render(
+          <Form action={action}>
+            <Field.Root name="fruit" validate={validate}>
+              <CheckboxGroup>
+                <Checkbox.Root value="apple" data-testid="apple" />
+              </CheckboxGroup>
+              <Field.Error data-testid="error" />
+            </Field.Root>
+            <button type="submit">Submit</button>
+          </Form>,
+        );
+
+        await user.click(screen.getByTestId('apple'));
+        await user.click(screen.getByText('Submit'));
+        await waitFor(() => {
+          expect(document.querySelector('input')).not.toBeChecked();
+        });
+        expect(action).toHaveBeenCalledTimes(1);
+        expect(screen.getByTestId('apple')).toHaveAttribute('aria-checked', 'true');
+
+        await user.click(screen.getByText('Submit'));
+        expect(validate).toHaveBeenLastCalledWith(['apple'], expect.anything());
+        expect(screen.queryByTestId('error')).toBe(null);
+        await waitFor(() => {
+          expect(action).toHaveBeenCalledTimes(2);
+        });
+      },
+    );
+
+    it.each([
+      { name: 'canceled', cancel: true, value: undefined },
+      { name: 'rejected by a controlled parent', cancel: false, value: [] },
+    ])(
+      'ignores a change that was $name when the inputs are reset later',
+      async ({ cancel, value }) => {
+        const validate = vi.fn();
+        const { user } = await render(
+          <Form onSubmit={(event) => event.preventDefault()}>
+            <Field.Root name="fruit" validate={validate}>
+              <CheckboxGroup value={value}>
+                <Checkbox.Root
+                  value="apple"
+                  data-testid="apple"
+                  onCheckedChange={(_, details) => {
+                    if (cancel) {
+                      details.cancel();
+                    }
+                  }}
+                />
+              </CheckboxGroup>
+            </Field.Root>
+            <button type="submit">Submit</button>
+          </Form>,
+        );
+
+        await user.click(screen.getByTestId('apple'));
+
+        const input = document.querySelector('input')!;
+        expect(input).not.toBeChecked();
+        input.defaultChecked = true;
+        input.form!.reset();
+        expect(input).toBeChecked();
+
+        // Moving focus would re-render the checkbox and undo the reset.
+        fireEvent.click(screen.getByText('Submit'));
+        expect(validate).toHaveBeenLastCalledWith([], expect.anything());
+      },
+    );
+
+    it('does not include the values of a nested group', async () => {
+      const validate = vi.fn();
+      const onFormSubmit = vi.fn();
+      const { user } = await render(
+        <Form onFormSubmit={onFormSubmit}>
+          <Field.Root name="fruit" validate={validate}>
+            <CheckboxGroup defaultValue={['main']}>
+              <Checkbox.Root value="main" />
+              <CheckboxGroup defaultValue={['sub']}>
+                <Checkbox.Root value="sub" />
+              </CheckboxGroup>
+            </CheckboxGroup>
+          </Field.Root>
+          <button type="submit">Submit</button>
+        </Form>,
+      );
+
+      await user.click(screen.getByText('Submit'));
+      expect(validate).toHaveBeenLastCalledWith(['main'], expect.anything());
+      expect(onFormSubmit.mock.lastCall?.[0]).toEqual({ fruit: ['main'] });
+    });
+
+    it('submits the pending value from the onChange handler of Form', async () => {
+      const onFormSubmit = vi.fn();
+      const { user } = await render(
+        <Form onChange={(event) => event.currentTarget.requestSubmit()} onFormSubmit={onFormSubmit}>
+          <Field.Root name="fruit">
+            <CheckboxGroup>
+              <Checkbox.Root value="apple" data-testid="apple" />
+            </CheckboxGroup>
+          </Field.Root>
+        </Form>,
+      );
+
+      await user.click(screen.getByTestId('apple'));
+      expect(onFormSubmit).toHaveBeenCalledTimes(1);
+      expect(onFormSubmit.mock.lastCall?.[0]).toEqual({ fruit: ['apple'] });
+    });
+
+    it('submits every checkbox changed before React re-renders', async () => {
+      const submitted: unknown[] = [];
+
+      function App() {
+        const formRef = React.useRef<HTMLFormElement>(null);
+        const bananaRef = React.useRef<HTMLInputElement>(null);
+        return (
+          <Form
+            ref={formRef}
+            onFormSubmit={(values) => {
+              submitted.push(values.fruit, new FormData(formRef.current!).getAll('fruit'));
+            }}
+          >
+            <Field.Root name="fruit">
+              <CheckboxGroup>
+                <Checkbox.Root
+                  value="apple"
+                  data-testid="apple"
+                  onCheckedChange={() => {
+                    bananaRef.current?.click();
+                    formRef.current?.requestSubmit();
+                  }}
+                />
+                <Checkbox.Root value="banana" inputRef={bananaRef} />
+              </CheckboxGroup>
+            </Field.Root>
+          </Form>
+        );
+      }
+
+      const { user } = await render(<App />);
+      await user.click(screen.getByTestId('apple'));
+      expect(submitted).toEqual([
+        ['apple', 'banana'],
+        ['apple', 'banana'],
+      ]);
     });
 
     it('keeps errors from Form when the controlled value is recreated with the same items', async () => {
