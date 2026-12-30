@@ -1,9 +1,13 @@
-import { expect, vi, describe, it } from 'vitest';
+import { afterEach, expect, vi, describe, it } from 'vitest';
 import * as React from 'react';
 import { fireEvent, screen } from '@mui/internal-test-utils';
-import { createRenderer } from '#test-utils';
+import { createRenderer, setApplePlatform } from '#test-utils';
 import { useTypeahead } from './useTypeahead';
 import type { UseTypeaheadProps, UseTypeaheadReturnValue } from './useTypeahead';
+
+vi.mock('@base-ui/utils/platform', async (importOriginal) =>
+  (await import('../../../../test/platformMock')).mockPlatform(importOriginal),
+);
 
 const LABELS = ['ab', 'b', 'c'];
 
@@ -27,6 +31,10 @@ function List(
 
 describe('useTypeahead', () => {
   const { render } = createRenderer();
+
+  afterEach(() => {
+    setApplePlatform(undefined);
+  });
 
   function renderList(props: Partial<Pick<UseTypeaheadProps, 'stopTypingKeys' | 'getLabel'>> = {}) {
     const onMatch = vi.fn();
@@ -175,19 +183,24 @@ describe('useTypeahead', () => {
       expect(onMatch.mock.lastCall?.[0]).toBe(1);
     });
 
-    it.each(['ArrowDown', 'ArrowUp', 'Home', 'End'])(
-      'activates instead of continuing the search after %s',
-      async (key) => {
-        await renderList({ getLabel });
+    it.each([
+      { name: 'ArrowDown', event: { key: 'ArrowDown' } },
+      { name: 'ArrowUp', event: { key: 'ArrowUp' } },
+      { name: 'Home', event: { key: 'Home' } },
+      { name: 'End', event: { key: 'End' } },
+      { name: 'Ctrl+N', event: { key: 'n', ctrlKey: true } },
+      { name: 'Ctrl+P', event: { key: 'p', ctrlKey: true } },
+    ])('lets Space activate instead of continuing the search after $name', async ({ event }) => {
+      setApplePlatform(true);
+      await renderList({ getLabel });
 
-        for (const letter of 'new') {
-          type(letter);
-        }
-        type(key);
+      for (const letter of 'new') {
+        type(letter);
+      }
+      fireEvent.keyDown(screen.getByRole('listbox'), event);
 
-        expect(type(' ')).toBe(true);
-      },
-    );
+      expect(type(' ')).toBe(true);
+    });
 
     it('ends the search and keeps its default action when no item matches with it', async () => {
       const { onMatch } = await renderList({ getLabel });

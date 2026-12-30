@@ -2,6 +2,7 @@
 import * as React from 'react';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { contains } from '@base-ui/utils/shadowDom';
+import { getNavigationKey } from '../event';
 import type { ElementProps, PopupInteractionStore } from '../types';
 import { useTypeahead } from './useTypeahead';
 import type { UseTypeaheadProps } from './useTypeahead';
@@ -84,7 +85,7 @@ export function usePopupTypeahead(
         // This is on the items because the popup also gets keys from the submenus inside it.
         onKeyDownCapture(event: React.KeyboardEvent) {
           // A submenu trigger can stop an arrow before it reaches the parent popup.
-          if (event.key.startsWith('Arrow')) {
+          if (getNavigationKey(event).startsWith('Arrow')) {
             typeahead.endSession();
           } else if (typeahead.isSearchSpace(event)) {
             event.preventDefault();

@@ -241,6 +241,10 @@ export function popupListConformanceTests(config: PopupListTestConfig) {
   }
 
   describe('Popup list conformance', () => {
+    afterEach(() => {
+      setApplePlatform(undefined);
+    });
+
     describe('pointer', () => {
       it('highlights and focuses the hovered item', async () => {
         const { user } = await renderList();
@@ -907,30 +911,42 @@ export function popupListConformanceTests(config: PopupListTestConfig) {
           expect(spies.activated).toEqual([]);
         });
 
-        it('activates an item reached with the arrow keys while a label matches with Space', async () => {
-          const spies = createSpies();
-          const { user } = await renderList({
-            ...spies.options,
-            items: ['Open', 'New file', 'New window'],
-          });
-          await focusTrigger();
-          await user.keyboard('{ArrowDown}');
-          await waitForOpen();
+        it.each([
+          { name: 'ArrowDown', keys: '{ArrowDown}', target: 'New window' },
+          ...(platformMocked
+            ? [
+                { name: 'Ctrl+N', keys: '{Control>}n{/Control}', target: 'New window' },
+                { name: 'Ctrl+P', keys: '{Control>}p{/Control}', target: 'Open' },
+              ]
+            : []),
+        ])(
+          'activates the item reached with $name when Space could continue a search',
+          async ({ keys, target }) => {
+            setApplePlatform(true);
+            const spies = createSpies();
+            const { user } = await renderList({
+              ...spies.options,
+              items: ['Open', 'New file', 'New window'],
+            });
+            await focusTrigger();
+            await user.keyboard('{ArrowDown}');
+            await waitForOpen();
 
-          await user.keyboard('new');
-          await waitFor(() => {
-            expect(getHighlightedText()).toBe('New file');
-          });
+            await user.keyboard('new');
+            await waitFor(() => {
+              expect(getHighlightedText()).toBe('New file');
+            });
 
-          await user.keyboard('{ArrowDown}');
-          await waitFor(() => {
-            expect(getHighlightedText()).toBe('New window');
-          });
+            await user.keyboard(keys);
+            await waitFor(() => {
+              expect(getHighlightedText()).toBe(target);
+            });
 
-          await user.keyboard(' ');
-          await waitForClosed();
-          expect(spies.activated).toEqual(['New window']);
-        });
+            await user.keyboard(' ');
+            await waitForClosed();
+            expect(spies.activated).toEqual([target]);
+          },
+        );
 
         it('starts a new typeahead search after a pause', async () => {
           const items = ['Alpha', 'Bravo', 'Charlie'];
@@ -972,10 +988,6 @@ export function popupListConformanceTests(config: PopupListTestConfig) {
 
     describe.skipIf(!platformMocked)('Ctrl+N and Ctrl+P', () => {
       const onShortcut = keyboardOpenHighlights ? 'with' : 'after opening with';
-
-      afterEach(() => {
-        setApplePlatform(undefined);
-      });
 
       it.each([
         { key: 'N', edge: 'first', index: 0 },
