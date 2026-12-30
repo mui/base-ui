@@ -124,10 +124,11 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
 
     const focusedElement = activeElement(ownerDocument(rootRef.current));
     const focusedIndex = getElementIndex(elements, focusedElement);
-    // Browsers blur a natively disabled or hidden element only after this commit. The empty array
-    // leaves out `aria-disabled` items, which keep focus.
+    // Browsers blur a natively disabled or hidden element only after this commit. `aria-disabled`
+    // items keep focus, and the tab stop unless `disabledIndices` lists them.
     const isFocused =
-      focusedIndex !== -1 && !isListIndexDisabled(elements, focusedIndex, EMPTY_ARRAY);
+      focusedIndex !== -1 &&
+      !isListIndexDisabled(elements, focusedIndex, disabledIndices ?? EMPTY_ARRAY);
     const activeIndex = isFocused
       ? focusedIndex
       : elements.findIndex((element) => element?.hasAttribute(ACTIVE_COMPOSITE_ITEM));
@@ -191,7 +192,8 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
       );
 
     // Showing a hidden ancestor doesn't render the items, so an enabled item can take the tab stop
-    // while hidden, unless the highlighted item is enabled too and only needs to be shown.
+    // while hidden, unless the highlighted item is enabled too and only needs to be shown. Without
+    // that exception, every item in a hidden composite would run a full sync on each render.
     if (
       isHighlighted
         ? isDisabled(element)

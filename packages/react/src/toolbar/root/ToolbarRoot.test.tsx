@@ -183,6 +183,29 @@ describe('<Toolbar.Root />', () => {
       expect(screen.getByTestId('two')).toHaveFocus();
     });
 
+    it('moves off a focused input that becomes disabled and is not focusable when disabled', async () => {
+      function App({ disabled }: { disabled: boolean }) {
+        return (
+          <React.Fragment>
+            <Toolbar.Root>
+              <Toolbar.Input data-testid="one" disabled={disabled} focusableWhenDisabled={false} />
+              <Toolbar.Button data-testid="two" />
+            </Toolbar.Root>
+            <button data-testid="after" />
+          </React.Fragment>
+        );
+      }
+
+      const { setProps, user } = await render(<App disabled={false} />);
+      await user.tab();
+      expect(screen.getByTestId('one')).toHaveFocus();
+
+      await setProps({ disabled: true });
+      await act(async () => screen.getByTestId('after').focus());
+      await user.tab({ shift: true });
+      expect(screen.getByTestId('two')).toHaveFocus();
+    });
+
     it('returns to an item that is enabled again', async () => {
       function App({ disabled }: { disabled: boolean }) {
         return (
