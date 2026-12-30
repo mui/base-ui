@@ -23,9 +23,6 @@ export const ToolbarRoot = React.forwardRef(function ToolbarRoot(
     disabled = false,
     loopFocus,
     orientation = 'horizontal',
-    className,
-    render,
-    style,
     ...elementProps
   } = componentProps;
 
@@ -63,9 +60,7 @@ export const ToolbarRoot = React.forwardRef(function ToolbarRoot(
   return (
     <ToolbarRootContext.Provider value={toolbarRootContext}>
       <CompositeRoot
-        render={render}
-        className={className}
-        style={style}
+        componentProps={elementProps}
         state={state}
         refs={[forwardedRef]}
         props={[defaultProps, elementProps]}

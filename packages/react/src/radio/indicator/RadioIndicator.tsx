@@ -5,7 +5,7 @@ import type { RadioRootState } from '../root/RadioRoot';
 import { useRadioRootContext } from '../root/RadioRootContext';
 import { stateAttributesMapping } from '../utils/stateAttributesMapping';
 import type { TransitionStatus } from '../../internals/useTransitionStatus';
-import { useSelectionIndicator } from '../../utils/ItemIndicator';
+import { useSelectionIndicator } from '../../utils/useSelectionIndicator';
 
 /**
  * Indicates whether the radio button is selected.

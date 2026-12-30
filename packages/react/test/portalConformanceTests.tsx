@@ -129,7 +129,7 @@ const renderProps: Array<{
  * reach the portal element and the React ancestors.
  */
 export function portalConformanceTests(config: PortalConformanceTestsConfig) {
-  const { render, createComponent, exhaustive = false } = config;
+  const { render, createComponent, exhaustive = false, childrenBubbleToPortal = true } = config;
 
   const getPopup = () => screen.getByTestId('popup');
 
@@ -245,7 +245,9 @@ export function portalConformanceTests(config: PortalConformanceTestsConfig) {
     });
 
     describe('event propagation', () => {
-      it.each([{ stopPropagation: false }, { stopPropagation: true }])(
+      it
+        .skipIf(!childrenBubbleToPortal)
+        .each([{ stopPropagation: false }, { stopPropagation: true }])(
         'dispatches a nested popup click once per ancestor (stopPropagation: $stopPropagation)',
         async ({ stopPropagation }) => {
           const ancestorClick = vi.fn();
@@ -810,6 +812,12 @@ export interface PortalConformanceTestsConfig {
     portal?: PortalProps;
     children?: React.ReactNode;
   }) => React.JSX.Element;
+  /**
+   * Whether events from `children` reach the Portal part's handlers through the React tree.
+   * A navigation menu renders its content through the item that owns it instead.
+   * @default true
+   */
+  childrenBubbleToPortal?: boolean;
   /**
    * Whether to run the `render` prop matrix. Enable it on one popup per portal implementation.
    * @default false

@@ -1,19 +1,6 @@
 'use client';
 import { useComboboxDerivedItemsContext } from '../root/ComboboxRootContext';
 import type { ComboboxStore } from '../store';
-import type { Side } from '../../internals/useAnchorPositioning';
-
-/**
- * The popup side is only meaningful while the positioner is mounted, as the store retains the
- * last resolved side after the popup unmounts.
- */
-export function usePopupSide(store: ComboboxStore): Side | null {
-  const mounted = store.useState('mounted');
-  const popupSide = store.useState('popupSide');
-  const positionerElement = store.useState('positionerElement');
-
-  return mounted && positionerElement ? popupSide : null;
-}
 
 /**
  * Whether the filtered list has no items to show.

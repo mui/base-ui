@@ -13,11 +13,11 @@ export const Separator = React.forwardRef(function SeparatorComponent(
   componentProps: Separator.Props,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const { className, render, orientation = 'horizontal', style, ...elementProps } = componentProps;
+  const { orientation = 'horizontal', ...elementProps } = componentProps;
 
   const state: SeparatorState = { orientation };
 
-  const element = useRenderElement('div', componentProps, {
+  const element = useRenderElement('div', elementProps, {
     state,
     ref: forwardedRef,
     props: [{ role: 'separator', 'aria-orientation': orientation }, elementProps],

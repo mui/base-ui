@@ -3,9 +3,11 @@ import type * as React from 'react';
 import type { BaseUIComponentProps } from '../../internals/types';
 import { itemMapping } from './stateAttributesMapping';
 import type { TransitionStatus } from '../../internals/useTransitionStatus';
-import { useSelectionIndicator } from '../../utils/ItemIndicator';
+import { useSelectionIndicator } from '../../utils/useSelectionIndicator';
 
-const MENU_ITEM_INDICATOR_PROPS = { 'aria-hidden': true } as const;
+const MENU_ITEM_INDICATOR_PROPS = {
+  'aria-hidden': true,
+} as const;
 
 /**
  * Renders the indicator of a checkbox or radio item, keeping it mounted until its exit
@@ -20,7 +22,11 @@ export function useMenuItemIndicator(
     componentProps,
     forwardedRef,
     item.checked,
-    item,
+    {
+      checked: item.checked,
+      disabled: item.disabled,
+      highlighted: item.highlighted,
+    },
     itemMapping,
     MENU_ITEM_INDICATOR_PROPS,
   );

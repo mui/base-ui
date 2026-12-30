@@ -700,4 +700,82 @@ describe('useRenderElement', () => {
       expect(element.style.color).toBe('red');
     });
   });
+
+  it('passes an empty class name from the first props to `render`', async () => {
+    function Part(componentProps: BaseUIComponentProps<'div', {}>) {
+      return useRenderElement('div', componentProps, { props: { className: '' } });
+    }
+
+    const { container } = await render(
+      <Part
+        render={({ className = 'fallback', ...props }) => <div {...props} className={className} />}
+      />,
+    );
+
+    expect(container.firstElementChild).toHaveAttribute('class', '');
+  });
+
+  describe('component props in `props`', () => {
+    type State = { active: boolean };
+
+    const STATE: State = { active: true };
+
+    function Direct(componentProps: BaseUIComponentProps<'div', State>) {
+      return useRenderElement('div', componentProps, { state: STATE, props: componentProps });
+    }
+
+    function First(componentProps: BaseUIComponentProps<'div', State>) {
+      return useRenderElement('div', componentProps, {
+        state: STATE,
+        props: [componentProps, { className: 'default', style: { color: 'red', padding: '1px' } }],
+      });
+    }
+
+    function Last(componentProps: BaseUIComponentProps<'div', State>) {
+      return useRenderElement('div', componentProps, {
+        state: STATE,
+        props: [{ className: 'default', style: { color: 'red', padding: '1px' } }, componentProps],
+      });
+    }
+
+    it.each([
+      { name: 'on their own', Component: Direct, className: 'custom', padding: '' },
+      { name: 'first', Component: First, className: 'custom default', padding: '1px' },
+      { name: 'last', Component: Last, className: 'custom default', padding: '1px' },
+    ])('applies each prop once when passed $name', async ({ Component, className, padding }) => {
+      const { container } = await render(
+        <Component
+          id="part"
+          className={(state) => (state.active ? 'custom' : 'inactive')}
+          style={(state) => ({ color: state.active ? 'blue' : 'green' })}
+          render={<section data-custom="" />}
+        />,
+      );
+
+      const element = container.firstElementChild as HTMLElement;
+      expect(element.tagName).toBe('SECTION');
+      expect(element).toHaveAttribute('data-custom');
+      expect(element).toHaveAttribute('data-active');
+      expect(element).toHaveAttribute('id', 'part');
+      expect(element).not.toHaveAttribute('render');
+      expect(element).toHaveAttribute('class', className);
+      expect(element.style.color).toBe('blue');
+      expect(element.style.padding).toBe(padding);
+    });
+
+    it('leaves out a `style` function that resolves to nothing', async () => {
+      let renderedStyle: unknown = 'not rendered';
+      await render(
+        <Direct
+          style={() => undefined}
+          render={(props) => {
+            renderedStyle = props.style;
+            return <div {...props} />;
+          }}
+        />,
+      );
+
+      expect(renderedStyle).toBe(undefined);
+    });
+  });
 });

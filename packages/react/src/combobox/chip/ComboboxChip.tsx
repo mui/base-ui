@@ -23,15 +23,13 @@ export const ComboboxChip = React.forwardRef(function ComboboxChip(
   componentProps: ComboboxChip.Props,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const { render, className, style, ...elementProps } = componentProps;
-
   const store = useComboboxRootContext();
   const chipsRef = useComboboxChipsContext()!;
   const direction = useDirection();
 
-  const disabled = store.useState('disabled');
-  const readOnly = store.useState('readOnly');
-  const selectedValue = store.useState('selectedValue');
+  const disabled = store.useField('disabled');
+  const readOnly = store.useField('readOnly');
+  const selectedValue = store.useField('selectedValue');
 
   const { ref, index } = useCompositeListItem();
 
@@ -45,6 +43,9 @@ export const ComboboxChip = React.forwardRef(function ComboboxChip(
     } else if (event.key === nextChipKey) {
       event.preventDefault();
       nextIndex = index < chipsRef.current.length - 1 ? index + 1 : undefined;
+    } else if (event.key === 'Home' || event.key === 'End') {
+      event.preventDefault();
+      nextIndex = event.key === 'Home' ? 0 : chipsRef.current.length - 1;
     } else if (event.key === 'Backspace' || event.key === 'Delete') {
       nextIndex = getIndexAfterChipRemoval(index, selectedValue.length);
 
@@ -112,7 +113,7 @@ export const ComboboxChip = React.forwardRef(function ComboboxChip(
           }
         },
       },
-      elementProps,
+      componentProps,
     ],
   });
 

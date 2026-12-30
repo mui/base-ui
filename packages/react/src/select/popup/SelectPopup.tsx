@@ -1,6 +1,6 @@
 'use client';
 import * as React from 'react';
-import { rectToClientRect } from '@floating-ui/utils';
+import { getComputedStyle, getParentNode, isElement } from '@floating-ui/utils/dom';
 import { addEventListener } from '@base-ui/utils/addEventListener';
 import { platform } from '@base-ui/utils/platform';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
@@ -9,9 +9,9 @@ import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { useAnimationFrame } from '@base-ui/utils/useAnimationFrame';
 import type { InteractionType } from '@base-ui/utils/useEnhancedClickHandler';
 import { clamp } from '@base-ui/utils/clamp';
-import { platform as floatingPlatform } from '@floating-ui/react-dom';
-import type { ClientRectObject } from '@floating-ui/react-dom';
+import { platform as floatingPlatform } from '@floating-ui/dom';
 import { FloatingFocusManager } from '../../utils/popups/focus/FloatingFocusManager';
+import { usePopupOpenComplete } from '../../utils/popups/popupStoreUtils';
 import type { FloatingFocusManagerProps } from '../../utils/popups/focus/FloatingFocusManager';
 import type { BaseUIComponentProps, HTMLProps } from '../../internals/types';
 import { useSelectRootContext } from '../root/SelectRootContext';
@@ -20,7 +20,6 @@ import type { Side, Align } from '../../internals/useAnchorPositioning';
 import type { TransitionStatus } from '../../internals/useTransitionStatus';
 import { useSelectPositionerContext } from '../positioner/SelectPositionerContext';
 import { styleDisableScrollbar } from '../../utils/styles';
-import { useOpenChangeComplete } from '../../internals/useOpenChangeComplete';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { clearStyles, getMaxScrollTop, LIST_FUNCTIONAL_STYLES } from './utils';
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
@@ -34,6 +33,12 @@ import { useDirection } from '../../internals/direction-context/DirectionContext
 import * as SelectPositionerCssVars from '../positioner/SelectPositionerCssVars';
 import { useSelectFilterImpl } from '../filter-root/SelectFilterContext';
 
+const TRANSFORM_STYLE_RESETS = [
+  ['transform', 'none'],
+  ['scale', '1'],
+  ['translate', '0 0'],
+] as const;
+
 interface SelectPopupPlainProps extends SelectPopupProps {
   /** A filter root's own initial focus target; the plain default focuses the highlighted item. */
   initialFocus?: FloatingFocusManagerProps['initialFocus'] | undefined;
@@ -43,12 +48,12 @@ export const SelectPopupPlain = React.forwardRef(function SelectPopup(
   componentProps: SelectPopupPlainProps,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const { render, className, style, finalFocus, initialFocus, ...elementProps } = componentProps;
+  const { finalFocus, initialFocus, ...elementProps } = componentProps;
 
   const store = useSelectRootContext();
   const multiple = store.useState('multiple');
-  const readOnly = store.useState('readOnly');
-  const highlightItemOnHover = store.useState('highlightItemOnHover');
+  const readOnly = store.useField('readOnly');
+  const highlightItemOnHover = store.useField('highlightItemOnHover');
   const {
     side,
     align,
@@ -61,120 +66,98 @@ export const SelectPopupPlain = React.forwardRef(function SelectPopup(
 
   const { nonce, disableStyleElements } = useCSPContext();
 
-  const id = store.useState('id');
+  const id = store.useField('id');
   const open = store.useState('open');
-  const openMethod = store.useState('openMethod');
-  const instantType = store.useState('instantType');
+  const openMethod = store.useField('openMethod');
+  const instantType = store.useField('instantType');
   const mounted = store.useState('mounted');
-  const popupProps = store.useState('popupProps');
+  const popupProps = store.useField('popupProps');
   const transitionStatus = store.useState('transitionStatus');
-  const triggerElement = store.useState('triggerElement');
+  const triggerElement = store.useField('triggerElement');
   const positionerElement = store.useState('positionerElement');
-  const listElement = store.useState('listElement');
+  const listElement = store.useField('listElement');
   const reachedMaxHeightRef = React.useRef(false);
   const initialPlacedRef = React.useRef(false);
-  const originalPositionerStylesRef = React.useRef<React.CSSProperties>({});
+  // The positioner's inline styles before alignment overwrote them, while it is aligned.
+  const originalPositionerStylesRef = React.useRef<React.CSSProperties | null>(null);
 
   const scrollArrowFrame = useAnimationFrame();
 
   const handleScroll = useStableCallback((scroller: HTMLDivElement) => {
-    if (!positionerElement || !store.context.popupRef.current || !initialPlacedRef.current) {
+    const popupElement = store.context.popupRef.current;
+    if (!positionerElement || !popupElement || !initialPlacedRef.current) {
       return;
     }
 
-    const isTopPositioned = positionerElement.style.top === '0px';
-    const isBottomPositioned = positionerElement.style.bottom === '0px';
+    const { style: inlineStyle } = positionerElement;
+    const isTopPositioned = inlineStyle.top === '0px';
 
     if (
-      reachedMaxHeightRef.current ||
-      !alignItemWithTriggerActive ||
-      (!isTopPositioned && !isBottomPositioned)
+      alignItemWithTriggerActive &&
+      !reachedMaxHeightRef.current &&
+      (isTopPositioned || inlineStyle.bottom === '0px')
     ) {
-      store.context.handleScrollArrowVisibility(scroller);
-      return;
-    }
+      const scale = getPositionerScale(positionerElement);
+      const currentHeight = positionerElement.getBoundingClientRect().height / scale.y;
+      const positionerStyles = getComputedStyle(positionerElement);
+      const maxHeight = Math.min(
+        getViewportSize(positionerElement).height -
+          parseFloat(positionerStyles.marginTop) -
+          parseFloat(positionerStyles.marginBottom),
+        getMaxPopupHeight(getComputedStyle(popupElement)),
+      );
 
-    const scale = getScale(positionerElement);
-    const currentHeight = positionerElement.getBoundingClientRect().height / scale.y;
-    const doc = ownerDocument(positionerElement);
-    const win = ownerWindow(positionerElement);
-    const positionerStyles = win.getComputedStyle(positionerElement);
-    const marginTop = parseFloat(positionerStyles.marginTop);
-    const marginBottom = parseFloat(positionerStyles.marginBottom);
-    const maxPopupHeight = getMaxPopupHeight(win.getComputedStyle(store.context.popupRef.current));
-    const maxAvailableHeight = Math.min(
-      doc.documentElement.clientHeight - marginTop - marginBottom,
-      maxPopupHeight,
-    );
+      const { scrollTop } = scroller;
+      const maxScrollTop = getMaxScrollTop(scroller);
+      const distanceToEdge = isTopPositioned ? maxScrollTop - scrollTop : scrollTop;
+      let nextHeight: number;
 
-    const scrollTop = scroller.scrollTop;
-    const maxScrollTop = getMaxScrollTop(scroller);
+      if (distanceToEdge <= SCROLL_EDGE_TOLERANCE_PX) {
+        nextHeight = currentHeight + clamp(distanceToEdge, 0, maxHeight - currentHeight);
+        if (nextHeight > currentHeight) {
+          // Consume the remaining scroll in height.
+          inlineStyle.height = `${nextHeight}px`;
+        }
+        scroller.scrollTop = isTopPositioned ? maxScrollTop : 0;
+      } else {
+        nextHeight = Math.min(currentHeight + distanceToEdge, maxHeight);
 
-    // `Infinity` requests a scroll to the recomputed maximum offset.
-    let nextScrollTop: number | null = null;
+        // `Infinity` requests a scroll to the recomputed maximum offset.
+        let nextScrollTop: number | null = null;
+        if (maxHeight - nextHeight > SCROLL_EDGE_TOLERANCE_PX) {
+          nextScrollTop = isTopPositioned ? Infinity : 0;
+        } else if (!isTopPositioned && scrollTop < maxScrollTop) {
+          nextScrollTop = scrollTop - (maxHeight - currentHeight);
+        }
 
-    const setHeight = (height: number) => {
-      positionerElement.style.height = `${height}px`;
-    };
+        nextHeight = Math.ceil(nextHeight);
+        if (nextHeight !== 0) {
+          inlineStyle.height = `${nextHeight}px`;
+        }
 
-    const diff = isTopPositioned ? maxScrollTop - scrollTop : scrollTop;
-    const nextHeight = Math.min(currentHeight + diff, maxAvailableHeight);
+        if (nextScrollTop != null) {
+          // Recompute bounds after resizing (clientHeight likely changed).
+          const target = clamp(nextScrollTop, 0, getMaxScrollTop(scroller));
 
-    if (diff <= SCROLL_EDGE_TOLERANCE_PX) {
-      const heightDelta = clamp(diff, 0, maxAvailableHeight - currentHeight);
-      if (heightDelta > 0) {
-        // Consume the remaining scroll in height.
-        setHeight(currentHeight + heightDelta);
+          // Avoid adjustments that re-trigger scroll events forever.
+          if (Math.abs(scroller.scrollTop - target) > SCROLL_EDGE_TOLERANCE_PX) {
+            scroller.scrollTop = target;
+          }
+        }
       }
-      scroller.scrollTop = isTopPositioned ? maxScrollTop : 0;
-      if (maxAvailableHeight - (currentHeight + heightDelta) <= SCROLL_EDGE_TOLERANCE_PX) {
+
+      if (nextHeight >= maxHeight - SCROLL_EDGE_TOLERANCE_PX) {
         reachedMaxHeightRef.current = true;
       }
-      store.context.handleScrollArrowVisibility(scroller);
-      return;
     }
 
-    if (maxAvailableHeight - nextHeight > SCROLL_EDGE_TOLERANCE_PX) {
-      nextScrollTop = isTopPositioned ? Infinity : 0;
-    } else if (isBottomPositioned && scrollTop < maxScrollTop) {
-      const overshoot = currentHeight + diff - maxAvailableHeight;
-      nextScrollTop = scrollTop - (diff - overshoot);
-    }
-
-    const nextPositionerHeight = Math.ceil(nextHeight);
-
-    if (nextPositionerHeight !== 0) {
-      setHeight(nextPositionerHeight);
-    }
-
-    if (nextScrollTop != null) {
-      // Recompute bounds after resizing (clientHeight likely changed).
-      const target = clamp(nextScrollTop, 0, getMaxScrollTop(scroller));
-
-      // Avoid adjustments that re-trigger scroll events forever.
-      if (Math.abs(scroller.scrollTop - target) > SCROLL_EDGE_TOLERANCE_PX) {
-        scroller.scrollTop = target;
-      }
-    }
-
-    if (nextPositionerHeight >= maxAvailableHeight - SCROLL_EDGE_TOLERANCE_PX) {
-      reachedMaxHeightRef.current = true;
-    }
-
-    store.context.handleScrollArrowVisibility(scroller);
+    store.syncScrollArrows(scroller);
   });
 
+  // A suspended replacement must leave the visible popup's scroll handler in place.
   React.useImperativeHandle(store.context.scrollHandlerRef, () => handleScroll, [handleScroll]);
 
-  useOpenChangeComplete({
-    open,
-    ref: store.context.popupRef,
-    onComplete() {
-      if (open) {
-        store.context.onOpenChangeComplete?.(true);
-      }
-    },
-  });
+  usePopupOpenComplete(store, open);
 
   const state: SelectPopupState = {
     open,
@@ -185,38 +168,12 @@ export const SelectPopupPlain = React.forwardRef(function SelectPopup(
   };
 
   useIsoLayoutEffect(() => {
-    if (
-      !positionerElement ||
-      !store.context.popupRef.current ||
-      Object.keys(originalPositionerStylesRef.current).length
-    ) {
-      return;
+    if (!open && !alignItemWithTriggerActive) {
+      initialPlacedRef.current = false;
+      reachedMaxHeightRef.current = false;
+      restorePositionerStyles(positionerElement, originalPositionerStylesRef);
     }
 
-    originalPositionerStylesRef.current = {
-      top: positionerElement.style.top || '0',
-      left: positionerElement.style.left || '0',
-      right: positionerElement.style.right,
-      height: positionerElement.style.height,
-      bottom: positionerElement.style.bottom,
-      minHeight: positionerElement.style.minHeight,
-      maxHeight: positionerElement.style.maxHeight,
-      marginTop: positionerElement.style.marginTop,
-      marginBottom: positionerElement.style.marginBottom,
-    };
-  }, [store, positionerElement]);
-
-  useIsoLayoutEffect(() => {
-    if (open || alignItemWithTriggerActive) {
-      return;
-    }
-
-    initialPlacedRef.current = false;
-    reachedMaxHeightRef.current = false;
-    clearStyles(positionerElement, originalPositionerStylesRef.current);
-  }, [open, alignItemWithTriggerActive, positionerElement]);
-
-  useIsoLayoutEffect(() => {
     const popupElement = store.context.popupRef.current;
 
     // Wait for Floating UI's first positioning pass before reading DOM geometry.
@@ -239,29 +196,21 @@ export const SelectPopupPlain = React.forwardRef(function SelectPopup(
     if (!alignItemWithTriggerActive) {
       // The wrapper supplies the scroller: the list owns scrolling once it has mounted, and
       // this effect re-runs (cancelling the stale frame) when that happens.
-      scrollArrowFrame.request(() =>
-        store.context.handleScrollArrowVisibility(listElement || popupElement),
-      );
+      scrollArrowFrame.request(() => store.syncScrollArrows(listElement || popupElement));
       return;
     }
 
-    // Ensure we remove any transforms that can affect the location of the popup
-    // and therefore the calculations.
-    const restoreTransformStyles = unsetTransformStyles(popupElement);
+    const restorePopup = unsetTransformStyles(popupElement);
+    let restorePositioner: (() => void) | undefined;
 
     try {
       const { selectedIndex } = store.state;
-      let textElement =
-        selectedIndex === null
-          ? null
-          : (store.context.itemTextRefsRef.current[selectedIndex]?.current ?? null);
+      const itemTextRefs = store.context.itemTextRefsRef.current;
+      let textElement = selectedIndex === null ? null : itemTextRefs[selectedIndex]?.current;
 
-      if (!textElement?.isConnected) {
-        const hasSelectedValue = store.select('hasSelectedValue');
-        textElement =
-          !hasSelectedValue && store.context.firstItemTextRef.current?.isConnected
-            ? store.context.firstItemTextRef.current
-            : null;
+      // Without a selected value, the trigger's placeholder lines up with the first item.
+      if (!textElement && !store.select('hasSelectedValue')) {
+        textElement = itemTextRefs[0]?.current;
       }
 
       const valueElement = store.context.valueRef.current;
@@ -270,12 +219,20 @@ export const SelectPopupPlain = React.forwardRef(function SelectPopup(
       const positionerStyles = win.getComputedStyle(positionerElement);
       const popupStyles = win.getComputedStyle(popupElement);
 
-      const doc = ownerDocument(triggerElement);
-      const scale = getScale(triggerElement);
-      const triggerRect = normalizeRect(triggerElement.getBoundingClientRect(), scale);
+      // Static transforms affect the selected text's offset. Opening animations and
+      // the positioner's own transform must be excluded from its layout measurements.
+      let staticTextRect: DOMRect | undefined;
+      if (TRANSFORM_STYLE_RESETS.some(([property]) => positionerStyles[property] !== 'none')) {
+        if (valueElement && !hasTransformAnimation(positionerElement)) {
+          staticTextRect = textElement?.getBoundingClientRect();
+        }
+        restorePositioner = unsetTransformStyles(positionerElement);
+      }
 
-      const positionerRect = normalizeRect(positionerElement.getBoundingClientRect(), scale);
-      const triggerHeight = triggerRect.height;
+      const scale = getPositionerScale(positionerElement);
+      const triggerRect = triggerElement.getBoundingClientRect();
+      const positionerRect = positionerElement.getBoundingClientRect();
+      const positionerHeight = positionerRect.height / scale.y;
       const scroller = listElement || popupElement;
       const scrollHeight = scroller.scrollHeight;
 
@@ -288,106 +245,104 @@ export const SelectPopupPlain = React.forwardRef(function SelectPopup(
       const minHeight = parseFloat(positionerStyles.minHeight) || 100;
       const maxPopupHeight = getMaxPopupHeight(popupStyles);
 
-      const paddingLeft = 5;
-      const paddingRight = 5;
+      const horizontalPadding = 5;
       const triggerCollisionThreshold = 20;
 
-      const viewportHeight = doc.documentElement.clientHeight - marginTop - marginBottom;
-      const viewportWidth = doc.documentElement.clientWidth;
-      const availableSpaceBeneathTrigger = viewportHeight - triggerRect.bottom + triggerHeight;
+      const viewport = getViewportSize(positionerElement);
+      const viewportHeight = viewport.height - marginTop - marginBottom;
 
-      let textRect: ClientRectObject | undefined;
+      // Compute the alignment in viewport coordinates, then convert the result to CSS pixels.
       let alignedLeft =
         direction === 'rtl' ? triggerRect.right - positionerRect.width : triggerRect.left;
-      let offsetY = 0;
-
+      let alignedTop = triggerRect.top;
+      let textOffset: number | undefined;
       if (textElement && valueElement) {
-        const valueRect = normalizeRect(valueElement.getBoundingClientRect(), scale);
-        textRect = normalizeRect(textElement.getBoundingClientRect(), scale);
-
-        alignedLeft =
-          positionerRect.left +
-          (direction === 'rtl' ? valueRect.right - textRect.right : valueRect.left - textRect.left);
-        const valueCenterFromTriggerTop = valueRect.top - triggerRect.top + valueRect.height / 2;
-        const textCenterFromPositionerTop = textRect.top - positionerRect.top + textRect.height / 2;
-
-        offsetY = textCenterFromPositionerTop - valueCenterFromTriggerTop;
+        const valueRect = valueElement.getBoundingClientRect();
+        const textRect = staticTextRect ?? textElement.getBoundingClientRect();
+        const edge = direction === 'rtl' ? 'right' : 'left';
+        alignedLeft = positionerRect.left + (valueRect[edge] - textRect[edge]);
+        textOffset = centerY(textRect) - positionerRect.top;
+        alignedTop = centerY(valueRect) - textOffset;
       }
 
-      const idealHeight = availableSpaceBeneathTrigger + offsetY + marginBottom + borderBottom;
+      const idealHeight = viewport.height - marginTop - alignedTop / scale.y + borderBottom;
       let height = Math.min(viewportHeight, idealHeight);
-      const maxHeight = viewportHeight - marginTop - marginBottom;
       const scrollTop = idealHeight - height;
 
-      const maxRight = viewportWidth - paddingRight;
+      const { style: inlineStyle } = positionerElement;
+      originalPositionerStylesRef.current ??= {
+        // Fallback positioning translates from the viewport origin.
+        top: inlineStyle.top || '0',
+        left: inlineStyle.left || '0',
+        bottom: inlineStyle.bottom,
+        height: inlineStyle.height,
+        maxHeight: inlineStyle.maxHeight,
+        marginTop: inlineStyle.marginTop,
+        marginBottom: inlineStyle.marginBottom,
+      };
 
-      positionerElement.style.left = `${clamp(
-        alignedLeft,
-        paddingLeft,
-        maxRight - positionerRect.width,
+      inlineStyle.left = `${clamp(
+        alignedLeft / scale.x,
+        horizontalPadding,
+        viewport.width - horizontalPadding - positionerRect.width / scale.x,
       )}px`;
-      positionerElement.style.height = `${height}px`;
+      inlineStyle.height = `${height}px`;
       // `none` (not the invalid `auto`) so the explicit height governs in align mode and isn't
       // clamped by a `max-height` from user CSS.
-      positionerElement.style.maxHeight = 'none';
-      positionerElement.style.marginTop = `${marginTop}px`;
-      positionerElement.style.marginBottom = `${marginBottom}px`;
+      inlineStyle.maxHeight = 'none';
+      inlineStyle.marginTop = `${marginTop}px`;
+      inlineStyle.marginBottom = `${marginBottom}px`;
       popupElement.style.height = '100%';
 
       const maxScrollTop = getMaxScrollTop(scroller);
       const isTopPositioned = scrollTop >= maxScrollTop - SCROLL_EDGE_TOLERANCE_PX;
 
       if (isTopPositioned) {
-        height = Math.min(viewportHeight, positionerRect.height) - (scrollTop - maxScrollTop);
+        height = Math.min(viewportHeight, positionerHeight) - (scrollTop - maxScrollTop);
       }
 
       // When the trigger is too close to the top or bottom of the viewport, or the minHeight is
       // reached, we fallback to aligning the popup to the trigger as the UX is poor otherwise.
       const fallbackToAlignPopupToTrigger =
-        triggerRect.top < triggerCollisionThreshold ||
-        triggerRect.bottom > viewportHeight - triggerCollisionThreshold ||
+        triggerRect.top / scale.y < triggerCollisionThreshold ||
+        triggerRect.bottom / scale.y > viewportHeight - triggerCollisionThreshold ||
         Math.ceil(height) + SCROLL_EDGE_TOLERANCE_PX < Math.min(scrollHeight, minHeight);
 
       // Safari doesn't position the popup correctly when pinch-zoomed.
       const isPinchZoomed = (win.visualViewport?.scale ?? 1) !== 1 && platform.engine.webkit;
 
       if (fallbackToAlignPopupToTrigger || isPinchZoomed) {
-        clearStyles(positionerElement, originalPositionerStylesRef.current);
+        restorePositionerStyles(positionerElement, originalPositionerStylesRef);
         setControlledAlignItemWithTrigger(false);
         return;
       }
 
-      const initialHeight = Math.max(minHeight, height);
-
+      // Only pin one edge. The scroll handler uses it to decide which way to grow.
       if (isTopPositioned) {
         const topOffset = Math.max(0, viewportHeight - idealHeight);
-        positionerElement.style.top = positionerRect.height >= maxHeight ? '0' : `${topOffset}px`;
-        positionerElement.style.height = `${height}px`;
+        inlineStyle.bottom = '';
+        inlineStyle.top = positionerHeight >= viewportHeight ? '0' : `${topOffset}px`;
+        inlineStyle.height = `${height}px`;
         scroller.scrollTop = getMaxScrollTop(scroller);
       } else {
-        positionerElement.style.bottom = '0';
+        inlineStyle.top = '';
+        inlineStyle.bottom = '0';
         scroller.scrollTop = scrollTop;
       }
 
-      if (textRect) {
-        const popupTop = positionerRect.top;
-        const popupHeight = positionerRect.height;
-        const textCenterY = textRect.top + textRect.height / 2;
-
-        const clampedY = clamp(
-          popupHeight > 0 ? ((textCenterY - popupTop) / popupHeight) * 100 : 50,
-          0,
-          100,
-        );
-
+      if (textOffset !== undefined) {
+        const clampedY =
+          positionerRect.height > 0
+            ? clamp((textOffset / positionerRect.height) * 100, 0, 100)
+            : 50;
         popupElement.style.setProperty(SelectPositionerCssVars.transformOrigin, `50% ${clampedY}%`);
       }
 
-      if (initialHeight === viewportHeight || height >= maxPopupHeight) {
+      if (Math.max(minHeight, height) === viewportHeight || height >= maxPopupHeight) {
         reachedMaxHeightRef.current = true;
       }
 
-      store.context.handleScrollArrowVisibility(scroller);
+      store.syncScrollArrows(scroller);
 
       if (
         highlightItemOnHover &&
@@ -398,7 +353,8 @@ export const SelectPopupPlain = React.forwardRef(function SelectPopup(
         store.set('activeIndex', 0);
       }
     } finally {
-      restoreTransformStyles();
+      restorePositioner?.();
+      restorePopup();
     }
   }, [
     store,
@@ -457,7 +413,7 @@ export const SelectPopupPlain = React.forwardRef(function SelectPopup(
       !listElement && alignItemWithTriggerActive ? styleDisableScrollbar.className : undefined,
   };
 
-  const element = useRenderElement('div', componentProps, {
+  const element = useRenderElement('div', elementProps, {
     ref: [forwardedRef, store.context.popupRef, store.useStateSetter('popupElement')],
     state,
     stateAttributesMapping: popupTransitionStateMapping,
@@ -512,6 +468,8 @@ export interface SelectPopupProps extends BaseUIComponentProps<'div', SelectPopu
    * - `RefObject`: Move focus to the ref element.
    * - `function`: Called with the interaction type (`mouse`, `touch`, `pen`, or `keyboard`).
    *   Return an element to focus, `true` to use the default behavior, or `false`/`undefined` to do nothing.
+   *
+   * If an outside press closes the popup and moves focus to another control or popup, focus stays there.
    */
   finalFocus?:
     | boolean
@@ -553,48 +511,72 @@ function getMaxPopupHeight(popupStyles: CSSStyleDeclaration) {
   return maxHeightStyle.endsWith('px') ? parseFloat(maxHeightStyle) || Infinity : Infinity;
 }
 
-function getScale(element: HTMLElement) {
-  // The platform API is async-capable, but the DOM platform returns a plain scale object.
-  return floatingPlatform.getScale(element) as { x: number; y: number };
+function restorePositionerStyles(
+  positionerElement: HTMLElement | null,
+  originalStylesRef: React.RefObject<React.CSSProperties | null>,
+) {
+  clearStyles(positionerElement, originalStylesRef.current);
+  originalStylesRef.current = null;
 }
 
-function normalizeRect(
-  rect: DOMRect | DOMRectReadOnly,
-  scale: { x: number; y: number },
-): ClientRectObject {
-  return rectToClientRect({
-    x: rect.x / scale.x,
-    y: rect.y / scale.y,
-    width: rect.width / scale.x,
-    height: rect.height / scale.y,
-  });
-}
-
-const TRANSFORM_STYLE_RESETS = [
-  ['transform', 'none'],
-  ['scale', '1'],
-  ['translate', '0 0'],
-] as const;
-
-type TransformStyleProperty = (typeof TRANSFORM_STYLE_RESETS)[number][0];
-
-function unsetTransformStyles(popupElement: HTMLElement) {
-  const { style } = popupElement;
-  const originalStyles = {} as Record<TransformStyleProperty, string>;
-
-  for (const [property, value] of TRANSFORM_STYLE_RESETS) {
-    originalStyles[property] = style.getPropertyValue(property);
-    style.setProperty(property, value, 'important');
+function getViewportSize(positioner: HTMLElement) {
+  const { documentElement } = ownerDocument(positioner);
+  // Transforms affect element rects but leave the layout viewport unchanged. In browsers
+  // without currentCSSZoom, accumulate only the CSS zoom factors along the portal's ancestry.
+  let zoom = positioner.currentCSSZoom;
+  if (!zoom) {
+    zoom = 1;
+    let node: Node = positioner;
+    while (isElement(node)) {
+      zoom *= parseFloat(getComputedStyle(node).zoom) || 1;
+      const parent = getParentNode(node);
+      if (parent === node) {
+        break;
+      }
+      node = parent;
+    }
   }
 
+  return {
+    width: documentElement.clientWidth / zoom,
+    height: documentElement.clientHeight / zoom,
+  };
+}
+
+function getPositionerScale(positioner: HTMLElement) {
+  // The platform API is async-capable, but the DOM platform returns a plain scale object.
+  return floatingPlatform.getScale(positioner) as { x: number; y: number };
+}
+
+function centerY(rect: DOMRect) {
+  return rect.top + rect.height / 2;
+}
+
+function hasTransformAnimation(element: HTMLElement) {
+  const win = ownerWindow(element);
+  return element
+    .getAnimations?.()
+    .some(
+      ({ effect }) =>
+        effect instanceof win.KeyframeEffect &&
+        effect
+          .getKeyframes()
+          .some((frame) => TRANSFORM_STYLE_RESETS.some(([property]) => property in frame)),
+    );
+}
+
+function unsetTransformStyles(element: HTMLElement) {
+  const { style } = element;
+  const originalStyles = TRANSFORM_STYLE_RESETS.map(([property, reset]) => {
+    const value = style.getPropertyValue(property);
+    const priority = style.getPropertyPriority(property);
+    style.setProperty(property, reset, 'important');
+    return [property, value, priority] as const;
+  });
+
   return () => {
-    for (const [property] of TRANSFORM_STYLE_RESETS) {
-      const originalValue = originalStyles[property];
-      if (originalValue) {
-        style.setProperty(property, originalValue);
-      } else {
-        style.removeProperty(property);
-      }
+    for (const [property, value, priority] of originalStyles) {
+      style.setProperty(property, value, priority);
     }
   };
 }

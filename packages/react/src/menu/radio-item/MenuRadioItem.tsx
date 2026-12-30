@@ -5,13 +5,13 @@ import { useMenuRootContext } from '../root/MenuRootContext';
 import type { BaseUIComponentProps, NonNativeButtonProps } from '../../internals/types';
 import { useMenuRadioGroupContext } from '../radio-group/MenuRadioGroupContext';
 import { MenuRadioItemContext } from './MenuRadioItemContext';
-import { useSelectableMenuItem } from '../item/useMenuItem';
+import { useCheckableMenuItem } from '../item/useCheckableMenuItem';
 
 const MenuRadioItemPlain = React.forwardRef(function MenuRadioItemPlain(
   componentProps: MenuRadioItem.Props,
   forwardedRef: React.ForwardedRef<HTMLElement>,
 ) {
-  const { value } = componentProps;
+  const { value, ...itemProps } = componentProps;
 
   // Reports a missing `Menu.Root` before a missing `Menu.RadioGroup`.
   useMenuRootContext();
@@ -21,15 +21,15 @@ const MenuRadioItemPlain = React.forwardRef(function MenuRadioItemPlain(
     disabled: groupDisabled,
   } = useMenuRadioGroupContext();
 
-  return useSelectableMenuItem(
-    componentProps,
+  const { element, state } = useCheckableMenuItem(
+    { ...itemProps, disabled: itemProps.disabled || groupDisabled },
     forwardedRef,
-    selectedValue === value,
     'menuitemradio',
-    MenuRadioItemContext,
-    (details) => setSelectedValue(value, details),
-    groupDisabled,
+    selectedValue === value,
+    (eventDetails) => setSelectedValue(value, eventDetails),
   );
+
+  return <MenuRadioItemContext.Provider value={state}>{element}</MenuRadioItemContext.Provider>;
 });
 
 /**

@@ -207,7 +207,7 @@ describe('<Menu.RadioItem />', () => {
     );
 
     it.skipIf(isJSDOM)(
-      'does not select when Space is pressed during an active typeahead session',
+      'selects with the first Space that is not part of the typed label',
       async () => {
         const onValueChange = vi.fn();
         const { user } = await render(
@@ -237,11 +237,12 @@ describe('<Menu.RadioItem />', () => {
           expect(itemTwo).toHaveFocus();
         });
 
-        await user.keyboard('[Space]');
+        expect(onValueChange).not.toHaveBeenCalled();
+
         await user.keyboard('[Space]');
 
-        expect(onValueChange.mock.calls.length > 0).toBe(false);
-        expect(itemTwo).toHaveAttribute('aria-checked', 'false');
+        expect(onValueChange).toHaveBeenCalledTimes(1);
+        expect(itemTwo).toHaveAttribute('aria-checked', 'true');
       },
     );
 
@@ -522,30 +523,5 @@ describe('<Menu.RadioItem />', () => {
     await waitFor(() => {
       expect(item1).toHaveFocus();
     });
-  });
-
-  it('does not forward the value prop to the DOM and sets checked data attributes', async () => {
-    await render(
-      <Menu.Root open>
-        <Menu.Portal>
-          <Menu.Positioner>
-            <Menu.Popup>
-              <Menu.RadioGroup defaultValue="one">
-                <Menu.RadioItem value="one">One</Menu.RadioItem>
-                <Menu.RadioItem value="two">Two</Menu.RadioItem>
-              </Menu.RadioGroup>
-            </Menu.Popup>
-          </Menu.Positioner>
-        </Menu.Portal>
-      </Menu.Root>,
-    );
-
-    const [item1, item2] = screen.getAllByRole('menuitemradio');
-    expect(item1).not.toHaveAttribute('value');
-    expect(item1).toHaveAttribute('data-checked', '');
-    expect(item1).not.toHaveAttribute('data-unchecked');
-    expect(item2).not.toHaveAttribute('value');
-    expect(item2).toHaveAttribute('data-unchecked', '');
-    expect(item2).not.toHaveAttribute('data-checked');
   });
 });

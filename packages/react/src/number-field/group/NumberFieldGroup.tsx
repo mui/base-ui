@@ -16,14 +16,12 @@ export const NumberFieldGroup = React.forwardRef(function NumberFieldGroup(
   componentProps: NumberFieldGroup.Props,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const { render, className, style, ...elementProps } = componentProps;
-
   const { state } = useNumberFieldRootContext();
 
   return useRenderElement('div', componentProps, {
     ref: forwardedRef,
     state,
-    props: [{ role: 'group' }, elementProps],
+    props: [{ role: 'group' }, componentProps],
     stateAttributesMapping,
   });
 });

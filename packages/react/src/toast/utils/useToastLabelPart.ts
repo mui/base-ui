@@ -22,14 +22,7 @@ export function useToastLabelPart<RenderedElement extends HTMLElement>(
   forwardedRef: React.ForwardedRef<RenderedElement>,
   tag: 'h2' | 'p',
 ): React.ReactElement | null {
-  const {
-    render,
-    className,
-    style,
-    id: idProp,
-    children: childrenProp,
-    ...elementProps
-  } = componentProps;
+  const { id: idProp, children: childrenProp, ...elementProps } = componentProps;
 
   const { toast, setTitleId, setDescriptionId } = useToastRootContext();
 
@@ -40,10 +33,10 @@ export function useToastLabelPart<RenderedElement extends HTMLElement>(
   const defaultId = useId(idProp);
   const id = resolveRenderedId(componentProps, defaultId) || undefined;
 
-  const element = useRenderElement(tag, componentProps, {
+  const element = useRenderElement(tag, elementProps, {
     ref: forwardedRef,
     state: { type: toast.type },
-    props: { ...elementProps, id, children },
+    props: [elementProps, { id, children }],
   });
 
   const shouldRender = hasRenderableChildren(element);

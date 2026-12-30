@@ -3,7 +3,7 @@ import * as React from 'react';
 import { useControlled } from '@base-ui/utils/useControlled';
 import { useMenuFilterItem } from '../filter-root/MenuFilterContext';
 import { MenuCheckboxItemContext } from './MenuCheckboxItemContext';
-import { useSelectableMenuItem } from '../item/useMenuItem';
+import { useCheckableMenuItem } from '../item/useCheckableMenuItem';
 import type { BaseUIComponentProps, NonNativeButtonProps } from '../../internals/types';
 import type { MenuRoot } from '../root/MenuRoot';
 
@@ -11,15 +11,18 @@ const MenuCheckboxItemPlain = React.forwardRef(function MenuCheckboxItemPlain(
   componentProps: MenuCheckboxItem.Props,
   forwardedRef: React.ForwardedRef<HTMLElement>,
 ) {
-  const { checked = false, onCheckedChange } = componentProps;
+  const { checked = false, onCheckedChange, ...itemProps } = componentProps;
 
-  return useSelectableMenuItem(
-    componentProps,
+  const { element, state } = useCheckableMenuItem(
+    itemProps,
     forwardedRef,
-    checked,
     'menuitemcheckbox',
-    MenuCheckboxItemContext,
-    (details) => onCheckedChange?.(!checked, details),
+    checked,
+    (eventDetails) => onCheckedChange?.(!checked, eventDetails),
+  );
+
+  return (
+    <MenuCheckboxItemContext.Provider value={state}>{element}</MenuCheckboxItemContext.Provider>
   );
 });
 

@@ -5,8 +5,9 @@ import { getCheckboxStateAttributesMapping } from '../utils/getCheckboxStateAttr
 import type { CheckboxRootState } from '../root/CheckboxRoot';
 import type { BaseUIComponentProps } from '../../internals/types';
 import type { TransitionStatus } from '../../internals/useTransitionStatus';
+import type { StateAttributesMapping } from '../../internals/getStateAttributesProps';
 import { transitionStatusMapping } from '../../internals/stateAttributesMapping';
-import { useSelectionIndicator } from '../../utils/ItemIndicator';
+import { useSelectionIndicator } from '../../utils/useSelectionIndicator';
 
 /**
  * Indicates whether the checkbox is ticked.
@@ -20,15 +21,17 @@ export const CheckboxIndicator = React.forwardRef(function CheckboxIndicator(
 ) {
   const rootState = useCheckboxRootContext();
 
+  const stateAttributesMapping: StateAttributesMapping<CheckboxIndicatorState> = {
+    ...getCheckboxStateAttributesMapping(rootState),
+    ...transitionStatusMapping,
+  };
+
   return useSelectionIndicator(
     componentProps,
     forwardedRef,
     rootState.checked || rootState.indeterminate,
     rootState,
-    {
-      ...getCheckboxStateAttributesMapping(rootState),
-      ...transitionStatusMapping,
-    },
+    stateAttributesMapping,
   );
 });
 

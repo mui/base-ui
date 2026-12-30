@@ -15,11 +15,9 @@ export const ComboboxRow = React.forwardRef(function ComboboxRow(
   componentProps: ComboboxRow.Props,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const { render, className, style, ...elementProps } = componentProps;
-
   const element = useRenderElement('div', componentProps, {
     ref: forwardedRef,
-    props: [{ role: 'row' }, elementProps],
+    props: [{ role: 'row' }, componentProps],
   });
 
   return <ComboboxRowContext.Provider value>{element}</ComboboxRowContext.Provider>;

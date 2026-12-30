@@ -20,20 +20,13 @@ export const SelectValue = React.forwardRef(function SelectValue(
   componentProps: SelectValue.Props,
   forwardedRef: React.ForwardedRef<HTMLSpanElement>,
 ) {
-  const {
-    className,
-    render,
-    children: childrenProp,
-    placeholder,
-    style,
-    ...elementProps
-  } = componentProps;
+  const { children: childrenProp, placeholder, ...elementProps } = componentProps;
 
   const store = useSelectRootContext();
 
-  const value = store.useState('selectedValue');
-  const items = store.useState('items');
-  const itemToStringLabel = store.useState('itemToStringLabel');
+  const value = store.useField('selectedValue');
+  const items = store.useField('items');
+  const itemToStringLabel = store.useField('itemToStringLabel');
   const hasSelectedValue = store.useState('hasSelectedValue');
 
   const shouldCheckNullItemLabel = !hasSelectedValue && placeholder != null && childrenProp == null;
@@ -57,7 +50,7 @@ export const SelectValue = React.forwardRef(function SelectValue(
     children = resolveSelectedLabel(value, items, itemToStringLabel);
   }
 
-  return useRenderElement('span', componentProps, {
+  return useRenderElement('span', elementProps, {
     state,
     ref: [forwardedRef, store.context.valueRef],
     props: [{ children }, elementProps],
