@@ -71,9 +71,9 @@ export function dialogPopupKeyTests(
     });
 
     it.each([
-      { name: 'outside', inside: false, expectedKeys: ['ArrowRight', 'a'] },
-      { name: 'inside', inside: true, expectedKeys: ['a'] },
-    ])('forwards Ctrl+N/P from a popup $name the toolbar', async ({ inside, expectedKeys }) => {
+      { name: 'outside', inside: false, expectedKeys: ['ArrowRight', 'a', 'Control', 'n', 'p'] },
+      { name: 'inside', inside: true, expectedKeys: ['a', 'Control'] },
+    ])('keeps focus in a popup portaled $name the toolbar', async ({ inside, expectedKeys }) => {
       setApplePlatform(true);
       const container = React.createRef<HTMLDivElement>();
       const { user } = await render(
@@ -96,7 +96,7 @@ export function dialogPopupKeyTests(
       await user.keyboard('[ArrowRight]a{Control>}np{/Control}');
       await flushMicrotasks();
       expect(editor).toHaveFocus();
-      expect(receivedKeys).toEqual([...expectedKeys, 'Control', 'n', 'p']);
+      expect(receivedKeys).toEqual(expectedKeys);
     });
 
     it('keeps Ctrl+N inside a popup portaled into a vertical menubar', async () => {

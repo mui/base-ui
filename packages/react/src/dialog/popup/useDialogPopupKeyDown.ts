@@ -10,18 +10,11 @@ export function useDialogPopupKeyDown() {
   const insideMenu = React.useContext(MenuPositionerContext) != null;
 
   return function onKeyDown(event: React.KeyboardEvent) {
-    const key = getNavigationKey(event);
-    if (!COMPOSITE_KEYS.has(key)) {
-      return;
-    }
-
-    // Menus handle keys from portaled children. Composite roots only handle keys from their DOM,
-    // and only menubars treat Ctrl+N and Ctrl+P as navigation keys.
-    const selector =
-      key === event.key
-        ? `[${COMPOSITE_ROOT_ATTRIBUTE}]`
-        : `[${COMPOSITE_ROOT_ATTRIBUTE}][role="menubar"]`;
-    if (insideMenu || closest(event.currentTarget, selector)) {
+    // Menus handle keys from portaled children. Composite roots only handle keys from their DOM.
+    if (
+      COMPOSITE_KEYS.has(getNavigationKey(event)) &&
+      (insideMenu || closest(event.currentTarget, `[${COMPOSITE_ROOT_ATTRIBUTE}]`))
+    ) {
       event.stopPropagation();
     }
   };
