@@ -71,20 +71,27 @@ function findRepresentativeInput(
  * has no selection, returns a named copy that does, along with the browser's localized message.
  */
 function resolveUnnamedRadio(input: HTMLInputElement | null, inputs: RegisteredInputs) {
-  const radios = Array.from(inputs.keys());
+  if (input?.type !== 'radio' || input.name) {
+    return input;
+  }
 
-  if (
-    input?.type !== 'radio' ||
-    input.name ||
-    radios.some((radio) => radio.checked) ||
-    !radios.some((radio) => radio.required)
-  ) {
+  let required = false;
+  for (const radio of inputs.keys()) {
+    if (radio.checked) {
+      return input;
+    }
+    required ||= radio.required;
+  }
+
+  if (!required) {
     return input;
   }
 
   const copy = input.cloneNode() as HTMLInputElement;
   copy.name = 'radio';
   copy.required = true;
+  // Cloning drops custom validity.
+  copy.setCustomValidity(input.validity.customError ? input.validationMessage : '');
   return copy;
 }
 
@@ -189,16 +196,17 @@ export function useFieldValidation(
       setValidityData(nextValidityData);
     }
 
+    let input = inputRef.current;
+
     // A field can own several inputs (such as a checkbox or radio group), but only the last-mounted
     // one wins the shared `inputRef`. Validate against the registry instead so every input counts;
     // `inputRef` is the fallback only when no inputs are registered.
     function resolveRepresentativeInput() {
-      return registeredInputs.size > 0
-        ? resolveUnnamedRadio(
-            findRepresentativeInput(registeredInputs, elementRef.current),
-            registeredInputs,
-          )
-        : inputRef.current;
+      input =
+        registeredInputs.size > 0
+          ? findRepresentativeInput(registeredInputs, elementRef.current)
+          : inputRef.current;
+      return resolveUnnamedRadio(input, registeredInputs);
     }
 
     // A field with no eligible input has no native constraint, but its custom validator still
@@ -311,12 +319,12 @@ export function useFieldValidation(
         nextState.valid = false;
         nextState.customError = true;
         // Keep custom errors for barred controls in field state only.
-        if (element?.willValidate) {
+        if (input && element?.willValidate) {
           // Never reinstall a native constraint message as custom validity.
           const displaced = element.validity.customError ? element.validationMessage : '';
           const ownedMessage = validationErrors.join('\n').replace(/\r\n?/g, '\n');
-          element.setCustomValidity(ownedMessage);
-          customValidityRef.current = [element, ownedMessage, displaced];
+          input.setCustomValidity(ownedMessage);
+          customValidityRef.current = [input, ownedMessage, displaced];
         }
       } else {
         validationErrors = getNativeErrors(element);

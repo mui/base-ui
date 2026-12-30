@@ -1986,6 +1986,55 @@ describe('<RadioGroup />', () => {
       },
     );
 
+    it.skipIf(isJSDOM)(
+      'keeps custom validity set on a radio in an unnamed required group',
+      async () => {
+        const inputRef = React.createRef<HTMLInputElement>();
+        const { user } = await render(
+          <Form>
+            <Field.Root>
+              <RadioGroup required inputRef={inputRef}>
+                <Radio.Root value="a" />
+              </RadioGroup>
+              <Field.Error match="customError" data-testid="error" />
+            </Field.Root>
+            <button type="submit">Submit</button>
+          </Form>,
+        );
+
+        inputRef.current!.setCustomValidity('Choose a plan');
+        await user.click(screen.getByText('Submit'));
+
+        expect(screen.getByTestId('error')).toHaveTextContent('Choose a plan');
+      },
+    );
+
+    it.skipIf(isJSDOM)(
+      'sets the validate error on the radio input of an unnamed required group',
+      async () => {
+        const inputRef = React.createRef<HTMLInputElement>();
+        const { user } = await render(
+          <Form>
+            <Field.Root
+              validationMode="onChange"
+              validate={(value) => (value === 'a' ? null : 'Choose a plan')}
+            >
+              <RadioGroup required inputRef={inputRef}>
+                <Radio.Root value="a" data-testid="a" />
+              </RadioGroup>
+            </Field.Root>
+            <button type="submit">Submit</button>
+          </Form>,
+        );
+
+        await user.click(screen.getByText('Submit'));
+        expect(inputRef.current!.validationMessage).toBe('Choose a plan');
+
+        await user.click(screen.getByTestId('a'));
+        expect(inputRef.current!.validationMessage).toBe('');
+      },
+    );
+
     it('submits null to onFormSubmit when no radio is selected', async () => {
       const handleSubmit = vi.fn();
 

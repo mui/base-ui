@@ -10,6 +10,8 @@ export interface FieldControlRegistration {
   controlRef: React.RefObject<any>;
   name?: string | undefined;
   getValue?: (() => unknown) | undefined;
+  /** Reads the value to validate when it can be ahead of `value`. */
+  getLiveValue?: (() => unknown) | undefined;
   value: unknown;
 }
 
@@ -42,7 +44,11 @@ export function useFieldControlRegistration(params: UseFieldControlRegistrationP
   const validate = useStableCallback(() => {
     const registration = registrationRef.current;
     markedDirtyRef.current = true;
-    commit(registration ? getRegistrationValue(registration) : validityData.value);
+    commit(
+      registration
+        ? (registration.getLiveValue?.() ?? getRegistrationValue(registration))
+        : validityData.value,
+    );
   });
 
   const refreshRegistration = useStableCallback((registration: FieldControlRegistration) => {

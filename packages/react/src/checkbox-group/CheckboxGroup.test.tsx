@@ -1634,6 +1634,97 @@ describe('<CheckboxGroup />', () => {
       expect(onFormSubmit.mock.lastCall?.[0]).toEqual({});
     });
 
+    it.each([{ name: undefined }, { name: 'fruit' }])(
+      'validates and submits the pending value when submitting from onCheckedChange with field name $name',
+      async ({ name }) => {
+        const validate = vi.fn((value: unknown) =>
+          (value as string[]).length === 0 ? 'Pick one' : null,
+        );
+        const onFormSubmit = vi.fn();
+
+        function App() {
+          const formRef = React.useRef<HTMLFormElement>(null);
+          const submit = () => formRef.current?.requestSubmit();
+          return (
+            <Form ref={formRef} onFormSubmit={onFormSubmit}>
+              <Field.Root name={name} validate={validate}>
+                <CheckboxGroup>
+                  <Checkbox.Root value="apple" data-testid="apple" onCheckedChange={submit} />
+                  <Checkbox.Root value="banana" data-testid="banana" onCheckedChange={submit} />
+                </CheckboxGroup>
+              </Field.Root>
+            </Form>
+          );
+        }
+
+        const { user } = await render(<App />);
+
+        await user.click(screen.getByTestId('banana'));
+        expect(validate.mock.calls[0][0]).toEqual(['banana']);
+        expect(onFormSubmit).toHaveBeenCalledTimes(1);
+        expect(onFormSubmit.mock.lastCall?.[0]).toEqual(name ? { fruit: ['banana'] } : {});
+
+        await user.click(screen.getByTestId('apple'));
+        expect(onFormSubmit).toHaveBeenCalledTimes(2);
+        expect(onFormSubmit.mock.lastCall?.[0]).toEqual(name ? { fruit: ['banana', 'apple'] } : {});
+
+        await user.click(screen.getByTestId('banana'));
+        expect(onFormSubmit).toHaveBeenCalledTimes(3);
+        expect(onFormSubmit.mock.lastCall?.[0]).toEqual(name ? { fruit: ['apple'] } : {});
+
+        validate.mockClear();
+        await user.click(screen.getByTestId('apple'));
+        expect(validate.mock.calls[0][0]).toEqual([]);
+        expect(onFormSubmit).toHaveBeenCalledTimes(3);
+      },
+    );
+
+    it.each([
+      { name: 'canceled', cancel: true, value: undefined },
+      { name: 'rejected by a controlled parent', cancel: false, value: [] },
+    ])('submits the restored value after a change is $name', async ({ cancel, value }) => {
+      const nativeValues: FormDataEntryValue[][] = [];
+      const formValues: unknown[] = [];
+
+      function App() {
+        const formRef = React.useRef<HTMLFormElement>(null);
+        return (
+          <Form
+            ref={formRef}
+            onFormSubmit={(values) => {
+              nativeValues.push(new FormData(formRef.current!).getAll('fruit'));
+              formValues.push(values.fruit);
+            }}
+          >
+            <Field.Root name="fruit">
+              <CheckboxGroup value={value}>
+                <Checkbox.Root
+                  value="apple"
+                  data-testid="apple"
+                  onCheckedChange={(_, details) => {
+                    if (cancel) {
+                      details.cancel();
+                    }
+                    formRef.current?.requestSubmit();
+                  }}
+                />
+              </CheckboxGroup>
+            </Field.Root>
+            <button type="submit">Submit</button>
+          </Form>
+        );
+      }
+
+      const { user } = await render(<App />);
+
+      await user.click(screen.getByTestId('apple'));
+      expect(screen.getByTestId('apple')).toHaveAttribute('aria-checked', 'false');
+      await user.click(screen.getByText('Submit'));
+
+      expect(formValues).toEqual([['apple'], []]);
+      expect(nativeValues).toEqual(formValues);
+    });
+
     it('keeps errors from Form when the controlled value is recreated with the same items', async () => {
       const errors = { fruits: 'Server error' };
 
