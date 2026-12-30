@@ -52,6 +52,46 @@ describe('<Collapsible.Panel />', () => {
     },
   }));
 
+  it('tracks the rendered panel id in aria-controls', async () => {
+    function Test({ renderPanel }: { renderPanel?: Collapsible.Panel.Props['render'] }) {
+      return (
+        <Collapsible.Root defaultOpen>
+          <Collapsible.Trigger>Trigger</Collapsible.Trigger>
+          <Collapsible.Panel render={renderPanel}>{PANEL_CONTENT}</Collapsible.Panel>
+        </Collapsible.Root>
+      );
+    }
+
+    const { setProps } = await render(<Test />);
+    const trigger = screen.getByRole('button', { name: 'Trigger' });
+    const generatedId = screen.getByText(PANEL_CONTENT).id;
+
+    expect(generatedId).toMatch(/^base-ui-/);
+    expect(trigger).toHaveAttribute('aria-controls', generatedId);
+
+    await setProps({ renderPanel: <section id="custom" /> });
+
+    const panel = screen.getByText(PANEL_CONTENT);
+    expect(panel).toHaveAttribute('id', 'custom');
+    expect(trigger).toHaveAttribute('aria-controls', panel.id);
+
+    await setProps({ renderPanel: <section id="" /> });
+
+    expect(panel).toHaveAttribute('id', '');
+    expect(trigger).not.toHaveAttribute('aria-controls');
+
+    await setProps({ renderPanel: React.createElement('section', { id: null }) });
+
+    expect(panel).not.toHaveAttribute('id');
+    expect(trigger).not.toHaveAttribute('aria-controls');
+
+    const renderPanel: Collapsible.Panel.Props['render'] = (props) => <section {...props} />;
+    await setProps({ renderPanel });
+
+    expect(panel).toHaveAttribute('id', generatedId);
+    expect(trigger).toHaveAttribute('aria-controls', generatedId);
+  });
+
   it('warns when hiddenUntilFound overrides keepMounted={false}', async () => {
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
 

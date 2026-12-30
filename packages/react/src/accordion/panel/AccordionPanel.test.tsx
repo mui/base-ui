@@ -28,6 +28,28 @@ describe('<Accordion.Panel />', () => {
     refInstanceof: window.HTMLDivElement,
   }));
 
+  it('uses the rendered panel id for the corresponding trigger', async () => {
+    await render(
+      <Accordion.Root defaultValue={['item']}>
+        <Accordion.Item value="item">
+          <Accordion.Header>
+            <Accordion.Trigger>Trigger</Accordion.Trigger>
+          </Accordion.Header>
+          <Accordion.Panel id="panel-prop" render={<section id="rendered-panel" />}>
+            {PANEL_CONTENT}
+          </Accordion.Panel>
+        </Accordion.Item>
+      </Accordion.Root>,
+    );
+
+    const panel = screen.getByRole('region');
+    expect(panel).toHaveAttribute('id', 'rendered-panel');
+    expect(screen.getByRole('button', { name: 'Trigger' })).toHaveAttribute(
+      'aria-controls',
+      panel.id,
+    );
+  });
+
   it('warns when a panel enables hiddenUntilFound and disables keepMounted', async () => {
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
 
