@@ -14,8 +14,6 @@ export const ScrollAreaCorner = React.forwardRef(function ScrollAreaCorner(
   componentProps: ScrollAreaCorner.Props,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const { render, className, style, ...elementProps } = componentProps;
-
   const { cornerRef, cornerSize, hiddenState } = useScrollAreaRootContext();
 
   const element = useRenderElement('div', componentProps, {
@@ -31,7 +29,7 @@ export const ScrollAreaCorner = React.forwardRef(function ScrollAreaCorner(
           height: cornerSize.height,
         },
       },
-      elementProps,
+      componentProps,
     ],
   });
 

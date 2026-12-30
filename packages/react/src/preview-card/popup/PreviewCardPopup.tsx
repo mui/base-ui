@@ -21,8 +21,6 @@ export const PreviewCardPopup = React.forwardRef(function PreviewCardPopup(
   componentProps: PreviewCardPopup.Props,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const { className, render, style, ...elementProps } = componentProps;
-
   const store = usePreviewCardRootContext();
   const { side, align } = usePreviewCardPositionerContext();
 
@@ -53,7 +51,7 @@ export const PreviewCardPopup = React.forwardRef(function PreviewCardPopup(
       FOCUSABLE_POPUP_PROPS,
       popupProps,
       getDisabledMountTransitionStyles(transitionStatus),
-      elementProps,
+      componentProps,
     ],
     stateAttributesMapping: popupTransitionStateMapping,
   });

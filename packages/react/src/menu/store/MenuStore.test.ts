@@ -19,10 +19,14 @@ describe('MenuStore', () => {
     const firstParent = new MenuStore();
     const secondParent = new MenuStore();
     const store = new MenuStore({ parent: { type: 'menu', store: firstParent } });
-    expect(store.context.allowMouseUpTriggerRef).toBe(firstParent.context.allowMouseUpTriggerRef);
+    expect(store.select('allowMouseUpTriggerRef')).toBe(
+      firstParent.select('allowMouseUpTriggerRef'),
+    );
 
     store.set('parent', { type: 'menu', store: secondParent });
-    expect(store.context.allowMouseUpTriggerRef).toBe(secondParent.context.allowMouseUpTriggerRef);
+    expect(store.select('allowMouseUpTriggerRef')).toBe(
+      secondParent.select('allowMouseUpTriggerRef'),
+    );
   });
 
   describe('openEvent', () => {

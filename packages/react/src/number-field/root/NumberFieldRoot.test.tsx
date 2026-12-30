@@ -751,6 +751,7 @@ describe('<NumberField />', () => {
 
       expect(onValueCommitted.mock.calls.length).toBe(1);
       expect(onValueCommitted.mock.calls[0][0]).toBe(null);
+      expect(onValueCommitted.mock.calls[0][1].reason).toBe(REASONS.inputClear);
     });
 
     it('reports and displays the clamped value on blur, not the raw input', async () => {

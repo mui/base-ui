@@ -49,14 +49,7 @@ export const NavigationMenuTrigger = React.forwardRef(function NavigationMenuTri
   componentProps: NavigationMenuTrigger.Props,
   forwardedRef: React.ForwardedRef<HTMLButtonElement>,
 ) {
-  const {
-    render,
-    className,
-    style,
-    nativeButton = true,
-    disabled = false,
-    ...elementProps
-  } = componentProps;
+  const { nativeButton = true, disabled = false, ...elementProps } = componentProps;
 
   const {
     value,
@@ -342,10 +335,8 @@ export const NavigationMenuTrigger = React.forwardRef(function NavigationMenuTri
   return (
     <React.Fragment>
       <CompositeItem
+        componentProps={elementProps}
         tag="button"
-        render={render}
-        className={className}
-        style={style}
         state={state}
         stateAttributesMapping={pressableTriggerOpenStateMapping}
         refs={[forwardedRef, triggerElementRef, setTriggerElement, buttonRef]}

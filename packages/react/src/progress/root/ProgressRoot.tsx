@@ -27,10 +27,7 @@ export const ProgressRoot = React.forwardRef(function ProgressRoot(
     max = 100,
     min = 0,
     value,
-    render,
-    className,
     children,
-    style,
     ...elementProps
   } = componentProps;
 
@@ -93,7 +90,7 @@ export const ProgressRoot = React.forwardRef(function ProgressRoot(
     [clampedValue, format, locale, percentageValue, setLabelId, state, value],
   );
 
-  const element = useRenderElement('div', componentProps, {
+  const element = useRenderElement('div', elementProps, {
     state,
     ref: forwardedRef,
     props: [defaultProps, elementProps],

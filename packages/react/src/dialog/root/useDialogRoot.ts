@@ -29,16 +29,13 @@ export function DialogInteractions({
   const isTopmost = ownNestedOpenDialogs === 0;
 
   const dismiss = useDismiss(store, {
-    outsidePressEvent() {
-      if (store.context.internalBackdropRef.current || store.context.backdropRef.current) {
-        return 'intentional';
-      }
-      // Ensure `aria-hidden` on outside elements is removed immediately
-      // on outside press when trapping focus.
-      return {
-        mouse: modal === 'trap-focus' ? 'sloppy' : 'intentional',
-        touch: 'sloppy',
-      };
+    isIntentionalPress(isTouch) {
+      return (
+        !!(store.context.internalBackdropRef.current || store.context.backdropRef.current) ||
+        // Ensure `aria-hidden` on outside elements is removed immediately
+        // on outside press when trapping focus.
+        (!isTouch && modal !== 'trap-focus')
+      );
     },
     outsidePress(event) {
       if (!store.context.outsidePressEnabledRef.current) {

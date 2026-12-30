@@ -88,15 +88,7 @@ export const DrawerPopup = React.forwardRef(function DrawerPopup(
   componentProps: DrawerPopup.Props,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const {
-    render,
-    className,
-    style,
-    finalFocus,
-    initialFocus,
-    id: idProp,
-    ...elementProps
-  } = componentProps;
+  const { finalFocus, initialFocus, id: idProp, ...elementProps } = componentProps;
 
   const store = useDialogRootContext();
   const onKeyDown = useDialogPopupKeyDown();
@@ -132,13 +124,12 @@ export const DrawerPopup = React.forwardRef(function DrawerPopup(
   const insideProvider = useDrawerProviderContext() != null;
   const swipe = useDrawerViewportContext();
   useDialogPortalContext();
-  const { snapPoints, activeSnapPoint, activeSnapPointOffset } = useDrawerSnapPoints();
+  const { snapPoints, activeSnapPoint, activeSnapPointOffset, popupHeight } = useDrawerSnapPoints();
 
   const nestedDrawerOpen = nestedOpenDrawerCount > 0;
   const swiping = swipe?.swiping ?? false;
   const swipeStrength = swipe?.swipeStrength;
 
-  const [popupHeight, setPopupHeight] = React.useState(0);
   const popupHeightRef = React.useRef(0);
 
   /* istanbul ignore else -- process.env.NODE_ENV is a build-time constant. */
@@ -184,7 +175,6 @@ export const DrawerPopup = React.forwardRef(function DrawerPopup(
       popupHeightRef.current = offsetHeight;
     }
 
-    setPopupHeight(popupHeightRef.current);
     onPopupHeightChange(popupHeightRef.current);
   });
 
@@ -199,7 +189,6 @@ export const DrawerPopup = React.forwardRef(function DrawerPopup(
   useIsoLayoutEffect(() => {
     if (!mounted) {
       popupHeightRef.current = 0;
-      setPopupHeight(0);
       onPopupHeightChange(0);
       return undefined;
     }
@@ -317,28 +306,21 @@ export const DrawerPopup = React.forwardRef(function DrawerPopup(
     snapPointOffsetValue = swipeDirection === 'up' ? -activeSnapPointOffset : activeSnapPointOffset;
   }
 
-  let dragStyles = swipe ? swipe.getDragStyles() : EMPTY_OBJECT;
+  let dragStyles = (swipe ? swipe.getDragStyles() : EMPTY_OBJECT) as Record<
+    string,
+    string | undefined
+  >;
   if (shouldApplySnapPoints && swipeDirection === 'down') {
-    const movementValue = Number.parseFloat(
-      String((dragStyles as Record<string, string>)[DrawerPopupCssVars.swipeMovementY]),
-    );
-
-    // The movement variable is always present when its value parses, so overriding it keeps the
-    // style order.
-    dragStyles = {
-      ...dragStyles,
-      transform: undefined,
-      ...(swiping &&
-        Number.isFinite(movementValue) && {
-          [DrawerPopupCssVars.swipeMovementY]: `${getSnapPointSwipeMovement(
-            activeSnapPointOffset ?? 0,
-            movementValue,
-          )}px`,
-        }),
-    };
+    dragStyles = { ...dragStyles, transform: undefined };
+    if (swiping) {
+      dragStyles[DrawerPopupCssVars.swipeMovementY] = `${getSnapPointSwipeMovement(
+        activeSnapPointOffset ?? 0,
+        Number.parseFloat(dragStyles[DrawerPopupCssVars.swipeMovementY]!),
+      )}px`;
+    }
   }
 
-  const element = useRenderElement('div', componentProps, {
+  const element = useRenderElement('div', elementProps, {
     state,
     props: [
       rootPopupProps,
@@ -360,10 +342,7 @@ export const DrawerPopup = React.forwardRef(function DrawerPopup(
           [DrawerPopupCssVars.frontmostHeight]: frontmostHeight
             ? `${frontmostHeight}px`
             : undefined,
-          [DrawerPopupCssVars.swipeStrength]:
-            swipeStrength && Number.isFinite(swipeStrength) && swipeStrength > 0
-              ? `${swipeStrength}`
-              : '1',
+          [DrawerPopupCssVars.swipeStrength]: `${swipeStrength ?? 1}`,
         } as React.CSSProperties,
       },
       elementProps,

@@ -43,9 +43,6 @@ export const MenuTrigger = fastComponentRef(function MenuTrigger(
   forwardedRef: React.ForwardedRef<HTMLElement>,
 ) {
   const {
-    render,
-    className,
-    style,
     disabled: disabledProp = false,
     nativeButton = true,
     id: idProp,
@@ -110,7 +107,7 @@ export const MenuTrigger = fastComponentRef(function MenuTrigger(
 
   React.useEffect(() => {
     if (!isOpenedByThisTrigger && parent.type === undefined) {
-      store.context.allowMouseUpTriggerRef.current = false;
+      store.select('allowMouseUpTriggerRef').current = false;
     }
   }, [store, isOpenedByThisTrigger, parent.type]);
 
@@ -122,14 +119,13 @@ export const MenuTrigger = fastComponentRef(function MenuTrigger(
     }
 
     allowMouseUpTriggerTimeout.clear();
-    store.context.allowMouseUpTriggerRef.current = false;
+    store.select('allowMouseUpTriggerRef').current = false;
 
     const mouseUpTarget = getTarget(mouseEvent) as Element | null;
 
     if (
       contains(triggerElementRef.current, mouseUpTarget) ||
-      contains(store.select('positionerElement'), mouseUpTarget) ||
-      mouseUpTarget === triggerElementRef.current
+      contains(store.select('positionerElement'), mouseUpTarget)
     ) {
       return;
     }
@@ -221,7 +217,7 @@ export const MenuTrigger = fastComponentRef(function MenuTrigger(
 
         // mousedown -> mouseup on menu item should not trigger it within 200ms.
         allowMouseUpTriggerTimeout.start(200, () => {
-          store.context.allowMouseUpTriggerRef.current = true;
+          store.select('allowMouseUpTriggerRef').current = true;
         });
 
         const doc = ownerDocument(event.currentTarget);
@@ -234,7 +230,7 @@ export const MenuTrigger = fastComponentRef(function MenuTrigger(
     getButtonProps,
   ];
 
-  const element = useRenderElement('button', componentProps, {
+  const element = useRenderElement('button', elementProps, {
     enabled: !isInMenubar,
     stateAttributesMapping: pressableTriggerOpenStateMapping,
     state,
@@ -247,9 +243,7 @@ export const MenuTrigger = fastComponentRef(function MenuTrigger(
       <menubar.Trigger
         store={store}
         focusEnabled={!disabled && parentMenubarHasSubmenuOpen}
-        render={render}
-        className={className}
-        style={style}
+        componentProps={elementProps}
         state={state}
         refs={ref}
         getProps={getProps}

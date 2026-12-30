@@ -4,10 +4,10 @@ import { act, render, screen } from '@testing-library/react';
 import { userEvent as baseUserEvent } from '@testing-library/user-event';
 
 import { useTestInteractions } from '#test-utils';
+import { TYPEAHEAD_RESET_MS } from '../../../internals/constants';
 import { useClick } from './useClick';
 import { usePopupTypeahead } from './usePopupTypeahead';
 import { useFloating } from '../../../../test/floating-ui-tests/useFloating';
-import type { UsePopupTypeaheadProps } from './usePopupTypeahead';
 
 let userEvent: ReturnType<typeof baseUserEvent.setup>;
 
@@ -25,13 +25,12 @@ interface MatchSpyProps {
 const useImpl = ({
   addUseClick = false,
   ...props
-}: MatchSpyProps &
-  Pick<UsePopupTypeaheadProps, 'onTyping'> & {
-    list?: Array<string>;
-    open?: boolean;
-    onOpenChange?: (open: boolean) => void;
-    addUseClick?: boolean;
-  }) => {
+}: MatchSpyProps & {
+  list?: Array<string>;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  addUseClick?: boolean;
+}) => {
   const [open, setOpen] = React.useState(true);
   const [activeIndex, setActiveIndex] = React.useState<null | number>(null);
   const { refs, context } = useFloating({
@@ -46,7 +45,6 @@ const useImpl = ({
       setActiveIndex(index);
       props.onMatch?.(index);
     },
-    onTyping: props.onTyping,
   });
   const click = useClick(context.rootStore, {
     enabled: addUseClick,
@@ -72,11 +70,10 @@ const useImpl = ({
 };
 
 function Combobox(
-  props: MatchSpyProps &
-    Pick<UsePopupTypeaheadProps, 'onTyping'> & {
-      list?: Array<string>;
-      open?: boolean;
-    },
+  props: MatchSpyProps & {
+    list?: Array<string>;
+    open?: boolean;
+  },
 ) {
   const { getReferenceProps, getFloatingProps } = useImpl(props);
   return (
@@ -216,21 +213,21 @@ describe('usePopupTypeahead', () => {
       await userEvent.keyboard('y');
       expect(spy).not.toHaveBeenCalled();
 
-      vi.advanceTimersByTime(750);
+      vi.advanceTimersByTime(TYPEAHEAD_RESET_MS);
 
       await userEvent.keyboard('t');
       await userEvent.keyboard('o');
       await userEvent.keyboard('y');
       expect(spy).toHaveBeenCalledWith(1);
 
-      vi.advanceTimersByTime(750);
+      vi.advanceTimersByTime(TYPEAHEAD_RESET_MS);
 
       await userEvent.keyboard('t');
       await userEvent.keyboard('o');
       await userEvent.keyboard('y');
       expect(spy).toHaveBeenCalledWith(2);
 
-      vi.advanceTimersByTime(750);
+      vi.advanceTimersByTime(TYPEAHEAD_RESET_MS);
 
       await userEvent.keyboard('t');
       await userEvent.keyboard('o');
@@ -327,39 +324,20 @@ describe('usePopupTypeahead', () => {
     expect((await screen.findByRole('option', { selected: true })).textContent).toBe('three');
   });
 
-  it('onTyping is called with typing activity', async () => {
+  it('starts a new search when the popup closes without moving focus', async () => {
     const spy = vi.fn();
-    render(<Combobox onTyping={spy} list={['one', 'two', 'three']} />);
-
-    act(() => screen.getByRole('combobox').focus());
-
-    await userEvent.keyboard('t');
-    expect(spy).toHaveBeenCalledTimes(1);
-    expect(spy).toHaveBeenCalledWith(true);
-
-    vi.advanceTimersByTime(750);
-    expect(spy).toHaveBeenCalledTimes(2);
-    expect(spy).toHaveBeenCalledWith(false);
-  });
-
-  it('onTyping is called when the popup closes without moving focus', async () => {
-    const spy = vi.fn();
-    const { rerender } = render(<Combobox open onTyping={spy} />);
-
-    expect(spy).not.toHaveBeenCalled();
+    const list = ['two', 'wide'];
+    const { rerender } = render(<Combobox open onMatch={spy} list={list} />);
 
     act(() => screen.getByRole('combobox').focus());
     await userEvent.keyboard('t');
-    expect(spy.mock.calls).toEqual([[true]]);
+    expect(spy).toHaveBeenLastCalledWith(0);
 
-    rerender(<Combobox open={false} onTyping={spy} />);
-    expect(spy.mock.calls).toEqual([[true], [false]]);
+    rerender(<Combobox open={false} onMatch={spy} list={list} />);
 
-    vi.advanceTimersByTime(750);
-    expect(spy.mock.calls).toEqual([[true], [false]]);
-
-    rerender(<Combobox open onTyping={spy} />);
-    expect(spy.mock.calls).toEqual([[true], [false]]);
+    // "tw" would keep the first item.
+    await userEvent.keyboard('w');
+    expect(spy).toHaveBeenLastCalledWith(1);
   });
 
   it('skips hidden items when matching with elementsRef', async () => {

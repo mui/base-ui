@@ -10,6 +10,8 @@ export interface CompositeListRegistration<Metadata> {
   textRef: React.RefObject<HTMLElement | null> | undefined;
   /** Receives the document-position index resolved for an item without an explicit `index`. */
   setIndex: (index: number) => void;
+  /** Whether other items attached to the same node receive their index through `setIndex`. */
+  shared?: boolean | undefined;
 }
 
 export interface CompositeListContextValue<Metadata> {

@@ -21,14 +21,7 @@ export const PasswordFieldToggle = React.forwardRef(function PasswordFieldToggle
   componentProps: PasswordFieldToggle.Props,
   forwardedRef: React.ForwardedRef<HTMLButtonElement>,
 ) {
-  const {
-    disabled: disabledProp = false,
-    nativeButton = true,
-    render,
-    className,
-    style,
-    ...elementProps
-  } = componentProps;
+  const { disabled: disabledProp = false, nativeButton = true, ...elementProps } = componentProps;
 
   const {
     state: { revealed, disabled: rootDisabled },
@@ -43,7 +36,7 @@ export const PasswordFieldToggle = React.forwardRef(function PasswordFieldToggle
 
   const state: PasswordFieldToggle.State = { revealed, disabled };
 
-  const element = useRenderElement('button', componentProps, {
+  const element = useRenderElement('button', elementProps, {
     ref: [forwardedRef, buttonRef],
     state,
     props: [

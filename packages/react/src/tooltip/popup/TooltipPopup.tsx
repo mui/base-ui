@@ -21,8 +21,6 @@ export const TooltipPopup = React.forwardRef(function TooltipPopup(
   componentProps: TooltipPopup.Props,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const { render, className, style, ...elementProps } = componentProps;
-
   const store = useTooltipRootContext();
   const { side, align } = useTooltipPositionerContext();
 
@@ -57,7 +55,7 @@ export const TooltipPopup = React.forwardRef(function TooltipPopup(
       FOCUSABLE_POPUP_PROPS,
       popupProps,
       getDisabledMountTransitionStyles(transitionStatus),
-      elementProps,
+      componentProps,
     ],
     stateAttributesMapping: popupTransitionStateMapping,
   });

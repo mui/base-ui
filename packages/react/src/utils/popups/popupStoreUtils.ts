@@ -98,9 +98,7 @@ export function useTriggerRegistration<State extends PopupStoreState<unknown>>(
 
       registrationRef.current = null;
       const registeredStore = registration.store;
-      if (
-        registeredStore.context.triggerElements.getById(registration.id) === registration.element
-      ) {
+      if (registeredStore.context.triggerElements.get(registration.id) === registration.element) {
         registeredStore.context.triggerElements.delete(registration.id);
         syncTriggerCount(registeredStore);
       }
@@ -108,7 +106,7 @@ export function useTriggerRegistration<State extends PopupStoreState<unknown>>(
 
     if (element !== null && id !== undefined) {
       registrationRef.current = { store, id, element };
-      store.context.triggerElements.add(id, element);
+      store.context.triggerElements.set(id, element);
       syncTriggerCount(store);
     }
   });

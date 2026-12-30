@@ -32,14 +32,11 @@ export const CheckboxGroup = React.forwardRef(function CheckboxGroup(
 ) {
   const {
     allValues,
-    className,
     defaultValue: defaultValueProp,
     disabled: disabledProp = false,
     id: idProp,
     onValueChange,
-    render,
     value: externalValue,
-    style,
     ...elementProps
   } = componentProps;
 
@@ -155,7 +152,7 @@ export const CheckboxGroup = React.forwardRef(function CheckboxGroup(
     [allValues, value, parent, disabled, validation, registerControlId],
   );
 
-  const element = useRenderElement('div', componentProps, {
+  const element = useRenderElement('div', elementProps, {
     state,
     ref: forwardedRef,
     props: [

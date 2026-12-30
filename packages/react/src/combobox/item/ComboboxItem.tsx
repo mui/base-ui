@@ -19,40 +19,33 @@ import {
   resolveSelectedIndex,
 } from '../../internals/itemEquality';
 
-interface ComboboxItemInnerProps {
-  componentProps: ComboboxItem.Props;
-  forwardedRef: React.ForwardedRef<HTMLDivElement>;
-  /**
-   * Whether the list is externally virtualized. Passed down from the wrapper (which already
-   * subscribes to it) so the inner component doesn't re-subscribe to the store.
-   */
-  virtualized: boolean;
-  /**
-   * Pre-resolved index for the virtualized fallback (when no `index` prop is provided).
-   * `undefined` for the common path, where the index is derived from `index` prop or the
-   * composite list registration order.
-   */
-  indexFromFilter: number | undefined;
+interface ComboboxItemInnerProps extends ComboboxItem.Props {
+  /** The index of a virtualized item that doesn't provide one. */
+  inferredIndex?: number | undefined;
 }
 
-function ComboboxItemInner(props: ComboboxItemInnerProps) {
-  const { componentProps, forwardedRef, virtualized, indexFromFilter } = props;
+const ComboboxItemInner = React.forwardRef(function ComboboxItemInner(
+  componentProps: ComboboxItemInnerProps,
+  forwardedRef: React.ForwardedRef<HTMLDivElement>,
+) {
   const {
-    render,
-    className,
-    style,
     value: itemValue = null,
     index: indexProp,
+    inferredIndex,
     disabled: disabledProp = false,
     nativeButton = false,
     id: idProp,
     ...elementProps
-  }: ComboboxItem.Props & { id?: string | undefined } = componentProps;
+  }: ComboboxItemInnerProps & { id?: string | undefined } = componentProps;
 
   const listItem = useCompositeListItem({
     guess: true,
     index: indexProp,
   });
+  // Filtering changes an inferred index, and registering it with the list would then reattach the
+  // item's refs.
+  const ownIndex = indexProp ?? inferredIndex;
+  const index = ownIndex ?? listItem.index;
 
   const store = useComboboxRootContext();
   const isRow = useComboboxRowContext();
@@ -69,7 +62,6 @@ function ComboboxItemInner(props: ComboboxItemInnerProps) {
 
   const disabled = rootDisabled || disabledProp;
   const selectable = selectionMode !== 'none';
-  const index = indexProp ?? indexFromFilter ?? listItem.index;
   const hasRegistered = index !== -1;
 
   const highlighted = store.useState('isActive', index);
@@ -81,8 +73,8 @@ function ComboboxItemInner(props: ComboboxItemInnerProps) {
   const selected = Boolean(matchesSelectedValue) && selectable;
 
   useIsoLayoutEffect(() => {
-    const shouldRun = hasRegistered && (virtualized || indexProp != null);
-    if (!shouldRun) {
+    // The composite list tracks the items without an explicit index.
+    if (!hasRegistered || ownIndex == null) {
       return undefined;
     }
 
@@ -92,7 +84,7 @@ function ComboboxItemInner(props: ComboboxItemInnerProps) {
     return () => {
       delete list[index];
     };
-  }, [hasRegistered, virtualized, index, indexProp, store]);
+  }, [hasRegistered, index, ownIndex, store]);
 
   useIsoLayoutEffect(() => {
     if (!hasRegistered || hasItems) {
@@ -200,45 +192,35 @@ function ComboboxItemInner(props: ComboboxItemInnerProps) {
     },
   };
 
-  const element = useRenderElement('div', componentProps, {
+  const element = useRenderElement('div', elementProps, {
     ref: [buttonRef, forwardedRef, listItem.ref, itemRef],
     state,
     props: [itemProps, defaultProps, elementProps, getButtonProps],
   });
 
   return <ComboboxItemContext.Provider value={selected}>{element}</ComboboxItemContext.Provider>;
-}
+});
 
 /**
- * Resolves the index from the filtered items for the virtualized fallback (no `index` prop).
- * Isolated here so that this per-keystroke subscription to the derived-items context is only
- * paid by virtualized items. Those re-render on every input change anyway — the parent
- * virtualizer re-windows the list as the filtered set changes — so the extra subscription costs
- * them nothing, while it keeps every non-virtualized item off that context.
+ * Finds the `index` of a virtualized item that doesn't provide one. Kept apart so that no other
+ * item subscribes to the derived-items context, which changes on every keystroke.
  */
-function ComboboxItemVirtualizedIndex(props: {
-  componentProps: ComboboxItem.Props;
-  forwardedRef: React.ForwardedRef<HTMLDivElement>;
-}) {
-  const { componentProps, forwardedRef } = props;
-
+const ComboboxItemVirtualizedIndex = React.forwardRef(function ComboboxItemVirtualizedIndex(
+  componentProps: ComboboxItem.Props,
+  forwardedRef: React.ForwardedRef<HTMLDivElement>,
+) {
   const store = useComboboxRootContext();
   const isItemEqualToValue = store.useField('isItemEqualToValue');
   const { flatFilteredValues } = useComboboxDerivedItemsContext();
 
-  const lookupValue = componentProps.value ?? null;
-  const indexFromFilter = findItemIndex(flatFilteredValues, lookupValue, isItemEqualToValue);
-
-  // Only reached when `virtualized` is true (see the wrapper below).
-  return (
-    <ComboboxItemInner
-      componentProps={componentProps}
-      forwardedRef={forwardedRef}
-      virtualized
-      indexFromFilter={indexFromFilter}
-    />
+  const inferredIndex = findItemIndex(
+    flatFilteredValues,
+    componentProps.value ?? null,
+    isItemEqualToValue,
   );
-}
+
+  return <ComboboxItemInner {...componentProps} inferredIndex={inferredIndex} ref={forwardedRef} />;
+});
 
 /**
  * An individual item in the list.
@@ -254,23 +236,12 @@ export const ComboboxItem = React.memo(
     const store = useComboboxRootContext();
     const virtualized = store.useField('virtualized');
 
-    // `virtualized` (and whether an item provides an explicit `index`) must be stable for an
-    // item's lifetime: the two branches return different component types, so flipping it at
-    // runtime remounts the item and resets its refs and effects.
-    if (virtualized && componentProps.index == null) {
-      return (
-        <ComboboxItemVirtualizedIndex componentProps={componentProps} forwardedRef={forwardedRef} />
-      );
-    }
+    const Item =
+      virtualized && componentProps.index == null
+        ? ComboboxItemVirtualizedIndex
+        : ComboboxItemInner;
 
-    return (
-      <ComboboxItemInner
-        componentProps={componentProps}
-        forwardedRef={forwardedRef}
-        virtualized={virtualized}
-        indexFromFilter={undefined}
-      />
-    );
+    return <Item {...componentProps} ref={forwardedRef} />;
   }),
 );
 

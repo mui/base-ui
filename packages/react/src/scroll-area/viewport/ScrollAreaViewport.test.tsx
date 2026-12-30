@@ -33,6 +33,35 @@ describe('<ScrollArea.Viewport />', () => {
     },
   }));
 
+  it('tolerates a custom render that drops the viewport ref when the content resizes', async () => {
+    const callbacks: (() => void)[] = [];
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(callback: () => void) {
+          callbacks.push(callback);
+        }
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+    onTestFinished(() => {
+      vi.unstubAllGlobals();
+    });
+
+    await render(
+      <ScrollArea.Root>
+        <ScrollArea.Viewport render={({ ref, ...props }) => <div {...props} />}>
+          <ScrollArea.Content />
+        </ScrollArea.Viewport>
+      </ScrollArea.Root>,
+    );
+
+    expect(callbacks.length).toBeGreaterThan(0);
+    expect(() => callbacks.forEach((callback) => callback())).not.toThrow();
+  });
+
   // Properties register once per module instance. Only jsdom can load a fresh instance:
   // `vi.resetModules` doesn't reload modules in browser mode. React 17 has no insertion effects.
   it.skipIf(!isJSDOM || reactMajor < 18)(

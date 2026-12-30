@@ -1332,6 +1332,33 @@ describe('<Combobox.Root />', () => {
     });
   });
 
+  it('preserves the original items when switching to filteredItems alone', async () => {
+    const items = ['apple'];
+    const { setProps } = await render(
+      <Combobox.Root items={items} limit={10} defaultOpen>
+        <Combobox.Input />
+        <Combobox.Portal>
+          <Combobox.Positioner>
+            <Combobox.Popup>
+              <Combobox.List>
+                {(item: string, index: number) => (
+                  <Combobox.Item key={item} value={item} index={index}>
+                    {item}
+                  </Combobox.Item>
+                )}
+              </Combobox.List>
+            </Combobox.Popup>
+          </Combobox.Positioner>
+        </Combobox.Portal>
+      </Combobox.Root>,
+    );
+
+    expect(await screen.findByRole('option', { name: 'apple' })).toBeVisible();
+    await setProps({ items: undefined, filteredItems: ['banana'] });
+    expect(await screen.findByRole('option', { name: 'banana' })).toBeVisible();
+    expect(items).toEqual(['apple']);
+  });
+
   it('does not cause infinite re-renders when items becomes undefined', async () => {
     const { rerender } = await render(
       <Combobox.Root items={[]} defaultOpen>
@@ -3808,8 +3835,13 @@ describe('<Combobox.Root />', () => {
           highlightItemOnHover?: boolean;
           defaultValue?: string[];
           remote?: boolean;
+          loading?: boolean;
+          deferClear?: boolean;
+          value?: string[];
+          autoHighlight?: boolean;
+          onItemHighlighted?: (item: string | undefined) => void;
         }) {
-          const { onValueChange, remote, ...rootProps } = props;
+          const { onValueChange, remote, loading, deferClear, ...rootProps } = props;
           const [inputValue, setInputValue] = React.useState('');
           const [results, setResults] = React.useState(fruits);
 
@@ -3829,7 +3861,12 @@ describe('<Combobox.Root />', () => {
                 onOpenChange={(open, details) => {
                   if (!open && details.reason === REASONS.itemPress) {
                     details.cancel();
-                    setInputValue('');
+                    if (!deferClear) {
+                      setInputValue('');
+                    }
+                    if (loading) {
+                      setResults([]);
+                    }
                   }
                 }}
               >
@@ -3849,6 +3886,7 @@ describe('<Combobox.Root />', () => {
                 </Combobox.Portal>
               </Combobox.Root>
               <button onClick={() => setResults(fruits)}>Load results</button>
+              <button onClick={() => setInputValue('')}>Clear query</button>
             </React.Fragment>
           );
         }
@@ -3858,14 +3896,20 @@ describe('<Combobox.Root />', () => {
           await user.click(input);
           await user.type(input, 'an');
           await waitFor(() => {
-            expect(screen.queryByRole('option', { name: 'apple' })).toBe(null);
+            expect(screen.getAllByRole('option')).toHaveLength(2);
           });
           return input;
         }
 
         it('keeps the highlight on an item picked with the keyboard', async () => {
           const onValueChange = vi.fn();
-          const { user } = await render(<KeepOpenCombobox onValueChange={onValueChange} />);
+          const onItemHighlighted = vi.fn();
+          const { user } = await render(
+            <KeepOpenCombobox
+              onValueChange={onValueChange}
+              onItemHighlighted={onItemHighlighted}
+            />,
+          );
           const input = await search(user);
 
           await user.keyboard('{ArrowDown}{Enter}');
@@ -3878,6 +3922,7 @@ describe('<Combobox.Root />', () => {
             'data-highlighted',
           );
 
+          expect(onItemHighlighted.mock.calls.map(([item]) => item)).not.toContain('apple');
           // Toggles the picked item instead of adding another one.
           await user.keyboard('{Enter}');
           expect(onValueChange.mock.lastCall?.[0]).toEqual([]);
@@ -3923,7 +3968,7 @@ describe('<Combobox.Root />', () => {
           await user.keyboard('{ArrowDown}{Enter}');
           expect(onValueChange.mock.lastCall?.[0]).toEqual(['banana']);
           expect(input).toHaveValue('');
-          expect(screen.queryByRole('option', { name: 'apple' })).toBe(null);
+          expect(screen.getAllByRole('option')).toHaveLength(2);
 
           fireEvent.click(screen.getByText('Load results'));
 
@@ -3933,6 +3978,82 @@ describe('<Combobox.Root />', () => {
           expect(screen.getByRole('option', { name: 'banana' })).toHaveAttribute(
             'data-highlighted',
           );
+        });
+
+        it('respects navigation between an item press and a delayed clear', async () => {
+          const onValueChange = vi.fn();
+          const { user } = await render(
+            <KeepOpenCombobox onValueChange={onValueChange} deferClear />,
+          );
+          const input = await search(user);
+          await user.keyboard('{ArrowDown}{Enter}{ArrowDown}');
+          expect(input).toHaveValue('an');
+          expect(screen.getByText('mango')).toHaveAttribute('data-highlighted');
+          fireEvent.click(screen.getByText('Clear query'));
+          expect(input).toHaveValue('');
+          expect(screen.getByText('mango')).toHaveAttribute('data-highlighted');
+          await user.keyboard('{Enter}');
+          expect(onValueChange.mock.lastCall?.[0]).toEqual(['banana', 'mango']);
+        });
+
+        it('keeps the pick highlighted while waiting for a controlled value', async () => {
+          const onValueChange = vi.fn();
+          const { user, setProps } = await render(
+            <KeepOpenCombobox onValueChange={onValueChange} value={[]} />,
+          );
+          const input = await search(user);
+          await user.keyboard('{ArrowDown}{Enter}');
+          expect(onValueChange.mock.lastCall?.[0]).toEqual(['banana']);
+          expect(input).toHaveValue('');
+          await setProps({ value: ['banana'] });
+          expect(screen.getByText('banana')).toHaveAttribute('data-highlighted');
+          await user.keyboard('{Enter}');
+          expect(onValueChange.mock.lastCall?.[0]).toEqual([]);
+        });
+
+        it.each([
+          { name: 'with autoHighlight', autoHighlight: true },
+          { name: 'without autoHighlight', autoHighlight: undefined },
+        ])('restores the pick after an empty loading state $name', async ({ autoHighlight }) => {
+          const onValueChange = vi.fn();
+          const { user } = await render(
+            <KeepOpenCombobox
+              onValueChange={onValueChange}
+              remote
+              loading
+              autoHighlight={autoHighlight}
+            />,
+          );
+          const input = await search(user);
+          await user.keyboard(autoHighlight ? '{Enter}' : '{ArrowDown}{Enter}');
+          expect(onValueChange.mock.lastCall?.[0]).toEqual(['banana']);
+          expect(screen.queryAllByRole('option')).toHaveLength(0);
+          expect(input).not.toHaveAttribute('aria-activedescendant');
+          fireEvent.click(screen.getByText('Load results'));
+          const banana = await screen.findByRole('option', { name: 'banana' });
+          expect(input).toHaveAttribute('aria-activedescendant', banana.id);
+          await user.keyboard('{Enter}');
+          expect(onValueChange.mock.lastCall?.[0]).toEqual([]);
+        });
+
+        it('follows the remaining selection when results load after a deselection', async () => {
+          const onValueChange = vi.fn();
+          const { user } = await render(
+            <KeepOpenCombobox
+              onValueChange={onValueChange}
+              remote
+              defaultValue={['banana', 'mango']}
+            />,
+          );
+          await search(user);
+          await user.keyboard('{ArrowDown}{Enter}');
+          expect(onValueChange.mock.lastCall?.[0]).toEqual(['mango']);
+          expect(screen.getByText('mango')).toHaveAttribute('data-highlighted');
+          fireEvent.click(screen.getByText('Load results'));
+          await screen.findByRole('option', { name: 'apple' });
+          expect(screen.getByText('mango')).toHaveAttribute('data-highlighted');
+          await user.keyboard('{Enter}');
+          expect(onValueChange.mock.lastCall?.[0]).toEqual([]);
         });
       });
 
@@ -7717,6 +7838,57 @@ describe('<Combobox.Root />', () => {
 
       await user.keyboard('{ArrowUp}');
       await waitFor(() => expect(onItemHighlighted.mock.lastCall?.[0]).toBe('4'));
+    });
+
+    it('wraps between the first and last rows when they differ in length', async () => {
+      const onItemHighlighted = vi.fn();
+      const { user } = await render(
+        <Combobox.Root grid onItemHighlighted={onItemHighlighted} defaultOpen>
+          <Combobox.Input data-testid="input" />
+          <Combobox.Portal>
+            <Combobox.Positioner>
+              <Combobox.Popup>
+                <Combobox.List>
+                  <Combobox.Row>
+                    <Combobox.Item value="1">1</Combobox.Item>
+                    <Combobox.Item value="2">2</Combobox.Item>
+                    <Combobox.Item value="3">3</Combobox.Item>
+                  </Combobox.Row>
+                  <Combobox.Row>
+                    <Combobox.Item value="4">4</Combobox.Item>
+                    <Combobox.Item value="5">5</Combobox.Item>
+                    <Combobox.Item value="6">6</Combobox.Item>
+                  </Combobox.Row>
+                  <Combobox.Row>
+                    <Combobox.Item value="7">7</Combobox.Item>
+                    <Combobox.Item value="8">8</Combobox.Item>
+                    <Combobox.Item value="9">9</Combobox.Item>
+                    <Combobox.Item value="10">10</Combobox.Item>
+                    <Combobox.Item value="11">11</Combobox.Item>
+                  </Combobox.Row>
+                </Combobox.List>
+              </Combobox.Popup>
+            </Combobox.Positioner>
+          </Combobox.Portal>
+        </Combobox.Root>,
+      );
+
+      const input = screen.getByTestId('input');
+      await user.click(input);
+      await waitFor(() => expect(screen.getByRole('grid')).not.toBe(null));
+
+      await user.keyboard('{ArrowDown}{ArrowRight}{ArrowRight}');
+      await waitFor(() => expect(onItemHighlighted.mock.lastCall?.[0]).toBe('3'));
+
+      await user.keyboard('{ArrowUp}');
+      await waitFor(() => expect(onItemHighlighted.mock.lastCall?.[0]).toBe('9'));
+
+      await user.keyboard('{ArrowRight}{ArrowRight}');
+      await waitFor(() => expect(onItemHighlighted.mock.lastCall?.[0]).toBe('11'));
+
+      // The first row has no fifth column, so the highlight moves to its last item.
+      await user.keyboard('{ArrowDown}');
+      await waitFor(() => expect(onItemHighlighted.mock.lastCall?.[0]).toBe('3'));
     });
 
     it('supports uneven rows navigation within groups', async () => {

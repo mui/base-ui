@@ -1031,6 +1031,7 @@ describe('<CheckboxGroup />', () => {
     it('gives each checkbox in a shared Field.Root its own accessible name', async () => {
       await render(
         <Field.Root name="apples">
+          <Field.Label>Apples</Field.Label>
           <CheckboxGroup allValues={['fuji', 'gala']}>
             <label>
               <Checkbox.Root parent data-testid="parent" />
@@ -1048,6 +1049,7 @@ describe('<CheckboxGroup />', () => {
         </Field.Root>,
       );
 
+      expect(screen.getByRole('group')).toHaveAccessibleName('Apples');
       ['All', 'Fuji', 'Gala'].forEach((name, index) => {
         const testId = ['parent', 'fuji', 'gala'][index];
         const labelId = screen.getByTestId(testId).getAttribute('aria-labelledby')!;

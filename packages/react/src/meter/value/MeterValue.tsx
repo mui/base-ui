@@ -17,14 +17,14 @@ export const MeterValue = React.forwardRef(function MeterValue(
   componentProps: MeterValue.Props,
   forwardedRef: React.ForwardedRef<HTMLSpanElement>,
 ) {
-  const { className, render, children, style, ...elementProps } = componentProps;
+  const { children, ...elementProps } = componentProps;
 
   const { clampedValue, format, locale, percentageValue, value } = useMeterRootContext();
   // Resolved here rather than in Root, since this part can hydrate later, e.g. inside Suspense.
   const formatLocale = useFormatLocale(locale);
   const formattedValue = formatRangeValue(clampedValue, percentageValue, formatLocale, format);
 
-  return useRenderElement('span', componentProps, {
+  return useRenderElement('span', elementProps, {
     ref: forwardedRef,
     props: [
       {

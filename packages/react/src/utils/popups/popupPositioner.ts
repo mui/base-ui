@@ -87,9 +87,7 @@ export function usePopupPositioner<State extends PopupPositionerState>(
   options: UsePopupPositionerOptions<State>,
 ): UsePopupPositionerReturnValue {
   const {
-    render,
-    className,
-    style,
+    // Only read to keep the positioning props out of `elementProps`.
     anchor,
     positionMethod,
     side,
@@ -114,19 +112,9 @@ export function usePopupPositioner<State extends PopupPositionerState>(
   const adaptiveOrigin = store.useState('adaptiveOrigin');
 
   const positioning = useAnchorPositioning({
-    anchor,
+    ...componentProps,
     interactionStore: store,
-    positionMethod,
     mounted,
-    side,
-    sideOffset,
-    align,
-    alignOffset,
-    arrowPadding,
-    collisionBoundary,
-    collisionPadding,
-    sticky,
-    disableAnchorTracking,
     collisionAvoidance: collisionAvoidance ?? POPUP_COLLISION_AVOIDANCE,
     adaptiveOrigin,
     ...positioningOverrides,
@@ -158,10 +146,9 @@ export function usePopupPositioner<State extends PopupPositionerState>(
     ],
   );
 
-  const element = usePositioner(componentProps, state, {
+  const element = usePositioner(elementProps, state, {
     styles: positioning.positionerStyles,
     transitionStatus,
-    props: elementProps,
     refs: [forwardedRef, store.useStateSetter('positionerElement')],
     hidden: !mounted,
     inert: options.inert ?? !open,
