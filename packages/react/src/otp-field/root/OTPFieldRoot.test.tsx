@@ -2,7 +2,7 @@ import { expect, vi, describe, it } from 'vitest';
 import * as React from 'react';
 import * as ReactDOM from 'react-dom';
 import { SafeReact } from '@base-ui/utils/safeReact';
-import { act, fireEvent, screen, waitFor } from '@mui/internal-test-utils';
+import { act, fireEvent, screen } from '@mui/internal-test-utils';
 import { OTPField as OTPFieldBase } from '@base-ui/react/otp-field';
 import { Field } from '@base-ui/react/field';
 import { Form } from '@base-ui/react/form';
@@ -1705,16 +1705,14 @@ describe('<OTPField.Root />', () => {
         expect(screen.getByTestId('error')).toHaveTextContent('Wrong code');
         expect(inputs[0]).toHaveFocus();
 
-        pasteText(inputs[0], '654321');
-        expect(inputs[5]).toHaveFocus();
-        await waitFor(() => {
-          expect(handleSubmit).toHaveBeenCalledTimes(2);
+        await act(async () => {
+          inputs[5].focus();
         });
+        pasteText(inputs[5], '654321');
+        expect(handleSubmit).toHaveBeenCalledTimes(2);
         expect(handleSubmit.mock.calls[1]).toEqual([{ otp: '654321' }]);
         // The form still moves focus to the invalid field when the new code is rejected too.
-        await waitFor(() => {
-          expect(inputs[0]).toHaveFocus();
-        });
+        expect(inputs[0]).toHaveFocus();
       });
 
       it('auto-submits the new code when `onValueComplete` disables the field after a server error', async () => {
@@ -1742,13 +1740,33 @@ describe('<OTPField.Root />', () => {
         const [firstInput] = screen.getAllByRole<HTMLInputElement>('textbox');
 
         pasteText(firstInput, '654321');
-        await waitFor(() => {
-          expect(handleSubmit).toHaveBeenCalledTimes(1);
+        expect(handleSubmit.mock.calls).toEqual([[{ otp: '654321' }]]);
+        expect(firstInput).toBeDisabled();
+      });
+
+      it('submits each code once when codes are pasted in quick succession after a server error', async () => {
+        const events: unknown[] = [];
+
+        await render(
+          <Form errors={{ otp: 'Wrong code' }} onFormSubmit={(values) => events.push(values)}>
+            <Field.Root name="otp">
+              <OTPField autoSubmit onValueComplete={(value) => events.push(value)} />
+            </Field.Root>
+          </Form>,
+        );
+
+        const [firstInput] = screen.getAllByRole<HTMLInputElement>('textbox');
+
+        pasteText(firstInput, '123456');
+        pasteText(firstInput, '654321');
+        // Leaves time for a completion scheduled by the first paste to run.
+        await act(async () => {
+          await new Promise((resolve) => {
+            setTimeout(resolve, 10);
+          });
         });
-        expect(handleSubmit.mock.calls[0]).toEqual([{ otp: '654321' }]);
-        await waitFor(() => {
-          expect(firstInput).toBeDisabled();
-        });
+
+        expect(events).toEqual(['123456', { otp: '123456' }, '654321', { otp: '654321' }]);
       });
 
       it('does not submit the owning form before the OTP becomes complete when enabled', async () => {

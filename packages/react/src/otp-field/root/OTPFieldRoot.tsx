@@ -6,7 +6,6 @@ import { useControlled } from '@base-ui/utils/useControlled';
 import { useMergedRefs } from '@base-ui/utils/useMergedRefs';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
-import { useTimeout } from '@base-ui/utils/useTimeout';
 import { useValueAsRef } from '@base-ui/utils/useValueAsRef';
 import { visuallyHiddenInput, visuallyHiddenInputPinned } from '@base-ui/utils/visuallyHidden';
 import { warn } from '@base-ui/utils/warn';
@@ -113,7 +112,6 @@ export const OTPFieldRoot = React.forwardRef(function OTPFieldRoot(
     value: string;
     eventDetails: OTPFieldRoot.CompleteEventDetails;
   } | null>(null);
-  const completeTimeout = useTimeout();
   const firstInputRef = React.useMemo(
     () =>
       ({
@@ -149,6 +147,7 @@ export const OTPFieldRoot = React.forwardRef(function OTPFieldRoot(
   const [inputCount, setInputCount] = React.useState(0);
   const [focusedIndex, setFocusedIndex] = React.useState(() => Math.min(value.length, length - 1));
   const [focused, setFocusedState] = React.useState(false);
+  const [completionDeferred, setCompletionDeferred] = React.useState(false);
 
   const activeIndex = focused
     ? Math.min(focusedIndex, Math.max(length - 1, 0))
@@ -216,6 +215,15 @@ export const OTPFieldRoot = React.forwardRef(function OTPFieldRoot(
     }
   }
 
+  const completePendingValue = useStableCallback(() => {
+    const pendingCompleteValue = pendingCompleteValueRef.current;
+    pendingCompleteValueRef.current = null;
+
+    if (pendingCompleteValue?.value === value) {
+      completeValue(value, pendingCompleteValue.eventDetails);
+    }
+  });
+
   useValueChanged(value, () => {
     clearErrors(name);
     setDirty(value !== validityData.initialValue);
@@ -243,18 +251,23 @@ export const OTPFieldRoot = React.forwardRef(function OTPFieldRoot(
       setFocusedIndex(value.length);
     }
 
-    const pendingCompleteValue = pendingCompleteValueRef.current;
-    pendingCompleteValueRef.current = null;
-
-    if (pendingCompleteValue?.value === value) {
-      if (autoSubmit && invalid) {
-        // The form error cleared above blocks submission until that update commits.
-        completeTimeout.start(0, () => completeValue(value, pendingCompleteValue.eventDetails));
-      } else {
-        completeValue(value, pendingCompleteValue.eventDetails);
-      }
+    if (autoSubmit && invalid && pendingCompleteValueRef.current) {
+      setCompletionDeferred(true);
+    } else {
+      completePendingValue();
     }
   });
+
+  // The form error cleared by a value change blocks submission until that update commits. Complete
+  // one commit later still, after `Form` has handled its changed errors, so it can still move focus
+  // to a new error.
+  useIsoLayoutEffect(() => {
+    if (completionDeferred) {
+      setCompletionDeferred(false);
+    } else {
+      completePendingValue();
+    }
+  }, [completionDeferred, completePendingValue]);
 
   const setValue = useStableCallback(
     (
