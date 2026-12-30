@@ -262,11 +262,11 @@ Renders a `<div>` element.
 
 **Backdrop CSS Variables:**
 
-| Variable                  | Type     | Description                                                                  |
-| :------------------------ | :------- | :--------------------------------------------------------------------------- |
-| `--drawer-height`         | `CSS`    | The height of the frontmost drawer during a swipe.                           |
-| `--drawer-swipe-progress` | `number` | The swipe progress of the drawer gesture.                                    |
-| `--drawer-swipe-strength` | `number` | A scalar (0.1-1) used to scale the swipe release transition duration in CSS. |
+| Variable                  | Type     | Description                                                                             |
+| :------------------------ | :------- | :-------------------------------------------------------------------------------------- |
+| `--drawer-height`         | `CSS`    | The height of the frontmost drawer. Set during a swipe or while a snap point is active. |
+| `--drawer-swipe-progress` | `number` | The swipe progress of the drawer gesture.                                               |
+| `--drawer-swipe-strength` | `number` | A scalar (0.1-1) used to scale the swipe release transition duration in CSS.            |
 
 ### Backdrop.Props
 
@@ -579,10 +579,10 @@ Renders a `<div>` element.
 
 **Indent CSS Variables:**
 
-| Variable                  | Type     | Description                                        |
-| :------------------------ | :------- | :------------------------------------------------- |
-| `--drawer-height`         | `CSS`    | The height of the frontmost drawer during a swipe. |
-| `--drawer-swipe-progress` | `number` | The swipe progress of the drawer gesture.          |
+| Variable                  | Type     | Description                                                                             |
+| :------------------------ | :------- | :-------------------------------------------------------------------------------------- |
+| `--drawer-height`         | `CSS`    | The height of the frontmost drawer. Set during a swipe or while a snap point is active. |
+| `--drawer-swipe-progress` | `number` | The swipe progress of the drawer gesture.                                               |
 
 ### Indent.Props
 
@@ -713,7 +713,7 @@ declare namespace DrawerBackdropCssVariables {
    */
   const swipeStrength: '--drawer-swipe-strength';
   /**
-   * The height of the frontmost drawer during a swipe.
+   * The height of the frontmost drawer. Set during a swipe or while a snap point is active.
    * @type CSS
    */
   const height: '--drawer-height';
@@ -777,7 +777,7 @@ declare namespace DrawerIndentCssVariables {
    */
   const swipeProgress: '--drawer-swipe-progress';
   /**
-   * The height of the frontmost drawer during a swipe.
+   * The height of the frontmost drawer. Set during a swipe or while a snap point is active.
    * @type CSS
    */
   const height: '--drawer-height';
