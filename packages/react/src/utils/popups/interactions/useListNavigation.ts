@@ -19,7 +19,12 @@ import {
 } from '../../../internals/composite/listIndex';
 import type { gridNavigation } from './gridNavigation';
 import { ARROW_DOWN, ARROW_LEFT, ARROW_RIGHT, ARROW_UP } from '../constants';
-import { getFloatingFocusElement, isTypeableCombobox, isTypeableElement } from '../element';
+import {
+  getFloatingFocusElement,
+  isEventFromNestedPopup,
+  isTypeableCombobox,
+  isTypeableElement,
+} from '../element';
 import { enqueueFocus } from '../focus/enqueueFocus';
 import {
   isStationaryWebKitPointer,
@@ -504,6 +509,10 @@ function createListNavigation(
 
     floating: {
       onKeyDown(event) {
+        if (isEventFromNestedPopup(event)) {
+          return;
+        }
+
         const { virtual, closeOnTab } = getProps();
         if (event.key !== 'Tab' || !(event.shiftKey || closeOnTab) || virtual || !isOpen) {
           handleListKeyDown(event);

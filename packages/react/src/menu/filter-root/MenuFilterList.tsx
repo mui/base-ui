@@ -8,6 +8,7 @@ import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { FilterDropdownList } from '../../filter-dropdown/list/FilterDropdownList';
 import { mergeProps } from '../../merge-props';
 import { useMenuFilterKeyDown } from './useMenuFilterKeyDown';
+import { isEventFromNestedPopup } from '../../utils/popups/element';
 import { isMainOrientationKey } from '../../utils/popups/interactions/useListNavigation';
 import { useMenuRootContext } from '../root/MenuRootContext';
 import type { MenuList } from '../list/MenuList';
@@ -43,7 +44,7 @@ export const MenuFilterList = React.forwardRef(function MenuFilterList(
     const owner = focusOwnerRef.current;
     const target = getTarget(event.nativeEvent) as Element;
     const ownerFocused = owner != null && activeElement(ownerDocument(owner)) === owner;
-    const fromNestedPopup = !contains(event.currentTarget, target);
+    const fromNestedPopup = !contains(event.currentTarget, target) || isEventFromNestedPopup(event);
     // Keys the input forwards to its highlighted item arrive here while the input still holds
     // focus, and a nested popup's keys bubble through this React tree from outside the list.
     if (owner == null || ownerFocused || fromNestedPopup) {

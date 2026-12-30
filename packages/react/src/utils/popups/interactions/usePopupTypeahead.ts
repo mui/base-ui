@@ -3,6 +3,7 @@ import * as React from 'react';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { contains } from '@base-ui/utils/shadowDom';
 import type { ElementProps, PopupInteractionStore } from '../types';
+import { isEventFromNestedPopup } from '../element';
 import { useTypeahead } from './useTypeahead';
 import type { UseTypeaheadProps } from './useTypeahead';
 
@@ -60,7 +61,7 @@ export function usePopupTypeahead(
     }
   }, [open, selectedIndex, typeahead]);
 
-  const elementProps = React.useMemo(() => {
+  const elementProps = React.useMemo((): ElementProps => {
     const sharedProps = {
       onKeyDown: typeahead.onKeyDown,
       onBlur(event: React.FocusEvent) {
@@ -78,7 +79,14 @@ export function usePopupTypeahead(
 
     return {
       reference: sharedProps,
-      floating: sharedProps,
+      floating: {
+        ...sharedProps,
+        onKeyDown(event) {
+          if (!isEventFromNestedPopup(event)) {
+            typeahead.onKeyDown(event);
+          }
+        },
+      },
       item: {
         // Items skip Space when its default is already prevented, so decide before they handle it.
         // This is on the items because the popup also gets keys from the submenus inside it.

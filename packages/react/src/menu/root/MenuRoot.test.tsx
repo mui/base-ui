@@ -1579,6 +1579,49 @@ describe('<Menu.Root />', () => {
     });
   });
 
+  it('moves a horizontal parent menu when ArrowLeft closes its vertical submenu', async () => {
+    const { user } = await render(
+      <Menu.Root defaultOpen orientation="horizontal">
+        <Menu.Portal>
+          <Menu.Positioner>
+            <Menu.Popup>
+              <Menu.Item>First</Menu.Item>
+              <Menu.SubmenuRoot>
+                <Menu.SubmenuTrigger>More</Menu.SubmenuTrigger>
+                <Menu.Portal>
+                  <Menu.Positioner>
+                    <Menu.Popup>
+                      <Menu.Item>Nested</Menu.Item>
+                    </Menu.Popup>
+                  </Menu.Positioner>
+                </Menu.Portal>
+              </Menu.SubmenuRoot>
+              <Menu.Item>Last</Menu.Item>
+            </Menu.Popup>
+          </Menu.Positioner>
+        </Menu.Portal>
+      </Menu.Root>,
+    );
+
+    const first = screen.getByRole('menuitem', { name: 'First' });
+    const submenuTrigger = screen.getByRole('menuitem', { name: 'More' });
+    await act(async () => first.focus());
+    await user.keyboard('[ArrowRight]');
+    await waitFor(() => {
+      expect(submenuTrigger).toHaveFocus();
+    });
+    await user.keyboard('[ArrowDown]');
+    await waitFor(() => {
+      expect(screen.getByRole('menuitem', { name: 'Nested' })).toHaveFocus();
+    });
+
+    await user.keyboard('[ArrowLeft]');
+    await waitFor(() => {
+      expect(first).toHaveFocus();
+    });
+    expect(submenuTrigger).toHaveAttribute('aria-expanded', 'false');
+  });
+
   describe('sibling submenus', () => {
     it('keeps a pending hover open on a closed, kept-mounted submenu when a sibling opens', async () => {
       const handleSecondOpenChange = vi.fn();

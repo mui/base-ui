@@ -17,6 +17,7 @@ import {
 import { useDialogRootContext } from '../../dialog/root/DialogRootContext';
 import { useDrawerRootContext } from '../root/DrawerRootContext';
 import { dialogPopupKeyTests } from '../../../test/dialogPopupKeyTests';
+import { nestedPopupKeyTests } from '../../../test/nestedPopupKeyTests';
 
 function setHeight(element: HTMLElement | null, getValue: () => number) {
   if (element) {
@@ -39,6 +40,19 @@ describe('<Drawer.Popup />', () => {
   const { render } = createRenderer();
 
   dialogPopupKeyTests(Drawer, render);
+
+  nestedPopupKeyTests(
+    ({ children, open, container }) => (
+      <Drawer.Root open={open} modal={false}>
+        <Drawer.Portal container={container}>
+          <Drawer.Viewport>
+            <Drawer.Popup>{children}</Drawer.Popup>
+          </Drawer.Viewport>
+        </Drawer.Portal>
+      </Drawer.Root>
+    ),
+    render,
+  );
 
   describe.each([
     { name: 'modal', modal: true, focusTrap: true },

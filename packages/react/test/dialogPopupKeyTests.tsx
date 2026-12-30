@@ -7,6 +7,18 @@ import { Menu } from '@base-ui/react/menu';
 import { Toolbar } from '@base-ui/react/toolbar';
 import type { createRenderer } from '#test-utils';
 
+function OpenMenu({ children }: React.PropsWithChildren) {
+  return (
+    <Menu.Root open>
+      <Menu.Portal>
+        <Menu.Positioner>
+          <Menu.Popup>{children}</Menu.Popup>
+        </Menu.Positioner>
+      </Menu.Portal>
+    </Menu.Root>
+  );
+}
+
 export function dialogPopupKeyTests(
   { Root, Portal, Viewport, Popup, Trigger }: typeof Dialog | typeof Drawer,
   render: ReturnType<typeof createRenderer>['render'],
@@ -39,6 +51,7 @@ export function dialogPopupKeyTests(
     it.each([
       { name: 'standalone', Wrapper: React.Fragment },
       { name: 'under a Menu.Root with no open menu', Wrapper: Menu.Root },
+      { name: 'inside an open Menu', Wrapper: OpenMenu },
     ])('lets document listeners receive navigation keys when $name', async ({ Wrapper }) => {
       const { user } = await render(
         <Wrapper>

@@ -10,6 +10,7 @@ import { fastComponent } from '@base-ui/utils/fastHooks';
 import { PopupTreeContext } from '../../utils/popups/tree/PopupTree';
 import { useDismiss } from '../../utils/popups/interactions/useDismiss';
 import { useListNavigation } from '../../utils/popups/interactions/useListNavigation';
+import { isEventFromNestedPopup } from '../../utils/popups/element';
 import { usePopupTypeahead } from '../../utils/popups/interactions/usePopupTypeahead';
 import { MenuDisabledContext, MenuRootContext, useMenuRootContext } from './MenuRootContext';
 import { MenubarContext } from '../../menubar/MenubarContext';
@@ -457,7 +458,7 @@ export const MenuRootInternal = fastComponent(function MenuRootInternal<Payload>
             // The Menubar's CompositeRoot ignores keys from its portaled menus, so forward them
             // explicitly to move between the Menubar's menus.
             const relay = store.select('keyboardEventRelay');
-            if (relay && !event.isPropagationStopped()) {
+            if (relay && !event.isPropagationStopped() && !isEventFromNestedPopup(event)) {
               relay(event);
             }
           },

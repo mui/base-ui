@@ -3,6 +3,7 @@ import * as React from 'react';
 import { isHTMLElement } from '@floating-ui/utils/dom';
 import type { InteractionType } from '@base-ui/utils/useEnhancedClickHandler';
 import { FloatingFocusManager } from '../../utils/popups/focus/FloatingFocusManager';
+import { isEventFromNestedPopup } from '../../utils/popups/element';
 import { usePopupOpenComplete } from '../../utils/popups/popupStoreUtils';
 import { useHoverPopupInteraction } from '../../utils/popups/interactions/useHoverPopupInteraction';
 import type { FloatingFocusManagerProps } from '../../utils/popups/focus/FloatingFocusManager';
@@ -153,7 +154,9 @@ export const MenuPopupPlain = React.forwardRef(function MenuPopupPlain(
               'aria-labelledby': ariaLabelledBy,
             }),
         onKeyDown(event) {
-          submenuRootContext?.onPopupKeyDown?.(event);
+          if (!isEventFromNestedPopup(event)) {
+            submenuRootContext?.onPopupKeyDown?.(event);
+          }
           // A portal `container` inside the toolbar puts the popup in its DOM, where the toolbar
           // can't tell the popup's keys apart from its own.
           if (insideToolbar && COMPOSITE_KEYS.has(event.key)) {

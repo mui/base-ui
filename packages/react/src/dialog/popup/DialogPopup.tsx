@@ -7,7 +7,7 @@ import { useRenderElement } from '../../internals/useRenderElement';
 import type { BaseUIComponentProps } from '../../internals/types';
 import type { TransitionStatus } from '../../internals/useTransitionStatus';
 import { useDialogPortalContext } from '../portal/DialogPortalContext';
-import { useDialogPopupKeyDown } from './useDialogPopupKeyDown';
+import { handleDialogPopupKeyDown } from './handleDialogPopupKeyDown';
 import {
   FOCUSABLE_POPUP_PROPS,
   createDefaultInitialFocus,
@@ -29,7 +29,6 @@ export const DialogPopup = React.forwardRef(function DialogPopup(
   const { finalFocus, initialFocus, id: idProp, ...elementProps } = componentProps;
 
   const store = useDialogRootContext();
-  const onKeyDown = useDialogPopupKeyDown();
 
   const descriptionElementId = store.useField('descriptionElementId');
   const disablePointerDismissal = store.useField('disablePointerDismissal');
@@ -74,7 +73,7 @@ export const DialogPopup = React.forwardRef(function DialogPopup(
         role,
         ...FOCUSABLE_POPUP_PROPS,
         hidden: !mounted,
-        onKeyDown,
+        onKeyDown: handleDialogPopupKeyDown,
         style: {
           [DialogPopupCssVars.nestedDialogs]: nestedOpenDialogCount,
         } as React.CSSProperties,
