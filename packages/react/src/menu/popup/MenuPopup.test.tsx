@@ -1,7 +1,9 @@
 import { expect, vi, describe, it } from 'vitest';
 import * as React from 'react';
+import { Combobox } from '@base-ui/react/combobox';
 import { Dialog } from '@base-ui/react/dialog';
 import { Menu } from '@base-ui/react/menu';
+import { Toolbar } from '@base-ui/react/toolbar';
 import {
   createRenderer,
   describeConformance,
@@ -682,4 +684,66 @@ describe('<Menu.Popup />', () => {
       expect(submenuPopup).toHaveAttribute('data-instant', 'dismiss');
     });
   });
+
+  it.each([
+    { placement: 'inside', inside: true, expectedKeys: [] },
+    { placement: 'outside', inside: false, expectedKeys: ['ArrowLeft', 'ArrowRight'] },
+  ])(
+    'keeps focus in a nested Combobox when portaled $placement the toolbar',
+    async ({ inside, expectedKeys }) => {
+      const containerRef = React.createRef<HTMLDivElement>();
+      const container = inside ? containerRef : undefined;
+      const { user } = await render(
+        <Toolbar.Root>
+          <Toolbar.Button>First</Toolbar.Button>
+          <Menu.Root defaultOpen>
+            <Menu.Trigger render={<Toolbar.Button />}>More</Menu.Trigger>
+            <Menu.Portal container={container}>
+              <Menu.Positioner>
+                <Menu.Popup>
+                  <Combobox.Root defaultOpen>
+                    <Combobox.Trigger>Fruit</Combobox.Trigger>
+                    <Combobox.Portal>
+                      <Combobox.Positioner>
+                        <Combobox.Popup>
+                          <Combobox.Input aria-label="Search" />
+                        </Combobox.Popup>
+                      </Combobox.Positioner>
+                    </Combobox.Portal>
+                  </Combobox.Root>
+                </Menu.Popup>
+              </Menu.Positioner>
+            </Menu.Portal>
+          </Menu.Root>
+          <div ref={containerRef} />
+        </Toolbar.Root>,
+      );
+      const receivedKeys: string[] = [];
+      const recordKey = (event: KeyboardEvent) => {
+        receivedKeys.push(event.key);
+      };
+      const input = screen.getByRole('combobox', { name: 'Search' });
+      await act(async () => input.focus());
+      expect(input).toHaveFocus();
+      expect(screen.getByRole('toolbar', { hidden: true }).contains(input)).toBe(inside);
+
+      document.addEventListener('keydown', recordKey);
+      try {
+        for (const key of ['[ArrowLeft]', '[ArrowRight]']) {
+          // eslint-disable-next-line no-await-in-loop
+          await user.keyboard(key);
+          // eslint-disable-next-line no-await-in-loop
+          await flushMicrotasks();
+          expect(input).toHaveFocus();
+        }
+      } finally {
+        document.removeEventListener('keydown', recordKey);
+      }
+      expect(receivedKeys).toEqual(expectedKeys);
+
+      await user.keyboard('ab[ArrowLeft]');
+      expect(input).toHaveValue('ab');
+      expect(input).toHaveProperty('selectionStart', 1);
+    },
+  );
 });

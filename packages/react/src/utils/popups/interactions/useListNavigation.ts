@@ -362,8 +362,8 @@ function createListNavigation(
     const decrement = !isMainOrientationToEndKey(key, orientation, rtl);
 
     // Start from the edge if no item is focused. Focus can also rest on a container inside the
-    // popup, such as a list that holds the `menu` role. Keys bubbling from a portaled nested
-    // popup are not in this popup's DOM, so they navigate from the current index.
+    // popup, such as a list that holds the `menu` role. Keys bubbling from a portaled submenu
+    // are not in this popup's DOM, so they navigate from the current index.
     const focusedElement = activeElement(event.currentTarget.ownerDocument);
     if (
       isOpen &&
@@ -519,8 +519,7 @@ function createListNavigation(
           return;
         }
 
-        // An element nested in the React tree (e.g. a Dialog opened from within the menu) has its
-        // own focus management and handles the Tab key.
+        // A submenu's keys bubble here through the React tree, but it handles Tab itself.
         if (contains(getFocusElement(), getTarget(event.nativeEvent) as Element | null)) {
           stopEvent(event);
           close(event, REASONS.focusOut);
