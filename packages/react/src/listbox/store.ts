@@ -317,8 +317,9 @@ export class ListboxStore extends SelectorStore<Readonly<State>, Context, typeof
       case 'extend': {
         // The command extends from the item that has focus, so there is one.
         const range = this.selection.getKeyboardRange(this.getActiveIndex() as number);
-        this.focus.moveTo(command.index, event);
-        this.selection.extendTo(command.index, range, event);
+        if (this.focus.moveTo(command.index, event)) {
+          this.selection.extendTo(command.index, range, event);
+        }
         break;
       }
       case 'selectRange':

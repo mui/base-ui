@@ -61,7 +61,7 @@ export class ListFocus<E = Event> {
 
   /**
    * Moves focus to the item if it exists. The list holds focus for an item that isn't rendered,
-   * which takes it once it renders.
+   * which takes it once it renders. Returns whether the item is there to receive focus.
    */
   moveTo(index: number, event: E | undefined) {
     const { store } = this;
@@ -90,6 +90,7 @@ export class ListFocus<E = Event> {
     } else {
       // Highlighting the item removed it, so there's nothing to hold focus for.
       this.pending = null;
+      return false;
     }
     return true;
   }

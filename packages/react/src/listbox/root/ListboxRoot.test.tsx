@@ -4404,14 +4404,75 @@ describe('<Listbox.Root />', () => {
         },
       );
 
+      it.each([
+        {
+          name: 'an arrow key with activateOnFocus',
+          withItems: true,
+          shiftKey: false,
+          selected: 'c',
+        },
+        {
+          name: 'an arrow key with activateOnFocus',
+          withItems: false,
+          shiftKey: false,
+          selected: 'c',
+        },
+        { name: 'Shift+Arrow', withItems: true, shiftKey: true, selected: ['a', 'c'] },
+        { name: 'Shift+Arrow', withItems: false, shiftKey: true, selected: ['a', 'c'] },
+      ])(
+        'selects nothing when $name moves to an item that is removed (`items`: $withItems)',
+        async ({ withItems, shiftKey, selected }) => {
+          const handleValueChange = vi.fn();
+          function App() {
+            const [letters, setLetters] = React.useState(['a', 'b', 'c', 'd']);
+            return (
+              <Listbox.Root
+                items={withItems ? letters : undefined}
+                multiple={shiftKey}
+                activateOnFocus={!shiftKey}
+                onValueChange={(value) => handleValueChange(value)}
+                onItemHighlighted={(itemValue) => {
+                  if (itemValue === 'b') {
+                    ReactDOM.flushSync(() => setLetters(['a', 'c', 'd']));
+                  }
+                }}
+              >
+                <Listbox.List>
+                  {letters.map((letter) => (
+                    <Listbox.Item key={letter} value={letter}>
+                      {letter}
+                    </Listbox.Item>
+                  ))}
+                </Listbox.List>
+              </Listbox.Root>
+            );
+          }
+          await render(<App />);
+          const itemA = screen.getByRole('option', { name: 'a' });
+          await act(async () => itemA.focus());
+
+          fireEvent.keyDown(itemA, { key: 'ArrowDown', shiftKey });
+
+          expect(screen.queryByRole('option', { name: 'b' })).toBe(null);
+          expect(itemA).toHaveFocus();
+          expect(handleValueChange).not.toHaveBeenCalled();
+
+          // The next key press moves to an item that stays, and selects it.
+          fireEvent.keyDown(itemA, { key: 'ArrowDown', shiftKey });
+
+          expect(screen.getByRole('option', { name: 'c' })).toHaveFocus();
+          expect(handleValueChange.mock.calls).toEqual([[selected]]);
+        },
+      );
+
       it('returns focus to a pressed item that stops rendering while the list holds focus for another', async () => {
         const handleValueChange = vi.fn();
         function App(props: { rendered: string[] }) {
-          const [state, setState] = React.useState({
+          const [state, setState] = React.useState<{ items: string[]; rendered: string[] | null }>({
             items: ['a', 'b', 'c', 'd', 'e'],
-            rendered: [''],
+            rendered: null,
           });
-          const rendered = state.rendered[0] === '' ? props.rendered : state.rendered;
+          const rendered = state.rendered ?? props.rendered;
           return (
             <Listbox.Root
               items={state.items}
