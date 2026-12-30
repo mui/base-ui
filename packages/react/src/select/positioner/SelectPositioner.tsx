@@ -2,6 +2,7 @@
 import * as React from 'react';
 import { EMPTY_ARRAY } from '@base-ui/utils/empty';
 import { inertValue } from '@base-ui/utils/inertValue';
+import { activeElement } from '@base-ui/utils/shadowDom';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { useSelectRootContext } from '../root/SelectRootContext';
@@ -174,9 +175,19 @@ export const SelectPositioner = React.forwardRef(function SelectPositioner(
           findSelectionIndex([itemValue], value, isItemEqualToValue, multiple) !== null,
       );
 
+      // Items added, removed or reordered can move the focused item, and the highlight follows it.
+      // Focus trails a highlight that has just moved, so the item must also be the highlighted one.
+      const { activeIndex } = store.state;
+      const focusedElement = positionerElement && activeElement(positionerElement);
+      const focusedIndex =
+        focusedElement && activeIndex !== null && previousElements[activeIndex] === focusedElement
+          ? elements.indexOf(focusedElement)
+          : -1;
+
       valuesRef.current = itemValues;
       itemTextRefsRef.current = itemTextRefs;
       store.update({
+        activeIndex: focusedIndex === -1 ? activeIndex : focusedIndex,
         // Equal items keep the published array, so the selection isn't compared with each of them
         // again. Interactions read the latest values from `valuesRef`.
         itemValues: itemsChanged ? itemValues : previousValues,

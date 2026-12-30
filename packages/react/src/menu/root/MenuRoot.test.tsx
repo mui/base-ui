@@ -1042,6 +1042,107 @@ describe('<Menu.Root />', () => {
       expect(screen.queryByRole('menuitem', { name: 'Add to Library' })).toHaveFocus();
     });
 
+    it.each([
+      { name: 'inserted before it', files: ['x', 'a', 'b', 'c'] },
+      { name: 'removed before it', files: ['b', 'c'] },
+      { name: 'reordered', files: ['c', 'a', 'b'] },
+    ])('keeps the focused item highlighted when items are $name', async ({ files }) => {
+      const onSelect = vi.fn();
+      function Files(props: { files: string[] }) {
+        return (
+          <Menu.Root>
+            <Menu.Trigger>Open</Menu.Trigger>
+            <Menu.Portal>
+              <Menu.Positioner>
+                <Menu.Popup>
+                  {props.files.map((file) => (
+                    <Menu.Item key={file} onClick={() => onSelect(file)}>
+                      {file}
+                    </Menu.Item>
+                  ))}
+                </Menu.Popup>
+              </Menu.Positioner>
+            </Menu.Portal>
+          </Menu.Root>
+        );
+      }
+
+      const { user, setProps } = await renderFakeTimers(<Files files={['a', 'b', 'c']} />);
+      await act(async () => screen.getByText('Open').focus());
+      await user.keyboard('[ArrowDown]');
+      await waitFor(() => {
+        expect(screen.getByText('a')).toHaveFocus();
+      });
+      await user.keyboard('[ArrowDown]');
+      await waitFor(() => {
+        expect(screen.getByText('b')).toHaveFocus();
+      });
+
+      await setProps({ files });
+
+      expect(screen.getByText('b')).toHaveFocus();
+      expect(
+        screen.getAllByRole('menuitem').filter((item) => item.hasAttribute('data-highlighted')),
+      ).toEqual([screen.getByText('b')]);
+
+      await user.keyboard('[Enter]');
+      expect(onSelect.mock.calls).toEqual([['b']]);
+    });
+
+    it.each([
+      { name: 'as an arrow key is pressed', keys: '[ArrowDown]', expected: 'b' },
+      { name: 'as the highlight wraps', keys: '[End][ArrowDown]', expected: 'a' },
+    ])('moves the highlight when an item is added $name', async ({ keys, expected }) => {
+      function LoadingMenu() {
+        const [files, setFiles] = React.useState(['a', 'b', 'c']);
+        const addFile = () => setFiles(['a', 'b', 'c', 'd']);
+        const reachedEndRef = React.useRef(false);
+        return (
+          <Menu.Root
+            onItemHighlighted={(item) => {
+              if (item?.textContent === 'c') {
+                reachedEndRef.current = true;
+              } else if (reachedEndRef.current) {
+                addFile();
+              }
+            }}
+          >
+            <Menu.Trigger>Open</Menu.Trigger>
+            <Menu.Portal>
+              <Menu.Positioner>
+                <Menu.Popup
+                  onKeyDown={(event) => {
+                    if (event.key === 'ArrowDown' && !reachedEndRef.current) {
+                      addFile();
+                    }
+                  }}
+                >
+                  {files.map((file) => (
+                    <Menu.Item key={file}>{file}</Menu.Item>
+                  ))}
+                </Menu.Popup>
+              </Menu.Positioner>
+            </Menu.Portal>
+          </Menu.Root>
+        );
+      }
+
+      const { user } = await renderFakeTimers(<LoadingMenu />);
+      await act(async () => screen.getByText('Open').focus());
+      await user.keyboard('[ArrowDown]');
+      await waitFor(() => {
+        expect(screen.getByText('a')).toHaveFocus();
+      });
+
+      await user.keyboard(keys);
+
+      expect(screen.getByText('d')).toBeInTheDocument();
+      await waitFor(() => {
+        expect(screen.getByText(expected)).toHaveFocus();
+      });
+      expect(screen.getByText(expected)).toHaveAttribute('data-highlighted');
+    });
+
     it('focuses the item that takes the place of a focused one that is removed', async () => {
       function RecentFiles() {
         const [files, setFiles] = React.useState(['a', 'b', 'c']);
@@ -1391,23 +1492,48 @@ describe('<Menu.Root />', () => {
       it('does not report a stale highlight reason for a later list change', async () => {
         const onItemHighlighted = vi.fn();
         const { setProps, user } = await render(
-          <ReportingMenu onItemHighlighted={onItemHighlighted} inserted={false} />,
+          <ReportingMenu onItemHighlighted={onItemHighlighted} inserted />,
         );
 
-        await openWithKeyboard(user);
-        await user.keyboard('[ArrowDown]');
+        await act(async () => screen.getByRole('button', { name: 'Toggle' }).focus());
+        await user.keyboard('[Enter]');
         await waitFor(() => {
-          expect(screen.getByRole('menuitem', { name: 'Two' })).toHaveFocus();
+          expect(screen.getByRole('menuitem', { name: 'Archive' })).toHaveFocus();
+        });
+        await user.keyboard('[ArrowDown][ArrowUp]');
+        await waitFor(() => {
+          expect(screen.getByRole('menuitem', { name: 'Archive' })).toHaveFocus();
         });
         expect(onItemHighlighted.mock.lastCall?.[1].reason).toBe(REASONS.keyboard);
 
         onItemHighlighted.mockClear();
-        await setProps({ inserted: true });
+        await setProps({ inserted: false });
 
         await waitFor(() => {
           expect(onItemHighlighted).toHaveBeenCalled();
         });
         expect(onItemHighlighted.mock.lastCall?.[1].reason).toBe(REASONS.none);
+      });
+
+      it('does not report the highlighted item again when an item is inserted before it', async () => {
+        const onItemHighlighted = vi.fn();
+        const { setProps, user } = await render(
+          <ReportingMenu onItemHighlighted={onItemHighlighted} inserted={false} />,
+        );
+
+        await openWithKeyboard(user);
+        await user.keyboard('[ArrowDown]');
+        const two = screen.getByRole('menuitem', { name: 'Two' });
+        await waitFor(() => {
+          expect(two).toHaveFocus();
+        });
+        expect(onItemHighlighted.mock.lastCall?.[0]).toBe(two);
+
+        onItemHighlighted.mockClear();
+        await setProps({ inserted: true });
+
+        expect(screen.getByRole('menuitem', { name: 'Archive' })).toBeVisible();
+        expect(onItemHighlighted).not.toHaveBeenCalled();
       });
 
       it('reports highlights correctly after onItemHighlighted is removed and added back', async () => {

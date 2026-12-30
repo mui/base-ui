@@ -1,6 +1,9 @@
 'use client';
 import * as React from 'react';
+import { EMPTY_ARRAY } from '@base-ui/utils/empty';
 import { inertValue } from '@base-ui/utils/inertValue';
+import { activeElement } from '@base-ui/utils/shadowDom';
+import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { useTimeout } from '@base-ui/utils/useTimeout';
 import { PopupTreeNode } from '../../utils/popups/tree/PopupTree';
 import { MenuPositionerContext } from './MenuPositionerContext';
@@ -189,6 +192,27 @@ export const MenuPositioner = React.forwardRef(function MenuPositioner(
     backdropCutout = triggerElement as HTMLElement | null;
   }
 
+  const itemElementsRef = React.useRef<Element[]>(EMPTY_ARRAY);
+
+  const handleMapChange = useStableCallback((map: ReadonlyMap<Element, unknown>) => {
+    const previousElements = itemElementsRef.current;
+    itemElementsRef.current = [...map.keys()];
+
+    // Items added, removed or reordered can move the focused item, and the highlight follows it.
+    // Focus trails a highlight that has just moved, so the item must also be the highlighted one.
+    const { activeIndex } = store.state;
+    const focusedElement = positionerElement && activeElement(positionerElement);
+    if (
+      focusedElement &&
+      activeIndex !== null &&
+      previousElements[activeIndex] === focusedElement
+    ) {
+      store.highlightItem(focusedElement, REASONS.none);
+    }
+
+    syncHighlightedItem();
+  });
+
   return (
     <MenuPositionerContext.Provider value={positioner}>
       {mounted && isModal && (
@@ -202,7 +226,7 @@ export const MenuPositioner = React.forwardRef(function MenuPositioner(
         <CompositeList
           elementsRef={store.context.itemDomElements}
           labelsRef={store.context.itemLabels}
-          onMapChange={syncHighlightedItem}
+          onMapChange={handleMapChange}
         >
           {element}
         </CompositeList>

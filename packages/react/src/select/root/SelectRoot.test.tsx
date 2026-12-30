@@ -878,6 +878,76 @@ describe('<Select.Root />', () => {
       });
     });
 
+    it.each([
+      { name: 'before the highlighted item', selected: 'a', options: ['x', 'a', 'b', 'c'] },
+      { name: 'before the selected item', selected: 'c', options: ['a', 'b', 'x', 'c'] },
+      { name: 'before both', selected: 'c', options: ['x', 'a', 'b', 'c'] },
+    ])(
+      'keeps the focused item highlighted when an option is inserted $name',
+      async ({ selected, options }) => {
+        const { user, setProps } = await render(
+          <OpenSelect value={selected} options={['a', 'b', 'c']} />,
+        );
+        await waitFor(() => {
+          expect(screen.getByRole('option', { name: selected })).toHaveFocus();
+        });
+        await user.keyboard(selected === 'a' ? '{ArrowDown}' : '{ArrowUp}');
+        const optionB = screen.getByRole('option', { name: 'b' });
+        await waitFor(() => {
+          expect(optionB).toHaveFocus();
+        });
+
+        await setProps({ value: selected, options });
+
+        expect(optionB).toHaveFocus();
+        expect(
+          screen.getAllByRole('option').filter((item) => item.hasAttribute('data-highlighted')),
+        ).toEqual([optionB]);
+
+        await user.keyboard('{ArrowDown}');
+        expect(
+          screen.getByRole('option', { name: options[options.indexOf('b') + 1] }),
+        ).toHaveAttribute('data-highlighted');
+      },
+    );
+
+    it('moves the highlight when an option is added as an arrow key is pressed', async () => {
+      function LoadingSelect() {
+        const [options, setOptions] = React.useState(['a', 'b', 'c']);
+        return (
+          <Select.Root defaultValue="a" defaultOpen>
+            <Select.Trigger>
+              <Select.Value />
+            </Select.Trigger>
+            <Select.Portal>
+              <Select.Positioner>
+                <Select.Popup onKeyDown={() => setOptions(['a', 'b', 'c', 'd'])}>
+                  {options.map((option) => (
+                    <Select.Item key={option} value={option}>
+                      {option}
+                    </Select.Item>
+                  ))}
+                </Select.Popup>
+              </Select.Positioner>
+            </Select.Portal>
+          </Select.Root>
+        );
+      }
+
+      const { user } = await render(<LoadingSelect />);
+      await waitFor(() => {
+        expect(screen.getByRole('option', { name: 'a' })).toHaveFocus();
+      });
+
+      await user.keyboard('{ArrowDown}');
+
+      expect(screen.getByRole('option', { name: 'd' })).toBeInTheDocument();
+      await waitFor(() => {
+        expect(screen.getByRole('option', { name: 'b' })).toHaveFocus();
+      });
+      expect(screen.getByRole('option', { name: 'b' })).toHaveAttribute('data-highlighted');
+    });
+
     it('highlights an open item whose value changes to the selected value', async () => {
       const { setProps } = await render(<OpenSelect value="z" options={['a', 'b', 'c']} />);
       const optionC = screen.getByRole('option', { name: 'c' });
