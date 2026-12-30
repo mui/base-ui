@@ -6,7 +6,6 @@ import { useMergedRefs } from '@base-ui/utils/useMergedRefs';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { contains } from '@base-ui/utils/shadowDom';
 import type { BaseUIComponentProps, HTMLProps } from '../internals/types';
-import { useBaseUiId } from '../internals/useBaseUiId';
 import { SHIFT } from '../internals/composite/composite';
 import { CompositeRoot } from '../internals/composite/root/CompositeRoot';
 import { useFieldRootContext } from '../internals/field-root-context/FieldRootContext';
@@ -35,8 +34,6 @@ export const RadioGroup = React.forwardRef(function RadioGroup<Value>(
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
   const {
-    render,
-    className,
     disabled: disabledProp,
     readOnly,
     required,
@@ -47,7 +44,6 @@ export const RadioGroup = React.forwardRef(function RadioGroup<Value>(
     name: nameProp,
     inputRef: inputRefProp,
     id: idProp,
-    style,
     ...elementProps
   } = componentProps;
 
@@ -69,7 +65,6 @@ export const RadioGroup = React.forwardRef(function RadioGroup<Value>(
 
   const disabled = fieldDisabled || disabledProp;
   const name = fieldName ?? nameProp;
-  const id = useBaseUiId(idProp);
 
   const [checkedValue, setCheckedValueUnwrapped] = useControlled({
     controlled: externalValue,
@@ -166,7 +161,7 @@ export const RadioGroup = React.forwardRef(function RadioGroup<Value>(
     return null;
   });
 
-  useRegisterFieldControl(controlRef, id, checkedValue ?? null, getFormValue, !disabled, nameProp);
+  useRegisterFieldControl(controlRef, checkedValue ?? null, getFormValue, !disabled, nameProp);
 
   useValueChanged(checkedValue, () => {
     clearErrors(name);
@@ -248,9 +243,7 @@ export const RadioGroup = React.forwardRef(function RadioGroup<Value>(
   return (
     <RadioGroupContext.Provider value={contextValue}>
       <CompositeRoot
-        render={render}
-        className={className}
-        style={style}
+        componentProps={elementProps}
         state={state}
         props={[
           defaultProps,

@@ -28,7 +28,7 @@ Renders a `<div>` element.
 | data-overflow-x-start | -    | Present when there is overflow on the horizontal start side.      |
 | data-overflow-y-end   | -    | Present when there is overflow on the vertical end side.          |
 | data-overflow-y-start | -    | Present when there is overflow on the vertical start side.        |
-| data-scrolling        | -    | Present when the user scrolls inside the scroll area.             |
+| data-scrolling        | -    | Present while the user scrolls along either axis.                 |
 
 **Root CSS Variables:**
 
@@ -87,7 +87,7 @@ Renders a `<div>` element.
 | data-overflow-x-start | -    | Present when there is overflow on the horizontal start side.      |
 | data-overflow-y-end   | -    | Present when there is overflow on the vertical end side.          |
 | data-overflow-y-start | -    | Present when there is overflow on the vertical start side.        |
-| data-scrolling        | -    | Present when the user scrolls inside the scroll area.             |
+| data-scrolling        | -    | Present while the user scrolls along either axis.                 |
 
 ### Content.Props
 
@@ -139,7 +139,7 @@ Renders a `<div>` element.
 | data-overflow-x-start | -    | Present when there is overflow on the horizontal start side.      |
 | data-overflow-y-end   | -    | Present when there is overflow on the vertical end side.          |
 | data-overflow-y-start | -    | Present when there is overflow on the vertical start side.        |
-| data-scrolling        | -    | Present when the user scrolls inside the scroll area.             |
+| data-scrolling        | -    | Present while the user scrolls along either axis.                 |
 
 **Viewport CSS Variables:**
 
@@ -192,10 +192,10 @@ Renders a `<div>` element.
 
 **Thumb Data Attributes:**
 
-| Attribute        | Type                         | Description                                           |
-| :--------------- | :--------------------------- | :---------------------------------------------------- |
-| data-orientation | `'horizontal' \| 'vertical'` | Indicates the orientation of the scrollbar.           |
-| data-scrolling   | -                            | Present when the user scrolls inside the scroll area. |
+| Attribute        | Type                         | Description                                                |
+| :--------------- | :--------------------------- | :--------------------------------------------------------- |
+| data-orientation | `'horizontal' \| 'vertical'` | Indicates the orientation of the scrollbar.                |
+| data-scrolling   | -                            | Present while the user scrolls along the scrollbar's axis. |
 
 ### Thumb.Props
 
@@ -205,7 +205,7 @@ Re-export of [Thumb](#thumb) props.
 
 ```typescript
 type ScrollAreaThumbState = {
-  /** Whether the scroll area is being scrolled. */
+  /** Whether the user is scrolling along this scrollbar's axis. */
   scrolling: boolean;
   /** The component orientation. */
   orientation: 'horizontal' | 'vertical';
@@ -239,7 +239,7 @@ Renders a `<div>` element.
 | data-overflow-x-start | -                            | Present when there is overflow on the horizontal start side.      |
 | data-overflow-y-end   | -                            | Present when there is overflow on the vertical end side.          |
 | data-overflow-y-start | -                            | Present when there is overflow on the vertical start side.        |
-| data-scrolling        | -                            | Present when the user scrolls inside the scroll area.             |
+| data-scrolling        | -                            | Present while the user scrolls along the scrollbar's axis.        |
 
 **Scrollbar CSS Variables:**
 
@@ -258,7 +258,7 @@ Re-export of [Scrollbar](#scrollbar) props.
 type ScrollAreaScrollbarState = {
   /** Whether the scroll area is being hovered. */
   hovering: boolean;
-  /** Whether the scroll area is being scrolled. */
+  /** Whether the user is scrolling along this scrollbar's axis. */
   scrolling: boolean;
   /** The orientation of the scrollbar. */
   orientation: 'vertical' | 'horizontal';
@@ -328,7 +328,7 @@ Data attributes of [Content](#content).
 
 ```typescript
 declare namespace ScrollAreaContentDataAttributes {
-  /** Present when the user scrolls inside the scroll area. */
+  /** Present while the user scrolls along either axis. */
   const scrolling: 'data-scrolling';
   /** Present when the scroll area content is wider than the viewport. */
   const hasOverflowX: 'data-has-overflow-x';
@@ -370,7 +370,7 @@ Data attributes of [Root](#root).
 
 ```typescript
 declare namespace ScrollAreaRootDataAttributes {
-  /** Present when the user scrolls inside the scroll area. */
+  /** Present while the user scrolls along either axis. */
   const scrolling: 'data-scrolling';
   /** Present when the scroll area content is wider than the viewport. */
   const hasOverflowX: 'data-has-overflow-x';
@@ -419,7 +419,7 @@ declare namespace ScrollAreaScrollbarDataAttributes {
   const orientation: 'data-orientation';
   /** Present when the pointer is over the scroll area. */
   const hovering: 'data-hovering';
-  /** Present when the user scrolls inside the scroll area. */
+  /** Present while the user scrolls along the scrollbar's axis. */
   const scrolling: 'data-scrolling';
   /** Present when the scroll area content is wider than the viewport. */
   const hasOverflowX: 'data-has-overflow-x';
@@ -447,7 +447,7 @@ declare namespace ScrollAreaThumbDataAttributes {
    * @type 'horizontal' | 'vertical'
    */
   const orientation: 'data-orientation';
-  /** Present when the user scrolls inside the scroll area. */
+  /** Present while the user scrolls along the scrollbar's axis. */
   const scrolling: 'data-scrolling';
 }
 ```
@@ -487,7 +487,7 @@ Data attributes of [Viewport](#viewport).
 
 ```typescript
 declare namespace ScrollAreaViewportDataAttributes {
-  /** Present when the user scrolls inside the scroll area. */
+  /** Present while the user scrolls along either axis. */
   const scrolling: 'data-scrolling';
   /** Present when the scroll area content is wider than the viewport. */
   const hasOverflowX: 'data-has-overflow-x';

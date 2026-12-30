@@ -11,7 +11,7 @@ export default function StepsSlider() {
       largeStep={200}
     >
       <Slider.Label className="cursor-default text-sm text-neutral-950 dark:text-white">
-        Playback speed
+        Font weight
       </Slider.Label>
       <Slider.Value className="text-end text-sm text-neutral-950 dark:text-white" />
       <Slider.Control className="col-span-2 flex touch-none items-center py-3 select-none">

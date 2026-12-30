@@ -1,12 +1,21 @@
 import { expect, vi, describe, beforeEach, it } from 'vitest';
 import * as React from 'react';
 import { act, fireEvent, flushMicrotasks, screen, waitFor } from '@mui/internal-test-utils';
-import { createFormDataSpy, createRenderer, isJSDOM } from '#test-utils';
+import {
+  createFormDataSpy,
+  createRenderer,
+  hoverItem,
+  isJSDOM,
+  popupFocusConformanceTests,
+  positionerConformanceTests,
+} from '#test-utils';
 import { Autocomplete, AutocompleteSeparatorDataAttributes } from '@base-ui/react/autocomplete';
+import { Dialog } from '@base-ui/react/dialog';
 import { Field } from '@base-ui/react/field';
 import { Form } from '@base-ui/react/form';
 import { Input } from '@base-ui/react/input';
 import { REASONS } from '../../internals/reasons';
+import { portalConformanceTests } from '../../../test/portalConformanceTests';
 
 describe('<Autocomplete.Root />', () => {
   beforeEach(() => {
@@ -14,6 +23,75 @@ describe('<Autocomplete.Root />', () => {
   });
 
   const { render, renderToString } = createRenderer();
+
+  // Only an input inside the popup moves focus: with the input outside, focus stays on it.
+  describe('input inside the popup', () => {
+    popupFocusConformanceTests({
+      render,
+      triggerRole: 'combobox',
+      // The input inside the popup takes focus on open.
+      initialFocus: false,
+      // Focusing the trigger mounts the list so typeahead works while closed.
+      alwaysMounted: true,
+      focusTrap: false,
+      createComponent: ({
+        children,
+        open,
+        onOpenChange,
+        keepMounted,
+        initialFocus,
+        finalFocus,
+        'data-testid': testId,
+      }) => (
+        <Autocomplete.Root open={open} onOpenChange={onOpenChange}>
+          <Autocomplete.Trigger>Open</Autocomplete.Trigger>
+          <Autocomplete.Portal keepMounted={keepMounted}>
+            <Autocomplete.Positioner>
+              <Autocomplete.Popup
+                data-testid={testId}
+                initialFocus={initialFocus}
+                finalFocus={finalFocus}
+              >
+                {children}
+                <Autocomplete.Input aria-label="Filter" />
+                <Autocomplete.List>
+                  <Autocomplete.Item value="close">Close</Autocomplete.Item>
+                </Autocomplete.List>
+              </Autocomplete.Popup>
+            </Autocomplete.Positioner>
+          </Autocomplete.Portal>
+        </Autocomplete.Root>
+      ),
+    });
+  });
+
+  portalConformanceTests({
+    render,
+    createComponent: (props) => (
+      <Autocomplete.Root open>
+        <Autocomplete.Portal {...props.portal}>
+          <Autocomplete.Positioner>
+            <Autocomplete.Popup data-testid="popup">{props.children}</Autocomplete.Popup>
+          </Autocomplete.Positioner>
+        </Autocomplete.Portal>
+      </Autocomplete.Root>
+    ),
+  });
+
+  positionerConformanceTests({
+    render,
+    stableState: false,
+    createComponent: ({ root, trigger, positioner, popup }) => (
+      <Autocomplete.Root {...root}>
+        <Autocomplete.Input {...trigger} />
+        <Autocomplete.Portal>
+          <Autocomplete.Positioner {...positioner}>
+            <Autocomplete.Popup {...popup}>Popup</Autocomplete.Popup>
+          </Autocomplete.Positioner>
+        </Autocomplete.Portal>
+      </Autocomplete.Root>
+    ),
+  });
 
   it('exposes the orientation attribute rendered by Separator', async () => {
     await render(<Autocomplete.Separator orientation="vertical" />);
@@ -894,7 +972,7 @@ describe('<Autocomplete.Root />', () => {
         const input = screen.getByRole('combobox');
         await user.type(input, 'a');
         const avocado = screen.getByRole('option', { name: 'Avocado' });
-        await user.hover(avocado);
+        await hoverItem(user, avocado);
         expect(avocado).toHaveAttribute('data-highlighted');
         expect(input).toHaveValue('a');
         onItemHighlighted.mockClear();
@@ -1034,7 +1112,7 @@ describe('<Autocomplete.Root />', () => {
       );
 
       const option = screen.getByRole('option', { name: 'Apple' });
-      const hoverEvent = new MouseEvent('mousemove', { bubbles: true });
+      const hoverEvent = new MouseEvent('mousemove', { bubbles: true, movementX: 1 });
       fireEvent(option, hoverEvent);
       await waitFor(() => {
         expect(onItemHighlighted).toHaveBeenLastCalledWith(
@@ -1378,7 +1456,7 @@ describe('<Autocomplete.Root />', () => {
         input.focus();
       });
 
-      await user.hover(banana);
+      await hoverItem(user, banana);
 
       await waitFor(() => {
         expect(banana).toHaveAttribute('data-highlighted');
@@ -1614,7 +1692,7 @@ describe('<Autocomplete.Root />', () => {
       const apple = await screen.findByRole('option', { name: 'apple' });
       await waitFor(() => expect(apple).toHaveAttribute('data-highlighted'));
 
-      await user.hover(apple);
+      await hoverItem(user, apple);
 
       const outside = document.createElement('div');
       document.body.appendChild(outside);
@@ -1877,7 +1955,7 @@ describe('<Autocomplete.Root />', () => {
       const input = screen.getByRole<HTMLInputElement>('combobox');
 
       await user.type(input, 'a');
-      await user.hover(screen.getByRole('option', { name: 'apple' }));
+      await hoverItem(user, screen.getByRole('option', { name: 'apple' }));
       expect(screen.getByRole('option', { name: 'apple' })).toHaveAttribute('data-highlighted');
       expect(input.value).toBe('a');
 
@@ -3558,5 +3636,103 @@ describe('<Autocomplete.Root />', () => {
         screen.getByTestId('description').id,
       );
     });
+  });
+
+  it.each([
+    { autoHighlight: 'always' as const, expected: 'apple' },
+    { autoHighlight: false, expected: null },
+  ])(
+    'does not highlight the last pressed item after clearing the text with autoHighlight=$autoHighlight',
+    async ({ autoHighlight, expected }) => {
+      const { user } = await render(
+        <Autocomplete.Root
+          items={['apple', 'banana', 'cherry']}
+          autoHighlight={autoHighlight}
+          openOnInputClick
+        >
+          <Autocomplete.Input data-testid="input" />
+          <Autocomplete.Portal>
+            <Autocomplete.Positioner>
+              <Autocomplete.Popup>
+                <Autocomplete.List>
+                  {(item: string) => (
+                    <Autocomplete.Item key={item} value={item}>
+                      {item}
+                    </Autocomplete.Item>
+                  )}
+                </Autocomplete.List>
+              </Autocomplete.Popup>
+            </Autocomplete.Positioner>
+          </Autocomplete.Portal>
+        </Autocomplete.Root>,
+      );
+
+      const input = screen.getByTestId('input');
+      await user.click(input);
+      await user.click(await screen.findByRole('option', { name: 'banana' }));
+      await waitFor(() => expect(screen.queryByRole('listbox')).toBe(null));
+      expect(input).toHaveValue('banana');
+
+      await user.click(input);
+      await screen.findByRole('listbox');
+      await user.clear(input);
+      await waitFor(() => expect(screen.getAllByRole('option')).toHaveLength(3));
+      await flushMicrotasks();
+
+      const highlightedLabels = screen
+        .getAllByRole('option')
+        .filter((option) => option.hasAttribute('data-highlighted'))
+        .map((option) => option.textContent);
+      expect(highlightedLabels).toEqual(expected == null ? [] : [expected]);
+    },
+  );
+
+  it('clears the highlight when the items of an inline list in a dialog become empty', async () => {
+    const onItemHighlighted = vi.fn();
+
+    function App({ items }: { items: string[] }) {
+      return (
+        <Dialog.Root open>
+          <Dialog.Portal>
+            <Dialog.Popup>
+              <Autocomplete.Root
+                inline
+                autoHighlight
+                items={items}
+                onItemHighlighted={onItemHighlighted}
+              >
+                <Autocomplete.Input data-testid="input" />
+                <Autocomplete.List>
+                  {(item: string) => (
+                    <Autocomplete.Item key={item} value={item}>
+                      {item}
+                    </Autocomplete.Item>
+                  )}
+                </Autocomplete.List>
+              </Autocomplete.Root>
+            </Dialog.Popup>
+          </Dialog.Portal>
+        </Dialog.Root>
+      );
+    }
+
+    const { user, setProps } = await render(<App items={['a', 'b', 'c']} />);
+    const input = screen.getByTestId('input');
+    await user.click(input);
+    await user.keyboard('{ArrowDown}{ArrowDown}');
+    expect(screen.getByRole('option', { name: 'b' })).toHaveAttribute('data-highlighted');
+    expect(onItemHighlighted).toHaveBeenLastCalledWith('b', expect.objectContaining({ index: 1 }));
+
+    await setProps({ items: [] });
+    await flushMicrotasks();
+    expect(input).not.toHaveAttribute('aria-activedescendant');
+    expect(onItemHighlighted).toHaveBeenLastCalledWith(
+      undefined,
+      expect.objectContaining({ index: -1 }),
+    );
+
+    await setProps({ items: ['x', 'y', 'z'] });
+    await flushMicrotasks();
+    expect(screen.getByRole('option', { name: 'y' })).not.toHaveAttribute('data-highlighted');
   });
 });

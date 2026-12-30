@@ -5,12 +5,10 @@ import { warn } from '@base-ui/utils/warn';
 import { SafeReact } from '@base-ui/utils/safeReact';
 import { EMPTY_OBJECT } from '@base-ui/utils/empty';
 import { platform } from '@base-ui/utils/platform';
-import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { getTarget } from '@base-ui/utils/shadowDom';
 import { useMenuFilterItem } from '../filter-root/MenuFilterContext';
 import { mergeProps } from '../../merge-props';
-import { safePolygon } from '../../utils/popups/interactions/safePolygon';
 import { useClick } from '../../utils/popups/interactions/useClick';
 import { useHoverTriggerInteraction } from '../../utils/popups/interactions/useHoverTriggerInteraction';
 import type { BaseUIComponentProps, NonNativeButtonProps } from '../../internals/types';
@@ -21,7 +19,7 @@ import { useCompositeListItem } from '../../internals/composite/list/useComposit
 import { useMenuItem } from '../item/useMenuItem';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { useMenuPositionerContext } from '../positioner/MenuPositionerContext';
-import { useTriggerRegistration } from '../../utils/popups/popupStoreUtils';
+import { useTriggerDataForwarding } from '../../utils/popups/popupStoreUtils';
 import { useMenuSubmenuRootContext } from '../submenu-root/MenuSubmenuRootContext';
 import { REASONS } from '../../internals/reasons';
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
@@ -33,9 +31,6 @@ const MenuSubmenuTriggerPlain = React.forwardRef(function MenuSubmenuTriggerPlai
   forwardedRef: React.ForwardedRef<HTMLElement>,
 ) {
   const {
-    render,
-    className,
-    style,
     label,
     id: idProp,
     nativeButton = false,
@@ -66,44 +61,36 @@ const MenuSubmenuTriggerPlain = React.forwardRef(function MenuSubmenuTriggerPlai
   const positionerElement = store.useState('positionerElement');
   const popupId = store.useState('triggerPopupId', thisTriggerId);
 
-  const baseRegisterTrigger = useTriggerRegistration(thisTriggerId, store);
-
-  // Stable, so the merged ref on the rendered element keeps its identity for the trigger's whole
-  // lifetime; the latest `closeDelay` is read when it runs.
-  const registerTrigger = useStableCallback((element: Element | null) => {
-    baseRegisterTrigger(element);
-
-    const activeTriggerElement = store.select('activeTriggerElement');
-    if (
-      element !== null &&
-      store.select('open') &&
-      (activeTriggerElement === element || store.select('activeTriggerId') == null)
-    ) {
-      store.update({
-        activeTriggerId: thisTriggerId ?? null,
-        activeTriggerElement: element,
-        closeDelay,
-      });
-    }
-  });
-
   const triggerElementRef = React.useRef<HTMLElement | null>(null);
 
+  const { registerTrigger } = useTriggerDataForwarding(thisTriggerId, triggerElementRef, store, {
+    closeDelay,
+  });
+
+  // An open submenu stays where it is when its trigger's element is removed, even if the trigger
+  // itself stays mounted and renders nothing.
   const handleTriggerElementRef = React.useCallback(
-    (el: HTMLElement | null) => {
-      triggerElementRef.current = el;
-      store.set('activeTriggerElement', el);
+    (element: HTMLElement | null) => {
+      triggerElementRef.current = element;
+      store.set('activeTriggerElement', element);
     },
     [store],
   );
 
-  // A stable ref does not re-fire when the id changes, so register the rendered element here
-  // instead. On React 17 the id also starts out `undefined`, so this is what registers the trigger
-  // at all.
+  // The same goes for removing the whole trigger. The trigger claims the submenu again when
+  // its id changes or it remounts, including while the submenu plays its exit transition.
   useIsoLayoutEffect(() => {
-    registerTrigger(triggerElementRef.current);
-    return () => registerTrigger(null);
-  }, [registerTrigger, thisTriggerId, store]);
+    if (store.select('mounted')) {
+      store.update({
+        activeTriggerId: thisTriggerId ?? null,
+        activeTriggerElement: triggerElementRef.current,
+      });
+    }
+
+    return () => {
+      store.update({ activeTriggerId: null, activeTriggerElement: null });
+    };
+  }, [store, thisTriggerId]);
 
   useIsoLayoutEffect(() => {
     if (!open || !positionerElement) {
@@ -125,8 +112,6 @@ const MenuSubmenuTriggerPlain = React.forwardRef(function MenuSubmenuTriggerPlai
     };
   }, [open, positionerElement, store]);
 
-  store.useSyncedValue('closeDelay', closeDelay);
-
   const rootDisabled = store.useState('disabled');
   const parentDisabled = parentMenuStore.useState('disabled');
 
@@ -145,7 +130,7 @@ const MenuSubmenuTriggerPlain = React.forwardRef(function MenuSubmenuTriggerPlai
     });
   }
 
-  const itemProps = parentMenuStore.useState('itemProps');
+  const itemProps = parentMenuStore.useField('itemProps');
   const highlighted = parentMenuStore.useState('isActive', listItem.index);
 
   const { getItemProps, itemRef } = useMenuItem({
@@ -157,20 +142,18 @@ const MenuSubmenuTriggerPlain = React.forwardRef(function MenuSubmenuTriggerPlai
     isSubmenuTrigger: true,
   });
 
-  const hoverEnabled = store.useState('hoverEnabled');
+  const hoverEnabled = store.useField('hoverEnabled');
 
   const hoverProps = useHoverTriggerInteraction(store, {
     enabled: hoverEnabled && openOnHover && !disabled,
-    handleClose: safePolygon({ blockPointerEvents: true }),
+    blockPointerEvents: true,
     mouseOnly: true,
-    move: true,
     restMs: delay,
-    delay: { open: delay, close: closeDelay },
-    shouldOpen: delay > 0 ? () => parentMenuStore.select('allowMouseEnter') : undefined,
+    delay,
+    closeDelay,
+    shouldOpen: delay > 0 ? () => parentMenuStore.state.allowMouseEnter : undefined,
     triggerElementRef,
-    // Chrome can drop the trigger's `mouseleave` during a fast pointer sweep,
-    // leaving a stale submenu open (see #5152) — cancel from `mouseout` too.
-    guardStaleOpen: true,
+    isSubmenuTrigger: true,
   });
 
   const click = useClick(store, {
@@ -193,7 +176,7 @@ const MenuSubmenuTriggerPlain = React.forwardRef(function MenuSubmenuTriggerPlai
 
   const state: MenuSubmenuTriggerState = { disabled, highlighted, open };
 
-  const openMethod = store.useState('openMethod');
+  const openMethod = store.useField('openMethod');
   const lastOpenChangeReason = store.useState('lastOpenChangeReason');
   // Arrow keys open the submenu through list navigation without dispatching a click, so
   // `openMethod` stays null there; Enter and Space do dispatch one and report `keyboard`.
@@ -204,13 +187,13 @@ const MenuSubmenuTriggerPlain = React.forwardRef(function MenuSubmenuTriggerPlai
     ? { onKeyDown: submenuRootContext.onTriggerKeyDown }
     : undefined;
 
-  return useRenderElement('div', componentProps, {
+  return useRenderElement('div', elementProps, {
     state,
     stateAttributesMapping: triggerOpenStateMapping,
     props: [
       {
         onMouseEnter(event) {
-          if (parentMenuStore.select('highlightItemOnHover')) {
+          if (parentMenuStore.state.highlightItemOnHover) {
             parentMenuStore.setActiveIndex(listItem.index, REASONS.pointer, event.nativeEvent);
           }
         },
@@ -252,7 +235,7 @@ const MenuSubmenuTriggerPlain = React.forwardRef(function MenuSubmenuTriggerPlai
       // `getItemProps` stays last so `useButton` keeps gating consumer handlers while disabled.
       getItemProps,
     ],
-    ref: [forwardedRef, listItem.ref, itemRef, registerTrigger, handleTriggerElementRef],
+    ref: [forwardedRef, listItem.ref, itemRef, handleTriggerElementRef, registerTrigger],
   });
 });
 

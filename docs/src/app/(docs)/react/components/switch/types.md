@@ -32,19 +32,19 @@ Renders a `<span>` element and a hidden `<input>` beside.
 
 **Root Data Attributes:**
 
-| Attribute      | Type | Description                                                                  |
-| :------------- | :--- | :--------------------------------------------------------------------------- |
-| data-checked   | -    | Present when the switch is checked.                                          |
-| data-unchecked | -    | Present when the switch is not checked.                                      |
-| data-disabled  | -    | Present when the switch is disabled.                                         |
-| data-readonly  | -    | Present when the switch is readonly.                                         |
-| data-required  | -    | Present when the switch is required.                                         |
-| data-valid     | -    | Present when the switch is in a valid state (when wrapped in Field.Root).    |
-| data-invalid   | -    | Present when the switch is in an invalid state (when wrapped in Field.Root). |
-| data-dirty     | -    | Present when the switch's value has changed (when wrapped in Field.Root).    |
-| data-touched   | -    | Present when the switch has been touched (when wrapped in Field.Root).       |
-| data-filled    | -    | Present when the switch is active (when wrapped in Field.Root).              |
-| data-focused   | -    | Present when the switch is focused (when wrapped in Field.Root).             |
+| Attribute      | Type | Description                                                                       |
+| :------------- | :--- | :-------------------------------------------------------------------------------- |
+| data-checked   | -    | Present when the switch is checked.                                               |
+| data-unchecked | -    | Present when the switch is not checked.                                           |
+| data-disabled  | -    | Present when the switch is disabled.                                              |
+| data-readonly  | -    | Present when the switch is readonly.                                              |
+| data-required  | -    | Present when the switch is required.                                              |
+| data-valid     | -    | Present when the enclosing field is valid.                                        |
+| data-invalid   | -    | Present when the enclosing field is invalid.                                      |
+| data-dirty     | -    | Present when the enclosing field's value has changed.                             |
+| data-touched   | -    | Present when the enclosing field has been touched.                                |
+| data-filled    | -    | Present when the enclosing field has a value. Use `data-checked` for this switch. |
+| data-focused   | -    | Present when the enclosing field has focus.                                       |
 
 ### Root.Props
 
@@ -122,19 +122,19 @@ Renders a `<span>`.
 
 **Thumb Data Attributes:**
 
-| Attribute      | Type | Description                                                                  |
-| :------------- | :--- | :--------------------------------------------------------------------------- |
-| data-checked   | -    | Present when the switch is checked.                                          |
-| data-unchecked | -    | Present when the switch is not checked.                                      |
-| data-disabled  | -    | Present when the switch is disabled.                                         |
-| data-readonly  | -    | Present when the switch is readonly.                                         |
-| data-required  | -    | Present when the switch is required.                                         |
-| data-valid     | -    | Present when the switch is in a valid state (when wrapped in Field.Root).    |
-| data-invalid   | -    | Present when the switch is in an invalid state (when wrapped in Field.Root). |
-| data-dirty     | -    | Present when the switch's value has changed (when wrapped in Field.Root).    |
-| data-touched   | -    | Present when the switch has been touched (when wrapped in Field.Root).       |
-| data-filled    | -    | Present when the switch is active (when wrapped in Field.Root).              |
-| data-focused   | -    | Present when the switch is focused (when wrapped in Field.Root).             |
+| Attribute      | Type | Description                                                                       |
+| :------------- | :--- | :-------------------------------------------------------------------------------- |
+| data-checked   | -    | Present when the switch is checked.                                               |
+| data-unchecked | -    | Present when the switch is not checked.                                           |
+| data-disabled  | -    | Present when the switch is disabled.                                              |
+| data-readonly  | -    | Present when the switch is readonly.                                              |
+| data-required  | -    | Present when the switch is required.                                              |
+| data-valid     | -    | Present when the enclosing field is valid.                                        |
+| data-invalid   | -    | Present when the enclosing field is invalid.                                      |
+| data-dirty     | -    | Present when the enclosing field's value has changed.                             |
+| data-touched   | -    | Present when the enclosing field has been touched.                                |
+| data-filled    | -    | Present when the enclosing field has a value. Use `data-checked` for this switch. |
+| data-focused   | -    | Present when the enclosing field has focus.                                       |
 
 ### Thumb.Props
 
@@ -183,17 +183,17 @@ declare namespace SwitchRootDataAttributes {
   const readonly: 'data-readonly';
   /** Present when the switch is required. */
   const required: 'data-required';
-  /** Present when the switch is in a valid state (when wrapped in Field.Root). */
+  /** Present when the enclosing field is valid. */
   const valid: 'data-valid';
-  /** Present when the switch is in an invalid state (when wrapped in Field.Root). */
+  /** Present when the enclosing field is invalid. */
   const invalid: 'data-invalid';
-  /** Present when the switch has been touched (when wrapped in Field.Root). */
+  /** Present when the enclosing field has been touched. */
   const touched: 'data-touched';
-  /** Present when the switch's value has changed (when wrapped in Field.Root). */
+  /** Present when the enclosing field's value has changed. */
   const dirty: 'data-dirty';
-  /** Present when the switch is active (when wrapped in Field.Root). */
+  /** Present when the enclosing field has a value. Use `data-checked` for this switch. */
   const filled: 'data-filled';
-  /** Present when the switch is focused (when wrapped in Field.Root). */
+  /** Present when the enclosing field has focus. */
   const focused: 'data-focused';
 }
 ```
@@ -214,17 +214,17 @@ declare namespace SwitchThumbDataAttributes {
   const readonly: 'data-readonly';
   /** Present when the switch is required. */
   const required: 'data-required';
-  /** Present when the switch is in a valid state (when wrapped in Field.Root). */
+  /** Present when the enclosing field is valid. */
   const valid: 'data-valid';
-  /** Present when the switch is in an invalid state (when wrapped in Field.Root). */
+  /** Present when the enclosing field is invalid. */
   const invalid: 'data-invalid';
-  /** Present when the switch has been touched (when wrapped in Field.Root). */
+  /** Present when the enclosing field has been touched. */
   const touched: 'data-touched';
-  /** Present when the switch's value has changed (when wrapped in Field.Root). */
+  /** Present when the enclosing field's value has changed. */
   const dirty: 'data-dirty';
-  /** Present when the switch is active (when wrapped in Field.Root). */
+  /** Present when the enclosing field has a value. Use `data-checked` for this switch. */
   const filled: 'data-filled';
-  /** Present when the switch is focused (when wrapped in Field.Root). */
+  /** Present when the enclosing field has focus. */
   const focused: 'data-focused';
 }
 ```

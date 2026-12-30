@@ -34,6 +34,18 @@ import { NumberField } from '@base-ui/react/number-field';
 </NumberField.Root>;
 ```
 
+## Examples
+
+### Formatting and precision
+
+Forms submit the number without formatting. Default formatting only changes how the number is displayed, but explicit precision options, such as `maximumFractionDigits`, also round the number once the user edits or blurs the input.
+
+For example, with `format={{ maximumFractionDigits: 2 }}`, `defaultValue={1.234}` displays `1.23` but submits `1.234` until the user interacts with the input. Typing the same number submits `1.23`.
+
+### Saving changes
+
+Use `onValueChange` to update a controlled value, and `onValueCommitted` for work that should wait until the user finishes, such as saving. Typing commits on blur, while scrubbing and button presses commit when the pointer is released. Keyboard and wheel steps commit immediately.
+
 ## API reference
 
 import { TypesNumberField } from './types';

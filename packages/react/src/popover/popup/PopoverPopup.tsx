@@ -1,5 +1,6 @@
 'use client';
 import * as React from 'react';
+import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import type { InteractionType } from '@base-ui/utils/useEnhancedClickHandler';
 import { isHTMLElement } from '@floating-ui/utils/dom';
 import { FloatingFocusManager } from '../../utils/popups/focus/FloatingFocusManager';
@@ -10,16 +11,15 @@ import type { Side, Align } from '../../internals/useAnchorPositioning';
 import type { BaseUIComponentProps } from '../../internals/types';
 import type { TransitionStatus } from '../../internals/useTransitionStatus';
 import { popupTransitionStateMapping } from '../../utils/popups/popupStateMapping';
-import { useOpenChangeComplete } from '../../internals/useOpenChangeComplete';
 import { useRenderElement } from '../../internals/useRenderElement';
-import { REASONS } from '../../internals/reasons';
 import { COMPOSITE_KEYS } from '../../internals/composite/composite';
 import { useToolbarRootContext } from '../../toolbar/root/ToolbarRootContext';
 import { getDisabledMountTransitionStyles } from '../../internals/getDisabledMountTransitionStyles';
-import { ClosePartContext, useClosePartCount } from '../utils/closePart';
+import { ClosePartContext } from '../utils/closePart';
 import {
   FOCUSABLE_POPUP_PROPS,
   createDefaultInitialFocus,
+  usePopupOpenComplete,
 } from '../../utils/popups/popupStoreUtils';
 
 /**
@@ -32,55 +32,45 @@ export const PopoverPopup = React.forwardRef(function PopoverPopup(
   componentProps: PopoverPopup.Props,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const {
-    render,
-    className,
-    style,
-    initialFocus,
-    finalFocus,
-    id: idProp,
-    ...elementProps
-  } = componentProps;
+  const { initialFocus, finalFocus, id: idProp, ...elementProps } = componentProps;
 
   const store = usePopoverRootContext();
 
   const positioner = usePopoverPositionerContext();
   const insideToolbar = useToolbarRootContext(true) != null;
-  const { register: registerClosePart, hasClosePart } = useClosePartCount();
+
+  // Close parts count in the store, where the focus manager below and the trigger's focus guards
+  // both derive whether focus is trapped.
+  function unregisterClosePart() {
+    store.set('closePartCount', store.state.closePartCount - 1);
+  }
+  const registerClosePart = useStableCallback(() => {
+    store.set('closePartCount', store.state.closePartCount + 1);
+    return unregisterClosePart;
+  });
 
   const open = store.useState('open');
-  const openMethod = store.useState('openMethod');
+  const openMethod = store.useField('openMethod');
   const instantType = store.useState('instantType');
   const transitionStatus = store.useState('transitionStatus');
-  const popupProps = store.useState('popupProps');
-  const titleId = store.useState('titleElementId');
-  const descriptionId = store.useState('descriptionElementId');
-  const modal = store.useState('modal');
+  const popupProps = store.useField('popupProps');
+  const titleId = store.useField('titleElementId');
+  const descriptionId = store.useField('descriptionElementId');
   const mounted = store.useState('mounted');
-  const openReason = store.useState('openChangeReason');
+  const isFocusManagerModal = store.useState('isFocusManagerModal');
+  const isFocusManagerSuspended = store.useState('isFocusManagerSuspended');
   const activeTriggerElement = store.useState('activeTriggerElement');
   const defaultPopupId = store.useState('defaultPopupId');
-  const disabled = store.useState('disabled');
-  const openOnHover = store.useState('openOnHover');
-  const closeDelay = store.useState('closeDelay');
+  const disabled = store.useField('disabled');
+  const openOnHover = store.useField('openOnHover');
+  const closeDelay = store.useField('closeDelay');
 
-  useOpenChangeComplete({
-    open,
-    ref: store.context.popupRef,
-    onComplete() {
-      if (open) {
-        store.context.onOpenChangeComplete?.(true);
-      }
-    },
-  });
+  usePopupOpenComplete(store, open);
 
   useHoverPopupInteraction(store, { enabled: openOnHover && !disabled, closeDelay });
 
   const resolvedInitialFocus =
     initialFocus === undefined ? createDefaultInitialFocus(store.context.popupRef) : initialFocus;
-
-  const focusManagerModal = modal !== false && hasClosePart;
-  store.useSyncedValue('focusManagerModal', focusManagerModal);
 
   const setPopupElement = store.useStateSetter('popupElement');
 
@@ -92,7 +82,7 @@ export const PopoverPopup = React.forwardRef(function PopoverPopup(
     transitionStatus,
   };
 
-  const element = useRenderElement('div', componentProps, {
+  const element = useRenderElement('div', elementProps, {
     state,
     ref: [forwardedRef, store.context.popupRef, setPopupElement],
     props: [
@@ -121,8 +111,8 @@ export const PopoverPopup = React.forwardRef(function PopoverPopup(
     <FloatingFocusManager
       store={store}
       openInteractionType={openMethod}
-      modal={focusManagerModal}
-      disabled={!mounted || openReason === REASONS.triggerHover}
+      modal={isFocusManagerModal}
+      disabled={!mounted || isFocusManagerSuspended}
       initialFocus={resolvedInitialFocus}
       returnFocus={finalFocus}
       restoreFocus="popup"
@@ -186,6 +176,8 @@ export interface PopoverPopupProps extends BaseUIComponentProps<'div', PopoverPo
    * - `RefObject`: Move focus to the ref element.
    * - `function`: Called with the interaction type (`mouse`, `touch`, `pen`, or `keyboard`).
    *   Return an element to focus, `true` to use the default behavior, `null` to fall back to the default behavior, or `false`/`undefined` to do nothing.
+   *
+   * If an outside press closes the popup and moves focus to another control or popup, focus stays there.
    */
   finalFocus?:
     | boolean

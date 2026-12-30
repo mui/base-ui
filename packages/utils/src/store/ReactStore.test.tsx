@@ -16,6 +16,19 @@ function useStableStore<State extends object>(initial: State) {
 describe('ReactStore', () => {
   const { render } = createRenderer();
 
+  it('useField subscribes to a field and switches fields on rerender', async () => {
+    const store = new ReactStore({ first: 'one', second: 'two' });
+    function Value({ field }: { field: 'first' | 'second' }) {
+      return <span data-testid="value">{store.useField(field)}</span>;
+    }
+    const { rerender } = await render(<Value field="first" />);
+    expect(screen.getByTestId('value')).toHaveTextContent('one');
+    await rerender(<Value field="second" />);
+    expect(screen.getByTestId('value')).toHaveTextContent('two');
+    await act(async () => store.set('second', 'updated'));
+    expect(screen.getByTestId('value')).toHaveTextContent('updated');
+  });
+
   it('create() constructs a fully wired ReactStore instance', () => {
     const store = ReactStore.create({ value: 1, label: 'a' });
 
@@ -233,6 +246,25 @@ describe('ReactStore', () => {
     expect(store.state.node).toBe(undefined);
   });
 
+  it('useContextCallback keeps one reference that calls the latest function', () => {
+    const store = new ReactStore<{ value: number }, { onChange?: () => string }>({ value: 1 });
+    function Test({ onChange }: { onChange?: () => string }) {
+      store.useContextCallback('onChange', onChange);
+      return null;
+    }
+
+    const { setProps } = render(<Test onChange={() => 'first'} />);
+    const { onChange } = store.context;
+    expect(onChange?.()).toBe('first');
+
+    setProps({ onChange: () => 'second' });
+    expect(store.context.onChange).toBe(onChange);
+    expect(onChange?.()).toBe('second');
+
+    setProps({ onChange: undefined });
+    expect(onChange?.()).toBe(undefined);
+  });
+
   it('useStateSetter returns a stable callback that updates the store state', () => {
     type ElementState = { element: HTMLDivElement | null };
     let store!: ReactStore<ElementState>;
@@ -391,6 +423,49 @@ describe('ReactStore', () => {
     expect(output.textContent).toBe('two');
   });
 
+  it('moves between one and multiple stores in a fast component', () => {
+    const first = new ReactStore({ value: 1 });
+    const second = new ReactStore({ value: 2 });
+    const selectValue = (state: { value: number }) => state.value;
+    const subscribe = second.subscribe;
+    const unsubscribe = vi.fn();
+    second.subscribe = (listener) => {
+      const cleanup = subscribe(listener);
+      return () => {
+        unsubscribe();
+        cleanup();
+      };
+    };
+
+    const Test = fastComponent(function Test({ other }: { other: typeof first }) {
+      const left = first.use(selectValue);
+      const right = other.use(selectValue);
+      return (
+        <output>
+          {left}/{right}
+        </output>
+      );
+    });
+
+    const { setProps } = render(<Test other={first} />, { strict: false });
+    const output = screen.getByRole('status');
+    expect(output.textContent).toBe('1/1');
+    act(() => first.set('value', 3));
+    expect(output.textContent).toBe('3/3');
+
+    setProps({ other: second });
+    expect(output.textContent).toBe('3/2');
+    act(() => second.set('value', 4));
+    expect(output.textContent).toBe('3/4');
+    expect(unsubscribe).not.toHaveBeenCalled();
+
+    setProps({ other: first });
+    expect(unsubscribe).toHaveBeenCalledTimes(1);
+    expect(output.textContent).toBe('3/3');
+    act(() => first.set('value', 5));
+    expect(output.textContent).toBe('5/5');
+  });
+
   describe('observeSelector', () => {
     type CounterState = { count: number; multiplier: number };
     const selectors = {
@@ -535,6 +610,29 @@ describe('ReactStore', () => {
 
       store.set('count', 15);
       expect(calls).toHaveLength(2); // No new calls after unsubscribe
+    });
+
+    it('calls the named selector with only the state', () => {
+      type SelectionState = { ids: ReadonlySet<string> };
+      const selectionSelectors = {
+        selected: (state: SelectionState, ...ids: string[]) =>
+          ids.length > 0 ? ids.some((id) => state.ids.has(id)) : state.ids.size > 0,
+      };
+      const store = new ReactStore<
+        SelectionState,
+        Record<string, never>,
+        typeof selectionSelectors
+      >({ ids: new Set() }, undefined, selectionSelectors);
+      const calls: boolean[] = [];
+
+      store.observe('selected', (newValue: boolean) => {
+        calls.push(newValue);
+      });
+      expect(calls).toEqual([false]);
+
+      store.set('ids', new Set(['a']));
+
+      expect(calls).toEqual([false, true]);
     });
 
     it('supports multiple observers on the same selector', () => {

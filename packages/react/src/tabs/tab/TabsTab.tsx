@@ -2,7 +2,6 @@
 import * as React from 'react';
 import { ownerDocument } from '@base-ui/utils/owner';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
-import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { activeElement, contains } from '@base-ui/utils/shadowDom';
 import { useBaseUiId } from '../../internals/useBaseUiId';
 import { resolveRenderedId } from '../../internals/resolveRenderedId';
@@ -30,26 +29,22 @@ export const TabsTab = React.forwardRef(function TabsTab(
   forwardedRef: React.ForwardedRef<HTMLElement>,
 ) {
   const {
-    className,
     disabled = false,
-    render,
     value,
     id: idProp,
     nativeButton = true,
-    style,
     ...elementProps
   } = componentProps;
 
   const {
     value: activeTabValue,
-    getTabPanelIdByValue,
+    mountedTabPanels,
     onValueChange,
     orientation,
     tabActivationDirection,
   } = useTabsRootContext();
 
-  const { activateOnFocus, registerTabResizeObserverElement, tabsListElement } =
-    useTabsListContext();
+  const { activateOnFocus, tabsListElement } = useTabsListContext();
 
   const { highlightedIndex, onHighlightedIndexChange } = useCompositeRootContext();
 
@@ -71,15 +66,6 @@ export const TabsTab = React.forwardRef(function TabsTab(
   const active = value === activeTabValue;
 
   const isNavigatingRef = React.useRef(false);
-  const unobserveTabElementRef = React.useRef<(() => void) | null>(null);
-
-  // Registered from the ref callback rather than an effect so the observer
-  // follows the rendered element when the `render` prop swaps the host element.
-  const observeTabElement = useStableCallback((element: HTMLElement | null) => {
-    unobserveTabElementRef.current?.();
-    unobserveTabElementRef.current = element ? registerTabResizeObserverElement(element) : null;
-  });
-
   // Keep the highlighted item in sync with the currently active tab
   // when the value prop changes externally (controlled mode)
   useIsoLayoutEffect(() => {
@@ -115,7 +101,7 @@ export const TabsTab = React.forwardRef(function TabsTab(
     focusableWhenDisabled: true,
   });
 
-  const tabPanelId = getTabPanelIdByValue(value);
+  const tabPanelId = mountedTabPanels.get(value);
 
   // Secondary presses (context menu, middle click) may focus the tab, but
   // must not activate it with `activateOnFocus`.
@@ -177,9 +163,9 @@ export const TabsTab = React.forwardRef(function TabsTab(
     tabActivationDirection,
   };
 
-  const element = useRenderElement('button', componentProps, {
+  const element = useRenderElement('button', elementProps, {
     state,
-    ref: [forwardedRef, buttonRef, compositeRef, observeTabElement],
+    ref: [forwardedRef, buttonRef, compositeRef],
     props: [
       compositeProps,
       {
@@ -254,11 +240,11 @@ export interface TabsTabProps
   /**
    * Whether the Tab is disabled.
    *
-   * If a first Tab on a `<Tabs.List>` is disabled, it won't initially be selected.
-   * Instead, the next enabled Tab will be selected.
-   * However, it does not work like this during server-side rendering, as it is not known
-   * during pre-rendering which Tabs are disabled.
-   * To work around it, ensure that `defaultValue` or `value` on `<Tabs.Root>` is set to an enabled Tab's value.
+   * Automatic selection skips disabled tabs. An explicit `defaultValue` or controlled
+   * `value` on `<Tabs.Root>` can select a disabled tab.
+   *
+   * During server rendering, the root doesn't know which tabs are disabled.
+   * Set `defaultValue` or `value` to an enabled tab's value to select it before hydration.
    */
   disabled?: boolean | undefined;
 }

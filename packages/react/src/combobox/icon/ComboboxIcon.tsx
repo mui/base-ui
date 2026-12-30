@@ -13,8 +13,6 @@ export const ComboboxIcon = React.forwardRef(function ComboboxIcon(
   componentProps: ComboboxIcon.Props,
   forwardedRef: React.ForwardedRef<HTMLSpanElement>,
 ) {
-  const { render, className, style, ...elementProps } = componentProps;
-
   const element = useRenderElement('span', componentProps, {
     ref: forwardedRef,
     props: [
@@ -22,7 +20,7 @@ export const ComboboxIcon = React.forwardRef(function ComboboxIcon(
         'aria-hidden': true,
         children: '▼',
       },
-      elementProps,
+      componentProps,
     ],
   });
 

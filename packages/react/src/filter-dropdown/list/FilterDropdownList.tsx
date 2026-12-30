@@ -16,7 +16,7 @@ export const FilterDropdownList = React.forwardRef(function FilterDropdownList(
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
   // `id` is resolved by `useRenderedId`, which also honors an id on the `render` element.
-  const { render, className, style, id: idProp, internalProps, ...elementProps } = componentProps;
+  const { id: idProp, internalProps, ...elementProps } = componentProps;
 
   const context = useFilterDropdownRootContext();
 
@@ -64,7 +64,7 @@ export const FilterDropdownList = React.forwardRef(function FilterDropdownList(
     },
   };
 
-  return useRenderElement('div', componentProps, {
+  return useRenderElement('div', elementProps, {
     ref: [forwardedRef, registerIdRef],
     props: [
       defaultProps,

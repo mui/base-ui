@@ -6,7 +6,7 @@ import { useBaseUiId } from '../../internals/useBaseUiId';
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
 import type { TransitionStatus } from '../../internals/useTransitionStatus';
-import { useTransitionStatus } from '../../internals/useTransitionStatus';
+import { useCollapsibleTransitionStatus } from './useCollapsibleTransitionStatus';
 import type { CollapsibleRoot, CollapsibleRootState } from './CollapsibleRoot';
 
 export function useCollapsibleRoot(
@@ -21,7 +21,7 @@ export function useCollapsibleRoot(
     state: 'open',
   });
 
-  const { mounted, setMounted, transitionStatus } = useTransitionStatus(open, true, true);
+  const { mounted, setMounted, transitionStatus } = useCollapsibleTransitionStatus(open);
 
   const defaultPanelId = useBaseUiId();
   // `undefined` uses the initial generated fallback; `null` means the panel unmounted.

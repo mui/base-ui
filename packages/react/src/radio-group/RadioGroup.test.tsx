@@ -8,7 +8,7 @@ import { Fieldset } from '@base-ui/react/fieldset';
 import { Form } from '@base-ui/react/form';
 import { DirectionProvider } from '@base-ui/react/direction-provider';
 import type { TextDirection } from '@base-ui/react/direction-provider';
-import { isJSDOM, createRenderer, describeConformance } from '#test-utils';
+import { isJSDOM, createFormDataSpy, createRenderer, describeConformance } from '#test-utils';
 import { act, screen, fireEvent } from '@mui/internal-test-utils';
 
 describe('<RadioGroup />', () => {
@@ -726,14 +726,9 @@ describe('<RadioGroup />', () => {
   it.skipIf(isJSDOM)(
     'should return null when no radio is selected (matching native behavior)',
     async () => {
+      const handleSubmit = createFormDataSpy('test-group');
       await render(
-        <form
-          onSubmit={(event) => {
-            event.preventDefault();
-            const formData = new FormData(event.currentTarget);
-            expect(formData.get('test-group')).toBe(null);
-          }}
-        >
+        <form onSubmit={handleSubmit}>
           <RadioGroup name="test-group">
             <Radio.Root value="option-a" />
             <Radio.Root value="option-b" />
@@ -744,6 +739,8 @@ describe('<RadioGroup />', () => {
 
       const submitButton = screen.getByRole('button');
       submitButton.click();
+      expect(handleSubmit).toHaveBeenCalledTimes(1);
+      expect(handleSubmit).toHaveReturnedWith(null);
     },
   );
 

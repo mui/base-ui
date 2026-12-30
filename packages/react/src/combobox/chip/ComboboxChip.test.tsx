@@ -105,9 +105,13 @@ describe('<Combobox.Chip />', () => {
       expect(screen.getByTestId('chip-apple')).not.toBe(null);
     });
 
-    it('should prevent mouse interactions when disabled', async () => {
+    it.each([
+      { name: 'opens', disabled: false, requests: [true] },
+      { name: 'does not open when disabled', disabled: true, requests: [] },
+    ])('the combobox $name on chip click', async ({ disabled, requests }) => {
+      const handleOpenChange = vi.fn();
       const { user } = await render(
-        <Combobox.Root multiple disabled>
+        <Combobox.Root multiple disabled={disabled} onOpenChange={handleOpenChange}>
           <Combobox.Input data-testid="input" />
           <Combobox.Chips>
             <Combobox.Chip data-testid="chip">apple</Combobox.Chip>
@@ -118,9 +122,9 @@ describe('<Combobox.Chip />', () => {
       const chip = screen.getByTestId('chip');
       const input = screen.getByTestId('input');
 
-      // Chip should not focus input on mouse down when disabled
       await user.click(chip);
-      expect(input).not.toHaveFocus();
+      expect(handleOpenChange.mock.calls.map(([open]) => open)).toEqual(requests);
+      expect(input.matches(':focus')).toBe(!disabled);
     });
 
     it('should prevent focus when disabled', async () => {
@@ -331,6 +335,36 @@ describe('<Combobox.Chip />', () => {
       await user.keyboard('{ArrowLeft}');
       expect(input).toHaveFocus();
     });
+
+    it.each([{ direction: 'ltr' }, { direction: 'rtl' }] as const)(
+      'moves to the first and last rendered chips with Home and End in $direction',
+      async ({ direction }) => {
+        const { user } = await render(
+          <DirectionProvider direction={direction}>
+            <Combobox.Root multiple defaultValue={['apple', 'banana', 'cherry', 'date']}>
+              <Combobox.Chips>
+                <Combobox.Chip>apple</Combobox.Chip>
+                <Combobox.Chip>banana</Combobox.Chip>
+                <Combobox.Chip>cherry</Combobox.Chip>
+                <Combobox.Input />
+              </Combobox.Chips>
+            </Combobox.Root>
+          </DirectionProvider>,
+        );
+
+        const middle = screen.getByText('banana');
+        await act(async () => {
+          middle.focus();
+        });
+        expect(middle).toHaveFocus();
+
+        await user.keyboard('{Home}');
+        expect(screen.getByText('apple')).toHaveFocus();
+
+        await user.keyboard('{End}');
+        expect(screen.getByText('cherry')).toHaveFocus();
+      },
+    );
 
     it('returns focus to the input for activation, vertical navigation, and text entry', async () => {
       const { user } = await render(

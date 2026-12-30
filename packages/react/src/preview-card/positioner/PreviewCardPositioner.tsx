@@ -25,7 +25,7 @@ export const PreviewCardPositioner = React.forwardRef(function PreviewCardPositi
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
   const store = usePreviewCardRootContext();
-  const keepMounted = usePreviewCardPortalContext();
+  usePreviewCardPortalContext();
   const nodeId = store.useState('popupNodeId');
   useRegisterPopupNode(nodeId);
 
@@ -33,7 +33,6 @@ export const PreviewCardPositioner = React.forwardRef(function PreviewCardPositi
 
   const { element, positioning, open, mounted } = usePopupPositioner(store, componentProps, {
     forwardedRef,
-    keepMounted,
     positioning: {
       inline: createInlineMiddleware(inlineRectCoordsRef),
     },

@@ -5,7 +5,6 @@ import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { EMPTY_ARRAY } from '@base-ui/utils/empty';
 import { areArraysEqual } from '@base-ui/utils/areArraysEqual';
-import { useBaseUiId } from '../internals/useBaseUiId';
 import { useRenderElement } from '../internals/useRenderElement';
 import { CheckboxGroupContext } from './CheckboxGroupContext';
 import type { FieldRootState } from '../field/root/FieldRoot';
@@ -33,14 +32,11 @@ export const CheckboxGroup = React.forwardRef(function CheckboxGroup(
 ) {
   const {
     allValues,
-    className,
     defaultValue: defaultValueProp,
     disabled: disabledProp = false,
     id: idProp,
     onValueChange,
-    render,
     value: externalValue,
-    style,
     ...elementProps
   } = componentProps;
 
@@ -88,7 +84,6 @@ export const CheckboxGroup = React.forwardRef(function CheckboxGroup(
   // must not point `htmlFor` at one arbitrary checkbox inside the group.
   useLabelableId({ id: null });
 
-  const id = useBaseUiId(idProp);
   const getInputControl = validation.getInputControl;
 
   const controlRef = React.useMemo<React.RefObject<HTMLElement | null>>(
@@ -120,7 +115,7 @@ export const CheckboxGroup = React.forwardRef(function CheckboxGroup(
     return value.filter((inputValue) => successfulValues.has(inputValue));
   });
 
-  useRegisterFieldControl(controlRef, id, value, getFormValue, !!fieldName && !disabled, fieldName);
+  useRegisterFieldControl(controlRef, value, getFormValue, !!fieldName && !disabled, fieldName);
 
   useIsoLayoutEffect(() => {
     setFilled(value.length > 0);
@@ -149,16 +144,15 @@ export const CheckboxGroup = React.forwardRef(function CheckboxGroup(
     () => ({
       allValues,
       value,
-      setValue,
       parent,
       disabled,
       validation,
       registerControlId,
     }),
-    [allValues, value, setValue, parent, disabled, validation, registerControlId],
+    [allValues, value, parent, disabled, validation, registerControlId],
   );
 
-  const element = useRenderElement('div', componentProps, {
+  const element = useRenderElement('div', elementProps, {
     state,
     ref: forwardedRef,
     props: [
@@ -187,13 +181,13 @@ export interface CheckboxGroupState extends FieldRootState {
 
 export interface CheckboxGroupProps extends BaseUIComponentProps<'div', CheckboxGroupState> {
   /**
-   * Names of the checkboxes in the group that should be ticked.
+   * Values of the checked child checkboxes.
    *
    * To render an uncontrolled checkbox group, use the `defaultValue` prop instead.
    */
   value?: string[] | undefined;
   /**
-   * Names of the checkboxes in the group that should be initially ticked.
+   * Values of the initially checked child checkboxes.
    *
    * To render a controlled checkbox group, use the `value` prop instead.
    */
@@ -205,7 +199,7 @@ export interface CheckboxGroupProps extends BaseUIComponentProps<'div', Checkbox
   onValueChange?:
     ((value: string[], eventDetails: CheckboxGroupChangeEventDetails) => void) | undefined;
   /**
-   * Names of all checkboxes in the group. Use this when creating a parent checkbox.
+   * Values of all child checkboxes in the group. Use this when creating a parent checkbox.
    */
   allValues?: string[] | undefined;
   /**

@@ -39,7 +39,6 @@ export const SwitchRoot = React.forwardRef(function SwitchRoot(
 ) {
   const {
     checked: checkedProp,
-    className,
     defaultChecked,
     'aria-labelledby': ariaLabelledByProp,
     form,
@@ -51,10 +50,8 @@ export const SwitchRoot = React.forwardRef(function SwitchRoot(
     readOnly = false,
     required = false,
     disabled: disabledProp = false,
-    render,
     uncheckedValue,
     value,
-    style,
     ...elementProps
   } = componentProps;
 
@@ -93,7 +90,7 @@ export const SwitchRoot = React.forwardRef(function SwitchRoot(
     state: 'checked',
   });
 
-  useRegisterFieldControl(switchRef, id, checked, undefined, !disabled, nameProp);
+  useRegisterFieldControl(switchRef, checked, undefined, !disabled, nameProp);
 
   useIsoLayoutEffect(() => {
     setFilled(checked);
@@ -218,7 +215,7 @@ export const SwitchRoot = React.forwardRef(function SwitchRoot(
     [fieldState, checked, disabled, readOnly, required],
   );
 
-  const element = useRenderElement('span', componentProps, {
+  const element = useRenderElement('span', elementProps, {
     state,
     ref: [forwardedRef, switchRef, buttonRef],
     props: [

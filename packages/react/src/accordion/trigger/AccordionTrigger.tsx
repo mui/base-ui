@@ -30,11 +30,8 @@ export const AccordionTrigger = React.forwardRef(function AccordionTrigger(
 ) {
   const {
     disabled: disabledProp,
-    className,
     id: idProp,
-    render,
     nativeButton = true,
-    style,
     ...elementProps
   } = componentProps;
 
@@ -48,7 +45,11 @@ export const AccordionTrigger = React.forwardRef(function AccordionTrigger(
   });
 
   const { defaultTriggerId, state, setTriggerId } = useAccordionItemContext();
-  const id = resolveRenderedId({ id: idProp || undefined, render }, defaultTriggerId) || undefined;
+  const id =
+    resolveRenderedId(
+      { id: idProp || undefined, render: componentProps.render },
+      defaultTriggerId,
+    ) || undefined;
   // `null` tells the panel that the rendered element has no id.
   const registeredId = id === defaultTriggerId ? undefined : (id ?? null);
 
@@ -71,7 +72,7 @@ export const AccordionTrigger = React.forwardRef(function AccordionTrigger(
     onClick: handleTrigger,
   };
 
-  const element = useRenderElement('button', componentProps, {
+  const element = useRenderElement('button', elementProps, {
     state: { ...state, disabled },
     ref: [forwardedRef, buttonRef],
     props: [props, elementProps, getButtonProps],

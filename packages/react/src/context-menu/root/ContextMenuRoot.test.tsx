@@ -14,9 +14,12 @@ import {
   isJSDOM,
   popupConformanceTests,
   popupDismissConformanceTests,
+  popupFocusConformanceTests,
+  resetBrowserPointer,
 } from '#test-utils';
 import type { PopupTestConfig } from '#test-utils';
 import { REASONS } from '../../internals/reasons';
+import { portalConformanceTests } from '../../../test/portalConformanceTests';
 
 vi.mock('@base-ui/utils/platform', async () => {
   const actual =
@@ -32,6 +35,9 @@ vi.mock('@base-ui/utils/platform', async () => {
 });
 
 describe('<ContextMenu.Root />', () => {
+  // A submenu can open early if its trigger mounts under the browser pointer.
+  beforeEach(resetBrowserPointer);
+
   beforeEach(() => {
     globalThis.BASE_UI_ANIMATIONS_DISABLED = true;
   });
@@ -55,8 +61,8 @@ describe('<ContextMenu.Root />', () => {
           <ContextMenu.Portal>
             <ContextMenu.Positioner>
               <ContextMenu.Popup data-testid="context-root-popup">
-                <ContextMenu.SubmenuRoot defaultOpen onOpenChange={submenuOnOpenChange}>
-                  <ContextMenu.SubmenuTrigger delay={1} data-testid="context-submenu-trigger">
+                <ContextMenu.SubmenuRoot onOpenChange={submenuOnOpenChange}>
+                  <ContextMenu.SubmenuTrigger delay={0} data-testid="context-submenu-trigger">
                     More options
                   </ContextMenu.SubmenuTrigger>
                   <ContextMenu.Portal>
@@ -83,6 +89,7 @@ describe('<ContextMenu.Root />', () => {
       await screen.findByTestId('context-root-popup');
 
       const submenuTrigger = screen.getByTestId('context-submenu-trigger');
+      expect(screen.queryByTestId('context-submenu-popup')).toBe(null);
       await user.hover(submenuTrigger);
 
       await screen.findByTestId('context-submenu-popup');
@@ -520,5 +527,46 @@ describe('<ContextMenu.Root />', () => {
     ignoresElementsAddedWhileOpen: true,
     // Right-clicking elsewhere closes the open context menu before another one opens.
     opensAlongsideOtherInstances: false,
+  });
+
+  popupFocusConformanceTests({
+    render,
+    openWith: 'contextmenu',
+    initialFocus: false,
+    restoreFocus: 'tabbable',
+    createComponent: ({
+      children,
+      finalFocus,
+      open,
+      onOpenChange,
+      keepMounted,
+      'data-testid': testId,
+    }) => (
+      <ContextMenu.Root open={open} onOpenChange={onOpenChange}>
+        {/* Focus returns to the trigger, so it must be focusable. */}
+        <ContextMenu.Trigger render={<button type="button" />}>Open</ContextMenu.Trigger>
+        <ContextMenu.Portal keepMounted={keepMounted}>
+          <ContextMenu.Positioner>
+            <ContextMenu.Popup data-testid={testId} finalFocus={finalFocus}>
+              {children}
+              <ContextMenu.Item>Close</ContextMenu.Item>
+            </ContextMenu.Popup>
+          </ContextMenu.Positioner>
+        </ContextMenu.Portal>
+      </ContextMenu.Root>
+    ),
+  });
+
+  portalConformanceTests({
+    render,
+    createComponent: (props) => (
+      <ContextMenu.Root open>
+        <ContextMenu.Portal {...props.portal}>
+          <ContextMenu.Positioner>
+            <ContextMenu.Popup data-testid="popup">{props.children}</ContextMenu.Popup>
+          </ContextMenu.Positioner>
+        </ContextMenu.Portal>
+      </ContextMenu.Root>
+    ),
   });
 });

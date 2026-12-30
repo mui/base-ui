@@ -16,13 +16,7 @@ export const ToolbarGroup = React.forwardRef(function ToolbarGroup(
   componentProps: ToolbarGroup.Props,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const {
-    className,
-    disabled: disabledProp = false,
-    render,
-    style,
-    ...elementProps
-  } = componentProps;
+  const { disabled: disabledProp = false, ...elementProps } = componentProps;
 
   const { orientation, disabled: toolbarDisabled } = useToolbarRootContext();
 
@@ -40,7 +34,7 @@ export const ToolbarGroup = React.forwardRef(function ToolbarGroup(
     orientation,
   };
 
-  const element = useRenderElement('div', componentProps, {
+  const element = useRenderElement('div', elementProps, {
     state,
     ref: forwardedRef,
     props: [{ role: 'group' }, elementProps],
@@ -55,7 +49,7 @@ export interface ToolbarGroupState extends ToolbarRootState {}
 
 export interface ToolbarGroupProps extends BaseUIComponentProps<'div', ToolbarGroupState> {
   /**
-   * When `true` all toolbar items in the group are disabled.
+   * Whether to disable all items in the group except links.
    * @default false
    */
   disabled?: boolean | undefined;
