@@ -106,8 +106,6 @@ function createHoverIntent(store: PopupInteractionStore) {
   const { events, triggerElements } = context;
 
   const openChangeTimeout = new Timeout();
-  // Whether `openChangeTimeout` last started to close the popup rather than open it.
-  let isCloseTimeout = false;
   const restTimeout = new Timeout();
   const childCloseTimeout = new Timeout();
 
@@ -229,7 +227,6 @@ function createHoverIntent(store: PopupInteractionStore) {
     openChangeTimeout.clear();
 
     if (closeDelay) {
-      isCloseTimeout = true;
       openChangeTimeout.start(closeDelay, () => close(event));
     } else {
       close(event);
@@ -264,13 +261,9 @@ function createHoverIntent(store: PopupInteractionStore) {
   // cancels a pending open. The emitter lives as long as this intent, so it needs no cleanup.
   events.on('droppedClose', cancel);
 
-  // A close still pending from a hover too short to open the popup must not close it once something
-  // else opens it. A pending hover open stays, as the parent can ignore this request.
   events.on('openChange', (details) => {
     if (!details.open) {
       session += 1;
-    } else if (isCloseTimeout && !store.select('open')) {
-      openChangeTimeout.clear();
     }
   });
 
@@ -444,7 +437,6 @@ function createHoverIntent(store: PopupInteractionStore) {
               open(event, trigger!);
             } else if (!isOpen) {
               if (delay) {
-                isCloseTimeout = false;
                 openChangeTimeout.start(delay, () => open(event, trigger!));
               } else if (!(resolve(restMs) > 0)) {
                 open(event, trigger!);
@@ -465,14 +457,19 @@ function createHoverIntent(store: PopupInteractionStore) {
               return;
             }
 
+            if (!store.select('open')) {
+              openChangeTimeout.clear();
+
+              // Only schedule a close if the parent can still accept an outstanding open request.
+              if (!getOpenEventType()) {
+                return;
+              }
+            }
+
             const options = latestOptions.current;
             const positioning = context.positioning ?? options.getPositioning?.();
 
             if (!options.disableSafePolygon && positioning) {
-              if (!store.select('open')) {
-                openChangeTimeout.clear();
-              }
-
               const currentTrigger = triggerElementRef.current;
               const doc = ownerDocument(store.select('anchorElement'));
               const leftSession = session;

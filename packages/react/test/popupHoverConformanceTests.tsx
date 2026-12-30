@@ -851,10 +851,13 @@ export function popupHoverConformanceTests({
         );
       });
 
-      it('closes A after the close delay when it accepts A after the pointer left', async () => {
-        const { trigger, changes, hoverFirst } = await setup({
+      it.each([
+        { name: 'after the pointer left', ignoreB: false },
+        { name: `after ignoring the ${openWith} request from B`, ignoreB: true },
+      ])('closes A after the close delay when the parent accepts A $name', async ({ ignoreB }) => {
+        const { trigger, changes, hoverFirst, openWithoutHover } = await setup({
           controlled: 'both',
-          responses: { a: 150 },
+          responses: { a: 150, b: 'ignore' },
           queueResponses: true,
           firstDelay: 300,
         });
@@ -862,6 +865,13 @@ export function popupHoverConformanceTests({
         await hoverFirst();
         expect(changes.mock.calls).toEqual([[true, 'trigger-hover', 'a']]);
         await leaveFirst();
+        if (ignoreB) {
+          await openWithoutHover(trigger.b);
+        }
+        expect(changes.mock.calls).toEqual([
+          [true, 'trigger-hover', 'a'],
+          ...(ignoreB ? [[true, `trigger-${openWith}`, 'b']] : []),
+        ]);
         expect(trigger.a).not.toHaveAttribute('data-popup-open');
 
         await advance(150);
@@ -1030,8 +1040,11 @@ export function popupHoverConformanceTests({
       });
     });
 
-    it('keeps A open when the parent opens it while it exits, right after the pointer leaves toward the popup', async () => {
-      const { trigger, changes, setParent, hoverFirst } = await setup({
+    it.each([
+      { name: 'the parent', byParent: true },
+      { name: openWith, byParent: false },
+    ])('keeps A open when $name reopens it during the exit animation', async ({ byParent }) => {
+      const { trigger, changes, setParent, hoverFirst, openWithoutHover } = await setup({
         controlled: 'both',
         exiting: true,
       });
@@ -1047,7 +1060,11 @@ export function popupHoverConformanceTests({
         clientX: 352,
         clientY: 281,
       });
-      await setParent({ open: true });
+      if (byParent) {
+        await setParent({ open: true });
+      } else {
+        await openWithoutHover(trigger.a);
+      }
       expect(trigger.a).toHaveAttribute('data-popup-open');
       changes.mockClear();
 
