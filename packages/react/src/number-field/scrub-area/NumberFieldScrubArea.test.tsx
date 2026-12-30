@@ -970,6 +970,35 @@ describe('<NumberField.ScrubArea />', () => {
     });
   });
 
+  it('ignores pointer moves after the release', async () => {
+    const onValueChange = vi.fn();
+    await render(
+      <NumberField.Root defaultValue={0} onValueChange={onValueChange}>
+        <NumberField.Input />
+        <NumberField.ScrubArea data-testid="scrub-area">
+          <NumberField.ScrubAreaCursor />
+        </NumberField.ScrubArea>
+      </NumberField.Root>,
+    );
+    const scrubArea = screen.getByTestId('scrub-area');
+    const input = screen.getByRole('textbox');
+
+    await act(async () => {
+      scrubArea.dispatchEvent(createPointerDownEvent(scrubArea));
+      scrubArea.dispatchEvent(createPointerMoveEvent({ movementX: 10 }));
+    });
+    expect(input).toHaveValue('10');
+
+    // Firefox handles the release after a delay.
+    await act(async () => {
+      scrubArea.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
+      scrubArea.dispatchEvent(createPointerMoveEvent({ movementX: -100 }));
+    });
+
+    expect(input).toHaveValue('10');
+    expect(onValueChange).toHaveBeenCalledTimes(1);
+  });
+
   describe('native clicks', () => {
     beforeAll(resetBrowserPointer);
 

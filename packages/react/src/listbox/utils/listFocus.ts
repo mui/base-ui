@@ -59,8 +59,7 @@ export class ListFocus<E = Event> {
     if (!element) {
       return false;
     }
-    this.pending = null;
-    this.awaitingItem = null;
+    this.cancel();
     this.store.highlightItem(index, event);
     this.focusElement(element, index);
     return true;
@@ -160,13 +159,7 @@ export class ListFocus<E = Event> {
     }
   }
 
-  /** An item received focus, however it got there. */
-  itemFocused() {
-    this.pending = null;
-    this.awaitingItem = null;
-  }
-
-  /** Stops waiting for an item, such as when focus leaves the list. */
+  /** Stops waiting for an item, such as when one receives focus or focus leaves the list. */
   cancel() {
     this.pending = null;
     this.awaitingItem = null;
@@ -261,9 +254,6 @@ export class ListFocus<E = Event> {
 
   /** The position of the item at `index`, or of the closest one before it, or `null`. */
   private findItemAtOrBefore(index: number): number | null {
-    if (index < 0) {
-      return null;
-    }
     for (let position = index; position >= 0; position -= 1) {
       if (this.getElement(position)) {
         return position;

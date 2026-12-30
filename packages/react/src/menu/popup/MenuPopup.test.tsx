@@ -653,6 +653,9 @@ describe('<Menu.Popup />', () => {
 
       await user.click(screen.getByRole('button', { name: 'Open' }));
       const submenuTrigger = await screen.findByTestId('submenu-trigger');
+      await waitFor(() => {
+        expect(screen.getByTestId('popup')).toHaveFocus();
+      });
       await user.keyboard('[ArrowDown]');
       await user.keyboard('[ArrowDown]');
       await waitFor(() => {
@@ -666,6 +669,10 @@ describe('<Menu.Popup />', () => {
         expect(submenuPopup).toHaveAttribute('data-open');
       });
       expect(submenuPopup).toHaveAttribute('data-instant', 'click');
+      // Focus moves into the submenu on a later frame, and only its items handle the key.
+      await waitFor(() => {
+        expect(screen.getByRole('menuitem', { name: 'Sub item' })).toHaveFocus();
+      });
 
       await user.keyboard('[ArrowLeft]');
 

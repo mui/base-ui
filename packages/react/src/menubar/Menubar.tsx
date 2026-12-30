@@ -38,12 +38,9 @@ export const Menubar = React.forwardRef(function Menubar(
   const {
     orientation = 'horizontal',
     loopFocus = true,
-    render,
-    className,
     modal = true,
     disabled = false,
     id: idProp,
-    style,
     ...elementProps
   } = props;
 
@@ -86,9 +83,7 @@ export const Menubar = React.forwardRef(function Menubar(
       <PopupTree>
         <MenubarContent setHasSubmenuOpen={setHasSubmenuOpen}>
           <CompositeRoot
-            render={render}
-            className={className}
-            style={style}
+            componentProps={elementProps}
             state={state}
             stateAttributesMapping={menubarStateAttributesMapping}
             refs={[forwardedRef, setContentElement]}

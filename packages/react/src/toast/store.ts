@@ -1,4 +1,4 @@
-import { ReactStore } from '@base-ui/utils/store';
+import { SelectorStore } from '@base-ui/utils/store';
 import { generateId } from '@base-ui/utils/generateId';
 import { ownerDocument } from '@base-ui/utils/owner';
 import { Timeout } from '@base-ui/utils/useTimeout';
@@ -102,7 +102,7 @@ export const selectors = {
   expandedOrOutOfFocus: (state: State) => state.hovering || state.focused || !state.isWindowFocused,
 };
 
-export class ToastStore extends ReactStore<State, {}, typeof selectors> {
+export class ToastStore extends SelectorStore<State, {}, typeof selectors> {
   private timers = new Map<string, TimerInfo>();
 
   private areTimersPaused = false;

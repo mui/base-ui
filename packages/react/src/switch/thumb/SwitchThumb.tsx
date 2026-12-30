@@ -16,15 +16,13 @@ export const SwitchThumb = React.forwardRef(function SwitchThumb(
   componentProps: SwitchThumb.Props,
   forwardedRef: React.ForwardedRef<HTMLSpanElement>,
 ) {
-  const { render, className, style, ...elementProps } = componentProps;
-
   const state = useSwitchRootContext();
 
   return useRenderElement('span', componentProps, {
     state,
     ref: forwardedRef,
     stateAttributesMapping,
-    props: elementProps,
+    props: componentProps,
   });
 });
 

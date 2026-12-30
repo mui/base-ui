@@ -1,7 +1,7 @@
 'use client';
 import * as React from 'react';
 import { EMPTY_ARRAY } from '@base-ui/utils/empty';
-import type { ReactStore } from '@base-ui/utils/store';
+import type { SelectorStore } from '@base-ui/utils/store';
 import { useAnchorPositioning } from '../../internals/useAnchorPositioning';
 import { POPUP_COLLISION_AVOIDANCE } from '../../internals/constants';
 import type {
@@ -35,7 +35,7 @@ type PopupPositionerStoreState = PopupStoreState<unknown> & {
 };
 
 type PopupPositionerStore = Pick<
-  ReactStore<
+  SelectorStore<
     PopupPositionerStoreState,
     PopupStoreContext<never>,
     // Popover and Menu derive `instantType`; the other stores pass the field through.
@@ -87,9 +87,7 @@ export function usePopupPositioner<State extends PopupPositionerState>(
   options: UsePopupPositionerOptions<State>,
 ): UsePopupPositionerReturnValue {
   const {
-    render,
-    className,
-    style,
+    // Only read to keep the positioning props out of `elementProps`.
     anchor,
     positionMethod,
     side,
@@ -114,19 +112,9 @@ export function usePopupPositioner<State extends PopupPositionerState>(
   const adaptiveOrigin = store.useState('adaptiveOrigin');
 
   const positioning = useAnchorPositioning({
-    anchor,
+    ...componentProps,
     interactionStore: store,
-    positionMethod,
     mounted,
-    side,
-    sideOffset,
-    align,
-    alignOffset,
-    arrowPadding,
-    collisionBoundary,
-    collisionPadding,
-    sticky,
-    disableAnchorTracking,
     collisionAvoidance: collisionAvoidance ?? POPUP_COLLISION_AVOIDANCE,
     adaptiveOrigin,
     ...positioningOverrides,
@@ -158,10 +146,9 @@ export function usePopupPositioner<State extends PopupPositionerState>(
     ],
   );
 
-  const element = usePositioner(componentProps, state, {
+  const element = usePositioner(elementProps, state, {
     styles: positioning.positionerStyles,
     transitionStatus,
-    props: elementProps,
     refs: [forwardedRef, store.useStateSetter('positionerElement')],
     hidden: !mounted,
     inert: options.inert ?? !open,

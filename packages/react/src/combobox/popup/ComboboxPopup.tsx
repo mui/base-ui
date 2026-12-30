@@ -4,13 +4,13 @@ import type { InteractionType } from '@base-ui/utils/useEnhancedClickHandler';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { contains, getTarget } from '@base-ui/utils/shadowDom';
 import { FloatingFocusManager } from '../../utils/popups/focus/FloatingFocusManager';
+import { usePopupOpenComplete } from '../../utils/popups/popupStoreUtils';
 import type { BaseUIComponentProps } from '../../internals/types';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { useComboboxRootContext } from '../root/ComboboxRootContext';
 import { popupTransitionStateMapping } from '../../utils/popups/popupStateMapping';
 import { useComboboxPositionerContext } from '../positioner/ComboboxPositionerContext';
 import type { Side, Align } from '../../internals/useAnchorPositioning';
-import { useOpenChangeComplete } from '../../internals/useOpenChangeComplete';
 import type { TransitionStatus } from '../../internals/useTransitionStatus';
 import { getDisabledMountTransitionStyles } from '../../internals/getDisabledMountTransitionStyles';
 import { ComboboxInternalDismissButton } from '../utils/ComboboxInternalDismissButton';
@@ -27,7 +27,7 @@ export const ComboboxPopup = React.forwardRef(function ComboboxPopup(
   componentProps: ComboboxPopup.Props,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const { render, className, style, initialFocus, finalFocus, ...elementProps } = componentProps;
+  const { initialFocus, finalFocus, ...elementProps } = componentProps;
 
   const store = useComboboxRootContext();
   const positioning = useComboboxPositionerContext();
@@ -40,6 +40,7 @@ export const ComboboxPopup = React.forwardRef(function ComboboxPopup(
   const transitionStatus = store.useState('transitionStatus');
   const inputInsidePopup = store.useField('inputInsidePopup');
   const inputElement = store.useField('inputElement');
+  const inputGroupElement = store.useField('inputGroupElement');
   const modal = store.useField('modal');
   const rootId = store.useField('id');
 
@@ -54,15 +55,7 @@ export const ComboboxPopup = React.forwardRef(function ComboboxPopup(
     };
   }, [store, popupId]);
 
-  useOpenChangeComplete({
-    open,
-    ref: store.context.popupRef,
-    onComplete() {
-      if (open) {
-        store.context.onOpenChangeComplete?.(true);
-      }
-    },
-  });
+  usePopupOpenComplete(store, open);
 
   const state: ComboboxPopupState = {
     open,
@@ -74,7 +67,7 @@ export const ComboboxPopup = React.forwardRef(function ComboboxPopup(
     instant: instantType,
   };
 
-  const element = useRenderElement('div', componentProps, {
+  const element = useRenderElement('div', elementProps, {
     state,
     ref: [forwardedRef, store.context.popupRef, store.useStateSetter('popupElement')],
     props: [
@@ -121,6 +114,7 @@ export const ComboboxPopup = React.forwardRef(function ComboboxPopup(
       openInteractionType={openMethod}
       initialFocus={resolvedInitialFocus}
       returnFocus={resolvedFinalFocus}
+      comboboxInputGroup={inputGroupElement}
       getInsideElements={() => [
         store.context.startDismissRef.current,
         store.context.endDismissRef.current,
@@ -188,6 +182,8 @@ export interface ComboboxPopupProps extends BaseUIComponentProps<'div', Combobox
    * - `RefObject`: Move focus to the ref element.
    * - `function`: Called with the interaction type (`mouse`, `touch`, `pen`, or `keyboard`).
    *   Return an element to focus, `true` to use the default behavior, or `false`/`undefined` to do nothing.
+   *
+   * If an outside press closes the popup and moves focus to another control or popup, focus stays there.
    */
   finalFocus?:
     | boolean

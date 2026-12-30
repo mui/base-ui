@@ -1,6 +1,6 @@
 import * as React from 'react';
 import * as ReactDOM from 'react-dom';
-import { ReactStore } from '@base-ui/utils/store';
+import { SelectorStore } from '@base-ui/utils/store';
 import { EMPTY_OBJECT } from '@base-ui/utils/empty';
 import { createEventEmitter } from './createEventEmitter';
 import { dispatchOpenChange } from './floating-root/dispatchOpenChange';
@@ -19,7 +19,7 @@ export type PopupStoreState<Payload> = {
   /**
    * Whether the popup is open (internal state).
    * When `openProp` is set, this holds the last open-change request since the prop last closed
-   * the popup instead (see `useOpenStateTransitions`).
+   * the popup instead (see `usePopupRootTransitions`).
    */
   open: boolean;
   /**
@@ -407,7 +407,7 @@ export abstract class BasePopupStore<
   Context extends PopupStoreContext<ChangeEventDetails>,
   Selectors extends Record<string, (state: Readonly<State>, ...args: any[]) => any>,
   ChangeEventDetails extends PopupOpenChangeEventDetails,
-> extends ReactStore<Readonly<State>, Context, Selectors> {
+> extends SelectorStore<Readonly<State>, Context, Selectors> {
   // Replaced on every open, so a close can tell whether the popup has opened again since.
   private openSession = {};
 
@@ -534,8 +534,7 @@ export abstract class BasePopupStore<
     }
 
     return (
-      this.context.triggerElements.getById(activeTriggerId) ??
-      activeTriggerElementSelector(this.state)
+      this.context.triggerElements.get(activeTriggerId) ?? activeTriggerElementSelector(this.state)
     );
   }
 
@@ -592,7 +591,7 @@ export abstract class BasePopupStore<
     // A trigger press during the exit writes the pressed trigger and `open: true` to the store, but
     // a controlled `open` prop may not have committed yet (React 18 can run the exit completion in
     // between). `state.open` is reset when the prop closes the popup (see
-    // `useOpenStateTransitions`), so `true` here means a request made since then: keep its trigger
+    // `usePopupRootTransitions`), so `true` here means a request made since then: keep its trigger
     // instead of clearing it.
     const unmountState: Partial<Pick<PopupStoreState<unknown>, PopupUnmountKey>> = {
       mounted: false,
@@ -683,6 +682,6 @@ export type PopupTriggerStoreKeys =
  * that an inert store can be passed while detached.
  */
 export type PopupTriggerDataStore<State extends PopupStoreState<unknown>> = Pick<
-  ReactStore<Readonly<State>, PopupStoreContext<never>, PopupStoreSelectors>,
+  SelectorStore<Readonly<State>, PopupStoreContext<never>, PopupStoreSelectors>,
   Exclude<PopupTriggerStoreKeys, 'useField'>
 >;

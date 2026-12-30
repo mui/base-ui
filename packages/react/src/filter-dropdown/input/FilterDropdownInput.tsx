@@ -26,16 +26,7 @@ export const FilterDropdownInput = React.forwardRef(function FilterDropdownInput
   componentProps: FilterDropdownInputHostProps,
   forwardedRef: React.ForwardedRef<HTMLInputElement>,
 ) {
-  const {
-    render,
-    className,
-    style,
-    id: idProp,
-    disabled,
-    activeItemId,
-    navigationProps,
-    ...elementProps
-  } = componentProps;
+  const { id: idProp, disabled, activeItemId, navigationProps, ...elementProps } = componentProps;
 
   // Browsers flag a form field with neither an id nor a name.
   const id = useBaseUiId(idProp);
@@ -90,7 +81,7 @@ export const FilterDropdownInput = React.forwardRef(function FilterDropdownInput
     highlighted: context.inputFocusVisible && (!context.keyboardModality || activeItemId == null),
   };
 
-  return useRenderElement('input', componentProps, {
+  return useRenderElement('input', elementProps, {
     state,
     ref: [forwardedRef, context.focusOwnerRef],
     props: [

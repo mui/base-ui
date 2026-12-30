@@ -20,6 +20,7 @@ import {
   isJSDOM,
   waitSingleFrame,
   resetBrowserPointer,
+  enterWithMouse,
 } from '#test-utils';
 import { PATIENT_CLICK_THRESHOLD } from '../../internals/constants';
 
@@ -462,6 +463,167 @@ describe('<Menu.Trigger />', () => {
       fireEvent.mouseLeave(trigger);
 
       expect(trigger).toHaveAttribute('data-popup-open');
+    });
+
+    it('stays open when the pointer leaves after a press opened it before the hover delay', async () => {
+      await renderFakeTimers(
+        <Menu.Root modal={false}>
+          <Menu.Trigger openOnHover delay={300} closeDelay={0}>
+            Open
+          </Menu.Trigger>
+          <Menu.Portal>
+            <Menu.Positioner>
+              <Menu.Popup>Content</Menu.Popup>
+            </Menu.Positioner>
+          </Menu.Portal>
+        </Menu.Root>,
+      );
+
+      const trigger = screen.getByRole('button');
+
+      fireEvent.mouseEnter(trigger);
+      fireEvent.mouseDown(trigger);
+
+      // A press opens the menu on the next frame.
+      clock.tick(20);
+      await flushMicrotasks();
+      expect(trigger).toHaveAttribute('data-popup-open');
+
+      fireEvent.mouseLeave(trigger, { relatedTarget: document.body });
+      clock.tick(100);
+      await flushMicrotasks();
+
+      expect(trigger).toHaveAttribute('data-popup-open');
+    });
+
+    it('lets the rest of the page be hovered again when the pointer leaves a clicked trigger', async () => {
+      await renderFakeTimers(
+        <Menu.Root modal={false}>
+          <Menu.Trigger openOnHover delay={0}>
+            Open
+          </Menu.Trigger>
+          <Menu.Portal>
+            <Menu.Positioner>
+              <Menu.Popup>Content</Menu.Popup>
+            </Menu.Positioner>
+          </Menu.Portal>
+        </Menu.Root>,
+      );
+
+      const trigger = screen.getByRole('button');
+
+      fireEvent.mouseEnter(trigger);
+      await flushMicrotasks();
+      expect(document.body.style.pointerEvents).toBe('none');
+
+      fireEvent.click(trigger);
+      fireEvent.mouseLeave(trigger, { relatedTarget: document.body });
+
+      expect(trigger).toHaveAttribute('data-popup-open');
+      expect(document.body.style.pointerEvents).toBe('');
+    });
+
+    it('only lets the trigger under the pointer be hovered when it moves there from the popup', async () => {
+      await renderFakeTimers(
+        <Menu.Root modal={false}>
+          <Menu.Trigger openOnHover delay={0}>
+            One
+          </Menu.Trigger>
+          <Menu.Trigger openOnHover delay={0}>
+            Two
+          </Menu.Trigger>
+          <Menu.Portal>
+            <Menu.Positioner data-testid="positioner">
+              <Menu.Popup>Content</Menu.Popup>
+            </Menu.Positioner>
+          </Menu.Portal>
+        </Menu.Root>,
+      );
+
+      fireEvent.mouseEnter(screen.getByRole('button', { name: 'One' }));
+      await flushMicrotasks();
+
+      fireEvent.mouseEnter(screen.getByTestId('positioner'));
+      expect(document.body.style.pointerEvents).toBe('');
+
+      const other = screen.getByRole('button', { name: 'Two' });
+      fireEvent.mouseMove(other);
+
+      expect(document.body.style.pointerEvents).toBe('none');
+      expect(other.style.pointerEvents).toBe('auto');
+    });
+
+    describe('blocked pointer events', () => {
+      function TwoTriggers({ onOpenChange }: Pick<Menu.Root.Props, 'onOpenChange'>) {
+        const style = { position: 'fixed', left: 20, width: 140, height: 50 } as const;
+
+        return (
+          <Menu.Root modal={false} onOpenChange={onOpenChange}>
+            <Menu.Trigger openOnHover delay={0} style={{ ...style, top: 180 }}>
+              One
+            </Menu.Trigger>
+            <Menu.Trigger openOnHover delay={0} style={{ ...style, top: 230 }}>
+              Two
+            </Menu.Trigger>
+            <Menu.Portal>
+              <Menu.Positioner side="right" align="start" sideOffset={16}>
+                <Menu.Popup style={{ width: 190, height: 160 }}>Content</Menu.Popup>
+              </Menu.Positioner>
+            </Menu.Portal>
+          </Menu.Root>
+        );
+      }
+
+      it('are restored when a pressed menu unmounts after a canceled hover on another trigger', async () => {
+        const { unmount } = await renderFakeTimers(
+          <TwoTriggers
+            onOpenChange={(open, details) => {
+              if (details.trigger?.textContent === 'Two') {
+                details.cancel();
+              }
+            }}
+          />,
+        );
+        const one = screen.getByRole('button', { name: 'One' });
+
+        // Keyboard activation produces a click with no click count.
+        fireEvent.click(one, { detail: 0 });
+        await flushMicrotasks();
+        expect(one).toHaveAttribute('data-popup-open');
+        expect(document.body.style.pointerEvents).toBe('');
+
+        enterWithMouse(screen.getByRole('button', { name: 'Two' }));
+        await flushMicrotasks();
+        expect(one).toHaveAttribute('data-popup-open');
+        expect(document.body.style.pointerEvents).toBe('none');
+
+        unmount();
+        expect(document.body.style.pointerEvents).toBe('');
+      });
+
+      it.skipIf(isJSDOM)(
+        'are restored when the pointer turns away from the menu after a press on the trigger',
+        async () => {
+          await renderFakeTimers(<TwoTriggers />);
+          const one = screen.getByRole('button', { name: 'One' });
+
+          enterWithMouse(one, { clientX: 140, clientY: 200 });
+          await flushMicrotasks();
+          expect(document.body.style.pointerEvents).toBe('none');
+
+          fireEvent.mouseLeave(one, { relatedTarget: document.body, clientX: 161, clientY: 200 });
+          fireEvent.mouseMove(document.body, { clientX: 165, clientY: 200 });
+          fireEvent.click(one, { detail: 0 });
+          await flushMicrotasks();
+          expect(document.body.style.pointerEvents).toBe('none');
+
+          fireEvent.mouseMove(document.body, { clientX: 100, clientY: 500 });
+          clock.tick(100);
+          await flushMicrotasks();
+          expect(one).toHaveAttribute('data-popup-open');
+          expect(document.body.style.pointerEvents).toBe('');
+        },
+      );
     });
 
     it('should keep the menu open when re-hovered and clicked within the patient threshold', async () => {

@@ -16,12 +16,12 @@ export const NavigationMenuItem = React.forwardRef(function NavigationMenuItem(
   componentProps: NavigationMenuItem.Props,
   forwardedRef: React.ForwardedRef<HTMLLIElement>,
 ) {
-  const { render, className, style, value: valueProp, ...elementProps } = componentProps;
+  const { value: valueProp, ...elementProps } = componentProps;
 
   const fallbackValue = useBaseUiId();
   const value = valueProp ?? fallbackValue;
 
-  const element = useRenderElement('li', componentProps, {
+  const element = useRenderElement('li', elementProps, {
     ref: forwardedRef,
     props: elementProps,
   });

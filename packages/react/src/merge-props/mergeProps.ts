@@ -65,16 +65,16 @@ export function mergeProps(a: any, b: any, c?: any, d?: any, e?: any) {
   let merged = copyProps(a);
 
   if (b) {
-    merged = mergeInto(merged, b);
+    merged = mergePropsInto(merged, b);
   }
   if (c) {
-    merged = mergeInto(merged, c);
+    merged = mergePropsInto(merged, c);
   }
   if (d) {
-    merged = mergeInto(merged, d);
+    merged = mergePropsInto(merged, d);
   }
   if (e) {
-    merged = mergeInto(merged, e);
+    merged = mergePropsInto(merged, e);
   }
 
   return merged;
@@ -99,7 +99,7 @@ export function mergePropsN<T extends ElementType>(props: InputProps<T>[]): Prop
   let merged = copyProps(props[0]);
 
   for (let i = 1; i < props.length; i += 1) {
-    merged = mergeInto(merged, props[i]);
+    merged = mergePropsInto(merged, props[i]);
   }
 
   return merged as PropsOf<T>;
@@ -127,17 +127,26 @@ function copyProps<T extends ElementType>(inputProps: InputProps<T>): Record<str
 
 /**
  * Merges `inputProps` into `merged`, which is mutated. In case of conflicts, `inputProps` win.
+ * With `isComponentProps`, the props that customize a part's element (`render`, `className` and
+ * `style`) are left out.
  */
-function mergeInto<T extends ElementType>(
+export function mergePropsInto<T extends ElementType>(
   merged: Record<string, any>,
   inputProps: InputProps<T>,
+  isComponentProps?: boolean,
 ): Record<string, any> {
   if (typeof inputProps === 'function') {
     return inputProps(merged as PropsOf<T>);
   }
 
-  // eslint-disable-next-line guard-for-in
   for (const propName in inputProps) {
+    if (
+      isComponentProps &&
+      (propName === 'render' || propName === 'className' || propName === 'style')
+    ) {
+      continue;
+    }
+
     const value = (inputProps as Record<string, any>)[propName];
 
     switch (propName) {

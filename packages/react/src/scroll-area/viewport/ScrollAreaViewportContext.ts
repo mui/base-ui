@@ -2,9 +2,9 @@
 import * as React from 'react';
 
 /**
- * Recomputes the scrollbar measurements from the viewport's current geometry.
+ * Recomputes the scrollbar measurements whenever the element resizes. Returns a cleanup.
  */
-export type ScrollAreaViewportContext = () => void;
+export type ScrollAreaViewportContext = (element: HTMLElement | null) => (() => void) | undefined;
 
 export const ScrollAreaViewportContext = React.createContext<ScrollAreaViewportContext | undefined>(
   undefined,

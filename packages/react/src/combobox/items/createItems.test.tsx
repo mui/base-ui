@@ -385,6 +385,31 @@ describe('Combobox.createItems', () => {
       await waitFor(() => expect(screen.queryByRole('listbox')).toBe(null));
     });
 
+    it('projects externally filtered items once while they stay the same', async () => {
+      const getValue = vi.fn((user: User) => user.id);
+      const items = Combobox.createItems([] as User[], { getValue, getLabel: getUserName });
+
+      function App({ prefix }: { prefix: string }) {
+        return (
+          <Combobox.Root
+            items={items}
+            filteredItems={users}
+            defaultValue={99}
+            itemToStringLabel={(value) => `${prefix}${value}`}
+          >
+            <Combobox.Input data-testid="input" />
+          </Combobox.Root>
+        );
+      }
+
+      const { setProps } = await render(<App prefix="a" />, { strict: false });
+      expect(screen.getByTestId('input')).toHaveValue('a99');
+      expect(getValue).toHaveBeenCalledTimes(users.length);
+
+      await setProps({ prefix: 'b' });
+      expect(getValue).toHaveBeenCalledTimes(users.length);
+    });
+
     it('keeps nullish entries out of the accessors and out of filtered results', async () => {
       // A hole in otherwise well-typed data, which is how it reaches a collection in practice.
       const sourceItems = [null, users[0]] as unknown as User[];

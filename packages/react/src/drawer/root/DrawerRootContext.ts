@@ -1,15 +1,11 @@
 'use client';
 import * as React from 'react';
+import type { Store } from '@base-ui/utils/store';
 import type { SwipeDirection } from '../../utils/useSwipeDismiss';
 import type { DrawerRootSnapPointChangeEventDetails } from './DrawerRoot';
 
 export type DrawerSwipeDirection = SwipeDirection;
 export type DrawerSnapPoint = number | string;
-
-export interface DrawerNestedSwipeProgressStore {
-  getSnapshot: () => number;
-  subscribe: (listener: () => void) => () => void;
-}
 
 export interface DrawerRootContext {
   swipeDirection: DrawerSwipeDirection;
@@ -61,7 +57,7 @@ export interface DrawerRootContext {
   /**
    * Provides nested swipe progress without re-rendering the drawer tree.
    */
-  nestedSwipeProgressStore: DrawerNestedSwipeProgressStore;
+  nestedSwipeProgressStore: Store<number>;
   /**
    * Called by a nested drawer to report whether it is still present (open or transitioning out).
    */

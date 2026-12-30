@@ -101,8 +101,6 @@ export function useFilterDropdownPopup(
   }
 
   return {
-    // The input owns virtual focus.
-    'aria-activedescendant': undefined,
     // Not valid on a dialog; the list's implicit orientation is already vertical.
     'aria-orientation': undefined,
     onMouseDown(event) {
@@ -154,9 +152,7 @@ export function useFilterDropdownPopup(
         return;
       }
 
-      if (
-        isCrossOrientationCloseKey(getNavigationKey(event), orientation, direction === 'rtl', false)
-      ) {
+      if (isCrossOrientationCloseKey(getNavigationKey(event), orientation, direction === 'rtl')) {
         focusOwnerRef.current?.focus({ preventScroll: true });
         // Nested popups bubble through this React tree, so keep the key from the parent.
         event.stopPropagation();

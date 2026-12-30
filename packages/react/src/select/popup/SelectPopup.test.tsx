@@ -13,6 +13,17 @@ import {
   wait,
 } from '#test-utils';
 
+function getCenterY(element: HTMLElement) {
+  const rect = element.getBoundingClientRect();
+  return rect.top + rect.height / 2;
+}
+
+function hideCurrentCSSZoom(node: HTMLDivElement | null) {
+  if (node) {
+    Object.defineProperty(node, 'currentCSSZoom', { value: undefined, configurable: true });
+  }
+}
+
 describe('<Select.Popup />', () => {
   const { render } = createRenderer();
 
@@ -200,59 +211,64 @@ describe('<Select.Popup />', () => {
     expect(trigger).toHaveAttribute('aria-haspopup', 'listbox');
   });
 
-  it('restores transform-related inline styles after measurement', async () => {
-    let popupElement: HTMLElement | null = null;
+  it.skipIf(isJSDOM)(
+    'restores inline transforms and their priority after measurement',
+    async () => {
+      function setTransforms(node: HTMLDivElement | null) {
+        if (node) {
+          node.style.setProperty('transform', 'translateX(10px)', 'important');
+          node.style.setProperty('scale', '0.8');
+          node.style.setProperty('translate', '1px 2px');
+        }
+      }
 
-    await render(
-      <Select.Root open>
-        <Select.Trigger>Trigger</Select.Trigger>
-        <Select.Portal>
-          <Select.Positioner>
-            <Select.Popup
-              ref={(node) => {
-                if (node) {
-                  node.style.setProperty('transform', 'translateX(10px)');
-                  node.style.setProperty('scale', '0.8');
-                  node.style.setProperty('translate', '1px 2px');
-                }
-                popupElement = node;
-              }}
-            >
-              <Select.Item value="1">
-                <Select.ItemText>Item 1</Select.ItemText>
-              </Select.Item>
-            </Select.Popup>
-          </Select.Positioner>
-        </Select.Portal>
-      </Select.Root>,
-    );
+      await render(
+        <Select.Root open>
+          <Select.Trigger style={{ position: 'fixed', top: 100 }}>Trigger</Select.Trigger>
+          <Select.Portal>
+            <Select.Positioner data-testid="positioner" ref={setTransforms}>
+              <Select.Popup data-testid="popup" ref={setTransforms}>
+                <Select.Item value="1">
+                  <Select.ItemText>Item 1</Select.ItemText>
+                </Select.Item>
+              </Select.Popup>
+            </Select.Positioner>
+          </Select.Portal>
+        </Select.Root>,
+      );
 
-    await new Promise<void>(queueMicrotask);
+      const positioner = screen.getByTestId('positioner');
+      await waitFor(() => {
+        expect(parseFloat(positioner.style.height)).toBeGreaterThan(0);
+      });
 
-    expect(popupElement).not.toBe(null);
-    expect(popupElement!.style.getPropertyValue('transform')).toBe('translateX(10px)');
-    expect(popupElement!.style.getPropertyValue('scale')).toBe('0.8');
-    expect(popupElement!.style.getPropertyValue('translate')).toBe('1px 2px');
-  });
+      for (const { style } of [positioner, screen.getByTestId('popup')]) {
+        expect(style.getPropertyValue('transform')).toBe('translateX(10px)');
+        expect(style.getPropertyPriority('transform')).toBe('important');
+        expect(style.getPropertyValue('scale')).toBe('0.8');
+        expect(style.getPropertyValue('translate')).toBe('1px 2px');
+      }
+    },
+  );
 
-  it.skipIf(isJSDOM)('keeps alignItemWithTrigger active at browser zoom', async () => {
+  it.skipIf(isJSDOM)('aligns the selected item near the right edge at 80% CSS zoom', async () => {
     const docEl = document.documentElement;
     const previousZoom = docEl.style.zoom;
 
     try {
-      docEl.style.zoom = '0.9';
+      docEl.style.zoom = '0.8';
 
       await render(
-        <div style={{ paddingTop: 100, paddingLeft: 10 }}>
+        <div style={{ position: 'fixed', top: 100, right: 40 }}>
           <Select.Root open defaultValue="css-modules">
-            <Select.Trigger data-testid="trigger" style={{ width: 108, height: 30 }}>
-              <Select.Value />
+            <Select.Trigger style={{ display: 'flex', width: 160, height: 30 }}>
+              <Select.Value data-testid="value" />
             </Select.Trigger>
             <Select.Portal>
               <Select.Positioner data-testid="positioner">
-                <Select.Popup data-testid="popup" style={{ maxHeight: 'none' }}>
+                <Select.Popup style={{ minWidth: 'var(--anchor-width)' }}>
                   <Select.Item value="css-modules">
-                    <Select.ItemText>CSS Modules</Select.ItemText>
+                    <Select.ItemText data-testid="item-text">CSS Modules</Select.ItemText>
                   </Select.Item>
                   <Select.Item value="tailwind-v4">
                     <Select.ItemText>Tailwind v4</Select.ItemText>
@@ -264,13 +280,254 @@ describe('<Select.Popup />', () => {
         </div>,
       );
 
+      const value = screen.getByTestId('value');
+      const itemText = screen.getByTestId('item-text');
       await waitFor(() => {
-        expect(screen.getByTestId('positioner')).toHaveAttribute('data-side', 'none');
+        expect(
+          Math.abs(value.getBoundingClientRect().left - itemText.getBoundingClientRect().left),
+        ).toBeLessThan(1);
       });
+      expect(screen.getByTestId('positioner')).toHaveAttribute('data-side', 'none');
     } finally {
       docEl.style.zoom = previousZoom;
     }
   });
+
+  it.skipIf(isJSDOM)(
+    'aligns the selected item when the popup just fits at 150% CSS zoom',
+    async () => {
+      const docEl = document.documentElement;
+      const previousZoom = docEl.style.zoom;
+
+      try {
+        docEl.style.zoom = '1.5';
+        // The list fits with 12px to spare after both 10px positioner margins.
+        const margin = 10;
+        const extraSpace = 12;
+        const rowHeight = (docEl.clientHeight / 1.5 - 2 * margin - extraSpace) / 15;
+        const rowStyle = { display: 'flex', alignItems: 'center', height: rowHeight };
+
+        await render(
+          <Select.Root open defaultValue={5}>
+            <Select.Trigger
+              style={{
+                ...rowStyle,
+                position: 'fixed',
+                top: 5 * rowHeight + margin + extraSpace,
+                left: 40,
+              }}
+            >
+              <Select.Value data-testid="value" />
+            </Select.Trigger>
+            <Select.Portal>
+              <Select.Positioner data-testid="positioner">
+                <Select.Popup>
+                  {Array.from({ length: 15 }, (_, index) => (
+                    <Select.Item key={index} value={index} style={rowStyle}>
+                      <Select.ItemText data-testid={`item-text-${index}`}>
+                        Item {index}
+                      </Select.ItemText>
+                    </Select.Item>
+                  ))}
+                </Select.Popup>
+              </Select.Positioner>
+            </Select.Portal>
+          </Select.Root>,
+        );
+
+        const value = screen.getByTestId('value');
+        const itemText = screen.getByTestId('item-text-5');
+        await waitFor(() => {
+          expect(Math.abs(getCenterY(value) - getCenterY(itemText))).toBeLessThan(1);
+        });
+        expect(screen.getByTestId('positioner')).toHaveAttribute('data-side', 'none');
+      } finally {
+        docEl.style.zoom = previousZoom;
+      }
+    },
+  );
+
+  describe.skipIf(isJSDOM)('scaled select', () => {
+    const scale = 0.8;
+
+    async function renderScaledSelect(
+      itemCount: number,
+      { hideZoom = false, scalePositioner = false } = {},
+    ) {
+      const container = React.createRef<HTMLDivElement>();
+      const rowStyle = { display: 'flex', alignItems: 'center', height: 32, width: 160 };
+
+      await render(
+        <div
+          ref={container}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            transform: scalePositioner ? undefined : `scale(${scale})`,
+            transformOrigin: 'top left',
+          }}
+        >
+          <Select.Root open defaultValue={2}>
+            <Select.Trigger style={{ ...rowStyle, position: 'fixed', top: 160, left: 100 }}>
+              <Select.Value data-testid="value" />
+            </Select.Trigger>
+            <Select.Portal container={container}>
+              <Select.Positioner
+                data-testid="positioner"
+                style={
+                  scalePositioner
+                    ? { transform: 'scale(0.9)', transformOrigin: 'top left' }
+                    : undefined
+                }
+                ref={hideZoom ? hideCurrentCSSZoom : undefined}
+              >
+                <Select.Popup data-testid="popup">
+                  {Array.from({ length: itemCount }, (_, index) => (
+                    <Select.Item key={index} value={index} style={rowStyle}>
+                      <Select.ItemText data-testid={`item-text-${index}`}>
+                        Item {index}
+                      </Select.ItemText>
+                    </Select.Item>
+                  ))}
+                </Select.Popup>
+              </Select.Positioner>
+            </Select.Portal>
+          </Select.Root>
+        </div>,
+      );
+
+      return {
+        positioner: screen.getByTestId('positioner'),
+        popup: screen.getByTestId('popup'),
+      };
+    }
+
+    it.each([
+      { name: 'container', scalePositioner: false },
+      { name: 'positioner', scalePositioner: true },
+    ])(
+      'aligns the selected text without scrolling a short list when the $name is scaled',
+      async ({ scalePositioner }) => {
+        const { positioner, popup } = await renderScaledSelect(6, { scalePositioner });
+        const value = screen.getByTestId('value');
+        const itemText = screen.getByTestId('item-text-2');
+
+        await waitFor(() => {
+          expect(
+            Math.abs(value.getBoundingClientRect().left - itemText.getBoundingClientRect().left),
+          ).toBeLessThan(1);
+        });
+        expect(positioner).toHaveAttribute('data-side', 'none');
+        expect(Math.abs(getCenterY(value) - getCenterY(itemText))).toBeLessThan(1);
+        expect(popup.scrollTop).toBe(0);
+      },
+    );
+
+    it.each([
+      { name: 'with currentCSSZoom', hideZoom: false },
+      { name: 'without currentCSSZoom', hideZoom: true },
+    ])('grows the popup within its container while scrolling $name', async ({ hideZoom }) => {
+      const { positioner, popup } = await renderScaledSelect(50, { hideZoom });
+      await waitFor(() => {
+        expect(positioner.style.bottom).toBe('0px');
+      });
+      expect(popup.scrollTop).toBe(0);
+      const before = positioner.getBoundingClientRect();
+
+      popup.scrollTop = 48;
+      fireEvent.scroll(popup);
+
+      const after = positioner.getBoundingClientRect();
+      expect(Math.abs(after.height - before.height - 48 * scale)).toBeLessThan(1);
+      expect(after.bottom).toBeCloseTo(before.bottom, 0);
+      expect(popup.scrollTop).toBe(0);
+
+      popup.scrollTop = popup.scrollHeight;
+      fireEvent.scroll(popup);
+      expect(positioner.getBoundingClientRect().top).toBeGreaterThanOrEqual(0);
+    });
+  });
+
+  it.skipIf(isJSDOM).each([
+    { name: 'at 150% CSS zoom', zoom: '1.5', transform: 'none' },
+    {
+      name: 'at 150% CSS zoom without currentCSSZoom',
+      zoom: '1.5',
+      transform: 'none',
+      hideZoom: true,
+    },
+    { name: 'with a transformed trigger', zoom: '1', transform: 'scale(0.9)' },
+    {
+      name: 'with a scaled trigger and no currentCSSZoom',
+      zoom: '1',
+      transform: 'scale(0.8)',
+      hideZoom: true,
+    },
+  ])(
+    'aligns a tall popup and keeps it within the viewport while scrolling $name',
+    async ({ zoom, transform, hideZoom }) => {
+      const docEl = document.documentElement;
+      const previousZoom = docEl.style.zoom;
+
+      try {
+        docEl.style.zoom = zoom;
+        await render(
+          <Select.Root open defaultValue="first">
+            <Select.Trigger
+              style={{
+                position: 'fixed',
+                top: 120,
+                right: 40,
+                width: 160,
+                height: 32,
+                transform,
+                transformOrigin: 'top left',
+              }}
+            >
+              First
+            </Select.Trigger>
+            <Select.Portal>
+              <Select.Positioner
+                data-testid="positioner"
+                ref={hideZoom ? hideCurrentCSSZoom : undefined}
+              >
+                <Select.Popup data-testid="popup" style={{ width: 160 }}>
+                  <Select.Item value="first">First</Select.Item>
+                  <Select.Item value="second" style={{ height: '200vh' }}>
+                    Second
+                  </Select.Item>
+                </Select.Popup>
+              </Select.Positioner>
+            </Select.Portal>
+          </Select.Root>,
+        );
+
+        const trigger = screen.getByRole('combobox');
+        const positioner = screen.getByTestId('positioner');
+        const popup = screen.getByTestId('popup');
+        const triggerRect = trigger.getBoundingClientRect();
+        await waitFor(() => {
+          expect(Math.abs(positioner.getBoundingClientRect().left - triggerRect.left)).toBeLessThan(
+            1,
+          );
+        });
+        expect(Math.abs(positioner.getBoundingClientRect().top - triggerRect.top)).toBeLessThan(1);
+        expect(positioner.getBoundingClientRect().right).toBeLessThanOrEqual(docEl.clientWidth);
+        expect(positioner).toHaveAttribute('data-side', 'none');
+
+        const initialHeight = positioner.getBoundingClientRect().height;
+        popup.scrollTop = popup.scrollHeight;
+        fireEvent.scroll(popup);
+
+        await waitFor(() => {
+          expect(positioner.getBoundingClientRect().height).toBeGreaterThan(initialHeight);
+        });
+        expect(positioner.getBoundingClientRect().top).toBeGreaterThanOrEqual(0);
+      } finally {
+        docEl.style.zoom = previousZoom;
+      }
+    },
+  );
 
   it.skipIf(isJSDOM)(
     'paints the popup aligned with the trigger from its first frame when nothing is selected',
@@ -320,15 +577,15 @@ describe('<Select.Popup />', () => {
     },
   );
 
-  it.skipIf(isJSDOM)(
-    'aligns the selected item with the trigger while a transform animation runs on the popup',
-    async () => {
+  it.skipIf(isJSDOM).each([{ name: 'popup' }, { name: 'positioner' }])(
+    'aligns the selected item after a scale animation on the $name',
+    async ({ name }) => {
       globalThis.BASE_UI_ANIMATIONS_DISABLED = false;
       await render(
         <div style={{ paddingTop: 200, paddingLeft: 10 }}>
           <style>
             {`@keyframes select-popup-scale { from, to { transform: scale(0.5); } }
-              .scaled-popup { animation: select-popup-scale 10s; }`}
+              [data-testid="${name}"] { animation: select-popup-scale 10s; }`}
           </style>
           <Select.Root open defaultValue="c">
             <Select.Trigger style={{ width: 120, height: 30 }}>
@@ -336,7 +593,7 @@ describe('<Select.Popup />', () => {
             </Select.Trigger>
             <Select.Portal>
               <Select.Positioner data-testid="positioner">
-                <Select.Popup className="scaled-popup" style={{ maxHeight: 'none' }}>
+                <Select.Popup data-testid="popup" style={{ maxHeight: 'none' }}>
                   {['a', 'b', 'c', 'd'].map((value) => (
                     <Select.Item key={value} value={value} style={{ height: 40 }}>
                       <Select.ItemText data-testid={`item-text-${value}`}>{value}</Select.ItemText>
@@ -352,18 +609,16 @@ describe('<Select.Popup />', () => {
       await waitFor(() => {
         expect(screen.getByTestId('positioner')).toHaveAttribute('data-side', 'none');
       });
-      const popup = screen.getByRole('listbox');
-      popup.getAnimations().forEach((animation) => animation.cancel());
+      const animations = screen.getByTestId(name).getAnimations();
+      expect(animations).toHaveLength(1);
+      animations[0].finish();
 
-      const getCenter = (element: HTMLElement) => {
-        const rect = element.getBoundingClientRect();
-        return rect.top + rect.height / 2;
-      };
+      const value = screen.getByTestId('value');
+      const itemText = screen.getByTestId('item-text-c');
       expect(
-        Math.abs(
-          getCenter(screen.getByTestId('value')) - getCenter(screen.getByTestId('item-text-c')),
-        ),
+        Math.abs(value.getBoundingClientRect().left - itemText.getBoundingClientRect().left),
       ).toBeLessThan(1);
+      expect(Math.abs(getCenterY(value) - getCenterY(itemText))).toBeLessThan(1);
     },
   );
 
@@ -621,11 +876,62 @@ describe('<Select.Popup />', () => {
     },
   );
 
-  it.skipIf(isJSDOM)('keeps item text aligned with the trigger after reopening', async () => {
-    function getCenterY(rect: DOMRect) {
-      return rect.top + rect.height / 2;
-    }
+  it.skipIf(isJSDOM).each([
+    { name: 'undefined', top: undefined },
+    { name: '0', top: 0 },
+  ])('grows from the bottom after reopening with top: $name on the positioner', async ({ top }) => {
+    const rowStyle = { display: 'flex', alignItems: 'center', height: 32 };
+    const { user } = await render(
+      <Select.Root defaultValue="first">
+        <Select.Trigger style={{ ...rowStyle, position: 'fixed', top: 100, left: 40 }}>
+          <Select.Value data-testid="value" />
+        </Select.Trigger>
+        <Select.Portal>
+          <Select.Positioner data-testid="positioner" style={{ top }}>
+            <Select.Popup>
+              <Select.List>
+                <Select.Item value="first" style={rowStyle}>
+                  <Select.ItemText data-testid="text">First</Select.ItemText>
+                </Select.Item>
+                <Select.Item value="second" style={{ height: '200vh' }}>
+                  Second
+                </Select.Item>
+              </Select.List>
+            </Select.Popup>
+          </Select.Positioner>
+        </Select.Portal>
+      </Select.Root>,
+    );
 
+    await user.tab();
+    await user.keyboard('{Enter}');
+    const positioner = screen.getByTestId('positioner');
+    const value = screen.getByTestId('value');
+    const text = screen.getByTestId('text');
+    await waitFor(() => expect(positioner.style.bottom).toBe('0px'));
+    expect(Math.abs(getCenterY(value) - getCenterY(text))).toBeLessThan(1);
+
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(positioner).toHaveAttribute('hidden'));
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(positioner.style.bottom).toBe('0px'));
+    expect(Math.abs(getCenterY(value) - getCenterY(text))).toBeLessThan(1);
+
+    // The popup grows until it runs out of room, then the list scrolls the remaining distance.
+    const list = screen.getByRole('listbox');
+    const before = positioner.getBoundingClientRect();
+    const distance = 120;
+    list.scrollTop = distance;
+    fireEvent.scroll(list);
+    const after = positioner.getBoundingClientRect();
+    const growth = after.height - before.height;
+    expect(Math.abs(after.bottom - before.bottom)).toBeLessThan(1);
+    expect(growth).toBeGreaterThan(0);
+    expect(list.scrollTop).toBeGreaterThan(0);
+    expect(Math.abs(list.scrollTop + growth - distance)).toBeLessThan(1);
+  });
+
+  it.skipIf(isJSDOM)('keeps item text aligned with the trigger after reopening', async () => {
     const itemStyle: React.CSSProperties = {
       padding: '8px 16px 8px 10px',
       fontSize: 14,
@@ -688,12 +994,7 @@ describe('<Select.Popup />', () => {
         expect(screen.getByTestId('positioner')).toHaveAttribute('data-side', 'none');
       });
       await waitFor(() => {
-        expect(
-          Math.abs(
-            getCenterY(value.getBoundingClientRect()) -
-              getCenterY(itemText.getBoundingClientRect()),
-          ),
-        ).toBeLessThan(1);
+        expect(Math.abs(getCenterY(value) - getCenterY(itemText))).toBeLessThan(1);
       });
     }
 
@@ -1097,6 +1398,8 @@ describe('<Select.Popup />', () => {
                     return;
                   }
 
+                  Object.defineProperty(node, 'offsetWidth', { value: 108, configurable: true });
+                  Object.defineProperty(node, 'offsetHeight', { value: 64, configurable: true });
                   Object.defineProperty(node, 'getBoundingClientRect', {
                     value: () => createRect(10, 0, 108, 63.96739196777344),
                     configurable: true,
@@ -1207,6 +1510,8 @@ describe('<Select.Popup />', () => {
                     return;
                   }
 
+                  Object.defineProperty(node, 'offsetWidth', { value: 108, configurable: true });
+                  Object.defineProperty(node, 'offsetHeight', { value: 64, configurable: true });
                   Object.defineProperty(node, 'getBoundingClientRect', {
                     value: () => createRect(10, 0, 108, 63.96739196777344),
                     configurable: true,

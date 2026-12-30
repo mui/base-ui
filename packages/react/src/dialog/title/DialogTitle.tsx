@@ -16,14 +16,14 @@ export const DialogTitle = React.forwardRef(function DialogTitle(
   componentProps: DialogTitle.Props,
   forwardedRef: React.ForwardedRef<HTMLHeadingElement>,
 ) {
-  const { render, className, style, id: idProp, ...elementProps } = componentProps;
+  const { id: idProp, ...elementProps } = componentProps;
 
   const store = useDialogRootContext();
 
   const setTitleId = useStoreIdSetter(store, 'titleElementId');
   const id = useRegisteredLabelId(componentProps, setTitleId);
 
-  return useRenderElement('h2', componentProps, {
+  return useRenderElement('h2', elementProps, {
     ref: forwardedRef,
     props: [{ id }, elementProps],
   });

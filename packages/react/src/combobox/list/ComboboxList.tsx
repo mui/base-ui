@@ -22,7 +22,7 @@ export const ComboboxList = React.forwardRef(function ComboboxList(
   componentProps: ComboboxList.Props,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const { render, className, style, children, ...elementProps } = componentProps;
+  const { children, id: idProp, ...elementProps } = componentProps;
 
   const store = useComboboxRootContext();
   const hasPositionerContext = Boolean(useComboboxPositionerContext(true));
@@ -58,7 +58,7 @@ export const ComboboxList = React.forwardRef(function ComboboxList(
 
   const defaultPopupId = store.useState('defaultPopupId');
 
-  const element = useRenderElement('div', componentProps, {
+  const element = useRenderElement('div', elementProps, {
     state,
     ref: [forwardedRef, setListElement, hasPositionerContext ? null : setPositionerElement],
     props: [
@@ -66,7 +66,7 @@ export const ComboboxList = React.forwardRef(function ComboboxList(
       {
         children: resolvedChildren,
         tabIndex: -1,
-        id: defaultPopupId,
+        id: idProp ?? defaultPopupId,
         role: grid ? 'grid' : 'listbox',
         'aria-multiselectable': multiple ? 'true' : undefined,
         // On a grid the attribute describes cell editability, not selection, so it's left to the

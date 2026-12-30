@@ -246,6 +246,25 @@ describe('ReactStore', () => {
     expect(store.state.node).toBe(undefined);
   });
 
+  it('useContextCallback keeps one reference that calls the latest function', () => {
+    const store = new ReactStore<{ value: number }, { onChange?: () => string }>({ value: 1 });
+    function Test({ onChange }: { onChange?: () => string }) {
+      store.useContextCallback('onChange', onChange);
+      return null;
+    }
+
+    const { setProps } = render(<Test onChange={() => 'first'} />);
+    const { onChange } = store.context;
+    expect(onChange?.()).toBe('first');
+
+    setProps({ onChange: () => 'second' });
+    expect(store.context.onChange).toBe(onChange);
+    expect(onChange?.()).toBe('second');
+
+    setProps({ onChange: undefined });
+    expect(onChange?.()).toBe(undefined);
+  });
+
   it('useStateSetter returns a stable callback that updates the store state', () => {
     type ElementState = { element: HTMLDivElement | null };
     let store!: ReactStore<ElementState>;
@@ -591,6 +610,29 @@ describe('ReactStore', () => {
 
       store.set('count', 15);
       expect(calls).toHaveLength(2); // No new calls after unsubscribe
+    });
+
+    it('calls the named selector with only the state', () => {
+      type SelectionState = { ids: ReadonlySet<string> };
+      const selectionSelectors = {
+        selected: (state: SelectionState, ...ids: string[]) =>
+          ids.length > 0 ? ids.some((id) => state.ids.has(id)) : state.ids.size > 0,
+      };
+      const store = new ReactStore<
+        SelectionState,
+        Record<string, never>,
+        typeof selectionSelectors
+      >({ ids: new Set() }, undefined, selectionSelectors);
+      const calls: boolean[] = [];
+
+      store.observe('selected', (newValue: boolean) => {
+        calls.push(newValue);
+      });
+      expect(calls).toEqual([false]);
+
+      store.set('ids', new Set(['a']));
+
+      expect(calls).toEqual([false, true]);
     });
 
     it('supports multiple observers on the same selector', () => {

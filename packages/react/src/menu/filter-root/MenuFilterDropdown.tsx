@@ -1,5 +1,6 @@
 'use client';
 import * as React from 'react';
+import { useSyncedValues } from '@base-ui/utils/store';
 import { useControlled } from '@base-ui/utils/useControlled';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { useRefWithInit } from '@base-ui/utils/useRefWithInit';
@@ -80,7 +81,7 @@ export function MenuFilterDropdown(props: MenuFilterDropdownProps) {
     store.set('filterTriggerProps', filterTriggerProps);
     return null;
   });
-  store.useSyncedValue('filterTriggerProps', filterTriggerProps);
+  useSyncedValues(store, { filterTriggerProps });
 
   useKeyboardOpenReset(store, open, keyboardOpen);
 

@@ -37,10 +37,6 @@ function resolveSnapPointHeight(
   rootFontSize: number,
   popupHeight: number,
 ) {
-  if (!Number.isFinite(viewportHeight) || viewportHeight <= 0) {
-    return null;
-  }
-
   let value: number;
   let scale = 1;
   if (typeof snapPoint === 'number') {
@@ -102,7 +98,13 @@ export function useDrawerSnapPoints() {
     }
   });
 
+  const hasSnapPoints = snapPoints != null;
+
   useIsoLayoutEffect(() => {
+    if (!hasSnapPoints) {
+      return undefined;
+    }
+
     measureViewportHeight();
 
     if (!viewportElement || typeof ResizeObserver !== 'function') {
@@ -114,7 +116,7 @@ export function useDrawerSnapPoints() {
     return () => {
       resizeObserver.disconnect();
     };
-  }, [measureViewportHeight, viewportElement]);
+  }, [hasSnapPoints, measureViewportHeight, viewportElement]);
 
   const resolvedSnapPoints = React.useMemo<ResolvedDrawerSnapPoint[]>(() => {
     if (!snapPoints || viewportHeight <= 0 || popupHeight <= 0) {

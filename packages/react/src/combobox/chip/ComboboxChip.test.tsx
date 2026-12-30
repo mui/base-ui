@@ -340,6 +340,36 @@ describe('<Combobox.Chip />', () => {
       expect(input).toHaveFocus();
     });
 
+    it.each([{ direction: 'ltr' }, { direction: 'rtl' }] as const)(
+      'moves to the first and last rendered chips with Home and End in $direction',
+      async ({ direction }) => {
+        const { user } = await render(
+          <DirectionProvider direction={direction}>
+            <Combobox.Root multiple defaultValue={['apple', 'banana', 'cherry', 'date']}>
+              <Combobox.Chips>
+                <Combobox.Chip>apple</Combobox.Chip>
+                <Combobox.Chip>banana</Combobox.Chip>
+                <Combobox.Chip>cherry</Combobox.Chip>
+                <Combobox.Input />
+              </Combobox.Chips>
+            </Combobox.Root>
+          </DirectionProvider>,
+        );
+
+        const middle = screen.getByText('banana');
+        await act(async () => {
+          middle.focus();
+        });
+        expect(middle).toHaveFocus();
+
+        await user.keyboard('{Home}');
+        expect(screen.getByText('apple')).toHaveFocus();
+
+        await user.keyboard('{End}');
+        expect(screen.getByText('cherry')).toHaveFocus();
+      },
+    );
+
     it('returns focus to the input for activation, vertical navigation, and text entry', async () => {
       const { user } = await render(
         <Combobox.Root multiple defaultValue={['apple']}>

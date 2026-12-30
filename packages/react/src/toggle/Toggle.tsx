@@ -24,17 +24,14 @@ export const Toggle = React.forwardRef(function Toggle<Value extends string>(
   forwardedRef: React.ForwardedRef<HTMLButtonElement>,
 ) {
   const {
-    className,
     defaultPressed = false,
     disabled: disabledProp = false,
     form, // never participates in form validation
     onPressedChange,
     pressed: pressedProp,
-    render,
     type, // cannot change button type
     value: valueProp,
     nativeButton = true,
-    style,
     ...elementProps
   } = componentProps;
 
@@ -107,7 +104,7 @@ export const Toggle = React.forwardRef(function Toggle<Value extends string>(
     getButtonProps,
   ];
 
-  const element = useRenderElement('button', componentProps, {
+  const element = useRenderElement('button', elementProps, {
     enabled: !groupContext,
     state,
     ref: refs,
@@ -124,10 +121,8 @@ export const Toggle = React.forwardRef(function Toggle<Value extends string>(
   if (groupContext) {
     return (
       <CompositeItem
+        componentProps={elementProps}
         tag="button"
-        render={render}
-        className={className}
-        style={style}
         metadata={itemMetadata}
         state={state}
         refs={refs}
@@ -178,8 +173,8 @@ export interface ToggleProps<Value extends string>
   onPressedChange?:
     ((pressed: boolean, eventDetails: Toggle.ChangeEventDetails) => void) | undefined;
   /**
-   * A unique string that identifies the toggle when used
-   * inside a toggle group.
+   * A unique, non-empty string that identifies the toggle inside a toggle group.
+   * Required when the group's `value` or `defaultValue` is set.
    */
   value?: Value | undefined;
 }
