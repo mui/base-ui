@@ -704,6 +704,30 @@ describe('<Combobox.Input />', () => {
       expect(handleValueChange.mock.calls[0][0]).toEqual(['apple', 'banana']);
     });
 
+    it('ignores navigation toward chips when the multiple value is null', async () => {
+      const handleError = vi.fn((event: ErrorEvent) => event.preventDefault());
+      window.addEventListener('error', handleError);
+
+      try {
+        const { user } = await render(
+          <Combobox.Root multiple value={null}>
+            <Combobox.Chips>
+              <Combobox.Input />
+            </Combobox.Chips>
+          </Combobox.Root>,
+        );
+
+        const input = screen.getByRole('combobox');
+        await act(async () => input.focus());
+        await user.keyboard('{ArrowLeft}');
+
+        expect(handleError).not.toHaveBeenCalled();
+        expect(input).toHaveFocus();
+      } finally {
+        window.removeEventListener('error', handleError);
+      }
+    });
+
     it('keeps focus on the input when navigating toward chips but none are rendered', async () => {
       const { user } = await render(
         <Combobox.Root multiple defaultValue={['apple']}>
