@@ -1842,6 +1842,74 @@ describe('<CheckboxGroup />', () => {
       expect(onFormSubmit.mock.lastCall?.[0]).toEqual({ fruit: ['apple'] });
     });
 
+    it('keeps the error from a submission in onValueChange with validationMode=onBlur', async () => {
+      const onFormSubmit = vi.fn();
+
+      function App() {
+        const formRef = React.useRef<HTMLFormElement>(null);
+        return (
+          <Form ref={formRef} validationMode="onBlur" onFormSubmit={onFormSubmit}>
+            <Field.Root
+              name="fruit"
+              validate={(value) => ((value as string[]).length === 0 ? 'Pick one' : null)}
+            >
+              <CheckboxGroup
+                defaultValue={['apple']}
+                onValueChange={() => formRef.current?.requestSubmit()}
+              >
+                <Checkbox.Root value="apple" data-testid="apple" />
+              </CheckboxGroup>
+              <Field.Error data-testid="error" />
+            </Field.Root>
+          </Form>
+        );
+      }
+
+      const { user } = await render(<App />);
+
+      await user.click(screen.getByTestId('apple'));
+      expect(onFormSubmit).not.toHaveBeenCalled();
+      expect(screen.getByTestId('error')).toHaveTextContent('Pick one');
+
+      await user.click(screen.getByTestId('apple'));
+      expect(onFormSubmit).toHaveBeenCalledTimes(1);
+      expect(screen.queryByTestId('error')).toBe(null);
+    });
+
+    it('drops a debounced validation when returning to the value that was rejected', async () => {
+      const validate = vi.fn((value: unknown) =>
+        (value as string[]).length === 0 ? 'Pick one' : null,
+      );
+      const { user } = await render(
+        <Form>
+          <Field.Root
+            name="fruit"
+            validationMode="onChange"
+            validationDebounceTime={100}
+            validate={validate}
+          >
+            <CheckboxGroup>
+              <Checkbox.Root value="apple" data-testid="apple" />
+            </CheckboxGroup>
+            <Field.Error data-testid="error" />
+          </Field.Root>
+          <button type="submit">Submit</button>
+        </Form>,
+      );
+
+      await user.click(screen.getByText('Submit'));
+      expect(screen.getByTestId('error')).toHaveTextContent('Pick one');
+
+      await user.click(screen.getByTestId('apple'));
+      await user.click(screen.getByTestId('apple'));
+      await new Promise((resolve) => {
+        setTimeout(resolve, 250);
+      });
+
+      expect(screen.getByTestId('error')).toHaveTextContent('Pick one');
+      expect(validate).not.toHaveBeenCalledWith(['apple'], expect.anything());
+    });
+
     it.each([
       { name: 'ticking', target: 'c' },
       { name: 'unticking', target: 'a' },

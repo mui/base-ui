@@ -155,7 +155,13 @@ export const CheckboxGroup = React.forwardRef(function CheckboxGroup(
 
     setDirty(!areArraysEqual(value, initialValue));
 
-    validation.change(value);
+    // Submitting from a change handler may have already rejected this value. Keep that error.
+    const rejected =
+      validityData.state.valid === false &&
+      Array.isArray(validityData.value) &&
+      areArraysEqual(value, validityData.value);
+
+    validation.change(value, rejected);
   });
 
   const state: CheckboxGroupState = {
