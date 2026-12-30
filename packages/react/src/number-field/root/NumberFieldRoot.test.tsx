@@ -186,18 +186,70 @@ describe('<NumberField />', () => {
       expect(input).toHaveValue('15');
     });
 
-    it('keeps the typed text when the parent mirrors the last value late', async () => {
+    it('keeps the typed text when the parent mirrors each value late', async () => {
+      const onValueCommitted = vi.fn();
+      const { setProps } = await render(
+        <NumberField value={null} onValueCommitted={onValueCommitted} />,
+      );
+      const input = screen.getByRole('textbox');
+      await act(async () => input.focus());
+      fireEvent.change(input, { target: { value: '1' } });
+      fireEvent.change(input, { target: { value: '12' } });
+
+      await setProps({ value: 1, onValueCommitted });
+      expect(input).toHaveValue('12');
+
+      fireEvent.change(input, { target: { value: '123' } });
+      await setProps({ value: 12, onValueCommitted });
+      expect(input).toHaveValue('123');
+      await setProps({ value: 123, onValueCommitted });
+
+      await act(async () => input.blur());
+      expect(onValueCommitted.mock.calls.map((call) => call[0])).toEqual([123]);
+    });
+
+    it('applies a reset to an earlier value once late values have caught up', async () => {
       const { setProps } = await render(<NumberField value={null} />);
       const input = screen.getByRole('textbox');
       await act(async () => input.focus());
       fireEvent.change(input, { target: { value: '1' } });
-      fireEvent.change(input, { target: { value: '1.50' } });
-
-      await setProps({ value: 1.5 });
-      expect(input).toHaveValue('1.50');
+      fireEvent.change(input, { target: { value: '12' } });
+      await setProps({ value: 1 });
+      await setProps({ value: 12 });
+      expect(input).toHaveValue('12');
 
       await setProps({ value: 1 });
       expect(input).toHaveValue('1');
+    });
+
+    it('replaces the typed text with a value from an edit before the last blur', async () => {
+      const { setProps } = await render(<NumberField value={1} />);
+      const input = screen.getByRole('textbox');
+      await act(async () => input.focus());
+      fireEvent.change(input, { target: { value: '7' } });
+      await act(async () => input.blur());
+      expect(input).toHaveValue('1');
+
+      await act(async () => input.focus());
+      fireEvent.change(input, { target: { value: '8' } });
+      expect(input).toHaveValue('8');
+
+      await setProps({ value: 7 });
+      expect(input).toHaveValue('7');
+    });
+
+    it('replaces the typed text with a value from an earlier canceled edit', async () => {
+      const onValueChange: NumberFieldBase.Root.Props['onValueChange'] = (_value, details) =>
+        details.cancel();
+      const { setProps } = await render(<NumberField value={1} onValueChange={onValueChange} />);
+      const input = screen.getByRole('textbox');
+      await act(async () => input.focus());
+      fireEvent.change(input, { target: { value: '5' } });
+      fireEvent.change(input, { target: { value: '56' } });
+      expect(input).toHaveValue('56');
+
+      await setProps({ value: 5, onValueChange });
+      expect(input).toHaveValue('5');
     });
 
     it('applies a reset to an earlier value when the parent rounds what it is given', async () => {
@@ -3209,6 +3261,91 @@ describe('<NumberField />', () => {
       expect(form.checkValidity()).toBe(false);
     });
 
+    it.each([
+      {
+        name: 'typed',
+        restore: (input: HTMLInputElement) => fireEvent.change(input, { target: { value: '5' } }),
+      },
+      {
+        name: 'pasted',
+        restore: (input: HTMLInputElement) => {
+          input.select();
+          pasteText(input, '5');
+        },
+      },
+      {
+        name: 'set with Home',
+        restore: (input: HTMLInputElement) => fireEvent.keyDown(input, { key: 'Home' }),
+      },
+    ])('clears the error of submitted text once the number is $name again', async ({ restore }) => {
+      await render(
+        <Form aria-label="Order">
+          <Field.Root name="amount">
+            <NumberField defaultValue={5} min={5} allowOutOfRange required />
+            <Field.Error data-testid="error" />
+          </Field.Root>
+        </Form>,
+      );
+      const input = screen.getByRole<HTMLInputElement>('textbox');
+      await act(async () => input.focus());
+      fireEvent.change(input, { target: { value: '-' } });
+      fireEvent.submit(screen.getByRole('form'));
+      expect(screen.queryByTestId('error')).not.toBe(null);
+
+      restore(input);
+      expect(input).toHaveValue('5');
+      expect(screen.queryByTestId('error')).toBe(null);
+      expect(input).not.toHaveAttribute('aria-invalid');
+    });
+
+    it('keeps the error of an invalid number that is typed again', async () => {
+      const actionsRef = React.createRef<Field.Root.Actions>();
+      await render(
+        <form aria-label="Order">
+          <Field.Root
+            actionsRef={actionsRef}
+            validate={(value) => (value === 5 ? 'Unavailable' : null)}
+          >
+            <NumberField name="amount" defaultValue={5} />
+            <Field.Error data-testid="error" />
+          </Field.Root>
+        </form>,
+      );
+      const input = screen.getByRole('textbox');
+      await act(async () => actionsRef.current?.validate());
+      expect(screen.queryByTestId('error')).not.toBe(null);
+
+      await act(async () => input.focus());
+      fireEvent.change(input, { target: { value: '-' } });
+      expect(input).toHaveValue('-');
+      fireEvent.change(input, { target: { value: '5' } });
+
+      expect(screen.queryByTestId('error')).not.toBe(null);
+      expect(screen.getByRole<HTMLFormElement>('form').checkValidity()).toBe(false);
+    });
+
+    it('does not validate the number restored on blur before a submit', async () => {
+      const validate = vi.fn(() => 'Unavailable');
+      const { user } = await render(
+        <Form aria-label="Order">
+          <Field.Root validate={validate}>
+            <NumberField defaultValue={5} />
+          </Field.Root>
+        </Form>,
+      );
+      const input = screen.getByRole('textbox');
+      await user.click(input);
+      fireEvent.change(input, { target: { value: '-' } });
+      expect(input).toHaveValue('-');
+      await act(async () => input.blur());
+
+      expect(input).toHaveValue('5');
+      expect(validate).not.toHaveBeenCalled();
+
+      fireEvent.submit(screen.getByRole('form'));
+      expect(validate).toHaveBeenCalledOnce();
+    });
+
     it('waits for blur to validate a number typed over an invalid one', async () => {
       const validate = vi.fn((value: unknown) => (value === 5 ? 'Unavailable' : null));
       await render(
@@ -3875,7 +4012,7 @@ describe('<NumberField />', () => {
           details.cancel();
         }
       });
-      await render(<NumberField onValueChange={onValueChange} />);
+      const { setProps } = await render(<NumberField onValueChange={onValueChange} />);
       const input = screen.getByRole<HTMLInputElement>('textbox');
 
       await act(async () => input.focus());
@@ -3883,6 +4020,7 @@ describe('<NumberField />', () => {
       input.setSelectionRange(4, 4);
       pasteText(input, '9');
       expect(onValueChange.mock.lastCall?.[0]).toBe(1.509);
+      await setProps({ onValueChange });
       expect(input).toHaveValue('1.50');
 
       fireEvent.keyDown(input, { key: 'ArrowUp' });

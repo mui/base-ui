@@ -82,7 +82,6 @@ export const NumberFieldInput = React.forwardRef(function NumberFieldInput(
     setTouched,
     setDirty,
     validityData,
-    state: fieldState,
     invalid,
     shouldValidateOnChange,
     validation,
@@ -107,6 +106,7 @@ export const NumberFieldInput = React.forwardRef(function NumberFieldInput(
   });
 
   const hasInitialValueRef = React.useRef(false);
+  const previousValueRef = React.useRef(value);
 
   useValueChanged(value, () => {
     clearErrors(name);
@@ -122,19 +122,24 @@ export const NumberFieldInput = React.forwardRef(function NumberFieldInput(
     validation.change(value);
   });
 
-  // The field captures its initial value when the control is first enabled, in the same commit.
-  useIsoLayoutEffect(() => {
-    hasInitialValueRef.current ||= !disabled;
-  }, [disabled]);
-
-  // Submitting unparseable text validates it as empty, so once blur restores the number, any error
-  // has to be checked against that number.
+  // Submitting unparseable text validates it as empty. Once the text holds the same number again,
+  // check any error against that number, since the hook above only runs when `value` changes.
   const isUnparseable = formValue !== value;
   useValueChanged(isUnparseable, () => {
-    if (!isUnparseable && !fieldState.focused && validityData.state.valid === false) {
+    if (
+      !isUnparseable &&
+      value === previousValueRef.current &&
+      validityData.state.valid === false
+    ) {
       validation.commit(value);
     }
   });
+
+  useIsoLayoutEffect(() => {
+    previousValueRef.current = value;
+    // The field captures its initial value when the control is first enabled, in the same commit.
+    hasInitialValueRef.current ||= !disabled;
+  }, [value, disabled]);
 
   const inputProps: React.ComponentProps<'input'> = {
     id,
