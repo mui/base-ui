@@ -540,6 +540,75 @@ describe('<Combobox.Input />', () => {
       expect(input.selectionEnd).toBe(input.value.length);
     });
 
+    describe.each([
+      { type: 'email', typed: 'b@c.d', first: 'a', last: 'e', expected: 'ab@c.de' },
+      { type: 'number', typed: '23', first: '1', last: '4', expected: '1234' },
+    ])('Home and End in a $type input', ({ type, typed, first, last, expected }) => {
+      it('moves the caret', async () => {
+        const { user } = await render(
+          <Combobox.Root>
+            <Combobox.Input type={type} />
+          </Combobox.Root>,
+        );
+
+        const input = screen.getByRole<HTMLInputElement>('combobox');
+        expect(input.selectionStart).toBe(null);
+
+        // The caret can't be read on these types, so type a character where it lands.
+        await user.type(input, typed);
+        await user.keyboard(`{Home}${first}{End}${last}`);
+
+        expect(input.value).toBe(expected);
+      });
+
+      it('keeps the keys from reaching a parent', async () => {
+        const handleKeyDown = vi.fn((event: React.KeyboardEvent) => event.key);
+        const { user } = await render(
+          <div onKeyDown={handleKeyDown}>
+            <Combobox.Root>
+              <Combobox.Input type={type} />
+            </Combobox.Root>
+          </div>,
+        );
+
+        await user.type(screen.getByRole('combobox'), first);
+        expect(handleKeyDown).toHaveLastReturnedWith(first);
+        handleKeyDown.mockClear();
+
+        await user.keyboard('{Home}{End}');
+        expect(handleKeyDown).not.toHaveBeenCalled();
+      });
+
+      it('moves the caret when the input is inside the popup', async () => {
+        const { user } = await render(
+          <Combobox.Root defaultOpen items={['apple', 'banana']} filter={null}>
+            <Combobox.Trigger>Open</Combobox.Trigger>
+            <Combobox.Portal>
+              <Combobox.Positioner>
+                <Combobox.Popup>
+                  <Combobox.Input type={type} data-testid="input" />
+                  <Combobox.List>
+                    {(item: string) => (
+                      <Combobox.Item key={item} value={item}>
+                        {item}
+                      </Combobox.Item>
+                    )}
+                  </Combobox.List>
+                </Combobox.Popup>
+              </Combobox.Positioner>
+            </Combobox.Portal>
+          </Combobox.Root>,
+        );
+
+        const input = screen.getByTestId<HTMLInputElement>('input');
+
+        await user.type(input, typed);
+        await user.keyboard(`{Home}${first}{End}${last}`);
+
+        expect(input.value).toBe(expected);
+      });
+    });
+
     it.skipIf(isJSDOM)(
       'scrolls to the start and end when pressing Home/End on overflowing input',
       async () => {
