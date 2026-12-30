@@ -1450,6 +1450,48 @@ describe('<OTPField.Root />', () => {
       },
     );
 
+    it('submits a new code from `onValueComplete` after a server error', async () => {
+      const handleSubmit = vi.fn();
+      const handleComplete = vi.fn();
+
+      function App() {
+        const [errors, setErrors] = React.useState({});
+        const formRef = React.useRef<HTMLFormElement>(null);
+
+        return (
+          <Form
+            ref={formRef}
+            errors={errors}
+            onFormSubmit={(values) => {
+              handleSubmit(values);
+              setErrors({ otp: 'Wrong code' });
+            }}
+          >
+            <Field.Root name="otp">
+              <OTPField
+                onValueComplete={(value) => {
+                  handleComplete(value);
+                  formRef.current?.requestSubmit();
+                }}
+              />
+              <Field.Error data-testid="error" />
+            </Field.Root>
+          </Form>
+        );
+      }
+
+      await render(<App />);
+
+      const [firstInput] = screen.getAllByRole<HTMLInputElement>('textbox');
+
+      pasteText(firstInput, '123456');
+      expect(screen.getByTestId('error')).toHaveTextContent('Wrong code');
+
+      pasteText(firstInput, '654321');
+      expect(handleComplete.mock.calls).toEqual([['123456'], ['654321']]);
+      expect(handleSubmit.mock.calls).toEqual([[{ otp: '123456' }], [{ otp: '654321' }]]);
+    });
+
     describe('prop: autoSubmit', () => {
       const flushSyncLifecycleError = 'flushSync was called from inside a lifecycle method';
 

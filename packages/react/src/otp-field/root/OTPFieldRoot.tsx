@@ -251,7 +251,7 @@ export const OTPFieldRoot = React.forwardRef(function OTPFieldRoot(
       setFocusedIndex(value.length);
     }
 
-    if (autoSubmit && invalid && pendingCompleteValueRef.current) {
+    if (invalid && pendingCompleteValueRef.current) {
       setCompletionDeferred(true);
     } else {
       completePendingValue();
