@@ -1,4 +1,4 @@
-import { expect, vi, describe, it } from 'vitest';
+import { expect, vi, describe, it, onTestFinished } from 'vitest';
 import * as React from 'react';
 import * as ReactDOM from 'react-dom';
 import { RadioGroup } from '@base-ui/react/radio-group';
@@ -1975,6 +1975,61 @@ describe('<RadioGroup />', () => {
               <RadioGroup required defaultValue={null}>
                 <Radio.Root value="a" />
                 <Radio.Root value={null} />
+              </RadioGroup>
+            </Field.Root>
+            <button type="submit">Submit</button>
+          </Form>,
+        );
+
+        await user.click(screen.getByText('Submit'));
+        expect(onFormSubmit).toHaveBeenCalledTimes(1);
+      },
+    );
+
+    // Browsers group named radios per form, so unnamed ones should behave the same.
+    describe.skipIf(isJSDOM).each([
+      { groupName: 'an unnamed', name: undefined },
+      { groupName: 'a named', name: 'plan' },
+    ])('$groupName group with a radio in another form', ({ name }) => {
+      it.each([
+        { title: 'ignores its required state', required: false, checked: false, submits: 1 },
+        { title: 'ignores its selection', required: true, checked: true, submits: 0 },
+      ])('$title', async ({ required, checked, submits }) => {
+        const otherForm = document.body.appendChild(document.createElement('form'));
+        onTestFinished(() => otherForm.remove());
+        const onFormSubmit = vi.fn();
+
+        const { user } = await render(
+          <Form onFormSubmit={onFormSubmit}>
+            <Field.Root>
+              <RadioGroup name={name} required={required} defaultValue={checked ? 'other' : null}>
+                <Radio.Root value="local" />
+                {ReactDOM.createPortal(<Radio.Root value="other" required />, otherForm)}
+              </RadioGroup>
+            </Field.Root>
+            <button type="submit">Submit</button>
+          </Form>,
+        );
+
+        const otherInput = otherForm.querySelector('input')!;
+        expect(otherInput.required).toBe(true);
+        expect(otherInput.checked).toBe(checked);
+
+        await user.click(screen.getByText('Submit'));
+        expect(onFormSubmit).toHaveBeenCalledTimes(submits);
+      });
+    });
+
+    it.skipIf(isJSDOM)(
+      'submits an unnamed required group with a disabled selected radio',
+      async () => {
+        const onFormSubmit = vi.fn();
+        const { user } = await render(
+          <Form onFormSubmit={onFormSubmit}>
+            <Field.Root>
+              <RadioGroup required defaultValue="b">
+                <Radio.Root value="a" />
+                <Radio.Root value="b" disabled />
               </RadioGroup>
             </Field.Root>
             <button type="submit">Submit</button>

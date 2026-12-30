@@ -31,10 +31,10 @@ export type RegisteredInputs = Map<HTMLInputElement, RegisteredInput>;
  * the form for both validation and values projected into `onFormSubmit`.
  */
 export function isEligibleInput(input: HTMLInputElement, formElement: HTMLFormElement | null) {
-  if (input.matches(':disabled')) {
-    return false;
-  }
+  return !input.matches(':disabled') && isAssociatedInput(input, formElement);
+}
 
+function isAssociatedInput(input: HTMLInputElement, formElement: HTMLFormElement | null) {
   if (!formElement || input.form === formElement) {
     return true;
   }
@@ -70,13 +70,21 @@ function findRepresentativeInput(
  * Browsers never report `valueMissing` for radios without a `name`. When an unnamed required group
  * has no selection, returns a named copy that does, along with the browser's localized message.
  */
-function resolveUnnamedRadio(input: HTMLInputElement | null, inputs: RegisteredInputs) {
+function resolveUnnamedRadio(
+  input: HTMLInputElement | null,
+  inputs: RegisteredInputs,
+  formElement: HTMLFormElement | null,
+) {
   if (input?.type !== 'radio' || input.name) {
     return input;
   }
 
   let required = false;
   for (const radio of inputs.keys()) {
+    if (!isAssociatedInput(radio, formElement)) {
+      continue;
+    }
+    // A disabled selection still counts, like it does for named radios.
     if (radio.checked) {
       return input;
     }
@@ -206,7 +214,7 @@ export function useFieldValidation(
         registeredInputs.size > 0
           ? findRepresentativeInput(registeredInputs, elementRef.current)
           : inputRef.current;
-      return resolveUnnamedRadio(input, registeredInputs);
+      return resolveUnnamedRadio(input, registeredInputs, elementRef.current);
     }
 
     // A field with no eligible input has no native constraint, but its custom validator still
