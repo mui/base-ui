@@ -1599,6 +1599,33 @@ describe('<RadioGroup />', () => {
         fireEvent.click(screen.getByText('Banana'));
         expect(changeSpy.mock.results.at(-1)?.value).toBe('banana');
       });
+
+      it('gives each radio in a shared Field.Root its own accessible name', async () => {
+        await render(
+          <Field.Root name="apples">
+            <Field.Label>Apples</Field.Label>
+            <RadioGroup>
+              <label>
+                <Radio.Root value="fuji" data-testid="fuji" />
+                Fuji
+              </label>
+              <label>
+                <Radio.Root value="gala" data-testid="gala" />
+                Gala
+              </label>
+            </RadioGroup>
+          </Field.Root>,
+        );
+
+        expect(screen.getByRole('radiogroup')).toHaveAccessibleName('Apples');
+        ['Fuji', 'Gala'].forEach((name, index) => {
+          const testId = ['fuji', 'gala'][index];
+          const labelId = screen.getByTestId(testId).getAttribute('aria-labelledby')!;
+          expect(labelId).not.toBe(null);
+          expect(document.getElementById(labelId)).toHaveTextContent(name);
+          expect(screen.getByTestId(testId)).toHaveAccessibleName(name);
+        });
+      });
     });
 
     describe('Field.Description', () => {
