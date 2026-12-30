@@ -1,6 +1,8 @@
 import * as React from 'react';
+import * as ReactDOM from 'react-dom';
 import { expect, vi, describe, it } from 'vitest';
 import { act, fireEvent, flushMicrotasks, screen, waitFor } from '@mui/internal-test-utils';
+import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import type { UserEvent } from '@testing-library/user-event';
 import type { createRenderer } from '#test-utils';
 import { isJSDOM } from '#test-utils';
@@ -58,6 +60,7 @@ export function detachedTriggersConformanceTests(config: DetachedTriggersTestCon
       positionerProps,
       withViewport = false,
       triggerProps: fixtureTriggerProps,
+      triggerOverrides,
     } = props;
     const detached = mode === 'detached';
 
@@ -72,6 +75,7 @@ export function detachedTriggersConformanceTests(config: DetachedTriggersTestCon
           id={`trigger-${number}`}
           data-testid={`trigger-${number}`}
           payload={number}
+          {...triggerOverrides?.[index]}
         >
           {`Trigger ${number}`}
         </Trigger>
@@ -237,6 +241,201 @@ export function detachedTriggersConformanceTests(config: DetachedTriggersTestCon
   }
 
   describe('detached triggers conformance', () => {
+    describe('inline payloads inside a function-child Root', () => {
+      function InlinePayload(props: {
+        createPayload: () => { getLabel: () => string };
+        handle?: unknown;
+        onRender?: () => void;
+      }) {
+        const { createPayload, handle, onRender } = props;
+        const handleProps = handle ? { handle } : {};
+
+        return (
+          <Root {...handleProps} open triggerId="trigger">
+            {({ payload }: { payload: { getLabel: () => string } | undefined }) => {
+              onRender?.();
+              return (
+                <React.Fragment>
+                  <Trigger
+                    {...triggerProps}
+                    {...handleProps}
+                    id="trigger"
+                    payload={createPayload()}
+                  >
+                    Trigger
+                  </Trigger>
+                  <span data-testid="root-payload">{payload?.getLabel()}</span>
+                </React.Fragment>
+              );
+            }}
+          </Root>
+        );
+      }
+
+      function getRootPayload() {
+        return screen.getByTestId('root-payload').textContent;
+      }
+
+      // The labels are read through stable functions, so only the payload's own shape differs.
+      const labels: Record<string, () => string> = { a: () => 'a', b: () => 'b' };
+      const shapes = [
+        { shape: 'flat', create: (label: string) => ({ getLabel: labels[label] }) },
+        {
+          shape: 'nested',
+          create: (label: string) => ({ getLabel: labels[label], nested: { label } }),
+        },
+        { shape: 'function', create: (label: string) => ({ getLabel: () => label }) },
+        {
+          shape: 'class instance',
+          create: (label: string) => ({ getLabel: labels[label], map: new Map([[label, label]]) }),
+        },
+      ];
+
+      it.each(shapes)('settles and delivers changes of a $shape payload', async ({ create }) => {
+        const { setProps } = await render(<InlinePayload createPayload={() => create('a')} />);
+        expect(getRootPayload()).toBe('a');
+
+        await setProps({ createPayload: () => create('b') });
+        expect(getRootPayload()).toBe('b');
+      });
+
+      it('settles when the trigger is connected to its own Root with a handle', async () => {
+        await render(
+          <InlinePayload createPayload={() => ({ getLabel: () => 'a' })} handle={createHandle()} />,
+        );
+        expect(getRootPayload()).toBe('a');
+      });
+
+      it.skipIf(isJSDOM)('opens with and switches between triggers', async () => {
+        const { user } = await render(
+          <Root>
+            {({ payload }: { payload: { getLabel: () => string } | undefined }) => (
+              <React.Fragment>
+                {[1, 2].map((number) => (
+                  <Trigger
+                    key={number}
+                    {...triggerProps}
+                    data-testid={`trigger-${number}`}
+                    payload={{ getLabel: () => String(number) }}
+                  >
+                    {`Trigger ${number}`}
+                  </Trigger>
+                ))}
+                <Portal>
+                  {Positioner ? (
+                    <Positioner>
+                      <Popup data-testid="popup">{payload?.getLabel()}</Popup>
+                    </Positioner>
+                  ) : (
+                    <Popup data-testid="popup">{payload?.getLabel()}</Popup>
+                  )}
+                </Portal>
+              </React.Fragment>
+            )}
+          </Root>,
+        );
+
+        await openWith(primaryInteraction, user, getTrigger(1));
+        await waitFor(() => {
+          expect(screen.getByTestId('popup').textContent).toBe('1');
+        });
+        expectActiveTrigger(1);
+
+        await switchTrigger(primaryInteraction, user, getTrigger(1), getTrigger(2));
+        await waitFor(() => {
+          expect(screen.getByTestId('popup').textContent).toBe('2');
+        });
+        expectActiveTrigger(2);
+      });
+
+      it('renders the Root once more for an update that keeps an equal payload', async () => {
+        const onRender = vi.fn();
+        const { setProps } = await render(
+          <InlinePayload createPayload={() => ({ getLabel: labels.a })} onRender={onRender} />,
+          { strict: false },
+        );
+        expect(getRootPayload()).toBe('a');
+
+        onRender.mockClear();
+        await setProps({ createPayload: () => ({ getLabel: labels.a }) });
+        expect(onRender).toHaveBeenCalledTimes(2);
+      });
+
+      it.each([
+        { when: 'with the trigger', withPayload: false },
+        { when: 'once the payload arrives', withPayload: true },
+      ])('delivers a change from a layout effect that mounts $when', async ({ withPayload }) => {
+        function Content(props: { onMount: () => void }) {
+          const { onMount } = props;
+          useIsoLayoutEffect(() => onMount(), [onMount]);
+          return null;
+        }
+
+        function App() {
+          const [label, setLabel] = React.useState('a');
+          const handleMount = React.useCallback(() => setLabel('b'), []);
+
+          return (
+            <Root open triggerId="trigger">
+              {({ payload }: { payload: { getLabel: () => string } | undefined }) => (
+                <React.Fragment>
+                  <Trigger {...triggerProps} id="trigger" payload={{ getLabel: () => label }}>
+                    Trigger
+                  </Trigger>
+                  <span data-testid="root-payload">{payload?.getLabel()}</span>
+                  {(!withPayload || payload) && <Content onMount={handleMount} />}
+                </React.Fragment>
+              )}
+            </Root>
+          );
+        }
+
+        await render(<App />);
+        expect(getRootPayload()).toBe('b');
+      });
+
+      it('delivers every change of a detached trigger made in the same task', async () => {
+        const handle = createHandle();
+        let updateLabel: (label: string) => void = () => {};
+
+        function DetachedTrigger() {
+          const [label, setLabel] = React.useState('a');
+          updateLabel = (nextLabel) => ReactDOM.flushSync(() => setLabel(nextLabel));
+          return (
+            <Trigger
+              {...triggerProps}
+              handle={handle}
+              id="trigger"
+              payload={{ getLabel: () => label }}
+            >
+              Trigger
+            </Trigger>
+          );
+        }
+
+        await render(
+          <React.Fragment>
+            <DetachedTrigger />
+            <Root handle={handle} open triggerId="trigger">
+              {({ payload }: { payload: { getLabel: () => string } | undefined }) => (
+                <span data-testid="root-payload">{payload?.getLabel()}</span>
+              )}
+            </Root>
+          </React.Fragment>,
+        );
+        expect(getRootPayload()).toBe('a');
+
+        const seen: Array<string | null> = [];
+        await act(async () => {
+          for (const label of ['b', 'c', 'd', 'e', 'f']) {
+            updateLabel(label);
+            seen.push(getRootPayload());
+          }
+        });
+        expect(seen).toEqual(['b', 'c', 'd', 'e', 'f']);
+      });
+    });
+
     describe.each([{ mode: 'contained' as const }, { mode: 'detached' as const }])(
       '$mode triggers',
       ({ mode }) => {
@@ -408,6 +607,40 @@ export function detachedTriggersConformanceTests(config: DetachedTriggersTestCon
               expect(close).toHaveFocus();
             },
           );
+
+          it('associates a controlled `triggerId` with a trigger whose `render` element sets the `id`', async () => {
+            await render(
+              <Fixture
+                mode={mode}
+                handle={getHandle()}
+                rootProps={{ open: true, triggerId: 'rendered-2' }}
+                triggerOverrides={['rendered-1', 'rendered-2'].map((id) => ({
+                  id: undefined,
+                  render: <button type="button" id={id} />,
+                }))}
+              />,
+            );
+
+            await waitForPopupOpen();
+            expect(getTrigger(2)).toHaveAttribute('id', 'rendered-2');
+            expect(screen.getByTestId('content').textContent).toBe('2');
+            expectActiveTrigger(2);
+          });
+
+          it('claims a lone trigger whose `render` element clears the `id`', async () => {
+            const { user } = await render(
+              <Fixture
+                mode={mode}
+                handle={getHandle()}
+                triggerCount={1}
+                triggerOverrides={[{ render: <button type="button" id={undefined} /> }]}
+              />,
+            );
+
+            await openWith(primaryInteraction, user, getTrigger(1));
+            await waitForContent('1');
+            expectActiveTrigger(1, 1);
+          });
 
           it('opens initially with the payload of a non-first `defaultTriggerId`', async () => {
             await render(
@@ -980,4 +1213,8 @@ interface FixtureProps {
    * Props applied to every trigger, over the config's `triggerProps`.
    */
   triggerProps?: Record<string, unknown>;
+  /**
+   * Props for each trigger by position, over the default `id`, `payload` and `handle`.
+   */
+  triggerOverrides?: ReadonlyArray<Record<string, unknown>>;
 }

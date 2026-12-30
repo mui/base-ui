@@ -15,9 +15,8 @@ import { useClick } from '../../utils/popups/interactions/useClick';
 import { useHoverTriggerInteraction } from '../../utils/popups/interactions/useHoverTriggerInteraction';
 import { OPEN_DELAY } from '../utils/constants';
 import type { PopoverHandle } from '../store/PopoverHandle';
-import { useBaseUiId } from '../../internals/useBaseUiId';
 import { FocusGuard } from '../../utils/popups/focus/FocusGuard';
-import { useTriggerDataForwarding } from '../../utils/popups/popupStoreUtils';
+import { useTriggerDataForwarding, useTriggerId } from '../../utils/popups/popupStoreUtils';
 import { usePopupHandleStore } from '../../utils/popups/usePopupHandleStore';
 import { useTriggerFocusGuards } from '../../utils/popups/useTriggerFocusGuards';
 import { useOpenMethodTriggerProps } from '../../utils/popups/interactions/useOpenInteractionType';
@@ -53,7 +52,7 @@ export const PopoverTrigger = fastComponentRef(function PopoverTrigger(
     );
   }
 
-  const thisTriggerId = useBaseUiId(idProp);
+  const thisTriggerId = useTriggerId(componentProps);
   const isTriggerActive = store.useState('isTriggerActive', thisTriggerId);
   const isOpenedByThisTrigger = store.useState('isOpenedByTrigger', thisTriggerId);
   const popupId = store.useState('triggerPopupId', thisTriggerId);

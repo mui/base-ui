@@ -163,6 +163,10 @@ export type PopupStoreContext<ChangeEventDetails> = PopupInteractionContext & {
    */
   readonly popupRef: React.RefObject<HTMLElement | null>;
   /**
+   * The payload the Root last committed with.
+   */
+  renderedPayload: unknown;
+  /**
    * Callback fired when the open state changes.
    */
   onOpenChange?: ((open: boolean, eventDetails: ChangeEventDetails) => void) | undefined;
@@ -183,6 +187,7 @@ export function createPopupStoreContext() {
   return {
     popupRef: React.createRef<HTMLElement>(),
     triggerElements: new PopupTriggerMap(),
+    renderedPayload: undefined,
     onOpenChange: undefined,
     onOpenChangeComplete: undefined,
     events: createEventEmitter<PopupEventMap>(),

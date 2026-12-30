@@ -3,11 +3,14 @@ import * as React from 'react';
 import { useSyncedValues } from '@base-ui/utils/store';
 import type { SelectorStore } from '@base-ui/utils/store';
 import { EMPTY_OBJECT } from '@base-ui/utils/empty';
+import { fastObjectShallowCompare } from '@base-ui/utils/fastObjectShallowCompare';
 import type { InteractionType } from '@base-ui/utils/useEnhancedClickHandler';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { FOCUSABLE_ATTRIBUTE } from './constants';
+import { useBaseUiId } from '../../internals/useBaseUiId';
 import { useOpenChangeComplete } from '../../internals/useOpenChangeComplete';
+import { resolveRenderedId } from '../../internals/resolveRenderedId';
 import type { HTMLProps } from '../../internals/types';
 import type {
   PopupStoreState,
@@ -50,6 +53,17 @@ export function usePopupOpenComplete(
       }
     },
   });
+}
+
+const MAX_PAYLOAD_REPUBLISHES = 2;
+
+/**
+ * Returns the id a trigger registers under, which is the one its element renders with. A trigger
+ * whose element renders without an id still needs one to register.
+ */
+export function useTriggerId(componentProps: { id?: string | undefined; render?: unknown }) {
+  const defaultId = useBaseUiId(componentProps.id);
+  return resolveRenderedId(componentProps, defaultId) || defaultId;
 }
 
 function syncTriggerCount(store: PopupTriggerDataStore<PopupStoreState<unknown>>) {
@@ -179,12 +193,34 @@ export function useTriggerDataForwarding<
     return () => registerTrigger(null);
   }, [registerTrigger, triggerElementRef, store, triggerId]);
 
+  const republishCountRef = React.useRef(0);
+
   useIsoLayoutEffect(() => {
     if (isMountedByThisTrigger) {
       const changes = {
         activeTriggerElement: triggerElementRef.current,
         ...stateUpdates,
-      } as Pick<Readonly<State>, Key | 'activeTriggerElement'>;
+      } as Pick<State, Key | 'activeTriggerElement' | 'payload'>;
+
+      // A Root calls its function child again for each payload, so a trigger inside it that creates
+      // its payload inline has a new one every time. This effect runs before the Root's, so the
+      // Root is still behind when this commit is its response to the last payload.
+      const { payload } = store.state;
+      let republishCount = 0;
+      if (payload !== store.context.renderedPayload) {
+        // Values such as inline functions never compare equal. Let a few through, as the commit can
+        // also include an unrelated update that changed the payload.
+        if (
+          republishCountRef.current === MAX_PAYLOAD_REPUBLISHES ||
+          fastObjectShallowCompare(payload as object, changes.payload as object)
+        ) {
+          changes.payload = payload;
+        } else {
+          republishCount = republishCountRef.current + 1;
+        }
+      }
+      republishCountRef.current = republishCount;
+
       store.update(changes);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps

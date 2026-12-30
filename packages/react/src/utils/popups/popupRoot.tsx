@@ -152,6 +152,10 @@ export function usePopupRootWithPopupId<Store extends PopupRootStore>(
   const mounted = store.useState('mounted');
   const payload = store.useState('payload') as Store['state']['payload'];
 
+  useIsoLayoutEffect(() => {
+    store.context.renderedPayload = payload;
+  }, [store, payload]);
+
   useImplicitActiveTrigger(store, { closeOnActiveTriggerUnmount });
 
   const transitionStatus = usePopupRootTransitions(
