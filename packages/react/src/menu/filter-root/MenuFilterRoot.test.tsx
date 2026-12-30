@@ -398,6 +398,79 @@ describe('<Menu.FilterProvider><Menu.Root/></Menu.FilterProvider>', () => {
         expect(input).toHaveAttribute('aria-activedescendant', rename.id);
       });
 
+      it.each([
+        // The rendered items are the same before and after the query.
+        { name: 'matches every item', items: ['Copy link', 'Copy text'] },
+        { name: 'removes an item before it', items: ['Archive', 'Copy link', 'Copy text'] },
+      ])('skips a hidden first match when the query $name', async ({ items }) => {
+        const onSelect = vi.fn();
+        const { user } = await render(
+          <Menu.FilterProvider autoHighlight>
+            <Menu.Root defaultOpen>
+              <Menu.Portal>
+                <Menu.Positioner>
+                  <Menu.Popup>
+                    <Menu.Input aria-label="Filter actions" />
+                    <Menu.List>
+                      {items.map((item) => (
+                        <Menu.Item
+                          key={item}
+                          style={item === 'Copy link' ? { display: 'none' } : undefined}
+                          onClick={() => onSelect(item)}
+                        >
+                          {item}
+                        </Menu.Item>
+                      ))}
+                    </Menu.List>
+                  </Menu.Popup>
+                </Menu.Positioner>
+              </Menu.Portal>
+            </Menu.Root>
+          </Menu.FilterProvider>,
+        );
+
+        const input = screen.getByRole('searchbox', { name: 'Filter actions' });
+        await user.type(input, 'copy');
+
+        const item = screen.getByRole('menuitem', { name: 'Copy text' });
+        expect(item).toHaveAttribute('data-highlighted');
+        expect(input).toHaveAttribute('aria-activedescendant', item.id);
+
+        await user.keyboard('[Enter]');
+        expect(onSelect.mock.calls).toEqual([['Copy text']]);
+      });
+
+      it('does not activate the only match when it is hidden', async () => {
+        const onSelect = vi.fn();
+        const { user } = await render(
+          <Menu.FilterProvider autoHighlight>
+            <Menu.Root defaultOpen>
+              <Menu.Portal>
+                <Menu.Positioner>
+                  <Menu.Popup>
+                    <Menu.Input aria-label="Filter actions" />
+                    <Menu.List>
+                      <Menu.Item style={{ display: 'none' }} onClick={onSelect}>
+                        Copy
+                      </Menu.Item>
+                      <Menu.Item>Delete</Menu.Item>
+                    </Menu.List>
+                  </Menu.Popup>
+                </Menu.Positioner>
+              </Menu.Portal>
+            </Menu.Root>
+          </Menu.FilterProvider>,
+        );
+
+        const input = screen.getByRole('searchbox', { name: 'Filter actions' });
+        await user.type(input, 'copy');
+        expect(screen.queryByText('Delete')).toBe(null);
+        expect(input).not.toHaveAttribute('aria-activedescendant');
+
+        await user.keyboard('[Enter]');
+        expect(onSelect).not.toHaveBeenCalled();
+      });
+
       it.each([true, 'always'] as const)(
         'keeps a highlight when typing does not change the trimmed query with autoHighlight=%s',
         async (autoHighlight) => {
