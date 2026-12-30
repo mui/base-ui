@@ -120,6 +120,10 @@ function createHoverIntent(store: PopupInteractionStore) {
   // trigger still reads it, but it says nothing about how the popup opens next.
   let endedOpenEvent: Event | undefined;
 
+  // Changes when the popup closes, or the `open` prop opens it without a request. The safe polygon's
+  // timeout outlives its listener, so it compares this to leave a later session alone.
+  let session = 0;
+
   let canRest = false;
   let restPending = false;
 
@@ -263,7 +267,9 @@ function createHoverIntent(store: PopupInteractionStore) {
   // A close still pending from a hover too short to open the popup must not close it once something
   // else opens it. A pending hover open stays, as the parent can ignore this request.
   events.on('openChange', (details) => {
-    if (details.open && isCloseTimeout && !store.select('open')) {
+    if (!details.open) {
+      session += 1;
+    } else if (isCloseTimeout && !store.select('open')) {
       openChangeTimeout.clear();
     }
   });
@@ -279,6 +285,7 @@ function createHoverIntent(store: PopupInteractionStore) {
       endedOpenEvent = context.openEvent;
     }
 
+    session += 1;
     release();
   });
 
@@ -468,6 +475,7 @@ function createHoverIntent(store: PopupInteractionStore) {
 
               const currentTrigger = triggerElementRef.current;
               const doc = ownerDocument(store.select('anchorElement'));
+              const leftSession = session;
 
               const handler = safePolygon({
                 ...positioning,
@@ -477,6 +485,10 @@ function createHoverIntent(store: PopupInteractionStore) {
                 tree: store.select('popupTree'),
                 nodeId: store.select('popupNodeId'),
                 onClose() {
+                  if (session !== leftSession) {
+                    return;
+                  }
+
                   unblock();
                   stopSafePolygon();
 
