@@ -226,9 +226,16 @@ describe('<ScrollArea.Content />', () => {
     },
   );
 
-  it.skipIf(isJSDOM)(
-    'returns the viewport to the tab order when replacement content grows',
-    async () => {
+  const EmptyContent = React.forwardRef<HTMLDivElement>(function EmptyContent() {
+    return null;
+  });
+
+  it.skipIf(isJSDOM).each([
+    { name: 'shrinks', replacement: <section /> },
+    { name: 'renders nothing', replacement: <EmptyContent /> },
+  ])(
+    'updates the tab order when replacement content $name and then overflows again',
+    async ({ replacement }) => {
       const renderArea = (element: React.ReactElement, height: number) => (
         <ScrollArea.Root style={{ width: 100, height: 100 }}>
           <ScrollArea.Viewport data-testid="viewport" style={{ width: '100%', height: '100%' }}>
@@ -241,7 +248,7 @@ describe('<ScrollArea.Content />', () => {
       const viewport = screen.getByTestId('viewport');
       await waitFor(() => expect(viewport).toHaveAttribute('tabindex', '0'));
 
-      await rerender(renderArea(<section />, 50));
+      await rerender(renderArea(replacement, 50));
       await waitFor(() => expect(viewport).toHaveAttribute('tabindex', '-1'));
 
       await rerender(renderArea(<section />, 500));
