@@ -32,15 +32,7 @@ export const PopoverPopup = React.forwardRef(function PopoverPopup(
   componentProps: PopoverPopup.Props,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const {
-    render,
-    className,
-    style,
-    initialFocus,
-    finalFocus,
-    id: idProp,
-    ...elementProps
-  } = componentProps;
+  const { initialFocus, finalFocus, id: idProp, ...elementProps } = componentProps;
 
   const store = usePopoverRootContext();
 
@@ -90,7 +82,7 @@ export const PopoverPopup = React.forwardRef(function PopoverPopup(
     transitionStatus,
   };
 
-  const element = useRenderElement('div', componentProps, {
+  const element = useRenderElement('div', elementProps, {
     state,
     ref: [forwardedRef, store.context.popupRef, setPopupElement],
     props: [

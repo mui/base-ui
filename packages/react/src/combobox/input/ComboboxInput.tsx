@@ -30,12 +30,7 @@ import { getHighlightReason } from '../../utils/getHighlightReason';
 import type { Side } from '../../internals/useAnchorPositioning';
 import { useDirection } from '../../internals/direction-context/DirectionContext';
 import { ComboboxInternalDismissButton } from '../utils/ComboboxInternalDismissButton';
-import {
-  clickHighlightedItem,
-  getChipNavigationKeys,
-  useListEmpty,
-  usePopupSide,
-} from '../utils/parts';
+import { clickHighlightedItem, getChipNavigationKeys, useListEmpty } from '../utils/parts';
 
 /**
  * A text input to search for items in the list.
@@ -83,14 +78,12 @@ export const ComboboxInput = React.forwardRef(function ComboboxInput(
   const inputProps = store.useField('inputProps');
   const triggerProps = store.useState('triggerProps', true);
   const open = store.useState('open');
-  const mounted = store.useState('mounted');
-  const selectedValue = store.useField('selectedValue');
   const rootId = store.useField('id');
   const inline = store.useField('inline');
   const modal = store.useField('modal');
 
   const autoHighlightEnabled = Boolean(autoHighlightMode);
-  const popupSide = usePopupSide(store);
+  const popupSide = store.useState('visiblePopupSide');
   const disabled = fieldDisabled || comboboxDisabled || disabledProp;
   const listEmpty = useListEmpty();
 
@@ -150,7 +143,10 @@ export const ComboboxInput = React.forwardRef(function ComboboxInput(
     listEmpty,
   };
 
+  const typeaheadIndex = store.useField('typeaheadIndex');
   const element = useRenderElement('input', componentProps, {
+    // Mounting the popup input resets the query and can reorder the items during the search.
+    enabled: !hasPositionerParent || typeaheadIndex == null,
     state,
     ref: [forwardedRef, store.context.inputRef, setInputElement],
     props: [
@@ -198,8 +194,7 @@ export const ComboboxInput = React.forwardRef(function ComboboxInput(
           }
 
           if (validationMode === 'onBlur') {
-            const valueToValidate = selectionMode === 'none' ? inputValue : selectedValue;
-            validation.commit(valueToValidate);
+            validation.commit(store.context.getFieldValue());
           }
         },
         onCompositionStart(event) {
@@ -225,19 +220,8 @@ export const ComboboxInput = React.forwardRef(function ComboboxInput(
           const inputType = (nativeEvent as InputEvent).inputType;
           const autofillLikeInput = !inputType || inputType === 'insertReplacementText';
           // During composition the input is always considered typed into.
-          const shouldOpenOnInput = isComposingRef.current || !autofillLikeInput;
-
-          function maybeOpenOnInput(trimmed: string) {
-            if (readOnly || disabled || !trimmed || !shouldOpenOnInput) {
-              return;
-            }
-
-            store.setOpen(true, createChangeEventDetails(REASONS.inputChange, nativeEvent));
-            // When autoHighlight is enabled, keep the highlight (will be set to 0 in root).
-            if (!autoHighlightEnabled) {
-              clearHighlight(nativeEvent);
-            }
-          }
+          const isComposing = isComposingRef.current;
+          const shouldOpenOnInput = isComposing || !autofillLikeInput;
 
           // During IME composition, avoid propagating controlled updates to prevent
           // filtering the options prematurely so `Empty` won't show incorrectly.
@@ -245,38 +229,25 @@ export const ComboboxInput = React.forwardRef(function ComboboxInput(
           // events with some keyboards (e.g. Samsung keyboard with predictive text on
           // treats all text as always-composing).
           // https://github.com/mui/base-ui/issues/2942
-          if (isComposingRef.current) {
-            const nextVal = event.currentTarget.value;
-            setComposingValue(nextVal);
+          if (isComposing) {
+            setComposingValue(event.currentTarget.value);
+          } else {
+            const inputChangeDetails = createChangeEventDetails(REASONS.inputChange, nativeEvent);
+            store.context.setInputValue(event.currentTarget.value, inputChangeDetails);
 
-            if (nextVal === '' && !store.state.openOnInputClick && !store.state.inputInsidePopup) {
-              store.setOpen(false, createChangeEventDetails(REASONS.inputClear, nativeEvent));
+            if (inputChangeDetails.isCanceled) {
+              return;
             }
-
-            const trimmed = nextVal.trim();
-            const shouldMaintainHighlight = autoHighlightEnabled && trimmed !== '';
-
-            maybeOpenOnInput(trimmed);
-
-            if (open && store.state.activeIndex !== null && !shouldMaintainHighlight) {
-              clearHighlight(nativeEvent);
-            }
-
-            return;
           }
 
-          const inputChangeDetails = createChangeEventDetails(REASONS.inputChange, nativeEvent);
-          store.context.setInputValue(event.currentTarget.value, inputChangeDetails);
+          const nextValue = event.currentTarget.value;
+          const hasQuery = nextValue.trim() !== '';
 
-          if (inputChangeDetails.isCanceled) {
-            return;
-          }
+          if (nextValue === '' && !store.state.inputInsidePopup) {
+            const clearDetails = createChangeEventDetails(REASONS.inputClear, nativeEvent);
 
-          const empty = event.currentTarget.value === '';
-          const clearDetails = createChangeEventDetails(REASONS.inputClear, nativeEvent);
-
-          if (empty && !store.state.inputInsidePopup) {
-            if (selectionMode === 'single') {
+            // Text that is still being composed doesn't change the selection.
+            if (selectionMode === 'single' && !isComposing) {
               store.context.setSelectedValue(null, clearDetails);
             }
 
@@ -285,12 +256,20 @@ export const ComboboxInput = React.forwardRef(function ComboboxInput(
             }
           }
 
-          maybeOpenOnInput(event.currentTarget.value.trim());
+          if (hasQuery && shouldOpenOnInput && !readOnly && !disabled) {
+            store.setOpen(true, createChangeEventDetails(REASONS.inputChange, nativeEvent));
+            // When autoHighlight is enabled, keep the highlight (will be set to 0 in root).
+            if (!autoHighlightEnabled) {
+              clearHighlight(nativeEvent);
+            }
+          }
 
           // When the user types, ensure the list resets its highlight so that
           // virtual focus returns to the input (aria-activedescendant is
-          // cleared).
-          if (open && store.state.activeIndex !== null && !autoHighlightEnabled) {
+          // cleared). With autoHighlight, the root moves it once the typed value commits,
+          // which a composition that empties the input doesn't do.
+          const keepHighlight = autoHighlightEnabled && (hasQuery || !isComposing);
+          if (open && store.state.activeIndex !== null && !keepHighlight) {
             clearHighlight(nativeEvent);
           }
         },
@@ -313,6 +292,7 @@ export const ComboboxInput = React.forwardRef(function ComboboxInput(
           }
 
           const input = event.currentTarget;
+          const { selectedValue } = store.state;
           const scrollAmount = input.scrollWidth - input.clientWidth;
           const isRTL = direction === 'rtl';
 
@@ -332,7 +312,7 @@ export const ComboboxInput = React.forwardRef(function ComboboxInput(
             return;
           }
 
-          if (!mounted && event.key === 'Escape') {
+          if (event.key === 'Escape' && !store.select('mounted')) {
             const isClear =
               selectionMode === 'multiple' && Array.isArray(selectedValue)
                 ? selectedValue.length === 0

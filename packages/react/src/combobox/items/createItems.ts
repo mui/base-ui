@@ -3,7 +3,7 @@ import { error } from '@base-ui/utils/error';
 import { flattenLeafItems, stringifyAsLabel } from '../../internals/resolveValueLabel';
 import type { ItemEqualityComparer } from '../../internals/itemEquality';
 import { findCollectionItem } from './itemCollection';
-import type { ComboboxItemCollection } from './itemCollection';
+import type { ComboboxItemCollection, ItemCollection } from './itemCollection';
 
 export type ComboboxPrimitiveValue = string | number | bigint | boolean;
 
@@ -94,28 +94,51 @@ export function createComboboxItems<Item, Value extends ComboboxPrimitiveValue>(
   data: (ComboboxItemsData<Item> & RejectGroupShapedItems<Item>) | undefined,
   options: CreateComboboxItemsOptions<Item, Value>,
 ): ComboboxItemCollection<Item, Value> {
+  return createCollection(data, options) as unknown as ComboboxItemCollection<Item, Value>;
+}
+
+function createCollection<Item, Value extends ComboboxPrimitiveValue>(
+  data: ItemCollection<Item, Value>['data'],
+  options: CreateComboboxItemsOptions<Item, Value>,
+  isExternal = false,
+): ItemCollection<Item, Value> {
   const { getValue, getLabel } = options;
 
   let valueToItem: Map<Value, Item> | null = null;
+  let values: Value[] | null = null;
+
+  function getLeafItems(): readonly Item[] {
+    return data ? flattenLeafItems<Item>(data) : EMPTY_ARRAY;
+  }
+
+  function getValues() {
+    values ??= getLeafItems().map(value);
+    return values;
+  }
 
   // Lazily indexes the collection's own `data`, so the accessors never run at creation.
   function ensureDerived() {
     if (valueToItem === null) {
       const derived = new Map<Value, Item>();
 
-      const leafItems = data ? flattenLeafItems<Item>(data) : EMPTY_ARRAY;
+      const leafItems = getLeafItems();
+      // Only externally filtered items share this projection with list navigation.
+      if (isExternal) {
+        values ??= leafItems.map(value);
+      }
 
-      for (const item of leafItems) {
+      for (let index = 0; index < leafItems.length; index += 1) {
+        const item = leafItems[index];
         // Skipped defensively: the data is documented as free of nullish entries.
         if (item == null) {
           continue;
         }
 
-        const derivedValue = getValue(item);
+        const derivedValue = values?.[index] ?? getValue(item);
         // First occurrence wins, so a duplicated derived value resolves to one stable label.
         if (!derived.has(derivedValue)) {
           derived.set(derivedValue, item);
-        } else if (process.env.NODE_ENV !== 'production') {
+        } else if (process.env.NODE_ENV !== 'production' && !isExternal) {
           error(
             `Two items passed to createItems() derived the value ${String(derivedValue)}, so selection and label ` +
               'resolution cannot tell them apart: the first item wins the label and every item ' +
@@ -144,6 +167,8 @@ export function createComboboxItems<Item, Value extends ComboboxPrimitiveValue>(
     // items rather than an empty list that filters everything away.
     data,
     value,
+    values: getValues,
+    withData: (otherData) => createCollection(otherData, options, true),
     hasValue(itemValue: Value, isEqual: ItemEqualityComparer<Value>) {
       return findCollectionItem(ensureDerived(), itemValue, isEqual) !== undefined;
     },
@@ -160,5 +185,5 @@ export function createComboboxItems<Item, Value extends ComboboxPrimitiveValue>(
 
       return stringifyAsLabel(itemValue, fallback);
     },
-  } as unknown as ComboboxItemCollection<Item, Value>;
+  };
 }

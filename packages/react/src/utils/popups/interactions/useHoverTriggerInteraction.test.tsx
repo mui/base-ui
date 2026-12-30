@@ -199,7 +199,7 @@ describe.skipIf(!isJSDOM)('useHoverTriggerInteraction', () => {
                 refs.setReference(node);
                 triggerElementRef.current = node;
                 if (node) {
-                  context.rootStore.context.triggerElements.add('trigger', node);
+                  context.rootStore.context.triggerElements.set('trigger', node);
                 }
               }}
             >
@@ -210,7 +210,7 @@ describe.skipIf(!isJSDOM)('useHoverTriggerInteraction', () => {
             data-testid="other-trigger"
             ref={(node) => {
               if (node) {
-                context.rootStore.context.triggerElements.add('other-trigger', node);
+                context.rootStore.context.triggerElements.set('other-trigger', node);
               }
             }}
           />
@@ -291,7 +291,7 @@ describe.skipIf(!isJSDOM)('useHoverTriggerInteraction', () => {
               data-trigger-disabled
               ref={(node) => {
                 if (node) {
-                  context.rootStore.context.triggerElements.add('disabled-trigger', node);
+                  context.rootStore.context.triggerElements.set('disabled-trigger', node);
                 }
               }}
             />

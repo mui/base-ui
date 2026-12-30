@@ -8,11 +8,7 @@ import { contains, getTarget } from '@base-ui/utils/shadowDom';
 import type { BaseUIComponentProps, NativeButtonProps } from '../../internals/types';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { useButton } from '../../internals/use-button';
-import {
-  useComboboxDisabledContext,
-  useComboboxInputValueContext,
-  useComboboxRootContext,
-} from '../root/ComboboxRootContext';
+import { useComboboxDisabledContext, useComboboxRootContext } from '../root/ComboboxRootContext';
 import { triggerStateAttributesMapping } from '../utils/stateAttributesMapping';
 import { useFieldRootContext } from '../../internals/field-root-context/FieldRootContext';
 import { useSetFieldFocused } from '../../internals/field-root-context/useSetFieldFocused';
@@ -28,7 +24,7 @@ import type { Side } from '../../internals/useAnchorPositioning';
 import { useLabelableId } from '../../internals/labelable-provider/useLabelableId';
 import { resolveAriaLabelledBy } from '../../utils/resolveAriaLabelledBy';
 import { getComboboxPopupId } from '../root/utils';
-import { useListEmpty, usePopupSide } from '../utils/parts';
+import { useListEmpty } from '../utils/parts';
 
 /**
  * A button that opens the popup.
@@ -66,24 +62,22 @@ export const ComboboxTrigger = React.forwardRef(function ComboboxTrigger(
   const required = store.useField('required');
   const positionerElement = store.useState('positionerElement');
   const listElement = store.useField('listElement');
+  const virtualized = store.useField('virtualized');
   const storedPopupId = store.useField('popupElementId');
   const triggerProps = store.useState('triggerProps', true);
   const inputInsidePopup = store.useField('inputInsidePopup');
   const rootId = store.useField('id');
   const comboboxLabelId = store.useField('labelId');
   const open = store.useState('open');
-  const selectedValue = store.useField('selectedValue');
-  const activeIndex = store.useField('activeIndex');
+  const closedActiveIndex = store.useState('closedActiveIndex');
   const selectedIndex = store.useField('selectedIndex');
   const hasSelectedValue = store.useState('hasSelectedValue');
-
-  const inputValue = useComboboxInputValueContext();
 
   const focusTimeout = useTimeout();
 
   const disabled = fieldDisabled || comboboxDisabled || disabledProp;
   const listEmpty = useListEmpty();
-  const popupSide = usePopupSide(store);
+  const popupSide = store.useState('visiblePopupSide');
 
   const triggerRef = React.useRef<HTMLElement | null>(null);
   const setFocused = useSetFieldFocused(disabled, triggerRef);
@@ -113,20 +107,27 @@ export const ComboboxTrigger = React.forwardRef(function ComboboxTrigger(
     // gated on `readOnly`.
     enabled: !open && !readOnly && !comboboxDisabled && selectionMode === 'single',
     listRef: store.context.labelsRef,
-    activeIndex,
+    // Don't match additional whitespace in labels when we can't check every item's disabled state (#5776).
+    normalizeSpaces: listElement != null && !virtualized,
+    activeIndex: closedActiveIndex,
     selectedIndex,
     // Only called for items whose label matches.
     disabledIndices(index) {
-      const elements = store.context.listRef.current;
-      if (!elements[index] && !store.state.forceMounted) {
-        // With the `items` prop, the list isn't mounted yet, but only its items know whether
-        // they're disabled.
-        ReactDOM.flushSync(() => store.set('forceMounted', 'items'));
+      const { listRef } = store.context;
+      let element = listRef.current[index];
+      if (!element && !listElement && !store.state.forceMounted) {
+        // Only the rendered item knows its disabled state. Check it synchronously so
+        // the same keystroke can continue to the next enabled match.
+        try {
+          ReactDOM.flushSync(() => store.set('typeaheadIndex', index));
+          element = listRef.current[index];
+        } finally {
+          store.set('typeaheadIndex', undefined);
+        }
       }
 
-      const element = elements[index];
-      // A virtualized item can still be missing.
-      return element != null && isElementDisabled(element);
+      // A virtualized or conditionally rendered item can still be absent.
+      return !element || isElementDisabled(element);
     },
     onMatch(index) {
       const nextSelectedValue = store.context.valuesRef.current[index];
@@ -201,8 +202,7 @@ export const ComboboxTrigger = React.forwardRef(function ComboboxTrigger(
           setFocused(false);
 
           if (validationMode === 'onBlur') {
-            const valueToValidate = selectionMode === 'none' ? inputValue : selectedValue;
-            validation.commit(valueToValidate);
+            validation.commit(store.context.getFieldValue());
           }
         },
         onMouseDown(event) {

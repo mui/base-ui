@@ -43,12 +43,9 @@ export const NumberFieldScrubArea = React.forwardRef(function NumberFieldScrubAr
   forwardedRef: React.ForwardedRef<HTMLSpanElement>,
 ) {
   const {
-    render,
-    className,
     direction = 'horizontal',
     pixelSensitivity = 2,
     teleportDistance,
-    style,
     ...elementProps
   } = componentProps;
 
@@ -67,9 +64,9 @@ export const NumberFieldScrubArea = React.forwardRef(function NumberFieldScrubAr
   const scrubAreaRef = React.useRef<HTMLSpanElement>(null);
 
   const isScrubbingRef = React.useRef(false);
-  const didMoveRef = React.useRef(false);
-  const pointerDownTargetRef = React.useRef<EventTarget | null>(null);
-  const nativeClickReceivedRef = React.useRef(false);
+  // The target to dispatch a click on if the press ends without one. Movement or a native click
+  // empties it.
+  const clickTargetRef = React.useRef<EventTarget | null>(null);
   const scrubAreaCursorRef = React.useRef<HTMLSpanElement>(null);
   const virtualCursorCoords = React.useRef({ x: 0, y: 0 });
   // The value this scrub has reached, committed on release. Only this scrub's handlers write it:
@@ -166,15 +163,11 @@ export const NumberFieldScrubArea = React.forwardRef(function NumberFieldScrubAr
           // Without a lock (WebKit, or a denied request) the native click still arrives,
           // and it is dispatched after pointerup in the same task, so wait one task and
           // only synthesize the click if the native one didn't reach the scrub area.
-          const pointerDownTarget = pointerDownTargetRef.current;
           const input = inputRef.current;
-          if (!didMoveRef.current && pointerDownTarget != null && input) {
+          if (clickTargetRef.current && input) {
             const MouseEventConstructor = ownerWindow(input).MouseEvent;
             syntheticClickTimeout.start(0, () => {
-              if (nativeClickReceivedRef.current) {
-                return;
-              }
-              pointerDownTarget.dispatchEvent(
+              clickTargetRef.current?.dispatchEvent(
                 new MouseEventConstructor('click', {
                   bubbles: true,
                   cancelable: true,
@@ -182,9 +175,6 @@ export const NumberFieldScrubArea = React.forwardRef(function NumberFieldScrubAr
               );
             });
           }
-
-          didMoveRef.current = false;
-          pointerDownTargetRef.current = null;
         }
 
         if (platform.engine.gecko) {
@@ -200,7 +190,9 @@ export const NumberFieldScrubArea = React.forwardRef(function NumberFieldScrubAr
         // The effects below can tear down and re-run without unmounting (`<Activity>`), which
         // clears the ref while `isScrubbing` stays `true` and re-attaches this listener. The ref
         // is the source of truth for whether a pointer is actually down.
-        if (!isScrubbingRef.current) {
+        // Once released, ignore moves too: Firefox reports the cursor's jump back from the pointer
+        // lock as a move while the delayed release is still pending.
+        if (!isScrubbingRef.current || exitPointerLockTimeout.isStarted()) {
           return;
         }
 
@@ -215,7 +207,7 @@ export const NumberFieldScrubArea = React.forwardRef(function NumberFieldScrubAr
 
         if (Math.abs(cumulativeDelta) >= pixelSensitivity) {
           cumulativeDelta = 0;
-          didMoveRef.current = true;
+          clickTargetRef.current = null;
           const dValue = direction === 'vertical' ? -movementY : movementX;
           const rawAmount = dValue * getStepAmount(event);
 
@@ -295,7 +287,7 @@ export const NumberFieldScrubArea = React.forwardRef(function NumberFieldScrubAr
     role: 'presentation',
     style: SCRUB_AREA_STYLE,
     onClickCapture() {
-      nativeClickReceivedRef.current = true;
+      clickTargetRef.current = null;
     },
     async onPointerDown(event) {
       if (event.defaultPrevented || readOnly || event.button || disabled) {
@@ -312,10 +304,8 @@ export const NumberFieldScrubArea = React.forwardRef(function NumberFieldScrubAr
 
       isScrubbingRef.current = true;
       scrubbedValueRef.current = null;
-      didMoveRef.current = false;
-      nativeClickReceivedRef.current = false;
       syntheticClickTimeout.clear();
-      pointerDownTargetRef.current = getTarget(event.nativeEvent);
+      clickTargetRef.current = getTarget(event.nativeEvent);
       onScrubbingChange(true, event.nativeEvent);
 
       // WebKit causes significant layout shift with the native message, so we can't use it.
@@ -340,7 +330,7 @@ export const NumberFieldScrubArea = React.forwardRef(function NumberFieldScrubAr
     },
   };
 
-  const element = useRenderElement('span', componentProps, {
+  const element = useRenderElement('span', elementProps, {
     ref: [forwardedRef, scrubAreaRef],
     state,
     props: [defaultProps, elementProps],

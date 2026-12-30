@@ -145,7 +145,7 @@ describe('<Popover.Root />', () => {
 
     const initialTrigger = screen.getByRole('button', { name: 'Trigger' });
     expect(fallbackStore.context.triggerElements.size).toBe(0);
-    expect(handle.store.context.triggerElements.getById('trigger')).toBe(initialTrigger);
+    expect(handle.store.context.triggerElements.get('trigger')).toBe(initialTrigger);
 
     // Replacing the host node re-fires the retained ref callback after the migration.
     await user.click(screen.getByRole('button', { name: 'Swap node' }));
@@ -155,7 +155,7 @@ describe('<Popover.Root />', () => {
     expect(swappedTrigger).not.toBe(initialTrigger);
     expect(initialTrigger.isConnected).toBe(false);
     expect(fallbackStore.context.triggerElements.size).toBe(0);
-    expect(handle.store.context.triggerElements.getById('trigger')).toBe(swappedTrigger);
+    expect(handle.store.context.triggerElements.get('trigger')).toBe(swappedTrigger);
 
     // `open()` searches attached stores first, so a registration left on the wrong store would
     // anchor the popup to the removed node.
@@ -196,7 +196,7 @@ describe('<Popover.Root />', () => {
       { strict: false },
     );
 
-    expect(handle.store.context.triggerElements.getById('trigger')).toBe(
+    expect(handle.store.context.triggerElements.get('trigger')).toBe(
       screen.getByRole('button', { name: 'Trigger' }),
     );
     // Migrating from the fallback store to the root's store must not churn the merged ref, which

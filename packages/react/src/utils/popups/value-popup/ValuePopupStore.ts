@@ -25,9 +25,8 @@ export type ValuePopupState = PopupStoreState<unknown> & {
 
   /**
    * Whether the popup subtree is mounted while closed, so the items can register.
-   * Combobox sets `'items'` when the labels still come from its `items` prop, not the DOM.
    */
-  forceMounted: boolean | 'items';
+  forceMounted: boolean;
   openMethod: InteractionType | null;
   instantType: 'click' | 'dismiss' | undefined;
 
@@ -52,8 +51,6 @@ export type ValuePopupContext<ChangeEventDetails> = PopupStoreContext<ChangeEven
   readonly listRef: React.RefObject<Array<HTMLElement | null>>;
   /** Item text labels in list order, used for typeahead. */
   readonly labelsRef: React.RefObject<Array<string | null>>;
-  /** Item values in list order. */
-  readonly valuesRef: React.RefObject<Array<any>>;
 };
 
 type S = ValuePopupState;

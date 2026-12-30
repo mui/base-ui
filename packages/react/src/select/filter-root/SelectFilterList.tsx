@@ -115,7 +115,7 @@ export const SelectFilterList = React.forwardRef(function SelectFilterList(
       // The list's scroll range changed with its content.
       const listElement = store.state.listElement;
       if (listElement) {
-        store.context.handleScrollArrowVisibility(listElement);
+        store.syncScrollArrows(listElement);
       }
     }
   });

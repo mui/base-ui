@@ -18,8 +18,6 @@ export const NavigationMenuArrow = React.forwardRef(function NavigationMenuArrow
   componentProps: NavigationMenuArrow.Props,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const { render, className, style, ...elementProps } = componentProps;
-
   const { open, transitionStatus } = useNavigationMenuRootContext();
   const { arrowRef, side, align, arrowUncentered, arrowStyles } =
     useNavigationMenuPositionerContext();
@@ -37,7 +35,7 @@ export const NavigationMenuArrow = React.forwardRef(function NavigationMenuArrow
     props: [
       { style: arrowStyles, 'aria-hidden': true },
       getDisabledMountTransitionStyles(transitionStatus),
-      elementProps,
+      componentProps,
     ],
     stateAttributesMapping: popupStateMapping,
   });

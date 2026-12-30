@@ -441,7 +441,7 @@ export function useImplicitActiveTrigger<State extends PopupStoreState<unknown>>
     >;
 
     const currentTriggerId = store.select('activeTriggerId') || null;
-    let triggerElement = currentTriggerId ? triggerElements.getById(currentTriggerId) : undefined;
+    let triggerElement = currentTriggerId ? triggerElements.get(currentTriggerId) : undefined;
 
     if (
       !triggerElement &&
@@ -480,7 +480,7 @@ export function useImplicitActiveTrigger<State extends PopupStoreState<unknown>>
         if (
           store.select('open') &&
           store.select('activeTriggerId') === currentTriggerId &&
-          !triggerElements.getById(currentTriggerId)
+          !triggerElements.get(currentTriggerId)
         ) {
           const eventDetails = createChangeEventDetails(REASONS.none);
           store.setOpen(false, eventDetails);

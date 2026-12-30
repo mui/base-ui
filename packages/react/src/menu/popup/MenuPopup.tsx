@@ -39,9 +39,6 @@ export const MenuPopupPlain = React.forwardRef(function MenuPopupPlain(
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
   const {
-    render,
-    className,
-    style,
     finalFocus,
     id: idProp,
     initialFocus: initialFocusProp,
@@ -137,7 +134,7 @@ export const MenuPopupPlain = React.forwardRef(function MenuPopupPlain(
     instant: instantType,
   };
 
-  const element = useRenderElement('div', componentProps, {
+  const element = useRenderElement('div', elementProps, {
     state,
     ref: [forwardedRef, store.context.popupRef, setPopupElement, registerIdRef],
     stateAttributesMapping: popupTransitionStateMapping,

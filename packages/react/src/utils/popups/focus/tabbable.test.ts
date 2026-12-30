@@ -1,7 +1,9 @@
-import { afterEach, it, expect } from 'vitest';
+import { afterEach, it, expect, vi } from 'vitest';
 import { isJSDOM } from '#test-utils';
 import { visuallyHidden, visuallyHiddenInput } from '@base-ui/utils/visuallyHidden';
 import {
+  disableFocusInside,
+  enableFocusInside,
   getNextTabbable,
   getPreviousTabbable,
   getTabbableNearElement,
@@ -10,6 +12,7 @@ import {
 } from './tabbable';
 
 afterEach(() => {
+  vi.restoreAllMocks();
   document.body.innerHTML = '';
 });
 
@@ -23,6 +26,134 @@ it('includes basic tabbable controls and excludes hidden inputs', () => {
 
   expect(tabbable(document.body)).toEqual([button, input]);
 });
+
+it.skipIf(isJSDOM)(
+  'finds tabbable controls in a form whose control name shadows a slot method',
+  () => {
+    const form = document.createElement('form');
+    const input = document.createElement('input');
+    const button = document.createElement('button');
+
+    // Named controls are exposed as properties of their form.
+    input.name = 'assignedElements';
+    form.append(input, button);
+    document.body.append(form);
+
+    expect(tabbable(document.body)).toEqual([input, button]);
+  },
+);
+
+// jsdom doesn't let a form's named controls shadow its built-in properties.
+it.skipIf(isJSDOM).each([
+  { name: 'assignedSlot', type: 'text', container: 'the page' },
+  { name: 'assignedSlot', type: 'hidden', container: 'the page' },
+  { name: 'parentElement', type: 'text', container: 'the page' },
+  { name: 'parentElement', type: 'hidden', container: 'the page' },
+  { name: 'parentNode', type: 'text', container: 'the page' },
+  { name: 'parentNode', type: 'text', container: 'a shadow root' },
+  { name: 'getRootNode', type: 'text', container: 'a shadow root' },
+])(
+  'walks out of a form inside $container with a $type control named $name',
+  ({ name, type, container }) => {
+    const form = document.createElement('form');
+    const input = document.createElement('input');
+    const button = document.createElement('button');
+    input.name = name;
+    input.type = type;
+    form.append(input, button);
+
+    if (container === 'a shadow root') {
+      const host = document.createElement('div');
+      host.attachShadow({ mode: 'open' }).append(form);
+      document.body.append(host);
+    } else {
+      document.body.append(form);
+    }
+
+    expect(Reflect.get(form, name)).toBe(input);
+
+    // An endless walk would hang the browser, so make it throw instead.
+    const { matches } = Element.prototype;
+    let calls = 0;
+    vi.spyOn(Element.prototype, 'matches').mockImplementation(function limitedMatches(
+      this: Element,
+      selector: string,
+    ) {
+      calls += 1;
+      if (calls > 10_000) {
+        throw new Error('Endless walk');
+      }
+      return matches.call(this, selector);
+    });
+
+    expect(tabbable(document.body)).toEqual(type === 'hidden' ? [button] : [input, button]);
+  },
+);
+
+it.skipIf(isJSDOM)(
+  'restores the tab order around a form with a control named `hasAttribute`',
+  () => {
+    const button = document.createElement('button');
+    const form = document.createElement('form');
+    const input = document.createElement('input');
+    input.type = 'hidden';
+    input.name = 'hasAttribute';
+    form.append(input);
+    document.body.append(button, form);
+
+    expect(Reflect.get(form, 'hasAttribute')).toBe(input);
+
+    disableFocusInside(document.body);
+    expect(button).toHaveAttribute('tabindex', '-1');
+
+    enableFocusInside(document.body);
+    expect(button).not.toHaveAttribute('tabindex');
+  },
+);
+
+it.each([
+  { name: 'from inside it', getContainer: (form: HTMLFormElement) => form },
+  { name: 'from outside it', getContainer: () => document.body },
+])(
+  'finds tabbable controls $name in a form whose control name shadows `matches`',
+  ({ getContainer }) => {
+    const form = document.createElement('form');
+    const input = document.createElement('input');
+    const button = document.createElement('button');
+    input.name = 'matches';
+    form.append(input, button);
+    document.body.append(form);
+    if (isJSDOM) {
+      // jsdom doesn't expose named controls as properties of their form.
+      Object.defineProperty(form, 'matches', { value: input });
+    }
+
+    expect(tabbable(getContainer(form))).toEqual([input, button]);
+  },
+);
+
+it.skipIf(isJSDOM)(
+  'finds and toggles the controls of a form with a control named `children`',
+  () => {
+    const form = document.createElement('form');
+    const input = document.createElement('input');
+    const button = document.createElement('button');
+
+    input.name = 'children';
+    form.tabIndex = 0;
+    form.append(input, button);
+    document.body.append(form);
+
+    expect(Reflect.get(form, 'children')).toBe(input);
+    expect(tabbable(document.body)).toEqual([form, input, button]);
+
+    disableFocusInside(document.body);
+    expect(tabbable(document.body)).toEqual([]);
+
+    enableFocusInside(document.body);
+    expect(tabbable(document.body)).toEqual([form, input, button]);
+  },
+);
 
 it('includes embedded focusable elements in the tab order', () => {
   const iframe = document.createElement('iframe');
@@ -491,3 +622,15 @@ it.each([
     expect(getTabbableNearElement(anchor, direction === 1 ? -1 : 1)).toBe(other);
   },
 );
+
+it('restores the tab order of SVG links', () => {
+  document.body.innerHTML = '<div><svg><a href="#"><text>Link</text></a></svg></div>';
+  const container = document.querySelector('div')!;
+  const link = document.querySelector('a')!;
+
+  disableFocusInside(container);
+  expect(link).toHaveAttribute('tabindex', '-1');
+
+  enableFocusInside(container);
+  expect(link).not.toHaveAttribute('tabindex');
+});

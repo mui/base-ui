@@ -2987,6 +2987,25 @@ describe('<Listbox.Root />', () => {
         expect(screen.getByRole('option', { name: 'Cherry' })).toHaveFocus();
       });
 
+      it('selects with Space right after typing when no label matches with it', async () => {
+        const handleValueChange = vi.fn();
+        await renderFruits({ onValueChange: handleValueChange });
+        await act(async () => screen.getByRole('option', { name: 'Apple' }).focus());
+
+        await type('b');
+        const banana = screen.getByRole('option', { name: 'Banana' });
+        expect(banana).toHaveFocus();
+        expect(handleValueChange).not.toHaveBeenCalled();
+
+        await type(' ');
+        fireEvent.keyUp(banana, { key: ' ' });
+        expect(handleValueChange.mock.calls.map((call) => call[0])).toEqual(['banana']);
+
+        // "bc" would match nothing.
+        await type('c');
+        expect(screen.getByRole('option', { name: 'Cherry' })).toHaveFocus();
+      });
+
       it('cycles through matches when the same letter is typed again', async () => {
         await renderFruits();
         await act(async () => screen.getByRole('option', { name: 'Apple' }).focus());
@@ -3020,7 +3039,10 @@ describe('<Listbox.Root />', () => {
         await type('w');
         const newYork = screen.getByRole('option', { name: 'New York' });
         expect(newYork).toHaveFocus();
+        const getLabel = vi.spyOn(ListboxStore.prototype, 'getLabelAt');
         await type(' ');
+        // Capture and bubble share the match, starting after Chicago.
+        expect(getLabel).toHaveBeenCalledTimes(1);
         fireEvent.keyUp(newYork, { key: ' ' });
         await type('j');
 

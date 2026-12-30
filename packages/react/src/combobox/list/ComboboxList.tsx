@@ -22,7 +22,7 @@ export const ComboboxList = React.forwardRef(function ComboboxList(
   componentProps: ComboboxList.Props,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const { render, className, style, children, id: idProp, ...elementProps } = componentProps;
+  const { children, id: idProp, ...elementProps } = componentProps;
 
   const store = useComboboxRootContext();
   const hasPositionerContext = Boolean(useComboboxPositionerContext(true));
@@ -58,7 +58,7 @@ export const ComboboxList = React.forwardRef(function ComboboxList(
 
   const defaultPopupId = store.useState('defaultPopupId');
 
-  const element = useRenderElement('div', componentProps, {
+  const element = useRenderElement('div', elementProps, {
     state,
     ref: [forwardedRef, setListElement, hasPositionerContext ? null : setPositionerElement],
     props: [
@@ -101,7 +101,7 @@ export const ComboboxList = React.forwardRef(function ComboboxList(
   // With the `items` prop, typeahead labels are derived from the items so they survive the list
   // unmounting (unmounting clears the registered labels). Rendered labels only need to be
   // registered when the list is force-mounted to match browser autofill against rendered text.
-  const labelsRef = hasItems && forceMounted !== true ? undefined : store.context.labelsRef;
+  const labelsRef = hasItems && !forceMounted ? undefined : store.context.labelsRef;
 
   return (
     <CompositeList elementsRef={store.context.listRef} labelsRef={labelsRef}>

@@ -27,7 +27,7 @@ export const ComboboxPopup = React.forwardRef(function ComboboxPopup(
   componentProps: ComboboxPopup.Props,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const { render, className, style, initialFocus, finalFocus, ...elementProps } = componentProps;
+  const { initialFocus, finalFocus, ...elementProps } = componentProps;
 
   const store = useComboboxRootContext();
   const positioning = useComboboxPositionerContext();
@@ -67,7 +67,7 @@ export const ComboboxPopup = React.forwardRef(function ComboboxPopup(
     instant: instantType,
   };
 
-  const element = useRenderElement('div', componentProps, {
+  const element = useRenderElement('div', elementProps, {
     state,
     ref: [forwardedRef, store.context.popupRef, store.useStateSetter('popupElement')],
     props: [

@@ -1,6 +1,5 @@
 import type { HTMLProps } from '../internals/types';
-import { compareItemEquality } from '../internals/itemEquality';
-import { hasNullItemLabel } from '../internals/resolveValueLabel';
+import { compareItemEquality, selectedValueIncludes } from '../internals/itemEquality';
 import type { AriaCombobox } from './root/AriaCombobox';
 import { selectAdaptiveOrigin } from '../utils/popups/positioning/adaptiveOriginConstants';
 import type { AdaptiveOrigin } from '../utils/popups/positioning/types';
@@ -15,6 +14,8 @@ import type {
 export type State = ValuePopupState & {
   items: readonly any[] | undefined;
 
+  /** The candidate to mount while checking closed-trigger typeahead. */
+  typeaheadIndex?: number | undefined;
   inline: boolean;
 
   listProps: HTMLProps;
@@ -58,6 +59,8 @@ export type State = ValuePopupState & {
  * `selectors`, so writing to a ref never notifies subscribers.
  */
 export type ComboboxStoreContext = ValuePopupContext<AriaCombobox.OpenChangeEventDetails> & {
+  /** Item values in list order. */
+  readonly valuesRef: React.RefObject<Array<any>>;
   /** The popup element. */
   readonly popupRef: React.RefObject<HTMLDivElement | null>;
   /** The empty-state element. */
@@ -97,6 +100,8 @@ export type ComboboxStoreContext = ValuePopupContext<AriaCombobox.OpenChangeEven
   forceMount: () => void;
   /** Applies a selection originating from an item. */
   handleSelection: (event: MouseEvent | PointerEvent | KeyboardEvent, itemValue: any) => void;
+  /** Returns the value the field validates. */
+  getFieldValue: () => unknown;
   /** Requests submission of the owning form. */
   requestSubmit: () => void;
 };
@@ -106,9 +111,6 @@ export const selectors = {
   // Read by the shared positioner, where Popover and Menu derive it.
   instantType: (state: State) => state.instantType,
   adaptiveOrigin: selectAdaptiveOrigin,
-  hasNullItemLabel: (state: State, enabled: boolean) =>
-    enabled ? hasNullItemLabel(state.items) : false,
-
   hasSelectionChips: (state: State) => {
     const selectedValue = state.selectedValue;
     return Array.isArray(selectedValue) && selectedValue.length > 0;
@@ -129,12 +131,20 @@ export const selectors = {
     const comparer = state.isItemEqualToValue;
     const selectedValue = state.selectedValue;
     if (Array.isArray(selectedValue)) {
-      return selectedValue.some((selectedItem) =>
-        compareItemEquality(itemValue, selectedItem, comparer),
-      );
+      return selectedValueIncludes(selectedValue, itemValue, comparer);
     }
     return compareItemEquality(itemValue, selectedValue, comparer);
   },
+
+  // The trigger's typeahead only runs while closed, so navigating an open list doesn't render it.
+  closedActiveIndex: (state: State) => (popupStoreSelectors.open(state) ? null : state.activeIndex),
+
+  // The popup side is only meaningful while the positioner is mounted, as the store retains the last
+  // resolved side after the popup unmounts.
+  visiblePopupSide: (state: State) =>
+    popupStoreSelectors.mounted(state) && popupStoreSelectors.positionerElement(state)
+      ? state.popupSide
+      : null,
 
   // See `interactions`.
   interactionOpen: (state: State) => popupStoreSelectors.open(state) || state.inline,

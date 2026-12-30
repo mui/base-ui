@@ -23,7 +23,8 @@ export const ComboboxPortal = React.forwardRef(function ComboboxPortal(
   const mounted = store.useState('mounted');
   const forceMounted = store.useField('forceMounted');
 
-  const shouldRender = mounted || keepMounted || forceMounted;
+  const typeaheadIndex = store.useField('typeaheadIndex');
+  const shouldRender = mounted || keepMounted || forceMounted || typeaheadIndex != null;
   if (!shouldRender) {
     return null;
   }

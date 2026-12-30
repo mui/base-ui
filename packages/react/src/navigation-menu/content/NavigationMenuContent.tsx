@@ -44,7 +44,7 @@ export const NavigationMenuContent = React.forwardRef(function NavigationMenuCon
   componentProps: NavigationMenuContent.Props,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const { render, className, style, keepMounted = false, ...elementProps } = componentProps;
+  const { keepMounted = false, ...elementProps } = componentProps;
 
   const {
     mounted: popupMounted,
@@ -141,9 +141,7 @@ export const NavigationMenuContent = React.forwardRef(function NavigationMenuCon
   if (shouldRenderInline) {
     return (
       <CompositeRoot
-        render={render}
-        className={className}
-        style={style}
+        componentProps={elementProps}
         state={state}
         refs={[forwardedRef]}
         props={[defaultProps, { hidden: true }, elementProps]}
@@ -159,9 +157,7 @@ export const NavigationMenuContent = React.forwardRef(function NavigationMenuCon
   return ReactDOM.createPortal(
     <PopupTreeNode id={nodeId}>
       <CompositeRoot
-        render={render}
-        className={className}
-        style={style}
+        componentProps={elementProps}
         state={state}
         refs={[forwardedRef, ref, handleCurrentContentRef]}
         props={[defaultProps, hidden ? { hidden: true } : EMPTY_OBJECT, elementProps]}
