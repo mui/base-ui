@@ -484,6 +484,97 @@ describe('<Menu.FilterProvider><Menu.Root/></Menu.FilterProvider>', () => {
         expect(onSelect.mock.calls).toEqual([['Browse']]);
       });
 
+      describe('when the items change', () => {
+        function Actions(props: { items: string[]; onSelect?: (item: string) => void }) {
+          return (
+            <Menu.Root defaultOpen>
+              <Menu.Portal>
+                <Menu.Positioner>
+                  <Menu.Popup>
+                    <Menu.Input aria-label="Filter actions" />
+                    <Menu.List>
+                      {props.items.map((item) => (
+                        <Menu.Item
+                          key={item}
+                          style={item === 'Archive' ? { display: 'none' } : undefined}
+                          onClick={() => props.onSelect?.(item)}
+                        >
+                          {item}
+                        </Menu.Item>
+                      ))}
+                    </Menu.List>
+                  </Menu.Popup>
+                </Menu.Positioner>
+              </Menu.Portal>
+            </Menu.Root>
+          );
+        }
+
+        it('keeps the navigated item highlighted after a match was removed', async () => {
+          const onSelect = vi.fn();
+          function Test(props: { items: string[] }) {
+            return (
+              <Menu.FilterProvider autoHighlight>
+                <Actions items={props.items} onSelect={onSelect} />
+              </Menu.FilterProvider>
+            );
+          }
+
+          const { user, setProps } = await render(<Test items={['Alpha', 'Apple', 'Avocado']} />);
+          await user.type(screen.getByRole('searchbox', { name: 'Filter actions' }), 'a');
+          await setProps({ items: ['Alpha', 'Apple'] });
+          expect(screen.getByRole('menuitem', { name: 'Alpha' })).toHaveAttribute(
+            'data-highlighted',
+          );
+
+          await user.keyboard('[ArrowDown]');
+          const apple = screen.getByRole('menuitem', { name: 'Apple' });
+          expect(apple).toHaveAttribute('data-highlighted');
+
+          await setProps({ items: ['Alpha', 'Apple', 'Hello'] });
+          await flushMicrotasks();
+          expect(apple).toHaveAttribute('data-highlighted');
+
+          await user.keyboard('[Enter]');
+          expect(onSelect.mock.calls).toEqual([['Apple']]);
+        });
+
+        it('highlights the first visible item when external results arrive after the query', async () => {
+          function Test(props: { items: string[] }) {
+            return (
+              <Menu.FilterProvider autoHighlight filter={null}>
+                <Actions items={props.items} />
+              </Menu.FilterProvider>
+            );
+          }
+
+          const { user, setProps } = await render(<Test items={['Archive', 'Backup']} />);
+          await user.type(screen.getByRole('searchbox', { name: 'Filter actions' }), 'b');
+          expect(screen.getByRole('menuitem', { name: 'Backup' })).toHaveAttribute(
+            'data-highlighted',
+          );
+
+          await setProps({ items: ['Browse', 'Backup'] });
+          await flushMicrotasks();
+          expect(screen.getByRole('menuitem', { name: 'Browse' })).toHaveAttribute(
+            'data-highlighted',
+          );
+        });
+
+        it('skips a hidden first item on open when always highlighting', async () => {
+          await render(
+            <Menu.FilterProvider autoHighlight="always">
+              <Actions items={['Archive', 'Browse']} />
+            </Menu.FilterProvider>,
+          );
+          await waitFor(() => {
+            expect(screen.getByRole('menuitem', { name: 'Browse' })).toHaveAttribute(
+              'data-highlighted',
+            );
+          });
+        });
+      });
+
       it('does not activate the only match when it is hidden', async () => {
         const onSelect = vi.fn();
         const { user } = await render(

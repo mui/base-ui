@@ -1090,12 +1090,29 @@ describe('<Menu.Root />', () => {
     });
 
     it.each([
-      { name: 'as an arrow key is pressed', keys: '[ArrowDown]', expected: 'b' },
-      { name: 'as the highlight wraps', keys: '[End][ArrowDown]', expected: 'a' },
-    ])('moves the highlight when an item is added $name', async ({ keys, expected }) => {
+      {
+        name: 'after the others as an arrow key is pressed',
+        files: ['a', 'b', 'c', 'd'],
+        keys: '[ArrowDown]',
+        expected: 'b',
+      },
+      {
+        name: 'before the others as an arrow key is pressed',
+        files: ['d', 'a', 'b', 'c'],
+        keys: '[ArrowDown]',
+        expected: 'b',
+      },
+      {
+        name: 'after the others as the highlight wraps',
+        files: ['a', 'b', 'c', 'd'],
+        keys: '[End][ArrowDown]',
+        expected: 'a',
+      },
+    ])('moves the highlight when an item is added $name', async (testCase) => {
+      const { keys, expected } = testCase;
       function LoadingMenu() {
         const [files, setFiles] = React.useState(['a', 'b', 'c']);
-        const addFile = () => setFiles(['a', 'b', 'c', 'd']);
+        const addFile = () => setFiles(testCase.files);
         const reachedEndRef = React.useRef(false);
         return (
           <Menu.Root
@@ -1141,6 +1158,52 @@ describe('<Menu.Root />', () => {
         expect(screen.getByText(expected)).toHaveFocus();
       });
       expect(screen.getByText(expected)).toHaveAttribute('data-highlighted');
+    });
+
+    it('keeps focus in a dialog opened from an item when an item is inserted before it', async () => {
+      function DialogMenu(props: { files: string[] }) {
+        return (
+          <Menu.Root defaultOpen>
+            <Menu.Trigger>Open</Menu.Trigger>
+            <Menu.Portal>
+              <Menu.Positioner>
+                <Menu.Popup>
+                  {props.files.map((file) => (
+                    <Menu.Item key={file}>{file}</Menu.Item>
+                  ))}
+                  <Dialog.Root modal={false}>
+                    <Dialog.Trigger
+                      nativeButton={false}
+                      render={<Menu.Item closeOnClick={false} />}
+                    >
+                      Rename
+                    </Dialog.Trigger>
+                    <Dialog.Portal>
+                      <Dialog.Popup>
+                        <input aria-label="Name" />
+                      </Dialog.Popup>
+                    </Dialog.Portal>
+                  </Dialog.Root>
+                </Menu.Popup>
+              </Menu.Positioner>
+            </Menu.Portal>
+          </Menu.Root>
+        );
+      }
+
+      const { user, setProps } = await renderFakeTimers(<DialogMenu files={['a']} />);
+      await act(async () => screen.getByText('Rename').focus());
+      await user.keyboard('[Enter]');
+      const input = await screen.findByRole('textbox', { name: 'Name' });
+      await act(async () => input.focus());
+      expect(input).toHaveFocus();
+
+      await setProps({ files: ['x', 'a'] });
+      await flushMicrotasks();
+      clock.tick(100);
+      await flushMicrotasks();
+      expect(screen.getByText('x')).toBeInTheDocument();
+      expect(input).toHaveFocus();
     });
 
     it('focuses the item that takes the place of a focused one that is removed', async () => {
