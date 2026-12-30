@@ -66,6 +66,178 @@ describe('<Slider.Control />', () => {
     );
   });
 
+  describe('disabled thumbs', () => {
+    async function renderSlider(
+      props: Slider.Root.Props<number[]>,
+      disabledIndex: number,
+      order = props.defaultValue!.map((_, index) => index),
+    ) {
+      await render(
+        <Slider.Root {...props}>
+          <Slider.Control data-testid="control">
+            {order.map((index) => (
+              <Slider.Thumb
+                key={index}
+                index={index}
+                disabled={index === disabledIndex}
+                data-testid={`thumb-${index}`}
+              />
+            ))}
+          </Slider.Control>
+        </Slider.Root>,
+      );
+
+      const control = screen.getByTestId('control');
+      vi.spyOn(control, 'getBoundingClientRect').mockImplementation(getHorizontalSliderRect);
+      Object.defineProperties(control, {
+        setPointerCapture: { configurable: true, value: vi.fn() },
+        hasPointerCapture: { configurable: true, value: () => false },
+        releasePointerCapture: { configurable: true, value: vi.fn() },
+      });
+      props.defaultValue!.forEach((value, index) => {
+        vi.spyOn(screen.getByTestId(`thumb-${index}`), 'getBoundingClientRect').mockReturnValue(
+          new DOMRect(value - 10, 0, 20, 10),
+        );
+      });
+    }
+
+    function drag(index: number, from: number, ...positions: number[]) {
+      fireEvent.pointerDown(screen.getByTestId(`thumb-${index}`), { buttons: 1, clientX: from });
+      positions.forEach((clientX) => {
+        fireEvent.pointerMove(document.body, { buttons: 1, clientX });
+      });
+      fireEvent.pointerUp(document.body, { clientX: positions.at(-1) });
+    }
+
+    function getValues() {
+      return screen
+        .getAllByRole('slider')
+        .map((slider) => Number(slider.getAttribute('aria-valuenow')))
+        .sort((a, b) => a - b);
+    }
+
+    it.each([
+      { behavior: 'push', disabledIndex: 1, press: 95, expected: [80, 80] },
+      { behavior: 'swap', disabledIndex: 1, press: 95, expected: [80, 80] },
+      { behavior: 'push', disabledIndex: 0, press: 5, expected: [20, 20] },
+      { behavior: 'swap', disabledIndex: 0, press: 5, expected: [20, 20] },
+    ] as const)(
+      'stops at disabled thumb $disabledIndex when the track is pressed at $press with $behavior',
+      async ({ behavior, disabledIndex, press, expected }) => {
+        const onValueChange = vi.fn();
+        await renderSlider(
+          { defaultValue: [20, 80], thumbCollisionBehavior: behavior, onValueChange },
+          disabledIndex,
+        );
+
+        fireEvent.pointerDown(screen.getByTestId('control'), { buttons: 1, clientX: press });
+        fireEvent.pointerUp(document.body, { clientX: press });
+
+        expect(onValueChange).toHaveBeenCalledExactlyOnceWith(
+          expected,
+          expect.objectContaining({ activeThumbIndex: 1 - disabledIndex }),
+        );
+      },
+    );
+
+    it.each(['push', 'swap'] as const)(
+      'does not hand a drag over to a disabled neighbor with %s',
+      async (thumbCollisionBehavior) => {
+        await renderSlider({ defaultValue: [20, 80], thumbCollisionBehavior }, 1);
+
+        drag(0, 20, 90, 95);
+        expect(getValues()).toEqual([80, 80]);
+      },
+    );
+
+    it.each(['push', 'swap'] as const)(
+      'leaves room for the thumbs between the dragged and the disabled one with %s',
+      async (thumbCollisionBehavior) => {
+        await renderSlider(
+          { defaultValue: [20, 50, 80], thumbCollisionBehavior, minStepsBetweenValues: 5 },
+          2,
+        );
+
+        drag(0, 20, 95);
+        expect(getValues()[2]).toBe(80);
+        expect(getValues()[1]).toBeGreaterThan(50);
+      },
+    );
+
+    it('still pushes enabled thumbs', async () => {
+      await renderSlider({ defaultValue: [20, 50, 80] }, 0);
+
+      drag(1, 50, 95);
+      expect(getValues()).toEqual([20, 95, 95]);
+    });
+
+    it('matches disabled thumbs by their `index` prop', async () => {
+      await renderSlider({ defaultValue: [20, 80] }, 1, [1, 0]);
+
+      drag(0, 20, 95);
+      expect(getValues()).toEqual([80, 80]);
+    });
+
+    it('does not move a disabled thumb stacked at the maximum', async () => {
+      const onValueChange = vi.fn();
+      await renderSlider({ defaultValue: [100, 100], onValueChange }, 0);
+
+      drag(1, 100, 50);
+      expect(onValueChange).not.toHaveBeenCalled();
+    });
+
+    it('does not move a disabled thumb when a track press resolves to it', async () => {
+      await renderSlider({ defaultValue: [20, 80] }, 1, [1, 0]);
+
+      fireEvent.pointerDown(screen.getByTestId('control'), { buttons: 1, clientX: 30 });
+      fireEvent.pointerUp(document.body, { clientX: 30 });
+      expect(getValues()).toContain(80);
+    });
+
+    it('stops moving a thumb that becomes disabled during its drag', async () => {
+      const onValueChange = vi.fn();
+      const onValueCommitted = vi.fn();
+
+      function App({ disabled }: { disabled: boolean }) {
+        return (
+          <Slider.Root
+            defaultValue={[20, 80]}
+            onValueChange={onValueChange}
+            onValueCommitted={onValueCommitted}
+          >
+            <Slider.Control data-testid="control">
+              <Slider.Thumb index={0} disabled={disabled} data-testid="thumb-0" />
+              <Slider.Thumb index={1} />
+            </Slider.Control>
+          </Slider.Root>
+        );
+      }
+
+      const { setProps } = await render(<App disabled={false} />);
+      const control = screen.getByTestId('control');
+      const thumb = screen.getByTestId('thumb-0');
+      vi.spyOn(control, 'getBoundingClientRect').mockImplementation(getHorizontalSliderRect);
+      vi.spyOn(thumb, 'getBoundingClientRect').mockReturnValue(new DOMRect(10, 0, 20, 10));
+
+      fireEvent.pointerDown(thumb, { buttons: 1, clientX: 20 });
+      fireEvent.pointerMove(document.body, { buttons: 1, clientX: 40 });
+      expect(getValues()).toEqual([40, 80]);
+      expect(control).toHaveAttribute('data-dragging');
+
+      await setProps({ disabled: true });
+      fireEvent.pointerMove(document.body, { buttons: 1, clientX: 60 });
+      expect(getValues()).toEqual([40, 80]);
+
+      fireEvent.pointerUp(document.body, { clientX: 60 });
+      expect(control).not.toHaveAttribute('data-dragging');
+      expect(onValueCommitted).toHaveBeenCalledExactlyOnceWith([40, 80], expect.anything());
+
+      await setProps({ disabled: false });
+      fireEvent.pointerMove(document.body, { buttons: 1, clientX: 70 });
+      expect(onValueChange).toHaveBeenCalledTimes(1);
+    });
+  });
+
   it('clears the grabbed offset when swapping to a thumb that is not rendered', async () => {
     const onValueChange = vi.fn();
 

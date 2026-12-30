@@ -178,6 +178,22 @@ export const SliderThumb = React.forwardRef(function SliderThumb(
   const thumbValue = sliderValues[index];
   const thumbValuePercent = valueToPercent(thumbValue, min, max);
 
+  // The furthest values the keyboard can move this thumb to.
+  const minDistance = step * minStepsBetweenValues;
+  const lowerBound = Number.isFinite(sliderValues[index - 1])
+    ? sliderValues[index - 1] + minDistance
+    : min;
+  const upperBound = Number.isFinite(sliderValues[index + 1])
+    ? sliderValues[index + 1] - minDistance
+    : max;
+
+  // A native range input rounds its value to the nearest step, so a value between steps is
+  // submitted by a hidden input instead. The tolerance ignores floating-point noise.
+  const submitsHiddenInput =
+    Boolean(name) &&
+    thumbValue !== undefined &&
+    Math.abs(roundValueToStep(thumbValue, step, min) - thumbValue) > step * 1e-6;
+
   const [positionPercent, setPositionPercent] = React.useState<number | undefined>();
   const isHydrating = useIsHydrating();
 
@@ -345,6 +361,12 @@ export const SliderThumb = React.forwardRef(function SliderThumb(
       'aria-labelledby': ariaLabelledByProp ?? (ariaLabel == null ? labelId : undefined),
       'aria-describedby': ariaDescribedByProp,
       'aria-orientation': orientation,
+      // The native `min` and `max` stay the slider's own, as `min` is also the origin of the steps.
+      ...(range &&
+        thumbValue !== undefined && {
+          'aria-valuemin': Math.min(thumbValue, lowerBound),
+          'aria-valuemax': Math.max(thumbValue, upperBound),
+        }),
       'aria-valuenow': thumbValue,
       'aria-valuetext': ariaValueText,
       disabled,
@@ -352,7 +374,7 @@ export const SliderThumb = React.forwardRef(function SliderThumb(
       id: inputId,
       max,
       min,
-      name,
+      name: submitsHiddenInput ? undefined : name,
       onChange(event) {
         handleInputChange(event.currentTarget.valueAsNumber, index, event);
       },
@@ -403,13 +425,9 @@ export const SliderThumb = React.forwardRef(function SliderThumb(
 
         let newValue: number;
         if (key === END) {
-          newValue = Number.isFinite(sliderValues[index + 1])
-            ? sliderValues[index + 1] - step * minStepsBetweenValues
-            : max;
+          newValue = upperBound;
         } else if (key === HOME) {
-          newValue = Number.isFinite(sliderValues[index - 1])
-            ? sliderValues[index - 1] + step * minStepsBetweenValues
-            : min;
+          newValue = lowerBound;
         } else {
           // The remaining keys are the arrow and page keys.
           const forward =
@@ -483,6 +501,9 @@ export const SliderThumb = React.forwardRef(function SliderThumb(
           <React.Fragment>
             {childrenProp}
             <input ref={mergedInputRef} {...inputProps} suppressHydrationWarning />
+            {submitsHiddenInput && (
+              <input type="hidden" name={name} form={form} disabled={disabled} value={thumbValue} />
+            )}
             {/* Rendered with the last thumb to ensure all preceding thumbs are already in the DOM. */}
             {inset && last && renderBeforeHydration && (
               <PrehydrationScript script={prehydrationScript} />

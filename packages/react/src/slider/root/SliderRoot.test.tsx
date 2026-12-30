@@ -74,6 +74,18 @@ function TestMultiThumbSlider(props: SliderRoot.Props) {
   );
 }
 
+function DisabledThumbForm({ disabled }: { disabled: boolean }) {
+  return (
+    <form data-testid="form">
+      <Slider.Root name="slider" defaultValue={25} step={2}>
+        <Slider.Control>
+          <Slider.Thumb disabled={disabled} />
+        </Slider.Control>
+      </Slider.Root>
+    </form>
+  );
+}
+
 describe('<Slider.Root />', () => {
   const pointerCaptureMethods = [
     'setPointerCapture',
@@ -215,6 +227,43 @@ describe('<Slider.Root />', () => {
 
       expect(thumb1.querySelector('input')).toHaveAttribute('aria-valuetext', '44 start range');
       expect(thumb2.querySelector('input')).toHaveAttribute('aria-valuetext', '50 end range');
+    });
+
+    it('exposes the bounds that neighboring values leave for each range thumb', async () => {
+      const { user } = await render(
+        <TestMultiThumbSlider defaultValue={[20, 50, 80]} minStepsBetweenValues={5} />,
+      );
+      const sliders = screen.getAllByRole('slider');
+      const getBounds = () =>
+        sliders.map((slider) => [
+          slider.getAttribute('aria-valuemin'),
+          slider.getAttribute('aria-valuemax'),
+        ]);
+
+      expect(getBounds()).toEqual([
+        ['0', '45'],
+        ['25', '75'],
+        ['55', '100'],
+      ]);
+
+      await user.keyboard('[Tab]');
+      expect(sliders[0]).toHaveFocus();
+      await user.keyboard(`[${END}]`);
+
+      expect(sliders[0]).toHaveAttribute('aria-valuenow', '45');
+      expect(getBounds()).toEqual([
+        ['0', '45'],
+        ['50', '75'],
+        ['55', '100'],
+      ]);
+    });
+
+    it('keeps the current value inside the exposed bounds when values are too close', async () => {
+      await render(<TestRangeSlider defaultValue={[20, 22]} minStepsBetweenValues={5} />);
+      const [start, end] = screen.getAllByRole('slider');
+
+      expect(start).toHaveAttribute('aria-valuemax', '20');
+      expect(end).toHaveAttribute('aria-valuemin', '22');
     });
   });
 
@@ -3108,7 +3157,87 @@ describe('<Slider.Root />', () => {
         );
       });
 
-      it('submits to an external form when `form` is provided', async () => {
+      it.each<{ name: string; props: SliderRoot.Props; key: string; expected: string[] }>([
+        {
+          name: 'largeStep',
+          props: { defaultValue: 20, step: 2, largeStep: 5 },
+          key: 'PageUp',
+          expected: ['25'],
+        },
+        { name: 'max', props: { defaultValue: 0, step: 3, max: 10 }, key: 'End', expected: ['10'] },
+        {
+          name: 'largeStep in a range',
+          props: { defaultValue: [20, 80], step: 2, largeStep: 5 },
+          key: 'PageUp',
+          expected: ['25', '80'],
+        },
+      ])(
+        'submits the displayed value when $name moves it between steps',
+        async ({ props, key, expected }) => {
+          const range = Array.isArray(props.defaultValue);
+          const { user } = await render(
+            <form data-testid="form">
+              <Slider.Root name="slider" {...props}>
+                <Slider.Control>
+                  <Slider.Thumb />
+                  {range && <Slider.Thumb />}
+                </Slider.Control>
+              </Slider.Root>
+            </form>,
+          );
+          const form = screen.getByTestId<HTMLFormElement>('form');
+          const [slider] = screen.getAllByRole('slider');
+
+          await user.tab();
+          expect(slider).toHaveFocus();
+          await user.keyboard(`{${key}}`);
+
+          expect(slider).toHaveAttribute('aria-valuenow', expected[0]);
+          expect(new FormData(form).getAll('slider')).toEqual(expected);
+
+          await user.keyboard('{Home}');
+          expect(new FormData(form).getAll('slider')).toEqual(['0', ...expected.slice(1)]);
+        },
+      );
+
+      it('does not submit a disabled thumb whose value is between steps', async () => {
+        const { setProps } = await render(<DisabledThumbForm disabled={false} />);
+        const form = screen.getByTestId<HTMLFormElement>('form');
+        expect(new FormData(form).getAll('slider')).toEqual(['25']);
+
+        await setProps({ disabled: true });
+        expect(new FormData(form).getAll('slider')).toEqual([]);
+      });
+
+      it.each([
+        { name: 'floating-point noise above a step', value: 0.07 * 100, step: 1, expected: '7' },
+        {
+          name: 'floating-point noise above a decimal step',
+          value: 0.1 + 0.2,
+          step: 0.1,
+          expected: '0.3',
+        },
+      ])('submits the step value when the value has $name', async ({ value, step, expected }) => {
+        expect(String(value)).not.toBe(expected);
+
+        await render(
+          <form data-testid="form">
+            <Slider.Root name="slider" value={value} step={step} max={10}>
+              <Slider.Control>
+                <Slider.Thumb />
+              </Slider.Control>
+            </Slider.Root>
+          </form>,
+        );
+
+        const form = screen.getByTestId<HTMLFormElement>('form');
+        expect(new FormData(form).getAll('slider')).toEqual([expected]);
+      });
+
+      it.each([
+        { name: 'on a step', step: 1 },
+        { name: 'between steps', step: 2 },
+      ])('submits a value $name to an external form when `form` is provided', async ({ step }) => {
         let submitValue: FormDataEntryValue | null = null;
 
         await render(
@@ -3123,7 +3252,7 @@ describe('<Slider.Root />', () => {
             >
               <button type="submit">Submit</button>
             </form>
-            <Slider.Root name="slider" form="external-form" defaultValue={25}>
+            <Slider.Root name="slider" form="external-form" defaultValue={25} step={step}>
               <Slider.Control>
                 <Slider.Thumb />
               </Slider.Control>
@@ -3569,6 +3698,37 @@ describe('<Slider.Root />', () => {
         expect(validateSpy.mock.calls.length).toBe(initialCallCount + 1);
         expect(validateSpy.mock.lastCall?.[0]).toBe(5);
         expect(slider).toHaveAttribute('aria-invalid', 'true');
+      });
+
+      it('does not revalidate when a controlled range is recreated with the same values', async () => {
+        const validate = vi.fn();
+
+        function App({ value }: { value: number }) {
+          return (
+            <Field.Root
+              validationMode="onChange"
+              validate={validate}
+              render={(props) => (
+                <div {...props}>
+                  <Slider.Root value={[value, 80]}>
+                    <Slider.Control>
+                      <Slider.Thumb index={0} />
+                      <Slider.Thumb index={1} />
+                    </Slider.Control>
+                  </Slider.Root>
+                </div>
+              )}
+            />
+          );
+        }
+
+        const { setProps } = await render(<App value={20} />);
+        expect(validate).not.toHaveBeenCalled();
+
+        await setProps({ value: 30 });
+        await flushMicrotasks();
+        expect(validate).toHaveBeenCalledTimes(1);
+        expect(validate.mock.lastCall?.[0]).toEqual([30, 80]);
       });
 
       it('receives an array value for range sliders', async () => {

@@ -124,6 +124,12 @@ export const SliderControl = React.forwardRef(function SliderControl(
     );
   }
 
+  function isThumbDisabled(valueIndex: number) {
+    return Array.from(thumbMap.values()).some(
+      (thumb) => thumb.disabled && (thumb.valueIndex ?? thumb.index) === valueIndex,
+    );
+  }
+
   function getFingerState(
     gesture: SliderGesture,
     fingerCoords: Coords,
@@ -131,7 +137,7 @@ export const SliderControl = React.forwardRef(function SliderControl(
     const control = controlRef.current;
     const thumbIndex = gesture.thumbIndex;
 
-    if (!control || thumbIndex < 0 || thumbIndex >= values.length) {
+    if (!control || thumbIndex < 0 || thumbIndex >= values.length || isThumbDisabled(thumbIndex)) {
       return null;
     }
 
@@ -158,14 +164,25 @@ export const SliderControl = React.forwardRef(function SliderControl(
     const valueRescaled = clamp((valueSize - insetThumbOffset) / controlSize, 0, 1);
 
     const roundedValue = roundValueToStep((max - min) * valueRescaled + min, step, min);
-    const newValue = clamp(roundedValue, min, max);
+    let newValue = clamp(roundedValue, min, max);
 
     if (!range) {
       return { value: isArrayValue ? [newValue] : newValue, thumbIndex, didSwap: false };
     }
 
+    // Disabled thumbs can't be pushed, so stop where the thumbs in between still fit.
+    values.forEach((value, i) => {
+      if (i !== thumbIndex && isThumbDisabled(i)) {
+        const bound = value + (thumbIndex - i) * step * minStepsBetweenValues;
+        newValue = i < thumbIndex ? Math.max(newValue, bound) : Math.min(newValue, bound);
+      }
+    });
+
+    const neighborIndex = thumbIndex + (newValue > latestValuesRef.current[thumbIndex] ? 1 : -1);
+
     return resolveThumbCollision(
-      thumbCollisionBehavior,
+      // Swapping would hand the drag over to the disabled thumb.
+      isThumbDisabled(neighborIndex) ? 'none' : thumbCollisionBehavior,
       values,
       latestValuesRef.current,
       gesture.pressedValues,
@@ -190,7 +207,11 @@ export const SliderControl = React.forwardRef(function SliderControl(
 
     if (pressedThumbIndex > -1 && pressedThumbIndex < values.length) {
       // `values` is sorted and clamped, so a previous thumb at `max` means this one is too.
-      while (closestThumbIndex > 0 && values[closestThumbIndex - 1] === max) {
+      while (
+        closestThumbIndex > 0 &&
+        values[closestThumbIndex - 1] === max &&
+        !isThumbDisabled(closestThumbIndex - 1)
+      ) {
         closestThumbIndex -= 1;
       }
     } else {
