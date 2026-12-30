@@ -2378,6 +2378,40 @@ describe('<NumberField />', () => {
         expect(screen.getByTestId('field')).not.toHaveAttribute('data-invalid');
       });
 
+      it.each([
+        { name: 'disabled', busyProps: { disabled: true } },
+        { name: 'read-only', busyProps: { readOnly: true } },
+      ])('keeps submitting empty after a blur while $name', async ({ busyProps }) => {
+        const onFormSubmit = vi.fn();
+        function App(props: NumberFieldBase.Root.Props) {
+          return (
+            <Form aria-label="Order" onFormSubmit={onFormSubmit}>
+              <Field.Root name="amount">
+                <NumberField defaultValue={5} {...props} />
+              </Field.Root>
+            </Form>
+          );
+        }
+
+        const { setProps } = await render(<App />);
+        const input = screen.getByRole('textbox');
+        const form = screen.getByRole('form');
+        await act(async () => input.focus());
+        fireEvent.change(input, { target: { value: '-' } });
+        fireEvent.submit(form);
+
+        await setProps(busyProps);
+        fireEvent.blur(input);
+        await setProps({ disabled: false, readOnly: false });
+        expect(input).toHaveValue('-');
+
+        fireEvent.submit(form);
+        expect(onFormSubmit.mock.calls.map((call) => call[0])).toEqual([
+          { amount: null },
+          { amount: null },
+        ]);
+      });
+
       it('keeps submitting empty without a Field.Root, where the text stays', async () => {
         await render(
           <form aria-label="Order">

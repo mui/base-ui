@@ -185,8 +185,9 @@ export const NumberFieldInput = React.forwardRef(function NumberFieldInput(
     },
     onBlurCapture() {
       // A field restores the number on blur. Submit it from here on, so that a form submitted by a
-      // blur handler doesn't read the field as empty. Without a field, the text stays.
-      if (isUnparseable && setDirty !== NOOP) {
+      // blur handler doesn't read the field as empty. The text stays without a field, or when disabled
+      // or read-only.
+      if (isUnparseable && !disabled && !readOnly && setDirty !== NOOP) {
         ReactDOM.flushSync(() => setUnparseable(null));
       }
     },
