@@ -87,333 +87,82 @@ describe('<NumberField />', () => {
     });
   });
 
-  describe('external value changes while editing', () => {
-    it('replaces the typed text when the controlled value is reset', async () => {
-      const onValueChange = vi.fn();
+  describe('parent updates while editing', () => {
+    it.each([
+      {
+        name: 'while handling the edit',
+        useClampedValue: () => {
+          const [value, setValue] = React.useState<number | null>(20);
+          return [value, (next: number | null) => setValue(next && Math.max(next, 10))] as const;
+        },
+      },
+      {
+        name: 'in an effect',
+        useClampedValue: () => {
+          const [value, setValue] = React.useState<number | null>(20);
+          React.useEffect(() => {
+            setValue((prev) => prev && Math.max(prev, 10));
+          }, [value]);
+          return [value, setValue] as const;
+        },
+      },
+      {
+        name: 'late',
+        useClampedValue: () => {
+          const [value, setValue] = React.useState<number | null>(20);
+          const setLate = (next: number | null) => {
+            setTimeout(() => setValue(next && Math.max(next, 10)), 10);
+          };
+          return [value, setLate] as const;
+        },
+      },
+    ])('keeps the typed text when the parent clamps $name', async ({ useClampedValue }) => {
       const onValueCommitted = vi.fn();
       function App() {
-        const [value, setValue] = React.useState<number | null>(null);
+        const [value, setValue] = useClampedValue();
         return (
           <div>
             <NumberField
               value={value}
-              onValueChange={(nextValue) => {
-                onValueChange(nextValue);
-                setValue(nextValue);
-              }}
+              onValueChange={setValue}
               onValueCommitted={onValueCommitted}
             />
-            <button onClick={() => setValue(null)}>reset</button>
+            <output>{value}</output>
           </div>
         );
       }
 
-      await render(<App />);
+      const { user } = await render(<App />);
       const input = screen.getByRole('textbox');
-      await act(async () => input.focus());
-      fireEvent.change(input, { target: { value: '7' } });
-      expect(input).toHaveValue('7');
-
-      fireEvent.click(screen.getByText('reset'));
-      expect(input).toHaveFocus();
-      expect(input).toHaveValue('');
-
-      await act(async () => input.blur());
-      expect(input).toHaveValue('');
-      expect(onValueChange.mock.calls.map((call) => call[0])).toEqual([7]);
-      expect(onValueCommitted.mock.calls.map((call) => call[0])).toEqual([null]);
-    });
-
-    describe.each([
-      { name: 'effect', useParentEffect: React.useEffect },
-      { name: 'layout effect', useParentEffect: React.useLayoutEffect },
-    ])('when the parent raises small values in a $name', ({ useParentEffect }) => {
-      function App(props: NumberFieldBase.Root.Props) {
-        const [value, setValue] = React.useState<number | null>(20);
-        useParentEffect(() => {
-          if (value !== null && value < 10) {
-            setValue(10);
-          }
-        }, [value]);
-        return (
-          <NumberField
-            {...props}
-            value={value}
-            onValueChange={setValue}
-            onKeyDownCapture={(event) => {
-              if (event.key === 'Escape') {
-                setValue(30);
-              }
-            }}
-          />
-        );
-      }
-
-      it('keeps the text while typing', async () => {
-        const onValueCommitted = vi.fn();
-        const { user } = await render(<App onValueCommitted={onValueCommitted} />);
-        const input = screen.getByRole('textbox');
-        await user.click(input);
-        await user.clear(input);
-        await user.keyboard('1');
-        expect(input).toHaveValue('1');
-
-        await user.keyboard('5');
-        await user.tab();
-        expect(input).toHaveValue('15');
-        expect(onValueCommitted.mock.calls.map((call) => call[0])).toEqual([15]);
+      await user.click(input);
+      await user.clear(input);
+      await user.keyboard('1');
+      await waitFor(() => {
+        expect(screen.getByRole('status')).toHaveTextContent('10');
       });
-
-      it('commits on blur and shows the raised value', async () => {
-        const onValueCommitted = vi.fn();
-        const { user } = await render(<App onValueCommitted={onValueCommitted} />);
-        const input = screen.getByRole('textbox');
-        await user.click(input);
-        await user.clear(input);
-        await user.keyboard('1');
-        await user.tab();
-
-        expect(onValueCommitted).toHaveBeenCalledOnce();
-        expect(input).toHaveValue('10');
-      });
-
-      it('applies a reset right after the raised value', async () => {
-        const { user } = await render(<App />);
-        const input = screen.getByRole('textbox');
-        await user.click(input);
-        await user.clear(input);
-        await user.keyboard('1');
-        expect(input).toHaveValue('1');
-
-        await user.keyboard('{Escape}');
-        expect(input).toHaveFocus();
-        expect(input).toHaveValue('30');
-      });
-    });
-
-    // `act` flushes layout effects and effects together, which hides when each update commits.
-    describe.each([
-      { name: 'effect', useParentEffect: React.useEffect },
-      { name: 'layout effect', useParentEffect: React.useLayoutEffect },
-    ])('outside `act`, when the parent raises small values in a $name', ({ useParentEffect }) => {
-      const reactGlobals = globalThis as typeof globalThis & {
-        IS_REACT_ACT_ENVIRONMENT?: boolean;
-      };
-
-      function App() {
-        const [value, setValue] = React.useState<number | null>(20);
-        useParentEffect(() => {
-          if (value !== null && value < 10) {
-            setValue(10);
-          }
-        }, [value]);
-        return (
-          <NumberField
-            value={value}
-            onValueChange={setValue}
-            onKeyDownCapture={() => setValue(30)}
-          />
-        );
-      }
-
-      function type(input: HTMLInputElement, text: string) {
-        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(
-          input,
-          text,
-        );
-        input.dispatchEvent(new Event('input', { bubbles: true }));
-      }
-
-      async function settle() {
-        await new Promise((resolve) => {
-          setTimeout(resolve, 50);
-        });
-      }
-
-      it('keeps the text, and applies a reset that follows the edit immediately', async () => {
-        await render(<App />);
-        const input = screen.getByRole<HTMLInputElement>('textbox');
-        let settledText = '';
-        let resetText = '';
-
-        reactGlobals.IS_REACT_ACT_ENVIRONMENT = false;
-        try {
-          type(input, '1');
-          await settle();
-          settledText = input.value;
-
-          type(input, '2');
-          input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-          await settle();
-          resetText = input.value;
-        } finally {
-          reactGlobals.IS_REACT_ACT_ENVIRONMENT = true;
-        }
-
-        expect(settledText).toBe('1');
-        expect(resetText).toBe('30');
-      });
-    });
-
-    it('keeps the typed text when a late value lands with the next edit', async () => {
-      function App() {
-        const [value, setValue] = React.useState<number | null>(null);
-        return (
-          <div>
-            <NumberField
-              value={value}
-              onValueChange={(nextValue) => {
-                if (nextValue === 123) {
-                  setValue(1);
-                }
-              }}
-            />
-            <button onClick={() => setValue(12)}>late</button>
-          </div>
-        );
-      }
-
-      await render(<App />);
-      const input = screen.getByRole('textbox');
-      await act(async () => input.focus());
-      fireEvent.change(input, { target: { value: '1' } });
-      fireEvent.change(input, { target: { value: '12' } });
-      fireEvent.change(input, { target: { value: '123' } });
-
-      fireEvent.click(screen.getByText('late'));
-      expect(input).toHaveValue('123');
-    });
-
-    it.each([
-      { value: 3, expected: '3' },
-      { value: null, expected: '' },
-    ])(
-      'replaces unparseable text when the value changes to $value',
-      async ({ value, expected }) => {
-        const { setProps } = await render(<NumberField value={5} />);
-        const input = screen.getByRole('textbox');
-        await act(async () => input.focus());
-        fireEvent.change(input, { target: { value: '-' } });
-        expect(input).toHaveValue('-');
-
-        await setProps({ value });
-        expect(input).toHaveValue(expected);
-      },
-    );
-
-    it('keeps the typed text when the parent adjusts the value it was given', async () => {
-      function App() {
-        const [value, setValue] = React.useState<number | null>(null);
-        return (
-          <NumberField
-            value={value}
-            onValueChange={(nextValue) => setValue(nextValue && Math.max(nextValue, 10))}
-          />
-        );
-      }
-
-      await render(<App />);
-      const input = screen.getByRole('textbox');
-      await act(async () => input.focus());
-      fireEvent.change(input, { target: { value: '1' } });
       expect(input).toHaveValue('1');
 
-      fireEvent.change(input, { target: { value: '15' } });
-      await act(async () => input.blur());
+      await user.keyboard('5');
+      await waitFor(() => {
+        expect(screen.getByRole('status')).toHaveTextContent('15');
+      });
+      await user.tab();
       expect(input).toHaveValue('15');
+      expect(onValueCommitted.mock.calls.map((call) => call[0])).toEqual([15]);
     });
 
     it('keeps the typed text when the parent mirrors each value late', async () => {
-      const onValueCommitted = vi.fn();
-      const { setProps } = await render(
-        <NumberField value={null} onValueCommitted={onValueCommitted} />,
-      );
-      const input = screen.getByRole('textbox');
-      await act(async () => input.focus());
-      fireEvent.change(input, { target: { value: '1' } });
-      fireEvent.change(input, { target: { value: '12' } });
-
-      await setProps({ value: 1, onValueCommitted });
-      expect(input).toHaveValue('12');
-
-      fireEvent.change(input, { target: { value: '123' } });
-      await setProps({ value: 12, onValueCommitted });
-      expect(input).toHaveValue('123');
-      await setProps({ value: 123, onValueCommitted });
-
-      await act(async () => input.blur());
-      expect(onValueCommitted.mock.calls.map((call) => call[0])).toEqual([123]);
-    });
-
-    it('applies a reset to an earlier value once late values have caught up', async () => {
       const { setProps } = await render(<NumberField value={null} />);
       const input = screen.getByRole('textbox');
       await act(async () => input.focus());
       fireEvent.change(input, { target: { value: '1' } });
       fireEvent.change(input, { target: { value: '12' } });
+
       await setProps({ value: 1 });
-      await setProps({ value: 12 });
       expect(input).toHaveValue('12');
 
-      await setProps({ value: 1 });
-      expect(input).toHaveValue('1');
-    });
-
-    it('replaces the typed text with a value from an edit before the last blur', async () => {
-      const { setProps } = await render(<NumberField value={1} />);
-      const input = screen.getByRole('textbox');
-      await act(async () => input.focus());
-      fireEvent.change(input, { target: { value: '7' } });
-      await act(async () => input.blur());
-      expect(input).toHaveValue('1');
-
-      await act(async () => input.focus());
-      fireEvent.change(input, { target: { value: '8' } });
-      expect(input).toHaveValue('8');
-
-      await setProps({ value: 7 });
-      expect(input).toHaveValue('7');
-    });
-
-    it('replaces the typed text with a value from an earlier canceled edit', async () => {
-      const onValueChange: NumberFieldBase.Root.Props['onValueChange'] = (_value, details) =>
-        details.cancel();
-      const { setProps } = await render(<NumberField value={1} onValueChange={onValueChange} />);
-      const input = screen.getByRole('textbox');
-      await act(async () => input.focus());
-      fireEvent.change(input, { target: { value: '5' } });
-      fireEvent.change(input, { target: { value: '56' } });
-      expect(input).toHaveValue('56');
-
-      await setProps({ value: 5, onValueChange });
-      expect(input).toHaveValue('5');
-    });
-
-    it('applies a reset to an earlier value when the parent rounds what it is given', async () => {
-      function App() {
-        const [value, setValue] = React.useState<number | null>(1);
-        return (
-          <div>
-            <NumberField
-              value={value}
-              locale="en-US"
-              onValueChange={(nextValue) => setValue(nextValue && Math.round(nextValue))}
-            />
-            <button onClick={() => setValue(1)}>reset</button>
-          </div>
-        );
-      }
-
-      await render(<App />);
-      const input = screen.getByRole('textbox');
-      await act(async () => input.focus());
-      fireEvent.change(input, { target: { value: '1.' } });
-      fireEvent.change(input, { target: { value: '1.5' } });
-      expect(input).toHaveValue('1.5');
-
-      fireEvent.click(screen.getByText('reset'));
-      await act(async () => input.blur());
-      expect(input).toHaveValue('1');
+      await setProps({ value: 12 });
+      expect(input).toHaveValue('12');
     });
   });
 

@@ -38,7 +38,6 @@ import type {
   ReasonToEvent,
 } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
-import { useValueChanged } from '../../internals/useValueChanged';
 import { handleHiddenInputInvalid } from '../../internals/handleHiddenInputInvalid';
 
 /**
@@ -129,8 +128,6 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
   // The number the unsaved typed text parsed to when it was typed. Parsing the text again later
   // could read it differently, since `locale` and `format` may have changed since.
   const draftValueRef = React.useRef<number | null>(null);
-  // Values reported from unsaved text that the parent may still mirror into `value`.
-  const reportedValuesRef = React.useRef<(number | null)[]>([]);
 
   // During SSR, the value is formatted on the server, whose locale may differ from the client's
   // locale. This causes a hydration mismatch, which we manually suppress. This is preferable to
@@ -194,11 +191,9 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
         (isInputReason && (unvalidatedValue !== value || allowInputSyncRef.current === false));
 
       if (shouldFireChange) {
-        reportedValuesRef.current.push(validatedValue);
         onValueChangeProp?.(validatedValue, details);
 
         if (details.isCanceled) {
-          reportedValuesRef.current.pop();
           // Report a vetoed change as not applied, so callers don't commit a value never stored.
           return { value: valueRef.current, changed: false, canceled: true };
         }
@@ -265,33 +260,6 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
     },
   );
 
-  // A parent can also respond to an edit from a layout effect or an effect. Updates made in the same
-  // effect flush share a commit, so updating state in each one marks the commits that respond to the
-  // text change: `editKey` is new in those commits only.
-  const [layoutInputValue, setLayoutInputValue] = React.useState(inputValue);
-  const [effectInputValue, setEffectInputValue] = React.useState(inputValue);
-  useIsoLayoutEffect(() => setLayoutInputValue(inputValue), [inputValue]);
-  React.useEffect(() => setEffectInputValue(inputValue), [inputValue]);
-  const editKey = React.useMemo(
-    () => [inputValue, layoutInputValue, effectInputValue],
-    [inputValue, layoutInputValue, effectInputValue],
-  );
-  const previousEditKeyRef = React.useRef(editKey);
-
-  // An external change (such as a reset) replaces unsaved text, which blur would otherwise commit
-  // over it. A parent that adjusts a reported value while handling the edit, or mirrors it late,
-  // isn't an external change.
-  useValueChanged(value, () => {
-    const reportedIndex = reportedValuesRef.current.indexOf(value);
-    if (reportedIndex !== -1) {
-      reportedValuesRef.current.splice(0, reportedIndex + 1);
-    } else if (editKey !== previousEditKeyRef.current) {
-      reportedValuesRef.current = [];
-    } else {
-      allowInputSyncRef.current = true;
-    }
-  });
-
   // We need to update the input value when the external `value` prop changes. This ends up acting
   // as a single source of truth to update the input value, bypassing the need to manually set it in
   // each event handler.
@@ -303,15 +271,12 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
   // value still can be formatted differently.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useIsoLayoutEffect(function syncFormattedInputValueOnValueChange() {
-    previousEditKeyRef.current = editKey;
-
     // This ensures the value is only updated on blur rather than every keystroke, but still
     // allows the input value to be updated when the value is changed externally.
     if (!allowInputSyncRef.current) {
       return;
     }
 
-    reportedValuesRef.current = [];
     const nextInputValue = formatNumber(value, locale, format);
 
     if (nextInputValue !== inputValue) {
