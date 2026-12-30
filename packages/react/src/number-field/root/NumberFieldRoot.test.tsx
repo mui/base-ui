@@ -2312,6 +2312,88 @@ describe('<NumberField />', () => {
       expect(onFormSubmit.mock.lastCall?.[0]).toEqual({ amount: 5 });
     });
 
+    describe('submitting while the input blurs', () => {
+      const usd = { style: 'currency', currency: 'USD' } as const;
+
+      it.each([
+        { name: 'the form', from: 'form', text: '-', format: undefined },
+        { name: 'the input', from: 'input', text: '-', format: undefined },
+        { name: 'the form with only a currency symbol', from: 'form', text: '$', format: usd },
+      ])('submits the restored number from onBlur on $name', async ({ from, text, format }) => {
+        const submitted: Array<[unknown, unknown]> = [];
+        const onFormSubmit = vi.fn();
+        const onValueChange = vi.fn();
+        const validate = vi.fn(() => null);
+        function submit(event: React.FocusEvent<HTMLElement>) {
+          const form = event.currentTarget.closest('form')!;
+          const nativeValue = new FormData(form).get('amount');
+          fireEvent.submit(form);
+          submitted.push([nativeValue, onFormSubmit.mock.lastCall?.[0]]);
+        }
+
+        await render(
+          <Form onFormSubmit={onFormSubmit} onBlur={from === 'form' ? submit : undefined}>
+            <Field.Root name="amount" validate={validate} data-testid="field">
+              <NumberFieldBase.Root
+                defaultValue={5}
+                required
+                locale="en-US"
+                format={format}
+                onValueChange={onValueChange}
+              >
+                <NumberFieldBase.Input onBlur={from === 'input' ? submit : undefined} />
+              </NumberFieldBase.Root>
+            </Field.Root>
+          </Form>,
+        );
+        const input = screen.getByRole<HTMLInputElement>('textbox');
+        const initialText = input.value;
+        await act(async () => input.focus());
+        fireEvent.change(input, { target: { value: text } });
+        expect(input).toHaveValue(text);
+
+        await act(async () => input.blur());
+        expect(submitted).toEqual([['5', { amount: 5 }]]);
+        expect(input).toHaveValue(initialText);
+        expect(onValueChange).not.toHaveBeenCalled();
+        // Only the submit validates.
+        expect(validate.mock.calls.map((call: unknown[]) => call[0])).toEqual([5]);
+      });
+
+      it('leaves a required field valid in onBlur mode', async () => {
+        await render(
+          <Field.Root validationMode="onBlur" data-testid="field">
+            <NumberField defaultValue={5} required />
+            <Field.Error data-testid="error" />
+          </Field.Root>,
+        );
+        const input = screen.getByRole('textbox');
+        await act(async () => input.focus());
+        fireEvent.change(input, { target: { value: '-' } });
+        await act(async () => input.blur());
+
+        expect(input).toHaveValue('5');
+        expect(document.querySelector('input[type=number]')).toHaveValue(5);
+        expect(screen.queryByTestId('error')).toBe(null);
+        expect(screen.getByTestId('field')).not.toHaveAttribute('data-invalid');
+      });
+
+      it('keeps submitting empty without a Field.Root, where the text stays', async () => {
+        await render(
+          <form aria-label="Order">
+            <NumberField name="amount" defaultValue={5} />
+          </form>,
+        );
+        const input = screen.getByRole('textbox');
+        await act(async () => input.focus());
+        fireEvent.change(input, { target: { value: '-' } });
+        await act(async () => input.blur());
+
+        expect(input).toHaveValue('-');
+        expect(new FormData(screen.getByRole<HTMLFormElement>('form')).get('amount')).toBe('');
+      });
+    });
+
     it('blocks submission of a required field until its text is restored', async () => {
       const onFormSubmit = vi.fn();
       await render(
@@ -3945,6 +4027,23 @@ describe('<NumberField />', () => {
       expect(new FormData(form).get('amount')).toBe('8');
     });
 
+    it('keeps the unsaved text when an autofill over it is canceled', async () => {
+      const onValueChange = vi.fn((_value, details) => {
+        if (details.reason === REASONS.none) {
+          details.cancel();
+        }
+      });
+      const { setProps } = await render(<NumberField onValueChange={onValueChange} />);
+      const input = screen.getByRole('textbox');
+      await act(async () => input.focus());
+      fireEvent.change(input, { target: { value: '1.50' } });
+
+      fireEvent.change(getHiddenInput(), { target: { value: '8' } });
+      expect(onValueChange.mock.lastCall?.[0]).toBe(8);
+      await setProps({ onValueChange });
+      expect(input).toHaveValue('1.50');
+    });
+
     it('validates the autofilled value even when the change is canceled', async () => {
       const validate = vi.fn((_value: unknown) => null);
 
@@ -4348,20 +4447,17 @@ describe('<NumberField />', () => {
         }
       });
       const onValueCommitted = vi.fn();
-      await render(
-        <NumberField
-          defaultValue={123}
-          onValueChange={onValueChange}
-          onValueCommitted={onValueCommitted}
-        />,
-      );
+      const props = { defaultValue: 123, onValueChange, onValueCommitted };
+      const { setProps } = await render(<NumberField {...props} />);
       const input = screen.getByRole<HTMLInputElement>('textbox');
 
       await act(async () => input.focus());
-      input.setSelectionRange(3, 3);
+      input.setSelectionRange(1, 1);
       pasteText(input, '5');
-      expect(onValueChange.mock.calls.map((call) => call[0])).toEqual([1235]);
+      expect(onValueChange.mock.calls.map((call) => call[0])).toEqual([1523]);
+      await setProps(props);
       expect(input).toHaveValue('123');
+      expect([input.selectionStart, input.selectionEnd]).toEqual([1, 1]);
 
       await act(async () => input.blur());
       expect(input).toHaveValue('123');

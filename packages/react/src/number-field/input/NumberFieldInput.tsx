@@ -1,11 +1,13 @@
 'use client';
 import * as React from 'react';
+import * as ReactDOM from 'react-dom';
 import { SafeReact } from '@base-ui/utils/safeReact';
 import { warn } from '@base-ui/utils/warn';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { formatNumber } from '@base-ui/utils/formatNumber';
 import { useNumberFieldRootContext } from '../root/NumberFieldRootContext';
 import type { BaseUIComponentProps } from '../../internals/types';
+import { NOOP } from '../../internals/noop';
 import { useFieldRootContext } from '../../internals/field-root-context/FieldRootContext';
 import { useSetFieldFocused } from '../../internals/field-root-context/useSetFieldFocused';
 import { useRegisterFieldControl } from '../../internals/field-register-control/useRegisterFieldControl';
@@ -180,6 +182,13 @@ export const NumberFieldInput = React.forwardRef(function NumberFieldInput(
       }
 
       setFocused(true);
+    },
+    onBlurCapture() {
+      // A field restores the number on blur. Submit it from here on, so that a form submitted by a
+      // blur handler doesn't read the field as empty. Without a field, the text stays.
+      if (isUnparseable && setDirty !== NOOP) {
+        ReactDOM.flushSync(() => setUnparseable(null));
+      }
     },
     onBlur(event) {
       if (event.defaultPrevented || disabled) {
