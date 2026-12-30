@@ -154,9 +154,10 @@ export const MenuPopupPlain = React.forwardRef(function MenuPopupPlain(
               'aria-labelledby': ariaLabelledBy,
             }),
         onKeyDown(event) {
-          if (!isEventFromNestedPopup(event)) {
-            submenuRootContext?.onPopupKeyDown?.(event);
+          if (isEventFromNestedPopup(event)) {
+            return;
           }
+          submenuRootContext?.onPopupKeyDown?.(event);
           // A portal `container` inside the toolbar puts the popup in its DOM, where the toolbar
           // can't tell the popup's keys apart from its own.
           if (insideToolbar && COMPOSITE_KEYS.has(event.key)) {
