@@ -4424,6 +4424,38 @@ describe('<Listbox.Root />', () => {
       });
     });
 
+    it.each([{ multiple: true }, { multiple: 'opt-in' }] as const)(
+      'ignores Shift+click on an item that was removed from the data with multiple=$multiple',
+      async ({ multiple }) => {
+        // The removed item is reported on its own.
+        const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+        const letters = ['a', 'b', 'c', 'd'];
+        const handleValueChange = vi.fn();
+        function App(props: { items: string[] }) {
+          return (
+            <Listbox.Root multiple={multiple} items={props.items} onValueChange={handleValueChange}>
+              <Listbox.List>
+                {letters.map((letter) => (
+                  <Listbox.Item key={letter} value={letter}>
+                    {letter}
+                  </Listbox.Item>
+                ))}
+              </Listbox.List>
+            </Listbox.Root>
+          );
+        }
+        const { setProps } = await render(<App items={letters} />);
+        fireEvent.click(screen.getByRole('option', { name: 'c' }));
+        expect(handleValueChange.mock.calls.map((call) => call[0])).toEqual([['c']]);
+
+        await setProps({ items: ['a', 'b', 'c'] });
+        expect(errorSpy).toHaveBeenCalled();
+        fireEvent.click(screen.getByRole('option', { name: 'd' }), { shiftKey: true });
+
+        expect(handleValueChange).toHaveBeenCalledTimes(1);
+      },
+    );
+
     it('checks only the items that leave the range when it shrinks', async () => {
       const isDisabled = vi.fn(() => false);
       const items = Listbox.createItems(ALL_ITEMS, {

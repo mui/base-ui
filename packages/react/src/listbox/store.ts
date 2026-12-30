@@ -261,10 +261,11 @@ export class ListboxStore extends SelectorStore<Readonly<State>, Context, typeof
 
   /**
    * A press on an item, from a pointer or the keyboard, whether the item handled it or the list
-   * did while holding focus for it. A disabled item ignores it.
+   * did while holding focus for it. A disabled item ignores it, and so does one that's still
+   * rendered after it was removed from `items`.
    */
   pressItem(index: number, modifiers: PressModifiers, event: MouseEvent | KeyboardEvent) {
-    if (!this.isItemDisabled(index)) {
+    if (this.hasItemAt(index) && !this.isItemDisabled(index)) {
       this.selection.press(index, modifiers, event);
     }
   }
