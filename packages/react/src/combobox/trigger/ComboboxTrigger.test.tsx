@@ -1059,6 +1059,43 @@ describe('<Combobox.Trigger />', () => {
       });
     });
 
+    it('skips unmounted items that `getDisabled` declares disabled', async () => {
+      const items = Combobox.createItems(['Banana', 'Blueberry', 'Lemon', 'Lime'], {
+        getValue: (item) => item,
+        getLabel: (item) => item,
+        getDisabled: (item) => item === 'Lemon',
+      });
+      const { user } = await render(
+        <Combobox.Root items={items}>
+          <Combobox.Trigger>
+            <Combobox.Value />
+          </Combobox.Trigger>
+          <Combobox.Portal>
+            <Combobox.Positioner>
+              <Combobox.Popup>
+                <Combobox.Input />
+                <Combobox.List>
+                  {(item: string) => (
+                    <Combobox.Item key={item} value={item}>
+                      {item}
+                    </Combobox.Item>
+                  )}
+                </Combobox.List>
+              </Combobox.Popup>
+            </Combobox.Positioner>
+          </Combobox.Portal>
+        </Combobox.Root>,
+      );
+      const trigger = screen.getByRole('combobox');
+      await act(async () => trigger.focus());
+      expect(screen.queryByRole('option', { hidden: true })).toBe(null);
+
+      await user.keyboard('l');
+
+      expect(trigger).toHaveTextContent('Lime');
+      expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    });
+
     it('does not commit a disabled unmounted option with a non-breaking space', async () => {
       const items = ['New', 'New\u00a0York'];
       const onValueChange = vi.fn();
