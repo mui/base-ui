@@ -714,10 +714,14 @@ export function popupHoverConformanceTests({
     });
 
     describe('changes from the parent', () => {
-      it(`opens A on hover after the parent closes it from ${openWith}`, async () => {
+      it.each([
+        { name: 'after unmount', exiting: false },
+        { name: 'during exit', exiting: true },
+      ])(`reopens A on hover $name after ${openWith} opened it`, async ({ exiting }) => {
         const { trigger, changes, setParent, hoverFirst, openWithoutHover } = await setup({
           controlled: 'both',
           openDelay: 100,
+          exiting,
         });
 
         await openWithoutHover(trigger.a);
@@ -726,8 +730,18 @@ export function popupHoverConformanceTests({
         expect(trigger.a).toHaveAttribute('data-popup-open');
         await setParent({ open: false });
         expect(trigger.a).not.toHaveAttribute('data-popup-open');
+        const popup = screen.queryByText('Content');
+        expect(popup !== null).toBe(exiting);
 
         await hoverFirst();
+        if (popup) {
+          // Finish the old popup's exit while the new hover delay is still running.
+          await act(async () => {
+            popup.getAnimations().forEach((animation) => animation.finish());
+          });
+          await advance(32);
+        }
+        expect(screen.queryByText('Content')).toBe(null);
         await advance(100);
         expect(trigger.a).toHaveAttribute('data-popup-open');
         expect(changes).toHaveBeenLastCalledWith(true, 'trigger-hover', 'a');

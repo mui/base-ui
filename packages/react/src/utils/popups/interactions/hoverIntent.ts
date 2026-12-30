@@ -460,8 +460,8 @@ function createHoverIntent(store: PopupInteractionStore) {
             if (!store.select('open')) {
               openChangeTimeout.clear();
 
-              // Only schedule a close if the parent can still accept an outstanding open request.
-              if (!getOpenEventType()) {
+              // A tooltip click can clear the event while the parent still has an open request.
+              if (!getOpenEventType() && !store.state?.open) {
                 return;
               }
             }
@@ -643,11 +643,15 @@ function createHoverIntent(store: PopupInteractionStore) {
     },
 
     /**
-     * Stops what the popup has in flight when it unmounts.
+     * Stops what the popup has in flight when it unmounts or switches stores.
      */
     releasePopup() {
       childCloseTimeout.clear();
-      cancelPendingOpen();
+      // Navigation Menu switches stores while open. After a close, the trigger may already
+      // have started a new hover delay during the popup's exit.
+      if (store.select('open')) {
+        cancelPendingOpen();
+      }
       unblock();
     },
   };

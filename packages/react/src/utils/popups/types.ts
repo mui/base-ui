@@ -121,6 +121,8 @@ export interface PopupInteractionContext {
  * outside a store, use `FloatingRootStore`.
  */
 export interface PopupInteractionStore {
+  /** Popup stores keep the last open request here while the controlled prop catches up. */
+  readonly state?: { readonly open: boolean } | undefined;
   select: PopupInteractionReader;
   useState: PopupInteractionReader;
   set(key: 'anchorOverride', value: ReferenceType | null): void;

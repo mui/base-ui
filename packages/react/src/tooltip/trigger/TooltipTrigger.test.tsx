@@ -6,6 +6,7 @@ import { act, fireEvent, flushMicrotasks, screen, waitFor } from '@mui/internal-
 import {
   createRenderer,
   describeConformance,
+  enterWithMouse,
   isJSDOM,
   resetBrowserPointer,
   wait,
@@ -222,6 +223,31 @@ describe('<Tooltip.Trigger />', () => {
 
     await setProps({ showTrigger: false });
     expect(listeners.size).toBe(0);
+  });
+
+  it('withdraws a pending hover request on leave even after a click', async () => {
+    const onOpenChange = vi.fn();
+    await render(
+      <Tooltip.Root open={false} onOpenChange={onOpenChange}>
+        <Tooltip.Trigger delay={0}>Help</Tooltip.Trigger>
+      </Tooltip.Root>,
+    );
+    const trigger = screen.getByText('Help');
+
+    enterWithMouse(trigger);
+    expect(onOpenChange).toHaveBeenCalledWith(
+      true,
+      expect.objectContaining({ reason: 'trigger-hover' }),
+    );
+    fireEvent.pointerDown(trigger, { pointerType: 'mouse' });
+    fireEvent.click(trigger);
+    expect(onOpenChange).toHaveBeenCalledTimes(1);
+
+    fireEvent.mouseLeave(trigger, { relatedTarget: document.body });
+    expect(onOpenChange).toHaveBeenLastCalledWith(
+      false,
+      expect.objectContaining({ reason: 'trigger-hover' }),
+    );
   });
 
   describe('while the open delay is pending', () => {
