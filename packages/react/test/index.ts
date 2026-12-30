@@ -38,8 +38,7 @@ export { popupFocusConformanceTests } from './popupFocusConformanceTests';
 export { arrowConformanceTests } from './arrowConformanceTests';
 export { positionerConformanceTests } from './positionerConformanceTests';
 export { viewportConformanceTests } from './viewportConformanceTests';
-export { mockPlatform, setApplePlatform } from './platformMock';
-export type { PlatformOverrides } from './platformMock';
+export { setApplePlatform } from './platformMock';
 
 // Temporal
 export { describeGregorianAdapter } from './describeGregorianAdapter';

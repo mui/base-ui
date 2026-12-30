@@ -16,12 +16,14 @@ export function setApplePlatform(apple: boolean | undefined) {
 
 /**
  * A `vi.mock` factory for `@base-ui/utils/platform` that lets `setApplePlatform` change
- * `platform.os.apple`, and optionally pins other flags:
+ * `platform.os.apple`, and optionally pins other flags. Vitest hoists `vi.mock` above the static
+ * imports, so the factory has to import this file itself:
  *
  * ```ts
- * vi.mock('@base-ui/utils/platform', mockPlatform);
- * vi.mock('@base-ui/utils/platform', (importOriginal) =>
- *   mockPlatform(importOriginal, { engine: { webkit: true } }),
+ * vi.mock('@base-ui/utils/platform', async (importOriginal) =>
+ *   (await import('../../../test/platformMock')).mockPlatform(importOriginal, {
+ *     engine: { webkit: true },
+ *   }),
  * );
  * ```
  */
