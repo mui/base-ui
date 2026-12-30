@@ -1,9 +1,13 @@
-import { expect, vi, describe, it } from 'vitest';
+import { afterEach, expect, vi, describe, it } from 'vitest';
 import * as React from 'react';
 import * as ReactDOM from 'react-dom';
 import { act, fireEvent, screen } from '@mui/internal-test-utils';
 import { ListboxPreview as Listbox } from '@base-ui/react/listbox';
-import { createRenderer, describeConformance, isJSDOM } from '#test-utils';
+import { createRenderer, describeConformance, isJSDOM, setApplePlatform } from '#test-utils';
+
+vi.mock('@base-ui/utils/platform', async (importOriginal) =>
+  (await import('../../../test/platformMock')).mockPlatform(importOriginal),
+);
 
 describe('<Listbox.List />', () => {
   const { render } = createRenderer();
@@ -277,6 +281,68 @@ describe('<Listbox.List />', () => {
 
       expect(outside).toHaveFocus();
       expect(screen.getByRole('option', { name: 'a' })).not.toHaveAttribute('data-highlighted');
+    });
+  });
+
+  describe('Ctrl+N and Ctrl+P', () => {
+    afterEach(() => {
+      setApplePlatform(undefined);
+    });
+
+    async function renderList(props: Listbox.List.Props = {}) {
+      const onValueChange = vi.fn();
+      const { user } = await render(
+        <Listbox.Root activateOnFocus onValueChange={onValueChange}>
+          <Listbox.List {...props}>
+            <Listbox.Item value="a">a</Listbox.Item>
+            <Listbox.Item value="b">b</Listbox.Item>
+          </Listbox.List>
+        </Listbox.Root>,
+      );
+      const itemA = screen.getByRole('option', { name: 'a' });
+      const itemB = screen.getByRole('option', { name: 'b' });
+      await act(async () => itemA.focus());
+      expect(itemA).toHaveFocus();
+      return { user, itemA, itemB, onValueChange };
+    }
+
+    it('move focus and the selection that follows it on Apple platforms', async () => {
+      setApplePlatform(true);
+      const { user, itemA, itemB, onValueChange } = await renderList();
+
+      await user.keyboard('{Control>}n{/Control}');
+      expect(itemB).toHaveFocus();
+      expect(onValueChange.mock.lastCall?.[0]).toBe('b');
+
+      await user.keyboard('{Control>}p{/Control}');
+      expect(itemA).toHaveFocus();
+      expect(onValueChange.mock.lastCall?.[0]).toBe('a');
+    });
+
+    it('do nothing on other platforms', async () => {
+      setApplePlatform(false);
+      const { user, itemA } = await renderList();
+
+      await user.keyboard('{Control>}n{/Control}');
+
+      expect(itemA).toHaveFocus();
+    });
+
+    it('can be canceled with preventBaseUIHandler', async () => {
+      setApplePlatform(true);
+      const { user, itemA, itemB } = await renderList({
+        onKeyDown(event) {
+          if (event.key === 'n') {
+            event.preventBaseUIHandler();
+          }
+        },
+      });
+
+      await user.keyboard('{Control>}n{/Control}');
+      expect(itemA).toHaveFocus();
+
+      await user.keyboard('[ArrowDown]');
+      expect(itemB).toHaveFocus();
     });
   });
 

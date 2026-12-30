@@ -13,6 +13,7 @@ function resolve(key: string | Partial<ListKey>, context: Partial<ListKeyContext
       ...(typeof key === 'string' ? { key } : key),
     },
     {
+      navigationKey: (typeof key === 'string' ? key : key.key) ?? '',
       orientation: 'vertical',
       rtl: false,
       currentIndex: 2,
@@ -70,6 +71,29 @@ describe('resolveListKeyCommand', () => {
 
     it('ignores keys that the list does not handle', () => {
       expect(resolve('Enter')).toBe(null);
+    });
+  });
+
+  describe('a shortcut mapped to an arrow key', () => {
+    const ctrlN = { key: 'n', code: 'KeyN', ctrlKey: true };
+
+    it.each([
+      { name: 'single selection', multiple: false as const },
+      { name: 'multiple selection', multiple: true as const },
+      { name: 'opt-in selection', multiple: 'opt-in' as const },
+    ])('moves like the unmodified arrow key with $name', ({ multiple }) => {
+      const context = { multiple, mac: true, activateOnFocus: true };
+      expect(resolve(ctrlN, context)).toBe(null);
+      expect(resolve(ctrlN, { ...context, navigationKey: 'ArrowDown' })).toEqual({
+        type: 'move',
+        index: 3,
+        focusOnly: false,
+      });
+    });
+
+    it('is ignored in a horizontal list, like the arrow key', () => {
+      expect(resolve(ctrlN, { navigationKey: 'ArrowDown' })).not.toBe(null);
+      expect(resolve(ctrlN, { navigationKey: 'ArrowDown', orientation: 'horizontal' })).toBe(null);
     });
   });
 

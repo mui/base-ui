@@ -14,6 +14,7 @@ import { CompositeList } from '../../internals/composite/list/CompositeList';
 import { useTypeahead } from '../../utils/popups/interactions/useTypeahead';
 import { useListboxRootContext } from '../root/ListboxRootContext';
 import { isEventFromCurrentTarget } from '../../utils/popups/element';
+import { getNavigationKey } from '../../utils/popups/event';
 import { resolveListKeyCommand } from '../utils/listKeyCommand';
 import type { RenderedItem } from '../utils/renderedItems';
 
@@ -182,6 +183,7 @@ export const ListboxList = React.forwardRef(function ListboxList(
     }
 
     const command = resolveListKeyCommand(event, {
+      navigationKey: getNavigationKey(event),
       orientation,
       rtl: direction === 'rtl',
       currentIndex: store.state.activeIndex,
