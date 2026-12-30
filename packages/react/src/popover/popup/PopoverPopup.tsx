@@ -13,8 +13,7 @@ import type { TransitionStatus } from '../../internals/useTransitionStatus';
 import { popupTransitionStateMapping } from '../../utils/popups/popupStateMapping';
 import { useOpenChangeComplete } from '../../internals/useOpenChangeComplete';
 import { useRenderElement } from '../../internals/useRenderElement';
-import { COMPOSITE_KEYS } from '../../internals/composite/composite';
-import { useToolbarRootContext } from '../../toolbar/root/ToolbarRootContext';
+import { useDialogPopupKeyDown } from '../../dialog/popup/useDialogPopupKeyDown';
 import { getDisabledMountTransitionStyles } from '../../internals/getDisabledMountTransitionStyles';
 import { ClosePartContext } from '../utils/closePart';
 import {
@@ -45,7 +44,7 @@ export const PopoverPopup = React.forwardRef(function PopoverPopup(
   const store = usePopoverRootContext();
 
   const positioner = usePopoverPositionerContext();
-  const insideToolbar = useToolbarRootContext(true) != null;
+  const onKeyDown = useDialogPopupKeyDown();
 
   // Close parts count in the store, where the focus manager below and the trigger's focus guards
   // both derive whether focus is trapped.
@@ -109,13 +108,7 @@ export const PopoverPopup = React.forwardRef(function PopoverPopup(
         ...FOCUSABLE_POPUP_PROPS,
         'aria-labelledby': titleId,
         'aria-describedby': descriptionId,
-        onKeyDown(event) {
-          // A portal `container` inside the toolbar puts the popup in its DOM, where the toolbar
-          // can't tell the popup's keys apart from its own.
-          if (insideToolbar && COMPOSITE_KEYS.has(event.key)) {
-            event.stopPropagation();
-          }
-        },
+        onKeyDown,
       },
       getDisabledMountTransitionStyles(transitionStatus),
       elementProps,

@@ -12,6 +12,11 @@ import {
   popupFocusConformanceTests,
 } from '#test-utils';
 import { ClosePartContext } from '../utils/closePart';
+import { dialogPopupKeyTests } from '../../../test/dialogPopupKeyTests';
+
+vi.mock('@base-ui/utils/platform', async (importOriginal) =>
+  (await import('../../../test/platformMock')).mockPlatform(importOriginal),
+);
 
 // Closes the popover like `<Popover.Close>`, but doesn't count as one, as a custom close button
 // wouldn't.
@@ -25,6 +30,8 @@ function UnregisteredClose(props: Popover.Close.Props) {
 
 describe('<Popover.Popup />', () => {
   const { render, clock } = createRenderer();
+
+  dialogPopupKeyTests(Popover, render);
 
   it('allows focus on the parent popup itself but dismisses the child on focus in another parent field', async () => {
     const { user } = await render(

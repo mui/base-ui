@@ -29,7 +29,7 @@ import type { ModifierKey } from '../composite';
 import { isElementVisible } from '../listIndex';
 import { ACTIVE_COMPOSITE_ITEM, COMPOSITE_ROOT_ATTRIBUTE } from '../constants';
 import type { CompositeMetadata } from '../list/CompositeList';
-import type { HTMLProps } from '../../types';
+import type { HTMLProps, MaybeBaseUIEvent } from '../../types';
 import type { CompositeGridNavigator } from './gridNavigation';
 
 export interface UseCompositeRootParameters {
@@ -242,8 +242,9 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
 
   // Stable so that `relayKeyboardEvent` does not invalidate identity-sensitive
   // consumers (the `CompositeRootContext` value and trigger data forwarding).
-  const onKeyDown = useStableCallback((event: React.KeyboardEvent) => {
-    const key = getNavigationKey ? getNavigationKey(event) : event.key;
+  const onKeyDown = useStableCallback((event: MaybeBaseUIEvent<React.KeyboardEvent>) => {
+    const key =
+      getNavigationKey && !event.baseUIHandlerPrevented ? getNavigationKey(event) : event.key;
     const isHomeOrEnd = key === HOME || key === END;
     if (!COMPOSITE_KEYS.has(key) || (!enableHomeAndEndKeys && isHomeOrEnd)) {
       return;

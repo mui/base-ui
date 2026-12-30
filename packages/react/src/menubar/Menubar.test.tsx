@@ -1761,7 +1761,7 @@ describe('filterable menubar menus', () => {
   );
 });
 
-describe('Ctrl+N in a menubar', () => {
+describe('Ctrl+N and Ctrl+P in a menubar', () => {
   const { render } = createRenderer();
 
   beforeEach(() => {
@@ -1792,6 +1792,40 @@ describe('Ctrl+N in a menubar', () => {
     expect(screen.queryByRole('menu')).toBe(null);
     return view;
   }
+
+  it.each([
+    { name: 'Ctrl+N', key: 'n' },
+    { name: 'Ctrl+P', key: 'p' },
+  ])('lets a trigger cancel $name in a vertical menubar', async ({ key }) => {
+    setApplePlatform(true);
+    const { user } = await render(
+      <Menubar orientation="vertical">
+        <Menu.Root>
+          <Menu.Trigger
+            onKeyDown={(event) => {
+              if (event.ctrlKey && event.key === key) {
+                event.preventBaseUIHandler();
+              }
+            }}
+          >
+            File
+          </Menu.Trigger>
+        </Menu.Root>
+        <Menu.Root>
+          <Menu.Trigger>Edit</Menu.Trigger>
+        </Menu.Root>
+      </Menubar>,
+    );
+    const file = screen.getByRole('menuitem', { name: 'File' });
+    await act(async () => file.focus());
+    expect(file).toHaveFocus();
+
+    await user.keyboard(`{Control>}${key}{/Control}`);
+    expect(file).toHaveFocus();
+
+    await user.keyboard('[ArrowDown]');
+    expect(screen.getByRole('menuitem', { name: 'Edit' })).toHaveFocus();
+  });
 
   it('opens a menu on its first item on Apple platforms', async () => {
     setApplePlatform(true);

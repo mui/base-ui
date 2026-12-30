@@ -4,15 +4,20 @@ import { act, flushMicrotasks, screen } from '@mui/internal-test-utils';
 import type { Dialog } from '@base-ui/react/dialog';
 import type { Drawer } from '@base-ui/react/drawer';
 import { Menu } from '@base-ui/react/menu';
+import { Menubar } from '@base-ui/react/menubar';
+import type { Popover } from '@base-ui/react/popover';
 import { Toolbar } from '@base-ui/react/toolbar';
 import type { createRenderer } from '#test-utils';
 import { setApplePlatform } from './platformMock';
 
 /** The test file has to mock `@base-ui/utils/platform` with `mockPlatform`. */
 export function dialogPopupKeyTests(
-  { Root, Portal, Viewport, Popup, Trigger }: typeof Dialog | typeof Drawer,
+  parts: typeof Dialog | typeof Drawer | typeof Popover,
   render: ReturnType<typeof createRenderer>['render'],
 ) {
+  const { Root, Portal, Popup, Trigger } = parts;
+  const PopupContainer = 'Positioner' in parts ? parts.Positioner : parts.Viewport;
+
   describe('composite key propagation', () => {
     let receivedKeys: string[];
     function recordKey(event: KeyboardEvent) {
@@ -30,11 +35,11 @@ export function dialogPopupKeyTests(
     function Editor({ container }: Pick<Dialog.Portal.Props, 'container'>) {
       return (
         <Portal container={container}>
-          <Viewport>
+          <PopupContainer>
             <Popup>
               <textarea aria-label="Editor" />
             </Popup>
-          </Viewport>
+          </PopupContainer>
         </Portal>
       );
     }
@@ -68,7 +73,8 @@ export function dialogPopupKeyTests(
     it.each([
       { name: 'outside', inside: false, expectedKeys: ['ArrowRight', 'a'] },
       { name: 'inside', inside: true, expectedKeys: ['a'] },
-    ])('keeps focus in a popup portaled $name the toolbar', async ({ inside, expectedKeys }) => {
+    ])('forwards Ctrl+N/P from a popup $name the toolbar', async ({ inside, expectedKeys }) => {
+      setApplePlatform(true);
       const container = React.createRef<HTMLDivElement>();
       const { user } = await render(
         <Toolbar.Root>
@@ -87,10 +93,37 @@ export function dialogPopupKeyTests(
       expect(editor).toHaveFocus();
       expect(screen.getByRole('toolbar').contains(editor)).toBe(inside);
 
-      await user.keyboard('[ArrowRight]a');
+      await user.keyboard('[ArrowRight]a{Control>}np{/Control}');
       await flushMicrotasks();
       expect(editor).toHaveFocus();
-      expect(receivedKeys).toEqual(expectedKeys);
+      expect(receivedKeys).toEqual([...expectedKeys, 'Control', 'n', 'p']);
+    });
+
+    it('keeps Ctrl+N inside a popup portaled into a vertical menubar', async () => {
+      setApplePlatform(true);
+      const container = React.createRef<HTMLDivElement>();
+      const { user } = await render(
+        <Menubar orientation="vertical">
+          <Menu.Root>
+            <Menu.Trigger>File</Menu.Trigger>
+          </Menu.Root>
+          <Menu.Root>
+            <Menu.Trigger>Edit</Menu.Trigger>
+          </Menu.Root>
+          <div ref={container} />
+          <Root open modal={false}>
+            <Editor container={container} />
+          </Root>
+        </Menubar>,
+      );
+      const editor = screen.getByRole('textbox', { name: 'Editor' });
+      await user.click(editor);
+      expect(editor).toHaveFocus();
+      expect(screen.getByRole('menubar').contains(editor)).toBe(true);
+
+      await user.keyboard('{Control>}n{/Control}');
+      await flushMicrotasks();
+      expect(editor).toHaveFocus();
     });
 
     it('keeps the parent submenu open when ArrowLeft is pressed in the popup', async () => {
