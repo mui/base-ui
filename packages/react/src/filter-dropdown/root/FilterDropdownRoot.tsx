@@ -89,6 +89,7 @@ export function FilterDropdownRoot(props: FilterDropdownRoot.Props): React.JSX.E
 
   const fallbackFocusOwnerRef = React.useRef<HTMLElement | null>(null);
   const lastFilterQueryRef = React.useRef<string | null>(null);
+  const highlightOnItemsChangeRef = React.useRef(false);
 
   const defaultMatchItem = React.useMemo(() => getFilter({ locale }).contains, [locale]);
 
@@ -125,11 +126,14 @@ export function FilterDropdownRoot(props: FilterDropdownRoot.Props): React.JSX.E
   const handleItemsChange = useStableCallback((previousItems: readonly (HTMLElement | null)[]) => {
     const items = listRef.current;
     const activeIndex = getActiveIndex();
+    const resultsChanged = highlightOnItemsChangeRef.current;
+    highlightOnItemsChangeRef.current = false;
 
     // A positional highlight must not silently move to another item. A change that leaves the
     // highlighted item in place keeps it, such as an item appended after it or one that renders
     // once before the query filters it out. A query change already reset the highlight.
     if (
+      !resultsChanged &&
       activeIndex != null &&
       items[activeIndex] != null &&
       items[activeIndex] === previousItems[activeIndex]
@@ -193,7 +197,13 @@ export function FilterDropdownRoot(props: FilterDropdownRoot.Props): React.JSX.E
       // The first filtered snapshot can land after initial keyboard navigation in React 18. It
       // has no prior result identity to invalidate, unless the controlled query itself changed.
       if (autoHighlightEnabled && nextIds.size > 0) {
-        highlightFirstItem();
+        if (currentIds === null) {
+          // Every item was shown, so the list may not change.
+          highlightFirstItem();
+        } else {
+          // The list still holds the previous results.
+          highlightOnItemsChangeRef.current = true;
+        }
       } else if (currentIds !== null || queryChanged) {
         setActiveIndex(null);
       }

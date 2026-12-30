@@ -3,6 +3,7 @@ import * as React from 'react';
 import {
   act,
   fireEvent,
+  flushMicrotasks,
   ignoreActWarnings,
   reactMajor,
   screen,
@@ -438,6 +439,49 @@ describe('<Menu.FilterProvider><Menu.Root/></Menu.FilterProvider>', () => {
 
         await user.keyboard('[Enter]');
         expect(onSelect.mock.calls).toEqual([['Copy text']]);
+      });
+
+      it('highlights the first visible match when the query replaces a hidden one', async () => {
+        const onSelect = vi.fn();
+        const onItemHighlighted = vi.fn();
+        const { user } = await render(
+          <Menu.FilterProvider autoHighlight>
+            <Menu.Root
+              defaultOpen
+              onItemHighlighted={(item) => onItemHighlighted(item?.textContent)}
+            >
+              <Menu.Portal>
+                <Menu.Positioner>
+                  <Menu.Popup>
+                    <Menu.Input aria-label="Filter actions" />
+                    <Menu.List>
+                      <Menu.Item style={{ display: 'none' }}>Archive</Menu.Item>
+                      <Menu.Item onClick={() => onSelect('Browse')}>Browse</Menu.Item>
+                      <Menu.Item onClick={() => onSelect('Backup')}>Backup</Menu.Item>
+                    </Menu.List>
+                  </Menu.Popup>
+                </Menu.Positioner>
+              </Menu.Portal>
+            </Menu.Root>
+          </Menu.FilterProvider>,
+        );
+
+        const input = screen.getByRole('searchbox', { name: 'Filter actions' });
+        await user.type(input, 'a');
+        expect(screen.getByRole('menuitem', { name: 'Backup' })).toHaveAttribute(
+          'data-highlighted',
+        );
+        onItemHighlighted.mockClear();
+
+        fireEvent.change(input, { target: { value: 'b' } });
+        await flushMicrotasks();
+        expect(screen.getByRole('menuitem', { name: 'Browse' })).toHaveAttribute(
+          'data-highlighted',
+        );
+        expect(onItemHighlighted.mock.calls).toEqual([['Browse']]);
+
+        await user.keyboard('[Enter]');
+        expect(onSelect.mock.calls).toEqual([['Browse']]);
       });
 
       it('does not activate the only match when it is hidden', async () => {

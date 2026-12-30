@@ -1,7 +1,14 @@
 import * as React from 'react';
 import { expect, vi, describe, beforeEach, it, onTestFinished } from 'vitest';
 import { platform } from '@base-ui/utils/platform';
-import { act, fireEvent, ignoreActWarnings, screen, waitFor } from '@mui/internal-test-utils';
+import {
+  act,
+  fireEvent,
+  flushMicrotasks,
+  ignoreActWarnings,
+  screen,
+  waitFor,
+} from '@mui/internal-test-utils';
 import { Select } from '@base-ui/react/select';
 import { Field } from '@base-ui/react/field';
 import { Dialog } from '@base-ui/react/dialog';
@@ -1088,6 +1095,42 @@ describe('<Select.FilterProvider><Select.Root/></Select.FilterProvider>', () => 
   });
 
   describe('prop: autoHighlight', () => {
+    it('highlights the first visible match when the query replaces a hidden one', async () => {
+      const onValueChange = vi.fn();
+      const { user } = await render(
+        <Select.FilterProvider autoHighlight>
+          <Select.Root defaultOpen onValueChange={(value) => onValueChange(value)}>
+            <Select.Trigger />
+            <Select.Portal>
+              <Select.Positioner>
+                <Select.Popup>
+                  <Select.Input aria-label="Filter actions" />
+                  <Select.List>
+                    <Select.Item value="archive" style={{ display: 'none' }}>
+                      Archive
+                    </Select.Item>
+                    <Select.Item value="browse">Browse</Select.Item>
+                    <Select.Item value="backup">Backup</Select.Item>
+                  </Select.List>
+                </Select.Popup>
+              </Select.Positioner>
+            </Select.Portal>
+          </Select.Root>
+        </Select.FilterProvider>,
+      );
+
+      const input = screen.getByLabelText('Filter actions');
+      await user.type(input, 'a');
+      expect(screen.getByRole('option', { name: 'Backup' })).toHaveAttribute('data-highlighted');
+
+      fireEvent.change(input, { target: { value: 'b' } });
+      await flushMicrotasks();
+      expect(screen.getByRole('option', { name: 'Browse' })).toHaveAttribute('data-highlighted');
+
+      await user.keyboard('[Enter]');
+      expect(onValueChange.mock.calls).toEqual([['browse']]);
+    });
+
     it('highlights the first match after typing and keeps the input out of the loop', async () => {
       const { user } = await render(
         <Test root={{ defaultOpen: true }} provider={{ autoHighlight: true }} />,
