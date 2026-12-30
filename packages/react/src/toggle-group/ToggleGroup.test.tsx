@@ -246,6 +246,49 @@ describe('<ToggleGroup />', () => {
       expect(screen.getByTestId('three')).toHaveAttribute('tabindex', '0');
     });
 
+    it('moves to a toggle added before one that becomes disabled as another is removed', async () => {
+      function App({ changed }: { changed: boolean }) {
+        return (
+          <ToggleGroup>
+            {changed && <Toggle key="three" value="three" data-testid="three" />}
+            <Toggle key="one" value="one" data-testid="one" disabled={changed} />
+            {!changed && <Toggle key="two" value="two" data-testid="two" />}
+          </ToggleGroup>
+        );
+      }
+
+      // Strict Mode runs the effects of the added toggle twice, which hides the stale index.
+      const { setProps } = await render(<App changed={false} />, { strict: false });
+      expect(screen.getByTestId('one')).toHaveAttribute('tabindex', '0');
+
+      await setProps({ changed: true });
+      expect(screen.getByTestId('three')).toHaveAttribute('tabindex', '0');
+      expect(screen.getByTestId('one')).toHaveAttribute('tabindex', '-1');
+    });
+
+    it('moves to an added toggle as the one that gave up the tab stop is removed', async () => {
+      function App({ step }: { step: number }) {
+        return (
+          <ToggleGroup>
+            {step === 2 && <Toggle key="three" value="three" data-testid="three" />}
+            <Toggle key="one" value="one" data-testid="one" disabled={step === 2} />
+            {step < 2 && <Toggle key="two" value="two" data-testid="two" disabled={step === 1} />}
+          </ToggleGroup>
+        );
+      }
+
+      const { setProps } = await render(<App step={0} />, { strict: false });
+      await act(async () => screen.getByTestId('two').focus());
+      await act(async () => screen.getByTestId('two').blur());
+
+      await setProps({ step: 1 });
+      expect(screen.getByTestId('one')).toHaveAttribute('tabindex', '0');
+
+      await setProps({ step: 2 });
+      expect(screen.getByTestId('three')).toHaveAttribute('tabindex', '0');
+      expect(screen.getByTestId('one')).toHaveAttribute('tabindex', '-1');
+    });
+
     it.each([
       { name: 'has `display: contents`', props: { display: 'contents' } },
       { name: 'has an inline callback ref', props: { inlineRef: true } },
@@ -348,6 +391,60 @@ describe('<ToggleGroup />', () => {
       await user.tab();
       expect(screen.getByTestId('three')).toHaveFocus();
     });
+
+    it.skipIf(isJSDOM)(
+      'moves to a toggle enabled on its own while the first one is in a hidden wrapper',
+      async () => {
+        let enable = () => {};
+        function OwnToggle() {
+          const [disabled, setDisabled] = React.useState(true);
+          enable = () => setDisabled(false);
+          return <Toggle value="two" data-testid="two" disabled={disabled} />;
+        }
+
+        const { user } = await render(
+          <ToggleGroup>
+            <div hidden>
+              <Toggle value="one" data-testid="one" />
+            </div>
+            <OwnToggle />
+          </ToggleGroup>,
+        );
+        expect(screen.getByTestId('one')).toHaveAttribute('tabindex', '0');
+
+        await act(async () => enable());
+        await user.tab();
+        expect(screen.getByTestId('two')).toHaveFocus();
+      },
+    );
+
+    it.skipIf(isJSDOM)(
+      'moves to a toggle enabled on its own while an ancestor has `visibility: hidden`',
+      async () => {
+        let enable = () => {};
+        function OwnToggle() {
+          const [disabled, setDisabled] = React.useState(true);
+          enable = () => setDisabled(false);
+          return <Toggle value="two" data-testid="two" disabled={disabled} />;
+        }
+
+        const { user } = await render(
+          <div data-testid="ancestor" style={{ visibility: 'hidden' }}>
+            <ToggleGroup>
+              <Toggle value="one" data-testid="one" disabled />
+              <OwnToggle />
+            </ToggleGroup>
+          </div>,
+        );
+        expect(screen.getByTestId('one')).toHaveAttribute('tabindex', '0');
+
+        await act(async () => enable());
+        // Set directly so that the toggles don't render when they are shown.
+        screen.getByTestId('ancestor').style.visibility = '';
+        await user.tab();
+        expect(screen.getByTestId('two')).toHaveFocus();
+      },
+    );
 
     it.skipIf(isJSDOM)(
       'returns to a toggle disabled and enabled again while an ancestor hides the group',

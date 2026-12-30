@@ -216,6 +216,7 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
       const elements = elementsRef.current;
       // Items added or removed around the highlighted one shift its index, so the tab stop would
       // otherwise move to a different item and navigation would resume from the wrong position.
+      // Always set, as an item can move the tab stop earlier in this commit using an old index.
       const nextIndex = elements.indexOf(highlightedElementRef.current);
       const focusedIndex = getElementIndex(elements, focusedElement);
 
@@ -226,13 +227,12 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
         // eligible item so a missing, hidden, or disabled replacement does not take the
         // composite out of the tab order.
         const replacement = elements[highlightedIndex];
-        if (!replacement || isListIndexDisabled(elements, highlightedIndex, disabledIndices)) {
-          onHighlightedIndexChange(getFallbackIndex(elements, disabledIndices));
-        } else {
-          highlightedElementRef.current = replacement;
-        }
+        onHighlightedIndexChange(
+          !replacement || isListIndexDisabled(elements, highlightedIndex, disabledIndices)
+            ? getFallbackIndex(elements, disabledIndices)
+            : highlightedIndex,
+        );
       } else {
-        // Always set, as an item can move the tab stop earlier in this commit using an old index.
         onHighlightedIndexChange(nextIndex);
       }
       return;
@@ -412,6 +412,7 @@ function isVisibleItself(element: HTMLElement) {
   const parent = element.parentElement;
   // `visibility` is inherited, so it's the element's own only when its parent is visible.
   return (
+    element.isConnected &&
     styles.display !== 'none' &&
     (!isHiddenByStyles(styles) || (parent != null && isHiddenByStyles(getComputedStyle(parent))))
   );
