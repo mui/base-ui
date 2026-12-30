@@ -10,10 +10,25 @@ import type {
 } from '../../internals/createBaseUIEventDetails';
 import type { REASONS } from '../../internals/reasons';
 import { useBaseUiId } from '../../internals/useBaseUiId';
+import { createListboxItems } from '../items/createItems';
+import type {
+  CreateListboxItemsOptions,
+  ListboxItemCollection,
+  ListboxItems,
+  ListboxPrimitiveValue,
+} from '../items/createItems';
+import { ListboxItemsContext } from './ListboxItemsContext';
 import { ListboxRootContext } from './ListboxRootContext';
 import { ListboxStore } from '../store';
 import { getSelectedValueSet } from '../utils/listSelection';
 import { useHighlightChangeNotifier } from '../utils/useHighlightChangeNotifier';
+
+// A plain array is a collection of primitives, which are their own value and label.
+const PLAIN_ITEM_OPTIONS: CreateListboxItemsOptions<ListboxPrimitiveValue, ListboxPrimitiveValue> =
+  {
+    getValue: (item) => item,
+    getLabel: String,
+  };
 
 /**
  * Groups all parts of the listbox.
@@ -21,6 +36,21 @@ import { useHighlightChangeNotifier } from '../utils/useHighlightChangeNotifier'
  *
  * Documentation: [Base UI Listbox](https://base-ui.com/react/components/listbox)
  */
+export function ListboxRoot<Value, Multiple extends boolean | 'opt-in' | undefined = false>(
+  // Empty or missing items say nothing about the type of the value, so it comes from the value.
+  props: Omit<ListboxRoot.Props<Value, Multiple>, 'items'> &
+    Pick<ListboxRoot.Props<NoInfer<Value>, Multiple>, 'items'> & {
+      items: readonly never[] | undefined;
+    },
+): React.JSX.Element;
+export function ListboxRoot<Value, Multiple extends boolean | 'opt-in' | undefined = false>(
+  // The items decide the type of the value, so an empty or widened selection doesn't change it.
+  props: Omit<ListboxRoot.Props<NoInfer<Value>, Multiple>, 'items'> &
+    Pick<ListboxRoot.Props<Value, Multiple>, 'items'> & { items: unknown },
+): React.JSX.Element;
+export function ListboxRoot<Value, Multiple extends boolean | 'opt-in' | undefined = false>(
+  props: ListboxRoot.Props<Value, Multiple>,
+): React.JSX.Element;
 export function ListboxRoot<Value, Multiple extends boolean | 'opt-in' | undefined = false>(
   props: ListboxRoot.Props<Value, Multiple>,
 ): React.JSX.Element {
@@ -33,8 +63,35 @@ export function ListboxRoot<Value, Multiple extends boolean | 'opt-in' | undefin
     activateOnFocus = false,
     orientation = 'vertical',
     onItemHighlighted,
+    items: itemsProp,
     children,
   } = props;
+
+  // An array of items holds primitives, so an object as its first item marks data that needs
+  // `createItems()`.
+  const isReadable =
+    itemsProp == null ||
+    (Array.isArray(itemsProp)
+      ? typeof itemsProp[0] !== 'object'
+      : typeof (itemsProp as Partial<ListboxItems>).isDisabled === 'function');
+
+  if (!isReadable) {
+    throw new Error(
+      'Base UI: <Listbox.Root> received `items` that are neither an array of strings or numbers ' +
+        'nor a collection, so its items cannot be read. Pass an array of strings or numbers, ' +
+        'or the result of `Listbox.createItems()` for any other data. ' +
+        'See https://base-ui.com/react/components/listbox#items',
+    );
+  }
+
+  // The collection's internal shape, which is opaque to consumers. An array is wrapped in one.
+  const items = React.useMemo(
+    () =>
+      (Array.isArray(itemsProp)
+        ? createListboxItems(itemsProp as readonly ListboxPrimitiveValue[], PLAIN_ITEM_OPTIONS)
+        : (itemsProp ?? undefined)) as unknown as ListboxItems | undefined,
+    [itemsProp],
+  );
 
   const generatedId = useBaseUiId();
 
@@ -85,7 +142,7 @@ export function ListboxRoot<Value, Multiple extends boolean | 'opt-in' | undefin
     disabled,
   };
 
-  const store = useRefWithInit(() => new ListboxStore(rootState)).current;
+  const store = useRefWithInit(() => new ListboxStore({ ...rootState, items })).current;
 
   // Parts report the next selection as an array; convert it to the public shape.
   useContextCallback(
@@ -116,7 +173,23 @@ export function ListboxRoot<Value, Multiple extends boolean | 'opt-in' | undefin
     onItemHighlighted,
   });
 
-  return <ListboxRootContext.Provider value={store}>{children}</ListboxRootContext.Provider>;
+  return (
+    <ListboxRootContext.Provider value={store}>
+      <ListboxItemsContext.Provider value={items}>
+        <ListboxItemsSync store={store} items={items} />
+        {children}
+      </ListboxItemsContext.Provider>
+    </ListboxRootContext.Provider>
+  );
+}
+
+/**
+ * Passes `items` to the store. Rendered before the parts, so its layout effect runs before theirs,
+ * and the positions they register are looked up in the collection they rendered with.
+ */
+function ListboxItemsSync(props: { store: ListboxStore; items: ListboxItems | undefined }) {
+  useSyncedValues(props.store, { items: props.items });
+  return null;
 }
 
 type ListboxInputValue<Value, Multiple extends boolean | 'opt-in' | undefined> = Multiple extends
@@ -130,6 +203,14 @@ type ListboxOutputValue<Value, Multiple extends boolean | 'opt-in' | undefined> 
   : Value;
 
 type ListboxItemValue<Value, Multiple> = Multiple extends true | 'opt-in' ? Value : Value | null;
+
+/**
+ * An array of `Value`, which must be primitives. The value type is inferred from `readonly Value[]`
+ * as a whole. Inferring it from `Value & ListboxPrimitiveValue` instead would have a lower priority
+ * than an empty selection, which infers `never`.
+ */
+type ListboxPrimitiveItems<Value> = readonly Value[] &
+  ([Value] extends [ListboxPrimitiveValue] ? unknown : readonly ListboxPrimitiveValue[]);
 
 export interface ListboxRootProps<Value, Multiple extends boolean | 'opt-in' | undefined = false> {
   children?: React.ReactNode;
@@ -188,6 +269,9 @@ export interface ListboxRootProps<Value, Multiple extends boolean | 'opt-in' | u
    * - `'keyboard'`: the highlight changed due to keyboard navigation or typeahead.
    * - `'none'`: the highlight changed for another reason, such as an item receiving or losing focus.
    *
+   * With `items`, scroll to the highlighted item when it isn't rendered yet. It's reported again
+   * when the user presses a key that selects it or moves to it after it scrolled out of the
+   * rendered items.
    * `eventDetails.index` is `-1` when no item is highlighted.
    */
   onItemHighlighted?:
@@ -196,6 +280,16 @@ export interface ListboxRootProps<Value, Multiple extends boolean | 'opt-in' | u
         eventDetails: ListboxRootHighlightEventDetails,
       ) => void)
     | undefined;
+  /**
+   * Every item in the list, including those that aren't rendered, so keyboard navigation,
+   * typeahead and selection can reach them in a virtualized list.
+   * Can be an array of strings or numbers, each of which is an item's value and label, or a
+   * collection created by `Listbox.createItems()` for objects or groups of items.
+   * Pass the same array or collection on every render, since a new one makes every item render again.
+   *
+   * @type readonly Value[] | ListboxItemCollection<any, Value>
+   */
+  items?: ListboxPrimitiveItems<Value> | ListboxItemCollection<any, Value> | undefined;
 }
 
 export interface ListboxRootState {}

@@ -171,11 +171,12 @@ export class ToastStore extends SelectorStore<State, {}, typeof selectors> {
       return;
     }
 
-    if (!skipOnRemove) {
-      this.state.toasts[index].onRemove?.();
-    }
-
+    const toast = this.state.toasts[index];
     this.setToasts(this.state.toasts.filter((_, toastIndex) => toastIndex !== index));
+
+    if (!skipOnRemove) {
+      toast.onRemove?.();
+    }
   }
 
   addToast = <Data extends object>(

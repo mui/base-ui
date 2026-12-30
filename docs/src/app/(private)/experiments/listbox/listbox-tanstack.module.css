@@ -1,0 +1,31 @@
+.Page {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 2rem;
+  padding: 1.5rem;
+  font-family: system-ui, sans-serif;
+}
+
+.Example {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+
+.List {
+  block-size: 20rem;
+}
+
+.Content {
+  position: relative;
+  inline-size: 100%;
+}
+
+.Row {
+  position: absolute;
+  top: 0;
+  left: 0;
+  inline-size: 100%;
+}
