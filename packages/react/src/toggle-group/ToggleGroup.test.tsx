@@ -214,7 +214,8 @@ describe('<ToggleGroup />', () => {
         );
       }
 
-      const { setProps, user } = await render(<App />);
+      // Strict Mode runs the mount effects twice, which can hide a missing first sync.
+      const { setProps, user } = await render(<App />, { strict: false });
       expect(screen.getByTestId('one')).toHaveAttribute('tabindex', '0');
 
       await setProps({ first: props });
@@ -322,26 +323,56 @@ describe('<ToggleGroup />', () => {
       expect(screen.getByTestId(expected)).toHaveAttribute('tabindex', '0');
     });
 
-    it('moves to a toggle enabled on its own in a disabled group', async () => {
-      let enable = () => {};
-      function EnabledLater() {
-        const [disabled, setDisabled] = React.useState(true);
-        enable = () => setDisabled(false);
-        return <Toggle value="two" data-testid="two" disabled={disabled} />;
+    it('moves to a toggle enabled on its own when no other toggle can take focus', async () => {
+      const setters: Record<string, (disabled: boolean) => void> = {};
+      function OwnToggle({ defaultDisabled = false, ...props }) {
+        const [disabled, setDisabled] = React.useState(defaultDisabled);
+        setters[props.value] = setDisabled;
+        return <Toggle data-testid={props.value} disabled={disabled} {...props} />;
       }
 
       const { user } = await render(
         <ToggleGroup>
-          <Toggle value="one" data-testid="one" disabled />
-          <EnabledLater />
+          <OwnToggle value="one" />
+          <OwnToggle value="two" style={{ display: 'none' }} />
+          <OwnToggle value="three" defaultDisabled />
         </ToggleGroup>,
       );
       expect(screen.getByTestId('one')).toHaveAttribute('tabindex', '0');
 
-      await act(async () => enable());
+      await act(async () => setters.one(true));
+      await act(async () => setters.three(false));
+      expect(screen.getByTestId('three')).toHaveAttribute('tabindex', '0');
+
       await user.tab();
-      expect(screen.getByTestId('two')).toHaveFocus();
+      expect(screen.getByTestId('three')).toHaveFocus();
     });
+
+    it.skipIf(isJSDOM)(
+      'returns to a toggle disabled and enabled again while an ancestor hides the group',
+      async () => {
+        function App({ hidden, disabled }: { hidden: boolean; disabled: boolean }) {
+          return (
+            <div hidden={hidden}>
+              <ToggleGroup>
+                <Toggle value="one" data-testid="one" />
+                <Toggle value="two" data-testid="two" disabled={disabled} />
+              </ToggleGroup>
+            </div>
+          );
+        }
+
+        const { setProps } = await render(<App hidden={false} disabled={false} />);
+        await act(async () => screen.getByTestId('two').focus());
+        await act(async () => screen.getByTestId('two').blur());
+
+        await setProps({ hidden: true, disabled: true });
+        expect(screen.getByTestId('one')).toHaveAttribute('tabindex', '0');
+
+        await setProps({ hidden: false, disabled: false });
+        expect(screen.getByTestId('two')).toHaveAttribute('tabindex', '0');
+      },
+    );
 
     it('moves off a focused toggle that becomes disabled', async () => {
       function App({ disabled }: { disabled: boolean }) {

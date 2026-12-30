@@ -1375,7 +1375,7 @@ describe('<Menubar />', () => {
         );
       }
 
-      const { setProps, user } = await render(<App disabled={false} />);
+      const { setProps, user } = await render(<App disabled={false} />, { strict: false });
       expect(screen.getByTestId('file-trigger')).toHaveAttribute('tabindex', '0');
 
       await setProps({ disabled: true });

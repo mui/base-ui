@@ -96,9 +96,10 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
   const elementsRef = React.useRef<Array<HTMLElement | null>>([]);
   const hasSetDefaultIndexRef = React.useRef(false);
   const highlightedElementRef = React.useRef<HTMLElement | null>(null);
-  // The item that should hold the tab stop but can't take focus. It's also the highlighted item
-  // when no other item can take focus either.
+  // The item that should hold the tab stop but can't take focus.
   const displacedElementRef = React.useRef<HTMLElement | null>(null);
+  // Whether no item could take focus, so the first one that can takes the tab stop.
+  const isTabStopLostRef = React.useRef(false);
 
   const highlightedIndex = externalHighlightedIndex ?? internalHighlightedIndex;
   const onHighlightedIndexChange = useStableCallback((index, shouldScrollIntoView?: boolean) => {
@@ -144,10 +145,12 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
     // entry point. Move the tab stop to an enabled item. If every item is disabled, keep
     // it where it is. A focused item keeps the tab stop either way.
     let displacedElement: HTMLElement | null = null;
+    let isTabStopLost = false;
     if (!isFocused && isListIndexDisabled(elements, nextIndex, disabledIndices)) {
       displacedElement = elements[nextIndex];
       const fallbackIndex = getFallbackIndex(elements, disabledIndices, -1);
-      if (fallbackIndex !== -1) {
+      isTabStopLost = fallbackIndex === -1;
+      if (!isTabStopLost) {
         nextIndex = fallbackIndex;
       } else if (isListIndexDisabled(elements, nextIndex, disabledIndices, true)) {
         // No item can take focus, for example while an ancestor hides the composite, so choose the
@@ -160,6 +163,7 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
       onHighlightedIndexChange(nextIndex);
     }
     displacedElementRef.current = displacedElement;
+    isTabStopLostRef.current = isTabStopLost;
 
     return elements[activeIndex] ?? null;
   });
@@ -169,14 +173,9 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
   const revalidateTabStop = useStableCallback((element: HTMLElement | null) => {
     const elements = elementsRef.current;
     const highlightedElement = highlightedElementRef.current ?? elements[highlightedIndex];
-    const displacedElement = displacedElementRef.current;
     const isHighlighted = element === highlightedElement;
 
-    if (
-      !isHighlighted &&
-      (!displacedElement ||
-        (displacedElement !== element && displacedElement !== highlightedElement))
-    ) {
+    if (!isHighlighted && element !== displacedElementRef.current && !isTabStopLostRef.current) {
       return;
     }
 
@@ -378,6 +377,7 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
       if (focusedIndex !== -1) {
         onHighlightedIndexChange(focusedIndex);
         displacedElementRef.current = null;
+        isTabStopLostRef.current = false;
       }
 
       if (target == null || !isNativeInput(target)) {

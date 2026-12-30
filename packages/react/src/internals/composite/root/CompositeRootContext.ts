@@ -18,8 +18,8 @@ export interface CompositeRootContext {
    */
   syncTabStop: () => void;
   /**
-   * Moves the tab stop when the item holding it can no longer take focus, and back once it can.
-   * Every item calls it when it renders.
+   * Moves the tab stop when the item holding it can no longer take focus. Every item calls it when
+   * it renders, so the tab stop can also return to an item that can take focus again.
    */
   revalidateTabStop: (element: HTMLElement | null) => void;
 }
