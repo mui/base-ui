@@ -220,7 +220,7 @@ export const CheckboxRoot = React.forwardRef(function CheckboxRoot(
 
         if (groupContext && groupItemValue !== undefined) {
           const { changedInputs } = groupContext;
-          changedInputs.set(input, groupItemValue);
+          changedInputs.set(input, { value: groupItemValue, details });
           // By then React has rendered the change, or restored the input if it was rejected.
           ownerWindow(input).queueMicrotask(() => changedInputs.delete(input));
         }

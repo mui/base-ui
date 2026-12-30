@@ -4,6 +4,11 @@ import type { UseFieldValidationReturnValue } from '../field/root/useFieldValida
 import type { UseCheckboxGroupParentReturnValue } from './useCheckboxGroupParent';
 import type { LabelableContext } from '../internals/labelable-provider/LabelableContext';
 
+export type ChangedInputs = Map<
+  HTMLInputElement,
+  { value: string; details: { readonly isCanceled: boolean } }
+>;
+
 export interface CheckboxGroupContext {
   value: string[];
   allValues: string[] | undefined;
@@ -11,9 +16,9 @@ export interface CheckboxGroupContext {
   disabled: boolean;
   validation: UseFieldValidationReturnValue;
   /**
-   * Values of the inputs whose change event is still being handled, before React re-renders.
+   * Inputs whose change event is still being handled, before React re-renders.
    */
-  changedInputs: Map<HTMLInputElement, string>;
+  changedInputs: ChangedInputs;
   /**
    * `registerControlId` of the labelable scope the group renders in. A checkbox seeing the same
    * function shares that scope, so the group, not the checkbox, is the field's control.

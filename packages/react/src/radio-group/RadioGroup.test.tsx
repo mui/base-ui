@@ -1986,6 +1986,24 @@ describe('<RadioGroup />', () => {
       },
     );
 
+    it('submits an unnamed optional group without a selection', async () => {
+      const onFormSubmit = vi.fn();
+      const { user } = await render(
+        <Form onFormSubmit={onFormSubmit}>
+          <Field.Root>
+            <RadioGroup>
+              <Radio.Root value="a" />
+              <Radio.Root value="b" />
+            </RadioGroup>
+          </Field.Root>
+          <button type="submit">Submit</button>
+        </Form>,
+      );
+
+      await user.click(screen.getByText('Submit'));
+      expect(onFormSubmit).toHaveBeenCalledTimes(1);
+    });
+
     it.skipIf(isJSDOM)(
       'keeps custom validity set on a radio in an unnamed required group',
       async () => {
