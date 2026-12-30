@@ -122,7 +122,8 @@ export const NumberFieldInput = React.forwardRef(function NumberFieldInput(
   });
 
   // Unparseable text validates as empty. Once the text holds the same number again, replace the
-  // outcome of any validation that ran meanwhile, since the hook above only runs when `value` changes.
+  // outcome of any validation that finished meanwhile (even one of the number, since it read the empty
+  // input). The hook above only runs when `value` changes.
   const isUnparseable = formValue !== value;
   const unparseableStartRef = React.useRef({ value, validityData });
 
@@ -133,15 +134,15 @@ export const NumberFieldInput = React.forwardRef(function NumberFieldInput(
       return;
     }
 
-    if (
-      value !== start.value ||
-      validityData === start.validityData ||
-      validityData.value !== null
-    ) {
+    if (value !== start.value || validityData === start.validityData) {
       return;
     }
 
-    clearErrors(name);
+    // A late validation of the number itself doesn't make its server error stale.
+    if (validityData.value === null) {
+      clearErrors(name);
+    }
+
     if (validityData.state.valid === false) {
       validation.commit(value);
     } else {

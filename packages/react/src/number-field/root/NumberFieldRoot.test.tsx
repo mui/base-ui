@@ -3452,11 +3452,12 @@ describe('<NumberField />', () => {
     });
 
     it.each([
-      { when: 'after', resolveFirst: false },
-      { when: 'before', resolveFirst: true },
+      { when: 'after', resolveFirst: false, calls: 1 },
+      // It read the empty input, so the number is checked again.
+      { when: 'before', resolveFirst: true, calls: 2 },
     ])(
       'keeps a pending validation that resolves $when the number is restored on blur',
-      async ({ resolveFirst }) => {
+      async ({ resolveFirst, calls }) => {
         const pending: Array<() => void> = [];
         await render(
           <Field.Root
@@ -3486,8 +3487,7 @@ describe('<NumberField />', () => {
 
         await resolveAll();
         expect(screen.getByTestId('error')).toHaveTextContent('Unavailable');
-        // The number wasn't validated again.
-        expect(pending).toHaveLength(1);
+        expect(pending).toHaveLength(calls);
       },
     );
 
@@ -3535,6 +3535,103 @@ describe('<NumberField />', () => {
 
       fireEvent.change(input, { target: { value: '5' } });
       expect(screen.getByTestId('error')).toHaveTextContent('Unavailable');
+    });
+
+    it.each([
+      {
+        name: 'typed again',
+        restore: (input: HTMLInputElement) => fireEvent.change(input, { target: { value: '-5' } }),
+      },
+      { name: 'restored on blur', restore: (input: HTMLInputElement) => input.blur() },
+    ])(
+      'clears the required error of a debounced validation once the number is $name',
+      async ({ restore }) => {
+        const validate = vi.fn(() => null);
+        await render(
+          <Field.Root validationMode="onChange" validationDebounceTime={10} validate={validate}>
+            <NumberField required />
+            <Field.Error data-testid="error" />
+          </Field.Root>,
+        );
+        const input = screen.getByRole<HTMLInputElement>('textbox');
+        await act(async () => input.focus());
+        fireEvent.change(input, { target: { value: '-5' } });
+        fireEvent.change(input, { target: { value: '-' } });
+        await waitFor(() => {
+          expect(screen.queryByTestId('error')).not.toBe(null);
+        });
+        validate.mockClear();
+
+        await act(async () => {
+          restore(input);
+        });
+        expect(input).toHaveValue('-5');
+        await waitFor(() => {
+          expect(validate).toHaveBeenCalledWith(-5, expect.anything());
+        });
+        expect(screen.queryByTestId('error')).toBe(null);
+      },
+    );
+
+    it('restores the range error after a validation finished over unparseable text', async () => {
+      const pending: Array<() => void> = [];
+      await render(
+        <Field.Root
+          validationMode="onChange"
+          validate={() =>
+            new Promise<null>((resolve) => {
+              pending.push(() => resolve(null));
+            })
+          }
+        >
+          <NumberField max={10} allowOutOfRange />
+          <Field.Error match="rangeOverflow" data-testid="error" />
+        </Field.Root>,
+      );
+      const input = screen.getByRole('textbox');
+      const resolveAll = () => act(async () => pending.forEach((resolve) => resolve()));
+      await act(async () => input.focus());
+      fireEvent.change(input, { target: { value: '50' } });
+      fireEvent.change(input, { target: { value: '-' } });
+      await resolveAll();
+      expect(screen.queryByTestId('error')).toBe(null);
+
+      fireEvent.change(input, { target: { value: '50' } });
+      await resolveAll();
+      expect(screen.queryByTestId('error')).not.toBe(null);
+    });
+
+    it('keeps the server error of a number whose validation finishes over unparseable text', async () => {
+      const pending: Array<() => void> = [];
+      function App(props: { errors?: Form.Props['errors'] }) {
+        return (
+          <Form aria-label="Order" onFormSubmit={() => {}} {...props}>
+            <Field.Root
+              name="amount"
+              validate={() =>
+                new Promise<null>((resolve) => {
+                  pending.push(() => resolve(null));
+                })
+              }
+            >
+              <NumberField defaultValue={5} />
+              <Field.Error data-testid="error" />
+            </Field.Root>
+          </Form>
+        );
+      }
+
+      const { setProps } = await render(<App />);
+      const input = screen.getByRole('textbox');
+      await act(async () => input.focus());
+      fireEvent.submit(screen.getByRole('form'));
+      expect(pending).toHaveLength(1);
+      await setProps({ errors: { amount: 'Taken' } });
+
+      fireEvent.change(input, { target: { value: '-' } });
+      await act(async () => pending.forEach((resolve) => resolve()));
+      fireEvent.change(input, { target: { value: '5' } });
+      expect(screen.getByTestId('error')).toHaveTextContent('Taken');
     });
 
     it('ignores a pending actionsRef validation of empty text once the number is typed again', async () => {
