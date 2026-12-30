@@ -1622,6 +1622,48 @@ describe('<Menu.Root />', () => {
     expect(submenuTrigger).toHaveAttribute('aria-expanded', 'false');
   });
 
+  it('keeps a submenu open when ArrowLeft is pressed in a separate menu nested in it', async () => {
+    const { user } = await render(
+      <Menu.Root defaultOpen>
+        <Menu.Portal>
+          <Menu.Positioner>
+            <Menu.Popup>
+              <Menu.SubmenuRoot defaultOpen>
+                <Menu.SubmenuTrigger>More</Menu.SubmenuTrigger>
+                <Menu.Portal>
+                  <Menu.Positioner>
+                    <Menu.Popup>
+                      <Menu.Root defaultOpen>
+                        <Menu.Portal>
+                          <Menu.Positioner>
+                            <Menu.Popup>
+                              <Menu.Item>One</Menu.Item>
+                            </Menu.Popup>
+                          </Menu.Positioner>
+                        </Menu.Portal>
+                      </Menu.Root>
+                    </Menu.Popup>
+                  </Menu.Positioner>
+                </Menu.Portal>
+              </Menu.SubmenuRoot>
+            </Menu.Popup>
+          </Menu.Positioner>
+        </Menu.Portal>
+      </Menu.Root>,
+    );
+
+    const submenuTrigger = screen.getByRole('menuitem', { name: 'More' });
+    const item = screen.getByRole('menuitem', { name: 'One' });
+    await act(async () => item.focus());
+    expect(item).toHaveFocus();
+    expect(submenuTrigger).toHaveAttribute('aria-expanded', 'true');
+
+    await user.keyboard('[ArrowLeft]');
+    await flushMicrotasks();
+    expect(submenuTrigger).toHaveAttribute('aria-expanded', 'true');
+    expect(item).toHaveFocus();
+  });
+
   describe('sibling submenus', () => {
     it('keeps a pending hover open on a closed, kept-mounted submenu when a sibling opens', async () => {
       const handleSecondOpenChange = vi.fn();

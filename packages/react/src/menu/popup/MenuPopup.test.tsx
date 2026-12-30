@@ -686,24 +686,29 @@ describe('<Menu.Popup />', () => {
   });
 
   it.each([
-    { placement: 'inside', inside: true, expectedKeys: [] },
-    { placement: 'outside', inside: false, expectedKeys: ['ArrowLeft', 'ArrowRight'] },
+    { name: 'both are portaled inside', menuInside: true, inside: true, expectedKeys: [] },
+    { name: 'only it is portaled inside', menuInside: false, inside: true, expectedKeys: [] },
+    {
+      name: 'both are portaled outside',
+      menuInside: false,
+      inside: false,
+      expectedKeys: ['ArrowLeft', 'ArrowRight'],
+    },
   ])(
-    'keeps focus in a nested Combobox when portaled $placement the toolbar',
-    async ({ inside, expectedKeys }) => {
+    'keeps focus in a Combobox nested in a Menu when $name the toolbar',
+    async ({ menuInside, inside, expectedKeys }) => {
       const containerRef = React.createRef<HTMLDivElement>();
-      const container = inside ? containerRef : undefined;
       const { user } = await render(
         <Toolbar.Root>
           <Toolbar.Button>First</Toolbar.Button>
           <Menu.Root defaultOpen>
             <Menu.Trigger render={<Toolbar.Button />}>More</Menu.Trigger>
-            <Menu.Portal container={container}>
+            <Menu.Portal container={menuInside ? containerRef : undefined}>
               <Menu.Positioner>
                 <Menu.Popup>
                   <Combobox.Root defaultOpen>
                     <Combobox.Trigger>Fruit</Combobox.Trigger>
-                    <Combobox.Portal>
+                    <Combobox.Portal container={inside ? containerRef : undefined}>
                       <Combobox.Positioner>
                         <Combobox.Popup>
                           <Combobox.Input aria-label="Search" />

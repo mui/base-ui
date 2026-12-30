@@ -1,7 +1,7 @@
 'use client';
 import * as React from 'react';
 import { isHTMLElement } from '@floating-ui/utils/dom';
-import { closest } from '@base-ui/utils/shadowDom';
+import { closest, getTarget } from '@base-ui/utils/shadowDom';
 import type { InteractionType } from '@base-ui/utils/useEnhancedClickHandler';
 import { FloatingFocusManager } from '../../utils/popups/focus/FloatingFocusManager';
 import { isEventFromNestedPopup } from '../../utils/popups/element';
@@ -165,7 +165,8 @@ export const MenuPopupPlain = React.forwardRef(function MenuPopupPlain(
           if (
             insideToolbar &&
             COMPOSITE_KEYS.has(event.key) &&
-            (!fromNestedPopup || closest(event.currentTarget, `[${COMPOSITE_ROOT_ATTRIBUTE}]`))
+            (!fromNestedPopup ||
+              closest(getTarget(event.nativeEvent) as Element, `[${COMPOSITE_ROOT_ATTRIBUTE}]`))
           ) {
             event.stopPropagation();
           }
