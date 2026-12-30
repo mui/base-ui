@@ -42,8 +42,6 @@ import { useSliderRootContext } from '../root/SliderRootContext';
 import { sliderStateAttributesMapping } from '../root/stateAttributesMapping';
 import * as SliderThumbDataAttributes from './SliderThumbDataAttributes';
 
-const ALL_KEYS = new Set([...COMPOSITE_KEYS, PAGE_UP, PAGE_DOWN]);
-
 function getDefaultAriaValueText(
   values: readonly number[],
   index: number,
@@ -92,9 +90,7 @@ export const SliderThumb = React.forwardRef(function SliderThumb(
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
   const {
-    render,
     children: childrenProp,
-    className,
     'aria-describedby': ariaDescribedByProp,
     'aria-label': ariaLabelProp,
     'aria-labelledby': ariaLabelledByProp,
@@ -109,7 +105,6 @@ export const SliderThumb = React.forwardRef(function SliderThumb(
     onFocus: onFocusProp,
     onKeyDown: onKeyDownProp,
     tabIndex: tabIndexProp,
-    style,
     ...elementProps
   } = componentProps;
 
@@ -185,9 +180,6 @@ export const SliderThumb = React.forwardRef(function SliderThumb(
 
   const [positionPercent, setPositionPercent] = React.useState<number | undefined>();
   const isHydrating = useIsHydrating();
-
-  const safeLastUsedThumbIndex =
-    lastUsedThumbIndex >= 0 && lastUsedThumbIndex < sliderValues.length ? lastUsedThumbIndex : -1;
 
   // The last position and indicator edge applied, including updates that haven't rendered yet.
   const appliedInsetRef = React.useRef<[number | undefined, number]>([undefined, -1]);
@@ -301,7 +293,7 @@ export const SliderThumb = React.forwardRef(function SliderThumb(
   let zIndex: number | undefined;
   if (activeIndex === index) {
     zIndex = range ? 2 : 1;
-  } else if (range && safeLastUsedThumbIndex === index) {
+  } else if (range && lastUsedThumbIndex === index) {
     zIndex = 1;
   }
 
@@ -330,8 +322,22 @@ export const SliderThumb = React.forwardRef(function SliderThumb(
     cssWritingMode = rtl ? 'vertical-rl' : 'vertical-lr';
   }
 
-  const ariaLabel =
-    typeof getAriaLabelProp === 'function' ? getAriaLabelProp(index) : ariaLabelProp;
+  let ariaLabel = ariaLabelProp;
+  if (typeof getAriaLabelProp === 'function') {
+    ariaLabel = thumbValue !== undefined ? getAriaLabelProp(index) : undefined;
+  }
+
+  let ariaValueText: string | undefined;
+  if (typeof getAriaValueTextProp !== 'function') {
+    ariaValueText =
+      ariaValueTextProp ?? getDefaultAriaValueText(sliderValues, index, format, formatLocale);
+  } else if (thumbValue !== undefined) {
+    ariaValueText = getAriaValueTextProp(
+      formatNumber(thumbValue, formatLocale, format),
+      thumbValue,
+      index,
+    );
+  }
 
   const inputProps = mergeProps<'input'>(
     {
@@ -340,11 +346,7 @@ export const SliderThumb = React.forwardRef(function SliderThumb(
       'aria-describedby': ariaDescribedByProp,
       'aria-orientation': orientation,
       'aria-valuenow': thumbValue,
-      'aria-valuetext':
-        typeof getAriaValueTextProp === 'function'
-          ? getAriaValueTextProp(formatNumber(thumbValue, formatLocale, format), thumbValue, index)
-          : (ariaValueTextProp ??
-            getDefaultAriaValueText(sliderValues, index, format, formatLocale)),
+      'aria-valuetext': ariaValueText,
       disabled,
       form,
       id: inputId,
@@ -389,33 +391,32 @@ export const SliderThumb = React.forwardRef(function SliderThumb(
       },
       onKeyDown(event: React.KeyboardEvent) {
         const { key } = event;
+        const isPageKey = key === PAGE_UP || key === PAGE_DOWN;
 
-        if (event.defaultPrevented || !ALL_KEYS.has(key)) {
+        if (event.defaultPrevented || !(isPageKey || COMPOSITE_KEYS.has(key))) {
           return;
         }
 
-        if (COMPOSITE_KEYS.has(key)) {
+        if (!isPageKey) {
           event.stopPropagation();
         }
 
         let newValue: number;
         if (key === END) {
-          newValue =
-            range && Number.isFinite(sliderValues[index + 1])
-              ? sliderValues[index + 1] - step * minStepsBetweenValues
-              : max;
+          newValue = Number.isFinite(sliderValues[index + 1])
+            ? sliderValues[index + 1] - step * minStepsBetweenValues
+            : max;
         } else if (key === HOME) {
-          newValue =
-            range && Number.isFinite(sliderValues[index - 1])
-              ? sliderValues[index - 1] + step * minStepsBetweenValues
-              : min;
+          newValue = Number.isFinite(sliderValues[index - 1])
+            ? sliderValues[index - 1] + step * minStepsBetweenValues
+            : min;
         } else {
           // The remaining keys are the arrow and page keys.
           const forward =
             key === ARROW_UP || key === PAGE_UP || key === (rtl ? ARROW_LEFT : ARROW_RIGHT);
           newValue = getNewValue(
             roundValueToStep(thumbValue, step, min),
-            event.shiftKey || key === PAGE_UP || key === PAGE_DOWN ? largeStep : step,
+            event.shiftKey || isPageKey ? largeStep : step,
             forward ? 1 : -1,
             min,
             max,
@@ -472,7 +473,7 @@ export const SliderThumb = React.forwardRef(function SliderThumb(
 
   const mergedInputRef = useMergedRefs(inputRef, validation.inputRef, inputRefProp);
 
-  return useRenderElement('div', componentProps, {
+  return useRenderElement('div', elementProps, {
     state: { ...state, disabled },
     ref: [forwardedRef, listItemRef, thumbRef],
     props: [
@@ -532,8 +533,7 @@ export interface SliderThumbProps extends Omit<
   getAriaValueText?:
     ((formattedValue: string, value: number, index: number) => string) | null | undefined;
   /**
-   * The index of the thumb which corresponds to the index of its value in the
-   * `value` or `defaultValue` array.
+   * The zero-based index of the thumb in the values sorted from lowest to highest.
    * This prop is required to support server-side rendering for range sliders
    * with multiple thumbs.
    * @example

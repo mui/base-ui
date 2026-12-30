@@ -10,8 +10,6 @@ import type { PopupTriggerMap } from './popupTriggerMap';
 
 export type { ReferenceType };
 
-export type Delay = number | Partial<{ open: number; close: number }>;
-
 export interface PopupElements {
   floating: HTMLElement | null;
   domReference: Element | null;
@@ -100,14 +98,8 @@ export interface PopupInteractionContext {
    */
   positioning?: FloatingPositioningData | undefined;
   /**
-   * The popup's list navigation orientation, which nested lists read from their parent. Written by
-   * `useListNavigation`.
-   */
-  orientation?: 'vertical' | 'horizontal' | 'both' | undefined;
-  /**
-   * Whether the current event passed through the popup's React tree, such as from a portaled
-   * child, so native listeners that see it as outside ignore it. Set by `useDismiss` and the focus
-   * manager, and cleared on the next tick.
+   * Whether the current press passed through the popup's React tree, such as from a portaled
+   * child, so native listeners that see it as outside ignore it. Set and cleared by `useDismiss`.
    */
   insideReactTree?: boolean | undefined;
   /**

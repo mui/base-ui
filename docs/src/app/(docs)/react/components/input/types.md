@@ -22,15 +22,15 @@ Renders an `<input>` element.
 
 **Input Data Attributes:**
 
-| Attribute     | Type | Description                                                                 |
-| :------------ | :--- | :-------------------------------------------------------------------------- |
-| data-disabled | -    | Present when the input is disabled.                                         |
-| data-valid    | -    | Present when the input is in a valid state (when wrapped in Field.Root).    |
-| data-invalid  | -    | Present when the input is in an invalid state (when wrapped in Field.Root). |
-| data-dirty    | -    | Present when the input's value has changed (when wrapped in Field.Root).    |
-| data-touched  | -    | Present when the input has been touched (when wrapped in Field.Root).       |
-| data-filled   | -    | Present when the input is filled (when wrapped in Field.Root).              |
-| data-focused  | -    | Present when the input is focused (when wrapped in Field.Root).             |
+| Attribute     | Type | Description                                           |
+| :------------ | :--- | :---------------------------------------------------- |
+| data-disabled | -    | Present when the input is disabled.                   |
+| data-valid    | -    | Present when the enclosing field is valid.            |
+| data-invalid  | -    | Present when the enclosing field is invalid.          |
+| data-dirty    | -    | Present when the enclosing field's value has changed. |
+| data-touched  | -    | Present when the enclosing field has been touched.    |
+| data-filled   | -    | Present when the enclosing field has a value.         |
+| data-focused  | -    | Present when the enclosing field has focus.           |
 
 ### Input.Props
 
@@ -97,17 +97,17 @@ Data attributes of [Input](#input).
 declare namespace InputDataAttributes {
   /** Present when the input is disabled. */
   const disabled: 'data-disabled';
-  /** Present when the input is in a valid state (when wrapped in Field.Root). */
+  /** Present when the enclosing field is valid. */
   const valid: 'data-valid';
-  /** Present when the input is in an invalid state (when wrapped in Field.Root). */
+  /** Present when the enclosing field is invalid. */
   const invalid: 'data-invalid';
-  /** Present when the input has been touched (when wrapped in Field.Root). */
+  /** Present when the enclosing field has been touched. */
   const touched: 'data-touched';
-  /** Present when the input's value has changed (when wrapped in Field.Root). */
+  /** Present when the enclosing field's value has changed. */
   const dirty: 'data-dirty';
-  /** Present when the input is filled (when wrapped in Field.Root). */
+  /** Present when the enclosing field has a value. */
   const filled: 'data-filled';
-  /** Present when the input is focused (when wrapped in Field.Root). */
+  /** Present when the enclosing field has focus. */
   const focused: 'data-focused';
 }
 ```

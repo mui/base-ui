@@ -136,39 +136,25 @@ function useStoreFast(
   const index = instance.syncIndex;
   instance.syncIndex += 1;
 
-  let hook;
-  if (!instance.didInitialize) {
-    hook = {
-      store,
-      selector,
-      a1,
-      a2,
-      a3,
-      value: selector(store.getSnapshot(), a1, a2, a3),
-    };
-    instance.syncHooks.push(hook);
-  } else {
-    hook = instance.syncHooks[index];
-    if (
-      hook.store !== store ||
-      hook.selector !== selector ||
-      !Object.is(hook.a1, a1) ||
-      !Object.is(hook.a2, a2) ||
-      !Object.is(hook.a3, a3)
-    ) {
-      if (hook.store !== store) {
-        instance.didChangeStore = true;
-      }
-      hook.store = store;
-      hook.selector = selector;
-      hook.a1 = a1;
-      hook.a2 = a2;
-      hook.a3 = a3;
-      hook.value = selector(store.getSnapshot(), a1, a2, a3);
-    }
+  const hook = instance.syncHooks[index];
+  if (
+    instance.didInitialize &&
+    hook.store === store &&
+    hook.selector === selector &&
+    Object.is(hook.a1, a1) &&
+    Object.is(hook.a2, a2) &&
+    Object.is(hook.a3, a3)
+  ) {
+    return hook.value;
   }
 
-  return hook.value;
+  if (hook?.store !== store) {
+    instance.didChangeStore = true;
+  }
+
+  const value = selector(store.getSnapshot(), a1, a2, a3);
+  instance.syncHooks[index] = { store, selector, a1, a2, a3, value };
+  return value;
 }
 
 function useStoreLegacy(

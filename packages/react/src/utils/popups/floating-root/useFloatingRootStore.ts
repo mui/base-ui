@@ -1,4 +1,5 @@
 'use client';
+import { useSyncedValues } from '@base-ui/utils/store';
 import { useId } from '@base-ui/utils/useId';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { useRefWithInit } from '@base-ui/utils/useRefWithInit';
@@ -89,7 +90,7 @@ export function useFloatingRootStore(options: UseFloatingRootStoreOptions): Floa
     store.update(valuesToSync);
   }, [open, defaultPopupId, elements.anchor, elements.positionerElement, store]);
 
-  store.useSyncedValues({ popupTree, popupNodeId: nodeId, popupParentNodeId });
+  useSyncedValues(store, { popupTree, popupNodeId: nodeId, popupParentNodeId });
 
   store.context.onOpenChange = onOpenChange;
 

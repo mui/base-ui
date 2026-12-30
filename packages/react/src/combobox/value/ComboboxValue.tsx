@@ -1,7 +1,11 @@
 'use client';
 import * as React from 'react';
 import { useComboboxRootContext } from '../root/ComboboxRootContext';
-import { resolveMultipleLabels, resolveSelectedLabel } from '../../internals/resolveValueLabel';
+import {
+  hasNullItemLabel,
+  resolveMultipleLabels,
+  resolveSelectedLabel,
+} from '../../internals/resolveValueLabel';
 
 /**
  * The current value of the combobox.
@@ -21,7 +25,7 @@ export function ComboboxValue(props: ComboboxValue.Props): React.ReactElement {
   const hasSelectedValue = store.useState('hasSelectedValue');
 
   const shouldCheckNullItemLabel = !hasSelectedValue && placeholder != null && childrenProp == null;
-  const hasNullLabel = store.useState('hasNullItemLabel', shouldCheckNullItemLabel);
+  const hasNullLabel = shouldCheckNullItemLabel && hasNullItemLabel(items);
 
   let children = null;
   if (typeof childrenProp === 'function') {

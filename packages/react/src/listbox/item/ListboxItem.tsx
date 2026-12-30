@@ -33,9 +33,6 @@ export const ListboxItem = React.memo(
     forwardedRef: React.ForwardedRef<HTMLElement>,
   ) {
     const {
-      render,
-      className,
-      style,
       value: itemValue,
       label,
       disabled: disabledProp,
@@ -252,7 +249,7 @@ export const ListboxItem = React.memo(
       },
     };
 
-    const element = useRenderElement('div', componentProps, {
+    const element = useRenderElement('div', elementProps, {
       ref: [buttonRef, forwardedRef, listItem.ref, itemRef],
       state,
       props: [

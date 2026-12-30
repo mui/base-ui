@@ -972,6 +972,111 @@ describe('<Combobox.Trigger />', () => {
   });
 
   describe('typeahead', () => {
+    describe('search timeout', () => {
+      const { render: renderWithClock, clock } = createRenderer();
+      clock.withFakeTimers();
+
+      it.each([
+        {
+          name: 'continues the search with unmounted items',
+          keepMounted: false,
+          delay: 999,
+          expected: 'Blueberry',
+        },
+        {
+          name: 'skips disabled mounted items',
+          keepMounted: true,
+          delay: 999,
+          expected: 'Blackberry',
+        },
+        {
+          name: 'starts a new search with unmounted items',
+          keepMounted: false,
+          delay: 1000,
+          expected: 'Lemon',
+        },
+        {
+          name: 'starts a new search with mounted items',
+          keepMounted: true,
+          delay: 1000,
+          expected: 'Lemon',
+        },
+      ])('$name after $delay ms', async ({ keepMounted, delay, expected }) => {
+        const items = ['Banana', 'Blueberry', 'Blackberry', 'Lemon'];
+        await renderWithClock(
+          <Combobox.Root items={items}>
+            <Combobox.Trigger>
+              <Combobox.Value />
+            </Combobox.Trigger>
+            <Combobox.Portal keepMounted={keepMounted}>
+              <Combobox.Positioner>
+                <Combobox.Popup>
+                  <Combobox.Input />
+                  <Combobox.List>
+                    {(item: string) => (
+                      <Combobox.Item
+                        key={item}
+                        value={item}
+                        disabled={keepMounted && item === 'Blueberry'}
+                      >
+                        {item}
+                      </Combobox.Item>
+                    )}
+                  </Combobox.List>
+                </Combobox.Popup>
+              </Combobox.Positioner>
+            </Combobox.Portal>
+          </Combobox.Root>,
+        );
+        const trigger = screen.getByRole('combobox');
+        await act(async () => trigger.focus());
+        clock.tick(1);
+        fireEvent.keyDown(trigger, { key: 'b' });
+        expect(trigger).toHaveTextContent('Banana');
+        clock.tick(delay);
+        fireEvent.keyDown(trigger, { key: 'l' });
+        expect(trigger).toHaveTextContent(expected);
+        expect(trigger).toHaveAttribute('aria-expanded', 'false');
+        expect(screen.queryAllByRole('option', { hidden: true })).toHaveLength(
+          keepMounted ? items.length : 0,
+        );
+      });
+    });
+
+    it('does not commit a disabled unmounted option with a non-breaking space', async () => {
+      const items = ['New', 'New\u00a0York'];
+      const onValueChange = vi.fn();
+      const { user } = await render(
+        <Combobox.Root items={items} onValueChange={onValueChange}>
+          <Combobox.Trigger>
+            <Combobox.Value />
+          </Combobox.Trigger>
+          <Combobox.Portal>
+            <Combobox.Positioner>
+              <Combobox.Popup>
+                <Combobox.Input />
+                <Combobox.List>
+                  {(item: string) => (
+                    <Combobox.Item key={item} value={item} disabled={item !== 'New'}>
+                      {item}
+                    </Combobox.Item>
+                  )}
+                </Combobox.List>
+              </Combobox.Popup>
+            </Combobox.Positioner>
+          </Combobox.Portal>
+        </Combobox.Root>,
+      );
+      const trigger = screen.getByRole('combobox');
+      await act(async () => trigger.focus());
+      await user.keyboard('new');
+      expect(trigger).toHaveTextContent('New');
+      onValueChange.mockClear();
+      await user.keyboard(' ');
+      expect(trigger).toHaveAttribute('aria-expanded', 'true');
+      expect(onValueChange).not.toHaveBeenCalled();
+    });
+
     it('selects item when typing on focused trigger (input inside popup)', async () => {
       const { user } = await render(
         <Combobox.Root items={['apple', 'banana', 'cherry']}>
@@ -1005,6 +1110,81 @@ describe('<Combobox.Trigger />', () => {
 
       expect(trigger).toHaveTextContent('apple');
       expect(screen.queryByRole('listbox')).toBe(null);
+    });
+
+    it('continues the search on a closed trigger after a letter commits a value', async () => {
+      const { user } = await render(
+        <Combobox.Root items={['Belgium', 'Brazil', 'Romania']}>
+          <Combobox.Trigger data-testid="trigger">
+            <Combobox.Value />
+          </Combobox.Trigger>
+          <Combobox.Portal>
+            <Combobox.Positioner>
+              <Combobox.Popup>
+                <Combobox.Input />
+                <Combobox.List>
+                  {(item: string) => (
+                    <Combobox.Item key={item} value={item}>
+                      {item}
+                    </Combobox.Item>
+                  )}
+                </Combobox.List>
+              </Combobox.Popup>
+            </Combobox.Positioner>
+          </Combobox.Portal>
+        </Combobox.Root>,
+      );
+
+      const trigger = screen.getByTestId('trigger');
+      await act(async () => trigger.focus());
+
+      await user.keyboard('b');
+      expect(trigger).toHaveTextContent('Belgium');
+
+      await user.keyboard('r');
+      expect(trigger).toHaveTextContent('Brazil');
+      expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    });
+
+    it.each([
+      { name: 'opens with Space right after typing', keys: 'b ', value: 'banana', open: true },
+      {
+        name: 'continues the search with Space while a label matches with it',
+        keys: 'new j',
+        value: 'new jersey',
+        open: false,
+      },
+    ])('$name', async ({ keys, value, open }) => {
+      const { user } = await render(
+        <Combobox.Root items={['apple', 'banana', 'new york', 'new jersey']}>
+          <Combobox.Trigger data-testid="trigger">
+            <Combobox.Value />
+          </Combobox.Trigger>
+          <Combobox.Portal>
+            <Combobox.Positioner>
+              <Combobox.Popup>
+                <Combobox.Input />
+                <Combobox.List>
+                  {(item: string) => (
+                    <Combobox.Item key={item} value={item}>
+                      {item}
+                    </Combobox.Item>
+                  )}
+                </Combobox.List>
+              </Combobox.Popup>
+            </Combobox.Positioner>
+          </Combobox.Portal>
+        </Combobox.Root>,
+      );
+
+      const trigger = screen.getByTestId('trigger');
+      await act(async () => trigger.focus());
+      expect(trigger).toHaveAttribute('aria-expanded', 'false');
+
+      await user.keyboard(keys);
+
+      expect(trigger).toHaveTextContent(value);
+      expect(trigger).toHaveAttribute('aria-expanded', String(open));
     });
 
     it.each([false, true])(

@@ -208,7 +208,7 @@ describe('<Tabs.Panel />', () => {
       expect(screen.getByTestId('panel-two')).not.toBeNull();
     });
 
-    it('keeps panel indices stable during exit and reindexes on unmount', async () => {
+    it('releases the tab on exit and reindexes panels without rerendering the tab on unmount', async () => {
       globalThis.BASE_UI_ANIMATIONS_DISABLED = false;
 
       const style = `
@@ -223,13 +223,22 @@ describe('<Tabs.Panel />', () => {
         }
       `;
 
+      const handleTabRender = vi.fn();
       const { user } = await render(
         <div>
           {/* eslint-disable-next-line react/no-danger */}
           <style dangerouslySetInnerHTML={{ __html: style }} />
           <Tabs.Root defaultValue="one">
             <Tabs.List>
-              <Tabs.Tab value="one">One</Tabs.Tab>
+              <Tabs.Tab
+                value="one"
+                render={(props) => {
+                  handleTabRender();
+                  return <button type="button" {...props} />;
+                }}
+              >
+                One
+              </Tabs.Tab>
               <Tabs.Tab value="two">Two</Tabs.Tab>
             </Tabs.List>
             <Tabs.Panel className="animation-test-panel" data-testid="panel-one" value="one">
@@ -242,7 +251,9 @@ describe('<Tabs.Panel />', () => {
         </div>,
       );
 
+      const tab = screen.getByRole('tab', { name: 'One' });
       const first = screen.getByTestId('panel-one');
+      expect(tab).toHaveAttribute('aria-controls', first.id);
       expect(first).toHaveAttribute('data-index', '0');
 
       await user.click(screen.getByRole('tab', { name: 'Two' }));
@@ -258,12 +269,15 @@ describe('<Tabs.Panel />', () => {
       expect(first).toHaveAttribute('data-ending-style');
       expect(first).toHaveAttribute('data-index', '0');
       expect(second).toHaveAttribute('data-index', '1');
+      expect(tab).not.toHaveAttribute('aria-controls');
 
+      handleTabRender.mockClear();
       const [animation] = first.getAnimations();
       expect(animation.playState).toBe('paused');
       animation.finish();
       await waitFor(() => expect(second).toHaveAttribute('data-index', '0'));
       expect(screen.queryByTestId('panel-one')).toBeNull();
+      expect(handleTabRender).not.toHaveBeenCalled();
     });
   });
 });

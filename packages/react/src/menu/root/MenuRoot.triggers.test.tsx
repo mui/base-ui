@@ -568,7 +568,7 @@ describe('<Menu.Root />', () => {
         );
 
         it.skipIf(isJSDOM)(
-          'does not open a submenu when pressing Space during a typeahead session',
+          'opens a submenu with the first Space that is not part of the typed label',
           async () => {
             const { user } = await render(
               <TestMenu
@@ -604,11 +604,10 @@ describe('<Menu.Root />', () => {
               expect(submenuTrigger).toHaveFocus();
             });
 
-            await user.keyboard('[Space]');
             expect(screen.queryByTestId('submenu')).toBe(null);
 
             await user.keyboard('[Space]');
-            expect(screen.queryByTestId('submenu')).toBe(null);
+            expect(screen.queryByTestId('submenu')).not.toBe(null);
           },
         );
 
@@ -1933,6 +1932,55 @@ describe('<Menu.Root />', () => {
 
           expect(isScrollLocked(doc)).toBe(true);
         });
+
+        it('keeps the scroll lock of a mouse open when the trigger is touched while open', async () => {
+          const { user } = await render(<TestMenu rootProps={{ modal: true }} />);
+
+          const trigger = screen.getByRole('button', { name: 'Toggle' });
+          const doc = trigger.ownerDocument;
+
+          await user.click(trigger);
+          await screen.findByRole('menu');
+          expect(isScrollLocked(doc)).toBe(true);
+
+          fireEvent.pointerDown(trigger, { pointerType: 'touch' });
+          await flushMicrotasks();
+
+          expect(screen.queryByRole('menu')).not.toBe(null);
+          expect(isScrollLocked(doc)).toBe(true);
+        });
+
+        it('should apply scroll lock when reopened without the trigger after a touch open', async () => {
+          function App() {
+            const [open, setOpen] = React.useState(false);
+
+            return (
+              <React.Fragment>
+                <TestMenu rootProps={{ modal: true, open, onOpenChange: setOpen }} />
+                <button data-testid="open-from-code" onClick={() => setOpen(true)} />
+              </React.Fragment>
+            );
+          }
+
+          const { user } = await render(<App />);
+
+          const trigger = screen.getByRole('button', { name: 'Toggle' });
+          const doc = trigger.ownerDocument;
+
+          fireEvent.pointerDown(trigger, { pointerType: 'touch' });
+          fireEvent.mouseDown(trigger);
+          await screen.findByRole('menu');
+          expect(isScrollLocked(doc)).toBe(false);
+
+          await user.keyboard('[Escape]');
+          await waitFor(() => {
+            expect(screen.queryByRole('menu')).toBe(null);
+          });
+
+          fireEvent.click(screen.getByTestId('open-from-code'));
+          await screen.findByRole('menu');
+          expect(isScrollLocked(doc)).toBe(true);
+        });
       });
 
       describe('touch scroll lock', () => {
@@ -2638,6 +2686,54 @@ describe('<Menu.Root />', () => {
         await flushMicrotasks();
 
         expect(screen.queryByTestId('submenu')).toBe(null);
+      });
+
+      it('opens only the last submenu in a fast sweep that drops mouseleave', async () => {
+        const onOpenChange = vi.fn();
+        await renderFakeTimers(
+          <TestMenu
+            rootProps={{ open: true }}
+            popupProps={{
+              children: ['One', 'Two', 'Three'].map((label) => (
+                <Menu.SubmenuRoot key={label} onOpenChange={(open) => onOpenChange(label, open)}>
+                  <Menu.SubmenuTrigger delay={100}>{label}</Menu.SubmenuTrigger>
+                  <Menu.Portal>
+                    <Menu.Positioner data-testid="submenu">
+                      <Menu.Popup>{label} options</Menu.Popup>
+                    </Menu.Positioner>
+                  </Menu.Portal>
+                </Menu.SubmenuRoot>
+              )),
+            }}
+          />,
+        );
+
+        const [first, second, third] = screen.getAllByRole('menuitem');
+        enterWithMouse(first);
+        clock.tick(8);
+        fireEvent.mouseOut(first, { relatedTarget: second });
+        enterWithMouse(second);
+        clock.tick(8);
+        fireEvent.mouseOut(second, { relatedTarget: third });
+        enterWithMouse(third);
+
+        // A stale submenu could open and block its siblings before the last one takes over.
+        clock.tick(99);
+        await flushMicrotasks();
+        const menu = screen.getByTestId('menu');
+        expect(onOpenChange).not.toHaveBeenCalled();
+        expect(menu.style.pointerEvents).toBe('');
+
+        clock.tick(1);
+        await flushMicrotasks();
+        const submenu = screen.getByTestId('submenu');
+        expect(submenu).toHaveTextContent('Three options');
+        expect(menu.style.pointerEvents).toBe('none');
+        // The open delay and rest detection can both ask to open it.
+        expect(new Set(onOpenChange.mock.calls.map(String))).toEqual(new Set(['Three,true']));
+
+        moveMouse(third, submenu);
+        expect(menu.style.pointerEvents).toBe('');
       });
 
       it('keeps a pending submenu hover-open when mouseout stays within the trigger', async () => {

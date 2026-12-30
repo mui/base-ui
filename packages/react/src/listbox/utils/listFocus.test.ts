@@ -101,7 +101,7 @@ function setup(options: { values?: string[]; rendered?: number[] } = {}) {
     // The item reports that it has focus, like `Listbox.Item` does from its focus handler.
     element.addEventListener('focus', () => {
       highlight(values.indexOf(value));
-      focus.itemFocused();
+      focus.cancel();
     });
     focus.itemMounted(element, value);
     return element;

@@ -31,7 +31,7 @@ export const FieldError = React.forwardRef(function FieldError(
   componentProps: FieldError.Props,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const { render, id: idProp, className, match, style, ...elementProps } = componentProps;
+  const { id: idProp, match, ...elementProps } = componentProps;
 
   const defaultId = useBaseUiId(idProp);
 
@@ -103,7 +103,7 @@ export const FieldError = React.forwardRef(function FieldError(
     transitionStatus,
   };
 
-  const element = useRenderElement('div', componentProps, {
+  const element = useRenderElement('div', elementProps, {
     ref: [forwardedRef, errorRef],
     state,
     props: [

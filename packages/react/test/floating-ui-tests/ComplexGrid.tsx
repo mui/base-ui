@@ -12,7 +12,6 @@ import { gridNavigationWithColumns } from './gridNavigationWithColumns';
 const grid = gridNavigationWithColumns(7);
 
 interface Props {
-  orientation?: 'horizontal' | 'both';
   loopFocus?: boolean;
   rtl?: boolean;
 }
@@ -23,7 +22,7 @@ interface Props {
  */
 
 /** @internal */
-export function Main({ orientation = 'horizontal', loopFocus = false, rtl = false }: Props) {
+export function Main({ loopFocus = false, rtl = false }: Props) {
   const [open, setOpen] = React.useState(false);
   const [activeIndex, setActiveIndex] = React.useState<number | null>(null);
 
@@ -43,7 +42,7 @@ export function Main({ orientation = 'horizontal', loopFocus = false, rtl = fals
       listRef,
       activeIndex,
       onNavigate: setActiveIndex,
-      orientation,
+      orientation: 'horizontal',
       loopFocus,
       rtl,
       openOnArrowKeyDown: false,

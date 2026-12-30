@@ -15,8 +15,6 @@ export const MeterIndicator = React.forwardRef(function MeterIndicator(
   componentProps: MeterIndicator.Props,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const { render, className, style, ...elementProps } = componentProps;
-
   const { percentageValue } = useMeterRootContext();
 
   return useRenderElement('div', componentProps, {
@@ -29,7 +27,7 @@ export const MeterIndicator = React.forwardRef(function MeterIndicator(
           width: `${percentageValue}%`,
         },
       },
-      elementProps,
+      componentProps,
     ],
   });
 });

@@ -35,6 +35,8 @@ export type State<Payload> = PopupStoreState<Payload> & {
   allowMouseEnter: boolean;
   highlightItemOnHover: boolean;
   parent: MenuParent;
+  /** Whether releasing the press that opened the menu may activate an item. */
+  allowMouseUpTriggerRef: React.RefObject<boolean>;
   rootId: string | undefined;
   activeIndex: number | null;
   /** The `Menu.List` element, which takes the `menu` role from the popup when rendered. */
@@ -70,9 +72,7 @@ export type State<Payload> = PopupStoreState<Payload> & {
 };
 
 type Context = PopupStoreContext<MenuRoot.ChangeEventDetails> & {
-  readonly positionerRef: React.RefObject<HTMLElement | null>;
   readonly popupRef: React.RefObject<HTMLElement | null>;
-  readonly typingRef: React.RefObject<boolean>;
   readonly itemDomElements: React.RefObject<(HTMLElement | null)[]>;
   readonly itemLabels: React.RefObject<(string | null)[]>;
   /** Why the next `activeIndex` write happens, consumed by `onItemHighlighted` on commit. */
@@ -81,7 +81,6 @@ type Context = PopupStoreContext<MenuRoot.ChangeEventDetails> & {
   highlightEvent: Event | undefined;
   /** The item last committed as highlighted, kept in every menu so reasons compare against it. */
   reportedItem: HTMLElement | undefined;
-  allowMouseUpTriggerRef: React.RefObject<boolean>;
   /** The element that holds real focus while virtual list navigation is active. */
   virtualFocusRef: React.RefObject<HTMLElement | null> | undefined;
   /** Whether a filterable menu's trigger was last pressed by a screen reader. */
@@ -133,6 +132,14 @@ const selectors = {
     }
 
     return state.parent.type !== undefined ? state.parent.context.rootId : state.rootId;
+  },
+  // Every menu opened from one trigger shares the ref of its outermost parent.
+  allowMouseUpTriggerRef: (state: State<unknown>): React.RefObject<boolean> => {
+    if (state.parent.type === 'menu') {
+      return state.parent.store.select('allowMouseUpTriggerRef');
+    }
+
+    return (state.parent.type !== undefined ? state.parent.context : state).allowMouseUpTriggerRef;
   },
   /** The trigger's `aria-controls`: the list when one holds the `menu` role, else the popup. */
   triggerControlsId: (state: State<unknown>, triggerId: string | undefined) => {
@@ -200,21 +207,10 @@ export class MenuStore<Payload> extends BasePopupStore<
   MenuRoot.ChangeEventDetails
 > {
   constructor(initialState?: Partial<State<Payload>>, defaultPopupId?: string | undefined) {
-    const state = createInitialState<Payload>(defaultPopupId, initialState);
-
-    super(state, createInitialContext(), selectors);
-
-    // Share the mouse-up trigger ref of the parent menu, if any. This observes the store's own
-    // state, so the subscription lives exactly as long as the store and needs no cleanup.
-    void this.observe(
-      (state) => state.parent,
-      (parent) => {
-        if (parent.type === 'menu') {
-          this.context.allowMouseUpTriggerRef = parent.store.context.allowMouseUpTriggerRef;
-        } else if (parent.type !== undefined) {
-          this.context.allowMouseUpTriggerRef = parent.context.allowMouseUpTriggerRef;
-        }
-      },
+    super(
+      createInitialState<Payload>(defaultPopupId, initialState),
+      createInitialContext(),
+      selectors,
     );
   }
 
@@ -258,27 +254,20 @@ export class MenuStore<Payload> extends BasePopupStore<
       return undefined;
     }
 
-    let rootId = parent.store.select('rootId');
-    let floatingTreeRoot = parent.store.select('popupTree');
-    let keyboardEventRelay = parent.store.select('keyboardEventRelay');
+    const getSharedState = () =>
+      [
+        parent.store.select('rootId'),
+        parent.store.select('popupTree'),
+        parent.store.select('keyboardEventRelay'),
+      ] as const;
+    let sharedState = getSharedState();
 
     return parent.store.subscribe(() => {
-      const nextRootId = parent.store.select('rootId');
-      const nextFloatingTreeRoot = parent.store.select('popupTree');
-      const nextKeyboardEventRelay = parent.store.select('keyboardEventRelay');
-
-      if (
-        rootId === nextRootId &&
-        floatingTreeRoot === nextFloatingTreeRoot &&
-        keyboardEventRelay === nextKeyboardEventRelay
-      ) {
-        return;
+      const nextSharedState = getSharedState();
+      if (nextSharedState.some((value, index) => value !== sharedState[index])) {
+        sharedState = nextSharedState;
+        this.notifyAll();
       }
-
-      rootId = nextRootId;
-      floatingTreeRoot = nextFloatingTreeRoot;
-      keyboardEventRelay = nextKeyboardEventRelay;
-      this.notifyAll();
     });
   }
 
@@ -415,14 +404,11 @@ export function createNullMenuStore<Payload>(): MenuHandleStore<Payload> {
 function createInitialContext(): Context {
   return {
     ...createPopupStoreContext(),
-    positionerRef: React.createRef<HTMLElement | null>(),
-    typingRef: { current: false },
     itemDomElements: { current: [] },
     itemLabels: { current: [] },
     highlightReason: 'none',
     highlightEvent: undefined,
     reportedItem: undefined,
-    allowMouseUpTriggerRef: { current: false },
     virtualFocusRef: undefined,
     triggerFocusTargetRef: React.createRef<HTMLElement>(),
     beforeTriggerFocusGuardRef: React.createRef<HTMLElement>(),
@@ -449,6 +435,7 @@ function createInitialState<Payload>(
     parent: {
       type: undefined,
     },
+    allowMouseUpTriggerRef: { current: false },
     rootId: undefined,
     activeIndex: null,
     listElement: null,

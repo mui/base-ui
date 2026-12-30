@@ -13,7 +13,7 @@ export type ConformantComponentProps = {
   ref?: React.Ref<unknown>;
   'data-testid'?: string;
   className?: string | ((state: unknown) => string);
-  style?: React.CSSProperties;
+  style?: React.CSSProperties | ((state: unknown) => React.CSSProperties | undefined);
   nativeButton?: boolean;
 };
 

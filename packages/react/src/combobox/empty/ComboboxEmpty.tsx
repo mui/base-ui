@@ -24,7 +24,7 @@ export const ComboboxEmpty = React.forwardRef(function ComboboxEmpty(
   componentProps: ComboboxEmpty.Props,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const { render, className, style, children: childrenProp, ...elementProps } = componentProps;
+  const { children: childrenProp, ...elementProps } = componentProps;
 
   const { filteredItems } = useComboboxDerivedItemsContext();
   const store = useComboboxRootContext();
@@ -33,7 +33,7 @@ export const ComboboxEmpty = React.forwardRef(function ComboboxEmpty(
 
   const children = filteredItems.length === 0 ? childrenProp : null;
 
-  return useRenderElement('div', componentProps, {
+  return useRenderElement('div', elementProps, {
     ref: [forwardedRef, store.context.emptyRef, emptyRef],
     props: [
       {

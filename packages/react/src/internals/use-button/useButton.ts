@@ -1,6 +1,5 @@
 'use client';
 import * as React from 'react';
-import { isHTMLElement } from '@floating-ui/utils/dom';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { error } from '@base-ui/utils/error';
 import { SafeReact } from '@base-ui/utils/safeReact';
@@ -211,11 +210,11 @@ export function useButton(parameters: UseButtonParameters = {}): UseButtonReturn
 }
 
 function isButtonElement(elem: Element | null): elem is HTMLButtonElement {
-  return isHTMLElement(elem) && elem.tagName === 'BUTTON';
+  return elem?.tagName === 'BUTTON';
 }
 
 function isValidLinkElement(elem: Element | null): elem is HTMLAnchorElement {
-  return isHTMLElement(elem) && elem.tagName === 'A' && Boolean((elem as HTMLAnchorElement).href);
+  return elem?.tagName === 'A' && Boolean((elem as HTMLAnchorElement).href);
 }
 
 interface GenericButtonProps extends Omit<HTMLProps, 'onClick'>, AdditionalButtonProps {

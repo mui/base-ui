@@ -40,8 +40,6 @@ export const RadioRoot = React.forwardRef(function RadioRoot<Value>(
   forwardedRef: React.ForwardedRef<HTMLElement>,
 ) {
   const {
-    render,
-    className,
     disabled: disabledProp = false,
     readOnly: readOnlyProp = false,
     required: requiredProp = false,
@@ -50,7 +48,6 @@ export const RadioRoot = React.forwardRef(function RadioRoot<Value>(
     inputRef: inputRefProp,
     nativeButton = false,
     id: idProp,
-    style,
     ...elementProps
   } = componentProps;
 
@@ -253,7 +250,7 @@ export const RadioRoot = React.forwardRef(function RadioRoot<Value>(
       : EMPTY_OBJECT,
   ];
 
-  const element = useRenderElement('span', componentProps, {
+  const element = useRenderElement('span', elementProps, {
     enabled: !isRadioGroup,
     state,
     ref: refs,
@@ -265,10 +262,8 @@ export const RadioRoot = React.forwardRef(function RadioRoot<Value>(
     <RadioRootContext.Provider value={state}>
       {isRadioGroup ? (
         <CompositeItem
+          componentProps={elementProps}
           tag="span"
-          render={render}
-          className={className}
-          style={style}
           state={state}
           refs={refs}
           props={props}
@@ -302,23 +297,23 @@ export interface RadioRootState extends FieldRootState {
    */
   required: boolean;
   /**
-   * Whether the radio button has been touched (when wrapped in Field.Root).
+   * Whether the enclosing field has been touched.
    */
   touched: boolean;
   /**
-   * Whether the radio button's value has changed from its initial value (when wrapped in Field.Root).
+   * Whether the enclosing field's value has changed from its initial value.
    */
   dirty: boolean;
   /**
-   * Whether the radio button is in a valid state (when wrapped in Field.Root).
+   * Whether the enclosing field is valid.
    */
   valid: boolean | null;
   /**
-   * Whether the radio button has a value (when wrapped in Field.Root).
+   * Whether the enclosing field has a value.
    */
   filled: boolean;
   /**
-   * Whether the radio button is focused (when wrapped in Field.Root).
+   * Whether the enclosing field has focus.
    */
   focused: boolean;
 }

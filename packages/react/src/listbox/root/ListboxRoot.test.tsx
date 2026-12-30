@@ -5,6 +5,7 @@ import { ListboxPreview as Listbox } from '@base-ui/react/listbox';
 import { DirectionProvider } from '@base-ui/react/direction-provider';
 import { act, fireEvent, flushMicrotasks, screen, within } from '@mui/internal-test-utils';
 import { createRenderer, isJSDOM, resetBrowserPointer } from '#test-utils';
+import { TYPEAHEAD_RESET_MS } from '../../internals/constants';
 import { ListboxStore } from '../store';
 import type { BaseUIEvent } from '../../internals/types';
 import type { ListboxItems } from '../items/createItems';
@@ -3085,7 +3086,7 @@ describe('<Listbox.Root />', () => {
         expect(screen.getByRole('option', { name: 'Banana' })).toHaveFocus();
 
         // Without the pause, "ba" would keep Banana.
-        clock.tick(500);
+        clock.tick(TYPEAHEAD_RESET_MS);
         await type('a');
         expect(screen.getByRole('option', { name: 'Apple' })).toHaveFocus();
       });
@@ -3098,11 +3099,30 @@ describe('<Listbox.Root />', () => {
         await type('b');
         expect(screen.getByRole('option', { name: 'Banana' })).toHaveFocus();
 
-        clock.tick(500);
+        clock.tick(TYPEAHEAD_RESET_MS);
         await type(' ');
         fireEvent.keyUp(document.activeElement as HTMLElement, { key: ' ' });
         expect(handleValueChange.mock.calls.map((call) => call[0])).toEqual(['banana']);
 
+        await type('c');
+        expect(screen.getByRole('option', { name: 'Cherry' })).toHaveFocus();
+      });
+
+      it('selects with Space right after typing when no label matches with it', async () => {
+        const handleValueChange = vi.fn();
+        await renderFruits({ onValueChange: handleValueChange });
+        await act(async () => screen.getByRole('option', { name: 'Apple' }).focus());
+
+        await type('b');
+        const banana = screen.getByRole('option', { name: 'Banana' });
+        expect(banana).toHaveFocus();
+        expect(handleValueChange).not.toHaveBeenCalled();
+
+        await type(' ');
+        fireEvent.keyUp(banana, { key: ' ' });
+        expect(handleValueChange.mock.calls.map((call) => call[0])).toEqual(['banana']);
+
+        // "bc" would match nothing.
         await type('c');
         expect(screen.getByRole('option', { name: 'Cherry' })).toHaveFocus();
       });
@@ -3140,7 +3160,10 @@ describe('<Listbox.Root />', () => {
         await type('w');
         const newYork = screen.getByRole('option', { name: 'New York' });
         expect(newYork).toHaveFocus();
+        const getLabel = vi.spyOn(ListboxStore.prototype, 'getLabelAt');
         await type(' ');
+        // Capture and bubble share the match, starting after Chicago.
+        expect(getLabel).toHaveBeenCalledTimes(1);
         fireEvent.keyUp(newYork, { key: ' ' });
         await type('j');
 

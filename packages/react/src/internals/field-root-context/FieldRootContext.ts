@@ -2,7 +2,7 @@
 import * as React from 'react';
 import { EMPTY_OBJECT } from '@base-ui/utils/empty';
 import { NOOP } from '../noop';
-import { DEFAULT_FIELD_ROOT_STATE, DEFAULT_VALIDITY_STATE } from '../field-constants/constants';
+import { DEFAULT_FIELD_ROOT_STATE } from '../field-constants/constants';
 import type { FieldValidityData, FieldRootState } from '../../field/root/FieldRoot';
 import type { Form } from '../../form';
 import type { UseFieldValidationReturnValue } from '../../field/root/useFieldValidation';
@@ -38,7 +38,8 @@ export const DEFAULT_FIELD_ROOT_CONTEXT: FieldRootContext = {
   invalid: undefined,
   name: undefined,
   validityData: {
-    state: DEFAULT_VALIDITY_STATE,
+    // Only Field parts read the constraint states, and they throw without a `Field.Root`.
+    state: EMPTY_OBJECT as FieldValidityData['state'],
     errors: [],
     error: '',
     value: '',

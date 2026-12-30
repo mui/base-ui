@@ -9,8 +9,10 @@ import { act, screen, waitFor } from '@mui/internal-test-utils';
 import {
   createRenderer,
   describeConformance,
+  firePointer,
   isJSDOM,
   popupFocusConformanceTests,
+  waitSingleFrame,
 } from '#test-utils';
 import { useDialogRootContext } from '../../dialog/root/DialogRootContext';
 import { useDrawerRootContext } from '../root/DrawerRootContext';
@@ -218,6 +220,26 @@ describe('<Drawer.Popup />', () => {
       expect(popup.id).not.toBe('');
       expect(trigger).toHaveAttribute('aria-controls', popup.id);
     });
+  });
+
+  it('applies data-expanded only at the full-height snap point', async () => {
+    function App(props: { snapPoint: number }) {
+      return (
+        <Drawer.Root open snapPoints={[0.5, 1]} snapPoint={props.snapPoint}>
+          <Drawer.Portal>
+            <Drawer.Viewport>
+              <Drawer.Popup data-testid="popup" />
+            </Drawer.Viewport>
+          </Drawer.Portal>
+        </Drawer.Root>
+      );
+    }
+
+    const { rerender } = await render(<App snapPoint={0.5} />);
+    expect(screen.getByTestId('popup')).not.toHaveAttribute('data-expanded');
+
+    await rerender(<App snapPoint={1} />);
+    expect(screen.getByTestId('popup')).toHaveAttribute('data-expanded', '');
   });
 
   it('applies a negative snap point offset to upward drawers', async () => {
@@ -1003,6 +1025,74 @@ describe('<Drawer.Popup />', () => {
       } finally {
         globalThis.BASE_UI_ANIMATIONS_DISABLED = true;
       }
+    },
+  );
+
+  it.skipIf(isJSDOM)(
+    'restores render styles when a controlled drawer rejects a diagonal swipe',
+    async () => {
+      const onOpenChange = vi.fn();
+      await render(
+        <Drawer.Root open onOpenChange={onOpenChange}>
+          <Drawer.Portal>
+            <Drawer.Viewport>
+              <Drawer.Popup
+                data-testid="popup"
+                render={(props) => (
+                  <div
+                    {...props}
+                    data-movement={
+                      (props.style as Record<string, string>)['--drawer-swipe-movement-y']
+                    }
+                    style={{
+                      position: 'fixed',
+                      top: 0,
+                      left: 0,
+                      width: 300,
+                      height: 200,
+                      transform: 'translateY(10px)',
+                      transition: 'transform 1s',
+                      ...props.style,
+                    }}
+                  />
+                )}
+              />
+            </Drawer.Viewport>
+          </Drawer.Portal>
+        </Drawer.Root>,
+      );
+
+      const popup = screen.getByTestId('popup');
+      expect(popup.style.transform).toBe('translateY(10px)');
+      expect(popup.style.transition).toBe('transform 1s');
+
+      // Cross the vertical dismissal threshold without locking onto the downward direction.
+      const pointer = { pointerType: 'mouse', pointerId: 1, button: 0, buttons: 1 };
+      firePointer.down(popup, { ...pointer, clientX: 70, clientY: 50, timeStamp: 1000 });
+      firePointer.move(popup, { ...pointer, clientX: 70, clientY: 51, timeStamp: 1010 });
+      firePointer.move(popup, { ...pointer, clientX: 270, clientY: 190, timeStamp: 1050 });
+      expect(popup).toHaveAttribute('data-swiping');
+      expect(popup.style.getPropertyValue('--drawer-swipe-movement-y')).toBe('139px');
+
+      firePointer.up(popup, {
+        ...pointer,
+        buttons: 0,
+        clientX: 270,
+        clientY: 190,
+        timeStamp: 1051,
+      });
+      expect(onOpenChange).toHaveBeenCalledWith(
+        false,
+        expect.objectContaining({ reason: 'swipe' }),
+      );
+      await act(async () => {
+        await waitSingleFrame();
+      });
+
+      expect(popup).toHaveAttribute('data-open');
+      expect(popup).toHaveAttribute('data-movement', '0px');
+      expect(popup.style.transform).toBe('translateY(10px)');
+      expect(popup.style.transition).toBe('transform 1s');
     },
   );
 });

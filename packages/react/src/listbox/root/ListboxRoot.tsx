@@ -1,5 +1,6 @@
 'use client';
 import * as React from 'react';
+import { useContextCallback, useSyncedValues } from '@base-ui/utils/store';
 import { useRefWithInit } from '@base-ui/utils/useRefWithInit';
 import { useControlled } from '@base-ui/utils/useControlled';
 import { EMPTY_ARRAY } from '@base-ui/utils/empty';
@@ -129,7 +130,8 @@ export function ListboxRoot<Value, Multiple extends boolean | 'opt-in' | undefin
   const store = useRefWithInit(() => new ListboxStore({ ...rootState, items })).current;
 
   // Parts report the next selection as an array; convert it to the public shape.
-  store.useContextCallback(
+  useContextCallback(
+    store.context,
     'setValue',
     (nextSelectedValues: any[], eventDetails: ListboxRoot.ChangeEventDetails) => {
       // Nothing changes when the selection is the same, such as selecting all items twice.
@@ -149,7 +151,7 @@ export function ListboxRoot<Value, Multiple extends boolean | 'opt-in' | undefin
     },
   );
 
-  store.useSyncedValues(rootState);
+  useSyncedValues(store, rootState);
 
   useHighlightChangeNotifier<ListboxItemValue<Value, Multiple>>({
     store,
@@ -171,7 +173,7 @@ export function ListboxRoot<Value, Multiple extends boolean | 'opt-in' | undefin
  * and the positions they register are looked up in the collection they rendered with.
  */
 function ListboxItemsSync(props: { store: ListboxStore; items: ListboxItems | undefined }) {
-  props.store.useSyncedValue('items', props.items);
+  useSyncedValues(props.store, { items: props.items });
   return null;
 }
 

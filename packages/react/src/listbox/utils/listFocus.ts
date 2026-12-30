@@ -69,8 +69,7 @@ export class ListFocus<E = Event> {
     if (!element && !(index >= 0 && index < this.getDataCount())) {
       return false;
     }
-    this.pending = null;
-    this.awaitingItem = null;
+    this.cancel();
     store.highlightItem(index, event);
     if (element) {
       focusAndReveal(element, false);
@@ -164,13 +163,7 @@ export class ListFocus<E = Event> {
     }
   }
 
-  /** An item received focus, however it got there. */
-  itemFocused() {
-    this.pending = null;
-    this.awaitingItem = null;
-  }
-
-  /** Stops waiting for an item, such as when focus leaves the list. */
+  /** Stops waiting for an item, such as when one receives focus or focus leaves the list. */
   cancel() {
     this.pending = null;
     this.awaitingItem = null;

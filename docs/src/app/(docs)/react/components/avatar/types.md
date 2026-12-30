@@ -47,12 +47,12 @@ Renders an `<img>` element.
 
 **Image Data Attributes:**
 
-| Attribute           | Type | Description                                 |
-| :------------------ | :--- | :------------------------------------------ |
-| data-error          | -    | Present when the image failed to load.      |
-| data-loading        | -    | Present while the image is loading.         |
-| data-starting-style | -    | Present when the image begins animating in. |
-| data-ending-style   | -    | Present when the image is animating out.    |
+| Attribute           | Type | Description                                                       |
+| :------------------ | :--- | :---------------------------------------------------------------- |
+| data-error          | -    | Present when the image failed to load with `keepMounted` enabled. |
+| data-loading        | -    | Present while the image is loading with `keepMounted` enabled.    |
+| data-starting-style | -    | Present when the image begins animating in.                       |
+| data-ending-style   | -    | Present when the image is animating out.                          |
 
 ### Image.Props
 
@@ -104,9 +104,9 @@ Data attributes of [Image](#image).
 
 ```typescript
 declare namespace AvatarImageDataAttributes {
-  /** Present while the image is loading. */
+  /** Present while the image is loading with `keepMounted` enabled. */
   const loading: 'data-loading';
-  /** Present when the image failed to load. */
+  /** Present when the image failed to load with `keepMounted` enabled. */
   const error: 'data-error';
   /** Present when the image begins animating in. */
   const startingStyle: 'data-starting-style';
