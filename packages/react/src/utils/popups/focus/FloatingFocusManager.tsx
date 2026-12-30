@@ -83,23 +83,33 @@ function addPreviouslyFocusedElement(element: Element | null) {
   }
 }
 
-function getPreviouslyFocusedElement(skipHidden?: boolean, within?: Element | null) {
+function getPreviouslyFocusedElement(accept?: (element: Element) => boolean) {
   for (let i = previouslyFocusedElements.length - 1; i >= 0; i -= 1) {
     const element = previouslyFocusedElements[i].deref();
 
-    if (
-      element?.isConnected &&
-      (within
-        ? contains(within, element) && isFocusable(element)
-        : // The marker skips elements outside an open popup, such as behind a modal.
-          !(skipHidden && closest(element, '[hidden],[data-base-ui-inert]')))
-    ) {
+    if (element?.isConnected && (!accept || accept(element))) {
       return element;
     }
   }
 
   return null;
 }
+
+/**
+ * Whether an element isn't hidden or outside an open popup, such as behind a modal.
+ */
+function isExposed(element: Element) {
+  return !closest(element, '[hidden],[data-base-ui-inert]');
+}
+
+interface OpenPopup {
+  element: Element;
+  trapsFocus: { readonly current: boolean };
+}
+
+// The open popups that manage focus, in the order they opened. A nested popup can be rendered
+// outside its parent, so neither the DOM nor React context tells which modal it opened over.
+const openPopups: OpenPopup[] = [];
 
 function handleTabIndex(floatingFocusElement: HTMLElement) {
   const tabIndex = floatingFocusElement.getAttribute('tabindex');
@@ -235,9 +245,6 @@ export interface FloatingFocusManagerProps {
   getInsideElements?: (() => Array<Element | null | undefined>) | undefined;
 }
 
-// The innermost open modal popup around a nested popup.
-const ModalFocusContext = React.createContext<HTMLElement | null>(null);
-
 // The innermost popup that restores focus for each focused element.
 const focusOwners = new WeakMap<Element, Element>();
 
@@ -267,7 +274,6 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
   const portalContext = usePortalContext();
   const portalNode = portalContext?.portalNode;
   const floatingFocusElement = getFloatingFocusElement(floating);
-  const parentModal = React.useContext(ModalFocusContext);
 
   // A typeable combobox reference (e.g. input/textarea) with `initialFocus={false}`
   // has different focus semantics: focus is not trapped inside the floating element,
@@ -280,7 +286,7 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
   // would move focus while the floating element is still open.
   const propsRef = useValueAsRef(props);
   const openRef = useValueAsRef(open);
-  const parentModalRef = useValueAsRef(parentModal);
+  const trapsFocusRef = useValueAsRef(modal && !isUntrappedTypeableCombobox);
 
   const respectFocusRef = React.useRef(false);
   const preventReturnFocusRef = React.useRef(false);
@@ -804,6 +810,16 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
 
     events.on('openChange', onOpenChangeLocal);
 
+    // This popup is already listed when the effect runs again while it's open.
+    const index = openPopups.findIndex((popup) => popup.element === floatingFocusElement);
+    const popupsBelow = openPopups.slice(0, index === -1 ? undefined : index);
+
+    function getParentModal() {
+      return popupsBelow
+        .filter((popup) => popup.trapsFocus.current && openPopups.includes(popup))
+        .pop();
+    }
+
     function getDefaultReturnElement() {
       const candidates = [
         domReference,
@@ -814,16 +830,26 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
         candidates.reverse();
       }
 
-      const modalElement = parentModalRef.current;
+      const parentModal = getParentModal();
 
       // Stay inside a parent modal that is still open, on an element that can take focus.
-      if (modalElement?.isConnected) {
+      if (parentModal) {
+        // Includes the popups opened from the modal.
+        const popups = openPopups.slice(openPopups.indexOf(parentModal));
+        const isInModal = (element: Element) =>
+          popups.some((popup) => contains(popup.element, element));
+
         return (
           candidates.find(
-            (element) => element && (isFocusable(element) || tabbable(element).length > 0),
+            (element) =>
+              element &&
+              (isInModal(element) ||
+                // Shadow roots have no markers, so only the trigger is trusted there.
+                (isExposed(element) && (element === domReference || !isShadowRoot(root)))) &&
+              (isFocusable(element) || tabbable(element).length > 0),
           ) ||
-          getPreviouslyFocusedElement(true, modalElement) ||
-          modalElement
+          getPreviouslyFocusedElement((element) => isInModal(element) && isFocusable(element)) ||
+          parentModal.element
         );
       }
 
@@ -856,7 +882,7 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
       const preferExplicitTarget =
         !respectFocusRef.current && resolvedTarget != null && typeof resolvedTarget === 'object';
       // Inside a parent modal, wait until everything removed with the popup is disconnected.
-      const hasParentModal = parentModalRef.current != null;
+      const hasParentModal = getParentModal() != null;
       const defaultReturnElement = hasParentModal ? null : getDefaultReturnElement();
       const defaultReturnPortal = closest(defaultReturnElement, '[data-base-ui-portal]');
       const floatingPortal = closest(floating, '[data-base-ui-portal]');
@@ -910,8 +936,6 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
         // `true`, and `null` in case of an empty ref, fall back to the default element. That is
         // resolved again if it was removed with a popup's portal: a closing popup's elements are
         // still connected while its effects clean up, and must not be candidates.
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-        const modalElement = parentModalRef.current;
         const returnElement =
           (typeof target === 'object' && target) ||
           (hasParentModal || defaultReturnPortal?.isConnected === false
@@ -921,10 +945,12 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
         // `returnElement` if it is tabbable, otherwise its first tabbable child,
         // otherwise `returnElement` itself (which may not be tabbable at all). The parent modal
         // fallback focuses the popup itself, like `restoreFocus="popup"`, unless it's the explicit
-        // target.
+        // target or had focus before (Safari doesn't focus a clicked button).
         let elToFocus =
           returnElement &&
-          (returnElement !== modalElement || returnElement === target) &&
+          (returnElement !== getParentModal()?.element ||
+            returnElement === target ||
+            returnElement === elementFocusedBeforeOpen) &&
           !isTabbable(returnElement)
             ? tabbable(returnElement)[0] || returnElement
             : returnElement;
@@ -933,7 +959,7 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
         // focus. Use the newest visible element focused before it instead, unless the closing
         // commit already moved focus (e.g. `autoFocus`).
         if (elToFocus?.isConnected && closest(elToFocus, '[hidden]')) {
-          elToFocus = (!hasFocusMoved && getPreviouslyFocusedElement(true)) || null;
+          elToFocus = (!hasFocusMoved && getPreviouslyFocusedElement(isExposed)) || null;
         }
 
         if (
@@ -959,16 +985,21 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
       });
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `isInsideElement` is stable
-  }, [
-    disabled,
-    floating,
-    floatingFocusElement,
-    propsRef,
-    parentModalRef,
-    tree,
-    domReference,
-    store,
-  ]);
+  }, [disabled, floating, floatingFocusElement, propsRef, tree, domReference, store]);
+
+  // Runs after the effect above, which reads the popups that were open before this one.
+  React.useEffect(() => {
+    if (disabled || !open || !floatingFocusElement) {
+      return undefined;
+    }
+
+    const popup = { element: floatingFocusElement, trapsFocus: trapsFocusRef };
+    openPopups.push(popup);
+
+    return () => {
+      openPopups.splice(openPopups.indexOf(popup), 1);
+    };
+  }, [disabled, open, floatingFocusElement, trapsFocusRef]);
 
   // Safari may randomly scroll to the bottom of the page if an input inside a popup has focus
   // when the popup unmounts from the DOM.
@@ -1039,9 +1070,7 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
     !disabled && (modal ? !isUntrappedTypeableCombobox : portalContext != null);
 
   return (
-    <ModalFocusContext.Provider
-      value={!disabled && open && modal ? floatingFocusElement : parentModal}
-    >
+    <React.Fragment>
       {shouldRenderGuards && (
         <FocusGuard
           data-type="inside"
@@ -1057,6 +1086,6 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
           onFocus={(event) => handleGuardFocus(event, true)}
         />
       )}
-    </ModalFocusContext.Provider>
+    </React.Fragment>
   );
 }
