@@ -85,8 +85,11 @@ export class ListFocus<E = Event> {
     if (element) {
       this.pending = null;
       focusAndReveal(element, false);
-    } else {
+    } else if (this.getDataCount() > 0 && store.indexOfValue(pending.value) !== -1) {
       store.state.listElement?.focus({ preventScroll: true });
+    } else {
+      // Highlighting the item removed it, so there's nothing to hold focus for.
+      this.pending = null;
     }
     return true;
   }

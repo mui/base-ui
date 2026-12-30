@@ -371,8 +371,10 @@ export class ListboxStore extends SelectorStore<Readonly<State>, Context, typeof
 
   /** An item received DOM focus. */
   focusItem(value: any, event: FocusEvent) {
-    this.highlightValue(value, event);
+    // Before the highlight is reported, since a handler can render synchronously. The list would
+    // otherwise hold focus for the item it was waiting for if this one stopped rendering.
     this.focus.cancel();
+    this.highlightValue(value, event);
   }
 
   /**

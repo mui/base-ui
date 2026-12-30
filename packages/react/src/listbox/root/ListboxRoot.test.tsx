@@ -4359,6 +4359,96 @@ describe('<Listbox.Root />', () => {
       });
     });
 
+    describe('when highlighting an item changes the data synchronously', () => {
+      it.each([
+        { name: 'with `items`', withItems: true },
+        { name: 'without `items`', withItems: false },
+      ])(
+        'keeps focus on the current item when the next one is removed $name',
+        async ({ withItems }) => {
+          function App() {
+            const [letters, setLetters] = React.useState(['a', 'b', 'c']);
+            return (
+              <Listbox.Root
+                items={withItems ? letters : undefined}
+                onItemHighlighted={(itemValue) => {
+                  if (itemValue === 'b') {
+                    ReactDOM.flushSync(() => setLetters(['a', 'c']));
+                  }
+                }}
+              >
+                <Listbox.Label>Letters</Listbox.Label>
+                <Listbox.List>
+                  {letters.map((letter) => (
+                    <Listbox.Item key={letter} value={letter}>
+                      {letter}
+                    </Listbox.Item>
+                  ))}
+                </Listbox.List>
+              </Listbox.Root>
+            );
+          }
+          const { user } = await render(<App />);
+          const itemA = screen.getByRole('option', { name: 'a' });
+          await act(async () => itemA.focus());
+
+          fireEvent.keyDown(itemA, { key: 'ArrowDown' });
+
+          expect(screen.queryByRole('option', { name: 'b' })).toBe(null);
+          expect(itemA).toHaveFocus();
+          expect(itemA).toHaveAttribute('data-highlighted');
+
+          await act(async () => itemA.blur());
+          await user.click(screen.getByText('Letters'));
+          expect(itemA).toHaveFocus();
+        },
+      );
+
+      it('returns focus to a pressed item that stops rendering while the list holds focus for another', async () => {
+        const handleValueChange = vi.fn();
+        function App(props: { rendered: string[] }) {
+          const [state, setState] = React.useState({
+            items: ['a', 'b', 'c', 'd', 'e'],
+            rendered: [''],
+          });
+          const rendered = state.rendered[0] === '' ? props.rendered : state.rendered;
+          return (
+            <Listbox.Root
+              items={state.items}
+              onValueChange={handleValueChange}
+              onItemHighlighted={(itemValue) => {
+                if (itemValue === 'd' && state.items.includes('b')) {
+                  // Removing an item moves the pressed one out of the rendered window and back.
+                  const items = ['a', 'c', 'd', 'e'];
+                  ReactDOM.flushSync(() => setState({ items, rendered: ['e'] }));
+                  ReactDOM.flushSync(() => setState({ items, rendered: ['d', 'e'] }));
+                }
+              }}
+            >
+              <Listbox.List>
+                {rendered.map((letter) => (
+                  <Listbox.Item key={letter} value={letter}>
+                    {letter}
+                  </Listbox.Item>
+                ))}
+              </Listbox.List>
+            </Listbox.Root>
+          );
+        }
+        const { setProps } = await render(<App rendered={['a', 'b', 'c']} />);
+        await act(async () => screen.getByRole('option', { name: 'a' }).focus());
+        await setProps({ rendered: ['c', 'd', 'e'] });
+        expect(screen.getByRole('listbox')).toHaveFocus();
+
+        await act(async () => screen.getByRole('option', { name: 'd' }).focus());
+
+        const itemD = screen.getByRole('option', { name: 'd' });
+        expect(itemD).toHaveFocus();
+        fireEvent.keyDown(itemD, { key: 'Enter' });
+        expect(handleValueChange.mock.calls.map((call) => call[0])).toEqual(['d']);
+      });
+    });
+
     describe('when the list has focus before the data loads', () => {
       function App(props: {
         items: string[];
