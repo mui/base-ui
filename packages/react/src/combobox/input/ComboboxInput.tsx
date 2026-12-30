@@ -139,7 +139,6 @@ export const ComboboxInput = React.forwardRef(function ComboboxInput(
     open,
     disabled,
     readOnly,
-    required,
     popupSide,
     listEmpty,
   };
@@ -431,10 +430,6 @@ export interface ComboboxInputState extends FieldRootState {
    * Whether the component should ignore user edits.
    */
   readOnly: boolean;
-  /**
-   * Whether the combobox is required.
-   */
-  required: boolean;
 }
 
 export interface ComboboxInputProps extends BaseUIComponentProps<'input', ComboboxInputState> {

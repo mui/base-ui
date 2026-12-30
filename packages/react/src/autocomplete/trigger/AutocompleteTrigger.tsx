@@ -34,10 +34,6 @@ export interface AutocompleteTriggerState extends FieldRootState {
    *  Whether the component should ignore user edits.
    */
   readOnly: boolean;
-  /**
-   * Whether the autocomplete is required.
-   */
-  required: boolean;
 }
 
 export interface AutocompleteTriggerProps

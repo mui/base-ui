@@ -9,8 +9,7 @@ export const open = 'data-open';
  */
 export const closed = 'data-closed';
 /**
- * Present when the panel begins animating in. May also be present while a
- * `hiddenUntilFound` panel is closed to prepare its opening transition.
+ * Present when the panel begins animating in.
  */
 export const startingStyle = TransitionStatusDataAttributes.startingStyle;
 /**

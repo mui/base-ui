@@ -23,26 +23,26 @@ export const readonly = 'data-readonly';
  */
 export const required = 'data-required';
 /**
- * Present when the enclosing field is valid.
+ * Present when the checkbox is in a valid state (when wrapped in Field.Root).
  */
 export const valid = 'data-valid';
 /**
- * Present when the enclosing field is invalid.
+ * Present when the checkbox is in an invalid state (when wrapped in Field.Root).
  */
 export const invalid = 'data-invalid';
 /**
- * Present when the enclosing field has been touched.
+ * Present when the checkbox has been touched (when wrapped in Field.Root).
  */
 export const touched = 'data-touched';
 /**
- * Present when the enclosing field's value has changed.
+ * Present when the checkbox's value has changed (when wrapped in Field.Root).
  */
 export const dirty = 'data-dirty';
 /**
- * Present when the enclosing field has a value. Use `data-checked` for this checkbox.
+ * Present when the checkbox is checked (when wrapped in Field.Root).
  */
 export const filled = 'data-filled';
 /**
- * Present when the enclosing field has focus. Use `:focus` on the checkbox root for this checkbox.
+ * Present when the checkbox is focused (when wrapped in Field.Root).
  */
 export const focused = 'data-focused';

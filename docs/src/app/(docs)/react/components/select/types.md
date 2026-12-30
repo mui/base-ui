@@ -216,8 +216,6 @@ type SelectTriggerState = {
   open: boolean;
   /** Whether the select popup is readonly. */
   readOnly: boolean;
-  /** Whether the select is required. */
-  required: boolean;
   /** Indicates which side the corresponding popup is positioned relative to its anchor. */
   popupSide: Side | null;
   /** The value of the currently selected item. */

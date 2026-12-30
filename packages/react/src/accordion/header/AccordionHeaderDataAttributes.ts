@@ -11,7 +11,3 @@ export const disabled = 'data-disabled';
  * Present when the accordion item is open.
  */
 export const open = 'data-open';
-/**
- * Present when the accordion item is closed.
- */
-export const closed = 'data-closed';

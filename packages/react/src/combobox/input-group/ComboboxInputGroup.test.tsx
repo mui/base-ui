@@ -16,22 +16,6 @@ describe('<Combobox.InputGroup />', () => {
     },
   }));
 
-  it('applies the data-required style hook only when required', async () => {
-    const { setProps } = await render(
-      <Combobox.Root required>
-        <Combobox.InputGroup data-testid="group">
-          <Combobox.Input />
-        </Combobox.InputGroup>
-      </Combobox.Root>,
-    );
-
-    const group = screen.getByTestId('group');
-    expect(group).toHaveAttribute('data-required', '');
-
-    await setProps({ required: false });
-    expect(group).not.toHaveAttribute('data-required');
-  });
-
   it('should not dismiss the popup when clicking inside the input group', async () => {
     const { user } = await render(
       <Combobox.Root items={['a', 'b']}>

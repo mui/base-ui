@@ -138,7 +138,6 @@ export const ComboboxTrigger = React.forwardRef(function ComboboxTrigger(
   const state: ComboboxTriggerState = {
     ...fieldState,
     readOnly,
-    required,
     open,
     disabled,
     popupSide,
@@ -279,10 +278,6 @@ export interface ComboboxTriggerState extends FieldRootState {
    * Whether the component should ignore user edits.
    */
   readOnly: boolean;
-  /**
-   * Whether the combobox is required.
-   */
-  required: boolean;
   /**
    * Indicates which side the corresponding popup is positioned relative to its anchor.
    */

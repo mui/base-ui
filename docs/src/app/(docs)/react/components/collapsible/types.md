@@ -131,12 +131,12 @@ Renders a `<div>` element.
 
 **Panel Data Attributes:**
 
-| Attribute           | Type | Description                                                                                                                                       |
-| :------------------ | :--- | :------------------------------------------------------------------------------------------------------------------------------------------------ |
-| data-open           | -    | Present when the collapsible panel is open.                                                                                                       |
-| data-closed         | -    | Present when the collapsible panel is closed.                                                                                                     |
-| data-starting-style | -    | Present when the panel begins animating in. May also be present while a&#xA;`hiddenUntilFound` panel is closed to prepare its opening transition. |
-| data-ending-style   | -    | Present when the panel is animating out.                                                                                                          |
+| Attribute           | Type | Description                                   |
+| :------------------ | :--- | :-------------------------------------------- |
+| data-open           | -    | Present when the collapsible panel is open.   |
+| data-closed         | -    | Present when the collapsible panel is closed. |
+| data-starting-style | -    | Present when the panel begins animating in.   |
+| data-ending-style   | -    | Present when the panel is animating out.      |
 
 **Panel CSS Variables:**
 
@@ -193,10 +193,7 @@ declare namespace CollapsiblePanelDataAttributes {
   const open: 'data-open';
   /** Present when the collapsible panel is closed. */
   const closed: 'data-closed';
-  /**
-   * Present when the panel begins animating in. May also be present while a
-   * `hiddenUntilFound` panel is closed to prepare its opening transition.
-   */
+  /** Present when the panel begins animating in. */
   const startingStyle: 'data-starting-style';
   /** Present when the panel is animating out. */
   const endingStyle: 'data-ending-style';
