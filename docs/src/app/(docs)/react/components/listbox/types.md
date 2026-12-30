@@ -324,6 +324,8 @@ function groupBy(getGroupKey: (item: Item) => string | number): {
 Returns a collection of the same items by group. The function returns the key of the group
 an item belongs to, such as the group's ID. Items with the same key are in the same group.
 The key is a string or a number, which React accepts as the `key` of the group's element.
+React treats `1` and `'1'` as the same key, so if your group keys mix both types, add the type
+to the element's key.
 
 Groups are in the order their first items appear, and the items of a group are moved next to
 each other, so the order of the items can differ from this collection's.
@@ -358,6 +360,8 @@ function groupBy(getGroupKey: (item: Item) => string | number): {
 Returns a collection of the same items by group. The function returns the key of the group
 an item belongs to, such as the group's ID. Items with the same key are in the same group.
 The key is a string or a number, which React accepts as the `key` of the group's element.
+React treats `1` and `'1'` as the same key, so if your group keys mix both types, add the type
+to the element's key.
 
 Groups are in the order their first items appear, and the items of a group are moved next to
 each other, so the order of the items can differ from this collection's.
@@ -380,7 +384,8 @@ type CreateListboxItemsOptions<Item, Key extends ListboxPrimitiveValue> = {
   /**
    * Whether an item is disabled. Users can't select a disabled item, including with Ctrl/Cmd+A or
    * a range that reaches items that aren't rendered. With multiple selection, they can't deselect
-   * one either.
+   * one either, except that moving focus to a disabled item with `activateOnFocus` clears the
+   * whole selection.
    * @default () => false
    */
   isDisabled?: (item: Item) => boolean;
