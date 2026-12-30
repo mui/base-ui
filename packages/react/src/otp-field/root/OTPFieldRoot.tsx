@@ -6,6 +6,7 @@ import { useControlled } from '@base-ui/utils/useControlled';
 import { useMergedRefs } from '@base-ui/utils/useMergedRefs';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
+import { useTimeout } from '@base-ui/utils/useTimeout';
 import { useValueAsRef } from '@base-ui/utils/useValueAsRef';
 import { visuallyHiddenInput, visuallyHiddenInputPinned } from '@base-ui/utils/visuallyHidden';
 import { warn } from '@base-ui/utils/warn';
@@ -112,6 +113,7 @@ export const OTPFieldRoot = React.forwardRef(function OTPFieldRoot(
     value: string;
     eventDetails: OTPFieldRoot.CompleteEventDetails;
   } | null>(null);
+  const completeTimeout = useTimeout();
   const firstInputRef = React.useMemo(
     () =>
       ({
@@ -133,7 +135,10 @@ export const OTPFieldRoot = React.forwardRef(function OTPFieldRoot(
     : undefined;
   const validationConfig = getOTPValidationConfig(validationType);
   const pattern = validationConfig?.slotPattern;
-  const hiddenInputPattern = validationConfig?.getRootPattern(length);
+  // `minLength` only applies to edits made directly in the hidden input, so `required` needs a
+  // pattern to reject incomplete values.
+  const hiddenInputPattern =
+    validationConfig?.getRootPattern(length) ?? (required ? `.{${length}}` : undefined);
   const inputMode = inputModeProp ?? validationConfig?.inputMode;
   const hasValidLength = Number.isInteger(length) && length > 0;
 
@@ -242,7 +247,12 @@ export const OTPFieldRoot = React.forwardRef(function OTPFieldRoot(
     pendingCompleteValueRef.current = null;
 
     if (pendingCompleteValue?.value === value) {
-      completeValue(value, pendingCompleteValue.eventDetails);
+      if (autoSubmit && invalid) {
+        // The form error cleared above blocks submission until that update commits.
+        completeTimeout.start(0, () => completeValue(value, pendingCompleteValue.eventDetails));
+      } else {
+        completeValue(value, pendingCompleteValue.eventDetails);
+      }
     }
   });
 
@@ -363,7 +373,6 @@ export const OTPFieldRoot = React.forwardRef(function OTPFieldRoot(
       id,
       inputMode,
       inputAriaLabelledBy,
-      invalid,
       mask,
       pattern,
       normalizeInput,
@@ -383,7 +392,6 @@ export const OTPFieldRoot = React.forwardRef(function OTPFieldRoot(
       id,
       inputMode,
       inputAriaLabelledBy,
-      invalid,
       mask,
       pattern,
       normalizeInput,

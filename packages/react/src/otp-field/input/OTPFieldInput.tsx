@@ -41,7 +41,6 @@ export const OTPFieldInput = React.forwardRef(function OTPFieldInput(
     id,
     inputMode,
     inputAriaLabelledBy,
-    invalid,
     mask,
     pattern,
     normalizeInput,
@@ -51,7 +50,7 @@ export const OTPFieldInput = React.forwardRef(function OTPFieldInput(
     state,
     validationType,
   } = useOTPFieldRootContext();
-  const { disabled, length, readOnly, required, value } = state;
+  const { disabled, length, readOnly, required, valid, value } = state;
 
   const { ref: listItemRef, index } = useCompositeListItem({ guess: true });
   const inputRef = React.useRef<HTMLInputElement | null>(null);
@@ -137,7 +136,7 @@ export const OTPFieldInput = React.forwardRef(function OTPFieldInput(
     required,
     'aria-labelledby':
       ariaLabel == null ? (externalAriaLabelledBy ?? inputAriaLabelledBy) : undefined,
-    'aria-invalid': !disabled && invalid ? true : undefined,
+    'aria-invalid': !disabled && valid === false ? true : undefined,
     'aria-label': ariaLabel,
     onMouseDown(event) {
       if (event.defaultPrevented || disabled) {
