@@ -356,6 +356,7 @@ export const ComboboxInput = React.forwardRef(function ComboboxInput(
             chipsRef &&
             event.key === getChipNavigationKeys(direction)[0] &&
             (input.selectionStart ?? 0) === 0 &&
+            Array.isArray(selectedValue) &&
             selectedValue.length > 0
           ) {
             event.preventDefault();
