@@ -147,7 +147,7 @@ export const TooltipTrigger = fastComponentRef(function TooltipTrigger(
       // Match the hover hook's non-strict mouse fallback for mouse-only event sequences.
       isMouseLikePointerType(pointerTypeRef.current)
     ) {
-      hoverIntent.reenterTrigger(getOpenDelay(), () => {
+      hoverIntent.reenterTrigger(triggerElementRef, getOpenDelay(), () => {
         if (!isNestedTriggerHoveredRef.current && !disabledRef.current && !store.select('open')) {
           store.setOpen(true, createChangeEventDetails(REASONS.triggerHover, event, triggerEl));
         }

@@ -350,6 +350,64 @@ export function detachedTriggersConformanceTests(config: DetachedTriggersTestCon
               },
             );
 
+            it.skipIf(triggerProps?.href != null)(
+              'starts a fresh delay when both triggers were disabled while the pointer switched',
+              async () => {
+                const { setProps } = await render(
+                  <Fixture
+                    mode={mode}
+                    handle={getHandle()}
+                    triggerProps={{ ...hoverTriggerProps, delay }}
+                  />,
+                );
+                vi.useFakeTimers();
+
+                const first = getTrigger(1);
+                const second = getTrigger(2);
+                enterWithMouse(first);
+                await advance(25);
+                await setProps({
+                  triggerProps: { ...hoverTriggerProps, delay, disabled: true },
+                });
+                fireEvent.mouseLeave(first, { relatedTarget: second });
+                enterWithMouse(second);
+                await advance(25);
+                await setProps({ triggerProps: { ...hoverTriggerProps, delay } });
+                fireEvent.mouseMove(second, { movementX: 1, movementY: 0 });
+
+                await advance(delay - 1);
+                expect(screen.queryByTestId('popup')).toBe(null);
+                await advance(1);
+                expectActiveTrigger(2);
+              },
+            );
+
+            it('does not reopen from a hover that began before the parent opened and closed it', async () => {
+              const onOpenChange = vi.fn();
+              const { setProps } = await render(
+                <Fixture
+                  mode={mode}
+                  handle={getHandle()}
+                  rootProps={{ open: false, onOpenChange }}
+                  triggerProps={{ ...hoverTriggerProps, delay: 1000 }}
+                />,
+                // Strict Mode's extra cleanup when the popup mounts would cancel the hover too.
+                { strict: false },
+              );
+              vi.useFakeTimers();
+
+              enterWithMouse(getTrigger(1));
+              await advance(100);
+              await setProps({ rootProps: { open: true, onOpenChange } });
+              expect(screen.queryByTestId('popup')).not.toBe(null);
+              await advance(100);
+              await setProps({ rootProps: { open: false, onOpenChange } });
+              expect(screen.queryByTestId('popup')).toBe(null);
+
+              await advance(2000);
+              expect(onOpenChange).not.toHaveBeenCalled();
+            });
+
             it.skipIf(isJSDOM).each([
               { name: 'directly from the previous one', hasGap: false },
               { name: 'across a gap', hasGap: true },

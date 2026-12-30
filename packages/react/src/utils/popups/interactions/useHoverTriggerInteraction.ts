@@ -38,7 +38,7 @@ export function useHoverTriggerInteraction(
 
   // Runs when the trigger unmounts or moves to another store, such as a detached trigger moving
   // from its handle's fallback store to the Root's.
-  React.useEffect(() => intent.release, [intent]);
+  React.useEffect(() => () => intent.release(triggerElementRef), [intent, triggerElementRef]);
 
   React.useEffect(
     () => (enabled ? attach() : undefined),
