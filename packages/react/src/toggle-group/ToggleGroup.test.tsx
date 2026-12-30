@@ -416,6 +416,23 @@ describe('<ToggleGroup />', () => {
         expect(screen.getByTestId('two')).toHaveFocus();
       });
 
+      it.each([
+        { name: 'display: none', style: { display: 'none' } },
+        { name: 'visibility: hidden', style: { visibility: 'hidden' } },
+      ] as const)('skips a toggle with `$name` on mount', async ({ style }) => {
+        const { user } = await renderPopover(
+          <ToggleGroup>
+            <Toggle value="one" data-testid="one" style={style} />
+            <Toggle value="two" data-testid="two" />
+          </ToggleGroup>,
+        );
+
+        await user.click(screen.getByText('Open'));
+        await act(async () => screen.getByText('before').focus());
+        await user.tab();
+        expect(screen.getByTestId('two')).toHaveFocus();
+      });
+
       it('moves to a toggle that is added', async () => {
         let add = () => {};
         function AddedLater() {

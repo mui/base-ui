@@ -206,6 +206,40 @@ describe('<Toolbar.Root />', () => {
       expect(screen.getByTestId('two')).toHaveFocus();
     });
 
+    it.skipIf(isJSDOM).each([
+      { name: 'display: none', style: { display: 'none' } },
+      { name: 'visibility: hidden', style: { visibility: 'hidden' } },
+    ] as const)(
+      'does not move to an item with `$name` when rendered in a hidden tab panel',
+      async ({ style }) => {
+        function App({ label }: { label: string }) {
+          return (
+            <Tabs.Root defaultValue={0}>
+              <Tabs.List>
+                <Tabs.Tab value={0}>Tab 0</Tabs.Tab>
+                <Tabs.Tab value={1}>Tab 1</Tabs.Tab>
+              </Tabs.List>
+              <Tabs.Panel value={0} keepMounted tabIndex={-1}>
+                <Toolbar.Root aria-label={label}>
+                  <Toolbar.Button data-testid="one" style={style} />
+                  <Toolbar.Button data-testid="two" />
+                </Toolbar.Root>
+              </Tabs.Panel>
+            </Tabs.Root>
+          );
+        }
+
+        const { setProps, user } = await render(<App label="a" />);
+        expect(screen.getByTestId('two')).toHaveAttribute('tabindex', '0');
+
+        await user.click(screen.getByText('Tab 1'));
+        await setProps({ label: 'b' });
+        await user.click(screen.getByText('Tab 0'));
+        await user.tab();
+        expect(screen.getByTestId('two')).toHaveFocus();
+      },
+    );
+
     it('returns to an item that is enabled again', async () => {
       function App({ disabled }: { disabled: boolean }) {
         return (
