@@ -1,5 +1,4 @@
 'use client';
-import * as React from 'react';
 import { Timeout } from '@base-ui/utils/useTimeout';
 import type { InteractionType } from '@base-ui/utils/useEnhancedClickHandler';
 import type { PopoverRoot } from '../root/PopoverRoot';
@@ -40,9 +39,6 @@ export type State<Payload> = PopupStoreState<Payload> & {
 };
 
 type Context = PopupStoreContext<PopoverRoot.ChangeEventDetails> & {
-  readonly triggerFocusTargetRef: React.RefObject<HTMLElement | null>;
-  readonly beforeTriggerFocusGuardRef: React.RefObject<HTMLElement | null>;
-  readonly beforeContentFocusGuardRef: React.RefObject<HTMLElement | null>;
   readonly stickIfOpenTimeout: Timeout;
   // Only read when a trigger is pressed, so it isn't reactive state.
   stickIfOpen: boolean;
@@ -53,7 +49,7 @@ function isFocusManagerModal(state: State<unknown>) {
 }
 
 function isFocusManagerSuspended(state: State<unknown>) {
-  return state.openChangeReason === REASONS.triggerHover;
+  return state.openReason === REASONS.triggerHover;
 }
 
 const selectors = {
@@ -73,12 +69,12 @@ const selectors = {
   isFocusManagerModal,
   isFocusManagerSuspended,
   isPressOpenedByTrigger: (state: State<unknown>, triggerId: string | undefined) =>
-    state.openChangeReason === REASONS.triggerPress &&
+    state.openReason === REASONS.triggerPress &&
     popupStoreSelectors.isOpenedByTrigger(state, triggerId),
   // The trigger selectors below resolve to a constant for triggers that don't use them, so state
   // changes don't re-render every inactive trigger.
   isTouchPressOpen: (state: State<unknown>, openOnHover: boolean) =>
-    openOnHover && state.openMethod === 'touch' && state.openChangeReason === REASONS.triggerPress,
+    openOnHover && state.openMethod === 'touch' && state.openReason === REASONS.triggerPress,
   // A hover-opened popover disables its focus manager, and a popover without a rendered popup has
   // none, so there's nothing for the guards to forward focus to; native tab order applies instead.
   hasTriggerFocusGuards: (state: State<unknown>, triggerId: string | undefined) =>
@@ -191,9 +187,6 @@ function createInitialState<Payload>(
 function createInitialContext(): Context {
   return {
     ...createPopupStoreContext(),
-    triggerFocusTargetRef: React.createRef<HTMLElement>(),
-    beforeTriggerFocusGuardRef: React.createRef<HTMLElement>(),
-    beforeContentFocusGuardRef: React.createRef<HTMLElement>(),
     stickIfOpenTimeout: new Timeout(),
     stickIfOpen: true,
   };

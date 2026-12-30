@@ -8,16 +8,9 @@ import { useId } from '@base-ui/utils/useId';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { FocusGuard } from '../focus/FocusGuard';
-import {
-  enableFocusInside,
-  disableFocusInside,
-  getPreviousTabbable,
-  getNextTabbable,
-  isOutsideEvent,
-} from '../focus/tabbable';
-import { createChangeEventDetails } from '../../../internals/createBaseUIEventDetails';
-import { REASONS } from '../../../internals/reasons';
-import type { PopupInteractionStore } from '../types';
+import { enableFocusInside, disableFocusInside, isOutsideEvent } from '../focus/tabbable';
+import { BEFORE_PORTAL, AFTER_PORTAL } from '../focus/focusRoute';
+import type { FocusRoute } from '../focus/focusRoute';
 import { createAttribute } from '../createAttribute';
 import { useRenderElement } from '../../../internals/useRenderElement';
 import type { UseRenderElementComponentProps } from '../../../internals/useRenderElement';
@@ -28,17 +21,13 @@ import { createFlushBeforePaint } from '../../../internals/createFlushBeforePain
 type FocusManagerState = null | {
   modal: boolean;
   open: boolean;
-  store: PopupInteractionStore;
-  closeOnFocusOut: boolean;
+  route: FocusRoute;
+  onGuardFocus: React.FocusEventHandler<HTMLElement>;
 };
 
 const PortalContext = React.createContext<null | {
   portalNode: HTMLElement | null;
   setFocusManagerState: React.Dispatch<React.SetStateAction<FocusManagerState>>;
-  beforeInsideRef: React.RefObject<HTMLSpanElement | null>;
-  afterInsideRef: React.RefObject<HTMLSpanElement | null>;
-  beforeOutsideRef: React.RefObject<HTMLSpanElement | null>;
-  afterOutsideRef: React.RefObject<HTMLSpanElement | null>;
 }>(null);
 
 export const usePortalContext = () => React.useContext(PortalContext);
@@ -244,22 +233,17 @@ export const FloatingPortal = React.forwardRef(function FloatingPortal(
     children,
   });
 
-  const beforeOutsideRef = React.useRef<HTMLSpanElement>(null);
-  const afterOutsideRef = React.useRef<HTMLSpanElement>(null);
-  const beforeInsideRef = React.useRef<HTMLSpanElement>(null);
-  const afterInsideRef = React.useRef<HTMLSpanElement>(null);
-
   const [focusManagerState, setFocusManagerState] = React.useState<FocusManagerState>(null);
   const focusInsideDisabledRef = React.useRef(false);
 
   const modal = focusManagerState?.modal;
   const open = focusManagerState?.open;
 
-  const shouldRenderGuards = open && !modal && portalNode;
+  const shouldRenderGuards = focusManagerState && open && !modal && portalNode;
 
   // https://codesandbox.io/s/tabbable-portal-f4tng?file=/src/TabbablePortal.tsx
   React.useEffect(() => {
-    if (!portalNode || modal) {
+    if (!portalNode || modal || !open) {
       return undefined;
     }
 
@@ -287,7 +271,7 @@ export const FloatingPortal = React.forwardRef(function FloatingPortal(
       addEventListener(portalNode, 'focusin', onFocus, true),
       addEventListener(portalNode, 'focusout', onFocus, true),
     );
-  }, [portalNode, modal]);
+  }, [portalNode, modal, open]);
 
   useIsoLayoutEffect(() => {
     if (open) {
@@ -298,48 +282,30 @@ export const FloatingPortal = React.forwardRef(function FloatingPortal(
 
   const portalContextValue = React.useMemo(
     () => ({
-      beforeOutsideRef,
-      afterOutsideRef,
-      beforeInsideRef,
-      afterInsideRef,
       portalNode,
       setFocusManagerState,
     }),
     [portalNode],
   );
 
-  function handleGuardFocus(event: React.FocusEvent, isAfter: boolean) {
-    if (isOutsideEvent(event, portalNode!)) {
-      (isAfter ? afterInsideRef : beforeInsideRef).current?.focus();
-      return;
-    }
-
-    const { closeOnFocusOut, store } = focusManagerState!;
-    (isAfter ? getNextTabbable : getPreviousTabbable)(store.select('anchorElement'))?.focus();
-
-    if (isAfter && closeOnFocusOut) {
-      store.setOpen(false, createChangeEventDetails(REASONS.focusOut, event.nativeEvent));
-    }
-  }
-
   return (
     <PortalContext.Provider value={portalContextValue}>
-      {portalSubtree}
       {shouldRenderGuards && (
         <React.Fragment>
           <FocusGuard
             data-type="outside"
-            ref={beforeOutsideRef}
-            onFocus={(event) => handleGuardFocus(event, false)}
+            ref={focusManagerState.route[BEFORE_PORTAL]}
+            onFocus={focusManagerState.onGuardFocus}
           />
           <span role={portalOwnerRole} aria-owns={portalNodeId} style={ownerVisuallyHidden} />
           <FocusGuard
             data-type="outside"
-            ref={afterOutsideRef}
-            onFocus={(event) => handleGuardFocus(event, true)}
+            ref={focusManagerState.route[AFTER_PORTAL]}
+            onFocus={focusManagerState.onGuardFocus}
           />
         </React.Fragment>
       )}
+      {portalSubtree}
     </PortalContext.Provider>
   );
 });

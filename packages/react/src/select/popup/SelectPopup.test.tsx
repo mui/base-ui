@@ -8,7 +8,9 @@ import { act, fireEvent, ignoreActWarnings, screen, waitFor } from '@mui/interna
 import {
   createRenderer,
   describeConformance,
+  holdExit,
   isJSDOM,
+  resetBrowserPointer,
   popupFocusConformanceTests,
   wait,
 } from '#test-utils';
@@ -2521,42 +2523,30 @@ describe('<Select.Popup />', () => {
       globalThis.BASE_UI_ANIMATIONS_DISABLED = false;
     });
 
-    it('moves focus out of the closing popup when tabbing backward', async () => {
-      const style = `
-        .popup[data-ending-style] {
-          animation: fade-out 200ms forwards;
-        }
-
-        @keyframes fade-out {
-          to {
-            opacity: 0;
-          }
-        }
-      `;
-
-      const { user } = await render(
+    it('moves focus before the trigger during exit when tabbing backward', async () => {
+      ignoreActWarnings();
+      const { userEvent: user } = await import('vitest/browser');
+      await resetBrowserPointer();
+      const exit = holdExit();
+      const container = React.createRef<HTMLDivElement>();
+      await render(
         <div>
-          {/* eslint-disable-next-line react/no-danger */}
-          <style dangerouslySetInnerHTML={{ __html: style }} />
-          <button type="button" data-testid="before">
-            Before
-          </button>
+          <input data-testid="before" />
+          <div ref={container} />
           <Select.Root defaultValue="a">
             <Select.Trigger data-testid="trigger">
               <Select.Value />
             </Select.Trigger>
-            <Select.Portal>
+            <Select.Portal container={container}>
               <Select.Positioner>
-                <Select.Popup data-testid="popup" className="popup">
+                <Select.Popup data-testid="popup">
                   <Select.Item value="a">a</Select.Item>
                   <Select.Item value="b">b</Select.Item>
+                  <input aria-label="Inside" />
                 </Select.Popup>
               </Select.Positioner>
             </Select.Portal>
           </Select.Root>
-          <button type="button" data-testid="after">
-            After
-          </button>
         </div>,
       );
 
@@ -2574,15 +2564,14 @@ describe('<Select.Popup />', () => {
         expect(screen.getByTestId('popup')).toHaveAttribute('data-ending-style');
       });
 
+      expect(trigger).toHaveFocus();
       await user.tab({ shift: true });
 
-      expect(trigger).toHaveFocus();
-      // The select popup stays mounted (hidden) after closing so closed-trigger typeahead
-      // keeps working; assert it becomes inaccessible instead of unmounting.
-      await waitFor(() => {
-        expect(screen.getByTestId('popup')).toBeInaccessible();
-      });
-      expect(trigger).toHaveFocus();
+      expect(screen.getByTestId('before')).toHaveFocus();
+      expect(screen.getByTestId('popup')).toHaveAttribute('data-ending-style');
+      await exit.release();
+      expect(screen.getByTestId('popup')).toBeInaccessible();
+      expect(screen.getByTestId('before')).toHaveFocus();
     });
   });
 });

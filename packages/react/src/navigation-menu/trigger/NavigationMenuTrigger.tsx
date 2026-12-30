@@ -10,12 +10,7 @@ import { useClick } from '../../utils/popups/interactions/useClick';
 import { useFloatingRootStore } from '../../utils/popups/floating-root/useFloatingRootStore';
 import { useHoverTriggerInteraction } from '../../utils/popups/interactions/useHoverTriggerInteraction';
 import { getHoverIntent } from '../../utils/popups/interactions/hoverIntent';
-import {
-  getTabbableNearElement,
-  getNextTabbable,
-  getPreviousTabbable,
-  isOutsideEvent,
-} from '../../utils/popups/focus/tabbable';
+import { getTabbableNearElement, isOutsideEvent } from '../../utils/popups/focus/tabbable';
 import { stopEvent } from '../../utils/popups/event';
 import type { SafePolygonPositioning } from '../../utils/popups/interactions/safePolygon';
 import type { BaseUIComponentProps, NativeButtonProps, HTMLProps } from '../../internals/types';
@@ -356,7 +351,9 @@ export const NavigationMenuTrigger = React.forwardRef(function NavigationMenuTri
               if (hoverPopupElement && isOutsideEvent(event, hoverPopupElement)) {
                 beforeInsideRef.current?.focus();
               } else {
-                getPreviousTabbable(triggerElement)?.focus();
+                (
+                  getTabbableNearElement(event.currentTarget, -1, [], false) ?? triggerElement
+                )?.focus();
               }
             }}
           />
@@ -370,18 +367,15 @@ export const NavigationMenuTrigger = React.forwardRef(function NavigationMenuTri
                 });
                 (afterInsideRef.current || triggerElement)?.focus();
               } else {
-                let nextTabbable = getNextTabbable(triggerElement);
-
-                if (
-                  nested &&
-                  !positionerElement &&
-                  hoverPopupElement &&
-                  nextTabbable &&
-                  contains(hoverPopupElement, nextTabbable)
-                ) {
-                  nextTabbable = getTabbableNearElement(afterInsideRef.current, 1);
-                }
-
+                const nextTabbable =
+                  getTabbableNearElement(
+                    event.currentTarget,
+                    1,
+                    // A nested menu without a positioner renders its viewport inline after the
+                    // trigger. Skip the content that focus is leaving.
+                    nested && !positionerElement ? [hoverPopupElement] : [],
+                    false,
+                  ) ?? triggerElement;
                 nextTabbable?.focus();
 
                 if ((!nested || positionerElement) && !contains(rootRef.current, nextTabbable)) {

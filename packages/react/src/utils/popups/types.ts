@@ -1,4 +1,6 @@
 import type * as React from 'react';
+import type { CloseRequestSession } from './focus/closeRequest';
+import type { FocusRoute } from './focus/focusRoute';
 import type { BaseUIChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import type { FloatingUIOpenChangeDetails } from '../../internals/types';
 
@@ -87,6 +89,10 @@ export interface PopupInteractionReader {
  * code that can run against them only reads these fields.
  */
 export interface PopupInteractionContext {
+  /** Replaced by BasePopupStore on each transition from closed to open. */
+  openSession?: object | undefined;
+  closeRequest?: CloseRequestSession | undefined;
+  focusRoute?: FocusRoute | undefined;
   readonly events: PopupEvents;
   readonly triggerElements: PopupTriggerMap;
   /**

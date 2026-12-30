@@ -1,11 +1,12 @@
-import { describe, beforeEach } from 'vitest';
-import { Popover } from '@base-ui/react/popover';
 import {
+  closingPopupConformanceTests,
   createRenderer,
   popupConformanceTests,
   resetBrowserPointer,
   popupDismissConformanceTests,
 } from '#test-utils';
+import { describe, beforeEach } from 'vitest';
+import { Popover } from '@base-ui/react/popover';
 import type { PopupTestConfig } from '#test-utils';
 
 describe('<Popover.Root />', () => {
@@ -21,7 +22,7 @@ describe('<Popover.Root />', () => {
       <Popover.Root {...props.root}>
         <Popover.Trigger {...props.trigger}>Open menu</Popover.Trigger>
         <Popover.Portal {...props.portal}>
-          <Popover.Positioner>
+          <Popover.Positioner {...props.positioner}>
             <Popover.Popup {...props.popup}>Content</Popover.Popup>
           </Popover.Positioner>
         </Popover.Portal>
@@ -33,6 +34,10 @@ describe('<Popover.Root />', () => {
   };
 
   popupConformanceTests(popupConfig);
+  closingPopupConformanceTests({
+    ...popupConfig,
+    closing: { inert: 'positioner', returnFocus: true, focusGuards: true },
+  });
 
   popupDismissConformanceTests({
     ...popupConfig,

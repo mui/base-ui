@@ -1,13 +1,15 @@
-import { afterEach, expect, vi, describe, it } from 'vitest';
-import * as React from 'react';
-import { PreviewCard } from '@base-ui/react/preview-card';
-import { fireEvent, screen, waitFor } from '@mui/internal-test-utils';
+import { ignoreActWarnings, fireEvent, screen, waitFor } from '@mui/internal-test-utils';
+import { beforeAll, beforeEach, afterEach, expect, vi, describe, it } from 'vitest';
 import {
+  holdExit,
+  resetBrowserPointer,
   createRenderer,
   describeConformance,
   isJSDOM,
   positionerConformanceTests,
 } from '#test-utils';
+import * as React from 'react';
+import { PreviewCard } from '@base-ui/react/preview-card';
 
 const Trigger = React.forwardRef(function Trigger(
   props: PreviewCard.Trigger.Props,
@@ -77,6 +79,56 @@ function mockClientRects(element: Element, rects: RectLike[]) {
 
 describe('<PreviewCard.Positioner />', () => {
   const { render, clock } = createRenderer();
+  describe.skipIf(isJSDOM)('while closing', () => {
+    let user: Awaited<typeof import('vitest/browser')>['userEvent'];
+    beforeAll(async () => {
+      ({ userEvent: user } = await import('vitest/browser'));
+    });
+
+    beforeEach(() => {
+      ignoreActWarnings();
+    });
+
+    afterEach(resetBrowserPointer);
+
+    it('does not keep focus inside the closing card', async () => {
+      holdExit();
+      await render(
+        <PreviewCard.Root>
+          <PreviewCard.Trigger href="#" delay={0} closeDelay={0} data-testid="trigger">
+            Link
+          </PreviewCard.Trigger>
+          <PreviewCard.Portal>
+            <PreviewCard.Positioner data-testid="positioner">
+              <PreviewCard.Popup data-testid="popup">
+                <input aria-label="Inside" />
+              </PreviewCard.Popup>
+            </PreviewCard.Positioner>
+          </PreviewCard.Portal>
+        </PreviewCard.Root>,
+      );
+
+      await user.hover(screen.getByTestId('trigger'));
+      const positioner = screen.getByTestId('positioner');
+      await waitFor(() => {
+        expect(positioner).toHaveAttribute('data-open');
+      });
+      const input = screen.getByRole('textbox', { name: 'Inside' });
+      await user.click(input);
+      expect(input).toHaveFocus();
+
+      await user.keyboard('{Escape}');
+      await waitFor(() => {
+        expect(screen.getByTestId('popup')).toHaveAttribute('data-ending-style');
+      });
+      expect(positioner).toHaveAttribute('inert');
+
+      await waitFor(() => {
+        expect(input).not.toHaveFocus();
+      });
+      expect(positioner).not.toContainElement(document.activeElement as HTMLElement | null);
+    });
+  });
 
   describeConformance(<PreviewCard.Positioner />, () => ({
     refInstanceof: window.HTMLDivElement,
@@ -721,7 +773,9 @@ describe('<PreviewCard.Positioner />', () => {
     it('positions the popup relative to the side-aligned rect when opened via focus', async () => {
       const sideOffset = 5;
       const inlinePopupHeight = 40;
-      const { user } = await render(
+      ignoreActWarnings();
+      const { userEvent } = await import('vitest/browser');
+      await render(
         <div style={{ ...multilineWrapperStyle, marginTop: 100 }}>
           <PreviewCard.Root>
             <PreviewCard.Trigger
@@ -751,7 +805,7 @@ describe('<PreviewCard.Positioner />', () => {
       const targetRect = triggerRects[0];
       const expectedY = targetRect.top - inlinePopupHeight - sideOffset;
 
-      await user.tab();
+      await userEvent.tab();
 
       const positioner = screen.getByTestId('positioner');
 
@@ -809,7 +863,9 @@ describe('<PreviewCard.Positioner />', () => {
         );
       }
 
-      const { user } = await render(<Test />);
+      ignoreActWarnings();
+      const { userEvent } = await import('vitest/browser');
+      await render(<Test />);
       const trigger = screen.getByTestId('trigger');
       const triggerRects = trigger.getClientRects();
 
@@ -825,7 +881,7 @@ describe('<PreviewCard.Positioner />', () => {
       const targetRect = triggerRects[0];
       const expectedY = targetRect.top - inlinePopupHeight - sideOffset;
 
-      await user.tab();
+      await userEvent.tab();
 
       const positioner = screen.getByTestId('positioner');
 

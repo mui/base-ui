@@ -18,7 +18,7 @@ export const MenuBackdrop = React.forwardRef(function MenuBackdrop(
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
   const { store } = useMenuRootContext();
-  const lastOpenChangeReason = store.useState('lastOpenChangeReason');
+  const openReason = store.useField('openReason');
 
   const contextMenuContext = useContextMenuRootContext();
 
@@ -26,7 +26,7 @@ export const MenuBackdrop = React.forwardRef(function MenuBackdrop(
     store,
     componentProps,
     contextMenuContext?.backdropRef ? [forwardedRef, contextMenuContext.backdropRef] : forwardedRef,
-    { pointerEvents: lastOpenChangeReason === REASONS.triggerHover ? 'none' : undefined },
+    { pointerEvents: openReason === REASONS.triggerHover ? 'none' : undefined },
   );
 });
 

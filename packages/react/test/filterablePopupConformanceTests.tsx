@@ -1,6 +1,5 @@
 import * as React from 'react';
 import { expect, vi, describe, it, onTestFinished } from 'vitest';
-import { platform } from '@base-ui/utils/platform';
 import { act, fireEvent, screen, waitFor } from '@mui/internal-test-utils';
 import type { createRenderer } from '#test-utils';
 import { firePointer, hoverItem, isJSDOM, waitSingleFrame } from '#test-utils';
@@ -377,16 +376,12 @@ export function filterablePopupConformanceTests(config: FilterablePopupConforman
         });
         await user.keyboard('[Escape]');
         expect(screen.getByRole('dialog')).toHaveAttribute('data-ending-style');
-        if (platform.engine.webkit) {
-          // The closing popup blurs its input in WebKit, but the user can still press it again.
-          await act(async () => input.focus());
-        }
-        expect(input).toHaveFocus();
+        await waitFor(() => expect(trigger).toHaveFocus());
         return { trigger, input };
       }
 
       it.skipIf(isJSDOM).each(['ArrowDown', 'ArrowUp', 'Enter', 'End'])(
-        'ignores %s in the input',
+        'ignores %s dispatched to the closing input',
         async (key) => {
           slowExitAnimation();
           const onOpenChange = vi.fn();
@@ -397,7 +392,9 @@ export function filterablePopupConformanceTests(config: FilterablePopupConforman
           const { trigger, input } = await openWithKeyboardAndClose(user);
           const activeItemId = input.getAttribute('aria-activedescendant');
 
-          await user.keyboard(`[${key}]`);
+          await act(async () => {
+            input.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+          });
 
           expect(onOpenChange.mock.calls.map(([open]) => open)).toEqual([true, false]);
           expect(onAlphaClick).not.toHaveBeenCalled();
@@ -409,29 +406,32 @@ export function filterablePopupConformanceTests(config: FilterablePopupConforman
       it.skipIf(isJSDOM).each([
         { name: 'an empty query', query: '', matches: 3 },
         { name: 'a query', query: 'al', matches: 1 },
-      ])('ignores text typed in the input with $name', async ({ query, matches }) => {
-        slowExitAnimation();
-        const onValueChange = vi.fn();
-        const { user } = await render(
-          createComponent({ providerProps: { defaultValue: query, onValueChange } }),
-        );
-        const { input } = await openWithKeyboardAndClose(user);
-        // The closing popup keeps showing the query it closed with.
-        expect(input).toHaveValue(query);
-        expect(screen.getAllByRole(itemRole)).toHaveLength(matches);
-        const changesBeforeTyping = onValueChange.mock.calls.map(([value, details]) => [
-          value,
-          details.reason,
-        ]);
+      ])(
+        'ignores changes dispatched to the closing input with $name',
+        async ({ query, matches }) => {
+          slowExitAnimation();
+          const onValueChange = vi.fn();
+          const { user } = await render(
+            createComponent({ providerProps: { defaultValue: query, onValueChange } }),
+          );
+          const { input } = await openWithKeyboardAndClose(user);
+          // The closing popup keeps showing the query it closed with.
+          expect(input).toHaveValue(query);
+          expect(screen.getAllByRole(itemRole)).toHaveLength(matches);
+          const changesBeforeTyping = onValueChange.mock.calls.map(([value, details]) => [
+            value,
+            details.reason,
+          ]);
 
-        await user.keyboard('m');
+          fireEvent.change(input, { target: { value: `${query}m` } });
 
-        expect(onValueChange.mock.calls.map(([value, details]) => [value, details.reason])).toEqual(
-          changesBeforeTyping,
-        );
-        expect(input).toHaveValue(query);
-        expect(screen.getAllByRole(itemRole)).toHaveLength(matches);
-      });
+          expect(
+            onValueChange.mock.calls.map(([value, details]) => [value, details.reason]),
+          ).toEqual(changesBeforeTyping);
+          expect(input).toHaveValue(query);
+          expect(screen.getAllByRole(itemRole)).toHaveLength(matches);
+        },
+      );
     });
 
     describe('trigger relay', () => {

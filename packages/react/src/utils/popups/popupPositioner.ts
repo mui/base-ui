@@ -63,10 +63,9 @@ export interface UsePopupPositionerOptions<State extends PopupPositionerState> {
    */
   state?: (Omit<State, keyof PopupPositionerState> & Partial<PopupPositionerState>) | undefined;
   /**
-   * Whether the positioner ignores pointer events.
-   * @default !open
+   * Override pointer handling for a popup that does not become inert when closed.
    */
-  inert?: boolean | undefined;
+  disablePointerEvents?: boolean | undefined;
 }
 
 export interface UsePopupPositionerReturnValue {
@@ -151,7 +150,8 @@ export function usePopupPositioner<State extends PopupPositionerState>(
     transitionStatus,
     refs: [forwardedRef, store.useStateSetter('positionerElement')],
     hidden: !mounted,
-    inert: options.inert ?? !open,
+    closed: options.disablePointerEvents === undefined && !open,
+    disablePointerEvents: !open || options.disablePointerEvents,
   });
 
   return { element, positioning, open, mounted };

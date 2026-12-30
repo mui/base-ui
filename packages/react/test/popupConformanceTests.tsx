@@ -1067,6 +1067,9 @@ interface TriggerProps {
 }
 
 interface PopupProps {
+  render?: (
+    props: React.HTMLAttributes<HTMLElement> & { ref?: React.Ref<any> },
+  ) => React.ReactElement;
   className?: string;
   id?: string;
   'data-testid'?: string;
@@ -1077,7 +1080,8 @@ interface PortalProps {
   container?: HTMLElement | ShadowRoot | null | React.RefObject<HTMLElement | ShadowRoot | null>;
 }
 
-interface TestedComponentProps {
+export interface TestedComponentProps {
+  positioner?: { 'data-testid'?: string };
   root?: RootProps;
   popup?: PopupProps;
   trigger?: TriggerProps;

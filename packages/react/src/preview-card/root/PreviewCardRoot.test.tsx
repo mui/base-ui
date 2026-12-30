@@ -1,9 +1,5 @@
-import { expect, vi, describe, beforeEach, it } from 'vitest';
-import * as React from 'react';
-import { PreviewCard } from '@base-ui/react/preview-card';
-import { act, fireEvent, screen, flushMicrotasks, waitFor } from '@mui/internal-test-utils';
-import { useRefWithInit } from '@base-ui/utils/useRefWithInit';
 import {
+  closingPopupConformanceTests,
   advanceReactClock,
   createRenderer,
   isJSDOM,
@@ -11,6 +7,11 @@ import {
   resetBrowserPointer,
   popupDismissConformanceTests,
 } from '#test-utils';
+import { expect, vi, describe, beforeEach, it } from 'vitest';
+import * as React from 'react';
+import { PreviewCard } from '@base-ui/react/preview-card';
+import { act, fireEvent, screen, flushMicrotasks, waitFor } from '@mui/internal-test-utils';
+import { useRefWithInit } from '@base-ui/utils/useRefWithInit';
 import type { PopupTestConfig } from '#test-utils';
 import { REASONS } from '../../internals/reasons';
 import { CLOSE_DELAY, OPEN_DELAY } from '../utils/constants';
@@ -117,7 +118,7 @@ describe('<PreviewCard.Root />', () => {
           Link
         </PreviewCard.Trigger>
         <PreviewCard.Portal {...props.portal}>
-          <PreviewCard.Positioner>
+          <PreviewCard.Positioner {...props.positioner}>
             <PreviewCard.Popup {...props.popup}>Content</PreviewCard.Popup>
           </PreviewCard.Positioner>
         </PreviewCard.Portal>
@@ -128,6 +129,10 @@ describe('<PreviewCard.Root />', () => {
   };
 
   popupConformanceTests(popupConfig);
+  closingPopupConformanceTests({
+    ...popupConfig,
+    closing: { inert: 'positioner', returnFocus: false, focusGuards: false },
+  });
 
   popupDismissConformanceTests({
     ...popupConfig,
@@ -483,6 +488,22 @@ describe('<PreviewCard.Root />', () => {
 
     describe('prop: delay', () => {
       clock.withFakeTimers();
+
+      it('does not open after the delay once closed imperatively', async () => {
+        const actionsRef = React.createRef<PreviewCard.Root.Actions>();
+        await render(<TestPreviewCard rootProps={{ actionsRef }} triggerProps={{ delay: 100 }} />);
+
+        const trigger = screen.getByRole('link', { name: 'Link' });
+
+        fireEvent.mouseEnter(trigger);
+        fireEvent.mouseMove(trigger);
+
+        await act(async () => actionsRef.current!.close());
+
+        await tick(100);
+
+        expect(screen.queryByText('Content')).toBe(null);
+      });
 
       it('opens after a fixed delay even if the pointer moves across the trigger', async () => {
         await render(<TestPreviewCard triggerProps={{ delay: 100 }} />);

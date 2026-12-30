@@ -1,32 +1,22 @@
 'use client';
 /* eslint-disable react/no-unused-prop-types -- read through `propsRef` */
 import * as React from 'react';
-import { getNodeName, isHTMLElement, isShadowRoot } from '@floating-ui/utils/dom';
+import { isHTMLElement, isShadowRoot } from '@floating-ui/utils/dom';
 import { addEventListener } from '@base-ui/utils/addEventListener';
 import { mergeCleanups } from '@base-ui/utils/mergeCleanups';
-import { useMergedRefs } from '@base-ui/utils/useMergedRefs';
+import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { useValueAsRef } from '@base-ui/utils/useValueAsRef';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
-import { useTimeout } from '@base-ui/utils/useTimeout';
-import { platform } from '@base-ui/utils/platform';
+import { useTimeout, Timeout } from '@base-ui/utils/useTimeout';
 import type { InteractionType } from '@base-ui/utils/useEnhancedClickHandler';
 import { useAnimationFrame } from '@base-ui/utils/useAnimationFrame';
-import { ownerDocument } from '@base-ui/utils/owner';
+import { ownerDocument, ownerWindow } from '@base-ui/utils/owner';
 import { activeElement, closest, contains, getTarget } from '@base-ui/utils/shadowDom';
 import { FOCUSABLE_ATTRIBUTE } from '../constants';
 import { FocusGuard } from './FocusGuard';
-import { isTypeableCombobox, getFloatingFocusElement, isTypeableElement } from '../element';
-import { isVirtualClick, isVirtualPointerEvent, stopEvent } from '../event';
-import {
-  tabbable,
-  focusable,
-  isOutsideEvent,
-  isInTabOrder,
-  isTabbable,
-  getNextTabbable,
-  getPreviousTabbable,
-  getTabbableNearElement,
-} from './tabbable';
+import { isTypeableCombobox, getFloatingFocusElement } from '../element';
+import { isVirtualClick, stopEvent } from '../event';
+import { tabbable, focusable, isInTabOrder, isTabbable } from './tabbable';
 import { isElementVisible } from '../../../internals/composite/listIndex';
 import type { PopupInteractionStore } from '../types';
 import { createChangeEventDetails } from '../../../internals/createBaseUIEventDetails';
@@ -35,67 +25,59 @@ import { enqueueFocus } from './enqueueFocus';
 import { markOthers } from './markOthers';
 import { usePortalContext } from '../portal/FloatingPortal';
 import { CLICK_TRIGGER_IDENTIFIER } from '../../../internals/constants';
-import type { FloatingUIOpenChangeDetails } from '../../../internals/types';
 import { resolveRef } from '../../resolveRef';
+import {
+  addPreviouslyFocusedElement,
+  clearDisconnectedPreviouslyFocusedElements,
+  getCloseIntent,
+  getPreviouslyFocusedElement,
+  getReturnFocusAction,
+  getReturnTarget,
+  isPreventScrollSupported,
+  SETTLE_RELEASE,
+} from './returnFocus';
+import type { ReturnFocusSession, ReturnFocusValue } from './returnFocus';
+import { AFTER_CONTENT, BEFORE_CONTENT, focusRoute, getFocusRoute } from './focusRoute';
+import {
+  invalidateCloseRequest,
+  noteFocusMove,
+  startCloseRequestSession,
+  takeCloseRequest,
+} from './closeRequest';
+import type { CloseRequestSession } from './closeRequest';
 
-function getEventType(event: Event, lastInteractionType: InteractionType): InteractionType {
-  if ('key' in event) {
-    return 'keyboard';
-  }
-
-  if ('touches' in event) {
-    return 'touch';
-  }
-
-  if (!('relatedTarget' in event)) {
-    // Neither a mouse, pointer nor focus event.
-    return '';
-  }
-
-  const { pointerType, detail } = event as PointerEvent;
-
-  return (
-    (pointerType as InteractionType) ||
-    // A trusted click without a pointerType is keyboard/AT; only synthesized
-    // clicks (e.g. a test harness) pair an empty pointerType with a click count.
-    (pointerType === '' && isVirtualClick(event as PointerEvent)
-      ? 'keyboard'
-      : // Focus events can be caused by a preceding pointer interaction (e.g., focusout on outside
-        // press), and onClick events may not contain a pointer type.
-        lastInteractionType || (detail ? 'mouse' : 'keyboard'))
+// Calls `callback` once the press in progress is released. The next press, key or window blur
+// also resolve it, so a lost `pointerup` can't strand the return.
+function waitForPointerRelease(doc: Document, callback: () => void) {
+  const cleanup = mergeCleanups(
+    addEventListener(doc, 'pointerup', resolve, true),
+    addEventListener(doc, 'pointercancel', resolve, true),
+    addEventListener(doc, 'pointerdown', resolve, true),
+    addEventListener(doc, 'keydown', resolve, true),
+    addEventListener(ownerWindow(doc), 'blur', resolve),
   );
-}
-
-const LIST_LIMIT = 20;
-let previouslyFocusedElements: WeakRef<Element>[] = [];
-
-function addPreviouslyFocusedElement(element: Element | null) {
-  previouslyFocusedElements = previouslyFocusedElements.filter(
-    (entry) => entry.deref()?.isConnected,
-  );
-
-  if (element && getNodeName(element) !== 'body') {
-    previouslyFocusedElements = [
-      ...previouslyFocusedElements.slice(1 - LIST_LIMIT),
-      new WeakRef(element),
-    ];
+  function resolve() {
+    cleanup();
+    callback();
   }
 }
 
-function getPreviouslyFocusedElement(skipHidden?: boolean) {
-  for (let i = previouslyFocusedElements.length - 1; i >= 0; i -= 1) {
-    const element = previouslyFocusedElements[i].deref();
+/**
+ * An ancestor focus manager's return target once its popup has closed. A nested popup falls back
+ * to it when its own targets sit inside the closing ancestor (inert) or are gone, so focus follows
+ * the popup hierarchy rather than the global focus history.
+ */
+const ClosedReturnTargetContext = React.createContext<React.RefObject<
+  (() => Element | null) | null
+> | null>(null);
 
-    // The marker skips elements outside an open popup, such as behind a modal.
-    if (
-      element?.isConnected &&
-      !(skipHidden && closest(element, '[hidden],[data-base-ui-inert]'))
-    ) {
-      return element;
-    }
-  }
+function isInsideElement(props: FloatingFocusManagerProps, element: Element | null) {
+  return props.getInsideElements?.().some((insideElement) => contains(insideElement, element));
+}
 
-  return null;
+function deferredReturnTarget(element: Element | null) {
+  const target = element && new WeakRef(element);
+  return () => target?.deref() ?? null;
 }
 
 function handleTabIndex(floatingFocusElement: HTMLElement) {
@@ -178,7 +160,7 @@ export interface FloatingFocusManagerProps {
     | undefined;
   /**
    * Resolves an internal return target after the closing commit, once sibling popups and
-   * replacement triggers are known. Consumer targets are resolved during cleanup instead.
+   * replacement triggers are known.
    * @internal
    */
   getDefaultReturnFocus?: (() => boolean | HTMLElement) | undefined;
@@ -208,19 +190,8 @@ export interface FloatingFocusManagerProps {
    * @default true
    */
   closeOnFocusOut?: boolean | undefined;
-  /**
-   * Overrides the element to focus when tabbing forward out of the floating element.
-   */
-  nextFocusableElement?: React.RefObject<HTMLElement | null> | undefined;
-  /**
-   * Overrides the element to focus when tabbing backward out of the floating element.
-   */
-  previousFocusableElement?: HTMLElement | null | undefined;
-  /**
-   * Ref to the focus guard preceding the floating element content.
-   * Can be useful to focus the popup programmatically.
-   */
-  beforeContentFocusGuardRef?: React.RefObject<HTMLSpanElement | null> | undefined;
+  /** Whether the popup follows its trigger in the tab order. */
+  followsTrigger?: boolean | undefined;
   /**
    * Keeps controls grouped with the combobox input accessible without changing focus-out behavior.
    */
@@ -248,8 +219,7 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
     restoreFocus,
     modal = true,
     closeOnFocusOut = true,
-    nextFocusableElement,
-    previousFocusableElement,
+    followsTrigger,
     comboboxInputGroup,
   } = props;
 
@@ -274,19 +244,15 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
   const propsRef = useValueAsRef(props);
   const openRef = useValueAsRef(open);
 
-  const respectFocusRef = React.useRef(false);
-  const preventReturnFocusRef = React.useRef(false);
   const pointerDownOutsideRef = React.useRef(false);
-  const closeTypeRef = React.useRef<InteractionType>('');
+  const pointerPressedRef = React.useRef(false);
   const lastInteractionTypeRef = React.useRef<InteractionType>('');
-
-  // A return-focus queued by the effect cleanup. If the effect re-arms in the same commit, a
-  // dependency changed while the popup stayed open, so the cleanup was not a close.
-  const pendingReturnFocusRef = React.useRef<{ cancelled: boolean } | null>(null);
-
-  const beforeGuardRef = useMergedRefs(
-    props.beforeContentFocusGuardRef,
-    portalContext?.beforeInsideRef,
+  const parentClosedReturnTargetRef = React.useContext(ClosedReturnTargetContext);
+  const closedReturnTargetRef = React.useRef<(() => Element | null) | null>(null);
+  const route = getFocusRoute(store);
+  // Routes focus that reaches the content guards, or the portal's guards around them.
+  const handleGuardFocus = useStableCallback((event: React.FocusEvent<HTMLElement>) =>
+    focusRoute(store, event, portalContext?.portalNode, modal, followsTrigger, closeOnFocusOut),
   );
 
   // Set until the next tick after a press on the reference or a click trigger. Buttons lose focus
@@ -304,24 +270,19 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
     });
   }
 
-  function isInsideElement(element: Element | null) {
-    return propsRef.current
-      .getInsideElements?.()
-      .some((insideElement) => contains(insideElement, element));
-  }
-
   function isInside(element: Element | null) {
     return (
+      route.some((ref) => ref.current != null && ref.current === element) ||
       contains(floating, element) ||
       contains(domReference, element) ||
       contains(portalNode, element) ||
-      isInsideElement(element)
+      isInsideElement(propsRef.current, element)
     );
   }
 
   // Prevent Tab from escaping the modal when there are no tabbable elements.
   React.useEffect(() => {
-    if (disabled || !modal || isUntrappedTypeableCombobox) {
+    if (!open || disabled || !modal || isUntrappedTypeableCombobox) {
       return undefined;
     }
 
@@ -338,11 +299,11 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
         stopEvent(event);
       }
     });
-  }, [disabled, floatingFocusElement, modal, isUntrappedTypeableCombobox]);
+  }, [open, disabled, floatingFocusElement, modal, isUntrappedTypeableCombobox]);
 
   // Track pointer/keyboard interactions to disambiguate focus and outside presses.
   React.useEffect(() => {
-    if (disabled || !floatingFocusElement) {
+    if (!open || !floatingFocusElement) {
       return undefined;
     }
 
@@ -350,6 +311,7 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
 
     function clearPointerDownOutside() {
       pointerDownOutsideRef.current = false;
+      pointerPressedRef.current = false;
     }
 
     return mergeCleanups(
@@ -357,10 +319,8 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
         doc,
         'pointerdown',
         (event) => {
-          respectFocusRef.current = !open;
-          if (!open) {
-            return;
-          }
+          invalidateCloseRequest(store.context, event);
+          pointerPressedRef.current = true;
           const target = getTarget(event) as Element | null;
           pointerDownOutsideRef.current = !isInside(target);
           lastInteractionTypeRef.current = (event.pointerType as InteractionType) || 'keyboard';
@@ -371,16 +331,14 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
         },
         true,
       ),
+      addEventListener(doc, 'focusin', () => noteFocusMove(store.context), true),
       addEventListener(doc, 'pointerup', clearPointerDownOutside, true),
       addEventListener(doc, 'pointercancel', clearPointerDownOutside, true),
       addEventListener(
         doc,
         'keydown',
         (event) => {
-          // Don't undo navigation or typing that started during the exit animation.
-          if (open || event.key === 'Tab' || event.key.length === 1) {
-            respectFocusRef.current = !open;
-          }
+          invalidateCloseRequest(store.context, event);
           lastInteractionTypeRef.current = 'keyboard';
         },
         true,
@@ -390,7 +348,7 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
       clearPointerDownOutside,
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `isInside` reads the values below
-  }, [disabled, floating, domReference, floatingFocusElement, open, portalNode]);
+  }, [store, floating, domReference, floatingFocusElement, open, portalNode, route]);
 
   React.useEffect(() => {
     if (disabled || !open || !restoreFocus || !floating || !floatingFocusElement) {
@@ -480,7 +438,7 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
 
   // Close on focus out.
   React.useEffect(() => {
-    if (disabled || !closeOnFocusOut) {
+    if (!open || disabled || !closeOnFocusOut) {
       return undefined;
     }
 
@@ -534,11 +492,6 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
           !context.triggerElements.hasMatchingElement((trigger) =>
             contains(trigger, relatedTarget),
           ) &&
-          ![
-            portalContext?.beforeOutsideRef.current,
-            portalContext?.afterOutsideRef.current,
-            nextFocusableElement?.current,
-          ].includes(relatedTarget) &&
           !tree?.descendantContains(
             nodeId,
             relatedTarget,
@@ -555,7 +508,6 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
               ].includes(relatedTarget),
             )
         ) {
-          preventReturnFocusRef.current = true;
           // A popup that stays mounted after it closed (during its exit animation or after
           // `preventUnmountOnClose()`) already reported that close.
           if (store.select('open')) {
@@ -593,11 +545,12 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
     store,
     closeOnFocusOut,
     isUntrappedTypeableCombobox,
-    nextFocusableElement,
+    open,
+    route,
   ]);
 
   // Hide everything outside the floating tree from assistive tech while open.
-  React.useEffect(() => {
+  useIsoLayoutEffect(() => {
     if (disabled || !floating || !open) {
       return undefined;
     }
@@ -614,17 +567,13 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
         markOthers(
           [
             ...portalElements,
-            portalContext?.beforeInsideRef.current,
-            portalContext?.afterInsideRef.current,
-            portalContext?.beforeOutsideRef.current,
-            portalContext?.afterOutsideRef.current,
+            ...route.map((ref) => ref.current),
             ...(propsRef.current.getInsideElements?.() ?? []),
             tree
               ?.ancestors(store.select('popupNodeId'))
               .find((node) => isTypeableCombobox(node.context?.elements.domReference || null))
               ?.context?.elements.domReference,
-            previousFocusableElement,
-            nextFocusableElement?.current,
+            followsTrigger ? domReference : null,
             isUntrappedTypeableCombobox && contains(comboboxInputGroup, domReference)
               ? comboboxInputGroup
               : null,
@@ -648,8 +597,8 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
     comboboxInputGroup,
     tree,
     store,
-    nextFocusableElement,
-    previousFocusableElement,
+    followsTrigger,
+    route,
     propsRef,
   ]);
 
@@ -659,8 +608,7 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
       return;
     }
 
-    respectFocusRef.current = false;
-    closeTypeRef.current = '';
+    const { openSession } = store.context;
     lastInteractionTypeRef.current = '';
 
     const doc = ownerDocument(floatingFocusElement);
@@ -698,10 +646,10 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
           const currentActiveElement = activeElement(doc);
 
           return (
-            // If the floating element has closed before this runs — e.g. tabbing out of a
-            // kept-mounted popup — don't pull focus back onto the initial element after it has
-            // legitimately moved elsewhere.
-            openRef.current &&
+            // A controlled popup may refuse a close request. Only an actual close or a
+            // subsequent opening invalidates this frame.
+            store.select('open') &&
+            store.context.openSession === openSession &&
             (hadFocusInside ||
               currentActiveElement === elToFocus ||
               !contains(floatingFocusElement, currentActiveElement))
@@ -709,22 +657,33 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
         },
       });
     });
-  }, [disabled, open, floatingFocusElement, propsRef, openRef, store]);
+  }, [disabled, open, floatingFocusElement, propsRef, store]);
 
-  // Track return focus targets and restore focus on unmount/close.
+  // A return-focus queued by the effect cleanup. If the effect re-arms in the same commit, a
+  // dependency changed while the popup stayed open, so the cleanup was not a close.
+  const pendingReturnFocusRef = React.useRef<{
+    cancelled: boolean;
+    requests: CloseRequestSession;
+  } | null>(null);
+  const beforeUnmountRef = React.useRef<(() => void) | null>(null);
+
+  // Track return focus targets and restore focus when the floating element closes. The policy
+  // lives in `returnFocus.ts`; this effect samples its facts, schedules it and moves focus.
   useIsoLayoutEffect(() => {
-    const pendingReturnFocus = pendingReturnFocusRef.current;
-    pendingReturnFocusRef.current = null;
-
-    if (disabled || !floatingFocusElement) {
+    if (!open || !floatingFocusElement) {
+      pendingReturnFocusRef.current = null;
       return undefined;
     }
 
-    if (pendingReturnFocus) {
-      pendingReturnFocus.cancelled = true;
+    const pending = pendingReturnFocusRef.current;
+    if (pending) {
+      pending.cancelled = true;
     }
+    beforeUnmountRef.current = null;
+    pendingReturnFocusRef.current = null;
+    const requests = pending?.requests ?? startCloseRequestSession(store.context);
+    const { openSession } = store.context;
 
-    const { events } = store.context;
     const doc = ownerDocument(floatingFocusElement);
     // The trigger and popup can live in different roots. Keep the popup's root
     // through unmount since the document only sees the host of a closed root.
@@ -737,213 +696,199 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
       return activeElement(focused || reference) ?? activeElement(doc);
     }
 
-    const elementFocusedBeforeOpen = getActiveElement();
-
-    // Only an explicit `null` interaction type represents a programmatic open.
-    const preferPreviousFocus = propsRef.current.openInteractionType === null;
-
-    // Safari and Firefox on macOS don't focus a pressed button, so record the reference instead.
+    const session: ReturnFocusSession = {
+      reference: domReference,
+      before: getActiveElement(),
+      preferBefore: propsRef.current.openInteractionType === null,
+      // False only while the manager is disabled for this open cycle (Popover hover-open).
+      managed: !disabled,
+      parent: parentClosedReturnTargetRef,
+    };
+    pointerPressedRef.current = false;
     addPreviouslyFocusedElement(
-      elementFocusedBeforeOpen === doc.body && !preferPreviousFocus
-        ? domReference
-        : elementFocusedBeforeOpen,
+      session.before === doc.body && !session.preferBefore ? domReference : session.before,
     );
+    closedReturnTargetRef.current = null;
 
-    function onOpenChangeLocal({
-      open: nextOpen,
-      reason,
-      nativeEvent,
-      triggerElement,
-    }: FloatingUIOpenChangeDetails) {
-      if (!nextOpen) {
-        // Let outside presses and keyboard navigation transfer focus to their destination.
-        respectFocusRef.current =
-          reason === REASONS.outsidePress ||
-          reason === REASONS.focusOut ||
-          reason === REASONS.siblingOpen;
-        closeTypeRef.current = getEventType(nativeEvent, lastInteractionTypeRef.current);
-      }
-
-      if (reason === REASONS.outsidePress) {
-        let canReturnFocus =
-          store.select('popupParentNodeId') != null ||
-          isVirtualClick(nativeEvent as MouseEvent) ||
-          isVirtualPointerEvent(nativeEvent as PointerEvent);
-
-        if (!canReturnFocus) {
-          // On outside press, only return focus to the reference when the browser supports the
-          // `focus({ preventScroll })` option; without it, restoring focus scrolls the page.
-          // Chrome on Android and Samsung Internet still don't support `preventScroll`
-          // (https://issues.chromium.org/issues/41453122), so the runtime check keeps return
-          // focus disabled there to avoid the scroll jump.
-          doc.createElement('div').focus({
-            get preventScroll() {
-              canReturnFocus = true;
-              return false;
-            },
-          });
-        }
-
-        preventReturnFocusRef.current = !canReturnFocus;
-      } else if (
-        // Focus guards transfer focus themselves; other close handlers may still need return focus.
-        (reason === REASONS.focusOut && triggerElement?.hasAttribute('data-base-ui-focus-guard')) ||
-        (reason === REASONS.triggerHover && nativeEvent.type === 'mouseleave')
-      ) {
-        preventReturnFocusRef.current = true;
-      }
-    }
-
-    events.on('openChange', onOpenChangeLocal);
-
-    function getDefaultReturnElement() {
-      const candidates = [
-        domReference,
-        elementFocusedBeforeOpen !== doc.body && elementFocusedBeforeOpen,
-      ];
-
-      if (preferPreviousFocus) {
-        candidates.reverse();
-      }
-
-      return (
-        candidates.find((element) => element && element.isConnected) ||
-        getPreviouslyFocusedElement() ||
-        null
+    function isOwnFocus(activeEl: Element | null) {
+      return !!(
+        contains(floating, activeEl) ||
+        contains(portalNode, activeEl) ||
+        isInsideElement(propsRef.current, activeEl) ||
+        tree?.descendantContains(store.select('popupNodeId'), activeEl, true)
       );
     }
 
     return () => {
-      events.off('openChange', onOpenChangeLocal);
-
-      const activeEl = getActiveElement();
-      const isFocusInsideFloatingTree =
-        contains(floating, activeEl) ||
-        isInsideElement(activeEl) ||
-        tree?.descendantContains(store.select('popupNodeId'), activeEl, /* includeClosed */ true);
-
-      // eslint-disable-next-line react-hooks/exhaustive-deps
-      const { returnFocus = true, getDefaultReturnFocus } = propsRef.current;
-      const closeType = closeTypeRef.current;
-
-      // Resolved here: a consumer's callback or ref can depend on what unmounts with the popup.
-      const consumerTarget =
-        typeof returnFocus === 'function' ? returnFocus(closeType) : returnFocus;
-      const resolvedTarget =
-        typeof consumerTarget === 'object' ? resolveRef(consumerTarget) : consumerTarget;
-
-      const preferExplicitTarget =
-        !respectFocusRef.current && resolvedTarget != null && typeof resolvedTarget === 'object';
-      const defaultReturnElement = getDefaultReturnElement();
-      const defaultReturnPortal = closest(defaultReturnElement, '[data-base-ui-portal]');
-      const floatingPortal = closest(floating, '[data-base-ui-portal]');
-      const isFocusInsidePortal = contains(floatingPortal, activeEl);
-
-      const job = { cancelled: false };
+      // Before a same-commit deletion removes the DOM (`FloatingPortal` renders its node last).
+      const focusedAtClose = getActiveElement();
+      const ownedFocusAtClose = isOwnFocus(focusedAtClose);
+      const pressed = pointerPressedRef.current;
+      const job = { cancelled: false, requests };
       pendingReturnFocusRef.current = job;
 
-      queueMicrotask(() => {
-        if (pendingReturnFocusRef.current === job) {
-          pendingReturnFocusRef.current = null;
+      // Wait until refs, props and any synchronous onOpenChange have committed.
+      function resolveReturn() {
+        const request = requests.pending;
+        if (request) {
+          request.nested = store.select('popupParentNodeId') != null;
         }
+        const intent = getCloseIntent(request, lastInteractionTypeRef.current, pressed, () =>
+          isPreventScrollSupported(doc),
+        );
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- Read the props committed by the close.
+        const { returnFocus = true, getDefaultReturnFocus } = propsRef.current;
+        let value: ReturnFocusValue;
+        if (intent?.suppress && disabled) {
+          value = false;
+        } else if (typeof returnFocus === 'function') {
+          value = returnFocus(intent?.type ?? '');
+        } else {
+          value = typeof returnFocus === 'object' ? returnFocus.current : returnFocus;
+        }
+        return { intent, value, getDefaultReturnFocus };
+      }
 
-        const isPrevented = preventReturnFocusRef.current;
-        // A cancelled return must also clear suppression before the next close.
-        preventReturnFocusRef.current = false;
+      // When an open popup is removed or replaced directly there is no closing render.
+      // Its callback still needs the outgoing trigger and popup refs.
+      let decision = !disabled && store.select('open') ? resolveReturn() : undefined;
+      function getDecision() {
+        decision ??= resolveReturn();
+        return decision;
+      }
+      beforeUnmountRef.current = getDecision;
+      // A child portaled outside its parent may be the only manager that owns focus.
+      // Whichever manager reaches the parent's target first handles the return for both.
+      let returned = false;
+      closedReturnTargetRef.current = () => {
+        if (returned) {
+          return null;
+        }
+        const { getDefaultReturnFocus, value } = getDecision();
+        const target = getReturnTarget(session, getDefaultReturnFocus?.() ?? value);
+        returned = !!target;
+        return target;
+      };
 
-        // A new target (such as an autoFocus input) can mount after cleanup in the same commit.
-        const current = getActiveElement();
-        const hasFocusMoved = ![activeEl, doc.body].includes(current);
-
-        if (
-          job.cancelled ||
-          isPrevented ||
-          !returnFocus ||
-          (!preferExplicitTarget && hasFocusMoved)
-        ) {
+      queueMicrotask(() => {
+        if (job.cancelled) {
           return;
         }
-
-        // A menu item can open another popup before the menu finishes exiting.
-        if (preferExplicitTarget && !contains(floating, current)) {
-          const popup = closest(
-            current,
-            `[${FOCUSABLE_ATTRIBUTE}][data-open],[data-popup-open][aria-expanded="true"]`,
-          );
+        beforeUnmountRef.current = null;
+        // Release the session after the other managers in this commit have run.
+        const resolveTarget = closedReturnTargetRef.current;
+        let deferredTarget: Element | null = null;
+        queueMicrotask(() => {
+          if (closedReturnTargetRef.current === resolveTarget) {
+            closedReturnTargetRef.current = deferredReturnTarget(returned ? null : deferredTarget);
+          }
+        });
+        const { intent, value, getDefaultReturnFocus } = getDecision();
+        const explicit = !getDefaultReturnFocus && value != null && typeof value === 'object';
+        takeCloseRequest(store.context, requests);
+        const run = () => {
+          // A held press can outlive a whole reopen and close, leaving the popup closed again.
+          if (returned || (intent?.settle && store.context.openSession !== openSession)) {
+            return;
+          }
+          const activeEl = getActiveElement();
+          if (store.select('open') && !intent?.type && floatingFocusElement.isConnected) {
+            return;
+          }
+          const ownsFocus = isOwnFocus(activeEl);
+          if (explicit && !ownsFocus) {
+            const popup = closest(
+              activeEl,
+              `[${FOCUSABLE_ATTRIBUTE}][data-open],[data-popup-open][aria-expanded="true"]`,
+            );
+            if (
+              popup &&
+              !contains(popup, domReference ?? session.before) &&
+              !contains(popup, value)
+            ) {
+              return;
+            }
+          }
+          // Removal of a focused control outside this popup must not redirect focus back here.
           if (
-            popup &&
-            !contains(popup, domReference ?? elementFocusedBeforeOpen) &&
-            !contains(popup, resolvedTarget)
+            !ownedFocusAtClose &&
+            focusedAtClose !== doc.body &&
+            activeEl === doc.body &&
+            !focusedAtClose?.isConnected &&
+            !explicit
           ) {
             return;
           }
-        }
+          const action = getReturnFocusAction(
+            session,
+            intent,
+            getDefaultReturnFocus?.() ?? value,
+            explicit,
+            activeEl,
+            ownsFocus,
+            ownedFocusAtClose,
+            store.select('open'),
+          );
+          // A nested modal can still hide our destination until its parent unmounts.
+          // Let that child finish the return without retaining this session through exit.
+          if (
+            !action &&
+            ownsFocus &&
+            !contains(floating, activeEl) &&
+            !intent?.suppress &&
+            !intent?.handoff &&
+            !intent?.settle
+          ) {
+            deferredTarget = getReturnTarget(session, getDefaultReturnFocus?.() ?? value);
+          }
+          if (action) {
+            const [element, focusOptions] = action;
+            if (focusOptions) {
+              returned = true;
+              element.focus(focusOptions);
+            } else {
+              element.blur();
+            }
+          }
+        };
 
-        const target = getDefaultReturnFocus?.() ?? resolvedTarget;
-        if (target === undefined || target === false) {
+        if (!intent?.settle) {
+          run();
           return;
         }
 
-        // `true`, and `null` in case of an empty ref, fall back to the default element. That is
-        // resolved again if it was removed with a popup's portal: a closing popup's elements are
-        // still connected while its effects clean up, and must not be candidates.
-        const returnElement =
-          (typeof target === 'object' && target) ||
-          (defaultReturnPortal?.isConnected === false
-            ? getDefaultReturnElement()
-            : defaultReturnElement);
-
-        // `returnElement` if it is tabbable, otherwise its first tabbable child,
-        // otherwise `returnElement` itself (which may not be tabbable at all).
-        let elToFocus =
-          returnElement && !isTabbable(returnElement)
-            ? tabbable(returnElement)[0] || returnElement
-            : returnElement;
-
-        // A hidden element, such as an item in a closed Select or `keepMounted` Menu, can't take
-        // focus. Use the newest visible element focused before it instead, unless the closing
-        // commit already moved focus (e.g. `autoFocus`).
-        if (elToFocus?.isConnected && closest(elToFocus, '[hidden]')) {
-          elToFocus = (!hasFocusMoved && getPreviouslyFocusedElement(true)) || null;
-        }
-
-        if (
-          isHTMLElement(elToFocus) &&
-          // If the focus moved somewhere else after mount, avoid returning focus
-          // since it likely entered a different element which should be
-          // respected: https://github.com/floating-ui/floating-ui/issues/2607
-          (preferExplicitTarget ||
-            elToFocus === activeEl ||
-            activeEl === doc.body ||
-            // The focused element was removed with the popup's portal.
-            (isFocusInsidePortal && !floatingPortal?.isConnected) ||
-            isFocusInsideFloatingTree)
-        ) {
-          const focusOptions: FocusOptions = { preventScroll: true };
-
-          if (closeType === 'keyboard') {
-            focusOptions.focusVisible = true;
-          }
-
-          elToFocus.focus(focusOptions);
+        // Let the press land first: mousedown's default focus, then a `<label>`/onclick focus on
+        // click. The next press or key may reopen the popup first; the new session owns focus then.
+        // Not `useTimeout`: the deferred return must survive this component unmounting, which a
+        // non-animated popup does in the same flush as its close.
+        const settle = () => Timeout.create().start(0, run);
+        if (intent.settle === SETTLE_RELEASE) {
+          waitForPointerRelease(doc, settle);
+        } else {
+          settle();
         }
       });
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `isInsideElement` is stable
-  }, [disabled, floating, floatingFocusElement, propsRef, tree, domReference, store]);
+  }, [
+    open,
+    disabled,
+    floating,
+    floatingFocusElement,
+    propsRef,
+    tree,
+    domReference,
+    portalNode,
+    store,
+    parentClosedReturnTargetRef,
+  ]);
 
-  // Safari may randomly scroll to the bottom of the page if an input inside a popup has focus
-  // when the popup unmounts from the DOM.
-  // By blurring it before the popup unmounts, we can prevent this behavior.
+  // An immediate unmount can precede the close microtask. Resolve the callback while it can
+  // still inspect refs inside the popup, after the return job above has been queued.
   useIsoLayoutEffect(() => {
-    if (platform.engine.webkit && !open && floating) {
-      const activeEl = activeElement(ownerDocument(floating));
-
-      if (isTypeableElement(activeEl) && contains(floating, activeEl)) {
-        (activeEl as HTMLElement).blur();
-      }
-    }
-  }, [open, floating]);
+    return () => {
+      beforeUnmountRef.current?.();
+    };
+  }, []);
 
   // Synchronize the focus manager state (modal, closeOnFocusOut, open, etc.) to the
   // FloatingPortal context, which uses it to decide whether to render its own guards.
@@ -954,69 +899,39 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
 
     portalContext.setFocusManagerState({
       modal,
-      closeOnFocusOut,
       open,
-      store,
+      route,
+      onGuardFocus: handleGuardFocus,
     });
 
     return () => {
       portalContext.setFocusManagerState(null);
     };
-  }, [disabled, portalContext, modal, open, store, closeOnFocusOut]);
+  }, [disabled, portalContext, modal, open, route, handleGuardFocus]);
 
+  // Keep the floating element tabIndex in sync and clear stale focus records.
   useIsoLayoutEffect(() => {
-    if (!disabled && floatingFocusElement) {
-      handleTabIndex(floatingFocusElement);
+    if (disabled || !floatingFocusElement) {
+      return undefined;
     }
+    handleTabIndex(floatingFocusElement);
+    return () => {
+      queueMicrotask(clearDisconnectedPreviouslyFocusedElements);
+    };
   }, [disabled, floatingFocusElement]);
 
-  function handleGuardFocus(event: React.FocusEvent, isAfter: boolean) {
-    if (modal) {
-      const elements = floatingFocusElement ? tabbable(floatingFocusElement) : [];
-      elements[isAfter ? 0 : elements.length - 1]?.focus();
-    } else if (portalContext && portalNode) {
-      if (!isAfter || closeOnFocusOut) {
-        preventReturnFocusRef.current = isAfter;
-      }
-
-      let target;
-      if (isOutsideEvent(event, portalNode)) {
-        target = (isAfter ? getPreviousTabbable : getNextTabbable)(domReference);
-      } else if (isAfter) {
-        // A closed popup that stays mounted for its exit animation no longer renders the
-        // guards after the reference, so continue the tab order from the reference itself.
-        target =
-          nextFocusableElement?.current ??
-          portalContext.afterOutsideRef.current ??
-          getTabbableNearElement(domReference, 1, floating);
-      } else {
-        target = previousFocusableElement ?? portalContext.beforeOutsideRef.current;
-      }
-
-      target?.focus();
-    }
-  }
-
   const shouldRenderGuards =
-    !disabled && (modal ? !isUntrappedTypeableCombobox : portalContext != null);
+    open && !disabled && (modal ? !isUntrappedTypeableCombobox : portalContext != null);
 
   return (
-    <React.Fragment>
+    <ClosedReturnTargetContext.Provider value={closedReturnTargetRef}>
       {shouldRenderGuards && (
-        <FocusGuard
-          data-type="inside"
-          ref={beforeGuardRef}
-          onFocus={(event) => handleGuardFocus(event, false)}
-        />
+        <FocusGuard data-type="inside" ref={route[BEFORE_CONTENT]} onFocus={handleGuardFocus} />
       )}
       {children}
       {shouldRenderGuards && (
-        <FocusGuard
-          data-type="inside"
-          ref={portalContext?.afterInsideRef}
-          onFocus={(event) => handleGuardFocus(event, true)}
-        />
+        <FocusGuard data-type="inside" ref={route[AFTER_CONTENT]} onFocus={handleGuardFocus} />
       )}
-    </React.Fragment>
+    </ClosedReturnTargetContext.Provider>
   );
 }

@@ -41,3 +41,7 @@ export { viewportConformanceTests } from './viewportConformanceTests';
 
 // Temporal
 export { describeGregorianAdapter } from './describeGregorianAdapter';
+
+export { holdExit } from './holdExit';
+export type { ExitHold, HoldExitOptions } from './holdExit';
+export { closingPopupConformanceTests } from './closingPopupConformanceTests';

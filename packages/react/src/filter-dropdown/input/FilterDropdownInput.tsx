@@ -66,8 +66,8 @@ export const FilterDropdownInput = React.forwardRef(function FilterDropdownInput
   }, [activeItemId, context.focusOwnerRef]);
 
   function commitValue(event: React.SyntheticEvent<HTMLInputElement>) {
-    // The input keeps focus until the popup unmounts. The query is held in place while it
-    // animates out, so an edit made then would change the committed value behind it.
+    // The query stays visible during exit. Ignore any edits that reach the closed popup
+    // so the committed value cannot change behind it.
     if (!context.open) {
       return;
     }

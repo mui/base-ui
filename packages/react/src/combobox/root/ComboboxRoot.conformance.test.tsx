@@ -1,5 +1,10 @@
+import {
+  closingPopupConformanceTests,
+  createRenderer,
+  popupConformanceTests,
+  popupDismissConformanceTests,
+} from '#test-utils';
 import { describe, beforeEach } from 'vitest';
-import { createRenderer, popupConformanceTests, popupDismissConformanceTests } from '#test-utils';
 import type { PopupTestConfig } from '#test-utils';
 import { Combobox } from '@base-ui/react/combobox';
 import { REASONS } from '../../internals/reasons';
@@ -17,7 +22,7 @@ describe('<Combobox.Root />', () => {
       <Combobox.Root {...props.root}>
         <Combobox.Input {...props.trigger} />
         <Combobox.Portal {...props.portal}>
-          <Combobox.Positioner>
+          <Combobox.Positioner {...props.positioner}>
             <Combobox.Popup>
               <Combobox.List {...props.popup}>
                 <Combobox.Item value="item">Item</Combobox.Item>
@@ -37,6 +42,38 @@ describe('<Combobox.Root />', () => {
   };
 
   popupConformanceTests(popupConfig);
+  closingPopupConformanceTests({
+    ...popupConfig,
+    closing: { inert: 'positioner', returnFocus: true, focusGuards: false },
+  });
+  describe('input inside popup', () => {
+    closingPopupConformanceTests({
+      createComponent: (props) => (
+        <Combobox.Root items={['apple', 'banana']} {...props.root}>
+          <Combobox.Trigger {...props.trigger}>
+            <Combobox.Value placeholder="Pick" />
+          </Combobox.Trigger>
+          <Combobox.Portal {...props.portal}>
+            <Combobox.Positioner {...props.positioner}>
+              <Combobox.Popup aria-label="Fruits" {...props.popup}>
+                <Combobox.Input />
+                <Combobox.List>
+                  {(item: string) => (
+                    <Combobox.Item key={item} value={item}>
+                      {item}
+                    </Combobox.Item>
+                  )}
+                </Combobox.List>
+              </Combobox.Popup>
+            </Combobox.Positioner>
+          </Combobox.Portal>
+        </Combobox.Root>
+      ),
+      render,
+      triggerMouseAction: 'click',
+      closing: { inert: 'positioner', returnFocus: true, focusGuards: true },
+    });
+  });
 
   popupDismissConformanceTests({
     ...popupConfig,

@@ -45,7 +45,7 @@ export const MenuPositioner = React.forwardRef(function MenuPositioner(
   const openMethod = store.useField('openMethod');
   const triggerElement = store.useState('activeTriggerElement');
   const positionerElement = store.useState('positionerElement');
-  const lastOpenChangeReason = store.useState('lastOpenChangeReason');
+  const openReason = store.useField('openReason');
   const floatingNodeId = store.useState('popupNodeId');
   const floatingParentNodeId = store.useState('popupParentNodeId');
   const domReference = store.useState('anchorElement');
@@ -172,7 +172,7 @@ export const MenuPositioner = React.forwardRef(function MenuPositioner(
   // The `modal` state is only true for a root or context menu, so the two cases don't overlap.
   const isModal =
     (parent.type === 'menubar' && parent.context.modal) ||
-    (modal && lastOpenChangeReason !== REASONS.triggerHover);
+    (modal && openReason !== REASONS.triggerHover);
 
   useAnchoredPopupScrollLock(
     open && isModal,

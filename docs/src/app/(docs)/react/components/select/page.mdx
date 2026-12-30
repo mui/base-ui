@@ -232,6 +232,8 @@ import { DemoSelectGrouped } from './demos/grouped';
 
 Wrap `<Select.Root>` in `<Select.FilterProvider>`, add `<Select.Input>` to the popup, and put the items inside `<Select.List>`.
 
+When the popup closes, focus normally returns to the trigger and the input stops accepting text, even during an exit animation. See [Behavior while animating out](/react/handbook/animation#behavior-while-animating-out).
+
 ```jsx title="Filterable select"
 <Select.FilterProvider>
   <Select.Root items={countries}>
@@ -337,6 +339,8 @@ To keep the query, cancel the clear, marked with `eventDetails.isItemPress`:
 
 `value` and `onValueChange` on `<Select.FilterProvider>` control the query.
 It resets to an empty string once the select finishes closing, reported with the `'popup-close'` reason. Cancel that change to keep the query.
+Typing on the closed trigger during the exit animation restores the full list for typeahead.
+With external filtering, this requests the query reset early so typeahead can search the items your app renders in response.
 
 #### Highlighting
 

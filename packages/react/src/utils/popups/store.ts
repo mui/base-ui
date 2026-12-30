@@ -91,6 +91,8 @@ export type PopupStoreState<Payload> = {
    * The reason for the last accepted open change.
    */
   openChangeReason: string | null;
+  /** Reason for the open session, kept through the exit transition. */
+  openReason: string | null;
   /**
    * ID of the trigger (external prop).
    */
@@ -143,6 +145,7 @@ export function createInitialPopupStoreState<Payload>(
     anchorElement: null,
     openedWithoutTrigger: false,
     openChangeReason: null,
+    openReason: null,
     triggerIdProp: undefined,
     popupElement: null,
     positionerElement: null,
@@ -154,6 +157,7 @@ export function createInitialPopupStoreState<Payload>(
 }
 
 export type PopupStoreContext<ChangeEventDetails> = PopupInteractionContext & {
+  openSession: object;
   /**
    * Map of registered trigger elements.
    */
@@ -181,6 +185,7 @@ export type PopupStoreContext<ChangeEventDetails> = PopupInteractionContext & {
  */
 export function createPopupStoreContext() {
   return {
+    openSession: {},
     popupRef: React.createRef<HTMLElement>(),
     triggerElements: new PopupTriggerMap(),
     onOpenChange: undefined,
@@ -373,7 +378,11 @@ export type PopupUnmountState<State extends PopupStoreState<unknown>> = Partial<
 >;
 
 type PopupUnmountKey =
-  'activeTriggerId' | 'activeTriggerElement' | 'mounted' | 'preventUnmountingOnClose';
+  | 'openReason'
+  | 'activeTriggerId'
+  | 'activeTriggerElement'
+  | 'mounted'
+  | 'preventUnmountingOnClose';
 
 /**
  * The store of a popup Root. It holds the state every popup shares and runs every open change in
@@ -408,18 +417,18 @@ export abstract class BasePopupStore<
   Selectors extends Record<string, (state: Readonly<State>, ...args: any[]) => any>,
   ChangeEventDetails extends PopupOpenChangeEventDetails,
 > extends SelectorStore<Readonly<State>, Context, Selectors> {
-  // Replaced on every open, so a close can tell whether the popup has opened again since.
-  private openSession = {};
-
   // The `open` prop the store last applied, starting with the one it was created with.
   private appliedOpenProp = this.state.openProp;
+  // A controlled close can commit after a newer open request. Keep the newer reason for
+  // that request until the consumer applies it.
+  private closeRequested = false;
 
   override setState(newState: Readonly<State>): void {
     // A request or an `open` prop that opens the popup starts a new open session. An open request
     // a controlled `open` prop hasn't applied doesn't, so a close waiting on the parent keeps its
     // request.
     if (!openSelector(this.state) && openSelector(newState)) {
-      this.openSession = {};
+      this.context.openSession = {};
     }
     super.setState(
       this.anchorsToActiveTrigger() ? syncAnchorState(this.state, newState) : newState,
@@ -476,14 +485,26 @@ export abstract class BasePopupStore<
       // A call made once the close is committed, such as after an `await` in `onOpenChange`, still
       // applies until the popup opens again, even if more closes commit in the meantime. A
       // controlled `open` prop may not have caught up with the close yet.
-      if (closeSession === this.openSession) {
+      if (closeSession === this.context.openSession) {
         this.set('preventUnmountingOnClose', true);
       }
     };
 
+    // A controlled popup can unmount inside onOpenChange (flushSync). Its finalFocus callback
+    // needs the interaction before the handler returns, while refs inside the popup still exist.
+    const session = nextOpen ? undefined : this.context.closeRequest;
+    const previous = session?.pending;
+    const request = session && { event: details.event, reason: details.reason };
+    if (session) {
+      session.pending = request;
+    }
+
     this.context.onOpenChange?.(nextOpen, details);
 
     if (details.isCanceled) {
+      if (session && session.pending === request) {
+        session.pending = previous;
+      }
       return;
     }
 
@@ -495,6 +516,7 @@ export abstract class BasePopupStore<
       details.trigger != null && details.trigger !== this.state.activeTriggerElement,
     );
 
+    this.closeRequested = !nextOpen;
     const extraState = this.prepareOpenChange(nextOpen, details);
 
     const commit = () => {
@@ -502,11 +524,12 @@ export abstract class BasePopupStore<
         ...extraState,
         ...createPopupOpenState(this.state, nextOpen, details.trigger, preventUnmountOnClose),
         openChangeReason: details.reason,
+        ...(nextOpen && { openReason: details.reason }),
       } as Pick<State, keyof State>);
     };
 
     if (!nextOpen) {
-      closeSession = this.openSession;
+      closeSession = this.context.openSession;
     }
 
     if (this.isCommittedSynchronously(details)) {
@@ -565,7 +588,7 @@ export abstract class BasePopupStore<
 
     this.update({
       ...(changed ? this.prepareOpenPropChange() : undefined),
-      ...(openProp ? undefined : { open: false }),
+      ...(openProp ? changed && this.closeRequested && { openReason: null } : { open: false }),
     } as Pick<State, keyof State>);
   }
 
@@ -598,6 +621,7 @@ export abstract class BasePopupStore<
       preventUnmountingOnClose: false,
     };
     if (!this.state.open) {
+      unmountState.openReason = null;
       unmountState.activeTriggerId = null;
       unmountState.activeTriggerElement = null;
     }

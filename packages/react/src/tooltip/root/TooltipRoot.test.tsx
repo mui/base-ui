@@ -1,9 +1,5 @@
-import { expect, vi, describe, beforeEach, afterEach, it } from 'vitest';
-import * as React from 'react';
-import { Popover } from '@base-ui/react/popover';
-import { Tooltip } from '@base-ui/react/tooltip';
-import { act, fireEvent, flushMicrotasks, screen, waitFor } from '@mui/internal-test-utils';
 import {
+  closingPopupConformanceTests,
   createRenderer,
   enterWithMouse,
   isJSDOM,
@@ -12,6 +8,11 @@ import {
   resetBrowserPointer,
   popupDismissConformanceTests,
 } from '#test-utils';
+import { expect, vi, describe, beforeEach, afterEach, it } from 'vitest';
+import * as React from 'react';
+import { Popover } from '@base-ui/react/popover';
+import { Tooltip } from '@base-ui/react/tooltip';
+import { act, fireEvent, flushMicrotasks, screen, waitFor } from '@mui/internal-test-utils';
 import type { PopupTestConfig } from '#test-utils';
 import { useRefWithInit } from '@base-ui/utils/useRefWithInit';
 import { OPEN_DELAY } from '../utils/constants';
@@ -33,6 +34,29 @@ describe('<Tooltip.Root />', () => {
   });
 
   const { render, clock } = createRenderer();
+
+  it('does not retain the click that removes a trigger during a delayed open', async () => {
+    const handle = Tooltip.createHandle();
+    function App() {
+      const [show, setShow] = React.useState(true);
+      return (
+        <div>
+          <Tooltip.Root handle={handle} />
+          {show && (
+            <Tooltip.Trigger handle={handle} delay={1000} onClick={() => setShow(false)}>
+              Remove
+            </Tooltip.Trigger>
+          )}
+        </div>
+      );
+    }
+
+    const { user } = await render(<App />);
+    const trigger = screen.getByText('Remove');
+    await user.click(trigger);
+    expect(trigger).not.toBeInTheDocument();
+    expect(handle.store.context.closeRequest).toBeUndefined();
+  });
 
   it('closes inside a popover on leave while another popover nested there is open', async () => {
     await render(
@@ -129,7 +153,7 @@ describe('<Tooltip.Root />', () => {
       <Tooltip.Root {...props.root}>
         <Tooltip.Trigger {...props.trigger}>Open menu</Tooltip.Trigger>
         <Tooltip.Portal {...props.portal}>
-          <Tooltip.Positioner>
+          <Tooltip.Positioner {...props.positioner}>
             <Tooltip.Popup {...props.popup}>Content</Tooltip.Popup>
           </Tooltip.Positioner>
         </Tooltip.Portal>
@@ -140,6 +164,10 @@ describe('<Tooltip.Root />', () => {
   };
 
   popupConformanceTests(popupConfig);
+  closingPopupConformanceTests({
+    ...popupConfig,
+    closing: { inert: false, returnFocus: false, focusGuards: false },
+  });
 
   popupDismissConformanceTests({
     ...popupConfig,
@@ -473,6 +501,24 @@ describe('<Tooltip.Root />', () => {
 
     describe('prop: delay', () => {
       clock.withFakeTimers();
+
+      it('does not open after the delay once closed imperatively', async () => {
+        const actionsRef = React.createRef<Tooltip.Root.Actions>();
+        await render(<TestTooltip rootProps={{ actionsRef }} triggerProps={{ delay: 100 }} />);
+
+        const trigger = screen.getByRole('button', { name: 'Toggle' });
+
+        fireEvent.mouseEnter(trigger);
+        fireEvent.mouseMove(trigger);
+
+        await act(async () => actionsRef.current!.close());
+
+        clock.tick(100);
+
+        await flushMicrotasks();
+
+        expect(screen.queryByText('Content')).toBe(null);
+      });
 
       it('restarts the rest delay when the pointer moves across the trigger', async () => {
         await render(<TestTooltip triggerProps={{ delay: 100 }} />);

@@ -1,6 +1,5 @@
 import * as React from 'react';
 import { expect, vi, describe, beforeEach, it, onTestFinished } from 'vitest';
-import { platform } from '@base-ui/utils/platform';
 import { act, fireEvent, ignoreActWarnings, screen, waitFor } from '@mui/internal-test-utils';
 import { Select } from '@base-ui/react/select';
 import { Field } from '@base-ui/react/field';
@@ -8,6 +7,7 @@ import { Dialog } from '@base-ui/react/dialog';
 import {
   createRenderer,
   filterablePopupConformanceTests,
+  holdExit,
   hoverItem,
   isJSDOM,
   resetBrowserPointer,
@@ -1396,6 +1396,80 @@ describe('<Select.FilterProvider><Select.Root/></Select.FilterProvider>', () => 
   });
 
   describe('typing on the closed trigger', () => {
+    it.each([
+      { query: 'fin', external: false },
+      { query: 'jap', external: false },
+      { query: 'fin', external: true },
+      { query: 'jap', external: true },
+    ])(
+      'uses the full collection for typeahead while exiting with query $query (external: $external)',
+      async ({ query, external }) => {
+        const exit = holdExit();
+        const onValueChange = vi.fn();
+        const items = [
+          { value: 'fr', label: 'France' },
+          { value: 'fi', label: 'Finland' },
+          { value: 'jp', label: 'Japan' },
+        ];
+        function App() {
+          const [value, setValue] = React.useState('');
+          return (
+            <form aria-label="Location">
+              <Test
+                provider={external ? { filter: null, value, onValueChange: setValue } : {}}
+                root={{ name: 'country', items, onValueChange }}
+                items={
+                  external
+                    ? items.filter((item) => item.label.toLowerCase().includes(value))
+                    : items
+                }
+              />
+            </form>
+          );
+        }
+        const { user } = await render(<App />);
+        await user.click(screen.getByTestId('trigger'));
+        await waitFor(() => expect(screen.getByRole('searchbox')).toHaveFocus());
+        await user.keyboard(query);
+        await waitFor(() => expect(screen.getAllByRole('option')).toHaveLength(1));
+        await user.keyboard('{Escape}');
+        await waitFor(() => expect(screen.getByTestId('trigger')).toHaveFocus());
+        expect(screen.getByTestId('popup')).toHaveAttribute('data-ending-style');
+
+        await user.keyboard('f');
+        expect(onValueChange).toHaveBeenCalledExactlyOnceWith('fr', expect.anything());
+        expect(screen.getByTestId('value')).toHaveTextContent('France');
+        await exit.release();
+        expect(screen.getByRole('form')).toHaveFormValues({ country: 'fr' });
+      },
+    );
+
+    it('ignores the highlight retained during exit when the query is empty', async () => {
+      const exit = holdExit();
+      const onValueChange = vi.fn();
+      const { user } = await render(
+        <Test
+          root={{ onValueChange }}
+          items={[
+            { value: 'fr', label: 'France' },
+            { value: 'fi', label: 'Finland' },
+          ]}
+        />,
+      );
+      const trigger = screen.getByTestId('trigger');
+      await act(() => trigger.focus());
+      await user.keyboard('{ArrowDown}');
+      await waitFor(() =>
+        expect(screen.getByRole('option', { name: 'France' })).toHaveAttribute('data-highlighted'),
+      );
+      await user.keyboard('{Escape}');
+      await waitFor(() => expect(trigger).toHaveFocus());
+      expect(screen.getByTestId('popup')).toHaveAttribute('data-ending-style');
+      await user.keyboard('f');
+      await exit.release();
+      expect(onValueChange).toHaveBeenCalledExactlyOnceWith('fr', expect.anything());
+    });
+
     it('selects the matching item without opening, like a plain select', async () => {
       const onValueChange = vi.fn();
       const { user } = await render(<Test root={{ onValueChange }} />);
@@ -1431,7 +1505,7 @@ describe('<Select.FilterProvider><Select.Root/></Select.FilterProvider>', () => 
     });
 
     it.skipIf(isJSDOM)(
-      'does not select a matching item when typing in the input while it animates out',
+      'does not select a matching item when a key reaches the input while it animates out',
       async () => {
         globalThis.BASE_UI_ANIMATIONS_DISABLED = false;
         const style = document.createElement('style');
@@ -1451,13 +1525,10 @@ describe('<Select.FilterProvider><Select.Root/></Select.FilterProvider>', () => 
         await waitFor(() => {
           expect(screen.getByRole('dialog')).toHaveAttribute('data-ending-style');
         });
-        if (platform.engine.webkit) {
-          // The closing popup blurs its input in WebKit, but the user can still press it again.
-          await act(async () => input.focus());
-        }
-        expect(input).toHaveFocus();
-
-        await user.keyboard('j');
+        expect(screen.getByTestId('trigger')).toHaveFocus();
+        await act(async () => {
+          input.dispatchEvent(new KeyboardEvent('keydown', { key: 'j', bubbles: true }));
+        });
 
         expect(onValueChange).not.toHaveBeenCalled();
       },

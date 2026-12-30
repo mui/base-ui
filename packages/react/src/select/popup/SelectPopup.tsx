@@ -436,7 +436,6 @@ export const SelectPopupPlain = React.forwardRef(function SelectPopup(
         initialFocus={initialFocus}
         returnFocus={finalFocus}
         restoreFocus
-        previousFocusableElement={triggerElement}
       >
         {element}
       </FloatingFocusManager>

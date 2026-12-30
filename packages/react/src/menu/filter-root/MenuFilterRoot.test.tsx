@@ -1,3 +1,14 @@
+import * as ReactDOM from 'react-dom';
+import {
+  holdExit,
+  createRenderer,
+  filterablePopupConformanceTests,
+  firePointer,
+  isJSDOM,
+  resetBrowserPointer,
+  wait,
+  waitSingleFrame,
+} from '#test-utils';
 import { expect, vi, describe, beforeEach, it } from 'vitest';
 import * as React from 'react';
 import {
@@ -14,15 +25,6 @@ import { Dialog } from '@base-ui/react/dialog';
 import { Menu } from '@base-ui/react/menu';
 import { ScrollArea } from '@base-ui/react/scroll-area';
 import type userEvent from '@testing-library/user-event';
-import {
-  createRenderer,
-  filterablePopupConformanceTests,
-  firePointer,
-  isJSDOM,
-  resetBrowserPointer,
-  wait,
-  waitSingleFrame,
-} from '#test-utils';
 
 // Mainline tests assert the non-WebKit path; MenuFilterRoot.webkit.test.tsx covers its compatibility state.
 vi.mock('@base-ui/utils/platform', async () => {
@@ -1697,101 +1699,82 @@ describe('<Menu.FilterProvider><Menu.Root/></Menu.FilterProvider>', () => {
       expect(onValueChange.mock.calls[0][1].reason).toBe('popup-close');
     });
 
-    it.skipIf(isJSDOM)(
-      'keeps submenu filtering updated during the exit transition',
-      async ({ onTestFinished }) => {
-        globalThis.BASE_UI_ANIMATIONS_DISABLED = false;
-        onTestFinished(() => {
-          globalThis.BASE_UI_ANIMATIONS_DISABLED = true;
-        });
+    it('keeps submenu filtering updated during the exit transition', async () => {
+      const exit = holdExit();
+      let addApricot = () => {};
+      let closeSubmenu = () => {};
 
-        let addApricot = () => {};
-        let closeSubmenu = () => {};
+      function Test() {
+        const [open, setOpen] = React.useState(true);
+        const [items, setItems] = React.useState(['Apple', 'Banana']);
+        addApricot = () => setItems((currentItems) => [...currentItems, 'Apricot']);
+        closeSubmenu = () => setOpen(false);
 
-        function Test() {
-          const [open, setOpen] = React.useState(true);
-          const [items, setItems] = React.useState(['Apple', 'Banana']);
-          addApricot = () => setItems((currentItems) => [...currentItems, 'Apricot']);
-          closeSubmenu = () => setOpen(false);
+        return (
+          <Menu.Root defaultOpen>
+            <Menu.Trigger>Actions</Menu.Trigger>
+            <Menu.Portal>
+              <Menu.Positioner>
+                <Menu.Popup>
+                  <Menu.FilterProvider>
+                    <Menu.SubmenuRoot open={open} onOpenChange={setOpen}>
+                      <Menu.SubmenuTrigger>Fruit</Menu.SubmenuTrigger>
+                      <Menu.Portal>
+                        <Menu.Positioner>
+                          <Menu.Popup data-testid="popup">
+                            <Menu.Input aria-label="Filter fruit" />
+                            <Menu.List>
+                              {items.map((item) => (
+                                <Menu.Item key={item}>{item}</Menu.Item>
+                              ))}
+                            </Menu.List>
+                          </Menu.Popup>
+                        </Menu.Positioner>
+                      </Menu.Portal>
+                    </Menu.SubmenuRoot>
+                  </Menu.FilterProvider>
+                </Menu.Popup>
+              </Menu.Positioner>
+            </Menu.Portal>
+          </Menu.Root>
+        );
+      }
 
-          return (
-            <React.Fragment>
-              <style>{`
-                @keyframes filter-menu-close-test {
-                  to { opacity: 0; }
-                }
-                .filter-menu-close-test[data-ending-style] {
-                  animation: filter-menu-close-test 10s linear;
-                }
-              `}</style>
-              <Menu.Root defaultOpen>
-                <Menu.Trigger>Actions</Menu.Trigger>
-                <Menu.Portal>
-                  <Menu.Positioner>
-                    <Menu.Popup>
-                      <Menu.FilterProvider>
-                        <Menu.SubmenuRoot open={open} onOpenChange={setOpen}>
-                          <Menu.SubmenuTrigger>Fruit</Menu.SubmenuTrigger>
-                          <Menu.Portal>
-                            <Menu.Positioner>
-                              <Menu.Popup data-testid="popup" className="filter-menu-close-test">
-                                <Menu.Input aria-label="Filter fruit" />
-                                <Menu.List>
-                                  {items.map((item) => (
-                                    <Menu.Item key={item}>{item}</Menu.Item>
-                                  ))}
-                                </Menu.List>
-                              </Menu.Popup>
-                            </Menu.Positioner>
-                          </Menu.Portal>
-                        </Menu.SubmenuRoot>
-                      </Menu.FilterProvider>
-                    </Menu.Popup>
-                  </Menu.Positioner>
-                </Menu.Portal>
-              </Menu.Root>
-            </React.Fragment>
-          );
-        }
-
-        const { user } = await render(<Test />);
-        const input = screen.getByRole('searchbox', { name: 'Filter fruit' });
-        // The parent menu takes focus on a frame after it opens, which would blur the input.
-        await waitFor(() => {
-          expect(screen.getByRole('menuitem', { name: 'Fruit' })).toHaveFocus();
-        });
-        await user.click(input);
-        await user.type(input, 'ap');
-        await waitFor(() => {
-          expect(input).toHaveValue('ap');
-        });
-        await act(async () => {
-          closeSubmenu();
-        });
-
-        const popup = screen.getByTestId('popup');
-        await waitFor(() => {
-          expect(popup).toHaveAttribute('data-ending-style');
-        });
+      const { user } = await render(<Test />);
+      const input = screen.getByRole('searchbox', { name: 'Filter fruit' });
+      await waitFor(() => expect(screen.getByRole('menuitem', { name: 'Fruit' })).toHaveFocus());
+      await user.click(input);
+      await user.type(input, 'ap');
+      await waitFor(() => {
         expect(input).toHaveValue('ap');
-        await act(async () => {
-          addApricot();
-        });
-        await waitFor(() => {
-          expect(screen.getByRole('menuitem', { name: 'Apricot' })).toBeVisible();
-        });
-        expect(screen.queryByRole('menuitem', { name: 'Banana' })).toBe(null);
+      });
+      await act(async () => {
+        ReactDOM.flushSync(() => closeSubmenu());
+        // Focus returns to the submenu trigger at the logical close.
+        await Promise.resolve();
+      });
+      expect(screen.getByRole('menuitem', { name: 'Fruit' })).toHaveFocus();
 
-        popup.getAnimations().forEach((animation) => animation.finish());
-        await waitFor(() => {
-          expect(screen.queryByTestId('popup')).toBe(null);
-        });
+      const popup = screen.getByTestId('popup');
+      await waitFor(() => {
+        expect(popup).toHaveAttribute('data-ending-style');
+      });
+      expect(input).toHaveValue('ap');
+      await act(async () => {
+        addApricot();
+      });
+      await waitFor(() => {
+        expect(screen.getByRole('menuitem', { name: 'Apricot' })).toBeVisible();
+      });
+      expect(screen.queryByRole('menuitem', { name: 'Banana' })).toBe(null);
 
-        await user.click(screen.getByRole('menuitem', { name: 'Fruit' }));
-        expect(await screen.findByRole('searchbox', { name: 'Filter fruit' })).toHaveValue('');
-        expect(await screen.findByRole('menuitem', { name: 'Banana' })).toBeVisible();
-      },
-    );
+      await exit.release();
+      expect(screen.queryByTestId('popup')).toBe(null);
+
+      await user.click(screen.getByRole('menuitem', { name: 'Fruit' }));
+      expect(await screen.findByRole('searchbox', { name: 'Filter fruit' })).toHaveValue('');
+      expect(await screen.findByRole('menuitem', { name: 'Banana' })).toBeVisible();
+    });
 
     it('leaves the uncontrolled query and visible items unchanged when a change is canceled', async () => {
       const { user } = await render(

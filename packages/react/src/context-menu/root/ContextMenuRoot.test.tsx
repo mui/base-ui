@@ -11,6 +11,7 @@ import { ContextMenu } from '@base-ui/react/context-menu';
 import { DirectionProvider } from '@base-ui/react/direction-provider';
 import {
   createRenderer,
+  holdExit,
   isJSDOM,
   popupConformanceTests,
   popupDismissConformanceTests,
@@ -297,63 +298,47 @@ describe('<ContextMenu.Root />', () => {
     });
   });
 
-  it('returns focus to the focused surface when closing with Shift+Tab', async () => {
-    const { user } = await render(
-      <ContextMenu.Root>
-        <ContextMenu.Trigger render={<button />}>Surface</ContextMenu.Trigger>
-        <ContextMenu.Portal>
-          <ContextMenu.Positioner>
-            <ContextMenu.Popup>
-              <ContextMenu.Item>Item</ContextMenu.Item>
-            </ContextMenu.Popup>
-          </ContextMenu.Positioner>
-        </ContextMenu.Portal>
-      </ContextMenu.Root>,
-    );
+  it.each([
+    { key: 'Tab', shift: false, animated: false },
+    { key: 'Shift+Tab', shift: true, animated: false },
+    { key: 'Tab', shift: false, animated: true },
+    { key: 'Shift+Tab', shift: true, animated: true },
+  ])(
+    'returns focus to the focused surface when closing with $key (animated: $animated)',
+    async ({ shift, animated }) => {
+      const exit = animated ? holdExit() : null;
+      const { user } = await render(
+        <ContextMenu.Root>
+          <ContextMenu.Trigger render={<button />}>Surface</ContextMenu.Trigger>
+          <ContextMenu.Portal>
+            <ContextMenu.Positioner>
+              <ContextMenu.Popup>
+                <ContextMenu.Item>Item</ContextMenu.Item>
+              </ContextMenu.Popup>
+            </ContextMenu.Positioner>
+          </ContextMenu.Portal>
+        </ContextMenu.Root>,
+      );
 
-    const surface = screen.getByRole('button', { name: 'Surface' });
-    await user.tab();
-    expect(surface).toHaveFocus();
-    fireEvent.contextMenu(surface, { clientX: 20, clientY: 20, button: 2 });
-    await waitFor(() => {
-      expect(screen.getByRole('menu')).toHaveFocus();
-    });
+      const surface = screen.getByRole('button', { name: 'Surface' });
+      await user.tab();
+      expect(surface).toHaveFocus();
+      fireEvent.contextMenu(surface, { clientX: 20, clientY: 20, button: 2 });
+      await waitFor(() => {
+        expect(screen.getByRole('menu')).toHaveFocus();
+      });
 
-    await user.tab({ shift: true });
-    await waitFor(() => {
-      expect(screen.queryByRole('menu')).toBe(null);
-    });
-    expect(surface).toHaveFocus();
-  });
-
-  it('returns focus to the focused surface when closing with Tab', async () => {
-    const { user } = await render(
-      <ContextMenu.Root>
-        <ContextMenu.Trigger render={<button />}>Surface</ContextMenu.Trigger>
-        <ContextMenu.Portal>
-          <ContextMenu.Positioner>
-            <ContextMenu.Popup>
-              <ContextMenu.Item>Item</ContextMenu.Item>
-            </ContextMenu.Popup>
-          </ContextMenu.Positioner>
-        </ContextMenu.Portal>
-      </ContextMenu.Root>,
-    );
-
-    const surface = screen.getByRole('button', { name: 'Surface' });
-    await user.tab();
-    expect(surface).toHaveFocus();
-    fireEvent.contextMenu(surface, { clientX: 20, clientY: 20, button: 2 });
-    await waitFor(() => {
-      expect(screen.getByRole('menu')).toHaveFocus();
-    });
-
-    await user.tab();
-    await waitFor(() => {
-      expect(screen.queryByRole('menu')).toBe(null);
-    });
-    expect(surface).toHaveFocus();
-  });
+      const popup = screen.getByRole('menu');
+      await user.tab({ shift });
+      await waitFor(() => expect(surface).toHaveFocus());
+      expect(popup.isConnected && popup.hasAttribute('data-ending-style')).toBe(animated);
+      await exit?.release();
+      await waitFor(() => {
+        expect(screen.queryByRole('menu')).toBe(null);
+      });
+      expect(surface).toHaveFocus();
+    },
+  );
 
   describe.each([
     { direction: 'ltr', openKey: 'ArrowRight', closeKey: 'ArrowLeft' },

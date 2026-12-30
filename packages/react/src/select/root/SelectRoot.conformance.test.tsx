@@ -1,7 +1,12 @@
+import {
+  closingPopupConformanceTests,
+  createRenderer,
+  popupConformanceTests,
+  popupDismissConformanceTests,
+} from '#test-utils';
 import { describe, beforeEach } from 'vitest';
 import { Select } from '@base-ui/react/select';
 import { ignoreActWarnings } from '@mui/internal-test-utils';
-import { createRenderer, popupConformanceTests, popupDismissConformanceTests } from '#test-utils';
 import type { PopupTestConfig } from '#test-utils';
 import { popupListConformanceTests } from '../../../test/popupListConformanceTests';
 
@@ -24,7 +29,7 @@ describe('<Select.Root />', () => {
             <Select.Value />
           </Select.Trigger>
           <Select.Portal {...props.portal}>
-            <Select.Positioner>
+            <Select.Positioner {...props.positioner}>
               <Select.Popup {...props.popup}>
                 <Select.Item>Item</Select.Item>
               </Select.Popup>
@@ -40,6 +45,10 @@ describe('<Select.Root />', () => {
     };
 
     popupConformanceTests(popupConfig);
+    closingPopupConformanceTests({
+      ...popupConfig,
+      closing: { inert: 'positioner', returnFocus: true, focusGuards: true },
+    });
 
     popupDismissConformanceTests({
       ...popupConfig,

@@ -1,4 +1,16 @@
-import { expect, vi, describe, beforeEach, it } from 'vitest';
+import { beforeAll, expect, vi, describe, beforeEach, it } from 'vitest';
+import {
+  holdExit,
+  hoverItem,
+  createRenderer,
+  enterWithMouse,
+  isJSDOM,
+  moveMouse,
+  pressWithScreenReader,
+  resetBrowserPointer,
+  wait,
+  waitSingleFrame,
+} from '#test-utils';
 import type { CDPSession } from '@vitest/browser-playwright';
 import * as React from 'react';
 import * as ReactDOM from 'react-dom';
@@ -15,17 +27,6 @@ import { Menu } from '@base-ui/react/menu';
 import { Dialog } from '@base-ui/react/dialog';
 import { AlertDialog } from '@base-ui/react/alert-dialog';
 import { platform } from '@base-ui/utils/platform';
-import {
-  hoverItem,
-  createRenderer,
-  enterWithMouse,
-  isJSDOM,
-  moveMouse,
-  pressWithScreenReader,
-  resetBrowserPointer,
-  wait,
-  waitSingleFrame,
-} from '#test-utils';
 import { TestMenuContents } from '../../../test/menuTestContents';
 import { REASONS } from '../../internals/reasons';
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
@@ -40,6 +41,246 @@ describe('<Menu.Root />', () => {
   });
 
   const { render } = createRenderer();
+  describe('while closing', () => {
+    // Native pointer moves: the submenu opens on hover and its safe polygon blocks pointer events
+    // on the parent, which synthetic pointer events refuse to pass through.
+    it.skipIf(isJSDOM)(
+      'returns focus to the root trigger when a submenu item closes the menu tree',
+      async () => {
+        const { userEvent: user } = await import('vitest/browser');
+        ignoreActWarnings();
+        holdExit();
+        await render(
+          <Menu.Root>
+            <Menu.Trigger>Toggle</Menu.Trigger>
+            <Menu.Portal>
+              <Menu.Positioner data-testid="positioner">
+                <Menu.Popup data-testid="popup">
+                  <Menu.Item>Item 1</Menu.Item>
+                  <Menu.SubmenuRoot>
+                    <Menu.SubmenuTrigger>More</Menu.SubmenuTrigger>
+                    <Menu.Portal>
+                      <Menu.Positioner data-testid="submenu-positioner">
+                        <Menu.Popup data-testid="submenu-popup">
+                          <Menu.Item>Submenu item</Menu.Item>
+                        </Menu.Popup>
+                      </Menu.Positioner>
+                    </Menu.Portal>
+                  </Menu.SubmenuRoot>
+                </Menu.Popup>
+              </Menu.Positioner>
+            </Menu.Portal>
+          </Menu.Root>,
+        );
+
+        const trigger = screen.getByRole('button', { name: 'Toggle' });
+        await user.click(trigger);
+        await user.click(await screen.findByRole('menuitem', { name: 'More' }));
+        const submenuItem = await screen.findByRole('menuitem', { name: 'Submenu item' });
+        await waitFor(() => {
+          expect(submenuItem).toBeVisible();
+        });
+
+        await user.click(submenuItem);
+
+        await waitFor(() => {
+          expect(trigger).toHaveFocus();
+        });
+        expect(screen.getByTestId('popup')).toHaveAttribute('data-ending-style');
+        expect(screen.getByTestId('submenu-popup')).toHaveAttribute('data-ending-style');
+        expect(screen.getByTestId('positioner')).toHaveAttribute('inert');
+        expect(screen.getByTestId('submenu-positioner')).toHaveAttribute('inert');
+      },
+    );
+
+    it.each([
+      { modality: 'pointer', explicit: false },
+      { modality: 'keyboard', explicit: false },
+      { modality: 'pointer', explicit: true },
+      { modality: 'keyboard', explicit: true },
+    ])(
+      'moves focus directly into a dialog opened with the $modality (explicit finalFocus: $explicit)',
+      async ({ modality, explicit }) => {
+        const target = React.createRef<HTMLButtonElement>();
+        const handleTargetFocus = vi.fn();
+        function App() {
+          const [dialogOpen, setDialogOpen] = React.useState(false);
+
+          return (
+            <div>
+              <button ref={target} onFocus={handleTargetFocus}>
+                Continue
+              </button>
+              <Menu.Root>
+                <Menu.Trigger>Toggle</Menu.Trigger>
+                <Menu.Portal>
+                  <Menu.Positioner>
+                    <Menu.Popup data-testid="popup" finalFocus={explicit ? target : undefined}>
+                      <Menu.Item onClick={() => setDialogOpen(true)}>Open dialog</Menu.Item>
+                    </Menu.Popup>
+                  </Menu.Positioner>
+                </Menu.Portal>
+              </Menu.Root>
+              <Dialog.Root open={dialogOpen} onOpenChange={setDialogOpen}>
+                <Dialog.Portal>
+                  <Dialog.Popup data-testid="dialog-popup">
+                    <button>Inside dialog</button>
+                  </Dialog.Popup>
+                </Dialog.Portal>
+              </Dialog.Root>
+            </div>
+          );
+        }
+
+        const exit = holdExit();
+        const { user } = await render(<App />);
+
+        const trigger = screen.getByRole('button', { name: 'Toggle' });
+        const handleTriggerFocus = vi.fn();
+        trigger.addEventListener('focus', handleTriggerFocus);
+
+        await act(async () => {
+          trigger.focus();
+        });
+        await user.keyboard('{Enter}');
+        const item = await screen.findByRole('menuitem', { name: 'Open dialog' });
+        await waitFor(() => {
+          expect(item).toHaveFocus();
+        });
+        handleTriggerFocus.mockClear();
+
+        if (modality === 'pointer') {
+          await user.click(item);
+        } else {
+          await user.keyboard('{Enter}');
+        }
+
+        const dialogButton = await screen.findByRole('button', { name: 'Inside dialog' });
+        await waitFor(() => {
+          expect(dialogButton).toHaveFocus();
+        });
+        expect(screen.getByTestId('popup')).toHaveAttribute('data-ending-style');
+
+        // Focus stays in the dialog once the menu finishes closing and unmounts.
+        await exit.release();
+        expect(screen.queryByTestId('popup')).toBe(null);
+        expect(dialogButton).toHaveFocus();
+        // The dialog owns focus as soon as it opens; the closing menu doesn't hand it to the
+        // trigger first (which would flash a focus-triggered tooltip over the dialog).
+        expect(handleTriggerFocus).not.toHaveBeenCalled();
+        expect(handleTargetFocus).not.toHaveBeenCalled();
+      },
+    );
+
+    // Native pointer moves: hovering the trigger opens the menu.
+    describe.skipIf(isJSDOM)('after a hover open', () => {
+      let user: Awaited<typeof import('vitest/browser')>['userEvent'];
+      beforeAll(async () => {
+        ({ userEvent: user } = await import('vitest/browser'));
+      });
+
+      /** Renders a modal menu, holds its exit and opens it by hovering. */
+      async function hoverOpenMenu(backdrop?: React.ReactNode) {
+        ignoreActWarnings();
+        holdExit();
+        await render(
+          <Menu.Root>
+            <Menu.Trigger openOnHover delay={0} closeDelay={0}>
+              Toggle
+            </Menu.Trigger>
+            <Menu.Portal>
+              {backdrop}
+              <Menu.Positioner data-testid="positioner">
+                <Menu.Popup data-testid="popup">
+                  <Menu.Item>Item 1</Menu.Item>
+                </Menu.Popup>
+              </Menu.Positioner>
+            </Menu.Portal>
+          </Menu.Root>,
+        );
+
+        await user.hover(screen.getByRole('button', { name: 'Toggle' }));
+        await screen.findByTestId('popup');
+      }
+
+      async function closeWithEscape() {
+        await user.keyboard('{Escape}');
+        await waitFor(() => {
+          expect(screen.getByTestId('popup')).toHaveAttribute('data-ending-style');
+        });
+      }
+
+      it('does not render the internal backdrop', async () => {
+        await hoverOpenMenu();
+        const positioner = screen.getByTestId('positioner');
+        expect(positioner.previousElementSibling).toBe(null);
+
+        await closeWithEscape();
+
+        expect(positioner.previousElementSibling).toBe(null);
+      });
+
+      it('keeps the backdrop click-through', async () => {
+        await hoverOpenMenu(<Menu.Backdrop data-testid="backdrop" />);
+        const backdrop = screen.getByTestId('backdrop');
+        expect(backdrop.style.pointerEvents).toBe('none');
+
+        await closeWithEscape();
+
+        expect(backdrop.style.pointerEvents).toBe('none');
+      });
+
+      it('is modal once the open prop reopens it after a close kept it mounted', async () => {
+        const setOpenRef: { current: (open: boolean) => void } = { current: () => {} };
+        function ControlledMenu() {
+          const [open, setOpen] = React.useState(false);
+          setOpenRef.current = setOpen;
+          return (
+            <Menu.Root
+              open={open}
+              onOpenChange={(nextOpen, details) => {
+                if (!nextOpen) {
+                  details.preventUnmountOnClose();
+                }
+                setOpen(nextOpen);
+              }}
+            >
+              <Menu.Trigger openOnHover delay={0} closeDelay={0}>
+                Toggle
+              </Menu.Trigger>
+              <Menu.Portal>
+                <Menu.Positioner data-testid="positioner">
+                  <Menu.Popup data-testid="popup">
+                    <Menu.Item>Item 1</Menu.Item>
+                  </Menu.Popup>
+                </Menu.Positioner>
+              </Menu.Portal>
+            </Menu.Root>
+          );
+        }
+
+        ignoreActWarnings();
+        await render(<ControlledMenu />);
+        const trigger = screen.getByRole('button', { name: 'Toggle' });
+        await user.hover(trigger);
+        await screen.findByTestId('popup');
+        const positioner = screen.getByTestId('positioner');
+
+        await user.keyboard('{Escape}');
+        await waitFor(() => {
+          expect(trigger).toHaveAttribute('aria-expanded', 'false');
+        });
+        await user.unhover(trigger);
+        expect(positioner.previousElementSibling).toBe(null);
+
+        await act(async () => setOpenRef.current(true));
+
+        await waitFor(() => {
+          expect(positioner.previousElementSibling).not.toBe(null);
+        });
+      });
+    });
+  });
 
   describe('closing before the popup attaches', () => {
     it('unmounts the popup when a layout effect closes it on mount', async () => {

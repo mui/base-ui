@@ -183,8 +183,9 @@ export const MenuPopupPlain = React.forwardRef(function MenuPopupPlain(
       if (parentVirtualFocusRef?.current) {
         return parentVirtualFocusRef.current;
       }
-      if (isHTMLElement(activeTriggerElement) && activeTriggerElement.isConnected) {
-        return submenuRootContext?.getReturnElement?.() ?? activeTriggerElement;
+      const trigger = store.select('activeTriggerElement') ?? activeTriggerElement;
+      if (isHTMLElement(trigger) && trigger.isConnected) {
+        return submenuRootContext?.getReturnElement?.() ?? trigger;
       }
       return parent.store.state.listElement ?? parent.store.context.popupRef.current ?? false;
     }
@@ -201,16 +202,7 @@ export const MenuPopupPlain = React.forwardRef(function MenuPopupPlain(
       getDefaultReturnFocus={finalFocus === undefined ? getDefaultReturnFocus : undefined}
       initialFocus={initialFocus}
       restoreFocus
-      getInsideElements={
-        parent.type === undefined
-          ? () => [store.context.beforeTriggerFocusGuardRef.current]
-          : undefined
-      }
-      previousFocusableElement={activeTriggerElement as HTMLElement | null}
-      nextFocusableElement={
-        parent.type === undefined ? store.context.triggerFocusTargetRef : undefined
-      }
-      beforeContentFocusGuardRef={store.context.beforeContentFocusGuardRef}
+      followsTrigger
     >
       {element}
     </FloatingFocusManager>

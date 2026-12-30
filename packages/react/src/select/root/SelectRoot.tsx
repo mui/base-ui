@@ -371,7 +371,8 @@ export function SelectRootInternal<Value, Multiple extends boolean | undefined =
     // filterable select the input owns typing, so typeahead would race the filter query.
     enabled: !disabled && (open ? !filterable : !readOnly && !multiple),
     listRef: labelsRef,
-    activeIndex,
+    // The closing list retains its visual highlight, but closed typeahead starts from the selection.
+    activeIndex: open ? activeIndex : null,
     selectedIndex,
     // Skip disabled items while matching so typeahead advances to the next selectable item
     // (a click can never select a disabled item and native `<select>` skips them too). Resolve
