@@ -156,6 +156,37 @@ declare const loadingNames: string[] | undefined;
 <Listbox.Root items={loadingNames} multiple defaultValue={[]} />;
 <Listbox.Root items={undefined} multiple defaultValue={['a']} />;
 
+// Items that say nothing about the value leave its type to the value itself.
+declare const anyItems: any;
+<Listbox.Root
+  items={undefined}
+  defaultValue="a"
+  onValueChange={(value) => {
+    expectType<string | null, typeof value>(value);
+  }}
+/>;
+<Listbox.Root
+  items={anyItems}
+  defaultValue="a"
+  onValueChange={(value) => {
+    expectType<string | null, typeof value>(value);
+  }}
+/>;
+<Listbox.Root
+  items={[]}
+  multiple
+  value={['a']}
+  onValueChange={(value) => {
+    expectType<string[], typeof value>(value);
+  }}
+/>;
+function ControlledWithoutItems() {
+  const [value, setValue] = React.useState<string | null>(null);
+  return <Listbox.Root items={[]} value={value} onValueChange={setValue} />;
+}
+// @ts-expect-error -- `value` and `defaultValue` have different types
+<Listbox.Root items={[]} value={1} defaultValue="a" />;
+
 // Values with literal types.
 const sizes = Listbox.createItems([{ id: 's' as 's' | 'm' }], {
   getValue: (size) => size.id,
