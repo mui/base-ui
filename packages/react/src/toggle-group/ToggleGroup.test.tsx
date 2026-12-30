@@ -5,6 +5,7 @@ import { DirectionProvider } from '@base-ui/react/direction-provider';
 import type { TextDirection } from '@base-ui/react/direction-provider';
 import { ToggleGroup } from '@base-ui/react/toggle-group';
 import { Toggle } from '@base-ui/react/toggle';
+import { Popover } from '@base-ui/react/popover';
 import { Toolbar } from '@base-ui/react/toolbar';
 import { createRenderer, describeConformance, isJSDOM } from '#test-utils';
 import type { Orientation } from '../internals/types';
@@ -373,6 +374,86 @@ describe('<ToggleGroup />', () => {
         expect(screen.getByTestId('two')).toHaveAttribute('tabindex', '0');
       },
     );
+
+    describe.skipIf(isJSDOM)('while a kept-mounted popup is closed', () => {
+      const setters: Record<string, (disabled: boolean) => void> = {};
+      function OwnToggle({ value, defaultDisabled }: { value: string; defaultDisabled: boolean }) {
+        const [disabled, setDisabled] = React.useState(defaultDisabled);
+        setters[value] = setDisabled;
+        return <Toggle value={value} data-testid={value} disabled={disabled} />;
+      }
+
+      // Opening the popup doesn't render the toggles, as the group's element stays the same.
+      function renderPopover(group: React.ReactElement) {
+        return render(
+          <Popover.Root>
+            <Popover.Trigger>Open</Popover.Trigger>
+            <Popover.Portal keepMounted>
+              <Popover.Positioner>
+                <Popover.Popup initialFocus={false}>
+                  <button>before</button>
+                  {group}
+                </Popover.Popup>
+              </Popover.Positioner>
+            </Popover.Portal>
+          </Popover.Root>,
+        );
+      }
+
+      it('moves to a toggle that becomes enabled', async () => {
+        const { user } = await renderPopover(
+          <ToggleGroup>
+            <OwnToggle value="one" defaultDisabled />
+            <OwnToggle value="two" defaultDisabled />
+          </ToggleGroup>,
+        );
+        expect(screen.getByTestId('one')).toHaveAttribute('tabindex', '0');
+
+        await act(async () => setters.two(false));
+        await user.click(screen.getByText('Open'));
+        await act(async () => screen.getByText('before').focus());
+        await user.tab();
+        expect(screen.getByTestId('two')).toHaveFocus();
+      });
+
+      it('moves to a toggle that is added', async () => {
+        let add = () => {};
+        function AddedLater() {
+          const [added, setAdded] = React.useState(false);
+          add = () => setAdded(true);
+          return added && <Toggle value="two" data-testid="two" />;
+        }
+
+        const { user } = await renderPopover(
+          <ToggleGroup>
+            <Toggle value="one" data-testid="one" disabled />
+            <AddedLater />
+          </ToggleGroup>,
+        );
+
+        await act(async () => add());
+        await user.click(screen.getByText('Open'));
+        await act(async () => screen.getByText('before').focus());
+        await user.tab();
+        expect(screen.getByTestId('two')).toHaveFocus();
+      });
+
+      it('returns to a toggle that is enabled again', async () => {
+        const { user } = await renderPopover(
+          <ToggleGroup>
+            <OwnToggle value="one" defaultDisabled={false} />
+            <OwnToggle value="two" defaultDisabled={false} />
+          </ToggleGroup>,
+        );
+
+        await act(async () => setters.one(true));
+        expect(screen.getByTestId('two')).toHaveAttribute('tabindex', '0');
+
+        await act(async () => setters.one(false));
+        await user.click(screen.getByText('Open'));
+        expect(screen.getByTestId('one')).toHaveAttribute('tabindex', '0');
+      });
+    });
 
     it('moves off a focused toggle that becomes disabled', async () => {
       function App({ disabled }: { disabled: boolean }) {

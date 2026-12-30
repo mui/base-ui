@@ -1,8 +1,10 @@
+import * as React from 'react';
 import { expect, describe, it } from 'vitest';
+import { Tabs } from '@base-ui/react/tabs';
 import { Toolbar } from '@base-ui/react/toolbar';
 import { DirectionProvider } from '@base-ui/react/direction-provider';
 import type { TextDirection } from '@base-ui/react/direction-provider';
-import { screen } from '@mui/internal-test-utils';
+import { act, screen } from '@mui/internal-test-utils';
 import { createRenderer, describeConformance, isJSDOM } from '#test-utils';
 import type { Orientation } from '../../internals/types';
 import { useToolbarRootContext } from './ToolbarRootContext';
@@ -179,6 +181,74 @@ describe('<Toolbar.Root />', () => {
 
       await user.tab();
       expect(screen.getByTestId('two')).toHaveFocus();
+    });
+
+    it('returns to an item that is enabled again', async () => {
+      function App({ disabled }: { disabled: boolean }) {
+        return (
+          <Toolbar.Root>
+            <Toolbar.Button data-testid="one" disabled={disabled} focusableWhenDisabled={false} />
+            <Toolbar.Button data-testid="two" />
+          </Toolbar.Root>
+        );
+      }
+
+      const { setProps } = await render(<App disabled={false} />);
+      await setProps({ disabled: true });
+      expect(screen.getByTestId('two')).toHaveAttribute('tabindex', '0');
+
+      await setProps({ disabled: false });
+      expect(screen.getByTestId('one')).toHaveAttribute('tabindex', '0');
+    });
+
+    it('stays on its item when another is added while the first one is hidden', async () => {
+      function App({ added }: { added: boolean }) {
+        return (
+          <Toolbar.Root>
+            <Toolbar.Button data-testid="one" hidden />
+            {added && <Toolbar.Button data-testid="added" />}
+            <Toolbar.Button data-testid="two" />
+          </Toolbar.Root>
+        );
+      }
+
+      const { setProps } = await render(<App added={false} />);
+      expect(screen.getByTestId('two')).toHaveAttribute('tabindex', '0');
+
+      await setProps({ added: true });
+      expect(screen.getByTestId('added')).toHaveAttribute('tabindex', '-1');
+      expect(screen.getByTestId('two')).toHaveAttribute('tabindex', '0');
+    });
+
+    it.skipIf(isJSDOM)('moves to an item enabled in a hidden tab panel', async () => {
+      let enable = () => {};
+      function EnabledLater() {
+        const [disabled, setDisabled] = React.useState(true);
+        enable = () => setDisabled(false);
+        return (
+          <Toolbar.Button data-testid="two" disabled={disabled} focusableWhenDisabled={false} />
+        );
+      }
+
+      const { user } = await render(
+        <Tabs.Root defaultValue={0}>
+          <Tabs.List>
+            <Tabs.Tab value={0}>Tab 0</Tabs.Tab>
+            <Tabs.Tab value={1}>Tab 1</Tabs.Tab>
+          </Tabs.List>
+          <Tabs.Panel value={1} keepMounted>
+            <Toolbar.Root>
+              <Toolbar.Button data-testid="one" disabled focusableWhenDisabled={false} />
+              <EnabledLater />
+            </Toolbar.Root>
+          </Tabs.Panel>
+        </Tabs.Root>,
+      );
+
+      await act(async () => enable());
+      await user.click(screen.getByText('Tab 1'));
+      expect(screen.getByTestId('one')).toHaveAttribute('tabindex', '-1');
+      expect(screen.getByTestId('two')).toHaveAttribute('tabindex', '0');
     });
 
     it('stays on an item that becomes disabled but is focusable when disabled', async () => {

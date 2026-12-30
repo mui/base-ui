@@ -148,7 +148,10 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
     let isTabStopLost = false;
     if (!isFocused && isListIndexDisabled(elements, nextIndex, disabledIndices)) {
       displacedElement = elements[nextIndex];
-      const fallbackIndex = getFallbackIndex(elements, disabledIndices, -1);
+      let fallbackIndex = getElementIndex(elements, highlightedElementRef.current);
+      if (fallbackIndex === -1 || isListIndexDisabled(elements, fallbackIndex, disabledIndices)) {
+        fallbackIndex = getFallbackIndex(elements, disabledIndices, -1);
+      }
       isTabStopLost = fallbackIndex === -1;
       if (!isTabStopLost) {
         nextIndex = fallbackIndex;
@@ -179,8 +182,24 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
       return;
     }
 
-    const index = getElementIndex(elements, element);
-    if (isListIndexDisabled(elements, index, disabledIndices) === isHighlighted) {
+    const isDisabled = (item: HTMLElement | null, ignoreAncestorVisibility?: boolean) =>
+      isListIndexDisabled(
+        elements,
+        getElementIndex(elements, item),
+        disabledIndices,
+        ignoreAncestorVisibility,
+      );
+
+    // Showing a hidden ancestor doesn't render the items, so an enabled item can take the tab stop
+    // while hidden, unless the highlighted item is enabled too and only needs to be shown.
+    if (
+      isHighlighted
+        ? isDisabled(element)
+        : !isDisabled(element, true) &&
+          (element === displacedElementRef.current ||
+            isDisabled(highlightedElement, true) ||
+            !isDisabled(element))
+    ) {
       syncTabStop();
     }
   });
@@ -226,33 +245,12 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
   });
 
   useIsoLayoutEffect(() => {
-    // `disabledIndices` can resolve a render after the initial map population
-    // (e.g. Toolbar derives it from item metadata through a state update), so the
-    // default tab stop at index 0 may now point at a disabled item, leaving the
-    // composite without a reachable tab stop. Re-validate and move it to the first
-    // enabled item. Gated on `disabledIndices` being provided so composites that
-    // rely on the DOM disabled fallback keep their existing behavior.
-    if (
-      disabledIndices == null ||
-      externalHighlightedIndex != null ||
-      !hasSetDefaultIndexRef.current
-    ) {
-      return;
+    // `disabledIndices` resolves a render after the items change (Toolbar derives it from item
+    // metadata through a state update), so the checks the items made can be outdated.
+    if (disabledIndices && hasSetDefaultIndexRef.current) {
+      syncTabStop();
     }
-    const elements = elementsRef.current;
-    if (isListIndexDisabled(elements, highlightedIndex, disabledIndices)) {
-      const firstEnabledIndex = getMinListIndex(elementsRef, disabledIndices);
-      if (!isIndexOutOfListBounds(elements, firstEnabledIndex)) {
-        onHighlightedIndexChange(firstEnabledIndex);
-      }
-    }
-  }, [
-    disabledIndices,
-    externalHighlightedIndex,
-    highlightedIndex,
-    elementsRef,
-    onHighlightedIndexChange,
-  ]);
+  }, [disabledIndices, syncTabStop]);
 
   // Stable so that `relayKeyboardEvent` does not invalidate identity-sensitive
   // consumers (the `CompositeRootContext` value and trigger data forwarding).
@@ -377,7 +375,6 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
       if (focusedIndex !== -1) {
         onHighlightedIndexChange(focusedIndex);
         displacedElementRef.current = null;
-        isTabStopLostRef.current = false;
       }
 
       if (target == null || !isNativeInput(target)) {
