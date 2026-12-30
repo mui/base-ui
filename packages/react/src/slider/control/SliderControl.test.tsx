@@ -667,6 +667,30 @@ describe('<Slider.Control />', () => {
   );
 
   describe('press lifecycle', () => {
+    it('starts a press on a control without a measurable size', async () => {
+      const onValueChange = vi.fn();
+
+      await render(
+        <Slider.Root defaultValue={20} onValueChange={onValueChange}>
+          <Slider.Control data-testid="control" style={{ width: 0 }}>
+            <Slider.Thumb />
+          </Slider.Control>
+        </Slider.Root>,
+      );
+
+      const control = screen.getByTestId('control');
+      // Synthetic pointer ids can't be captured.
+      control.setPointerCapture = () => {};
+      expect(control.getBoundingClientRect().width).toBe(0);
+
+      fireEvent.pointerDown(control, { pointerId: 1, button: 0, buttons: 1, clientX: 50 });
+
+      expect(control).toHaveAttribute('data-dragging');
+      expect(onValueChange).toHaveBeenCalledOnce();
+      expect(onValueChange.mock.calls[0][0]).toBe(100);
+      await waitFor(() => expect(screen.getByRole('slider')).toHaveFocus());
+    });
+
     it('moves the closest thumb on a track press after a press was abandoned by disabling the slider', async () => {
       const onValueCommitted = vi.fn();
 
@@ -1020,5 +1044,97 @@ describe('<Slider.Control />', () => {
         expect.objectContaining({ reason: 'drag' }),
       );
     });
+  });
+
+  it.skipIf(isJSDOM)(
+    'moves an edge-aligned thumb when its ref callback changes on every render',
+    async () => {
+      function App({ value }: { value: number }) {
+        return (
+          <Slider.Root value={value} thumbAlignment="edge" style={{ width: 100 }}>
+            <Slider.Control ref={() => {}} style={{ width: 100, height: 10 }}>
+              <Slider.Track style={{ width: 100, height: 10 }}>
+                <Slider.Thumb data-testid="thumb" style={{ width: 10, height: 10 }} />
+              </Slider.Track>
+            </Slider.Control>
+          </Slider.Root>
+        );
+      }
+
+      const { setProps } = await render(<App value={0} />);
+      const thumb = screen.getByTestId('thumb');
+      await waitFor(() => expect(thumb.style.getPropertyValue('--position')).toBe('5%'));
+
+      await setProps({ value: 100 });
+      expect(thumb.style.getPropertyValue('--position')).toBe('95%');
+    },
+  );
+
+  it.skipIf(isJSDOM).each([
+    { name: 'removed', suspended: false },
+    { name: 'hidden by Suspense', suspended: true },
+  ])('commits the last dragged value when the control is $name mid-drag', async ({ suspended }) => {
+    const pending = new Promise<never>(() => {});
+    function Suspend(): never {
+      throw pending;
+    }
+
+    const onValueChange = vi.fn();
+    const onValueCommitted = vi.fn();
+
+    const Host = React.forwardRef(function Host(
+      { shown, ...props }: React.ComponentPropsWithoutRef<'div'> & { shown: boolean },
+      ref: React.ForwardedRef<HTMLDivElement>,
+    ) {
+      return shown ? <div {...props} ref={ref} /> : null;
+    });
+
+    function App({ shown }: { shown: boolean }) {
+      return (
+        <form data-testid="form">
+          <Slider.Root
+            name="volume"
+            defaultValue={20}
+            onValueChange={onValueChange}
+            onValueCommitted={onValueCommitted}
+          >
+            <React.Suspense fallback={null}>
+              <Slider.Control
+                data-testid="control"
+                render={<Host shown={shown || suspended} />}
+                style={{ position: 'fixed', top: 0, left: 0, width: 100, height: 10 }}
+              >
+                <Slider.Track style={{ width: 100, height: 10 }}>
+                  <Slider.Thumb />
+                </Slider.Track>
+              </Slider.Control>
+              {suspended && !shown && <Suspend />}
+            </React.Suspense>
+          </Slider.Root>
+        </form>
+      );
+    }
+
+    const { setProps } = await render(<App shown />);
+    const pointer = { pointerId: 1, pointerType: 'mouse', buttons: 1, clientY: 5 };
+    const control = screen.getByTestId('control');
+    // Synthetic pointer ids can't be captured.
+    control.setPointerCapture = () => {};
+
+    fireEvent.pointerDown(control, { ...pointer, button: 0, clientX: 30 });
+    fireEvent.pointerMove(document, { ...pointer, clientX: 31 });
+    expect(onValueChange.mock.lastCall?.[0]).toBe(31);
+
+    await setProps({ shown: false });
+    expect(control.isConnected).toBe(suspended);
+    expect(control.getBoundingClientRect().width).toBe(0);
+    fireEvent.pointerMove(document, { ...pointer, clientX: 40 });
+    fireEvent.pointerUp(document, { ...pointer, buttons: 0, clientX: 40 });
+
+    expect(onValueChange.mock.lastCall?.[0]).toBe(31);
+    expect(onValueCommitted).toHaveBeenCalledOnce();
+    expect(onValueCommitted.mock.calls[0][0]).toBe(31);
+    await setProps({ shown: true });
+    expect(new FormData(screen.getByTestId<HTMLFormElement>('form')).get('volume')).toBe('31');
   });
 });

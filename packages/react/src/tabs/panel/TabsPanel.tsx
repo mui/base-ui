@@ -12,7 +12,7 @@ import { useRenderElement } from '../../internals/useRenderElement';
 import type { BaseUIComponentProps } from '../../internals/types';
 import { useCompositeListItem } from '../../internals/composite/list/useCompositeListItem';
 import { tabsStateAttributesMapping } from '../root/stateAttributesMapping';
-import { useTabsRootContext } from '../root/TabsRootContext';
+import { findTab, useTabsRootContext } from '../root/TabsRootContext';
 import type { TabsRootState } from '../root/TabsRoot';
 import type { TabsTab } from '../tab/TabsTab';
 import * as TabsPanelDataAttributes from './TabsPanelDataAttributes';
@@ -32,11 +32,11 @@ export const TabsPanel = React.forwardRef(function TabsPanel(
   componentProps: TabsPanel.Props,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const { className, value, render, keepMounted = false, style, ...elementProps } = componentProps;
+  const { value, keepMounted = false, ...elementProps } = componentProps;
 
   const {
     value: selectedValue,
-    getTabIdByPanelValue,
+    tabMap,
     orientation,
     tabActivationDirection,
     registerMountedTabPanel,
@@ -50,7 +50,7 @@ export const TabsPanel = React.forwardRef(function TabsPanel(
   const { mounted, transitionStatus, setMounted } = useTransitionStatus(open);
   const hidden = !mounted;
 
-  const correspondingTabId = getTabIdByPanelValue(value);
+  const correspondingTabId = findTab(tabMap, value)?.[1].id;
 
   const state: TabsPanelState = {
     hidden,
@@ -60,10 +60,9 @@ export const TabsPanel = React.forwardRef(function TabsPanel(
   };
 
   const panelRef = React.useRef<HTMLDivElement | null>(null);
-  const shouldRender = keepMounted || mounted;
 
-  const element = useRenderElement('div', componentProps, {
-    enabled: shouldRender,
+  const element = useRenderElement('div', elementProps, {
+    enabled: keepMounted || mounted,
     state,
     ref: [forwardedRef, listItemRef, panelRef],
     props: [
@@ -96,12 +95,12 @@ export const TabsPanel = React.forwardRef(function TabsPanel(
     // On React 17 `useId` resolves in a passive effect, so `id` is still
     // undefined during this layout effect on the first commit. Skip the
     // registration until the effect re-runs with the resolved id.
-    if (id == null || !shouldRender) {
+    if (id == null || (!open && !keepMounted)) {
       return undefined;
     }
 
     return registerMountedTabPanel(value, id);
-  }, [shouldRender, value, id, registerMountedTabPanel]);
+  }, [open, keepMounted, value, id, registerMountedTabPanel]);
 
   return element;
 });

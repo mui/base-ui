@@ -1,33 +1,17 @@
 'use client';
 import * as React from 'react';
-import { NOOP } from '@base-ui/utils/empty';
 import { useMenuFilterItem } from '../filter-root/MenuFilterContext';
 import { useMenuRootContext } from '../root/MenuRootContext';
-import { useRenderElement } from '../../internals/useRenderElement';
 import type { BaseUIComponentProps, NonNativeButtonProps } from '../../internals/types';
 import { useMenuRadioGroupContext } from '../radio-group/MenuRadioGroupContext';
 import { MenuRadioItemContext } from './MenuRadioItemContext';
-import { itemMapping } from '../utils/stateAttributesMapping';
-import { useRegularMenuItem } from '../item/useMenuItem';
-import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
-import { REASONS } from '../../internals/reasons';
+import { useCheckableMenuItem } from '../item/useCheckableMenuItem';
 
 const MenuRadioItemPlain = React.forwardRef(function MenuRadioItemPlain(
   componentProps: MenuRadioItem.Props,
   forwardedRef: React.ForwardedRef<HTMLElement>,
 ) {
-  const {
-    render,
-    className,
-    id: idProp,
-    label,
-    nativeButton = false,
-    disabled: disabledProp = false,
-    closeOnClick = false,
-    value,
-    style,
-    ...elementProps
-  } = componentProps;
+  const { value, ...itemProps } = componentProps;
 
   // Reports a missing `Menu.Root` before a missing `Menu.RadioGroup`.
   useMenuRootContext();
@@ -37,44 +21,13 @@ const MenuRadioItemPlain = React.forwardRef(function MenuRadioItemPlain(
     disabled: groupDisabled,
   } = useMenuRadioGroupContext();
 
-  const { disabled, highlighted, itemProps, getItemProps, ref } = useRegularMenuItem(
-    { label, id: idProp, disabled: disabledProp || groupDisabled, closeOnClick, nativeButton },
+  const { element, state } = useCheckableMenuItem(
+    { ...itemProps, disabled: itemProps.disabled || groupDisabled },
     forwardedRef,
+    'menuitemradio',
+    selectedValue === value,
+    (eventDetails) => setSelectedValue(value, eventDetails),
   );
-  const checked = selectedValue === value;
-
-  const state: MenuRadioItemState = React.useMemo(
-    () => ({
-      disabled,
-      highlighted,
-      checked,
-    }),
-    [disabled, highlighted, checked],
-  );
-
-  function handleClick(event: React.MouseEvent) {
-    const details = createChangeEventDetails(REASONS.itemPress, event.nativeEvent, undefined, {
-      preventUnmountOnClose: NOOP,
-    });
-
-    setSelectedValue(value, details);
-  }
-
-  const element = useRenderElement('div', componentProps, {
-    state,
-    stateAttributesMapping: itemMapping,
-    props: [
-      itemProps,
-      {
-        role: 'menuitemradio',
-        'aria-checked': checked,
-        onClick: handleClick,
-      },
-      elementProps,
-      getItemProps,
-    ],
-    ref,
-  });
 
   return <MenuRadioItemContext.Provider value={state}>{element}</MenuRadioItemContext.Provider>;
 });

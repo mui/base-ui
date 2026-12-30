@@ -17,14 +17,7 @@ export const DialogClose = React.forwardRef(function DialogClose(
   componentProps: DialogClose.Props,
   forwardedRef: React.ForwardedRef<HTMLButtonElement>,
 ) {
-  const {
-    render,
-    className,
-    style,
-    disabled = false,
-    nativeButton = true,
-    ...elementProps
-  } = componentProps;
+  const { disabled = false, nativeButton = true, ...elementProps } = componentProps;
 
   const store = useDialogRootContext();
   const open = store.useState('open');
@@ -42,7 +35,7 @@ export const DialogClose = React.forwardRef(function DialogClose(
     }
   }
 
-  return useRenderElement('button', componentProps, {
+  return useRenderElement('button', elementProps, {
     state,
     ref: [forwardedRef, buttonRef],
     props: [{ onClick: handleClick }, elementProps, getButtonProps],

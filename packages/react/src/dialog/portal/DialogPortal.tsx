@@ -22,7 +22,7 @@ export const DialogPortal = React.forwardRef(function DialogPortal(
 
   const store = useDialogRootContext();
   const mounted = store.useState('mounted');
-  const modal = store.useState('modal');
+  const modal = store.useField('modal');
   const open = store.useState('open');
 
   if (!mounted && !keepMounted) {

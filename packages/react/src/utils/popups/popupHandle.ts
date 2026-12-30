@@ -79,12 +79,6 @@ export class BasePopupHandle<
   private readonly attachedStores: Store[] = [];
 
   /**
-   * Store of the root that currently controls the handle: the most recently attached one still
-   * mounted, or `null` when no root is attached. Imperative methods are no-ops while this is `null`.
-   */
-  private attachedStoreValue: Store | null = null;
-
-  /**
    * Listeners notified when `attachedStore` changes, so detached triggers can follow the store pointer.
    */
   private readonly storeListeners = new Set<() => void>();
@@ -108,8 +102,12 @@ export class BasePopupHandle<
     private readonly throwOnMissingTrigger: boolean = true,
   ) {}
 
-  protected get attachedStore() {
-    return this.attachedStoreValue;
+  /**
+   * Store of the root that currently controls the handle: the most recently attached one still
+   * mounted, or `null` when no root is attached. Imperative methods are no-ops while this is `null`.
+   */
+  protected get attachedStore(): Store | null {
+    return this.attachedStores[this.attachedStores.length - 1] ?? null;
   }
 
   /**
@@ -118,7 +116,7 @@ export class BasePopupHandle<
    * @internal
    */
   get store(): HandleStore {
-    return this.attachedStoreValue ?? this.fallbackStore;
+    return this.attachedStore ?? this.fallbackStore;
   }
 
   /**
@@ -151,7 +149,7 @@ export class BasePopupHandle<
    */
   attachStore(newStore: Store) {
     this.attachedStores.push(newStore);
-    this.setActiveStore(newStore);
+    this.notifyStoreListeners();
 
     if (process.env.NODE_ENV !== 'production') {
       if (this.attachedStores.length > 1) {
@@ -161,7 +159,7 @@ export class BasePopupHandle<
         // the transition has settled (more than one root stayed mounted), so a clean handoff doesn't
         // warn regardless of the exact unmount timing.
         // The warning frame only exists in development; it is created lazily so it never appears on
-        // instances in production (like `controlledValues` in `ReactStore`).
+        // instances in production (like `controlledValues` in `useControlledProp`).
         const dev = this as this & { overlapWarningFrame?: AnimationFrame | undefined };
         (dev.overlapWarningFrame ??= AnimationFrame.create()).request(() => {
           if (this.attachedStores.length > 1) {
@@ -177,27 +175,28 @@ export class BasePopupHandle<
 
     return () => {
       const index = this.attachedStores.lastIndexOf(newStore);
-      if (index !== -1) {
-        this.attachedStores.splice(index, 1);
+      if (index === -1) {
+        return;
       }
-      // Restore control to the most recently attached root that is still mounted (or detach fully if
-      // none remain). Clearing unconditionally would leave a still-mounted older root uncontrollable
-      // when a newer overlapping root detaches first (e.g. a canceled route transition).
-      this.setActiveStore(this.attachedStores[this.attachedStores.length - 1] ?? null);
+
+      this.attachedStores.splice(index, 1);
+
+      // Only detaching the newest root hands control to another one: the most recently attached root
+      // that is still mounted (e.g. a canceled route transition), or none.
+      if (index === this.attachedStores.length) {
+        this.notifyStoreListeners();
+      }
     };
   }
 
   /**
-   * Sets the store that currently controls the handle and notifies subscribers when it changes, so
-   * detached triggers re-render and migrate their registration to the new store.
+   * Notifies subscribers so detached triggers re-render and migrate their registration to the
+   * current store.
    */
-  private setActiveStore(store: Store | null) {
-    if (this.attachedStoreValue !== store) {
-      this.attachedStoreValue = store;
-      this.storeListeners.forEach((listener) => {
-        listener();
-      });
-    }
+  private notifyStoreListeners() {
+    this.storeListeners.forEach((listener) => {
+      listener();
+    });
   }
 
   /**
@@ -262,9 +261,9 @@ export class BasePopupHandle<
     let triggerElement: Element | undefined;
     if (triggerId) {
       for (let i = this.attachedStores.length - 1; i >= 0 && !triggerElement; i -= 1) {
-        triggerElement = this.attachedStores[i].context.triggerElements.getById(triggerId);
+        triggerElement = this.attachedStores[i].context.triggerElements.get(triggerId);
       }
-      triggerElement ??= this.fallbackStore.context.triggerElements.getById(triggerId);
+      triggerElement ??= this.fallbackStore.context.triggerElements.get(triggerId);
     }
 
     if (triggerId && !triggerElement) {

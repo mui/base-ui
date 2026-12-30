@@ -20,12 +20,7 @@ export const PreviewCardViewport = React.forwardRef(function PreviewCardViewport
   const store = usePreviewCardRootContext();
   const { side } = usePreviewCardPositionerContext();
 
-  return usePopupViewport({
-    componentProps,
-    forwardedRef,
-    store,
-    side,
-  });
+  return usePopupViewport(componentProps, forwardedRef, store, side);
 });
 
 export interface PreviewCardViewportState {

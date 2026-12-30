@@ -20,12 +20,7 @@ export const TooltipViewport = React.forwardRef(function TooltipViewport(
   const store = useTooltipRootContext();
   const { side } = useTooltipPositionerContext();
 
-  return usePopupViewport({
-    componentProps,
-    forwardedRef,
-    store,
-    side,
-  });
+  return usePopupViewport(componentProps, forwardedRef, store, side);
 });
 
 export interface TooltipViewportState {

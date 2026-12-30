@@ -28,9 +28,6 @@ export const OTPFieldInput = React.forwardRef(function OTPFieldInput(
   const {
     'aria-label': externalAriaLabel,
     'aria-labelledby': externalAriaLabelledBy,
-    render,
-    className,
-    style,
     ...elementProps
   } = componentProps;
 
@@ -247,11 +244,10 @@ export const OTPFieldInput = React.forwardRef(function OTPFieldInput(
         return;
       }
 
-      const fullSelection =
-        event.currentTarget.selectionStart === 0 &&
-        event.currentTarget.selectionEnd === event.currentTarget.value.length;
+      const { selectionStart, selectionEnd } = event.currentTarget;
 
-      if (event.key.length === 1 && fullSelection && slotValue === event.key) {
+      // Retyping a selected character doesn't change the slot, so `onChange` never fires for it.
+      if (event.key === slotValue && selectionStart !== selectionEnd && !hasBoundaryModifier) {
         stopEvent(event);
         if (index < length - 1) {
           focusInput(index + 1);
@@ -293,7 +289,7 @@ export const OTPFieldInput = React.forwardRef(function OTPFieldInput(
     },
   };
 
-  return useRenderElement('input', componentProps, {
+  return useRenderElement('input', elementProps, {
     ref: [forwardedRef, listItemRef, inputRef],
     state: inputState,
     props: [inputProps, elementProps],

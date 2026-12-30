@@ -19,7 +19,7 @@ export const RadioIndicator = React.forwardRef(function RadioIndicator(
   componentProps: RadioIndicator.Props,
   forwardedRef: React.ForwardedRef<HTMLSpanElement>,
 ) {
-  const { render, className, style, keepMounted = false, ...elementProps } = componentProps;
+  const { keepMounted = false, ...elementProps } = componentProps;
 
   const rootState = useRadioRootContext();
 
@@ -46,7 +46,7 @@ export const RadioIndicator = React.forwardRef(function RadioIndicator(
     },
   });
 
-  return useRenderElement('span', componentProps, {
+  return useRenderElement('span', elementProps, {
     enabled: keepMounted || mounted,
     ref: [forwardedRef, indicatorRef],
     state,

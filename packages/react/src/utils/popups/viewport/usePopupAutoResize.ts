@@ -2,9 +2,8 @@
 import * as React from 'react';
 import { useAnimationFrame } from '@base-ui/utils/useAnimationFrame';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
-import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { EMPTY_OBJECT } from '@base-ui/utils/empty';
-import type { Dimensions } from '@floating-ui/react-dom';
+import type { Dimensions } from '../positioning/types';
 import { useAnimationsFinished } from '../../../internals/useAnimationsFinished';
 import { getCssDimensions } from '../../getCssDimensions';
 import type { Side } from '../../../internals/useAnchorPositioning';
@@ -20,8 +19,8 @@ export function usePopupAutoResize(parameters: UsePopupAutoResizeParameters) {
     positionerElement,
     content,
     mounted,
-    onMeasureLayout: onMeasureLayoutParam,
-    onMeasureLayoutComplete: onMeasureLayoutCompleteParam,
+    onMeasureLayout,
+    onMeasureLayoutComplete,
     side,
     direction,
   } = parameters;
@@ -31,9 +30,6 @@ export function usePopupAutoResize(parameters: UsePopupAutoResizeParameters) {
   const animationFrame = useAnimationFrame();
 
   const committedDimensionsRef = React.useRef<Dimensions | null>(null);
-
-  const onMeasureLayout = useStableCallback(onMeasureLayoutParam);
-  const onMeasureLayoutComplete = useStableCallback(onMeasureLayoutCompleteParam);
 
   const anchoringStyles = React.useMemo(
     () => getPopupAnchoringStyles(side, direction),
@@ -59,46 +55,40 @@ export function usePopupAutoResize(parameters: UsePopupAutoResizeParameters) {
     // Measure the rendered size to enable transitions:
     setPopupCssSize(popupElement, 'auto');
 
-    const restorePopupOverrides = applyElementStyles(popupElement, {
+    const restorePopupStyles = applyElementStyles(popupElement, {
       position: 'static',
       transform: 'none',
       scale: '1',
     });
-    const restorePositionerAvailableSize = applyElementStyles(positionerElement, {
+    const restorePositionerStyles = applyElementStyles(positionerElement, {
       [CommonPositionerCssVars.availableWidth]: 'max-content',
       [CommonPositionerCssVars.availableHeight]: 'max-content',
     });
-
-    function restoreMeasurementOverrides() {
-      restorePopupOverrides();
-      restorePositionerAvailableSize();
-    }
 
     onMeasureLayout();
 
     setPositionerCssSize(positionerElement, 'max-content');
 
+    // `null` on the first measurement of each open.
     const previousDimensions = committedDimensionsRef.current;
     const newDimensions = getCssDimensions(popupElement);
 
     // Commit immediately so future content changes have a stable previous size.
     committedDimensionsRef.current = newDimensions;
 
-    // Initial render (for each time the popup opens).
-    if (previousDimensions === null) {
-      setPositionerCssSize(positionerElement, newDimensions);
-      restoreMeasurementOverrides();
-      onMeasureLayoutComplete(null);
-
-      return restoreAnchoringStyles;
+    if (previousDimensions) {
+      setPopupCssSize(popupElement, previousDimensions);
     }
 
-    // Subsequent renders while open (when `content` changes).
-    setPopupCssSize(popupElement, previousDimensions);
-    restoreMeasurementOverrides();
+    restorePopupStyles();
+    restorePositionerStyles();
     onMeasureLayoutComplete(previousDimensions);
 
     setPositionerCssSize(positionerElement, newDimensions);
+
+    if (!previousDimensions) {
+      return restoreAnchoringStyles;
+    }
 
     const abortController = new AbortController();
 
@@ -147,11 +137,11 @@ interface UsePopupAutoResizeParameters {
    */
   content: unknown;
   /**
-   * Callback fired immediately before measuring the dimensions of the new content.
+   * Callback fired immediately before measuring the dimensions of the new content. Must be stable.
    */
   onMeasureLayout: () => void;
   /**
-   * Callback fired after the new dimensions have been measured.
+   * Callback fired after the new dimensions have been measured. Must be stable.
    *
    * @param previousDimensions Dimensions before the change, or `null` if this is the first measurement.
    */
@@ -178,22 +168,15 @@ function getPopupAnchoringStyles(side: Side, direction: 'ltr' | 'rtl'): React.CS
   };
 }
 
-function overrideElementStyle(element: HTMLElement, property: string, value: string) {
-  const originalValue = element.style.getPropertyValue(property);
-  element.style.setProperty(property, value);
+function applyElementStyles({ style }: HTMLElement, styles: Record<string, string>) {
+  const originalValues = Object.keys(styles).map((property) => {
+    const originalValue = style.getPropertyValue(property);
+    style.setProperty(property, styles[property]);
+    return [property, originalValue];
+  });
 
   return () => {
-    element.style.setProperty(property, originalValue);
-  };
-}
-
-function applyElementStyles(element: HTMLElement, styles: Record<string, string>) {
-  const restorers = Object.entries(styles).map(([key, value]) =>
-    overrideElementStyle(element, key, value),
-  );
-
-  return () => {
-    restorers.forEach((restore) => restore());
+    originalValues.forEach(([property, value]) => style.setProperty(property, value));
   };
 }
 

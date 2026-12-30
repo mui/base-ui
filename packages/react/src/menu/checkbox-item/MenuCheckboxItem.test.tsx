@@ -228,7 +228,7 @@ describe('<Menu.CheckboxItem />', () => {
     });
 
     it.skipIf(isJSDOM)(
-      'does not toggle when Space is pressed during an active typeahead session',
+      'toggles with the first Space that is not part of the typed label',
       async () => {
         const onCheckedChange = vi.fn();
         const { user } = await render(
@@ -256,13 +256,46 @@ describe('<Menu.CheckboxItem />', () => {
           expect(itemTwo).toHaveFocus();
         });
 
-        await user.keyboard('[Space]');
+        expect(onCheckedChange).not.toHaveBeenCalled();
+
         await user.keyboard('[Space]');
 
-        expect(onCheckedChange.mock.calls.length > 0).toBe(false);
-        expect(itemTwo).toHaveAttribute('aria-checked', 'false');
+        expect(onCheckedChange).toHaveBeenCalledTimes(1);
+        expect(itemTwo).toHaveAttribute('aria-checked', 'true');
       },
     );
+
+    it.skipIf(isJSDOM)('starts a new typeahead search after Space toggles the item', async () => {
+      const { user } = await render(
+        <Menu.Root open>
+          <Menu.Portal>
+            <Menu.Positioner>
+              <Menu.Popup>
+                <Menu.CheckboxItem>Apple</Menu.CheckboxItem>
+                <Menu.CheckboxItem>Banana</Menu.CheckboxItem>
+                <Menu.CheckboxItem>Cherry</Menu.CheckboxItem>
+              </Menu.Popup>
+            </Menu.Positioner>
+          </Menu.Portal>
+        </Menu.Root>,
+      );
+
+      const [apple, banana, cherry] = screen.getAllByRole('menuitemcheckbox');
+      await act(async () => apple.focus());
+
+      await user.keyboard('b');
+      await waitFor(() => {
+        expect(banana).toHaveFocus();
+      });
+
+      await user.keyboard('[Space]');
+      expect(banana).toHaveAttribute('aria-checked', 'true');
+
+      await user.keyboard('c');
+      await waitFor(() => {
+        expect(cherry).toHaveFocus();
+      });
+    });
 
     it(`toggles the checked state when Enter is pressed`, async ({ skip }) => {
       if (isJSDOM) {

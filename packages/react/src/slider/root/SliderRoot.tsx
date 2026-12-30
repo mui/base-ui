@@ -57,14 +57,12 @@ export const SliderRoot = React.forwardRef(function SliderRoot<
 >(componentProps: SliderRoot.Props<Value>, forwardedRef: React.ForwardedRef<HTMLDivElement>) {
   const {
     'aria-labelledby': ariaLabelledByProp,
-    className,
     defaultValue,
     disabled: disabledProp = false,
     id: idProp,
     format,
     largeStep = 10,
     locale,
-    render,
     max = 100,
     min = 0,
     minStepsBetweenValues = 0,
@@ -77,7 +75,6 @@ export const SliderRoot = React.forwardRef(function SliderRoot<
     thumbCollisionBehavior = 'push',
     thumbAlignment = 'center',
     value: valueProp,
-    style,
     ...elementProps
   } = componentProps;
 
@@ -144,12 +141,6 @@ export const SliderRoot = React.forwardRef(function SliderRoot<
 
     if (value !== -1) {
       setLastUsedThumbIndex(value);
-    }
-  });
-
-  const registerFieldControlRef = useStableCallback((element: HTMLElement | null) => {
-    if (element) {
-      controlRef.current = element;
     }
   });
 
@@ -298,7 +289,6 @@ export const SliderRoot = React.forwardRef(function SliderRoot<
       locale,
       name,
       onValueCommitted,
-      registerFieldControlRef,
       renderBeforeHydration: thumbAlignment === 'edge',
       setActive,
       setDragging,
@@ -324,7 +314,6 @@ export const SliderRoot = React.forwardRef(function SliderRoot<
       name,
       onValueCommitted,
       range,
-      registerFieldControlRef,
       setActive,
       setValue,
       state,
@@ -334,7 +323,7 @@ export const SliderRoot = React.forwardRef(function SliderRoot<
     ],
   );
 
-  const element = useRenderElement('div', componentProps, {
+  const element = useRenderElement('div', elementProps, {
     state,
     ref: [forwardedRef, sliderRef],
     props: [

@@ -16,7 +16,7 @@ export function useMenuItemIndicator(
   forwardedRef: React.ForwardedRef<HTMLSpanElement>,
   item: Omit<MenuItemIndicatorState, 'transitionStatus'>,
 ) {
-  const { render, className, style, keepMounted = false, ...elementProps } = componentProps;
+  const { keepMounted = false, ...elementProps } = componentProps;
 
   const indicatorRef = React.useRef<HTMLSpanElement | null>(null);
 
@@ -41,14 +41,16 @@ export function useMenuItemIndicator(
     transitionStatus,
   };
 
-  return useRenderElement('span', componentProps, {
+  return useRenderElement('span', elementProps, {
     state,
     ref: [forwardedRef, indicatorRef],
     stateAttributesMapping: itemMapping,
-    props: {
-      'aria-hidden': true,
-      ...elementProps,
-    },
+    props: [
+      {
+        'aria-hidden': true,
+      },
+      elementProps,
+    ],
     enabled: keepMounted || mounted,
   });
 }

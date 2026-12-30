@@ -20,12 +20,7 @@ export const MenuViewport = React.forwardRef(function MenuViewport(
   const { store } = useMenuRootContext();
   const { side } = useMenuPositionerContext();
 
-  return usePopupViewport({
-    componentProps,
-    forwardedRef,
-    store,
-    side,
-  });
+  return usePopupViewport(componentProps, forwardedRef, store, side);
 });
 
 export interface MenuViewportState {

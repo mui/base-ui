@@ -22,6 +22,7 @@ type Size = 'xs' | 's' | 'm' | 'l' | 'xl';
 
 export default function AnchorPositioning() {
   const [anchorEl, setAnchorEl] = React.useState<HTMLDivElement | null>(null);
+  const [positionerElement, setPositionerElement] = React.useState<HTMLDivElement | null>(null);
   const [popupSize, setPopupSize] = React.useState<Size>('xs');
   const [anchorSize, setAnchorSize] = React.useState<Size>('m');
   const [side, setSide] = React.useState<'top' | 'bottom' | 'left' | 'right'>('top');
@@ -44,10 +45,12 @@ export default function AnchorPositioning() {
     fallbackAxisSide: 'end',
   });
 
-  const floatingRootStore = useFloatingRootStore({ open: true, elements: { anchor: anchorEl } });
+  const floatingRootStore = useFloatingRootStore({
+    open: true,
+    elements: { anchor: anchorEl, positionerElement },
+  });
 
   const {
-    refs,
     positionerStyles,
     arrowStyles,
     arrowRef,
@@ -65,7 +68,6 @@ export default function AnchorPositioning() {
     disableAnchorTracking,
     collisionAvoidance,
     mounted: true,
-    keepMounted: true,
   });
 
   const handleInitialScroll = React.useCallback((node: HTMLDivElement | null) => {
@@ -86,7 +88,7 @@ export default function AnchorPositioning() {
 
   const popup = (
     <div
-      ref={refs.setFloating}
+      ref={setPositionerElement}
       style={{
         visibility: visible ? 'visible' : 'hidden',
         ...positionerStyles,

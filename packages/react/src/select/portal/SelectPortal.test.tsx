@@ -1,7 +1,8 @@
 import { describe } from 'vitest';
 import * as React from 'react';
 import { Select } from '@base-ui/react/select';
-import { createRenderer, describeConformance, portalConformanceTests } from '#test-utils';
+import { createRenderer, describeConformance } from '#test-utils';
+import { portalConformanceTests } from '../../../test/portalConformanceTests';
 
 describe('<Select.Portal />', () => {
   const { render } = createRenderer();

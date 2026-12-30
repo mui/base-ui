@@ -15,13 +15,13 @@ export const ListboxGroupLabel = React.forwardRef(function ListboxGroupLabel(
   componentProps: ListboxGroupLabel.Props,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const { className, render, style, id: idProp, ...elementProps } = componentProps;
+  const { id: idProp, ...elementProps } = componentProps;
 
   const { setLabelId } = useListboxGroupContext();
 
   const id = useRegisteredLabelId(componentProps, setLabelId);
 
-  const element = useRenderElement('div', componentProps, {
+  const element = useRenderElement('div', elementProps, {
     ref: forwardedRef,
     props: [{ id, 'aria-hidden': true }, elementProps],
   });

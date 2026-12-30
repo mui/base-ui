@@ -17,7 +17,7 @@ export const AvatarFallback = React.forwardRef(function AvatarFallback(
   componentProps: AvatarFallback.Props,
   forwardedRef: React.ForwardedRef<HTMLSpanElement>,
 ) {
-  const { className, render, delay = 0, style, ...elementProps } = componentProps;
+  const { delay = 0, ...elementProps } = componentProps;
 
   const { imageLoadingStatus } = useAvatarRootContext();
   const [delayPassed, setDelayPassed] = React.useState(delay === 0);
@@ -38,7 +38,7 @@ export const AvatarFallback = React.forwardRef(function AvatarFallback(
     imageLoadingStatus,
   };
 
-  const element = useRenderElement('span', componentProps, {
+  const element = useRenderElement('span', elementProps, {
     state,
     ref: forwardedRef,
     props: elementProps,

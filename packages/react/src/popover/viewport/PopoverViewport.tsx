@@ -20,12 +20,7 @@ export const PopoverViewport = React.forwardRef(function PopoverViewport(
   const store = usePopoverRootContext();
   const { side } = usePopoverPositionerContext();
 
-  return usePopupViewport({
-    componentProps,
-    forwardedRef,
-    store,
-    side,
-  });
+  return usePopupViewport(componentProps, forwardedRef, store, side);
 });
 
 export interface PopoverViewportState {

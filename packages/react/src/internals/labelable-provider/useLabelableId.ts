@@ -3,7 +3,6 @@ import * as React from 'react';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { useRefWithInit } from '@base-ui/utils/useRefWithInit';
-import { NOOP } from '../noop';
 import { useBaseUiId } from '../useBaseUiId';
 import { useLabelableContext } from './LabelableContext';
 
@@ -21,45 +20,37 @@ export function useLabelableId(params: UseLabelableIdParameters = {}) {
   const hadExplicitIdRef = React.useRef(false);
 
   const unregisterControlId = useStableCallback(() => {
-    if (!hasRegisteredRef.current || registerControlId === NOOP) {
-      return;
+    if (hasRegisteredRef.current) {
+      hasRegisteredRef.current = false;
+      registerControlId(controlSourceRef.current, undefined);
     }
-
-    hasRegisteredRef.current = false;
-    registerControlId(controlSourceRef.current, undefined);
   });
 
   useIsoLayoutEffect(() => {
-    if (!enabled || registerControlId === NOOP) {
+    if (!enabled) {
       unregisterControlId();
-      return undefined;
+      return;
     }
-
-    let nextId: string | null | undefined;
 
     if (id !== undefined) {
       hadExplicitIdRef.current = true;
-      nextId = id;
-    } else if (hadExplicitIdRef.current) {
-      nextId = defaultId;
-    } else {
+    } else if (!hadExplicitIdRef.current) {
       // An id-less replacement must claim the provider's fallback so a previously registered
       // explicit id is not retained after its control unmounts.
       resetControlId();
-      return undefined;
+      return;
     }
 
-    // Either the control never had an explicit `id`, or React 17 has not assigned the
-    // fallback id yet. Neither is worth registering.
+    const nextId = id === undefined ? defaultId : id;
+
+    // React 17 may not have assigned the fallback id yet.
     if (nextId === undefined) {
       unregisterControlId();
-      return undefined;
+      return;
     }
 
     hasRegisteredRef.current = true;
     registerControlId(controlSourceRef.current, nextId);
-
-    return undefined;
   }, [
     id,
     enabled,

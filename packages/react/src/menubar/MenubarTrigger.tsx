@@ -9,7 +9,8 @@ import { useFocus } from '../utils/popups/interactions/useFocus';
 import { pressableTriggerOpenStateMapping } from '../utils/popups/popupStateMapping';
 import type { PopupInteractionStore } from '../utils/popups/types';
 
-interface MenubarTriggerProps extends Pick<MenuTrigger.Props, 'render' | 'className' | 'style'> {
+interface MenubarTriggerProps {
+  componentProps: Pick<MenuTrigger.Props, 'render' | 'className' | 'style'>;
   store: PopupInteractionStore;
   state: MenuTrigger.State;
   focusEnabled: boolean;
@@ -49,7 +50,7 @@ export function MenubarTrigger(props: MenubarTriggerProps) {
     },
   });
 
-  return useRenderElement('button', props, {
+  return useRenderElement('button', props.componentProps, {
     state,
     ref: [compositeRef, ...refs],
     props: [compositeProps, focusProps.reference, ...triggerProps],

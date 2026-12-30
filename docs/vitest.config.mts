@@ -15,6 +15,9 @@ export default mergeConfig(
       root: resolve(import.meta.dirname, '..'),
       dir: import.meta.dirname,
       environment: 'node',
+      // Dependencies such as stylelint `require()` ES modules, which the `vmForks` pool supports only
+      // from Node.js 24.9.
+      pool: 'forks',
       browser: {
         enabled: false,
         name: 'node',

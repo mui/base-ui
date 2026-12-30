@@ -15,13 +15,13 @@ export const SelectGroupLabel = React.forwardRef(function SelectGroupLabel(
   componentProps: SelectGroupLabel.Props,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const { render, className, style, id: idProp, ...elementProps } = componentProps;
+  const { id: idProp, ...elementProps } = componentProps;
 
   const { setLabelId } = useSelectGroupContext();
 
   const id = useRegisteredLabelId(componentProps, setLabelId);
 
-  return useRenderElement('div', componentProps, {
+  return useRenderElement('div', elementProps, {
     ref: forwardedRef,
     props: [{ id, 'aria-hidden': true }, elementProps],
   });

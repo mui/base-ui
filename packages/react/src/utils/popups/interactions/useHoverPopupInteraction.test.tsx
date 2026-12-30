@@ -17,15 +17,25 @@ describe.skipIf(!isJSDOM)('useHoverPopupInteraction', () => {
     vi.useRealTimers();
   });
 
-  function App(props: { closeDelay?: number; nodeId?: string }) {
+  function App(props: {
+    closeDelay?: number;
+    disableSafePolygon?: boolean;
+    nodeId?: string;
+    popupEnabled?: boolean;
+  }) {
     const [open, setOpen] = React.useState(false);
     const triggerElementRef = React.useRef<Element | null>(null);
     const { refs, context } = useFloating({ open, onOpenChange: setOpen, nodeId: props.nodeId });
     const referenceProps = useHoverTriggerInteraction(context.rootStore, {
       triggerElementRef,
-      delay: { close: props.closeDelay },
+      closeDelay: props.closeDelay,
+      disableSafePolygon: props.disableSafePolygon,
     });
-    useHoverPopupInteraction(context.rootStore, { closeDelay: props.closeDelay });
+
+    useHoverPopupInteraction(context.rootStore, {
+      closeDelay: props.closeDelay,
+      enabled: props.popupEnabled,
+    });
 
     return (
       <React.Fragment>
@@ -67,7 +77,8 @@ describe.skipIf(!isJSDOM)('useHoverPopupInteraction', () => {
   });
 
   it('keeps the popup open when the floating element is entered before closeDelay elapses', async () => {
-    render(<App closeDelay={500} />);
+    // Without the safe polygon, leaving the trigger always starts the close delay.
+    render(<App closeDelay={500} disableSafePolygon />);
 
     const button = screen.getByRole('button');
     fireEvent.mouseEnter(button);
@@ -100,6 +111,29 @@ describe.skipIf(!isJSDOM)('useHoverPopupInteraction', () => {
       vi.advanceTimersByTime(1);
     });
 
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+  });
+
+  it('closes after the close delay when the pointer enters a floating element that cannot be hovered', async () => {
+    render(<App closeDelay={500} disableSafePolygon popupEnabled={false} />);
+
+    const button = screen.getByRole('button');
+    fireEvent.mouseEnter(button);
+    await flushMicrotasks();
+
+    const tooltip = screen.getByRole('tooltip');
+
+    fireEvent.mouseLeave(button, { relatedTarget: tooltip });
+    fireEvent.mouseEnter(tooltip);
+
+    await act(async () => {
+      vi.advanceTimersByTime(499);
+    });
+    expect(screen.getByRole('tooltip')).toBeInTheDocument();
+
+    await act(async () => {
+      vi.advanceTimersByTime(1);
+    });
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
   });
 
@@ -145,6 +179,53 @@ describe.skipIf(!isJSDOM)('useHoverPopupInteraction', () => {
       expect(screen.getByRole('tooltip')).toBeInTheDocument();
     },
   );
+
+  it('follows an open popup that moves to another tree', async () => {
+    const otherTree = new PopupTreeRegistry();
+    const childFloating = document.createElement('div');
+
+    document.body.appendChild(childFloating);
+    onTestFinished(() => childFloating.remove());
+
+    otherTree.addNode({
+      id: 'child',
+      parentId: 'root',
+      context: {
+        open: false,
+        elements: { floating: childFloating, domReference: null },
+        rootStore: { context: {} },
+      },
+    });
+
+    const renderIn = (tree: PopupTreeRegistry) => (
+      <PopupTreeContext.Provider value={tree}>
+        <App closeDelay={100} nodeId="root" />
+      </PopupTreeContext.Provider>
+    );
+
+    const { rerender } = render(renderIn(new PopupTreeRegistry()));
+
+    fireEvent.mouseEnter(screen.getByRole('button'));
+    await flushMicrotasks();
+
+    const tooltip = screen.getByRole('tooltip');
+    fireEvent.mouseEnter(tooltip);
+
+    rerender(renderIn(otherTree));
+    fireEvent.mouseLeave(tooltip, { relatedTarget: childFloating });
+
+    await act(async () => {
+      vi.advanceTimersByTime(100);
+    });
+    expect(screen.getByRole('tooltip')).toBeInTheDocument();
+
+    fireEvent.mouseLeave(tooltip, { relatedTarget: document.body });
+
+    await act(async () => {
+      vi.advanceTimersByTime(100);
+    });
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+  });
 
   it.each([
     { name: 'stays open', childOpen: true },
@@ -200,7 +281,7 @@ describe.skipIf(!isJSDOM)('useHoverPopupInteraction', () => {
         const { refs, context } = useFloating({ open, onOpenChange: setOpen });
         const referenceProps = useHoverTriggerInteraction(context.rootStore, {
           triggerElementRef,
-          delay: { close: 100 },
+          closeDelay: 100,
         });
         useHoverPopupInteraction(context.rootStore, { closeDelay: 100 });
 

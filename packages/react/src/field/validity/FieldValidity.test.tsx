@@ -1,11 +1,13 @@
 import * as React from 'react';
-import { expect, vi, describe, it } from 'vitest';
+import { beforeAll, expect, vi, describe, it } from 'vitest';
 import { act, fireEvent, screen } from '@mui/internal-test-utils';
 import { Field } from '@base-ui/react/field';
 import { Form } from '@base-ui/react/form';
-import { createRenderer, isJSDOM } from '#test-utils';
+import { createRenderer, isJSDOM, resetBrowserPointer } from '#test-utils';
 
 describe('<Field.Validity />', () => {
+  beforeAll(resetBrowserPointer);
+
   const { render } = createRenderer();
 
   it('preserves validity identity through focus and blur until validity changes', async () => {
