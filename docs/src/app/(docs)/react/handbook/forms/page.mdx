@@ -187,10 +187,13 @@ import { Field } from '@base-ui/react/field';
 
 ## Submitting data
 
-Use `onSubmit` and `FormData` to read native form controls. For repeated names, `formData.getAll('guest')` returns all the submitted values.
+Use `onSubmit` and `FormData` to submit the form's values, including any native form controls. For repeated names, `formData.getAll('guest')` returns all the submitted values.
 
 ```tsx title="Native submission using onSubmit"
-<form
+import { Field } from '@base-ui/react/field';
+import { Form } from '@base-ui/react/form';
+
+<Form
   // @highlight-start
   onSubmit={async (event) => {
     event.preventDefault();
@@ -199,16 +202,16 @@ Use `onSubmit` and `FormData` to read native form controls. For repeated names, 
     await fetch('/api/guests', { method: 'POST', body: formData });
   }}
 >
-  <label>
-    First guest
-    <input name="guest" />
-  </label>
-  <label>
-    Second guest
-    <input name="guest" />
-  </label>
+  <Field.Root name="guest">
+    <Field.Label>First guest</Field.Label>
+    <Field.Control />
+  </Field.Root>
+  <Field.Root name="guest">
+    <Field.Label>Second guest</Field.Label>
+    <Field.Control />
+  </Field.Root>
   <button type="submit">Save guests</button>
-</form>
+</Form>;
 ```
 
 `onFormSubmit` receives [named fields registered through `<Field.Root>`](/react/components/form#submit-form-values-as-a-javascript-object) as a JavaScript object and `eventDetails` as a second argument. It automatically calls `preventDefault()` on the native submit event.

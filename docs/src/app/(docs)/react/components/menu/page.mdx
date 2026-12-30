@@ -284,6 +284,10 @@ Wrap the content in `<Menu.Viewport>`, then transition the positioner's inset pr
   transition-property: top, left, right, bottom;
 }
 
+.Positioner[data-instant] {
+  transition: none;
+}
+
 .Popup {
   width: var(--popup-width, auto);
   height: var(--popup-height, auto);
