@@ -12,6 +12,7 @@ interface ModifierState {
  * modifier state, which `click()` always reports as unpressed. Like `click()`,
  * the untrusted click still runs native activation behavior (form submission,
  * link navigation).
+ * Like `click()`, it does nothing on a disabled form control.
  * `detail` defaults to 0 and `pointerType` to `''` (the native convention for
  * keyboard-generated clicks). When the click represents a mouse gesture, pass
  * `detail: 1` and `pointerType: 'mouse'` so consumers don't classify it as a
@@ -25,6 +26,10 @@ export function dispatchClickWithModifiers(
     pointerType = '',
   }: { detail?: number | undefined; pointerType?: string | undefined } = {},
 ) {
+  if (target.matches(':disabled')) {
+    return;
+  }
+
   const event = new (ownerWindow(target).MouseEvent)('click', {
     bubbles: true,
     cancelable: true,
