@@ -42,6 +42,14 @@ export function isEventTargetWithin(event: Event, node: Node | null | undefined)
   return eventAgain.target != null && contains(node as Element, eventAgain.target as Element);
 }
 
+// React also delivers events from portaled descendants outside the current target in the DOM.
+export function isEventFromCurrentTarget(event: React.SyntheticEvent) {
+  return (
+    event.target === event.currentTarget ||
+    isEventTargetWithin(event.nativeEvent, event.currentTarget)
+  );
+}
+
 export function isRootElement(element: Element): boolean {
   return element.matches('html,body');
 }
@@ -82,7 +90,7 @@ export function matchesFocusVisible(element: Element | null) {
   }
   try {
     return element.matches(':focus-visible');
-  } catch (_e) {
+  } catch {
     return true;
   }
 }

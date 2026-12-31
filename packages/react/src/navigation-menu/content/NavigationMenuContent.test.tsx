@@ -6,12 +6,12 @@ import { createRenderer, describeConformance } from '#test-utils';
 describe('<NavigationMenu.Content />', () => {
   const { render } = createRenderer();
 
-  describeConformance.skip(<NavigationMenu.Content />, () => ({
+  describeConformance(<NavigationMenu.Content />, () => ({
     refInstanceof: window.HTMLDivElement,
     render(node) {
       return render(
         <NavigationMenu.Root value="test">
-          <NavigationMenu.Item>{node}</NavigationMenu.Item>
+          <NavigationMenu.Item value="test">{node}</NavigationMenu.Item>
           <NavigationMenu.Portal>
             <NavigationMenu.Positioner>
               <NavigationMenu.Popup>
@@ -27,13 +27,16 @@ describe('<NavigationMenu.Content />', () => {
   describe('server-side rendering', () => {
     const { renderToString } = createRenderer();
 
-    it('keeps the content mounted (hidden) in the DOM when keepMounted is true', async () => {
-      renderToString(
+    it.each([
+      { name: 'retains hidden content', keepMounted: true, hidden: true },
+      { name: 'omits closed content by default', keepMounted: undefined, hidden: undefined },
+    ])('$name before and after hydration', async ({ keepMounted, hidden }) => {
+      const { hydrate } = renderToString(
         <NavigationMenu.Root>
           <NavigationMenu.List>
             <NavigationMenu.Item>
               <NavigationMenu.Trigger>Item 1</NavigationMenu.Trigger>
-              <NavigationMenu.Content keepMounted data-testid="content-1">
+              <NavigationMenu.Content keepMounted={keepMounted} data-testid="content">
                 <NavigationMenu.Link href="#link-1">Link 1</NavigationMenu.Link>
               </NavigationMenu.Content>
             </NavigationMenu.Item>
@@ -41,92 +44,27 @@ describe('<NavigationMenu.Content />', () => {
           <NavigationMenu.Portal>
             <NavigationMenu.Positioner>
               <NavigationMenu.Popup>
-                <NavigationMenu.Viewport />
+                <NavigationMenu.Viewport data-testid="viewport" />
               </NavigationMenu.Popup>
             </NavigationMenu.Positioner>
           </NavigationMenu.Portal>
         </NavigationMenu.Root>,
       );
 
-      const contents = screen.queryAllByTestId('content-1');
-      expect(contents.length).toBe(1);
+      expect(screen.queryAllByTestId('content')).toHaveLength(keepMounted ? 1 : 0);
+      expect(screen.queryByTestId('content')?.hidden).toBe(hidden);
+
+      hydrate();
+      await flushMicrotasks();
+
+      expect(screen.queryAllByTestId('content')).toHaveLength(keepMounted ? 1 : 0);
+      expect(screen.queryByTestId('content')?.hidden).toBe(hidden);
+
+      fireEvent.click(screen.getByRole('button'));
+      const viewport = await screen.findByTestId('viewport');
+      expect(viewport).toContainElement(screen.getByTestId('content'));
+      expect(screen.getByRole('link')).toBeVisible();
     });
-
-    it('does not keep the content mounted in the DOM when keepMounted is false', async () => {
-      renderToString(
-        <NavigationMenu.Root>
-          <NavigationMenu.List>
-            <NavigationMenu.Item>
-              <NavigationMenu.Trigger>Item 1</NavigationMenu.Trigger>
-              <NavigationMenu.Content data-testid="content-1">
-                <NavigationMenu.Link href="#link-1">Link 1</NavigationMenu.Link>
-              </NavigationMenu.Content>
-            </NavigationMenu.Item>
-          </NavigationMenu.List>
-          <NavigationMenu.Portal>
-            <NavigationMenu.Positioner>
-              <NavigationMenu.Popup>
-                <NavigationMenu.Viewport />
-              </NavigationMenu.Popup>
-            </NavigationMenu.Positioner>
-          </NavigationMenu.Portal>
-        </NavigationMenu.Root>,
-      );
-
-      const contents = screen.queryAllByTestId('content-1');
-      expect(contents.length).toBe(0);
-    });
-  });
-
-  it('keeps the content mounted (hidden) post-hydration when keepMounted is true', async () => {
-    await render(
-      <NavigationMenu.Root>
-        <NavigationMenu.List>
-          <NavigationMenu.Item>
-            <NavigationMenu.Trigger>Item 1</NavigationMenu.Trigger>
-            <NavigationMenu.Content keepMounted data-testid="content-1">
-              <NavigationMenu.Link href="#link-1">Link 1</NavigationMenu.Link>
-            </NavigationMenu.Content>
-          </NavigationMenu.Item>
-        </NavigationMenu.List>
-        <NavigationMenu.Portal>
-          <NavigationMenu.Positioner>
-            <NavigationMenu.Popup>
-              <NavigationMenu.Viewport />
-            </NavigationMenu.Popup>
-          </NavigationMenu.Positioner>
-        </NavigationMenu.Portal>
-      </NavigationMenu.Root>,
-    );
-
-    const contents = screen.queryAllByTestId('content-1');
-    expect(contents.length).toBe(1);
-    expect(contents[0]).toHaveAttribute('hidden');
-  });
-
-  it('does not keep the content mounted post-hydration when keepMounted is false', async () => {
-    await render(
-      <NavigationMenu.Root>
-        <NavigationMenu.List>
-          <NavigationMenu.Item>
-            <NavigationMenu.Trigger>Item 1</NavigationMenu.Trigger>
-            <NavigationMenu.Content data-testid="content-1">
-              <NavigationMenu.Link href="#link-1">Link 1</NavigationMenu.Link>
-            </NavigationMenu.Content>
-          </NavigationMenu.Item>
-        </NavigationMenu.List>
-        <NavigationMenu.Portal>
-          <NavigationMenu.Positioner>
-            <NavigationMenu.Popup>
-              <NavigationMenu.Viewport />
-            </NavigationMenu.Popup>
-          </NavigationMenu.Positioner>
-        </NavigationMenu.Portal>
-      </NavigationMenu.Root>,
-    );
-
-    const contents = screen.queryAllByTestId('content-1');
-    expect(contents.length).toBe(0);
   });
 
   it('moves content into the popup and keeps it there when switching triggers', async () => {

@@ -7,8 +7,6 @@ type PropsOf<T extends React.ElementType> = WithBaseUIEvent<React.ComponentProps
 type InputProps<T extends React.ElementType> =
   PropsOf<T> | ((otherProps: PropsOf<T>) => PropsOf<T>) | undefined;
 
-const EMPTY_PROPS = {};
-
 /* eslint-disable id-denylist */
 /**
  * Merges multiple sets of React props. It follows the Object.assign pattern where the rightmost object's fields overwrite
@@ -60,23 +58,23 @@ export function mergeProps<T extends ElementType>(
 export function mergeProps<T extends ElementType>(a: InputProps<T>, b: InputProps<T>): PropsOf<T>;
 export function mergeProps(a: any, b: any, c?: any, d?: any, e?: any) {
   if (!c && !d && !e && !a) {
-    return createInitialMergedProps(b);
+    return copyProps(b);
   }
 
   // We need to mutably own `merged`.
-  let merged = createInitialMergedProps(a);
+  let merged = copyProps(a);
 
   if (b) {
-    merged = mergeInto(merged, b);
+    merged = mergePropsInto(merged, b);
   }
   if (c) {
-    merged = mergeInto(merged, c);
+    merged = mergePropsInto(merged, c);
   }
   if (d) {
-    merged = mergeInto(merged, d);
+    merged = mergePropsInto(merged, d);
   }
   if (e) {
-    merged = mergeInto(merged, e);
+    merged = mergePropsInto(merged, e);
   }
 
   return merged;
@@ -97,88 +95,75 @@ export function mergeProps(a: any, b: any, c?: any, d?: any, e?: any) {
  * @public
  */
 export function mergePropsN<T extends ElementType>(props: InputProps<T>[]): PropsOf<T> {
-  if (props.length === 0) {
-    return EMPTY_PROPS as PropsOf<T>;
-  }
-  if (props.length === 1) {
-    return createInitialMergedProps(props[0]) as PropsOf<T>;
-  }
-
   // We need to mutably own `merged`.
-  let merged = createInitialMergedProps(props[0]);
+  let merged = copyProps(props[0]);
 
   for (let i = 1; i < props.length; i += 1) {
-    merged = mergeInto(merged, props[i]);
+    merged = mergePropsInto(merged, props[i]);
   }
 
   return merged as PropsOf<T>;
 }
 
-function createInitialMergedProps<T extends ElementType>(inputProps: InputProps<T>) {
-  if (isPropsGetter(inputProps)) {
+function copyProps<T extends ElementType>(inputProps: InputProps<T>): Record<string, any> {
+  if (typeof inputProps === 'function') {
     // Getter-returned handlers intentionally keep their existing semantics.
-    return { ...inputProps(EMPTY_PROPS as PropsOf<T>) };
+    return { ...inputProps({} as PropsOf<T>) };
   }
 
-  const copiedProps = { ...inputProps } as Record<string, any>;
+  const copiedProps: Record<string, any> = { ...inputProps };
 
   // `copiedProps` is our fresh own-object copy, so iterating with `for...in` is safe here.
   // eslint-disable-next-line guard-for-in
   for (const propName in copiedProps) {
-    const propValue = copiedProps[propName];
-    if (isEventHandler(propName, propValue)) {
-      copiedProps[propName] = wrapEventHandler(propValue);
+    const value = copiedProps[propName];
+    if (isEventHandler(propName, value)) {
+      copiedProps[propName] = wrapEventHandler(value);
     }
   }
 
   return copiedProps;
 }
 
-function mergeInto<T extends ElementType>(merged: Record<string, any>, inputProps: InputProps<T>) {
-  if (isPropsGetter(inputProps)) {
+/**
+ * Merges `inputProps` into `merged`, which is mutated. In case of conflicts, `inputProps` win.
+ * With `isComponentProps`, the props that customize a part's element (`render`, `className` and
+ * `style`) are left out.
+ */
+export function mergePropsInto<T extends ElementType>(
+  merged: Record<string, any>,
+  inputProps: InputProps<T>,
+  isComponentProps?: boolean,
+): Record<string, any> {
+  if (typeof inputProps === 'function') {
     return inputProps(merged as PropsOf<T>);
   }
-  return mutablyMergeInto(merged, inputProps);
-}
 
-/**
- * Merges two sets of props. In case of conflicts, the external props take precedence.
- */
-function mutablyMergeInto<T extends ElementType>(
-  mergedProps: Record<string, any>,
-  externalProps: React.ComponentPropsWithRef<T> | undefined,
-) {
-  if (!externalProps) {
-    return mergedProps;
-  }
+  for (const propName in inputProps) {
+    if (
+      isComponentProps &&
+      (propName === 'render' || propName === 'className' || propName === 'style')
+    ) {
+      continue;
+    }
 
-  // eslint-disable-next-line guard-for-in
-  for (const propName in externalProps) {
-    const externalPropValue = externalProps[propName];
+    const value = (inputProps as Record<string, any>)[propName];
 
     switch (propName) {
-      case 'style': {
-        mergedProps[propName] = mergeObjects(
-          mergedProps.style as React.CSSProperties | undefined,
-          externalPropValue as React.CSSProperties | undefined,
-        );
+      case 'style':
+        merged.style = mergeObjects(merged.style, value);
         break;
-      }
-      case 'className': {
-        mergedProps[propName] = mergeClassNames(mergedProps.className, externalPropValue as string);
+      case 'className':
+        merged.className = mergeClassNames(merged.className, value);
         break;
-      }
-      default: {
-        if (isEventHandler(propName, externalPropValue)) {
-          mergedProps[propName] = wrapEventHandler(externalPropValue, mergedProps[propName]);
-        } else {
-          mergedProps[propName] = externalPropValue;
-        }
-      }
+      default:
+        merged[propName] = isEventHandler(propName, value)
+          ? wrapEventHandler(value, merged[propName])
+          : value;
     }
   }
 
-  return mergedProps;
+  return merged;
 }
 
 function isEventHandler(key: string, value: unknown) {
@@ -193,12 +178,6 @@ function isEventHandler(key: string, value: unknown) {
     code <= 90 /* Z */ &&
     (typeof value === 'function' || typeof value === 'undefined')
   );
-}
-
-function isPropsGetter<T extends React.ComponentType>(
-  inputProps: InputProps<T>,
-): inputProps is (props: PropsOf<T>) => PropsOf<T> {
-  return typeof inputProps === 'function';
 }
 
 function wrapEventHandler(handler: Function | undefined, previousHandler?: Function) {

@@ -19,7 +19,7 @@ Renders a `<div>` element.
 | onValueChange   | `((value: string, eventDetails: OTPField.Root.ChangeEventDetails) => void)`                 | -                 | Callback fired when the OTP value changes. The `eventDetails.reason` indicates what triggered the change: `'input-change'` for typing or autofill`'input-clear'` when a character is removed by text input`'input-paste'` for paste interactions`'keyboard'` for keyboard interactions that change the value                                                                                                                                                                                                                                                                                                                                                                     |
 | autoComplete    | `string`                                                                                    | `'one-time-code'` | The input autocomplete attribute. Applied to the first slot and hidden validation input.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | autoSubmit      | `boolean`                                                                                   | `false`           | Whether to submit the owning form when the OTP becomes complete.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| form            | `string`                                                                                    | -                 | A string specifying the `form` element with which the hidden input is associated.&#xA;This string's value must match the id of a `form` element in the same document.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| form            | `string`                                                                                    | -                 | The ID of the form that owns the slot inputs and the hidden input.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | inputMode       | `'none' \| 'text' \| 'tel' \| 'url' \| 'email' \| 'numeric' \| 'decimal' \| 'search'`       | -                 | The virtual keyboard hint applied to the slot inputs and hidden validation input. Built-in validation modes provide sensible defaults, but you can override them when needed.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | length\*        | `number`                                                                                    | -                 | The number of OTP input slots.&#xA;Required so the root can clamp values, detect completion, and generate&#xA;consistent validation markup before all slots hydrate.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | mask            | `boolean`                                                                                   | `false`           | Whether the slot inputs should mask entered characters.&#xA;Pass `type` directly to individual `<OTPField.Input>` parts to use a custom&#xA;input type.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
@@ -37,18 +37,18 @@ Renders a `<div>` element.
 
 **Root Data Attributes:**
 
-| Attribute     | Type | Description                                                                     |
-| :------------ | :--- | :------------------------------------------------------------------------------ |
-| data-disabled | -    | Present when the OTP field is disabled.                                         |
-| data-readonly | -    | Present when the OTP field is readonly.                                         |
-| data-required | -    | Present when the OTP field is required.                                         |
-| data-valid    | -    | Present when the OTP field is in a valid state (when wrapped in Field.Root).    |
-| data-invalid  | -    | Present when the OTP field is in an invalid state (when wrapped in Field.Root). |
-| data-dirty    | -    | Present when the OTP field's value has changed (when wrapped in Field.Root).    |
-| data-touched  | -    | Present when the OTP field has been touched (when wrapped in Field.Root).       |
-| data-complete | -    | Present when all slots are filled.                                              |
-| data-filled   | -    | Present when the OTP field contains at least one character.                     |
-| data-focused  | -    | Present when one of the OTP field inputs is focused.                            |
+| Attribute     | Type | Description                                                 |
+| :------------ | :--- | :---------------------------------------------------------- |
+| data-disabled | -    | Present when the OTP field is disabled.                     |
+| data-readonly | -    | Present when the OTP field is readonly.                     |
+| data-required | -    | Present when the OTP field is required.                     |
+| data-valid    | -    | Present when the enclosing field is valid.                  |
+| data-invalid  | -    | Present when the enclosing field is invalid.                |
+| data-dirty    | -    | Present when the enclosing field's value has changed.       |
+| data-touched  | -    | Present when the enclosing field has been touched.          |
+| data-complete | -    | Present when all slots are filled.                          |
+| data-filled   | -    | Present when the OTP field contains at least one character. |
+| data-focused  | -    | Present when one of the OTP field inputs is focused.        |
 
 ### Root.Props
 
@@ -165,18 +165,18 @@ Renders an `<input>` element.
 
 **Input Data Attributes:**
 
-| Attribute     | Type | Description                                                                     |
-| :------------ | :--- | :------------------------------------------------------------------------------ |
-| data-disabled | -    | Present when the OTP field is disabled.                                         |
-| data-readonly | -    | Present when the OTP field is readonly.                                         |
-| data-required | -    | Present when the OTP field is required.                                         |
-| data-valid    | -    | Present when the OTP field is in a valid state (when wrapped in Field.Root).    |
-| data-invalid  | -    | Present when the OTP field is in an invalid state (when wrapped in Field.Root). |
-| data-dirty    | -    | Present when the OTP field's value has changed (when wrapped in Field.Root).    |
-| data-touched  | -    | Present when the OTP field has been touched (when wrapped in Field.Root).       |
-| data-complete | -    | Present when all slots are filled.                                              |
-| data-filled   | -    | Present when the input contains a character.                                    |
-| data-focused  | -    | Present when any OTP field input is focused.                                    |
+| Attribute     | Type | Description                                           |
+| :------------ | :--- | :---------------------------------------------------- |
+| data-disabled | -    | Present when the OTP field is disabled.               |
+| data-readonly | -    | Present when the OTP field is readonly.               |
+| data-required | -    | Present when the OTP field is required.               |
+| data-valid    | -    | Present when the enclosing field is valid.            |
+| data-invalid  | -    | Present when the enclosing field is invalid.          |
+| data-dirty    | -    | Present when the enclosing field's value has changed. |
+| data-touched  | -    | Present when the enclosing field has been touched.    |
+| data-complete | -    | Present when all slots are filled.                    |
+| data-filled   | -    | Present when the input contains a character.          |
+| data-focused  | -    | Present when any OTP field input is focused.          |
 
 ### Input.Props
 
@@ -264,13 +264,13 @@ declare namespace OTPFieldInputDataAttributes {
   const readonly: 'data-readonly';
   /** Present when the OTP field is required. */
   const required: 'data-required';
-  /** Present when the OTP field is in a valid state (when wrapped in Field.Root). */
+  /** Present when the enclosing field is valid. */
   const valid: 'data-valid';
-  /** Present when the OTP field is in an invalid state (when wrapped in Field.Root). */
+  /** Present when the enclosing field is invalid. */
   const invalid: 'data-invalid';
-  /** Present when the OTP field has been touched (when wrapped in Field.Root). */
+  /** Present when the enclosing field has been touched. */
   const touched: 'data-touched';
-  /** Present when the OTP field's value has changed (when wrapped in Field.Root). */
+  /** Present when the enclosing field's value has changed. */
   const dirty: 'data-dirty';
   /** Present when any OTP field input is focused. */
   const focused: 'data-focused';
@@ -291,13 +291,13 @@ declare namespace OTPFieldRootDataAttributes {
   const readonly: 'data-readonly';
   /** Present when the OTP field is required. */
   const required: 'data-required';
-  /** Present when the OTP field is in a valid state (when wrapped in Field.Root). */
+  /** Present when the enclosing field is valid. */
   const valid: 'data-valid';
-  /** Present when the OTP field is in an invalid state (when wrapped in Field.Root). */
+  /** Present when the enclosing field is invalid. */
   const invalid: 'data-invalid';
-  /** Present when the OTP field has been touched (when wrapped in Field.Root). */
+  /** Present when the enclosing field has been touched. */
   const touched: 'data-touched';
-  /** Present when the OTP field's value has changed (when wrapped in Field.Root). */
+  /** Present when the enclosing field's value has changed. */
   const dirty: 'data-dirty';
   /** Present when the OTP field contains at least one character. */
   const filled: 'data-filled';

@@ -104,7 +104,7 @@ describe('Select filter parts conformance', () => {
 
       try {
         await expect(render(element)).rejects.toThrow(
-          `Base UI: <Select.${part}> must be placed in a select wrapped in <Select.FilterProvider>.`,
+          `<Select.${part}> must be placed in a select wrapped in <Select.FilterProvider>.`,
         );
       } finally {
         errorSpy.mockRestore();
@@ -129,7 +129,7 @@ describe('Select filter parts conformance', () => {
           </Select.Root>,
         ),
       ).rejects.toThrow(
-        'Base UI: <Select.Input> must be placed in a select wrapped in <Select.FilterProvider>.',
+        '<Select.Input> must be placed in a select wrapped in <Select.FilterProvider>.',
       );
     } finally {
       errorSpy.mockRestore();

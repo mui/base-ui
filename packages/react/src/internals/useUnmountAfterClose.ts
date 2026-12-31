@@ -21,7 +21,7 @@ export interface UseUnmountAfterCloseParameters {
   preventUnmountOnClose: boolean;
   /**
    * Writes `preventUnmountOnClose`. Opening starts a new close cycle, so the hook clears it
-   * whenever `open` becomes `true`.
+   * whenever `open` becomes `true`. Must be stable.
    */
   setPreventUnmountOnClose: (preventUnmountOnClose: boolean) => void;
   /**
@@ -55,19 +55,13 @@ export function useUnmountAfterClose(parameters: UseUnmountAfterCloseParameters)
     open,
     ref,
     preventUnmountOnClose,
-    setPreventUnmountOnClose: setPreventUnmountOnCloseParam,
+    setPreventUnmountOnClose,
     onUnmount,
     animateInitialOpen,
     subscribeToAttach,
   } = parameters;
-  const setPreventUnmountOnClose = useStableCallback(setPreventUnmountOnCloseParam);
 
-  const { mounted, setMounted, transitionStatus } = useTransitionStatus(
-    open,
-    false,
-    false,
-    animateInitialOpen,
-  );
+  const { mounted, setMounted, transitionStatus } = useTransitionStatus(open, animateInitialOpen);
 
   // Opening starts a new close cycle. Derive during render so the close-completion hook below
   // reads the value on the same pass, and clear the stored value so it doesn't leak into the next

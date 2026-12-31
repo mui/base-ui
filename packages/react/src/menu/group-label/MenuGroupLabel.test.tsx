@@ -33,7 +33,7 @@ describe('<Menu.GroupLabel />', () => {
 
     try {
       await expect(render(<Menu.GroupLabel />)).rejects.toThrow(
-        'Base UI: MenuGroupContext is missing. Menu group parts must be used within <Menu.Group> or <Menu.RadioGroup>.',
+        'MenuGroupContext is missing. Menu group parts must be used within <Menu.Group> or <Menu.RadioGroup>.',
       );
     } finally {
       errorSpy.mockRestore();

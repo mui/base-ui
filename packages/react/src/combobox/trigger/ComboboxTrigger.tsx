@@ -1,16 +1,13 @@
 'use client';
 import * as React from 'react';
+import { isElementDisabled } from '@base-ui/utils/isElementDisabled';
 import { useTimeout } from '@base-ui/utils/useTimeout';
 import { ownerDocument } from '@base-ui/utils/owner';
 import { contains, getTarget } from '@base-ui/utils/shadowDom';
 import type { BaseUIComponentProps, NativeButtonProps } from '../../internals/types';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { useButton } from '../../internals/use-button';
-import {
-  useComboboxDisabledContext,
-  useComboboxInputValueContext,
-  useComboboxRootContext,
-} from '../root/ComboboxRootContext';
+import { useComboboxDisabledContext, useComboboxRootContext } from '../root/ComboboxRootContext';
 import { triggerStateAttributesMapping } from '../utils/stateAttributesMapping';
 import { useFieldRootContext } from '../../internals/field-root-context/FieldRootContext';
 import { useSetFieldFocused } from '../../internals/field-root-context/useSetFieldFocused';
@@ -21,12 +18,12 @@ import type { FieldRootState } from '../../field/root/FieldRoot';
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
 import { useClick } from '../../utils/popups/interactions/useClick';
-import { useTypeahead } from '../../utils/popups/interactions/useTypeahead';
+import { usePopupTypeahead } from '../../utils/popups/interactions/usePopupTypeahead';
 import type { Side } from '../../internals/useAnchorPositioning';
 import { useLabelableId } from '../../internals/labelable-provider/useLabelableId';
 import { resolveAriaLabelledBy } from '../../utils/resolveAriaLabelledBy';
 import { getComboboxPopupId } from '../root/utils';
-import { useListEmpty, usePopupSide } from '../utils/parts';
+import { useListEmpty } from '../utils/parts';
 
 /**
  * A button that opens the popup.
@@ -58,30 +55,28 @@ export const ComboboxTrigger = React.forwardRef(function ComboboxTrigger(
   const { labelId: fieldLabelId } = useLabelableContext();
   const store = useComboboxRootContext();
 
-  const selectionMode = store.useState('selectionMode');
+  const selectionMode = store.useField('selectionMode');
   const comboboxDisabled = useComboboxDisabledContext();
-  const readOnly = store.useState('readOnly');
-  const required = store.useState('required');
+  const readOnly = store.useField('readOnly');
+  const required = store.useField('required');
   const positionerElement = store.useState('positionerElement');
-  const listElement = store.useState('listElement');
-  const storedPopupId = store.useState('popupElementId');
+  const listElement = store.useField('listElement');
+  const virtualized = store.useField('virtualized');
+  const storedPopupId = store.useField('popupElementId');
   const triggerProps = store.useState('triggerProps', true);
-  const inputInsidePopup = store.useState('inputInsidePopup');
-  const rootId = store.useState('id');
-  const comboboxLabelId = store.useState('labelId');
+  const inputInsidePopup = store.useField('inputInsidePopup');
+  const rootId = store.useField('id');
+  const comboboxLabelId = store.useField('labelId');
   const open = store.useState('open');
-  const selectedValue = store.useState('selectedValue');
-  const activeIndex = store.useState('activeIndex');
-  const selectedIndex = store.useState('selectedIndex');
+  const closedActiveIndex = store.useState('closedActiveIndex');
+  const selectedIndex = store.useField('selectedIndex');
   const hasSelectedValue = store.useState('hasSelectedValue');
-
-  const inputValue = useComboboxInputValueContext();
 
   const focusTimeout = useTimeout();
 
   const disabled = fieldDisabled || comboboxDisabled || disabledProp;
   const listEmpty = useListEmpty();
-  const popupSide = usePopupSide(store);
+  const popupSide = store.useState('visiblePopupSide');
 
   const triggerRef = React.useRef<HTMLElement | null>(null);
   const setFocused = useSetFieldFocused(disabled, triggerRef);
@@ -106,12 +101,18 @@ export const ComboboxTrigger = React.forwardRef(function ComboboxTrigger(
     currentPointerTypeRef.current = event.pointerType;
   }
 
-  const { reference: triggerTypeaheadProps } = useTypeahead(store.interactions, {
+  const { reference: triggerTypeaheadProps } = usePopupTypeahead(store.interactions, {
     // Typeahead on a closed trigger commits a value rather than moving a highlight, so it stays
     // gated on `readOnly`.
     enabled: !open && !readOnly && !comboboxDisabled && selectionMode === 'single',
     listRef: store.context.labelsRef,
-    activeIndex,
+    // Don't match additional whitespace in labels when we can't check every item's disabled state (#5776).
+    normalizeSpaces: listElement != null && !virtualized,
+    disabledIndices(index) {
+      const element = store.context.listRef.current[index];
+      return element != null && isElementDisabled(element);
+    },
+    activeIndex: closedActiveIndex,
     selectedIndex,
     onMatch(index) {
       const nextSelectedValue = store.context.valuesRef.current[index];
@@ -186,8 +187,7 @@ export const ComboboxTrigger = React.forwardRef(function ComboboxTrigger(
           setFocused(false);
 
           if (validationMode === 'onBlur') {
-            const valueToValidate = selectionMode === 'none' ? inputValue : selectedValue;
-            validation.commit(valueToValidate);
+            validation.commit(store.context.getFieldValue());
           }
         },
         onMouseDown(event) {

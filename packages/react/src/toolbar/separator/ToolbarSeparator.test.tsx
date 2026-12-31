@@ -45,7 +45,7 @@ describe('<Toolbar.Separator />', () => {
 
     try {
       await expect(render(<Toolbar.Separator />)).rejects.toThrow(
-        'Base UI: ToolbarRootContext is missing. Toolbar parts must be placed within <Toolbar.Root>.',
+        'ToolbarRootContext is missing. Toolbar parts must be placed within <Toolbar.Root>.',
       );
     } finally {
       errorSpy.mockRestore();

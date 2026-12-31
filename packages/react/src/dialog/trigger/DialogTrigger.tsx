@@ -25,9 +25,6 @@ export const DialogTrigger = fastComponentRef(function DialogTrigger(
   forwardedRef: React.ForwardedRef<HTMLButtonElement>,
 ) {
   const {
-    render,
-    className,
-    style,
     disabled = false,
     nativeButton = true,
     id: idProp,
@@ -41,7 +38,7 @@ export const DialogTrigger = fastComponentRef(function DialogTrigger(
   const store = handleStore ?? dialogRootStore;
   if (!store) {
     throw new Error(
-      'Base UI: <Dialog.Trigger> must be used within <Dialog.Root> or provided with a handle.',
+      '<Dialog.Trigger> must be used within <Dialog.Root> or provided with a handle.',
     );
   }
 
@@ -80,7 +77,7 @@ export const DialogTrigger = fastComponentRef(function DialogTrigger(
 
   const rootTriggerProps = store.useState('triggerProps', isMountedByThisTrigger);
 
-  return useRenderElement('button', componentProps, {
+  return useRenderElement('button', elementProps, {
     state,
     ref: [buttonRef, forwardedRef, registerTrigger, triggerElementRef],
     props: [

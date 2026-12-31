@@ -1,5 +1,301 @@
 # Versions
 
+## v1.10.0
+
+<!-- generated comparing v1.9.0...master -->
+
+_Dec 18, 2026_
+
+### General changes
+
+- Batch animation lookups for elements closing together (#5987) by @flaviendelangle
+- Keep a lazy render element's key when unwrapping it (#6439) by @XeTrinity
+- Share the event wrapper for single and chained handlers (#6543) by @l1219377438-sys
+- Skip hidden return-focus targets inside closed keepMounted popups (#5971) by @atomiks
+- Focus the trigger before a screen reader press opens it (#6016) by @henryqdineen
+- Keep focus inside modal popups when Tab is pressed faster than a frame (#6036) by @atomiks
+- Center an arrow that mounts after the popup is positioned (#6035) by @atomiks
+- Flip capped popups to the larger side after they grow (#6046) by @atomiks
+- Apply the same open-change rules to every popup (#6111) by @michaldudak
+- Ignore outside presses stopped before reaching their target (#6165) by @willhoney7
+- Fall back to portal focus guards when the next or previous focusable ref is empty (#6258) by @jasleenkaur-qed42
+- Complete closing once when `unmount()` runs twice in one commit (#5898) by @michaldudak
+- Deduplicate popup store and handle helpers (#6155) by @hoanle0126
+- Avoid detached arrow measurements and share placement calculations (#6553) by @atomiks
+- Fix events from portaled popups reaching React ancestors twice (#6198) by @TIMMLOPK
+- Avoid a compositor layer per hidden input without a name (#6049) by @flaviendelangle
+- Round Viewport popup positions to device pixels (#6535) by @Saurinpatel20
+- Include the error code in development error messages (#6574) by @Janpot
+- Fix a crash when importing popup components in Vite apps that use React Server Components (#6579) by @chuganzy
+
+### Accordion
+
+- Reflect the part's own `disabled` in `data-disabled` (#6067) by @flaviendelangle
+- Register the rendered id of labels, titles, and descriptions (#6358) by @LukasTy
+
+### Alert Dialog
+
+- Register the rendered id of labels, titles, and descriptions (#6358) by @LukasTy
+- Keep the trigger that reopens a popup during its exit animation (#5896) by @michaldudak
+- Dismiss after dropped IME compositions (#5978) by @jjenzz
+- Wait for container refs before mounting (#5963) by @LukasTy
+- Ignore presses inside layers opened later (#6108) by @jjenzz
+
+### Autocomplete
+
+- Fix update depth error and lost keystrokes when controlled (#6001) by @atomiks
+- Ignore hidden input autofill when the input owns the form value (#6507) by @atomiks
+- Submit the owning form when used outside a Field (#6008) by @atomiks
+- Remove unused `query` from the derived items context (#6060) by @flaviendelangle
+- Keep input labels exposed while the popup is open (#6317) by @okeken
+- Preserve keyboard and pointer highlights when results refresh (#6376) by @atomiks
+- Handle Space and Left/Right based on input text (#5997) by @jjenzz
+- Run on the shared popup store and root (#6014) by @michaldudak
+- Apply `data-instant` to the popup (#6117) by @michaldudak
+- Use a hidden input type outside of forms (#5999) by @Psycarlo
+
+### Checkbox
+
+- Respect a render element's `aria-label` over associated labels (#5982) by @henryqdineen
+
+### Checkbox Group
+
+- Fix parent checkbox cycle with disabled children and outside value changes (#6414) by @atomiks
+
+### Collapsible
+
+- Reflect the part's own `disabled` in `data-disabled` (#6067) by @flaviendelangle
+
+### Combobox
+
+- Register the rendered id of labels, titles, and descriptions (#6358) by @LukasTy
+- Remove unused `query` from the derived items context (#6060) by @flaviendelangle
+- Ignore presses in nested portals (#6164) by @chuganzy
+- Avoid an extra commit when the popup unmounts on close (#6238) by @mdm317
+- Show all options on open when selected label has surrounding spaces (#6445) by @danish975
+- Highlight the first item when ArrowDown reopens during the exit transition (#6447) by @ljjunh
+- Remove `aria-readonly` from `<Combobox.Chip>` (#6544) by @pingshengyanyuren-a11y
+- Keep input labels exposed while the popup is open (#6317) by @okeken
+- Preserve keyboard and pointer highlights when results refresh (#6376) by @atomiks
+- Scope interactive element checks to the boundary (#6395) by @chuganzy
+- Handle Space and Left/Right based on input text (#5997) by @jjenzz
+- Keep highlight when pointer moves onto nested item content (#6199) by @mdm317
+- Run on the shared popup store and root (#6014) by @michaldudak
+- Apply `data-instant` to the popup (#6117) by @michaldudak
+- Use a hidden input type outside of forms (#5999) by @Psycarlo
+- Enable the trigger in the commit that re-enables the root (#6465) by @aliassar
+
+### Context Menu
+
+- Close the open menu on Tab (#6072) by @rohits2501
+- Keep the menu open when pressing the submenu close key on a top-level item (#6391) by @okeken
+
+### Dialog
+
+- Register the rendered id of labels, titles, and descriptions (#6358) by @LukasTy
+- Fix outside press crash when the target is the document (#6057) by @skrabe
+- Let portaled popup keys reach document listeners (#6426) by @EnesKartal
+- Keep generated ids when `id` is `undefined` (#6343) by @henryqdineen
+- Keep the trigger that reopens a popup during its exit animation (#5896) by @michaldudak
+- Dismiss after dropped IME compositions (#5978) by @jjenzz
+- Skip the focus-out close for a popup that already closed (#6088) by @mkantautas
+- Hide `aria-live="off"` content outside modal popups (#6312) by @okeken
+- Wait for container refs before mounting (#5963) by @LukasTy
+- Close only the topmost layer when Escape reaches the document (#5992) by @lyzno1
+- Ignore presses inside layers opened later (#6108) by @jjenzz
+
+### Drawer
+
+- Register the rendered id of labels, titles, and descriptions (#6358) by @LukasTy
+- Let portaled popup keys reach document listeners (#6426) by @EnesKartal
+- Keep generated ids when `id` is `undefined` (#6343) by @henryqdineen
+- Reopen the keyboard after native dismissal on iOS 27 (#5897) by @atomiks
+- Keep native taps on a focused input on Android (#6110) by @atomiks
+- Avoid repeated keyboard alignment scrolls on Android (#6069) by @atomiks
+- Detect keyboards that resize the layout viewport on Android (#6121) by @atomiks
+- Apply the swipe release strength to `<Drawer.Backdrop>` (#6362) by @SirajChokshi
+- Resolve and deduplicate snap points in one pass (#6422) by @sqa2022
+- Ignore pointerdown events from portaled descendants (#6450) by @chuganzy
+- Fix swipes at fractional and reversed horizontal scroll edges (#6559) by @atomiks
+- Avoid an extra render when the drawer detects the swipe direction (#6545) by @sqa2022
+- Keep the trigger that reopens a popup during its exit animation (#5896) by @michaldudak
+- Wait for container refs before mounting (#5963) by @LukasTy
+- Deduplicate swipe dismissal math (#6153) by @hoanle0126
+
+### Field
+
+- Register the rendered id of labels, titles, and descriptions (#6358) by @LukasTy
+
+### Fieldset
+
+- Register the rendered id of labels, titles, and descriptions (#6358) by @LukasTy
+
+### Listbox
+
+- Add the Listbox component (preview) (#5115) by @michaldudak
+
+### Menu
+
+- Add generic value typing to `<Menu.RadioGroup>` (#6103) by @sai6855
+- Register the rendered id of labels, titles, and descriptions (#6358) by @LukasTy
+- Ignore keys from portaled popups (#6070) by @flaviendelangle
+- Highlight the last item when ArrowUp opens a filterable menu (#5964) by @lyzno1
+- Keep the filter query until the popup finishes closing (#5966) by @maricastroc
+- Focus list items before click activation (#5931) by @jjenzz
+- Avoid re-rendering every item when the popup closes (#6160) by @mdm317
+- Preserve focus when a dialog opens in Strict Mode (#6435) by @LukasTy
+- Keep menubar trigger behavior out of standalone menus (#6550) by @atomiks
+- Handle Space and Left/Right based on input text (#5997) by @jjenzz
+- Keep focus when tabbing out during the exit animation (#6337) by @jjenzz
+- Keep the trigger mounted on React 17 (#6359) by @LukasTy
+- Keep the popup open when the press is released inside a shadow root (#6064) by @flaviendelangle
+- Reset filter input keyboard modality on reopen (#6401) by @lyzno1
+- Keep popover content tabbable after a nested menu closes (#6339) by @okeken
+- Keep highlight when pointer moves onto nested item content (#6199) by @mdm317
+- Keep the trigger that reopens a popup during its exit animation (#5896) by @michaldudak
+- Mark arrow-key open and close as instant (#5957) by @lyzno1
+- Wait for container refs before mounting (#5963) by @LukasTy
+- Enable the trigger in the commit that re-enables the root (#6465) by @aliassar
+
+### Menubar
+
+- Keep menubar trigger behavior out of standalone menus (#6550) by @atomiks
+
+### Meter
+
+- Register the rendered id of labels, titles, and descriptions (#6358) by @LukasTy
+- Fix SSR hydration mismatch on formatted values (#5985) by @cpruijsen
+
+### Navigation Menu
+
+- Fix top-level menus inside popups (#6424) by @itisrmk
+- Make the popup the single owner of its size transitions (#6463) by @jjenzz
+
+### Number Field
+
+- Fix parsing of formatted negatives, unit labels and non-Latin digits (#5973) by @atomiks
+- Fix native form ownership (#5810) by @lyzno1
+- Fix decimal stepping and grouped number parsing (#6432) by @atomiks
+- Read a space between digits as grouping in every locale (#6453) by @aliassar
+- Reduce bundle size by sharing data attribute definitions across parts (#6577) by @MalyisGreat
+
+### OTP Field
+
+- Submit the owning form when used outside a Field (#6008) by @atomiks
+- Move focus to the first empty slot when the value shrinks externally (#5969) by @atomiks
+- Parse `aria-describedby` IDs in a single pass (#6421) by @sqa2022
+
+### Password Field
+
+- Add the Password Field component (preview) (#5114) by @atomiks
+
+### Popover
+
+- Register the rendered id of labels, titles, and descriptions (#6358) by @LukasTy
+- Ignore keys from portaled popups (#6070) by @flaviendelangle
+- Keep generated ids when `id` is `undefined` (#6343) by @henryqdineen
+- Keep focus when tabbing out during the exit animation (#6337) by @jjenzz
+- Keep the trigger mounted on React 17 (#6359) by @LukasTy
+- Fix Tab from a hover-opened trigger stopping on a focus guard (#5970) by @atomiks
+- Keep focus that moved elsewhere before the deferred focus restore (#6015) by @cristianchiriac
+- Close on leave after hovering another trigger following a click (#6218) by @jasleenkaur-qed42
+- Keep popover content tabbable after a nested menu closes (#6339) by @okeken
+- Keep the trigger that reopens a popup during its exit animation (#5896) by @michaldudak
+- Dismiss after dropped IME compositions (#5978) by @jjenzz
+- Skip the focus-out close for a popup that already closed (#6088) by @mkantautas
+- Wait for container refs before mounting (#5963) by @LukasTy
+- Ignore presses inside layers opened later (#6108) by @jjenzz
+
+### Preview Card
+
+- Ignore keys from portaled popups (#6070) by @flaviendelangle
+- Keep the trigger that reopens a popup during its exit animation (#5896) by @michaldudak
+- Wait for container refs before mounting (#5963) by @LukasTy
+- Simplify the delay group and inline rect (#6509) by @atomiks
+
+### Progress
+
+- Register the rendered id of labels, titles, and descriptions (#6358) by @LukasTy
+- Fix SSR hydration mismatch on formatted values (#5985) by @cpruijsen
+
+### Radio Group
+
+- Respect a render element's `aria-label` over associated labels (#5982) by @henryqdineen
+- Skip the tab stop when the group is disabled (#6022) by @rohits2501
+- Skip a disabled checked radio for the tab stop (#6193) by @helloigig
+
+### Scroll Area
+
+- Fix `<ScrollArea.Viewport>` when `getAnimations()` is not available (#6268) by @romansp
+- Fix slow scrolling in Safari with large content (#6390) by @atomiks
+- Avoid forcing layout inside `content-visibility: hidden` on mount (#6485) by @mdm317
+- Register CSS properties before layout effects read styles (#6486) by @atomiks
+
+### Select
+
+- Add filtering with `<Select.FilterProvider>`, `<Select.Input>`, `<Select.Clear>`, and `<Select.Empty>` (preview) (#5741) by @atomiks
+- Register the rendered id of labels, titles, and descriptions (#6358) by @LukasTy
+- Keep the popup open when the press is released inside a shadow root (#6064) by @flaviendelangle
+- Reset filter input keyboard modality on reopen (#6401) by @lyzno1
+- Keep highlight when pointer moves onto nested item content (#6199) by @mdm317
+- Wait for container refs before mounting (#5963) by @LukasTy
+- Avoid re-rendering every item when the popup closes (#6024) by @mdm317
+- Keep controlled value current during item updates (#5903) by @jjenzz
+- Ignore unrelated mouseup after a fast trigger click (#6048) by @atomiks
+- Ignore mouseup from an earlier press when the popup reopens (#5951) by @flaviendelangle
+- Send focus to the trigger when shift-tabbing out of a closing popup (#6491) by @Zabeeh-Ullah-Dev
+- Run on the shared popup store and root (#6014) by @michaldudak
+- Apply `data-instant` to the popup (#6117) by @michaldudak
+- Use a hidden input type outside of forms (#5999) by @Psycarlo
+- Enable the trigger in the commit that re-enables the root (#6465) by @aliassar
+
+### Slider
+
+- Reflect the part's own `disabled` in `data-disabled` (#6067) by @flaviendelangle
+- Register the rendered id of labels, titles, and descriptions (#6358) by @LukasTy
+- Fix SSR hydration mismatch on formatted values (#5985) by @cpruijsen
+- Fix edge-aligned thumbs not re-measuring after resize (#6000) by @atomiks
+- Simplify range thumb collisions (#6402) by @sqa2022
+
+### Switch
+
+- Respect a render element's `aria-label` over associated labels (#5982) by @henryqdineen
+
+### Tabs
+
+- Register the rendered id of labels, titles, and descriptions (#6358) by @LukasTy
+- Fix mount scroll of a scrollable `<Tabs.List>` with a static list (#6526) by @Zabeeh-Ullah-Dev
+
+### Toast
+
+- Register the rendered id of labels, titles, and descriptions (#6358) by @LukasTy
+- Wait for container refs before mounting (#5963) by @LukasTy
+- Resume auto-dismiss timers when a hidden provider is revealed (#5952) by @flaviendelangle
+- Fix focus traps and timer resets during keyboard and pointer interaction (#5972) by @atomiks
+- Fix passing `id` to loading options (#6129) by @sai6855
+- Collapse the viewport when the pointer leaves after closing the hovered toast (#6201) by @lord-0011
+- Exclude `transitionStatus` from `add()` options (#6433) by @flaviendelangle
+- Restore focus after closing a toast with the pointer (#6352) by @nikhil-304
+- Deduplicate swipe dismissal math (#6153) by @hoanle0126
+
+### Toggle Group
+
+- Ignore keys from portaled popups (#6070) by @flaviendelangle
+
+### Toolbar
+
+- Ignore keys from portaled popups (#6070) by @flaviendelangle
+- Keep the tab stop on an item focused on mount (#6360) by @jjenzz
+
+### Tooltip
+
+- Keep the trigger that reopens a popup during its exit animation (#5896) by @michaldudak
+- Wait for container refs before mounting (#5963) by @LukasTy
+- Keep the trigger disabled when the root is disabled (#6066) by @flaviendelangle
+- Simplify the delay group and inline rect (#6509) by @atomiks
+
+All contributors of this release in alphabetical order: @aliassar, @atomiks, @bernardobelchior, @chuganzy, @cpruijsen, @cristianchiriac, @danish975, @EnesKartal, @flaviendelangle, @helloigig, @henryqdineen, @hoanle0126, @itisrmk, @Janpot, @jasleenkaur-qed42, @jjenzz, @l1219377438-sys, @ljjunh, @lord-0011, @LukasTy, @lyzno1, @MalyisGreat, @maricastroc, @mdm317, @michaldudak, @mkantautas, @nikhil-304, @okeken, @pingshengyanyuren-a11y, @Psycarlo, @rohits2501, @romansp, @romgrk, @sai6855, @Saurinpatel20, @SirajChokshi, @skrabe, @sqa2022, @TIMMLOPK, @willhoney7, @XeTrinity, @Zabeeh-Ullah-Dev
+
 ## v1.9.0
 
 <!-- generated comparing v1.8.0...master -->

@@ -35,7 +35,7 @@ export function useSelectFilterImpl(): SelectFilterImpl | null {
 export function useSelectFilterPart(part: string) {
   if (useSelectFilterImpl() === null) {
     throw new Error(
-      `Base UI: <Select.${part}> must be placed in a select wrapped in <Select.FilterProvider>. ` +
+      `<Select.${part}> must be placed in a select wrapped in <Select.FilterProvider>. ` +
         'It reads the filter query and the matching items from the provider, which a plain ' +
         'select does not have. Wrap the <Select.Root> it belongs to in <Select.FilterProvider>. ' +
         'See https://base-ui.com/react/components/select#filtering',
@@ -46,18 +46,4 @@ export function useSelectFilterPart(part: string) {
 /** The hook a plain select's trigger calls in place of the injected one. */
 export function useUnfilteredTriggerProps(): HTMLProps {
   return EMPTY_OBJECT;
-}
-
-export interface SelectFilterNavigationContext {
-  /** Whether the trigger was last pressed by a screen reader. */
-  virtualPressRef: React.RefObject<boolean>;
-}
-
-// The engine's own context check fires first when a part renders outside the provider.
-export const SelectFilterNavigationContext = React.createContext<SelectFilterNavigationContext>({
-  virtualPressRef: { current: false },
-});
-
-export function useSelectFilterNavigationContext(): SelectFilterNavigationContext {
-  return React.useContext(SelectFilterNavigationContext);
 }

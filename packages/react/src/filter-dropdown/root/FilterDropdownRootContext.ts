@@ -43,7 +43,7 @@ export interface FilterDropdownItemContext {
 
 function throwMissingFilterRoot(): never {
   throw new Error(
-    'Base UI: Filter parts are missing their filter context and cannot access the query or items. ' +
+    'Filter parts are missing their filter context and cannot access the query or items. ' +
       'Wrap the component root in its filter provider.',
   );
 }

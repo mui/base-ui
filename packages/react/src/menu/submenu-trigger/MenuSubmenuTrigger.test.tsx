@@ -1,6 +1,13 @@
 import { afterEach, beforeEach, vi, expect, describe, it } from 'vitest';
+import * as React from 'react';
 import { act, fireEvent, flushMicrotasks, waitFor, screen } from '@mui/internal-test-utils';
-import { createRenderer, describeConformance, isJSDOM, wait } from '#test-utils';
+import {
+  createRenderer,
+  describeConformance,
+  isJSDOM,
+  resetBrowserPointer,
+  wait,
+} from '#test-utils';
 import { DirectionProvider } from '@base-ui/react/direction-provider';
 import { Menu } from '@base-ui/react/menu';
 import { SafeReact } from '@base-ui/utils/safeReact';
@@ -12,6 +19,8 @@ const hasCaptureOwnerStack = typeof SafeReact.captureOwnerStack === 'function';
 
 describe('<Menu.SubmenuTrigger />', () => {
   const { render } = createRenderer();
+
+  beforeEach(resetBrowserPointer);
 
   beforeEach(() => {
     globalThis.BASE_UI_ANIMATIONS_DISABLED = true;
@@ -269,6 +278,49 @@ describe('<Menu.SubmenuTrigger />', () => {
     },
   }));
 
+  it.skipIf(isJSDOM).each([
+    { name: 'nested portals', getContainer: () => undefined },
+    { name: 'portals that share a container', getContainer: () => document.body },
+  ])(
+    'moves focus past the menus when tabbing from the trigger of a hover-opened submenu with $name',
+    async ({ getContainer }) => {
+      const { user } = await render(
+        <div>
+          <Menu.Root>
+            <Menu.Trigger>Actions</Menu.Trigger>
+            <Menu.Portal container={getContainer()}>
+              <Menu.Positioner>
+                <Menu.Popup>
+                  <Menu.SubmenuRoot>
+                    <Menu.SubmenuTrigger>More</Menu.SubmenuTrigger>
+                    <Menu.Portal container={getContainer()}>
+                      <Menu.Positioner>
+                        <Menu.Popup data-testid="submenu">
+                          <Menu.Item>Nested</Menu.Item>
+                        </Menu.Popup>
+                      </Menu.Positioner>
+                    </Menu.Portal>
+                  </Menu.SubmenuRoot>
+                </Menu.Popup>
+              </Menu.Positioner>
+            </Menu.Portal>
+          </Menu.Root>
+          <button>After</button>
+        </div>,
+      );
+      await user.click(screen.getByRole('button', { name: 'Actions' }));
+      const submenuTrigger = await screen.findByRole('menuitem', { name: 'More' });
+      await user.hover(submenuTrigger);
+      await screen.findByTestId('submenu');
+      expect(submenuTrigger).toHaveFocus();
+
+      await user.tab();
+
+      expect(screen.getByRole('button', { name: 'After' })).toHaveFocus();
+      expect(screen.queryByRole('menu')).toBe(null);
+    },
+  );
+
   it('follows a submenu trigger id change', async () => {
     const storeRef: { current: MenuStore<unknown> | null } = { current: null };
 
@@ -304,21 +356,151 @@ describe('<Menu.SubmenuTrigger />', () => {
     const { setProps } = await render(<App id="first" />);
 
     const submenuTrigger = screen.getByText('More');
-    expect(storeRef.current!.context.triggerElements.getById('first')).toBe(submenuTrigger);
+    expect(storeRef.current!.context.triggerElements.get('first')).toBe(submenuTrigger);
 
     await setProps({ id: 'second' });
 
-    expect(storeRef.current!.context.triggerElements.getById('first')).toBeUndefined();
-    expect(storeRef.current!.context.triggerElements.getById('second')).toBe(submenuTrigger);
+    expect(storeRef.current!.context.triggerElements.get('first')).toBeUndefined();
+    expect(storeRef.current!.context.triggerElements.get('second')).toBe(submenuTrigger);
     expect(storeRef.current!.context.triggerElements.size).toBe(1);
   });
+
+  it('stays associated with its open submenu when its id changes', async () => {
+    function App({ id }: { id: string }) {
+      return (
+        <Menu.Root open>
+          <Menu.Portal>
+            <Menu.Positioner>
+              <Menu.Popup>
+                <Menu.SubmenuRoot open>
+                  <Menu.SubmenuTrigger id={id}>More</Menu.SubmenuTrigger>
+                  <Menu.Portal>
+                    <Menu.Positioner>
+                      <Menu.Popup data-testid="submenu">
+                        <Menu.Item>Item</Menu.Item>
+                      </Menu.Popup>
+                    </Menu.Positioner>
+                  </Menu.Portal>
+                </Menu.SubmenuRoot>
+              </Menu.Popup>
+            </Menu.Positioner>
+          </Menu.Portal>
+        </Menu.Root>
+      );
+    }
+
+    const { setProps } = await render(<App id="first" />);
+    const submenu = screen.getByTestId('submenu');
+    expect(screen.getByText('More')).toHaveAttribute('aria-controls', submenu.id);
+    expect(submenu).toHaveAttribute('aria-labelledby', 'first');
+
+    await setProps({ id: 'second' });
+
+    expect(screen.getByText('More')).toHaveAttribute('aria-controls', submenu.id);
+    expect(submenu).toHaveAttribute('aria-labelledby', 'second');
+  });
+
+  it.skipIf(isJSDOM)('keeps an open submenu in place when its trigger is removed', async () => {
+    function App(props: { showTrigger: boolean }) {
+      return (
+        <Menu.Root open>
+          <Menu.Trigger style={{ position: 'fixed', top: 100, left: 100 }}>Open</Menu.Trigger>
+          <Menu.Portal>
+            <Menu.Positioner>
+              <Menu.Popup>
+                <Menu.SubmenuRoot open>
+                  {props.showTrigger && <Menu.SubmenuTrigger>More</Menu.SubmenuTrigger>}
+                  <Menu.Portal>
+                    <Menu.Positioner>
+                      <Menu.Popup data-testid="submenu">
+                        <Menu.Item>Item</Menu.Item>
+                      </Menu.Popup>
+                    </Menu.Positioner>
+                  </Menu.Portal>
+                </Menu.SubmenuRoot>
+                <Menu.Item>Last</Menu.Item>
+              </Menu.Popup>
+            </Menu.Positioner>
+          </Menu.Portal>
+        </Menu.Root>
+      );
+    }
+
+    const { setProps } = await render(<App showTrigger />);
+    const submenu = await screen.findByTestId('submenu');
+    await waitFor(() => expect(submenu.getBoundingClientRect().left).toBeGreaterThan(100));
+    await act(() => wait(50));
+    const before = submenu.getBoundingClientRect();
+
+    await setProps({ showTrigger: false });
+    expect(screen.queryByRole('menuitem', { name: 'More' })).toBe(null);
+    await act(() => wait(50));
+
+    const after = submenu.getBoundingClientRect();
+    expect(after.left).toBeCloseTo(before.left, 0);
+    expect(after.top).toBeCloseTo(before.top, 0);
+  });
+
+  it.skipIf(isJSDOM)(
+    'keeps an open submenu in place when its trigger renders nothing',
+    async () => {
+      const Host = React.forwardRef(function Host(
+        { shown, ...props }: React.ComponentPropsWithoutRef<'div'> & { shown: boolean },
+        ref: React.ForwardedRef<HTMLDivElement>,
+      ) {
+        return shown ? <div {...props} ref={ref} /> : null;
+      });
+
+      function App(props: { shown: boolean; sideOffset: number }) {
+        return (
+          <Menu.Root open>
+            <Menu.Trigger style={{ position: 'fixed', top: 100, left: 100 }}>Open</Menu.Trigger>
+            <Menu.Portal>
+              <Menu.Positioner>
+                <Menu.Popup>
+                  <Menu.SubmenuRoot open>
+                    <Menu.SubmenuTrigger render={<Host shown={props.shown} />}>
+                      More
+                    </Menu.SubmenuTrigger>
+                    <Menu.Portal>
+                      <Menu.Positioner sideOffset={props.sideOffset}>
+                        <Menu.Popup data-testid="submenu">
+                          <Menu.Item>Item</Menu.Item>
+                        </Menu.Popup>
+                      </Menu.Positioner>
+                    </Menu.Portal>
+                  </Menu.SubmenuRoot>
+                  <Menu.Item>Last</Menu.Item>
+                </Menu.Popup>
+              </Menu.Positioner>
+            </Menu.Portal>
+          </Menu.Root>
+        );
+      }
+
+      const { setProps } = await render(<App shown sideOffset={0} />);
+      const submenu = await screen.findByTestId('submenu');
+      await waitFor(() => expect(submenu.getBoundingClientRect().left).toBeGreaterThan(100));
+      await act(() => wait(50));
+      const before = submenu.getBoundingClientRect();
+
+      await setProps({ shown: false, sideOffset: 0 });
+      expect(screen.queryByRole('menuitem', { name: 'More' })).toBe(null);
+      await setProps({ shown: false, sideOffset: 4 });
+      await act(() => wait(50));
+
+      const after = submenu.getBoundingClientRect();
+      expect(after.left).toBeCloseTo(before.left, 0);
+      expect(after.top).toBeCloseTo(before.top, 0);
+    },
+  );
 
   it('throws when rendered outside Menu.SubmenuRoot', async () => {
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
     try {
       await expect(render(<Menu.SubmenuTrigger />)).rejects.toThrow(
-        'Base UI: <Menu.SubmenuTrigger> must be placed in <Menu.SubmenuRoot>.',
+        '<Menu.SubmenuTrigger> must be placed in <Menu.SubmenuRoot>.',
       );
     } finally {
       errorSpy.mockRestore();
@@ -335,7 +517,7 @@ describe('<Menu.SubmenuTrigger />', () => {
             <Menu.SubmenuTrigger>More</Menu.SubmenuTrigger>
           </Menu.SubmenuRoot>,
         ),
-      ).rejects.toThrow('Base UI: MenuRootContext is missing.');
+      ).rejects.toThrow('MenuRootContext is missing.');
     } finally {
       errorSpy.mockRestore();
     }
@@ -475,6 +657,37 @@ describe('<Menu.SubmenuTrigger />', () => {
     expect(screen.queryByTestId('submenu')).toBe(null);
 
     fireEvent.mouseMove(submenuTrigger);
+    await waitFor(() => {
+      expect(screen.queryByTestId('submenu')).not.toBe(null);
+    });
+  });
+
+  it('opens when the pointer moves over a trigger that appeared under it', async () => {
+    await render(
+      <Menu.Root open>
+        <Menu.Portal>
+          <Menu.Positioner>
+            <Menu.Popup>
+              <Menu.SubmenuRoot>
+                <Menu.SubmenuTrigger delay={0}>More</Menu.SubmenuTrigger>
+                <Menu.Portal>
+                  <Menu.Positioner>
+                    <Menu.Popup data-testid="submenu">
+                      <Menu.Item>Nested</Menu.Item>
+                    </Menu.Popup>
+                  </Menu.Positioner>
+                </Menu.Portal>
+              </Menu.SubmenuRoot>
+            </Menu.Popup>
+          </Menu.Positioner>
+        </Menu.Portal>
+      </Menu.Root>,
+    );
+    expect(screen.queryByTestId('submenu')).toBe(null);
+
+    // No `mouseenter` fires for an element that appears under a still pointer.
+    fireEvent.mouseMove(screen.getByRole('menuitem', { name: 'More' }));
+
     await waitFor(() => {
       expect(screen.queryByTestId('submenu')).not.toBe(null);
     });
@@ -648,5 +861,70 @@ describe('<Menu.SubmenuTrigger />', () => {
         process.env.NODE_ENV = originalNodeEnv;
       }
     });
+  });
+
+  describe.skipIf(isJSDOM)('trigger changes while its submenu closes', () => {
+    it.each([
+      { name: 'nothing', changesId: false, changesKey: false },
+      { name: 'the id', changesId: true, changesKey: false },
+      { name: 'the key', changesId: false, changesKey: true },
+    ])(
+      'returns focus to the trigger after the exit transition when $name changes',
+      async ({ changesId, changesKey }) => {
+        globalThis.BASE_UI_ANIMATIONS_DISABLED = false;
+
+        function App() {
+          const [closeCount, setCloseCount] = React.useState(0);
+
+          return (
+            <Menu.Root defaultOpen>
+              <style>{`.popup { transition: opacity 200ms; } .popup[data-ending-style] { opacity: 0; }`}</style>
+              <Menu.Trigger>Open</Menu.Trigger>
+              <Menu.Portal>
+                <Menu.Positioner>
+                  <Menu.Popup>
+                    <Menu.Item>First</Menu.Item>
+                    <Menu.SubmenuRoot
+                      onOpenChange={(open) => {
+                        if (!open) {
+                          setCloseCount((count) => count + 1);
+                        }
+                      }}
+                    >
+                      <Menu.SubmenuTrigger
+                        key={changesKey ? closeCount : undefined}
+                        id={changesId ? `trigger-${closeCount}` : undefined}
+                      >
+                        More
+                      </Menu.SubmenuTrigger>
+                      <Menu.Portal>
+                        <Menu.Positioner>
+                          <Menu.Popup data-testid="submenu" className="popup">
+                            <Menu.Item>Alpha</Menu.Item>
+                          </Menu.Popup>
+                        </Menu.Positioner>
+                      </Menu.Portal>
+                    </Menu.SubmenuRoot>
+                  </Menu.Popup>
+                </Menu.Positioner>
+              </Menu.Portal>
+            </Menu.Root>
+          );
+        }
+
+        const { user } = await render(<App />);
+        await act(async () => screen.getByRole('menuitem', { name: 'More' }).focus());
+        await user.keyboard('{ArrowRight}');
+        await waitFor(() => expect(screen.getByRole('menuitem', { name: 'Alpha' })).toHaveFocus());
+        await act(() => wait(50));
+
+        await user.keyboard('{Escape}');
+        // The submenu is still mounted for its exit transition.
+        expect(screen.queryByTestId('submenu')).not.toBe(null);
+        await waitFor(() => expect(screen.queryByTestId('submenu')).toBe(null));
+
+        await waitFor(() => expect(screen.getByRole('menuitem', { name: 'More' })).toHaveFocus());
+      },
+    );
   });
 });

@@ -15,13 +15,11 @@ export const DrawerContent = React.forwardRef(function DrawerContent(
   componentProps: DrawerContent.Props,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const { render, className, style, ...elementProps } = componentProps;
-
   useDialogRootContext();
 
   return useRenderElement('div', componentProps, {
     ref: forwardedRef,
-    props: [{ [DRAWER_CONTENT_ATTRIBUTE as string]: '' }, elementProps],
+    props: [{ [DRAWER_CONTENT_ATTRIBUTE as string]: '' }, componentProps],
   });
 });
 

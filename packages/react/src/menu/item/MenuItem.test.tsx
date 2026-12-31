@@ -1,4 +1,4 @@
-import { expect, vi, describe, it, onTestFinished } from 'vitest';
+import { beforeAll, expect, vi, describe, it, onTestFinished } from 'vitest';
 import * as React from 'react';
 import { act, fireEvent, ignoreActWarnings, screen, waitFor } from '@mui/internal-test-utils';
 import { Menu } from '@base-ui/react/menu';
@@ -8,6 +8,8 @@ import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { describeConformance, createRenderer, isJSDOM, resetBrowserPointer } from '#test-utils';
 
 describe('<Menu.Item />', () => {
+  beforeAll(resetBrowserPointer);
+
   const { render, clock } = createRenderer({
     clockOptions: {
       shouldAdvanceTime: true,
@@ -29,7 +31,7 @@ describe('<Menu.Item />', () => {
 
     try {
       await expect(render(<Menu.Item />)).rejects.toThrow(
-        'Base UI: MenuRootContext is missing. Menu parts must be placed within <Menu.Root>.',
+        'MenuRootContext is missing. Menu parts must be placed within <Menu.Root>.',
       );
     } finally {
       errorSpy.mockRestore();
@@ -431,7 +433,7 @@ describe('<Menu.Item />', () => {
       const handleKeyDown = vi.fn();
       const handleKeyUp = vi.fn();
 
-      await render(
+      const { user } = await render(
         <Menu.Root open>
           <Menu.Portal>
             <Menu.Positioner>
@@ -454,18 +456,11 @@ describe('<Menu.Item />', () => {
       await act(() => item.focus());
       expect(item).toHaveFocus();
 
-      fireEvent.keyDown(item, { key: 'Enter' });
-      expect(handleKeyDown.mock.calls.length).toBe(0);
-      expect(handleClick.mock.calls.length).toBe(0);
-
-      fireEvent.keyUp(item, { key: 'Space' });
-      expect(handleKeyUp.mock.calls.length).toBe(0);
-      expect(handleClick.mock.calls.length).toBe(0);
-
-      fireEvent.click(item);
-      expect(handleKeyDown.mock.calls.length).toBe(0);
-      expect(handleKeyUp.mock.calls.length).toBe(0);
-      expect(handleClick.mock.calls.length).toBe(0);
+      await user.keyboard('[Enter][Space]');
+      await user.click(item);
+      expect(handleKeyDown).not.toHaveBeenCalled();
+      expect(handleKeyUp).not.toHaveBeenCalled();
+      expect(handleClick).not.toHaveBeenCalled();
     });
 
     it('skips a natively disabled item during keyboard navigation', async () => {

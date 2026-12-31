@@ -1,11 +1,36 @@
 import { expect, describe, it, afterEach, vi } from 'vitest';
-import { closest, getTarget } from './shadowDom';
+import { activeElement, closest, getTarget } from './shadowDom';
 
 afterEach(() => {
   document.body.innerHTML = '';
 });
 
 describe('shadow DOM utilities', () => {
+  describe('activeElement', () => {
+    it('follows open shadow roots from a document or an element in it', () => {
+      const host = document.body.appendChild(document.createElement('div'));
+      const root = host.attachShadow({ mode: 'open' });
+      const input = root.appendChild(document.createElement('input'));
+      input.focus();
+
+      expect(activeElement(document)).toBe(input);
+      expect(activeElement(host)).toBe(input);
+    });
+
+    it('starts inside a closed shadow root and follows nested open shadow roots', () => {
+      const host = document.body.appendChild(document.createElement('div'));
+      const root = host.attachShadow({ mode: 'closed' });
+      const innerHost = root.appendChild(document.createElement('div'));
+      const innerRoot = innerHost.attachShadow({ mode: 'open' });
+      const input = innerRoot.appendChild(document.createElement('input'));
+
+      expect(activeElement(innerHost)).toBeNull();
+      input.focus();
+      expect(activeElement(document)).toBe(host);
+      expect(activeElement(innerHost)).toBe(input);
+    });
+  });
+
   describe('closest', () => {
     it('finds an ancestor across nested shadow roots from a non-Element node', () => {
       const button = document.createElement('button');

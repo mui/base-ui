@@ -1,7 +1,6 @@
 'use client';
 import * as React from 'react';
-import { ownerDocument } from '@base-ui/utils/owner';
-import { isShadowRoot } from '@floating-ui/utils/dom';
+import { activeElement } from '@base-ui/utils/shadowDom';
 import { useButton } from '../../internals/use-button/useButton';
 import { useRenderElement } from '../../internals/useRenderElement';
 import type { BaseUIComponentProps, NativeButtonProps } from '../../internals/types';
@@ -22,14 +21,7 @@ export const PasswordFieldToggle = React.forwardRef(function PasswordFieldToggle
   componentProps: PasswordFieldToggle.Props,
   forwardedRef: React.ForwardedRef<HTMLButtonElement>,
 ) {
-  const {
-    disabled: disabledProp = false,
-    nativeButton = true,
-    render,
-    className,
-    style,
-    ...elementProps
-  } = componentProps;
+  const { disabled: disabledProp = false, nativeButton = true, ...elementProps } = componentProps;
 
   const {
     state: { revealed, disabled: rootDisabled },
@@ -44,7 +36,7 @@ export const PasswordFieldToggle = React.forwardRef(function PasswordFieldToggle
 
   const state: PasswordFieldToggle.State = { revealed, disabled };
 
-  const element = useRenderElement('button', componentProps, {
+  const element = useRenderElement('button', elementProps, {
     ref: [forwardedRef, buttonRef],
     state,
     props: [
@@ -61,14 +53,7 @@ export const PasswordFieldToggle = React.forwardRef(function PasswordFieldToggle
             return;
           }
 
-          // The input's own root reports its focus even inside a closed shadow root, which a
-          // traversal from the document can't enter.
-          const root = input.getRootNode();
-          const activeElement = isShadowRoot(root)
-            ? root.activeElement
-            : ownerDocument(input).activeElement;
-
-          if (activeElement === input) {
+          if (activeElement(input) === input) {
             event.preventDefault();
           }
         },

@@ -33,7 +33,7 @@ describe('<Menu.CheckboxItemIndicator />', () => {
 
     try {
       await expect(render(<Menu.CheckboxItemIndicator />)).rejects.toThrow(
-        'Base UI: MenuCheckboxItemContext is missing. MenuCheckboxItem parts must be placed within <Menu.CheckboxItem>.',
+        'MenuCheckboxItemContext is missing. MenuCheckboxItem parts must be placed within <Menu.CheckboxItem>.',
       );
     } finally {
       errorSpy.mockRestore();

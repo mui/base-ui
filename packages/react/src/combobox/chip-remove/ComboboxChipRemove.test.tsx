@@ -1,6 +1,6 @@
 import { expect, vi, describe, it } from 'vitest';
 import { Combobox } from '@base-ui/react/combobox';
-import { createRenderer, describeConformance } from '#test-utils';
+import { createRenderer, describeConformance, hoverItem } from '#test-utils';
 import { act, fireEvent, screen, waitFor } from '@mui/internal-test-utils';
 
 describe('<Combobox.ChipRemove />', () => {
@@ -33,7 +33,7 @@ describe('<Combobox.ChipRemove />', () => {
           </Combobox.Root>,
         ),
       ).rejects.toThrow(
-        'Base UI: ComboboxChipContext is missing. ComboboxChip parts must be placed within <Combobox.Chip>.',
+        'ComboboxChipContext is missing. ComboboxChip parts must be placed within <Combobox.Chip>.',
       );
     } finally {
       errorSpy.mockRestore();
@@ -451,7 +451,7 @@ describe('<Combobox.ChipRemove />', () => {
         </Combobox.Root>,
       );
 
-      await user.hover(screen.getByRole('option', { name: 'banana option' }));
+      await hoverItem(user, screen.getByRole('option', { name: 'banana option' }));
       fireEvent.click(screen.getByTestId('remove-apple'));
 
       expect(screen.getByRole('option', { name: 'banana option' })).toHaveAttribute(

@@ -15,10 +15,11 @@ export function createFormatErrorMessage(
       // Without a template, return '' rather than throw while an error is being constructed.
       const template = args[args.length - 1] ?? '';
       let index = -1;
-      return template.replace(/%s/g, () => {
+      const message = template.replace(/%s/g, () => {
         index += 1;
         return `${args[index]}`;
       });
+      return `${prefix} error #${code}: ${message}`;
     }
     const url = new URL(baseUrl);
     url.searchParams.set('code', code.toString());

@@ -64,7 +64,7 @@ describe('useToastLabelPart', () => {
             </Toast.Provider>,
           ),
         ).rejects.toThrow(
-          'Base UI: ToastRootContext is missing. Toast parts must be used within <Toast.Root>.',
+          'ToastRootContext is missing. Toast parts must be used within <Toast.Root>.',
         );
       } finally {
         errorSpy.mockRestore();

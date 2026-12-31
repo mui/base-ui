@@ -81,7 +81,7 @@ describe('<Fieldset.Legend />', () => {
 
     try {
       await expect(render(<Fieldset.Legend />)).rejects.toThrow(
-        'Base UI: FieldsetRootContext is missing. Fieldset parts must be placed within <Fieldset.Root>.',
+        'FieldsetRootContext is missing. Fieldset parts must be placed within <Fieldset.Root>.',
       );
     } finally {
       errorSpy.mockRestore();

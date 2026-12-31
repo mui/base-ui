@@ -11,7 +11,6 @@ import {
 } from '../../utils/popups/popupStateMapping';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { CLICK_TRIGGER_IDENTIFIER } from '../../internals/constants';
-import { safePolygon } from '../../utils/popups/interactions/safePolygon';
 import { useClick } from '../../utils/popups/interactions/useClick';
 import { useHoverTriggerInteraction } from '../../utils/popups/interactions/useHoverTriggerInteraction';
 import { OPEN_DELAY } from '../utils/constants';
@@ -34,9 +33,6 @@ export const PopoverTrigger = fastComponentRef(function PopoverTrigger(
   forwardedRef: React.ForwardedRef<HTMLElement>,
 ) {
   const {
-    render,
-    className,
-    style,
     disabled = false,
     nativeButton = true,
     handle,
@@ -53,7 +49,7 @@ export const PopoverTrigger = fastComponentRef(function PopoverTrigger(
   const store = handleStore ?? rootStore;
   if (!store) {
     throw new Error(
-      'Base UI: <Popover.Trigger> must be either used within a <Popover.Root> component or provided with a handle.',
+      '<Popover.Trigger> must be either used within a <Popover.Root> component or provided with a handle.',
     );
   }
 
@@ -83,12 +79,8 @@ export const PopoverTrigger = fastComponentRef(function PopoverTrigger(
   const hoverProps = useHoverTriggerInteraction(store, {
     enabled: !disabled && openOnHover && !isTouchPressOpen,
     mouseOnly: true,
-    move: false,
-    handleClose: safePolygon(),
     restMs: delay,
-    delay: {
-      close: closeDelay,
-    },
+    closeDelay,
     triggerElementRef,
     isActiveTrigger: isTriggerActive,
   });
@@ -119,7 +111,7 @@ export const PopoverTrigger = fastComponentRef(function PopoverTrigger(
     open: isOpenedByThisTrigger,
   };
 
-  const element = useRenderElement('button', componentProps, {
+  const element = useRenderElement('button', elementProps, {
     state,
     ref: [buttonRef, forwardedRef, registerTrigger, triggerElementRef],
     props: [

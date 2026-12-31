@@ -80,7 +80,7 @@ describe('<Toast.Arrow />', () => {
           </Toast.Provider>,
         ),
       ).rejects.toThrow(
-        'Base UI: ToastPositionerContext is missing. ToastPositioner parts must be placed within <Toast.Positioner>.',
+        'ToastPositionerContext is missing. ToastPositioner parts must be placed within <Toast.Positioner>.',
       );
     } finally {
       errorSpy.mockRestore();

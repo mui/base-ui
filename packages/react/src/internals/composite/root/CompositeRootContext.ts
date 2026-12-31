@@ -29,7 +29,7 @@ export function useCompositeRootContext(optional?: boolean) {
   const context = React.useContext(CompositeRootContext);
   if (context === undefined && !optional) {
     throw new Error(
-      'Base UI: CompositeRootContext is missing. Composite parts must be placed within <Composite.Root>.',
+      'CompositeRootContext is missing. Composite parts must be placed within <Composite.Root>.',
     );
   }
 

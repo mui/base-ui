@@ -706,6 +706,30 @@ describe('<Combobox.Input />', () => {
       expect(handleValueChange.mock.calls[0][0]).toEqual(['apple', 'banana']);
     });
 
+    it('ignores navigation toward chips when the multiple value is null', async () => {
+      const handleError = vi.fn((event: ErrorEvent) => event.preventDefault());
+      window.addEventListener('error', handleError);
+
+      try {
+        const { user } = await render(
+          <Combobox.Root multiple value={null}>
+            <Combobox.Chips>
+              <Combobox.Input />
+            </Combobox.Chips>
+          </Combobox.Root>,
+        );
+
+        const input = screen.getByRole('combobox');
+        await act(async () => input.focus());
+        await user.keyboard('{ArrowLeft}');
+
+        expect(handleError).not.toHaveBeenCalled();
+        expect(input).toHaveFocus();
+      } finally {
+        window.removeEventListener('error', handleError);
+      }
+    });
+
     it('keeps focus on the input when navigating toward chips but none are rendered', async () => {
       const { user } = await render(
         <Combobox.Root multiple defaultValue={['apple']}>
@@ -866,7 +890,7 @@ describe('<Combobox.Input />', () => {
       expect(onValueChange).not.toHaveBeenCalled();
     });
 
-    it('does not select an item for an IME keydown without a highlight', async () => {
+    it('keeps the popup open on IME Enter without a highlight', async () => {
       const onValueChange = vi.fn();
       await render(
         <Combobox.Root defaultOpen onValueChange={onValueChange}>
@@ -884,9 +908,14 @@ describe('<Combobox.Input />', () => {
       );
 
       const input = screen.getByRole('combobox');
-      input.focus();
+      await act(() => input.focus());
+      expect(screen.getByRole('option')).not.toHaveAttribute('data-highlighted');
+      expect(input).toHaveAttribute('aria-expanded', 'true');
       fireEvent.keyDown(input, { key: 'Enter', keyCode: 229, which: 229 });
       expect(onValueChange).not.toHaveBeenCalled();
+      expect(input).toHaveAttribute('aria-expanded', 'true');
+      fireEvent.keyDown(input, { key: 'Enter' });
+      expect(input).toHaveAttribute('aria-expanded', 'false');
     });
 
     it('does not restore an inline highlight after the highlighted slot is removed', async () => {
@@ -994,6 +1023,40 @@ describe('<Combobox.Input />', () => {
 
       expect(onValueChange).toHaveBeenCalledWith([], expect.anything());
       expect(onOuterKeyDown).not.toHaveBeenCalled();
+    });
+
+    it('keeps a closed value on IME Escape', async () => {
+      const onValueChange = vi.fn();
+      await render(
+        <Combobox.Root multiple defaultValue={['apple']} onValueChange={onValueChange}>
+          <Combobox.Input />
+        </Combobox.Root>,
+      );
+
+      const input = screen.getByRole('combobox');
+      await act(() => input.focus());
+      fireEvent.keyDown(input, { key: 'Escape', keyCode: 229, which: 229 });
+      expect(onValueChange).not.toHaveBeenCalled();
+      fireEvent.keyDown(input, { key: 'Escape' });
+      expect(onValueChange).toHaveBeenCalledWith([], expect.anything());
+    });
+
+    it('keeps focus in the input on IME ArrowLeft', async () => {
+      await render(
+        <Combobox.Root multiple defaultValue={['apple']}>
+          <Combobox.Chips>
+            <Combobox.Chip data-testid="chip-apple">apple</Combobox.Chip>
+            <Combobox.Input />
+          </Combobox.Chips>
+        </Combobox.Root>,
+      );
+
+      const input = screen.getByRole('combobox');
+      await act(() => input.focus());
+      fireEvent.keyDown(input, { key: 'ArrowLeft', keyCode: 229, which: 229 });
+      expect(input).toHaveFocus();
+      fireEvent.keyDown(input, { key: 'ArrowLeft' });
+      expect(screen.getByTestId('chip-apple')).toHaveFocus();
     });
 
     it('lets Escape propagate when a closed multiple value is already empty', async () => {

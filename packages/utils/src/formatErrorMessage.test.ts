@@ -6,12 +6,12 @@ describe('formatErrorMessage', () => {
   describe('in development', () => {
     it('fills the message template with the runtime values', () => {
       expect(formatErrorMessage(3, 'red', 'blue', 'Unsupported %s color, use %s.')).toBe(
-        'Unsupported red color, use blue.',
+        'Base UI error #3: Unsupported red color, use blue.',
       );
     });
 
     it('returns a message without runtime values unchanged', () => {
-      expect(formatErrorMessage(1, 'Expected a ref.')).toBe('Expected a ref.');
+      expect(formatErrorMessage(1, 'Expected a ref.')).toBe('Base UI error #1: Expected a ref.');
     });
   });
 

@@ -40,26 +40,35 @@ import { DemoFormAction } from './demos/form-action';
 
 ### Submit form values as a JavaScript object
 
-You can use `onFormSubmit` instead of the native `onSubmit` to access form values as a JavaScript object. This is useful when you need to transform the values before submission, or integrate with 3rd party APIs.
+`<Form>` validates controls registered through `<Field.Root>`. Use `<Field.Control>` or a Base UI form control inside each field.
+A standalone input placed directly in the form doesn't register, even if it has a `name`.
+
+`onFormSubmit` receives an object containing the named fields and automatically calls `preventDefault()` on the native submit event.
+A field's `name` takes precedence over its control's name.
 
 ```tsx title="Submission using onFormSubmit"
-<Form
-  onFormSubmit={async (formValues: { id: string; quantity: number }) => {
-    const payload = {
-      product_id: formValues.id,
-      order_quantity: formValues.quantity,
-    };
+import { Field } from '@base-ui/react/field';
+import { Form } from '@base-ui/react/form';
 
-    const response = await fetch('https://api.example.com', {
+<Form
+  onFormSubmit={async ({ email }) => {
+    await fetch('/api/subscribe', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
+      body: JSON.stringify({ email }),
     });
   }}
-/>
+>
+  <Field.Root name="email">
+    <Field.Label>Email</Field.Label>
+    <Field.Control type="email" required />
+    <Field.Error />
+  </Field.Root>
+  <button type="submit">Subscribe</button>
+</Form>;
 ```
 
-When used, `preventDefault` is called on the native submit event.
+Use `new FormData(event.currentTarget)` in `onSubmit` to include native form controls or read repeated names with `formData.getAll(name)`. See [Submitting data](/react/handbook/forms#submitting-data).
 
 ### Using with Zod
 

@@ -12,7 +12,6 @@ export interface OTPFieldRootContext {
   id: string | undefined;
   inputMode: React.HTMLAttributes<HTMLInputElement>['inputMode'];
   inputAriaLabelledBy: string | undefined;
-  invalid: boolean | undefined;
   mask: boolean;
   pattern: string | undefined;
   normalizeInput: (value: string, reason: OTPFieldRoot.InvalidEventReason, event: Event) => string;
@@ -35,7 +34,7 @@ export function useOTPFieldRootContext() {
 
   if (context === undefined) {
     throw new Error(
-      'Base UI: OTPFieldRootContext is missing. OTPField parts must be placed within <OTPField.Root>.',
+      'OTPFieldRootContext is missing. OTPField parts must be placed within <OTPField.Root>.',
     );
   }
 

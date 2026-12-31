@@ -18,6 +18,7 @@
 - Fieldset - ([Outline](#fieldset), [Contents](./fieldset/page.mdx))
 - Form - ([Outline](#form), [Contents](./form/page.mdx))
 - Input - ([Outline](#input), [Contents](./input/page.mdx))
+- Listbox [Preview] - ([Outline](#listbox), [Contents](./listbox/page.mdx))
 - Menu - ([Outline](#menu), [Contents](./menu/page.mdx))
 - Menubar - ([Outline](#menubar), [Contents](./menubar/page.mdx))
 - Meter - ([Outline](#meter), [Contents](./meter/page.mdx))
@@ -267,6 +268,7 @@ An easily stylable avatar component.
 - Keywords: React Avatar, Avatar Component, Profile Image UI, User Image, User Avatar, Profile Picture, Account Image, Profile Icon, Initials Fallback, Accessible Avatar, Headless React Components, Customizable Avatar, Base UI
 - Sections:
   - Anatomy
+  - Accessible names
   - Optimized and lazy-loaded images
     - Stacking
     - Server rendering
@@ -912,6 +914,64 @@ A native input element that automatically works with [Field](/react/components/f
 
 [Read more](./input/page.mdx)
 
+## Listbox
+
+An always-visible list for selecting one or more options.
+
+<details>
+
+<summary>Outline</summary>
+
+- Keywords: React Listbox Component, Listbox, Option List, Multi Select, Accessible Listbox, Headless React Components, Base UI
+- Sections:
+  - Usage guidelines
+  - Anatomy
+  - Examples
+    - Labeling a listbox
+    - Typed wrapper component
+    - Multiple selection
+    - Opt-in multiple selection
+    - Items
+    - Custom data
+    - Grouped
+    - Virtualized
+  - API reference
+    - Root
+    - Label
+    - List
+    - Item
+    - ItemIndicator
+    - Group
+    - GroupLabel
+  - createItems
+- Exports:
+  - Listbox - Root
+    - Props: activateOnFocus, children, defaultValue, disabled, items, multiple, onItemHighlighted, onValueChange, orientation, value
+  - Listbox - List
+    - Props: className, render, style
+    - Data Attributes: data-disabled, data-orientation
+  - Listbox - Item
+    - Props: children, className, disabled, label, nativeButton, render, style, value
+    - Data Attributes: data-disabled, data-highlighted, data-selected
+  - Listbox - Group
+    - Props: className, render, style
+  - Listbox - GroupLabel
+    - Props: className, render, style
+  - Listbox - Label
+    - Props: className, render, style
+  - Listbox - ItemIndicator
+    - Props: children, className, keepMounted, render, style
+    - Data Attributes: data-ending-style, data-selected, data-starting-style
+  - Listbox - createItems
+    - Parameters: data, options
+  - ListboxGroupedItemCollection
+  - ListboxItemCollection
+- Types: ListboxPreview.Group.Props, ListboxPreview.Group.State, ListboxPreview.GroupLabel.Props, ListboxPreview.GroupLabel.State, ListboxPreview.Item.Props, ListboxPreview.Item.State, ListboxPreview.ItemIndicator.Props, ListboxPreview.ItemIndicator.State, ListboxPreview.Label.Props, ListboxPreview.Label.State, ListboxPreview.List.Props, ListboxPreview.List.State, ListboxPreview.Root.ChangeEventDetails, ListboxPreview.Root.ChangeEventReason, ListboxPreview.Root.HighlightEventDetails, ListboxPreview.Root.HighlightEventReason, ListboxPreview.Root.Props, ListboxPreview.Root.State
+
+</details>
+
+[Read more](./listbox/page.mdx)
+
 ## Menu
 
 A list of actions in a dropdown, enhanced with keyboard navigation.
@@ -1064,6 +1124,7 @@ A menu bar providing commands and options for your application.
 
 - Keywords: React Menubar, Menubar Component, Application Menu Bar, App Menu, Navigation Bar, Command Bar, Desktop Style Menu, Keyboard Navigation Menu, Accessible Menubar, Headless React Components, Base UI
 - Sections:
+  - Usage guidelines
   - Anatomy
   - API reference
 - Exports:
@@ -1196,6 +1257,9 @@ A numeric input element with increment and decrement buttons, and a scrub area.
 - Sections:
   - Usage guidelines
   - Anatomy
+  - Examples
+    - Formatting and precision
+    - Saving changes
   - API reference
     - Root
     - ScrubArea
@@ -1538,6 +1602,7 @@ A native scroll container with custom scrollbars.
   - Examples
     - Both scrollbars
     - Gradient scroll fade
+  - Scrolling state
   - API reference
     - Root
     - Viewport
@@ -1812,6 +1877,7 @@ A component for toggling between related panels on the same page.
 - Keywords: React Tabs, Tabbed Interface Component, Tab Panel, Tab Control, Tabbed Navigation, Tabbed UI, Page Switcher, Content Switcher, View Switcher, Tab List Indicator, Tablist, Tabpanel, Keyboard Navigation Tabs, Controlled Tabs, Accessible Tabs, Headless React Components, Base UI
 - Sections:
   - Anatomy
+  - Keyboard navigation
   - Examples
     - Animated panels
     - Links

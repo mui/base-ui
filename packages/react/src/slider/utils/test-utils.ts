@@ -1,16 +1,6 @@
-type Touches = Array<Pick<Touch, 'identifier' | 'clientX' | 'clientY'>>;
-
-export function createTouches(touches: Touches) {
-  return {
-    changedTouches: touches.map(
-      (touch) =>
-        // eslint-disable-next-line compat/compat -- used in test environment only
-        new Touch({
-          target: document.body,
-          ...touch,
-        }),
-    ),
-  };
+// The contact keeps its initial target even when a document listener handles the drag.
+export function createTouch(target: EventTarget, clientX: number, clientY: number, identifier = 1) {
+  return { target, identifier, clientX, clientY };
 }
 
 export function getHorizontalSliderRect(width = 100) {

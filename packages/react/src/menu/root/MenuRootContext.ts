@@ -30,9 +30,7 @@ export function useMenuRootContext(optional: true): MenuRootContext | undefined;
 export function useMenuRootContext(optional?: boolean) {
   const context = React.useContext(MenuRootContext);
   if (context === undefined && !optional) {
-    throw new Error(
-      'Base UI: MenuRootContext is missing. Menu parts must be placed within <Menu.Root>.',
-    );
+    throw new Error('MenuRootContext is missing. Menu parts must be placed within <Menu.Root>.');
   }
 
   return context;

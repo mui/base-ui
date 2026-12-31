@@ -15,18 +15,8 @@ export const ScrollAreaThumb = React.forwardRef(function ScrollAreaThumb(
   componentProps: ScrollAreaThumb.Props,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const { render, className, style, ...elementProps } = componentProps;
-
-  const {
-    thumbYRef,
-    thumbXRef,
-    handlePointerDown,
-    handlePointerMove,
-    handlePointerUp,
-    scrollingX,
-    scrollingY,
-    hasMeasuredScrollbar,
-  } = useScrollAreaRootContext();
+  const { thumbYRef, thumbXRef, handlePointerUp, scrollingX, scrollingY, hasMeasuredScrollbar } =
+    useScrollAreaRootContext();
 
   const orientation = useScrollAreaScrollbarContext();
   const vertical = orientation === 'vertical';
@@ -41,8 +31,8 @@ export const ScrollAreaThumb = React.forwardRef(function ScrollAreaThumb(
     state,
     props: [
       {
-        onPointerDown: handlePointerDown,
-        onPointerMove: handlePointerMove,
+        // The thumb holds pointer capture, so the release lands here. Handling it on the thumb as
+        // well as the scrollbar ends the drag even when a consumer stops it from bubbling.
         onPointerUp: handlePointerUp,
         onPointerCancel: handlePointerUp,
         style: {
@@ -52,7 +42,7 @@ export const ScrollAreaThumb = React.forwardRef(function ScrollAreaThumb(
             : { width: 'var(--scroll-area-thumb-width)' }),
         },
       },
-      elementProps,
+      componentProps,
     ],
   });
 
@@ -61,7 +51,7 @@ export const ScrollAreaThumb = React.forwardRef(function ScrollAreaThumb(
 
 export interface ScrollAreaThumbState {
   /**
-   * Whether the scroll area is being scrolled.
+   * Whether the user is scrolling along this scrollbar's axis.
    */
   scrolling: boolean;
   /**

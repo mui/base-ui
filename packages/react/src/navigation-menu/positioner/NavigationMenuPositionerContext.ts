@@ -23,7 +23,7 @@ export function useNavigationMenuPositionerContext(optional = false) {
   const context = React.useContext(NavigationMenuPositionerContext);
   if (!context && !optional) {
     throw new Error(
-      'Base UI: NavigationMenuPositionerContext is missing. NavigationMenuPositioner parts must be placed within <NavigationMenu.Positioner>.',
+      'NavigationMenuPositionerContext is missing. NavigationMenuPositioner parts must be placed within <NavigationMenu.Positioner>.',
     );
   }
   return context;

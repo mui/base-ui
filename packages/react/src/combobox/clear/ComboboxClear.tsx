@@ -31,35 +31,25 @@ export const ComboboxClear = React.forwardRef(function ComboboxClear(
   forwardedRef: React.ForwardedRef<HTMLButtonElement>,
 ) {
   const {
-    render,
-    className,
     disabled: disabledProp = false,
     nativeButton = true,
     keepMounted = false,
-    style,
     ...elementProps
   } = componentProps;
 
   const { disabled: fieldDisabled } = useFieldRootContext();
   const store = useComboboxRootContext();
 
-  const selectionMode = store.useState('selectionMode');
-  const comboboxDisabled = store.useState('disabled');
-  const readOnly = store.useState('readOnly');
+  const selectionMode = store.useField('selectionMode');
+  const comboboxDisabled = store.useField('disabled');
+  const readOnly = store.useField('readOnly');
   const open = store.useState('open');
-  const selectedValue = store.useState('selectedValue');
-  const hasSelectionChips = store.useState('hasSelectionChips');
+  const selectedValue = store.useField('selectedValue');
+  const hasSelectedValue = store.useState('hasSelectedValue');
 
   const inputValue = useComboboxInputValueContext();
 
-  let visible = false;
-  if (selectionMode === 'none') {
-    visible = inputValue !== '';
-  } else if (selectionMode === 'single') {
-    visible = selectedValue != null;
-  } else {
-    visible = hasSelectionChips;
-  }
+  const visible = selectionMode === 'none' ? inputValue !== '' : hasSelectedValue;
 
   const disabled = fieldDisabled || comboboxDisabled || disabledProp;
 
@@ -87,7 +77,7 @@ export const ComboboxClear = React.forwardRef(function ComboboxClear(
     },
   });
 
-  const element = useRenderElement('button', componentProps, {
+  const element = useRenderElement('button', elementProps, {
     state,
     ref: [forwardedRef, buttonRef, store.context.clearRef],
     props: [
@@ -103,8 +93,6 @@ export const ComboboxClear = React.forwardRef(function ComboboxClear(
             return;
           }
 
-          const type = getHighlightReason(event);
-
           store.context.setInputValue(
             '',
             createChangeEventDetails(REASONS.clearPress, event.nativeEvent),
@@ -115,17 +103,14 @@ export const ComboboxClear = React.forwardRef(function ComboboxClear(
               Array.isArray(selectedValue) ? [] : null,
               createChangeEventDetails(REASONS.clearPress, event.nativeEvent),
             );
-            // A distinct object shape: `Store.update` iterates own keys, so passing an explicit
-            // `selectedIndex: undefined` would overwrite the state instead of leaving it alone.
-            store.context.setIndices({
-              activeIndex: null,
-              selectedIndex: null,
-              type,
-              event: event.nativeEvent,
-            });
-          } else {
-            store.context.setIndices({ activeIndex: null, type, event: event.nativeEvent });
           }
+
+          store.context.setIndices({
+            activeIndex: null,
+            ...(selectionMode !== 'none' && { selectedIndex: null }),
+            type: getHighlightReason(event),
+            event: event.nativeEvent,
+          });
 
           store.context.inputRef.current?.focus();
         },

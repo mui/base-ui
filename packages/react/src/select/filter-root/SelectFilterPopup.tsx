@@ -9,7 +9,6 @@ import { useLabelableContext } from '../../internals/labelable-provider/Labelabl
 import { resolveAriaLabelledBy } from '../../utils/resolveAriaLabelledBy';
 import { mergeProps } from '../../merge-props';
 import { resolvePopupLabel } from '../../internals/resolvePopupLabel';
-import { useSelectFilterNavigationContext } from './SelectFilterContext';
 
 /**
  * A container for the filter input and the option list.
@@ -21,13 +20,12 @@ export const SelectFilterPopup = React.forwardRef(function SelectFilterPopup(
 ) {
   const store = useSelectRootContext();
   const { focusOwnerRef } = useFilterDropdownRootContext();
-  const { virtualPressRef } = useSelectFilterNavigationContext();
   const { labelId: fieldLabelId } = useLabelableContext();
 
-  const id = store.useState('id');
-  const labelId = store.useState('labelId');
-  const triggerElement = store.useState('triggerElement');
-  const openMethod = store.useState('openMethod');
+  const id = store.useField('id');
+  const labelId = store.useField('labelId');
+  const triggerElement = store.useField('triggerElement');
+  const openMethod = store.useField('openMethod');
 
   // A select's list is always vertical.
   const interactionProps = useFilterDropdownPopup('vertical', 'Select');
@@ -36,9 +34,10 @@ export const SelectFilterPopup = React.forwardRef(function SelectFilterPopup(
   // on-screen keyboard, but a screen reader press (such as an iOS VoiceOver double-tap) still
   // reports a touch and needs the input focused.
   const initialFocus = React.useCallback(() => {
-    const touchOpen = (openMethod === 'touch' || openMethod === 'pen') && !virtualPressRef.current;
+    const touchOpen =
+      (openMethod === 'touch' || openMethod === 'pen') && !store.context.virtualPress;
     return touchOpen ? false : (focusOwnerRef.current ?? false);
-  }, [openMethod, virtualPressRef, focusOwnerRef]);
+  }, [openMethod, store, focusOwnerRef]);
 
   const popupProps = mergeProps<typeof SelectPopupPlain>(
     interactionProps,

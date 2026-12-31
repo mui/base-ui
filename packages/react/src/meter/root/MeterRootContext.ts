@@ -21,9 +21,7 @@ export const MeterRootContext = React.createContext<MeterRootContext | undefined
 export function useMeterRootContext() {
   const context = React.useContext(MeterRootContext);
   if (context === undefined) {
-    throw new Error(
-      'Base UI: MeterRootContext is missing. Meter parts must be placed within <Meter.Root>.',
-    );
+    throw new Error('MeterRootContext is missing. Meter parts must be placed within <Meter.Root>.');
   }
 
   return context;

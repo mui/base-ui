@@ -20,7 +20,7 @@ describe('<PreviewCard.Trigger />', () => {
 
     try {
       await expect(render(<PreviewCard.Trigger />)).rejects.toThrow(
-        'Base UI: <PreviewCard.Trigger> must be either used within a <PreviewCard.Root> component or provided with a handle.',
+        '<PreviewCard.Trigger> must be either used within a <PreviewCard.Root> component or provided with a handle.',
       );
     } finally {
       errorSpy.mockRestore();

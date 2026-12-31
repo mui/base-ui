@@ -13,11 +13,11 @@ export const ListboxSeparator = React.forwardRef(function ListboxSeparator(
   componentProps: ListboxSeparator.Props,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const { className, render, orientation = 'horizontal', style, ...elementProps } = componentProps;
+  const { orientation = 'horizontal', ...elementProps } = componentProps;
 
   const state: ListboxSeparatorState = { orientation };
 
-  return useRenderElement('div', componentProps, {
+  return useRenderElement('div', elementProps, {
     state,
     ref: forwardedRef,
     props: [{ role: 'presentation' }, elementProps],

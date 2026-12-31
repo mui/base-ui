@@ -22,7 +22,7 @@ export interface CompositeListModelParameters<Metadata> {
   elementsRef: React.RefObject<Array<HTMLElement | null>>;
   /**
    * A ref to the list of element labels, ordered by their index.
-   * `useTypeahead`'s `listRef` prop.
+   * `usePopupTypeahead`'s `listRef` prop.
    */
   labelsRef?: React.RefObject<Array<string | null>> | undefined;
   onMapChange?: ((newMap: Map<Element, CompositeMetadata<Metadata>>) => void) | undefined;
@@ -122,10 +122,7 @@ export class CompositeListModel<Metadata> {
     this.elementsRef = elementsRef;
     this.labelsRef = labelsRef;
     // The next flush skips an empty list, so it would not empty refs that arrive with content.
-    elementsRef.current.length = 0;
-    if (labelsRef) {
-      labelsRef.current.length = 0;
-    }
+    this.#syncRefs(EMPTY_ARRAY);
     this.dirty = true;
   }
 
@@ -187,10 +184,7 @@ export class CompositeListModel<Metadata> {
 
     this.#items = EMPTY_ARRAY;
     this.#disconnectObserver();
-    this.elementsRef.current.length = 0;
-    if (this.labelsRef) {
-      this.labelsRef.current.length = 0;
-    }
+    this.#syncRefs(EMPTY_ARRAY);
     this.#publish(EMPTY_ARRAY);
   }
 
@@ -284,8 +278,6 @@ export class CompositeListModel<Metadata> {
   }
 }
 
-const sharedRegistrations = new WeakSet<CompositeListRegistration<any>>();
-
 // Nested items can attach to one DOM node. The last attached registration owns the entry,
 // but every item attached to the node still renders with the node's index, including when the
 // owner has an explicit index.
@@ -293,8 +285,9 @@ function shareIndex<Metadata>(
   shadowed: CompositeListRegistration<Metadata>,
   registration: CompositeListRegistration<Metadata>,
 ): CompositeListRegistration<Metadata> {
-  const shared: CompositeListRegistration<Metadata> = {
+  return {
     ...registration,
+    shared: true,
     setIndex(index) {
       if (receivesIndex(shadowed)) {
         shadowed.setIndex(index);
@@ -304,14 +297,12 @@ function shareIndex<Metadata>(
       }
     },
   };
-  sharedRegistrations.add(shared);
-  return shared;
 }
 
 // An item with an explicit index renders it as is; only automatic items and the items that a
 // shared registration shadows need the resolved index.
 function receivesIndex<Metadata>(registration: CompositeListRegistration<Metadata>) {
-  return registration.index === null || sharedRegistrations.has(registration);
+  return registration.index === null || registration.shared;
 }
 
 function getLabel<Metadata>(item: CompositeListItem<Metadata>) {
@@ -441,15 +432,7 @@ function getCommonAncestor(firstNode: Element, lastNode: Element) {
 }
 
 function hasMovedNode(entries: MutationRecord[]) {
-  for (const entry of entries) {
-    for (let i = 0; i < entry.removedNodes.length; i += 1) {
-      if (entry.removedNodes[i].isConnected) {
-        return true;
-      }
-    }
-  }
-
-  return false;
+  return entries.some((entry) => Array.from(entry.removedNodes).some((node) => node.isConnected));
 }
 
 function sortByDocumentPosition(a: Element, b: Element) {

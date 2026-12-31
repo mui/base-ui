@@ -1,33 +1,36 @@
 'use client';
-import * as React from 'react';
-import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
+import type * as React from 'react';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
+import { useRefWithInit } from '@base-ui/utils/useRefWithInit';
 import { useTimeout } from '@base-ui/utils/useTimeout';
+import type { Timeout } from '@base-ui/utils/useTimeout';
 import { EMPTY_ARRAY } from '@base-ui/utils/empty';
-import { contains } from '@base-ui/utils/shadowDom';
-import { isElementVisible, isListIndexDisabled } from '../../../internals/composite/listIndex';
+import { isListIndexDisabled } from '../../../internals/composite/listIndex';
 import type { DisabledIndices } from '../../../internals/composite/listIndex';
-import type { ElementProps, PopupInteractionStore } from '../types';
+import { TYPEAHEAD_RESET_MS } from '../../../internals/constants';
 import { stopEvent } from '../event';
 
 export interface UseTypeaheadProps {
   /**
-   * A ref which contains an array of strings whose indices match the HTML
-   * elements of the list.
-   * @default empty list
+   * Returns the label of the item at an index, or `null` when it has none. Labels are read one at
+   * a time, so a match near the active item doesn't read the rest.
    */
-  listRef: React.RefObject<Array<string | null>>;
+  getLabel: (index: number) => string | null;
   /**
-   * The index of the active (focused or highlighted) item in the list.
-   * @default null
+   * Returns how many items there are.
    */
-  activeIndex: number | null;
+  getCount: () => number;
+  /**
+   * Returns the index after which a new search begins. Read on keydown so the index
+   * doesn't have to be known during render.
+   */
+  getActiveIndex: () => number | null;
   /**
    * Callback invoked with the matching index if found as the user types.
    */
-  onMatch?: ((index: number, event: React.KeyboardEvent) => void) | undefined;
+  onMatch: (index: number, event: React.KeyboardEvent) => void;
   /**
-   * Optional list of item elements that correspond to `listRef` indices.
+   * Optional list of item elements, by index.
    * When an element exists for an index, typeahead skips it if it is hidden by
    * `display: none`, `visibility: hidden|collapse`, other browser-reported
    * visibility checks, or native disabled state.
@@ -42,204 +45,179 @@ export interface UseTypeaheadProps {
    * without passing `elementsRef`.
    */
   disabledIndices?: DisabledIndices | undefined;
+  /** Whether a typed space also matches other whitespace in a label. Defaults to true. */
+  normalizeSpaces?: boolean | undefined;
   /**
-   * Callback invoked with the current typing activity as the user types.
+   * Whether typing keys are stopped from reaching other handlers. A Space that continues the search
+   * is always stopped.
+   * @default false
    */
-  onTyping?: ((isTyping: boolean) => void) | undefined;
+  stopTypingKeys?: boolean | undefined;
+}
+
+export interface UseTypeaheadReturnValue {
   /**
-   * Whether the Hook is enabled, including all internal Effects and event
-   * handlers.
-   * @default true
+   * Handles a key press, matching the typed string against the list.
    */
-  enabled?: boolean | undefined;
+  onKeyDown: (event: React.KeyboardEvent) => void;
   /**
-   * The number of milliseconds to wait before resetting the typed string.
-   * @default 750
+   * Whether Space continues a search or repeats a held key.
+   * Any other Space activates the focused item or trigger.
    */
-  resetMs?: number | undefined;
+  isSearchSpace: (event: React.KeyboardEvent) => boolean;
   /**
-   * The index of the selected item in the list, if available.
-   * @default null
+   * Ends the typing session, so the next key press starts a new search.
    */
-  selectedIndex?: number | null | undefined;
+  endSession: () => void;
+}
+
+// A label can contain spaces that no key types, such as a non-breaking one.
+function normalizeText(text: string, normalizeSpaces: boolean) {
+  const lower = text.toLowerCase();
+  return normalizeSpaces ? lower.replace(/\s/g, ' ') : lower;
 }
 
 /**
- * Provides a matching callback that can be used to focus an item as the user
- * types, often used in tandem with `useListNavigation()`.
- * @see https://floating-ui.com/docs/useTypeahead
+ * Matches items as the user types. The search resets after a one-second pause. Typing the same
+ * letter again cycles through the items that start with it. Space only joins the search when an
+ * item matches with it.
  */
-export function useTypeahead(store: PopupInteractionStore, props: UseTypeaheadProps): ElementProps {
-  const {
-    listRef,
-    elementsRef,
-    activeIndex,
-    onMatch: onMatchProp,
-    disabledIndices,
-    onTyping: onTypingProp,
-    enabled = true,
-    resetMs = 750,
-    selectedIndex = null,
-  } = props;
-
-  const onTyping = useStableCallback(onTypingProp);
-  const open = store.useState('open');
-
+export function useTypeahead(props: UseTypeaheadProps): UseTypeaheadReturnValue {
   const timeout = useTimeout();
-  const stringRef = React.useRef('');
-  const prevIndexRef = React.useRef<number | null>(selectedIndex ?? activeIndex ?? -1);
-  const matchIndexRef = React.useRef<number | null>(null);
+  const getProps = useStableCallback(() => props);
 
-  const onKeyDown = useStableCallback((event: React.KeyboardEvent) => {
-    function getElement(index: number) {
-      return elementsRef?.current[index];
-    }
+  return useRefWithInit(() => createTypeahead(timeout, getProps)).current;
+}
 
-    function isItemAvailable(index: number) {
-      const element = getElement(index);
-      if ((element && !isElementVisible(element)) || element?.matches(':disabled')) {
-        return false;
-      }
-      // Visibility and native disabled state are handled above; pass an empty
-      // element list so `isListIndexDisabled` resolves only the explicit
-      // `disabledIndices` (array/predicate) and skips its own fallbacks.
-      // Consumers that don't pass `disabledIndices` keep matching every visible
-      // item except native disabled elements provided through `elementsRef`.
-      return disabledIndices == null || !isListIndexDisabled(EMPTY_ARRAY, index, disabledIndices);
-    }
+function createTypeahead(
+  timeout: Timeout,
+  getProps: () => UseTypeaheadProps,
+): UseTypeaheadReturnValue {
+  let search = '';
 
-    function getMatchingIndex(list: Array<string | null>, string: string, startIndex = 0) {
-      if (list.length === 0) {
-        return -1;
-      }
+  // Keep the starting point as the highlight moves during a search.
+  let startIndex = 0;
+  let matchIndex = 0;
 
-      const normalizedStartIndex = ((startIndex % list.length) + list.length) % list.length;
-      const lowerString = string.toLowerCase();
+  function getMatchingIndex(string: string, start: number) {
+    const {
+      getCount,
+      getLabel,
+      elementsRef,
+      disabledIndices = EMPTY_ARRAY,
+      normalizeSpaces = true,
+    } = getProps();
 
-      for (let offset = 0; offset < list.length; offset += 1) {
-        const index = (normalizedStartIndex + offset) % list.length;
-        const text = list[index];
-        if (!text?.toLowerCase().startsWith(lowerString) || !isItemAvailable(index)) {
-          continue;
-        }
+    const count = getCount();
+    // Whitespace in a label only matters when the search includes whitespace too.
+    const matchSpaces = normalizeSpaces && /\s/.test(string);
+    const lowerString = normalizeText(string, matchSpaces);
+
+    for (let offset = 0; offset < count; offset += 1) {
+      const index = (start + offset) % count;
+      if (
+        normalizeText(getLabel(index) ?? '', matchSpaces).startsWith(lowerString) &&
+        // `disabledIndices` is always passed, so an `aria-disabled` element isn't skipped.
+        !isListIndexDisabled(elementsRef?.current ?? EMPTY_ARRAY, index, disabledIndices)
+      ) {
         return index;
       }
+    }
+
+    return -1;
+  }
+
+  // Capture decides whether to suppress activation. Reuse that lookup when the same key
+  // bubbles, especially for Listbox where reading a label can walk the item's DOM.
+  let spaceMatch: { event: KeyboardEvent; index: number } | undefined;
+
+  function getSpaceMatch(event: React.KeyboardEvent) {
+    if (!search) {
       return -1;
     }
-
-    const listContent = listRef.current;
-
-    if (stringRef.current.length > 0 && event.key === ' ') {
-      // Space should continue the in-progress typeahead session.
-      stopEvent(event);
-      onTyping?.(true);
+    if (spaceMatch?.event !== event.nativeEvent) {
+      spaceMatch = { event: event.nativeEvent, index: getMatchingIndex(`${search} `, startIndex) };
     }
+    return spaceMatch.index;
+  }
 
-    if (stringRef.current.length > 0 && stringRef.current[0] !== ' ') {
-      if (getMatchingIndex(listContent, stringRef.current) === -1 && event.key !== ' ') {
-        onTyping?.(false);
+  function isSearchSpace(event: React.KeyboardEvent) {
+    return event.key === ' ' && (event.repeat || getSpaceMatch(event) !== -1);
+  }
+
+  function endSession() {
+    spaceMatch = undefined;
+    timeout.clear();
+    search = '';
+  }
+
+  return {
+    onKeyDown(event) {
+      const { getActiveIndex, onMatch, stopTypingKeys } = getProps();
+
+      const { key } = event;
+
+      // Moving away from the match ends the search, so Space activates the new item.
+      if (/^(Arrow|Home|End)/.test(key)) {
+        endSession();
+        return;
       }
-    }
 
-    if (
-      listContent == null ||
-      // Character key.
-      event.key.length !== 1 ||
-      // Modifier key.
-      event.ctrlKey ||
-      event.metaKey ||
-      event.altKey
-    ) {
-      return;
-    }
+      let index: number | undefined;
+      if (key === ' ') {
+        // Holding Space must not turn a search into a press on the first repeat.
+        if (event.repeat) {
+          stopEvent(event);
+          return;
+        }
+        index = getSpaceMatch(event);
+        spaceMatch = undefined;
+        if (index === -1) {
+          endSession();
+          return;
+        }
 
-    if (open && event.key !== ' ') {
-      stopEvent(event);
-      onTyping?.(true);
-    }
+        stopEvent(event);
+      }
 
-    // Capture whether this is a new typing session before mutating the string.
-    const isNewSession = stringRef.current === '';
-    if (isNewSession) {
-      prevIndexRef.current = selectedIndex ?? activeIndex ?? -1;
-    }
+      if (
+        // Character key.
+        key.length !== 1 ||
+        // Modifier key.
+        event.ctrlKey ||
+        event.metaKey ||
+        event.altKey
+      ) {
+        return;
+      }
 
-    // Bail out if the list contains a word like "llama" or "aaron". TODO:
-    // allow it in this case, too. Unavailable items are skipped while matching, so
-    // they must be ignored here as well — otherwise a hidden or disabled double-letter
-    // label would block rapid cycling through the available items.
-    const allowRapidSuccessionOfFirstLetter = listContent.every((text, index) =>
-      text && isItemAvailable(index) ? text[0]?.toLowerCase() !== text[1]?.toLowerCase() : true,
-    );
+      if (stopTypingKeys && key !== ' ') {
+        stopEvent(event);
+      }
 
-    // Allows the user to cycle through items that start with the same letter
-    // in rapid succession.
-    if (allowRapidSuccessionOfFirstLetter && stringRef.current === event.key) {
-      stringRef.current = '';
-      prevIndexRef.current = matchIndexRef.current;
-    }
+      if (!search) {
+        startIndex = (getActiveIndex() ?? -1) + 1;
+      } else if (search === key && getMatchingIndex(key + key, 0) === -1) {
+        // Cycle on a repeated letter unless the doubled prefix itself matches an available
+        // item. For example, "aa" finds Aaron, but Aaron doesn't prevent cycling with "bb".
+        search = '';
+        startIndex = matchIndex + 1;
+      }
 
-    stringRef.current += event.key;
-    timeout.start(resetMs, () => {
-      stringRef.current = '';
-      prevIndexRef.current = matchIndexRef.current;
-      onTyping?.(false);
-    });
+      search += key;
+      timeout.start(TYPEAHEAD_RESET_MS, endSession);
 
-    // Compute the starting index for this search.
-    // If this is a new typing session (string is empty), base it on the current
-    // selection/active item; otherwise continue from the last matched index.
-    const prevIndex = isNewSession ? (selectedIndex ?? activeIndex ?? -1) : prevIndexRef.current;
-    const startIndex = (prevIndex ?? 0) + 1;
+      index ??= getMatchingIndex(search, startIndex);
 
-    const index = getMatchingIndex(listContent, stringRef.current, startIndex);
+      if (index !== -1) {
+        onMatch(index, event);
+        matchIndex = index;
+      } else {
+        search = '';
+      }
+    },
 
-    if (index !== -1) {
-      onMatchProp?.(index, event);
-      matchIndexRef.current = index;
-    } else if (event.key !== ' ') {
-      stringRef.current = '';
-      onTyping?.(false);
-    }
-  });
-
-  const onBlur = useStableCallback((event: React.FocusEvent) => {
-    const next = event.relatedTarget as Element | null;
-    const currentDomReferenceElement = store.select('anchorElement');
-    const currentFloatingElement = store.select('positionerElement');
-    const withinComposite =
-      contains(currentDomReferenceElement, next) || contains(currentFloatingElement, next);
-
-    // Keep the session if focus moves within the composite (reference <-> floating).
-    if (withinComposite) {
-      return;
-    }
-
-    // End the current typing session when focus leaves the composite entirely.
-    timeout.clear();
-    stringRef.current = '';
-    prevIndexRef.current = matchIndexRef.current;
-    onTyping?.(false);
-  });
-
-  useIsoLayoutEffect(() => {
-    if (!open && selectedIndex !== null) {
-      return;
-    }
-
-    timeout.clear();
-    matchIndexRef.current = null;
-
-    if (stringRef.current !== '') {
-      stringRef.current = '';
-      onTyping?.(false);
-    }
-  }, [open, selectedIndex, timeout, onTyping]);
-
-  const sharedProps = React.useMemo(() => ({ onKeyDown, onBlur }), [onKeyDown, onBlur]);
-
-  return React.useMemo(
-    () => (enabled ? { reference: sharedProps, floating: sharedProps } : {}),
-    [enabled, sharedProps],
-  );
+    isSearchSpace,
+    endSession,
+  };
 }

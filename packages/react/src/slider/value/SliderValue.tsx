@@ -18,14 +18,7 @@ export const SliderValue = React.forwardRef(function SliderValue(
   componentProps: SliderValue.Props,
   forwardedRef: React.ForwardedRef<HTMLOutputElement>,
 ) {
-  const {
-    'aria-live': ariaLive = 'off',
-    render,
-    className,
-    children,
-    style,
-    ...elementProps
-  } = componentProps;
+  const { 'aria-live': ariaLive = 'off', children, ...elementProps } = componentProps;
 
   const { thumbMap, state, format, locale } = useSliderRootContext();
   const { values } = state;
@@ -44,7 +37,7 @@ export const SliderValue = React.forwardRef(function SliderValue(
 
   const defaultDisplayValue = formattedValues.join(' – ');
 
-  return useRenderElement('output', componentProps, {
+  return useRenderElement('output', elementProps, {
     state,
     ref: forwardedRef,
     props: [

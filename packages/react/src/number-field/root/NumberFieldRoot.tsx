@@ -26,6 +26,7 @@ import type {
   EventWithOptionalKeyState,
   ChangeEventCustomProperties,
   IncrementValueParameters,
+  ValueChangeResult,
 } from '../utils/types';
 import {
   createChangeEventDetails,
@@ -70,10 +71,7 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
     allowOutOfRange = false,
     format,
     locale,
-    render,
-    className,
     inputRef: inputRefProp,
-    style,
     ...elementProps
   } = componentProps;
 
@@ -129,7 +127,9 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
   );
 
   const allowInputSyncRef = React.useRef(true);
-  const lastChangedValueRef = React.useRef<number | null>(null);
+  // The number the unsaved typed text parsed to when it was typed. Parsing the text again later
+  // could read it differently, since `locale` and `format` may have changed since.
+  const draftValueRef = React.useRef<number | null>(null);
 
   // During SSR, the value is formatted on the server, whose locale may differ from the client's
   // locale. This causes a hydration mismatch, which we manually suppress. This is preferable to
@@ -154,9 +154,10 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
     (
       unvalidatedValue: number | null,
       details: NumberFieldRoot.ChangeEventDetails,
+      commit?: boolean,
       signedStep?: number,
       steps?: number,
-    ): boolean => {
+    ): ValueChangeResult => {
       const eventWithOptionalKeyState = details.event as EventWithOptionalKeyState;
 
       // Direct text entry (typing, pasting, clearing, autofill) behaves natively; step-based
@@ -191,15 +192,13 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
 
         if (details.isCanceled) {
           // Report a vetoed change as not applied, so callers don't commit a value never stored.
-          return false;
+          return { value: valueRef.current, changed: false, canceled: true };
         }
 
         setValueUnwrapped(validatedValue);
         setDirty(validatedValue !== validityData.initialValue);
         hasPendingCommitRef.current = true;
       }
-
-      lastChangedValueRef.current = validatedValue;
 
       // Keep the visible input in sync immediately when programmatic changes occur
       // (increment/decrement, wheel, etc). During direct typing we don't want
@@ -212,25 +211,42 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
       // Formatting can change even if the numeric value hasn't, so ensure a re-render when needed.
       forceRender();
 
-      return shouldFireChange;
+      // Boundary no-ops don't commit.
+      if (commit && shouldFireChange) {
+        onValueCommitted(validatedValue, createGenericEventDetails(details.reason, details.event));
+      }
+
+      return { value: validatedValue, changed: shouldFireChange };
     },
   );
 
   const incrementValue = useStableCallback(
-    ({ direction, currentValue, event, reason, steps = 1 }: IncrementValueParameters) => {
-      const prevValue = currentValue == null ? valueRef.current : currentValue;
+    ({
+      direction,
+      event,
+      reason,
+      steps = 1,
+      commit,
+    }: IncrementValueParameters): ValueChangeResult => {
+      // Every step starts from the visible text when it holds unsaved edits, then the stepped
+      // value replaces that text. Parsing the synced display instead would lose precision that
+      // formatting rounded away, so synced text steps from the stored value.
+      const draftValue = allowInputSyncRef.current ? null : draftValueRef.current;
+      allowInputSyncRef.current = true;
+      const prevValue = draftValue ?? valueRef.current;
       const nativeEvent = event as ReasonToEvent<IncrementValueParameters['reason']> | undefined;
 
       if (typeof prevValue !== 'number') {
         // Seed an empty field with 0; `setValue` clamps it to the in-range value nearest 0
         // (e.g. `max` for a negative range). No `direction`: the seed isn't a step, so it must
         // not be directionally snapped.
-        return setValue(0, createChangeEventDetails(reason, nativeEvent));
+        return setValue(0, createChangeEventDetails(reason, nativeEvent), commit);
       }
 
       return setValue(
         prevValue,
         createChangeEventDetails(reason, nativeEvent, undefined, { direction }),
+        commit,
         getStepAmount(event as EventWithOptionalKeyState) * direction,
         steps,
       );
@@ -322,26 +338,20 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
 
         // Prevent the default behavior to avoid scrolling the page.
         event.preventDefault();
-        allowInputSyncRef.current = true;
 
         // Each wheel turn is a discrete, final change, so commit it immediately like keyboard
-        // steps (gated on an actual change so boundary no-ops don't commit).
-        const changed = incrementValue({
+        // steps.
+        incrementValue({
           direction: delta > 0 ? -1 : 1,
           event,
           reason: REASONS.wheel,
+          commit: true,
         });
-        if (changed) {
-          onValueCommitted(
-            lastChangedValueRef.current,
-            createGenericEventDetails(REASONS.wheel, event),
-          );
-        }
       }
 
       return addEventListener(element, 'wheel', handleWheel);
     },
-    [allowWheelScrub, incrementValue, disabled, readOnly, onValueCommitted],
+    [allowWheelScrub, incrementValue, disabled, readOnly],
   );
 
   const state: NumberFieldRootState = React.useMemo(
@@ -369,9 +379,9 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
       incrementValue,
       getStepAmount,
       allowInputSyncRef,
+      draftValueRef,
       formatOptionsRef,
       valueRef,
-      lastChangedValueRef,
       hasPendingCommitRef,
       name,
       nameProp,
@@ -408,7 +418,7 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
     ],
   );
 
-  const element = useRenderElement('div', componentProps, {
+  const element = useRenderElement('div', elementProps, {
     ref: forwardedRef,
     state,
     props: elementProps,
@@ -432,10 +442,14 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
             const parsedValue = Number.isNaN(nextValue) ? null : nextValue;
 
             // `setValue` updates the dirty flag from the stored (clamped) value, so validate with
-            // that same value rather than the raw autofilled one.
-            setValue(parsedValue, createChangeEventDetails(REASONS.none, event.nativeEvent));
+            // that same value rather than the raw autofilled one. A canceled change validates the
+            // value the field kept.
+            const result = setValue(
+              parsedValue,
+              createChangeEventDetails(REASONS.none, event.nativeEvent),
+            );
             clearErrors(name);
-            validation.change(lastChangedValueRef.current ?? parsedValue);
+            validation.change(result.value ?? parsedValue);
           },
         })}
         ref={hiddenInputRef}
@@ -486,7 +500,8 @@ export interface NumberFieldRootProps extends Omit<
   allowOutOfRange?: boolean | undefined;
   /**
    * The small step value of the input element when incrementing while the alt key is held.
-   * Snaps to multiples of this value when `snapOnStep` is enabled.
+   * When `snapOnStep` is enabled, the value snaps to multiples of this step, counted from `min`,
+   * or from zero when `min` is not set.
    * @default 0.1
    */
   smallStep?: number | undefined;
@@ -499,7 +514,8 @@ export interface NumberFieldRootProps extends Omit<
   step?: number | 'any' | undefined;
   /**
    * The large step value of the input element when incrementing while the shift key is held.
-   * Snaps to multiples of this value when `snapOnStep` is enabled.
+   * When `snapOnStep` is enabled, the value snaps to multiples of this step, counted from `min`,
+   * or from zero when `min` is not set.
    * @default 10
    */
   largeStep?: number | undefined;
@@ -523,7 +539,7 @@ export interface NumberFieldRootProps extends Omit<
    */
   name?: string | undefined;
   /**
-   * Identifies the form that owns the hidden input.
+   * Identifies the form that owns both the visible input and the hidden numeric input.
    * Useful when the number field is rendered outside the form.
    */
   form?: string | undefined;
@@ -544,12 +560,15 @@ export interface NumberFieldRootProps extends Omit<
    */
   allowWheelScrub?: boolean | undefined;
   /**
-   * Whether the value should snap to the nearest step when incrementing or decrementing.
+   * Whether to snap to the next step in the direction of the change. Steps are counted from `min`,
+   * or from zero when `min` is not set. With Alt held, the result snaps to the nearest small step.
    * @default false
    */
   snapOnStep?: boolean | undefined;
   /**
-   * Options to format the input value.
+   * Options for formatting the displayed value. Explicit precision options such as
+   * `maximumFractionDigits` can also round the numeric value when the user edits
+   * or blurs the input. Formatting alone does not change a supplied `value` or `defaultValue`.
    */
   format?: Intl.NumberFormatOptions | undefined;
   /**
@@ -564,6 +583,7 @@ export interface NumberFieldRootProps extends Omit<
    * - `'increment-press'` / `'decrement-press'` for button presses on the increment and decrement controls
    * - `'wheel'` for wheel-based scrubbing
    * - `'scrub'` for scrub area drags
+   * - `'none'` for autofill through the hidden input
    */
   onValueChange?:
     ((value: number | null, eventDetails: NumberFieldRoot.ChangeEventDetails) => void) | undefined;
@@ -597,7 +617,7 @@ export interface NumberFieldRootState extends FieldRootState {
    */
   value: number | null;
   /**
-   * The formatted string value presented in the input element.
+   * The text displayed in the input, which can differ from the formatted number while editing.
    */
   inputValue: string;
   /**

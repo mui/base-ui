@@ -72,9 +72,6 @@ export const OTPFieldRoot = React.forwardRef(function OTPFieldRoot(
     required = false,
     name: nameProp,
     onValueInvalid,
-    render,
-    className,
-    style,
     ...elementProps
   } = componentProps;
 
@@ -128,13 +125,18 @@ export const OTPFieldRoot = React.forwardRef(function OTPFieldRoot(
   const id = useLabelableId({ id: idProp });
   const ariaLabelledBy = useAriaLabelledBy(ariaLabelledByProp, labelId, firstInputRef, true, id);
   const inputAriaLabelledBy = ariaLabelledByProp == null ? ariaLabelledBy : undefined;
-  const ariaDescribedBy = mergeAriaIds(
-    ariaDescribedByProp,
-    getDescriptionProps({})['aria-describedby'],
-  );
+  const descriptionIds = [ariaDescribedByProp, getDescriptionProps({})['aria-describedby']]
+    .join(' ')
+    .match(/\S+/g);
+  const ariaDescribedBy = descriptionIds
+    ? Array.from(new Set(descriptionIds)).join(' ')
+    : undefined;
   const validationConfig = getOTPValidationConfig(validationType);
   const pattern = validationConfig?.slotPattern;
-  const hiddenInputPattern = validationConfig?.getRootPattern(length);
+  // `minLength` only applies to edits made directly in the hidden input, so `required` needs a
+  // pattern to reject incomplete values.
+  const hiddenInputPattern =
+    validationConfig?.getRootPattern(length) ?? (required ? `.{${length}}` : undefined);
   const inputMode = inputModeProp ?? validationConfig?.inputMode;
   const hasValidLength = Number.isInteger(length) && length > 0;
 
@@ -145,6 +147,7 @@ export const OTPFieldRoot = React.forwardRef(function OTPFieldRoot(
   const [inputCount, setInputCount] = React.useState(0);
   const [focusedIndex, setFocusedIndex] = React.useState(() => Math.min(value.length, length - 1));
   const [focused, setFocusedState] = React.useState(false);
+  const [completionDeferred, setCompletionDeferred] = React.useState(false);
 
   const activeIndex = focused
     ? Math.min(focusedIndex, Math.max(length - 1, 0))
@@ -179,7 +182,7 @@ export const OTPFieldRoot = React.forwardRef(function OTPFieldRoot(
     }, [hasValidLength, inputCount, length]);
   }
 
-  useRegisterFieldControl(firstInputRef, id, value, undefined, !disabled, nameProp);
+  useRegisterFieldControl(firstInputRef, value, undefined, !disabled, nameProp);
 
   const focusInput = useStableCallback((index: number) => {
     const targetIndex = clamp(index, 0, Math.max(inputRefs.current.length - 1, 0));
@@ -212,6 +215,15 @@ export const OTPFieldRoot = React.forwardRef(function OTPFieldRoot(
     }
   }
 
+  const completePendingValue = useStableCallback(() => {
+    const pendingCompleteValue = pendingCompleteValueRef.current;
+    pendingCompleteValueRef.current = null;
+
+    if (pendingCompleteValue?.value === value) {
+      completeValue(value, pendingCompleteValue.eventDetails);
+    }
+  });
+
   useValueChanged(value, () => {
     clearErrors(name);
     setDirty(value !== validityData.initialValue);
@@ -239,13 +251,23 @@ export const OTPFieldRoot = React.forwardRef(function OTPFieldRoot(
       setFocusedIndex(value.length);
     }
 
-    const pendingCompleteValue = pendingCompleteValueRef.current;
-    pendingCompleteValueRef.current = null;
-
-    if (pendingCompleteValue?.value === value) {
-      completeValue(value, pendingCompleteValue.eventDetails);
+    if (invalid && pendingCompleteValueRef.current) {
+      setCompletionDeferred(true);
+    } else {
+      completePendingValue();
     }
   });
+
+  // The form error cleared by a value change blocks submission until that update commits. Complete
+  // one commit later still, after `Form` has handled its changed errors, so it can still move focus
+  // to a new error.
+  useIsoLayoutEffect(() => {
+    if (completionDeferred) {
+      setCompletionDeferred(false);
+    } else {
+      completePendingValue();
+    }
+  }, [completionDeferred, completePendingValue]);
 
   const setValue = useStableCallback(
     (
@@ -364,7 +386,6 @@ export const OTPFieldRoot = React.forwardRef(function OTPFieldRoot(
       id,
       inputMode,
       inputAriaLabelledBy,
-      invalid,
       mask,
       pattern,
       normalizeInput,
@@ -384,7 +405,6 @@ export const OTPFieldRoot = React.forwardRef(function OTPFieldRoot(
       id,
       inputMode,
       inputAriaLabelledBy,
-      invalid,
       mask,
       pattern,
       normalizeInput,
@@ -395,7 +415,7 @@ export const OTPFieldRoot = React.forwardRef(function OTPFieldRoot(
     ],
   );
 
-  const element = useRenderElement('div', componentProps, {
+  const element = useRenderElement('div', elementProps, {
     ref: [forwardedRef, rootRef],
     state,
     props: [
@@ -486,8 +506,7 @@ export interface OTPFieldRootProps extends Omit<
    */
   autoComplete?: string | undefined;
   /**
-   * A string specifying the `form` element with which the hidden input is associated.
-   * This string's value must match the id of a `form` element in the same document.
+   * The ID of the form that owns the slot inputs and the hidden input.
    */
   form?: string | undefined;
   /**
@@ -644,9 +663,4 @@ export namespace OTPFieldRoot {
   export type InvalidEventDetails = OTPFieldRootInvalidEventDetails;
   export type CompleteEventReason = OTPFieldRootCompleteEventReason;
   export type CompleteEventDetails = OTPFieldRootCompleteEventDetails;
-}
-
-function mergeAriaIds(...values: Array<string | undefined>) {
-  const ids = values.flatMap((value) => value?.split(/\s+/).filter(Boolean) ?? []);
-  return ids.length > 0 ? Array.from(new Set(ids)).join(' ') : undefined;
 }
