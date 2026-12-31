@@ -240,8 +240,6 @@ They keep working, and screen readers don't announce them as disabled with the i
 
 In a disabled tree, or a disabled item with `itemFocusableWhenDisabled={false}`, disable every control, since the keyboard can't reach them.
 
-See [Items with controls](#items-with-controls) for the keyboard shortcuts.
-
 ### Typed wrapper component
 
 The following example shows a typed wrapper around the Tree component with correct type inference and type safety:
@@ -376,7 +374,6 @@ Render `<Tree.LinkAction>` inside the `<Tree.Summary>` of an item to link it to 
 Links need the action provider from [Controls inside items](#controls-inside-items), which also lets items hold controls, such as buttons to add or delete a page.
 
 Return `true` from the `isSelectionDisabled` option of [`Tree.createItems()`](#createitems) to turn selection off, since `active` marks the current page instead.
-See [Items with controls](#items-with-controls) for the keyboard shortcuts.
 
 import { DemoTreeLinks } from './demos/links';
 
