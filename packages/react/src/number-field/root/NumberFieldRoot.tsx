@@ -12,7 +12,7 @@ import { ownerDocument } from '@base-ui/utils/owner';
 import { platform } from '@base-ui/utils/platform';
 import { formatNumber } from '@base-ui/utils/formatNumber';
 import { activeElement } from '@base-ui/utils/shadowDom';
-import type { InputMode, UnparseableText } from './NumberFieldRootContext';
+import type { InputMode } from './NumberFieldRootContext';
 import { NumberFieldRootContext } from './NumberFieldRootContext';
 import { useFieldRootContext } from '../../internals/field-root-context/FieldRootContext';
 import { useFormContext } from '../../internals/form-context/FormContext';
@@ -76,6 +76,8 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
   } = componentProps;
 
   const {
+    setDirty,
+    validityData,
     disabled: fieldDisabled,
     setFilled,
     name: fieldName,
@@ -106,8 +108,6 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
   });
 
   const valueRef = useValueAsRef(value);
-  // Like the field's initial value, this must survive remounting the input.
-  const lastFieldValueRef = React.useRef<number | null | undefined>(undefined);
 
   useIsoLayoutEffect(() => {
     setFilled(value !== null);
@@ -136,18 +136,7 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
   // rendering an empty input field and then updating it with the formatted value, as the user
   // can still see the value prior to hydration, even if it's not formatted correctly.
   const [inputValue, setInputValue] = React.useState(() => formatNumber(value, locale, format));
-  const [unparseable, setUnparseable] = React.useState<UnparseableText | null>(null);
   const [inputMode, setInputMode] = React.useState<InputMode>('numeric');
-
-  // Once `value` changes, it submits even while the text is still showing. Forget the text for good,
-  // so that setting the original number again submits too.
-  if (unparseable && value !== unparseable.value) {
-    setUnparseable(null);
-  }
-
-  // Unparseable text (a lone `-`) submits as empty, like a native number input, rather than as the
-  // previous number. `value` keeps that number, so `onValueChange` doesn't fire on the way to `-5`.
-  const formValue = inputValue === unparseable?.text ? null : value;
 
   const allowNegative = minWithDefault < 0 || allowOutOfRange;
 
@@ -206,12 +195,8 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
           return { value: valueRef.current, changed: false, canceled: true };
         }
 
-        // Autofill replaces unsaved text.
-        if (details.reason === REASONS.none) {
-          allowInputSyncRef.current = true;
-        }
-
         setValueUnwrapped(validatedValue);
+        setDirty(validatedValue !== validityData.initialValue);
         hasPendingCommitRef.current = true;
       }
 
@@ -397,7 +382,6 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
       draftValueRef,
       formatOptionsRef,
       valueRef,
-      lastFieldValueRef,
       hasPendingCommitRef,
       name,
       nameProp,
@@ -406,8 +390,6 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
       min,
       max,
       setInputValue,
-      setUnparseable,
-      formValue,
       locale,
       setIsScrubbing,
       state,
@@ -430,7 +412,6 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
       allowNegative,
       min,
       max,
-      formValue,
       locale,
       state,
       onValueCommitted,
@@ -460,8 +441,9 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
             const nextValue = event.currentTarget.valueAsNumber;
             const parsedValue = Number.isNaN(nextValue) ? null : nextValue;
 
-            // Validate the stored (clamped) value rather than the raw autofilled one. A canceled
-            // change validates the value the field kept.
+            // `setValue` updates the dirty flag from the stored (clamped) value, so validate with
+            // that same value rather than the raw autofilled one. A canceled change validates the
+            // value the field kept.
             const result = setValue(
               parsedValue,
               createChangeEventDetails(REASONS.none, event.nativeEvent),
@@ -474,7 +456,7 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
         type="number"
         form={form}
         name={name}
-        value={formValue ?? ''}
+        value={value ?? ''}
         min={min}
         max={max}
         // stepMismatch validation is broken unless an explicit `min` is added.

@@ -1,13 +1,11 @@
 'use client';
 import * as React from 'react';
-import * as ReactDOM from 'react-dom';
 import { SafeReact } from '@base-ui/utils/safeReact';
 import { warn } from '@base-ui/utils/warn';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { formatNumber } from '@base-ui/utils/formatNumber';
 import { useNumberFieldRootContext } from '../root/NumberFieldRootContext';
 import type { BaseUIComponentProps } from '../../internals/types';
-import { NOOP } from '../../internals/noop';
 import { useFieldRootContext } from '../../internals/field-root-context/FieldRootContext';
 import { useSetFieldFocused } from '../../internals/field-root-context/useSetFieldFocused';
 import { useRegisterFieldControl } from '../../internals/field-register-control/useRegisterFieldControl';
@@ -55,7 +53,6 @@ export const NumberFieldInput = React.forwardRef(function NumberFieldInput(
   const {
     allowInputSyncRef,
     draftValueRef,
-    lastFieldValueRef,
     formatOptionsRef,
     allowNegative,
     id,
@@ -69,8 +66,6 @@ export const NumberFieldInput = React.forwardRef(function NumberFieldInput(
     setValue,
     state,
     setInputValue,
-    setUnparseable,
-    formValue,
     locale,
     inputRef,
     onValueCommitted,
@@ -96,7 +91,7 @@ export const NumberFieldInput = React.forwardRef(function NumberFieldInput(
   const blockRevalidationRef = React.useRef(false);
   const pendingCaretRef = React.useRef<number | null>(null);
 
-  useRegisterFieldControl(inputRef, formValue, undefined, !disabled, nameProp);
+  useRegisterFieldControl(inputRef, value, undefined, !disabled, nameProp);
 
   // After a paste splices text into the controlled value, the browser would otherwise drop the
   // caret at the end of the new value. Restore it just after the inserted text.
@@ -108,21 +103,13 @@ export const NumberFieldInput = React.forwardRef(function NumberFieldInput(
     }
   });
 
-  // Registration captures the initial value when first enabled. Mark subsequent changes
-  // dirty before validation reads the field's required state.
-  useIsoLayoutEffect(() => {
-    const previous = lastFieldValueRef.current;
-    if (previous === undefined && disabled) {
-      return;
-    }
-    lastFieldValueRef.current = value;
-    if (previous !== undefined && previous !== value) {
-      setDirty(value !== validityData.initialValue);
-    }
-  }, [disabled, lastFieldValueRef, setDirty, validityData.initialValue, value]);
-
+  // The field captures its baseline on first registration, which can be after mount.
+  const hasInitialValueRef = React.useRef(false);
   useValueChanged(value, () => {
     clearErrors(name);
+    if (hasInitialValueRef.current) {
+      setDirty(value !== validityData.initialValue);
+    }
 
     if (blockRevalidationRef.current && !shouldValidateOnChange()) {
       blockRevalidationRef.current = false;
@@ -132,34 +119,9 @@ export const NumberFieldInput = React.forwardRef(function NumberFieldInput(
     validation.change(value);
   });
 
-  // Unparseable text validates as empty. Once the text holds the same number again, replace the
-  // outcome of any validation that finished meanwhile (even one of the number, since it read the empty
-  // input). The hook above only runs when `value` changes.
-  const isUnparseable = formValue !== value;
-  const unparseableStartRef = React.useRef({ value, validityData });
-
-  useValueChanged(isUnparseable, () => {
-    const start = unparseableStartRef.current;
-    if (isUnparseable) {
-      unparseableStartRef.current = { value, validityData };
-      return;
-    }
-
-    if (value !== start.value || validityData === start.validityData) {
-      return;
-    }
-
-    // A late validation of the number itself doesn't make its server error stale.
-    if (validityData.value === null) {
-      clearErrors(name);
-    }
-
-    if (validityData.state.valid === false) {
-      validation.commit(value);
-    } else {
-      validation.change(value);
-    }
-  });
+  useIsoLayoutEffect(() => {
+    hasInitialValueRef.current ||= !disabled;
+  }, [disabled]);
 
   const inputProps: React.ComponentProps<'input'> = {
     id,
@@ -186,17 +148,6 @@ export const NumberFieldInput = React.forwardRef(function NumberFieldInput(
       }
 
       setFocused(true);
-    },
-    onBlurCapture() {
-      // A field restores the number on blur. Submit it from here on, so that a form submitted by a
-      // blur handler doesn't read the field as empty. The text stays without a field, or when disabled
-      // or read-only.
-      if (isUnparseable && !disabled && !readOnly && setDirty !== NOOP) {
-        // Restore the text in the same commit, even if a consumer prevents the bubbling blur.
-        ReactDOM.flushSync(() =>
-          setInputValue(formatNumber(value, locale, formatOptionsRef.current)),
-        );
-      }
     },
     onBlur(event) {
       if (event.defaultPrevented || disabled) {
@@ -227,10 +178,6 @@ export const NumberFieldInput = React.forwardRef(function NumberFieldInput(
       if (isEmpty) {
         committed = null;
       } else if (hadManualInput) {
-        // An unparseable draft may already have been replaced by the formatted value in capture.
-        if (draftValueRef.current === null) {
-          return;
-        }
         committed = parseNumber(inputValue, locale, formatOptions);
         if (committed === null) {
           return;
@@ -318,9 +265,7 @@ export const NumberFieldInput = React.forwardRef(function NumberFieldInput(
 
       setInputValue(targetValue);
 
-      if (parsedValue === null) {
-        setUnparseable({ text: targetValue, value });
-      } else {
+      if (parsedValue !== null) {
         setValue(parsedValue, createChangeEventDetails(REASONS.inputChange, event.nativeEvent));
       }
     },
