@@ -4,7 +4,14 @@ import { Virtualizer } from '@base-ui/react/virtualizer';
 
 export default function ExampleVirtualizedTable() {
   return (
-    <div className="box-border h-80 w-full overflow-auto border border-neutral-950 scroll-pt-8 dark:border-white">
+    <div
+      className="box-border h-80 w-full overflow-auto border border-neutral-950 scroll-pt-8 dark:border-white"
+      role="region"
+      aria-label="Issues"
+      // Focusable, so that the rows can be scrolled from the keyboard.
+      // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
+      tabIndex={0}
+    >
       <table
         className="w-full table-fixed border-collapse text-sm leading-5 text-neutral-950 dark:text-white"
         aria-rowcount={issues.length + 1}

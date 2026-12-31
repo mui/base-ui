@@ -5,7 +5,9 @@ import styles from './index.module.css';
 
 export default function ExampleVirtualizedTable() {
   return (
-    <div className={styles.Scroller}>
+    // Focusable, so that the rows can be scrolled from the keyboard.
+    // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
+    <div className={styles.Scroller} role="region" aria-label="Issues" tabIndex={0}>
       <table className={styles.Table} aria-rowcount={issues.length + 1}>
         <colgroup>
           <col className={styles.NumberColumn} />

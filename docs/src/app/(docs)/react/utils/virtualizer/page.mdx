@@ -284,13 +284,15 @@ import { DemoVirtualizerTable } from './demos/table';
 
 The scroll container is an element of your own around the table: the nearest ancestor with `overflow: auto` or `overflow: scroll`, which is also the element a `position: sticky` header sticks to. Constrain its height. The section is stuck to the scrollport the way a list's rows are, with insets that let native scrolling move its rows and that hold them on screen once a scroll outruns them, until the next window is rendered. Two `<tbody>` elements rendered around it, one before and one after, reserve the space of the rows outside the window. Use `border-collapse: collapse` on the table, or a zero `border-spacing`, since spacing would otherwise only be counted for the rendered rows.
 
+When the rows can't be focused, make the scroll container focusable with `tabIndex={0}`, and give it `role="region"` and an `aria-label`. Otherwise Safari offers no way to scroll the table from the keyboard, and can keep scrolling it after an arrow key is released if a row was clicked first. The same applies to a [standalone list](#standalone-lists) of items that can't be focused.
+
 Give sticky header cells a `z-index`: the section is positioned too, and comes later in the table, so without one it paints over them. This layout relies on `position: sticky` applying to table row groups, which current browsers support.
 
 The third argument of `children` carries the row's measurement along with its metadata, so it has to reach the `<tr>` element. It includes a `style` for a row kept mounted outside the window; add styles of your own through `className`, or merge them into the `style` it carries rather than replacing it.
 
 Rows are identified by their index in the collection, so set `aria-rowcount` on the table and `aria-rowindex` on each row from the renderer's index, counting the header row, for assistive technology to describe the whole table rather than the mounted window.
 
-Everything else works as it does in a list. `activeIndex` keeps the active row mounted outside the window, so it can hold focus while keyboard navigation moves through the collection; `actionsRef` scrolls to rows by index; and `scroll-padding-top` on the scroll container keeps a scrolled row clear of a sticky header. Content passed to `trailing` is rendered as rows after the section's reserved space, and a grouped collection renders its group headers as rows among the items, without a wrapper around each group.
+Everything else works as it does in a list. `activeIndex` keeps the active row mounted outside the window, so it can hold focus while keyboard navigation moves through the collection; `actionsRef` scrolls to rows by index; and `scroll-padding-top` on the scroll container keeps a scrolled row clear of a sticky header. Content passed to `trailing` is rendered as rows after the section's reserved space, and a grouped collection renders its group headers as rows among the items, without a wrapper around each group. Those header rows stay exposed to assistive technology, unlike the headers in a list.
 
 ## Third-party virtualizers
 
