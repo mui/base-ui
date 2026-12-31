@@ -15,6 +15,7 @@ import { mergeProps } from '../../merge-props';
 import { useBaseUiId } from '../../internals/useBaseUiId';
 import { useIsHydrating } from '../../utils/useIsHydrating';
 import { useFormatLocale } from '../../utils/useFormatLocale';
+import { useFormResetInput } from '../../internals/useFormReset';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { valueToPercent } from '../../utils/valueToPercent';
 import {
@@ -124,10 +125,10 @@ export const SliderThumb = React.forwardRef(function SliderThumb(
     form,
     name,
     renderBeforeHydration,
-    resetRef,
     setActive,
     setIndicatorPosition,
     state,
+    subscribeFormReset,
     thumbRefs,
   } = useSliderRootContext();
   const {
@@ -472,7 +473,8 @@ export const SliderThumb = React.forwardRef(function SliderThumb(
     },
   );
 
-  const mergedInputRef = useMergedRefs(inputRef, validation.inputRef, inputRefProp, resetRef);
+  const mergedInputRef = useMergedRefs(inputRef, validation.inputRef, inputRefProp);
+  useFormResetInput(subscribeFormReset, inputRef);
 
   return useRenderElement('div', elementProps, {
     state: { ...state, disabled },

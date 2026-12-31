@@ -30,7 +30,6 @@ import type {
 import { getHighlightReason } from '../../utils/getHighlightReason';
 import { REASONS } from '../../internals/reasons';
 import { FOCUSABLE_POPUP_PROPS } from '../../utils/popups/popupStoreUtils';
-import { useFormContext } from '../../internals/form-context/FormContext';
 import { stringifyAsLabel, stringifyAsValue } from '../../internals/resolveValueLabel';
 import type { Group } from '../../internals/resolveValueLabel';
 import {
@@ -97,7 +96,6 @@ export function SelectRootInternal<Value, Multiple extends boolean | undefined =
     resetOnPointerLeave,
   } = props;
 
-  const { clearErrors } = useFormContext();
   const {
     setDirty,
     setTouched,
@@ -116,9 +114,10 @@ export function SelectRootInternal<Value, Multiple extends boolean | undefined =
   const disabled = fieldDisabled || disabledProp;
   const name = fieldName ?? nameProp;
 
+  const initialValue = multiple ? (defaultValue ?? EMPTY_ARRAY) : defaultValue;
   const [value, setValueUnwrapped] = useControlled({
     controlled: valueProp,
-    default: multiple ? (defaultValue ?? EMPTY_ARRAY) : defaultValue,
+    default: initialValue,
     name: 'Select',
     state: 'value',
   });
@@ -261,7 +260,6 @@ export function SelectRootInternal<Value, Multiple extends boolean | undefined =
   }, [hasSelectedValue, setFilled]);
 
   useValueChanged(value, () => {
-    clearErrors(name);
     setDirty(isSelectedValueDirty(value, validityData.initialValue, isItemEqualToValue));
 
     validation.change(value);
@@ -459,12 +457,13 @@ export function SelectRootInternal<Value, Multiple extends boolean | undefined =
     itemRoot,
   });
 
-  const resetRef = useFormReset(value, (initialValue, eventDetails) => {
-    if (isSelectedValueDirty(value, initialValue, isItemEqualToValue)) {
+  const hiddenInputRef = React.useRef<HTMLInputElement>(null);
+  useFormReset((eventDetails) => {
+    if (valueProp === undefined && isSelectedValueDirty(value, initialValue, isItemEqualToValue)) {
       setValue(initialValue, eventDetails);
     }
-  });
-  const ref = useMergedRefs(inputRef, validation.inputRef, resetRef);
+  }, hiddenInputRef);
+  const ref = useMergedRefs(inputRef, validation.inputRef, hiddenInputRef);
 
   const hiddenInputName = multiple ? undefined : name;
 

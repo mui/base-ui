@@ -11,6 +11,7 @@ import { NOOP } from '../../internals/noop';
 import { stateAttributesMapping } from '../utils/stateAttributesMapping';
 import { dispatchClickWithModifiers } from '../../utils/dispatchClickWithModifiers';
 import { useBaseUiId } from '../../internals/useBaseUiId';
+import { useFormResetInput } from '../../internals/useFormReset';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { useButton } from '../../internals/use-button';
 import { ACTIVE_COMPOSITE_ITEM } from '../../internals/composite/constants';
@@ -67,7 +68,7 @@ export const RadioRoot = React.forwardRef(function RadioRoot<Value>(
     setCheckedValue = NOOP,
     setTouched = NOOP,
     registerInputRef = NOOP,
-    resetRef,
+    subscribeFormReset,
   } = groupContext ?? {};
 
   const {
@@ -95,13 +96,8 @@ export const RadioRoot = React.forwardRef(function RadioRoot<Value>(
       registerFieldInput?.(element, { controlRef: radioRef, value: undefined }),
     [registerFieldInput],
   );
-  const mergedInputRef = useMergedRefsN([
-    inputRefProp,
-    inputRef,
-    registerInputRef,
-    registerInput,
-    resetRef,
-  ]);
+  const mergedInputRef = useMergedRefsN([inputRefProp, inputRef, registerInputRef, registerInput]);
+  useFormResetInput(subscribeFormReset, inputRef, value);
 
   useIsoLayoutEffect(() => {
     if (inputRef.current?.checked) {

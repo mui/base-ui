@@ -2099,6 +2099,58 @@ describe('<Checkbox.Root />', () => {
     expect(checkbox).toHaveAttribute('aria-checked', 'false');
   });
   describe('form reset', () => {
+    it('does not submit the unchecked value of a control disabled after it changed', async () => {
+      const element = (disabled: boolean) => (
+        <form data-testid="form">
+          <Checkbox.Root name="choice" uncheckedValue="no" disabled={disabled} />
+        </form>
+      );
+      const { rerender } = await render(element(false));
+      const form = screen.getByTestId<HTMLFormElement>('form');
+      const control = screen.getByRole('checkbox');
+      fireEvent.click(control);
+      expect(control).toHaveAttribute('aria-checked', 'true');
+      await rerender(element(true));
+
+      await resetForm();
+
+      expect(control).toHaveAttribute('aria-checked', 'false');
+      expect([...new FormData(form).keys()]).toEqual([]);
+    });
+
+    it.each([
+      { defaultChecked: true, initial: 'yes', changed: 'no' },
+      { defaultChecked: false, initial: 'no', changed: 'yes' },
+    ])(
+      'submits $initial right after a reset, before React commits',
+      async ({ defaultChecked, initial, changed }) => {
+        await render(
+          <form data-testid="form">
+            <Checkbox.Root
+              name="choice"
+              value="yes"
+              uncheckedValue="no"
+              defaultChecked={defaultChecked}
+            />
+          </form>,
+        );
+        const form = screen.getByTestId<HTMLFormElement>('form');
+        const choice = () => new FormData(form).getAll('choice');
+        expect(choice()).toEqual([initial]);
+        fireEvent.click(screen.getByRole('checkbox'));
+        expect(choice()).toEqual([changed]);
+
+        let submitted;
+        await act(async () => {
+          form.reset();
+          submitted = choice();
+        });
+
+        expect(submitted).toEqual([initial]);
+        expect(choice()).toEqual([initial]);
+      },
+    );
+
     it('submits the restored state right after form.reset()', async () => {
       await render(
         <form data-testid="form">
@@ -2204,7 +2256,7 @@ describe('<Checkbox.Root />', () => {
       },
     );
 
-    it('keeps the input in sync when a controlled checkbox ignores the reset', async () => {
+    it('keeps a controlled checkbox and its input in sync', async () => {
       function App() {
         const [checked, setChecked] = React.useState(false);
         return (
@@ -2226,43 +2278,6 @@ describe('<Checkbox.Root />', () => {
 
       expect(screen.getByRole('checkbox')).toHaveAttribute('aria-checked', 'true');
       expect(input.checked).toBe(true);
-    });
-
-    it('calls onCheckedChange with the initial value when controlled', async () => {
-      const onCheckedChange = vi.fn();
-
-      function App() {
-        const [checked, setChecked] = React.useState(false);
-        return (
-          <form data-testid="form">
-            <Checkbox.Root
-              name="terms"
-              checked={checked}
-              onCheckedChange={(nextChecked, details) => {
-                onCheckedChange(nextChecked, details.reason);
-                setChecked(nextChecked);
-              }}
-            />
-            <button type="button" onClick={() => setChecked(true)}>
-              Check
-            </button>
-          </form>
-        );
-      }
-
-      await render(<App />);
-
-      const checkbox = screen.getByRole('checkbox');
-      const input = document.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
-
-      fireEvent.click(screen.getByRole('button', { name: 'Check' }));
-      expect(input.checked).toBe(true);
-
-      await resetForm();
-
-      expect(onCheckedChange).toHaveBeenLastCalledWith(false, 'form-reset');
-      expect(checkbox).toHaveAttribute('aria-checked', 'false');
-      expect(input.checked).toBe(false);
     });
 
     // A trusted click flushes React between the `reset` event and the browser restoring values.

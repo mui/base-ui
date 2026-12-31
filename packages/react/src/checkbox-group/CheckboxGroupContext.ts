@@ -1,5 +1,6 @@
 'use client';
 import * as React from 'react';
+import type { SubscribeFormReset } from '../internals/useFormReset';
 import type { UseFieldValidationReturnValue } from '../field/root/useFieldValidation';
 import type { UseCheckboxGroupParentReturnValue } from './useCheckboxGroupParent';
 import type { LabelableContext } from '../internals/labelable-provider/LabelableContext';
@@ -18,7 +19,7 @@ export interface CheckboxGroupContext {
   /**
    * Restores the group's value when the form is reset. Attached to each checkbox's input.
    */
-  resetRef: (input: HTMLInputElement) => () => void;
+  subscribeFormReset: SubscribeFormReset;
 }
 
 export const CheckboxGroupContext = React.createContext<CheckboxGroupContext | undefined>(

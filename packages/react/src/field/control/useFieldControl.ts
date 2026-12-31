@@ -1,7 +1,6 @@
 'use client';
 import * as React from 'react';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
-import { useMergedRefs } from '@base-ui/utils/useMergedRefs';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { useTimeout } from '@base-ui/utils/useTimeout';
 import { useFieldRootContext } from '../../internals/field-root-context/FieldRootContext';
@@ -53,7 +52,7 @@ export function useFieldControl(componentProps: FieldControl.Props): UseFieldCon
     validationMode,
     validation,
   } = useFieldRootContext();
-  const { clearErrors, elementRef: formElementRef, submitCountRef } = useFormContext();
+  const { elementRef: formElementRef, submitCountRef } = useFormContext();
 
   const ownerState = React.useContext(FieldControlOwnerContext);
   const owned = ownerState !== undefined;
@@ -75,29 +74,26 @@ export function useFieldControl(componentProps: FieldControl.Props): UseFieldCon
   // The DOM value is always a string, so dirty comparisons must serialize the controlled value.
   const serializedValue = value == null ? undefined : String(value);
 
-  const resetRef = useFormReset(serializedValue, (resetValue, eventDetails, input) => {
-    // React keeps a controlled input's `value` attribute in sync, so the browser won't restore it.
-    let nextValue = resetValue ?? '';
-    if (!isControlled) {
-      // A copy reads the sanitized value the browser restores, such as a range's midpoint.
-      const restored = input.cloneNode() as HTMLInputElement;
-      restored.value = input.defaultValue;
-      nextValue = restored.value;
+  const inputRef = React.useRef<HTMLInputElement>(null);
+  useFormReset((eventDetails, input) => {
+    // The browser restores these without going through `value`.
+    if (isControlled || /^(select|checkbox|radio)/.test(input.type)) {
+      return;
     }
-    if (nextValue !== input.value) {
+    const previousValue = input.value;
+    // Assigning the value also tells React about it. It would otherwise ignore the same text being
+    // typed again. The browser sanitizes it, such as to a range's midpoint.
+    input.value = input.defaultValue;
+    const nextValue = input.value;
+    if (nextValue !== previousValue) {
       onValueChange?.(
         nextValue,
-        // The browser restores an uncontrolled input anyway, so canceling can't keep its value.
-        isControlled
-          ? eventDetails
-          : createChangeEventDetails(REASONS.formReset, eventDetails.event),
+        // The browser restores the input anyway, so canceling can't keep its value.
+        createChangeEventDetails(REASONS.formReset, eventDetails.event),
       );
     }
-    if (!isControlled) {
-      setFilled(nextValue !== '');
-    }
-  });
-  const controlRef = useMergedRefs(validation.inputRef, resetRef);
+    setFilled(nextValue !== '');
+  }, !owned && inputRef);
 
   const getValueFromInput = useStableCallback(() => validation.inputRef.current?.value);
 
@@ -125,13 +121,11 @@ export function useFieldControl(componentProps: FieldControl.Props): UseFieldCon
       return;
     }
 
-    clearErrors(name);
     setDirty(serializedValue !== initialValue);
 
     validation.change(serializedValue);
   });
 
-  const inputRef = React.useRef<HTMLElement>(null);
   const setFocused = useSetFieldFocused(disabled, inputRef);
   const enterValidationTimeout = useTimeout();
 
@@ -165,7 +159,7 @@ export function useFieldControl(componentProps: FieldControl.Props): UseFieldCon
   const props: UseFieldControlReturnValue['props'] = [
     {
       ...baseProps,
-      ref: controlRef,
+      ref: validation.inputRef,
       'aria-labelledby': labelId,
       onChange(event) {
         const inputValue = event.currentTarget.value;
@@ -184,7 +178,6 @@ export function useFieldControl(componentProps: FieldControl.Props): UseFieldCon
 
         // Workaround for https://github.com/react/react/issues/9023
         if (!event.nativeEvent.defaultPrevented && !details.isCanceled) {
-          clearErrors(name);
           validation.change(inputValue);
         }
       },

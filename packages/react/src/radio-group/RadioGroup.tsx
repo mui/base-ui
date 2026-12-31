@@ -18,7 +18,6 @@ import { useFormContext } from '../internals/form-context/FormContext';
 import { useLabelableContext } from '../internals/labelable-provider/LabelableContext';
 import { useValueChanged } from '../internals/useValueChanged';
 import { useFormReset } from '../internals/useFormReset';
-import { serializeValue } from '../internals/serializeValue';
 import { RadioGroupContext } from './RadioGroupContext';
 import type { BaseUIChangeEventDetails } from '../internals/createBaseUIEventDetails';
 import type { REASONS } from '../internals/reasons';
@@ -62,7 +61,7 @@ export const RadioGroup = React.forwardRef(function RadioGroup<Value>(
     validityData,
   } = useFieldRootContext();
   const { labelId } = useLabelableContext();
-  const { clearErrors, elementRef } = useFormContext();
+  const { elementRef } = useFormContext();
   const fieldsetContext = useFieldsetRootContext(true);
 
   const disabled = fieldDisabled || disabledProp;
@@ -166,8 +165,6 @@ export const RadioGroup = React.forwardRef(function RadioGroup<Value>(
   useRegisterFieldControl(controlRef, checkedValue ?? null, getFormValue, !disabled, nameProp);
 
   useValueChanged(checkedValue, () => {
-    clearErrors(name);
-
     setDirty(checkedValue !== validityData.initialValue);
     setFilled(checkedValue != null);
 
@@ -179,18 +176,18 @@ export const RadioGroup = React.forwardRef(function RadioGroup<Value>(
     }
   });
 
-  const resetRef = useFormReset(checkedValue, (initialValue, eventDetails) => {
-    if (checkedValue === initialValue) {
+  const subscribeFormReset = useFormReset((eventDetails) => {
+    if (externalValue !== undefined || checkedValue === defaultValue) {
       return false;
     }
-    if (initialValue === undefined) {
+    if (defaultValue === undefined) {
       // `onValueChange` has no way to report "no value", so an empty initial state is restored
       // without it.
       setCheckedValueUnwrapped(undefined);
     } else {
-      setCheckedValue(initialValue, eventDetails);
+      setCheckedValue(defaultValue, eventDetails);
     }
-    return externalValue === undefined && ((input) => input.value === serializeValue(initialValue));
+    return (_, itemValue) => itemValue === defaultValue;
   });
 
   const ariaLabelledby = labelId ?? fieldsetContext?.legendId;
@@ -212,7 +209,7 @@ export const RadioGroup = React.forwardRef(function RadioGroup<Value>(
       readOnly,
       registerInputRef,
       required,
-      resetRef,
+      subscribeFormReset,
       setCheckedValue,
       setTouched,
       touched,
@@ -226,7 +223,7 @@ export const RadioGroup = React.forwardRef(function RadioGroup<Value>(
       readOnly,
       registerInputRef,
       required,
-      resetRef,
+      subscribeFormReset,
       setCheckedValue,
       setTouched,
       touched,

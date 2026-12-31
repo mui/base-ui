@@ -25,7 +25,6 @@ import type { CompositeMetadata } from '../../internals/composite/list/Composite
 import type { FieldRootState } from '../../field/root/FieldRoot';
 import { useFieldRootContext } from '../../internals/field-root-context/FieldRootContext';
 import { useRegisterFieldControl } from '../../internals/field-register-control/useRegisterFieldControl';
-import { useFormContext } from '../../internals/form-context/FormContext';
 import { useLabelableContext } from '../../internals/labelable-provider/LabelableContext';
 import { resolveAriaLabelledBy, getDefaultLabelId } from '../../utils/resolveAriaLabelledBy';
 import { asc } from '../utils/asc';
@@ -94,7 +93,6 @@ export const SliderRoot = React.forwardRef(function SliderRoot<
     ) => void,
   );
 
-  const { clearErrors } = useFormContext();
   const {
     state: fieldState,
     disabled: fieldDisabled,
@@ -159,8 +157,6 @@ export const SliderRoot = React.forwardRef(function SliderRoot<
   useRegisterFieldControl(validation.inputRef, fieldValue, undefined, !disabled, nameProp);
 
   useValueChanged(fieldValue, () => {
-    clearErrors(name);
-
     validation.change(fieldValue);
 
     const initialValue = validityData.initialValue as number | readonly number[] | undefined;
@@ -273,12 +269,14 @@ export const SliderRoot = React.forwardRef(function SliderRoot<
     ],
   );
 
-  const resetRef = useFormReset(valueUnwrapped, (initialValue, eventDetails) => {
-    // No thumb is active during a form reset.
-    setValue(
-      initialValue as number | number[],
-      Object.assign(eventDetails, { activeThumbIndex: -1 }),
-    );
+  const subscribeFormReset = useFormReset((eventDetails) => {
+    if (valueProp === undefined) {
+      setValue(
+        (defaultValue ?? min) as number | number[],
+        // No thumb is active during a form reset.
+        Object.assign(eventDetails, { activeThumbIndex: -1 }),
+      );
+    }
   });
 
   const contextValue: SliderRootContext = React.useMemo(
@@ -299,7 +297,7 @@ export const SliderRoot = React.forwardRef(function SliderRoot<
       name,
       onValueCommitted,
       renderBeforeHydration: thumbAlignment === 'edge',
-      resetRef,
+      subscribeFormReset,
       setActive,
       setDragging,
       setIndicatorPosition,
@@ -324,7 +322,7 @@ export const SliderRoot = React.forwardRef(function SliderRoot<
       name,
       onValueCommitted,
       range,
-      resetRef,
+      subscribeFormReset,
       setActive,
       setValue,
       state,

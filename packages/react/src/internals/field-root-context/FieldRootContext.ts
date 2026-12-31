@@ -35,7 +35,7 @@ export interface FieldRootContext {
   /**
    * Returns the field to its pristine state once its control has restored its value.
    */
-  setResetting: (resetting: boolean) => void;
+  resetField: (event: Event) => void;
 }
 
 export const DEFAULT_FIELD_ROOT_CONTEXT: FieldRootContext = {
@@ -69,7 +69,7 @@ export const DEFAULT_FIELD_ROOT_CONTEXT: FieldRootContext = {
     commit: async () => {},
     change: NOOP,
   },
-  setResetting: NOOP,
+  resetField: NOOP,
 };
 
 export const FieldRootContext = React.createContext<FieldRootContext>(DEFAULT_FIELD_ROOT_CONTEXT);

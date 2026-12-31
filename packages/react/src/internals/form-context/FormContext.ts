@@ -32,6 +32,10 @@ export interface FormContext {
   elementRef: React.RefObject<HTMLFormElement | null>;
   fields: FormFields | null;
   validationMode: Form.ValidationMode;
+  /**
+   * Zero or negative while there is no submission to revalidate for. A reset negates the count
+   * instead of zeroing it, so that it still differs from before the submission.
+   */
   submitCountRef: React.RefObject<number>;
 }
 

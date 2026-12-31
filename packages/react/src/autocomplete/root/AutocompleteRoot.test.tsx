@@ -3787,35 +3787,5 @@ describe('<Autocomplete.Root />', () => {
       expect(onValueChange).toHaveBeenLastCalledWith('ap', 'form-reset');
       expect(input.value).toBe('ap');
     });
-
-    it('restores a controlled value to its value on mount', async () => {
-      const onValueChange = vi.fn();
-      function App() {
-        const [value, setValue] = React.useState('ap');
-        return (
-          <form data-testid="form">
-            <Autocomplete.Root
-              items={['apple']}
-              value={value}
-              onValueChange={(v, d) => {
-                onValueChange(v, d.reason);
-                setValue(v);
-              }}
-            >
-              <Autocomplete.Input data-testid="input" />
-            </Autocomplete.Root>
-          </form>
-        );
-      }
-      await render(<App />);
-
-      const input = screen.getByTestId<HTMLInputElement>('input');
-      fireEvent.change(input, { target: { value: 'apple' } });
-
-      await resetForm();
-
-      expect(onValueChange).toHaveBeenLastCalledWith('ap', 'form-reset');
-      expect(input.value).toBe('ap');
-    });
   });
 });

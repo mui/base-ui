@@ -153,6 +153,7 @@ export function useCheckboxGroupParent(
       onChildCheckedChange,
       registerChildId,
       disabledCountsRef,
+      lastChangeRef,
     }),
     [getParentProps, onChildCheckedChange, registerChildId],
   );
@@ -180,6 +181,10 @@ export interface UseCheckboxGroupParentParameters {
 
 export interface UseCheckboxGroupParentReturnValue {
   disabledCountsRef: React.RefObject<Map<string, number>>;
+  /**
+   * What the parent cycle remembers. Set to `null` to restart the cycle.
+   */
+  lastChangeRef: React.RefObject<LastChange | null>;
   /**
    * Reports the `id` of the element a child checkbox exposes.
    */

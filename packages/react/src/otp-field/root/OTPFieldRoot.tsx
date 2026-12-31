@@ -15,7 +15,6 @@ import { CompositeList } from '../../internals/composite/list/CompositeList';
 import { useFieldRootContext } from '../../internals/field-root-context/FieldRootContext';
 import { useRegisterFieldControl } from '../../internals/field-register-control/useRegisterFieldControl';
 import type { FieldRootState } from '../../field/root/FieldRoot';
-import { useFormContext } from '../../internals/form-context/FormContext';
 import { useLabelableContext } from '../../internals/labelable-provider/LabelableContext';
 import { useAriaLabelledBy } from '../../internals/labelable-provider/useAriaLabelledBy';
 import { useLabelableId } from '../../internals/labelable-provider/useLabelableId';
@@ -89,7 +88,6 @@ export const OTPFieldRoot = React.forwardRef(function OTPFieldRoot(
     setFocused: setFieldFocused,
     setTouched,
   } = useFieldRootContext();
-  const { clearErrors } = useFormContext();
   const { getDescriptionProps, labelId } = useLabelableContext();
 
   const disabled = fieldDisabled || disabledProp;
@@ -213,7 +211,6 @@ export const OTPFieldRoot = React.forwardRef(function OTPFieldRoot(
   }
 
   useValueChanged(value, () => {
-    clearErrors(name);
     setDirty(value !== validityData.initialValue);
 
     validation.change(value);
@@ -296,14 +293,16 @@ export const OTPFieldRoot = React.forwardRef(function OTPFieldRoot(
   );
 
   // The hidden input carries the `form` attribute, unlike the slot inputs.
-  const resetRef = useFormReset(value, (initialValue, eventDetails) => {
+  useFormReset((eventDetails) => {
     if (
-      initialValue !== valueRef.current &&
-      setValue(initialValue, REASONS.formReset, eventDetails.event) === null
+      valueProp === undefined &&
+      normalizeOTPValue(defaultValue, length, validationType, normalizeValue) !==
+        valueRef.current &&
+      setValue(defaultValue, REASONS.formReset, eventDetails.event) === null
     ) {
       eventDetails.cancel();
     }
-  });
+  }, hiddenInputElementRef);
 
   const normalizeInput = useStableCallback(
     (rawValue: string, reason: OTPFieldRoot.InvalidEventReason, event: Event) => {
@@ -419,7 +418,7 @@ export const OTPFieldRoot = React.forwardRef(function OTPFieldRoot(
     stateAttributesMapping: rootStateAttributesMapping,
   });
 
-  const hiddenInputRef = useMergedRefs(validation.inputRef, hiddenInputElementRef, resetRef);
+  const hiddenInputRef = useMergedRefs(validation.inputRef, hiddenInputElementRef);
 
   return (
     <CompositeList

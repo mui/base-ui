@@ -16,7 +16,6 @@ import type { FieldRootState } from '../../field/root/FieldRoot';
 import { useFieldRootContext } from '../../internals/field-root-context/FieldRootContext';
 import { useSetFieldFocused } from '../../internals/field-root-context/useSetFieldFocused';
 import { useRegisterFieldControl } from '../../internals/field-register-control/useRegisterFieldControl';
-import { useFormContext } from '../../internals/form-context/FormContext';
 import { useLabelableContext } from '../../internals/labelable-provider/LabelableContext';
 import { useAriaLabelledBy } from '../../internals/labelable-provider/useAriaLabelledBy';
 import { resolveRenderedAriaLabel } from '../../internals/resolveRenderedAriaLabel';
@@ -56,7 +55,6 @@ export const SwitchRoot = React.forwardRef(function SwitchRoot(
     ...elementProps
   } = componentProps;
 
-  const { clearErrors } = useFormContext();
   const {
     state: fieldState,
     setTouched,
@@ -74,6 +72,7 @@ export const SwitchRoot = React.forwardRef(function SwitchRoot(
   const name = fieldName ?? nameProp;
 
   const inputRef = React.useRef<HTMLInputElement>(null);
+  const uncheckedInputRef = React.useRef<HTMLInputElement>(null);
 
   const switchRef = React.useRef<HTMLButtonElement | null>(null);
   const setFocused = useSetFieldFocused(disabled, switchRef);
@@ -83,9 +82,10 @@ export const SwitchRoot = React.forwardRef(function SwitchRoot(
   const controlId = useLabelableId({ id: idProp });
   const hiddenInputId = nativeButton ? undefined : controlId;
 
+  const initialChecked = Boolean(defaultChecked);
   const [checked, setCheckedState] = useControlled({
     controlled: checkedProp,
-    default: Boolean(defaultChecked),
+    default: initialChecked,
     name: 'Switch',
     state: 'checked',
   });
@@ -105,18 +105,22 @@ export const SwitchRoot = React.forwardRef(function SwitchRoot(
     }
   }
 
-  const resetRef = useFormReset(checked, (initialChecked, eventDetails) => {
-    if (checked === initialChecked) {
+  useFormReset((eventDetails) => {
+    if (checkedProp !== undefined || checked === initialChecked) {
       return false;
     }
     setChecked(initialChecked, eventDetails);
-    return checkedProp === undefined && (() => initialChecked);
-  });
+    return () => {
+      if (uncheckedInputRef.current) {
+        uncheckedInputRef.current.disabled = disabled || initialChecked;
+      }
+      return initialChecked;
+    };
+  }, inputRef);
 
-  const handleInputRef = useMergedRefs(inputRef, externalInputRef, validation.inputRef, resetRef);
+  const handleInputRef = useMergedRefs(inputRef, externalInputRef, validation.inputRef);
 
   useValueChanged(checked, () => {
-    clearErrors(name);
     setDirty(checked !== validityData.initialValue);
 
     validation.change(checked);
@@ -243,8 +247,15 @@ export const SwitchRoot = React.forwardRef(function SwitchRoot(
   return (
     <SwitchRootContext.Provider value={state}>
       {element}
-      {!checked && name && uncheckedValue !== undefined && (
-        <input type="hidden" form={form} name={name} value={uncheckedValue} disabled={disabled} />
+      {name && uncheckedValue !== undefined && (
+        <input
+          ref={uncheckedInputRef}
+          type="hidden"
+          form={form}
+          name={name}
+          value={uncheckedValue}
+          disabled={disabled || checked}
+        />
       )}
       <input {...inputProps} suppressHydrationWarning />
     </SwitchRootContext.Provider>

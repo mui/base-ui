@@ -1369,6 +1369,58 @@ describe('<Switch.Root />', () => {
   });
 
   describe('form reset', () => {
+    it('does not submit the unchecked value of a control disabled after it changed', async () => {
+      const element = (disabled: boolean) => (
+        <form data-testid="form">
+          <Switch.Root name="choice" uncheckedValue="no" disabled={disabled} />
+        </form>
+      );
+      const { rerender } = await render(element(false));
+      const form = screen.getByTestId<HTMLFormElement>('form');
+      const control = screen.getByRole('switch');
+      fireEvent.click(control);
+      expect(control).toHaveAttribute('aria-checked', 'true');
+      await rerender(element(true));
+
+      await resetForm();
+
+      expect(control).toHaveAttribute('aria-checked', 'false');
+      expect([...new FormData(form).keys()]).toEqual([]);
+    });
+
+    it.each([
+      { defaultChecked: true, initial: 'yes', changed: 'no' },
+      { defaultChecked: false, initial: 'no', changed: 'yes' },
+    ])(
+      'submits $initial right after a reset, before React commits',
+      async ({ defaultChecked, initial, changed }) => {
+        await render(
+          <form data-testid="form">
+            <Switch.Root
+              name="choice"
+              value="yes"
+              uncheckedValue="no"
+              defaultChecked={defaultChecked}
+            />
+          </form>,
+        );
+        const form = screen.getByTestId<HTMLFormElement>('form');
+        const choice = () => new FormData(form).getAll('choice');
+        expect(choice()).toEqual([initial]);
+        fireEvent.click(screen.getByRole('switch'));
+        expect(choice()).toEqual([changed]);
+
+        let submitted;
+        await act(async () => {
+          form.reset();
+          submitted = choice();
+        });
+
+        expect(submitted).toEqual([initial]);
+        expect(choice()).toEqual([initial]);
+      },
+    );
+
     it('submits the restored state right after form.reset()', async () => {
       await render(
         <form data-testid="form">
@@ -1411,37 +1463,6 @@ describe('<Switch.Root />', () => {
       expect(screen.getByRole('switch')).toHaveAttribute('aria-checked', 'false');
       expect(input.checked).toBe(false);
       expect(screen.getByTestId('field')).not.toHaveAttribute('data-dirty');
-    });
-
-    it('calls onCheckedChange with the initial state when controlled', async () => {
-      const onCheckedChange = vi.fn();
-
-      function App() {
-        const [checked, setChecked] = React.useState(true);
-        return (
-          <form data-testid="form">
-            <Switch.Root
-              checked={checked}
-              onCheckedChange={(nextChecked, details) => {
-                onCheckedChange(nextChecked, details.reason);
-                setChecked(nextChecked);
-              }}
-            />
-            <button type="button" onClick={() => setChecked(false)}>
-              Uncheck
-            </button>
-          </form>
-        );
-      }
-
-      await render(<App />);
-      fireEvent.click(screen.getByRole('button', { name: 'Uncheck' }));
-      expect(screen.getByRole('switch')).toHaveAttribute('aria-checked', 'false');
-
-      await resetForm();
-
-      expect(onCheckedChange).toHaveBeenLastCalledWith(true, 'form-reset');
-      expect(screen.getByRole('switch')).toHaveAttribute('aria-checked', 'true');
     });
 
     it.skipIf(isJSDOM)(

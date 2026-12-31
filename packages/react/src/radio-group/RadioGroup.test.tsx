@@ -16,7 +16,7 @@ import {
   isJSDOM,
   resetForm,
 } from '#test-utils';
-import { act, screen, fireEvent } from '@mui/internal-test-utils';
+import { act, screen, fireEvent, waitFor } from '@mui/internal-test-utils';
 
 describe('<RadioGroup />', () => {
   const { render } = createRenderer();
@@ -2495,6 +2495,57 @@ describe('<RadioGroup />', () => {
   });
 
   describe('form reset', () => {
+    it('restores the initial radio when another one serializes to the same value', async () => {
+      await render(
+        <form data-testid="form">
+          <RadioGroup name="choice" defaultValue={1}>
+            <Radio.Root value={1} data-testid="number" />
+            <Radio.Root value="1" disabled />
+            <Radio.Root value={2} data-testid="other" />
+          </RadioGroup>
+        </form>,
+      );
+      const form = screen.getByTestId<HTMLFormElement>('form');
+      fireEvent.click(screen.getByTestId('other'));
+      expect(new FormData(form).getAll('choice')).toEqual(['2']);
+
+      let submitted;
+      await act(async () => {
+        form.reset();
+        submitted = new FormData(form).getAll('choice');
+      });
+
+      expect(submitted).toEqual(['1']);
+      expect(screen.getByTestId('number')).toHaveAttribute('aria-checked', 'true');
+      expect(new FormData(form).getAll('choice')).toEqual(['1']);
+    });
+
+    it.skipIf(isJSDOM)(
+      'leaves a radio with an empty value unchecked when nothing was initially selected',
+      async () => {
+        await render(
+          <form data-testid="form">
+            <RadioGroup name="plan" required>
+              <Radio.Root value="" />
+              <Radio.Root value="paid" data-testid="paid" />
+            </RadioGroup>
+            <button type="reset">Reset</button>
+          </form>,
+        );
+        const form = screen.getByTestId<HTMLFormElement>('form');
+        fireEvent.click(screen.getByTestId('paid'));
+        expect(new FormData(form).getAll('plan')).toEqual(['paid']);
+
+        await clickResetButton();
+        await waitFor(() =>
+          expect(screen.getByTestId('paid')).toHaveAttribute('aria-checked', 'false'),
+        );
+
+        expect(new FormData(form).getAll('plan')).toEqual([]);
+        expect(form.checkValidity()).toBe(false);
+      },
+    );
+
     it('keeps an initially selected `null` radio checked', async () => {
       await render(
         <form data-testid="form">

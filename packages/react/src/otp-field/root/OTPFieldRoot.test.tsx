@@ -1974,39 +1974,6 @@ describe('<OTPField.Root />', () => {
       expect(screen.getByTestId('field')).not.toHaveAttribute('data-dirty');
     });
 
-    it('calls onValueChange with the initial value when controlled', async () => {
-      const onValueChange = vi.fn();
-
-      function App() {
-        const [value, setValue] = React.useState('12');
-        return (
-          <form data-testid="form">
-            <OTPField
-              name="otp"
-              value={value}
-              onValueChange={(v, d) => {
-                onValueChange(v, d.reason);
-                setValue(v);
-              }}
-            />
-            <button type="button" onClick={() => setValue('1234')}>
-              Change
-            </button>
-          </form>
-        );
-      }
-
-      await render(<App />);
-      const hiddenInput = document.querySelector<HTMLInputElement>('input[name="otp"]')!;
-      fireEvent.click(screen.getByRole('button', { name: 'Change' }));
-      expect(hiddenInput.value).toBe('1234');
-
-      await resetForm();
-
-      expect(onValueChange).toHaveBeenLastCalledWith('12', 'form-reset');
-      expect(hiddenInput.value).toBe('12');
-    });
-
     it('does not report a reset when the value is unchanged', async () => {
       const onValueChange = vi.fn();
       await render(

@@ -1,7 +1,14 @@
 import * as React from 'react';
 import * as ReactDOM from 'react-dom';
 import { beforeAll, expect, vi, describe, it } from 'vitest';
-import { act, fireEvent, flushMicrotasks, screen, waitFor } from '@mui/internal-test-utils';
+import {
+  act,
+  fireEvent,
+  flushMicrotasks,
+  reactMajor,
+  screen,
+  waitFor,
+} from '@mui/internal-test-utils';
 import { Field } from '@base-ui/react/field';
 import { Form } from '@base-ui/react/form';
 import {
@@ -731,6 +738,73 @@ describe('<Field.Control />', () => {
     });
   });
   describe('form reset', () => {
+    // React 18 and earlier render an empty `value` without a default one.
+    it.skipIf(reactMajor < 19)('leaves the value of a checkbox to the browser', async () => {
+      const onValueChange = vi.fn();
+      await render(
+        <form data-testid="form">
+          <Field.Root name="choice">
+            <Field.Control type="checkbox" onValueChange={onValueChange} />
+          </Field.Root>
+        </form>,
+      );
+      await resetForm();
+      expect(onValueChange).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole('checkbox'));
+
+      const form = screen.getByTestId<HTMLFormElement>('form');
+      expect(new FormData(form).getAll('choice')).toEqual(['on']);
+    });
+
+    it('leaves the value of a select to the browser', async () => {
+      const onValueChange = vi.fn();
+      await render(
+        <form data-testid="form">
+          <Field.Root name="choice">
+            <Field.Control
+              defaultValue="b"
+              onValueChange={onValueChange}
+              render={
+                <select>
+                  <option value="a">a</option>
+                  <option value="b">b</option>
+                </select>
+              }
+            />
+          </Field.Root>
+        </form>,
+      );
+      const select = screen.getByRole<HTMLSelectElement>('combobox');
+      expect(select).toHaveAttribute('data-filled');
+
+      await resetForm();
+
+      expect(onValueChange).not.toHaveBeenCalled();
+      expect(select).toHaveAttribute('data-filled');
+    });
+
+    it('reports the same text typed again after a reset', async () => {
+      const onValueChange = vi.fn();
+      await render(
+        <form data-testid="form">
+          <Field.Root>
+            <Field.Control onValueChange={(value) => onValueChange(value)} />
+          </Field.Root>
+        </form>,
+      );
+      const input = screen.getByRole<HTMLInputElement>('textbox');
+      fireEvent.change(input, { target: { value: 'a' } });
+      await resetForm();
+      expect(input.value).toBe('');
+      expect(input).not.toHaveAttribute('data-filled');
+
+      fireEvent.change(input, { target: { value: 'a' } });
+
+      expect(onValueChange.mock.calls).toEqual([['a'], [''], ['a']]);
+      expect(input).toHaveAttribute('data-filled');
+      expect(input).toHaveAttribute('data-dirty');
+    });
+
     it('reports the sanitized value the browser restores', async () => {
       const onValueChange = vi.fn();
       await render(
@@ -823,40 +897,6 @@ describe('<Field.Control />', () => {
       expect(screen.getByRole('textbox')).not.toBe(previousInput);
       expect(screen.getByRole('textbox')).toHaveValue('');
       expect(screen.getByTestId('root')).not.toHaveAttribute('data-filled');
-    });
-
-    it('calls onValueChange with the initial value when controlled', async () => {
-      const onValueChange = vi.fn();
-
-      function App() {
-        const [value, setValue] = React.useState('initial');
-        return (
-          <form data-testid="form">
-            <Field.Root data-testid="root">
-              <Field.Control
-                value={value}
-                onValueChange={(nextValue, details) => {
-                  onValueChange(nextValue, details.reason);
-                  setValue(nextValue);
-                }}
-              />
-            </Field.Root>
-          </form>
-        );
-      }
-
-      await render(<App />);
-
-      const input = screen.getByRole<HTMLInputElement>('textbox');
-      fireEvent.change(input, { target: { value: '' } });
-      expect(input).not.toHaveAttribute('data-filled');
-
-      await resetForm();
-
-      expect(onValueChange).toHaveBeenLastCalledWith('initial', 'form-reset');
-      expect(input.value).toBe('initial');
-      expect(input).toHaveAttribute('data-filled');
-      expect(screen.getByTestId('root')).not.toHaveAttribute('data-dirty');
     });
 
     it('does nothing when the reset is canceled', async () => {

@@ -1,5 +1,6 @@
 'use client';
 import * as React from 'react';
+import * as ReactDOM from 'react-dom';
 import { useRefWithInit } from '@base-ui/utils/useRefWithInit';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
@@ -21,6 +22,10 @@ import { useFieldValidation } from './useFieldValidation';
 import { getFormError } from '../utils/getFormError';
 import { useFieldControlRegistration } from '../../internals/field-register-control/useFieldControlRegistration';
 
+// React 19 only. Spread so that bundlers don't look for the export in earlier versions.
+const useFormStatus: () => { pending: boolean } =
+  { ...ReactDOM }.useFormStatus ?? (() => ({ pending: false }));
+
 /**
  * @internal
  */
@@ -33,7 +38,7 @@ const FieldRootInner = React.forwardRef(function FieldRootInner(
     errors,
     validationMode: formValidationMode,
     submitCountRef,
-    clearErrors,
+    elementRef: formElementRef,
   } = useFormContext();
 
   const {
@@ -144,6 +149,7 @@ const FieldRootInner = React.forwardRef(function FieldRootInner(
     shouldValidateOnChange,
     validationMode,
     field,
+    name: effectiveName,
     resetting,
   });
 
@@ -159,16 +165,35 @@ const FieldRootInner = React.forwardRef(function FieldRootInner(
     validityData,
   });
 
+  const { pending } = useFormStatus();
+  const wasPendingRef = React.useRef(false);
+  useIsoLayoutEffect(() => {
+    wasPendingRef.current = pending;
+  }, [pending]);
+
+  const resetField = useStableCallback((event: Event) => {
+    setResetting(true);
+    if (event.target === formElementRef.current) {
+      submitCountRef.current = -Math.abs(submitCountRef.current);
+    }
+    // React resets the form itself in the commit that settles its action, before layout effects.
+    // The errors are then the action's result.
+    const isActionReset = wasPendingRef.current && !pending;
+    if (effectiveName && !isActionReset) {
+      // Setting state would render every field of the form once per field. This field, the only one
+      // that reads the error, is already rendering.
+      delete errors[effectiveName];
+    }
+  });
+
   // Runs after the control's effects, which don't validate the restored value while resetting.
   useValueChanged(resetting, () => {
     if (resetting) {
       validation.commit(null);
       markedDirtyRef.current = !!dirtyProp;
-      submitCountRef.current = 0;
       setResetting(false);
       setDirty(false);
       setTouched(false);
-      clearErrors(effectiveName);
     }
   });
 
@@ -193,7 +218,7 @@ const FieldRootInner = React.forwardRef(function FieldRootInner(
       state,
       registerFieldControl,
       validation,
-      setResetting,
+      resetField,
     }),
     [
       invalid,
@@ -209,6 +234,7 @@ const FieldRootInner = React.forwardRef(function FieldRootInner(
       state,
       registerFieldControl,
       validation,
+      resetField,
     ],
   );
 

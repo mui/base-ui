@@ -41,7 +41,6 @@ import type { ComboboxStoreContext, State as StoreState } from '../store';
 import { FOCUSABLE_POPUP_PROPS } from '../../utils/popups/popupStoreUtils';
 import { useFieldRootContext } from '../../internals/field-root-context/FieldRootContext';
 import { useRegisterFieldControl } from '../../internals/field-register-control/useRegisterFieldControl';
-import { useFormContext } from '../../internals/form-context/FormContext';
 import { useLabelableId } from '../../internals/labelable-provider/useLabelableId';
 import { matchesSelectedLabel } from './utils';
 import type { FilterItemToString } from './utils';
@@ -140,7 +139,6 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
     submitOnItemClick = false,
   } = props;
 
-  const { clearErrors } = useFormContext();
   const {
     setDirty,
     validityData,
@@ -277,9 +275,12 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
   const autoHighlightMode: StoreState['autoHighlight'] =
     autoHighlight === true ? 'input-change' : autoHighlight;
 
+  const initialSelectedValue = multiple
+    ? (defaultSelectedValue ?? EMPTY_ARRAY)
+    : defaultSelectedValue;
   const [selectedValue, setSelectedValueUnwrapped] = useControlled<any>({
     controlled: selectedValueProp,
-    default: multiple ? (defaultSelectedValue ?? EMPTY_ARRAY) : defaultSelectedValue,
+    default: initialSelectedValue,
     name: 'Combobox',
     state: 'selectedValue',
   });
@@ -804,9 +805,11 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
 
       setSelectedValueUnwrapped(nextValue);
 
+      // A form reset restores the input itself, once the new selection is known to be accepted.
       const shouldFillInput =
-        (selectionMode === 'none' && popupRef.current && fillInputOnItemPress) ||
-        (single && !store.state.inputInsidePopup);
+        eventDetails.reason !== REASONS.formReset &&
+        ((selectionMode === 'none' && popupRef.current && fillInputOnItemPress) ||
+          (single && !store.state.inputInsidePopup));
 
       if (shouldFillInput) {
         setInputValue(
@@ -1201,15 +1204,14 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
   // This render-scoped flag prevents duplicate callbacks and resets so canceled writes can retry.
   let syncedSelectedLabel = false;
 
-  function syncInputToSelectedLabel() {
+  function syncInputToSelectedLabel(eventDetails?: AriaCombobox.ChangeEventDetails) {
     if (!syncedSelectedLabel && inputValue !== selectedLabelString) {
       syncedSelectedLabel = true;
-      setInputValue(selectedLabelString, createChangeEventDetails(REASONS.none));
+      setInputValue(selectedLabelString, eventDetails ?? createChangeEventDetails(REASONS.none));
     }
   }
 
   function handleFieldValueChanged() {
-    clearErrors(name);
     setDirty(isSelectedValueDirty(fieldRawValue, validityData.initialValue, isItemEqualToValue));
 
     validation.change(fieldRawValue);
@@ -1228,6 +1230,12 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
     }
   }
 
+  const [resetEvent, setResetEvent] = React.useState<Event>();
+
+  // Runs before the other label syncs, so theirs don't report the write or retry a canceled one.
+  useValueChanged(resetEvent, () => {
+    syncInputToSelectedLabel(createChangeEventDetails(REASONS.formReset, resetEvent));
+  });
   useValueChanged(query, handleQueryChanged);
   useValueChanged(open, handleOpenChanged);
   useValueChanged(fieldRawValue, handleFieldValueChanged);
@@ -1467,36 +1475,37 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [store, ...Object.values(syncedValues)]);
 
-  const [initialInputValue] = React.useState(inputValue);
-  const resetRef = useFormReset(selectedValue, (initialSelectedValue, eventDetails) => {
+  useFormReset((eventDetails) => {
     if (
       selectionMode !== 'none' &&
+      selectedValueProp === undefined &&
       isSelectedValueDirty(selectedValue, initialSelectedValue, isItemEqualToValue)
     ) {
       setSelectedValue(initialSelectedValue, eventDetails);
-      // Restoring the selection already restores its label.
-      if (inputTracksSelection || eventDetails.isCanceled) {
+      if (eventDetails.isCanceled) {
         return;
       }
     }
-    // Labels can resolve after mount, so read the current one instead of the initial input value.
-    const nextInputValue = inputTracksSelection ? selectedLabelString : String(initialInputValue);
-    if (inputValue !== nextInputValue) {
+    // The restored input isn't a query.
+    setQueryChangedAfterOpen(false);
+    const initialInputValue = String(defaultInputValue ?? '');
+    if (inputTracksSelection) {
+      setResetEvent(eventDetails.event);
+    } else if (
+      // Autocomplete always controls the input, and handles its own controlled value.
+      (selectionMode === 'none' || inputValueProp === undefined) &&
+      inputValue !== initialInputValue
+    ) {
       setInputValue(
-        nextInputValue,
+        initialInputValue,
         // Unless the input holds the value, canceling the query reset keeps the field resetting.
         selectionMode === 'none'
           ? eventDetails
           : createChangeEventDetails(REASONS.formReset, eventDetails.event),
       );
     }
-  });
-  const hiddenInputRef = useMergedRefs(
-    inputRefProp,
-    validation.inputRef,
-    hiddenInputElementRef,
-    resetRef,
-  );
+  }, hiddenInputElementRef);
+  const hiddenInputRef = useMergedRefs(inputRefProp, validation.inputRef, hiddenInputElementRef);
 
   const itemsContextValue: ComboboxDerivedItemsContext = React.useMemo(
     () => ({

@@ -3157,6 +3157,50 @@ describe('<Field.Root />', () => {
   });
 
   describe('form reset', () => {
+    it('does not report a required control as missing on blur after a reset', async () => {
+      await render(
+        <form data-testid="form">
+          <Field.Root validationMode="onBlur">
+            <Field.Control required />
+          </Field.Root>
+        </form>,
+      );
+      const input = screen.getByRole('textbox');
+      fireEvent.change(input, { target: { value: 'a' } });
+      expect(input).toHaveAttribute('data-dirty');
+
+      await resetForm();
+      fireEvent.focus(input);
+      fireEvent.blur(input);
+      await flushMicrotasks();
+
+      expect(input).toHaveAttribute('data-touched');
+      expect(input).not.toHaveAttribute('data-invalid');
+    });
+
+    it('cancels a debounced validation', async () => {
+      const validate = vi.fn(() => 'error');
+      await render(
+        <form data-testid="form">
+          <Field.Root validationMode="onChange" validationDebounceTime={30} validate={validate}>
+            <Field.Control />
+          </Field.Root>
+        </form>,
+      );
+      const input = screen.getByRole('textbox');
+      fireEvent.change(input, { target: { value: 'a' } });
+
+      await resetForm();
+      await act(async () => {
+        await new Promise((resolve) => {
+          setTimeout(resolve, 60);
+        });
+      });
+
+      expect(validate).not.toHaveBeenCalled();
+      expect(input).not.toHaveAttribute('data-invalid');
+    });
+
     it('does not validate the restored value', async () => {
       const validate = vi.fn(() => null);
       await render(

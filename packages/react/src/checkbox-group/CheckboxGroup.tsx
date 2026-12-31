@@ -51,7 +51,7 @@ export const CheckboxGroup = React.forwardRef(function CheckboxGroup(
     validityData,
   } = useFieldRootContext();
   const { labelId, registerControlId, getDescriptionProps } = useLabelableContext();
-  const { clearErrors, elementRef } = useFormContext();
+  const { elementRef } = useFormContext();
 
   const disabled = fieldDisabled || disabledProp;
   const defaultValue = defaultValueProp ?? EMPTY_ARRAY;
@@ -122,22 +122,20 @@ export const CheckboxGroup = React.forwardRef(function CheckboxGroup(
     setFilled(value.length > 0);
   }, [value, setFilled]);
 
-  const resetRef = useFormReset(value, (initialValue, eventDetails) => {
-    if (areArraysEqual(value, initialValue)) {
-      return false;
+  const subscribeFormReset = useFormReset((eventDetails) => {
+    if (externalValue === undefined && !areArraysEqual(value, defaultValue)) {
+      setValue(defaultValue, eventDetails);
     }
-    setValue(initialValue, eventDetails);
+    if (!eventDetails.isCanceled) {
+      parent.lastChangeRef.current = null;
+    }
     return (
       externalValue === undefined &&
-      ((input) => initialValue.includes(input.getAttribute('value') ?? input.name))
+      ((input) => defaultValue.includes(input.getAttribute('value') ?? input.name))
     );
   });
 
   useValueChanged(value, () => {
-    if (fieldName) {
-      clearErrors(fieldName);
-    }
-
     const initialValue = Array.isArray(validityData.initialValue)
       ? (validityData.initialValue as readonly string[])
       : EMPTY_ARRAY;
@@ -160,9 +158,9 @@ export const CheckboxGroup = React.forwardRef(function CheckboxGroup(
       disabled,
       validation,
       registerControlId,
-      resetRef,
+      subscribeFormReset,
     }),
-    [allValues, value, parent, disabled, validation, registerControlId, resetRef],
+    [allValues, value, parent, disabled, validation, registerControlId, subscribeFormReset],
   );
 
   const element = useRenderElement('div', elementProps, {

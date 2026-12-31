@@ -4,6 +4,7 @@ import { AriaCombobox } from '../../combobox/root/AriaCombobox';
 import type { AriaComboboxState } from '../../combobox/root/AriaCombobox';
 import { useCoreFilter } from '../../combobox/root/utils/useFilter';
 import type { BaseUIChangeEventDetails } from '../../internals/createBaseUIEventDetails';
+import { REASONS } from '../../internals/reasons';
 import { stringifyAsLabel } from '../../internals/resolveValueLabel';
 import type { Group } from '../../internals/resolveValueLabel';
 
@@ -90,7 +91,10 @@ export function AutocompleteRoot<ItemValue>(
     staticItems || other.filter === null ? null : (other.filter ?? collator.contains);
 
   function handleValueChange(nextValue: string, eventDetails: AutocompleteRoot.ChangeEventDetails) {
-    onValueChange?.(nextValue, eventDetails);
+    // The owner of a controlled value decides what a form reset does to it.
+    if (!isControlled || eventDetails.reason !== REASONS.formReset) {
+      onValueChange?.(nextValue, eventDetails);
+    }
     if (eventDetails.isCanceled) {
       return;
     }

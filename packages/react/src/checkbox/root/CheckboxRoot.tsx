@@ -24,7 +24,6 @@ import { useFieldRootContext } from '../../internals/field-root-context/FieldRoo
 import { useSetFieldFocused } from '../../internals/field-root-context/useSetFieldFocused';
 import { useRegisterFieldControl } from '../../internals/field-register-control/useRegisterFieldControl';
 import { useFieldItemContext } from '../../field/item/FieldItemContext';
-import { useFormContext } from '../../internals/form-context/FormContext';
 import { useLabelableContext } from '../../internals/labelable-provider/LabelableContext';
 import { useAriaLabelledBy } from '../../internals/labelable-provider/useAriaLabelledBy';
 import { resolveRenderedAriaLabel } from '../../internals/resolveRenderedAriaLabel';
@@ -36,7 +35,7 @@ import { createChangeEventDetails } from '../../internals/createBaseUIEventDetai
 import { REASONS } from '../../internals/reasons';
 import { useValueChanged } from '../../internals/useValueChanged';
 import { handleHiddenInputInvalid } from '../../internals/handleHiddenInputInvalid';
-import { useFormReset } from '../../internals/useFormReset';
+import { useFormReset, useFormResetInput } from '../../internals/useFormReset';
 
 export const PARENT_CHECKBOX = 'data-parent';
 
@@ -70,7 +69,6 @@ export const CheckboxRoot = React.forwardRef(function CheckboxRoot(
     ...elementProps
   } = componentProps;
 
-  const { clearErrors } = useFormContext();
   const {
     disabled: rootDisabled,
     name: fieldName,
@@ -148,6 +146,7 @@ export const CheckboxRoot = React.forwardRef(function CheckboxRoot(
   const disabledCounts = parentContext?.disabledCountsRef.current;
 
   const inputRef = React.useRef<HTMLInputElement>(null);
+  const uncheckedInputRef = React.useRef<HTMLInputElement>(null);
   const registerFieldInput = validation.registerInput;
   const registeredInputValue = groupContext ? value : undefined;
   const registerInput = React.useCallback(
@@ -175,21 +174,26 @@ export const CheckboxRoot = React.forwardRef(function CheckboxRoot(
     setCheckedState(nextChecked);
   }
 
-  const resetRef = useFormReset(checked, (initialChecked, eventDetails) => {
-    if (checked === initialChecked) {
+  const subscribeFormReset = useFormReset((eventDetails) => {
+    if (checkedProp !== undefined || checked === defaultChecked) {
       return false;
     }
-    setChecked(initialChecked, eventDetails);
-    return checkedProp === undefined && (() => initialChecked);
+    setChecked(defaultChecked, eventDetails);
+    return () => {
+      if (uncheckedInputRef.current) {
+        uncheckedInputRef.current.disabled = disabled || defaultChecked;
+      }
+      return defaultChecked;
+    };
   });
-
-  const mergedInputRef = useMergedRefs(
-    inputRefProp,
+  // A group owns the value of its checkboxes that have a `value`, so it resets them.
+  useFormResetInput(
+    (groupItemValue !== undefined && groupContext?.subscribeFormReset) ||
+      (!parent && subscribeFormReset),
     inputRef,
-    parent ? undefined : registerInput,
-    // A group owns the value of its checkboxes that have a `value`, so it resets them.
-    (groupItemValue !== undefined && groupContext?.resetRef) || (parent ? undefined : resetRef),
   );
+
+  const mergedInputRef = useMergedRefs(inputRefProp, inputRef, parent ? undefined : registerInput);
   const ariaLabelledBy = useAriaLabelledBy(
     ariaLabelledByProp,
     ownsControlId ? labelId : undefined,
@@ -217,7 +221,6 @@ export const CheckboxRoot = React.forwardRef(function CheckboxRoot(
       return;
     }
 
-    clearErrors(name);
     setDirty(checked !== validityData.initialValue);
 
     validation.change(checked);
@@ -405,8 +408,15 @@ export const CheckboxRoot = React.forwardRef(function CheckboxRoot(
   return (
     <CheckboxRootContext.Provider value={state}>
       {element}
-      {!checked && !groupContext && name && !parent && uncheckedValue !== undefined && (
-        <input type="hidden" form={form} name={name} value={uncheckedValue} disabled={disabled} />
+      {!groupContext && name && !parent && uncheckedValue !== undefined && (
+        <input
+          ref={uncheckedInputRef}
+          type="hidden"
+          form={form}
+          name={name}
+          value={uncheckedValue}
+          disabled={disabled || checked}
+        />
       )}
       <input {...inputProps} suppressHydrationWarning />
     </CheckboxRootContext.Provider>

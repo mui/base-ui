@@ -2287,6 +2287,28 @@ describe('<CheckboxGroup />', () => {
   });
 
   describe('form reset', () => {
+    it('forgets the mixed selection of the parent checkbox when the value is unchanged', async () => {
+      await render(
+        <form data-testid="form">
+          <CheckboxGroup allValues={['a', 'b']}>
+            <Checkbox.Root parent data-testid="parent" />
+            <Checkbox.Root value="a" data-testid="a" />
+            <Checkbox.Root value="b" />
+          </CheckboxGroup>
+        </form>,
+      );
+      const parent = screen.getByTestId('parent');
+      fireEvent.click(screen.getByTestId('a'));
+      fireEvent.click(parent);
+      fireEvent.click(parent);
+      expect(parent).toHaveAttribute('aria-checked', 'false');
+
+      await resetForm();
+      fireEvent.click(parent);
+
+      expect(parent).toHaveAttribute('aria-checked', 'true');
+    });
+
     it('submits the restored state right after form.reset()', async () => {
       await render(
         <form data-testid="form">
@@ -2394,37 +2416,6 @@ describe('<CheckboxGroup />', () => {
 
       expect(screen.getByTestId('b')).toHaveAttribute('aria-checked', 'true');
       expect([...new FormData(form).keys()]).toEqual(['b']);
-    });
-
-    it('restarts the parent checkbox cycle when the value is already at its initial value', async () => {
-      function App() {
-        const [value, setValue] = React.useState(['a']);
-        return (
-          <form data-testid="form">
-            <CheckboxGroup allValues={['a', 'b', 'c']} value={value} onValueChange={setValue}>
-              <Checkbox.Root parent data-testid="parent" />
-              <Checkbox.Root value="a" />
-              <Checkbox.Root value="b" />
-              <Checkbox.Root value="c" />
-            </CheckboxGroup>
-            <button type="button" onClick={() => setValue(['a'])}>
-              Restore
-            </button>
-          </form>
-        );
-      }
-      await render(<App />);
-
-      const parent = screen.getByTestId('parent');
-      fireEvent.click(parent);
-      expect(parent).toHaveAttribute('aria-checked', 'true');
-      fireEvent.click(screen.getByRole('button', { name: 'Restore' }));
-      expect(parent).toHaveAttribute('aria-checked', 'mixed');
-
-      await resetForm();
-      fireEvent.click(parent);
-
-      expect(parent).toHaveAttribute('aria-checked', 'true');
     });
 
     it('restores the initial value, reports form-reset and clears field state', async () => {
