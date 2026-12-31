@@ -334,37 +334,31 @@ describe('<ToggleGroup />', () => {
       expect(screen.getByTestId('three')).toHaveFocus();
     });
 
-    it.each([
-      { name: 'returns to a toggle that is enabled again', focusFallback: false, expected: 'two' },
-      {
-        name: 'stays on a toggle focused before the previous one is enabled again',
-        focusFallback: true,
-        expected: 'one',
-      },
-    ])('$name', async ({ focusFallback, expected }) => {
-      function App({ disabled }: { disabled: boolean }) {
+    it('keeps the tab stop on a newly focused toggle when another is re-enabled', async () => {
+      function App({ disabled, added }: { disabled: boolean; added: boolean }) {
         return (
           <ToggleGroup>
-            <Toggle value="one" data-testid="one" />
-            <Toggle value="two" data-testid="two" disabled={disabled} />
+            <Toggle disabled={disabled} value="a">
+              A
+            </Toggle>
+            <Toggle value="b">B</Toggle>
+            {added && (
+              <Toggle value="c" autoFocus>
+                C
+              </Toggle>
+            )}
           </ToggleGroup>
         );
       }
 
-      const { setProps } = await render(<App disabled={false} />);
-      await act(async () => screen.getByTestId('two').focus());
-      await act(async () => screen.getByTestId('two').blur());
-
-      await setProps({ disabled: true });
-      expect(screen.getByTestId('one')).toHaveAttribute('tabindex', '0');
-
-      if (focusFallback) {
-        await act(async () => screen.getByTestId('one').focus());
-        await act(async () => screen.getByTestId('one').blur());
-      }
-
-      await setProps({ disabled: false });
-      expect(screen.getByTestId(expected)).toHaveAttribute('tabindex', '0');
+      const { setProps } = await render(<App disabled added={false} />);
+      expect(screen.getByText('B')).toHaveAttribute('tabindex', '0');
+      await setProps({ disabled: true, added: true });
+      const added = screen.getByText('C');
+      expect(added).toHaveFocus();
+      await act(async () => added.blur());
+      await setProps({ disabled: false, added: true });
+      expect(added).toHaveAttribute('tabindex', '0');
     });
 
     it('moves to a toggle enabled on its own when no other toggle can take focus', async () => {
@@ -484,22 +478,6 @@ describe('<ToggleGroup />', () => {
         expect(screen.getByTestId('two')).toHaveAttribute('tabindex', '0');
       });
 
-      it('returns to a toggle that is enabled again', async () => {
-        const { setProps } = await render(<App>{createGroup(false, false)}</App>);
-        const group = createGroup(true, false);
-        await setProps({ children: group });
-        expect(screen.getByTestId('two')).toHaveAttribute('tabindex', '0');
-
-        await setProps({ suspended: true, children: group });
-        expect(screen.getByTestId('fallback')).toBeInTheDocument();
-
-        await setProps({ suspended: false, children: group });
-        expect(screen.getByTestId('two')).toHaveAttribute('tabindex', '0');
-
-        await setProps({ children: createGroup(false, false) });
-        expect(screen.getByTestId('one')).toHaveAttribute('tabindex', '0');
-      });
-
       it('moves to a toggle enabled on its own', async () => {
         let enable = () => {};
         function OwnToggle() {
@@ -524,32 +502,6 @@ describe('<ToggleGroup />', () => {
         expect(screen.getByTestId('two')).toHaveFocus();
       });
     });
-
-    it.skipIf(isJSDOM)(
-      'returns to a toggle disabled and enabled again while an ancestor hides the group',
-      async () => {
-        function App({ hidden, disabled }: { hidden: boolean; disabled: boolean }) {
-          return (
-            <div hidden={hidden}>
-              <ToggleGroup>
-                <Toggle value="one" data-testid="one" />
-                <Toggle value="two" data-testid="two" disabled={disabled} />
-              </ToggleGroup>
-            </div>
-          );
-        }
-
-        const { setProps } = await render(<App hidden={false} disabled={false} />);
-        await act(async () => screen.getByTestId('two').focus());
-        await act(async () => screen.getByTestId('two').blur());
-
-        await setProps({ hidden: true, disabled: true });
-        expect(screen.getByTestId('one')).toHaveAttribute('tabindex', '0');
-
-        await setProps({ hidden: false, disabled: false });
-        expect(screen.getByTestId('two')).toHaveAttribute('tabindex', '0');
-      },
-    );
 
     describe.skipIf(isJSDOM)('while a kept-mounted popup is closed', () => {
       const setters: Record<string, (disabled: boolean) => void> = {};
@@ -629,22 +581,6 @@ describe('<ToggleGroup />', () => {
         await act(async () => screen.getByText('before').focus());
         await user.tab();
         expect(screen.getByTestId('two')).toHaveFocus();
-      });
-
-      it('returns to a toggle that is enabled again', async () => {
-        const { user } = await renderPopover(
-          <ToggleGroup>
-            <OwnToggle value="one" defaultDisabled={false} />
-            <OwnToggle value="two" defaultDisabled={false} />
-          </ToggleGroup>,
-        );
-
-        await act(async () => setters.one(true));
-        expect(screen.getByTestId('two')).toHaveAttribute('tabindex', '0');
-
-        await act(async () => setters.one(false));
-        await user.click(screen.getByText('Open'));
-        expect(screen.getByTestId('one')).toHaveAttribute('tabindex', '0');
       });
     });
 

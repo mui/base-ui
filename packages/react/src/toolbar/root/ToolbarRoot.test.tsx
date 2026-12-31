@@ -260,7 +260,7 @@ describe('<Toolbar.Root />', () => {
       expect(screen.getByTestId('zero')).toHaveAttribute('tabindex', '-1');
     });
 
-    it('returns to an item that is enabled again', async () => {
+    it('keeps the fallback tab stop when another item is re-enabled', async () => {
       function App({ disabled }: { disabled: boolean }) {
         return (
           <Toolbar.Root>
@@ -275,7 +275,7 @@ describe('<Toolbar.Root />', () => {
       expect(screen.getByTestId('two')).toHaveAttribute('tabindex', '0');
 
       await setProps({ disabled: false });
-      expect(screen.getByTestId('one')).toHaveAttribute('tabindex', '0');
+      expect(screen.getByTestId('two')).toHaveAttribute('tabindex', '0');
     });
 
     it('stays on its item when another is added while the first one is hidden', async () => {
