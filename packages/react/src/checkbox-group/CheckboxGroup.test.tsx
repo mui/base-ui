@@ -1722,7 +1722,7 @@ describe('<CheckboxGroup />', () => {
       await user.click(screen.getByText('Submit'));
 
       expect(formValues).toEqual([pending, []]);
-      expect(nativeValues).toEqual([['apple'], []]);
+      expect(nativeValues).toEqual([pending, []]);
     });
 
     // React 19 resets the form's inputs once an action finishes.
@@ -1954,6 +1954,31 @@ describe('<CheckboxGroup />', () => {
         expect(onFormSubmit.mock.lastCall?.[0]).toEqual({ fruit: ['a', 'b'] });
       },
     );
+
+    it.each([
+      { name: 'ticking', checked: false },
+      { name: 'unticking', checked: true },
+    ])('validates the committed required checkbox when $name is canceled', async ({ checked }) => {
+      const onFormSubmit = vi.fn();
+      const { user } = await render(
+        <Form onChange={(event) => event.currentTarget.requestSubmit()} onFormSubmit={onFormSubmit}>
+          <Field.Root name="fruit" data-testid="field">
+            <CheckboxGroup
+              defaultValue={checked ? ['apple'] : []}
+              onValueChange={(_, details) => details.cancel()}
+            >
+              <Checkbox.Root value="apple" required />
+            </CheckboxGroup>
+          </Field.Root>
+        </Form>,
+      );
+
+      const checkbox = screen.getByRole('checkbox');
+      expect(checkbox).toHaveAttribute('aria-checked', String(checked));
+      await user.click(checkbox);
+      expect(onFormSubmit).toHaveBeenCalledTimes(checked ? 1 : 0);
+      expect(screen.getByTestId('field').hasAttribute('data-invalid')).toBe(!checked);
+    });
 
     it('submits every checkbox changed before React re-renders', async () => {
       const submitted: unknown[] = [];

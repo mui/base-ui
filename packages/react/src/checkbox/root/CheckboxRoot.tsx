@@ -220,7 +220,15 @@ export const CheckboxRoot = React.forwardRef(function CheckboxRoot(
 
         if (groupContext && groupItemValue !== undefined) {
           const { changedInputs } = groupContext;
-          changedInputs.set(input, { value: groupItemValue, details });
+          changedInputs.set(input, groupItemValue);
+          // A submit inside the handler must already see the restored native validity and value.
+          const cancel = details.cancel;
+          details.cancel = () => {
+            cancel();
+            if (event.currentTarget === input) {
+              input.checked = checked;
+            }
+          };
           // By then React has rendered the change, or restored the input if it was rejected.
           ownerWindow(input).queueMicrotask(() => changedInputs.delete(input));
         }

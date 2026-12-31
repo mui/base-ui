@@ -8,7 +8,6 @@ import { EMPTY_ARRAY } from '@base-ui/utils/empty';
 import { areArraysEqual } from '@base-ui/utils/areArraysEqual';
 import { useRenderElement } from '../internals/useRenderElement';
 import { CheckboxGroupContext } from './CheckboxGroupContext';
-import type { ChangedInputs } from './CheckboxGroupContext';
 import type { FieldRootState } from '../field/root/FieldRoot';
 import { isEligibleInput } from '../field/root/useFieldValidation';
 import { useFieldRootContext } from '../internals/field-root-context/FieldRootContext';
@@ -98,13 +97,13 @@ export const CheckboxGroup = React.forwardRef(function CheckboxGroup(
     [getInputControl],
   );
 
-  const changedInputs = useRefWithInit(() => new Map() as ChangedInputs).current;
+  const changedInputs = useRefWithInit(() => new Map<HTMLInputElement, string>()).current;
 
   // Inputs change before React re-renders, so submitting from a change handler has to read them.
   const getLiveValue = useStableCallback(() => {
     let liveValue = value;
-    for (const [input, { value: inputValue, details }] of changedInputs) {
-      if (!details.isCanceled && input.checked !== value.includes(inputValue)) {
+    for (const [input, inputValue] of changedInputs) {
+      if (input.checked !== value.includes(inputValue)) {
         liveValue = input.checked
           ? liveValue.concat(inputValue)
           : liveValue.filter((item) => item !== inputValue);
@@ -124,8 +123,7 @@ export const CheckboxGroup = React.forwardRef(function CheckboxGroup(
     for (const [input, registration] of validation.registeredInputs) {
       if (
         registration.value !== undefined &&
-        // A canceled change leaves the input out of sync until React restores it.
-        (input.checked || changedInputs.get(input)?.details.isCanceled) &&
+        input.checked &&
         isEligibleInput(input, formElement)
       ) {
         successfulValues.add(registration.value);
