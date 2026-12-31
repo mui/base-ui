@@ -155,6 +155,30 @@ it.skipIf(isJSDOM)(
   },
 );
 
+it('finds and toggles the controls of a form with a control named `shadowRoot`', () => {
+  const form = document.createElement('form');
+  const input = document.createElement('input');
+  const button = document.createElement('button');
+
+  input.name = 'shadowRoot';
+  form.tabIndex = 0;
+  form.append(input, button);
+  document.body.append(form);
+  if (isJSDOM) {
+    // jsdom doesn't expose named controls as properties of their form.
+    Object.defineProperty(form, 'shadowRoot', { value: input });
+  }
+
+  expect(Reflect.get(form, 'shadowRoot')).toBe(input);
+  expect(tabbable(document.body)).toEqual([form, input, button]);
+
+  disableFocusInside(document.body);
+  expect(tabbable(document.body)).toEqual([]);
+
+  enableFocusInside(document.body);
+  expect(tabbable(document.body)).toEqual([form, input, button]);
+});
+
 it('includes embedded focusable elements in the tab order', () => {
   const iframe = document.createElement('iframe');
 
