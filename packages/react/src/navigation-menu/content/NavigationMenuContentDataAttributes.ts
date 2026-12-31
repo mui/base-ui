@@ -1,21 +1,14 @@
-import { CommonPopupDataAttributes } from '../../utils/popups/popupStateMapping';
+import * as TransitionStatusDataAttributes from '../../internals/TransitionStatusDataAttributes';
 
-/**
- * Present when the popup is open.
- */
-export const open = CommonPopupDataAttributes.open;
-/**
- * Present when the popup is closed.
- */
-export const closed = CommonPopupDataAttributes.closed;
+export { open, closed } from '../../utils/popups/CommonPopupDataAttributes';
 /**
  * Present when the content begins animating in.
  */
-export const startingStyle = CommonPopupDataAttributes.startingStyle;
+export const startingStyle = TransitionStatusDataAttributes.startingStyle;
 /**
  * Present when the content is animating out.
  */
-export const endingStyle = CommonPopupDataAttributes.endingStyle;
+export const endingStyle = TransitionStatusDataAttributes.endingStyle;
 /**
  * Which direction another trigger was activated from.
  * @type {'left' | 'right' | 'up' | 'down'}

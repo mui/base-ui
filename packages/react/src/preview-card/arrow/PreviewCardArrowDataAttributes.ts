@@ -1,23 +1,5 @@
-import { CommonPopupDataAttributes } from '../../utils/popups/popupStateMapping';
-
-/**
- * Present when the preview card is open.
- */
-export const open = CommonPopupDataAttributes.open;
-/**
- * Present when the preview card is closed.
- */
-export const closed = CommonPopupDataAttributes.closed;
-/**
- * Indicates which side the popup is positioned relative to the trigger.
- * @type {'top' | 'bottom' | 'left' | 'right' | 'inline-end' | 'inline-start'}
- */
-export const side = CommonPopupDataAttributes.side;
-/**
- * Indicates how the popup is aligned relative to specified side.
- * @type {'start' | 'center' | 'end'}
- */
-export const align = CommonPopupDataAttributes.align;
+export { open, closed } from '../popup/PreviewCardPopupDataAttributes';
+export { side, align } from '../../utils/popups/CommonPopupDataAttributes';
 /**
  * Present when the preview card arrow is uncentered.
  */
