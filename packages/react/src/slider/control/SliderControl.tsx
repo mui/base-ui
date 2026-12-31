@@ -222,7 +222,7 @@ export const SliderControl = React.forwardRef(function SliderControl(
 
     const neighborIndex = thumbIndex + (newValue > latestValuesRef.current[thumbIndex] ? 1 : -1);
 
-    return resolveThumbCollision(
+    const result = resolveThumbCollision(
       // Swapping would hand the drag over to the disabled thumb.
       disabledIndices.has(neighborIndex) ? 'none' : thumbCollisionBehavior,
       values,
@@ -235,6 +235,17 @@ export const SliderControl = React.forwardRef(function SliderControl(
       step,
       minStepsBetweenValues,
     );
+
+    // A controlled range may already violate the minimum gap. Pushing must never
+    // repair it by moving a disabled thumb.
+    if (Array.isArray(result.value)) {
+      for (const index of disabledIndices) {
+        if (result.value[index] !== values[index]) {
+          return null;
+        }
+      }
+    }
+    return result;
   }
 
   // Creates the gesture for a press. `pressedThumbIndex` is the thumb under the pointer, or -1

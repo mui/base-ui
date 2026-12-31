@@ -74,18 +74,6 @@ function TestMultiThumbSlider(props: SliderRoot.Props) {
   );
 }
 
-function DisabledThumbForm({ disabled }: { disabled: boolean }) {
-  return (
-    <form data-testid="form">
-      <Slider.Root name="slider" defaultValue={25} step={2}>
-        <Slider.Control>
-          <Slider.Thumb disabled={disabled} />
-        </Slider.Control>
-      </Slider.Root>
-    </form>
-  );
-}
-
 describe('<Slider.Root />', () => {
   const pointerCaptureMethods = [
     'setPointerCapture',
@@ -275,6 +263,26 @@ describe('<Slider.Root />', () => {
         expect(slider).toHaveAttribute('aria-valuenow', expected);
       },
     );
+
+    it('does not change the value when End is pressed at the decimal bound', async () => {
+      const onValueChange = vi.fn();
+      const { user } = await render(
+        <TestRangeSlider
+          defaultValue={[0.3, 0.4]}
+          step={0.1}
+          minStepsBetweenValues={1}
+          max={1}
+          onValueChange={onValueChange}
+        />,
+      );
+      const [start] = screen.getAllByRole('slider');
+      await user.tab();
+      expect(start).toHaveFocus();
+      expect(start).toHaveAttribute('aria-valuenow', '0.3');
+      await user.keyboard('[End]');
+      expect(onValueChange).not.toHaveBeenCalled();
+      expect(start).toHaveAttribute('aria-valuemax', '0.3');
+    });
 
     it('keeps the current value inside the exposed bounds when values are too close', async () => {
       await render(<TestRangeSlider defaultValue={[20, 22]} minStepsBetweenValues={5} />);
@@ -3175,87 +3183,7 @@ describe('<Slider.Root />', () => {
         );
       });
 
-      it.each<{ name: string; props: SliderRoot.Props; key: string; expected: string[] }>([
-        {
-          name: 'largeStep',
-          props: { defaultValue: 20, step: 2, largeStep: 5 },
-          key: 'PageUp',
-          expected: ['25'],
-        },
-        { name: 'max', props: { defaultValue: 0, step: 3, max: 10 }, key: 'End', expected: ['10'] },
-        {
-          name: 'largeStep in a range',
-          props: { defaultValue: [20, 80], step: 2, largeStep: 5 },
-          key: 'PageUp',
-          expected: ['25', '80'],
-        },
-      ])(
-        'submits the displayed value when $name moves it between steps',
-        async ({ props, key, expected }) => {
-          const range = Array.isArray(props.defaultValue);
-          const { user } = await render(
-            <form data-testid="form">
-              <Slider.Root name="slider" {...props}>
-                <Slider.Control>
-                  <Slider.Thumb />
-                  {range && <Slider.Thumb />}
-                </Slider.Control>
-              </Slider.Root>
-            </form>,
-          );
-          const form = screen.getByTestId<HTMLFormElement>('form');
-          const [slider] = screen.getAllByRole('slider');
-
-          await user.tab();
-          expect(slider).toHaveFocus();
-          await user.keyboard(`{${key}}`);
-
-          expect(slider).toHaveAttribute('aria-valuenow', expected[0]);
-          expect(new FormData(form).getAll('slider')).toEqual(expected);
-
-          await user.keyboard('{Home}');
-          expect(new FormData(form).getAll('slider')).toEqual(['0', ...expected.slice(1)]);
-        },
-      );
-
-      it('does not submit a disabled thumb whose value is between steps', async () => {
-        const { setProps } = await render(<DisabledThumbForm disabled={false} />);
-        const form = screen.getByTestId<HTMLFormElement>('form');
-        expect(new FormData(form).getAll('slider')).toEqual(['25']);
-
-        await setProps({ disabled: true });
-        expect(new FormData(form).getAll('slider')).toEqual([]);
-      });
-
-      it.each([
-        { name: 'floating-point noise above a step', value: 0.07 * 100, step: 1, expected: '7' },
-        {
-          name: 'floating-point noise above a decimal step',
-          value: 0.1 + 0.2,
-          step: 0.1,
-          expected: '0.3',
-        },
-      ])('submits the step value when the value has $name', async ({ value, step, expected }) => {
-        expect(String(value)).not.toBe(expected);
-
-        await render(
-          <form data-testid="form">
-            <Slider.Root name="slider" value={value} step={step} max={10}>
-              <Slider.Control>
-                <Slider.Thumb />
-              </Slider.Control>
-            </Slider.Root>
-          </form>,
-        );
-
-        const form = screen.getByTestId<HTMLFormElement>('form');
-        expect(new FormData(form).getAll('slider')).toEqual([expected]);
-      });
-
-      it.each([
-        { name: 'on a step', step: 1 },
-        { name: 'between steps', step: 2 },
-      ])('submits a value $name to an external form when `form` is provided', async ({ step }) => {
+      it('submits to an external form when `form` is provided', async () => {
         let submitValue: FormDataEntryValue | null = null;
 
         await render(
@@ -3270,7 +3198,7 @@ describe('<Slider.Root />', () => {
             >
               <button type="submit">Submit</button>
             </form>
-            <Slider.Root name="slider" form="external-form" defaultValue={25} step={step}>
+            <Slider.Root name="slider" form="external-form" defaultValue={25}>
               <Slider.Control>
                 <Slider.Thumb />
               </Slider.Control>

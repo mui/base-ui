@@ -494,6 +494,15 @@ describe('<Slider.Control />', () => {
       },
     );
 
+    it('does not push a disabled thumb when there is no room for the minimum gap', async () => {
+      await renderSlider({ defaultValue: [0, 2], minStepsBetweenValues: 5 }, 1);
+      const control = screen.getByTestId('control');
+      expect(getValues()).toEqual([0, 2]);
+      fireEvent.pointerDown(control, { buttons: 1, clientX: 60 });
+      fireEvent.pointerUp(document.body, { clientX: 60 });
+      expect(getValues()).toEqual([0, 2]);
+    });
+
     it('still pushes enabled thumbs', async () => {
       await renderSlider({ defaultValue: [20, 50, 80] }, 0);
 

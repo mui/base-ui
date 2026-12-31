@@ -173,18 +173,11 @@ export const SliderThumb = React.forwardRef(function SliderThumb(
   // The furthest values the keyboard can move this thumb to.
   const minDistance = step * minStepsBetweenValues;
   const lowerBound = Number.isFinite(sliderValues[index - 1])
-    ? sliderValues[index - 1] + minDistance
+    ? getNewValue(sliderValues[index - 1], minDistance, 1, min, max)
     : min;
   const upperBound = Number.isFinite(sliderValues[index + 1])
-    ? sliderValues[index + 1] - minDistance
+    ? getNewValue(sliderValues[index + 1], minDistance, -1, min, max)
     : max;
-
-  // A native range input rounds its value to the nearest step, so a value between steps is
-  // submitted by a hidden input instead. The tolerance ignores floating-point noise.
-  const submitsHiddenInput =
-    Boolean(name) &&
-    thumbValue !== undefined &&
-    Math.abs(roundValueToStep(thumbValue, step, min) - thumbValue) > step * 1e-6;
 
   const visibility = useSliderVisibility(context, thumbValuePercent);
 
@@ -256,7 +249,7 @@ export const SliderThumb = React.forwardRef(function SliderThumb(
       id: inputId,
       max,
       min,
-      name: submitsHiddenInput ? undefined : name,
+      name,
       onChange(event) {
         handleInputChange(event.currentTarget.valueAsNumber, index, event);
       },
@@ -384,9 +377,6 @@ export const SliderThumb = React.forwardRef(function SliderThumb(
           <React.Fragment>
             {childrenProp}
             <input ref={mergedInputRef} {...inputProps} suppressHydrationWarning />
-            {submitsHiddenInput && (
-              <input type="hidden" name={name} form={form} disabled={disabled} value={thumbValue} />
-            )}
             {/* Any thumb can be the last one parsed, regardless of its value index. */}
             {renderBeforeHydration && <PrehydrationScript script={prehydrationScript} />}
           </React.Fragment>
