@@ -247,6 +247,71 @@ describe('<Toast.Root />', () => {
     expect(screen.getByTestId('description')).toHaveTextContent('Toast description');
   });
 
+  it.each([
+    { name: 'dialog', priority: undefined, expectedRole: 'dialog' },
+    { name: 'alertdialog', priority: 'high' as const, expectedRole: 'alertdialog' },
+  ])(
+    'uses description as aria-labelledby for description-only $name toasts',
+    async ({ priority, expectedRole }) => {
+      await render(
+        <Toast.Provider>
+          <Toast.Viewport>
+            <Toast.Root
+              toast={{ id: 'desc-only', description: 'Saved changes', priority }}
+              data-testid="root"
+            >
+              <Toast.Title data-testid="title" />
+              <Toast.Description data-testid="description" />
+            </Toast.Root>
+          </Toast.Viewport>
+        </Toast.Provider>,
+      );
+
+      const root = screen.getByTestId('root');
+      const description = screen.getByTestId('description');
+
+      expect(root).toHaveAttribute('role', expectedRole);
+      expect(screen.queryByTestId('title')).toBe(null);
+      expect(root).toHaveAttribute('aria-labelledby', description.id);
+      expect(root).not.toHaveAttribute('aria-describedby');
+    },
+  );
+
+  it('falls back to description for aria-labelledby when title unmounts and restores when remounted', async () => {
+    function App() {
+      const [showTitle, setShowTitle] = React.useState(true);
+
+      return (
+        <Toast.Provider>
+          <button type="button" onClick={() => setShowTitle((prev) => !prev)}>
+            toggle title
+          </button>
+          <Toast.Viewport>
+            <Toast.Root toast={{ ...toast, description: 'Toast description' }} data-testid="root">
+              {showTitle && <Toast.Title data-testid="title" />}
+              <Toast.Description data-testid="description" />
+            </Toast.Root>
+          </Toast.Viewport>
+        </Toast.Provider>
+      );
+    }
+
+    const { user } = await render(<App />);
+    const root = screen.getByTestId('root');
+    const description = screen.getByTestId('description');
+
+    expect(root).toHaveAttribute('aria-labelledby', screen.getByTestId('title').id);
+    expect(root).toHaveAttribute('aria-describedby', description.id);
+
+    await user.click(screen.getByRole('button', { name: 'toggle title' }));
+    expect(root).toHaveAttribute('aria-labelledby', description.id);
+    expect(root).not.toHaveAttribute('aria-describedby');
+
+    await user.click(screen.getByRole('button', { name: 'toggle title' }));
+    expect(root).toHaveAttribute('aria-labelledby', screen.getByTestId('title').id);
+    expect(root).toHaveAttribute('aria-describedby', description.id);
+  });
+
   it.skipIf(isJSDOM)('recalculates height when content mutates', async () => {
     function ToastList() {
       return Toast.useToastManager().toasts.map((toastItem) => (
