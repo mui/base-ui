@@ -111,8 +111,6 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
     }
   });
 
-  // Moves the tab stop to the item that should hold it: the focused item, otherwise the active
-  // item, otherwise the highlighted one.
   // Whether the item is visible apart from what hides the whole composite.
   function isVisibleInRoot(element: HTMLElement) {
     const root = rootRef.current;
@@ -133,7 +131,9 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
     return true;
   }
 
-  const syncTabStop = useStableCallback(() => {
+  // Moves the tab stop to the item that should hold it: the focused item, otherwise the active
+  // item, otherwise the highlighted one.
+  const syncTabStop = useStableCallback((recheckIndex?: number) => {
     const elements = elementsRef.current;
 
     // An item removed in this commit stays listed until the list flushes. When it held the tab
@@ -169,10 +169,13 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
       isTabStopLost = fallbackIndex === -1;
       if (!isTabStopLost) {
         nextIndex = fallbackIndex;
-      } else if (isListIndexDisabled(elements, nextIndex, disabledIndices, isVisibleInRoot)) {
-        // No item can take focus, for example while an ancestor hides the composite, so choose the
-        // tab stop it needs once shown.
-        nextIndex = getFallbackIndex(elements, disabledIndices, nextIndex, isVisibleInRoot);
+      } else {
+        // A render while the group is hidden shouldn't move its tab stop. An explicit
+        // selection change still chooses the newly active item.
+        nextIndex = recheckIndex ?? nextIndex;
+        if (isListIndexDisabled(elements, nextIndex, disabledIndices, isVisibleInRoot)) {
+          nextIndex = getFallbackIndex(elements, disabledIndices, nextIndex, isVisibleInRoot);
+        }
       }
     }
 
@@ -194,7 +197,7 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
     const highlighted = highlightedElementRef.current ?? elements[highlightedIndex];
     if (element === highlighted) {
       if (isListIndexDisabled(elements, index, disabledIndices)) {
-        syncTabStop();
+        syncTabStop(index);
       }
     } else if (
       (element.hasAttribute(ACTIVE_COMPOSITE_ITEM) && !isElementDisabled(element)) ||

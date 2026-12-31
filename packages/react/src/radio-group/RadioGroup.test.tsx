@@ -996,6 +996,40 @@ describe('<RadioGroup />', () => {
   });
 
   describe('tab stop', () => {
+    it.skipIf(isJSDOM).each([
+      { name: 'keeps the visible fallback', initialValue: 'b', hideB: true, expected: 'a' },
+      { name: 'follows a selection change', initialValue: 'a', hideB: false, expected: 'b' },
+    ])(
+      '$name when an ancestor has hidden visibility',
+      async ({ initialValue, hideB, expected }) => {
+        function App({ value }: { value: string }) {
+          return (
+            <div data-testid="wrapper">
+              <RadioGroup value={value}>
+                <Radio.Root value="a" data-testid="a" />
+                <Radio.Root
+                  value="b"
+                  data-testid="b"
+                  style={{ visibility: hideB ? 'hidden' : undefined }}
+                />
+              </RadioGroup>
+            </div>
+          );
+        }
+
+        const { user, setProps } = await render(<App value={initialValue} />);
+        const wrapper = screen.getByTestId('wrapper');
+        expect(screen.getByTestId('a').tabIndex).toBe(0);
+
+        wrapper.style.visibility = 'hidden';
+        await setProps({ value: 'b' });
+        // CSS can reveal the group without rendering the radios again.
+        wrapper.style.visibility = '';
+        await user.tab();
+        expect(screen.getByTestId(expected)).toHaveFocus();
+      },
+    );
+
     // jsdom can't tell that an ancestor hides an element.
     it.skipIf(isJSDOM)(
       'stays on a visible radio when an update runs inside closed details',
