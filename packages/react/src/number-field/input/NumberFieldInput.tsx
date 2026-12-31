@@ -55,6 +55,7 @@ export const NumberFieldInput = React.forwardRef(function NumberFieldInput(
   const {
     allowInputSyncRef,
     draftValueRef,
+    lastFieldValueRef,
     formatOptionsRef,
     allowNegative,
     id,
@@ -107,13 +108,21 @@ export const NumberFieldInput = React.forwardRef(function NumberFieldInput(
     }
   });
 
-  const hasInitialValueRef = React.useRef(false);
+  // Registration captures the initial value when first enabled. Mark subsequent changes
+  // dirty before validation reads the field's required state.
+  useIsoLayoutEffect(() => {
+    const previous = lastFieldValueRef.current;
+    if (previous === undefined && disabled) {
+      return;
+    }
+    lastFieldValueRef.current = value;
+    if (previous !== undefined && previous !== value) {
+      setDirty(value !== validityData.initialValue);
+    }
+  }, [disabled, lastFieldValueRef, setDirty, validityData.initialValue, value]);
 
   useValueChanged(value, () => {
     clearErrors(name);
-    if (hasInitialValueRef.current) {
-      setDirty(value !== validityData.initialValue);
-    }
 
     if (blockRevalidationRef.current && !shouldValidateOnChange()) {
       blockRevalidationRef.current = false;
@@ -152,11 +161,6 @@ export const NumberFieldInput = React.forwardRef(function NumberFieldInput(
     }
   });
 
-  useIsoLayoutEffect(() => {
-    // The field captures its initial value when the control is first enabled, in the same commit.
-    hasInitialValueRef.current ||= !disabled;
-  }, [disabled]);
-
   const inputProps: React.ComponentProps<'input'> = {
     id,
     form,
@@ -188,7 +192,10 @@ export const NumberFieldInput = React.forwardRef(function NumberFieldInput(
       // blur handler doesn't read the field as empty. The text stays without a field, or when disabled
       // or read-only.
       if (isUnparseable && !disabled && !readOnly && setDirty !== NOOP) {
-        ReactDOM.flushSync(() => setUnparseable(null));
+        // Restore the text in the same commit, even if a consumer prevents the bubbling blur.
+        ReactDOM.flushSync(() =>
+          setInputValue(formatNumber(value, locale, formatOptionsRef.current)),
+        );
       }
     },
     onBlur(event) {
@@ -220,6 +227,10 @@ export const NumberFieldInput = React.forwardRef(function NumberFieldInput(
       if (isEmpty) {
         committed = null;
       } else if (hadManualInput) {
+        // An unparseable draft may already have been replaced by the formatted value in capture.
+        if (draftValueRef.current === null) {
+          return;
+        }
         committed = parseNumber(inputValue, locale, formatOptions);
         if (committed === null) {
           return;

@@ -2910,6 +2910,39 @@ describe('<NumberField />', () => {
       expect(input).not.toHaveAttribute('data-dirty');
     });
 
+    it('validates a required field when its first edit clears the initial number', async () => {
+      await render(
+        <Field.Root validationMode="onChange">
+          <NumberField defaultValue={5} required />
+        </Field.Root>,
+      );
+      const input = screen.getByRole('textbox');
+      expect(input).not.toHaveAttribute('aria-invalid');
+      fireEvent.change(input, { target: { value: '' } });
+      expect(input).toHaveAttribute('aria-invalid', 'true');
+    });
+
+    it('marks a controlled change dirty when the input remounts', async () => {
+      function App() {
+        const [value, setValue] = React.useState<number | null>(5);
+        return (
+          <Field.Root data-testid="field">
+            <NumberFieldBase.Root value={value} onValueChange={setValue}>
+              <NumberFieldBase.Input key={value} />
+            </NumberFieldBase.Root>
+          </Field.Root>
+        );
+      }
+
+      const { user } = await render(<App />);
+      const field = screen.getByTestId('field');
+      expect(field).not.toHaveAttribute('data-dirty');
+      await user.click(screen.getByRole('textbox'));
+      await user.keyboard('[ArrowUp]');
+      expect(screen.getByRole('textbox')).toHaveValue('6');
+      expect(field).toHaveAttribute('data-dirty');
+    });
+
     it('does not set [data-dirty] when the parent rejects a change', async () => {
       const onValueChange = vi.fn();
       await render(

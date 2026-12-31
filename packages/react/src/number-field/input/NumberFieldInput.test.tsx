@@ -32,6 +32,28 @@ describe('<NumberField.Input />', () => {
     },
   }));
 
+  it('keeps the displayed and submitted values in sync when the blur handler is prevented', async () => {
+    await render(
+      <form aria-label="Order">
+        <Field.Root name="amount">
+          <NumberField.Root defaultValue={5} required>
+            <NumberField.Input onBlur={(event) => event.preventBaseUIHandler()} />
+          </NumberField.Root>
+        </Field.Root>
+      </form>,
+    );
+    const form = screen.getByRole<HTMLFormElement>('form');
+    const input = screen.getByRole('textbox');
+    await act(async () => input.focus());
+    fireEvent.change(input, { target: { value: '-' } });
+    expect(input).toHaveValue('-');
+    expect(new FormData(form).get('amount')).toBe('');
+
+    await act(async () => input.blur());
+    expect(input).toHaveValue('5');
+    expect(new FormData(form).get('amount')).toBe('5');
+  });
+
   it('throws a descriptive error when rendered outside <NumberField.Root>', async () => {
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 

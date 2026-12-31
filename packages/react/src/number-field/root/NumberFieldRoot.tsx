@@ -106,6 +106,8 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
   });
 
   const valueRef = useValueAsRef(value);
+  // Like the field's initial value, this must survive remounting the input.
+  const lastFieldValueRef = React.useRef<number | null | undefined>(undefined);
 
   useIsoLayoutEffect(() => {
     setFilled(value !== null);
@@ -395,6 +397,7 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
       draftValueRef,
       formatOptionsRef,
       valueRef,
+      lastFieldValueRef,
       hasPendingCommitRef,
       name,
       nameProp,
