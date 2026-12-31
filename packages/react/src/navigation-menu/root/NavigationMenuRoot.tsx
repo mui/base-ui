@@ -97,6 +97,12 @@ export const NavigationMenuRoot = React.forwardRef(function NavigationMenuRoot<V
     }
   });
 
+  const releaseHiddenViewport = useStableCallback(() => {
+    const { target, viewport } = viewportElementsRef.current;
+    // The viewport can reattach in the same commit.
+    setPortalContainer(target || viewport);
+  });
+
   // Attach immediately, but only clear the portal container after a visible Root commit, and
   // only once the viewport has left the document. Suspense and Activity detach refs but keep the
   // hidden viewport in place, so pending content stays mounted in it.
@@ -135,6 +141,8 @@ export const NavigationMenuRoot = React.forwardRef(function NavigationMenuRoot<V
   } = useUnmountAfterClose({
     open,
     ref: { current: popupElement },
+    // Suspense detaches the popup while it hides it.
+    attachedElement: popupElement,
     preventUnmountOnClose,
     setPreventUnmountOnClose,
     onUnmount() {
@@ -165,6 +173,7 @@ export const NavigationMenuRoot = React.forwardRef(function NavigationMenuRoot<V
     enabled: mounted && !open && !preventUnmountingOnClose,
     open,
     ref: { current: viewportTargetElement },
+    restartKey: viewportTargetElement,
     onComplete() {
       if (!open) {
         handleUnmount();
@@ -244,6 +253,7 @@ export const NavigationMenuRoot = React.forwardRef(function NavigationMenuRoot<V
       setViewportElement,
       setViewportTargetElement,
       portalContainer,
+      releaseHiddenViewport,
       viewportHidden,
       activationDirection: contextActivationDirection,
       setActivationDirection,
@@ -275,6 +285,7 @@ export const NavigationMenuRoot = React.forwardRef(function NavigationMenuRoot<V
       setViewportElement,
       setViewportTargetElement,
       portalContainer,
+      releaseHiddenViewport,
       viewportHidden,
       contextActivationDirection,
       floatingRootStore,

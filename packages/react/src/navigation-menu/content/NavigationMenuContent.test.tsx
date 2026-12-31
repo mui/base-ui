@@ -1,4 +1,4 @@
-import { expect, describe, it } from 'vitest';
+import { expect, describe, it, vi } from 'vitest';
 import * as React from 'react';
 import { NavigationMenu } from '@base-ui/react/navigation-menu';
 import { act, fireEvent, screen, flushMicrotasks, waitFor } from '@mui/internal-test-utils';
@@ -338,4 +338,104 @@ describe('<NavigationMenu.Content />', () => {
       expect(screen.queryByText('Loading...')).toBe(null);
     });
   });
+
+  it('shows the next content when only the list is suspended', async () => {
+    const LazyContent = React.lazy(() => new Promise<{ default: React.ComponentType }>(() => {}));
+
+    function TestCase({ value, suspend }: { value: string; suspend: boolean }) {
+      return (
+        <NavigationMenu.Root value={value}>
+          <React.Suspense fallback="Loading...">
+            <NavigationMenu.List>
+              <NavigationMenu.Item value="lazy">
+                <NavigationMenu.Trigger>Lazy</NavigationMenu.Trigger>
+                <NavigationMenu.Content>
+                  {suspend ? <LazyContent /> : 'Lazy content'}
+                </NavigationMenu.Content>
+              </NavigationMenu.Item>
+              <NavigationMenu.Item value="static">
+                <NavigationMenu.Trigger>Static</NavigationMenu.Trigger>
+                <NavigationMenu.Content>Static content</NavigationMenu.Content>
+              </NavigationMenu.Item>
+            </NavigationMenu.List>
+          </React.Suspense>
+          <NavigationMenu.Portal>
+            <NavigationMenu.Positioner>
+              <NavigationMenu.Popup>
+                <NavigationMenu.Viewport />
+              </NavigationMenu.Popup>
+            </NavigationMenu.Positioner>
+          </NavigationMenu.Portal>
+        </NavigationMenu.Root>
+      );
+    }
+
+    const { rerender } = await render(<TestCase value="lazy" suspend={false} />);
+    expect(await screen.findByText('Lazy content')).toBeVisible();
+
+    await rerender(<TestCase value="lazy" suspend />);
+    expect(await screen.findByText('Loading...')).toBeVisible();
+
+    await rerender(<TestCase value="static" suspend />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Static content')).toBeVisible();
+    });
+    expect(screen.queryByText('Loading...')).toBe(null);
+    expect(screen.getByRole('button', { name: 'Static' })).toBeVisible();
+  });
+
+  it.each([
+    { name: 'a positioned viewport', positioned: true },
+    { name: 'an inline viewport', positioned: false },
+  ])(
+    'completes a close while its content is suspended inside the root with $name',
+    async ({ positioned }) => {
+      const LazyContent = React.lazy(() => new Promise<{ default: React.ComponentType }>(() => {}));
+      const onOpenChangeComplete = vi.fn();
+
+      function TestCase({ value }: { value: string | null }) {
+        return (
+          <NavigationMenu.Root value={value} onOpenChangeComplete={onOpenChangeComplete}>
+            <React.Suspense fallback="Loading...">
+              <NavigationMenu.List>
+                <NavigationMenu.Item value="lazy">
+                  <NavigationMenu.Trigger>Lazy</NavigationMenu.Trigger>
+                  <NavigationMenu.Content data-testid="content">
+                    <LazyContent />
+                  </NavigationMenu.Content>
+                </NavigationMenu.Item>
+              </NavigationMenu.List>
+              {positioned ? (
+                <NavigationMenu.Portal>
+                  <NavigationMenu.Positioner>
+                    <NavigationMenu.Popup data-testid="popup">
+                      <NavigationMenu.Viewport />
+                    </NavigationMenu.Popup>
+                  </NavigationMenu.Positioner>
+                </NavigationMenu.Portal>
+              ) : (
+                <NavigationMenu.Viewport />
+              )}
+            </React.Suspense>
+          </NavigationMenu.Root>
+        );
+      }
+
+      const { rerender } = await render(<TestCase value={null} />);
+      await rerender(<TestCase value="lazy" />);
+      expect(await screen.findByText('Loading...')).toBeVisible();
+      expect(onOpenChangeComplete).not.toHaveBeenCalled();
+
+      await rerender(<TestCase value={null} />);
+
+      await waitFor(() => {
+        expect(onOpenChangeComplete.mock.calls).toEqual([[false]]);
+      });
+      expect(screen.getByRole('button', { name: 'Lazy' })).toBeVisible();
+      expect(screen.queryByText('Loading...')).toBe(null);
+      expect(screen.queryByTestId('popup')).toBe(null);
+      expect(screen.queryByTestId('content')).toBe(null);
+    },
+  );
 });

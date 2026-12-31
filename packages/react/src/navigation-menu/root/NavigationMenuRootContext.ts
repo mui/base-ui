@@ -22,6 +22,10 @@ export interface NavigationMenuRootContext<Value = any> {
   setViewportTargetElement: (element: HTMLElement | null) => void;
   portalContainer: HTMLElement | null;
   /**
+   * Unsets `portalContainer`, unless its viewport is visible again.
+   */
+  releaseHiddenViewport: () => void;
+  /**
    * Whether `portalContainer` is a viewport that Suspense or Activity has hidden.
    */
   viewportHidden: boolean;

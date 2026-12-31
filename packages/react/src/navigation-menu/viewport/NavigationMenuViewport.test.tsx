@@ -3,7 +3,7 @@ import * as React from 'react';
 import * as ReactDOM from 'react-dom';
 import { NavigationMenu } from '@base-ui/react/navigation-menu';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
-import { reactMajor, screen, waitFor } from '@mui/internal-test-utils';
+import { act, reactMajor, screen, waitFor } from '@mui/internal-test-utils';
 import { createRenderer, describeConformance } from '#test-utils';
 
 describe('<NavigationMenu.Viewport />', () => {
@@ -339,6 +339,47 @@ describe('<NavigationMenu.Viewport />', () => {
       await rerender(<TestCase visible header />);
       expect(viewport).toBeVisible();
       expect(viewport).toHaveTextContent('Menu content');
+    });
+
+    it('unmounts content when removing a hidden viewport without a replacement', async () => {
+      const onUnmount = vi.fn();
+
+      function Content() {
+        React.useEffect(() => onUnmount, []);
+        return <p>Menu content</p>;
+      }
+
+      let removeViewport = () => {};
+      // Removes the viewport without rendering the root again.
+      function ViewportOwner({ visible }: { visible: boolean }) {
+        const [removed, setRemoved] = React.useState(false);
+        removeViewport = () => setRemoved(true);
+        return removed ? null : (
+          <Activity mode={visible ? 'visible' : 'hidden'}>
+            <NavigationMenu.Viewport data-testid="viewport" />
+          </Activity>
+        );
+      }
+
+      function TestCase({ visible }: { visible: boolean }) {
+        return (
+          <TestMenu content={<Content />}>
+            <ViewportOwner visible={visible} />
+          </TestMenu>
+        );
+      }
+
+      const { rerender } = await render(<TestCase visible />, { strict: false });
+      const viewport = screen.getByTestId('viewport');
+      expect(viewport).toHaveTextContent('Menu content');
+      const initialUnmountCount = onUnmount.mock.calls.length;
+
+      await rerender(<TestCase visible={false} />);
+      expect(viewport).not.toBeVisible();
+
+      await act(async () => removeViewport());
+      expect(viewport.isConnected).toBe(false);
+      expect(onUnmount).toHaveBeenCalledTimes(initialUnmountCount + 1);
     });
 
     it('moves content to a replacement viewport after removing a hidden inline viewport', async () => {
