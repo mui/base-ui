@@ -68,6 +68,10 @@ describe('otp utils', () => {
     expect(replaceOTPValue('123456', 5, '9', 6, 'numeric')).toBe('123459');
   });
 
+  it('replaces the whole OTP with a full-length value', () => {
+    expect(replaceOTPValue('123456', 2, '987654', 6, 'numeric')).toBe('987654');
+  });
+
   it('applies custom normalization when replacing OTP values', () => {
     const normalizeValue = vi.fn((value: string) => value.toUpperCase());
 

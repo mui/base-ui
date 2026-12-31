@@ -169,6 +169,27 @@ describe('<OTPField.Root />', () => {
           expect(hiddenInput).not.toHaveAttribute('pattern');
         });
 
+        it.each([
+          { value: '123', valid: false },
+          { value: '12345A', valid: true },
+        ])('validates the length of a required `none` value: $value', async ({ value, valid }) => {
+          const handleSubmit = vi.fn((event: React.FormEvent<HTMLFormElement>) => {
+            event.preventDefault();
+          });
+
+          await render(
+            <Form onSubmit={handleSubmit} data-testid="form">
+              <Field.Root name="otp">
+                <OTPField required validationType="none" defaultValue={value} />
+              </Field.Root>
+            </Form>,
+          );
+
+          fireEvent.submit(screen.getByTestId('form'));
+
+          expect(handleSubmit).toHaveBeenCalledTimes(valid ? 1 : 0);
+        });
+
         it('allows a custom inputMode when validation is set to `none`', async () => {
           await render(<OTPField name="otp" validationType="none" inputMode="numeric" />);
 
@@ -656,6 +677,27 @@ describe('<OTPField.Root />', () => {
       expect(group).toHaveAttribute('aria-describedby', 'external-description 説明 expiry');
     });
 
+    it('marks every slot as invalid when validation fails', async () => {
+      await render(
+        <Form data-testid="form">
+          <Field.Root name="otp" validate={(value) => (value === '654321' ? null : 'Wrong code')}>
+            <OTPField defaultValue="123456" />
+          </Field.Root>
+        </Form>,
+      );
+
+      const inputs = screen.getAllByRole<HTMLInputElement>('textbox');
+      const getInvalid = () => inputs.map((input) => input.getAttribute('aria-invalid'));
+
+      expect(getInvalid()).toEqual(inputs.map(() => null));
+
+      fireEvent.submit(screen.getByTestId('form'));
+      expect(getInvalid()).toEqual(inputs.map(() => 'true'));
+
+      pasteText(inputs[0], '654321');
+      expect(getInvalid()).toEqual(inputs.map(() => null));
+    });
+
     it('validates the latest value only after focus leaves the OTP field in onBlur mode', async () => {
       const validate = vi.fn(() => null);
 
@@ -851,6 +893,24 @@ describe('<OTPField.Root />', () => {
         expect(onValueChange).toHaveBeenCalledTimes(1);
         expect(onValueChange.mock.calls[0]?.[0]).toBe('123456');
         expect(onValueChange.mock.calls[0]?.[1].reason).toBe(REASONS.inputPaste);
+      });
+
+      it('replaces the whole value when pasting a full code into a later slot', async () => {
+        const onValueComplete = vi.fn();
+
+        await render(<OTPField defaultValue="123456" onValueComplete={onValueComplete} />);
+
+        const inputs = screen.getAllByRole<HTMLInputElement>('textbox');
+
+        await act(async () => {
+          inputs[2].focus();
+        });
+
+        pasteText(inputs[2], '987-654');
+
+        expect(getValues()).toBe('987654');
+        expect(onValueComplete.mock.calls.map(([value]) => value)).toEqual(['987654']);
+        expect(inputs[5]).toHaveFocus();
       });
     });
 
@@ -1390,6 +1450,48 @@ describe('<OTPField.Root />', () => {
       },
     );
 
+    it('submits a new code from `onValueComplete` after a server error', async () => {
+      const handleSubmit = vi.fn();
+      const handleComplete = vi.fn();
+
+      function App() {
+        const [errors, setErrors] = React.useState({});
+        const formRef = React.useRef<HTMLFormElement>(null);
+
+        return (
+          <Form
+            ref={formRef}
+            errors={errors}
+            onFormSubmit={(values) => {
+              handleSubmit(values);
+              setErrors({ otp: 'Wrong code' });
+            }}
+          >
+            <Field.Root name="otp">
+              <OTPField
+                onValueComplete={(value) => {
+                  handleComplete(value);
+                  formRef.current?.requestSubmit();
+                }}
+              />
+              <Field.Error data-testid="error" />
+            </Field.Root>
+          </Form>
+        );
+      }
+
+      await render(<App />);
+
+      const [firstInput] = screen.getAllByRole<HTMLInputElement>('textbox');
+
+      pasteText(firstInput, '123456');
+      expect(screen.getByTestId('error')).toHaveTextContent('Wrong code');
+
+      pasteText(firstInput, '654321');
+      expect(handleComplete.mock.calls).toEqual([['123456'], ['654321']]);
+      expect(handleSubmit.mock.calls).toEqual([[{ otp: '123456' }], [{ otp: '654321' }]]);
+    });
+
     describe('prop: autoSubmit', () => {
       const flushSyncLifecycleError = 'flushSync was called from inside a lifecycle method';
 
@@ -1612,6 +1714,101 @@ describe('<OTPField.Root />', () => {
 
         expect(emailInput).toHaveAttribute('aria-invalid', 'true');
         expect(emailInput).toHaveFocus();
+      });
+
+      it('auto-submits a new code after a server error', async () => {
+        const handleSubmit = vi.fn();
+
+        function App() {
+          const [errors, setErrors] = React.useState({});
+
+          return (
+            <Form
+              errors={errors}
+              onFormSubmit={(values) => {
+                handleSubmit(values);
+                setErrors({ otp: 'Wrong code' });
+              }}
+            >
+              <Field.Root name="otp">
+                <OTPField autoSubmit />
+                <Field.Error data-testid="error" />
+              </Field.Root>
+            </Form>
+          );
+        }
+
+        await render(<App />);
+
+        const inputs = screen.getAllByRole<HTMLInputElement>('textbox');
+
+        pasteText(inputs[0], '123456');
+        expect(handleSubmit.mock.calls).toEqual([[{ otp: '123456' }]]);
+        expect(screen.getByTestId('error')).toHaveTextContent('Wrong code');
+        expect(inputs[0]).toHaveFocus();
+
+        await act(async () => {
+          inputs[5].focus();
+        });
+        pasteText(inputs[5], '654321');
+        expect(handleSubmit).toHaveBeenCalledTimes(2);
+        expect(handleSubmit.mock.calls[1]).toEqual([{ otp: '654321' }]);
+        // The form still moves focus to the invalid field when the new code is rejected too.
+        expect(inputs[0]).toHaveFocus();
+      });
+
+      it('auto-submits the new code when `onValueComplete` disables the field after a server error', async () => {
+        const handleSubmit = vi.fn();
+        const errors = { otp: 'Wrong code' };
+
+        function App() {
+          const [verifying, setVerifying] = React.useState(false);
+
+          return (
+            <Form errors={errors} onFormSubmit={(values) => handleSubmit(values)}>
+              <Field.Root name="otp">
+                <OTPField
+                  autoSubmit
+                  disabled={verifying}
+                  onValueComplete={() => setVerifying(true)}
+                />
+              </Field.Root>
+            </Form>
+          );
+        }
+
+        await render(<App />);
+
+        const [firstInput] = screen.getAllByRole<HTMLInputElement>('textbox');
+
+        pasteText(firstInput, '654321');
+        expect(handleSubmit.mock.calls).toEqual([[{ otp: '654321' }]]);
+        expect(firstInput).toBeDisabled();
+      });
+
+      it('submits each code once when codes are pasted in quick succession after a server error', async () => {
+        const events: unknown[] = [];
+
+        await render(
+          <Form errors={{ otp: 'Wrong code' }} onFormSubmit={(values) => events.push(values)}>
+            <Field.Root name="otp">
+              <OTPField autoSubmit onValueComplete={(value) => events.push(value)} />
+            </Field.Root>
+          </Form>,
+        );
+
+        const [firstInput] = screen.getAllByRole<HTMLInputElement>('textbox');
+
+        pasteText(firstInput, '123456');
+        pasteText(firstInput, '654321');
+        // Leaves time for a completion scheduled by the first paste to run.
+        await act(async () => {
+          await new Promise((resolve) => {
+            setTimeout(resolve, 10);
+          });
+        });
+
+        expect(events).toEqual(['123456', { otp: '123456' }, '654321', { otp: '654321' }]);
       });
 
       it('does not submit the owning form before the OTP becomes complete when enabled', async () => {
