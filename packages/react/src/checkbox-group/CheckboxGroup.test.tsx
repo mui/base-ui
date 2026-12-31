@@ -1679,23 +1679,38 @@ describe('<CheckboxGroup />', () => {
       expect(onFormSubmit.mock.lastCall?.[0]).toEqual({ fruits: ['apple'] });
     });
 
-    it('submits a nested group that the outer group does not track', async () => {
+    it('validates and submits a nested group that the outer group does not track', async () => {
       const onFormSubmit = vi.fn();
+      const validate = vi.fn((value: unknown) =>
+        (value as string[]).length === 0 ? 'Pick one' : null,
+      );
       const { user } = await render(
         <Form onFormSubmit={onFormSubmit}>
-          <Field.Root name="fruits">
+          <Field.Root
+            name="fruits"
+            validationMode="onChange"
+            validate={validate}
+            data-testid="field"
+          >
             <CheckboxGroup>
               <Checkbox.Root value="apple" />
               <CheckboxGroup>
                 <Checkbox.Root value="fuji" data-testid="fuji" />
               </CheckboxGroup>
             </CheckboxGroup>
+            <Field.Error data-testid="error" />
           </Field.Root>
           <button type="submit">Submit</button>
         </Form>,
       );
 
+      const field = screen.getByTestId('field');
+      expect(field).not.toHaveAttribute('data-dirty');
       await user.click(screen.getByTestId('fuji'));
+      expect(validate.mock.lastCall?.[0]).toEqual(['fuji']);
+      expect(field).toHaveAttribute('data-dirty');
+      expect(screen.queryByTestId('error')).toBe(null);
+
       await user.click(screen.getByText('Submit'));
       expect(onFormSubmit.mock.lastCall?.[0]).toEqual({ fruits: ['fuji'] });
     });

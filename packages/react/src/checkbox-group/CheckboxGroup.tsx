@@ -115,17 +115,16 @@ export const CheckboxGroup = React.forwardRef(function CheckboxGroup(
     return value.filter((inputValue) => successfulValues.has(inputValue));
   });
 
-  // A nested group shares the field with the outer group, whose value the field holds. A disabled
-  // outer group leaves the field to the nested one.
+  // Only the outer group registers an unnamed field. Named groups register independently.
   const parentGroup = useCheckboxGroupContext();
-  const outerGroup =
-    parentGroup?.validation === validation && !parentGroup.disabled ? parentGroup : undefined;
+  const outerValue =
+    parentGroup?.validation === validation && !parentGroup.disabled ? parentGroup.value : undefined;
+  const previousOuterValueRef = React.useRef(outerValue);
   useRegisterFieldControl(
     controlRef,
     value,
     getFormValue,
-    // In a named field, the group that changed last provides the submitted value.
-    !disabled && (!!fieldName || !outerGroup),
+    !disabled && (!!fieldName || !outerValue),
     fieldName,
   );
 
@@ -146,12 +145,21 @@ export const CheckboxGroup = React.forwardRef(function CheckboxGroup(
       ? (validityData.initialValue as readonly string[])
       : EMPTY_ARRAY;
 
-    const nextFieldValue = outerGroup ? outerGroup.value : value;
+    // If both groups update together, the parent registers last, even for a new array
+    // with the same items. Validate the value that the field will submit.
+    const nextFieldValue =
+      outerValue && (!fieldName || outerValue !== previousOuterValueRef.current)
+        ? outerValue
+        : value;
 
     setDirty(!areArraysEqual(nextFieldValue, initialValue));
 
     validation.change(nextFieldValue);
   });
+
+  useIsoLayoutEffect(() => {
+    previousOuterValueRef.current = outerValue;
+  }, [outerValue]);
 
   const state: CheckboxGroupState = {
     ...fieldState,
