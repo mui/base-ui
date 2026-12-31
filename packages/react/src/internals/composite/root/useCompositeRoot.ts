@@ -177,7 +177,7 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
 
   // Called by each item when it renders. Syncs the tab stop when its holder can no longer take
   // focus, or when an item that should hold it can again.
-  const revalidateTabStop = useStableCallback((element: HTMLElement | null) => {
+  const revalidateTabStop = useStableCallback((element: HTMLElement | null, index: number) => {
     const elements = elementsRef.current;
     // The ref is current as soon as the tab stop moves. The index is from the last render, so with it
     // alone, every later item in the same commit could run a full sync.
@@ -188,19 +188,25 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
       return;
     }
 
-    const isDisabled = (item: HTMLElement | null, isVisible?: typeof isVisibleItself) =>
-      isListIndexDisabled(elements, getElementIndex(elements, item), disabledIndices, isVisible);
+    // While an ancestor hides the composite, every item can reach this check. Only search
+    // the list if a reorder has made the rendered index stale.
+    const itemIndex = getElementIndex(elements, element, index);
 
     // Showing a hidden ancestor doesn't render the items, so an enabled item can take the tab stop
     // while hidden, unless the highlighted item is enabled too and only needs to be shown. Without
     // that exception, every item in a hidden composite would run a full sync on each render.
     if (
       isHighlighted
-        ? isDisabled(element)
-        : !isDisabled(element, isVisibleItself) &&
+        ? isListIndexDisabled(elements, itemIndex, disabledIndices)
+        : !isListIndexDisabled(elements, itemIndex, disabledIndices, isVisibleItself) &&
           (element === displacedElementRef.current ||
-            isDisabled(highlightedElement, isVisibleItself) ||
-            !isDisabled(element))
+            isListIndexDisabled(
+              elements,
+              getElementIndex(elements, highlightedElement, highlightedIndex),
+              disabledIndices,
+              isVisibleItself,
+            ) ||
+            !isListIndexDisabled(elements, itemIndex, disabledIndices))
     ) {
       syncTabStop();
     }
@@ -409,9 +415,12 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
   };
 }
 
-function getElementIndex(elements: Array<HTMLElement | null>, element: Element | null) {
+function getElementIndex(elements: Array<HTMLElement | null>, element: Element | null, index = -1) {
   // The list can have empty slots, which are not a match for a missing element.
-  return element ? elements.indexOf(element as HTMLElement) : -1;
+  if (!element) {
+    return -1;
+  }
+  return elements[index] === element ? index : elements.indexOf(element as HTMLElement);
 }
 
 // Whether the element is visible apart from what its ancestors hide.

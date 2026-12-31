@@ -21,7 +21,7 @@ export interface CompositeRootContext {
    * Moves the tab stop when the item holding it can no longer take focus. Every item calls it when
    * it renders, so the tab stop can also return to an item that can take focus again.
    */
-  revalidateTabStop: (element: HTMLElement | null) => void;
+  revalidateTabStop: (element: HTMLElement | null, index: number) => void;
 }
 
 export const CompositeRootContext = React.createContext<CompositeRootContext | undefined>(

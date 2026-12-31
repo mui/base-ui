@@ -25,7 +25,7 @@ export function useCompositeItem<Metadata>(params: UseCompositeItemParameters<Me
 
   // Runs on every render, as the props that disable or hide the item aren't known here.
   useIsoLayoutEffect(() => {
-    revalidateTabStop(itemRef.current);
+    revalidateTabStop(itemRef.current, index);
   });
 
   const compositeProps: HTMLProps = {
