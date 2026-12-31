@@ -1801,6 +1801,67 @@ describe('<RadioGroup />', () => {
       expect(radioGroup.getAttribute('aria-labelledby')).toBe(legend.getAttribute('id'));
     });
 
+    it.each([
+      {
+        name: 'prefers aria-label over the legend',
+        props: { 'aria-label': 'Storage' },
+        expectedName: 'Storage',
+      },
+      {
+        name: 'prefers aria-label on the render element over the legend',
+        props: { render: <div aria-label="Storage" /> },
+        expectedName: 'Storage',
+      },
+      {
+        name: 'uses the legend for a blank aria-label',
+        props: { 'aria-label': '   ' },
+        expectedName: 'Legend',
+      },
+      {
+        name: 'prefers aria-labelledby over aria-label',
+        props: { 'aria-label': 'Storage', 'aria-labelledby': 'explicit-label' },
+        expectedName: 'Explicit label',
+      },
+    ])('$name', async ({ props, expectedName }) => {
+      await render(
+        <Fieldset.Root>
+          <Fieldset.Legend>Legend</Fieldset.Legend>
+          <span id="explicit-label">Explicit label</span>
+          <RadioGroup {...props}>
+            <Radio.Root value="a" />
+          </RadioGroup>
+        </Fieldset.Root>,
+      );
+
+      expect(screen.getByRole('radiogroup')).toHaveAccessibleName(expectedName);
+    });
+
+    it('prefers aria-label over the legend when rendered as the fieldset', async () => {
+      await render(
+        <Fieldset.Root render={<RadioGroup aria-label="Storage" />}>
+          <Fieldset.Legend>Legend</Fieldset.Legend>
+          <Radio.Root value="a" />
+        </Fieldset.Root>,
+      );
+
+      expect(screen.getByRole('radiogroup')).toHaveAccessibleName('Storage');
+    });
+
+    it('prefers aria-label over the field label', async () => {
+      await render(
+        <Field.Root>
+          <Field.Label render={<span />} nativeLabel={false}>
+            Field label
+          </Field.Label>
+          <RadioGroup aria-label="Storage">
+            <Radio.Root value="a" />
+          </RadioGroup>
+        </Field.Root>,
+      );
+
+      expect(screen.getByRole('radiogroup')).toHaveAccessibleName('Storage');
+    });
+
     it('updates label precedence without retaining replaced or unmounted IDs', async () => {
       function App() {
         const [explicit, setExplicit] = React.useState(true);

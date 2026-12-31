@@ -3,6 +3,7 @@ import * as React from 'react';
 import { FieldsetRootContext, useFieldsetRootContext } from './FieldsetRootContext';
 import type { BaseUIComponentProps } from '../../internals/types';
 import { useRenderElement } from '../../internals/useRenderElement';
+import { resolveRenderedAriaLabel } from '../../internals/resolveRenderedAriaLabel';
 
 /**
  * Groups a shared legend with related controls.
@@ -30,7 +31,8 @@ export const FieldsetRoot = React.forwardRef(function FieldsetRoot(
     state,
     props: [
       {
-        'aria-labelledby': legendId,
+        // A non-blank `aria-label` wins over the implicit legend.
+        'aria-labelledby': resolveRenderedAriaLabel(componentProps)?.trim() ? undefined : legendId,
         disabled,
       },
       elementProps,
