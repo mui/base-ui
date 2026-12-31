@@ -114,24 +114,6 @@ export const SliderControl = React.forwardRef(function SliderControl(
   const range = values.length > 1;
   const vertical = orientation === 'vertical';
 
-  // Gestures track value indices, but the composite list stores elements in DOM order.
-  const [disabledIndices, thumbPositions] = React.useMemo(() => {
-    const indices = new Set<number>();
-    const positions: number[] = [];
-    thumbMap.forEach((thumb) => {
-      const index = thumb.valueIndex ?? thumb.index;
-      positions[index] = thumb.index;
-      if (thumb.disabled) {
-        indices.add(index);
-      }
-    });
-    return [indices, positions] as const;
-  }, [thumbMap]);
-
-  function getThumb(index: number) {
-    return thumbRefs.current[thumbPositions[index] ?? index];
-  }
-
   const stylesRef = React.useRef<CSSStyleDeclaration>(null);
   // Computed styles are live. Reuse them until the underlying element changes.
   const setControlRef = useStableCallback((element: HTMLElement | null) => {
@@ -168,12 +150,7 @@ export const SliderControl = React.forwardRef(function SliderControl(
     const control = controlRef.current;
     const thumbIndex = gesture.thumbIndex;
 
-    if (
-      !control ||
-      thumbIndex < 0 ||
-      thumbIndex >= values.length ||
-      disabledIndices.has(thumbIndex)
-    ) {
+    if (!control || thumbIndex < 0 || thumbIndex >= values.length) {
       return null;
     }
 
@@ -205,31 +182,14 @@ export const SliderControl = React.forwardRef(function SliderControl(
     const valueRescaled = clamp(valueSize / controlSize, 0, 1);
 
     const roundedValue = roundValueToStep((max - min) * valueRescaled + min, step, min);
-    let newValue = clamp(roundedValue, min, max);
+    const newValue = clamp(roundedValue, min, max);
 
     if (!range) {
       return { value: isArrayValue ? [newValue] : newValue, thumbIndex, didSwap: false };
     }
 
-    // Disabled thumbs can't be pushed, so stop where the thumbs in between still fit.
-    disabledIndices.forEach((i) => {
-      const value = values[i];
-      if (value !== undefined) {
-        let distance = thumbIndex - i;
-        // Swapping puts the dragged thumb one position closer.
-        if (thumbCollisionBehavior === 'swap' && Math.abs(distance) > 1) {
-          distance -= Math.sign(distance);
-        }
-        const bound = value + distance * step * minStepsBetweenValues;
-        newValue = i < thumbIndex ? Math.max(newValue, bound) : Math.min(newValue, bound);
-      }
-    });
-
-    const neighborIndex = thumbIndex + (newValue > latestValuesRef.current[thumbIndex] ? 1 : -1);
-
-    const result = resolveThumbCollision(
-      // Swapping would hand the drag over to the disabled thumb.
-      disabledIndices.has(neighborIndex) ? 'none' : thumbCollisionBehavior,
+    return resolveThumbCollision(
+      thumbCollisionBehavior,
       values,
       latestValuesRef.current,
       gesture.pressedValues,
@@ -240,19 +200,6 @@ export const SliderControl = React.forwardRef(function SliderControl(
       step,
       minStepsBetweenValues,
     );
-
-    // A controlled range may already violate the minimum gap. Pushing must never
-    // repair it by moving a disabled thumb.
-    if (Array.isArray(result.value)) {
-      for (const index of disabledIndices) {
-        if (Math.abs(result.value[index] - values[index]) > 1e-7) {
-          return null;
-        }
-        // Resolving the collision rounds every value.
-        result.value[index] = values[index];
-      }
-    }
-    return result;
   }
 
   // Creates the gesture for a press. `pressedThumbIndex` is the thumb under the pointer, or -1
@@ -267,11 +214,7 @@ export const SliderControl = React.forwardRef(function SliderControl(
 
     if (pressedThumbIndex > -1 && pressedThumbIndex < values.length) {
       // `values` is sorted and clamped, so a previous thumb at `max` means this one is too.
-      while (
-        closestThumbIndex > 0 &&
-        values[closestThumbIndex - 1] === max &&
-        !disabledIndices.has(closestThumbIndex - 1)
-      ) {
+      while (closestThumbIndex > 0 && values[closestThumbIndex - 1] === max) {
         closestThumbIndex -= 1;
       }
     } else {
@@ -283,25 +226,20 @@ export const SliderControl = React.forwardRef(function SliderControl(
 
       for (let i = 0; i < thumbRefs.current.length; i += 1) {
         const thumbEl = thumbRefs.current[i];
-        if (!thumbEl) {
-          continue;
-        }
-        const thumb = thumbMap.get(thumbEl);
-        if (thumb?.disabled) {
-          continue;
-        }
+        if (isElement(thumbEl) && !thumbMap.get(thumbEl)?.disabled) {
+          const distance = Math.abs(fingerCoords[axis] - getMidpoint(thumbEl, vertical));
 
-        const distance = Math.abs(fingerCoords[axis] - getMidpoint(thumbEl, vertical));
-        if (minDistance === undefined || distance <= minDistance) {
-          closestThumbIndex = thumb?.valueIndex ?? i;
-          minDistance = distance;
+          if (minDistance === undefined || distance <= minDistance) {
+            closestThumbIndex = i;
+            minDistance = distance;
+          }
         }
       }
     }
 
     latestValuesRef.current = values;
 
-    const thumbEl = getThumb(closestThumbIndex);
+    const thumbEl = thumbRefs.current[closestThumbIndex];
     const control = controlRef.current;
     let insetThumbOffset = 0;
     if (inset && thumbEl && control) {
@@ -326,7 +264,7 @@ export const SliderControl = React.forwardRef(function SliderControl(
   }
 
   function focusThumb(thumbIndex: number) {
-    getThumbInput(getThumb(thumbIndex))?.focus({
+    getThumbInput(thumbRefs.current[thumbIndex])?.focus({
       preventScroll: true,
       // Prevent pointer-driven focus rings in browsers that support this option.
       // Supported in Chrome from 144+.
@@ -340,6 +278,21 @@ export const SliderControl = React.forwardRef(function SliderControl(
     reason: typeof REASONS.trackPress | typeof REASONS.drag,
     nativeEvent: TouchEvent | PointerEvent,
   ) {
+    // Collisions can push a disabled thumb or swap with it, so ignore a move that would.
+    const nextValues = finger.value as number[];
+    let blocked = false;
+    thumbMap.forEach((thumb) => {
+      const index = thumb.valueIndex ?? thumb.index;
+      blocked ||=
+        !!thumb.disabled &&
+        // Resolving a collision also rounds away floating-point noise.
+        (index === finger.thumbIndex || Math.abs(nextValues[index] - values[index]) > 1e-7);
+    });
+
+    if (blocked) {
+      return;
+    }
+
     const applied = setValue(
       finger.value,
       createChangeEventDetails(reason, nativeEvent, undefined, {
@@ -363,7 +316,7 @@ export const SliderControl = React.forwardRef(function SliderControl(
     gesture.appliedValue = finger.value;
     gesture.appliedReason = reason;
 
-    if (!getThumb(finger.thumbIndex)) {
+    if (!thumbRefs.current[finger.thumbIndex]) {
       gesture.thumbCenterOffset = null;
     }
   }
@@ -635,7 +588,7 @@ export const SliderControl = React.forwardRef(function SliderControl(
           ]);
 
           const pressedOnFocusedThumb = contains(
-            getThumb(finger.thumbIndex),
+            thumbRefs.current[finger.thumbIndex],
             activeElement(ownerDocument(control)),
           );
 

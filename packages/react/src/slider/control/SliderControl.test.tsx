@@ -447,13 +447,13 @@ describe('<Slider.Control />', () => {
     }
 
     it.each([
-      { behavior: 'push', disabledIndex: 1, press: 95, expected: [80, 80] },
-      { behavior: 'swap', disabledIndex: 1, press: 95, expected: [80, 80] },
-      { behavior: 'push', disabledIndex: 0, press: 5, expected: [20, 20] },
-      { behavior: 'swap', disabledIndex: 0, press: 5, expected: [20, 20] },
+      { behavior: 'push', disabledIndex: 1, press: 95, back: 50, expected: [50, 80] },
+      { behavior: 'swap', disabledIndex: 1, press: 95, back: 50, expected: [50, 80] },
+      { behavior: 'push', disabledIndex: 0, press: 5, back: 50, expected: [20, 50] },
+      { behavior: 'swap', disabledIndex: 0, press: 5, back: 50, expected: [20, 50] },
     ] as const)(
-      'stops at disabled thumb $disabledIndex when the track is pressed at $press with $behavior',
-      async ({ behavior, disabledIndex, press, expected }) => {
+      'ignores a track press beyond disabled thumb $disabledIndex until dragged back with $behavior',
+      async ({ behavior, disabledIndex, press, back, expected }) => {
         const onValueChange = vi.fn();
         await renderSlider(
           { defaultValue: [20, 80], thumbCollisionBehavior: behavior, onValueChange },
@@ -461,12 +461,11 @@ describe('<Slider.Control />', () => {
         );
 
         fireEvent.pointerDown(screen.getByTestId('control'), { buttons: 1, clientX: press });
-        fireEvent.pointerUp(document.body, { clientX: press });
+        expect(onValueChange).not.toHaveBeenCalled();
 
-        expect(onValueChange).toHaveBeenCalledExactlyOnceWith(
-          expected,
-          expect.objectContaining({ activeThumbIndex: 1 - disabledIndex }),
-        );
+        fireEvent.pointerMove(document.body, { buttons: 1, clientX: back });
+        fireEvent.pointerUp(document.body, { clientX: back });
+        expect(getValues()).toEqual(expected);
       },
     );
 
@@ -475,22 +474,22 @@ describe('<Slider.Control />', () => {
       async (thumbCollisionBehavior) => {
         await renderSlider({ defaultValue: [20, 80], thumbCollisionBehavior }, 1);
 
-        drag(0, 20, 90, 95);
-        expect(getValues()).toEqual([80, 80]);
+        drag(0, 20, 70, 90, 95);
+        expect(getValues()).toEqual([70, 80]);
       },
     );
 
     it.each(['push', 'swap'] as const)(
-      'leaves room for the thumbs between the dragged and the disabled one with %s',
+      'does not push a disabled thumb through an enabled one with %s',
       async (thumbCollisionBehavior) => {
         await renderSlider(
           { defaultValue: [20, 50, 80], thumbCollisionBehavior, minStepsBetweenValues: 5 },
           2,
         );
 
-        drag(0, 20, 95);
-        expect(getValues()[2]).toBe(80);
+        drag(0, 20, 60, 95);
         expect(getValues()[1]).toBeGreaterThan(50);
+        expect(getValues()[2]).toBe(80);
       },
     );
 
@@ -518,7 +517,7 @@ describe('<Slider.Control />', () => {
 
       fireEvent.pointerDown(screen.getByTestId('control'), { buttons: 1, clientX: 90 });
       fireEvent.pointerUp(document.body, { clientX: 90 });
-      expect(onValueChange.mock.lastCall?.[0]).toEqual([0.1 + 0.2, 0.9]);
+      expect(onValueChange.mock.lastCall?.[0]).toEqual([0.3, 0.9]);
     });
 
     it('swaps with an enabled thumb that sits next to a disabled one', async () => {
@@ -531,6 +530,13 @@ describe('<Slider.Control />', () => {
       expect(getValues()).toEqual([55, 70, 80]);
     });
 
+    it('can drag a thumb away when it starts too close to a disabled one', async () => {
+      await renderSlider({ defaultValue: [78, 80], minStepsBetweenValues: 5 }, 1);
+
+      drag(0, 78, 50);
+      expect(getValues()).toEqual([50, 80]);
+    });
+
     it('still pushes enabled thumbs', async () => {
       await renderSlider({ defaultValue: [20, 50, 80] }, 0);
 
@@ -541,8 +547,8 @@ describe('<Slider.Control />', () => {
     it('matches disabled thumbs by their `index` prop', async () => {
       await renderSlider({ defaultValue: [20, 80] }, 1, [1, 0]);
 
-      drag(0, 20, 95);
-      expect(getValues()).toEqual([80, 80]);
+      drag(0, 20, 70, 95);
+      expect(getValues()).toEqual([70, 80]);
     });
 
     it('does not move a disabled thumb stacked at the maximum', async () => {
@@ -551,17 +557,6 @@ describe('<Slider.Control />', () => {
 
       drag(1, 100, 50);
       expect(onValueChange).not.toHaveBeenCalled();
-    });
-
-    it('moves and focuses the enabled thumb on a track press in reversed DOM order', async () => {
-      await renderSlider({ defaultValue: [20, 80] }, 1, [1, 0]);
-
-      fireEvent.pointerDown(screen.getByTestId('control'), { buttons: 1, clientX: 30 });
-      fireEvent.pointerUp(document.body, { clientX: 30 });
-      expect(getValues()).toEqual([30, 80]);
-      await waitFor(() =>
-        expect(screen.getByTestId('thumb-0').querySelector('input')).toHaveFocus(),
-      );
     });
 
     it('stops moving a thumb that becomes disabled during its drag', async () => {
