@@ -116,9 +116,9 @@ Marks are independent of the value's granularity—pair them with the [`step`](#
 
 ### Thumb alignment
 
-Set `thumbAlignment="edge"` to inset the thumb such that its edge aligns with the edge of the control when the value is at `min` or `max`, without overflowing the control like the default `"center"` alignment.
+Set `thumbAlignment="edge"` to inset the thumb such that its edge aligns with the edge of the control when the value is at `min` or `max`, without overflowing the control like the default `"center"` alignment. Alignment uses the thumb's layout size before transforms, so a scaled thumb can extend past the control edges.
 
-Use `thumbAlignment="edge-client-only"` to omit the inline positioning script from the server-rendered HTML. The thumb is positioned after hydration.
+To omit the inline script that positions the thumbs and indicator before hydration, set `thumbAlignment="edge-client-only"`. The thumbs and indicator remain hidden until hydration.
 
 import { DemoSliderEdgeAlignment } from './demos/edge-alignment';
 
