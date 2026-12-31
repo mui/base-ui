@@ -1269,8 +1269,13 @@ describe('<Slider.Control />', () => {
       );
 
       fireEvent.pointerDown(screen.getByTestId('thumb-0'), { button: 0, buttons: 1, clientX: 30 });
+      expect(control).toHaveAttribute('data-dragging');
+
       await setProps({ disabled: true });
+      expect(control).not.toHaveAttribute('data-dragging');
+
       await setProps({ disabled: false });
+      expect(control).not.toHaveAttribute('data-dragging');
 
       fireEvent.pointerDown(control, { button: 0, buttons: 1, clientX: 70 });
       fireEvent.pointerUp(document.body, { buttons: 0, clientX: 70 });
