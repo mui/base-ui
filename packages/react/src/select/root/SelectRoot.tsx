@@ -292,6 +292,7 @@ export function SelectRootInternal<Value, Multiple extends boolean | undefined =
   const click = useClick(store, {
     enabled: !disabled,
     event: 'mousedown',
+    stickIfOpen: false,
   });
 
   const dismiss = useDismiss(store);
