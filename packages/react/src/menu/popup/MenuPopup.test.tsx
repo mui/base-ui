@@ -1,9 +1,7 @@
 import { expect, vi, describe, it } from 'vitest';
 import * as React from 'react';
-import { Combobox } from '@base-ui/react/combobox';
 import { Dialog } from '@base-ui/react/dialog';
 import { Menu } from '@base-ui/react/menu';
-import { Toolbar } from '@base-ui/react/toolbar';
 import {
   createRenderer,
   describeConformance,
@@ -684,71 +682,4 @@ describe('<Menu.Popup />', () => {
       expect(submenuPopup).toHaveAttribute('data-instant', 'dismiss');
     });
   });
-
-  it.each([
-    { name: 'both are portaled inside', menuInside: true, inside: true, expectedKeys: [] },
-    { name: 'only it is portaled inside', menuInside: false, inside: true, expectedKeys: [] },
-    {
-      name: 'both are portaled outside',
-      menuInside: false,
-      inside: false,
-      expectedKeys: ['ArrowLeft', 'ArrowRight'],
-    },
-  ])(
-    'keeps focus in a Combobox nested in a Menu when $name the toolbar',
-    async ({ menuInside, inside, expectedKeys }) => {
-      const containerRef = React.createRef<HTMLDivElement>();
-      const { user } = await render(
-        <Toolbar.Root>
-          <Toolbar.Button>First</Toolbar.Button>
-          <Menu.Root defaultOpen>
-            <Menu.Trigger render={<Toolbar.Button />}>More</Menu.Trigger>
-            <Menu.Portal container={menuInside ? containerRef : undefined}>
-              <Menu.Positioner>
-                <Menu.Popup>
-                  <Combobox.Root defaultOpen>
-                    <Combobox.Trigger>Fruit</Combobox.Trigger>
-                    <Combobox.Portal container={inside ? containerRef : undefined}>
-                      <Combobox.Positioner>
-                        <Combobox.Popup>
-                          <Combobox.Input aria-label="Search" />
-                        </Combobox.Popup>
-                      </Combobox.Positioner>
-                    </Combobox.Portal>
-                  </Combobox.Root>
-                </Menu.Popup>
-              </Menu.Positioner>
-            </Menu.Portal>
-          </Menu.Root>
-          <div ref={containerRef} />
-        </Toolbar.Root>,
-      );
-      const receivedKeys: string[] = [];
-      const recordKey = (event: KeyboardEvent) => {
-        receivedKeys.push(event.key);
-      };
-      const input = screen.getByRole('combobox', { name: 'Search' });
-      await act(async () => input.focus());
-      expect(input).toHaveFocus();
-      expect(screen.getByRole('toolbar', { hidden: true }).contains(input)).toBe(inside);
-
-      document.addEventListener('keydown', recordKey);
-      try {
-        for (const key of ['[ArrowLeft]', '[ArrowRight]']) {
-          // eslint-disable-next-line no-await-in-loop
-          await user.keyboard(key);
-          // eslint-disable-next-line no-await-in-loop
-          await flushMicrotasks();
-          expect(input).toHaveFocus();
-        }
-      } finally {
-        document.removeEventListener('keydown', recordKey);
-      }
-      expect(receivedKeys).toEqual(expectedKeys);
-
-      await user.keyboard('ab[ArrowLeft]');
-      expect(input).toHaveValue('ab');
-      expect(input).toHaveProperty('selectionStart', 1);
-    },
-  );
 });

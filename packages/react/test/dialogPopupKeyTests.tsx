@@ -7,43 +7,6 @@ import { Menu } from '@base-ui/react/menu';
 import { Toolbar } from '@base-ui/react/toolbar';
 import type { createRenderer } from '#test-utils';
 
-function OpenMenu({ children }: React.PropsWithChildren) {
-  return (
-    <Menu.Root open>
-      <Menu.Portal>
-        <Menu.Positioner>
-          <Menu.Popup>{children}</Menu.Popup>
-        </Menu.Positioner>
-      </Menu.Portal>
-    </Menu.Root>
-  );
-}
-
-function OpenFilterableMenu({ children }: React.PropsWithChildren) {
-  return (
-    <Menu.FilterProvider>
-      <Menu.Root open>
-        <Menu.Portal>
-          <Menu.Positioner>
-            <Menu.Popup>
-              <Menu.Input />
-              <Menu.List>{children}</Menu.List>
-            </Menu.Popup>
-          </Menu.Positioner>
-        </Menu.Portal>
-      </Menu.Root>
-    </Menu.FilterProvider>
-  );
-}
-
-function OpenMenuInToolbar({ children }: React.PropsWithChildren) {
-  return (
-    <Toolbar.Root>
-      <OpenMenu>{children}</OpenMenu>
-    </Toolbar.Root>
-  );
-}
-
 export function dialogPopupKeyTests(
   { Root, Portal, Viewport, Popup, Trigger }: typeof Dialog | typeof Drawer,
   render: ReturnType<typeof createRenderer>['render'],
@@ -76,9 +39,6 @@ export function dialogPopupKeyTests(
     it.each([
       { name: 'standalone', Wrapper: React.Fragment },
       { name: 'under a Menu.Root with no open menu', Wrapper: Menu.Root },
-      { name: 'inside an open Menu', Wrapper: OpenMenu },
-      { name: 'inside an open filterable Menu', Wrapper: OpenFilterableMenu },
-      { name: 'inside an open Menu in a Toolbar', Wrapper: OpenMenuInToolbar },
     ])('lets document listeners receive navigation keys when $name', async ({ Wrapper }) => {
       const { user } = await render(
         <Wrapper>
@@ -128,31 +88,6 @@ export function dialogPopupKeyTests(
       await flushMicrotasks();
       expect(editor).toHaveFocus();
       expect(receivedKeys).toEqual(expectedKeys);
-    });
-
-    it('keeps focus in a popup nested in a Menu and portaled inside the toolbar', async () => {
-      const container = React.createRef<HTMLDivElement>();
-      const { user } = await render(
-        <Toolbar.Root>
-          <Toolbar.Button>First</Toolbar.Button>
-          <OpenMenu>
-            <Root open modal={false}>
-              <Editor container={container} />
-            </Root>
-          </OpenMenu>
-          <Toolbar.Button>Last</Toolbar.Button>
-          <div ref={container} />
-        </Toolbar.Root>,
-      );
-      const editor = screen.getByRole('textbox', { name: 'Editor' });
-      await user.click(editor);
-      expect(editor).toHaveFocus();
-      expect(screen.getByRole('toolbar', { hidden: true }).contains(editor)).toBe(true);
-
-      await user.keyboard('[ArrowRight]');
-      await flushMicrotasks();
-      expect(editor).toHaveFocus();
-      expect(receivedKeys).toEqual([]);
     });
 
     it('keeps the parent submenu open when ArrowLeft is pressed in the popup', async () => {

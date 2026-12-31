@@ -67,7 +67,7 @@ function renderSubmenu({ children, onItemHighlighted }: ParentProps, filterable:
     <Menu.Root defaultOpen onItemHighlighted={onItemHighlighted}>
       <Menu.Portal>
         <Menu.Positioner>
-          <Menu.Popup>
+          <Menu.Popup data-testid="outer">
             {filterable ? <Menu.FilterProvider>{submenu}</Menu.FilterProvider> : submenu}
           </Menu.Popup>
         </Menu.Positioner>
@@ -189,6 +189,47 @@ export function nestedPopupKeyTests(
       expect(fireEvent.keyDown(input, { key: ' ', code: 'Space', repeat: true })).toBe(true);
     });
 
+    it('keeps the virtual highlight when typing in a popup inside an option', async () => {
+      function App({ open }: { open: boolean }) {
+        return (
+          <Select.FilterProvider>
+            <Select.Root defaultOpen>
+              <Select.Trigger>Fruit</Select.Trigger>
+              <Select.Portal>
+                <Select.Positioner>
+                  <Select.Popup>
+                    <Select.Input />
+                    <Select.List>
+                      <Select.Item value="apple">
+                        Apple
+                        <NestedPopup open={open} container={undefined}>
+                          <input data-testid="nested-input" />
+                        </NestedPopup>
+                      </Select.Item>
+                      <Select.Item value="berry">Berry</Select.Item>
+                    </Select.List>
+                  </Select.Popup>
+                </Select.Positioner>
+              </Select.Portal>
+            </Select.Root>
+          </Select.FilterProvider>
+        );
+      }
+
+      const { user, setProps } = await render(<App open={false} />);
+      await waitFor(() => expect(screen.getByRole('searchbox')).toHaveFocus());
+      await setProps({ open: true });
+      const input = screen.getByTestId('nested-input');
+      await act(async () => input.focus());
+      const berry = screen.getByText('Berry');
+      fireEvent.mouseMove(berry, { clientX: 48, clientY: 55, movementX: 20 });
+      expect(berry).toHaveAttribute('data-highlighted');
+      expect(input).toHaveFocus();
+      await user.keyboard('x');
+      expect(input).toHaveValue('x');
+      expect(berry).toHaveAttribute('data-highlighted');
+    });
+
     it.each(cases)(
       'are not handled by a parent $parent when portaled into $placement',
       async ({ Parent, placement }) => {
@@ -224,7 +265,12 @@ export function nestedPopupKeyTests(
         try {
           const { user } = await render(<App />);
           await waitFor(() => {
-            expect(document.body).not.toHaveFocus();
+            expect(
+              contains(
+                screen.queryByTestId('outer') ?? screen.getByTestId('parent'),
+                activeElement(document),
+              ),
+            ).toBe(true);
           });
           await act(async () => openNestedPopup());
           await waitFor(() => {

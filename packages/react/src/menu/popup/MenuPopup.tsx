@@ -1,10 +1,9 @@
 'use client';
 import * as React from 'react';
 import { isHTMLElement } from '@floating-ui/utils/dom';
-import { closest, getTarget } from '@base-ui/utils/shadowDom';
 import type { InteractionType } from '@base-ui/utils/useEnhancedClickHandler';
-import { FloatingFocusManager } from '../../utils/popups/focus/FloatingFocusManager';
 import { isEventFromNestedPopup } from '../../utils/popups/element';
+import { FloatingFocusManager } from '../../utils/popups/focus/FloatingFocusManager';
 import { usePopupOpenComplete } from '../../utils/popups/popupStoreUtils';
 import { useHoverPopupInteraction } from '../../utils/popups/interactions/useHoverPopupInteraction';
 import type { FloatingFocusManagerProps } from '../../utils/popups/focus/FloatingFocusManager';
@@ -20,7 +19,6 @@ import { createChangeEventDetails } from '../../internals/createBaseUIEventDetai
 import { REASONS } from '../../internals/reasons';
 import { useToolbarRootContext } from '../../toolbar/root/ToolbarRootContext';
 import { COMPOSITE_KEYS } from '../../internals/composite/composite';
-import { COMPOSITE_ROOT_ATTRIBUTE } from '../../internals/composite/constants';
 import { getDisabledMountTransitionStyles } from '../../internals/getDisabledMountTransitionStyles';
 import { useMenuSubmenuRootContext } from '../submenu-root/MenuSubmenuRootContext';
 import { useRenderedId } from '../../internals/resolveRenderedId';
@@ -156,18 +154,12 @@ export const MenuPopupPlain = React.forwardRef(function MenuPopupPlain(
               'aria-labelledby': ariaLabelledBy,
             }),
         onKeyDown(event) {
-          const fromNestedPopup = isEventFromNestedPopup(event);
-          if (!fromNestedPopup) {
-            submenuRootContext?.onPopupKeyDown?.(event);
+          if (submenuRootContext?.onPopupKeyDown && !isEventFromNestedPopup(event)) {
+            submenuRootContext.onPopupKeyDown(event);
           }
           // A portal `container` inside the toolbar puts the popup in its DOM, where the toolbar
           // can't tell the popup's keys apart from its own.
-          if (
-            insideToolbar &&
-            COMPOSITE_KEYS.has(event.key) &&
-            (!fromNestedPopup ||
-              closest(getTarget(event.nativeEvent) as Element, `[${COMPOSITE_ROOT_ATTRIBUTE}]`))
-          ) {
+          if (insideToolbar && COMPOSITE_KEYS.has(event.key)) {
             event.stopPropagation();
           }
         },

@@ -12,6 +12,7 @@ import {
 } from '@mui/internal-test-utils';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { Menu } from '@base-ui/react/menu';
+import { Menubar } from '@base-ui/react/menubar';
 import { Dialog } from '@base-ui/react/dialog';
 import { AlertDialog } from '@base-ui/react/alert-dialog';
 import { platform } from '@base-ui/utils/platform';
@@ -1577,6 +1578,39 @@ describe('<Menu.Root />', () => {
 
       expect(submenuListener).toHaveBeenCalled();
     });
+  });
+
+  it('does not navigate the Menubar from a separate menu', async () => {
+    const { user } = await render(
+      <Menubar>
+        <Menu.Root open>
+          <Menu.Trigger>File</Menu.Trigger>
+          <Menu.Portal>
+            <Menu.Positioner>
+              <Menu.Popup>
+                <Menu.Root open>
+                  <Menu.Portal>
+                    <Menu.Positioner>
+                      <Menu.Popup>
+                        <Menu.Item>Nested</Menu.Item>
+                      </Menu.Popup>
+                    </Menu.Positioner>
+                  </Menu.Portal>
+                </Menu.Root>
+              </Menu.Popup>
+            </Menu.Positioner>
+          </Menu.Portal>
+        </Menu.Root>
+        <Menu.Root>
+          <Menu.Trigger>Edit</Menu.Trigger>
+        </Menu.Root>
+      </Menubar>,
+    );
+    const item = screen.getByText('Nested');
+    await act(async () => item.focus());
+    expect(item).toHaveFocus();
+    await user.keyboard('[ArrowRight]');
+    expect(item).toHaveFocus();
   });
 
   it('moves a horizontal parent menu when ArrowLeft closes its vertical submenu', async () => {

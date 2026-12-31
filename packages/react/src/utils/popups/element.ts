@@ -63,8 +63,12 @@ export function isEventFromNestedPopup(event: React.SyntheticEvent) {
     return false;
   }
 
+  // Independent menus in the same Menubar share their owner id.
+  if (!targetPopup?.hasAttribute('data-nested')) {
+    return true;
+  }
   const menuRootId = popup?.getAttribute('data-rootownerid');
-  return !menuRootId || targetPopup?.getAttribute('data-rootownerid') !== menuRootId;
+  return !menuRootId || targetPopup.getAttribute('data-rootownerid') !== menuRootId;
 }
 
 export function isRootElement(element: Element): boolean {
