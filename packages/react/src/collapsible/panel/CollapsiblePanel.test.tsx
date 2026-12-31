@@ -1945,5 +1945,45 @@ describe('<Collapsible.Panel />', () => {
       expect(handleOpenChange.mock.calls.length).toBe(1);
       expect(panel).toHaveAttribute('data-open');
     });
+
+    it('opens on beforematch when hiddenUntilFound is enabled on a closed unmounted panel', async () => {
+      const handleOpenChange = vi.fn();
+
+      function App() {
+        const [hiddenUntilFound, setHiddenUntilFound] = React.useState(false);
+
+        return (
+          <React.Fragment>
+            <button type="button" onClick={() => setHiddenUntilFound(true)}>
+              Enable hiddenUntilFound
+            </button>
+            <Collapsible.Root defaultOpen={false} onOpenChange={handleOpenChange}>
+              <Collapsible.Trigger>Trigger</Collapsible.Trigger>
+              <Collapsible.Panel data-testid="panel" hiddenUntilFound={hiddenUntilFound}>
+                {PANEL_CONTENT}
+              </Collapsible.Panel>
+            </Collapsible.Root>
+          </React.Fragment>
+        );
+      }
+
+      const { user } = await render(<App />);
+
+      expect(screen.queryByTestId('panel')).toBe(null);
+
+      await user.click(screen.getByRole('button', { name: 'Enable hiddenUntilFound' }));
+
+      const panel = screen.getByTestId('panel');
+      const trigger = screen.getByRole('button', { name: 'Trigger' });
+
+      expect(panel).toHaveAttribute('hidden', 'until-found');
+      expect(trigger).toHaveAttribute('aria-expanded', 'false');
+
+      fireBeforeMatch(panel);
+
+      expect(handleOpenChange).toHaveBeenCalledOnce();
+      expect(trigger).toHaveAttribute('aria-expanded', 'true');
+      expect(panel).toHaveAttribute('data-open');
+    });
   });
 });
