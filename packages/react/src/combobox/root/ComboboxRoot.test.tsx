@@ -4208,7 +4208,11 @@ describe('<Combobox.Root />', () => {
     });
 
     describe('page keys', () => {
-      function PagedList(props: { itemCount?: number; disabledValues?: string[] }) {
+      function PagedList(props: {
+        itemCount?: number;
+        disabledValues?: string[];
+        inputRender?: React.ReactElement;
+      }) {
         const items = Array.from({ length: props.itemCount ?? 30 }, (_, index) => `item ${index}`);
         return (
           <Combobox.Root
@@ -4218,7 +4222,7 @@ describe('<Combobox.Root />', () => {
               isDisabled: (item) => props.disabledValues?.includes(item) ?? false,
             })}
           >
-            <Combobox.Input data-testid="input" />
+            <Combobox.Input data-testid="input" render={props.inputRender} />
             <Combobox.Portal>
               <Combobox.Positioner>
                 <Combobox.Popup>
@@ -4300,6 +4304,23 @@ describe('<Combobox.Root />', () => {
         // The page lands on a disabled run, so it carries on the way it was going.
         await user.keyboard('{PageDown}');
         await expectActive(input, 'item 12');
+      });
+
+      it.each([
+        { name: 'moves the highlight in an <input>', render: <input />, handled: true },
+        { name: 'leaves them to a <textarea>', render: <textarea />, handled: false },
+      ])('page keys: $name', async (testCase) => {
+        const { user } = await render(<PagedList inputRender={testCase.render} />);
+        const input = screen.getByTestId('input');
+
+        await act(async () => input.focus());
+        await user.keyboard('{ArrowDown}');
+        await expectActive(input, 'item 0');
+
+        // `fireEvent` returns `false` when the default action, moving the caret, is prevented.
+        expect(fireEvent.keyDown(input, { key: 'PageDown' })).toBe(!testCase.handled);
+        await flushMicrotasks();
+        await expectActive(input, testCase.handled ? 'item 10' : 'item 0');
       });
 
       it('leaves the caret keys to the input', async () => {
