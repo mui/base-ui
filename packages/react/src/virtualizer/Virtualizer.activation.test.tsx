@@ -219,7 +219,7 @@ describe('<Virtualizer /> activation', () => {
     const getHighlightedRow = () => virtualizer.querySelector<HTMLElement>('[data-row-index="0"]');
 
     await waitFor(() => expect(getHighlightedRow()).toHaveStyle({ position: 'absolute' }));
-    expect(getHighlightedRow()?.style.transform).toBe('translateX(-10000px)');
+    expect(getHighlightedRow()?.style.insetInlineStart).toBe('-10000px');
     expect(virtualizer.style.getPropertyValue('--total-size')).toBe('3200px');
   });
 

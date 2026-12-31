@@ -37,7 +37,9 @@ function VirtualizerGroupHeaderRowImpl<Item>(props: VirtualizerGroupHeaderRowPro
   const { group, groupIndex, hosted, id, renderGroupHeader, rowProps } = props;
 
   const headerProps = React.useMemo<VirtualizerGroupHeaderProps>(
-    () => ({ ...rowProps, id, 'aria-hidden': true }),
+    // Only a wrapper announces the group's name in the header's place. A header without one is a
+    // row of the consumer's table, and hiding it would leave the group unnamed.
+    () => ({ ...rowProps, id, 'aria-hidden': rowProps == null ? true : undefined }),
     [id, rowProps],
   );
   const metadata = React.useMemo<VirtualizerGroupHeaderMetadata>(

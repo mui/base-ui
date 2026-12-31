@@ -217,7 +217,7 @@ describe('<Virtualizer /> table layout', () => {
         getGroupKey={(group: (typeof groups)[number]) => group.name}
         items={groups as never}
         renderGroupHeader={(group: (typeof groups)[number], _index, headerProps) => (
-          <tr {...headerProps} aria-hidden={undefined}>
+          <tr {...headerProps}>
             <th colSpan={2} scope="rowgroup">
               {group.name}
             </th>
@@ -230,6 +230,8 @@ describe('<Virtualizer /> table layout', () => {
 
     expect(header.parentElement).toBe(getSection());
     expect(header).toHaveAttribute('data-row-index', '4');
+    // Nothing wraps the group to carry its name, so the header has to be announced itself.
+    expect(header).not.toHaveAttribute('aria-hidden');
     expect(getRow('Item 4')).toHaveAttribute('data-row-index', '5');
     expect(Array.from(getSection().children).every((child) => child.tagName === 'TR')).toBe(true);
   });
@@ -506,6 +508,23 @@ describe('<Virtualizer /> table layout', () => {
       expect(document.activeElement).toBe(activeRow);
       expect(Array.from(getSection().children).every((child) => child.tagName === 'TR')).toBe(true);
     });
+
+    it.each([{ direction: 'ltr' as const }, { direction: 'rtl' as const }])(
+      'adds no horizontal scrolling for the active row outside the window in $direction',
+      async ({ direction }) => {
+        await render(
+          <TestTable
+            activeIndex={{ index: 50, scroll: false }}
+            items={createRows(100)}
+            scrollerStyle={{ direction, overflow: 'auto' }}
+          />,
+        );
+
+        await waitFor(() => expect(getRow('Item 51').style.position).toBe('absolute'));
+        const scroller = screen.getByTestId('scroller');
+        expect(scroller.scrollWidth).toBe(scroller.clientWidth);
+      },
+    );
 
     it('anchors the content when a refined estimate moves the rows above the viewport', async () => {
       // Short rows first, so the estimate they seed is far below the tall rows that follow.

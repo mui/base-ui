@@ -117,7 +117,7 @@ describe('<Virtualizer /> windowing', () => {
     expect(pinnedRow.parentElement).toHaveStyle({
       position: 'absolute',
     });
-    expect(pinnedRow.parentElement?.style.transform).toBe('translateX(-10000px)');
+    expect(pinnedRow.parentElement?.style.insetInlineStart).toBe('-10000px');
   });
 
   it('renders a pinned row at the half-open bottom boundary', async () => {

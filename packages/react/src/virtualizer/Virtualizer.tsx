@@ -122,8 +122,11 @@ const focusProxyStyle: React.CSSProperties = {
   position: 'absolute',
   top: 0,
   // Keep the focused item's content measurable and exposed to assistive technology while
-  // removing it from the scroll layout.
-  transform: 'translateX(-10000px)',
+  // removing it from the scroll layout. Placed before the inline start edge, which can't be
+  // scrolled to in either direction of text; past the other edge it would extend the scrollable
+  // width. The two insets add up to zero, so the row stays as wide as the others.
+  insetInlineStart: -10000,
+  insetInlineEnd: 10000,
 };
 
 // A block formatting context, so a row's own box contains its content's margins and measuring

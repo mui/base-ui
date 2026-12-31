@@ -170,8 +170,9 @@ export type VirtualizerEstimateGroupHeaderHeight<Value> = {
 /**
  * Attributes applied to the element that carries a group's name.
  *
- * The group itself is named through `aria-labelledby`, so the element is hidden from assistive
- * technology: a listbox may only own options, and a bare heading would be an invalid child.
+ * In a list, the group itself is named through `aria-labelledby`, so the element is hidden from
+ * assistive technology: a listbox may only own options, and a bare heading would be an invalid
+ * child. In the table layout nothing wraps the group, so its header row stays exposed.
  */
 export interface VirtualizerGroupHeaderProps extends VirtualizerRowProps {
   /**
@@ -179,7 +180,7 @@ export interface VirtualizerGroupHeaderProps extends VirtualizerRowProps {
    * render, until the client-side id is assigned; the wrapper's reference is withheld with it.
    */
   id: string | undefined;
-  'aria-hidden': true;
+  'aria-hidden': true | undefined;
 }
 
 /**

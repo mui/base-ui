@@ -264,7 +264,7 @@ type VirtualizerGroupHeaderProps = {
    * render, until the client-side id is assigned; the wrapper's reference is withheld with it.
    */
   id: string | undefined;
-  'aria-hidden': true;
+  'aria-hidden': true | undefined;
   /**
    * Measures the row. A row outside the rendered window that is kept mounted for the focus it
    * holds is not measured, and carries no ref.
