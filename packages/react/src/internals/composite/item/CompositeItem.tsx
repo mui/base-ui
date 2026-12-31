@@ -15,13 +15,14 @@ export function CompositeItem<Metadata, State extends Record<string, any>>(
     props = EMPTY_ARRAY,
     refs = EMPTY_ARRAY,
     metadata,
+    initialTabStop,
     stateAttributesMapping,
     componentProps: partProps,
     tag = 'div',
     ...elementProps
   } = componentProps;
 
-  const { compositeProps, compositeRef } = useCompositeItem({ metadata });
+  const { compositeProps, compositeRef } = useCompositeItem({ metadata, initialTabStop });
 
   return useRenderElement(tag, partProps ?? elementProps, {
     state,
@@ -40,6 +41,7 @@ export interface CompositeItemProps<Metadata, State extends Record<string, any>>
 > {
   children?: React.ReactNode;
   metadata?: Metadata | undefined;
+  initialTabStop?: boolean | undefined;
   refs?: React.Ref<HTMLElement | null>[] | undefined;
   props?: Array<Record<string, any> | (() => Record<string, any>)> | undefined;
   state?: State | undefined;
