@@ -100,7 +100,13 @@ describe('<Menu.FilterProvider><Menu.Root/></Menu.FilterProvider>', () => {
               <Menu.Popup {...props.popupProps}>
                 <Menu.Input aria-label="Filter" onFocus={props.onInputFocus} />
                 <Menu.List {...props.listProps}>
-                  <Menu.Item onClick={props.onAlphaClick}>Alpha</Menu.Item>
+                  <Menu.Item
+                    key={props.hideAlpha ? 'hidden' : 'alpha'}
+                    hidden={props.hideAlpha}
+                    onClick={props.onAlphaClick}
+                  >
+                    Alpha
+                  </Menu.Item>
                   <Menu.Item>Beta</Menu.Item>
                   <Menu.Item>Gamma</Menu.Item>
                 </Menu.List>

@@ -1,5 +1,6 @@
 'use client';
 import * as React from 'react';
+import type { ReadonlyStore } from '@base-ui/utils/store';
 import { EMPTY_ARRAY } from '@base-ui/utils/empty';
 import { useRefWithInit } from '@base-ui/utils/useRefWithInit';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
@@ -40,7 +41,7 @@ export function FilterDropdownRoot(props: FilterDropdownRoot.Props): React.JSX.E
     autoHighlight = false,
     triggerId: triggerIdProp,
     listRef,
-    getActiveIndex,
+    hostStore,
     setActiveIndex,
     focusOwnerRef: focusOwnerRefProp,
   } = props;
@@ -117,6 +118,18 @@ export function FilterDropdownRoot(props: FilterDropdownRoot.Props): React.JSX.E
     },
   );
 
+  // Once navigation leaves the automatic highlight, returning to the same index is a user choice.
+  useIsoLayoutEffect(() => {
+    if (!autoHighlightEnabled) {
+      return undefined;
+    }
+    return hostStore.subscribe(({ activeIndex }) => {
+      if (activeIndex !== autoHighlightedIndexRef.current) {
+        autoHighlightedIndexRef.current = null;
+      }
+    });
+  }, [autoHighlightEnabled, hostStore]);
+
   // An item can be hidden without being filtered out, such as with CSS or in a hidden group.
   const highlightFirstItem = useStableCallback(() => {
     const index = getMinListIndex(listRef, EMPTY_ARRAY);
@@ -126,7 +139,7 @@ export function FilterDropdownRoot(props: FilterDropdownRoot.Props): React.JSX.E
 
   const handleItemsChange = useStableCallback((previousItems: readonly (HTMLElement | null)[]) => {
     const items = listRef.current;
-    const activeIndex = getActiveIndex();
+    const activeIndex = hostStore.state.activeIndex;
 
     // A positional highlight must not silently move to another item. A change that leaves the
     // highlighted item in place keeps it, such as an item appended after it or one that renders
@@ -166,7 +179,7 @@ export function FilterDropdownRoot(props: FilterDropdownRoot.Props): React.JSX.E
       store.set('visibleItemIds', null);
       // Registry updates, such as an item's text changing, keep the current highlight.
       if (autoHighlightEnabled && liveItems.size > 0) {
-        if (queryChanged || getActiveIndex() == null) {
+        if (queryChanged || hostStore.state.activeIndex == null) {
           highlightFirstItem();
         }
       } else if (filterQuery === '' && queryChanged) {
@@ -216,7 +229,7 @@ export function FilterDropdownRoot(props: FilterDropdownRoot.Props): React.JSX.E
     store,
     highlightFirstItem,
     setActiveIndex,
-    getActiveIndex,
+    hostStore,
   ]);
 
   const contextValue: FilterDropdownRootContext = React.useMemo(
@@ -317,9 +330,9 @@ export interface FilterDropdownRootProps {
    */
   listRef: React.RefObject<Array<HTMLElement | null>>;
   /**
-   * Reads the host's highlighted index.
+   * The host's store keeps the active index for both navigation and filtering.
    */
-  getActiveIndex: () => number | null;
+  hostStore: ReadonlyStore<{ activeIndex: number | null }>;
   /**
    * Moves the host's highlight.
    */

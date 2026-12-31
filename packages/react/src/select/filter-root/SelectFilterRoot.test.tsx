@@ -88,7 +88,12 @@ describe('<Select.FilterProvider><Select.Root/></Select.FilterProvider>', () => 
               <Select.Popup {...props.popupProps}>
                 <Select.Input aria-label="Filter" onFocus={props.onInputFocus} />
                 <Select.List {...props.listProps}>
-                  <Select.Item value="alpha" onClick={props.onAlphaClick}>
+                  <Select.Item
+                    value="alpha"
+                    key={props.hideAlpha ? 'hidden' : 'alpha'}
+                    hidden={props.hideAlpha}
+                    onClick={props.onAlphaClick}
+                  >
                     Alpha
                   </Select.Item>
                   <Select.Item value="beta">Beta</Select.Item>
