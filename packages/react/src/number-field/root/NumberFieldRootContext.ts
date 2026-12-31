@@ -27,6 +27,7 @@ export interface NumberFieldRootContext {
   draftValueRef: React.RefObject<number | null>;
   formatOptionsRef: React.RefObject<Intl.NumberFormatOptions | undefined>;
   valueRef: React.RefObject<number | null>;
+  formValue: number | null;
   hasPendingCommitRef: React.RefObject<boolean>;
   name: string | undefined;
   nameProp: string | undefined;

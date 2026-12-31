@@ -70,6 +70,7 @@ export const NumberFieldInput = React.forwardRef(function NumberFieldInput(
     inputRef,
     onValueCommitted,
     hasPendingCommitRef,
+    formValue,
   } = useNumberFieldRootContext();
   const { disabled, readOnly, required, value, inputValue } = state;
   const keySet = allowNegative ? 'signedKeys' : 'keys';
@@ -91,7 +92,7 @@ export const NumberFieldInput = React.forwardRef(function NumberFieldInput(
   const blockRevalidationRef = React.useRef(false);
   const pendingCaretRef = React.useRef<number | null>(null);
 
-  useRegisterFieldControl(inputRef, value, undefined, !disabled, nameProp);
+  useRegisterFieldControl(inputRef, formValue, undefined, !disabled, nameProp);
 
   // After a paste splices text into the controlled value, the browser would otherwise drop the
   // caret at the end of the new value. Restore it just after the inserted text.

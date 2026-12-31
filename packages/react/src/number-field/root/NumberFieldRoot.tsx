@@ -21,6 +21,7 @@ import { useLabelableId } from '../../internals/labelable-provider/useLabelableI
 import type { BaseUIComponentProps } from '../../internals/types';
 import { stateAttributesMapping } from '../utils/stateAttributesMapping';
 import { useRenderElement } from '../../internals/useRenderElement';
+import { parseNumber } from '../utils/parse';
 import { toValidatedNumber } from '../utils/validate';
 import type {
   EventWithOptionalKeyState,
@@ -367,6 +368,15 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
     [fieldState, disabled, readOnly, required, value, inputValue, isScrubbing],
   );
 
+  // Keep the last parsed number so blur can restore it, but do not submit that number
+  // while the visible text is unparseable, for example a lone "-".
+  const formValue =
+    inputValue.trim() !== '' &&
+    inputValue !== formatNumber(value, locale, format) &&
+    parseNumber(inputValue, locale, format) === null
+      ? null
+      : value;
+
   const contextValue: NumberFieldRootContext = React.useMemo(
     () => ({
       inputRef,
@@ -382,6 +392,7 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
       draftValueRef,
       formatOptionsRef,
       valueRef,
+      formValue,
       hasPendingCommitRef,
       name,
       nameProp,
@@ -406,6 +417,7 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
       getStepAmount,
       formatOptionsRef,
       valueRef,
+      formValue,
       name,
       nameProp,
       inputMode,
@@ -456,7 +468,7 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
         type="number"
         form={form}
         name={name}
-        value={value ?? ''}
+        value={formValue ?? ''}
         min={min}
         max={max}
         // stepMismatch validation is broken unless an explicit `min` is added.

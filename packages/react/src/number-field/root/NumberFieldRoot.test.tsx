@@ -2118,6 +2118,94 @@ describe('<NumberField />', () => {
       expect(fieldValue).toBe('50');
     });
 
+    it.each([
+      { name: 'uncontrolled', rootProps: { defaultValue: 5 } },
+      { name: 'controlled', rootProps: { value: 5 } },
+    ])(
+      'reports an empty Form value on Enter while $name text is unparseable',
+      async ({ rootProps }) => {
+        const handleFormSubmit = vi.fn();
+
+        const { user } = await render(
+          <Form onFormSubmit={handleFormSubmit}>
+            <Field.Root name="quantity">
+              <NumberFieldBase.Root {...rootProps}>
+                <NumberFieldBase.Input />
+              </NumberFieldBase.Root>
+            </Field.Root>
+            <button type="submit">Submit</button>
+          </Form>,
+        );
+
+        const input = screen.getByRole('textbox');
+        await user.click(input);
+        await user.keyboard('{Control>}a{/Control}-');
+        expect(input).toHaveValue('-');
+
+        await user.keyboard('{Enter}');
+
+        expect(handleFormSubmit).toHaveBeenCalledTimes(1);
+        expect(handleFormSubmit.mock.calls[0][0]).toEqual({ quantity: null });
+      },
+    );
+
+    it.skipIf(isJSDOM)(
+      'submits an empty native value on Enter while the text is unparseable',
+      async () => {
+        let nativeValue: FormDataEntryValue | null = 'unset';
+
+        const { user } = await render(
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              nativeValue = new FormData(event.currentTarget).get('quantity');
+            }}
+          >
+            <NumberFieldBase.Root name="quantity" defaultValue={5}>
+              <NumberFieldBase.Input />
+            </NumberFieldBase.Root>
+            <button type="submit">Submit</button>
+          </form>,
+        );
+
+        const input = screen.getByRole('textbox');
+        await user.click(input);
+        await user.keyboard('{Control>}a{/Control}-');
+        expect(input).toHaveValue('-');
+
+        await user.keyboard('{Enter}');
+
+        expect(nativeValue).toBe('');
+      },
+    );
+
+    it('submits a parseable replacement after unparseable text', async () => {
+      const handleFormSubmit = vi.fn();
+
+      const { user } = await render(
+        <Form onFormSubmit={handleFormSubmit}>
+          <Field.Root name="quantity">
+            <NumberFieldBase.Root defaultValue={5}>
+              <NumberFieldBase.Input />
+            </NumberFieldBase.Root>
+          </Field.Root>
+          <button type="submit">Submit</button>
+        </Form>,
+      );
+
+      const input = screen.getByRole('textbox');
+      await user.click(input);
+      await user.keyboard('{Control>}a{/Control}-');
+      expect(input).toHaveValue('-');
+      await user.keyboard('{Control>}a{/Control}12');
+      expect(input).toHaveValue('12');
+
+      await user.keyboard('{Enter}');
+
+      expect(handleFormSubmit).toHaveBeenCalledTimes(1);
+      expect(handleFormSubmit.mock.calls[0][0]).toEqual({ quantity: 12 });
+    });
+
     it('should not include formatting in the submitted value', async ({ skip }) => {
       if (isJSDOM) {
         // FormData is not available in JSDOM
