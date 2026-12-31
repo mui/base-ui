@@ -1090,20 +1090,27 @@ describe('<Virtualizer /> windowing', () => {
         );
       await wait(400);
 
-      // Scroll down in steps shorter than the rendered window, so every row on the way is
-      // mounted and measured, though none of it while the list is at rest.
-      for (let step = 1; step <= 10; step += 1) {
-        virtualizer.scrollTop = step * 400;
+      // Scroll down in steps much shorter than the rendered window, so every row on the way is
+      // mounted and measured, though none of it while the list is at rest. The window has to be
+      // laid out before the next step, or the rows only it holds are never measured.
+      for (let step = 1; step <= 40; step += 1) {
+        virtualizer.scrollTop = step * 100;
         fireEvent.scroll(virtualizer);
         // eslint-disable-next-line no-await-in-loop
-        await wait(16);
+        await act(
+          () =>
+            new Promise<void>((resolve) => {
+              requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+            }),
+        );
       }
       // The settle pass and the estimate refresh that the settled window calls for. The refresh
       // re-estimates the rows never measured; the ones measured on the way down keep their
       // heights, so an item with only measured rows above it keeps its place.
       await wait(1500);
       const metricsAtRest = apiRef.current?.getItemMetrics(50);
-      expect(metricsAtRest?.size).toBe(40);
+      // The fifty rows above it are 20, 30, 40 and 50 pixels tall in turn, none of them estimated.
+      expect(metricsAtRest).toEqual({ offset: 1730, size: 40 });
 
       // Back into rows measured on the way down: mounting them again measures nothing new.
       virtualizer.scrollTop = 2000;
