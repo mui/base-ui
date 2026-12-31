@@ -53,6 +53,7 @@ export const NumberFieldInput = React.forwardRef(function NumberFieldInput(
   const {
     allowInputSyncRef,
     draftValueRef,
+    isValueReplacedRef,
     formatOptionsRef,
     allowNegative,
     id,
@@ -145,12 +146,14 @@ export const NumberFieldInput = React.forwardRef(function NumberFieldInput(
         return;
       }
 
-      const hadManualInput = !allowInputSyncRef.current;
+      // Text the parent has since replaced is stale, so it isn't committed over the new value.
+      const isTextStale = !allowInputSyncRef.current && isValueReplacedRef.current;
+      const hadManualInput = !allowInputSyncRef.current && !isTextStale;
       const hadPendingProgrammaticChange = hasPendingCommitRef.current;
 
       allowInputSyncRef.current = true;
 
-      const isEmpty = inputValue.trim() === '';
+      const isEmpty = !isTextStale && inputValue.trim() === '';
       const reason = isEmpty ? REASONS.inputClear : REASONS.inputBlur;
       const formatOptions = formatOptionsRef.current;
 
@@ -244,6 +247,7 @@ export const NumberFieldInput = React.forwardRef(function NumberFieldInput(
       }
 
       allowInputSyncRef.current = false;
+      isValueReplacedRef.current = false;
       const parsedValue = parseNumber(targetValue, locale, formatOptionsRef.current);
       draftValueRef.current = parsedValue;
 
