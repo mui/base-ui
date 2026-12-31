@@ -1231,9 +1231,8 @@ describe('<Toast.Root />', () => {
       });
       expect(toastElement).toHaveAttribute('data-swipe-direction', 'up');
 
-      // Reversing moves the cancel baseline to the turning point, so the swipe
-      // is now measured as zero progress from there rather than 50px from the
-      // original press, and the change of mind wins.
+      // Still past the dismiss threshold, but 40px back from the furthest point,
+      // so the change of mind wins.
       fireEvent.pointerMove(toastElement, {
         clientX: 100,
         clientY: 50,
@@ -1288,6 +1287,61 @@ describe('<Toast.Root />', () => {
       expect(screen.queryByTestId('toast-root')).not.toBe(null);
       expect(toastElement).not.toHaveAttribute('data-swipe-direction');
       expect(toastElement.style.getPropertyValue('--toast-swipe-movement-x')).toBe('0px');
+    });
+
+    describe.each([
+      ['slowly', 217],
+      ['quickly', 198],
+    ])('left swipe that starts %s', (_, secondX) => {
+      async function swipeLeft(...path: number[]) {
+        await render(
+          <Toast.Provider>
+            <Toast.Viewport>
+              <SwipeTestToast swipeDirection={['down', 'left']} />
+            </Toast.Viewport>
+            <SwipeTestButton />
+          </Toast.Provider>,
+        );
+
+        fireEvent.click(screen.getByRole('button', { name: 'add toast' }));
+
+        const toastElement = screen.getByTestId('toast-root');
+        let clientX = 220;
+
+        pressToast(toastElement, { clientX, clientY: 100, button: 0, pointerId: 1 });
+        [219, secondX, 120, ...path].forEach((nextX) => {
+          fireEvent.pointerMove(toastElement, {
+            clientX: nextX,
+            clientY: 100,
+            movementX: nextX - clientX,
+            pointerId: 1,
+          });
+          clientX = nextX;
+        });
+        fireEvent.pointerUp(toastElement, { clientX, clientY: 100, pointerId: 1 });
+      }
+
+      it('dismisses despite a small correction', async () => {
+        await swipeLeft(121);
+
+        await waitFor(() => {
+          expect(screen.queryByTestId('toast-root')).toBe(null);
+        });
+      });
+
+      it('is cancelled by a clear reversal', async () => {
+        await swipeLeft(150);
+
+        expect(screen.queryByTestId('toast-root')).not.toBe(null);
+      });
+
+      it('dismisses when it is resumed after a reversal', async () => {
+        await swipeLeft(150, 100);
+
+        await waitFor(() => {
+          expect(screen.queryByTestId('toast-root')).toBe(null);
+        });
+      });
     });
 
     it('locks the gesture to the horizontal axis when it starts sideways', async () => {

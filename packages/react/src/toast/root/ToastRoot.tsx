@@ -25,7 +25,6 @@ import {
   getDismissDirection,
   getDisplacement,
   shouldCancelReverseSwipe,
-  updateSwipeCancelBaseline,
 } from '../../utils/useSwipeDismiss';
 import type { SwipeDirection } from '../../utils/useSwipeDismiss';
 import { getElementTransform } from '../../utils/getElementTransform';
@@ -47,8 +46,8 @@ interface ToastGesture {
   /** The axis the swipe is locked to. Null until the pointer has moved. */
   lockedAxis: 'horizontal' | 'vertical' | null;
   direction: SwipeDirection | undefined;
-  maxDisplacement: number;
-  cancelBaseline: Point;
+  /** The furthest point reached in `direction` or, once cancelled, the furthest point back. */
+  turningPoint: number;
   cancelled: boolean;
 }
 
@@ -242,8 +241,7 @@ export const ToastRoot = React.forwardRef(function ToastRoot(
       start: null,
       lockedAxis: null,
       direction: undefined,
-      maxDisplacement: 0,
-      cancelBaseline: { x: event.clientX, y: event.clientY },
+      turningPoint: 0,
       cancelled: false,
     };
 
@@ -272,10 +270,6 @@ export const ToastRoot = React.forwardRef(function ToastRoot(
     // Adjust the starting position to the current position on the first move
     // to account for the delay between pointerdown and the first pointermove on iOS.
     gesture.start ??= position;
-    gesture.cancelBaseline = updateSwipeCancelBaseline(gesture.cancelBaseline, position, {
-      x: event.movementX,
-      y: event.movementY,
-    });
 
     let deltaX = position.x - gesture.start.x;
     let deltaY = position.y - gesture.start.y;
@@ -307,21 +301,24 @@ export const ToastRoot = React.forwardRef(function ToastRoot(
       const nextDirection = getDismissDirection(swipeDirections, deltaX, deltaY, 0);
       if (nextDirection) {
         gesture.direction = nextDirection;
-        gesture.maxDisplacement = getDisplacement(nextDirection, deltaX, deltaY);
+        gesture.turningPoint = getDisplacement(nextDirection, deltaX, deltaY);
         setCurrentSwipeDirection(nextDirection);
       }
     } else {
-      const displacement = getDisplacement(
-        direction,
-        position.x - gesture.cancelBaseline.x,
-        position.y - gesture.cancelBaseline.y,
-      );
+      const displacement = getDisplacement(direction, deltaX, deltaY);
+      const { cancelled } = gesture;
 
-      if (displacement > SWIPE_THRESHOLD) {
-        gesture.cancelled = false;
-      } else if (shouldCancelReverseSwipe(swipeDirections, gesture.maxDisplacement, displacement)) {
-        // Mark that a change-of-mind has occurred
-        gesture.cancelled = true;
+      gesture.turningPoint = cancelled
+        ? Math.min(gesture.turningPoint, displacement)
+        : Math.max(gesture.turningPoint, displacement);
+
+      const hasChangedMind = cancelled
+        ? displacement - gesture.turningPoint > SWIPE_THRESHOLD
+        : shouldCancelReverseSwipe(swipeDirections, gesture.turningPoint, displacement);
+
+      if (hasChangedMind) {
+        gesture.cancelled = !cancelled;
+        gesture.turningPoint = displacement;
       }
     }
 
