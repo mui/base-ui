@@ -11,10 +11,6 @@ export interface CheckboxGroupContext {
   disabled: boolean;
   validation: UseFieldValidationReturnValue;
   /**
-   * Inputs whose change event is still being handled, before React re-renders.
-   */
-  changedInputs: Map<HTMLInputElement, string>;
-  /**
    * `registerControlId` of the labelable scope the group renders in. A checkbox seeing the same
    * function shares that scope, so the group, not the checkbox, is the field's control.
    */

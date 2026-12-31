@@ -10,7 +10,6 @@ export function useRegisterFieldControl(
   getFormValueOverride?: FieldControlRegistration['getValue'],
   enabled = true,
   name?: FieldControlRegistration['name'],
-  getLiveValue?: FieldControlRegistration['getLiveValue'],
 ) {
   const { registerFieldControl } = useFieldRootContext();
   const sourceRef = useRefWithInit(() => Symbol());
@@ -19,20 +18,9 @@ export function useRegisterFieldControl(
   useIsoLayoutEffect(() => {
     registerFieldControl(
       sourceRef.current,
-      enabled
-        ? { controlRef, getValue: getFormValueOverride, getLiveValue, name, value }
-        : undefined,
+      enabled ? { controlRef, getValue: getFormValueOverride, name, value } : undefined,
     );
-  }, [
-    controlRef,
-    enabled,
-    getFormValueOverride,
-    getLiveValue,
-    name,
-    registerFieldControl,
-    sourceRef,
-    value,
-  ]);
+  }, [controlRef, enabled, getFormValueOverride, name, registerFieldControl, sourceRef, value]);
 
   useIsoLayoutEffect(() => {
     const source = sourceRef.current;

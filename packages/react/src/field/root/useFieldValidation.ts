@@ -219,7 +219,7 @@ export function useFieldValidation(
 
     // A field with no eligible input has no native constraint, but its custom validator still
     // applies to the logical value at the configured validation boundary.
-    let element = resolveRepresentativeInput();
+    let element: HTMLInputElement | null = null;
 
     function refreshState() {
       element = resolveRepresentativeInput();
@@ -244,6 +244,7 @@ export function useFieldValidation(
     }
 
     if (revalidate) {
+      element = resolveRepresentativeInput();
       if (state.valid !== false || !element) {
         return;
       }

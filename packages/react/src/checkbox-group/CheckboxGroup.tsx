@@ -2,12 +2,11 @@
 import * as React from 'react';
 import { useControlled } from '@base-ui/utils/useControlled';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
-import { useRefWithInit } from '@base-ui/utils/useRefWithInit';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { EMPTY_ARRAY } from '@base-ui/utils/empty';
 import { areArraysEqual } from '@base-ui/utils/areArraysEqual';
 import { useRenderElement } from '../internals/useRenderElement';
-import { CheckboxGroupContext } from './CheckboxGroupContext';
+import { CheckboxGroupContext, useCheckboxGroupContext } from './CheckboxGroupContext';
 import type { FieldRootState } from '../field/root/FieldRoot';
 import { isEligibleInput } from '../field/root/useFieldValidation';
 import { useFieldRootContext } from '../internals/field-root-context/FieldRootContext';
@@ -46,7 +45,6 @@ export const CheckboxGroup = React.forwardRef(function CheckboxGroup(
     name: fieldName,
     state: fieldState,
     validation,
-    validationMode,
     setFilled,
     setDirty,
     validityData,
@@ -97,26 +95,10 @@ export const CheckboxGroup = React.forwardRef(function CheckboxGroup(
     [getInputControl],
   );
 
-  const changedInputs = useRefWithInit(() => new Map<HTMLInputElement, string>()).current;
-
-  // Inputs change before React re-renders, so submitting from a change handler has to read them.
-  const getLiveValue = useStableCallback(() => {
-    let liveValue = value;
-    for (const [input, inputValue] of changedInputs) {
-      if (input.checked !== value.includes(inputValue)) {
-        liveValue = input.checked
-          ? liveValue.concat(inputValue)
-          : liveValue.filter((item) => item !== inputValue);
-      }
-    }
-    return liveValue;
-  });
-
   const getFormValue = useStableCallback(() => {
-    const liveValue = getLiveValue();
     const formElement = elementRef.current;
     if (!formElement) {
-      return liveValue;
+      return value;
     }
 
     const successfulValues = new Set<string>();
@@ -130,10 +112,18 @@ export const CheckboxGroup = React.forwardRef(function CheckboxGroup(
       }
     }
 
-    return liveValue.filter((inputValue) => successfulValues.has(inputValue));
+    return value.filter((inputValue) => successfulValues.has(inputValue));
   });
 
-  useRegisterFieldControl(controlRef, value, getFormValue, !disabled, fieldName, getLiveValue);
+  // Nested groups sharing one field must not replace the outer group's registration.
+  const parentGroup = useCheckboxGroupContext();
+  useRegisterFieldControl(
+    controlRef,
+    value,
+    getFormValue,
+    !disabled && parentGroup?.validation !== validation,
+    fieldName,
+  );
 
   useIsoLayoutEffect(() => {
     setFilled(value.length > 0);
@@ -154,15 +144,7 @@ export const CheckboxGroup = React.forwardRef(function CheckboxGroup(
 
     setDirty(!areArraysEqual(value, initialValue));
 
-    // `onBlur` mode clears errors on change without validating. Keep the error if submitting from a
-    // change handler already rejected this value.
-    const rejected =
-      validationMode === 'onBlur' &&
-      validityData.state.valid === false &&
-      Array.isArray(validityData.value) &&
-      areArraysEqual(value, validityData.value);
-
-    validation.change(value, rejected);
+    validation.change(value);
   });
 
   const state: CheckboxGroupState = {
@@ -177,10 +159,9 @@ export const CheckboxGroup = React.forwardRef(function CheckboxGroup(
       parent,
       disabled,
       validation,
-      changedInputs,
       registerControlId,
     }),
-    [allValues, value, parent, disabled, validation, changedInputs, registerControlId],
+    [allValues, value, parent, disabled, validation, registerControlId],
   );
 
   const element = useRenderElement('div', elementProps, {
