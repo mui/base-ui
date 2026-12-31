@@ -1,6 +1,5 @@
 'use client';
 import * as React from 'react';
-import c from 'clsx';
 import { useId } from '@base-ui/utils/useId';
 import { useTestInteractions } from '#test-utils';
 import type { Placement } from '@floating-ui/react-dom';
@@ -11,8 +10,6 @@ import { useClick } from '../../src/utils/popups/interactions/useClick';
 import { useDismiss } from '../../src/utils/popups/interactions/useDismiss';
 import { useListNavigation } from '../../src/utils/popups/interactions/useListNavigation';
 import { useFloating } from './useFloating';
-import { Button } from './Button';
-import styles from './EmojiPicker.module.css';
 import { gridNavigationWithColumns } from './gridNavigationWithColumns';
 
 const grid = gridNavigationWithColumns(3);
@@ -75,11 +72,6 @@ const Option = React.forwardRef<HTMLButtonElement, OptionProps>(function Option(
       ref={ref}
       id={id}
       role="option"
-      className={c(styles.Option, {
-        [styles.OptionSelected]: selected && !active,
-        [styles.OptionActive]: active,
-        [styles.OptionDisabled]: name === 'orange',
-      })}
       aria-selected={selected}
       disabled={name === 'orange'}
       aria-label={name}
@@ -205,19 +197,19 @@ export function Main() {
 
   return (
     <React.Fragment>
-      <h1 className={styles.Heading}>Emoji Picker</h1>
-      <div className={styles.Container}>
-        <div className="text-center">
-          <Button
+      <h1>Emoji Picker</h1>
+      <div>
+        <div>
+          <button
+            type="button"
             ref={refs.setReference}
-            className={styles.Trigger}
             aria-label="Choose emoji"
             aria-describedby="emoji-label"
             data-open={open ? '' : undefined}
             {...getReferenceProps()}
           >
             ☻
-          </Button>
+          </button>
           <br />
           {selectedEmoji && (
             <span id="emoji-label">
@@ -235,13 +227,11 @@ export function Main() {
               <FloatingFocusManager store={context.rootStore} modal={false}>
                 <div
                   ref={refs.setFloating}
-                  className={styles.Floating}
                   style={floatingStyles}
                   {...getFloatingProps(getListFloatingProps())}
                 >
-                  <span className={styles.Label}>Emoji Picker</span>
+                  <span>Emoji Picker</span>
                   <input
-                    className={styles.Input}
                     placeholder="Search emoji"
                     value={search}
                     aria-controls={filteredEmojis.length === 0 ? noResultsId : undefined}
@@ -262,7 +252,7 @@ export function Main() {
                     </p>
                   )}
                   {filteredEmojis.length > 0 && (
-                    <div className={styles.Listbox} role="listbox">
+                    <div role="listbox">
                       {filteredEmojis.map(({ name, emoji }, index) => (
                         <Option
                           key={name}

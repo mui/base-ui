@@ -21,7 +21,6 @@ import { useValueChanged } from '../../internals/useValueChanged';
 import { useBaseUiId } from '../../internals/useBaseUiId';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { CompositeList } from '../../internals/composite/list/CompositeList';
-import type { CompositeMetadata } from '../../internals/composite/list/CompositeList';
 import type { FieldRootState } from '../../field/root/FieldRoot';
 import { useFieldRootContext } from '../../internals/field-root-context/FieldRootContext';
 import { useRegisterFieldControl } from '../../internals/field-register-control/useRegisterFieldControl';
@@ -31,9 +30,8 @@ import { resolveAriaLabelledBy, getDefaultLabelId } from '../../utils/resolveAri
 import { asc } from '../utils/asc';
 import { getSliderValue } from '../utils/getSliderValue';
 import { validateMinimumDistance } from '../utils/validateMinimumDistance';
-import type { ThumbMetadata } from '../thumb/SliderThumb';
 import { sliderStateAttributesMapping } from './stateAttributesMapping';
-import { SliderRootContext } from './SliderRootContext';
+import { INITIAL_THUMB_MAP, SliderRootContext } from './SliderRootContext';
 import { REASONS } from '../../internals/reasons';
 
 function areValuesEqual(
@@ -57,14 +55,12 @@ export const SliderRoot = React.forwardRef(function SliderRoot<
 >(componentProps: SliderRoot.Props<Value>, forwardedRef: React.ForwardedRef<HTMLDivElement>) {
   const {
     'aria-labelledby': ariaLabelledByProp,
-    className,
     defaultValue,
     disabled: disabledProp = false,
     id: idProp,
     format,
     largeStep = 10,
     locale,
-    render,
     max = 100,
     min = 0,
     minStepsBetweenValues = 0,
@@ -77,7 +73,6 @@ export const SliderRoot = React.forwardRef(function SliderRoot<
     thumbCollisionBehavior = 'push',
     thumbAlignment = 'center',
     value: valueProp,
-    style,
     ...elementProps
   } = componentProps;
 
@@ -124,13 +119,6 @@ export const SliderRoot = React.forwardRef(function SliderRoot<
   const sliderRef = React.useRef<HTMLElement>(null);
   const controlRef = React.useRef<HTMLElement>(null);
   const thumbRefs = React.useRef<(HTMLElement | null)[]>([]);
-  // The px distance between the pointer and the center of a pressed thumb.
-  const pressedThumbCenterOffsetRef = React.useRef<number | null>(null);
-  // The index of the pressed thumb, or the closest thumb if the `Control` was pressed.
-  // This is updated on pointerdown, which is sooner than the `active/activeIndex`
-  // state which is updated later when the nested `input` receives focus.
-  const pressedThumbIndexRef = React.useRef(-1);
-  const lastChangeReasonRef = React.useRef<SliderRoot.ChangeEventReason>(REASONS.none);
 
   // We can't use the :active browser pseudo-classes.
   // - The active state isn't triggered when clicking on the rail.
@@ -138,25 +126,13 @@ export const SliderRoot = React.forwardRef(function SliderRoot<
   const [active, setActiveState] = React.useState(-1);
   const [lastUsedThumbIndex, setLastUsedThumbIndex] = React.useState(-1);
   const [dragging, setDragging] = React.useState(false);
-  const [thumbMap, setThumbMap] = React.useState(
-    () => new Map<Node, CompositeMetadata<ThumbMetadata>>(),
-  );
-  const [indicatorPosition, setIndicatorPosition] = React.useState<(number | undefined)[]>([
-    undefined,
-    undefined,
-  ]);
+  const [thumbMap, setThumbMap] = React.useState(INITIAL_THUMB_MAP);
 
   const setActive = useStableCallback((value: number) => {
     setActiveState(value);
 
     if (value !== -1) {
       setLastUsedThumbIndex(value);
-    }
-  });
-
-  const registerFieldControlRef = useStableCallback((element: HTMLElement | null) => {
-    if (element) {
-      controlRef.current = element;
     }
   });
 
@@ -171,7 +147,7 @@ export const SliderRoot = React.forwardRef(function SliderRoot<
 
   const fieldValue = range ? values : values[0];
 
-  useRegisterFieldControl(validation.inputRef, id, fieldValue, undefined, !disabled, nameProp);
+  useRegisterFieldControl(validation.inputRef, fieldValue, undefined, !disabled, nameProp);
 
   useValueChanged(fieldValue, () => {
     clearErrors(name);
@@ -208,8 +184,6 @@ export const SliderRoot = React.forwardRef(function SliderRoot<
       if (details.isCanceled) {
         return false;
       }
-
-      lastChangeReasonRef.current = details.reason;
 
       setValueUnwrapped(newValue as Value);
 
@@ -296,25 +270,19 @@ export const SliderRoot = React.forwardRef(function SliderRoot<
       validation,
       format,
       handleInputChange,
-      indicatorPosition,
       inset: thumbAlignment !== 'center',
+      renderBeforeHydration: thumbAlignment === 'edge',
       isArrayValue: range,
       labelId: ariaLabelledby,
       rootLabelId: defaultLabelId,
       largeStep,
       lastUsedThumbIndex,
-      lastChangeReasonRef,
       form,
       locale,
       name,
       onValueCommitted,
-      pressedThumbCenterOffsetRef,
-      pressedThumbIndexRef,
-      registerFieldControlRef,
-      renderBeforeHydration: thumbAlignment === 'edge',
       setActive,
       setDragging,
-      setIndicatorPosition,
       setLabelId,
       setValue,
       state,
@@ -328,7 +296,6 @@ export const SliderRoot = React.forwardRef(function SliderRoot<
       validation,
       format,
       handleInputChange,
-      indicatorPosition,
       largeStep,
       lastUsedThumbIndex,
       form,
@@ -336,7 +303,6 @@ export const SliderRoot = React.forwardRef(function SliderRoot<
       name,
       onValueCommitted,
       range,
-      registerFieldControlRef,
       setActive,
       setValue,
       state,
@@ -346,7 +312,7 @@ export const SliderRoot = React.forwardRef(function SliderRoot<
     ],
   );
 
-  const element = useRenderElement('div', componentProps, {
+  const element = useRenderElement('div', elementProps, {
     state,
     ref: [forwardedRef, sliderRef],
     props: [
@@ -407,8 +373,7 @@ export interface SliderRootState extends FieldRootState {
    */
   orientation: Orientation;
   /**
-   * The step increment of the slider when incrementing or decrementing. It will snap
-   * to multiples of this value. Decimal values are supported.
+   * The step increment, starting at `min`. Decimal values are supported.
    * @default 1
    */
   step: number;
@@ -481,15 +446,15 @@ export interface SliderRootProps<
    */
   step?: number | undefined;
   /**
-   * The granularity with which the slider can step through values when using Page Up/Page Down or Shift + Arrow Up/Arrow Down.
+   * The increment for Page Up, Page Down, or Shift plus an arrow key.
    * @default 10
    */
   largeStep?: number | undefined;
   /**
    * How the thumb(s) are aligned relative to `Slider.Control` when the value is at `min` or `max`:
    * - `center`: The center of the thumb is aligned with the control edge
-   * - `edge`: The thumb is inset within the control such that its edge is aligned with the control edge
-   * - `edge-client-only`: Same as `edge` but renders after React hydration on the client, reducing bundle size in return
+   * - `edge`: The thumb is inset within the control such that its edge is aligned with the control edge, based on its size before transforms
+   * - `edge-client-only`: Same as `edge`, but hides the thumbs and indicator until hydration and omits the inline script
    * @default 'center'
    */
   thumbAlignment?: 'center' | 'edge' | 'edge-client-only' | undefined;
@@ -509,10 +474,9 @@ export interface SliderRootProps<
    */
   value?: Value | undefined;
   /**
-   * Callback function that is fired when the slider's value changed.
-   * Receives the new value as the first argument; the originating event is
-   * available as `eventDetails.event`. The value is also reflected on
-   * `eventDetails.event.target.value` for form integration.
+   * Called with the new value when the slider changes.
+   * For form integration, `eventDetails.event` is a copy of the native event
+   * with `target.value` and `target.name` set to the slider's value and name.
    *
    * The `eventDetails.reason` indicates what triggered the change:
    *
@@ -535,8 +499,8 @@ export interface SliderRootProps<
    *
    * The `eventDetails.reason` indicates what triggered the commit:
    *
-   * - `'drag'` while dragging a thumb
-   * - `'track-press'` when the control track is pressed
+   * - `'drag'` when a thumb drag ends
+   * - `'track-press'` when a press on the track ends
    * - `'keyboard'` for keyboard input
    * - `'input-change'` when the hidden range input emits a change event (for example, via form integration)
    * - `'none'` when the commit occurs without a specific interaction

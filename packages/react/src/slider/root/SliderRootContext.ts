@@ -2,6 +2,7 @@
 import * as React from 'react';
 import type { CompositeMetadata } from '../../internals/composite/list/CompositeList';
 import type { UseFieldValidationReturnValue } from '../../field/root/useFieldValidation';
+import { useIsHydrating } from '../../utils/useIsHydrating';
 import type { ThumbMetadata } from '../thumb/SliderThumb';
 import type { SliderRoot, SliderRootState } from './SliderRoot';
 
@@ -21,8 +22,8 @@ export interface SliderRootContext {
     index: number,
     event: React.KeyboardEvent | React.ChangeEvent,
   ) => void;
-  indicatorPosition: (number | undefined)[];
   inset: boolean;
+  renderBeforeHydration: boolean;
   /**
    * Whether the slider value is an array, including single-thumb arrays.
    */
@@ -35,7 +36,6 @@ export interface SliderRootContext {
    * @default 10
    */
   largeStep: number;
-  lastChangeReasonRef: React.RefObject<SliderRoot.ChangeEventReason>;
   /**
    * The locale used by `Intl.NumberFormat` when formatting the value.
    * Defaults to the user's runtime locale.
@@ -50,13 +50,8 @@ export interface SliderRootContext {
     newValue: number | readonly number[],
     data: SliderRoot.CommitEventDetails,
   ) => void;
-  pressedThumbCenterOffsetRef: React.RefObject<number | null>;
-  pressedThumbIndexRef: React.RefObject<number>;
-  renderBeforeHydration: boolean;
-  registerFieldControlRef: React.RefCallback<Element> | null;
   setActive: (index: number) => void;
   setDragging: React.Dispatch<React.SetStateAction<boolean>>;
-  setIndicatorPosition: React.Dispatch<React.SetStateAction<(number | undefined)[]>>;
   setLabelId: React.Dispatch<React.SetStateAction<string | undefined>>;
   /**
    * Applies a new value through `onValueChange` for keyboard, input, track-press,
@@ -74,6 +69,9 @@ export interface SliderRootContext {
   thumbRefs: React.RefObject<(HTMLElement | null)[]>;
 }
 
+// The first composite list flush publishes a new map, even for a detached portal.
+export const INITIAL_THUMB_MAP: SliderRootContext['thumbMap'] = new Map();
+
 export const SliderRootContext = React.createContext<SliderRootContext | undefined>(undefined);
 
 export function useSliderRootContext() {
@@ -84,4 +82,25 @@ export function useSliderRootContext() {
     );
   }
   return context;
+}
+
+// Each part can hydrate separately, including inside a Suspense boundary.
+export function useSliderVisibility(
+  context: SliderRootContext,
+  position: number,
+): React.CSSProperties['visibility'] {
+  const hydrating = useIsHydrating();
+  if (!context.inset) {
+    return undefined;
+  }
+
+  // `min === max` has no valid position.
+  if (!Number.isFinite(position) || (hydrating && !context.renderBeforeHydration)) {
+    return 'hidden';
+  }
+
+  // The script reveals the parts once all thumbs are parsed.
+  return hydrating
+    ? ('var(--base-ui-slider-pending)' as React.CSSProperties['visibility'])
+    : undefined;
 }

@@ -17,7 +17,7 @@ export const ProgressValue = React.forwardRef(function ProgressValue(
   componentProps: ProgressValue.Props,
   forwardedRef: React.ForwardedRef<HTMLSpanElement>,
 ) {
-  const { className, render, children, style, ...elementProps } = componentProps;
+  const { children, ...elementProps } = componentProps;
 
   const { clampedValue, format, locale, percentageValue, value, state } = useProgressRootContext();
   // Resolved here rather than in Root, since this part can hydrate later, e.g. inside Suspense.
@@ -30,7 +30,7 @@ export const ProgressValue = React.forwardRef(function ProgressValue(
   const formattedValueArg = indeterminate ? 'indeterminate' : formattedValue;
   const formattedValueDisplay = indeterminate ? null : formattedValue;
 
-  const element = useRenderElement('span', componentProps, {
+  const element = useRenderElement('span', elementProps, {
     state,
     ref: forwardedRef,
     props: [

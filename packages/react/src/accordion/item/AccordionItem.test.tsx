@@ -1,5 +1,5 @@
 import { expect, vi, describe, it } from 'vitest';
-import { screen } from '@mui/internal-test-utils';
+import { screen, waitFor } from '@mui/internal-test-utils';
 import { Accordion } from '@base-ui/react/accordion';
 import { describeConformance, createRenderer, isJSDOM } from '#test-utils';
 
@@ -46,7 +46,16 @@ describe('<Accordion.Item />', () => {
           </Accordion.Root>,
         );
 
-        await user.click(screen.getByRole('button', { name: 'Trigger' }));
+        const trigger = screen.getByRole('button', { name: 'Trigger' });
+        expect(renderSpy.mock.lastCall?.[0]).toMatchObject({ open: false, hidden: true });
+
+        await user.click(trigger);
+        expect(renderSpy.mock.lastCall?.[0]).toMatchObject({ open: true, hidden: false });
+
+        await user.click(trigger);
+        await waitFor(() =>
+          expect(renderSpy.mock.lastCall?.[0]).toMatchObject({ open: false, hidden: true }),
+        );
 
         expect(
           renderSpy.mock.calls.some(([state]) => state.open === true && state.hidden === true),

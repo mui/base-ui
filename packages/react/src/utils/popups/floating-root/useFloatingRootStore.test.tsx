@@ -29,7 +29,7 @@ describe('useFloatingRootStore', () => {
     await setProps({ anchor: second });
 
     expect(store?.select('anchor')).toBe(second);
-    expect(store?.select('anchorElement')).toBe(second);
+    expect(store?.state.anchorElement).toBe(second);
   });
 
   describe('popup tree membership', () => {
@@ -39,9 +39,9 @@ describe('useFloatingRootStore', () => {
     }) {
       const store = useFloatingRootStore({ nodeId: props.nodeId });
       props.onRender([
-        store.select('popupTree'),
-        store.select('popupNodeId'),
-        store.select('popupParentNodeId'),
+        store.state.popupTree,
+        store.state.popupNodeId,
+        store.state.popupParentNodeId,
       ]);
       return null;
     }
@@ -69,11 +69,11 @@ describe('useFloatingRootStore', () => {
       }
 
       const { setProps } = await render(<NodeIdTest nodeId="first" />);
-      expect(store?.select('popupNodeId')).toBe('first');
+      expect(store?.state.popupNodeId).toBe('first');
 
       await setProps({ nodeId: 'second' });
 
-      expect(store?.select('popupNodeId')).toBe('second');
+      expect(store?.state.popupNodeId).toBe('second');
     });
 
     it('follows the tree and parent it renders in', async () => {
@@ -95,13 +95,13 @@ describe('useFloatingRootStore', () => {
       const second = new PopupTreeRegistry();
 
       const { setProps } = await render(<Test tree={first} parentId="first-parent" />);
-      expect(store?.select('popupTree')).toBe(first);
-      expect(store?.select('popupParentNodeId')).toBe('first-parent');
+      expect(store?.state.popupTree).toBe(first);
+      expect(store?.state.popupParentNodeId).toBe('first-parent');
 
       await setProps({ tree: second, parentId: 'second-parent' });
 
-      expect(store?.select('popupTree')).toBe(second);
-      expect(store?.select('popupParentNodeId')).toBe('second-parent');
+      expect(store?.state.popupTree).toBe(second);
+      expect(store?.state.popupParentNodeId).toBe('second-parent');
     });
   });
 });

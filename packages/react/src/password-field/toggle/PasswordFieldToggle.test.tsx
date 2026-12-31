@@ -1,10 +1,12 @@
-import { beforeEach, expect, vi, describe, it, onTestFinished } from 'vitest';
+import { beforeAll, beforeEach, expect, vi, describe, it, onTestFinished } from 'vitest';
 import * as React from 'react';
 import { act, ignoreActWarnings, screen } from '@mui/internal-test-utils';
 import { PasswordFieldPreview as PasswordField } from '@base-ui/react/password-field';
 import { createRenderer, describeConformance, isJSDOM, resetBrowserPointer } from '#test-utils';
 
 describe('<PasswordField.Toggle />', () => {
+  beforeAll(resetBrowserPointer);
+
   const { render } = createRenderer();
 
   describeConformance(<PasswordField.Toggle />, () => ({

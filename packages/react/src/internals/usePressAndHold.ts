@@ -2,8 +2,9 @@
 import * as React from 'react';
 import { addEventListener } from '@base-ui/utils/addEventListener';
 import { NOOP } from '@base-ui/utils/empty';
-import { useTimeout } from '@base-ui/utils/useTimeout';
-import { useInterval } from '@base-ui/utils/useInterval';
+import { Timeout } from '@base-ui/utils/useTimeout';
+import { Interval } from '@base-ui/utils/useInterval';
+import { useRefWithInit } from '@base-ui/utils/useRefWithInit';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { ownerWindow } from '@base-ui/utils/owner';
 
@@ -71,46 +72,41 @@ export interface UsePressAndHoldReturnValue {
   shouldSkipClick: (event: React.MouseEvent) => boolean;
 }
 
-/**
- * Adds press-and-hold behavior to a button element.
- * On pointer down, performs one action immediately, then after a delay starts
- * continuous repeated actions at a fixed interval. Handles mouse, touch, and pen
- * inputs correctly, including Android-specific quirks.
- */
-export function usePressAndHold(params: UsePressAndHoldParameters): UsePressAndHoldReturnValue {
-  const {
-    disabled,
-    tick,
-    onStop,
-    tickDelay = DEFAULT_TICK_DELAY,
-    startDelay = DEFAULT_START_DELAY,
-    scrollDistance = DEFAULT_SCROLL_DISTANCE,
-    elementRef,
-  } = params;
+function createPressAndHold(getParams: () => UsePressAndHoldParameters) {
+  const startTickTimeout = new Timeout();
+  const tickInterval = new Interval();
+  const intentionalTouchCheckTimeout = new Timeout();
 
-  const startTickTimeout = useTimeout();
-  const tickInterval = useInterval();
-  const intentionalTouchCheckTimeout = useTimeout();
+  let isPressed = false;
+  let isTouchingButton = false;
+  let ignoreClick = false;
+  let pointerType = '';
 
-  const isPressedRef = React.useRef(false);
-  const movesAfterTouchRef = React.useRef(0);
-  const downCoordsRef = React.useRef({ x: 0, y: 0 });
-  const isTouchingButtonRef = React.useRef(false);
-  const ignoreClickRef = React.useRef(false);
-  const pointerTypeRef = React.useRef('');
-  const unsubscribeFromGlobalContextMenuRef = React.useRef<() => void>(NOOP);
-  const unsubscribeFromGlobalPointerUpRef = React.useRef<() => void>(NOOP);
+  let movesAfterTouch = 0;
+  let downX = 0;
+  let downY = 0;
 
-  const stopAutoChange = useStableCallback(() => {
+  let unsubscribeFromContextMenu = NOOP;
+  let unsubscribeFromPointerUp = NOOP;
+
+  function stop() {
     intentionalTouchCheckTimeout.clear();
     startTickTimeout.clear();
     tickInterval.clear();
-    unsubscribeFromGlobalContextMenuRef.current();
-    movesAfterTouchRef.current = 0;
-  });
+    unsubscribeFromContextMenu();
+    movesAfterTouch = 0;
+  }
 
-  function startAutoChange(triggerNativeEvent?: Event) {
-    stopAutoChange();
+  function start(triggerEvent: Event) {
+    stop();
+
+    const {
+      elementRef,
+      tick,
+      onStop,
+      tickDelay = DEFAULT_TICK_DELAY,
+      startDelay = DEFAULT_START_DELAY,
+    } = getParams();
 
     const element = elementRef.current;
     if (!element) {
@@ -119,169 +115,171 @@ export function usePressAndHold(params: UsePressAndHoldParameters): UsePressAndH
 
     const win = ownerWindow(element);
 
-    function handleContextMenu(event: Event) {
-      event.preventDefault();
-    }
-
     // A global context menu listener is necessary to prevent the context menu from
     // appearing when the touch is slightly outside of the element's hit area.
-    unsubscribeFromGlobalContextMenuRef.current = addEventListener(
-      win,
-      'contextmenu',
-      handleContextMenu,
-    );
+    unsubscribeFromContextMenu = addEventListener(win, 'contextmenu', (event) => {
+      event.preventDefault();
+    });
 
-    // The release listener stays registered through `stopAutoChange` so a hold that auto-stops at
+    // The release listener stays registered through `stop` so a hold that auto-stops at
     // a boundary (a repeat tick returning `false`) still fires `onStop` on release. Replace any
     // existing one first so a mouseleave/mouseenter cycle during a hold doesn't stack listeners
     // (which would otherwise fire `onStop` more than once on release).
-    unsubscribeFromGlobalPointerUpRef.current();
-    unsubscribeFromGlobalPointerUpRef.current = addEventListener(
+    unsubscribeFromPointerUp();
+    unsubscribeFromPointerUp = addEventListener(
       win,
       'pointerup',
       (event) => {
-        isPressedRef.current = false;
-        stopAutoChange();
+        isPressed = false;
+        stop();
         onStop?.(event);
       },
       { once: true },
     );
 
-    if (!tick(triggerNativeEvent)) {
-      stopAutoChange();
-      return;
+    function tickOrStop() {
+      const shouldContinue = tick(triggerEvent);
+
+      if (!shouldContinue) {
+        stop();
+      }
+
+      return shouldContinue;
     }
 
-    startTickTimeout.start(startDelay, () => {
-      tickInterval.start(tickDelay, () => {
-        if (!tick(triggerNativeEvent)) {
-          stopAutoChange();
-        }
-      });
-    });
+    if (tickOrStop()) {
+      startTickTimeout.start(startDelay, () => tickInterval.start(tickDelay, tickOrStop));
+    }
   }
 
-  React.useEffect(
-    () => () => {
-      stopAutoChange();
-      unsubscribeFromGlobalPointerUpRef.current();
-    },
-    [stopAutoChange],
-  );
-
-  React.useEffect(() => {
-    if (disabled) {
-      isPressedRef.current = false;
-      isTouchingButtonRef.current = false;
-      pointerTypeRef.current = '';
-      stopAutoChange();
+  function stopUnlessTouching() {
+    if (!isTouchingButton) {
+      stop();
     }
-  }, [disabled, stopAutoChange]);
+  }
 
   const pointerHandlers: UsePressAndHoldReturnValue['pointerHandlers'] = {
     onTouchStart() {
-      isTouchingButtonRef.current = true;
+      isTouchingButton = true;
     },
     onTouchEnd() {
-      isTouchingButtonRef.current = false;
+      isTouchingButton = false;
     },
     onPointerDown(event) {
-      if (event.defaultPrevented || event.button || disabled) {
+      if (event.defaultPrevented || event.button || getParams().disabled) {
         return;
       }
 
-      pointerTypeRef.current = event.pointerType;
-      ignoreClickRef.current = false;
-      isPressedRef.current = true;
-      downCoordsRef.current = { x: event.clientX, y: event.clientY };
+      pointerType = event.pointerType;
+      ignoreClick = false;
+      isPressed = true;
+      downX = event.clientX;
+      downY = event.clientY;
 
-      const isTouchPointer = isTouchLikePointerType(event.pointerType);
+      const { nativeEvent } = event;
 
-      if (!isTouchPointer) {
+      if (!isTouchLikePointerType(pointerType)) {
         event.preventDefault();
-        startAutoChange(event.nativeEvent);
-      } else {
-        // Check if the pointerdown was intentional and not the result of a scroll or
-        // pinch-zoom. In that case, we don't want to start the auto-change sequence.
-        intentionalTouchCheckTimeout.start(TOUCH_TIMEOUT, () => {
-          const moves = movesAfterTouchRef.current;
-          movesAfterTouchRef.current = 0;
-          // Only start auto-change if the touch is still pressed (prevents races
-          // with pointerup occurring before the timeout fires on quick taps).
-          const stillPressed = isPressedRef.current;
-          if (stillPressed && moves < MAX_POINTER_MOVES_AFTER_TOUCH) {
-            startAutoChange(event.nativeEvent);
-            ignoreClickRef.current = true; // synthesized click after hold should be ignored
-          } else {
-            // No auto-change (simple tap or scroll gesture): `ignoreClickRef` is still `false`
-            // from this pointerdown, so the click handler performs a single action.
-            stopAutoChange();
-          }
-        });
+        start(nativeEvent);
+        return;
       }
+
+      // Check if the pointerdown was intentional and not the result of a scroll or
+      // pinch-zoom. In that case, we don't want to start the auto-change sequence.
+      intentionalTouchCheckTimeout.start(TOUCH_TIMEOUT, () => {
+        // Only start auto-change if the touch is still pressed (prevents races
+        // with pointerup occurring before the timeout fires on quick taps).
+        if (isPressed && movesAfterTouch < MAX_POINTER_MOVES_AFTER_TOUCH) {
+          start(nativeEvent);
+          ignoreClick = true; // synthesized click after hold should be ignored
+        } else {
+          // No auto-change (simple tap or scroll gesture): `ignoreClick` is still `false`
+          // from this pointerdown, so the click handler performs a single action.
+          stop();
+        }
+      });
     },
     onPointerUp(event) {
       // Ensure we mark the press as released for touch flows even if auto-change never
       // started, so the delayed auto-change check won't start after a quick tap.
       if (isTouchLikePointerType(event.pointerType)) {
-        isPressedRef.current = false;
+        isPressed = false;
       }
     },
     onPointerMove(event) {
-      if (disabled || !isTouchLikePointerType(event.pointerType) || !isPressedRef.current) {
+      const { disabled, scrollDistance = DEFAULT_SCROLL_DISTANCE } = getParams();
+
+      if (disabled || !isTouchLikePointerType(event.pointerType) || !isPressed) {
         return;
       }
 
-      movesAfterTouchRef.current += 1;
+      movesAfterTouch += 1;
 
-      const { x, y } = downCoordsRef.current;
-      const dx = x - event.clientX;
-      const dy = y - event.clientY;
-
-      if (dx ** 2 + dy ** 2 > scrollDistance ** 2) {
-        stopAutoChange();
+      if ((downX - event.clientX) ** 2 + (downY - event.clientY) ** 2 > scrollDistance ** 2) {
+        stop();
       }
     },
     onMouseEnter(event) {
       if (
-        event.defaultPrevented ||
-        disabled ||
-        !isPressedRef.current ||
-        isTouchingButtonRef.current ||
-        isTouchLikePointerType(pointerTypeRef.current)
+        !event.defaultPrevented &&
+        !getParams().disabled &&
+        isPressed &&
+        !isTouchingButton &&
+        !isTouchLikePointerType(pointerType)
       ) {
-        return;
+        start(event.nativeEvent);
       }
-
-      startAutoChange(event.nativeEvent);
     },
-    onMouseLeave() {
-      if (isTouchingButtonRef.current) {
-        return;
-      }
-
-      stopAutoChange();
-    },
+    onMouseLeave: stopUnlessTouching,
     // Local fallback for the window `pointerup` listener, which an ancestor can stop from
     // reaching the window by calling `stopPropagation`.
-    onMouseUp() {
-      if (isTouchingButtonRef.current) {
-        return;
-      }
-
-      stopAutoChange();
-    },
+    onMouseUp: stopUnlessTouching,
   };
 
-  const shouldSkipClick = useStableCallback((event: React.MouseEvent): boolean => {
+  function shouldSkipClick(event: React.MouseEvent) {
     if (event.defaultPrevented) {
       return true;
     }
-    if (isTouchLikePointerType(pointerTypeRef.current)) {
-      return ignoreClickRef.current;
-    }
-    return event.detail !== 0;
-  });
 
-  return { pointerHandlers, shouldSkipClick };
+    return isTouchLikePointerType(pointerType) ? ignoreClick : event.detail !== 0;
+  }
+
+  function reset() {
+    isPressed = false;
+    isTouchingButton = false;
+    pointerType = '';
+    stop();
+  }
+
+  function release() {
+    stop();
+    unsubscribeFromPointerUp();
+  }
+
+  return [{ pointerHandlers, shouldSkipClick }, reset, release] as const;
+}
+
+/**
+ * Adds press-and-hold behavior to a button element.
+ * On pointer down, performs one action immediately, then after a delay starts
+ * continuous repeated actions at a fixed interval. Handles mouse, touch, and pen
+ * inputs correctly, including Android-specific quirks.
+ */
+export function usePressAndHold(params: UsePressAndHoldParameters): UsePressAndHoldReturnValue {
+  const { disabled } = params;
+
+  const getParams = useStableCallback(() => params);
+  const [pressAndHold, reset, release] = useRefWithInit(() =>
+    createPressAndHold(getParams),
+  ).current;
+
+  React.useEffect(() => release, [release]);
+
+  React.useEffect(() => {
+    if (disabled) {
+      reset();
+    }
+  }, [disabled, reset]);
+
+  return pressAndHold;
 }

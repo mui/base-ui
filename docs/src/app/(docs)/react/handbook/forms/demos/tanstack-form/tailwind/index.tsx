@@ -73,6 +73,10 @@ function TanstackForm() {
           errors.serverName = 'At least 3 characters.';
         }
 
+        if (formValues.numOfInstances && !Number.isInteger(formValues.numOfInstances)) {
+          errors.numOfInstances = 'Enter a whole number.';
+        }
+
         return isEmpty(errors) ? undefined : { form: errors, fields: errors };
       },
     },

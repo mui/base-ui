@@ -3,7 +3,7 @@ import { Tabs } from '@base-ui/react/tabs';
 export default function ExampleAnimatedTabs() {
   return (
     <Tabs.Root className="w-full max-w-xs" defaultValue="overview">
-      <Tabs.List className="relative z-1 -mb-px flex gap-1">
+      <Tabs.List aria-label="Workspace" className="relative z-1 -mb-px flex gap-1">
         <Tabs.Tab className={tabClassName} value="overview">
           Overview
         </Tabs.Tab>

@@ -26,6 +26,35 @@ describe('<PreviewCard.Root />', () => {
 
   const { render, clock } = createRenderer();
 
+  it('closes when the trigger that replaced its own unmounts', async () => {
+    function App(props: { trigger?: string }) {
+      return (
+        <PreviewCard.Root defaultOpen defaultTriggerId="a">
+          {props.trigger && (
+            <PreviewCard.Trigger key={props.trigger} id={props.trigger}>
+              Trigger
+            </PreviewCard.Trigger>
+          )}
+          <PreviewCard.Portal>
+            <PreviewCard.Positioner>
+              <PreviewCard.Popup data-testid="popup" />
+            </PreviewCard.Positioner>
+          </PreviewCard.Portal>
+        </PreviewCard.Root>
+      );
+    }
+    const { setProps } = await render(<App trigger="a" />);
+    await setProps({ trigger: 'b' });
+    await flushMicrotasks();
+    expect(screen.queryByTestId('popup')).not.toBe(null);
+
+    await setProps({ trigger: undefined });
+
+    await waitFor(() => {
+      expect(screen.queryByTestId('popup')).toBe(null);
+    });
+  });
+
   it('keeps the payload while a controlled reopen moves to another trigger', async () => {
     const handle = PreviewCard.createHandle<string>();
     const payloads: Array<string | undefined> = [];
@@ -244,8 +273,8 @@ describe('<PreviewCard.Root />', () => {
             <TestPreviewCard
               rootProps={{
                 open,
-                onOpenChange: (nextOpen) => {
-                  handleChange(open);
+                onOpenChange: (nextOpen, details) => {
+                  handleChange(nextOpen, details);
                   setOpen(nextOpen);
                 },
               }}
@@ -276,8 +305,16 @@ describe('<PreviewCard.Root />', () => {
 
         expect(screen.queryByText('Content')).toBe(null);
         expect(handleChange.mock.calls.length).toBe(2);
-        expect(handleChange.mock.calls[0][0]).toBe(false);
-        expect(handleChange.mock.calls[1][0]).toBe(true);
+        expect(handleChange).toHaveBeenNthCalledWith(
+          1,
+          true,
+          expect.objectContaining({ reason: REASONS.triggerHover, trigger }),
+        );
+        expect(handleChange).toHaveBeenNthCalledWith(
+          2,
+          false,
+          expect.objectContaining({ reason: REASONS.triggerHover, trigger }),
+        );
       });
 
       it('does not close after hovering out of a popup opened externally', async () => {
@@ -357,7 +394,7 @@ describe('<PreviewCard.Root />', () => {
               rootProps={{
                 open,
                 onOpenChange: (nextOpen) => {
-                  handleChange(open);
+                  handleChange(nextOpen);
                   setOpen(nextOpen);
                 },
               }}
@@ -390,8 +427,7 @@ describe('<PreviewCard.Root />', () => {
         await flushMicrotasks();
 
         expect(screen.getByText('Content')).not.toBe(null);
-        expect(handleChange).toHaveBeenCalledTimes(1);
-        expect(handleChange).toHaveBeenNthCalledWith(1, false);
+        expect(handleChange).toHaveBeenCalledExactlyOnceWith(true);
       });
     });
 
@@ -448,19 +484,19 @@ describe('<PreviewCard.Root />', () => {
     describe('prop: delay', () => {
       clock.withFakeTimers();
 
-      it('should open after delay with rest type by default', async () => {
+      it('opens after a fixed delay even if the pointer moves across the trigger', async () => {
         await render(<TestPreviewCard triggerProps={{ delay: 100 }} />);
 
         const trigger = screen.getByRole('link', { name: 'Link' });
 
         fireEvent.mouseEnter(trigger);
-        fireEvent.mouseMove(trigger);
-
-        await flushMicrotasks();
-
+        fireEvent.mouseMove(trigger, { clientX: 10 });
+        await tick(60);
+        fireEvent.mouseMove(trigger, { clientX: 30, movementX: 20 });
+        await tick(39);
         expect(screen.queryByText('Content')).toBe(null);
 
-        await tick(100);
+        await tick(1);
 
         await flushMicrotasks();
 

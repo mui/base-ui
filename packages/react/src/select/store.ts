@@ -4,6 +4,8 @@ import { hasNullItemLabel, stringifyAsValue } from '../internals/resolveValueLab
 import type { Group } from '../internals/resolveValueLabel';
 import { popupStoreSelectors } from '../utils/popups/store';
 import { isKeyboardOpen } from '../utils/isKeyboardOpen';
+import { normalizeScrollOffset } from '../utils/scrollEdges';
+import { getMaxScrollTop } from './popup/utils';
 import type { SelectRoot } from './root/SelectRoot';
 import { ValuePopupStore, valuePopupSelectors } from '../utils/popups/value-popup/ValuePopupStore';
 import type {
@@ -48,7 +50,7 @@ export type State = ValuePopupState & {
   inputProps: HTMLProps;
   highlightedItem: HTMLElement | undefined;
   /** The values of the mounted items in list order, as the list last published them. */
-  itemValues: readonly unknown[];
+  itemValues: readonly any[];
   /**
    * The value `selectedIndex` locates. It follows `selectedValue` while closed and opening. Once
    * open it only moves when the list publishes new items, so selecting an item doesn't move
@@ -62,31 +64,43 @@ export type State = ValuePopupState & {
  * `selectors`, so writing to a ref never notifies subscribers.
  */
 export type SelectStoreContext = ValuePopupContext<SelectRoot.OpenChangeEventDetails> & {
-  readonly popupRef: React.RefObject<HTMLDivElement | null>;
-  readonly scrollHandlerRef: React.RefObject<((element: HTMLDivElement) => void) | null>;
-  readonly scrollArrowsMountedCountRef: React.RefObject<number>;
+  /** Only the presence of scroll arrows affects the list's scrollbar. */
+  scrollArrowCount: number;
+  readonly scrollHandlerRef: React.RefObject<((scroller: HTMLDivElement) => void) | null>;
   readonly valueRef: React.RefObject<HTMLSpanElement | null>;
-  readonly typingRef: React.RefObject<boolean>;
   readonly selectionRef: React.RefObject<{
     allowUnselectedMouseUp: boolean;
     allowSelectedMouseUp: boolean;
     dragY: number;
   }>;
-  readonly firstItemTextRef: React.RefObject<HTMLElement | null>;
+  /**
+   * The latest values of the mounted items in list order. Unlike `itemValues`, it also follows an
+   * item whose value is replaced by an equal one.
+   */
+  readonly valuesRef: React.RefObject<readonly any[]>;
   /** The text elements of the mounted items in list order, as the list last published them. */
   readonly itemTextRefsRef: React.RefObject<ReadonlyArray<React.RefObject<HTMLElement | null>>>;
   readonly alignItemWithTriggerActiveRef: React.RefObject<boolean>;
-  readonly initialValueRef: React.RefObject<any>;
+  /** The value the select first rendered with. */
+  readonly initialValue: any;
   /**
    * Whether the select is wrapped in `Select.FilterProvider`, so real focus stays on
    * `Select.Input` while the list is navigated with `aria-activedescendant`. Fixed for the store's
    * lifetime.
    */
   readonly filterable: boolean;
+  /** Whether the trigger was last pressed by a screen reader. Only a filterable select sets it. */
+  virtualPress: boolean;
 
   // Callbacks. Initialized when the store is constructed and assigned during the root's
   // first render, so they are not `readonly`.
   isItemEqualToValue: State['isItemEqualToValue'];
+  /**
+   * Returns the value and selection mode of the committed render. When options and a controlled
+   * value change together, the items are reconciled before the store syncs, and the store's copy
+   * would clear the new selection. https://github.com/mui/base-ui/issues/5875
+   */
+  getSelection: () => { value: any; multiple: boolean };
   /** `toggledItem` is the item a multiple select's press adds or removes. */
   setValue: (
     nextValue: any,
@@ -95,7 +109,6 @@ export type SelectStoreContext = ValuePopupContext<SelectRoot.OpenChangeEventDet
   ) => void;
   /** Called with the item a multiple select's press toggled, once the change is accepted. */
   onItemToggle: (itemValue: unknown, eventDetails: SelectRoot.ChangeEventDetails) => void;
-  handleScrollArrowVisibility: (scroller: HTMLElement) => void;
   /**
    * Publishes the highlighted element for a filterable select, and reports the highlighted item
    * through `onItemHighlighted` if it changed.
@@ -105,10 +118,8 @@ export type SelectStoreContext = ValuePopupContext<SelectRoot.OpenChangeEventDet
 
 export const selectors = {
   ...valuePopupSelectors,
-  items: (state: State) => state.items,
   hasNullItemLabel: (state: State, enabled: boolean) => enabled && hasNullItemLabel(state.items),
   multiple: (state: State) => state.selectionMode === 'multiple',
-  highlightItemOnHover: (state: State) => state.highlightItemOnHover,
 
   hasSelectedValue: (state: State) => {
     const { selectedValue, itemToStringValue } = state;
@@ -122,9 +133,15 @@ export const selectors = {
     return stringifyAsValue(selectedValue, itemToStringValue) !== '';
   },
 
-  // `open` is the effective open state, so a controlled `open` prop counts.
-  isActiveWhileOpen: (state: State, index: number) =>
-    popupStoreSelectors.open(state) && state.activeIndex === index,
+  // Whether an item is the active one, as a single value so each item needs one subscription. The
+  // highlight stays while the popup closes, but the tab stop doesn't. `open` is the effective open
+  // state, so a controlled `open` prop counts.
+  itemActivity: (state: State, index: number) => {
+    if (state.activeIndex !== index) {
+      return undefined;
+    }
+    return popupStoreSelectors.open(state) ? 'open' : 'closing';
+  },
 
   isSelected: (state: State, itemValue: any) => {
     const comparer = state.isItemEqualToValue;
@@ -142,17 +159,7 @@ export const selectors = {
     // keep a previously selected item marked as selected.
     return compareItemEquality(itemValue, selectedValue, comparer);
   },
-  keyboardOpen: (state: State) => state.keyboardOpen,
-  navigateFromSelected: (state: State) => state.navigateFromSelected,
-  inputProps: (state: State) => state.inputProps,
   highlightedItemId: (state: State) => state.highlightedItem?.id || undefined,
-
-  itemRoot: (state: State) => state.itemRoot,
-
-  scrollUpArrowVisible: (state: State) => state.scrollUpArrowVisible,
-  scrollDownArrowVisible: (state: State) => state.scrollDownArrowVisible,
-
-  hasScrollArrows: (state: State) => state.hasScrollArrows,
 };
 
 export class SelectStore extends ValuePopupStore<
@@ -197,6 +204,17 @@ export class SelectStore extends ValuePopupStore<
     super.setState({ ...newState, selectionAnchor, selectedIndex });
   }
 
+  /** Shows the scroll arrows on the sides the scroller can still scroll to. */
+  syncScrollArrows(scroller: HTMLElement) {
+    const maxScrollTop = getMaxScrollTop(scroller);
+    const scrollTop = normalizeScrollOffset(scroller.scrollTop, maxScrollTop);
+
+    this.update({
+      scrollUpArrowVisible: scrollTop > 0,
+      scrollDownArrowVisible: scrollTop < maxScrollTop,
+    });
+  }
+
   protected prepareOpenChange(nextOpen: boolean, eventDetails: SelectRoot.OpenChangeEventDetails) {
     return {
       ...super.prepareOpenChange(nextOpen, eventDetails),
@@ -207,7 +225,6 @@ export class SelectStore extends ValuePopupStore<
   protected prepareUnmount() {
     return {
       activeIndex: null,
-      openMethod: null,
       scrollUpArrowVisible: false,
       scrollDownArrowVisible: false,
     };

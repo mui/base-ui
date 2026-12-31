@@ -22,10 +22,10 @@ export const SliderLabel = React.forwardRef(function SliderLabel(
   componentProps: SliderLabel.Props,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const { render, className, style, ...elementProps } = componentProps;
   // Keep label id derived from the root and ignore runtime `id` overrides from untyped consumers.
-  const elementPropsWithoutId = elementProps as typeof elementProps & { id?: string | undefined };
-  delete elementPropsWithoutId.id;
+  const { id: ignoredId, ...elementProps } = componentProps as typeof componentProps & {
+    id?: string | undefined;
+  };
 
   const { state, setLabelId, controlRef, rootLabelId } = useSliderRootContext();
 
@@ -47,12 +47,12 @@ export const SliderLabel = React.forwardRef(function SliderLabel(
 
   const labelProps = useLabel({
     id: rootLabelId,
-    render,
+    render: componentProps.render,
     setLabelId,
     focusControl,
   });
 
-  return useRenderElement('div', componentProps, {
+  return useRenderElement('div', elementProps, {
     ref: forwardedRef,
     state,
     props: [labelProps, elementProps],

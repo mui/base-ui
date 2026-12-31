@@ -77,7 +77,6 @@ export function useFieldControl(componentProps: FieldControl.Props): UseFieldCon
 
   useRegisterFieldControl(
     validation.inputRef,
-    id,
     serializedValue,
     getValueFromInput,
     !disabled && !owned,

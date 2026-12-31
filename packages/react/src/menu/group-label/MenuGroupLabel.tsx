@@ -15,19 +15,21 @@ export const MenuGroupLabel = React.forwardRef(function MenuGroupLabel(
   componentProps: MenuGroupLabel.Props,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const { render, className, style, id: idProp, ...elementProps } = componentProps;
+  const { id: idProp, ...elementProps } = componentProps;
 
   const setLabelId = useMenuGroupRootContext();
 
   const id = useRegisteredLabelId(componentProps, setLabelId);
 
-  return useRenderElement('div', componentProps, {
+  return useRenderElement('div', elementProps, {
     ref: forwardedRef,
-    props: {
-      id,
-      'aria-hidden': true,
-      ...elementProps,
-    },
+    props: [
+      {
+        id,
+        'aria-hidden': true,
+      },
+      elementProps,
+    ],
   });
 });
 

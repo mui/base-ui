@@ -1,7 +1,9 @@
 'use client';
 import * as React from 'react';
+import { isHTMLElement } from '@floating-ui/utils/dom';
 import type { InteractionType } from '@base-ui/utils/useEnhancedClickHandler';
 import { FloatingFocusManager } from '../../utils/popups/focus/FloatingFocusManager';
+import { usePopupOpenComplete } from '../../utils/popups/popupStoreUtils';
 import { useHoverPopupInteraction } from '../../utils/popups/interactions/useHoverPopupInteraction';
 import type { FloatingFocusManagerProps } from '../../utils/popups/focus/FloatingFocusManager';
 import { useMenuRootContext } from '../root/MenuRootContext';
@@ -12,7 +14,6 @@ import type { BaseUIComponentProps } from '../../internals/types';
 import type { Side, Align } from '../../internals/useAnchorPositioning';
 import type { TransitionStatus } from '../../internals/useTransitionStatus';
 import { popupTransitionStateMapping } from '../../utils/popups/popupStateMapping';
-import { useOpenChangeComplete } from '../../internals/useOpenChangeComplete';
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
 import { useToolbarRootContext } from '../../toolbar/root/ToolbarRootContext';
@@ -38,9 +39,6 @@ export const MenuPopupPlain = React.forwardRef(function MenuPopupPlain(
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
   const {
-    render,
-    className,
-    style,
     finalFocus,
     id: idProp,
     initialFocus: initialFocusProp,
@@ -55,20 +53,19 @@ export const MenuPopupPlain = React.forwardRef(function MenuPopupPlain(
 
   const open = store.useState('open');
   const transitionStatus = store.useState('transitionStatus');
-  const popupProps = store.useState('popupProps');
+  const popupProps = store.useField('popupProps');
   const mounted = store.useState('mounted');
   const instantType = store.useState('instantType');
   const activeTriggerElement = store.useState('activeTriggerElement');
-  const parent = store.useState('parent');
-  const lastOpenChangeReason = store.useState('lastOpenChangeReason');
+  const parent = store.useField('parent');
   const rootId = store.useState('rootId');
   const floatingTreeRoot = store.useState('popupTree');
-  const closeDelay = store.useState('closeDelay');
-  const hoverEnabled = store.useState('hoverEnabled');
+  const closeDelay = store.useField('closeDelay');
+  const hoverEnabled = store.useField('hoverEnabled');
   const disabled = store.useState('disabled');
-  const openMethod = store.useState('openMethod');
+  const openMethod = store.useField('openMethod');
   const activeTriggerId = store.useState('activeTriggerId');
-  const listElement = store.useState('listElement');
+  const listElement = store.useField('listElement');
 
   const [id, registerIdRef] = useRenderedId(componentProps, generatedPopupId, setRenderedPopupId);
 
@@ -92,15 +89,7 @@ export const MenuPopupPlain = React.forwardRef(function MenuPopupPlain(
     };
   }
 
-  useOpenChangeComplete({
-    open,
-    ref: store.context.popupRef,
-    onComplete() {
-      if (open) {
-        store.context.onOpenChangeComplete?.(true);
-      }
-    },
-  });
+  usePopupOpenComplete(store, open);
 
   React.useEffect(() => {
     function handleClose(event: {
@@ -145,7 +134,7 @@ export const MenuPopupPlain = React.forwardRef(function MenuPopupPlain(
     instant: instantType,
   };
 
-  const element = useRenderElement('div', componentProps, {
+  const element = useRenderElement('div', elementProps, {
     state,
     ref: [forwardedRef, store.context.popupRef, setPopupElement, registerIdRef],
     stateAttributesMapping: popupTransitionStateMapping,
@@ -179,14 +168,28 @@ export const MenuPopupPlain = React.forwardRef(function MenuPopupPlain(
     ],
   });
 
-  const returnFocus =
-    parent.type === undefined ||
-    isContextMenu ||
-    activeTriggerElement != null ||
-    (parent.type === 'menubar' && lastOpenChangeReason !== REASONS.outsidePress);
+  function getDefaultReturnFocus() {
+    if (parent.type === 'menubar') {
+      // The menu that opened takes focus. Returning it to this trigger can reopen this menu.
+      const reason = store.select('lastOpenChangeReason');
+      if (reason === REASONS.siblingOpen) {
+        return false;
+      }
+      return activeTriggerElement != null || reason !== REASONS.outsidePress;
+    }
 
-  // Internal defaults rather than consumer targets, so focus that already moved is respected.
-  const dynamicReturnFocus = submenuRootContext?.getReturnElement ?? parentVirtualFocusRef;
+    if (parent.type === 'menu') {
+      // The trigger can disappear with the submenu or before its exit transition ends.
+      if (parentVirtualFocusRef?.current) {
+        return parentVirtualFocusRef.current;
+      }
+      if (isHTMLElement(activeTriggerElement) && activeTriggerElement.isConnected) {
+        return submenuRootContext?.getReturnElement?.() ?? activeTriggerElement;
+      }
+      return parent.store.state.listElement ?? parent.store.context.popupRef.current ?? false;
+    }
+    return true;
+  }
 
   return (
     <FloatingFocusManager
@@ -194,8 +197,8 @@ export const MenuPopupPlain = React.forwardRef(function MenuPopupPlain(
       openInteractionType={openMethod}
       modal={isContextMenu}
       disabled={!mounted}
-      returnFocus={finalFocus ?? dynamicReturnFocus ?? returnFocus}
-      explicitReturnFocus={finalFocus === undefined && dynamicReturnFocus ? false : undefined}
+      returnFocus={finalFocus}
+      getDefaultReturnFocus={finalFocus === undefined ? getDefaultReturnFocus : undefined}
       initialFocus={initialFocus}
       restoreFocus
       getInsideElements={
@@ -251,6 +254,8 @@ export interface MenuPopupProps extends BaseUIComponentProps<'div', MenuPopupSta
    * - `RefObject`: Move focus to the ref element.
    * - `function`: Called with the interaction type (`mouse`, `touch`, `pen`, or `keyboard`).
    *   Return an element to focus, `true` to use the default behavior, or `false`/`undefined` to do nothing.
+   *
+   * If an outside press closes the popup and moves focus to another control or popup, focus stays there.
    */
   finalFocus?:
     | boolean

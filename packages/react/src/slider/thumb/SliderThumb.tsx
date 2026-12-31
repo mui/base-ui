@@ -1,19 +1,14 @@
 'use client';
 import * as React from 'react';
-import * as ReactDOM from 'react-dom';
-import { useStableCallback } from '@base-ui/utils/useStableCallback';
-import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { useMergedRefs } from '@base-ui/utils/useMergedRefs';
 import { visuallyHidden } from '@base-ui/utils/visuallyHidden';
-import { ownerWindow } from '@base-ui/utils/owner';
-import { script as prehydrationScript } from '#prehydration/slider/thumb';
 import { clamp } from '@base-ui/utils/clamp';
 import { formatNumber } from '@base-ui/utils/formatNumber';
 import { contains } from '@base-ui/utils/shadowDom';
+import { script as prehydrationScript } from '#prehydration/slider/thumb';
 import type { BaseUIComponentProps } from '../../internals/types';
 import { mergeProps } from '../../merge-props';
 import { useBaseUiId } from '../../internals/useBaseUiId';
-import { useIsHydrating } from '../../utils/useIsHydrating';
 import { useFormatLocale } from '../../utils/useFormatLocale';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { valueToPercent } from '../../utils/valueToPercent';
@@ -34,16 +29,13 @@ import { useFieldRootContext } from '../../internals/field-root-context/FieldRoo
 import { useSetFieldFocused } from '../../internals/field-root-context/useSetFieldFocused';
 import { matchesFocusVisible } from '../../utils/popups/element';
 import { useLabelableId } from '../../internals/labelable-provider/useLabelableId';
-import { getMidpoint } from '../utils/getMidpoint';
 import { getSliderValue } from '../utils/getSliderValue';
 import { getDecimalPrecision } from '../../utils/decimal';
 import { roundValueToStep } from '../utils/roundValueToStep';
 import type { SliderRootState } from '../root/SliderRoot';
-import { useSliderRootContext } from '../root/SliderRootContext';
+import { useSliderRootContext, useSliderVisibility } from '../root/SliderRootContext';
 import { sliderStateAttributesMapping } from '../root/stateAttributesMapping';
 import * as SliderThumbDataAttributes from './SliderThumbDataAttributes';
-
-const ALL_KEYS = new Set([...COMPOSITE_KEYS, PAGE_UP, PAGE_DOWN]);
 
 function getDefaultAriaValueText(
   values: readonly number[],
@@ -93,9 +85,7 @@ export const SliderThumb = React.forwardRef(function SliderThumb(
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
   const {
-    render,
     children: childrenProp,
-    className,
     'aria-describedby': ariaDescribedByProp,
     'aria-label': ariaLabelProp,
     'aria-labelledby': ariaLabelledByProp,
@@ -110,15 +100,14 @@ export const SliderThumb = React.forwardRef(function SliderThumb(
     onFocus: onFocusProp,
     onKeyDown: onKeyDownProp,
     tabIndex: tabIndexProp,
-    style,
     ...elementProps
   } = componentProps;
 
   const id = useBaseUiId(idProp);
 
+  const context = useSliderRootContext();
   const {
     lastUsedThumbIndex,
-    controlRef,
     validation,
     format,
     handleInputChange,
@@ -129,14 +118,11 @@ export const SliderThumb = React.forwardRef(function SliderThumb(
     locale,
     form,
     name,
-    pressedThumbCenterOffsetRef,
-    pressedThumbIndexRef,
     renderBeforeHydration,
     setActive,
-    setIndicatorPosition,
     state,
     thumbRefs,
-  } = useSliderRootContext();
+  } = context;
   const {
     activeThumbIndex: activeIndex,
     disabled: contextDisabled,
@@ -159,7 +145,6 @@ export const SliderThumb = React.forwardRef(function SliderThumb(
 
   const { setTouched, validationMode } = useFieldRootContext();
 
-  const thumbRef = React.useRef<HTMLElement>(null);
   const inputRef = React.useRef<HTMLInputElement>(null);
   const setFocused = useSetFieldFocused(disabled, inputRef);
   const restoringFocusVisibleRef = React.useRef(false);
@@ -171,8 +156,10 @@ export const SliderThumb = React.forwardRef(function SliderThumb(
   const thumbMetadata = React.useMemo(
     () => ({
       inputId,
+      disabled,
+      valueIndex: indexProp,
     }),
-    [inputId],
+    [inputId, disabled, indexProp],
   );
 
   const { ref: listItemRef, index: compositeIndex } = useCompositeListItem<ThumbMetadata>({
@@ -180,121 +167,10 @@ export const SliderThumb = React.forwardRef(function SliderThumb(
   });
 
   const index = !range ? 0 : (indexProp ?? compositeIndex);
-  const last = index === sliderValues.length - 1;
   const thumbValue = sliderValues[index];
   const thumbValuePercent = valueToPercent(thumbValue, min, max);
 
-  const [positionPercent, setPositionPercent] = React.useState<number | undefined>();
-  const isHydrating = useIsHydrating();
-
-  const safeLastUsedThumbIndex =
-    lastUsedThumbIndex >= 0 && lastUsedThumbIndex < sliderValues.length ? lastUsedThumbIndex : -1;
-
-  // The last position and indicator edge applied, including updates that haven't rendered yet.
-  const appliedInsetRef = React.useRef<[number | undefined, number]>([undefined, -1]);
-
-  const getInsetPosition = useStableCallback((sync?: boolean) => {
-    const control = controlRef.current;
-    const thumb = thumbRef.current;
-    if (!control || !thumb) {
-      return;
-    }
-
-    const thumbRect = thumb.getBoundingClientRect();
-    const controlRect = control.getBoundingClientRect();
-
-    const side = vertical ? 'height' : 'width';
-
-    // A hidden control measures 0, so keep the last position until it can be measured again.
-    if (!controlRect[side]) {
-      return;
-    }
-
-    // the total travel distance adjusted to account for the thumb size
-    const controlSize = controlRect[side] - thumbRect[side];
-    // px distance from the starting edge (inline-start or bottom) to the thumb center
-    const thumbOffsetFromControlEdge =
-      thumbRect[side] / 2 + (controlSize * thumbValuePercent) / 100;
-    const nextPositionPercent = (thumbOffsetFromControlEdge / controlRect[side]) * 100;
-    // `min === max` has no valid position, which hides the thumb.
-    const nextInsetPosition = Number.isFinite(nextPositionPercent)
-      ? nextPositionPercent
-      : undefined;
-
-    // The indicator edge this thumb drives: 0 = start, 1 = end, -1 = none.
-    let indicatorEdge = -1;
-    if (index === 0) {
-      indicatorEdge = 0;
-    } else if (last) {
-      indicatorEdge = 1;
-    }
-
-    const [appliedPosition, appliedEdge] = appliedInsetRef.current;
-    if (nextInsetPosition === appliedPosition && indicatorEdge === appliedEdge) {
-      return;
-    }
-
-    appliedInsetRef.current = [nextInsetPosition, indicatorEdge];
-
-    const update = () => {
-      setPositionPercent(nextInsetPosition);
-
-      if (indicatorEdge === 0) {
-        setIndicatorPosition((prevPosition) => [nextInsetPosition, prevPosition[1]]);
-      } else if (indicatorEdge === 1) {
-        setIndicatorPosition((prevPosition) => [prevPosition[0], nextInsetPosition]);
-      }
-    };
-
-    if (sync) {
-      ReactDOM.flushSync(update);
-    } else {
-      update();
-    }
-  });
-
-  useIsoLayoutEffect(() => {
-    if (inset) {
-      getInsetPosition();
-    }
-    // `index` and `last` decide which indicator edge this thumb drives.
-  }, [getInsetPosition, inset, thumbValuePercent, index, last]);
-
-  useIsoLayoutEffect(() => {
-    if (!inset) {
-      return undefined;
-    }
-
-    let resizeObserver: ResizeObserver | undefined;
-    let cancelled = false;
-
-    // The control's ref attaches after this descendant's layout effect runs.
-    queueMicrotask(() => {
-      const control = controlRef.current;
-      const thumb = thumbRef.current;
-
-      if (cancelled || !control || !thumb) {
-        return;
-      }
-
-      const ResizeObserverCtor = ownerWindow(control).ResizeObserver;
-      if (typeof ResizeObserverCtor === 'function') {
-        // Observer callbacks run before paint; flush so a resize never paints a stale position.
-        resizeObserver = new ResizeObserverCtor(() => getInsetPosition(true));
-        resizeObserver.observe(control);
-        resizeObserver.observe(thumb);
-      }
-
-      // Still before the first paint, so flush to avoid a frame with the thumb hidden.
-      // The observer exists first, so an unmount during this flush disconnects it.
-      getInsetPosition(true);
-    });
-
-    return () => {
-      cancelled = true;
-      resizeObserver?.disconnect();
-    };
-  }, [controlRef, getInsetPosition, inset]);
+  const visibility = useSliderVisibility(context, thumbValuePercent);
 
   const startEdge = vertical ? 'bottom' : 'insetInlineStart';
   const crossOffsetProperty = vertical ? 'left' : 'top';
@@ -302,7 +178,7 @@ export const SliderThumb = React.forwardRef(function SliderThumb(
   let zIndex: number | undefined;
   if (activeIndex === index) {
     zIndex = range ? 2 : 1;
-  } else if (range && safeLastUsedThumbIndex === index) {
+  } else if (range && lastUsedThumbIndex === index) {
     zIndex = 1;
   }
 
@@ -312,17 +188,14 @@ export const SliderThumb = React.forwardRef(function SliderThumb(
   } else {
     thumbStyle = {
       position: 'absolute',
-      [startEdge]: inset ? 'var(--position)' : `${thumbValuePercent}%`,
+      // Edge-aligned thumbs shift inward by `0.5 - value` of their size, which `Slider.Control` measures.
+      [startEdge]: inset
+        ? `calc(${thumbValuePercent}% + ${0.5 - thumbValuePercent / 100} * var(--base-ui-slider-thumb-size-${index}, 0px))`
+        : `${thumbValuePercent}%`,
       [crossOffsetProperty]: '50%',
       translate: `${(vertical || !rtl ? -1 : 1) * 50}% ${(vertical ? 1 : -1) * 50}%`,
       zIndex,
-      ...(inset && {
-        ['--position' as string]: `${positionPercent ?? 0}%`,
-        visibility:
-          (renderBeforeHydration && isHydrating) || positionPercent === undefined
-            ? ('hidden' as const)
-            : undefined,
-      }),
+      visibility,
     };
   }
 
@@ -331,8 +204,22 @@ export const SliderThumb = React.forwardRef(function SliderThumb(
     cssWritingMode = rtl ? 'vertical-rl' : 'vertical-lr';
   }
 
-  const ariaLabel =
-    typeof getAriaLabelProp === 'function' ? getAriaLabelProp(index) : ariaLabelProp;
+  let ariaLabel = ariaLabelProp;
+  if (typeof getAriaLabelProp === 'function') {
+    ariaLabel = thumbValue !== undefined ? getAriaLabelProp(index) : undefined;
+  }
+
+  let ariaValueText: string | undefined;
+  if (typeof getAriaValueTextProp !== 'function') {
+    ariaValueText =
+      ariaValueTextProp ?? getDefaultAriaValueText(sliderValues, index, format, formatLocale);
+  } else if (thumbValue !== undefined) {
+    ariaValueText = getAriaValueTextProp(
+      formatNumber(thumbValue, formatLocale, format),
+      thumbValue,
+      index,
+    );
+  }
 
   const inputProps = mergeProps<'input'>(
     {
@@ -341,11 +228,7 @@ export const SliderThumb = React.forwardRef(function SliderThumb(
       'aria-describedby': ariaDescribedByProp,
       'aria-orientation': orientation,
       'aria-valuenow': thumbValue,
-      'aria-valuetext':
-        typeof getAriaValueTextProp === 'function'
-          ? getAriaValueTextProp(formatNumber(thumbValue, formatLocale, format), thumbValue, index)
-          : (ariaValueTextProp ??
-            getDefaultAriaValueText(sliderValues, index, format, formatLocale)),
+      'aria-valuetext': ariaValueText,
       disabled,
       form,
       id: inputId,
@@ -390,33 +273,32 @@ export const SliderThumb = React.forwardRef(function SliderThumb(
       },
       onKeyDown(event: React.KeyboardEvent) {
         const { key } = event;
+        const isPageKey = key === PAGE_UP || key === PAGE_DOWN;
 
-        if (event.defaultPrevented || !ALL_KEYS.has(key)) {
+        if (event.defaultPrevented || !(isPageKey || COMPOSITE_KEYS.has(key))) {
           return;
         }
 
-        if (COMPOSITE_KEYS.has(key)) {
+        if (!isPageKey) {
           event.stopPropagation();
         }
 
         let newValue: number;
         if (key === END) {
-          newValue =
-            range && Number.isFinite(sliderValues[index + 1])
-              ? sliderValues[index + 1] - step * minStepsBetweenValues
-              : max;
+          newValue = Number.isFinite(sliderValues[index + 1])
+            ? sliderValues[index + 1] - step * minStepsBetweenValues
+            : max;
         } else if (key === HOME) {
-          newValue =
-            range && Number.isFinite(sliderValues[index - 1])
-              ? sliderValues[index - 1] + step * minStepsBetweenValues
-              : min;
+          newValue = Number.isFinite(sliderValues[index - 1])
+            ? sliderValues[index - 1] + step * minStepsBetweenValues
+            : min;
         } else {
           // The remaining keys are the arrow and page keys.
           const forward =
             key === ARROW_UP || key === PAGE_UP || key === (rtl ? ARROW_LEFT : ARROW_RIGHT);
           newValue = getNewValue(
             roundValueToStep(thumbValue, step, min),
-            event.shiftKey || key === PAGE_UP || key === PAGE_DOWN ? largeStep : step,
+            event.shiftKey || isPageKey ? largeStep : step,
             forward ? 1 : -1,
             min,
             max,
@@ -473,35 +355,23 @@ export const SliderThumb = React.forwardRef(function SliderThumb(
 
   const mergedInputRef = useMergedRefs(inputRef, validation.inputRef, inputRefProp);
 
-  return useRenderElement('div', componentProps, {
+  return useRenderElement('div', elementProps, {
     state: { ...state, disabled },
-    ref: [forwardedRef, listItemRef, thumbRef],
+    ref: [forwardedRef, listItemRef],
     props: [
       {
         [SliderThumbDataAttributes.index as string]: index,
+        ['data-base-ui-slider-thumb' as string]: inset ? '' : undefined,
         children: (
           <React.Fragment>
             {childrenProp}
             <input ref={mergedInputRef} {...inputProps} suppressHydrationWarning />
-            {/* Rendered with the last thumb to ensure all preceding thumbs are already in the DOM. */}
-            {inset && last && renderBeforeHydration && (
-              <PrehydrationScript script={prehydrationScript} />
-            )}
+            {/* Any thumb can be the last one parsed, regardless of its value index. */}
+            {renderBeforeHydration && <PrehydrationScript script={prehydrationScript} />}
           </React.Fragment>
         ),
         id,
-        onPointerDown(event) {
-          // Keep disabled thumbs from writing transient pointer state.
-          if (disabled) {
-            return;
-          }
-
-          pressedThumbIndexRef.current = index;
-          pressedThumbCenterOffsetRef.current =
-            (vertical ? event.clientY : event.clientX) - getMidpoint(event.currentTarget, vertical);
-        },
         style: thumbStyle,
-        suppressHydrationWarning: renderBeforeHydration || undefined,
       },
       elementProps,
     ],
@@ -511,6 +381,9 @@ export const SliderThumb = React.forwardRef(function SliderThumb(
 
 export interface ThumbMetadata {
   inputId: string | undefined;
+  disabled: boolean;
+  // The `index` prop, which names the thumb's value when set.
+  valueIndex: number | undefined;
 }
 
 export interface SliderThumbState extends SliderRootState {}
@@ -540,8 +413,7 @@ export interface SliderThumbProps extends Omit<
   getAriaValueText?:
     ((formattedValue: string, value: number, index: number) => string) | null | undefined;
   /**
-   * The index of the thumb which corresponds to the index of its value in the
-   * `value` or `defaultValue` array.
+   * The zero-based index of the thumb in the values sorted from lowest to highest.
    * This prop is required to support server-side rendering for range sliders
    * with multiple thumbs.
    * @example

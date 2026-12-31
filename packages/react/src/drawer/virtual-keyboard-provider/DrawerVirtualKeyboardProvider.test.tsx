@@ -1,8 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import * as React from 'react';
 import { Drawer } from '@base-ui/react/drawer';
+import { platform } from '@base-ui/utils/platform';
 import { act, fireEvent, flushMicrotasks, screen, waitFor } from '@mui/internal-test-utils';
-import { createRenderer, firePointer, isJSDOM } from '#test-utils';
+import { createRenderer, firePointer, fireTouch, isJSDOM, waitSingleFrame } from '#test-utils';
 import { useDrawerVirtualKeyboardContext } from './DrawerVirtualKeyboardContext';
 
 const platformMock = vi.hoisted(() => ({ android: false }));
@@ -27,22 +28,10 @@ vi.mock('@base-ui/utils/platform', async () => {
 describe('<Drawer.VirtualKeyboardProvider />', () => {
   const { render } = createRenderer();
 
-  function createTouch(target: EventTarget, point: { clientX: number; clientY: number }) {
-    if (typeof Touch === 'function') {
-      return new Touch({
-        identifier: 1,
-        target,
-        ...point,
-      });
-    }
-
-    return point;
-  }
-
   function createNativeTouchEnd(target: EventTarget, point: { clientX: number; clientY: number }) {
     const touchEnd = new Event('touchend', { bubbles: true, cancelable: true });
     Object.defineProperty(touchEnd, 'changedTouches', {
-      value: [createTouch(target, point)],
+      value: [{ identifier: 1, target, ...point }],
       configurable: true,
     });
     Object.defineProperty(touchEnd, 'touches', {
@@ -58,7 +47,7 @@ describe('<Drawer.VirtualKeyboardProvider />', () => {
   ) {
     const touchCancel = new Event('touchcancel', { bubbles: true, cancelable: true });
     Object.defineProperty(touchCancel, 'changedTouches', {
-      value: [createTouch(target, point)],
+      value: [{ identifier: 1, target, ...point }],
       configurable: true,
     });
     Object.defineProperty(touchCancel, 'touches', {
@@ -828,7 +817,7 @@ describe('<Drawer.VirtualKeyboardProvider />', () => {
       const input = screen.getByTestId('input');
 
       await act(async () => {
-        input.focus();
+        input.focus({ preventScroll: true });
         scroll.scrollTop = 0;
         visualViewport.resize(500);
       });
@@ -1097,7 +1086,7 @@ describe('<Drawer.VirtualKeyboardProvider />', () => {
           <Drawer.VirtualKeyboardProvider>
             <Drawer.Portal>
               <Drawer.Viewport>
-                <Drawer.Popup>
+                <Drawer.Popup initialFocus={false}>
                   <Drawer.Content
                     data-testid="scroll"
                     style={{ height: 420, overflowY: 'auto', paddingBottom: 20 }}
@@ -1115,22 +1104,19 @@ describe('<Drawer.VirtualKeyboardProvider />', () => {
       const scroll = screen.getByTestId('scroll');
       const input = screen.getByTestId('input');
 
+      await act(() => input.focus({ preventScroll: true }));
+      expect(input).toHaveFocus();
+      expect(scroll.scrollTop).toBe(0);
+
       await act(async () => {
-        input.focus();
-        scroll.scrollTop = 0;
         visualViewport.setScale(1.5);
-        visualViewport.resize(500);
+        visualViewport.resize(300);
+        await waitSingleFrame();
       });
 
-      await waitFor(() => {
-        expect(scroll.style.paddingBottom).toBe('20px');
-      });
-      await waitFor(() => {
-        expect(scroll.style.scrollPaddingBottom).toBe('');
-      });
-      await waitFor(() => {
-        expect(scroll.scrollTop).toBe(0);
-      });
+      expect(scroll.style.paddingBottom).toBe('20px');
+      expect(scroll.style.scrollPaddingBottom).toBe('');
+      expect(scroll.scrollTop).toBe(0);
     } finally {
       visualViewport.restore();
       restoreInnerHeight();
@@ -1174,14 +1160,7 @@ describe('<Drawer.VirtualKeyboardProvider />', () => {
       document.elementFromPoint = () => input;
 
       try {
-        fireEvent.touchStart(input, {
-          touches: [
-            createTouch(input, {
-              clientX: 12,
-              clientY: 34,
-            }),
-          ],
-        });
+        fireTouch(input, 'touchstart', { identifier: 1, clientX: 12, clientY: 34 });
 
         await waitFor(() => {
           expect(backdrop).toHaveAttribute('data-swiping', '');
@@ -1240,14 +1219,7 @@ describe('<Drawer.VirtualKeyboardProvider />', () => {
     document.elementFromPoint = () => input;
 
     try {
-      fireEvent.touchStart(input, {
-        touches: [
-          createTouch(input, {
-            clientX: 0,
-            clientY: 0,
-          }),
-        ],
-      });
+      fireTouch(input, 'touchstart', { identifier: 1, clientX: 0, clientY: 0 });
 
       const touchEnd = createNativeTouchEnd(input, {
         clientX: 0,
@@ -1300,9 +1272,7 @@ describe('<Drawer.VirtualKeyboardProvider />', () => {
       document.elementFromPoint = () => button;
 
       try {
-        fireEvent.touchStart(input, {
-          touches: [createTouch(input, { clientX: 0, clientY: 0 })],
-        });
+        fireTouch(input, 'touchstart', { identifier: 1, clientX: 0, clientY: 0 });
 
         // The native touchend is still dispatched on the touchstart input.
         const touchEnd = createNativeTouchEnd(input, { clientX: 5, clientY: 5 });
@@ -1364,9 +1334,7 @@ describe('<Drawer.VirtualKeyboardProvider />', () => {
         document.elementFromPoint = () => host;
         shadowRoot.elementFromPoint = () => button;
 
-        fireEvent.touchStart(input, {
-          touches: [createTouch(input, { clientX: 0, clientY: 0 })],
-        });
+        fireTouch(input, 'touchstart', { identifier: 1, clientX: 0, clientY: 0 });
 
         const touchEnd = createNativeTouchEnd(input, { clientX: 5, clientY: 5 });
 
@@ -1411,9 +1379,7 @@ describe('<Drawer.VirtualKeyboardProvider />', () => {
     document.elementFromPoint = () => input;
 
     try {
-      fireEvent.touchStart(input, {
-        touches: [createTouch(input, { clientX: 0, clientY: 0 })],
-      });
+      fireTouch(input, 'touchstart', { identifier: 1, clientX: 0, clientY: 0 });
 
       const touchEnd = createNativeTouchEnd(input, { clientX: 0, clientY: 0 });
 
@@ -1456,9 +1422,7 @@ describe('<Drawer.VirtualKeyboardProvider />', () => {
     document.elementFromPoint = () => input;
 
     try {
-      fireEvent.touchStart(input, {
-        touches: [createTouch(input, { clientX: 0, clientY: 0 })],
-      });
+      fireTouch(input, 'touchstart', { identifier: 1, clientX: 0, clientY: 0 });
 
       const touchEnd = createNativeTouchEnd(input, { clientX: 0, clientY: 0 });
 
@@ -1505,9 +1469,7 @@ describe('<Drawer.VirtualKeyboardProvider />', () => {
     document.elementFromPoint = () => label;
 
     try {
-      fireEvent.touchStart(label, {
-        touches: [createTouch(label, { clientX: 24, clientY: 48 })],
-      });
+      fireTouch(label, 'touchstart', { identifier: 1, clientX: 24, clientY: 48 });
 
       const touchEnd = createNativeTouchEnd(label, { clientX: 24, clientY: 48 });
 
@@ -1550,14 +1512,7 @@ describe('<Drawer.VirtualKeyboardProvider />', () => {
       document.elementFromPoint = () => input;
 
       try {
-        fireEvent.touchStart(input, {
-          touches: [
-            createTouch(input, {
-              clientX: 0,
-              clientY: 0,
-            }),
-          ],
-        });
+        fireTouch(input, 'touchstart', { identifier: 1, clientX: 0, clientY: 0 });
 
         await flushMicrotasks();
 
@@ -1643,14 +1598,7 @@ describe('<Drawer.VirtualKeyboardProvider />', () => {
     document.elementFromPoint = () => input;
 
     try {
-      fireEvent.touchStart(input, {
-        touches: [
-          createTouch(input, {
-            clientX: 0,
-            clientY: 0,
-          }),
-        ],
-      });
+      fireTouch(input, 'touchstart', { identifier: 1, clientX: 0, clientY: 0 });
 
       const touchCancel = createNativeTouchCancel(input, {
         clientX: 0,
@@ -1715,14 +1663,7 @@ describe('<Drawer.VirtualKeyboardProvider />', () => {
         expect(parentPopup).toHaveAttribute('data-nested-drawer-open', '');
       });
 
-      fireEvent.touchStart(input, {
-        touches: [
-          createTouch(input, {
-            clientX: 0,
-            clientY: 0,
-          }),
-        ],
-      });
+      fireTouch(input, 'touchstart', { identifier: 1, clientX: 0, clientY: 0 });
 
       const touchEnd = createNativeTouchEnd(input, {
         clientX: 0,
@@ -1772,14 +1713,7 @@ describe('<Drawer.VirtualKeyboardProvider />', () => {
       document.elementFromPoint = () => input;
 
       try {
-        fireEvent.touchStart(input, {
-          touches: [
-            createTouch(input, {
-              clientX: 0,
-              clientY: 0,
-            }),
-          ],
-        });
+        fireTouch(input, 'touchstart', { identifier: 1, clientX: 0, clientY: 0 });
 
         const touchEnd = createNativeTouchEnd(input, {
           clientX: 0,
@@ -1836,9 +1770,7 @@ describe('<Drawer.VirtualKeyboardProvider />', () => {
         document.elementFromPoint = () => input;
 
         try {
-          fireEvent.touchStart(input, {
-            touches: [createTouch(input, { clientX: 0, clientY: 0 })],
-          });
+          fireTouch(input, 'touchstart', { identifier: 1, clientX: 0, clientY: 0 });
 
           const touchEnd = createNativeTouchEnd(input, {
             clientX: 0,
@@ -1905,9 +1837,7 @@ describe('<Drawer.VirtualKeyboardProvider />', () => {
         document.elementFromPoint = () => input;
 
         try {
-          fireEvent.touchStart(input, {
-            touches: [createTouch(input, { clientX: 0, clientY: 0 })],
-          });
+          fireTouch(input, 'touchstart', { identifier: 1, clientX: 0, clientY: 0 });
 
           const touchEnd = createNativeTouchEnd(input, {
             clientX: 0,
@@ -1978,9 +1908,7 @@ describe('<Drawer.VirtualKeyboardProvider />', () => {
         document.elementFromPoint = () => second;
 
         try {
-          fireEvent.touchStart(second, {
-            touches: [createTouch(second, { clientX: 0, clientY: 0 })],
-          });
+          fireTouch(second, 'touchstart', { identifier: 1, clientX: 0, clientY: 0 });
 
           const touchEnd = createNativeTouchEnd(second, { clientX: 0, clientY: 0 });
 
@@ -2276,14 +2204,14 @@ describe('<Drawer.VirtualKeyboardProvider />', () => {
         scroll.scrollTo = scrollToSpy as unknown as typeof scroll.scrollTo;
 
         await act(async () => {
-          first.focus();
+          first.focus({ preventScroll: true });
           visualViewport.resize(500);
         });
 
         scrollToSpy.mockClear();
 
         await act(async () => {
-          second.focus();
+          second.focus({ preventScroll: true });
           vi.advanceTimersToNextFrame();
           vi.advanceTimersToNextFrame();
         });
@@ -2571,9 +2499,7 @@ describe('<Drawer.VirtualKeyboardProvider />', () => {
       document.elementFromPoint = () => input;
 
       try {
-        fireEvent.touchStart(input, {
-          touches: [createTouch(input, { clientX: 12, clientY: 34 })],
-        });
+        fireTouch(input, 'touchstart', { identifier: 1, clientX: 12, clientY: 34 });
 
         const touchEnd = createNativeTouchEnd(input, { clientX: 12, clientY: 34 });
         await act(async () => {
@@ -2672,9 +2598,7 @@ describe('<Drawer.VirtualKeyboardProvider />', () => {
       document.elementFromPoint = () => input;
 
       try {
-        fireEvent.touchStart(input, {
-          touches: [createTouch(input, { clientX: 12, clientY: 34 })],
-        });
+        fireTouch(input, 'touchstart', { identifier: 1, clientX: 12, clientY: 34 });
 
         const touchEnd = createNativeTouchEnd(input, { clientX: 12, clientY: 34 });
         await act(async () => {
@@ -2767,8 +2691,9 @@ describe('<Drawer.VirtualKeyboardProvider />', () => {
         visualViewport.resize(500);
       });
 
+      // The geometry is mocked, so keep the browser's own focus scroll out of it.
       await act(async () => {
-        input.focus();
+        input.focus({ preventScroll: true });
       });
 
       // Let the first alignment check measure the squeezed geometry, then settle it.
@@ -2946,9 +2871,7 @@ describe('<Drawer.VirtualKeyboardProvider />', () => {
         document.elementFromPoint = () => textarea;
 
         try {
-          fireEvent.touchStart(textarea, {
-            touches: [createTouch(textarea, { clientX: 24, clientY: 300 })],
-          });
+          fireTouch(textarea, 'touchstart', { identifier: 1, clientX: 24, clientY: 300 });
 
           await act(async () => {
             textarea.dispatchEvent(createNativeTouchEnd(textarea, { clientX: 24, clientY: 300 }));
@@ -3283,9 +3206,7 @@ describe('<Drawer.VirtualKeyboardProvider />', () => {
       document.elementFromPoint = () => labelText;
 
       try {
-        fireEvent.touchStart(labelText, {
-          touches: [createTouch(labelText, { clientX: 24, clientY: 48 })],
-        });
+        fireTouch(labelText, 'touchstart', { identifier: 1, clientX: 24, clientY: 48 });
 
         const touchEnd = createNativeTouchEnd(labelText, { clientX: 24, clientY: 48 });
 
@@ -3350,9 +3271,7 @@ describe('<Drawer.VirtualKeyboardProvider />', () => {
     document.elementFromPoint = () => label;
 
     try {
-      fireEvent.touchStart(label, {
-        touches: [createTouch(label, { clientX: 24, clientY: 48 })],
-      });
+      fireTouch(label, 'touchstart', { identifier: 1, clientX: 24, clientY: 48 });
       const touchEnd = createNativeTouchEnd(label, { clientX: 24, clientY: 48 });
       await act(async () => {
         label.dispatchEvent(touchEnd);
@@ -3390,9 +3309,7 @@ describe('<Drawer.VirtualKeyboardProvider />', () => {
     document.elementFromPoint = () => editor;
 
     try {
-      fireEvent.touchStart(editor, {
-        touches: [createTouch(editor, { clientX: 0, clientY: 0 })],
-      });
+      fireTouch(editor, 'touchstart', { identifier: 1, clientX: 0, clientY: 0 });
 
       const touchEnd = createNativeTouchEnd(editor, { clientX: 0, clientY: 0 });
 
@@ -3436,9 +3353,7 @@ describe('<Drawer.VirtualKeyboardProvider />', () => {
       document.elementFromPoint = () => inner;
 
       try {
-        fireEvent.touchStart(inner, {
-          touches: [createTouch(inner, { clientX: 0, clientY: 0 })],
-        });
+        fireTouch(inner, 'touchstart', { identifier: 1, clientX: 0, clientY: 0 });
 
         const touchEnd = createNativeTouchEnd(inner, { clientX: 0, clientY: 0 });
 
@@ -3484,9 +3399,7 @@ describe('<Drawer.VirtualKeyboardProvider />', () => {
         y === 16 ? input : wrapper) as typeof document.elementFromPoint;
 
       try {
-        fireEvent.touchStart(wrapper, {
-          touches: [createTouch(wrapper, { clientX: 0, clientY: 0 })],
-        });
+        fireTouch(wrapper, 'touchstart', { identifier: 1, clientX: 0, clientY: 0 });
 
         const touchEnd = createNativeTouchEnd(wrapper, { clientX: 0, clientY: 0 });
 
@@ -3527,14 +3440,10 @@ describe('<Drawer.VirtualKeyboardProvider />', () => {
       document.elementFromPoint = () => input;
 
       try {
-        fireEvent.touchStart(input, {
-          touches: [createTouch(input, { clientX: 0, clientY: 0 })],
-        });
+        fireTouch(input, 'touchstart', { identifier: 1, clientX: 0, clientY: 0 });
 
         // Moving past INPUT_TAP_MOVE_THRESHOLD (10px) marks the gesture as a scroll, not a tap.
-        fireEvent.touchMove(input, {
-          touches: [createTouch(input, { clientX: 0, clientY: 80 })],
-        });
+        fireTouch(input, 'touchmove', { identifier: 1, clientX: 0, clientY: 80 });
 
         const touchEnd = createNativeTouchEnd(input, { clientX: 0, clientY: 80 });
 
@@ -3546,12 +3455,8 @@ describe('<Drawer.VirtualKeyboardProvider />', () => {
         expect(touchEnd.defaultPrevented).toBe(false);
         expect(focusSpy).not.toHaveBeenCalled();
 
-        fireEvent.touchStart(input, {
-          touches: [createTouch(input, { clientX: 0, clientY: 0 })],
-        });
-        fireEvent.touchMove(input, {
-          touches: [createTouch(input, { clientX: 0, clientY: 5 })],
-        });
+        fireTouch(input, 'touchstart', { identifier: 1, clientX: 0, clientY: 0 });
+        fireTouch(input, 'touchmove', { identifier: 1, clientX: 0, clientY: 5 });
         const shortMoveTouchEnd = createNativeTouchEnd(input, { clientX: 0, clientY: 5 });
         await act(async () => {
           input.dispatchEvent(shortMoveTouchEnd);
@@ -3686,9 +3591,7 @@ describe('<Drawer.VirtualKeyboardProvider />', () => {
         x === 0 && y === 0 ? clear : input) as typeof document.elementFromPoint;
 
       try {
-        fireEvent.touchStart(clear, {
-          touches: [createTouch(clear, { clientX: 0, clientY: 0 })],
-        });
+        fireTouch(clear, 'touchstart', { identifier: 1, clientX: 0, clientY: 0 });
 
         const touchEnd = createNativeTouchEnd(clear, { clientX: 0, clientY: 0 });
 
@@ -3735,9 +3638,7 @@ describe('<Drawer.VirtualKeyboardProvider />', () => {
       });
 
       try {
-        fireEvent.touchStart(input, {
-          touches: [createTouch(input, { clientX: 0, clientY: 0 })],
-        });
+        fireTouch(input, 'touchstart', { identifier: 1, clientX: 0, clientY: 0 });
 
         const touchEnd = createNativeTouchEnd(input, { clientX: 0, clientY: 0 });
 
@@ -3968,10 +3869,8 @@ describe('<Drawer.VirtualKeyboardProvider />', () => {
           expect(screen.getByTestId('popup')).toHaveAttribute('data-closed', '');
         });
 
-        fireEvent.touchStart(input, {
-          touches: [createTouch(input, { clientX: 0, clientY: 0 })],
-        });
-        fireEvent.touchMove(input, { touches: [] });
+        fireTouch(input, 'touchstart', { identifier: 1, clientX: 0, clientY: 0 });
+        fireTouch(input, 'touchmove', { touches: [] });
         input.dispatchEvent(createNativeTouchEnd(input, { clientX: 0, clientY: 0 }));
 
         expect(input).not.toHaveFocus();
@@ -4005,9 +3904,7 @@ describe('<Drawer.VirtualKeyboardProvider />', () => {
     document.elementFromPoint = () => outside;
 
     try {
-      fireEvent.touchStart(inside, {
-        touches: [createTouch(inside, { clientX: 0, clientY: 0 })],
-      });
+      fireTouch(inside, 'touchstart', { identifier: 1, clientX: 0, clientY: 0 });
       inside.dispatchEvent(createNativeTouchEnd(inside, { clientX: 0, clientY: 0 }));
 
       expect(inside).not.toHaveFocus();
@@ -4037,9 +3934,7 @@ describe('<Drawer.VirtualKeyboardProvider />', () => {
     document.elementFromPoint = () => null;
 
     try {
-      fireEvent.touchStart(input, {
-        touches: [createTouch(input, { clientX: 0, clientY: 0 })],
-      });
+      fireTouch(input, 'touchstart', { identifier: 1, clientX: 0, clientY: 0 });
       const touchEnd = createNativeTouchEnd(input, { clientX: 0, clientY: 0 });
       input.dispatchEvent(touchEnd);
 
@@ -4074,15 +3969,13 @@ describe('<Drawer.VirtualKeyboardProvider />', () => {
       Object.defineProperty(window, 'PointerEvent', { configurable: true, value: undefined });
 
       try {
-        fireEvent.touchStart(input, {
-          touches: [createTouch(input, { clientX: 10, clientY: 20 })],
-        });
+        fireTouch(input, 'touchstart', { identifier: 1, clientX: 10, clientY: 20 });
         const touchEnd = new Event('touchend', { bubbles: true, cancelable: true });
         Object.defineProperties(touchEnd, {
           changedTouches: { configurable: true, value: [] },
           touches: {
             configurable: true,
-            value: [createTouch(input, { clientX: 10, clientY: 20 })],
+            value: [{ identifier: 1, target: input, clientX: 10, clientY: 20 }],
           },
         });
         input.dispatchEvent(touchEnd);
@@ -4118,9 +4011,7 @@ describe('<Drawer.VirtualKeyboardProvider />', () => {
     document.elementFromPoint = () => null;
 
     try {
-      fireEvent.touchStart(input, {
-        touches: [createTouch(input, { clientX: 10, clientY: 20 })],
-      });
+      fireTouch(input, 'touchstart', { identifier: 1, clientX: 10, clientY: 20 });
       const touchEnd = createNativeTouchEnd(input, { clientX: 10, clientY: 20 });
       touchEnd.composedPath = () => [window];
       input.dispatchEvent(touchEnd);
@@ -4148,9 +4039,7 @@ describe('<Drawer.VirtualKeyboardProvider />', () => {
     );
 
     const input = screen.getByTestId('input');
-    fireEvent.touchStart(input, {
-      touches: [createTouch(input, { clientX: 10, clientY: 20 })],
-    });
+    fireTouch(input, 'touchstart', { identifier: 1, clientX: 10, clientY: 20 });
     await act(async () => {
       const touchEnd = new Event('touchend', { bubbles: true, cancelable: true });
       Object.defineProperties(touchEnd, {
@@ -4196,6 +4085,281 @@ describe('<Drawer.VirtualKeyboardProvider />', () => {
         Object.defineProperty(window, 'visualViewport', originalDescriptor);
       }
     }
+  });
+
+  describe.skipIf(isJSDOM)('textarea caret', () => {
+    const TEXT = 'Some existing text';
+
+    async function renderTextarea(props: React.ComponentProps<'textarea'>, container?: ShadowRoot) {
+      await render(
+        <Drawer.Root open modal={false}>
+          <Drawer.VirtualKeyboardProvider>
+            <Drawer.Portal container={container}>
+              <Drawer.Viewport>
+                <Drawer.Popup initialFocus={false}>
+                  <label htmlFor="note" data-testid="label">
+                    Note
+                  </label>
+                  <textarea
+                    id="note"
+                    data-testid="textarea"
+                    style={{
+                      display: 'block',
+                      width: 300,
+                      height: 100,
+                      padding: 0,
+                      border: 0,
+                      font: '20px/25px monospace',
+                    }}
+                    {...props}
+                  />
+                  <span data-testid="five-characters" style={{ font: '20px/25px monospace' }}>
+                    12345
+                  </span>
+                </Drawer.Popup>
+              </Drawer.Viewport>
+            </Drawer.Portal>
+          </Drawer.VirtualKeyboardProvider>
+        </Drawer.Root>,
+      );
+    }
+
+    async function tap(
+      target: HTMLElement,
+      offsetX: number,
+      offsetY: number,
+      duringTouch?: () => void,
+    ) {
+      const rect = target.getBoundingClientRect();
+      const point = { clientX: rect.left + offsetX, clientY: rect.top + offsetY };
+      const touchEnd = createNativeTouchEnd(target, point);
+
+      fireTouch(target, 'touchstart', { identifier: 1, ...point });
+      await act(async () => {
+        duringTouch?.();
+        target.dispatchEvent(touchEnd);
+        await flushMicrotasks();
+      });
+
+      expect(touchEnd.defaultPrevented).toBe(true);
+    }
+
+    function getSelectionRange(textarea: HTMLTextAreaElement) {
+      return [textarea.selectionStart, textarea.selectionEnd];
+    }
+
+    it('places the caret after the text when tapping to the right of it', async () => {
+      await renderTextarea({ defaultValue: TEXT });
+      const textarea = screen.getByTestId<HTMLTextAreaElement>('textarea');
+
+      await tap(textarea, 280, 12);
+
+      expect(textarea).toHaveFocus();
+      expect(getSelectionRange(textarea)).toEqual([TEXT.length, TEXT.length]);
+    });
+
+    it('places the caret at the tapped position, replacing the previous one', async () => {
+      await renderTextarea({ defaultValue: TEXT });
+      const textarea = screen.getByTestId<HTMLTextAreaElement>('textarea');
+      textarea.setSelectionRange(10, 12);
+      // Without `caretPositionFromPoint` (Safari < 26.2) the selection is collapsed instead.
+      const expected = 'caretPositionFromPoint' in document ? 5 : 12;
+
+      await tap(textarea, screen.getByTestId('five-characters').getBoundingClientRect().width, 12);
+
+      expect(textarea).toHaveFocus();
+      expect(getSelectionRange(textarea)).toEqual([expected, expected]);
+    });
+
+    it.each([
+      { name: 'unfocused', focused: false, start: 0, end: 0 },
+      { name: 'unfocused with the word selected', focused: false, start: 5, end: 13 },
+      { name: 'focused at the start of the word', focused: true, start: 5, end: 5 },
+      { name: 'focused at the end of the word', focused: true, start: 13, end: 13 },
+    ])('keeps a long-press selection when initially $name', async ({ focused, start, end }) => {
+      await renderTextarea({ defaultValue: TEXT });
+      const textarea = screen.getByTestId<HTMLTextAreaElement>('textarea');
+      await act(async () => {
+        textarea.focus();
+        textarea.setSelectionRange(start, end);
+        if (!focused) {
+          textarea.blur();
+        }
+      });
+      expect(document.activeElement === textarea).toBe(focused);
+      expect(getSelectionRange(textarea)).toEqual([start, end]);
+
+      // Safari selects the word before touchend, even when the keyboard is still closed.
+      await tap(textarea, 100, 12, () => {
+        textarea.focus();
+        textarea.setSelectionRange(5, 13);
+      });
+
+      expect(textarea).toHaveFocus();
+      expect(getSelectionRange(textarea)).toEqual([5, 13]);
+    });
+
+    it('collapses an unchanged selection when reopening the keyboard', async () => {
+      await renderTextarea({ defaultValue: TEXT });
+      const textarea = screen.getByTestId<HTMLTextAreaElement>('textarea');
+      await act(async () => {
+        textarea.focus();
+        textarea.setSelectionRange(5, 13);
+      });
+      expect(textarea).toHaveFocus();
+      expect(getSelectionRange(textarea)).toEqual([5, 13]);
+
+      await tap(textarea, 280, 12);
+
+      const offset = 'caretPositionFromPoint' in document ? TEXT.length : 13;
+      expect(getSelectionRange(textarea)).toEqual([offset, offset]);
+    });
+
+    it('does not place the caret in the wrong line of a multi-line text', async () => {
+      const value = 'First line\nSecond line\nThird line';
+      await renderTextarea({ defaultValue: value });
+      const textarea = screen.getByTestId<HTMLTextAreaElement>('textarea');
+      // WebKit reports the offset within the tapped line, so the caret goes after the text.
+      const expected = platform.engine.webkit ? value.length : 'First line\nSecond line'.length;
+
+      await tap(textarea, 280, 37);
+
+      expect(textarea).toHaveFocus();
+      expect(getSelectionRange(textarea)).toEqual([expected, expected]);
+    });
+
+    it('keeps a selection made in an onFocus handler', async () => {
+      await renderTextarea({
+        defaultValue: TEXT,
+        onFocus: (event) => event.currentTarget.select(),
+      });
+      const textarea = screen.getByTestId<HTMLTextAreaElement>('textarea');
+
+      await tap(textarea, 280, 12);
+
+      expect(textarea).toHaveFocus();
+      expect(getSelectionRange(textarea)).toEqual([0, TEXT.length]);
+    });
+
+    it.each([
+      { name: 'appends to untouched text', start: 0, end: 0, expected: TEXT.length },
+      { name: 'keeps the previous caret', start: 4, end: 4, expected: 4 },
+      { name: 'collapses the previous selection', start: 1, end: 4, expected: 4 },
+    ])('$name when the browser cannot look up the position', async ({ start, end, expected }) => {
+      await renderTextarea({ defaultValue: TEXT });
+      const textarea = screen.getByTestId<HTMLTextAreaElement>('textarea');
+      textarea.setSelectionRange(start, end);
+      Object.defineProperty(document, 'caretPositionFromPoint', {
+        configurable: true,
+        value: undefined,
+      });
+
+      try {
+        await tap(textarea, 1, 12);
+      } finally {
+        Reflect.deleteProperty(document, 'caretPositionFromPoint');
+      }
+
+      expect(textarea).toHaveFocus();
+      expect(getSelectionRange(textarea)).toEqual([expected, expected]);
+    });
+
+    it.each([
+      { name: 'into', within: false },
+      { name: 'within', within: true },
+    ])('places the caret at the tap when focus moves $name a shadow root', async ({ within }) => {
+      const host = document.createElement('div');
+      document.body.append(host);
+
+      try {
+        const shadowRoot = host.attachShadow({ mode: 'open' });
+        await renderTextarea({ defaultValue: TEXT }, shadowRoot);
+        const textarea = shadowRoot.querySelector('textarea')!;
+        const previousInput = document.createElement('input');
+        textarea.after(previousInput);
+        if (within) {
+          await act(async () => previousInput.focus());
+        }
+        expect(shadowRoot.activeElement).toBe(within ? previousInput : null);
+
+        const fiveCharacters = shadowRoot.querySelector('[data-testid="five-characters"]')!;
+        await tap(textarea, fiveCharacters.getBoundingClientRect().width, 12);
+
+        const expected = 'caretPositionFromPoint' in document ? 5 : TEXT.length;
+        expect(shadowRoot.activeElement).toBe(textarea);
+        expect(getSelectionRange(textarea)).toEqual([expected, expected]);
+      } finally {
+        host.remove();
+      }
+    });
+
+    it.each([{ name: 'parent' }, { name: 'document' }])(
+      'keeps a selection made in a $name capture listener',
+      async ({ name }) => {
+        await renderTextarea({ defaultValue: TEXT });
+        const textarea = screen.getByTestId<HTMLTextAreaElement>('textarea');
+        const target = name === 'document' ? document : textarea.parentElement!;
+        const handleFocus = () => textarea.select();
+        target.addEventListener('focus', handleFocus, true);
+
+        try {
+          await tap(textarea, 280, 12);
+          expect(getSelectionRange(textarea)).toEqual([0, TEXT.length]);
+        } finally {
+          target.removeEventListener('focus', handleFocus, true);
+        }
+      },
+    );
+
+    it('does not move the caret when leaving the previous input changes the text', async () => {
+      await renderTextarea({ defaultValue: '' });
+      const textarea = screen.getByTestId<HTMLTextAreaElement>('textarea');
+      const previousInput = document.createElement('input');
+      textarea.after(previousInput);
+      previousInput.addEventListener('blur', () => {
+        textarea.value = TEXT;
+        textarea.setSelectionRange(TEXT.length, TEXT.length);
+      });
+      await act(async () => previousInput.focus());
+      expect(previousInput).toHaveFocus();
+
+      await tap(textarea, 280, 12);
+
+      expect(textarea).toHaveFocus();
+      expect(getSelectionRange(textarea)).toEqual([TEXT.length, TEXT.length]);
+    });
+
+    it('does not blur the textarea when setting the selection focuses it (iOS 18)', async () => {
+      const onFocus = vi.fn();
+      const onBlur = vi.fn();
+      await renderTextarea({ defaultValue: TEXT, onFocus, onBlur });
+      const textarea = screen.getByTestId<HTMLTextAreaElement>('textarea');
+      const setSelectionRange = textarea.setSelectionRange;
+      textarea.setSelectionRange = (...args) => {
+        textarea.focus();
+        setSelectionRange.apply(textarea, args);
+      };
+
+      await tap(textarea, 280, 12);
+
+      expect(getSelectionRange(textarea)).toEqual([TEXT.length, TEXT.length]);
+      expect(onFocus).toHaveBeenCalledTimes(1);
+      expect(onBlur).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      { name: 'initial', offset: 0 },
+      { name: 'previous', offset: 4 },
+    ])('keeps the $name caret position when tapping the label', async ({ offset }) => {
+      await renderTextarea({ defaultValue: TEXT });
+      const textarea = screen.getByTestId<HTMLTextAreaElement>('textarea');
+      textarea.setSelectionRange(offset, offset);
+
+      await tap(screen.getByTestId('label'), 5, 5);
+
+      expect(textarea).toHaveFocus();
+      expect(getSelectionRange(textarea)).toEqual([offset, offset]);
+    });
   });
 
   describe('layout viewport resized for the keyboard (Chrome on iOS)', () => {
@@ -4324,7 +4488,7 @@ describe('<Drawer.VirtualKeyboardProvider />', () => {
 
           // The visual viewport shrinks first; the layout viewport follows a frame later.
           await act(async () => {
-            input.focus();
+            input.focus({ preventScroll: true });
             scroll.scrollTop = 0;
             visualViewport.resize(500);
             vi.advanceTimersToNextFrame();
@@ -4548,9 +4712,7 @@ describe('<Drawer.VirtualKeyboardProvider />', () => {
           const input = screen.getByTestId('input');
 
           const tap = async () => {
-            fireEvent.touchStart(input, {
-              touches: [createTouch(input, { clientX: 0, clientY: 0 })],
-            });
+            fireTouch(input, 'touchstart', { identifier: 1, clientX: 0, clientY: 0 });
             const touchEnd = createNativeTouchEnd(input, { clientX: 0, clientY: 0 });
             await act(async () => {
               input.dispatchEvent(touchEnd);

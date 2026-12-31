@@ -34,9 +34,9 @@ describe('PopupTriggerMap', () => {
     const map = new PopupTriggerMap();
     const button = document.createElement('button');
 
-    map.add('trigger', button);
+    map.set('trigger', button);
 
-    expect(map.getById('trigger')).toBe(button);
+    expect(map.get('trigger')).toBe(button);
     expect(map.hasElement(button)).toBe(true);
     expect(map.hasMatchingElement((element) => element === button)).toBe(true);
   });
@@ -46,10 +46,10 @@ describe('PopupTriggerMap', () => {
     const first = document.createElement('button');
     const second = document.createElement('button');
 
-    map.add('trigger', first);
-    map.add('trigger', second);
+    map.set('trigger', first);
+    map.set('trigger', second);
 
-    expect(map.getById('trigger')).toBe(second);
+    expect(map.get('trigger')).toBe(second);
     expect(map.hasElement(first)).toBe(false);
     expect(map.hasElement(second)).toBe(true);
   });
@@ -58,10 +58,10 @@ describe('PopupTriggerMap', () => {
     const map = new PopupTriggerMap();
     const button = document.createElement('button');
 
-    map.add('trigger', button);
+    map.set('trigger', button);
     map.delete('trigger');
 
-    expect(map.getById('trigger')).toBeUndefined();
+    expect(map.get('trigger')).toBeUndefined();
     expect(map.hasElement(button)).toBe(false);
     expect(map.hasMatchingElement((element) => element === button)).toBe(false);
   });
@@ -77,13 +77,13 @@ describe('useTriggerRegistration', () => {
       <TestTrigger id="trigger" store={store} element={element} repeat={3} />,
     );
 
-    expect(store.context.triggerElements.getById('trigger')).toBe(element);
+    expect(store.context.triggerElements.get('trigger')).toBe(element);
     expect(store.context.triggerElements.hasElement(element)).toBe(true);
     expect(store.state.triggerCount).toBe(0);
     expect(spy).not.toHaveBeenCalled();
 
     unmount();
-    expect(store.context.triggerElements.getById('trigger')).toBeUndefined();
+    expect(store.context.triggerElements.get('trigger')).toBeUndefined();
     expect(store.context.triggerElements.hasElement(element)).toBe(false);
     expect(store.state.triggerCount).toBe(0);
     expect(spy).not.toHaveBeenCalled();
@@ -98,19 +98,19 @@ describe('useTriggerRegistration', () => {
       <TestTrigger id="first" store={store} element={element} />,
     );
 
-    expect(store.context.triggerElements.getById('first')).toBe(element);
+    expect(store.context.triggerElements.get('first')).toBe(element);
     expect(store.state.triggerCount).toBe(0);
     expect(spy).not.toHaveBeenCalled();
 
     rerender(<TestTrigger id="second" store={store} element={element} />);
 
-    expect(store.context.triggerElements.getById('first')).toBeUndefined();
-    expect(store.context.triggerElements.getById('second')).toBe(element);
+    expect(store.context.triggerElements.get('first')).toBeUndefined();
+    expect(store.context.triggerElements.get('second')).toBe(element);
     expect(store.state.triggerCount).toBe(0);
     expect(spy).not.toHaveBeenCalled();
 
     unmount();
-    expect(store.context.triggerElements.getById('second')).toBeUndefined();
+    expect(store.context.triggerElements.get('second')).toBeUndefined();
     expect(store.context.triggerElements.hasElement(element)).toBe(false);
     expect(store.state.triggerCount).toBe(0);
     expect(spy).not.toHaveBeenCalled();
@@ -137,13 +137,13 @@ describe('useTriggerRegistration', () => {
     const { rerender, unmount } = render(<Probe store={first} />);
     const initialRegister = registerRef as unknown as (element: Element | null) => void;
 
-    expect(first.context.triggerElements.getById('trigger')).toBe(element);
+    expect(first.context.triggerElements.get('trigger')).toBe(element);
 
     rerender(<Probe store={second} />);
 
     expect(registerRef).toBe(initialRegister);
-    expect(first.context.triggerElements.getById('trigger')).toBeUndefined();
-    expect(second.context.triggerElements.getById('trigger')).toBe(element);
+    expect(first.context.triggerElements.get('trigger')).toBeUndefined();
+    expect(second.context.triggerElements.get('trigger')).toBe(element);
 
     // A retained callback from before the migration must still act on the current store.
     const replacement = document.createElement('button');
@@ -152,11 +152,11 @@ describe('useTriggerRegistration', () => {
       initialRegister(replacement);
     });
 
-    expect(first.context.triggerElements.getById('trigger')).toBeUndefined();
-    expect(second.context.triggerElements.getById('trigger')).toBe(replacement);
+    expect(first.context.triggerElements.get('trigger')).toBeUndefined();
+    expect(second.context.triggerElements.get('trigger')).toBe(replacement);
 
     unmount();
-    expect(second.context.triggerElements.getById('trigger')).toBeUndefined();
+    expect(second.context.triggerElements.get('trigger')).toBeUndefined();
   });
 
   describe('callers that pass the callback straight into a ref', () => {
@@ -194,7 +194,7 @@ describe('useTriggerRegistration', () => {
       // effect commits.
       rerender(<RefOnlyTrigger id="trigger" store={store} />);
 
-      expect(store.context.triggerElements.getById('trigger')).toBe(element);
+      expect(store.context.triggerElements.get('trigger')).toBe(element);
       expect(store.context.triggerElements.size).toBe(1);
     });
 
@@ -204,12 +204,12 @@ describe('useTriggerRegistration', () => {
       const { rerender, unmount } = render(<RefOnlyTrigger id="first" store={store} />);
       const element = screen.getByTestId('trigger');
 
-      expect(store.context.triggerElements.getById('first')).toBe(element);
+      expect(store.context.triggerElements.get('first')).toBe(element);
 
       rerender(<RefOnlyTrigger id="second" store={store} />);
 
-      expect(store.context.triggerElements.getById('first')).toBeUndefined();
-      expect(store.context.triggerElements.getById('second')).toBe(element);
+      expect(store.context.triggerElements.get('first')).toBeUndefined();
+      expect(store.context.triggerElements.get('second')).toBe(element);
       expect(store.context.triggerElements.size).toBe(1);
 
       unmount();
@@ -224,11 +224,11 @@ describe('useTriggerRegistration', () => {
 
     const { unmount } = render(<TestTrigger id="trigger" store={store} element={element} />);
 
-    expect(store.context.triggerElements.getById('trigger')).toBe(element);
+    expect(store.context.triggerElements.get('trigger')).toBe(element);
     expect(store.state.triggerCount).toBe(1);
 
     unmount();
-    expect(store.context.triggerElements.getById('trigger')).toBeUndefined();
+    expect(store.context.triggerElements.get('trigger')).toBeUndefined();
     expect(store.state.triggerCount).toBe(0);
   });
 });

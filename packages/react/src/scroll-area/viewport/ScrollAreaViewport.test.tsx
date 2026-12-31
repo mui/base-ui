@@ -1,12 +1,18 @@
 import * as React from 'react';
 import * as ReactDOM from 'react-dom';
-import { expect, vi, describe, it, afterEach, onTestFinished } from 'vitest';
+import { expect, vi, describe, it, beforeEach, afterEach, onTestFinished } from 'vitest';
 import type { CDPSession } from '@vitest/browser-playwright';
 import { platform } from '@base-ui/utils/platform';
 import { ownerDocument } from '@base-ui/utils/owner';
 import { ScrollArea } from '@base-ui/react/scroll-area';
 import { DirectionProvider } from '@base-ui/react/direction-provider';
-import { createRenderer, isJSDOM, describeConformance, waitSingleFrame } from '#test-utils';
+import {
+  createRenderer,
+  isJSDOM,
+  describeConformance,
+  resetBrowserPointer,
+  waitSingleFrame,
+} from '#test-utils';
 import {
   act,
   fireEvent,
@@ -26,6 +32,35 @@ describe('<ScrollArea.Viewport />', () => {
       return render(<ScrollArea.Root>{node}</ScrollArea.Root>);
     },
   }));
+
+  it('tolerates a custom render that drops the viewport ref when the content resizes', async () => {
+    const callbacks: (() => void)[] = [];
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(callback: () => void) {
+          callbacks.push(callback);
+        }
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+    onTestFinished(() => {
+      vi.unstubAllGlobals();
+    });
+
+    await render(
+      <ScrollArea.Root>
+        <ScrollArea.Viewport render={({ ref, ...props }) => <div {...props} />}>
+          <ScrollArea.Content />
+        </ScrollArea.Viewport>
+      </ScrollArea.Root>,
+    );
+
+    expect(callbacks.length).toBeGreaterThan(0);
+    expect(() => callbacks.forEach((callback) => callback())).not.toThrow();
+  });
 
   // Properties register once per module instance. Only jsdom can load a fresh instance:
   // `vi.resetModules` doesn't reload modules in browser mode. React 17 has no insertion effects.
@@ -315,6 +350,9 @@ describe('<ScrollArea.Viewport />', () => {
   describe('data-scrolling attribute', () => {
     const { render: renderWithClock, clock } = createRenderer();
 
+    // A pointer resting over the viewport counts as user interaction.
+    beforeEach(resetBrowserPointer);
+
     clock.withFakeTimers();
 
     it('adds [data-scrolling] attribute when viewport is scrolled', async () => {
@@ -401,7 +439,10 @@ describe('<ScrollArea.Viewport />', () => {
     it('keeps ignoring programmatic scrolls in mouse modality', async () => {
       await renderWithClock(
         <ScrollArea.Root style={{ width: 200, height: 200 }}>
-          <ScrollArea.Viewport data-testid="viewport" style={{ width: '100%', height: '100%' }}>
+          <ScrollArea.Viewport
+            data-testid="viewport"
+            style={{ width: '100%', height: '100%', pointerEvents: 'none' }}
+          >
             <div style={{ width: 1000, height: 1000 }} />
           </ScrollArea.Viewport>
         </ScrollArea.Root>,
@@ -413,8 +454,6 @@ describe('<ScrollArea.Viewport />', () => {
 
       await clock.tickAsync(200);
       fireEvent.scroll(viewport, { target: { scrollTop: 1 } });
-
-      await clock.tickAsync(SCROLL_TIMEOUT);
 
       expect(viewport).not.toHaveAttribute('data-scrolling');
     });
