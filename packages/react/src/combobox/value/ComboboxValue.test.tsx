@@ -855,6 +855,41 @@ describe('<Combobox.Value />', () => {
       expect(screen.getByTestId('value')).toHaveTextContent('Select an option');
     });
 
+    it('uses placeholder when object items do not have a value property', async () => {
+      const items = [
+        { id: 1, label: 'Option 1' },
+        { id: 2, label: 'Option 2' },
+      ];
+
+      const { user } = await render(
+        <Combobox.Root items={items}>
+          <Combobox.Trigger data-testid="value">
+            <Combobox.Value placeholder="Select an option" />
+          </Combobox.Trigger>
+          <Combobox.Portal>
+            <Combobox.Positioner>
+              <Combobox.Popup>
+                <Combobox.List>
+                  {(item: (typeof items)[number]) => (
+                    <Combobox.Item key={item.id} value={item}>
+                      {item.label}
+                    </Combobox.Item>
+                  )}
+                </Combobox.List>
+              </Combobox.Popup>
+            </Combobox.Positioner>
+          </Combobox.Portal>
+        </Combobox.Root>,
+      );
+
+      const trigger = screen.getByTestId('value');
+      expect(trigger).toHaveTextContent('Select an option');
+
+      await user.click(trigger);
+      await user.click(await screen.findByRole('option', { name: 'Option 2' }));
+      expect(trigger).toHaveTextContent('Option 2');
+    });
+
     it('supports ReactNode as placeholder', async () => {
       await render(
         <Combobox.Root>

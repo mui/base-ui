@@ -50,7 +50,10 @@ export function hasNullItemLabel(items: ItemsInput): boolean {
     return items != null && 'null' in items;
   }
 
-  return someLabeledItem(items, (item) => item != null && item.value == null && item.label != null);
+  return someLabeledItem(
+    items,
+    (item) => item != null && item.value === null && item.label != null,
+  );
 }
 
 export function stringifyAsLabel(item: any, itemToStringLabel?: (item: any) => string) {
