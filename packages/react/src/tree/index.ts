@@ -23,7 +23,6 @@ export type {
   TreeItemCollection,
   TreeGroupedItemCollection,
   TreeItemGroup,
-  TreeGroupKey,
 } from './items/itemCollection';
 
 export type * from './root/TreeRoot';

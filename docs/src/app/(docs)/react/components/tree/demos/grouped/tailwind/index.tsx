@@ -57,7 +57,7 @@ export default function ExampleTreeGrouped() {
         </Tree.Label>
         <Tree.List className="box-content w-68 border border-neutral-200 bg-white p-1 text-neutral-950 dark:border-neutral-700 dark:bg-neutral-950 dark:text-white">
           {items.groups.map((group) => (
-            <Tree.Group key={group.reactKey} items={group.items} className="block pb-2 last:pb-0">
+            <Tree.Group key={group.key} items={group.items} className="block pb-2 last:pb-0">
               <Tree.GroupLabel className={GROUP_LABEL_CLASS}>{group.key}</Tree.GroupLabel>
               <Tree.Collection>
                 {(item: Tree.DefaultItem) => (

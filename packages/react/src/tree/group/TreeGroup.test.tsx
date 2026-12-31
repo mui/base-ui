@@ -74,7 +74,7 @@ describeTree('<Tree.Group />', ({ renderElement, renderToString, parts }) => {
         <parts.List aria-label="Groceries">
           {items.groups.map((group) => (
             <Tree.Group
-              key={group.reactKey}
+              key={group.key}
               items={copyItems ? group.items.slice() : group.items}
               data-testid={group.key}
             >
@@ -192,7 +192,7 @@ describeTree('<Tree.Group />', ({ renderElement, renderToString, parts }) => {
       <parts.Root items={GROCERIES}>
         <parts.List aria-label="Groceries">
           {groupGroceries(GROCERIES).groups.map((group) => (
-            <Tree.Group key={group.reactKey} items={group.items}>
+            <Tree.Group key={group.key} items={group.items}>
               <Tree.GroupLabel>{group.key}</Tree.GroupLabel>
               <TreeItems items={group.items} />
             </Tree.Group>
@@ -249,7 +249,7 @@ describeTree('<Tree.Group />', ({ renderElement, renderToString, parts }) => {
     }) {
       Tree.useVisibleItems();
       return props.groups.map((group, index) => (
-        <Tree.Group key={group.reactKey} items={group.items} data-testid={group.key}>
+        <Tree.Group key={group.key} items={group.items} data-testid={group.key}>
           <TreeItems items={group.items.slice(0, props.rows[index])} />
         </Tree.Group>
       ));
@@ -328,7 +328,7 @@ describeTree('<Tree.Group />', ({ renderElement, renderToString, parts }) => {
           group.items.some((item) => item.value === row.value),
         );
         return groupRows.length === 0 ? null : (
-          <Tree.Group key={group.reactKey} items={group.items} data-testid={group.key}>
+          <Tree.Group key={group.key} items={group.items} data-testid={group.key}>
             {groupRows.map((item) => (
               <parts.Item key={item.value} value={item.value}>
                 {item.label}

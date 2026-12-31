@@ -36,7 +36,6 @@ export type {
   TreeItemCollection as ItemCollection,
   TreeGroupedItemCollection as GroupedItemCollection,
   TreeItemGroup as ItemGroup,
-  TreeGroupKey as GroupKey,
 } from './items/itemCollection';
 export type {
   TreeDefaultItem as DefaultItem,

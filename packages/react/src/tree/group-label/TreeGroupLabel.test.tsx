@@ -103,7 +103,7 @@ describe('<Tree.GroupLabel />', () => {
           <Tree.Root items={items}>
             <Tree.List aria-label="Files">
               {items.groups.map((group) => (
-                <Tree.Group key={group.reactKey} items={group.items}>
+                <Tree.Group key={group.key} items={group.items}>
                   <Tree.GroupLabel>{group.key}</Tree.GroupLabel>
                   {group.items.map((item) => (
                     <Tree.Item key={item.value} value={item.value}>

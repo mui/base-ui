@@ -77,7 +77,7 @@ function VirtualizedTreeList(props: { windowRef: React.Ref<WindowHandle> }) {
       >
         {groupedWindow.groups.map((windowGroup) => (
           <Tree.Group
-            key={windowGroup.group.reactKey}
+            key={windowGroup.group.key}
             items={windowGroup.group.items}
             className={styles.Group}
           >
@@ -159,7 +159,7 @@ function VirtualizedTreeWithControls(props: { windowRef: React.Ref<WindowHandle>
       >
         {groupedWindow.groups.map((windowGroup) => (
           <Tree.Group
-            key={windowGroup.group.reactKey}
+            key={windowGroup.group.key}
             items={windowGroup.group.items}
             className={styles.Group}
           >
@@ -338,11 +338,11 @@ const files = Array.from({ length: 20 }, (_, groupIndex) => {
 
 const ITEMS = Tree.createItems(files).groupBy((item) => item.group);
 
-const ITEM_COUNT = ITEMS.length;
+const ITEM_COUNT = files.reduce((count, file) => count + 1 + (file.children?.length ?? 0), 0);
 
 const GROUP_BY_KEY = new Map(ITEMS.groups.map((group) => [group.key, group]));
 
-const DEFAULT_EXPANDED_ITEMS = [ITEMS.at(0).value];
+const DEFAULT_EXPANDED_ITEMS = [files[0].value];
 
 function ChevronIcon() {
   return (

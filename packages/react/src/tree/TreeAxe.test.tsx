@@ -167,7 +167,7 @@ describe.skipIf(isJSDOM)('Tree axe checks', () => {
       <Tree.Root items={grouped} defaultExpandedValue={['documents']}>
         <Tree.List aria-label="Files">
           {grouped.groups.map((group) => (
-            <Tree.Group key={group.reactKey} items={group.items}>
+            <Tree.Group key={group.key} items={group.items}>
               <Tree.GroupLabel>{group.key}</Tree.GroupLabel>
               <Tree.Collection>{renderItem}</Tree.Collection>
             </Tree.Group>
@@ -264,7 +264,7 @@ describe.skipIf(isJSDOM)('Tree with ActionProvider axe checks', () => {
         <Tree.Root items={grouped} defaultExpandedValue={['documents']}>
           <Tree.List aria-label="Files">
             {grouped.groups.map((group) => (
-              <Tree.Group key={group.reactKey} items={group.items}>
+              <Tree.Group key={group.key} items={group.items}>
                 <Tree.GroupLabel>{group.key}</Tree.GroupLabel>
                 <Tree.Collection>
                   {(item: Tree.DefaultItem) => (

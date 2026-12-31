@@ -436,28 +436,11 @@ describe('Tree.createItems', () => {
       );
     });
 
-    it('exposes the configured readers after grouping', () => {
-      const items = createNodeCollection(data).groupBy((item) => Boolean(item.nodes));
-      const child = items.getChildren(folder)![0];
-      expect(items.getValue(child)).toBe('child');
-      expect(items.getLabel(child)).toBe('Child');
-    });
-
     it('is empty while the data is loading', () => {
       const items = createNodeCollection(undefined);
-      expect(items.length).toBe(0);
-      expect(Array.from(items)).toEqual([]);
       expect(items.get('parent')).toBeUndefined();
+      expect(items.indexOf('parent')).toBe(-1);
       expect(items.groupBy((item) => item.key).groups).toEqual([]);
-    });
-
-    it.each([
-      { name: 'negative', index: -1 },
-      { name: 'past the end', index: data.length + 1 },
-      { name: 'fractional', index: 0.5 },
-      { name: 'NaN', index: NaN },
-    ])('throws for an index that is $name', ({ index }) => {
-      expect(() => createNodeCollection(data).at(index)).toThrow(RangeError);
     });
 
     it('collects nonadjacent items in first-seen group order and leaves the source intact', () => {
@@ -468,24 +451,20 @@ describe('Tree.createItems', () => {
         ['Files', [notes, todo]],
         ['Folders', [folder]],
       ]);
-      const child = folder.nodes[0];
-      expect(grouped.length).toBe(4);
-      expect(Array.from(grouped)).toEqual([notes, todo, folder, child]);
-      expect(grouped.at(1)).toBe(todo);
-      expect(grouped.indexOf('parent')).toBe(2);
+      expect(['notes', 'todo', 'parent', 'child'].map((value) => grouped.indexOf(value))).toEqual([
+        0, 1, 2, 3,
+      ]);
       expect(grouped.get('parent')).toBe(folder);
-      expect(grouped.get('child')).toBe(child);
-      expect(grouped.indexOf('child')).toBe(3);
+      expect(grouped.get('child')).toBe(folder.nodes[0]);
       expect('groups' in items).toBe(false);
-      expect(Array.from(items)).toEqual([notes, folder, child, todo]);
-      expect(items.at(2)).toBe(child);
-      expect(items.indexOf('todo')).toBe(3);
-      expect(items.indexOf('parent')).toBe(1);
+      expect(['notes', 'parent', 'child', 'todo'].map((value) => items.indexOf(value))).toEqual([
+        0, 1, 2, 3,
+      ]);
     });
 
     it('regroups in the current order, keeping different key types separate', () => {
       const grouped = createNodeCollection(data)
-        .groupBy((item) => Boolean(item.nodes))
+        .groupBy((item) => (item.nodes ? 'Folders' : 'Files'))
         .groupBy((item) => (item === notes ? 1 : '1'));
       expect(grouped.groups.map(({ key, items }) => [key, items])).toEqual([
         [1, [notes]],
@@ -493,31 +472,23 @@ describe('Tree.createItems', () => {
       ]);
     });
 
-    it('gives groups distinct React keys that survive reordering', () => {
-      const values = [1, '1', true, 'true', BigInt(1)];
-      function keys(dataToGroup: typeof values) {
-        return Tree.createItems(dataToGroup, {
-          getValue: (value) => values.indexOf(value),
-          getLabel: String,
-        })
-          .groupBy((value) => value)
-          .groups.map((group) => (<div key={group.reactKey} />).key);
-      }
-
-      const original = keys(values);
-      expect(new Set(original).size).toBe(values.length);
-      expect(keys(values.slice().reverse())).toEqual(original.reverse());
-    });
-
-    it('reports an invalid group key in development', () => {
+    it.each([
+      { name: 'an object', key: { title: 'Files' }, received: 'a value of type object' },
+      { name: 'null', key: null, received: 'null' },
+      { name: 'a boolean', key: true, received: 'a value of type boolean' },
+      { name: 'a bigint', key: BigInt(1), received: 'a value of type bigint' },
+    ])('logs an error for a group key that is $name', ({ key, received }) => {
       const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
-      // @ts-expect-error JavaScript callers can return an object.
-      createNodeCollection(data).groupBy((item) => ({ name: item.name }));
-      expect(consoleError).toHaveBeenCalledWith(expect.stringContaining('groupBy()'));
+      createNodeCollection(data).groupBy(() => key as unknown as string);
+      expect(consoleError).toHaveBeenCalledWith(
+        expect.stringContaining(`returned ${received} for an item`),
+      );
     });
 
     it('renders branches in group order and counts only siblings in each group', async () => {
-      const items = createNodeCollection(data).groupBy((item) => Boolean(item.nodes));
+      const items = createNodeCollection(data).groupBy((item) =>
+        item.nodes ? 'Folders' : 'Files',
+      );
       await render(<TestTree items={items} />);
 
       expect(screen.getAllByRole('treeitem').map((item) => item.dataset.testid)).toEqual([

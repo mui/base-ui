@@ -144,9 +144,8 @@ function StateSetterHandlers() {
 void StateSetterHandlers;
 
 const standardCollection = Tree.createItems([] as readonly FileItem[] | undefined);
-expectType<FileItem, ReturnType<typeof standardCollection.at>>(standardCollection.at(0));
-expectType<string, ReturnType<typeof standardCollection.getValue>>(
-  standardCollection.getValue(standardCollection.at(0)),
+expectType<FileItem | undefined, ReturnType<typeof standardCollection.get>>(
+  standardCollection.get('a'),
 );
 // @ts-expect-error All file values are strings.
 standardCollection.get(1);
@@ -161,7 +160,7 @@ type Entry =
   | { value: number; label: string; kind: 'folder'; children: Entry[] }
   | { value: string; label: string; kind: 'file' };
 const entries = Tree.createItems([] as Entry[]);
-expectType<Entry, ReturnType<typeof entries.at>>(entries.at(0));
+expectType<Entry | undefined, ReturnType<typeof entries.get>>(entries.get(0));
 
 const fileCollection = Tree.createItems([] as FileItem[], {
   getValue: (item) => {
@@ -194,10 +193,6 @@ expectType<CustomItem | undefined, ReturnType<typeof customCollection.get>>(
   customCollection.get(1),
 );
 expectType<number, ReturnType<typeof customCollection.indexOf>>(customCollection.indexOf(1));
-expectType<CustomItem, ReturnType<typeof customCollection.at>>(customCollection.at(0));
-for (const item of customCollection) {
-  expectType<CustomItem, typeof item>(item);
-}
 
 // @ts-expect-error The value returned by getValue is a number.
 customCollection.get('1');
@@ -236,25 +231,19 @@ Tree.createItems(customItems, { getLabel: (item) => item.name });
 
 const groupedCollection = customCollection.groupBy((item) => {
   expectType<CustomItem, typeof item>(item);
-  return Boolean(item.nodes);
+  return item.nodes ? 'folders' : 'files';
 });
 const group = groupedCollection.groups[0];
-expectType<boolean, typeof group.key>(group.key);
-expectType<string, typeof group.reactKey>(group.reactKey);
-<Tree.Group key={group.reactKey} items={group.items}>
+expectType<'folders' | 'files', typeof group.key>(group.key);
+<Tree.Group key={group.key} items={group.items}>
   <Tree.Collection>
-    {(item: CustomItem) => (
-      <Tree.Item value={groupedCollection.getValue(item)}>
-        {groupedCollection.getLabel(item)}
-      </Tree.Item>
-    )}
+    {(item: CustomItem) => <Tree.Item value={item.key}>{item.name}</Tree.Item>}
   </Tree.Collection>
 </Tree.Group>;
-expectType<readonly CustomItem[] | undefined, ReturnType<typeof groupedCollection.getChildren>>(
-  groupedCollection.getChildren(group.items[0]),
-);
+// @ts-expect-error A group key is a string or a number.
+customCollection.groupBy((item) => Boolean(item.nodes));
 expectType<readonly CustomItem[], typeof group.items>(group.items);
-const grouped: Tree.GroupedItemCollection<CustomItem, number, boolean> = groupedCollection;
+const grouped: Tree.GroupedItemCollection<CustomItem, number, string> = groupedCollection;
 const asCollection: Tree.ItemCollection<CustomItem, number> = grouped;
 <Tree.Root
   items={asCollection}
@@ -316,7 +305,7 @@ const mixedValues = Tree.createItems([
 ]);
 mixedValues.get(1);
 mixedValues.get('folder');
-mixedValues.groupBy((item) => Boolean(item.children));
+mixedValues.groupBy((item) => (item.children ? 'Folders' : 'Files'));
 
 const standardItemWithDisabled: Tree.DefaultItem = {
   value: 'disabled',

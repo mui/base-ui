@@ -34,7 +34,7 @@ export default function ExampleTreeGrouped() {
         <Tree.Label className={styles.Label}>File system</Tree.Label>
         <Tree.List className={styles.Tree}>
           {items.groups.map((group) => (
-            <Tree.Group key={group.reactKey} items={group.items} className={styles.Group}>
+            <Tree.Group key={group.key} items={group.items} className={styles.Group}>
               <Tree.GroupLabel className={styles.GroupLabel}>{group.key}</Tree.GroupLabel>
               <Tree.Collection>
                 {(item: Tree.DefaultItem) => (
