@@ -474,7 +474,11 @@ export class TreeFocusPlugin<TItem = TreeDefaultItem> {
     });
     return () => {
       unsubscribe();
+      // StrictMode runs this cleanup and mounts the tree again, so a row that is still to render
+      // keeps the focus requested for it on mount.
+      const request = this.request?.awaitingParent ? this.request.previous : this.request;
       this.cancelPendingFocus();
+      this.request = request ?? null;
       this.pendingHighlight = null;
     };
   }

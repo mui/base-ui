@@ -288,6 +288,35 @@ describeTree('TreeRoot - Virtualization', ({ renderElement, parts, controls }) =
       ]);
     });
 
+    it('focuses the row once it renders after a focusItem() call that ran once on mount', async () => {
+      const windowRef = React.createRef<WindowHandle>();
+      function AutoFocusedTree() {
+        const actionsRef = React.useRef<Tree.Root.Actions>(null);
+        const focusedRef = React.useRef(false);
+        React.useEffect(() => {
+          // StrictMode runs the effect twice.
+          if (!focusedRef.current) {
+            focusedRef.current = true;
+            actionsRef.current!.focusItem('apple');
+          }
+        }, []);
+        return (
+          <WindowedTree
+            initialStart={5}
+            autoScroll={false}
+            windowRef={windowRef}
+            actionsRef={actionsRef}
+          />
+        );
+      }
+      const view = await renderElement(<AutoFocusedTree />);
+      expect(view.getAllTreeItemIds()).not.toContain('apple');
+
+      await act(async () => windowRef.current!.scrollTo(0));
+
+      expect(view.getItemRoot('apple')).toHaveFocus();
+    });
+
     it('leaves focus where it moved before the row renders', async () => {
       const view = await renderHoldingTree();
 
