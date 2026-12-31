@@ -1,6 +1,8 @@
 'use client';
 import * as React from 'react';
 import { isHTMLElement } from '@floating-ui/utils/dom';
+import { addEventListener } from '@base-ui/utils/addEventListener';
+import { ownerWindow } from '@base-ui/utils/owner';
 import type { InteractionType } from '@base-ui/utils/useEnhancedClickHandler';
 import { isEventFromNestedPopup } from '../../utils/popups/element';
 import { FloatingFocusManager } from '../../utils/popups/focus/FloatingFocusManager';
@@ -91,6 +93,23 @@ export const MenuPopupPlain = React.forwardRef(function MenuPopupPlain(
   }
 
   usePopupOpenComplete(store, open);
+
+  React.useEffect(() => {
+    if (!isContextMenu || !open || disabled) {
+      return undefined;
+    }
+
+    const win = ownerWindow(store.context.popupRef.current);
+    return addEventListener(win, 'blur', (event) => {
+      // Moving focus into an iframe also blurs the window. Firefox updates
+      // document.hasFocus() only after the focus change finishes.
+      queueMicrotask(() => {
+        if (!win.document.hasFocus()) {
+          store.setOpen(false, createChangeEventDetails(REASONS.focusOut, event));
+        }
+      });
+    });
+  }, [isContextMenu, open, disabled, store]);
 
   React.useEffect(() => {
     function handleClose(event: {
