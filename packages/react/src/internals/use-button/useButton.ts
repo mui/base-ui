@@ -73,10 +73,19 @@ export function useButton(parameters: UseButtonParameters = {}): UseButtonReturn
   const removesDisabledAttribute =
     isCompositeItem && disabled && focusableWhenDisabledProps.disabled === undefined;
 
+  const preventClickWhenDisabled = useStableCallback((event: MouseEvent) => {
+    if (removesDisabledAttribute) {
+      event.preventDefault();
+    }
+  });
+
   const buttonRef = useStableCallback((element: HTMLElement | null) => {
     elementRef.current = element;
     if (removesDisabledAttribute && isButtonElement(element) && element.disabled) {
       element.disabled = false;
+      // React doesn't call `onClick` while the `disabled` prop is set, so a native listener has to
+      // keep the now enabled element from submitting its form.
+      element.addEventListener('click', preventClickWhenDisabled);
     }
   });
 
