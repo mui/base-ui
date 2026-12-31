@@ -118,27 +118,40 @@ export const CheckboxGroup = React.forwardRef(function CheckboxGroup(
   // Named groups register independently. In an unnamed field only the outer group registers.
   const parentGroup = useCheckboxGroupContext();
   const outerGroup =
-    !fieldName && parentGroup?.validation === validation && !parentGroup.disabled
-      ? parentGroup
-      : undefined;
-  useRegisterFieldControl(controlRef, value, getFormValue, !disabled && !outerGroup, fieldName);
+    parentGroup?.validation === validation && !parentGroup.disabled ? parentGroup : undefined;
+  const nestedChangeRef = React.useRef(false);
+  useRegisterFieldControl(
+    controlRef,
+    value,
+    getFormValue,
+    !disabled && (!!fieldName || !outerGroup),
+    fieldName,
+  );
 
   useIsoLayoutEffect(() => {
     setFilled(value.length > 0);
   }, [value, setFilled]);
 
   useValueChanged(value, (previousValue) => {
-    // An equal array preserves server errors, but registration may have switched from
-    // a nested group, so the field still needs to validate its current value.
-    if (fieldName && !areArraysEqual(value, previousValue)) {
+    // Registering the outer group again cancels validation started by a nested group.
+    // In that case even an equal array must validate the outer selection.
+    const changed = !areArraysEqual(value, previousValue);
+    if (!changed && !nestedChangeRef.current) {
+      return;
+    }
+    nestedChangeRef.current = false;
+    if (fieldName && changed) {
       clearErrors(fieldName);
+      if (outerGroup) {
+        outerGroup.nestedChangeRef.current = true;
+      }
     }
 
     const initialValue = Array.isArray(validityData.initialValue)
       ? (validityData.initialValue as readonly string[])
       : EMPTY_ARRAY;
 
-    const nextFieldValue = outerGroup ? outerGroup.value : value;
+    const nextFieldValue = !fieldName && outerGroup ? outerGroup.value : value;
     setDirty(!areArraysEqual(nextFieldValue, initialValue));
 
     validation.change(nextFieldValue);
@@ -153,6 +166,7 @@ export const CheckboxGroup = React.forwardRef(function CheckboxGroup(
     () => ({
       allValues,
       value,
+      nestedChangeRef,
       parent,
       disabled,
       validation,

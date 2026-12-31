@@ -407,6 +407,33 @@ describe('<CheckboxGroup />', () => {
   });
 
   describe('Field', () => {
+    it.each([
+      { name: 'named', fieldName: 'fruits' },
+      { name: 'unnamed', fieldName: undefined },
+    ])('does not revalidate an inline array on every $name field render', async ({ fieldName }) => {
+      const validate = vi.fn();
+      let renders = 0;
+
+      await render(
+        <Field.Root name={fieldName} validationMode="onChange" validate={validate}>
+          <Field.Validity>
+            {() => {
+              // Bound the failure if publishing validity triggers another validation.
+              renders += 1;
+              return renders < 10 ? (
+                <CheckboxGroup value={[]}>
+                  <Checkbox.Root value="apple" />
+                </CheckboxGroup>
+              ) : null;
+            }}
+          </Field.Validity>
+        </Field.Root>,
+      );
+
+      expect(screen.getByRole('checkbox')).toBeInTheDocument();
+      expect(validate).not.toHaveBeenCalled();
+    });
+
     it('[data-dirty]', async () => {
       await render(
         <Field.Root name="fruits">
