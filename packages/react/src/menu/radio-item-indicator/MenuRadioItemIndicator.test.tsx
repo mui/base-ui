@@ -31,7 +31,7 @@ describe('<Menu.RadioItemIndicator />', () => {
 
     try {
       await expect(render(<Menu.RadioItemIndicator />)).rejects.toThrow(
-        'Base UI: MenuRadioItemContext is missing. MenuRadioItem parts must be placed within <Menu.RadioItem>.',
+        'MenuRadioItemContext is missing. MenuRadioItem parts must be placed within <Menu.RadioItem>.',
       );
     } finally {
       errorSpy.mockRestore();

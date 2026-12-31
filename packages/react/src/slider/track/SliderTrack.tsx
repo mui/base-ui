@@ -16,11 +16,9 @@ export const SliderTrack = React.forwardRef(function SliderTrack(
   componentProps: SliderTrack.Props,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const { render, className, style, ...elementProps } = componentProps;
-
   const { state } = useSliderRootContext();
 
-  const element = useRenderElement('div', componentProps, {
+  return useRenderElement('div', componentProps, {
     state,
     ref: forwardedRef,
     props: [
@@ -29,12 +27,10 @@ export const SliderTrack = React.forwardRef(function SliderTrack(
           position: 'relative',
         },
       },
-      elementProps,
+      componentProps,
     ],
     stateAttributesMapping: sliderStateAttributesMapping,
   });
-
-  return element;
 });
 
 export interface SliderTrackState extends SliderRootState {}

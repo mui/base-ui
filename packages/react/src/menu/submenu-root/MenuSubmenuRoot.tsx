@@ -6,7 +6,8 @@ import { useMenuRootContext } from '../root/MenuRootContext';
 import { MenuSubmenuRootContext } from './MenuSubmenuRootContext';
 import { MenuFilterProviderContext } from '../filter-provider/MenuFilterProviderContext';
 
-export { useMenuSubmenuRootContext } from './MenuSubmenuRootContext';
+// Kept for the exported types: `export type *` in `../index.ts` exposes it.
+export type { useMenuSubmenuRootContext } from './MenuSubmenuRootContext';
 
 const EMPTY_SUBMENU_ROOT_CONTEXT = {};
 
@@ -54,8 +55,8 @@ export interface MenuSubmenuRootProps extends Omit<
   onOpenChange?:
     ((open: boolean, eventDetails: MenuSubmenuRoot.ChangeEventDetails) => void) | undefined;
   /**
-   * When in a submenu, determines whether pressing the Escape key
-   * closes the entire menu, or only the current child menu.
+   * Whether pressing Escape in a submenu also closes its parent menu.
+   * To close all ancestor menus, enable this on each submenu in the chain.
    * @default false
    */
   closeParentOnEsc?: boolean | undefined;

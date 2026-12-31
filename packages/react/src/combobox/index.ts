@@ -42,8 +42,11 @@ export * as ComboboxBackdropDataAttributes from './backdrop/ComboboxBackdropData
 export * as ComboboxPositionerCssVariables from './positioner/ComboboxPositionerCssVars';
 export * as ComboboxPositionerDataAttributes from './positioner/ComboboxPositionerDataAttributes';
 export * as ComboboxPopupDataAttributes from './popup/ComboboxPopupDataAttributes';
+export * as ComboboxListDataAttributes from './list/ComboboxListDataAttributes';
 export * as ComboboxArrowDataAttributes from './arrow/ComboboxArrowDataAttributes';
 export * as ComboboxItemDataAttributes from './item/ComboboxItemDataAttributes';
 export * as ComboboxItemIndicatorDataAttributes from './item-indicator/ComboboxItemIndicatorDataAttributes';
+export * as ComboboxChipDataAttributes from './chip/ComboboxChipDataAttributes';
+export * as ComboboxChipRemoveDataAttributes from './chip-remove/ComboboxChipRemoveDataAttributes';
 export * as ComboboxClearDataAttributes from './clear/ComboboxClearDataAttributes';
 export * as ComboboxSeparatorDataAttributes from '../separator/SeparatorDataAttributes';

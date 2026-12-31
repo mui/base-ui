@@ -1,10 +1,12 @@
 import * as React from 'react';
+import clsx from 'clsx';
 import { fileURLToPath } from 'node:url';
 import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { basename, dirname, extname, resolve } from 'node:path';
 import type { DemoFile } from 'docs/src/blocks/Demo';
 import { SandboxLink } from './SandboxLink';
+import buttonClasses from './Button.module.css';
 
 /**
  * Looks for local imports in the file content and resolves them to absolute paths.
@@ -38,8 +40,9 @@ export async function getDependencyFiles(
     paths.map(async (path) => {
       let extension = extname(path);
 
-      if (extension === '') {
-        path = resolveExtensionlessFile(path, preferTs);
+      // An import such as `./index.parts` has an extension but still names `index.parts.ts`.
+      if (extension === '' || !existsSync(path)) {
+        path = resolveImportedFile(path, preferTs);
         extension = extname(path);
       }
 
@@ -80,12 +83,13 @@ export async function getDependencyFiles(
 }
 
 /**
- * Given a file path without an extension, resolves it to a file with one of the supported extensions.
+ * Resolves an import path to a file by adding one of the supported extensions to it, or by looking
+ * for an index file in the directory it names.
  *
- * @param filePath Path to the file without an extension.
+ * @param filePath The import path, resolved to an absolute path.
  * @param preferTs Whether to prefer TS files over JS files.
  */
-function resolveExtensionlessFile(filePath: string, preferTs: boolean): string {
+function resolveImportedFile(filePath: string, preferTs: boolean): string {
   const extensions = preferTs
     ? ['.tsx', '.ts', '.jsx', '.js', '.json']
     : ['.jsx', '.js', '.tsx', '.ts', '.json'];
@@ -104,12 +108,27 @@ function resolveExtensionlessFile(filePath: string, preferTs: boolean): string {
     }
   }
 
+  if (extname(filePath) !== '') {
+    throw new Error(`Could not find the imported file ${filePath}.`);
+  }
+
   throw new Error(
     `Could not find the file ${filePath} with any of the supported extensions: ${extensions.join(', ')}.`,
   );
 }
 
 const currentDirectory = dirname(fileURLToPath(import.meta.url));
+
+/**
+ * Builds a URL that opens a local file in VS Code.
+ *
+ * @param filePath Absolute path to the file.
+ */
+function getVSCodeUrl(filePath: string): string {
+  const normalizedPath = filePath.replaceAll('\\', '/');
+  const absolutePath = normalizedPath.startsWith('/') ? normalizedPath : `/${normalizedPath}`;
+  return `vscode://file${encodeURI(absolutePath)}`;
+}
 
 export async function EditPanel(props: EditPanelProps) {
   const { experimentPath, ...otherProps } = props;
@@ -122,6 +141,14 @@ export async function EditPanel(props: EditPanelProps) {
   return (
     <div {...otherProps}>
       <h2>Edit</h2>
+      {process.env.NODE_ENV !== 'production' && (
+        <a
+          href={getVSCodeUrl(experimentPath)}
+          className={clsx(buttonClasses.root, buttonClasses.text, buttonClasses.fullWidth)}
+        >
+          Open in VS Code
+        </a>
+      )}
       <SandboxLink files={dependencies}>Open in CodeSandbox ({experimentPath})</SandboxLink>
     </div>
   );

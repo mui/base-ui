@@ -6,7 +6,7 @@ import { EMPTY_OBJECT } from '@base-ui/utils/empty';
 import { getTarget } from '@base-ui/utils/shadowDom';
 import type { ElementProps, PopupInteractionStore } from '../types';
 import { isTypeableElement } from '../element';
-import { isMouseLikePointerType, isVirtualPointerEvent } from '../event';
+import { isClickLikeEvent, isMouseLikePointerType, isVirtualPointerEvent } from '../event';
 import { createChangeEventDetails } from '../../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../../internals/reasons';
 
@@ -68,60 +68,48 @@ export function useClick(store: PopupInteractionStore, props: UseClickProps = {}
     reason = REASONS.triggerPress,
   } = props;
 
-  const storeContext = store.context;
-
   const pointerTypeRef = React.useRef<'mouse' | 'pen' | 'touch' | 'virtual'>(undefined);
   const frame = useAnimationFrame();
   const touchOpenTimeout = useTimeout();
 
   const reference: ElementProps['reference'] = React.useMemo(() => {
-    function setOpenWithTouchDelay(
-      nextOpen: boolean,
-      nativeEvent: MouseEvent,
-      target: HTMLElement,
-      pointerType: 'mouse' | 'pen' | 'touch' | 'virtual' | undefined,
+    /**
+     * Returns the callback that requests the open change of a press. Whether it opens or closes is
+     * decided right away, even when the callback runs later.
+     */
+    function createPress(
+      event: React.MouseEvent,
+      isClickLike: (openEvent: Event) => boolean,
+      trigger = event.currentTarget as HTMLElement,
     ) {
-      const details = createChangeEventDetails(reason, nativeEvent, target);
+      const { nativeEvent } = event;
+      const { openEvent } = store.context;
+      const pointerType = pointerTypeRef.current;
 
-      if (nextOpen && pointerType === 'touch' && touchOpenDelay > 0) {
-        touchOpenTimeout.start(touchOpenDelay, () => {
-          store.setOpen(true, details);
-        });
-      } else {
-        store.setOpen(nextOpen, details);
-      }
+      const nextOpen =
+        !store.select('open') ||
+        // Moving between triggers should always open the newly active one.
+        store.select('anchorElement') !== event.currentTarget ||
+        // Non-toggle mode never closes on a repeated trigger press.
+        !toggle ||
+        // Preserve hover/focus-opened popups until the matching click-like event closes them.
+        (!!openEvent &&
+          (typeof stickIfOpen === 'function' ? stickIfOpen() : stickIfOpen) &&
+          !isClickLike(openEvent));
+
+      return () => {
+        const details = createChangeEventDetails(reason, nativeEvent, trigger);
+
+        if (nextOpen && pointerType === 'touch' && touchOpenDelay > 0) {
+          touchOpenTimeout.start(touchOpenDelay, () => store.setOpen(true, details));
+        } else {
+          store.setOpen(nextOpen, details);
+        }
+      };
     }
 
-    function getNextOpen(
-      open: boolean,
-      currentTarget: EventTarget | null,
-      isClickLikeOpenEvent: (eventType: string | undefined) => boolean,
-    ) {
-      const openEvent = storeContext.openEvent;
-      const hasClickedOnInactiveTrigger = store.select('anchorElement') !== currentTarget;
-
-      if (open && hasClickedOnInactiveTrigger) {
-        // Moving between triggers should always open the newly active one.
-        return true;
-      }
-
-      if (!open) {
-        // A closed popup should open on the next press.
-        return true;
-      }
-
-      if (!toggle) {
-        // Non-toggle mode never closes on a repeated trigger press.
-        return true;
-      }
-
-      if (openEvent && (typeof stickIfOpen === 'function' ? stickIfOpen() : stickIfOpen)) {
-        // Preserve hover/focus-opened popups until the matching click-like event closes them.
-        return !isClickLikeOpenEvent(openEvent.type);
-      }
-
-      // Otherwise, a repeated click toggles the popup closed.
-      return false;
+    function isIgnored() {
+      return ignoreMouse && isMouseLikePointerType(pointerTypeRef.current, true);
     }
 
     return {
@@ -137,97 +125,61 @@ export function useClick(store: PopupInteractionStore, props: UseClickProps = {}
             : event.pointerType;
       },
       onMouseDown(event) {
-        const pointerType = pointerTypeRef.current;
-        const nativeEvent = event.nativeEvent;
-        const open = store.select('open');
-
         // Ignore all buttons except for the "main" button.
         // https://developer.mozilla.org/en-US/docs/Web/API/MouseEvent/button
-        if (
-          event.button !== 0 ||
-          eventOption === 'click' ||
-          (isMouseLikePointerType(pointerType, true) && ignoreMouse)
-        ) {
+        if (event.button !== 0 || eventOption === 'click' || isIgnored()) {
           return;
         }
 
-        const nextOpen = getNextOpen(
-          open,
-          event.currentTarget,
-          (openEventType) => openEventType === 'click' || openEventType === 'mousedown',
+        const target = getTarget(event.nativeEvent);
+        const isTypeable = isTypeableElement(target);
+
+        const press = createPress(
+          event,
+          (openEvent) => openEvent.type === 'click' || openEvent.type === 'mousedown',
+          // A virtual press may target a descendant of the trigger; the trigger is what opened.
+          isTypeable ? (target as HTMLElement) : undefined,
         );
 
         // Animations sometimes won't run on a typeable element if using a rAF.
         // Focus is always set on these elements. For touch, we may delay opening.
         // A screen reader press opens synchronously, so the popup's focus lands before the reader
         // re-syncs focus to its cursor, which would otherwise read as a stray move.
-        const target = getTarget(nativeEvent);
-        const isTypeable = isTypeableElement(target);
-
-        if (isTypeable || pointerType === 'virtual') {
-          // A virtual press may target a descendant of the trigger; the trigger is what opened.
-          const pressedElement = (isTypeable ? target : event.currentTarget) as HTMLElement;
-
+        if (isTypeable || pointerTypeRef.current === 'virtual') {
           // The reader only moves focus to its cursor after the press, so focus the trigger first.
           // Otherwise the popup records the previously focused element as where focus returns.
           // Like the browser's own mousedown focus, skip it when the default was prevented.
-          if (!open && !isTypeable && !event.defaultPrevented) {
-            pressedElement.focus({ preventScroll: true });
+          if (!store.select('open') && !isTypeable && !event.defaultPrevented) {
+            (event.currentTarget as HTMLElement).focus({ preventScroll: true });
           }
 
-          setOpenWithTouchDelay(nextOpen, nativeEvent, pressedElement, pointerType);
+          press();
           return;
         }
 
-        // Capture the currentTarget before the rAF.
-        // as React sets it to null after the event handler completes.
-        const eventCurrentTarget = event.currentTarget as HTMLElement;
-
         // Wait until focus is set on the element. This is an alternative to
         // `event.preventDefault()` to avoid :focus-visible from appearing when using a pointer.
-        frame.request(() => {
-          setOpenWithTouchDelay(nextOpen, nativeEvent, eventCurrentTarget, pointerType);
-        });
+        frame.request(press);
       },
       onClick(event) {
         if (eventOption === 'mousedown-only') {
           return;
         }
 
-        const pointerType = pointerTypeRef.current;
-
-        if (eventOption === 'mousedown' && pointerType) {
+        if (eventOption === 'mousedown' && pointerTypeRef.current) {
           pointerTypeRef.current = undefined;
           return;
         }
 
-        if (isMouseLikePointerType(pointerType, true) && ignoreMouse) {
-          return;
+        if (!isIgnored()) {
+          createPress(event, isClickLikeEvent)();
         }
-
-        const open = store.select('open');
-        const nextOpen = getNextOpen(
-          open,
-          event.currentTarget,
-          (openEventType) =>
-            openEventType === 'click' ||
-            openEventType === 'mousedown' ||
-            openEventType === 'keydown' ||
-            openEventType === 'keyup',
-        );
-        setOpenWithTouchDelay(
-          nextOpen,
-          event.nativeEvent,
-          event.currentTarget as HTMLElement,
-          pointerType,
-        );
       },
       onKeyDown() {
         pointerTypeRef.current = undefined;
       },
     };
   }, [
-    storeContext,
     eventOption,
     ignoreMouse,
     reason,

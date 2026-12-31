@@ -1,11 +1,13 @@
 'use client';
 import * as React from 'react';
-import type { ReactStore } from '@base-ui/utils/store';
+import { useSyncedValues } from '@base-ui/utils/store';
+import type { SelectorStore } from '@base-ui/utils/store';
 import { EMPTY_OBJECT } from '@base-ui/utils/empty';
 import type { InteractionType } from '@base-ui/utils/useEnhancedClickHandler';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { FOCUSABLE_ATTRIBUTE } from './constants';
+import { useOpenChangeComplete } from '../../internals/useOpenChangeComplete';
 import type { HTMLProps } from '../../internals/types';
 import type {
   PopupStoreState,
@@ -29,10 +31,30 @@ export function createDefaultInitialFocus(popupRef: React.RefObject<HTMLElement 
     interactionType === 'touch' ? popupRef.current : true;
 }
 
+/**
+ * Reports `onOpenChangeComplete(true)` once the popup part's opening animations have finished.
+ * The Root reports the close, as it outlives the popup part.
+ */
+export function usePopupOpenComplete(
+  store: { context: Pick<PopupStoreContext<never>, 'popupRef' | 'onOpenChangeComplete'> },
+  open: boolean,
+) {
+  const { context } = store;
+
+  useOpenChangeComplete({
+    open,
+    ref: context.popupRef,
+    onComplete() {
+      if (open) {
+        context.onOpenChangeComplete?.(true);
+      }
+    },
+  });
+}
+
 function syncTriggerCount(store: PopupTriggerDataStore<PopupStoreState<unknown>>) {
-  const triggerCount = store.context.triggerElements.size;
-  if (store.select('open') && store.state.triggerCount !== triggerCount) {
-    store.set('triggerCount', triggerCount);
+  if (store.select('open')) {
+    store.set('triggerCount', store.context.triggerElements.size);
   }
 }
 
@@ -76,9 +98,7 @@ export function useTriggerRegistration<State extends PopupStoreState<unknown>>(
 
       registrationRef.current = null;
       const registeredStore = registration.store;
-      if (
-        registeredStore.context.triggerElements.getById(registration.id) === registration.element
-      ) {
+      if (registeredStore.context.triggerElements.get(registration.id) === registration.element) {
         registeredStore.context.triggerElements.delete(registration.id);
         syncTriggerCount(registeredStore);
       }
@@ -86,7 +106,7 @@ export function useTriggerRegistration<State extends PopupStoreState<unknown>>(
 
     if (element !== null && id !== undefined) {
       registrationRef.current = { store, id, element };
-      store.context.triggerElements.add(id, element);
+      store.context.triggerElements.set(id, element);
       syncTriggerCount(store);
     }
   });
@@ -179,10 +199,10 @@ export function usePopupInteractionProps<
   State extends PopupStoreState<unknown>,
   const Key extends keyof State,
 >(
-  store: ReactStore<State, PopupStoreContext<never>, typeof popupStoreSelectors>,
+  store: SelectorStore<State, PopupStoreContext<never>, typeof popupStoreSelectors>,
   statePart: Pick<State, Key | PopupInteractionPropKey>,
 ) {
-  store.useSyncedValues(statePart);
+  useSyncedValues(store, statePart);
 
   useIsoLayoutEffect(
     () => () => {

@@ -22,34 +22,27 @@ export function getPushedThumbValues(
   const lastIndex = nextValues.length - 1;
   const baseInitialValues = initialValues ?? values;
 
-  const indexMin = min + index * minValueDifference;
-  const indexMax = max - (lastIndex - index) * minValueDifference;
-  nextValues[index] = clamp(nextValue, indexMin, indexMax);
+  // The bounds that leave room for the other thumbs on each side.
+  const getLowerBound = (i: number) => min + i * minValueDifference;
+  const getUpperBound = (i: number) => max - (lastIndex - i) * minValueDifference;
+
+  nextValues[index] = clamp(nextValue, getLowerBound(index), getUpperBound(index));
 
   for (let i = index + 1; i <= lastIndex; i += 1) {
-    const minAllowed = nextValues[i - 1] + minValueDifference;
-    const maxAllowed = max - (lastIndex - i) * minValueDifference;
-    const initialValue = baseInitialValues[i];
-    let candidate = Math.max(nextValues[i], minAllowed);
-
-    if (initialValue < candidate) {
-      candidate = Math.max(initialValue, minAllowed);
-    }
-
-    nextValues[i] = clamp(candidate, minAllowed, maxAllowed);
+    // `initialValues` can be shorter than `values`, so a missing entry must not win.
+    nextValues[i] = clamp(
+      baseInitialValues[i] < values[i] ? baseInitialValues[i] : values[i],
+      nextValues[i - 1] + minValueDifference,
+      getUpperBound(i),
+    );
   }
 
   for (let i = index - 1; i >= 0; i -= 1) {
-    const maxAllowed = nextValues[i + 1] - minValueDifference;
-    const minAllowed = min + i * minValueDifference;
-    const initialValue = baseInitialValues[i];
-    let candidate = Math.min(nextValues[i], maxAllowed);
-
-    if (initialValue > candidate) {
-      candidate = Math.min(initialValue, maxAllowed);
-    }
-
-    nextValues[i] = clamp(candidate, minAllowed, maxAllowed);
+    nextValues[i] = clamp(
+      baseInitialValues[i] > values[i] ? baseInitialValues[i] : values[i],
+      getLowerBound(i),
+      nextValues[i + 1] - minValueDifference,
+    );
   }
 
   for (let i = 0; i <= lastIndex; i += 1) {

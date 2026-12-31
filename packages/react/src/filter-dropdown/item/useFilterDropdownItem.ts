@@ -121,12 +121,8 @@ export function useFilterDropdownItem(
   }, [label, childrenRef, renderRef]);
 
   const register = React.useCallback(
-    (resolvedText?: string) => {
-      const text = resolvedText ?? resolveText();
-      if (text) {
-        registeredTextRef.current = text;
-      }
-      return registerItem(itemId, {
+    () =>
+      registerItem(itemId, {
         getText() {
           // A mounted item reports what it renders now, even nothing, since a descendant can change
           // its text without the item re-rendering. A filtered-out item falls back to the cached
@@ -136,16 +132,19 @@ export function useFilterDropdownItem(
           }
           return registeredTextRef.current;
         },
-      });
-    },
-    [itemId, label, registerItem, resolveText],
+      }),
+    [itemId, label, registerItem],
   );
 
   useIsoLayoutEffect(() => {
+    const text = resolveText();
+    if (text) {
+      registeredTextRef.current = text;
+    }
     const unregister = register();
     setRegistered(true);
     return unregister;
-  }, [register]);
+  }, [register, resolveText]);
 
   useIsoLayoutEffect(
     () => registerGroupItem?.(itemId, retainGroup),
@@ -157,7 +156,7 @@ export function useFilterDropdownItem(
     const text = resolveText();
     if (text !== registeredTextRef.current) {
       registeredTextRef.current = text;
-      void register(text);
+      void register();
     }
   }, [register, resolveText, children, render, label]);
 

@@ -11,47 +11,47 @@ Renders a `<div>` element.
 
 **Root Props:**
 
-| Prop             | Type                                                                                           | Default | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| :--------------- | :--------------------------------------------------------------------------------------------- | :------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| name             | `string`                                                                                       | -       | Identifies the field when a form is submitted.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| defaultValue     | `number`                                                                                       | -       | The uncontrolled value of the field when it's initially rendered. To render a controlled number field, use the `value` prop instead.                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| value            | `number \| null`                                                                               | -       | The raw numeric value of the field.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| onValueChange    | `((value: number \| null, eventDetails: NumberField.Root.ChangeEventDetails) => void)`         | -       | Callback fired when the number value changes. The `eventDetails.reason` indicates what triggered the change: `'input-change'` for parseable typing or programmatic text updates`'input-clear'` when the field becomes empty`'input-blur'` when formatting (and clamping, if enabled) occurs on blur`'input-paste'` for paste interactions`'keyboard'` for arrow-key/Home/End stepping (typing digits uses `'input-change'`/`'input-clear'`)`'increment-press'` / `'decrement-press'` for button presses on the increment and decrement controls`'wheel'` for wheel-based scrubbing`'scrub'` for scrub area drags |
-| onValueCommitted | `((value: number \| null, eventDetails: NumberField.Root.CommitEventDetails) => void)`         | -       | Callback function that is fired when the value is committed.&#xA;It runs later than `onValueChange`, when: The input is blurred after typing a value.The pointer is released after scrubbing or pressing the increment/decrement buttons. It runs simultaneously with `onValueChange` when interacting with the keyboard or the&#xA;mouse wheel. **Warning**: This is a generic event not a change event.                                                                                                                                                                                                        |
-| allowOutOfRange  | `boolean`                                                                                      | `false` | When true, direct text entry may be outside the `min`/`max` range without clamping,&#xA;so native range underflow/overflow validation can occur.&#xA;Step-based interactions (keyboard arrows, buttons, wheel, scrub) still clamp.                                                                                                                                                                                                                                                                                                                                                                               |
-| form             | `string`                                                                                       | -       | Identifies the form that owns the hidden input.&#xA;Useful when the number field is rendered outside the form.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| locale           | `Intl.LocalesArgument`                                                                         | -       | The locale of the input element.&#xA;Defaults to the user's runtime locale.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| snapOnStep       | `boolean`                                                                                      | `false` | Whether the value should snap to the nearest step when incrementing or decrementing.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| step             | `number \| 'any'`                                                                              | `1`     | Amount to increment and decrement with the buttons and arrow keys, or to scrub with pointer movement in the scrub area.&#xA;To always enable step validation on form submission, specify the `min` prop explicitly in conjunction with this prop.&#xA;Specify `step="any"` to always disable step validation; interactive stepping then uses a base amount of `1`, while the alt and shift keys still step by `smallStep` and `largeStep`.                                                                                                                                                                       |
-| smallStep        | `number`                                                                                       | `0.1`   | The small step value of the input element when incrementing while the alt key is held.&#xA;Snaps to multiples of this value when `snapOnStep` is enabled.                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| largeStep        | `number`                                                                                       | `10`    | The large step value of the input element when incrementing while the shift key is held.&#xA;Snaps to multiples of this value when `snapOnStep` is enabled.                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| min              | `number`                                                                                       | -       | The minimum value of the input element.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| max              | `number`                                                                                       | -       | The maximum value of the input element.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| allowWheelScrub  | `boolean`                                                                                      | `false` | Whether to allow the user to scrub the input value with the mouse wheel while focused and&#xA;hovering over the input.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| format           | `Intl.NumberFormatOptions`                                                                     | -       | Options to format the input value.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| disabled         | `boolean`                                                                                      | `false` | Whether the component should ignore user interaction.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| readOnly         | `boolean`                                                                                      | `false` | Whether the user should be unable to change the field value.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| required         | `boolean`                                                                                      | `false` | Whether the user must enter a value before submitting a form.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| inputRef         | `React.Ref<HTMLInputElement>`                                                                  | -       | A ref to access the hidden input element.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| id               | `string`                                                                                       | -       | The id of the input element.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| className        | `string \| ((state: NumberField.Root.State) => string \| undefined)`                           | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| style            | `React.CSSProperties \| ((state: NumberField.Root.State) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| render           | `ReactElement \| ((props: HTMLProps, state: NumberField.Root.State) => ReactElement)`          | -       | Allows you to replace the component's HTML element&#xA;with a different tag, or compose it with another component. Accepts a `ReactElement` or a function that returns the element to render.                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| Prop             | Type                                                                                           | Default | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| :--------------- | :--------------------------------------------------------------------------------------------- | :------ | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| name             | `string`                                                                                       | -       | Identifies the field when a form is submitted.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| defaultValue     | `number`                                                                                       | -       | The uncontrolled value of the field when it's initially rendered. To render a controlled number field, use the `value` prop instead.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| value            | `number \| null`                                                                               | -       | The raw numeric value of the field.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| onValueChange    | `((value: number \| null, eventDetails: NumberField.Root.ChangeEventDetails) => void)`         | -       | Callback fired when the number value changes. The `eventDetails.reason` indicates what triggered the change: `'input-change'` for parseable typing or programmatic text updates`'input-clear'` when the field becomes empty`'input-blur'` when formatting (and clamping, if enabled) occurs on blur`'input-paste'` for paste interactions`'keyboard'` for arrow-key/Home/End stepping (typing digits uses `'input-change'`/`'input-clear'`)`'increment-press'` / `'decrement-press'` for button presses on the increment and decrement controls`'wheel'` for wheel-based scrubbing`'scrub'` for scrub area drags`'none'` for autofill through the hidden input |
+| onValueCommitted | `((value: number \| null, eventDetails: NumberField.Root.CommitEventDetails) => void)`         | -       | Callback function that is fired when the value is committed.&#xA;It runs later than `onValueChange`, when: The input is blurred after typing a value.The pointer is released after scrubbing or pressing the increment/decrement buttons. It runs simultaneously with `onValueChange` when interacting with the keyboard or the&#xA;mouse wheel. **Warning**: This is a generic event not a change event.                                                                                                                                                                                                                                                      |
+| allowOutOfRange  | `boolean`                                                                                      | `false` | When true, direct text entry may be outside the `min`/`max` range without clamping,&#xA;so native range underflow/overflow validation can occur.&#xA;Step-based interactions (keyboard arrows, buttons, wheel, scrub) still clamp.                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| form             | `string`                                                                                       | -       | Identifies the form that owns both the visible input and the hidden numeric input.&#xA;Useful when the number field is rendered outside the form.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| locale           | `Intl.LocalesArgument`                                                                         | -       | The locale of the input element.&#xA;Defaults to the user's runtime locale.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| snapOnStep       | `boolean`                                                                                      | `false` | Whether to snap to the next step in the direction of the change. Steps are counted from `min`,&#xA;or from zero when `min` is not set. With Alt held, the result snaps to the nearest small step.                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| step             | `number \| 'any'`                                                                              | `1`     | Amount to increment and decrement with the buttons and arrow keys, or to scrub with pointer movement in the scrub area.&#xA;To always enable step validation on form submission, specify the `min` prop explicitly in conjunction with this prop.&#xA;Specify `step="any"` to always disable step validation; interactive stepping then uses a base amount of `1`, while the alt and shift keys still step by `smallStep` and `largeStep`.                                                                                                                                                                                                                     |
+| smallStep        | `number`                                                                                       | `0.1`   | The small step value of the input element when incrementing while the alt key is held.&#xA;When `snapOnStep` is enabled, the value snaps to multiples of this step, counted from `min`,&#xA;or from zero when `min` is not set.                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| largeStep        | `number`                                                                                       | `10`    | The large step value of the input element when incrementing while the shift key is held.&#xA;When `snapOnStep` is enabled, the value snaps to multiples of this step, counted from `min`,&#xA;or from zero when `min` is not set.                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| min              | `number`                                                                                       | -       | The minimum value of the input element.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| max              | `number`                                                                                       | -       | The maximum value of the input element.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| allowWheelScrub  | `boolean`                                                                                      | `false` | Whether to allow the user to scrub the input value with the mouse wheel while focused and&#xA;hovering over the input.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| format           | `Intl.NumberFormatOptions`                                                                     | -       | Options for formatting the displayed value. Explicit precision options such as&#xA;`maximumFractionDigits` can also round the numeric value when the user edits&#xA;or blurs the input. Formatting alone does not change a supplied `value` or `defaultValue`.                                                                                                                                                                                                                                                                                                                                                                                                 |
+| disabled         | `boolean`                                                                                      | `false` | Whether the component should ignore user interaction.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| readOnly         | `boolean`                                                                                      | `false` | Whether the user should be unable to change the field value.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| required         | `boolean`                                                                                      | `false` | Whether the user must enter a value before submitting a form.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| inputRef         | `React.Ref<HTMLInputElement>`                                                                  | -       | A ref to access the hidden input element.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| id               | `string`                                                                                       | -       | The id of the input element.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| className        | `string \| ((state: NumberField.Root.State) => string \| undefined)`                           | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| style            | `React.CSSProperties \| ((state: NumberField.Root.State) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| render           | `ReactElement \| ((props: HTMLProps, state: NumberField.Root.State) => ReactElement)`          | -       | Allows you to replace the component's HTML element&#xA;with a different tag, or compose it with another component. Accepts a `ReactElement` or a function that returns the element to render.                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 
 **Root Data Attributes:**
 
-| Attribute      | Type | Description                                                                        |
-| :------------- | :--- | :--------------------------------------------------------------------------------- |
-| data-disabled  | -    | Present when the number field is disabled.                                         |
-| data-readonly  | -    | Present when the number field is readonly.                                         |
-| data-required  | -    | Present when the number field is required.                                         |
-| data-valid     | -    | Present when the number field is in a valid state (when wrapped in Field.Root).    |
-| data-invalid   | -    | Present when the number field is in an invalid state (when wrapped in Field.Root). |
-| data-dirty     | -    | Present when the number field's value has changed (when wrapped in Field.Root).    |
-| data-touched   | -    | Present when the number field has been touched (when wrapped in Field.Root).       |
-| data-filled    | -    | Present when the number field is filled (when wrapped in Field.Root).              |
-| data-focused   | -    | Present when the number field is focused (when wrapped in Field.Root).             |
-| data-scrubbing | -    | Present while scrubbing.                                                           |
+| Attribute      | Type | Description                                           |
+| :------------- | :--- | :---------------------------------------------------- |
+| data-disabled  | -    | Present when the number field is disabled.            |
+| data-readonly  | -    | Present when the number field is readonly.            |
+| data-required  | -    | Present when the number field is required.            |
+| data-valid     | -    | Present when the enclosing field is valid.            |
+| data-invalid   | -    | Present when the enclosing field is invalid.          |
+| data-dirty     | -    | Present when the enclosing field's value has changed. |
+| data-touched   | -    | Present when the enclosing field has been touched.    |
+| data-filled    | -    | Present when the enclosing field has a value.         |
+| data-focused   | -    | Present when the enclosing field has focus.           |
+| data-scrubbing | -    | Present while scrubbing.                              |
 
 ### Root.Props
 
@@ -63,7 +63,7 @@ Re-export of [Root](#root) props.
 type NumberFieldRootState = {
   /** The raw numeric value of the field. */
   value: number | null;
-  /** The formatted string value presented in the input element. */
+  /** The text displayed in the input, which can differ from the formatted number while editing. */
   inputValue: string;
   /** Whether the user must enter a value before submitting a form. */
   required: boolean;
@@ -180,18 +180,18 @@ Renders an `<input>` element.
 
 **Input Data Attributes:**
 
-| Attribute      | Type | Description                                                                        |
-| :------------- | :--- | :--------------------------------------------------------------------------------- |
-| data-disabled  | -    | Present when the number field is disabled.                                         |
-| data-readonly  | -    | Present when the number field is readonly.                                         |
-| data-required  | -    | Present when the number field is required.                                         |
-| data-valid     | -    | Present when the number field is in a valid state (when wrapped in Field.Root).    |
-| data-invalid   | -    | Present when the number field is in an invalid state (when wrapped in Field.Root). |
-| data-dirty     | -    | Present when the number field's value has changed (when wrapped in Field.Root).    |
-| data-touched   | -    | Present when the number field has been touched (when wrapped in Field.Root).       |
-| data-filled    | -    | Present when the number field is filled (when wrapped in Field.Root).              |
-| data-focused   | -    | Present when the number field is focused (when wrapped in Field.Root).             |
-| data-scrubbing | -    | Present while scrubbing.                                                           |
+| Attribute      | Type | Description                                           |
+| :------------- | :--- | :---------------------------------------------------- |
+| data-disabled  | -    | Present when the number field is disabled.            |
+| data-readonly  | -    | Present when the number field is readonly.            |
+| data-required  | -    | Present when the number field is required.            |
+| data-valid     | -    | Present when the enclosing field is valid.            |
+| data-invalid   | -    | Present when the enclosing field is invalid.          |
+| data-dirty     | -    | Present when the enclosing field's value has changed. |
+| data-touched   | -    | Present when the enclosing field has been touched.    |
+| data-filled    | -    | Present when the enclosing field has a value.         |
+| data-focused   | -    | Present when the enclosing field has focus.           |
+| data-scrubbing | -    | Present while scrubbing.                              |
 
 ### Input.Props
 
@@ -203,7 +203,7 @@ Re-export of [Input](#input) props.
 type NumberFieldInputState = {
   /** The raw numeric value of the field. */
   value: number | null;
-  /** The formatted string value presented in the input element. */
+  /** The text displayed in the input, which can differ from the formatted number while editing. */
   inputValue: string;
   /** Whether the user must enter a value before submitting a form. */
   required: boolean;
@@ -241,18 +241,18 @@ Renders a `<div>` element.
 
 **Group Data Attributes:**
 
-| Attribute      | Type | Description                                                                        |
-| :------------- | :--- | :--------------------------------------------------------------------------------- |
-| data-disabled  | -    | Present when the number field is disabled.                                         |
-| data-readonly  | -    | Present when the number field is readonly.                                         |
-| data-required  | -    | Present when the number field is required.                                         |
-| data-valid     | -    | Present when the number field is in a valid state (when wrapped in Field.Root).    |
-| data-invalid   | -    | Present when the number field is in an invalid state (when wrapped in Field.Root). |
-| data-dirty     | -    | Present when the number field's value has changed (when wrapped in Field.Root).    |
-| data-touched   | -    | Present when the number field has been touched (when wrapped in Field.Root).       |
-| data-filled    | -    | Present when the number field is filled (when wrapped in Field.Root).              |
-| data-focused   | -    | Present when the number field is focused (when wrapped in Field.Root).             |
-| data-scrubbing | -    | Present while scrubbing.                                                           |
+| Attribute      | Type | Description                                           |
+| :------------- | :--- | :---------------------------------------------------- |
+| data-disabled  | -    | Present when the number field is disabled.            |
+| data-readonly  | -    | Present when the number field is readonly.            |
+| data-required  | -    | Present when the number field is required.            |
+| data-valid     | -    | Present when the enclosing field is valid.            |
+| data-invalid   | -    | Present when the enclosing field is invalid.          |
+| data-dirty     | -    | Present when the enclosing field's value has changed. |
+| data-touched   | -    | Present when the enclosing field has been touched.    |
+| data-filled    | -    | Present when the enclosing field has a value.         |
+| data-focused   | -    | Present when the enclosing field has focus.           |
+| data-scrubbing | -    | Present while scrubbing.                              |
 
 ### Group.Props
 
@@ -264,7 +264,7 @@ Re-export of [Group](#group) props.
 type NumberFieldGroupState = {
   /** The raw numeric value of the field. */
   value: number | null;
-  /** The formatted string value presented in the input element. */
+  /** The text displayed in the input, which can differ from the formatted number while editing. */
   inputValue: string;
   /** Whether the user must enter a value before submitting a form. */
   required: boolean;
@@ -298,25 +298,25 @@ Renders a `<span>` element.
 | :--------------- | :-------------------------------------------------------------------------------------------------- | :------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | direction        | `'horizontal' \| 'vertical'`                                                                        | `'horizontal'` | Cursor movement direction in the scrub area.                                                                                                                                                  |
 | pixelSensitivity | `number`                                                                                            | `2`            | Determines how many pixels the cursor must move before the value changes.&#xA;A higher value will make scrubbing less sensitive.                                                              |
-| teleportDistance | `number`                                                                                            | -              | If specified, determines the distance that the cursor may move from the center&#xA;of the scrub area before it will loop back around.                                                         |
+| teleportDistance | `number`                                                                                            | -              | How far the cursor can move past the scrub area before it loops around, in pixels,&#xA;split evenly between opposite sides. By default, it loops at the edges of the viewport.                |
 | className        | `string \| ((state: NumberField.ScrubArea.State) => string \| undefined)`                           | -              | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.                                                                                      |
 | style            | `React.CSSProperties \| ((state: NumberField.ScrubArea.State) => React.CSSProperties \| undefined)` | -              | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                                                   |
 | render           | `ReactElement \| ((props: HTMLProps, state: NumberField.ScrubArea.State) => ReactElement)`          | -              | Allows you to replace the component's HTML element&#xA;with a different tag, or compose it with another component. Accepts a `ReactElement` or a function that returns the element to render. |
 
 **ScrubArea Data Attributes:**
 
-| Attribute      | Type | Description                                                                        |
-| :------------- | :--- | :--------------------------------------------------------------------------------- |
-| data-disabled  | -    | Present when the number field is disabled.                                         |
-| data-readonly  | -    | Present when the number field is readonly.                                         |
-| data-required  | -    | Present when the number field is required.                                         |
-| data-valid     | -    | Present when the number field is in a valid state (when wrapped in Field.Root).    |
-| data-invalid   | -    | Present when the number field is in an invalid state (when wrapped in Field.Root). |
-| data-dirty     | -    | Present when the number field's value has changed (when wrapped in Field.Root).    |
-| data-touched   | -    | Present when the number field has been touched (when wrapped in Field.Root).       |
-| data-filled    | -    | Present when the number field is filled (when wrapped in Field.Root).              |
-| data-focused   | -    | Present when the number field is focused (when wrapped in Field.Root).             |
-| data-scrubbing | -    | Present while scrubbing.                                                           |
+| Attribute      | Type | Description                                           |
+| :------------- | :--- | :---------------------------------------------------- |
+| data-disabled  | -    | Present when the number field is disabled.            |
+| data-readonly  | -    | Present when the number field is readonly.            |
+| data-required  | -    | Present when the number field is required.            |
+| data-valid     | -    | Present when the enclosing field is valid.            |
+| data-invalid   | -    | Present when the enclosing field is invalid.          |
+| data-dirty     | -    | Present when the enclosing field's value has changed. |
+| data-touched   | -    | Present when the enclosing field has been touched.    |
+| data-filled    | -    | Present when the enclosing field has a value.         |
+| data-focused   | -    | Present when the enclosing field has focus.           |
+| data-scrubbing | -    | Present while scrubbing.                              |
 
 ### ScrubArea.Props
 
@@ -328,7 +328,7 @@ Re-export of [ScrubArea](#scrubarea) props.
 type NumberFieldScrubAreaState = {
   /** The raw numeric value of the field. */
   value: number | null;
-  /** The formatted string value presented in the input element. */
+  /** The text displayed in the input, which can differ from the formatted number while editing. */
   inputValue: string;
   /** Whether the user must enter a value before submitting a form. */
   required: boolean;
@@ -369,18 +369,18 @@ in Safari to avoid a layout shift that this notification causes there.
 
 **ScrubAreaCursor Data Attributes:**
 
-| Attribute      | Type | Description                                                                        |
-| :------------- | :--- | :--------------------------------------------------------------------------------- |
-| data-disabled  | -    | Present when the number field is disabled.                                         |
-| data-readonly  | -    | Present when the number field is readonly.                                         |
-| data-required  | -    | Present when the number field is required.                                         |
-| data-valid     | -    | Present when the number field is in a valid state (when wrapped in Field.Root).    |
-| data-invalid   | -    | Present when the number field is in an invalid state (when wrapped in Field.Root). |
-| data-dirty     | -    | Present when the number field's value has changed (when wrapped in Field.Root).    |
-| data-touched   | -    | Present when the number field has been touched (when wrapped in Field.Root).       |
-| data-filled    | -    | Present when the number field is filled (when wrapped in Field.Root).              |
-| data-focused   | -    | Present when the number field is focused (when wrapped in Field.Root).             |
-| data-scrubbing | -    | Present while scrubbing.                                                           |
+| Attribute      | Type | Description                                           |
+| :------------- | :--- | :---------------------------------------------------- |
+| data-disabled  | -    | Present when the number field is disabled.            |
+| data-readonly  | -    | Present when the number field is readonly.            |
+| data-required  | -    | Present when the number field is required.            |
+| data-valid     | -    | Present when the enclosing field is valid.            |
+| data-invalid   | -    | Present when the enclosing field is invalid.          |
+| data-dirty     | -    | Present when the enclosing field's value has changed. |
+| data-touched   | -    | Present when the enclosing field has been touched.    |
+| data-filled    | -    | Present when the enclosing field has a value.         |
+| data-focused   | -    | Present when the enclosing field has focus.           |
+| data-scrubbing | -    | Present while scrubbing.                              |
 
 ### ScrubAreaCursor.Props
 
@@ -392,7 +392,7 @@ Re-export of [ScrubAreaCursor](#scrubareacursor) props.
 type NumberFieldScrubAreaCursorState = {
   /** The raw numeric value of the field. */
   value: number | null;
-  /** The formatted string value presented in the input element. */
+  /** The text displayed in the input, which can differ from the formatted number while editing. */
   inputValue: string;
   /** Whether the user must enter a value before submitting a form. */
   required: boolean;
@@ -431,18 +431,18 @@ Renders a `<button>` element.
 
 **Decrement Data Attributes:**
 
-| Attribute      | Type | Description                                                                        |
-| :------------- | :--- | :--------------------------------------------------------------------------------- |
-| data-disabled  | -    | Present when the number field is disabled.                                         |
-| data-readonly  | -    | Present when the number field is readonly.                                         |
-| data-required  | -    | Present when the number field is required.                                         |
-| data-valid     | -    | Present when the number field is in a valid state (when wrapped in Field.Root).    |
-| data-invalid   | -    | Present when the number field is in an invalid state (when wrapped in Field.Root). |
-| data-dirty     | -    | Present when the number field's value has changed (when wrapped in Field.Root).    |
-| data-touched   | -    | Present when the number field has been touched (when wrapped in Field.Root).       |
-| data-filled    | -    | Present when the number field is filled (when wrapped in Field.Root).              |
-| data-focused   | -    | Present when the number field is focused (when wrapped in Field.Root).             |
-| data-scrubbing | -    | Present while scrubbing.                                                           |
+| Attribute      | Type | Description                                           |
+| :------------- | :--- | :---------------------------------------------------- |
+| data-disabled  | -    | Present when the number field is disabled.            |
+| data-readonly  | -    | Present when the number field is readonly.            |
+| data-required  | -    | Present when the number field is required.            |
+| data-valid     | -    | Present when the enclosing field is valid.            |
+| data-invalid   | -    | Present when the enclosing field is invalid.          |
+| data-dirty     | -    | Present when the enclosing field's value has changed. |
+| data-touched   | -    | Present when the enclosing field has been touched.    |
+| data-filled    | -    | Present when the enclosing field has a value.         |
+| data-focused   | -    | Present when the enclosing field has focus.           |
+| data-scrubbing | -    | Present while scrubbing.                              |
 
 ### Decrement.Props
 
@@ -454,7 +454,7 @@ Re-export of [Decrement](#decrement) props.
 type NumberFieldDecrementState = {
   /** The raw numeric value of the field. */
   value: number | null;
-  /** The formatted string value presented in the input element. */
+  /** The text displayed in the input, which can differ from the formatted number while editing. */
   inputValue: string;
   /** Whether the user must enter a value before submitting a form. */
   required: boolean;
@@ -493,18 +493,18 @@ Renders a `<button>` element.
 
 **Increment Data Attributes:**
 
-| Attribute      | Type | Description                                                                        |
-| :------------- | :--- | :--------------------------------------------------------------------------------- |
-| data-disabled  | -    | Present when the number field is disabled.                                         |
-| data-readonly  | -    | Present when the number field is readonly.                                         |
-| data-required  | -    | Present when the number field is required.                                         |
-| data-valid     | -    | Present when the number field is in a valid state (when wrapped in Field.Root).    |
-| data-invalid   | -    | Present when the number field is in an invalid state (when wrapped in Field.Root). |
-| data-dirty     | -    | Present when the number field's value has changed (when wrapped in Field.Root).    |
-| data-touched   | -    | Present when the number field has been touched (when wrapped in Field.Root).       |
-| data-filled    | -    | Present when the number field is filled (when wrapped in Field.Root).              |
-| data-focused   | -    | Present when the number field is focused (when wrapped in Field.Root).             |
-| data-scrubbing | -    | Present while scrubbing.                                                           |
+| Attribute      | Type | Description                                           |
+| :------------- | :--- | :---------------------------------------------------- |
+| data-disabled  | -    | Present when the number field is disabled.            |
+| data-readonly  | -    | Present when the number field is readonly.            |
+| data-required  | -    | Present when the number field is required.            |
+| data-valid     | -    | Present when the enclosing field is valid.            |
+| data-invalid   | -    | Present when the enclosing field is invalid.          |
+| data-dirty     | -    | Present when the enclosing field's value has changed. |
+| data-touched   | -    | Present when the enclosing field has been touched.    |
+| data-filled    | -    | Present when the enclosing field has a value.         |
+| data-focused   | -    | Present when the enclosing field has focus.           |
+| data-scrubbing | -    | Present while scrubbing.                              |
 
 ### Increment.Props
 
@@ -516,7 +516,7 @@ Re-export of [Increment](#increment) props.
 type NumberFieldIncrementState = {
   /** The raw numeric value of the field. */
   value: number | null;
-  /** The formatted string value presented in the input element. */
+  /** The text displayed in the input, which can differ from the formatted number while editing. */
   inputValue: string;
   /** Whether the user must enter a value before submitting a form. */
   required: boolean;
@@ -555,17 +555,17 @@ declare namespace NumberFieldDecrementDataAttributes {
   const readonly: 'data-readonly';
   /** Present when the number field is required. */
   const required: 'data-required';
-  /** Present when the number field is in a valid state (when wrapped in Field.Root). */
+  /** Present when the enclosing field is valid. */
   const valid: 'data-valid';
-  /** Present when the number field is in an invalid state (when wrapped in Field.Root). */
+  /** Present when the enclosing field is invalid. */
   const invalid: 'data-invalid';
-  /** Present when the number field has been touched (when wrapped in Field.Root). */
+  /** Present when the enclosing field has been touched. */
   const touched: 'data-touched';
-  /** Present when the number field's value has changed (when wrapped in Field.Root). */
+  /** Present when the enclosing field's value has changed. */
   const dirty: 'data-dirty';
-  /** Present when the number field is filled (when wrapped in Field.Root). */
+  /** Present when the enclosing field has a value. */
   const filled: 'data-filled';
-  /** Present when the number field is focused (when wrapped in Field.Root). */
+  /** Present when the enclosing field has focus. */
   const focused: 'data-focused';
 }
 ```
@@ -584,17 +584,17 @@ declare namespace NumberFieldGroupDataAttributes {
   const readonly: 'data-readonly';
   /** Present when the number field is required. */
   const required: 'data-required';
-  /** Present when the number field is in a valid state (when wrapped in Field.Root). */
+  /** Present when the enclosing field is valid. */
   const valid: 'data-valid';
-  /** Present when the number field is in an invalid state (when wrapped in Field.Root). */
+  /** Present when the enclosing field is invalid. */
   const invalid: 'data-invalid';
-  /** Present when the number field has been touched (when wrapped in Field.Root). */
+  /** Present when the enclosing field has been touched. */
   const touched: 'data-touched';
-  /** Present when the number field's value has changed (when wrapped in Field.Root). */
+  /** Present when the enclosing field's value has changed. */
   const dirty: 'data-dirty';
-  /** Present when the number field is filled (when wrapped in Field.Root). */
+  /** Present when the enclosing field has a value. */
   const filled: 'data-filled';
-  /** Present when the number field is focused (when wrapped in Field.Root). */
+  /** Present when the enclosing field has focus. */
   const focused: 'data-focused';
 }
 ```
@@ -613,17 +613,17 @@ declare namespace NumberFieldIncrementDataAttributes {
   const readonly: 'data-readonly';
   /** Present when the number field is required. */
   const required: 'data-required';
-  /** Present when the number field is in a valid state (when wrapped in Field.Root). */
+  /** Present when the enclosing field is valid. */
   const valid: 'data-valid';
-  /** Present when the number field is in an invalid state (when wrapped in Field.Root). */
+  /** Present when the enclosing field is invalid. */
   const invalid: 'data-invalid';
-  /** Present when the number field has been touched (when wrapped in Field.Root). */
+  /** Present when the enclosing field has been touched. */
   const touched: 'data-touched';
-  /** Present when the number field's value has changed (when wrapped in Field.Root). */
+  /** Present when the enclosing field's value has changed. */
   const dirty: 'data-dirty';
-  /** Present when the number field is filled (when wrapped in Field.Root). */
+  /** Present when the enclosing field has a value. */
   const filled: 'data-filled';
-  /** Present when the number field is focused (when wrapped in Field.Root). */
+  /** Present when the enclosing field has focus. */
   const focused: 'data-focused';
 }
 ```
@@ -642,17 +642,17 @@ declare namespace NumberFieldInputDataAttributes {
   const readonly: 'data-readonly';
   /** Present when the number field is required. */
   const required: 'data-required';
-  /** Present when the number field is in a valid state (when wrapped in Field.Root). */
+  /** Present when the enclosing field is valid. */
   const valid: 'data-valid';
-  /** Present when the number field is in an invalid state (when wrapped in Field.Root). */
+  /** Present when the enclosing field is invalid. */
   const invalid: 'data-invalid';
-  /** Present when the number field has been touched (when wrapped in Field.Root). */
+  /** Present when the enclosing field has been touched. */
   const touched: 'data-touched';
-  /** Present when the number field's value has changed (when wrapped in Field.Root). */
+  /** Present when the enclosing field's value has changed. */
   const dirty: 'data-dirty';
-  /** Present when the number field is filled (when wrapped in Field.Root). */
+  /** Present when the enclosing field has a value. */
   const filled: 'data-filled';
-  /** Present when the number field is focused (when wrapped in Field.Root). */
+  /** Present when the enclosing field has focus. */
   const focused: 'data-focused';
 }
 ```
@@ -671,17 +671,17 @@ declare namespace NumberFieldRootDataAttributes {
   const readonly: 'data-readonly';
   /** Present when the number field is required. */
   const required: 'data-required';
-  /** Present when the number field is in a valid state (when wrapped in Field.Root). */
+  /** Present when the enclosing field is valid. */
   const valid: 'data-valid';
-  /** Present when the number field is in an invalid state (when wrapped in Field.Root). */
+  /** Present when the enclosing field is invalid. */
   const invalid: 'data-invalid';
-  /** Present when the number field has been touched (when wrapped in Field.Root). */
+  /** Present when the enclosing field has been touched. */
   const touched: 'data-touched';
-  /** Present when the number field's value has changed (when wrapped in Field.Root). */
+  /** Present when the enclosing field's value has changed. */
   const dirty: 'data-dirty';
-  /** Present when the number field is filled (when wrapped in Field.Root). */
+  /** Present when the enclosing field has a value. */
   const filled: 'data-filled';
-  /** Present when the number field is focused (when wrapped in Field.Root). */
+  /** Present when the enclosing field has focus. */
   const focused: 'data-focused';
 }
 ```
@@ -700,17 +700,17 @@ declare namespace NumberFieldScrubAreaCursorDataAttributes {
   const readonly: 'data-readonly';
   /** Present when the number field is required. */
   const required: 'data-required';
-  /** Present when the number field is in a valid state (when wrapped in Field.Root). */
+  /** Present when the enclosing field is valid. */
   const valid: 'data-valid';
-  /** Present when the number field is in an invalid state (when wrapped in Field.Root). */
+  /** Present when the enclosing field is invalid. */
   const invalid: 'data-invalid';
-  /** Present when the number field has been touched (when wrapped in Field.Root). */
+  /** Present when the enclosing field has been touched. */
   const touched: 'data-touched';
-  /** Present when the number field's value has changed (when wrapped in Field.Root). */
+  /** Present when the enclosing field's value has changed. */
   const dirty: 'data-dirty';
-  /** Present when the number field is filled (when wrapped in Field.Root). */
+  /** Present when the enclosing field has a value. */
   const filled: 'data-filled';
-  /** Present when the number field is focused (when wrapped in Field.Root). */
+  /** Present when the enclosing field has focus. */
   const focused: 'data-focused';
 }
 ```
@@ -729,17 +729,17 @@ declare namespace NumberFieldScrubAreaDataAttributes {
   const readonly: 'data-readonly';
   /** Present when the number field is required. */
   const required: 'data-required';
-  /** Present when the number field is in a valid state (when wrapped in Field.Root). */
+  /** Present when the enclosing field is valid. */
   const valid: 'data-valid';
-  /** Present when the number field is in an invalid state (when wrapped in Field.Root). */
+  /** Present when the enclosing field is invalid. */
   const invalid: 'data-invalid';
-  /** Present when the number field has been touched (when wrapped in Field.Root). */
+  /** Present when the enclosing field has been touched. */
   const touched: 'data-touched';
-  /** Present when the number field's value has changed (when wrapped in Field.Root). */
+  /** Present when the enclosing field's value has changed. */
   const dirty: 'data-dirty';
-  /** Present when the number field is filled (when wrapped in Field.Root). */
+  /** Present when the enclosing field has a value. */
   const filled: 'data-filled';
-  /** Present when the number field is focused (when wrapped in Field.Root). */
+  /** Present when the enclosing field has focus. */
   const focused: 'data-focused';
 }
 ```

@@ -6,7 +6,11 @@ import { platform } from '@base-ui/utils/platform';
 import type { BaseUIComponentProps } from '../../internals/types';
 import { useBaseUiId } from '../../internals/useBaseUiId';
 import { useRenderElement } from '../../internals/useRenderElement';
-import { useComboboxInputValueContext, useComboboxRootContext } from '../root/ComboboxRootContext';
+import {
+  useComboboxDisabledContext,
+  useComboboxInputValueContext,
+  useComboboxRootContext,
+} from '../root/ComboboxRootContext';
 import { triggerStateAttributesMapping } from '../utils/stateAttributesMapping';
 import type { FieldRootState } from '../../field/root/FieldRoot';
 import {
@@ -26,12 +30,7 @@ import { getHighlightReason } from '../../utils/getHighlightReason';
 import type { Side } from '../../internals/useAnchorPositioning';
 import { useDirection } from '../../internals/direction-context/DirectionContext';
 import { ComboboxInternalDismissButton } from '../utils/ComboboxInternalDismissButton';
-import {
-  clickHighlightedItem,
-  getChipNavigationKeys,
-  useListEmpty,
-  usePopupSide,
-} from '../utils/parts';
+import { clickHighlightedItem, getChipNavigationKeys, useListEmpty } from '../utils/parts';
 
 /**
  * A text input to search for items in the list.
@@ -60,7 +59,7 @@ export const ComboboxInput = React.forwardRef(function ComboboxInput(
     validation,
   } = useFieldRootContext();
   const { labelId: fieldLabelId } = useLabelableContext();
-  const comboboxChipsContext = useComboboxChipsContext();
+  const chipsRef = useComboboxChipsContext();
   const positioning = useComboboxPositionerContext(true);
   const hasPositionerParent = Boolean(positioning);
   const store = useComboboxRootContext();
@@ -69,24 +68,22 @@ export const ComboboxInput = React.forwardRef(function ComboboxInput(
   const inputValue = useComboboxInputValueContext();
   const direction = useDirection();
 
-  const required = store.useState('required');
-  const comboboxDisabled = store.useState('disabled');
-  const readOnly = store.useState('readOnly');
-  const name = store.useState('name');
-  const form = store.useState('form');
-  const selectionMode = store.useState('selectionMode');
-  const autoHighlightMode = store.useState('autoHighlight');
-  const inputProps = store.useState('inputProps');
+  const required = store.useField('required');
+  const comboboxDisabled = useComboboxDisabledContext();
+  const readOnly = store.useField('readOnly');
+  const name = store.useField('name');
+  const form = store.useField('form');
+  const selectionMode = store.useField('selectionMode');
+  const autoHighlightMode = store.useField('autoHighlight');
+  const inputProps = store.useField('inputProps');
   const triggerProps = store.useState('triggerProps', true);
   const open = store.useState('open');
-  const mounted = store.useState('mounted');
-  const selectedValue = store.useState('selectedValue');
-  const rootId = store.useState('id');
-  const inline = store.useState('inline');
-  const modal = store.useState('modal');
+  const rootId = store.useField('id');
+  const inline = store.useField('inline');
+  const modal = store.useField('modal');
 
   const autoHighlightEnabled = Boolean(autoHighlightMode);
-  const popupSide = usePopupSide(store);
+  const popupSide = store.useState('visiblePopupSide');
   const disabled = fieldDisabled || comboboxDisabled || disabledProp;
   const listEmpty = useListEmpty();
 
@@ -146,28 +143,6 @@ export const ComboboxInput = React.forwardRef(function ComboboxInput(
     listEmpty,
   };
 
-  function handleKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
-    if (!comboboxChipsContext) {
-      return undefined;
-    }
-
-    let nextIndex: number | undefined;
-
-    const renderedChipsCount = comboboxChipsContext.chipsRef.current.length;
-    const [previousChipKey] = getChipNavigationKeys(direction);
-
-    if (
-      event.key === previousChipKey &&
-      (event.currentTarget.selectionStart ?? 0) === 0 &&
-      selectedValue.length > 0
-    ) {
-      event.preventDefault();
-      nextIndex = renderedChipsCount > 0 ? renderedChipsCount - 1 : undefined;
-    }
-
-    return nextIndex;
-  }
-
   const element = useRenderElement('input', componentProps, {
     state,
     ref: [forwardedRef, store.context.inputRef, setInputElement],
@@ -216,8 +191,7 @@ export const ComboboxInput = React.forwardRef(function ComboboxInput(
           }
 
           if (validationMode === 'onBlur') {
-            const valueToValidate = selectionMode === 'none' ? inputValue : selectedValue;
-            validation.commit(valueToValidate);
+            validation.commit(store.context.getFieldValue());
           }
         },
         onCompositionStart(event) {
@@ -243,19 +217,8 @@ export const ComboboxInput = React.forwardRef(function ComboboxInput(
           const inputType = (nativeEvent as InputEvent).inputType;
           const autofillLikeInput = !inputType || inputType === 'insertReplacementText';
           // During composition the input is always considered typed into.
-          const shouldOpenOnInput = isComposingRef.current || !autofillLikeInput;
-
-          function maybeOpenOnInput(trimmed: string) {
-            if (readOnly || disabled || !trimmed || !shouldOpenOnInput) {
-              return;
-            }
-
-            store.setOpen(true, createChangeEventDetails(REASONS.inputChange, nativeEvent));
-            // When autoHighlight is enabled, keep the highlight (will be set to 0 in root).
-            if (!autoHighlightEnabled) {
-              clearHighlight(nativeEvent);
-            }
-          }
+          const isComposing = isComposingRef.current;
+          const shouldOpenOnInput = isComposing || !autofillLikeInput;
 
           // During IME composition, avoid propagating controlled updates to prevent
           // filtering the options prematurely so `Empty` won't show incorrectly.
@@ -263,38 +226,25 @@ export const ComboboxInput = React.forwardRef(function ComboboxInput(
           // events with some keyboards (e.g. Samsung keyboard with predictive text on
           // treats all text as always-composing).
           // https://github.com/mui/base-ui/issues/2942
-          if (isComposingRef.current) {
-            const nextVal = event.currentTarget.value;
-            setComposingValue(nextVal);
+          if (isComposing) {
+            setComposingValue(event.currentTarget.value);
+          } else {
+            const inputChangeDetails = createChangeEventDetails(REASONS.inputChange, nativeEvent);
+            store.context.setInputValue(event.currentTarget.value, inputChangeDetails);
 
-            if (nextVal === '' && !store.state.openOnInputClick && !store.state.inputInsidePopup) {
-              store.setOpen(false, createChangeEventDetails(REASONS.inputClear, nativeEvent));
+            if (inputChangeDetails.isCanceled) {
+              return;
             }
-
-            const trimmed = nextVal.trim();
-            const shouldMaintainHighlight = autoHighlightEnabled && trimmed !== '';
-
-            maybeOpenOnInput(trimmed);
-
-            if (open && store.state.activeIndex !== null && !shouldMaintainHighlight) {
-              clearHighlight(nativeEvent);
-            }
-
-            return;
           }
 
-          const inputChangeDetails = createChangeEventDetails(REASONS.inputChange, nativeEvent);
-          store.context.setInputValue(event.currentTarget.value, inputChangeDetails);
+          const nextValue = event.currentTarget.value;
+          const hasQuery = nextValue.trim() !== '';
 
-          if (inputChangeDetails.isCanceled) {
-            return;
-          }
+          if (nextValue === '' && !store.state.inputInsidePopup) {
+            const clearDetails = createChangeEventDetails(REASONS.inputClear, nativeEvent);
 
-          const empty = event.currentTarget.value === '';
-          const clearDetails = createChangeEventDetails(REASONS.inputClear, nativeEvent);
-
-          if (empty && !store.state.inputInsidePopup) {
-            if (selectionMode === 'single') {
+            // Text that is still being composed doesn't change the selection.
+            if (selectionMode === 'single' && !isComposing) {
               store.context.setSelectedValue(null, clearDetails);
             }
 
@@ -303,12 +253,20 @@ export const ComboboxInput = React.forwardRef(function ComboboxInput(
             }
           }
 
-          maybeOpenOnInput(event.currentTarget.value.trim());
+          if (hasQuery && shouldOpenOnInput && !readOnly && !disabled) {
+            store.setOpen(true, createChangeEventDetails(REASONS.inputChange, nativeEvent));
+            // When autoHighlight is enabled, keep the highlight (will be set to 0 in root).
+            if (!autoHighlightEnabled) {
+              clearHighlight(nativeEvent);
+            }
+          }
 
           // When the user types, ensure the list resets its highlight so that
           // virtual focus returns to the input (aria-activedescendant is
-          // cleared).
-          if (open && store.state.activeIndex !== null && !autoHighlightEnabled) {
+          // cleared). With autoHighlight, the root moves it once the typed value commits,
+          // which a composition that empties the input doesn't do.
+          const keepHighlight = autoHighlightEnabled && (hasQuery || !isComposing);
+          if (open && store.state.activeIndex !== null && !keepHighlight) {
             clearHighlight(nativeEvent);
           }
         },
@@ -325,7 +283,13 @@ export const ComboboxInput = React.forwardRef(function ComboboxInput(
             return;
           }
 
+          // event.isComposing. The input method handles the key.
+          if (event.which === 229) {
+            return;
+          }
+
           const input = event.currentTarget;
+          const { selectedValue } = store.state;
           const scrollAmount = input.scrollWidth - input.clientWidth;
           const isRTL = direction === 'rtl';
 
@@ -345,7 +309,7 @@ export const ComboboxInput = React.forwardRef(function ComboboxInput(
             return;
           }
 
-          if (!mounted && event.key === 'Escape') {
+          if (event.key === 'Escape' && !store.select('mounted')) {
             const isClear =
               selectionMode === 'multiple' && Array.isArray(selectedValue)
                 ? selectedValue.length === 0
@@ -365,13 +329,13 @@ export const ComboboxInput = React.forwardRef(function ComboboxInput(
 
           // Handle deletion when the input is empty.
           if (
-            comboboxChipsContext &&
+            chipsRef &&
             event.key === 'Backspace' &&
             input.value === '' &&
             Array.isArray(selectedValue) &&
             selectedValue.length > 0
           ) {
-            const renderedChipsCount = comboboxChipsContext.chipsRef.current.length;
+            const renderedChipsCount = chipsRef.current.length;
             const removalIndex =
               renderedChipsCount > 0 ? renderedChipsCount - 1 : selectedValue.length - 1;
 
@@ -387,15 +351,16 @@ export const ComboboxInput = React.forwardRef(function ComboboxInput(
             return;
           }
 
-          const nextIndex = handleKeyDown(event);
-
-          if (nextIndex !== undefined) {
-            comboboxChipsContext?.chipsRef.current[nextIndex]?.focus();
-          }
-
-          // event.isComposing
-          if (event.which === 229) {
-            return;
+          // Move to the last chip from the start of the input.
+          if (
+            chipsRef &&
+            event.key === getChipNavigationKeys(direction)[0] &&
+            (input.selectionStart ?? 0) === 0 &&
+            Array.isArray(selectedValue) &&
+            selectedValue.length > 0
+          ) {
+            event.preventDefault();
+            chipsRef.current[chipsRef.current.length - 1]?.focus();
           }
 
           // Space types into a non-empty input, and otherwise selects the highlighted item.

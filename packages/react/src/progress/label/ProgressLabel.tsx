@@ -17,13 +17,13 @@ export const ProgressLabel = React.forwardRef(function ProgressLabel(
   componentProps: ProgressLabel.Props,
   forwardedRef: React.ForwardedRef<HTMLSpanElement>,
 ) {
-  const { render, className, style, id: idProp, ...elementProps } = componentProps;
+  const { id: idProp, ...elementProps } = componentProps;
 
   const { setLabelId, state } = useProgressRootContext();
 
-  const id = useRegisteredLabelId(idProp, setLabelId);
+  const id = useRegisteredLabelId(componentProps, setLabelId);
 
-  const element = useRenderElement('span', componentProps, {
+  const element = useRenderElement('span', elementProps, {
     state,
     ref: forwardedRef,
     props: [

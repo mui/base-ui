@@ -5,14 +5,11 @@ import { NOOP } from '@base-ui/utils/empty';
 import { useControlled } from '@base-ui/utils/useControlled';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
+import { Store } from '@base-ui/utils/store';
 import { ownerWindow } from '@base-ui/utils/owner';
 import { platform } from '@base-ui/utils/platform';
 import { DrawerRootContext, useDrawerRootContext } from './DrawerRootContext';
-import type {
-  DrawerNestedSwipeProgressStore,
-  DrawerSwipeDirection,
-  DrawerSnapPoint,
-} from './DrawerRootContext';
+import type { DrawerSwipeDirection, DrawerSnapPoint } from './DrawerRootContext';
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import type { BaseUIChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
@@ -60,7 +57,7 @@ export function DrawerRoot<Payload = unknown>(props: DrawerRoot.Props<Payload>) 
   const [frontmostHeight, setFrontmostHeight] = React.useState(0);
   const [hasNestedDrawer, setHasNestedDrawer] = React.useState(false);
   const [nestedSwiping, setNestedSwiping] = React.useState(false);
-  const [nestedSwipeProgressStore] = React.useState(createNestedSwipeProgressStore);
+  const [nestedSwipeProgressStore] = React.useState(() => new Store(0));
 
   const resolvedDefaultSnapPoint =
     defaultSnapPoint !== undefined ? defaultSnapPoint : (snapPoints?.[0] ?? null);
@@ -93,24 +90,14 @@ export function DrawerRoot<Payload = unknown>(props: DrawerRoot.Props<Payload>) 
     },
   );
 
-  const resolvedActiveSnapPoint = React.useMemo(() => {
-    if (isSnapPointControlled) {
-      return activeSnapPoint;
-    }
-
-    if (!snapPoints || snapPoints.length === 0) {
-      return activeSnapPoint;
-    }
-
-    if (
-      activeSnapPoint === null ||
-      !snapPoints.some((snapPoint) => Object.is(snapPoint, activeSnapPoint))
-    ) {
-      return resolvedDefaultSnapPoint;
-    }
-
-    return activeSnapPoint;
-  }, [activeSnapPoint, isSnapPointControlled, resolvedDefaultSnapPoint, snapPoints]);
+  // An uncontrolled snap point that is no longer in the list falls back to the default.
+  const resolvedActiveSnapPoint =
+    !isSnapPointControlled &&
+    snapPoints &&
+    snapPoints.length > 0 &&
+    !snapPoints.includes(activeSnapPoint!)
+      ? resolvedDefaultSnapPoint
+      : activeSnapPoint;
 
   const onPopupHeightChange = useStableCallback((height: number) => {
     setPopupHeight(height);
@@ -133,12 +120,8 @@ export function DrawerRoot<Payload = unknown>(props: DrawerRoot.Props<Payload>) 
     }
   });
 
-  const onNestedDrawerPresenceChange = useStableCallback((present: boolean) => {
-    setHasNestedDrawer(present);
-  });
-
   const onNestedSwipeProgressChange = useStableCallback((progress: number) => {
-    nestedSwipeProgressStore.set(progress);
+    nestedSwipeProgressStore.setState(Number.isFinite(progress) ? progress : 0);
     notifyParentSwipeProgressChange?.(progress);
   });
 
@@ -181,7 +164,7 @@ export function DrawerRoot<Payload = unknown>(props: DrawerRoot.Props<Payload>) 
       hasNestedDrawer,
       nestedSwiping,
       nestedSwipeProgressStore,
-      onNestedDrawerPresenceChange,
+      onNestedDrawerPresenceChange: setHasNestedDrawer,
       onPopupHeightChange,
       onNestedFrontmostHeightChange,
       onNestedSwipingChange,
@@ -201,7 +184,6 @@ export function DrawerRoot<Payload = unknown>(props: DrawerRoot.Props<Payload>) 
       notifyParentSwipeProgressChange,
       notifyParentSwipingChange,
       notifyParentFrontmostHeight,
-      onNestedDrawerPresenceChange,
       onNestedFrontmostHeightChange,
       onNestedSwipeProgressChange,
       onNestedSwipingChange,
@@ -386,36 +368,6 @@ export namespace DrawerRoot {
   export type SnapPoint = DrawerSnapPoint;
 }
 
-interface NestedSwipeProgressStore extends DrawerNestedSwipeProgressStore {
-  set: (progress: number) => void;
-}
-
-function createNestedSwipeProgressStore(): NestedSwipeProgressStore {
-  let progress = 0;
-  const listeners = new Set<() => void>();
-
-  return {
-    getSnapshot: () => progress,
-    set(nextProgress) {
-      const resolved = Number.isFinite(nextProgress) ? nextProgress : 0;
-      if (resolved === progress) {
-        return;
-      }
-
-      progress = resolved;
-      listeners.forEach((listener) => {
-        listener();
-      });
-    },
-    subscribe(listener) {
-      listeners.add(listener);
-      return () => {
-        listeners.delete(listener);
-      };
-    },
-  };
-}
-
 function DrawerProviderReporter() {
   const providerContext = useDrawerProviderContext();
   const store = useDialogRootContext(false);
@@ -423,7 +375,7 @@ function DrawerProviderReporter() {
   const removeDrawer = providerContext?.removeDrawer;
 
   const open = store.useState('open');
-  const nestedOpenDialogCount = store.useState('nestedOpenDialogCount');
+  const nestedOpenDialogCount = store.useField('nestedOpenDialogCount');
   const popupElement = store.useState('popupElement');
 
   const isTopmost = nestedOpenDialogCount === 0;

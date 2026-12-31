@@ -173,9 +173,10 @@ Renders a `<div>` element.
 **`value` Prop Example:**
 
 ```tsx
-<Accordion.Root value={['a']}>
-  <Accordion.Item value="a" /> // initially open
-  <Accordion.Item value="b" /> // initially closed
+// Item "a" is initially open, and item "b" is initially closed
+<Accordion.Root defaultValue={['a']}>
+  <Accordion.Item value="a" />
+  <Accordion.Item value="b" />
 </Accordion.Root>
 ```
 
@@ -335,10 +336,10 @@ Renders a `<div>` element.
 
 **Panel CSS Variables:**
 
-| Variable                   | Type     | Description                   |
-| :------------------------- | :------- | :---------------------------- |
-| `--accordion-panel-height` | `number` | The accordion panel's height. |
-| `--accordion-panel-width`  | `number` | The accordion panel's width.  |
+| Variable                   | Type     | Description                                                                  |
+| :------------------------- | :------- | :--------------------------------------------------------------------------- |
+| `--accordion-panel-height` | `string` | The panel's measured height in pixels, or `auto` when no measurement is set. |
+| `--accordion-panel-width`  | `string` | The panel's measured width in pixels, or `auto` when no measurement is set.  |
 
 ### Panel.Props
 
@@ -421,13 +422,13 @@ CSS variables of [Panel](#panel).
 ```typescript
 declare namespace AccordionPanelCssVariables {
   /**
-   * The accordion panel's height.
-   * @type number
+   * The panel's measured height in pixels, or `auto` when no measurement is set.
+   * @type string
    */
   const accordionPanelHeight: '--accordion-panel-height';
   /**
-   * The accordion panel's width.
-   * @type number
+   * The panel's measured width in pixels, or `auto` when no measurement is set.
+   * @type string
    */
   const accordionPanelWidth: '--accordion-panel-width';
 }

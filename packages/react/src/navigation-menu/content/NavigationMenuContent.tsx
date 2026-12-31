@@ -6,7 +6,7 @@ import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { inertValue } from '@base-ui/utils/inertValue';
 import { EMPTY_OBJECT } from '@base-ui/utils/empty';
 import { contains, getTarget } from '@base-ui/utils/shadowDom';
-import { FloatingNode } from '../../utils/popups/tree/FloatingTree';
+import { PopupTreeNode } from '../../utils/popups/tree/PopupTree';
 import type { BaseUIComponentProps, HTMLProps } from '../../internals/types';
 import {
   useNavigationMenuRootContext,
@@ -44,7 +44,7 @@ export const NavigationMenuContent = React.forwardRef(function NavigationMenuCon
   componentProps: NavigationMenuContent.Props,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const { render, className, style, keepMounted = false, ...elementProps } = componentProps;
+  const { keepMounted = false, ...elementProps } = componentProps;
 
   const {
     mounted: popupMounted,
@@ -87,7 +87,7 @@ export const NavigationMenuContent = React.forwardRef(function NavigationMenuCon
   // When a content re-enters while still mounted (e.g. switching top-level triggers
   // back before the exit animation completes), the DOM element hasn't changed so the
   // callback ref won't fire again. Ensure the shared ref is updated so the
-  // MutationObserver in the trigger watches the correct content element.
+  // popup size MutationObserver (useNavigationMenuPopupSize) watches the correct content element.
   useIsoLayoutEffect(() => {
     if (open && ref.current) {
       currentContentRef.current = ref.current;
@@ -142,9 +142,7 @@ export const NavigationMenuContent = React.forwardRef(function NavigationMenuCon
   if (shouldRenderInline) {
     return (
       <CompositeRoot
-        render={render}
-        className={className}
-        style={style}
+        componentProps={elementProps}
         state={state}
         refs={[forwardedRef]}
         props={[defaultProps, { hidden: true }, elementProps]}
@@ -158,17 +156,15 @@ export const NavigationMenuContent = React.forwardRef(function NavigationMenuCon
   }
 
   return ReactDOM.createPortal(
-    <FloatingNode id={nodeId}>
+    <PopupTreeNode id={nodeId}>
       <CompositeRoot
-        render={render}
-        className={className}
-        style={style}
+        componentProps={elementProps}
         state={state}
         refs={[forwardedRef, ref, handleCurrentContentRef]}
         props={[defaultProps, hidden ? { hidden: true } : EMPTY_OBJECT, elementProps]}
         stateAttributesMapping={stateAttributesMapping}
       />
-    </FloatingNode>,
+    </PopupTreeNode>,
     portalContainer,
   );
 });
@@ -193,8 +189,9 @@ export interface NavigationMenuContentProps extends BaseUIComponentProps<
   NavigationMenuContentState
 > {
   /**
-   * Whether to keep the content mounted in the DOM while the popup is closed.
+   * Whether to keep the content mounted in the DOM while it is inactive.
    * Ensures the content is present during server-side rendering for web crawlers.
+   * To also keep it mounted after the menu closes, set `keepMounted` on `<NavigationMenu.Portal>`.
    * @default false
    */
   keepMounted?: boolean | undefined;

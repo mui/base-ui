@@ -514,7 +514,7 @@ describe('<ScrollArea.Root />', () => {
               <div style={{ width: SCROLLABLE_CONTENT_SIZE, height: VIEWPORT_SIZE }} />
             </ScrollArea.Viewport>
             <ScrollArea.Scrollbar orientation="horizontal">
-              <ScrollArea.Thumb />
+              <ScrollArea.Thumb data-testid="thumb" />
             </ScrollArea.Scrollbar>
           </ScrollArea.Root>
         </DirectionProvider>
@@ -527,6 +527,7 @@ describe('<ScrollArea.Root />', () => {
 
       await waitFor(() => expect(root).toHaveAttribute('data-has-overflow-x'));
 
+      const thumb = screen.getByTestId('thumb');
       const maxScrollLeft = viewport.scrollWidth - viewport.clientWidth;
 
       fireEvent.scroll(viewport, {
@@ -544,18 +545,42 @@ describe('<ScrollArea.Root />', () => {
         });
       });
 
+      // Keep the offset fixed across the direction change. A native scroll event
+      // would recompute the edges even if the direction change itself did nothing.
+      Object.defineProperty(viewport, 'scrollLeft', { configurable: true, value: -maxScrollLeft });
       await rerender(renderArea('rtl'));
 
-      await act(async () => {
-        viewport.scrollLeft = -maxScrollLeft;
+      expect(getAttributeFlags(root, xEdges)).toEqual({
+        'data-overflow-x-start': true,
+        'data-overflow-x-end': false,
       });
+      expect(new DOMMatrixReadOnly(thumb.style.transform).m41).toBeLessThan(0);
+    });
 
-      await waitFor(() => {
-        expect(getAttributeFlags(root, xEdges)).toEqual({
-          'data-overflow-x-start': true,
-          'data-overflow-x-end': false,
-        });
-      });
+    it('remeasures the resized scrollbar when content replaces an equally tall placeholder', async () => {
+      function App({ ready }: { ready: boolean }) {
+        return (
+          <ScrollArea.Root style={{ width: 200, height: 200 }}>
+            <ScrollArea.Viewport style={{ width: 200, height: 200 }}>
+              {ready ? (
+                <ScrollArea.Content style={{ height: 400 }} />
+              ) : (
+                <div style={{ height: 400 }} />
+              )}
+            </ScrollArea.Viewport>
+            <ScrollArea.Scrollbar style={{ height: ready ? 100 : 200, width: 10 }}>
+              <ScrollArea.Thumb data-testid="thumb" />
+            </ScrollArea.Scrollbar>
+          </ScrollArea.Root>
+        );
+      }
+
+      const { setProps } = await render(<App ready={false} />);
+      const thumb = screen.getByTestId('thumb');
+      await waitFor(() => expect(thumb.offsetHeight).toBe(100));
+
+      await setProps({ ready: true });
+      await waitFor(() => expect(thumb.offsetHeight).toBe(50));
     });
 
     it('measures content mounted after the viewport initial measurement', async () => {
@@ -989,6 +1014,10 @@ describe('<ScrollArea.Root />', () => {
 
       await waitFor(() => expect(root).toHaveAttribute('data-overflow-x-start'));
       expect(root).not.toHaveAttribute('data-overflow-x-end');
+
+      fireEvent.scroll(viewport, { target: { scrollLeft: 0 } });
+      expect(root).not.toHaveAttribute('data-overflow-x-start');
+      expect(root).toHaveAttribute('data-overflow-x-end');
     });
   });
 
@@ -1012,7 +1041,7 @@ describe('<ScrollArea.Root />', () => {
             <div style={{ width: SCROLLABLE_CONTENT_SIZE, height: SCROLLABLE_CONTENT_SIZE }} />
           </ScrollArea.Viewport>
           <ScrollArea.Scrollbar orientation="vertical" style={{ width: 10 }}>
-            <ScrollArea.Thumb />
+            <ScrollArea.Thumb data-testid="thumb" />
           </ScrollArea.Scrollbar>
           <ScrollArea.Scrollbar orientation="horizontal" style={{ height: 10 }}>
             <ScrollArea.Thumb />
@@ -1029,6 +1058,9 @@ describe('<ScrollArea.Root />', () => {
       await waitFor(() => expect(screen.getByTestId('corner').style.width).toBe('10px'));
       await flushMicrotasks();
 
+      const thumb = screen.getByTestId('thumb');
+      fireEvent.scroll(viewport, { target: { scrollTop: 100, scrollLeft: 100 } });
+      const initialTransform = thumb.style.transform;
       const countBeforeScroll = commitCount;
 
       // Scrolling does not change the corner size, so no scroll-area part should
@@ -1037,10 +1069,11 @@ describe('<ScrollArea.Root />', () => {
       // `fireEvent` flushes the scroll's renders and effects synchronously. Don't await between
       // the scroll and the check: React 19's async `act` yields a frame, where an unrelated
       // measurement can commit.
-      for (let i = 0; i < 3; i += 1) {
-        fireEvent.scroll(viewport, { target: { scrollTop: 0, scrollLeft: 0 } });
+      for (const offset of [200, 300, 400]) {
+        fireEvent.scroll(viewport, { target: { scrollTop: offset, scrollLeft: offset } });
       }
 
+      expect(thumb.style.transform).not.toBe(initialTransform);
       expect(commitCount).toBe(countBeforeScroll);
     });
   });

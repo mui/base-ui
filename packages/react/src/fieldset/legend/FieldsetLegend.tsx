@@ -15,17 +15,17 @@ export const FieldsetLegend = React.forwardRef(function FieldsetLegend(
   componentProps: FieldsetLegend.Props,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const { render, className, style, id: idProp, ...elementProps } = componentProps;
+  const { id: idProp, ...elementProps } = componentProps;
 
   const { disabled, setLegendId } = useFieldsetRootContext();
 
-  const id = useRegisteredLabelId(idProp, setLegendId);
+  const id = useRegisteredLabelId(componentProps, setLegendId);
 
   const state: FieldsetLegendState = {
     disabled,
   };
 
-  const element = useRenderElement('div', componentProps, {
+  const element = useRenderElement('div', elementProps, {
     state,
     ref: forwardedRef,
     props: [{ id }, elementProps],

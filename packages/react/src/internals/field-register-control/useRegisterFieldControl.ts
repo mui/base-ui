@@ -6,7 +6,6 @@ import type { FieldControlRegistration } from './useFieldControlRegistration';
 
 export function useRegisterFieldControl(
   controlRef: FieldControlRegistration['controlRef'],
-  id: FieldControlRegistration['id'],
   value: FieldControlRegistration['value'],
   getFormValueOverride?: FieldControlRegistration['getValue'],
   enabled = true,
@@ -15,27 +14,13 @@ export function useRegisterFieldControl(
   const { registerFieldControl } = useFieldRootContext();
   const sourceRef = useRefWithInit(() => Symbol());
 
-  // Re-register without unregistering first: re-registration with the same id updates the
-  // form's fields Map entry in place, while a delete + re-add would move the field to the
-  // end of the Map every time its value changes.
+  // Update the entry in place so a value change doesn't move the field to the end of the map.
   useIsoLayoutEffect(() => {
-    const source = sourceRef.current;
-
-    if (!enabled) {
-      registerFieldControl(source, undefined);
-      return;
-    }
-
-    const registration: FieldControlRegistration = {
-      controlRef,
-      getValue: getFormValueOverride,
-      id,
-      name,
-      value,
-    };
-
-    registerFieldControl(source, registration);
-  }, [controlRef, enabled, getFormValueOverride, id, name, registerFieldControl, sourceRef, value]);
+    registerFieldControl(
+      sourceRef.current,
+      enabled ? { controlRef, getValue: getFormValueOverride, name, value } : undefined,
+    );
+  }, [controlRef, enabled, getFormValueOverride, name, registerFieldControl, sourceRef, value]);
 
   useIsoLayoutEffect(() => {
     const source = sourceRef.current;

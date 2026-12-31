@@ -15,6 +15,7 @@ import { useRenderElement } from '../../internals/useRenderElement';
 import { useButton } from '../../internals/use-button';
 import { ACTIVE_COMPOSITE_ITEM } from '../../internals/composite/constants';
 import { CompositeItem } from '../../internals/composite/item/CompositeItem';
+import { useCompositeRootContext } from '../../internals/composite/root/CompositeRootContext';
 import type { FieldRootState } from '../../field/root/FieldRoot';
 import { useFieldRootContext } from '../../internals/field-root-context/FieldRootContext';
 import { useSetFieldFocused } from '../../internals/field-root-context/useSetFieldFocused';
@@ -39,8 +40,6 @@ export const RadioRoot = React.forwardRef(function RadioRoot<Value>(
   forwardedRef: React.ForwardedRef<HTMLElement>,
 ) {
   const {
-    render,
-    className,
     disabled: disabledProp = false,
     readOnly: readOnlyProp = false,
     required: requiredProp = false,
@@ -49,17 +48,18 @@ export const RadioRoot = React.forwardRef(function RadioRoot<Value>(
     inputRef: inputRefProp,
     nativeButton = false,
     id: idProp,
-    style,
     ...elementProps
   } = componentProps;
 
   const groupContext = useRadioGroupContext();
+  const compositeRootContext = useCompositeRootContext(true);
+  const syncTabStop = groupContext ? compositeRootContext?.syncTabStop : undefined;
 
   const {
     disabled: disabledGroup,
     readOnly: readOnlyGroup,
     required: requiredGroup,
-    form: formGroup,
+    form,
     checkedValue,
     touched = false,
     validation,
@@ -76,12 +76,11 @@ export const RadioRoot = React.forwardRef(function RadioRoot<Value>(
     disabled: fieldDisabled,
   } = useFieldRootContext();
   const fieldItemContext = useFieldItemContext();
-  const { labelId, getDescriptionProps } = useLabelableContext();
+  const { labelId, registerControlId, getDescriptionProps } = useLabelableContext();
 
   const disabled = fieldDisabled || fieldItemContext.disabled || disabledGroup || disabledProp;
   const readOnly = readOnlyGroup || readOnlyProp;
   const required = requiredGroup || requiredProp;
-  const form = formGroup;
 
   const checked = groupContext ? checkedValue === value : value === '';
 
@@ -104,24 +103,27 @@ export const RadioRoot = React.forwardRef(function RadioRoot<Value>(
   }, [setFilled]);
 
   useIsoLayoutEffect(() => {
-    if (!inputRef.current) {
-      return;
+    if (inputRef.current) {
+      registerInputRef(disabled && checked ? null : inputRef.current);
     }
-
-    if (disabled && checked) {
-      registerInputRef(null);
-      return;
-    }
-
-    registerInputRef(inputRef.current);
   }, [checked, disabled, registerInputRef]);
 
+  // The group's tab stop is chosen on mount, so it has to follow later changes.
+  useIsoLayoutEffect(() => {
+    syncTabStop?.();
+  }, [syncTabStop, checked, disabled]);
+
   const id = useBaseUiId();
-  const inputId = useLabelableId({ id: idProp });
+  // A `RadioGroup` is the field's control and takes its name from `aria-labelledby`, so the
+  // radios sharing its labelable scope must not claim the field's control id: they would all
+  // render that one id and collide. A `Field.Item` opens a scope the radio does own.
+  const ownsControlId = groupContext?.registerControlId !== registerControlId;
+  // `|| undefined` rather than `??`: an empty `id` falls back to the scope's control id.
+  const inputId = useLabelableId({ id: idProp || undefined, enabled: ownsControlId });
   const hiddenInputId = nativeButton ? undefined : inputId;
   const ariaLabelledBy = useAriaLabelledBy(
     ariaLabelledByProp,
-    labelId,
+    ownsControlId ? labelId : undefined,
     inputRef,
     !nativeButton,
     hiddenInputId,
@@ -240,8 +242,6 @@ export const RadioRoot = React.forwardRef(function RadioRoot<Value>(
     [fieldState, disabled, readOnly, checked, required],
   );
 
-  const contextValue: RadioRootContext = state;
-
   const isRadioGroup = groupContext !== undefined;
 
   const refs = [forwardedRef, radioRef, buttonRef];
@@ -255,7 +255,7 @@ export const RadioRoot = React.forwardRef(function RadioRoot<Value>(
       : EMPTY_OBJECT,
   ];
 
-  const element = useRenderElement('span', componentProps, {
+  const element = useRenderElement('span', elementProps, {
     enabled: !isRadioGroup,
     state,
     ref: refs,
@@ -264,13 +264,11 @@ export const RadioRoot = React.forwardRef(function RadioRoot<Value>(
   });
 
   return (
-    <RadioRootContext.Provider value={contextValue}>
+    <RadioRootContext.Provider value={state}>
       {isRadioGroup ? (
         <CompositeItem
+          componentProps={elementProps}
           tag="span"
-          render={render}
-          className={className}
-          style={style}
           state={state}
           refs={refs}
           props={props}
@@ -304,23 +302,23 @@ export interface RadioRootState extends FieldRootState {
    */
   required: boolean;
   /**
-   * Whether the radio button has been touched (when wrapped in Field.Root).
+   * Whether the enclosing field has been touched.
    */
   touched: boolean;
   /**
-   * Whether the radio button's value has changed from its initial value (when wrapped in Field.Root).
+   * Whether the enclosing field's value has changed from its initial value.
    */
   dirty: boolean;
   /**
-   * Whether the radio button is in a valid state (when wrapped in Field.Root).
+   * Whether the enclosing field is valid.
    */
   valid: boolean | null;
   /**
-   * Whether the radio button has a value (when wrapped in Field.Root).
+   * Whether the enclosing field has a value.
    */
   filled: boolean;
   /**
-   * Whether the radio button is focused (when wrapped in Field.Root).
+   * Whether the enclosing field has focus.
    */
   focused: boolean;
 }

@@ -29,25 +29,20 @@ export const ToggleGroup = React.forwardRef(function ToggleGroup<Value extends s
     orientation = 'horizontal',
     multiple = false,
     value: valueProp,
-    className,
-    render,
-    style,
     ...elementProps
   } = componentProps;
 
   const toolbarContext = useToolbarRootContext(true);
   const toolbarGroupContext = useToolbarGroupContext();
 
-  const defaultValue = defaultValueProp ?? EMPTY_ARRAY;
   // Use the raw prop to distinguish an omitted value from the empty default.
   const isValueInitialized = valueProp !== undefined || defaultValueProp !== undefined;
 
-  const disabled =
-    (toolbarContext?.disabled ?? false) || (toolbarGroupContext?.disabled ?? false) || disabledProp;
+  const disabled = toolbarContext?.disabled || toolbarGroupContext?.disabled || disabledProp;
 
   const [groupValue, setValueState] = useControlled({
     controlled: valueProp,
-    default: defaultValue,
+    default: defaultValueProp ?? EMPTY_ARRAY,
     name: 'ToggleGroup',
     state: 'value',
   });
@@ -96,7 +91,7 @@ export const ToggleGroup = React.forwardRef(function ToggleGroup<Value extends s
     role: 'group',
   };
 
-  const element = useRenderElement('div', componentProps, {
+  const element = useRenderElement('div', elementProps, {
     enabled: Boolean(toolbarContext),
     state,
     ref: forwardedRef,
@@ -109,9 +104,7 @@ export const ToggleGroup = React.forwardRef(function ToggleGroup<Value extends s
         element
       ) : (
         <CompositeRoot
-          render={render}
-          className={className}
-          style={style}
+          componentProps={elementProps}
           state={state}
           refs={[forwardedRef]}
           props={[defaultProps, elementProps]}

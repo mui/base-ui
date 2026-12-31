@@ -2,12 +2,13 @@
 import * as React from 'react';
 import { ownerDocument } from '@base-ui/utils/owner';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
-import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { activeElement, contains } from '@base-ui/utils/shadowDom';
 import { useBaseUiId } from '../../internals/useBaseUiId';
+import { resolveRenderedId } from '../../internals/resolveRenderedId';
 import { useRenderElement } from '../../internals/useRenderElement';
 import type { BaseUIComponentProps, NativeButtonProps } from '../../internals/types';
 import { useButton } from '../../internals/use-button';
+import { isValidLinkElement } from '../../internals/use-button/useButton';
 import { ACTIVE_COMPOSITE_ITEM } from '../../internals/composite/constants';
 import { useCompositeItem } from '../../internals/composite/item/useCompositeItem';
 import { useCompositeRootContext } from '../../internals/composite/root/CompositeRootContext';
@@ -29,30 +30,27 @@ export const TabsTab = React.forwardRef(function TabsTab(
   forwardedRef: React.ForwardedRef<HTMLElement>,
 ) {
   const {
-    className,
     disabled = false,
-    render,
     value,
     id: idProp,
     nativeButton = true,
-    style,
     ...elementProps
   } = componentProps;
 
   const {
     value: activeTabValue,
-    getTabPanelIdByValue,
+    mountedTabPanels,
     onValueChange,
     orientation,
     tabActivationDirection,
   } = useTabsRootContext();
 
-  const { activateOnFocus, registerTabResizeObserverElement, tabsListElement } =
-    useTabsListContext();
+  const { activateOnFocus, tabsListElement } = useTabsListContext();
 
   const { highlightedIndex, onHighlightedIndexChange } = useCompositeRootContext();
 
-  const id = useBaseUiId(idProp);
+  const defaultId = useBaseUiId(idProp);
+  const id = resolveRenderedId(componentProps, defaultId) || undefined;
 
   const tabMetadata = React.useMemo(() => ({ disabled, id, value }), [disabled, id, value]);
 
@@ -69,15 +67,6 @@ export const TabsTab = React.forwardRef(function TabsTab(
   const active = value === activeTabValue;
 
   const isNavigatingRef = React.useRef(false);
-  const unobserveTabElementRef = React.useRef<(() => void) | null>(null);
-
-  // Registered from the ref callback rather than an effect so the observer
-  // follows the rendered element when the `render` prop swaps the host element.
-  const observeTabElement = useStableCallback((element: HTMLElement | null) => {
-    unobserveTabElementRef.current?.();
-    unobserveTabElementRef.current = element ? registerTabResizeObserverElement(element) : null;
-  });
-
   // Keep the highlighted item in sync with the currently active tab
   // when the value prop changes externally (controlled mode)
   useIsoLayoutEffect(() => {
@@ -93,12 +82,11 @@ export const TabsTab = React.forwardRef(function TabsTab(
     // If focus is currently within the tabs list, don't override the roving
     // focus highlight. This keeps keyboard navigation relative to the focused
     // item after an external/asynchronous selection change.
-    const listElement = tabsListElement;
-    if (listElement != null) {
-      const activeEl = activeElement(ownerDocument(listElement));
-      if (activeEl && contains(listElement, activeEl)) {
-        return;
-      }
+    if (
+      tabsListElement != null &&
+      contains(tabsListElement, activeElement(ownerDocument(tabsListElement)))
+    ) {
+      return;
     }
 
     // Don't highlight disabled tabs to prevent them from interfering with keyboard navigation.
@@ -114,10 +102,11 @@ export const TabsTab = React.forwardRef(function TabsTab(
     focusableWhenDisabled: true,
   });
 
-  const tabPanelId = getTabPanelIdByValue(value);
+  const tabPanelId = mountedTabPanels.get(value);
 
-  const isPressingRef = React.useRef(false);
-  const isMainButtonRef = React.useRef(false);
+  // Secondary presses (context menu, middle click, modified link click) may focus the tab,
+  // but must not activate it with `activateOnFocus`.
+  const isSecondaryPressRef = React.useRef(false);
 
   // Both callers guard on `!active`, so the current value is never re-committed.
   function activate(event: React.SyntheticEvent) {
@@ -130,7 +119,7 @@ export const TabsTab = React.forwardRef(function TabsTab(
   }
 
   function onClick(event: React.MouseEvent<HTMLButtonElement>) {
-    if (active || disabled) {
+    if (active || disabled || isModifiedLinkPress(event)) {
       return;
     }
 
@@ -142,11 +131,7 @@ export const TabsTab = React.forwardRef(function TabsTab(
       return;
     }
 
-    if (
-      activateOnFocus &&
-      (!isPressingRef.current || // keyboard or touch focus
-        isMainButtonRef.current) // main mouse button focus
-    ) {
+    if (activateOnFocus && !isSecondaryPressRef.current) {
       activate(event);
     }
   }
@@ -156,18 +141,14 @@ export const TabsTab = React.forwardRef(function TabsTab(
       return;
     }
 
-    isPressingRef.current = true;
-    // Secondary presses (context menu, middle click) may focus the tab, but
-    // must not activate it with `activateOnFocus`.
-    isMainButtonRef.current = event.button === 0;
+    isSecondaryPressRef.current = event.button !== 0 || isModifiedLinkPress(event);
 
     // Registered for every button so a secondary press doesn't leave the tab
     // stuck in the pressing state, which would suppress later focus activation.
     const doc = ownerDocument(event.currentTarget);
 
     function handlePointerEnd() {
-      isPressingRef.current = false;
-      isMainButtonRef.current = false;
+      isSecondaryPressRef.current = false;
       doc.removeEventListener('pointerup', handlePointerEnd);
       doc.removeEventListener('pointercancel', handlePointerEnd);
     }
@@ -183,9 +164,9 @@ export const TabsTab = React.forwardRef(function TabsTab(
     tabActivationDirection,
   };
 
-  const element = useRenderElement('button', componentProps, {
+  const element = useRenderElement('button', elementProps, {
     state,
-    ref: [forwardedRef, buttonRef, compositeRef, observeTabElement],
+    ref: [forwardedRef, buttonRef, compositeRef],
     props: [
       compositeProps,
       {
@@ -209,6 +190,15 @@ export const TabsTab = React.forwardRef(function TabsTab(
 
   return element;
 });
+
+// With a modifier key held, the browser opens the link elsewhere or downloads it, so the current
+// page keeps its selected tab.
+function isModifiedLinkPress(event: React.MouseEvent) {
+  return (
+    (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) &&
+    isValidLinkElement(event.currentTarget)
+  );
+}
 
 export type TabsTabValue = any | null;
 
@@ -260,11 +250,11 @@ export interface TabsTabProps
   /**
    * Whether the Tab is disabled.
    *
-   * If a first Tab on a `<Tabs.List>` is disabled, it won't initially be selected.
-   * Instead, the next enabled Tab will be selected.
-   * However, it does not work like this during server-side rendering, as it is not known
-   * during pre-rendering which Tabs are disabled.
-   * To work around it, ensure that `defaultValue` or `value` on `<Tabs.Root>` is set to an enabled Tab's value.
+   * Automatic selection skips disabled tabs. An explicit `defaultValue` or controlled
+   * `value` on `<Tabs.Root>` can select a disabled tab.
+   *
+   * During server rendering, the root doesn't know which tabs are disabled.
+   * Set `defaultValue` or `value` to an enabled tab's value to select it before hydration.
    */
   disabled?: boolean | undefined;
 }

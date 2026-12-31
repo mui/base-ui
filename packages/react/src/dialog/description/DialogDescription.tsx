@@ -2,7 +2,8 @@
 import * as React from 'react';
 import { useDialogRootContext } from '../root/DialogRootContext';
 import { useRenderElement } from '../../internals/useRenderElement';
-import { useBaseUiId } from '../../internals/useBaseUiId';
+import { useRegisteredLabelId } from '../../utils/useRegisteredLabelId';
+import { useStoreIdSetter } from '../../utils/useStoreIdSetter';
 import type { BaseUIComponentProps } from '../../internals/types';
 
 /**
@@ -15,15 +16,14 @@ export const DialogDescription = React.forwardRef(function DialogDescription(
   componentProps: DialogDescription.Props,
   forwardedRef: React.ForwardedRef<HTMLParagraphElement>,
 ) {
-  const { render, className, style, id: idProp, ...elementProps } = componentProps;
+  const { id: idProp, ...elementProps } = componentProps;
 
   const store = useDialogRootContext();
 
-  const id = useBaseUiId(idProp);
+  const setDescriptionId = useStoreIdSetter(store, 'descriptionElementId');
+  const id = useRegisteredLabelId(componentProps, setDescriptionId);
 
-  store.useSyncedValueWithCleanup('descriptionElementId', id);
-
-  return useRenderElement('p', componentProps, {
+  return useRenderElement('p', elementProps, {
     ref: forwardedRef,
     props: [{ id }, elementProps],
   });

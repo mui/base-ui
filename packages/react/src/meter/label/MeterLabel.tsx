@@ -16,13 +16,13 @@ export const MeterLabel = React.forwardRef(function MeterLabel(
   componentProps: MeterLabel.Props,
   forwardedRef: React.ForwardedRef<HTMLSpanElement>,
 ) {
-  const { render, className, style, id: idProp, ...elementProps } = componentProps;
+  const { id: idProp, ...elementProps } = componentProps;
 
   const { setLabelId } = useMeterRootContext();
 
-  const id = useRegisteredLabelId(idProp, setLabelId);
+  const id = useRegisteredLabelId(componentProps, setLabelId);
 
-  return useRenderElement('span', componentProps, {
+  return useRenderElement('span', elementProps, {
     ref: forwardedRef,
     props: [
       {

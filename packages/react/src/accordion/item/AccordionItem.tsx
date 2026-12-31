@@ -27,12 +27,9 @@ export const AccordionItem = React.forwardRef(function AccordionItem(
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
   const {
-    className,
     disabled: disabledProp = false,
     onOpenChange: onOpenChangeProp,
-    render,
     value: valueProp,
-    style,
     ...elementProps
   } = componentProps;
 
@@ -71,19 +68,6 @@ export const AccordionItem = React.forwardRef(function AccordionItem(
     disabled,
   });
 
-  const collapsibleContext: CollapsibleRootContext = React.useMemo(
-    () => ({
-      ...collapsible,
-      onOpenChange,
-      state: {
-        open: collapsible.open,
-        disabled: collapsible.disabled,
-        transitionStatus: collapsible.transitionStatus,
-      },
-    }),
-    [collapsible, onOpenChange],
-  );
-
   const state: AccordionItemState = React.useMemo(
     () => ({
       ...rootState,
@@ -112,7 +96,7 @@ export const AccordionItem = React.forwardRef(function AccordionItem(
     [defaultTriggerId, isOpen, state, setTriggerId, triggerId],
   );
 
-  const element = useRenderElement('div', componentProps, {
+  const element = useRenderElement('div', elementProps, {
     state,
     ref: [forwardedRef, listItemRef],
     props: elementProps,
@@ -120,7 +104,7 @@ export const AccordionItem = React.forwardRef(function AccordionItem(
   });
 
   return (
-    <CollapsibleRootContext.Provider value={collapsibleContext}>
+    <CollapsibleRootContext.Provider value={collapsible}>
       <AccordionItemContext.Provider value={accordionItemContext}>
         {element}
       </AccordionItemContext.Provider>
@@ -154,9 +138,10 @@ export interface AccordionItemProps
    * open state.
    * @example
    * ```tsx
-   * <Accordion.Root value={['a']}>
-   *   <Accordion.Item value="a" /> // initially open
-   *   <Accordion.Item value="b" /> // initially closed
+   * // Item "a" is initially open, and item "b" is initially closed
+   * <Accordion.Root defaultValue={['a']}>
+   *   <Accordion.Item value="a" />
+   *   <Accordion.Item value="b" />
    * </Accordion.Root>
    * ```
    */

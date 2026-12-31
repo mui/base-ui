@@ -1,8 +1,8 @@
 import type { HTMLProps } from '../internals/types';
-import { compareItemEquality } from '../internals/itemEquality';
-import { hasNullItemLabel } from '../internals/resolveValueLabel';
+import { compareItemEquality, selectedValueIncludes } from '../internals/itemEquality';
 import type { AriaCombobox } from './root/AriaCombobox';
-import type { AdaptiveOriginMiddleware } from '../utils/popups/positioning/adaptiveOriginConstants';
+import { selectAdaptiveOrigin } from '../utils/popups/positioning/adaptiveOriginConstants';
+import type { AdaptiveOrigin } from '../utils/popups/positioning/types';
 import type { PopupInteractionReader, PositioningInteractionStore } from '../utils/popups/types';
 import { popupStoreSelectors } from '../utils/popups/store';
 import { ValuePopupStore, valuePopupSelectors } from '../utils/popups/value-popup/ValuePopupStore';
@@ -48,10 +48,8 @@ export type State = ValuePopupState & {
   submitOnItemClick: boolean;
   hasInputValue: boolean;
 
-  // The shared positioner reads these. A combobox has neither an instant transition nor an
-  // adaptive origin, so they stay `undefined`.
-  instantType: undefined;
-  adaptiveOrigin: AdaptiveOriginMiddleware | undefined;
+  // The shared positioner reads this. A combobox has no adaptive origin, so it stays `undefined`.
+  adaptiveOrigin: AdaptiveOrigin | undefined;
 };
 
 /**
@@ -59,6 +57,8 @@ export type State = ValuePopupState & {
  * `selectors`, so writing to a ref never notifies subscribers.
  */
 export type ComboboxStoreContext = ValuePopupContext<AriaCombobox.OpenChangeEventDetails> & {
+  /** Item values in list order. */
+  readonly valuesRef: React.RefObject<Array<any>>;
   /** The popup element. */
   readonly popupRef: React.RefObject<HTMLDivElement | null>;
   /** The empty-state element. */
@@ -98,16 +98,17 @@ export type ComboboxStoreContext = ValuePopupContext<AriaCombobox.OpenChangeEven
   forceMount: () => void;
   /** Applies a selection originating from an item. */
   handleSelection: (event: MouseEvent | PointerEvent | KeyboardEvent, itemValue: any) => void;
+  /** Returns the value the field validates. */
+  getFieldValue: () => unknown;
   /** Requests submission of the owning form. */
   requestSubmit: () => void;
 };
 
 export const selectors = {
   ...valuePopupSelectors,
-  items: (state: State) => state.items,
-  hasNullItemLabel: (state: State, enabled: boolean) =>
-    enabled ? hasNullItemLabel(state.items) : false,
-
+  // Read by the shared positioner, where Popover and Menu derive it.
+  instantType: (state: State) => state.instantType,
+  adaptiveOrigin: selectAdaptiveOrigin,
   hasSelectionChips: (state: State) => {
     const selectedValue = state.selectedValue;
     return Array.isArray(selectedValue) && selectedValue.length > 0;
@@ -124,42 +125,30 @@ export const selectors = {
     return true;
   },
 
-  inline: (state: State) => state.inline,
-
   isSelected: (state: State, itemValue: any) => {
     const comparer = state.isItemEqualToValue;
     const selectedValue = state.selectedValue;
     if (Array.isArray(selectedValue)) {
-      return selectedValue.some((selectedItem) =>
-        compareItemEquality(itemValue, selectedItem, comparer),
-      );
+      return selectedValueIncludes(selectedValue, itemValue, comparer);
     }
     return compareItemEquality(itemValue, selectedValue, comparer);
   },
 
-  listProps: (state: State) => state.listProps,
-  inputProps: (state: State) => state.inputProps,
-  itemRoot: (state: State) => state.itemRoot,
+  // The trigger's typeahead only runs while closed, so navigating an open list doesn't render it.
+  closedActiveIndex: (state: State) => (popupStoreSelectors.open(state) ? null : state.activeIndex),
 
-  popupElementId: (state: State) => state.popupElementId,
-  inputElement: (state: State) => state.inputElement,
-  inputGroupElement: (state: State) => state.inputGroupElement,
+  // The popup side is only meaningful while the positioner is mounted, as the store retains the last
+  // resolved side after the popup unmounts.
+  visiblePopupSide: (state: State) =>
+    popupStoreSelectors.mounted(state) && popupStoreSelectors.positionerElement(state)
+      ? state.popupSide
+      : null,
+
   // See `interactions`.
   interactionOpen: (state: State) => popupStoreSelectors.open(state) || state.inline,
   // The shared selector hides the positioner while an opening popup mounts, which list navigation
   // reads as the list going away, resetting the highlight that typing just set.
   interactionPositionerElement: (state: State) => state.positionerElement,
-
-  inputInsidePopup: (state: State) => state.inputInsidePopup,
-  inputOwnsFormValue: (state: State) => state.inputOwnsFormValue,
-
-  name: (state: State) => state.name,
-  form: (state: State) => state.form,
-  grid: (state: State) => state.grid,
-  virtualized: (state: State) => state.virtualized,
-  autoHighlight: (state: State) => state.autoHighlight,
-  instantType: (state: State) => state.instantType,
-  adaptiveOrigin: (state: State) => state.adaptiveOrigin,
 };
 
 export class ComboboxStore extends ValuePopupStore<
@@ -195,7 +184,7 @@ type InteractionKey =
   'open' | 'transitionStatus' | 'anchorElement' | 'anchor' | 'positionerElement' | 'defaultPopupId';
 
 function createInteractionView(store: ComboboxStore): PositioningInteractionStore {
-  const getKey = (key: InteractionKey): keyof typeof selectors => {
+  const getKey = (key: InteractionKey) => {
     if (key === 'open') {
       return 'interactionOpen';
     }

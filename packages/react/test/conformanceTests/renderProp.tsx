@@ -69,6 +69,7 @@ export function testRenderProp(
       expect(screen.queryAllByTestId('base-ui-wrapper')).toHaveLength(wrappingAllowed ? 1 : 0);
       expect(screen.queryByTestId('wrapped')).not.toBe(null);
       expect(screen.queryByTestId('wrapped')).toHaveAttribute('data-test-value', testValue);
+      expect(screen.queryByTestId('wrapped')).not.toHaveAttribute('render');
     });
 
     it('should pass the ref to the custom component', async () => {

@@ -1,61 +1,37 @@
 'use client';
 import * as React from 'react';
 import { useMenuFilterItem } from '../filter-root/MenuFilterContext';
-import { REGULAR_ITEM, useMenuItem } from './useMenuItem';
-import { useMenuRootContext } from '../root/MenuRootContext';
+import { useRegularMenuItem } from './useMenuItem';
 import { useRenderElement } from '../../internals/useRenderElement';
-import { useBaseUiId } from '../../internals/useBaseUiId';
 import type { BaseUIComponentProps, NonNativeButtonProps } from '../../internals/types';
-import { useCompositeListItem } from '../../internals/composite/list/useCompositeListItem';
 
 const MenuItemPlain = React.forwardRef(function MenuItemPlain(
   componentProps: MenuItem.Props,
   forwardedRef: React.ForwardedRef<HTMLElement>,
 ) {
   const {
-    render,
-    className,
     id: idProp,
     label,
     nativeButton = false,
     disabled: disabledProp = false,
     closeOnClick = true,
-    style,
     ...elementProps
   } = componentProps;
 
-  const { store } = useMenuRootContext();
-
-  const listItem = useCompositeListItem({ guess: true, label });
-  const id = useBaseUiId(idProp);
-
-  const rootDisabled = store.useState('disabled');
-  const highlighted = store.useState('isActive', listItem.index);
-  const nodeId = store.useState('floatingNodeId');
-  const itemProps = store.useState('itemProps');
-
-  const disabled = disabledProp || rootDisabled;
-
-  const { getItemProps, itemRef } = useMenuItem({
-    closeOnClick,
-    disabled,
-    highlighted,
-    id,
-    store,
-    nativeButton,
-    nodeId,
-    itemMetadata: REGULAR_ITEM,
-  });
+  const { disabled, highlighted, itemProps, getItemProps, ref } = useRegularMenuItem(
+    { label, id: idProp, disabled: disabledProp, closeOnClick, nativeButton },
+    forwardedRef,
+  );
 
   const state: MenuItemState = {
     disabled,
     highlighted,
   };
 
-  return useRenderElement('div', componentProps, {
+  return useRenderElement('div', elementProps, {
     state,
     props: [itemProps, elementProps, getItemProps],
-    ref: [itemRef, forwardedRef, listItem.ref],
+    ref,
   });
 });
 

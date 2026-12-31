@@ -46,7 +46,7 @@ export default async function Page(props: Props) {
         </ExperimentRoot>
       </ExperimentSettingsProvider>
     );
-  } catch (error) {
+  } catch {
     notFound();
   }
 }

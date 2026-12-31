@@ -1,3 +1,4 @@
+import * as React from 'react';
 import { beforeAll, vi } from 'vitest';
 import setupVitest from '@mui/internal-test-utils/setupVitest';
 // eslint-disable-next-line import/no-relative-packages
@@ -13,6 +14,18 @@ declare global {
 
 let resetSourceError = () => {};
 let resetSourceScheduler = () => {};
+
+// React 19 captures an `Error` for every element it creates, to build owner stacks. No test reads
+// them and they take over 10% of the CPU time, so report React's own per-second limit as reached.
+// eslint-disable-next-line no-underscore-dangle
+const reactInternals = (React as Record<string, any>)
+  .__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE;
+if (reactInternals && 'recentlyCreatedOwnerStacks' in reactInternals) {
+  Object.defineProperty(reactInternals, 'recentlyCreatedOwnerStacks', {
+    get: () => Infinity,
+    set() {},
+  });
+}
 
 setupVitest();
 

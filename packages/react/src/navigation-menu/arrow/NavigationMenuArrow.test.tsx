@@ -29,7 +29,7 @@ describe('<NavigationMenu.Arrow />', () => {
           </NavigationMenu.Root>,
         ),
       ).rejects.toThrow(
-        'Base UI: NavigationMenuPositionerContext is missing. NavigationMenuPositioner parts must be placed within <NavigationMenu.Positioner>.',
+        'NavigationMenuPositionerContext is missing. NavigationMenuPositioner parts must be placed within <NavigationMenu.Positioner>.',
       );
     } finally {
       errorSpy.mockRestore();

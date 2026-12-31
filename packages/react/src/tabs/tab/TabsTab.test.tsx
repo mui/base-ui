@@ -56,6 +56,68 @@ describe('<Tabs.Tab />', () => {
       expect(tabs[1]).toHaveAttribute('aria-selected', 'true');
     });
 
+    describe.each([{ activateOnFocus: false }, { activateOnFocus: true }])(
+      'link clicks with activateOnFocus=$activateOnFocus',
+      ({ activateOnFocus }) => {
+        it.each(['Control', 'Meta', 'Shift', 'Alt'])(
+          'keeps the selected tab when a link is clicked with %s held',
+          async (key) => {
+            const handleValueChange = vi.fn();
+            const { user } = await render(
+              // Keep the browser from opening the link during the test.
+              <div onClickCapture={(event) => event.preventDefault()}>
+                <Tabs.Root defaultValue="overview" onValueChange={handleValueChange}>
+                  <Tabs.List activateOnFocus={activateOnFocus}>
+                    <Tabs.Tab nativeButton={false} render={<a href="#overview" />} value="overview">
+                      Overview
+                    </Tabs.Tab>
+                    <Tabs.Tab nativeButton={false} render={<a href="#details" />} value="details">
+                      Details
+                    </Tabs.Tab>
+                  </Tabs.List>
+                </Tabs.Root>
+              </div>,
+            );
+
+            const [overview, details] = screen.getAllByRole('tab');
+
+            await user.keyboard(`{${key}>}`);
+            await user.click(details);
+            await user.keyboard(`{/${key}}`);
+
+            expect(details).toHaveFocus();
+            expect(handleValueChange).not.toHaveBeenCalled();
+            expect(overview).toHaveAttribute('aria-selected', 'true');
+
+            await user.click(details);
+
+            expect(handleValueChange).toHaveBeenCalledTimes(1);
+            expect(details).toHaveAttribute('aria-selected', 'true');
+          },
+        );
+      },
+    );
+
+    it('activates a native button tab clicked with a modifier key held', async () => {
+      const { user } = await render(
+        <Tabs.Root defaultValue="overview">
+          <Tabs.List>
+            <Tabs.Tab value="overview">Overview</Tabs.Tab>
+            <Tabs.Tab value="details">Details</Tabs.Tab>
+          </Tabs.List>
+        </Tabs.Root>,
+      );
+
+      const details = screen.getByRole('tab', { name: 'Details' });
+      expect(details).toHaveAttribute('aria-selected', 'false');
+
+      await user.keyboard('{Control>}');
+      await user.click(details);
+      await user.keyboard('{/Control}');
+
+      expect(details).toHaveAttribute('aria-selected', 'true');
+    });
+
     it('renders a react-router Link', async () => {
       await render(
         <MemoryRouter>
@@ -109,7 +171,7 @@ describe('<Tabs.Tab />', () => {
           </Tabs.Root>,
         ),
       ).rejects.toThrow(
-        'Base UI: TabsListContext is missing. TabsList parts must be placed within <Tabs.List>.',
+        'TabsListContext is missing. TabsList parts must be placed within <Tabs.List>.',
       );
     } finally {
       errorSpy.mockRestore();
@@ -280,6 +342,40 @@ describe('<Tabs.Tab />', () => {
             state.value === 1 && state.active === true && state.tabActivationDirection === 'right',
         ),
       ).toBe(true);
+    });
+  });
+
+  describe('prop: render', () => {
+    it('labels the panel with the id of the render element', async () => {
+      await render(
+        <Tabs.Root defaultValue="one">
+          <Tabs.List>
+            <Tabs.Tab value="one" render={<button id="custom" />}>
+              Tab
+            </Tabs.Tab>
+          </Tabs.List>
+          <Tabs.Panel value="one">Panel</Tabs.Panel>
+        </Tabs.Root>,
+      );
+
+      expect(screen.getByRole('tab')).toHaveAttribute('id', 'custom');
+      expect(screen.getByRole('tabpanel')).toHaveAttribute('aria-labelledby', 'custom');
+    });
+
+    it('does not reference a missing id when the render element removes it', async () => {
+      await render(
+        <Tabs.Root defaultValue="one">
+          <Tabs.List>
+            <Tabs.Tab value="one" render={<button id={undefined} />}>
+              Tab
+            </Tabs.Tab>
+          </Tabs.List>
+          <Tabs.Panel value="one">Panel</Tabs.Panel>
+        </Tabs.Root>,
+      );
+
+      expect(screen.getByRole('tab')).not.toHaveAttribute('id');
+      expect(screen.getByRole('tabpanel')).not.toHaveAttribute('aria-labelledby');
     });
   });
 });

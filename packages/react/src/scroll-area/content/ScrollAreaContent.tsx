@@ -1,12 +1,12 @@
 'use client';
 import * as React from 'react';
-import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import type { BaseUIComponentProps } from '../../internals/types';
 import { useScrollAreaViewportContext } from '../viewport/ScrollAreaViewportContext';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { useScrollAreaRootContext } from '../root/ScrollAreaRootContext';
 import { scrollAreaStateAttributesMapping } from '../root/stateAttributes';
 import type { ScrollAreaRootState } from '../root/ScrollAreaRoot';
+import { SCROLL_AREA_CONTENT_CLASS_NAME } from '../../utils/styles';
 
 /**
  * A container for the content of the scroll area.
@@ -18,57 +18,46 @@ export const ScrollAreaContent = React.forwardRef(function ScrollAreaContent(
   componentProps: ScrollAreaContent.Props,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const { render, className, style, ...elementProps } = componentProps;
+  const observeResize = useScrollAreaViewportContext();
+  const { viewportState } = useScrollAreaRootContext();
 
-  const { computeThumbPosition } = useScrollAreaViewportContext();
-  const { hasMeasuredScrollbar, viewportState } = useScrollAreaRootContext();
+  const contentRef = React.useMemo(() => {
+    let current: HTMLElement | null = null;
+    let observed: HTMLElement | null = null;
+    let disconnect: (() => void) | undefined;
 
-  const contentWrapperRef = React.useRef<HTMLDivElement | null>(null);
-  const computeOnInitialResizeRef = React.useRef(hasMeasuredScrollbar);
-
-  useIsoLayoutEffect(() => {
-    if (typeof ResizeObserver === 'undefined') {
-      return undefined;
-    }
-
-    let hasInitialized = false;
-    const resizeObserver = new ResizeObserver(() => {
-      if (!hasInitialized) {
-        hasInitialized = true;
-
-        // ResizeObserver fires once upon observing. Skip that initial call to avoid
-        // double-calculating the thumb position on mount, unless the content mounted
-        // after the viewport's initial measurement (in which case this fire is what
-        // brings the overflow state in sync).
-        if (!computeOnInitialResizeRef.current) {
-          return;
-        }
+    function syncObserver() {
+      if (current !== observed) {
+        disconnect?.();
+        observed = current;
+        disconnect = observeResize(current);
       }
-
-      computeThumbPosition();
-    });
-
-    if (contentWrapperRef.current) {
-      resizeObserver.observe(contentWrapperRef.current);
     }
 
-    return () => {
-      resizeObserver.disconnect();
+    return (node: HTMLElement | null) => {
+      current = node;
+      if (node) {
+        syncObserver();
+      } else {
+        // A new forwarded ref detaches and reattaches the same node in one commit.
+        queueMicrotask(syncObserver);
+      }
     };
-  }, [computeThumbPosition]);
+  }, [observeResize]);
 
   const element = useRenderElement('div', componentProps, {
-    ref: [forwardedRef, contentWrapperRef],
+    ref: [forwardedRef, contentRef],
     state: viewportState,
     stateAttributesMapping: scrollAreaStateAttributesMapping,
     props: [
       {
         role: 'presentation',
+        className: SCROLL_AREA_CONTENT_CLASS_NAME,
         style: {
           minWidth: 'fit-content',
         },
       },
-      elementProps,
+      componentProps,
     ],
   });
 

@@ -7,12 +7,16 @@ describe('<Menu.RadioGroup />', () => {
   const { render } = createRenderer();
 
   describeConformance(<Menu.RadioGroup />, () => ({
-    render,
+    render: (node) => render(<Menu.Root open>{node}</Menu.Root>),
     refInstanceof: window.HTMLDivElement,
   }));
 
   it('renders a div with the `group` role', async () => {
-    await render(<Menu.RadioGroup />);
+    await render(
+      <Menu.Root open>
+        <Menu.RadioGroup />
+      </Menu.Root>,
+    );
     expect(screen.getByRole('group')).toBeVisible();
   });
 });

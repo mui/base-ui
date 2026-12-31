@@ -1,6 +1,6 @@
 'use client';
 import * as React from 'react';
-import { useMenuFilterPopup } from './useMenuFilterPopup';
+import { useFilterDropdownPopup } from '../../filter-dropdown/popup/useFilterDropdownPopup';
 import type { FloatingFocusManagerProps } from '../../utils/popups/focus/FloatingFocusManager';
 import { MenuPopupPlain } from '../popup/MenuPopup';
 import type { MenuPopupProps } from '../popup/MenuPopup';
@@ -19,11 +19,11 @@ export const MenuFilterPopup = React.forwardRef(function MenuFilterPopup(
   const { store, orientation } = useMenuRootContext();
 
   const open = store.useState('open');
-  const parent = store.useState('parent');
-  const openMethod = store.useState('openMethod');
+  const parent = store.useField('parent');
+  const openMethod = store.useField('openMethod');
   const lastOpenChangeReason = store.useState('lastOpenChangeReason');
 
-  const interactionProps = useMenuFilterPopup(orientation);
+  const interactionProps = useFilterDropdownPopup(orientation, 'Menu');
 
   const openedByHover = open && lastOpenChangeReason === REASONS.triggerHover;
   const mayFocusInput =

@@ -1,4 +1,5 @@
 import { expect, afterEach, test } from 'vitest';
+import { isJSDOM } from '#test-utils';
 import { markOthers } from './markOthers';
 
 afterEach(() => {
@@ -257,6 +258,34 @@ test('re-reads externally owned aria-hidden while an unrelated lock stays held',
   }
 });
 
+test('hides an element the page exposes with aria-hidden="false"', () => {
+  const keep = document.createElement('div');
+  const other = document.createElement('div');
+  other.setAttribute('aria-hidden', 'false');
+  document.body.append(keep, other);
+
+  const cleanup = markOthers([keep], { ariaHidden: true });
+
+  expect(other).toHaveAttribute('aria-hidden', 'true');
+
+  cleanup();
+  expect(other).not.toHaveAttribute('aria-hidden');
+});
+
+test('exposes an element again when something else had marked it as outside', () => {
+  const keep = document.createElement('div');
+  const other = document.createElement('div');
+  other.setAttribute('data-base-ui-inert', '');
+  document.body.append(keep, other);
+
+  const cleanup = markOthers([keep], { ariaHidden: true });
+
+  expect(other).toHaveAttribute('aria-hidden', 'true');
+
+  cleanup();
+  expect(other).not.toHaveAttribute('aria-hidden');
+});
+
 test('leaves live regions, their ancestors, and scripts exposed', () => {
   const keep = document.createElement('div');
   const liveRegion = document.createElement('div');
@@ -280,6 +309,48 @@ test('leaves live regions, their ancestors, and scripts exposed', () => {
   cleanup();
 
   expect(liveSibling).not.toHaveAttribute('aria-hidden');
+});
+
+test('hides aria-live="off" regions regardless of case', () => {
+  const keep = document.createElement('div');
+  const offRegion = document.createElement('div');
+  offRegion.setAttribute('aria-live', 'off');
+  offRegion.append(document.createElement('button'));
+  const upperCaseOffRegion = document.createElement('div');
+  upperCaseOffRegion.setAttribute('aria-live', 'OFF');
+  upperCaseOffRegion.append(document.createElement('button'));
+  document.body.append(keep, offRegion, upperCaseOffRegion);
+
+  const cleanup = markOthers([keep], { ariaHidden: true, mark: false });
+
+  expect(offRegion).toHaveAttribute('aria-hidden', 'true');
+  expect(upperCaseOffRegion).toHaveAttribute('aria-hidden', 'true');
+
+  cleanup();
+
+  expect(offRegion).not.toHaveAttribute('aria-hidden');
+  expect(upperCaseOffRegion).not.toHaveAttribute('aria-hidden');
+});
+
+test('keeps live regions nested in an aria-live="off" region exposed', () => {
+  const keep = document.createElement('div');
+  const offRegion = document.createElement('div');
+  offRegion.setAttribute('aria-live', 'off');
+  const nestedLiveRegion = document.createElement('div');
+  nestedLiveRegion.setAttribute('aria-live', 'polite');
+  const offSibling = document.createElement('button');
+  offRegion.append(nestedLiveRegion, offSibling);
+  document.body.append(keep, offRegion);
+
+  const cleanup = markOthers([keep], { ariaHidden: true, mark: false });
+
+  expect(offRegion).not.toHaveAttribute('aria-hidden');
+  expect(nestedLiveRegion).not.toHaveAttribute('aria-hidden');
+  expect(offSibling).toHaveAttribute('aria-hidden', 'true');
+
+  cleanup();
+
+  expect(offSibling).not.toHaveAttribute('aria-hidden');
 });
 
 test('does not recurse infinitely with target inside anchor in shadow root', () => {
@@ -326,4 +397,45 @@ test('uses shadow root host as avoid element when parent chain includes anchor',
   cleanup();
 
   expect(outside.getAttribute('aria-hidden')).toBe(null);
+});
+
+test('keeps the page host of a target inside nested shadow roots exposed', () => {
+  const outside = document.createElement('div');
+  const outerHost = document.createElement('div');
+  document.body.append(outside, outerHost);
+
+  const innerHost = document.createElement('div');
+  outerHost.attachShadow({ mode: 'open' }).append(innerHost);
+
+  const target = document.createElement('div');
+  innerHost.attachShadow({ mode: 'open' }).append(target);
+
+  const cleanup = markOthers([target], { ariaHidden: true });
+
+  expect(outside).toHaveAttribute('aria-hidden', 'true');
+  expect(outerHost).not.toHaveAttribute('aria-hidden');
+  expect(outerHost).not.toHaveAttribute('data-base-ui-inert');
+
+  cleanup();
+});
+
+// jsdom doesn't let a form's named controls shadow its built-in properties.
+test.skipIf(isJSDOM)('hides the page around a form with a control named `getRootNode`', () => {
+  const outside = document.createElement('div');
+  const form = document.createElement('form');
+  const input = document.createElement('input');
+  input.name = 'getRootNode';
+  form.append(input);
+  document.body.append(outside, form);
+
+  expect(Reflect.get(form, 'getRootNode')).toBe(input);
+
+  const cleanup = markOthers([form], { ariaHidden: true });
+
+  expect(outside).toHaveAttribute('aria-hidden', 'true');
+  expect(form).not.toHaveAttribute('aria-hidden');
+
+  cleanup();
+
+  expect(outside).not.toHaveAttribute('aria-hidden');
 });

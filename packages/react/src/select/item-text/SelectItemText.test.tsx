@@ -31,7 +31,7 @@ describe('<Select.ItemText />', () => {
           </Select.Root>,
         ),
       ).rejects.toThrow(
-        'Base UI: SelectItemContext is missing. SelectItem parts must be placed within <Select.Item>.',
+        'SelectItemContext is missing. SelectItem parts must be placed within <Select.Item>.',
       );
     } finally {
       errorSpy.mockRestore();

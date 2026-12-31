@@ -1,7 +1,6 @@
 'use client';
 import * as React from 'react';
 import type { BaseUIComponentProps } from '../../internals/types';
-import { useSelectRootContext } from '../root/SelectRootContext';
 import { useSelectItemContext } from '../item/SelectItemContext';
 import { useRenderElement } from '../../internals/useRenderElement';
 
@@ -16,33 +15,12 @@ export const SelectItemText = React.memo(
     componentProps: SelectItemText.Props,
     forwardedRef: React.ForwardedRef<HTMLDivElement>,
   ) {
-    const { index, textRef, selectedByFocus } = useSelectItemContext();
-    const store = useSelectRootContext();
+    const { textRef } = useSelectItemContext();
 
-    const { render, className, style, ...elementProps } = componentProps;
-
-    const localRef = React.useCallback(
-      (node: HTMLElement | null) => {
-        if (!node) {
-          return;
-        }
-
-        if (index === 0) {
-          store.context.firstItemTextRef.current = node;
-        }
-        if (selectedByFocus) {
-          store.context.selectedItemTextRef.current = node;
-        }
-      },
-      [store, index, selectedByFocus],
-    );
-
-    const element = useRenderElement('div', componentProps, {
-      ref: [localRef, forwardedRef, textRef],
-      props: elementProps,
+    return useRenderElement('div', componentProps, {
+      ref: [forwardedRef, textRef],
+      props: componentProps,
     });
-
-    return element;
   }),
 );
 

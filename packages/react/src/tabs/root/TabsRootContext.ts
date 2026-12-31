@@ -4,6 +4,8 @@ import type { CompositeMetadata } from '../../internals/composite/list/Composite
 import type { TabsTab } from '../tab/TabsTab';
 import type { TabsRoot } from './TabsRoot';
 
+export type TabMap = Map<Node, CompositeMetadata<TabsTab.Metadata>>;
+
 export interface TabsRootContext {
   /**
    * The currently active tab's value.
@@ -18,19 +20,15 @@ export interface TabsRootContext {
    */
   orientation: 'horizontal' | 'vertical';
   /**
-   * Gets the element of the Tab with the given value.
+   * The registered Tab elements and their metadata, in DOM order.
    */
-  getTabElementBySelectedValue: (selectedValue: TabsTab.Value) => HTMLElement | null;
+  tabMap: TabMap;
+  setTabMap: (map: TabMap) => void;
   /**
-   * Gets the `id` attribute of the Tab that corresponds to the given TabPanel value.
+   * The `id` attribute of each mounted TabPanel, by its value.
    */
-  getTabIdByPanelValue: (panelValue: TabsTab.Value) => string | undefined;
-  /**
-   * Gets the `id` attribute of the TabPanel that corresponds to the given Tab value.
-   */
-  getTabPanelIdByValue: (tabValue: TabsTab.Value) => string | undefined;
+  mountedTabPanels: ReadonlyMap<TabsTab.Value, string>;
   registerMountedTabPanel: (panelValue: TabsTab.Value, panelId: string) => () => void;
-  setTabMap: (map: Map<Node, CompositeMetadata<TabsTab.Metadata>>) => void;
   /**
    * The position of the active tab relative to the previously active tab.
    */
@@ -42,12 +40,22 @@ export interface TabsRootContext {
  */
 export const TabsRootContext = React.createContext<TabsRootContext | undefined>(undefined);
 
+/**
+ * Returns the `[element, metadata]` entry of the Tab with the given value.
+ */
+export function findTab(tabMap: TabMap, value: TabsTab.Value) {
+  for (const entry of tabMap) {
+    if (value === entry[1].value) {
+      return entry as [HTMLElement, CompositeMetadata<TabsTab.Metadata>];
+    }
+  }
+  return undefined;
+}
+
 export function useTabsRootContext() {
   const context = React.useContext(TabsRootContext);
   if (context === undefined) {
-    throw new Error(
-      'Base UI: TabsRootContext is missing. Tabs parts must be placed within <Tabs.Root>.',
-    );
+    throw new Error('TabsRootContext is missing. Tabs parts must be placed within <Tabs.Root>.');
   }
 
   return context;

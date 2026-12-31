@@ -1,8 +1,7 @@
 'use client';
 import * as React from 'react';
-import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import type { BaseUIComponentProps } from '../../internals/types';
-import { useBaseUiId } from '../../internals/useBaseUiId';
+import { useRegisteredLabelId } from '../../utils/useRegisteredLabelId';
 import { useSelectGroupContext } from '../group/SelectGroupContext';
 import { useRenderElement } from '../../internals/useRenderElement';
 
@@ -16,25 +15,16 @@ export const SelectGroupLabel = React.forwardRef(function SelectGroupLabel(
   componentProps: SelectGroupLabel.Props,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const { render, className, style, id: idProp, ...elementProps } = componentProps;
+  const { id: idProp, ...elementProps } = componentProps;
 
   const { setLabelId } = useSelectGroupContext();
 
-  const id = useBaseUiId(idProp);
+  const id = useRegisteredLabelId(componentProps, setLabelId);
 
-  useIsoLayoutEffect(() => {
-    setLabelId(id);
-    return () => {
-      setLabelId((currentId) => (currentId === id ? undefined : currentId));
-    };
-  }, [id, setLabelId]);
-
-  const element = useRenderElement('div', componentProps, {
+  return useRenderElement('div', elementProps, {
     ref: forwardedRef,
     props: [{ id, 'aria-hidden': true }, elementProps],
   });
-
-  return element;
 });
 
 export interface SelectGroupLabelState {}

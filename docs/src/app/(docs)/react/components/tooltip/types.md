@@ -23,7 +23,7 @@ Doesn't render its own HTML element.
 | triggerId             | `string \| null`                                                           | -        | ID of the trigger that the tooltip is associated with.&#xA;This is useful in conjunction with the `open` prop to create a controlled tooltip.&#xA;There's no need to specify this prop when the tooltip is uncontrolled (that is, when the `open` prop is not set).                                                                                                                    |
 | trackCursorAxis       | `'none' \| 'x' \| 'y' \| 'both'`                                           | `'none'` | Determines which axis the tooltip should track the cursor on.                                                                                                                                                                                                                                                                                                                          |
 | disabled              | `boolean`                                                                  | `false`  | Whether the tooltip is disabled.                                                                                                                                                                                                                                                                                                                                                       |
-| disableHoverablePopup | `boolean`                                                                  | `false`  | Whether the tooltip contents can be hovered without closing the tooltip.                                                                                                                                                                                                                                                                                                               |
+| disableHoverablePopup | `boolean`                                                                  | `false`  | Whether moving the pointer from the trigger to the popup closes the tooltip.                                                                                                                                                                                                                                                                                                           |
 | children              | `React.ReactNode \| PayloadChildRenderFunction<Payload>`                   | -        | The content of the tooltip.&#xA;This can be a regular React node or a render function that receives the `payload` of the active trigger.                                                                                                                                                                                                                                               |
 
 ### Root.Props
@@ -440,9 +440,9 @@ before a root attaches (or after it unmounts) are ignored.
 
 **Properties:**
 
-| Property | Type      | Modifiers | Description                                                                                     |
-| :------- | :-------- | :-------- | :---------------------------------------------------------------------------------------------- |
-| isOpen   | `boolean` | readonly  | Whether the tooltip is currently open. Returns `false` while no root is attached to the handle. |
+| Property | Type      | Modifiers | Description                                                                                   |
+| :------- | :-------- | :-------- | :-------------------------------------------------------------------------------------------- |
+| isOpen   | `boolean` | readonly  | Whether the popup is currently open. Returns `false` while no root is attached to the handle. |
 
 **Methods:**
 
@@ -450,7 +450,8 @@ before a root attaches (or after it unmounts) are ignored.
 function open(triggerId: string): void;
 ```
 
-Opens the tooltip and associates it with the trigger with the given id.
+Opens the popup and associates it with the trigger with the given ID.
+If the handle's `open()` accepts null, passing it opens the popup without an associated trigger.
 
 This method should only be called in an event handler or an effect (not during rendering).
 
@@ -458,7 +459,7 @@ This method should only be called in an event handler or an effect (not during r
 function close(): void;
 ```
 
-Closes the tooltip.
+Closes the popup.
 
 This method should only be called in an event handler or an effect (not during rendering).
 

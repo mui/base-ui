@@ -11,7 +11,6 @@ import { getInlineRectTriggerProps } from '../../utils/popups/inlineRect';
 import { usePopupHandleStore } from '../../utils/popups/usePopupHandleStore';
 import { useTriggerDataForwarding } from '../../utils/popups/popupStoreUtils';
 import { CLOSE_DELAY, OPEN_DELAY } from '../utils/constants';
-import { safePolygon } from '../../utils/popups/interactions/safePolygon';
 import { useFocus } from '../../utils/popups/interactions/useFocus';
 import { useHoverTriggerInteraction } from '../../utils/popups/interactions/useHoverTriggerInteraction';
 
@@ -25,24 +24,14 @@ export const PreviewCardTrigger = fastComponentRef(function PreviewCardTrigger(
   componentProps: PreviewCardTrigger.Props,
   forwardedRef: React.ForwardedRef<HTMLAnchorElement>,
 ) {
-  const {
-    render,
-    className,
-    delay,
-    closeDelay,
-    id: idProp,
-    payload,
-    handle,
-    style,
-    ...elementProps
-  } = componentProps;
+  const { delay, closeDelay, id: idProp, payload, handle, ...elementProps } = componentProps;
 
   const rootStore = usePreviewCardRootContext(true);
   const handleStore = usePopupHandleStore(handle);
   const store = handleStore ?? rootStore;
   if (!store) {
     throw new Error(
-      'Base UI: <PreviewCard.Trigger> must be either used within a <PreviewCard.Root> component or provided with a handle.',
+      '<PreviewCard.Trigger> must be either used within a <PreviewCard.Root> component or provided with a handle.',
     );
   }
 
@@ -68,9 +57,8 @@ export const PreviewCardTrigger = fastComponentRef(function PreviewCardTrigger(
 
   const hoverProps = useHoverTriggerInteraction(store, {
     mouseOnly: true,
-    move: false,
-    handleClose: safePolygon(),
-    delay: () => ({ open: delayWithDefault, close: closeDelayWithDefault }),
+    delay: delayWithDefault,
+    closeDelay: closeDelayWithDefault,
     triggerElementRef,
     isActiveTrigger: isTriggerActive,
   });
@@ -85,7 +73,7 @@ export const PreviewCardTrigger = fastComponentRef(function PreviewCardTrigger(
     isOpenedByThisTrigger,
   );
 
-  const element = useRenderElement('a', componentProps, {
+  const element = useRenderElement('a', elementProps, {
     state,
     ref: [forwardedRef, registerTrigger, triggerElementRef],
     props: [

@@ -20,6 +20,7 @@ const testCompositeContext: CompositeRootContext = {
   onHighlightedIndexChange: NOOP,
   highlightItemOnHover: false,
   relayKeyboardEvent: NOOP,
+  syncTabStop: NOOP,
 };
 
 const testToolbarContext: ToolbarRootContext = {
@@ -139,6 +140,8 @@ describe('<Toolbar.Button />', () => {
       expect(button).toHaveAttribute('aria-disabled', 'true');
 
       await user.click(button);
+      await user.tab();
+      expect(button).toHaveFocus();
       await user.keyboard(`[Space]`);
       await user.keyboard(`[Enter]`);
       expect(handleClick).toHaveBeenCalledTimes(0);
@@ -469,7 +472,7 @@ describe('<Toolbar.Button />', () => {
         expect(trigger).toHaveAttribute('aria-haspopup', 'listbox');
       });
 
-      it.skipIf(!isJSDOM)('handles interactions', async () => {
+      it('handles interactions', async () => {
         const handleValueChange = vi.fn();
         const { user } = await render(
           <Toolbar.Root>
@@ -509,63 +512,64 @@ describe('<Toolbar.Button />', () => {
         });
 
         await user.keyboard('[Enter]');
-        await waitFor(() => {
-          expect(screen.queryByRole('listbox')).toBe(null);
-        });
-
-        await waitFor(() => {
-          expect(trigger).toHaveFocus();
-        });
+        await waitFor(() => expect(trigger).toHaveFocus());
+        expect(screen.queryByRole('listbox')).toBe(null);
 
         expect(handleValueChange).toHaveBeenCalledTimes(1);
         expect(handleValueChange).toHaveBeenCalledWith('b', expect.anything());
       });
 
       it('disabled state', async () => {
-        await expect(async () => {
-          const onValueChange = vi.fn();
-          const onOpenChange = vi.fn();
-          const { user } = await render(
+        const onValueChange = vi.fn();
+        const onOpenChange = vi.fn();
+        const { user } = await render(
+          <Toolbar.Root>
+            <Select.Root defaultValue="a" onValueChange={onValueChange} onOpenChange={onOpenChange}>
+              <Toolbar.Button disabled render={<Select.Trigger />} />
+              <Select.Portal>
+                <Select.Positioner>
+                  <Select.Popup>
+                    <Select.Item value="a" />
+                    <Select.Item value="b" />
+                  </Select.Popup>
+                </Select.Positioner>
+              </Select.Portal>
+            </Select.Root>
+          </Toolbar.Root>,
+        );
+
+        expect(screen.queryByRole('listbox')).toBe(null);
+
+        const trigger = screen.getByRole('combobox');
+        expect(trigger).not.toHaveAttribute('disabled');
+        expect(trigger).toHaveAttribute('data-disabled');
+        expect(trigger).toHaveAttribute('aria-disabled', 'true');
+
+        await user.keyboard('[Tab]');
+        expect(trigger).toHaveFocus();
+
+        expect(onOpenChange).toHaveBeenCalledTimes(0);
+        expect(onValueChange).toHaveBeenCalledTimes(0);
+
+        await user.keyboard('[ArrowUp]');
+        await user.keyboard('[ArrowDown]');
+        await user.keyboard('[Enter]');
+        await user.keyboard('[Space]');
+
+        expect(onOpenChange).toHaveBeenCalledTimes(0);
+        expect(onValueChange).toHaveBeenCalledTimes(0);
+      });
+
+      it('warns about a native Select trigger configured as a non-native button', async () => {
+        await expect(() =>
+          render(
             <Toolbar.Root>
-              <Select.Root
-                defaultValue="a"
-                onValueChange={onValueChange}
-                onOpenChange={onOpenChange}
-              >
-                <Toolbar.Button disabled render={<Select.Trigger nativeButton={false} />} />
-                <Select.Portal>
-                  <Select.Positioner>
-                    <Select.Popup>
-                      <Select.Item value="a" />
-                      <Select.Item value="b" />
-                    </Select.Popup>
-                  </Select.Positioner>
-                </Select.Portal>
+              <Select.Root>
+                <Toolbar.Button render={<Select.Trigger nativeButton={false} />} />
               </Select.Root>
             </Toolbar.Root>,
-          );
-
-          expect(screen.queryByRole('listbox')).toBe(null);
-
-          const trigger = screen.getByRole('combobox');
-          expect(trigger).not.toHaveAttribute('disabled');
-          expect(trigger).toHaveAttribute('data-disabled');
-          expect(trigger).toHaveAttribute('aria-disabled', 'true');
-
-          await user.keyboard('[Tab]');
-          expect(trigger).toHaveFocus();
-
-          expect(onOpenChange).toHaveBeenCalledTimes(0);
-          expect(onValueChange).toHaveBeenCalledTimes(0);
-
-          await user.keyboard('[ArrowUp]');
-          await user.keyboard('[ArrowDown]');
-          await user.keyboard('[Enter]');
-          await user.keyboard('[Space]');
-
-          expect(onOpenChange).toHaveBeenCalledTimes(0);
-          expect(onValueChange).toHaveBeenCalledTimes(0);
-        }).toErrorDev([
+          ),
+        ).toErrorDev([
           'Base UI: A component that acts as a button expected a non-<button> because ' +
             'the `nativeButton` prop is false. Rendering a <button> keeps native behavior while Base UI ' +
             'applies non-native attributes and handlers, which can add unintended extra attributes ' +

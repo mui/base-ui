@@ -13,12 +13,13 @@ import type {
 import type { BaseUIComponentProps } from '../../internals/types';
 import { useComboboxPortalContext } from '../portal/ComboboxPortalContext';
 import { DROPDOWN_COLLISION_AVOIDANCE } from '../../internals/constants';
-import { InternalBackdrop } from '../../utils/popups/InternalBackdrop';
+import { AnchoredBackdrop } from '../../utils/popups/AnchoredBackdrop';
 import { usePopupPositioner } from '../../utils/popups/popupPositioner';
 import { useAnchoredPopupScrollLock } from '../../utils/popups/useAnchoredPopupScrollLock';
 
 /**
- * Positions the popup against the trigger.
+ * Positions the popup against the input group or input by default.
+ * When the input is inside the popup, the trigger is the default anchor.
  * Renders a `<div>` element.
  *
  * Documentation: [Base UI Combobox](https://base-ui.com/react/components/combobox)
@@ -28,22 +29,23 @@ export const ComboboxPositioner = React.forwardRef(function ComboboxPositioner(
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
   const store = useComboboxRootContext();
-  const keepMounted = useComboboxPortalContext();
+  useComboboxPortalContext();
 
-  const modal = store.useState('modal');
-  const openMethod = store.useState('openMethod');
+  const modal = store.useField('modal');
+  const openMethod = store.useField('openMethod');
   const positionerElement = store.useState('positionerElement');
-  const triggerElement = store.useState('triggerElement');
-  const inputElement = store.useState('inputElement');
-  const inputGroupElement = store.useState('inputGroupElement');
-  const inputInsidePopup = store.useState('inputInsidePopup');
+  const triggerElement = store.useField('triggerElement');
+  const inputElement = store.useField('inputElement');
+  const inputGroupElement = store.useField('inputGroupElement');
+  const inputInsidePopup = store.useField('inputInsidePopup');
 
   const empty = useListEmpty();
 
-  const { element, positioning, open, mounted } =
-    usePopupPositioner<ComboboxPositionerInternalState>(store, componentProps, {
+  const { element, positioning, open, mounted } = usePopupPositioner<ComboboxPositionerState>(
+    store,
+    componentProps,
+    {
       forwardedRef,
-      keepMounted,
       positioning: {
         anchor:
           componentProps.anchor ??
@@ -52,7 +54,8 @@ export const ComboboxPositioner = React.forwardRef(function ComboboxPositioner(
         lazyFlip: true,
       },
       state: { empty },
-    });
+    },
+  );
 
   useAnchoredPopupScrollLock(
     open && modal,
@@ -68,7 +71,7 @@ export const ComboboxPositioner = React.forwardRef(function ComboboxPositioner(
   return (
     <ComboboxPositionerContext.Provider value={positioning}>
       {mounted && modal && (
-        <InternalBackdrop
+        <AnchoredBackdrop
           inert={inertValue(!open)}
           cutout={inputGroupElement ?? inputElement ?? triggerElement}
         />
@@ -77,9 +80,6 @@ export const ComboboxPositioner = React.forwardRef(function ComboboxPositioner(
     </ComboboxPositionerContext.Provider>
   );
 });
-
-// The shared positioner state also carries `instant`, which a combobox never sets.
-type ComboboxPositionerInternalState = ComboboxPositionerState & { instant: undefined };
 
 export interface ComboboxPositionerState {
   /**
@@ -102,6 +102,10 @@ export interface ComboboxPositionerState {
    * Whether there are no items to display.
    */
   empty: boolean;
+  /**
+   * Whether CSS transitions should be disabled.
+   */
+  instant: 'click' | 'dismiss' | undefined;
 }
 
 export interface ComboboxPositionerProps

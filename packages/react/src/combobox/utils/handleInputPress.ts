@@ -25,7 +25,8 @@ export function handleInputPress(
 
   if (
     targetElement !== event.currentTarget &&
-    (shouldIgnoreTarget?.(targetElement) || isInteractiveElement(targetElement))
+    (shouldIgnoreTarget?.(targetElement) ||
+      isInteractiveElement(targetElement, event.currentTarget))
   ) {
     return;
   }

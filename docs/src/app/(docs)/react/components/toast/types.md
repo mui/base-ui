@@ -709,8 +709,6 @@ type ToastManagerAddOptions<Data extends {}> = {
    * @default 'low'
    */
   priority?: 'low' | 'high';
-  /** The transition status of the toast. */
-  transitionStatus?: 'starting' | 'ending';
   /** Callback function to be called when the toast is closed. */
   onClose?: () => void;
   /** Callback function to be called when the toast is removed from the list after any animations are complete when closed. */

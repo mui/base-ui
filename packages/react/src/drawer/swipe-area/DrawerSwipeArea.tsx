@@ -16,13 +16,14 @@ import type { SwipeDirection } from '../../utils/useSwipeDismiss';
 import { getElementTransform } from '../../utils/getElementTransform';
 import * as DrawerPopupCssVars from '../popup/DrawerPopupCssVars';
 import * as DrawerPopupDataAttributes from '../popup/DrawerPopupDataAttributes';
-import * as DrawerBackdropCssVars from '../backdrop/DrawerBackdropCssVars';
+import { setSwipeProgressStyles } from '../utils/setSwipeProgressStyles';
 import { useDrawerRootContext } from '../root/DrawerRootContext';
 import type { DrawerSwipeDirection } from '../root/DrawerRootContext';
 import { useBaseUiId } from '../../internals/useBaseUiId';
 import { useTriggerRegistration } from '../../utils/popups/popupStoreUtils';
 import { useDrawerProviderContext } from '../provider/DrawerProviderContext';
 import { isVirtualClick } from '../../utils/popups/event';
+import { popupStateMapping } from '../../utils/popups/popupStateMapping';
 import * as DrawerSwipeAreaDataAttributes from './DrawerSwipeAreaDataAttributes';
 
 const DEFAULT_SWIPE_OPEN_RATIO = 0.5;
@@ -30,34 +31,10 @@ const MIN_SWIPE_START_DISTANCE = 1;
 const VELOCITY_THRESHOLD = 0.1;
 const FALLBACK_SWIPE_OPEN_THRESHOLD = 40;
 
-const SWIPE_AREA_OPEN_HOOK: Record<string, string> = {
-  [DrawerSwipeAreaDataAttributes.open]: '',
-};
-
-const SWIPE_AREA_CLOSED_HOOK: Record<string, string> = {
-  [DrawerSwipeAreaDataAttributes.closed]: '',
-};
-
-const SWIPE_AREA_SWIPING_HOOK: Record<string, string> = {
-  [DrawerSwipeAreaDataAttributes.swiping]: '',
-};
-
-const SWIPE_AREA_DISABLED_HOOK: Record<string, string> = {
-  [DrawerSwipeAreaDataAttributes.disabled]: '',
-};
-
 const stateAttributesMapping: StateAttributesMapping<DrawerSwipeAreaState> = {
-  open(value) {
-    return value ? SWIPE_AREA_OPEN_HOOK : SWIPE_AREA_CLOSED_HOOK;
-  },
-  swiping(value) {
-    return value ? SWIPE_AREA_SWIPING_HOOK : null;
-  },
+  open: popupStateMapping.open,
   swipeDirection(value) {
     return { [DrawerSwipeAreaDataAttributes.swipeDirection]: value };
-  },
-  disabled(value) {
-    return value ? SWIPE_AREA_DISABLED_HOOK : null;
   },
 };
 
@@ -67,10 +44,6 @@ const oppositeSwipeDirection: Record<DrawerSwipeDirection, DrawerSwipeDirection>
   left: 'right',
   right: 'left',
 };
-
-function resolveTouchAction(direction: DrawerSwipeDirection) {
-  return direction === 'left' || direction === 'right' ? 'pan-y' : 'pan-x';
-}
 
 /**
  * An invisible area that listens for swipe gestures to open the drawer.
@@ -82,14 +55,7 @@ export const DrawerSwipeArea = React.forwardRef(function DrawerSwipeArea(
   componentProps: DrawerSwipeArea.Props,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const {
-    render,
-    className,
-    style,
-    disabled = false,
-    swipeDirection: swipeDirectionProp,
-    ...elementProps
-  } = componentProps;
+  const { disabled = false, swipeDirection: swipeDirectionProp, ...elementProps } = componentProps;
 
   const store = useDialogRootContext();
   const { swipeDirection, frontmostHeight, swipeAreaActiveRef } = useDrawerRootContext();
@@ -100,12 +66,13 @@ export const DrawerSwipeArea = React.forwardRef(function DrawerSwipeArea(
   const swipeAreaRef = React.useRef<HTMLDivElement>(null);
   const swipeStartEventRef = React.useRef<PointerEvent | TouchEvent | null>(null);
   const openedBySwipeRef = React.useRef(false);
-  const dragDeltaRef = React.useRef({ x: 0, y: 0 });
-  const closedOffsetRef = React.useRef<number | null>(null);
-  const appliedSwipeStylesRef = React.useRef(false);
+  // Kept on both axes, as `swipeDirection` can change during the swipe.
+  const dragDeltaRef = React.useRef({ deltaX: 0, deltaY: 0 });
+  const closedOffsetRef = React.useRef(0);
+  // Non-null while the swipe movement styles are applied.
   const swipePopupElementRef = React.useRef<HTMLElement | null>(null);
   const swipeBackdropElementRef = React.useRef<HTMLElement | null>(null);
-  const popupTransitionRef = React.useRef<string | null>(null);
+  const popupTransitionRef = React.useRef('');
   const releaseGuardCleanupRef = React.useRef<() => void>(NOOP);
 
   const swipeAreaId = useBaseUiId(componentProps.id);
@@ -121,21 +88,13 @@ export const DrawerSwipeArea = React.forwardRef(function DrawerSwipeArea(
 
   const open = store.useState('open');
 
-  const resetDragDelta = useStableCallback(() => {
-    dragDeltaRef.current.x = 0;
-    dragDeltaRef.current.y = 0;
-  });
-
   const resolvedSwipeDirection = swipeDirectionProp ?? oppositeSwipeDirection[swipeDirection];
   const dismissDirection = oppositeSwipeDirection[resolvedSwipeDirection];
+  // The open and dismiss directions share an axis.
+  const isHorizontal = dismissDirection === 'left' || dismissDirection === 'right';
   const enabled = !disabled && (!open || swipeActive);
 
-  function disableDismissForSwipe() {
-    releaseGuardCleanupRef.current();
-    store.context.outsidePressEnabledRef.current = false;
-  }
-
-  const enableDismissAfterRelease = useStableCallback(() => {
+  function enableDismissAfterRelease() {
     releaseGuardCleanupRef.current();
 
     const doc = ownerDocument(swipeAreaRef.current);
@@ -167,161 +126,108 @@ export const DrawerSwipeArea = React.forwardRef(function DrawerSwipeArea(
     releaseGuardCleanupRef.current = restore;
     doc.addEventListener('pointerdown', restore, true);
     doc.addEventListener('click', restore, true);
-  });
-
-  function getPopupSize(popupElement: HTMLElement) {
-    const isHorizontal = dismissDirection === 'left' || dismissDirection === 'right';
-    const size = isHorizontal ? popupElement.offsetWidth : popupElement.offsetHeight;
-    if (size <= 0) {
-      return null;
-    }
-
-    return size;
   }
 
-  function resolvePopupSize() {
+  function getPopupSize() {
     const popupElement = store.context.popupRef.current;
-    return popupElement ? getPopupSize(popupElement) : null;
+    return popupElement?.[isHorizontal ? 'offsetWidth' : 'offsetHeight'] ?? 0;
   }
 
   function resolveClosedOffset(popupElement: HTMLElement) {
-    const offset = getPopupSize(popupElement);
-    if (offset == null) {
-      return null;
-    }
-
-    const isHorizontal = dismissDirection === 'left' || dismissDirection === 'right';
+    const size = getPopupSize();
     const transform = getElementTransform(popupElement);
-    const transformOffset = isHorizontal ? transform.x : transform.y;
-    if (Number.isFinite(transformOffset) && Math.abs(transformOffset) > 0.5) {
-      return Math.min(offset, Math.abs(transformOffset));
-    }
-
-    return offset;
-  }
-
-  function resolveSwipeOpenThreshold() {
-    const popupSize = resolvePopupSize();
-    if (popupSize == null) {
-      return FALLBACK_SWIPE_OPEN_THRESHOLD;
-    }
-
-    return popupSize * DEFAULT_SWIPE_OPEN_RATIO;
+    const transformOffset = Math.abs(isHorizontal ? transform.x : transform.y);
+    return transformOffset > 0.5 ? Math.min(size, transformOffset) : size;
   }
 
   function applySwipeMovement() {
     const popupElement = store.context.popupRef.current;
+    if (!popupElement || !store.select('open') || !store.state.mounted) {
+      return;
+    }
+
+    closedOffsetRef.current ||= resolveClosedOffset(popupElement);
+    const closedOffset = closedOffsetRef.current;
+    if (!closedOffset) {
+      return;
+    }
+
+    const { deltaX, deltaY } = dragDeltaRef.current;
+    const displacement = Math.max(0, getDisplacement(resolvedSwipeDirection, deltaX, deltaY));
+    const dampedDisplacement =
+      displacement > closedOffset
+        ? closedOffset + Math.sqrt(displacement - closedOffset)
+        : displacement;
+    const remaining = closedOffset - dampedDisplacement;
+    const movement =
+      dismissDirection === 'left' || dismissDirection === 'up' ? -remaining : remaining;
+    const openProgress = clamp(displacement / closedOffset, 0, 1);
+    const height = openProgress > 0 ? frontmostHeight : 0;
+
+    if (swipePopupElementRef.current !== popupElement) {
+      swipePopupElementRef.current = popupElement;
+      popupTransitionRef.current = popupElement.style.transition;
+    }
+    popupElement.style.setProperty(
+      DrawerPopupCssVars.swipeMovementX,
+      `${isHorizontal ? movement : 0}px`,
+    );
+    popupElement.style.setProperty(
+      DrawerPopupCssVars.swipeMovementY,
+      `${isHorizontal ? 0 : movement}px`,
+    );
+    popupElement.setAttribute(DrawerPopupDataAttributes.swiping, '');
+    popupElement.style.transition = 'none';
+
+    const backdropElement = store.context.backdropRef.current;
+    swipeBackdropElementRef.current = backdropElement;
+    backdropElement?.setAttribute(DrawerPopupDataAttributes.swiping, '');
+    // `openProgress` is within [0, 1], so its complement is too.
+    setSwipeProgressStyles(backdropElement, 1 - openProgress, height);
+
+    providerContext?.visualStateStore.set({
+      swipeProgress: openProgress,
+      frontmostHeight: height,
+    });
+    swipeAreaActiveRef.current = true;
+  }
+
+  function clearSwipeStyles() {
+    providerContext?.visualStateStore.set({ swipeProgress: 0, frontmostHeight: 0 });
+    swipeAreaActiveRef.current = false;
+
+    const popupElement = swipePopupElementRef.current;
     if (!popupElement) {
       return;
     }
 
-    if (!store.select('open') || !store.select('mounted')) {
-      return;
-    }
-
-    if (closedOffsetRef.current == null) {
-      closedOffsetRef.current = resolveClosedOffset(popupElement);
-    }
-
-    const closedOffset = closedOffsetRef.current;
-    if (closedOffset === null) {
-      return;
-    }
-
-    const { x, y } = dragDeltaRef.current;
-    const displacement = getDisplacement(resolvedSwipeDirection, x, y);
-    const clampedDisplacement = Math.max(0, displacement);
-    const dampedDisplacement =
-      clampedDisplacement > closedOffset
-        ? closedOffset + Math.sqrt(clampedDisplacement - closedOffset)
-        : clampedDisplacement;
-    const remaining = closedOffset - dampedDisplacement;
-    const directionSign = dismissDirection === 'left' || dismissDirection === 'up' ? -1 : 1;
-    const movement = remaining * directionSign;
-    const isHorizontal = dismissDirection === 'left' || dismissDirection === 'right';
-    const movementX = isHorizontal ? movement : 0;
-    const movementY = isHorizontal ? 0 : movement;
-    const openProgress = clamp(clampedDisplacement / closedOffset, 0, 1);
-    const backdropProgress = clamp(1 - openProgress, 0, 1);
-
-    popupElement.style.setProperty(DrawerPopupCssVars.swipeMovementX, `${movementX}px`);
-    popupElement.style.setProperty(DrawerPopupCssVars.swipeMovementY, `${movementY}px`);
-    popupElement.setAttribute(DrawerPopupDataAttributes.swiping, '');
-    swipePopupElementRef.current = popupElement;
-    if (popupTransitionRef.current === null) {
-      popupTransitionRef.current = popupElement.style.transition;
-    }
-    popupElement.style.transition = 'none';
-
-    const backdropElement = store.context.backdropRef.current;
-    if (backdropElement) {
-      backdropElement.setAttribute(DrawerPopupDataAttributes.swiping, '');
-      swipeBackdropElementRef.current = backdropElement;
-      backdropElement.style.setProperty(DrawerBackdropCssVars.swipeProgress, `${backdropProgress}`);
-      if (openProgress > 0 && frontmostHeight > 0) {
-        backdropElement.style.setProperty(DrawerPopupCssVars.height, `${frontmostHeight}px`);
-      } else {
-        backdropElement.style.removeProperty(DrawerPopupCssVars.height);
-      }
-    }
-
-    providerContext?.visualStateStore.set({
-      swipeProgress: openProgress,
-      frontmostHeight: openProgress > 0 ? frontmostHeight : 0,
-    });
-    appliedSwipeStylesRef.current = true;
-    swipeAreaActiveRef.current = true;
-  }
-
-  const clearSwipeStyles = useStableCallback(() => {
-    const popupElement = swipePopupElementRef.current;
-    if (popupElement) {
-      popupElement.style.removeProperty(DrawerPopupCssVars.swipeMovementX);
-      popupElement.style.removeProperty(DrawerPopupCssVars.swipeMovementY);
-      popupElement.removeAttribute(DrawerPopupDataAttributes.swiping);
-    }
-
-    if (popupElement && popupTransitionRef.current !== null) {
-      popupElement.style.transition = popupTransitionRef.current;
-      popupTransitionRef.current = null;
-    }
+    popupElement.style.removeProperty(DrawerPopupCssVars.swipeMovementX);
+    popupElement.style.removeProperty(DrawerPopupCssVars.swipeMovementY);
+    popupElement.style.transition = popupTransitionRef.current;
+    popupElement.removeAttribute(DrawerPopupDataAttributes.swiping);
 
     const backdropElement = swipeBackdropElementRef.current;
-    if (backdropElement) {
-      backdropElement.removeAttribute(DrawerPopupDataAttributes.swiping);
-      backdropElement.style.setProperty(DrawerBackdropCssVars.swipeProgress, '0');
-      backdropElement.style.removeProperty(DrawerPopupCssVars.height);
-    }
+    backdropElement?.removeAttribute(DrawerPopupDataAttributes.swiping);
+    setSwipeProgressStyles(backdropElement, 0, 0);
 
-    providerContext?.visualStateStore.set({ swipeProgress: 0, frontmostHeight: 0 });
-    appliedSwipeStylesRef.current = false;
     swipePopupElementRef.current = null;
     swipeBackdropElementRef.current = null;
-    swipeAreaActiveRef.current = false;
-  });
-
-  function openDrawer(event?: PointerEvent | TouchEvent) {
-    openedBySwipeRef.current = true;
-    store.setOpen(true, createChangeEventDetails(REASONS.swipe, event, swipeAreaRef.current!));
   }
 
-  function closeDrawer(event?: PointerEvent | TouchEvent) {
-    store.setOpen(false, createChangeEventDetails(REASONS.swipe, event, swipeAreaRef.current!));
+  function setDrawerOpen(nextOpen: boolean, event: PointerEvent | TouchEvent) {
+    store.setOpen(nextOpen, createChangeEventDetails(REASONS.swipe, event, swipeAreaRef.current!));
   }
 
-  function resetSwipeInteractionState() {
+  const resetSwipeInteraction = useStableCallback((hadSwipe: boolean) => {
     swipeStartEventRef.current = null;
     openedBySwipeRef.current = false;
-    closedOffsetRef.current = null;
+    closedOffsetRef.current = 0;
     setSwipeActive(false);
-  }
-
-  function finishSwipeInteraction() {
-    resetSwipeInteractionState();
-    enableDismissAfterRelease();
-    resetDragDelta();
+    if (hadSwipe) {
+      enableDismissAfterRelease();
+    }
     clearSwipeStyles();
-  }
+  });
 
   const swipe = useSwipeDismiss({
     enabled,
@@ -333,35 +239,38 @@ export const DrawerSwipeArea = React.forwardRef(function DrawerSwipeArea(
       y: DrawerPopupCssVars.swipeMovementY,
     },
     onSwipeStart(event) {
-      disableDismissForSwipe();
+      releaseGuardCleanupRef.current();
+      store.context.outsidePressEnabledRef.current = false;
       swipeStartEventRef.current = event;
       openedBySwipeRef.current = false;
       setSwipeActive(true);
-      resetDragDelta();
     },
     onProgress(_progress, details) {
-      if (!details) {
+      const swipeStartEvent = swipeStartEventRef.current;
+      if (!details || !swipeStartEvent) {
         return;
       }
 
-      if (!swipeStartEventRef.current) {
-        return;
-      }
-
-      dragDeltaRef.current.x = details.deltaX;
-      dragDeltaRef.current.y = details.deltaY;
+      dragDeltaRef.current = details;
 
       if (details.direction !== resolvedSwipeDirection) {
         return;
       }
 
-      const displacement = getDisplacement(resolvedSwipeDirection, details.deltaX, details.deltaY);
-      if (!openedBySwipeRef.current && displacement < MIN_SWIPE_START_DISTANCE) {
-        return;
-      }
+      if (!openedBySwipeRef.current) {
+        const displacement = getDisplacement(
+          resolvedSwipeDirection,
+          details.deltaX,
+          details.deltaY,
+        );
+        if (displacement < MIN_SWIPE_START_DISTANCE) {
+          return;
+        }
 
-      if (!openedBySwipeRef.current && !store.select('open')) {
-        openDrawer(swipeStartEventRef.current);
+        if (!store.select('open')) {
+          openedBySwipeRef.current = true;
+          setDrawerOpen(true, swipeStartEvent);
+        }
       }
 
       applySwipeMovement();
@@ -373,60 +282,43 @@ export const DrawerSwipeArea = React.forwardRef(function DrawerSwipeArea(
         releaseVelocityX,
         releaseVelocityY,
       );
-      const threshold = resolveSwipeOpenThreshold();
-      const hasEnoughDistance = displacement >= threshold;
-      const hasEnoughVelocity = releaseVelocity >= VELOCITY_THRESHOLD;
+      const threshold = getPopupSize() * DEFAULT_SWIPE_OPEN_RATIO || FALLBACK_SWIPE_OPEN_THRESHOLD;
       const shouldOpen =
         direction === resolvedSwipeDirection &&
-        (hasEnoughDistance || hasEnoughVelocity) &&
+        (displacement >= threshold || releaseVelocity >= VELOCITY_THRESHOLD) &&
         !disabled;
 
-      if (shouldOpen) {
-        if (!store.select('open')) {
-          openDrawer(event);
-        }
-      } else if (openedBySwipeRef.current && store.select('open')) {
-        closeDrawer(event);
+      // Opens a drawer that is still closed, or closes one this swipe opened.
+      if (shouldOpen ? !store.select('open') : openedBySwipeRef.current && store.select('open')) {
+        setDrawerOpen(shouldOpen, event);
       }
 
-      finishSwipeInteraction();
+      resetSwipeInteraction(true);
 
       return false;
     },
-    onCancel: finishSwipeInteraction,
+    onCancel() {
+      resetSwipeInteraction(true);
+    },
   });
 
-  const swipePointerProps = swipe.getPointerProps();
-  const swipeTouchProps = swipe.getTouchProps();
   const resetSwipe = swipe.reset;
 
   // The commit that opens the drawer re-renders the popup, resetting `--swipe-movement-*` to `0px`
   // (the viewport isn't swiping). Re-assert after the DOM mutation but before paint. No deps: must
   // run on every commit the swipe area participates in.
   useIsoLayoutEffect(() => {
-    if (swipeActive && appliedSwipeStylesRef.current) {
+    if (swipeActive && swipePopupElementRef.current) {
       applySwipeMovement();
     }
   });
 
   useIsoLayoutEffect(() => {
     if (!enabled) {
-      if (swipeActive) {
-        enableDismissAfterRelease();
-      }
       resetSwipe();
-      resetDragDelta();
-      clearSwipeStyles();
-      resetSwipeInteractionState();
+      resetSwipeInteraction(swipeActive);
     }
-  }, [
-    clearSwipeStyles,
-    enableDismissAfterRelease,
-    enabled,
-    resetDragDelta,
-    resetSwipe,
-    swipeActive,
-  ]);
+  }, [enabled, resetSwipeInteraction, resetSwipe, swipeActive]);
 
   React.useEffect(() => {
     return () => {
@@ -442,7 +334,7 @@ export const DrawerSwipeArea = React.forwardRef(function DrawerSwipeArea(
     disabled,
   };
 
-  return useRenderElement('div', componentProps, {
+  return useRenderElement('div', elementProps, {
     state,
     ref: [forwardedRef, swipeAreaRef, registerTrigger],
     stateAttributesMapping,
@@ -452,39 +344,22 @@ export const DrawerSwipeArea = React.forwardRef(function DrawerSwipeArea(
         'aria-hidden': true,
         style: {
           pointerEvents: !enabled ? 'none' : undefined,
-          touchAction: resolveTouchAction(resolvedSwipeDirection),
+          touchAction: isHorizontal ? 'pan-y' : 'pan-x',
         },
+        ...swipe.pointerProps,
         onPointerDown(event: React.PointerEvent<HTMLDivElement>) {
           if (event.pointerType === 'touch') {
             return;
           }
-          swipePointerProps.onPointerDown?.(event);
+          swipe.pointerProps.onPointerDown?.(event);
 
           // Prevent native text selection/drag gestures from competing with swipe-open dragging.
           if (event.cancelable) {
             event.preventDefault();
           }
         },
-        onPointerMove(event: React.PointerEvent<HTMLDivElement>) {
-          if (event.pointerType === 'touch') {
-            return;
-          }
-          swipePointerProps.onPointerMove?.(event);
-        },
-        onPointerUp(event: React.PointerEvent<HTMLDivElement>) {
-          if (event.pointerType === 'touch') {
-            return;
-          }
-          swipePointerProps.onPointerUp?.(event);
-        },
-        onPointerCancel(event: React.PointerEvent<HTMLDivElement>) {
-          if (event.pointerType === 'touch') {
-            return;
-          }
-          swipePointerProps.onPointerCancel?.(event);
-        },
       },
-      swipeTouchProps,
+      swipe.touchProps,
       swipeAreaId ? { id: swipeAreaId } : undefined,
       elementProps,
     ],

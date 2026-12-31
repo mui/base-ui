@@ -15,6 +15,7 @@ export default function ExampleDrawerSwipeArea() {
         <div className={styles.Center}>
           <div className={styles.Instructions}>
             <p className={styles.Hint}>Swipe from the right edge to open the drawer.</p>
+            <Drawer.Trigger className={styles.Button}>Open library</Drawer.Trigger>
           </div>
         </div>
         <Drawer.Portal container={portalContainer}>

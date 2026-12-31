@@ -19,12 +19,9 @@ export const ToolbarButton = React.forwardRef(function ToolbarButton(
   forwardedRef: React.ForwardedRef<HTMLButtonElement>,
 ) {
   const {
-    className,
     disabled: disabledProp = false,
     focusableWhenDisabled = true,
-    render,
     nativeButton,
-    style,
     ...elementProps
   } = componentProps;
 
@@ -32,7 +29,7 @@ export const ToolbarButton = React.forwardRef(function ToolbarButton(
 
   const groupContext = useToolbarGroupContext();
 
-  const disabled = toolbarDisabled || (groupContext?.disabled ?? false) || disabledProp;
+  const disabled = toolbarDisabled || groupContext?.disabled || disabledProp;
 
   const itemMetadata = React.useMemo(
     () => ({ disabled, focusableWhenDisabled }),
@@ -53,10 +50,8 @@ export const ToolbarButton = React.forwardRef(function ToolbarButton(
 
   return (
     <CompositeItem
+      componentProps={elementProps}
       tag="button"
-      render={render}
-      className={className}
-      style={style}
       metadata={itemMetadata}
       state={state}
       refs={[forwardedRef, buttonRef]}
@@ -68,7 +63,7 @@ export const ToolbarButton = React.forwardRef(function ToolbarButton(
         // forwarding a React `disabled` prop so focusable disabled buttons remain
         // hoverable for interactions like tooltips.
         // TODO: follow up after https://github.com/mui/base-ui/issues/1976#issuecomment-2916905663
-        render ? { disabled } : EMPTY_OBJECT,
+        componentProps.render ? { disabled } : EMPTY_OBJECT,
         getButtonProps,
       ]}
     />

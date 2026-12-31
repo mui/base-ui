@@ -1,8 +1,9 @@
 'use client';
 import * as React from 'react';
+import { useSyncedValues } from '@base-ui/utils/store';
 import { fastComponent } from '@base-ui/utils/fastHooks';
 import { useDismiss } from '../../utils/popups/interactions/useDismiss';
-import { FloatingTree } from '../../utils/popups/tree/FloatingTree';
+import { PopupTree } from '../../utils/popups/tree/PopupTree';
 import { PopoverRootContext, usePopoverRootContext } from './PopoverRootContext';
 import { PopoverStore } from '../store/PopoverStore';
 import type { PopoverHandle } from '../store/PopoverHandle';
@@ -27,6 +28,7 @@ const PopoverRootComponent = fastComponent(function PopoverRootComponent<Payload
     props,
     (initialState, defaultPopupId) =>
       new PopoverStore<Payload>({ ...initialState, modal }, defaultPopupId),
+    { ownsTreeNode: true },
   );
 
   // Dispose the patient-click timeout held in the store's context on unmount.
@@ -34,7 +36,7 @@ const PopoverRootComponent = fastComponent(function PopoverRootComponent<Payload
 
   usePopupRootSync(store, open);
 
-  store.useSyncedValues({
+  useSyncedValues(store, {
     modal,
   });
 
@@ -76,9 +78,9 @@ export function PopoverRoot<Payload = unknown>(props: PopoverRoot.Props<Payload>
   }
 
   return (
-    <FloatingTree>
+    <PopupTree>
       <PopoverRootComponent props={props} />
-    </FloatingTree>
+    </PopupTree>
   );
 }
 
@@ -121,12 +123,9 @@ export interface PopoverRootProps<Payload = unknown> {
    *
    * On touch devices, a `true` modal blocks outside taps but leaves the page scrollable unless the popup spans nearly the full viewport width, matching native iOS behavior.
    *
-   * When `modal` is `true`, focus trapping is enabled only if `<Popover.Close>` is rendered
-   * inside `<Popover.Popup>`. It can be visually hidden with your own CSS if needed, such as
-   * Tailwind's `sr-only` utility.
-   *
-   * When `modal` is `'trap-focus'`, render `<Popover.Close>` inside `<Popover.Popup>` so touch
-   * screen readers can escape the popup.
+   * Both `true` and `'trap-focus'` require a `<Popover.Close>` inside `<Popover.Popup>`
+   * to trap focus. This also gives touch screen reader users a way to close the popover.
+   * You can visually hide the close button with CSS, such as Tailwind's `sr-only` utility.
    * @default false
    */
   modal?: boolean | 'trap-focus' | undefined;
@@ -190,12 +189,9 @@ function PopoverInteractions({
   modal: boolean | 'trap-focus';
 }) {
   const dismiss = useDismiss(store, {
-    outsidePressEvent: {
-      // Ensure `aria-hidden` on outside elements is removed immediately
-      // on outside press when trapping focus.
-      mouse: modal === 'trap-focus' ? 'sloppy' : 'intentional',
-      touch: 'sloppy',
-    },
+    // Ensure `aria-hidden` on outside elements is removed immediately
+    // on outside press when trapping focus.
+    isIntentionalPress: (isTouch) => !isTouch && modal !== 'trap-focus',
   });
 
   // `useDismiss` is not given an `enabled` option, so it always returns both prop bags. Restore

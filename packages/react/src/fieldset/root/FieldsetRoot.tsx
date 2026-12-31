@@ -14,13 +14,7 @@ export const FieldsetRoot = React.forwardRef(function FieldsetRoot(
   componentProps: FieldsetRoot.Props,
   forwardedRef: React.ForwardedRef<HTMLElement>,
 ) {
-  const {
-    render,
-    className,
-    style,
-    disabled: disabledProp = false,
-    ...elementProps
-  } = componentProps;
+  const { disabled: disabledProp = false, ...elementProps } = componentProps;
 
   const [legendId, setLegendId] = React.useState<string | undefined>(undefined);
 
@@ -31,7 +25,7 @@ export const FieldsetRoot = React.forwardRef(function FieldsetRoot(
     disabled,
   };
 
-  const element = useRenderElement('fieldset', componentProps, {
+  const element = useRenderElement('fieldset', elementProps, {
     ref: forwardedRef,
     state,
     props: [

@@ -50,14 +50,17 @@ export function isVirtualPointerEvent(event: PointerEvent) {
 export function isMouseLikePointerType(pointerType: string | undefined, strict?: boolean) {
   // On some Linux machines with Chromium, mouse inputs return a `pointerType`
   // of "pen": https://github.com/floating-ui/floating-ui/issues/2015
-  const values: Array<string | undefined> = ['mouse', 'pen'];
-  if (!strict) {
-    values.push('', undefined);
-  }
-  return values.includes(pointerType);
+  return pointerType === 'mouse' || pointerType === 'pen' || (!strict && !pointerType);
 }
 
 export function isClickLikeEvent(event: Event | React.SyntheticEvent) {
   const type = event.type;
   return type === 'click' || type === 'mousedown' || type === 'keydown' || type === 'keyup';
+}
+
+// WebKit fires zero-delta `mousemove`/`pointermove` events when the list scrolls
+// beneath a stationary pointer, moving the highlight during keyboard navigation.
+// https://github.com/mui/base-ui/issues/4002
+export function isStationaryWebKitPointer(event: React.MouseEvent | React.PointerEvent) {
+  return platform.engine.webkit && event.movementX === 0 && event.movementY === 0;
 }

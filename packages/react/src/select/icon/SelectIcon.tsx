@@ -15,8 +15,6 @@ export const SelectIcon = React.forwardRef(function SelectIcon(
   componentProps: SelectIcon.Props,
   forwardedRef: React.ForwardedRef<HTMLSpanElement>,
 ) {
-  const { render, className, style, ...elementProps } = componentProps;
-
   const store = useSelectRootContext();
   const open = store.useState('open');
 
@@ -24,14 +22,12 @@ export const SelectIcon = React.forwardRef(function SelectIcon(
     open,
   };
 
-  const element = useRenderElement('span', componentProps, {
+  return useRenderElement('span', componentProps, {
     state,
     ref: forwardedRef,
-    props: [{ 'aria-hidden': true, children: '▼' }, elementProps],
+    props: [{ 'aria-hidden': true, children: '▼' }, componentProps],
     stateAttributesMapping: triggerOpenStateMapping,
   });
-
-  return element;
 });
 
 export interface SelectIconState {

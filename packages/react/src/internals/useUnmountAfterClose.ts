@@ -21,7 +21,7 @@ export interface UseUnmountAfterCloseParameters {
   preventUnmountOnClose: boolean;
   /**
    * Writes `preventUnmountOnClose`. Opening starts a new close cycle, so the hook clears it
-   * whenever `open` becomes `true`.
+   * whenever `open` becomes `true`. Must be stable.
    */
   setPreventUnmountOnClose: (preventUnmountOnClose: boolean) => void;
   /**
@@ -55,19 +55,13 @@ export function useUnmountAfterClose(parameters: UseUnmountAfterCloseParameters)
     open,
     ref,
     preventUnmountOnClose,
-    setPreventUnmountOnClose: setPreventUnmountOnCloseParam,
+    setPreventUnmountOnClose,
     onUnmount,
     animateInitialOpen,
     subscribeToAttach,
   } = parameters;
-  const setPreventUnmountOnClose = useStableCallback(setPreventUnmountOnCloseParam);
 
-  const { mounted, setMounted, transitionStatus } = useTransitionStatus(
-    open,
-    false,
-    false,
-    animateInitialOpen,
-  );
+  const { mounted, setMounted, transitionStatus } = useTransitionStatus(open, animateInitialOpen);
 
   // Opening starts a new close cycle. Derive during render so the close-completion hook below
   // reads the value on the same pass, and clear the stored value so it doesn't leak into the next
@@ -82,9 +76,10 @@ export function useUnmountAfterClose(parameters: UseUnmountAfterCloseParameters)
   }, [open, setPreventUnmountOnClose]);
 
   // Mirrors `mounted` synchronously so repeated `forceUnmount()` calls in one batch complete
-  // closing once. Resynced on every commit: `setMounted(false)` while open re-mounts on the next
-  // render without changing the committed `mounted`, so a `[mounted]` dependency would leave the
-  // mirror stale and block every later unmount.
+  // closing once. Resynced on every commit unless `unmount` already ran in it (see below):
+  // `setMounted(false)` while open re-mounts on the next render without changing the committed
+  // `mounted`, so a `[mounted]` dependency would leave the mirror stale and block every later
+  // unmount.
   const mountedRef = React.useRef(mounted);
   // A `forceUnmount()` call while open is decided in the commit that renders its request. Other
   // renders in the same batch can commit first, such as a store update React 18 flushes
@@ -93,17 +88,25 @@ export function useUnmountAfterClose(parameters: UseUnmountAfterCloseParameters)
   const unmountRequestRef = React.useRef(0);
   const pendingUnmountRef = React.useRef<number | null>(null);
 
+  // Set when `unmount` runs during this render's commit before the effect below, for example from
+  // a descendant's layout effect. The committed `mounted` is stale then, and resyncing the mirror
+  // to it would let the close completion unmount a second time.
+  let unmountedInCommit = false;
+
   const unmount = () => {
+    unmountedInCommit = true;
     mountedRef.current = false;
     setMounted(false);
     onUnmount();
   };
 
   useIsoLayoutEffect(() => {
-    mountedRef.current = mounted;
+    if (!unmountedInCommit) {
+      mountedRef.current = mounted;
+    }
     if (pendingUnmountRef.current !== null && pendingUnmountRef.current <= unmountRequest) {
       pendingUnmountRef.current = null;
-      if (!open && mounted) {
+      if (!open && mountedRef.current) {
         unmount();
       }
     }

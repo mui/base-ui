@@ -1,5 +1,7 @@
 'use client';
 import * as React from 'react';
+import { getTarget } from '@base-ui/utils/shadowDom';
+import { useRefWithInit } from '@base-ui/utils/useRefWithInit';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { EMPTY_OBJECT } from '@base-ui/utils/empty';
 import { createGenericEventDetails } from '../internals/createBaseUIEventDetails';
@@ -7,6 +9,7 @@ import type { BaseUIGenericEventDetails } from '../internals/createBaseUIEventDe
 import { REASONS } from '../internals/reasons';
 import type { BaseUIComponentProps } from '../internals/types';
 import { FormContext } from '../internals/form-context/FormContext';
+import type { FormFields } from '../internals/form-context/FormContext';
 import { useRenderElement } from '../internals/useRenderElement';
 import { useValueChanged } from '../internals/useValueChanged';
 
@@ -20,20 +23,15 @@ export const Form = React.forwardRef(function Form<
   FormValues extends Record<string, any> = Record<string, any>,
 >(componentProps: Form.Props<FormValues>, forwardedRef: React.ForwardedRef<HTMLFormElement>) {
   const {
-    render,
-    className,
     validationMode = 'onSubmit',
     errors: externalErrors,
     onSubmit,
     onFormSubmit,
     actionsRef,
-    style,
     ...elementProps
   } = componentProps;
 
-  const formRef = React.useRef<FormContext['formRef']['current']>({
-    fields: new Map(),
-  });
+  const fields = useRefWithInit<FormFields>(() => new Map()).current;
   const elementRef = React.useRef<HTMLFormElement>(null);
   const submittedRef = React.useRef(false);
   const submitCountRef = React.useRef(0);
@@ -48,7 +46,7 @@ export const Form = React.forwardRef(function Form<
     // implementation-specific, keep registration order.
     let hasInvalid = false;
     let firstControl: HTMLElement | null = null;
-    for (const field of formRef.current.fields.values()) {
+    for (const field of fields.values()) {
       if (field.validityData.state.valid !== false) {
         continue;
       }
@@ -88,29 +86,38 @@ export const Form = React.forwardRef(function Form<
     () => ({
       validate(fieldName?: string) {
         if (fieldName) {
-          Array.from(formRef.current.fields.values())
+          Array.from(fields.values())
             .find((field) => field.name === fieldName)
             ?.validate();
         } else {
-          formRef.current.fields.forEach((field) => {
+          fields.forEach((field) => {
             field.validate();
           });
         }
       },
     }),
-    [],
+    [fields],
   );
 
-  const element = useRenderElement('form', componentProps, {
+  const element = useRenderElement('form', elementProps, {
     ref: [forwardedRef, elementRef],
     props: [
       {
         noValidate: true,
         onSubmit(event) {
+          // A custom render can defer this handler until React has cleared currentTarget
+          // and the browser has cleared the native target inside a shadow root.
+          const form: Element | null = event.currentTarget ?? elementRef.current;
+          const target = (getTarget(event.nativeEvent) ?? event.target) as HTMLButtonElement;
+          // Ignore portaled forms. jsdom also bubbles submits dispatched on our own controls.
+          if (form && target !== form && target.form !== form) {
+            return;
+          }
+
           submitCountRef.current += 1;
 
           // Async validation isn't supported to stop the submit event.
-          formRef.current.fields.forEach((field) => {
+          fields.forEach((field) => {
             field.validate();
           });
 
@@ -126,7 +133,7 @@ export const Form = React.forwardRef(function Form<
             event.preventDefault();
 
             const formValues = {} as FormValues;
-            formRef.current.fields.forEach((field) => {
+            fields.forEach((field) => {
               if (field.name) {
                 (formValues as Record<string, any>)[field.name] = field.getValue();
               }
@@ -157,13 +164,13 @@ export const Form = React.forwardRef(function Form<
   const contextValue: FormContext = React.useMemo(
     () => ({
       elementRef,
-      formRef,
+      fields,
       validationMode,
       errors: errors ?? EMPTY_OBJECT,
       clearErrors,
       submitCountRef,
     }),
-    [formRef, validationMode, errors, clearErrors],
+    [fields, validationMode, errors, clearErrors],
   );
 
   return <FormContext.Provider value={contextValue}>{element}</FormContext.Provider>;
@@ -208,6 +215,7 @@ export interface FormProps<
   errors?: FormContext['errors'] | undefined;
   /**
    * Event handler called when the form is submitted.
+   * Receives the values of named fields registered through `<Field.Root>`.
    * `preventDefault()` is called on the native submit event when used.
    */
   onFormSubmit?:

@@ -1,4 +1,9 @@
-import { getComputedStyle, isHTMLElement } from '@floating-ui/utils/dom';
+import {
+  getComputedStyle,
+  getParentNode,
+  isHTMLElement,
+  isLastTraversableNode,
+} from '@floating-ui/utils/dom';
 import type { TextDirection } from '../direction-context/DirectionContext';
 
 export { stopEvent } from '../../utils/popups/event';
@@ -25,20 +30,14 @@ export const SHIFT = 'Shift' as const;
 export const MODIFIER_KEYS = [SHIFT, 'Control', 'Alt', 'Meta'] as const;
 export type ModifierKey = (typeof MODIFIER_KEYS)[number];
 
-function isInputElement(element: EventTarget): element is HTMLInputElement {
-  return isHTMLElement(element) && element.tagName === 'INPUT';
-}
-
 export function isNativeInput(
   element: EventTarget,
 ): element is HTMLElement & (HTMLInputElement | HTMLTextAreaElement) {
-  if (isInputElement(element) && element.selectionStart != null) {
-    return true;
-  }
-  if (isHTMLElement(element) && element.tagName === 'TEXTAREA') {
-    return true;
-  }
-  return false;
+  return (
+    isHTMLElement(element) &&
+    (element.tagName === 'TEXTAREA' ||
+      (element.tagName === 'INPUT' && (element as HTMLInputElement).selectionStart != null))
+  );
 }
 
 export function scrollIntoViewIfNeeded(
@@ -51,124 +50,102 @@ export function scrollIntoViewIfNeeded(
     return;
   }
 
-  let targetX = scrollContainer.scrollLeft;
-  let targetY = scrollContainer.scrollTop;
-
-  const isOverflowingX = scrollContainer.clientWidth < scrollContainer.scrollWidth;
-  const isOverflowingY = scrollContainer.clientHeight < scrollContainer.scrollHeight;
-
-  if (isOverflowingX && orientation !== 'vertical') {
-    const elementOffsetLeft = getOffset(scrollContainer, element, 'left');
-    const containerStyles = getStyles(scrollContainer);
-    const elementStyles = getStyles(element);
-
-    if (direction === 'ltr') {
-      if (
-        elementOffsetLeft + element.offsetWidth + elementStyles.scrollMarginRight >
-        scrollContainer.scrollLeft +
-          scrollContainer.clientWidth -
-          containerStyles.scrollPaddingRight
-      ) {
-        // overflow to the right, scroll to align right edges
-        targetX =
-          elementOffsetLeft +
-          element.offsetWidth +
-          elementStyles.scrollMarginRight -
-          scrollContainer.clientWidth +
-          containerStyles.scrollPaddingRight;
-      } else if (
-        elementOffsetLeft - elementStyles.scrollMarginLeft <
-        scrollContainer.scrollLeft + containerStyles.scrollPaddingLeft
-      ) {
-        // overflow to the left, scroll to align left edges
-        targetX =
-          elementOffsetLeft - elementStyles.scrollMarginLeft - containerStyles.scrollPaddingLeft;
-      }
-    }
-
-    if (direction === 'rtl') {
-      if (
-        elementOffsetLeft - elementStyles.scrollMarginLeft <
-        scrollContainer.scrollLeft + containerStyles.scrollPaddingLeft
-      ) {
-        // overflow to the left, scroll to align left edges
-        targetX =
-          elementOffsetLeft - elementStyles.scrollMarginLeft - containerStyles.scrollPaddingLeft;
-      } else if (
-        elementOffsetLeft + element.offsetWidth + elementStyles.scrollMarginRight >
-        scrollContainer.scrollLeft +
-          scrollContainer.clientWidth -
-          containerStyles.scrollPaddingRight
-      ) {
-        // overflow to the right, scroll to align right edges
-        targetX =
-          elementOffsetLeft +
-          element.offsetWidth +
-          elementStyles.scrollMarginRight -
-          scrollContainer.clientWidth +
-          containerStyles.scrollPaddingRight;
-      }
-    }
-  }
-
-  if (isOverflowingY && orientation !== 'horizontal') {
-    const elementOffsetTop = getOffset(scrollContainer, element, 'top');
-    const containerStyles = getStyles(scrollContainer);
-    const elementStyles = getStyles(element);
-
-    if (
-      elementOffsetTop - elementStyles.scrollMarginTop <
-      scrollContainer.scrollTop + containerStyles.scrollPaddingTop
-    ) {
-      // overflow upwards, align top edges
-      targetY = elementOffsetTop - elementStyles.scrollMarginTop - containerStyles.scrollPaddingTop;
-    } else if (
-      elementOffsetTop + element.offsetHeight + elementStyles.scrollMarginBottom >
-      scrollContainer.scrollTop + scrollContainer.clientHeight - containerStyles.scrollPaddingBottom
-    ) {
-      // overflow downwards, align bottom edges
-      targetY =
-        elementOffsetTop +
-        element.offsetHeight +
-        elementStyles.scrollMarginBottom -
-        scrollContainer.clientHeight +
-        containerStyles.scrollPaddingBottom;
-    }
-  }
-
   scrollContainer.scrollTo({
-    left: targetX,
-    top: targetY,
+    // LTR aligns the right edges first, RTL the left ones.
+    left: getScrollTarget(
+      scrollContainer,
+      element,
+      true,
+      orientation !== 'vertical',
+      direction === 'ltr',
+    ),
+    top: getScrollTarget(scrollContainer, element, false, orientation !== 'horizontal', false),
     behavior: 'auto',
   });
 }
 
-function getOffset(ancestor: HTMLElement, element: HTMLElement, side: 'left' | 'top') {
-  const propName = side === 'left' ? 'offsetLeft' : 'offsetTop';
+/**
+ * The scroll position on one axis that brings `element` into view, or the current one when it is
+ * already visible. `preferEnd` picks the edge to align when the element overflows both.
+ */
+function getScrollTarget(
+  scrollContainer: HTMLElement,
+  element: HTMLElement,
+  isHorizontal: boolean,
+  enabled: boolean,
+  preferEnd: boolean,
+) {
+  const start = isHorizontal ? 'Left' : 'Top';
+  const end = isHorizontal ? 'Right' : 'Bottom';
+  const size = isHorizontal ? 'Width' : 'Height';
+  const scroll = scrollContainer[`scroll${start}` as const];
+  const clientSize = scrollContainer[`client${size}` as const];
 
-  let result = 0;
+  if (enabled && clientSize < scrollContainer[`scroll${size}` as const]) {
+    const offset = getLayoutOffset(element, scrollContainer)[isHorizontal ? 'left' : 'top'];
+    const containerStyles = getComputedStyle(scrollContainer);
+    const elementStyles = getComputedStyle(element);
+    const paddingStart = parseFloat(containerStyles[`scrollPadding${start}` as const]) || 0;
+    const paddingEnd = parseFloat(containerStyles[`scrollPadding${end}` as const]) || 0;
+    const startEdge = offset - (parseFloat(elementStyles[`scrollMargin${start}` as const]) || 0);
+    const endEdge =
+      offset +
+      element[`offset${size}` as const] +
+      (parseFloat(elementStyles[`scrollMargin${end}` as const]) || 0);
+    const overflowsStart = startEdge < scroll + paddingStart;
 
-  while (element.offsetParent) {
-    result += element[propName];
-    if (element.offsetParent === ancestor) {
-      break;
+    if (endEdge > scroll + clientSize - paddingEnd && (preferEnd || !overflowsStart)) {
+      return endEdge - clientSize + paddingEnd;
     }
-    element = element.offsetParent as HTMLElement;
+    if (overflowsStart) {
+      return startEdge - paddingStart;
+    }
   }
 
-  return result;
+  return scroll;
 }
 
-function getStyles(element: HTMLElement) {
-  const styles = getComputedStyle(element);
-  return {
-    scrollMarginTop: parseFloat(styles.scrollMarginTop) || 0,
-    scrollMarginRight: parseFloat(styles.scrollMarginRight) || 0,
-    scrollMarginBottom: parseFloat(styles.scrollMarginBottom) || 0,
-    scrollMarginLeft: parseFloat(styles.scrollMarginLeft) || 0,
-    scrollPaddingTop: parseFloat(styles.scrollPaddingTop) || 0,
-    scrollPaddingRight: parseFloat(styles.scrollPaddingRight) || 0,
-    scrollPaddingBottom: parseFloat(styles.scrollPaddingBottom) || 0,
-    scrollPaddingLeft: parseFloat(styles.scrollPaddingLeft) || 0,
-  };
+/**
+ * The element's layout offset from the ancestor's padding box. Measures both from the top of their
+ * `offsetParent` chains, so it works whether or not the ancestor is positioned.
+ */
+export function getLayoutOffset(element: HTMLElement, ancestor: HTMLElement) {
+  const elementOffset = getCumulativeOffset(element);
+  const ancestorOffset = getCumulativeOffset(ancestor);
+
+  let left = elementOffset.left - ancestorOffset.left - ancestor.clientLeft;
+  let top = elementOffset.top - ancestorOffset.top - ancestor.clientTop;
+
+  // Layout offsets ignore scrolling, so subtract the scroll of containers between the element and
+  // the ancestor (`getParentNode` crosses shadow boundaries). The ancestor's own scroll is left
+  // out: the element scrolls along with it.
+  let node: Node | null = getParentNode(element);
+  while (isHTMLElement(node) && node !== ancestor && !isLastTraversableNode(node)) {
+    left -= node.scrollLeft;
+    top -= node.scrollTop;
+    node = getParentNode(node);
+  }
+
+  return { left, top };
+}
+
+function getCumulativeOffset(element: HTMLElement) {
+  let left = 0;
+  let top = 0;
+  let currentElement: HTMLElement | null = element;
+
+  while (currentElement != null) {
+    left += currentElement.offsetLeft;
+    top += currentElement.offsetTop;
+
+    const offsetParent = currentElement.offsetParent as HTMLElement | null;
+    if (offsetParent != null) {
+      left += offsetParent.clientLeft;
+      top += offsetParent.clientTop;
+    }
+
+    currentElement = offsetParent;
+  }
+
+  return { left, top };
 }

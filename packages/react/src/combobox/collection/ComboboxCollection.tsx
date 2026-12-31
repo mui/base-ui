@@ -1,7 +1,7 @@
 'use client';
 import * as React from 'react';
 import { useComboboxDerivedItemsContext } from '../root/ComboboxRootContext';
-import { useGroupCollectionContext } from './GroupCollectionContext';
+import { GroupCollectionContext } from './GroupCollectionContext';
 
 /**
  * Renders filtered list items.
@@ -15,9 +15,7 @@ export function ComboboxCollection(props: ComboboxCollection.Props): React.JSX.E
   const { children } = props;
 
   const { filteredItems } = useComboboxDerivedItemsContext();
-  const groupContext = useGroupCollectionContext();
-
-  const itemsToRender = groupContext ? groupContext.items : filteredItems;
+  const itemsToRender = React.useContext(GroupCollectionContext) || filteredItems;
 
   return <React.Fragment>{itemsToRender.map(children)}</React.Fragment>;
 }

@@ -18,8 +18,6 @@ export const ComboboxChips = React.forwardRef(function ComboboxChips(
   componentProps: ComboboxChips.Props,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const { render, className, style, ...elementProps } = componentProps;
-
   const store = useComboboxRootContext();
 
   const hasSelectionChips = store.useState('hasSelectionChips');
@@ -37,14 +35,12 @@ export const ComboboxChips = React.forwardRef(function ComboboxChips(
           handleInputPress(event, store, store.state.disabled);
         },
       },
-      elementProps,
+      componentProps,
     ],
   });
 
-  const contextValue: ComboboxChipsContext = React.useMemo(() => ({ chipsRef }), []);
-
   return (
-    <ComboboxChipsContext.Provider value={contextValue}>
+    <ComboboxChipsContext.Provider value={chipsRef}>
       <CompositeList elementsRef={chipsRef}>{element}</CompositeList>
     </ComboboxChipsContext.Provider>
   );

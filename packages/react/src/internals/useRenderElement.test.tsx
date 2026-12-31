@@ -514,8 +514,8 @@ describe('useRenderElement', () => {
     });
 
     // The Flight client hands a Client Component a `react.lazy` wrapper in place of a
-    // render element created in a Server Component. Skipped below React 19, whose
-    // Children.toArray() is the first to unwrap lazy elements.
+    // render element created in a Server Component. Skipped below React 19, whose Children
+    // API is the first to unwrap lazy elements.
     describe.skipIf(reactMajor < 19)('lazy-wrapped render element (Flight shape)', () => {
       function wrapLazy(
         element: React.ReactElement,
@@ -560,6 +560,26 @@ describe('useRenderElement', () => {
         expect(componentRef.current).toBe(element);
       });
 
+      it.each([
+        { name: 'an unkeyed', key: undefined },
+        { name: 'a keyed', key: 'item' },
+      ])(
+        'keeps $name element mounted when it alternates with the plain element',
+        async ({ key }) => {
+          const { container, setProps } = await render(
+            <TestComponent render={<div key={key} />} />,
+          );
+          const element = container.firstElementChild;
+          expect(element).not.toBe(null);
+
+          await setProps({ render: wrapLazy(<div key={key} />) });
+          expect(container.firstElementChild).toBe(element);
+
+          await setProps({ render: <div key={key} /> });
+          expect(container.firstElementChild).toBe(element);
+        },
+      );
+
       it('does not unwrap a pending element when disabled', async () => {
         const init = vi.fn(() => {
           throw new Promise(() => {});
@@ -579,8 +599,8 @@ describe('useRenderElement', () => {
         expect(init).not.toHaveBeenCalled();
       });
 
-      // `Children.toArray` drops nullish and boolean children but keeps strings and
-      // numbers, so both shapes have to survive as invalid render elements.
+      // A wrapper that unwraps to anything but an element, scalars included, is still
+      // reported as an invalid render element.
       it.each([
         ['null', null],
         ['false', false],
@@ -678,6 +698,84 @@ describe('useRenderElement', () => {
       expect(container.firstElementChild).not.toBeNull();
       const element = container.firstElementChild as HTMLElement;
       expect(element.style.color).toBe('red');
+    });
+  });
+
+  it('passes an empty class name from the first props to `render`', async () => {
+    function Part(componentProps: BaseUIComponentProps<'div', {}>) {
+      return useRenderElement('div', componentProps, { props: { className: '' } });
+    }
+
+    const { container } = await render(
+      <Part
+        render={({ className = 'fallback', ...props }) => <div {...props} className={className} />}
+      />,
+    );
+
+    expect(container.firstElementChild).toHaveAttribute('class', '');
+  });
+
+  describe('component props in `props`', () => {
+    type State = { active: boolean };
+
+    const STATE: State = { active: true };
+
+    function Direct(componentProps: BaseUIComponentProps<'div', State>) {
+      return useRenderElement('div', componentProps, { state: STATE, props: componentProps });
+    }
+
+    function First(componentProps: BaseUIComponentProps<'div', State>) {
+      return useRenderElement('div', componentProps, {
+        state: STATE,
+        props: [componentProps, { className: 'default', style: { color: 'red', padding: '1px' } }],
+      });
+    }
+
+    function Last(componentProps: BaseUIComponentProps<'div', State>) {
+      return useRenderElement('div', componentProps, {
+        state: STATE,
+        props: [{ className: 'default', style: { color: 'red', padding: '1px' } }, componentProps],
+      });
+    }
+
+    it.each([
+      { name: 'on their own', Component: Direct, className: 'custom', padding: '' },
+      { name: 'first', Component: First, className: 'custom default', padding: '1px' },
+      { name: 'last', Component: Last, className: 'custom default', padding: '1px' },
+    ])('applies each prop once when passed $name', async ({ Component, className, padding }) => {
+      const { container } = await render(
+        <Component
+          id="part"
+          className={(state) => (state.active ? 'custom' : 'inactive')}
+          style={(state) => ({ color: state.active ? 'blue' : 'green' })}
+          render={<section data-custom="" />}
+        />,
+      );
+
+      const element = container.firstElementChild as HTMLElement;
+      expect(element.tagName).toBe('SECTION');
+      expect(element).toHaveAttribute('data-custom');
+      expect(element).toHaveAttribute('data-active');
+      expect(element).toHaveAttribute('id', 'part');
+      expect(element).not.toHaveAttribute('render');
+      expect(element).toHaveAttribute('class', className);
+      expect(element.style.color).toBe('blue');
+      expect(element.style.padding).toBe(padding);
+    });
+
+    it('leaves out a `style` function that resolves to nothing', async () => {
+      let renderedStyle: unknown = 'not rendered';
+      await render(
+        <Direct
+          style={() => undefined}
+          render={(props) => {
+            renderedStyle = props.style;
+            return <div {...props} />;
+          }}
+        />,
+      );
+
+      expect(renderedStyle).toBe(undefined);
     });
   });
 });

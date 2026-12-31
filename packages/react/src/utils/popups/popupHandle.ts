@@ -34,19 +34,20 @@ export interface PopupHandleStoreProvider<HandleStore> {
 }
 
 /**
- * Store shape holding a trigger registry, required by `BasePopupHandle.openByTrigger` to resolve a
- * trigger element by id on both the attached root's store and the fallback store.
+ * Store shape holding a trigger registry, required by `BasePopupHandle.open` to resolve a trigger
+ * element by id on both the attached root's store and the fallback store.
  */
 export interface PopupHandleStoreWithTriggers {
   readonly context: { readonly triggerElements: PopupTriggerMap };
 }
 
 /**
- * Store shape required by `BasePopupHandle.openByTrigger`/`closePopup` to drive open/close state.
- * Only the root-owned `Store` needs this — the `HandleStore` view exposed to detached triggers may
- * omit `setOpen` entirely (as Dialog and PreviewCard's do) since it is never called while detached.
+ * Store shape required by `BasePopupHandle.open`/`close`/`isOpen`.
+ * Only the root-owned `Store` must implement it; the fallback `HandleStore` used while detached
+ * does not need to satisfy this contract.
  */
 export interface PopupHandleStoreWithOpen extends PopupHandleStoreWithTriggers {
+  select(key: 'open'): boolean;
   setOpen(
     open: boolean,
     eventDetails: BaseUIChangeEventDetails<typeof REASONS.imperativeAction>,
@@ -56,16 +57,18 @@ export interface PopupHandleStoreWithOpen extends PopupHandleStoreWithTriggers {
 /**
  * Shared implementation for popup handles that coordinate detached triggers with a mounted root.
  *
- * Subclasses provide the component-specific imperative methods, while this base class owns the
- * fallback store, root store attachment stack, subscriber notifications, and development warning for
- * overlapping roots.
+ * Subclasses can add component-specific methods such as `openWithPayload`, while this base class
+ * owns `open`, `close`, `isOpen`, the fallback store, root store attachment stack, subscriber
+ * notifications, and the development warning for overlapping roots.
  *
  * @template HandleStore Store shape exposed to detached triggers.
  * @template Store Root-owned store attached by the component root.
+ * @template TriggerId Trigger ID type accepted by `open()`.
  */
 export class BasePopupHandle<
   HandleStore extends PopupHandleStoreWithTriggers,
   Store extends HandleStore & PopupHandleStoreWithOpen,
+  TriggerId extends string | null | undefined = string,
 > {
   /**
    * Stores of every root currently using this handle, in attach order. A handle is meant to be used
@@ -74,12 +77,6 @@ export class BasePopupHandle<
    * leaving a still-mounted root uncontrollable when a newer overlapping root detaches first.
    */
   private readonly attachedStores: Store[] = [];
-
-  /**
-   * Store of the root that currently controls the handle: the most recently attached one still
-   * mounted, or `null` when no root is attached. Imperative methods are no-ops while this is `null`.
-   */
-  private attachedStoreValue: Store | null = null;
 
   /**
    * Listeners notified when `attachedStore` changes, so detached triggers can follow the store pointer.
@@ -105,8 +102,12 @@ export class BasePopupHandle<
     private readonly throwOnMissingTrigger: boolean = true,
   ) {}
 
-  protected get attachedStore() {
-    return this.attachedStoreValue;
+  /**
+   * Store of the root that currently controls the handle: the most recently attached one still
+   * mounted, or `null` when no root is attached. Imperative methods are no-ops while this is `null`.
+   */
+  protected get attachedStore(): Store | null {
+    return this.attachedStores[this.attachedStores.length - 1] ?? null;
   }
 
   /**
@@ -115,7 +116,7 @@ export class BasePopupHandle<
    * @internal
    */
   get store(): HandleStore {
-    return this.attachedStoreValue ?? this.fallbackStore;
+    return this.attachedStore ?? this.fallbackStore;
   }
 
   /**
@@ -148,7 +149,7 @@ export class BasePopupHandle<
    */
   attachStore(newStore: Store) {
     this.attachedStores.push(newStore);
-    this.setActiveStore(newStore);
+    this.notifyStoreListeners();
 
     if (process.env.NODE_ENV !== 'production') {
       if (this.attachedStores.length > 1) {
@@ -158,7 +159,7 @@ export class BasePopupHandle<
         // the transition has settled (more than one root stayed mounted), so a clean handoff doesn't
         // warn regardless of the exact unmount timing.
         // The warning frame only exists in development; it is created lazily so it never appears on
-        // instances in production (like `controlledValues` in `ReactStore`).
+        // instances in production (like `controlledValues` in `useControlledProp`).
         const dev = this as this & { overlapWarningFrame?: AnimationFrame | undefined };
         (dev.overlapWarningFrame ??= AnimationFrame.create()).request(() => {
           if (this.attachedStores.length > 1) {
@@ -174,38 +175,65 @@ export class BasePopupHandle<
 
     return () => {
       const index = this.attachedStores.lastIndexOf(newStore);
-      if (index !== -1) {
-        this.attachedStores.splice(index, 1);
+      if (index === -1) {
+        return;
       }
-      // Restore control to the most recently attached root that is still mounted (or detach fully if
-      // none remain). Clearing unconditionally would leave a still-mounted older root uncontrollable
-      // when a newer overlapping root detaches first (e.g. a canceled route transition).
-      this.setActiveStore(this.attachedStores[this.attachedStores.length - 1] ?? null);
+
+      this.attachedStores.splice(index, 1);
+
+      // Only detaching the newest root hands control to another one: the most recently attached root
+      // that is still mounted (e.g. a canceled route transition), or none.
+      if (index === this.attachedStores.length) {
+        this.notifyStoreListeners();
+      }
     };
   }
 
   /**
-   * Sets the store that currently controls the handle and notifies subscribers when it changes, so
-   * detached triggers re-render and migrate their registration to the new store.
+   * Notifies subscribers so detached triggers re-render and migrate their registration to the
+   * current store.
    */
-  private setActiveStore(store: Store | null) {
-    if (this.attachedStoreValue !== store) {
-      this.attachedStoreValue = store;
-      this.storeListeners.forEach((listener) => {
-        listener();
-      });
-    }
+  private notifyStoreListeners() {
+    this.storeListeners.forEach((listener) => {
+      listener();
+    });
   }
 
   /**
-   * Opens the attached root's store and associates it with the trigger with the given id, or a
-   * no-op (with a dev warning) while no root is attached. Shared by every concrete handle's public
-   * `open()` method, which only narrows the parameter type.
-   *
-   * When a trigger id is given but no matching trigger is registered, anchored popups throw (see
-   * `throwOnMissingTrigger`); Dialog opens unassociated with a dev warning instead.
+   * Opens the popup and associates it with the trigger with the given ID.
+   * If the handle's `open()` accepts null, passing it opens the popup without an associated trigger.
    *
    * This method should only be called in an event handler or an effect (not during rendering).
+   *
+   * @param triggerId ID of the trigger to associate with the popup. The trigger must have this handle passed to its `handle` prop.
+   */
+  open(triggerId: TriggerId) {
+    this.openByTrigger(triggerId);
+  }
+
+  /**
+   * Closes the popup.
+   *
+   * This method should only be called in an event handler or an effect (not during rendering).
+   */
+  close() {
+    this.closePopup();
+  }
+
+  /**
+   * Whether the popup is currently open. Returns `false` while no root is attached to the handle.
+   */
+  get isOpen() {
+    return this.attachedStore?.select('open') ?? false;
+  }
+
+  /**
+   * Implementation of `open()` and override point for subclasses.
+   * Opens the attached root's store and associates it with the trigger with the given ID, or a
+   * no-op (with a dev warning) while no root is attached.
+   *
+   * When a trigger ID is given but no matching trigger is registered, anchored popups throw (see
+   * `throwOnMissingTrigger`); otherwise the popup opens unassociated with a dev warning.
    *
    * @param triggerId ID of the trigger to associate with the popup, or `null`/`undefined` to open
    * without associating any trigger.
@@ -233,15 +261,15 @@ export class BasePopupHandle<
     let triggerElement: Element | undefined;
     if (triggerId) {
       for (let i = this.attachedStores.length - 1; i >= 0 && !triggerElement; i -= 1) {
-        triggerElement = this.attachedStores[i].context.triggerElements.getById(triggerId);
+        triggerElement = this.attachedStores[i].context.triggerElements.get(triggerId);
       }
-      triggerElement ??= this.fallbackStore.context.triggerElements.getById(triggerId);
+      triggerElement ??= this.fallbackStore.context.triggerElements.get(triggerId);
     }
 
     if (triggerId && !triggerElement) {
       if (this.throwOnMissingTrigger) {
         throw new Error(
-          `Base UI: ${this.componentName}Handle.open() was called with the trigger id "${triggerId}", ` +
+          `${this.componentName}Handle.open() was called with the trigger id "${triggerId}", ` +
             'but no matching trigger is registered with this handle. ' +
             'An anchored popup cannot open without a trigger to anchor to. ' +
             `Pass the id of a mounted ${this.componentName}.Trigger that has this handle set on its "handle" prop.`,
@@ -263,10 +291,8 @@ export class BasePopupHandle<
   }
 
   /**
-   * Closes the popup by setting the attached root's store to closed, or a no-op (with a dev warning)
-   * while no root is attached. Shared by every concrete handle's public `close()` method.
-   *
-   * This method should only be called in an event handler or an effect (not during rendering).
+   * Implementation of `close()` and override point for subclasses.
+   * Closes the attached root's store, or a no-op (with a dev warning) while no root is attached.
    */
   protected closePopup() {
     const attachedStore = this.attachedStore;

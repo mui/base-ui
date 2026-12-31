@@ -1,7 +1,8 @@
 'use client';
 import type * as React from 'react';
-import { EMPTY_OBJECT, EMPTY_ARRAY } from '@base-ui/utils/empty';
+import { EMPTY_ARRAY } from '@base-ui/utils/empty';
 import { useRenderElement } from '../../useRenderElement';
+import type { UseRenderElementComponentProps } from '../../useRenderElement';
 import { useCompositeItem } from './useCompositeItem';
 import type { BaseUIComponentProps } from '../../types';
 import type { StateAttributesMapping } from '../../getStateAttributesProps';
@@ -10,21 +11,19 @@ export function CompositeItem<Metadata, State extends Record<string, any>>(
   componentProps: CompositeItem.Props<Metadata, State>,
 ) {
   const {
-    render,
-    className,
-    style,
-    state = EMPTY_OBJECT as State,
+    state,
     props = EMPTY_ARRAY,
     refs = EMPTY_ARRAY,
     metadata,
     stateAttributesMapping,
+    componentProps: partProps,
     tag = 'div',
     ...elementProps
   } = componentProps;
 
   const { compositeProps, compositeRef } = useCompositeItem({ metadata });
 
-  return useRenderElement(tag, componentProps, {
+  return useRenderElement(tag, partProps ?? elementProps, {
     state,
     // The composite ref attaches first so an outer item wins when nested items share a DOM node.
     ref: [compositeRef, ...refs],
@@ -46,6 +45,11 @@ export interface CompositeItemProps<Metadata, State extends Record<string, any>>
   state?: State | undefined;
   stateAttributesMapping?: StateAttributesMapping<State> | undefined;
   tag?: keyof React.JSX.IntrinsicElements | undefined;
+  /**
+   * The props of the part rendering this element. Their `render`, `className` and `style` apply to
+   * it, and are left out where `props` includes this object.
+   */
+  componentProps?: UseRenderElementComponentProps<State> | undefined;
 }
 
 export namespace CompositeItem {

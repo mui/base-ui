@@ -9,6 +9,7 @@ const userManagementPermissions = ['create-user', 'edit-user', 'delete-user', 'a
 
 export default function PermissionsForm() {
   const id = React.useId();
+  const managementId = React.useId();
   const [mainValue, setMainValue] = React.useState<string[]>([]);
   const [managementValue, setManagementValue] = React.useState<string[]>([]);
 
@@ -66,7 +67,7 @@ export default function PermissionsForm() {
       </label>
 
       <CheckboxGroup
-        aria-labelledby="manage-users-caption"
+        aria-labelledby={managementId}
         className={styles.CheckboxGroup}
         value={managementValue}
         onValueChange={(value) => {
@@ -80,7 +81,7 @@ export default function PermissionsForm() {
         allValues={userManagementPermissions}
         style={{ marginLeft: '1rem' }}
       >
-        <label className={styles.Item} id="manage-users-caption" style={{ marginLeft: '-1rem' }}>
+        <label className={styles.Item} id={managementId} style={{ marginLeft: '-1rem' }}>
           <Checkbox.Root className={styles.Checkbox} parent>
             <Checkbox.Indicator
               className={styles.Indicator}

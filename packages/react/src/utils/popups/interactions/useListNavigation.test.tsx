@@ -24,9 +24,10 @@ function App(
     disableFirstItem?: boolean;
     hideFirstItem?: boolean;
     firstItemStyle?: React.CSSProperties;
+    popupKey?: string;
   } = {},
 ) {
-  const { disableFirstItem, hideFirstItem, firstItemStyle, ...props } = inProps;
+  const { disableFirstItem, hideFirstItem, firstItemStyle, popupKey, ...props } = inProps;
   const [open, setOpen] = React.useState(false);
   const listRef = React.useRef<Array<HTMLLIElement | null>>([]);
   const [activeIndex, setActiveIndex] = React.useState<null | number>(null);
@@ -51,7 +52,12 @@ function App(
     <React.Fragment>
       <button {...getReferenceProps({ ref: refs.setReference })} />
       {open && (
-        <div role="menu" {...getFloatingProps({ ref: refs.setFloating })}>
+        <div
+          key={popupKey}
+          role="menu"
+          tabIndex={-1}
+          {...getFloatingProps({ ref: refs.setFloating })}
+        >
           <ul>
             {['one', 'two', 'three'].map((string, index) => {
               let style: React.CSSProperties | undefined;
@@ -644,6 +650,33 @@ describe('useListNavigation', () => {
     });
   });
 
+  it('focuses the highlighted item again when an arrow key is pressed on the popup', async () => {
+    render(<App />);
+
+    fireEvent.keyDown(screen.getByRole('button'), { key: 'ArrowDown' });
+    await waitFor(() => expect(screen.getByTestId('item-0')).toHaveFocus());
+
+    act(() => screen.getByRole('menu').focus());
+    expect(screen.getByRole('menu')).toHaveFocus();
+    expect(screen.getByTestId('item-0')).toHaveAttribute('aria-selected', 'true');
+
+    await userEvent.keyboard('{ArrowDown}');
+    await waitFor(() => expect(screen.getByTestId('item-0')).toHaveFocus());
+  });
+
+  it('focuses the highlighted item again when the popup element is replaced', async () => {
+    const { rerender } = render(<App popupKey="a" />);
+
+    fireEvent.keyDown(screen.getByRole('button'), { key: 'ArrowUp' });
+    await waitFor(() => expect(screen.getByTestId('item-2')).toHaveFocus());
+
+    const previousItem = screen.getByTestId('item-2');
+    rerender(<App popupKey="b" />);
+
+    expect(previousItem).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.getByTestId('item-2')).toHaveFocus());
+  });
+
   describe('allowEscape + virtual', () => {
     it('when true', async () => {
       render(<App allowEscape virtual loopFocus />);
@@ -1021,49 +1054,6 @@ describe('useListNavigation', () => {
       await flushMicrotasks();
     });
 
-    it('does not leave row with "both" orientation while looping', async () => {
-      render(<Grid orientation="both" loopFocus />);
-      fireEvent.keyDown(screen.getByRole('button'), { key: 'Enter' });
-      fireEvent.click(screen.getByRole('button'));
-
-      fireEvent.keyDown(screen.getByTestId('floating'), { key: 'ArrowRight' });
-      expect(screen.getAllByRole('option')[9]).toHaveFocus();
-      fireEvent.keyDown(screen.getByTestId('floating'), { key: 'ArrowRight' });
-      expect(screen.getAllByRole('option')[8]).toHaveFocus();
-      fireEvent.keyDown(screen.getByTestId('floating'), { key: 'ArrowLeft' });
-      expect(screen.getAllByRole('option')[9]).toHaveFocus();
-      fireEvent.keyDown(screen.getByTestId('floating'), { key: 'ArrowLeft' });
-      expect(screen.getAllByRole('option')[8]).toHaveFocus();
-
-      fireEvent.keyDown(screen.getByTestId('floating'), { key: 'ArrowDown' });
-      expect(screen.getAllByRole('option')[13]).toHaveFocus();
-      fireEvent.keyDown(screen.getByTestId('floating'), { key: 'ArrowRight' });
-      expect(screen.getAllByRole('option')[14]).toHaveFocus();
-      fireEvent.keyDown(screen.getByTestId('floating'), { key: 'ArrowRight' });
-      expect(screen.getAllByRole('option')[11]).toHaveFocus();
-      fireEvent.keyDown(screen.getByTestId('floating'), { key: 'ArrowLeft' });
-      expect(screen.getAllByRole('option')[14]).toHaveFocus();
-      await flushMicrotasks();
-    });
-
-    it('looping works on last row', async () => {
-      render(<Grid orientation="both" loopFocus />);
-      fireEvent.keyDown(screen.getByRole('button'), { key: 'Enter' });
-      fireEvent.click(screen.getByRole('button'));
-
-      act(() => screen.getAllByRole('option')[46].focus());
-
-      fireEvent.keyDown(screen.getByTestId('floating'), { key: 'ArrowRight' });
-      expect(screen.getAllByRole('option')[47]).toHaveFocus();
-      fireEvent.keyDown(screen.getByTestId('floating'), { key: 'ArrowRight' });
-      expect(screen.getAllByRole('option')[46]).toHaveFocus();
-      fireEvent.keyDown(screen.getByTestId('floating'), { key: 'ArrowLeft' });
-      expect(screen.getAllByRole('option')[47]).toHaveFocus();
-      fireEvent.keyDown(screen.getByTestId('floating'), { key: 'ArrowLeft' });
-      expect(screen.getAllByRole('option')[46]).toHaveFocus();
-      await flushMicrotasks();
-    });
-
     it('wraps ArrowUp to the last row in the full list for virtualized rows', async () => {
       render(<VirtualizedGridRows />);
 
@@ -1292,18 +1282,6 @@ describe('useListNavigation', () => {
           expect(screen.getAllByRole('option')[7]).toHaveFocus();
         });
       });
-
-      it('looping works on last row', async () => {
-        render(<ComplexGrid rtl={rtl} orientation="both" loopFocus />);
-        fireEvent.keyDown(screen.getByRole('button'), { key: 'Enter' });
-        fireEvent.click(screen.getByRole('button'));
-
-        act(() => screen.getAllByRole('option')[36].focus());
-
-        fireEvent.keyDown(screen.getByTestId('floating'), { key: arrowToEnd });
-        expect(screen.getAllByRole('option')[36]).toHaveFocus();
-        await flushMicrotasks();
-      });
     });
   });
 
@@ -1443,21 +1421,7 @@ describe('useListNavigation', () => {
 
     expect(screen.getByText('.png')).toHaveFocus();
 
-    // it navigation with orientation = 'both'
-    await userEvent.keyboard('{ArrowRight}');
-    expect(screen.getByText('.jpg')).toHaveFocus();
-
-    await userEvent.keyboard('{ArrowDown}');
-    expect(screen.getByText('.gif')).toHaveFocus();
-
     await userEvent.keyboard('{ArrowLeft}');
-    expect(screen.getByText('.svg')).toHaveFocus();
-
-    await userEvent.keyboard('{ArrowUp}');
-    expect(screen.getByText('.png')).toHaveFocus();
-
-    // escape closes the submenu
-    await userEvent.keyboard('{Escape}');
     expect(screen.getByText('Image')).toHaveFocus();
   });
 

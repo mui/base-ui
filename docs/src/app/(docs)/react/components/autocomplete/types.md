@@ -204,12 +204,12 @@ Renders a `<button>` element.
 | data-disabled   | -                                                                                  | Present when the component is disabled.                                            |
 | data-readonly   | -                                                                                  | Present when the component is readonly.                                            |
 | data-required   | -                                                                                  | Present when the component is required.                                            |
-| data-valid      | -                                                                                  | Present when the component is in a valid state (when wrapped in Field.Root).       |
-| data-invalid    | -                                                                                  | Present when the component is in an invalid state (when wrapped in Field.Root).    |
-| data-dirty      | -                                                                                  | Present when the component's value has changed (when wrapped in Field.Root).       |
-| data-touched    | -                                                                                  | Present when the component has been touched (when wrapped in Field.Root).          |
-| data-filled     | -                                                                                  | Present when the component has a value (when wrapped in Field.Root).               |
-| data-focused    | -                                                                                  | Present when the trigger is focused (when wrapped in Field.Root).                  |
+| data-valid      | -                                                                                  | Present when the enclosing field is valid.                                         |
+| data-invalid    | -                                                                                  | Present when the enclosing field is invalid.                                       |
+| data-dirty      | -                                                                                  | Present when the enclosing field's value has changed.                              |
+| data-touched    | -                                                                                  | Present when the enclosing field has been touched.                                 |
+| data-filled     | -                                                                                  | Present when the enclosing field has a value.                                      |
+| data-focused    | -                                                                                  | Present when the enclosing field has focus.                                        |
 
 ### Trigger.Props
 
@@ -288,12 +288,12 @@ Renders an `<input>` element.
 | data-disabled   | -                                                                                  | Present when the component is disabled.                                            |
 | data-readonly   | -                                                                                  | Present when the component is readonly.                                            |
 | data-required   | -                                                                                  | Present when the component is required.                                            |
-| data-valid      | -                                                                                  | Present when the component is in a valid state (when wrapped in Field.Root).       |
-| data-invalid    | -                                                                                  | Present when the component is in an invalid state (when wrapped in Field.Root).    |
-| data-dirty      | -                                                                                  | Present when the component's value has changed (when wrapped in Field.Root).       |
-| data-touched    | -                                                                                  | Present when the component has been touched (when wrapped in Field.Root).          |
-| data-filled     | -                                                                                  | Present when the component has a value (when wrapped in Field.Root).               |
-| data-focused    | -                                                                                  | Present when the input is focused (when wrapped in Field.Root).                    |
+| data-valid      | -                                                                                  | Present when the enclosing field is valid.                                         |
+| data-invalid    | -                                                                                  | Present when the enclosing field is invalid.                                       |
+| data-dirty      | -                                                                                  | Present when the enclosing field's value has changed.                              |
+| data-touched    | -                                                                                  | Present when the enclosing field has been touched.                                 |
+| data-filled     | -                                                                                  | Present when the enclosing field has a value.                                      |
+| data-focused    | -                                                                                  | Present when the enclosing field has focus.                                        |
 
 ### Input.Props
 
@@ -486,7 +486,8 @@ type AutocompleteBackdropState = {
 
 ### Positioner
 
-Positions the popup against the trigger.
+Positions the popup against the input group or input by default.
+When the input is inside the popup, the trigger is the default anchor.
 Renders a `<div>` element.
 
 **Positioner Props:**
@@ -550,6 +551,7 @@ Renders a `<div>` element.
 | data-anchor-hidden | -                                                                          | Present when the anchor is hidden.                                    |
 | data-align         | `'start' \| 'center' \| 'end'`                                             | Indicates how the popup is aligned relative to specified side.        |
 | data-empty         | -                                                                          | Present when the items list is empty.                                 |
+| data-instant       | `'click' \| 'dismiss'`                                                     | Present if animations should be instant.                              |
 | data-side          | `'top' \| 'bottom' \| 'left' \| 'right' \| 'inline-end' \| 'inline-start'` | Indicates which side the popup is positioned relative to the trigger. |
 
 **Positioner CSS Variables:**
@@ -580,6 +582,8 @@ type AutocompletePositionerState = {
   anchorHidden: boolean;
   /** Whether there are no items to display. */
   empty: boolean;
+  /** Whether CSS transitions should be disabled. */
+  instant: 'click' | 'dismiss' | undefined;
 };
 ```
 
@@ -590,13 +594,13 @@ Renders a `<div>` element.
 
 **Popup Props:**
 
-| Prop         | Type                                                                                                                          | Default | Description                                                                                                                                                                                                                                                                                                                                                                                                               |
-| :----------- | :---------------------------------------------------------------------------------------------------------------------------- | :------ | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| initialFocus | `boolean \| React.RefObject<HTMLElement \| null> \| ((openType: InteractionType) => boolean \| void \| HTMLElement \| null)`  | -       | Determines the element to focus when the popup is opened. `false`: Do not move focus.`true`: Move focus based on the default behavior (first tabbable element or popup).`RefObject`: Move focus to the ref element.`function`: Called with the interaction type (`mouse`, `touch`, `pen`, or `keyboard`).&#xA;Return an element to focus, `true` to use the default behavior, or `false`/`undefined` to do nothing.       |
-| finalFocus   | `boolean \| React.RefObject<HTMLElement \| null> \| ((closeType: InteractionType) => boolean \| void \| HTMLElement \| null)` | -       | Determines the element to focus when the popup is closed. `false`: Do not move focus.`true`: Move focus based on the default behavior (trigger or previously focused element).`RefObject`: Move focus to the ref element.`function`: Called with the interaction type (`mouse`, `touch`, `pen`, or `keyboard`).&#xA;Return an element to focus, `true` to use the default behavior, or `false`/`undefined` to do nothing. |
-| className    | `string \| ((state: Autocomplete.Popup.State) => string \| undefined)`                                                        | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.                                                                                                                                                                                                                                                                                                                  |
-| style        | `React.CSSProperties \| ((state: Autocomplete.Popup.State) => React.CSSProperties \| undefined)`                              | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                                                                                                                                                                                                                                                                               |
-| render       | `ReactElement \| ((props: HTMLProps, state: Autocomplete.Popup.State) => ReactElement)`                                       | -       | Allows you to replace the component's HTML element&#xA;with a different tag, or compose it with another component. Accepts a `ReactElement` or a function that returns the element to render.                                                                                                                                                                                                                             |
+| Prop         | Type                                                                                                                          | Default | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| :----------- | :---------------------------------------------------------------------------------------------------------------------------- | :------ | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| initialFocus | `boolean \| React.RefObject<HTMLElement \| null> \| ((openType: InteractionType) => boolean \| void \| HTMLElement \| null)`  | -       | Determines the element to focus when the popup is opened. `false`: Do not move focus.`true`: Move focus based on the default behavior (first tabbable element or popup).`RefObject`: Move focus to the ref element.`function`: Called with the interaction type (`mouse`, `touch`, `pen`, or `keyboard`).&#xA;Return an element to focus, `true` to use the default behavior, or `false`/`undefined` to do nothing.                                                                                                            |
+| finalFocus   | `boolean \| React.RefObject<HTMLElement \| null> \| ((closeType: InteractionType) => boolean \| void \| HTMLElement \| null)` | -       | Determines the element to focus when the popup is closed. `false`: Do not move focus.`true`: Move focus based on the default behavior (trigger or previously focused element).`RefObject`: Move focus to the ref element.`function`: Called with the interaction type (`mouse`, `touch`, `pen`, or `keyboard`).&#xA;Return an element to focus, `true` to use the default behavior, or `false`/`undefined` to do nothing. If an outside press closes the popup and moves focus to another control or popup, focus stays there. |
+| className    | `string \| ((state: Autocomplete.Popup.State) => string \| undefined)`                                                        | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| style        | `React.CSSProperties \| ((state: Autocomplete.Popup.State) => React.CSSProperties \| undefined)`                              | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| render       | `ReactElement \| ((props: HTMLProps, state: Autocomplete.Popup.State) => ReactElement)`                                       | -       | Allows you to replace the component's HTML element&#xA;with a different tag, or compose it with another component. Accepts a `ReactElement` or a function that returns the element to render.                                                                                                                                                                                                                                                                                                                                  |
 
 **Popup Data Attributes:**
 
@@ -607,6 +611,7 @@ Renders a `<div>` element.
 | data-anchor-hidden  | -                                                                          | Present when the anchor is hidden.                                    |
 | data-align          | `'start' \| 'center' \| 'end'`                                             | Indicates how the popup is aligned relative to specified side.        |
 | data-empty          | -                                                                          | Present when the items list is empty.                                 |
+| data-instant        | `'click' \| 'dismiss'`                                                     | Present if animations should be instant.                              |
 | data-side           | `'top' \| 'bottom' \| 'left' \| 'right' \| 'inline-end' \| 'inline-start'` | Indicates which side the popup is positioned relative to the trigger. |
 | data-starting-style | -                                                                          | Present when the popup begins animating in.                           |
 | data-ending-style   | -                                                                          | Present when the popup is animating out.                              |
@@ -631,6 +636,8 @@ type AutocompletePopupState = {
   transitionStatus: TransitionStatus;
   /** Whether there are no items to display. */
   empty: boolean;
+  /** Whether transitions should be skipped. */
+  instant: 'click' | 'dismiss' | undefined;
 };
 ```
 
@@ -1098,17 +1105,17 @@ declare namespace AutocompleteInputDataAttributes {
   const popupSide: 'data-popup-side';
   /** Present when the component is required. */
   const required: 'data-required';
-  /** Present when the component is in a valid state (when wrapped in Field.Root). */
+  /** Present when the enclosing field is valid. */
   const valid: 'data-valid';
-  /** Present when the component is in an invalid state (when wrapped in Field.Root). */
+  /** Present when the enclosing field is invalid. */
   const invalid: 'data-invalid';
-  /** Present when the component has been touched (when wrapped in Field.Root). */
+  /** Present when the enclosing field has been touched. */
   const touched: 'data-touched';
-  /** Present when the component's value has changed (when wrapped in Field.Root). */
+  /** Present when the enclosing field's value has changed. */
   const dirty: 'data-dirty';
-  /** Present when the component has a value (when wrapped in Field.Root). */
+  /** Present when the enclosing field has a value. */
   const filled: 'data-filled';
-  /** Present when the input is focused (when wrapped in Field.Root). */
+  /** Present when the enclosing field has focus. */
   const focused: 'data-focused';
   /** Present when the corresponding items list is empty. */
   const listEmpty: 'data-list-empty';
@@ -1192,6 +1199,11 @@ declare namespace AutocompletePopupDataAttributes {
   const anchorHidden: 'data-anchor-hidden';
   /** Present when the items list is empty. */
   const empty: 'data-empty';
+  /**
+   * Present if animations should be instant.
+   * @type 'click' | 'dismiss'
+   */
+  const instant: 'data-instant';
 }
 ```
 
@@ -1253,6 +1265,11 @@ declare namespace AutocompletePositionerDataAttributes {
   const align: 'data-align';
   /** Present when the items list is empty. */
   const empty: 'data-empty';
+  /**
+   * Present if animations should be instant.
+   * @type 'click' | 'dismiss'
+   */
+  const instant: 'data-instant';
 }
 ```
 
@@ -1291,17 +1308,17 @@ declare namespace AutocompleteTriggerDataAttributes {
   const popupSide: 'data-popup-side';
   /** Present when the component is required. */
   const required: 'data-required';
-  /** Present when the component is in a valid state (when wrapped in Field.Root). */
+  /** Present when the enclosing field is valid. */
   const valid: 'data-valid';
-  /** Present when the component is in an invalid state (when wrapped in Field.Root). */
+  /** Present when the enclosing field is invalid. */
   const invalid: 'data-invalid';
-  /** Present when the component has been touched (when wrapped in Field.Root). */
+  /** Present when the enclosing field has been touched. */
   const touched: 'data-touched';
-  /** Present when the component's value has changed (when wrapped in Field.Root). */
+  /** Present when the enclosing field's value has changed. */
   const dirty: 'data-dirty';
-  /** Present when the component has a value (when wrapped in Field.Root). */
+  /** Present when the enclosing field has a value. */
   const filled: 'data-filled';
-  /** Present when the trigger is focused (when wrapped in Field.Root). */
+  /** Present when the enclosing field has focus. */
   const focused: 'data-focused';
   /** Present when the corresponding items list is empty. */
   const listEmpty: 'data-list-empty';

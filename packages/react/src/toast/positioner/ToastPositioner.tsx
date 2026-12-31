@@ -37,8 +37,6 @@ export const ToastPositioner = React.forwardRef(function ToastPositioner(
   >;
 
   const {
-    render,
-    className,
     anchor: anchorProp = positionerProps.anchor,
     positionMethod = positionerProps.positionMethod,
     side = positionerProps.side ?? 'top',
@@ -51,7 +49,6 @@ export const ToastPositioner = React.forwardRef(function ToastPositioner(
     sticky = positionerProps.sticky,
     disableAnchorTracking = positionerProps.disableAnchorTracking,
     collisionAvoidance = positionerProps.collisionAvoidance ?? POPUP_COLLISION_AVOIDANCE,
-    style,
     ...elementProps
   } = props;
 
@@ -85,7 +82,6 @@ export const ToastPositioner = React.forwardRef(function ToastPositioner(
     sticky,
     arrowPadding,
     disableAnchorTracking,
-    keepMounted: true,
     collisionAvoidance,
   });
 
@@ -95,14 +91,13 @@ export const ToastPositioner = React.forwardRef(function ToastPositioner(
     anchorHidden: positioning.anchorHidden,
   };
 
-  const element = usePositioner(componentProps, state, {
+  const element = usePositioner(elementProps, state, {
     styles: {
       ...positioning.positionerStyles,
       [ToastRootCssVars.index as string]:
         toast.transitionStatus === 'ending' ? domIndex : visibleIndex,
     },
     transitionStatus: toast.transitionStatus,
-    props: elementProps,
     refs: [forwardedRef, setPositionerElement],
   });
 

@@ -6,8 +6,8 @@ import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import type { BaseUIComponentProps, Orientation as BaseOrientation } from '../../internals/types';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { CompositeList } from '../../internals/composite/list/CompositeList';
-import type { CompositeMetadata } from '../../internals/composite/list/CompositeList';
-import { TabsRootContext } from './TabsRootContext';
+import { TabsRootContext, findTab } from './TabsRootContext';
+import type { TabMap } from './TabsRootContext';
 import { tabsStateAttributesMapping } from './stateAttributesMapping';
 import type { TabsTab } from '../tab/TabsTab';
 import type { TabsPanel } from '../panel/TabsPanel';
@@ -26,19 +26,12 @@ export const TabsRoot = React.forwardRef(function TabsRoot(
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
   const {
-    className,
     defaultValue: defaultValueProp = 0,
     onValueChange: onValueChangeProp,
     orientation = 'horizontal',
-    render,
     value: valueProp,
-    style,
     ...elementProps
   } = componentProps;
-
-  // Track whether the user explicitly provided a defined `defaultValue` prop.
-  // Used to determine if we should honor a disabled tab selection.
-  const hasExplicitDefaultValueProp = componentProps.defaultValue !== undefined;
 
   const tabPanelRefs = React.useRef<(HTMLElement | null)[]>([]);
   const [mountedTabPanels, setMountedTabPanels] = React.useState(
@@ -54,57 +47,37 @@ export const TabsRoot = React.forwardRef(function TabsRoot(
 
   const isControlled = valueProp !== undefined;
 
-  const [tabMap, setTabMap] = React.useState(
-    () => new Map<Node, CompositeMetadata<TabsTab.Metadata>>(),
-  );
+  const [tabMap, setTabMap] = React.useState<TabMap>(() => new Map());
   const lastKnownTabElementRef = React.useRef<Node | undefined>(undefined);
-
-  // Used for activation direction detection via tab element positions.
-  const getTabElementBySelectedValue = React.useCallback(
-    (selectedValue: TabsTab.Value): HTMLElement | null => findTabElement(tabMap, selectedValue),
-    [tabMap],
-  );
 
   const [activationDirectionState, setActivationDirectionState] = React.useState(() => ({
     previousValue: value,
     tabActivationDirection: 'none' as TabsTab.ActivationDirection,
   }));
-  const { previousValue, tabActivationDirection: committedTabActivationDirection } =
-    activationDirectionState;
-
-  let tabActivationDirection = committedTabActivationDirection;
-  let directionComputationIncomplete = false;
+  const { previousValue } = activationDirectionState;
+  let { tabActivationDirection } = activationDirectionState;
 
   // Compute activation direction during render when value changes so children see
   // the correct direction on their very first render after the selection update.
-  // The previous value snapshot is stored in state and synced after commit.
+  // `Object.is` so a `NaN` value settles.
   // https://github.com/mui/base-ui/issues/3873
-  if (previousValue !== value) {
-    tabActivationDirection = computeActivationDirection(previousValue, value, orientation, tabMap);
-
+  if (!Object.is(previousValue, value)) {
+    const nextDirection = computeActivationDirection(previousValue, value, orientation, tabMap);
     // When a new tab is added and selected in the same controlled update,
     // the tab element may not yet be registered in tabMap, so direction was
     // computed from a value-based fallback. Keep the previous value snapshot
     // stale so we re-compute from DOM positions once tabMap is up to date.
-    directionComputationIncomplete =
-      previousValue != null && value != null && getTabElementBySelectedValue(value) == null;
-  }
+    const isPending = previousValue != null && value != null && !findTab(tabMap, value);
 
-  const nextPreviousValue = directionComputationIncomplete ? previousValue : value;
-  const shouldSyncActivationDirectionState =
-    previousValue !== nextPreviousValue ||
-    committedTabActivationDirection !== tabActivationDirection;
-
-  useIsoLayoutEffect(() => {
-    if (!shouldSyncActivationDirectionState) {
-      return;
+    if (!isPending || nextDirection !== tabActivationDirection) {
+      setActivationDirectionState({
+        previousValue: isPending ? previousValue : value,
+        tabActivationDirection: nextDirection,
+      });
     }
 
-    setActivationDirectionState({
-      previousValue: nextPreviousValue,
-      tabActivationDirection,
-    });
-  }, [nextPreviousValue, shouldSyncActivationDirectionState, tabActivationDirection]);
+    tabActivationDirection = nextDirection;
+  }
 
   const onValueChange = useStableCallback(
     (newValue: TabsTab.Value, eventDetails: TabsRoot.ChangeEventDetails) => {
@@ -158,82 +131,35 @@ export const TabsRoot = React.forwardRef(function TabsRoot(
     },
   );
 
-  // get the `id` attribute of <Tabs.Panel> to set as the value of `aria-controls` on <Tabs.Tab>
-  const getTabPanelIdByValue = React.useCallback(
-    (tabValue: TabsTab.Value) => {
-      return mountedTabPanels.get(tabValue);
-    },
-    [mountedTabPanels],
-  );
-
-  // get the `id` attribute of <Tabs.Tab> to set as the value of `aria-labelledby` on <Tabs.Panel>
-  const getTabIdByPanelValue = React.useCallback(
-    (tabPanelValue: TabsTab.Value) => {
-      for (const tabMetadata of tabMap.values()) {
-        if (tabPanelValue === tabMetadata.value) {
-          return tabMetadata.id;
-        }
-      }
-      return undefined;
-    },
-    [tabMap],
-  );
-
   const tabsContextValue: TabsRootContext = React.useMemo(
     () => ({
-      getTabElementBySelectedValue,
-      getTabIdByPanelValue,
-      getTabPanelIdByValue,
+      mountedTabPanels,
       onValueChange,
       orientation,
       registerMountedTabPanel,
       setTabMap,
+      tabMap,
       tabActivationDirection,
       value,
     }),
     [
-      getTabElementBySelectedValue,
-      getTabIdByPanelValue,
-      getTabPanelIdByValue,
+      mountedTabPanels,
       onValueChange,
       orientation,
       registerMountedTabPanel,
       setTabMap,
+      tabMap,
       tabActivationDirection,
       value,
     ],
   );
 
-  const selectedTabMetadata = React.useMemo(() => {
-    for (const tabMetadata of tabMap.values()) {
-      if (tabMetadata.value === value) {
-        return tabMetadata;
-      }
-    }
-    return undefined;
-  }, [tabMap, value]);
-
-  // Find the first non-disabled tab value.
-  // Used as a fallback when the current selection is disabled or missing.
-  const firstEnabledTabValue = React.useMemo(() => {
-    for (const tabMetadata of tabMap.values()) {
-      if (!tabMetadata.disabled) {
-        return tabMetadata.value;
-      }
-    }
-    return undefined;
-  }, [tabMap]);
-
   // Implicit uncontrolled selections are still automatic changes, so notify
   // once when the tabs first register. Explicit defaults are treated as user-owned.
-  const shouldNotifyInitialValueChangeRef = React.useRef(!hasExplicitDefaultValueProp);
-  // useControlled warns if defaultValue changes after mount, but the
-  // disabled-default honor policy below still needs a stable initial value.
-  const initialDefaultValueRef = React.useRef(defaultValueProp);
+  const shouldNotifyInitialValueChangeRef = React.useRef(componentProps.defaultValue === undefined);
   // An explicit defaultValue can intentionally point at a disabled tab on mount.
   // Once that selection becomes valid, later disabled states should fall back.
-  const shouldHonorDisabledDefaultValueRef = React.useRef(hasExplicitDefaultValueProp);
-  const didRegisterTabsRef = React.useRef(false);
+  const honoredDefaultValueRef = React.useRef(componentProps.defaultValue);
 
   // Uncontrolled roots own automatic fallback. Controlled roots keep the exact
   // value supplied by the parent, even when that tab is disabled or missing.
@@ -263,38 +189,37 @@ export const TabsRoot = React.forwardRef(function TabsRoot(
     if (tabMap.size === 0) {
       // A Suspense boundary outside the root can clean up layout effects while
       // keeping the previous tabs connected. Don't treat that as removal.
-      if (
-        didRegisterTabsRef.current &&
-        value !== null &&
-        !lastKnownTabElementRef.current?.isConnected
-      ) {
+      // The ref is only set once tabs have registered.
+      if (value !== null && lastKnownTabElementRef.current?.isConnected === false) {
         commitAutomaticValueChange(null, REASONS.missing);
       }
       return;
     }
 
-    didRegisterTabsRef.current = true;
     lastKnownTabElementRef.current = tabMap.keys().next().value;
 
+    const selectedTabMetadata = findTab(tabMap, value)?.[1];
     const selectionIsDisabled = selectedTabMetadata?.disabled;
     const selectionIsMissing = selectedTabMetadata == null && value !== null;
 
-    if (!selectionIsDisabled && value === initialDefaultValueRef.current) {
-      shouldHonorDisabledDefaultValueRef.current = false;
-    }
-
-    if (
-      shouldHonorDisabledDefaultValueRef.current &&
-      selectionIsDisabled &&
-      value === initialDefaultValueRef.current
-    ) {
-      return;
+    if (value !== undefined && value === honoredDefaultValueRef.current) {
+      if (selectionIsDisabled) {
+        return;
+      }
+      honoredDefaultValueRef.current = undefined;
     }
 
     const shouldNotifyInitialValueChange = shouldNotifyInitialValueChangeRef.current;
 
     if (selectionIsDisabled || selectionIsMissing) {
-      const fallbackValue = firstEnabledTabValue ?? null;
+      // Fall back to the first non-disabled tab.
+      let fallbackValue: TabsTab.Value = null;
+      for (const tabMetadata of tabMap.values()) {
+        if (!tabMetadata.disabled) {
+          fallbackValue = tabMetadata.value ?? null;
+          break;
+        }
+      }
 
       if (value === fallbackValue) {
         // Already at the fallback value; no commit or notification needed,
@@ -319,22 +244,14 @@ export const TabsRoot = React.forwardRef(function TabsRoot(
       notifyAutomaticValueChange(value, REASONS.initial);
       shouldNotifyInitialValueChangeRef.current = false;
     }
-  }, [
-    firstEnabledTabValue,
-    isControlled,
-    notifyAutomaticValueChange,
-    selectedTabMetadata,
-    setValue,
-    tabMap,
-    value,
-  ]);
+  }, [isControlled, notifyAutomaticValueChange, setValue, tabMap, value]);
 
   const state: TabsRootState = {
     orientation,
     tabActivationDirection,
   };
 
-  const element = useRenderElement('div', componentProps, {
+  const element = useRenderElement('div', elementProps, {
     state,
     ref: forwardedRef,
     props: elementProps,
@@ -348,24 +265,11 @@ export const TabsRoot = React.forwardRef(function TabsRoot(
   );
 });
 
-function findTabElement(
-  tabMap: Map<Node, CompositeMetadata<TabsTab.Metadata>>,
-  value: TabsTab.Value,
-): HTMLElement | null {
-  for (const [tabElement, tabMetadata] of tabMap.entries()) {
-    if (value === tabMetadata.value) {
-      return tabElement as HTMLElement;
-    }
-  }
-
-  return null;
-}
-
 function computeActivationDirection(
   oldValue: TabsTab.Value | null,
   newValue: TabsTab.Value | null,
   orientation: 'horizontal' | 'vertical',
-  tabMap: Map<Node, CompositeMetadata<TabsTab.Metadata>>,
+  tabMap: TabMap,
 ): TabsTab.ActivationDirection {
   if (oldValue == null || newValue == null) {
     return 'none';
@@ -376,8 +280,8 @@ function computeActivationDirection(
       ? (['left', 'left', 'right'] as const)
       : (['top', 'up', 'down'] as const);
 
-  const oldTab = findTabElement(tabMap, oldValue);
-  const newTab = findTabElement(tabMap, newValue);
+  const oldTab = findTab(tabMap, oldValue)?.[0];
+  const newTab = findTab(tabMap, newValue)?.[0];
 
   if (oldTab == null || newTab == null) {
     // Fallback for dynamic tabs: when a tab element isn't registered yet

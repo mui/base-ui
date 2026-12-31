@@ -1,9 +1,10 @@
 'use client';
 import * as React from 'react';
 
-export interface ScrollAreaViewportContext {
-  computeThumbPosition: () => void;
-}
+/**
+ * Recomputes the scrollbar measurements whenever the element resizes. Returns a cleanup.
+ */
+export type ScrollAreaViewportContext = (element: HTMLElement | null) => (() => void) | undefined;
 
 export const ScrollAreaViewportContext = React.createContext<ScrollAreaViewportContext | undefined>(
   undefined,
@@ -13,7 +14,7 @@ export function useScrollAreaViewportContext() {
   const context = React.useContext(ScrollAreaViewportContext);
   if (context === undefined) {
     throw new Error(
-      'Base UI: ScrollAreaViewportContext missing. ScrollAreaViewport parts must be placed within <ScrollArea.Viewport>.',
+      'ScrollAreaViewportContext missing. ScrollAreaViewport parts must be placed within <ScrollArea.Viewport>.',
     );
   }
   return context;

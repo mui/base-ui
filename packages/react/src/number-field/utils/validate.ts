@@ -1,5 +1,6 @@
 import { clamp } from '@base-ui/utils/clamp';
 import { getFormatter } from '@base-ui/utils/formatNumber';
+import { getDecimalPrecision, shiftDecimal } from '../../utils/decimal';
 import { parseNumber } from './parse';
 
 // A relative factor scaled by the step size when snapping (`stepSize * STEP_EPSILON_FACTOR`).
@@ -16,18 +17,30 @@ type NumberFormatOptionsWithRounding = Intl.NumberFormatOptions & {
   roundingPriority?: string | undefined;
 };
 
+const roundingOptions = [
+  'maximumFractionDigits',
+  'minimumFractionDigits',
+  'maximumSignificantDigits',
+  'minimumSignificantDigits',
+  'roundingIncrement',
+  'roundingMode',
+  'roundingPriority',
+] as const;
+
 export function hasNumberFormatRoundingOptions(
   format?: NumberFormatOptionsWithRounding,
 ): format is NumberFormatOptionsWithRounding {
-  return (
-    format?.maximumFractionDigits != null ||
-    format?.minimumFractionDigits != null ||
-    format?.maximumSignificantDigits != null ||
-    format?.minimumSignificantDigits != null ||
-    format?.roundingIncrement != null ||
-    format?.roundingMode != null ||
-    format?.roundingPriority != null
-  );
+  return format != null && roundingOptions.some((option) => format[option] != null);
+}
+
+function cleanWithinTolerance(
+  value: number,
+  tolerance: number,
+  rounded = Number(value.toPrecision(15)),
+) {
+  return Math.abs(rounded - value) <= Math.min(tolerance, MAX_FLOATING_POINT_CLEANUP_DELTA)
+    ? rounded
+    : value;
 }
 
 export function removeFloatingPointErrors(value: number, format?: NumberFormatOptionsWithRounding) {
@@ -36,24 +49,9 @@ export function removeFloatingPointErrors(value: number, format?: NumberFormatOp
   }
 
   if (!hasNumberFormatRoundingOptions(format)) {
-    // Clean binary floating-point noise (e.g. `0.1 + 0.2`) without discarding legitimate
-    // precision. The cleanup is delta-bounded, so it cannot tell noise apart from real digits
-    // that fall within the same epsilon: arithmetic that produces sub-epsilon precision (e.g.
-    // accumulating a high-significance `step` past the first tick) is normalized to ~15
-    // significant digits.
-    const roundedValue = parseFloat(value.toPrecision(15));
-    const cleanupDelta = Math.abs(roundedValue - value);
-    // Cap the cleanup delta so `toPrecision(15)` cannot erase meaningful fractional values
-    // at large magnitudes, where the relative epsilon alone is too permissive. The trade-off is
-    // that from the `2^19` binade (~5.2e5) up, a single ULP exceeds the absolute cap, so genuine
-    // stepping noise is left uncleaned there (e.g. `1000000.1 + 0.2` stays `1000000.2999999999`)
-    // rather than risk corrupting real precision.
-    const cleanupTolerance = Math.min(
-      Number.EPSILON * Math.max(1, Math.abs(value)),
-      MAX_FLOATING_POINT_CLEANUP_DELTA,
-    );
-
-    return cleanupDelta <= cleanupTolerance ? roundedValue : value;
+    // Cap cleanup at both the floating-point tolerance and an absolute delta, so rounding
+    // a large number to 15 significant digits cannot erase a meaningful fraction.
+    return cleanWithinTolerance(value, Number.EPSILON * Math.max(1, Math.abs(value)));
   }
 
   const formatter = getFormatter('en-US', {
@@ -67,26 +65,73 @@ export function removeFloatingPointErrors(value: number, format?: NumberFormatOp
   const roundedText = formatter.format(value);
   const roundedValue = parseNumber(roundedText, 'en-US', format);
 
-  if (roundedValue === null) {
+  return roundedValue !== null && formatter.format(roundedValue) === roundedText
+    ? roundedValue
+    : value;
+}
+
+// The positive remainder gives a point's position within a tick, even below the grid origin.
+function modulo(value: number, size: number) {
+  const remainder = value % size;
+  return remainder < 0 ? remainder + size : remainder;
+}
+
+// An app may supply 7 * 0.1 as 0.7000000000000001. Recover the shorter decimal only if
+// the difference is within floating-point noise and negligible compared with the active step.
+function stepOperand(value: number, step: number, places: number, snap = false) {
+  if (getDecimalPrecision(value) <= places) {
     return value;
   }
 
-  return formatter.format(roundedValue) === roundedText ? roundedValue : value;
-}
-
-function snapToStep(value: number, base: number, step: number, nearest: boolean) {
-  const stepSize = Math.abs(step);
-  const direction = Math.sign(step);
-  const tolerance = stepSize * STEP_EPSILON_FACTOR * direction;
-  const rawSteps = value - base + tolerance;
-
-  if (nearest) {
-    return base + Math.round(rawSteps / step) * step;
+  const tolerance = Math.abs(step) * STEP_EPSILON_FACTOR;
+  if (snap) {
+    // A price difference can lose several significant digits to cancellation. Recover the
+    // nearby decimal at grid precision before the extra places force an unsafe integer scale.
+    const rounded = shiftDecimal(Math.round(shiftDecimal(value, places)), -places);
+    return cleanWithinTolerance(value, tolerance, rounded);
   }
 
-  const snappedSteps =
-    direction > 0 ? Math.floor(rawSteps / stepSize) : Math.ceil(rawSteps / stepSize);
-  return base + snappedSteps * stepSize;
+  return cleanWithinTolerance(value, Math.min(Number.EPSILON * Math.abs(value), tolerance));
+}
+
+// Shift the decimal point before adding. A fractional scrub or an unsafe integer calculation
+// uses the floating-point fallback. Only snapping needs the grid origin.
+function stepExactly(
+  previousValue: number,
+  steps: number,
+  step: number,
+  base: number | undefined,
+  nearest: boolean,
+) {
+  const stepPlaces = getDecimalPrecision(step);
+  const gridBase = stepOperand(base ?? 0, step, stepPlaces);
+  const gridPlaces = Math.max(stepPlaces, getDecimalPrecision(gridBase));
+  const previous = stepOperand(previousValue, step, gridPlaces, base !== undefined && !nearest);
+  const places = Math.max(getDecimalPrecision(previous), gridPlaces);
+
+  const start = shiftDecimal(previous, places);
+  const stride = shiftDecimal(step, places);
+  const origin = shiftDecimal(gridBase, places);
+  const delta = steps * stride;
+  let result = start + delta;
+
+  if (![start, stride, origin, delta, result].every(Number.isSafeInteger)) {
+    return undefined;
+  }
+
+  if (base !== undefined) {
+    const size = Math.abs(stride);
+    // Reduce both coordinates first: the distance between two safe integers can be unsafe.
+    const offset = modulo(result, size) - modulo(origin, size);
+    result += snapDistance(offset, stride, nearest) - offset;
+  }
+
+  return Number.isSafeInteger(result) ? shiftDecimal(result, -places) : undefined;
+}
+
+// The signed divisor gives directional snapping and breaks nearest-tick ties in the step direction.
+function snapDistance(distance: number, step: number, nearest: boolean) {
+  return (nearest ? Math.round : Math.floor)(distance / step) * step;
 }
 
 export function toValidatedNumber(
@@ -94,26 +139,26 @@ export function toValidatedNumber(
   step: number | undefined,
   minWithDefault: number,
   maxWithDefault: number,
-  minWithZeroDefault: number,
+  base: number | undefined,
   format: NumberFormatOptionsWithRounding | undefined,
-  snapOnStep: boolean,
   small: boolean,
   shouldClamp: boolean,
+  steps?: number,
 ) {
   if (value === null) {
     return value;
   }
 
-  let nextValue = value;
+  const target = step !== undefined && steps !== undefined ? value + step * steps : value;
+  const wholeMove = steps !== undefined && Number.isInteger(steps);
+  const exactValue = step && wholeMove ? stepExactly(value, steps, step, base, small) : undefined;
 
-  if (step != null && snapOnStep && step !== 0) {
-    const base =
-      small || minWithDefault === Number.MIN_SAFE_INTEGER ? minWithZeroDefault : minWithDefault;
-
-    // Snap before clamping so non-step-aligned boundaries stay reachable. Small (alt-key) steps
-    // snap to the nearest multiple; regular steps snap directionally.
-    nextValue = snapToStep(nextValue, base, step, small);
-  }
+  // Small (alt-key) steps snap to the nearest tick; regular steps snap in the step direction.
+  let nextValue =
+    exactValue ??
+    (step && base !== undefined
+      ? base + snapDistance(target - base + step * STEP_EPSILON_FACTOR, step, small)
+      : target);
 
   // Clamp before rounding so a value just outside a fractional boundary (e.g. `0.4` with
   // `min: 0.6`) is pulled in range first, then clamp again after rounding in case rounding
@@ -122,15 +167,24 @@ export function toValidatedNumber(
     nextValue = clamp(nextValue, minWithDefault, maxWithDefault);
   }
 
-  // Non-stepping values — parsed input (typing, paste, blur) and externally-supplied controlled
-  // values — involve no arithmetic here, so they carry no binary noise to clean and are returned
-  // verbatim to keep every digit, including values with more than 15 significant digits. Only
-  // stepping/snapping arithmetic can introduce noise (e.g. 0.7 + 0.1), which
-  // `removeFloatingPointErrors` cleans.
-  if (step == null && !hasNumberFormatRoundingOptions(format)) {
+  // Only the floating-point step fallback can introduce arithmetic noise. Cleaning an exact
+  // step can discard meaningful digits, for example the increment from 0.1 to 0.1000000000000001.
+  const explicitRounding = hasNumberFormatRoundingOptions(format);
+  if ((step == null || exactValue !== undefined) && !explicitRounding) {
     return nextValue;
   }
 
-  const roundedValue = removeFloatingPointErrors(nextValue, format);
-  return shouldClamp ? clamp(roundedValue, minWithDefault, maxWithDefault) : roundedValue;
+  nextValue = removeFloatingPointErrors(nextValue, format);
+
+  // Beyond the safe integer scale, snapping or cleanup can erase or reverse a whole step.
+  // Keep the representable movement in that case. Explicit rounding and bounds still win.
+  if (
+    wholeMove &&
+    !explicitRounding &&
+    Math.sign(nextValue - value) !== Math.sign(target - value)
+  ) {
+    nextValue = target;
+  }
+
+  return shouldClamp ? clamp(nextValue, minWithDefault, maxWithDefault) : nextValue;
 }

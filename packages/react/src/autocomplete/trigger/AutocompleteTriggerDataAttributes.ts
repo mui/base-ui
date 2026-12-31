@@ -26,27 +26,27 @@ export const popupSide = 'data-popup-side';
  */
 export const required = 'data-required';
 /**
- * Present when the component is in a valid state (when wrapped in Field.Root).
+ * Present when the enclosing field is valid.
  */
 export const valid = 'data-valid';
 /**
- * Present when the component is in an invalid state (when wrapped in Field.Root).
+ * Present when the enclosing field is invalid.
  */
 export const invalid = 'data-invalid';
 /**
- * Present when the component has been touched (when wrapped in Field.Root).
+ * Present when the enclosing field has been touched.
  */
 export const touched = 'data-touched';
 /**
- * Present when the component's value has changed (when wrapped in Field.Root).
+ * Present when the enclosing field's value has changed.
  */
 export const dirty = 'data-dirty';
 /**
- * Present when the component has a value (when wrapped in Field.Root).
+ * Present when the enclosing field has a value.
  */
 export const filled = 'data-filled';
 /**
- * Present when the trigger is focused (when wrapped in Field.Root).
+ * Present when the enclosing field has focus.
  */
 export const focused = 'data-focused';
 /**

@@ -6,7 +6,7 @@ import styles from './index.module.css';
 
 export default function ExampleMenubar() {
   return (
-    <Menubar className={styles.Menubar}>
+    <Menubar aria-label="Application" className={styles.Menubar}>
       <Menu.Root>
         <Menu.Trigger className={styles.MenuTrigger}>File</Menu.Trigger>
         <Menu.Portal>

@@ -10,13 +10,13 @@ describe('ComboboxRootContext', () => {
       name: 'useComboboxRootContext',
       useContext: useComboboxRootContext,
       message:
-        'Base UI: ComboboxRootContext is missing. Combobox parts must be placed within <Combobox.Root>.',
+        'ComboboxRootContext is missing. Combobox parts must be placed within <Combobox.Root>.',
     },
     {
       name: 'useComboboxDerivedItemsContext',
       useContext: useComboboxDerivedItemsContext,
       message:
-        'Base UI: ComboboxItemsContext is missing. Combobox parts must be placed within <Combobox.Root>.',
+        'ComboboxItemsContext is missing. Combobox parts must be placed within <Combobox.Root>.',
     },
   ];
 

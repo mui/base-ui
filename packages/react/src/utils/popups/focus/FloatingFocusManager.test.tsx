@@ -1,3189 +1,1608 @@
-import { test, vi, expect, beforeEach, describe } from 'vitest';
-/* eslint-disable jsx-a11y/role-has-required-aria-props */
-/* eslint-disable no-promise-executor-return */
-/* eslint-disable react/function-component-definition */
-
-/* eslint-disable react/jsx-fragments */
-import userEvent from '@testing-library/user-event';
-import type { InteractionType } from '@base-ui/utils/useEnhancedClickHandler';
-import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
-import {
-  flushMicrotasks,
-  act,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-  within,
-} from '@mui/internal-test-utils';
+import { expect, describe, it, onTestFinished, vi } from 'vitest';
 import * as React from 'react';
-import * as ReactDOMClient from 'react-dom/client';
-import { isJSDOM, useTestInteractions } from '#test-utils';
-import { FloatingFocusManager } from './FloatingFocusManager';
-import {
-  FloatingNode,
-  FloatingTree,
-  useFloatingNodeId,
-  useFloatingParentNodeId,
-} from '../tree/FloatingTree';
-import { FloatingPortal } from '../portal/FloatingPortal';
-import { useClick } from '../interactions/useClick';
-import { useDismiss } from '../interactions/useDismiss';
-import { useFloating } from '../../../../test/floating-ui-tests/useFloating';
-import type { FloatingFocusManagerProps } from './FloatingFocusManager';
-import { Main as Navigation } from '../../../../test/floating-ui-tests/Navigation';
-import { useHoverPopupInteraction } from '../interactions/useHoverPopupInteraction';
-import { useHoverTriggerInteraction } from '../interactions/useHoverTriggerInteraction';
+import { act, fireEvent, flushMicrotasks, screen, waitFor } from '@mui/internal-test-utils';
+import { Combobox } from '@base-ui/react/combobox';
+import { Dialog } from '@base-ui/react/dialog';
+import { Drawer } from '@base-ui/react/drawer';
+import { Menu } from '@base-ui/react/menu';
+import { Menubar } from '@base-ui/react/menubar';
+import { Popover } from '@base-ui/react/popover';
+import { Select } from '@base-ui/react/select';
+import { createRenderer, isJSDOM, resetBrowserPointer, waitSingleFrame } from '#test-utils';
 
-// TODO (@Janpot) It looks like the toHaveFocus assertion from @mui/internal-test-utils
-// is not working correctly with iframes and nested documents. Helper as a workaround
-// until fixed.
-function isFocused(element: Element): boolean {
-  let doc = element.ownerDocument;
-  let current: Element = element;
+const POPUPS = [
+  { name: 'Dialog', Popup: Dialog, Positioner: Dialog.Viewport },
+  { name: 'Popover', Popup: Popover, Positioner: Popover.Positioner },
+];
 
-  while (doc) {
-    if (doc.activeElement !== current) {
-      return false;
-    }
+describe('FloatingFocusManager', () => {
+  const { render, clock } = createRenderer();
 
-    // Move up to the parent document
-    const frame = doc.defaultView?.frameElement; // the <iframe> hosting this doc
-    if (!frame) {
-      return true;
-    }
-
-    current = frame;
-    doc = frame.ownerDocument;
+  // Moves focus and lets the popup react to it.
+  async function focus(element: HTMLElement) {
+    await act(async () => element.focus());
+    await flushMicrotasks();
+    expect(element).toHaveFocus();
   }
 
-  return true;
-}
+  function TestDialog({
+    name,
+    children,
+    ...rootProps
+  }: Dialog.Root.Props & { name: string; children?: React.ReactNode }) {
+    return (
+      <Dialog.Root {...rootProps}>
+        <Dialog.Portal>
+          <Dialog.Popup aria-label={name}>
+            <input data-testid={`in ${name}`} />
+            {children}
+          </Dialog.Popup>
+        </Dialog.Portal>
+      </Dialog.Root>
+    );
+  }
 
-beforeEach(() => {
-  vi.spyOn(window, 'requestAnimationFrame').mockImplementation(
-    (callback: FrameRequestCallback): number => {
-      callback(0);
-      return 0;
+  describe.each(POPUPS)('in a $name', ({ Popup, Positioner }) => {
+    function Test(props: {
+      open: boolean;
+      modal?: boolean | 'trap-focus';
+      keepMounted?: boolean;
+      beside?: React.ReactNode;
+    }) {
+      return (
+        <React.Fragment>
+          <button type="button" data-testid="outside" />
+          <Popup.Root open={props.open} modal={props.modal}>
+            <Popup.Portal keepMounted={props.keepMounted}>
+              {props.beside}
+              <Positioner>
+                <Popup.Popup>
+                  <button type="button" data-testid="inside" />
+                  <Popup.Close />
+                </Popup.Popup>
+              </Positioner>
+            </Popup.Portal>
+          </Popup.Root>
+        </React.Fragment>
+      );
+    }
+
+    it.each([{ modal: true as const }, { modal: 'trap-focus' as const }])(
+      'restores the Tab order of content kept mounted when it reopens with modal=$modal',
+      async ({ modal }) => {
+        const { rerender } = await render(<Test open modal={false} keepMounted />);
+        const inside = screen.getByTestId('inside');
+
+        await waitFor(() => {
+          expect(inside).toHaveFocus();
+        });
+        expect(inside.tabIndex).toBe(0);
+
+        await act(async () => screen.getByTestId('outside').focus());
+        expect(inside.tabIndex).toBe(-1);
+
+        await rerender(<Test open={false} modal={false} keepMounted />);
+        await rerender(<Test open={false} modal={modal} keepMounted />);
+        await rerender(<Test open modal={modal} keepMounted />);
+
+        await waitFor(() => {
+          expect(inside.tabIndex).toBe(0);
+        });
+      },
+    );
+
+    it('hides content beside it in the portal from assistive technology when modal', async () => {
+      const beside = <div data-testid="beside">Beside</div>;
+      const { rerender } = await render(<Test open modal={false} beside={beside} />);
+      expect(screen.getByTestId('beside')).not.toBeInaccessible();
+
+      await rerender(<Test open modal beside={beside} />);
+
+      await waitFor(() => {
+        expect(screen.getByTestId('beside')).toBeInaccessible();
+      });
+
+      expect(screen.getByTestId('inside')).not.toBeInaccessible();
+    });
+  });
+
+  describe('initial focus', () => {
+    it('passes an empty interaction type when the popup opens without an interaction', async () => {
+      const initialFocus = vi.fn(() => true);
+
+      function App({ open }: { open: boolean }) {
+        return (
+          <Dialog.Root open={open}>
+            <Dialog.Portal>
+              <Dialog.Popup initialFocus={initialFocus} />
+            </Dialog.Portal>
+          </Dialog.Root>
+        );
+      }
+
+      const { rerender } = await render(<App open={false} />);
+      await rerender(<App open />);
+
+      await waitFor(() => {
+        expect(screen.getByRole('dialog')).toHaveFocus();
+      });
+
+      expect(initialFocus.mock.calls).toEqual([['']]);
+    });
+
+    it('does not move focus into a kept-mounted popup that closed before the next frame', async () => {
+      const initialFocus = vi.fn(() => true);
+
+      function App({ open }: { open: boolean }) {
+        return (
+          <Dialog.Root open={open}>
+            <Dialog.Portal keepMounted>
+              <Dialog.Popup initialFocus={initialFocus} finalFocus={false}>
+                <input data-testid="inside" />
+              </Dialog.Popup>
+            </Dialog.Portal>
+          </Dialog.Root>
+        );
+      }
+
+      const { rerender } = await render(<App open={false} />);
+      const focusSpy = vi.spyOn(screen.getByTestId('inside'), 'focus');
+
+      const frames: FrameRequestCallback[] = [];
+      vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) =>
+        frames.push(callback),
+      );
+
+      await rerender(<App open />);
+      expect(initialFocus).toHaveBeenCalledTimes(1);
+
+      await rerender(<App open={false} />);
+      await act(async () => frames.forEach((callback) => callback(0)));
+
+      expect(focusSpy).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      { name: 'an element inside the popup', content: <input />, preventScroll: false },
+      { name: 'the popup itself', content: 'Text', preventScroll: true },
+    ])('focuses $name with preventScroll=$preventScroll', async ({ content, preventScroll }) => {
+      const focusSpy = vi.spyOn(HTMLElement.prototype, 'focus');
+
+      await render(
+        <Dialog.Root open>
+          <Dialog.Portal>
+            <Dialog.Popup>{content}</Dialog.Popup>
+          </Dialog.Portal>
+        </Dialog.Root>,
+      );
+
+      await waitFor(() => {
+        expect(screen.getByRole('dialog')).toContainElement(document.activeElement as HTMLElement);
+      });
+
+      expect(focusSpy.mock.lastCall?.[0]?.preventScroll).toBe(preventScroll);
+    });
+  });
+
+  function createShadowContainer() {
+    const host = document.body.appendChild(document.createElement('div'));
+    onTestFinished(() => host.remove());
+    const root = host.attachShadow({ mode: 'closed' });
+    const container = root.appendChild(document.createElement('div'));
+    return { root, container };
+  }
+
+  it
+    .skipIf(isJSDOM)
+    .each([...POPUPS, { name: 'Drawer', Popup: Drawer, Positioner: Drawer.Viewport }])(
+    'keeps a $name open in a closed shadow root when Enter removes the focused button',
+    async ({ Popup, Positioner }) => {
+      const { userEvent: browserUser } = await import('vitest/browser');
+      await resetBrowserPointer();
+      const { root, container } = createShadowContainer();
+
+      function App() {
+        const [removed, setRemoved] = React.useState(false);
+        return (
+          <Popup.Root defaultOpen>
+            <Popup.Portal container={root}>
+              <Positioner>
+                <Popup.Popup initialFocus data-testid="popup">
+                  {!removed && (
+                    <button type="button" onClick={() => setRemoved(true)}>
+                      Remove
+                    </button>
+                  )}
+                  <button type="button">Keep</button>
+                </Popup.Popup>
+              </Positioner>
+            </Popup.Portal>
+          </Popup.Root>
+        );
+      }
+
+      await render(<App />, { container });
+      const popup = root.querySelector('[data-testid="popup"]')!;
+      const remove = popup.querySelector('button')!;
+      await waitFor(() => expect(root.activeElement).toBe(remove));
+
+      // A native key press lets the browser run focusout microtasks before the click
+      // reaches the shadow host.
+      await act(() => browserUser.keyboard('{Enter}'));
+      expect(remove.isConnected).toBe(false);
+      await waitFor(() => expect(root.activeElement).toBe(popup));
+      expect(popup).toHaveAttribute('data-open');
     },
   );
 
-  Object.defineProperty(HTMLElement.prototype, 'inert', {
-    configurable: true,
-    enumerable: false,
-    writable: true,
-    value: true,
-  });
-});
-
-function App(
-  props: Partial<
-    Omit<FloatingFocusManagerProps, 'initialFocus'> & {
-      initialFocus?: 'two' | boolean;
-    }
-  >,
-) {
-  const ref = React.useRef<HTMLButtonElement | null>(null);
-  const [open, setOpen] = React.useState(false);
-  const { refs, context } = useFloating({
-    open,
-    onOpenChange: setOpen,
-  });
-
-  return (
-    <>
-      <button data-testid="reference" ref={refs.setReference} onClick={() => setOpen(!open)} />
-      {open && (
-        <FloatingFocusManager
-          {...props}
-          initialFocus={props.initialFocus === 'two' ? ref : props.initialFocus}
-          store={context.rootStore}
-        >
-          <div role="dialog" ref={refs.setFloating} data-testid="floating">
-            <button data-testid="one">close</button>
-            <button data-testid="two" ref={ref}>
-              confirm
-            </button>
-            <button data-testid="three" onClick={() => setOpen(false)}>
-              x
-            </button>
-            {props.children}
-          </div>
-        </FloatingFocusManager>
-      )}
-      <div tabIndex={0} data-testid="last">
-        outside
-      </div>
-    </>
-  );
-}
-
-function RadioApp() {
-  const [open, setOpen] = React.useState(false);
-  const { refs, context } = useFloating({
-    open,
-    onOpenChange: setOpen,
-  });
-
-  return (
-    <>
-      <button data-testid="reference" ref={refs.setReference} onClick={() => setOpen(!open)} />
-      {open && (
-        <FloatingFocusManager store={context.rootStore}>
-          <div role="dialog" ref={refs.setFloating}>
-            <input type="radio" name="group" data-testid="radio-one" />
-            <input type="radio" name="group" defaultChecked data-testid="radio-two" />
-            <button data-testid="after-radio">after</button>
-          </div>
-        </FloatingFocusManager>
-      )}
-    </>
-  );
-}
-
-function MouseDownApp() {
-  const [open, setOpen] = React.useState(false);
-  const { refs, context } = useFloating({
-    open,
-    onOpenChange: setOpen,
-  });
-  const { getReferenceProps, getFloatingProps } = useTestInteractions([
-    useClick(context.rootStore, { event: 'mousedown' }),
-  ]);
-
-  return (
-    <>
-      <button data-testid="reference" {...getReferenceProps({ ref: refs.setReference })} />
-      {open && (
-        <FloatingFocusManager store={context.rootStore}>
-          <div role="dialog" {...getFloatingProps({ ref: refs.setFloating })}>
-            <button data-testid="one">close</button>
-          </div>
-        </FloatingFocusManager>
-      )}
-    </>
-  );
-}
-
-interface DialogProps {
-  open?: boolean;
-  render: (props: { close: () => void }) => React.ReactNode;
-  children: React.JSX.Element;
-}
-
-function Dialog({ render, open: passedOpen = false, children }: DialogProps) {
-  const [open, setOpen] = React.useState(passedOpen);
-  const nodeId = useFloatingNodeId();
-
-  const { refs, context } = useFloating({
-    open,
-    onOpenChange: setOpen,
-    nodeId,
-  });
-
-  const { getReferenceProps, getFloatingProps } = useTestInteractions([
-    useClick(context.rootStore),
-    useDismiss(context.rootStore, { bubbles: false }),
-  ]);
-
-  return (
-    <FloatingNode id={nodeId}>
-      {React.cloneElement(
-        children,
-        getReferenceProps({ ref: refs.setReference, ...children.props }),
-      )}
-      <FloatingPortal>
-        {open && (
-          <FloatingFocusManager store={context.rootStore}>
-            <div {...getFloatingProps({ ref: refs.setFloating })}>
-              {render({
-                close: () => setOpen(false),
-              })}
-            </div>
-          </FloatingFocusManager>
-        )}
-      </FloatingPortal>
-    </FloatingNode>
-  );
-}
-
-describe('FloatingFocusManager', () => {
-  describe.skipIf(!isJSDOM)('JSDOM-only coverage', () => {
-    describe('prop: initialFocus', () => {
-      test('default behavior focuses first tabbable element', async () => {
-        render(<App />);
-
-        fireEvent.click(screen.getByTestId('reference'));
-        await flushMicrotasks();
-
-        expect(screen.getByTestId('one')).toHaveFocus();
-      });
-
-      test('default behavior focuses the checked radio in a named group', async () => {
-        render(<RadioApp />);
-
-        fireEvent.click(screen.getByTestId('reference'));
-        await flushMicrotasks();
-
-        expect(screen.getByTestId('radio-two')).toHaveFocus();
-      });
-
-      test('ref', async () => {
-        render(<App initialFocus="two" />);
-        fireEvent.click(screen.getByTestId('reference'));
-        await flushMicrotasks();
-
-        expect(screen.getByTestId('two')).toHaveFocus();
-      });
-
-      test('respects autoFocus', async () => {
-        render(
-          <App>
-            <input autoFocus data-testid="input" />
-          </App>,
+  describe('return focus', () => {
+    it.skipIf(isJSDOM).each([{ name: 'popup' }, { name: 'trigger' }])(
+      'returns focus on Escape when only the $name is inside an iframe',
+      async ({ name }) => {
+        const iframe = document.body.appendChild(document.createElement('iframe'));
+        onTestFinished(() => iframe.remove());
+        const frame = iframe.contentDocument!;
+        const triggerDoc = name === 'trigger' ? frame : document;
+        const popupDoc = name === 'popup' ? frame : document;
+        const container = triggerDoc.body.appendChild(triggerDoc.createElement('div'));
+        onTestFinished(() => container.remove());
+        const { user } = await render(
+          <Dialog.Root>
+            <Dialog.Trigger>Open</Dialog.Trigger>
+            <Dialog.Portal container={popupDoc.body}>
+              <Dialog.Popup>
+                <Dialog.Close>Close</Dialog.Close>
+              </Dialog.Popup>
+            </Dialog.Portal>
+          </Dialog.Root>,
+          { container },
         );
-        fireEvent.click(screen.getByTestId('reference'));
-        await flushMicrotasks();
-        expect(screen.getByTestId('input')).toHaveFocus();
-      });
-
-      test('focuses without a frame delay when a screen reader press opens it', async () => {
-        render(<MouseDownApp />);
-
-        // A screen reader press is a `mousedown` with `detail: 0`.
-        fireEvent.mouseDown(screen.getByTestId('reference'), { detail: 0 });
-
-        vi.spyOn(window, 'requestAnimationFrame').mockImplementation(() => 0);
-        await flushMicrotasks();
-
-        expect(screen.getByTestId('one')).toHaveFocus();
-      });
-
-      test('keeps the frame delay for a real mouse press', async () => {
-        render(<MouseDownApp />);
-
-        fireEvent.mouseDown(screen.getByTestId('reference'), { detail: 1 });
-
-        vi.spyOn(window, 'requestAnimationFrame').mockImplementation(() => 0);
-        await flushMicrotasks();
-
-        expect(screen.getByTestId('one')).not.toHaveFocus();
-      });
-    });
-
-    describe('prop: returnFocus', () => {
-      test('when true', async () => {
-        const { rerender } = render(<App />);
-
-        screen.getByTestId('reference').focus();
-        fireEvent.click(screen.getByTestId('reference'));
-        await flushMicrotasks();
-
-        expect(screen.getByTestId('one')).toHaveFocus();
-
-        act(() => screen.getByTestId('two').focus());
-
-        rerender(<App returnFocus={false} />);
-
-        expect(screen.getByTestId('two')).toHaveFocus();
-
-        fireEvent.click(screen.getByTestId('three'));
-        expect(screen.getByTestId('reference')).not.toHaveFocus();
-      });
-
-      test('when false', async () => {
-        render(<App returnFocus={false} />);
-
-        screen.getByTestId('reference').focus();
-        fireEvent.click(screen.getByTestId('reference'));
-        await flushMicrotasks();
-
-        expect(screen.getByTestId('one')).toHaveFocus();
-
-        fireEvent.click(screen.getByTestId('three'));
-        expect(screen.getByTestId('reference')).not.toHaveFocus();
-      });
-
-      test('ref', async () => {
-        function Test() {
-          const ref = React.useRef<HTMLInputElement | null>(null);
-          return (
-            <div>
-              <input />
-              <input data-testid="focus-target" ref={ref} />
-              <input />
-              <App returnFocus={ref} />
-            </div>
-          );
-        }
-
-        render(<Test />);
-        screen.getByTestId('reference').focus();
-        fireEvent.click(screen.getByTestId('reference'));
-        await flushMicrotasks();
-
-        fireEvent.click(screen.getByTestId('three'));
-        await flushMicrotasks();
-        expect(screen.getByTestId('focus-target')).toHaveFocus();
-      });
-
-      test('always returns to the reference for nested elements', async () => {
-        const NestedDialog: React.FC<DialogProps> = (props) => {
-          const parentId = useFloatingParentNodeId();
-
-          if (parentId == null) {
-            return (
-              <FloatingTree>
-                <Dialog {...props} />
-              </FloatingTree>
-            );
-          }
-
-          return <Dialog {...props} />;
-        };
-
-        render(
-          <NestedDialog
-            render={({ close }) => (
-              <>
-                <NestedDialog
-                  render={({ close }) => (
-                    <button onClick={close} data-testid="close-nested-dialog" />
-                  )}
-                >
-                  <button data-testid="open-nested-dialog" />
-                </NestedDialog>
-                <button onClick={close} data-testid="close-dialog" />
-              </>
-            )}
-          >
-            <button data-testid="open-dialog" />
-          </NestedDialog>,
-        );
-
-        await userEvent.click(screen.getByTestId('open-dialog'));
-        await userEvent.click(screen.getByTestId('open-nested-dialog'));
-
-        expect(screen.getByTestId('close-nested-dialog')).toBeInTheDocument();
-
-        fireEvent.pointerDown(document.body);
-
-        expect(screen.queryByTestId('close-nested-dialog')).not.toBeInTheDocument();
-
-        fireEvent.pointerDown(document.body);
-
-        expect(screen.queryByTestId('close-dialog')).not.toBeInTheDocument();
-      });
-
-      test('return to the first focusable descendent of the reference, if the reference is not focusable', async () => {
-        render(
-          <Dialog render={({ close }) => <button onClick={close} data-testid="close-dialog" />}>
-            <div data-testid="non-focusable-reference">
-              <button data-testid="open-dialog" />
-            </div>
-          </Dialog>,
-        );
-        screen.getByTestId('open-dialog').focus();
-        await userEvent.keyboard('{Enter}');
-
-        expect(screen.getByTestId('close-dialog')).toBeInTheDocument();
-
-        await userEvent.keyboard('{Esc}');
-
-        expect(screen.queryByTestId('close-dialog')).not.toBeInTheDocument();
-
-        expect(screen.getByTestId('open-dialog')).toHaveFocus();
-      });
-
-      test('preserves tabbable context next to reference element if removed (modal)', async () => {
-        function App() {
-          const [isOpen, setIsOpen] = React.useState(false);
-          const [removed, setRemoved] = React.useState(false);
-
-          const { refs, context } = useFloating({
-            open: isOpen,
-            onOpenChange: setIsOpen,
-          });
-
-          const click = useClick(context.rootStore);
-
-          const { getReferenceProps, getFloatingProps } = useTestInteractions([click]);
-
-          return (
-            <>
-              {!removed && (
-                <button ref={refs.setReference} {...getReferenceProps()} data-testid="reference" />
-              )}
-              {isOpen && (
-                <FloatingPortal>
-                  <FloatingFocusManager store={context.rootStore}>
-                    <div ref={refs.setFloating} {...getFloatingProps()}>
-                      <button
-                        data-testid="remove"
-                        onClick={() => {
-                          setRemoved(true);
-                          setIsOpen(false);
-                        }}
-                      >
-                        remove
-                      </button>
-                    </div>
-                  </FloatingFocusManager>
-                </FloatingPortal>
-              )}
-              <button data-testid="fallback" />
-            </>
-          );
-        }
-
-        render(<App />);
-
-        fireEvent.click(screen.getByTestId('reference'));
-        await flushMicrotasks();
-
-        fireEvent.click(screen.getByTestId('remove'));
-        await flushMicrotasks();
-
-        await userEvent.tab();
-
-        expect(screen.getByTestId('fallback')).toHaveFocus();
-      });
-
-      test('preserves tabbable context next to reference element if removed (non-modal)', async () => {
-        function App() {
-          const [isOpen, setIsOpen] = React.useState(false);
-          const [removed, setRemoved] = React.useState(false);
-
-          const { refs, context } = useFloating({
-            open: isOpen,
-            onOpenChange: setIsOpen,
-          });
-
-          const click = useClick(context.rootStore);
-
-          const { getReferenceProps, getFloatingProps } = useTestInteractions([click]);
-
-          return (
-            <>
-              {!removed && (
-                <button ref={refs.setReference} {...getReferenceProps()} data-testid="reference" />
-              )}
-              {isOpen && (
-                <FloatingPortal>
-                  <FloatingFocusManager store={context.rootStore} modal={false}>
-                    <div ref={refs.setFloating} {...getFloatingProps()}>
-                      <button
-                        data-testid="remove"
-                        onClick={() => {
-                          setRemoved(true);
-                          setIsOpen(false);
-                        }}
-                      >
-                        remove
-                      </button>
-                    </div>
-                  </FloatingFocusManager>
-                </FloatingPortal>
-              )}
-              <button data-testid="fallback" />
-            </>
-          );
-        }
-
-        render(<App />);
-
-        fireEvent.click(screen.getByTestId('reference'));
-        await flushMicrotasks();
-
-        fireEvent.click(screen.getByTestId('remove'));
-        await flushMicrotasks();
-
-        await userEvent.tab();
-
-        expect(screen.getByTestId('fallback')).toHaveFocus();
-      });
-
-      test.skipIf(!isJSDOM)(
-        'does not return focus to reference on outside press when preventScroll is not supported',
-        async () => {
-          function App() {
-            const [isOpen, setIsOpen] = React.useState(false);
-
-            const { refs, context } = useFloating({
-              open: isOpen,
-              onOpenChange: setIsOpen,
-            });
-
-            const click = useClick(context.rootStore);
-            const dismiss = useDismiss(context.rootStore);
-
-            const { getReferenceProps, getFloatingProps } = useTestInteractions([click, dismiss]);
-
-            return (
-              <>
-                <button ref={refs.setReference} {...getReferenceProps()}>
-                  reference
-                </button>
-                {isOpen && (
-                  <FloatingFocusManager store={context.rootStore}>
-                    <div ref={refs.setFloating} {...getFloatingProps()} data-testid="floating" />
-                  </FloatingFocusManager>
-                )}
-              </>
-            );
-          }
-
-          render(<App />);
-
-          await userEvent.click(screen.getByText('reference'));
-          await flushMicrotasks();
-
-          expect(screen.getByTestId('floating')).toHaveFocus();
-
-          await userEvent.click(document.body);
-          await flushMicrotasks();
-
-          expect(screen.getByText('reference')).not.toHaveFocus();
-        },
-      );
-
-      test('returns focus to reference on outside press when preventScroll is supported', async () => {
-        const originalFocus = HTMLElement.prototype.focus;
-        Object.defineProperty(HTMLElement.prototype, 'focus', {
-          configurable: true,
-          writable: true,
-          value(options: any) {
-            // eslint-disable-next-line @typescript-eslint/no-unused-expressions
-            options && options.preventScroll;
-            return originalFocus.call(this, options);
-          },
-        });
-
-        function App() {
-          const [isOpen, setIsOpen] = React.useState(false);
-
-          const { refs, context } = useFloating({
-            open: isOpen,
-            onOpenChange: setIsOpen,
-          });
-
-          const click = useClick(context.rootStore);
-          const dismiss = useDismiss(context.rootStore);
-
-          const { getReferenceProps, getFloatingProps } = useTestInteractions([click, dismiss]);
-
-          return (
-            <>
-              <button ref={refs.setReference} {...getReferenceProps()}>
-                reference
-              </button>
-              {isOpen && (
-                <FloatingFocusManager store={context.rootStore}>
-                  <div ref={refs.setFloating} {...getFloatingProps()} data-testid="floating" />
-                </FloatingFocusManager>
-              )}
-            </>
-          );
-        }
-
-        render(<App />);
-
-        await userEvent.click(screen.getByText('reference'));
-        await flushMicrotasks();
-
-        expect(screen.getByTestId('floating')).toHaveFocus();
-
-        await userEvent.click(document.body);
-        await flushMicrotasks();
-
-        expect(screen.getByText('reference')).toHaveFocus();
-
-        HTMLElement.prototype.focus = originalFocus;
-      });
-
-      test('passes focusVisible when returning focus after keyboard close', async () => {
-        function App() {
-          const [isOpen, setIsOpen] = React.useState(false);
-
-          const { refs, context } = useFloating({
-            open: isOpen,
-            onOpenChange: setIsOpen,
-          });
-
-          const click = useClick(context.rootStore);
-          const dismiss = useDismiss(context.rootStore);
-
-          const { getReferenceProps, getFloatingProps } = useTestInteractions([click, dismiss]);
-
-          return (
-            <>
-              <button ref={refs.setReference} {...getReferenceProps()}>
-                reference
-              </button>
-              {isOpen && (
-                <FloatingFocusManager store={context.rootStore}>
-                  <div ref={refs.setFloating} {...getFloatingProps()} data-testid="floating" />
-                </FloatingFocusManager>
-              )}
-            </>
-          );
-        }
-
-        render(<App />);
-
-        const reference = screen.getByText('reference');
-        await userEvent.click(reference);
-        await flushMicrotasks();
-
-        expect(screen.getByTestId('floating')).toHaveFocus();
-
-        const focusSpy = vi.spyOn(reference, 'focus');
-
-        try {
-          await userEvent.keyboard('{Escape}');
-
-          await waitFor(() => {
-            expect(focusSpy).toHaveBeenCalledWith({
-              preventScroll: true,
-              focusVisible: true,
-            });
-          });
-        } finally {
-          focusSpy.mockRestore();
-        }
-      });
-
-      test('omits focusVisible when returning focus after pointer close', async () => {
-        function App() {
-          const [isOpen, setIsOpen] = React.useState(false);
-
-          const { refs, context } = useFloating({
-            open: isOpen,
-            onOpenChange: setIsOpen,
-          });
-
-          const click = useClick(context.rootStore);
-          const dismiss = useDismiss(context.rootStore);
-
-          const { getReferenceProps, getFloatingProps } = useTestInteractions([click, dismiss]);
-
-          return (
-            <>
-              <button ref={refs.setReference} {...getReferenceProps()}>
-                reference
-              </button>
-              {isOpen && (
-                <FloatingFocusManager store={context.rootStore}>
-                  <div ref={refs.setFloating} {...getFloatingProps()} data-testid="floating" />
-                </FloatingFocusManager>
-              )}
-            </>
-          );
-        }
-
-        render(<App />);
-
-        const reference = screen.getByText('reference');
-        await userEvent.click(reference);
-        await flushMicrotasks();
-
-        expect(screen.getByTestId('floating')).toHaveFocus();
-
-        const focusSpy = vi.spyOn(reference, 'focus');
-
-        try {
-          // Closing with a pointer must not force `:focus-visible`; `focusVisible`
-          // is omitted entirely so the browser's own heuristics decide.
-          await userEvent.click(reference);
-
-          await waitFor(() => {
-            expect(focusSpy).toHaveBeenCalledWith({ preventScroll: true });
-          });
-          expect(focusSpy).not.toHaveBeenCalledWith(
-            expect.objectContaining({ focusVisible: true }),
-          );
-        } finally {
-          focusSpy.mockRestore();
-        }
-      });
-
-      test('does not return focus while open when the reference changes', async () => {
-        function App(props: { useSecond?: boolean }) {
-          const [isOpen, setIsOpen] = React.useState(false);
-
-          const { refs, context } = useFloating({ open: isOpen, onOpenChange: setIsOpen });
-
-          const click = useClick(context.rootStore);
-          const { getReferenceProps, getFloatingProps } = useTestInteractions([click]);
-
-          return (
-            <>
-              <button
-                data-testid="first"
-                ref={props.useSecond ? undefined : refs.setReference}
-                {...getReferenceProps()}
-              />
-              <button data-testid="second" ref={props.useSecond ? refs.setReference : undefined} />
-              {isOpen && (
-                <FloatingFocusManager store={context.rootStore}>
-                  <div ref={refs.setFloating} {...getFloatingProps()}>
-                    <button data-testid="child" />
-                    <button data-testid="close" onClick={() => setIsOpen(false)} />
-                  </div>
-                </FloatingFocusManager>
-              )}
-            </>
-          );
-        }
-
-        const { rerender } = render(<App />);
-
-        await userEvent.click(screen.getByTestId('first'));
-        await flushMicrotasks();
-
-        const child = screen.getByTestId('child');
+        const trigger = container.querySelector('button')!;
+        await user.click(trigger);
+        const close = popupDoc.querySelector('button')!;
+        // Compare outside `toBe`: printing an element from another realm reads its React props, and
+        // React 18 warns about that.
+        await waitFor(() => expect(popupDoc.activeElement === close).toBe(true));
+        fireEvent.keyDown(close, { key: 'Escape' });
+        await waitFor(() => expect(triggerDoc.activeElement === trigger).toBe(true));
+        expect(trigger).toHaveAttribute('aria-expanded', 'false');
+      },
+    );
+
+    describe('inside a closed shadow root', () => {
+      // The test utilities see only the host as focused. Send the key to the active element
+      // inside the closed root so it bubbles through the popup or trigger.
+      async function press(root: ShadowRoot | Document, key: string) {
         await act(async () => {
-          child.focus();
-        });
-
-        // The return-focus effect re-arms for the new reference while the popup stays open, so
-        // the cleanup's queued return focus must be cancelled rather than yank focus mid-open.
-        rerender(<App useSecond />);
-        await flushMicrotasks();
-
-        expect(child).toHaveFocus();
-
-        await userEvent.click(screen.getByTestId('close'));
-        await flushMicrotasks();
-
-        // The cancelled job must not have left return focus suppressed for the real close.
-        expect(screen.getByTestId('second')).toHaveFocus();
-      });
-
-      test('does not insert fallback element when return element is falsy', async () => {
-        function App() {
-          const [isOpen, setIsOpen] = React.useState(false);
-
-          const { refs, context } = useFloating({ open: isOpen, onOpenChange: setIsOpen });
-
-          const click = useClick(context.rootStore);
-          const { getReferenceProps, getFloatingProps } = useTestInteractions([click]);
-
-          return (
-            <>
-              <button data-testid="reference" ref={refs.setReference} {...getReferenceProps()} />
-              <FloatingPortal>
-                {isOpen && (
-                  <FloatingFocusManager store={context.rootStore} returnFocus={() => undefined}>
-                    <div ref={refs.setFloating} {...getFloatingProps()}>
-                      <button data-testid="close" onClick={() => setIsOpen(false)} />
-                    </div>
-                  </FloatingFocusManager>
-                )}
-              </FloatingPortal>
-            </>
+          root.activeElement!.dispatchEvent(
+            new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, composed: true }),
           );
-        }
-
-        render(<App />);
-
-        const reference = screen.getByTestId('reference');
-        await userEvent.click(reference);
-        await flushMicrotasks();
-
-        expect(reference.nextElementSibling).toBeNull();
-
-        await userEvent.click(screen.getByTestId('close'));
-
-        await waitFor(() => {
-          expect(screen.queryByTestId('close')).toBeNull();
         });
-
-        expect(reference.nextElementSibling).toBeNull();
-      });
-    });
-
-    describe('iframe focus navigation', () => {
-      function App({ iframe }: { iframe: HTMLElement }) {
-        return (
-          <div>
-            <a href="#">prev iframe link</a>
-            <Popover
-              portalRef={iframe}
-              render={() => (
-                <div data-testid="popover">
-                  <a href="#">popover link 1</a>
-                  <a href="#">popover link 2</a>
-                </div>
-              )}
-            >
-              <button>Open</button>
-            </Popover>
-            <a href="#">next iframe link</a>
-          </div>
-        );
       }
 
-      function Popover({
-        children,
-        render,
-        portalRef,
-      }: {
-        children: React.ReactElement;
-        render: () => React.ReactNode;
-        portalRef?: HTMLElement;
-      }) {
-        const [open, setOpen] = React.useState(false);
-
-        const { floatingStyles, refs, context } = useFloating({
-          open,
-          onOpenChange: setOpen,
-        });
-
-        const click = useClick(context.rootStore);
-        const dismiss = useDismiss(context.rootStore);
-
-        const { getReferenceProps, getFloatingProps } = useTestInteractions([click, dismiss]);
-
-        return (
-          <>
-            {React.cloneElement(children, getReferenceProps({ ref: refs.setReference }))}
-            {open && (
-              <FloatingPortal container={portalRef}>
-                <FloatingFocusManager store={context.rootStore} modal={false}>
-                  <div ref={refs.setFloating} style={floatingStyles} {...getFloatingProps()}>
-                    {render()}
-                  </div>
-                </FloatingFocusManager>
-              </FloatingPortal>
-            )}
-          </>
-        );
-      }
-
-      function IframeApp() {
-        React.useEffect(() => {
-          function createIframe() {
-            const innerRoot = document.querySelector('#innerRoot');
-            const iframe = document.createElement('iframe');
-            iframe.setAttribute('data-testid', 'iframe');
-            iframe.src = 'about:blank';
-            iframe.style.height = '300px';
-
-            innerRoot?.appendChild(iframe);
-
-            // Properly open, write, and close the iframe document.
-            const iframeDoc = iframe.contentWindow?.document;
-            if (iframeDoc) {
-              iframeDoc.open();
-              iframeDoc.write(`<div id="rootIframe"></div>`);
-              iframeDoc.close();
-            }
-
-            const rootIframe = iframe.contentWindow?.document.getElementById('rootIframe');
-            return rootIframe;
-          }
-
-          const root = createIframe();
-          if (root) {
-            ReactDOMClient.createRoot(root).render(<App iframe={root} />);
-          }
-        }, []);
-
-        return (
-          <>
-            <a href="#">Outside link 1</a>
-            <div id="innerRoot" />
-            <a href="#">Outside link 2</a>
-          </>
-        );
-      }
-
-      /* eslint-disable testing-library/prefer-screen-queries */
-      // "Should not already be working"(?) when trying to click within the iframe
-      // https://github.com/react/react/pull/32441
-      test.skipIf(!isJSDOM)('tabs from the popover to the next element in the iframe', async () => {
-        render(<IframeApp />);
-
-        const iframe: HTMLIFrameElement = await screen.findByTestId('iframe');
-        const iframeDoc = iframe.contentDocument || iframe.contentWindow?.document;
-        const iframeWithin = iframeDoc ? within(iframeDoc.body) : screen;
-
-        // The popover renders inside an iframe and the renderer's `user` is bound to the
-        // top-level document, so user-event needs an instance for the iframe's document.
-        // eslint-disable-next-line base-ui-test/no-standalone-user-event-setup
-        const user = userEvent.setup({ document: iframeDoc });
-
-        await user.click(iframeWithin.getByRole('button', { name: 'Open' }));
-
-        expect(iframeWithin.getByTestId('popover')).toBeInTheDocument();
-
-        await user.tab();
-        await user.tab();
-
-        expect(isFocused(iframeWithin.getByText('next iframe link'))).toBe(true);
-      });
-
-      // "Should not already be working"(?) when trying to click within the iframe
-      // https://github.com/react/react/pull/32441
-      test.skipIf(!isJSDOM)(
-        'shift+tab from the popover to the previous element in the iframe',
-        async () => {
-          render(<IframeApp />);
-
-          const iframe: HTMLIFrameElement = await screen.findByTestId('iframe');
-          const iframeDoc = iframe.contentDocument || iframe.contentWindow?.document;
-          const iframeWithin = iframeDoc ? within(iframeDoc.body) : screen;
-
-          // The popover renders inside an iframe and the renderer's `user` is bound to the
-          // top-level document, so user-event needs an instance for the iframe's document.
-          // eslint-disable-next-line base-ui-test/no-standalone-user-event-setup
-          const user = userEvent.setup({ document: iframeDoc });
-
-          await user.click(iframeWithin.getByRole('button', { name: 'Open' }));
-
-          expect(iframeWithin.getByTestId('popover')).toBeInTheDocument();
-
-          await user.tab({ shift: true });
-
-          expect(isFocused(iframeWithin.getByRole('button', { name: 'Open' }))).toBe(true);
+      it.each([
+        { name: 'unmounted', keepMounted: false, defaultPortal: false },
+        { name: 'kept mounted', keepMounted: true, defaultPortal: false },
+        { name: 'portaled into the document', keepMounted: false, defaultPortal: true },
+      ])(
+        'returns focus after ArrowDown and Escape when a menu is $name',
+        async ({ keepMounted, defaultPortal }) => {
+          const { root, container } = createShadowContainer();
+          const portal = defaultPortal ? document : root;
+          await render(
+            <Menu.Root>
+              <Menu.Trigger>Open</Menu.Trigger>
+              <Menu.Portal container={defaultPortal ? undefined : root} keepMounted={keepMounted}>
+                <Menu.Positioner>
+                  <Menu.Popup>
+                    <Menu.Item>First</Menu.Item>
+                  </Menu.Popup>
+                </Menu.Positioner>
+              </Menu.Portal>
+            </Menu.Root>,
+            { container },
+          );
+          const trigger = container.querySelector('button')!;
+          await act(async () => trigger.focus());
+          expect(root.activeElement).toBe(trigger);
+          await press(root, 'ArrowDown');
+          await waitFor(() => {
+            expect(portal.activeElement?.textContent).toBe('First');
+          });
+          await press(portal, 'Escape');
+          await waitFor(() => {
+            expect(root.activeElement).toBe(trigger);
+          });
+          expect(trigger).toHaveAttribute('aria-expanded', 'false');
+          expect(Boolean(portal.querySelector('[role="menu"]'))).toBe(keepMounted);
         },
       );
-    });
-    /* eslint-enable testing-library/prefer-screen-queries */
 
-    describe('prop: modal', () => {
-      test('when true', async () => {
-        render(<App modal />);
-
-        fireEvent.click(screen.getByTestId('reference'));
-        await flushMicrotasks();
-
-        await userEvent.tab();
-        expect(screen.getByTestId('two')).toHaveFocus();
-
-        await userEvent.tab();
-        expect(screen.getByTestId('three')).toHaveFocus();
-
-        await userEvent.tab();
-        expect(screen.getByTestId('one')).toHaveFocus();
-
-        await userEvent.tab({ shift: true });
-        expect(screen.getByTestId('three')).toHaveFocus();
-
-        await userEvent.tab({ shift: true });
-        expect(screen.getByTestId('two')).toHaveFocus();
-
-        await userEvent.tab({ shift: true });
-        expect(screen.getByTestId('one')).toHaveFocus();
-
-        await userEvent.tab({ shift: true });
-        expect(screen.getByTestId('three')).toHaveFocus();
-
-        await userEvent.tab();
-        expect(screen.getByTestId('one')).toHaveFocus();
-      });
-
-      test('wraps focus within the same frame as the Tab', async () => {
-        render(<App modal />);
-
-        fireEvent.click(screen.getByTestId('reference'));
-        await flushMicrotasks();
-
-        act(() => screen.getByTestId('three').focus());
-        expect(screen.getByTestId('three')).toHaveFocus();
-
-        vi.spyOn(window, 'requestAnimationFrame').mockImplementation(() => 0);
-
-        await userEvent.tab();
-        expect(screen.getByTestId('one')).toHaveFocus();
-
-        await userEvent.tab({ shift: true });
-        expect(screen.getByTestId('three')).toHaveFocus();
-      });
-
-      test('when false', async () => {
-        render(<App modal={false} />);
-
-        fireEvent.click(screen.getByTestId('reference'));
-        await flushMicrotasks();
-
-        await userEvent.tab();
-        expect(screen.getByTestId('two')).toHaveFocus();
-
-        await userEvent.tab();
-        expect(screen.getByTestId('three')).toHaveFocus();
-
-        await userEvent.tab();
-
-        // Wait for the setTimeout that wraps onOpenChange(false).
-        await act(() => new Promise((resolve) => setTimeout(resolve)));
-
-        // Focus leaving the floating element closes it.
-        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-
-        expect(screen.getByTestId('last')).toHaveFocus();
-      });
-
-      test('closeOnFocusOut: false keeps a non-modal element open when focus leaves', async () => {
-        render(<App modal={false} closeOnFocusOut={false} />);
-
-        fireEvent.click(screen.getByTestId('reference'));
-        await flushMicrotasks();
-
-        expect(screen.getByTestId('floating')).toBeInTheDocument();
-
-        await userEvent.tab();
-        expect(screen.getByTestId('two')).toHaveFocus();
-
-        await userEvent.tab();
-        expect(screen.getByTestId('three')).toHaveFocus();
-
-        // Move focus out of the floating element entirely.
-        await userEvent.tab();
-
-        // Wait for the (potential) setTimeout that wraps onOpenChange(false).
-        await act(() => new Promise((resolve) => setTimeout(resolve)));
-
-        // With `closeOnFocusOut={false}`, focus leaving the floating element does not close it.
-        expect(screen.getByTestId('floating')).toBeInTheDocument();
-        expect(screen.getByTestId('last')).toHaveFocus();
-      });
-
-      test('clicking a nested click trigger does not suppress the next focus-out close', async () => {
+      it('leaves focus on an editor that autofocuses as the dialog portal unmounts', async () => {
+        const { root, container } = createShadowContainer();
         function App() {
-          const [open, setOpen] = React.useState(false);
-          const { refs, context } = useFloating({
-            open,
-            onOpenChange: setOpen,
-          });
-
+          const [editing, setEditing] = React.useState(false);
           return (
-            <>
-              <button
-                data-testid="reference"
-                ref={refs.setReference}
-                onClick={() => setOpen(true)}
-              />
-              {open && (
-                <FloatingFocusManager store={context.rootStore} modal={false}>
-                  <div role="dialog" ref={refs.setFloating} data-testid="floating">
-                    <button data-base-ui-click-trigger="" data-testid="nested-trigger" />
-                  </div>
-                </FloatingFocusManager>
+            <Dialog.Root onOpenChange={(open) => setEditing(!open)}>
+              <Dialog.Trigger>Open</Dialog.Trigger>
+              {editing ? (
+                <input autoFocus />
+              ) : (
+                <Dialog.Portal container={root}>
+                  <Dialog.Popup>
+                    <Dialog.Close>Edit</Dialog.Close>
+                  </Dialog.Popup>
+                </Dialog.Portal>
               )}
-              <button data-testid="last" />
-            </>
+            </Dialog.Root>
           );
         }
-
-        render(<App />);
-
-        await userEvent.click(screen.getByTestId('reference'));
-        await flushMicrotasks();
-
-        await userEvent.click(screen.getByTestId('nested-trigger'));
-        await act(() => new Promise((resolve) => setTimeout(resolve)));
-
-        await userEvent.tab();
-        await act(() => new Promise((resolve) => setTimeout(resolve)));
-
-        expect(screen.queryByTestId('floating')).not.toBeInTheDocument();
-        expect(screen.getByTestId('last')).toHaveFocus();
-      });
-
-      test('false - comboboxes do not hide all other nodes', async () => {
-        function App() {
-          const [open, setOpen] = React.useState(false);
-          const { refs, context } = useFloating({
-            open,
-            onOpenChange: setOpen,
-          });
-
-          return (
-            <>
-              <input
-                role="combobox"
-                data-testid="reference"
-                ref={refs.setReference}
-                onFocus={() => setOpen(true)}
-              />
-              <button data-testid="btn-1" />
-              <button data-testid="btn-2" />
-              {open && (
-                <FloatingFocusManager store={context.rootStore} modal={false}>
-                  <div role="listbox" ref={refs.setFloating} data-testid="floating" />
-                </FloatingFocusManager>
-              )}
-            </>
-          );
-        }
-
-        render(<App />);
-
-        fireEvent.focus(screen.getByTestId('reference'));
-        await flushMicrotasks();
-
-        expect(screen.getByTestId('reference')).not.toHaveAttribute('inert');
-        expect(screen.getByTestId('floating')).not.toHaveAttribute('inert');
-        expect(screen.getByTestId('btn-1')).not.toHaveAttribute('inert');
-        expect(screen.getByTestId('btn-2')).not.toHaveAttribute('inert');
-      });
-
-      test('fallback to floating element when it has no tabbable content', async () => {
-        function App() {
-          const { refs, context } = useFloating({ open: true });
-          return (
-            <>
-              <button data-testid="reference" ref={refs.setReference} />
-              <FloatingFocusManager store={context.rootStore} modal>
-                <div ref={refs.setFloating} data-testid="floating" tabIndex={-1} />
-              </FloatingFocusManager>
-            </>
-          );
-        }
-
-        render(<App />);
-        await flushMicrotasks();
-
+        const { user } = await render(<App />, { container });
+        await user.click(container.querySelector('button')!);
         await waitFor(() => {
-          expect(screen.getByTestId('floating')).toHaveFocus();
+          expect(root.activeElement?.textContent).toBe('Edit');
         });
-        await userEvent.tab();
-        expect(screen.getByTestId('floating')).toHaveFocus();
-        await userEvent.tab({ shift: true });
-        expect(screen.getByTestId('floating')).toHaveFocus();
-      });
-
-      test('mixed modality and nesting', async () => {
-        interface Props {
-          open?: boolean;
-          modal?: boolean;
-          render: (props: { close: () => void }) => React.ReactNode;
-          children?: React.JSX.Element;
-          sideChildren?: React.JSX.Element;
-        }
-
-        const Dialog = ({
-          render,
-          open: controlledOpen,
-          modal = true,
-          children,
-          sideChildren,
-        }: Props) => {
-          const [internalOpen, setOpen] = React.useState(false);
-          const nodeId = useFloatingNodeId();
-          const open = controlledOpen !== undefined ? controlledOpen : internalOpen;
-
-          const { refs, context } = useFloating({
-            open,
-            onOpenChange: setOpen,
-            nodeId,
-          });
-
-          const { getReferenceProps, getFloatingProps } = useTestInteractions([
-            useClick(context.rootStore),
-            useDismiss(context.rootStore, { bubbles: false }),
-          ]);
-
-          return (
-            <FloatingNode id={nodeId}>
-              {children &&
-                React.cloneElement(
-                  children,
-                  getReferenceProps({ ref: refs.setReference, ...children.props }),
-                )}
-              <FloatingPortal>
-                {open && (
-                  <FloatingFocusManager store={context.rootStore} modal={modal}>
-                    <div {...getFloatingProps({ ref: refs.setFloating })}>
-                      {render({
-                        close: () => setOpen(false),
-                      })}
-                    </div>
-                  </FloatingFocusManager>
-                )}
-              </FloatingPortal>
-              {sideChildren}
-            </FloatingNode>
-          );
-        };
-
-        const NestedDialog: React.FC<Props> = (props) => {
-          const parentId = useFloatingParentNodeId();
-
-          if (parentId == null) {
-            return (
-              <FloatingTree>
-                <Dialog {...props} />
-              </FloatingTree>
-            );
-          }
-
-          return <Dialog {...props} />;
-        };
-
-        const App = () => {
-          const [sideDialogOpen, setSideDialogOpen] = React.useState(false);
-          return (
-            <NestedDialog
-              modal={false}
-              render={({ close }) => (
-                <>
-                  <button onClick={close} data-testid="close-dialog" />
-                  <button
-                    onClick={() => setSideDialogOpen(true)}
-                    data-testid="open-nested-dialog"
-                  />
-                </>
-              )}
-              sideChildren={
-                <NestedDialog
-                  modal
-                  open={sideDialogOpen}
-                  render={({ close }) => (
-                    <button onClick={close} data-testid="close-nested-dialog" />
-                  )}
-                />
-              }
-            >
-              <button data-testid="open-dialog" />
-            </NestedDialog>
-          );
-        };
-
-        render(<App />);
-
-        await userEvent.click(screen.getByTestId('open-dialog'));
-        await userEvent.click(screen.getByTestId('open-nested-dialog'));
-
-        expect(screen.getByTestId('close-dialog')).toBeInTheDocument();
-        expect(screen.getByTestId('close-nested-dialog')).toBeInTheDocument();
-      });
-
-      test('true - applies aria-hidden to outside nodes', async () => {
-        function App() {
-          const [isOpen, setIsOpen] = React.useState(false);
-          const { refs, context } = useFloating({
-            open: isOpen,
-            onOpenChange: setIsOpen,
-          });
-
-          return (
-            <>
-              <input
-                data-testid="reference"
-                ref={refs.setReference}
-                onClick={() => setIsOpen((v) => !v)}
-              />
-              <div data-testid="outside-wrapper">
-                <div data-testid="aria-live" aria-live="polite" />
-                <button data-testid="btn-1" />
-                <button data-testid="btn-2" />
-              </div>
-              {isOpen && (
-                <FloatingFocusManager store={context.rootStore}>
-                  <div ref={refs.setFloating} data-testid="floating" />
-                </FloatingFocusManager>
-              )}
-            </>
-          );
-        }
-
-        render(<App />);
-
-        fireEvent.click(screen.getByTestId('reference'));
+        await press(root, 'Escape');
+        await waitFor(() => {
+          expect(container.querySelector('input')).toBeInstanceOf(HTMLInputElement);
+        });
         await flushMicrotasks();
-
-        expect(screen.getByTestId('reference')).toHaveAttribute('aria-hidden', 'true');
-        expect(screen.getByTestId('floating')).not.toHaveAttribute('aria-hidden');
-        expect(screen.getByTestId('aria-live')).not.toHaveAttribute('aria-hidden');
-        expect(screen.getByTestId('btn-1')).toHaveAttribute('aria-hidden', 'true');
-        expect(screen.getByTestId('btn-2')).toHaveAttribute('aria-hidden', 'true');
-
-        fireEvent.click(screen.getByTestId('reference'));
-
-        expect(screen.getByTestId('reference')).not.toHaveAttribute('aria-hidden');
-        expect(screen.getByTestId('aria-live')).not.toHaveAttribute('aria-hidden');
-        expect(screen.getByTestId('btn-1')).not.toHaveAttribute('aria-hidden');
-        expect(screen.getByTestId('btn-2')).not.toHaveAttribute('aria-hidden');
-      });
-
-      test('true - keeps supplied inside elements outside the floating node exposed to assistive tech', async () => {
-        function App() {
-          const [isOpen, setIsOpen] = React.useState(false);
-          const dismissRef = React.useRef<HTMLButtonElement | null>(null);
-          const { refs, context } = useFloating({
-            open: isOpen,
-            onOpenChange: setIsOpen,
-          });
-
-          return (
-            <>
-              <input
-                data-testid="reference"
-                ref={refs.setReference}
-                onClick={() => setIsOpen((v) => !v)}
-              />
-              <div data-testid="outside-wrapper">
-                <button data-testid="outside-button" />
-              </div>
-              {isOpen && (
-                <FloatingFocusManager
-                  store={context.rootStore}
-                  getInsideElements={() => [dismissRef.current]}
-                >
-                  <>
-                    <div ref={refs.setFloating} data-testid="floating" />
-                    <button ref={dismissRef} data-testid="dismiss" />
-                  </>
-                </FloatingFocusManager>
-              )}
-            </>
-          );
-        }
-
-        render(<App />);
-
-        fireEvent.click(screen.getByTestId('reference'));
-        await flushMicrotasks();
-
-        expect(screen.getByTestId('floating')).not.toHaveAttribute('aria-hidden');
-        expect(screen.getByTestId('dismiss')).not.toHaveAttribute('aria-hidden');
-        expect(screen.getByTestId('outside-wrapper')).toHaveAttribute('aria-hidden', 'true');
-      });
-
-      test('false - does not apply inert to outside nodes', async () => {
-        function App() {
-          const [isOpen, setIsOpen] = React.useState(false);
-          const { refs, context } = useFloating({
-            open: isOpen,
-            onOpenChange: setIsOpen,
-          });
-
-          return (
-            <>
-              <input
-                data-testid="reference"
-                ref={refs.setReference}
-                onClick={() => setIsOpen((v) => !v)}
-              />
-              <div data-testid="outside-wrapper">
-                <div data-testid="aria-live" aria-live="polite" />
-                <button data-testid="btn-1" />
-                <button data-testid="btn-2" />
-              </div>
-              {isOpen && (
-                <FloatingFocusManager store={context.rootStore} modal={false}>
-                  <div role="listbox" ref={refs.setFloating} data-testid="floating" />
-                </FloatingFocusManager>
-              )}
-            </>
-          );
-        }
-
-        render(<App />);
-
-        fireEvent.click(screen.getByTestId('reference'));
-        await flushMicrotasks();
-
-        expect(screen.getByTestId('floating')).not.toHaveAttribute('inert');
-        expect(screen.getByTestId('aria-live')).not.toHaveAttribute('inert');
-        expect(screen.getByTestId('btn-1')).not.toHaveAttribute('inert');
-        expect(screen.getByTestId('btn-2')).not.toHaveAttribute('inert');
-        expect(screen.getByTestId('reference')).toHaveAttribute('data-base-ui-inert');
-        expect(screen.getByTestId('outside-wrapper')).toHaveAttribute('data-base-ui-inert');
-        expect(screen.getByTestId('btn-1')).not.toHaveAttribute('data-base-ui-inert');
-        expect(screen.getByTestId('btn-2')).not.toHaveAttribute('data-base-ui-inert');
-
-        fireEvent.click(screen.getByTestId('reference'));
-
-        expect(screen.getByTestId('reference')).not.toHaveAttribute('data-base-ui-inert');
-        expect(screen.getByTestId('outside-wrapper')).not.toHaveAttribute('data-base-ui-inert');
-        expect(screen.getByTestId('btn-1')).not.toHaveAttribute('data-base-ui-inert');
-        expect(screen.getByTestId('btn-2')).not.toHaveAttribute('data-base-ui-inert');
-      });
-
-      test('false - keeps marker on top-level outside ancestor when reference has siblings', async () => {
-        function App() {
-          const [isOpen, setIsOpen] = React.useState(false);
-          const { refs, context } = useFloating({
-            open: isOpen,
-            onOpenChange: setIsOpen,
-          });
-
-          return (
-            <>
-              <div data-testid="outside-wrapper">
-                <input
-                  data-testid="reference"
-                  ref={refs.setReference}
-                  onClick={() => setIsOpen((v) => !v)}
-                />
-                <button data-testid="btn-1" />
-                <button data-testid="btn-2" />
-                <div data-testid="nested-wrapper">
-                  <button data-testid="nested-btn" />
-                </div>
-              </div>
-              <div data-testid="outside-sibling" />
-              {isOpen && (
-                <FloatingFocusManager store={context.rootStore} modal={false}>
-                  <div role="listbox" ref={refs.setFloating} data-testid="floating" />
-                </FloatingFocusManager>
-              )}
-            </>
-          );
-        }
-
-        render(<App />);
-
-        fireEvent.click(screen.getByTestId('reference'));
-        await flushMicrotasks();
-
-        expect(screen.getByTestId('floating')).not.toHaveAttribute('inert');
-        expect(screen.getByTestId('outside-wrapper')).toHaveAttribute('data-base-ui-inert');
-        expect(screen.getByTestId('outside-sibling')).toHaveAttribute('data-base-ui-inert');
-        expect(screen.getByTestId('reference')).not.toHaveAttribute('data-base-ui-inert');
-        expect(screen.getByTestId('btn-1')).not.toHaveAttribute('data-base-ui-inert');
-        expect(screen.getByTestId('btn-2')).not.toHaveAttribute('data-base-ui-inert');
-        expect(screen.getByTestId('nested-wrapper')).not.toHaveAttribute('data-base-ui-inert');
-        expect(screen.getByTestId('nested-btn')).not.toHaveAttribute('data-base-ui-inert');
-
-        fireEvent.click(screen.getByTestId('reference'));
-
-        expect(screen.getByTestId('outside-wrapper')).not.toHaveAttribute('data-base-ui-inert');
-        expect(screen.getByTestId('outside-sibling')).not.toHaveAttribute('data-base-ui-inert');
-        expect(screen.getByTestId('reference')).not.toHaveAttribute('data-base-ui-inert');
-        expect(screen.getByTestId('btn-1')).not.toHaveAttribute('data-base-ui-inert');
-        expect(screen.getByTestId('btn-2')).not.toHaveAttribute('data-base-ui-inert');
-        expect(screen.getByTestId('nested-wrapper')).not.toHaveAttribute('data-base-ui-inert');
-        expect(screen.getByTestId('nested-btn')).not.toHaveAttribute('data-base-ui-inert');
+        expect(root.activeElement).toBe(container.querySelector('input'));
       });
     });
 
-    describe('prop: disabled', () => {
-      test('true -> false', async () => {
-        function App() {
-          const [isOpen, setIsOpen] = React.useState(false);
-          const [disabled, setDisabled] = React.useState(true);
+    it('goes past removed triggers to the newest remaining element', async () => {
+      function App({ first, second }: { first: boolean; second: boolean }) {
+        return (
+          <React.Fragment>
+            <button type="button" data-testid="outside" />
+            <TestDialog name="first" open={first} />
+            <TestDialog name="second" open={second} />
+          </React.Fragment>
+        );
+      }
 
-          const { refs, context } = useFloating({
-            open: isOpen,
-            onOpenChange: setIsOpen,
-          });
+      const { rerender } = await render(<App first={false} second={false} />);
+      await focus(screen.getByTestId('outside'));
 
-          return (
-            <>
-              <button
-                data-testid="reference"
-                ref={refs.setReference}
-                onClick={() => setIsOpen((v) => !v)}
-              />
-              <button data-testid="toggle" onClick={() => setDisabled((v) => !v)} />
-              {isOpen && (
-                <FloatingFocusManager store={context.rootStore} disabled={disabled}>
-                  <div ref={refs.setFloating} data-testid="floating" role="dialog" />
-                </FloatingFocusManager>
-              )}
-            </>
-          );
-        }
-
-        render(<App />);
-
-        fireEvent.click(screen.getByTestId('reference'));
-        await flushMicrotasks();
-        expect(screen.getByTestId('floating')).not.toHaveFocus();
-        fireEvent.click(screen.getByTestId('toggle'));
-        await flushMicrotasks();
-        await waitFor(() => {
-          expect(screen.getByTestId('floating')).toHaveFocus();
-        });
+      await rerender(<App first second={false} />);
+      await waitFor(() => {
+        expect(screen.getByTestId('in first')).toHaveFocus();
       });
 
-      test('when false', async () => {
-        function App() {
-          const [isOpen, setIsOpen] = React.useState(false);
-          const [disabled, setDisabled] = React.useState(false);
-
-          const { refs, context } = useFloating({
-            open: isOpen,
-            onOpenChange: setIsOpen,
-          });
-
-          const click = useClick(context.rootStore);
-
-          const { getReferenceProps, getFloatingProps } = useTestInteractions([click]);
-
-          return (
-            <>
-              <button data-testid="reference" ref={refs.setReference} {...getReferenceProps()} />
-              <button data-testid="toggle" onClick={() => setDisabled((v) => !v)} />
-              {isOpen && (
-                <FloatingFocusManager store={context.rootStore} disabled={disabled}>
-                  <div ref={refs.setFloating} data-testid="floating" {...getFloatingProps()} />
-                </FloatingFocusManager>
-              )}
-            </>
-          );
-        }
-
-        render(<App />);
-
-        fireEvent.click(screen.getByTestId('reference'));
-        await flushMicrotasks();
-        expect(screen.getByTestId('floating')).toHaveFocus();
+      await rerender(<App first second />);
+      await waitFor(() => {
+        expect(screen.getByTestId('in second')).toHaveFocus();
       });
 
-      test('supports keepMounted behavior', async () => {
-        function App() {
-          const [isOpen, setIsOpen] = React.useState(false);
-
-          const { refs, context } = useFloating({
-            open: isOpen,
-            onOpenChange: setIsOpen,
-          });
-
-          const click = useClick(context.rootStore);
-          const dismiss = useDismiss(context.rootStore);
-
-          const { getReferenceProps, getFloatingProps } = useTestInteractions([click, dismiss]);
-
-          return (
-            <>
-              <button data-testid="reference" ref={refs.setReference} {...getReferenceProps()} />
-              <FloatingFocusManager store={context.rootStore} disabled={!isOpen} modal={false}>
-                <div ref={refs.setFloating} data-testid="floating" {...getFloatingProps()}>
-                  <button data-testid="child" />
-                </div>
-              </FloatingFocusManager>
-              <button data-testid="after" />
-            </>
-          );
-        }
-
-        render(<App />);
-
-        await flushMicrotasks();
-
-        expect(screen.getByTestId('floating')).not.toHaveFocus();
-
-        fireEvent.click(screen.getByTestId('reference'));
-
-        await flushMicrotasks();
-
-        await waitFor(() => {
-          expect(screen.getByTestId('child')).toHaveFocus();
-        });
-
-        await userEvent.tab();
-
-        expect(screen.getByTestId('after')).toHaveFocus();
-
-        await userEvent.tab({ shift: true });
-
-        fireEvent.click(screen.getByTestId('reference'));
-
-        expect(screen.getByTestId('child')).toHaveFocus();
-
-        await userEvent.keyboard('{Escape}');
-
-        expect(screen.getByTestId('reference')).toHaveFocus();
+      // Removes the input that had focus when the second dialog opened.
+      await rerender(<App first={false} second />);
+      await waitFor(() => {
+        expect(screen.queryByTestId('in first')).toBe(null);
       });
 
-      test('treats a returnFocus resolver returning true as explicit', async () => {
-        function App() {
-          const [isOpen, setIsOpen] = React.useState(false);
-          const { refs, context } = useFloating({ open: isOpen, onOpenChange: setIsOpen });
+      await focus(screen.getByTestId('in second'));
 
+      await rerender(<App first={false} second={false} />);
+
+      await waitFor(() => {
+        expect(screen.getByTestId('outside')).toHaveFocus();
+      });
+    });
+
+    it.each([
+      { modal: true, expected: 'in first' },
+      { modal: false, expected: 'outside' },
+    ])(
+      'goes to $expected after a dialog opened from the body over a dialog with modal=$modal',
+      async ({ modal, expected }) => {
+        function App({ first, second }: { first: boolean; second: boolean }) {
           return (
             <React.Fragment>
-              <button
-                data-testid="reference"
-                ref={refs.setReference}
-                onClick={() => setIsOpen(true)}
-              />
-              <button data-testid="close" onClick={() => setIsOpen(false)} />
-              {isOpen && (
-                <FloatingFocusManager store={context.rootStore} returnFocus={() => true}>
-                  <div ref={refs.setFloating}>
-                    <button data-testid="child" />
-                  </div>
-                </FloatingFocusManager>
-              )}
+              <button type="button" data-testid="outside" />
+              <TestDialog name="first" open={first} modal={modal}>
+                <TestDialog name="second" open={second} />
+              </TestDialog>
             </React.Fragment>
           );
         }
 
-        render(<App />);
+        const { rerender } = await render(<App first={false} second={false} />);
+        await focus(screen.getByTestId('outside'));
 
-        await userEvent.click(screen.getByTestId('reference'));
+        await rerender(<App first second={false} />);
+        const input = await screen.findByTestId('in first');
         await waitFor(() => {
-          expect(screen.getByTestId('child')).toHaveFocus();
+          expect(input).toHaveFocus();
         });
 
-        await userEvent.click(screen.getByTestId('close'));
+        // Such as when pressing the backdrop.
+        await act(async () => input.blur());
+        expect(document.body).toHaveFocus();
 
+        await rerender(<App first second />);
         await waitFor(() => {
-          expect(screen.getByTestId('reference')).toHaveFocus();
-        });
-      });
-
-      test('uses the latest explicitReturnFocus value without moving focus while open', async () => {
-        function App(props: { explicitReturnFocus: boolean }) {
-          const [isOpen, setIsOpen] = React.useState(false);
-          const { refs, context } = useFloating({ open: isOpen, onOpenChange: setIsOpen });
-
-          return (
-            <React.Fragment>
-              <button
-                data-testid="reference"
-                ref={refs.setReference}
-                onClick={() => setIsOpen(true)}
-              />
-              <button data-testid="close" onClick={() => setIsOpen(false)} />
-              {isOpen && (
-                <FloatingFocusManager
-                  store={context.rootStore}
-                  explicitReturnFocus={props.explicitReturnFocus}
-                  modal={false}
-                >
-                  <div ref={refs.setFloating}>
-                    <button data-testid="child" />
-                  </div>
-                </FloatingFocusManager>
-              )}
-            </React.Fragment>
-          );
-        }
-
-        const { rerender } = render(<App explicitReturnFocus />);
-
-        await userEvent.click(screen.getByTestId('reference'));
-        await waitFor(() => {
-          expect(screen.getByTestId('child')).toHaveFocus();
+          expect(screen.getByTestId('in second')).toHaveFocus();
         });
 
-        rerender(<App explicitReturnFocus={false} />);
-        expect(screen.getByTestId('child')).toHaveFocus();
-
-        const close = screen.getByTestId('close');
-        await userEvent.click(close);
-        expect(close).toHaveFocus();
-      });
-
-      test('resets close modality between keep-mounted open sessions', async () => {
-        const finalFocus = vi.fn((_closeType: InteractionType) => true);
-
-        function App() {
-          const [isOpen, setIsOpen] = React.useState(false);
-
-          const { refs, context } = useFloating({
-            open: isOpen,
-            onOpenChange: setIsOpen,
-          });
-
-          const click = useClick(context.rootStore);
-          const dismiss = useDismiss(context.rootStore);
-          const { getReferenceProps, getFloatingProps } = useTestInteractions([click, dismiss]);
-
-          return (
-            <>
-              <button data-testid="reference" ref={refs.setReference} {...getReferenceProps()} />
-              <button data-testid="controlled-open" onClick={() => setIsOpen(true)} />
-              <button data-testid="controlled-close" onClick={() => setIsOpen(false)} />
-              <FloatingPortal>
-                <FloatingFocusManager
-                  store={context.rootStore}
-                  disabled={!isOpen}
-                  returnFocus={finalFocus}
-                >
-                  <div ref={refs.setFloating} {...getFloatingProps()}>
-                    <button data-testid="child" />
-                  </div>
-                </FloatingFocusManager>
-              </FloatingPortal>
-            </>
-          );
-        }
-
-        render(<App />);
-
-        const reference = screen.getByTestId('reference');
-        const focusSpy = vi.spyOn(reference, 'focus');
-
-        try {
-          await userEvent.click(reference);
-          await waitFor(() => {
-            expect(screen.getByTestId('child')).toHaveFocus();
-          });
-
-          await userEvent.keyboard('{Escape}');
-          await waitFor(() => {
-            expect(focusSpy).toHaveBeenCalledWith({
-              preventScroll: true,
-              focusVisible: true,
-            });
-          });
-          expect(finalFocus).toHaveBeenLastCalledWith('keyboard');
-
-          focusSpy.mockClear();
-
-          await userEvent.click(reference);
-          await waitFor(() => {
-            expect(screen.getByTestId('child')).toHaveFocus();
-          });
-
-          fireEvent.click(screen.getByTestId('controlled-close'));
-
-          await waitFor(() => {
-            expect(focusSpy).toHaveBeenCalledWith({ preventScroll: true });
-          });
-          expect(focusSpy).not.toHaveBeenCalledWith(
-            expect.objectContaining({ focusVisible: true }),
-          );
-          expect(finalFocus).toHaveBeenLastCalledWith('');
-
-          focusSpy.mockClear();
-          finalFocus.mockClear();
-
-          fireEvent.click(screen.getByTestId('controlled-open'));
-          await waitFor(() => {
-            expect(screen.getByTestId('child')).toHaveFocus();
-          });
-
-          fireEvent.pointerDown(reference, { pointerType: 'mouse' });
-          fireEvent.click(screen.getByTestId('controlled-close'));
-
-          await waitFor(() => {
-            expect(focusSpy).toHaveBeenCalledWith({ preventScroll: true });
-          });
-          expect(focusSpy).not.toHaveBeenCalledWith(
-            expect.objectContaining({ focusVisible: true }),
-          );
-          expect(finalFocus).toHaveBeenCalledWith('');
-
-          focusSpy.mockClear();
-          finalFocus.mockClear();
-
-          fireEvent.click(screen.getByTestId('controlled-open'));
-          await waitFor(() => {
-            expect(screen.getByTestId('child')).toHaveFocus();
-          });
-
-          fireEvent.click(reference, { detail: 0 });
-
-          await waitFor(() => {
-            expect(focusSpy).toHaveBeenCalledWith({
-              preventScroll: true,
-              focusVisible: true,
-            });
-          });
-          expect(finalFocus).toHaveBeenCalledWith('keyboard');
-        } finally {
-          focusSpy.mockRestore();
-        }
-      });
-
-      test.each<{
-        name: string;
-        pointerType: string | null;
-        detail: number;
-        expected: InteractionType;
-      }>([
-        {
-          name: 'zero detail after a mouse pointerdown',
-          pointerType: 'mouse',
-          detail: 0,
-          expected: 'keyboard',
-        },
-        {
-          name: 'nonzero detail after a touch pointerdown',
-          pointerType: 'touch',
-          detail: 1,
-          expected: 'touch',
-        },
-        {
-          name: 'nonzero detail after a pen pointerdown',
-          pointerType: 'pen',
-          detail: 1,
-          expected: 'pen',
-        },
-        {
-          name: 'nonzero detail without a pointerdown',
-          pointerType: null,
-          detail: 1,
-          expected: 'mouse',
-        },
-      ])(
-        'classifies a click with an empty pointerType: $name',
-        async ({ pointerType, detail, expected }) => {
-          const finalFocus = vi.fn((_closeType: InteractionType) => true);
-
-          function App() {
-            const [isOpen, setIsOpen] = React.useState(true);
-
-            const { refs, context } = useFloating({
-              open: isOpen,
-              onOpenChange: setIsOpen,
-            });
-
-            const click = useClick(context.rootStore);
-            const { getReferenceProps, getFloatingProps } = useTestInteractions([click]);
-
-            return (
-              <>
-                <button data-testid="reference" ref={refs.setReference} {...getReferenceProps()} />
-                <FloatingPortal>
-                  {isOpen && (
-                    <FloatingFocusManager store={context.rootStore} returnFocus={finalFocus}>
-                      <div ref={refs.setFloating} {...getFloatingProps()}>
-                        <button data-testid="child" />
-                      </div>
-                    </FloatingFocusManager>
-                  )}
-                </FloatingPortal>
-              </>
-            );
-          }
-
-          render(<App />);
-
-          const reference = screen.getByTestId('reference');
-
-          if (pointerType) {
-            fireEvent.pointerDown(reference, { pointerType });
-          }
-          // Synthesized click shape: `PointerEvent` with an empty `pointerType`.
-          fireEvent(
-            reference,
-            new PointerEvent('click', { bubbles: true, cancelable: true, detail, pointerType: '' }),
-          );
-
-          await waitFor(() => {
-            expect(finalFocus).toHaveBeenCalledWith(expected);
-          });
-        },
-      );
-
-      test('preserves keyboard close modality when reopening before focus restoration', async () => {
-        function App() {
-          const [isOpen, setIsOpen] = React.useState(false);
-          const [reopenOnClose, setReopenOnClose] = React.useState(false);
-
-          const { refs, context } = useFloating({
-            open: isOpen,
-            onOpenChange: setIsOpen,
-          });
-
-          const click = useClick(context.rootStore);
-          const dismiss = useDismiss(context.rootStore);
-          const { getReferenceProps, getFloatingProps } = useTestInteractions([click, dismiss]);
-
-          useIsoLayoutEffect(() => {
-            if (!isOpen && reopenOnClose) {
-              setReopenOnClose(false);
-              setIsOpen(true);
-            }
-          }, [isOpen, reopenOnClose]);
-
-          return (
-            <>
-              <span data-testid="open-state">{String(isOpen)}</span>
-              <button data-testid="reference" ref={refs.setReference} {...getReferenceProps()} />
-              <button data-testid="reopen-on-close" onClick={() => setReopenOnClose(true)} />
-              <FloatingPortal>
-                <FloatingFocusManager store={context.rootStore} disabled={!isOpen}>
-                  <div ref={refs.setFloating} {...getFloatingProps()}>
-                    <button data-testid="child" />
-                  </div>
-                </FloatingFocusManager>
-              </FloatingPortal>
-            </>
-          );
-        }
-
-        render(<App />);
-
-        const reference = screen.getByTestId('reference');
-        const focusSpy = vi.spyOn(reference, 'focus');
-
-        try {
-          await userEvent.click(reference);
-          await waitFor(() => {
-            expect(screen.getByTestId('child')).toHaveFocus();
-          });
-
-          fireEvent.click(screen.getByTestId('reopen-on-close'));
-          await userEvent.keyboard('{Escape}');
-
-          await waitFor(() => {
-            expect(focusSpy).toHaveBeenCalledWith({
-              preventScroll: true,
-              focusVisible: true,
-            });
-          });
-          expect(screen.getByTestId('open-state')).toHaveTextContent('true');
-        } finally {
-          focusSpy.mockRestore();
-        }
-      });
-
-      test('clears outside pointer state between keep-mounted open sessions', async () => {
-        let readInsideReactTree: () => boolean | undefined = () => false;
-
-        function App() {
-          const [isOpen, setIsOpen] = React.useState(false);
-
-          const { refs, context } = useFloating({
-            open: isOpen,
-            onOpenChange: setIsOpen,
-          });
-
-          readInsideReactTree = () => context.rootStore.context.insideReactTree;
-
-          const click = useClick(context.rootStore);
-          const dismiss = useDismiss(context.rootStore);
-
-          const { getReferenceProps, getFloatingProps } = useTestInteractions([click, dismiss]);
-
-          return (
-            <>
-              <span data-testid="open-state">{String(isOpen)}</span>
-              <button data-testid="before" />
-              <button data-testid="reference" ref={refs.setReference} {...getReferenceProps()} />
-              <FloatingPortal>
-                <FloatingFocusManager store={context.rootStore} disabled={!isOpen} modal={false}>
-                  <div ref={refs.setFloating} data-testid="floating" {...getFloatingProps()}>
-                    <button data-testid="child" />
-                  </div>
-                </FloatingFocusManager>
-              </FloatingPortal>
-              <button data-testid="after" />
-            </>
-          );
-        }
-
-        render(<App />);
-
-        await userEvent.click(screen.getByTestId('reference'));
-        await flushMicrotasks();
+        await rerender(<App first second={false} />);
 
         await waitFor(() => {
-          expect(screen.getByTestId('child')).toHaveFocus();
-        });
-
-        fireEvent.pointerDown(screen.getByTestId('after'));
-        await flushMicrotasks();
-
-        expect(screen.getByTestId('open-state')).toHaveTextContent('false');
-
-        await userEvent.click(screen.getByTestId('reference'));
-        await flushMicrotasks();
-
-        await waitFor(() => {
-          expect(screen.getByTestId('child')).toHaveFocus();
-        });
-
-        fireEvent.focusOut(screen.getByTestId('child'), {
-          relatedTarget: screen.getByTestId('after'),
-        });
-
-        expect(readInsideReactTree()).toBe(true);
-      });
-    });
-
-    describe('non-modal + FloatingPortal', () => {
-      test('focuses inside element, tabbing out focuses last document element', async () => {
-        function App() {
-          const [open, setOpen] = React.useState(false);
-          const { refs, context } = useFloating({
-            open,
-            onOpenChange: setOpen,
-          });
-
-          return (
-            <>
-              <span tabIndex={0} data-testid="first" />
-              <button
-                data-testid="reference"
-                ref={refs.setReference}
-                onClick={() => setOpen(true)}
-              />
-              <FloatingPortal>
-                {open && (
-                  <FloatingFocusManager store={context.rootStore} modal={false}>
-                    <div data-testid="floating" ref={refs.setFloating}>
-                      <span tabIndex={0} data-testid="inside" />
-                    </div>
-                  </FloatingFocusManager>
-                )}
-              </FloatingPortal>
-              <span tabIndex={0} data-testid="last" />
-            </>
-          );
-        }
-
-        render(<App />);
-
-        await userEvent.click(screen.getByTestId('reference'));
-        await flushMicrotasks();
-
-        expect(screen.getByTestId('inside')).toHaveFocus();
-
-        await userEvent.tab();
-
-        expect(screen.queryByTestId('floating')).not.toBeInTheDocument();
-        expect(screen.getByTestId('last')).toHaveFocus();
-      });
-
-      test.each([
-        { name: 'nextFocusableElement', shift: false, expected: 'last' },
-        { name: 'previousFocusableElement', shift: true, expected: 'reference' },
-      ])(
-        'falls back to the outside focus guard when $name is an empty ref',
-        async ({ name, shift, expected }) => {
-          const emptyRef = { current: null };
-
-          function App() {
-            const [open, setOpen] = React.useState(false);
-            const { refs, context } = useFloating({
-              open,
-              onOpenChange: setOpen,
-            });
-
-            return (
-              <>
-                <span tabIndex={0} data-testid="first" />
-                <button
-                  data-testid="reference"
-                  ref={refs.setReference}
-                  onClick={() => setOpen(true)}
-                />
-                <FloatingPortal>
-                  {open && (
-                    <FloatingFocusManager
-                      store={context.rootStore}
-                      modal={false}
-                      {...{ [name]: emptyRef }}
-                    >
-                      <div data-testid="floating" ref={refs.setFloating}>
-                        <span tabIndex={0} data-testid="inside" />
-                      </div>
-                    </FloatingFocusManager>
-                  )}
-                </FloatingPortal>
-                <span tabIndex={0} data-testid="last" />
-              </>
-            );
-          }
-
-          render(<App />);
-
-          await userEvent.click(screen.getByTestId('reference'));
-          await flushMicrotasks();
-
-          expect(screen.getByTestId('inside')).toHaveFocus();
-
-          await userEvent.tab({ shift });
-
           expect(screen.getByTestId(expected)).toHaveFocus();
-        },
-      );
-
-      test('does not mark reference siblings due to outside focus guards', async () => {
-        function App() {
-          const [open, setOpen] = React.useState(false);
-          const { refs, context } = useFloating({
-            open,
-            onOpenChange: setOpen,
-          });
-
-          return (
-            <>
-              <div data-testid="reference-wrapper">
-                <button
-                  data-testid="reference"
-                  ref={refs.setReference}
-                  onClick={() => setOpen(true)}
-                />
-                <span data-testid="reference-sibling-1" />
-                <span data-testid="reference-sibling-2" />
-              </div>
-              <FloatingPortal>
-                {open && (
-                  <FloatingFocusManager store={context.rootStore} modal={false}>
-                    <div data-testid="floating" ref={refs.setFloating}>
-                      <span tabIndex={0} data-testid="inside" />
-                    </div>
-                  </FloatingFocusManager>
-                )}
-              </FloatingPortal>
-            </>
-          );
-        }
-
-        render(<App />);
-
-        await userEvent.click(screen.getByTestId('reference'));
-        await flushMicrotasks();
-
-        expect(screen.getByTestId('floating')).toBeInTheDocument();
-        expect(screen.getByTestId('reference')).not.toHaveAttribute('data-base-ui-inert');
-        expect(screen.getByTestId('reference-sibling-1')).not.toHaveAttribute('data-base-ui-inert');
-        expect(screen.getByTestId('reference-sibling-2')).not.toHaveAttribute('data-base-ui-inert');
-      });
-
-      test('renders the aria-owns owner without changing regular reference semantics', async () => {
-        function App() {
-          const [open, setOpen] = React.useState(false);
-          const { refs, context } = useFloating({
-            open,
-            onOpenChange: setOpen,
-          });
-
-          return (
-            <>
-              <button
-                data-testid="reference"
-                ref={refs.setReference}
-                onClick={() => setOpen(true)}
-              />
-              <FloatingPortal>
-                {open && (
-                  <FloatingFocusManager store={context.rootStore} modal={false}>
-                    <div data-testid="floating" ref={refs.setFloating}>
-                      <span tabIndex={0} data-testid="inside" />
-                    </div>
-                  </FloatingFocusManager>
-                )}
-              </FloatingPortal>
-            </>
-          );
-        }
-
-        render(<App />);
-
-        await userEvent.click(screen.getByTestId('reference'));
-        await flushMicrotasks();
-
-        const reference = screen.getByTestId('reference');
-        const portalNode = screen.getByTestId('floating').closest('[data-base-ui-portal]');
-        const portalNodeId = portalNode?.id ?? '';
-        const owner = portalNode?.ownerDocument.querySelector('span[aria-owns]');
-
-        expect(portalNodeId).not.toBe('');
-        expect(owner).not.toHaveAttribute('role');
-        expect(owner).toHaveAttribute('aria-owns', portalNodeId);
-        expect(reference).not.toHaveAttribute('aria-owns');
-      });
-
-      test('supports setting the aria-owns owner role explicitly', async () => {
-        function App() {
-          const [open, setOpen] = React.useState(false);
-          const { refs, context } = useFloating({
-            open,
-            onOpenChange: setOpen,
-          });
-
-          return (
-            <>
-              <button
-                data-testid="reference"
-                ref={refs.setReference}
-                onClick={() => setOpen(true)}
-              />
-              <FloatingPortal portalOwnerRole="group">
-                {open && (
-                  <FloatingFocusManager store={context.rootStore} modal={false}>
-                    <div data-testid="floating" ref={refs.setFloating}>
-                      <span tabIndex={0} data-testid="inside" />
-                    </div>
-                  </FloatingFocusManager>
-                )}
-              </FloatingPortal>
-            </>
-          );
-        }
-
-        render(<App />);
-
-        await userEvent.click(screen.getByTestId('reference'));
-        await flushMicrotasks();
-
-        const portalNode = screen.getByTestId('floating').closest('[data-base-ui-portal]');
-        const owner = portalNode?.ownerDocument.querySelector('span[aria-owns]');
-
-        expect(portalNode).not.toBe(null);
-        expect(owner).toHaveAttribute('role', 'group');
-      });
-
-      test('shift+tab', async () => {
-        function App() {
-          const [open, setOpen] = React.useState(false);
-          const { refs, context } = useFloating({
-            open,
-            onOpenChange: setOpen,
-          });
-
-          return (
-            <>
-              <span tabIndex={0} data-testid="first" />
-              <button
-                data-testid="reference"
-                ref={refs.setReference}
-                onClick={() => setOpen(true)}
-              />
-              <FloatingPortal>
-                {open && (
-                  <FloatingFocusManager store={context.rootStore} modal={false}>
-                    <div data-testid="floating" ref={refs.setFloating}>
-                      <span tabIndex={0} data-testid="inside" />
-                    </div>
-                  </FloatingFocusManager>
-                )}
-              </FloatingPortal>
-              <span tabIndex={0} data-testid="last" />
-            </>
-          );
-        }
-
-        render(<App />);
-
-        await userEvent.click(screen.getByTestId('reference'));
-        await flushMicrotasks();
-
-        await userEvent.tab({ shift: true });
-
-        expect(screen.getByTestId('floating')).toBeInTheDocument();
-
-        await userEvent.tab({ shift: true });
-
-        expect(screen.queryByTestId('floating')).not.toBeInTheDocument();
-      });
-    });
-
-    describe('Navigation', () => {
-      test('does not focus reference when hovering it', async () => {
-        render(<Navigation />);
-        await userEvent.hover(screen.getByText('Product'));
-        await userEvent.unhover(screen.getByText('Product'));
-        expect(screen.getByText('Product')).not.toHaveFocus();
-      });
-
-      test('returns focus to reference when floating element was opened by hover but is closed by esc key', async () => {
-        render(<Navigation />);
-        await userEvent.hover(screen.getByText('Product'));
-        await flushMicrotasks();
-        await userEvent.keyboard('{Escape}');
-        expect(screen.getByText('Product')).toHaveFocus();
-      });
-
-      test('returns focus to reference when floating element was opened by hover but is closed by an explicit close button', async () => {
-        render(<Navigation />);
-        await userEvent.hover(screen.getByText('Product'));
-        await flushMicrotasks();
-        await userEvent.click(screen.getByText('Close').parentElement!);
-        await userEvent.keyboard('{Tab}');
-        expect(screen.getByText('Close')).toHaveFocus();
-        await userEvent.keyboard('{Enter}');
-        expect(screen.getByText('Product')).toHaveFocus();
-      });
-
-      test('does not re-open after closing via escape key', async () => {
-        render(<Navigation />);
-        await userEvent.hover(screen.getByText('Product'));
-        await userEvent.keyboard('{Escape}');
-        expect(screen.queryByText('Link 1')).not.toBeInTheDocument();
-      });
-
-      test('closes when unhovering floating element even when focus is inside it', async () => {
-        render(<Navigation />);
-        await userEvent.hover(screen.getByText('Product'));
-        await userEvent.click(screen.getByTestId('subnavigation'));
-        await userEvent.unhover(screen.getByTestId('subnavigation'));
-        await userEvent.hover(screen.getByText('Product'));
-        await userEvent.unhover(screen.getByText('Product'));
-        expect(screen.queryByTestId('subnavigation')).not.toBeInTheDocument();
-      });
-    });
-  });
-
-  describe('prop: closeOnFocusOut', () => {
-    // The floating element stays mounted after it closes, as a popup does during its exit
-    // animation or after `preventUnmountOnClose()`.
-    function KeptMountedApp(props: { onOpenChange: (open: boolean, reason: string) => void }) {
-      const [open, setOpen] = React.useState(true);
-      const { refs, context } = useFloating({
-        open,
-        onOpenChange(nextOpen, eventDetails) {
-          props.onOpenChange(nextOpen, eventDetails.reason);
-          setOpen(nextOpen);
-        },
-      });
-
-      return (
-        <>
-          <FloatingFocusManager
-            store={context.rootStore}
-            modal={false}
-            initialFocus={false}
-            closeOnFocusOut
-          >
-            <div
-              role="dialog"
-              ref={refs.setFloating}
-              data-testid="floating"
-              data-open={String(open)}
-            />
-          </FloatingFocusManager>
-          <button data-testid="close" onClick={() => setOpen(false)}>
-            close
-          </button>
-          <button data-testid="reference" ref={refs.setReference} />
-          <button data-testid="last" />
-        </>
-      );
-    }
-
-    test.each([
-      {
-        name: 'closes the floating element while it is open',
-        closeFirst: false,
-        expectedCalls: [[false, 'focus-out']],
+        });
       },
-      {
-        name: 'does not close again a floating element that already closed',
-        closeFirst: true,
-        expectedCalls: [],
-      },
-    ])('focus leaving the reference $name', async ({ closeFirst, expectedCalls }) => {
-      const handleOpenChange = vi.fn();
-      render(<KeptMountedApp onOpenChange={handleOpenChange} />);
+    );
 
-      if (closeFirst) {
-        fireEvent.click(screen.getByTestId('close'));
+    it('goes past the hidden items of nested menus to the element focused before them', async () => {
+      function App({ menu, submenu, dialog }: Record<'menu' | 'submenu' | 'dialog', boolean>) {
+        return (
+          <React.Fragment>
+            <Menu.Root open={menu}>
+              <Menu.Trigger>Open</Menu.Trigger>
+              <Menu.Portal keepMounted>
+                <Menu.Positioner>
+                  <Menu.Popup finalFocus={false}>
+                    <Menu.SubmenuRoot open={submenu}>
+                      <Menu.SubmenuTrigger>More</Menu.SubmenuTrigger>
+                      <Menu.Portal keepMounted>
+                        <Menu.Positioner>
+                          <Menu.Popup finalFocus={false}>
+                            <Menu.Item>Item</Menu.Item>
+                          </Menu.Popup>
+                        </Menu.Positioner>
+                      </Menu.Portal>
+                    </Menu.SubmenuRoot>
+                  </Menu.Popup>
+                </Menu.Positioner>
+              </Menu.Portal>
+            </Menu.Root>
+            <TestDialog name="dialog" open={dialog} />
+          </React.Fragment>
+        );
       }
-      expect(screen.getByTestId('floating')).toHaveAttribute('data-open', String(!closeFirst));
 
-      act(() => screen.getByTestId('reference').focus());
-      await userEvent.tab();
+      const { rerender } = await render(<App menu={false} submenu={false} dialog={false} />);
+      const trigger = screen.getByText('Open');
+      await focus(trigger);
+
+      await rerender(<App menu submenu={false} dialog={false} />);
+      await act(() => waitSingleFrame());
+      await focus(screen.getByText('More'));
+
+      await rerender(<App menu submenu dialog={false} />);
+      await act(() => waitSingleFrame());
+      await focus(screen.getByText('Item'));
+
+      await rerender(<App menu={false} submenu={false} dialog />);
+      await waitFor(() => {
+        expect(screen.getByTestId('in dialog')).toHaveFocus();
+      });
+
+      await rerender(<App menu={false} submenu={false} dialog={false} />);
+
+      await waitFor(() => {
+        expect(trigger).toHaveFocus();
+      });
+    });
+
+    it('leaves focus on an element that autofocuses as the popup unmounts when its trigger is hidden', async () => {
+      function App({ first, second, done }: Record<'first' | 'second' | 'done', boolean>) {
+        return (
+          <React.Fragment>
+            <button type="button" data-testid="outside" />
+            <TestDialog name="first" open={first} />
+            <div hidden={done}>
+              <button type="button" data-testid="opener" />
+            </div>
+            {second && <TestDialog name="second" open />}
+            {done && <input autoFocus data-testid="next" />}
+          </React.Fragment>
+        );
+      }
+
+      const { rerender } = await render(<App first={false} second={false} done={false} />);
+
+      // Leaves an earlier element to fall back to.
+      await focus(screen.getByTestId('outside'));
+
+      await rerender(<App first second={false} done={false} />);
+      await rerender(<App first={false} second={false} done={false} />);
+
+      await focus(screen.getByTestId('opener'));
+      await rerender(<App first={false} second done={false} />);
+      await waitFor(() => {
+        expect(screen.getByTestId('in second')).toHaveFocus();
+      });
+
+      await rerender(<App first={false} second={false} done />);
+      await flushMicrotasks();
+
+      expect(screen.getByTestId('next')).toHaveFocus();
+    });
+
+    it('moves focus from an element beside the popup in its portal to the trigger', async () => {
+      function App({ open }: { open: boolean }) {
+        return (
+          <Dialog.Root open={open} modal="trap-focus">
+            <Dialog.Trigger>Open</Dialog.Trigger>
+            <Dialog.Portal>
+              <Dialog.Popup />
+              <button type="button" data-testid="beside" />
+            </Dialog.Portal>
+          </Dialog.Root>
+        );
+      }
+
+      const { rerender } = await render(<App open />);
+      await waitFor(() => {
+        expect(screen.getByRole('dialog')).toHaveFocus();
+      });
+
+      await focus(screen.getByTestId('beside'));
+
+      await rerender(<App open={false} />);
+
+      await waitFor(() => {
+        expect(screen.getByText('Open')).toHaveFocus();
+      });
+    });
+
+    it('moves focus from a popup nested in a kept-mounted one to the trigger when both close', async () => {
+      function App({ open }: { open: boolean }) {
+        const [container, setContainer] = React.useState<HTMLElement | null>(null);
+        return (
+          <React.Fragment>
+            <div ref={setContainer} />
+            <Popover.Root open={open}>
+              <Popover.Trigger>Open</Popover.Trigger>
+              <Popover.Portal keepMounted>
+                <Popover.Positioner>
+                  <Popover.Popup>
+                    <Popover.Root open={open}>
+                      <Popover.Portal keepMounted container={container}>
+                        <Popover.Positioner>
+                          <Popover.Popup finalFocus={false}>
+                            <input data-testid="nested" />
+                          </Popover.Popup>
+                        </Popover.Positioner>
+                      </Popover.Portal>
+                    </Popover.Root>
+                  </Popover.Popup>
+                </Popover.Positioner>
+              </Popover.Portal>
+            </Popover.Root>
+          </React.Fragment>
+        );
+      }
+
+      const { rerender } = await render(<App open />);
+      await act(() => waitSingleFrame());
+      await focus(screen.getByTestId('nested'));
+
+      await rerender(<App open={false} />);
+
+      await waitFor(() => {
+        expect(screen.getByText('Open')).toHaveFocus();
+      });
+    });
+
+    it.each([
+      { name: 'an explicit finalFocus', explicit: true, expected: 'final' },
+      { name: 'the default finalFocus', explicit: false, expected: 'outside' },
+    ])(
+      'ends on $expected with $name when focus is outside the popup as it closes',
+      async ({ explicit, expected }) => {
+        const finalRef = React.createRef<HTMLButtonElement>();
+
+        function App({ open }: { open: boolean }) {
+          return (
+            <React.Fragment>
+              <Dialog.Root open={open} modal={false} disablePointerDismissal>
+                <Dialog.Trigger>Open</Dialog.Trigger>
+                <Dialog.Portal>
+                  <Dialog.Popup finalFocus={explicit ? finalRef : undefined} />
+                </Dialog.Portal>
+              </Dialog.Root>
+              <button type="button" data-testid="final" ref={finalRef} />
+              <button type="button" data-testid="outside" />
+            </React.Fragment>
+          );
+        }
+
+        const { rerender } = await render(<App open />);
+        await waitFor(() => {
+          expect(screen.getByRole('dialog')).toHaveFocus();
+        });
+
+        await focus(screen.getByTestId('outside'));
+
+        await rerender(<App open={false} />);
+        await flushMicrotasks();
+
+        expect(screen.getByTestId(expected)).toHaveFocus();
+      },
+    );
+
+    it('focuses an explicit finalFocus over an element that autofocuses as the popup unmounts', async () => {
+      const finalRef = React.createRef<HTMLButtonElement>();
+
+      function App({ done }: { done: boolean }) {
+        return (
+          <React.Fragment>
+            {!done && (
+              <Dialog.Root open>
+                <Dialog.Portal>
+                  <Dialog.Popup finalFocus={finalRef} />
+                </Dialog.Portal>
+              </Dialog.Root>
+            )}
+            <button type="button" data-testid="final" ref={finalRef} />
+            {done && <input autoFocus />}
+          </React.Fragment>
+        );
+      }
+
+      const { rerender } = await render(<App done={false} />);
+      await waitFor(() => {
+        expect(screen.getByRole('dialog')).toHaveFocus();
+      });
+
+      await rerender(<App done />);
+
+      await waitFor(() => {
+        expect(screen.getByTestId('final')).toHaveFocus();
+      });
+    });
+
+    it('ignores finalFocus when moving focus outside closes the popup', async () => {
+      const finalRef = React.createRef<HTMLButtonElement>();
+
+      await render(
+        <React.Fragment>
+          <Popover.Root defaultOpen>
+            <Popover.Trigger>Open</Popover.Trigger>
+            <Popover.Portal>
+              <Popover.Positioner>
+                <Popover.Popup finalFocus={finalRef} />
+              </Popover.Positioner>
+            </Popover.Portal>
+          </Popover.Root>
+          <button type="button" ref={finalRef} />
+          <button type="button" data-testid="outside" />
+        </React.Fragment>,
+      );
+
+      await waitFor(() => {
+        expect(screen.getByRole('dialog')).toHaveFocus();
+      });
+
+      await focus(screen.getByText('Open'));
+      await focus(screen.getByTestId('outside'));
+      await waitFor(() => {
+        expect(screen.queryByRole('dialog')).toBe(null);
+      });
+      await flushMicrotasks();
+
+      expect(screen.getByTestId('outside')).toHaveFocus();
+    });
+
+    it('does not happen when the active trigger changes while the popup is open', async () => {
+      function App({ triggerId }: { triggerId: string }) {
+        return (
+          <Popover.Root open triggerId={triggerId}>
+            <Popover.Trigger id="one">One</Popover.Trigger>
+            <Popover.Trigger id="two">Two</Popover.Trigger>
+            <Popover.Portal>
+              <Popover.Positioner>
+                <Popover.Popup>
+                  <input data-testid="first" />
+                  <input data-testid="last" />
+                </Popover.Popup>
+              </Popover.Positioner>
+            </Popover.Portal>
+          </Popover.Root>
+        );
+      }
+
+      const { rerender } = await render(<App triggerId="one" />);
+      await waitFor(() => {
+        expect(screen.getByTestId('first')).toHaveFocus();
+      });
+
+      await focus(screen.getByTestId('last'));
+
+      await rerender(<App triggerId="two" />);
+      expect(screen.getByText('Two')).toHaveAttribute('data-popup-open');
       await flushMicrotasks();
 
       expect(screen.getByTestId('last')).toHaveFocus();
-      expect(handleOpenChange.mock.calls).toEqual(expectedCalls);
+    });
+
+    it('still happens after Tab moved focus out of a dialog that stayed open', async () => {
+      const { user } = await render(
+        <React.Fragment>
+          <Dialog.Root modal={false} disablePointerDismissal>
+            <Dialog.Trigger>Open</Dialog.Trigger>
+            <Dialog.Portal>
+              <Dialog.Popup>
+                <input data-testid="inside" />
+              </Dialog.Popup>
+            </Dialog.Portal>
+          </Dialog.Root>
+          <button type="button" data-testid="outside" />
+        </React.Fragment>,
+      );
+
+      await user.click(screen.getByText('Open'));
+      const inside = await screen.findByTestId('inside');
+      await waitFor(() => {
+        expect(inside).toHaveFocus();
+      });
+
+      await user.tab();
+      expect(screen.getByTestId('outside')).toHaveFocus();
+      expect(inside).toBeVisible();
+
+      await focus(inside);
+
+      await user.keyboard('{Escape}');
+
+      await waitFor(() => {
+        expect(screen.getByText('Open')).toHaveFocus();
+      });
     });
   });
 
-  describe('prop: restoreFocus', () => {
-    function App({ restoreFocus = true }: { restoreFocus?: boolean | 'popup' }) {
-      const [isOpen, setIsOpen] = React.useState(false);
-      const [removed, setRemoved] = React.useState(false);
-      const twoRef = React.useRef<HTMLButtonElement | null>(null);
+  describe('close type', () => {
+    async function renderKeptMounted() {
+      const finalFocus = vi.fn(() => false);
+      const { user } = await render(
+        <Popover.Root>
+          <Popover.Trigger>Open</Popover.Trigger>
+          <Popover.Portal keepMounted>
+            <Popover.Positioner>
+              <Popover.Popup finalFocus={finalFocus}>
+                <Popover.Close>Close</Popover.Close>
+              </Popover.Popup>
+            </Popover.Positioner>
+          </Popover.Portal>
+        </Popover.Root>,
+      );
 
-      const { refs, context } = useFloating({
-        open: isOpen,
-        onOpenChange: setIsOpen,
+      await user.click(screen.getByText('Open'));
+      await act(() => waitSingleFrame());
+
+      return { user, finalFocus };
+    }
+
+    // `MouseEvent` clicks have no pointer type.
+    const click = (detail: number) =>
+      fireEvent(
+        screen.getByText('Close'),
+        new MouseEvent('click', { bubbles: true, cancelable: true, detail }),
+      );
+
+    it.each([
+      { name: 'mouse for a click with a click count', detail: 1, expected: 'mouse' },
+      { name: 'keyboard for a click without a click count', detail: 0, expected: 'keyboard' },
+    ])('is $name when nothing was pressed since the popup opened', async ({ detail, expected }) => {
+      const { finalFocus } = await renderKeptMounted();
+
+      click(detail);
+      await flushMicrotasks();
+
+      expect(finalFocus.mock.calls).toEqual([[expected]]);
+    });
+
+    it('is keyboard for a click after a key press that followed a mouse press', async () => {
+      const { finalFocus } = await renderKeptMounted();
+
+      fireEvent.pointerDown(screen.getByText('Close'), { pointerType: 'mouse' });
+      fireEvent.keyDown(screen.getByText('Close'), { key: 'Enter' });
+      click(1);
+      await flushMicrotasks();
+
+      expect(finalFocus.mock.calls).toEqual([['keyboard']]);
+    });
+
+    it('does not depend on a press made the last time the popup was open', async () => {
+      const { user, finalFocus } = await renderKeptMounted();
+
+      fireEvent.pointerDown(screen.getByText('Close'), { pointerType: 'touch' });
+      click(1);
+      await flushMicrotasks();
+      expect(finalFocus.mock.calls).toEqual([['touch']]);
+
+      await user.click(screen.getByText('Open'));
+      await act(() => waitSingleFrame());
+      click(1);
+      await flushMicrotasks();
+
+      expect(finalFocus.mock.calls).toEqual([['touch'], ['mouse']]);
+    });
+  });
+
+  describe('focus moving out of a non-modal popup and its trigger', () => {
+    describe('during a press', () => {
+      clock.withFakeTimers();
+
+      it.each([
+        { name: 'its own trigger', trigger: 'Open' },
+        { name: 'the trigger of another popup', trigger: 'Other' },
+      ])(
+        'does not close it when a press on $name moves focus to the element around the trigger',
+        async ({ trigger }) => {
+          // Safari does not focus buttons when pressing them.
+          await render(
+            <div tabIndex={-1} data-testid="around">
+              <Popover.Root defaultOpen>
+                <Popover.Trigger>Open</Popover.Trigger>
+                <Popover.Portal>
+                  <Popover.Positioner>
+                    <Popover.Popup />
+                  </Popover.Positioner>
+                </Popover.Portal>
+              </Popover.Root>
+              <Popover.Root>
+                <Popover.Trigger>Other</Popover.Trigger>
+              </Popover.Root>
+            </div>,
+          );
+
+          const popup = screen.getByRole('dialog');
+          clock.runAll();
+          await flushMicrotasks();
+          expect(popup).toHaveFocus();
+
+          await focus(screen.getByText('Open'));
+
+          fireEvent.pointerDown(screen.getByText(trigger), { pointerType: 'mouse' });
+          await focus(screen.getByTestId('around'));
+          expect(popup).toBeInTheDocument();
+
+          // The press is over once its timer has run.
+          clock.runAll();
+          await focus(screen.getByText('Open'));
+          await focus(screen.getByTestId('around'));
+
+          expect(popup).not.toBeInTheDocument();
+        },
+      );
+    });
+
+    it('keeps a nested popup open when focus moves to the trigger of its parent', async () => {
+      const { user } = await render(
+        <React.Fragment>
+          <Popover.Root defaultOpen>
+            <Popover.Trigger>Open</Popover.Trigger>
+            <Popover.Portal>
+              <Popover.Positioner>
+                <Popover.Popup>
+                  <Popover.Root>
+                    <Popover.Trigger>Nested</Popover.Trigger>
+                    <Popover.Portal>
+                      <Popover.Positioner>
+                        <Popover.Popup data-testid="nested" initialFocus={false} />
+                      </Popover.Positioner>
+                    </Popover.Portal>
+                  </Popover.Root>
+                </Popover.Popup>
+              </Popover.Positioner>
+            </Popover.Portal>
+          </Popover.Root>
+          <button type="button" data-testid="outside" />
+        </React.Fragment>,
+      );
+
+      await act(() => waitSingleFrame());
+      await focus(screen.getByText('Nested'));
+      await user.keyboard('{Enter}');
+      const nested = await screen.findByTestId('nested');
+      expect(screen.getByText('Nested')).toHaveFocus();
+
+      await focus(screen.getByText('Open'));
+      expect(nested).toBeInTheDocument();
+
+      await focus(screen.getByText('Nested'));
+      await focus(screen.getByTestId('outside'));
+
+      expect(nested).not.toBeInTheDocument();
+    });
+
+    it.each([
+      { name: 'keeps it open', nestedOpen: true },
+      { name: 'closes it', nestedOpen: false },
+    ])(
+      '$name when focus moves to the outside trigger of a nested popup with open=$nestedOpen',
+      async ({ nestedOpen }) => {
+        const handle = Popover.createHandle();
+
+        await render(
+          <React.Fragment>
+            <Popover.Root defaultOpen>
+              <Popover.Trigger>Open</Popover.Trigger>
+              <Popover.Portal>
+                <Popover.Positioner>
+                  <Popover.Popup data-testid="popup">
+                    <input />
+                    <Popover.Root handle={handle} open={nestedOpen} triggerId="nested">
+                      <Popover.Portal keepMounted>
+                        <Popover.Positioner>
+                          <Popover.Popup initialFocus={false} />
+                        </Popover.Positioner>
+                      </Popover.Portal>
+                    </Popover.Root>
+                  </Popover.Popup>
+                </Popover.Positioner>
+              </Popover.Portal>
+            </Popover.Root>
+            <Popover.Trigger handle={handle} id="nested">
+              Nested
+            </Popover.Trigger>
+          </React.Fragment>,
+        );
+
+        await act(() => waitSingleFrame());
+        await focus(screen.getByText('Open'));
+        expect(screen.getByTestId('popup')).toBeVisible();
+
+        await focus(screen.getByText('Nested'));
+
+        expect(screen.queryByTestId('popup') !== null).toBe(nestedOpen);
+      },
+    );
+
+    it('keeps a dialog open when Shift+Tab moves focus from its start to the trigger', async () => {
+      const { user } = await render(
+        <Dialog.Root modal={false}>
+          <Dialog.Trigger>Open</Dialog.Trigger>
+          <Dialog.Portal>
+            <Dialog.Popup>
+              <input data-testid="inside" />
+            </Dialog.Popup>
+          </Dialog.Portal>
+        </Dialog.Root>,
+      );
+
+      await user.click(screen.getByText('Open'));
+      const inside = await screen.findByTestId('inside');
+      await waitFor(() => {
+        expect(inside).toHaveFocus();
       });
 
-      const click = useClick(context.rootStore);
-      const { getReferenceProps, getFloatingProps } = useTestInteractions([click]);
+      await user.tab({ shift: true });
+      await flushMicrotasks();
 
+      expect(screen.getByText('Open')).toHaveFocus();
+      expect(screen.getByText('Open')).toHaveAttribute('data-popup-open');
+    });
+  });
+
+  it.each([
+    { name: 'stops', from: 'inside', to: 'of', allowed: false },
+    { name: 'allows', from: 'outside', to: 'outside', allowed: true },
+  ])(
+    '$name Tab $to a modal popup with nothing tabbable when focus is $from it',
+    async ({ from, allowed }) => {
+      await render(
+        <React.Fragment>
+          <button type="button" data-testid="outside" />
+          <Dialog.Root open>
+            <Dialog.Portal>
+              <Dialog.Popup />
+            </Dialog.Portal>
+          </Dialog.Root>
+        </React.Fragment>,
+      );
+
+      const popup = screen.getByRole('dialog');
+      await waitFor(() => {
+        expect(popup).toHaveFocus();
+      });
+
+      const target = from === 'inside' ? popup : screen.getByTestId('outside');
+      await focus(target);
+
+      // `fireEvent` returns whether the default action is allowed.
+      expect(fireEvent.keyDown(target, { key: 'Tab' })).toBe(allowed);
+    },
+  );
+
+  it('allows Tab in a modal popup with nothing tabbable when its combobox trigger keeps focus', async () => {
+    await render(
+      <Popover.Root open modal>
+        <Popover.Trigger
+          nativeButton={false}
+          render={<input role="combobox" aria-controls="popup" aria-expanded />}
+        />
+        <Popover.Portal>
+          <Popover.Positioner>
+            <Popover.Popup id="popup" initialFocus={false}>
+              <Popover.Close disabled />
+            </Popover.Popup>
+          </Popover.Positioner>
+        </Popover.Portal>
+      </Popover.Root>,
+    );
+
+    const popup = screen.getByRole('dialog');
+    await focus(popup);
+
+    expect(fireEvent.keyDown(popup, { key: 'Tab' })).toBe(true);
+  });
+
+  it('does not move focus when the focused element inside a combobox popup is removed', async () => {
+    function App({ removed }: { removed: boolean }) {
       return (
-        <>
-          <button onClick={() => setRemoved(true)}>remove</button>
-          <button ref={refs.setReference} {...getReferenceProps()} data-testid="reference" />
-          {isOpen && (
-            <FloatingFocusManager
-              store={context.rootStore}
-              restoreFocus={restoreFocus}
-              initialFocus={twoRef}
-            >
-              <div ref={refs.setFloating} {...getFloatingProps()} data-testid="floating">
-                <button>one</button>
-                {!removed && <button ref={twoRef}>two</button>}
-                <button>three</button>
-              </div>
-            </FloatingFocusManager>
-          )}
-        </>
+        <Combobox.Root defaultOpen items={['One']}>
+          <Combobox.Trigger>Open</Combobox.Trigger>
+          <Combobox.Portal>
+            <Combobox.Positioner>
+              <Combobox.Popup data-testid="popup">
+                <Combobox.Input />
+                {!removed && <button type="button">Clear</button>}
+              </Combobox.Popup>
+            </Combobox.Positioner>
+          </Combobox.Portal>
+        </Combobox.Root>
       );
     }
 
-    test.skipIf(isJSDOM)(
-      'true: restores focus to nearest tabbable element if currently focused element is removed',
-      async () => {
-        render(<App />);
+    const { rerender } = await render(<App removed={false} />);
+    await act(() => waitSingleFrame());
+    await focus(screen.getByText('Clear'));
 
-        await userEvent.click(screen.getByTestId('reference'));
-        await flushMicrotasks();
+    await rerender(<App removed />);
+    await flushMicrotasks();
 
-        const two = screen.getByRole('button', { name: 'two' });
-        const three = screen.getByRole('button', { name: 'three' });
-        const remove = screen.getByText('remove');
-
-        expect(two).toHaveFocus();
-
-        fireEvent.click(remove);
-
-        await waitFor(() => {
-          expect(three).toHaveFocus();
-        });
-      },
-    );
-
-    test.skipIf(isJSDOM)(
-      'false: does not restore focus to nearest tabbable element if currently focused element is removed',
-      async () => {
-        render(<App restoreFocus={false} />);
-
-        await userEvent.click(screen.getByTestId('reference'));
-        await flushMicrotasks();
-
-        const two = screen.getByRole('button', { name: 'two' });
-        const remove = screen.getByText('remove');
-
-        expect(two).toHaveFocus();
-
-        fireEvent.click(remove);
-        await flushMicrotasks();
-
-        await waitFor(() => {
-          expect(document.body).toHaveFocus();
-        });
-      },
-    );
-
-    // Holds animation frames until the test runs them, so that focus can move in between.
-    function holdAnimationFrames() {
-      const frames: FrameRequestCallback[] = [];
-      vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => {
-        frames.push(callback);
-        return frames.length;
-      });
-      return () => {
-        frames.splice(0).forEach((callback) => callback(performance.now()));
-      };
-    }
-
-    test.skipIf(isJSDOM)(
-      'popup: keeps focus that moved elsewhere before the deferred re-focus',
-      async () => {
-        render(<App restoreFocus="popup" />);
-
-        await userEvent.click(screen.getByTestId('reference'));
-        await flushMicrotasks();
-
-        const two = screen.getByRole('button', { name: 'two' });
-        const three = screen.getByRole('button', { name: 'three' });
-
-        expect(two).toHaveFocus();
-
-        const runAnimationFrames = holdAnimationFrames();
-        fireEvent.click(screen.getByText('remove'));
-        await flushMicrotasks();
-        expect(screen.getByTestId('floating')).toHaveFocus();
-
-        // the app moves focus before the next frame
-        three.focus();
-        runAnimationFrames();
-
-        expect(three).toHaveFocus();
-      },
-    );
-
-    test.skipIf(isJSDOM)(
-      'popup: re-focuses the popup when focus is still lost on the next frame',
-      async () => {
-        render(<App restoreFocus="popup" />);
-
-        await userEvent.click(screen.getByTestId('reference'));
-        await flushMicrotasks();
-
-        expect(screen.getByRole('button', { name: 'two' })).toHaveFocus();
-
-        const runAnimationFrames = holdAnimationFrames();
-        fireEvent.click(screen.getByText('remove'));
-        await flushMicrotasks();
-        const floating = screen.getByTestId('floating');
-        expect(floating).toHaveFocus();
-
-        // focus is lost again before the next frame
-        floating.blur();
-        expect(document.body).toHaveFocus();
-        runAnimationFrames();
-
-        expect(floating).toHaveFocus();
-      },
-    );
-
-    test('restores focus to the nearest tabbable element when the focused element becomes hidden', async () => {
-      render(<App />);
-
-      await userEvent.click(screen.getByTestId('reference'));
-      await flushMicrotasks();
-
-      const two = screen.getByRole('button', { name: 'two' });
-      const three = screen.getByRole('button', { name: 'three' });
-
-      expect(two).toHaveFocus();
-
-      document.body.tabIndex = -1;
-      two.style.visibility = 'hidden';
-      document.body.focus();
-
-      await waitFor(() => {
-        expect(three).toHaveFocus();
-      });
-    });
+    expect(screen.queryByText('Clear')).toBe(null);
+    expect(document.body).toHaveFocus();
   });
 
-  describe.skipIf(!isJSDOM)(
-    'JSDOM-only coverage: combobox, focus return, hover and tabIndex scenarios',
-    () => {
-      test('trapped combobox prevents focus moving outside floating element', async () => {
-        function App() {
-          const [isOpen, setIsOpen] = React.useState(false);
+  it('does not hide the page for a combobox trigger when focus moves into a non-modal popup', async () => {
+    await render(
+      <React.Fragment>
+        <button type="button" data-testid="outside" />
+        <Popover.Root defaultOpen>
+          <Popover.Trigger
+            nativeButton={false}
+            render={<input role="combobox" aria-controls="popup" aria-expanded />}
+          />
+          <Popover.Portal>
+            <Popover.Positioner>
+              <Popover.Popup id="popup" />
+            </Popover.Positioner>
+          </Popover.Portal>
+        </Popover.Root>
+      </React.Fragment>,
+    );
 
-          const { refs, floatingStyles, context } = useFloating({
-            open: isOpen,
-            onOpenChange: setIsOpen,
-          });
+    await waitFor(() => {
+      expect(screen.getByRole('dialog')).toHaveFocus();
+    });
+    expect(screen.getByTestId('outside')).not.toBeInaccessible();
+  });
 
-          const role = React.useMemo(
-            () => ({
-              reference: {
-                'aria-expanded': isOpen,
-                'aria-controls': isOpen ? 'floating' : undefined,
-              },
-              floating: {
-                id: 'floating',
-                role: 'listbox' as const,
-              },
-            }),
-            [isOpen],
+  it('hides the page but not a combobox trigger that keeps focus, also while a modal popup nested in its popup is open', async () => {
+    const app = (nestedOpen: boolean) => (
+      <React.Fragment>
+        <button type="button" data-testid="outside" />
+        <Popover.Root defaultOpen>
+          <Popover.Trigger
+            nativeButton={false}
+            render={<input role="combobox" aria-controls="popup" aria-expanded />}
+          />
+          <Popover.Portal>
+            <Popover.Positioner>
+              <Popover.Popup id="popup" initialFocus={false}>
+                <Popover.Root open={nestedOpen} modal>
+                  <Popover.Portal>
+                    <Popover.Positioner>
+                      <Popover.Popup>
+                        <Popover.Close>Close</Popover.Close>
+                      </Popover.Popup>
+                    </Popover.Positioner>
+                  </Popover.Portal>
+                </Popover.Root>
+              </Popover.Popup>
+            </Popover.Positioner>
+          </Popover.Portal>
+        </Popover.Root>
+      </React.Fragment>
+    );
+
+    const { rerender } = await render(app(false));
+    await waitFor(() => {
+      expect(screen.getByTestId('outside')).toBeInaccessible();
+    });
+
+    const trigger = document.querySelector('input[role="combobox"]');
+    expect(trigger).not.toBeInaccessible();
+
+    await rerender(app(true));
+    await waitFor(() => {
+      expect(screen.getByText('Close')).toHaveFocus();
+    });
+
+    expect(screen.getByTestId('outside')).toBeInaccessible();
+    expect(trigger).not.toBeInaccessible();
+  });
+
+  describe('finalFocus when focus moved out of the popup before it closed', () => {
+    type FinalFocus = Dialog.Popup.Props['finalFocus'];
+
+    const finalRef = React.createRef<HTMLButtonElement>();
+    const emptyRef = React.createRef<HTMLButtonElement>();
+
+    const DEFAULT_TARGETS = [
+      { name: '() => true', finalFocus: () => true },
+      { name: '() => null', finalFocus: () => null },
+      { name: 'an empty ref', finalFocus: emptyRef },
+    ];
+    const EXPLICIT_TARGETS = [
+      { name: 'a ref', finalFocus: finalRef },
+      { name: 'a function that returns an element', finalFocus: () => finalRef.current },
+    ];
+
+    const PRESSED_POPUPS = [
+      {
+        component: 'Menu',
+        renderPopup: (finalFocus: FinalFocus) => (
+          <Menu.Root defaultOpen modal={false}>
+            <Menu.Trigger data-testid="trigger">Open</Menu.Trigger>
+            <Menu.Portal>
+              <Menu.Positioner>
+                <Menu.Popup data-testid="popup" finalFocus={finalFocus}>
+                  <Menu.Item>One</Menu.Item>
+                </Menu.Popup>
+              </Menu.Positioner>
+            </Menu.Portal>
+          </Menu.Root>
+        ),
+      },
+      {
+        component: 'Select',
+        renderPopup: (finalFocus: FinalFocus) => (
+          <Select.Root defaultOpen modal={false}>
+            <Select.Trigger data-testid="trigger">Open</Select.Trigger>
+            <Select.Portal>
+              <Select.Positioner>
+                <Select.Popup data-testid="popup" finalFocus={finalFocus}>
+                  <Select.Item value="one">One</Select.Item>
+                </Select.Popup>
+              </Select.Positioner>
+            </Select.Portal>
+          </Select.Root>
+        ),
+      },
+      {
+        component: 'Combobox',
+        renderPopup: (finalFocus: FinalFocus) => (
+          <Combobox.Root defaultOpen>
+            <Combobox.Trigger data-testid="trigger">Open</Combobox.Trigger>
+            <Combobox.Portal>
+              <Combobox.Positioner>
+                <Combobox.Popup data-testid="popup" finalFocus={finalFocus}>
+                  <Combobox.Input />
+                </Combobox.Popup>
+              </Combobox.Positioner>
+            </Combobox.Portal>
+          </Combobox.Root>
+        ),
+      },
+    ];
+
+    async function pressOutside(element: React.ReactElement<{}>, testId: string) {
+      // The popup unmounts after the press has moved focus, rather than during its `pointerdown`.
+      globalThis.BASE_UI_ANIMATIONS_DISABLED = false;
+
+      const { user } = await render(element);
+
+      await waitFor(() => {
+        expect(screen.getByTestId('popup')).toContainElement(document.activeElement as HTMLElement);
+      });
+
+      await user.click(screen.getByTestId(testId));
+      await waitFor(() => {
+        expect(screen.queryByTestId('popup')).toBe(null);
+      });
+      await flushMicrotasks();
+    }
+
+    const finalButton = <button type="button" ref={finalRef} data-testid="final" />;
+
+    // jsdom has no animations to wait for, so the popup unmounts before the press moves focus.
+    describe.skipIf(isJSDOM).each(PRESSED_POPUPS)('in a $component', ({ renderPopup }) => {
+      it.each([...DEFAULT_TARGETS, ...EXPLICIT_TARGETS])(
+        'leaves focus on a field pressed outside with $name',
+        async ({ finalFocus }) => {
+          await pressOutside(
+            <React.Fragment>
+              {renderPopup(finalFocus)}
+              <input data-testid="field" />
+              {finalButton}
+            </React.Fragment>,
+            'field',
           );
-          const dismiss = useDismiss(context.rootStore);
-          const click = useClick(context.rootStore);
 
-          const { getReferenceProps, getFloatingProps } = useTestInteractions([
-            role,
-            dismiss,
-            click,
-          ]);
+          expect(screen.getByTestId('field')).toHaveFocus();
+        },
+      );
+    });
 
+    describe.skipIf(isJSDOM)('when an outside press closes the popup', () => {
+      const [{ renderPopup: renderMenu }] = PRESSED_POPUPS;
+
+      it.each([
+        { name: 'input', control: <input tabIndex={-1} data-testid="control" /> },
+        { name: 'button', control: <button type="button" tabIndex={-1} data-testid="control" /> },
+      ])('leaves focus on a pressed $name outside the tab order', async ({ control }) => {
+        await pressOutside(
+          <React.Fragment>
+            {renderMenu(finalRef)}
+            {control}
+            {finalButton}
+          </React.Fragment>,
+          'control',
+        );
+
+        expect(screen.getByTestId('control')).toHaveFocus();
+      });
+
+      const emptySelectPopup = (
+        <Select.Positioner>
+          <Select.Popup data-testid="other popup">No items</Select.Popup>
+        </Select.Positioner>
+      );
+
+      const OTHER_POPUPS = [
+        {
+          component: 'Menu',
+          other: (
+            <Menu.Root modal={false}>
+              <Menu.Trigger data-testid="other trigger">Other</Menu.Trigger>
+              <Menu.Portal>
+                <Menu.Positioner>
+                  <Menu.Popup data-testid="other popup">
+                    <Menu.Item>One</Menu.Item>
+                  </Menu.Popup>
+                </Menu.Positioner>
+              </Menu.Portal>
+            </Menu.Root>
+          ),
+        },
+        {
+          component: 'Select without items',
+          other: (
+            <Select.Root modal={false}>
+              <Select.Trigger data-testid="other trigger">Other</Select.Trigger>
+              <Select.Portal>{emptySelectPopup}</Select.Portal>
+            </Select.Root>
+          ),
+        },
+        {
+          component: 'Select without items or a portal',
+          other: (
+            <Select.Root modal={false}>
+              <Select.Trigger data-testid="other trigger">Other</Select.Trigger>
+              {emptySelectPopup}
+            </Select.Root>
+          ),
+        },
+      ];
+
+      it.each(
+        OTHER_POPUPS.flatMap((popup) =>
+          EXPLICIT_TARGETS.map((target) => ({ ...popup, ...target })),
+        ),
+      )(
+        'leaves focus in a $component that the press opened with $name',
+        async ({ other, finalFocus }) => {
+          await pressOutside(
+            <React.Fragment>
+              <style>
+                {`[data-testid='popup'] { transition: opacity 150ms; }
+                  [data-testid='popup'][data-ending-style] { opacity: 0; }`}
+              </style>
+              {renderMenu(finalFocus)}
+              <div style={{ marginTop: 100 }}>{other}</div>
+              {finalButton}
+            </React.Fragment>,
+            'other trigger',
+          );
+
+          expect(screen.getByTestId('other popup')).toContainElement(
+            document.activeElement as HTMLElement,
+          );
+        },
+      );
+    });
+
+    it.each([
+      ...DEFAULT_TARGETS.map((target) => ({ ...target, expected: 'field' })),
+      ...EXPLICIT_TARGETS.map((target) => ({ ...target, expected: 'final' })),
+    ])(
+      'ends on the $expected with $name when nothing was pressed',
+      async ({ finalFocus, expected }) => {
+        function App({ open }: { open: boolean }) {
           return (
-            <div className="App">
-              <input
-                ref={refs.setReference}
-                {...getReferenceProps()}
-                data-testid="input"
-                role="combobox"
-              />
-              {isOpen && (
-                <FloatingFocusManager store={context.rootStore}>
-                  <div ref={refs.setFloating} style={floatingStyles} {...getFloatingProps()}>
-                    <button>one</button>
-                    <button>two</button>
-                  </div>
-                </FloatingFocusManager>
-              )}
-            </div>
+            <React.Fragment>
+              <Dialog.Root open={open} modal={false} disablePointerDismissal>
+                <Dialog.Trigger>Open</Dialog.Trigger>
+                <Dialog.Portal>
+                  <Dialog.Popup finalFocus={finalFocus} />
+                </Dialog.Portal>
+              </Dialog.Root>
+              <input data-testid="field" />
+              <button type="button" ref={finalRef} data-testid="final" />
+            </React.Fragment>
           );
         }
 
-        render(<App />);
-        await userEvent.click(screen.getByTestId('input'));
+        const { rerender } = await render(<App open />);
+        await waitFor(() => {
+          expect(screen.getByRole('dialog')).toHaveFocus();
+        });
+
+        await act(async () => screen.getByTestId('field').focus());
+        expect(screen.getByTestId('field')).toHaveFocus();
+
+        await rerender(<App open={false} />);
         await flushMicrotasks();
-        expect(screen.getByTestId('input')).not.toHaveFocus();
-        expect(screen.getByRole('button', { name: 'one' })).toHaveFocus();
-        await userEvent.tab();
-        expect(screen.getByRole('button', { name: 'two' })).toHaveFocus();
-        await userEvent.tab();
-        expect(screen.getByRole('button', { name: 'one' })).toHaveFocus();
-        await flushMicrotasks();
-      });
 
-      test('untrapped combobox creates non-modal focus management', async () => {
-        function App() {
-          const [isOpen, setIsOpen] = React.useState(false);
+        expect(screen.queryByRole('dialog')).toBe(null);
+        expect(screen.getByTestId(expected)).toHaveFocus();
+      },
+    );
 
-          const { refs, floatingStyles, context } = useFloating({
-            open: isOpen,
-            onOpenChange: setIsOpen,
-          });
+    it.each([...DEFAULT_TARGETS, ...EXPLICIT_TARGETS])(
+      'does not close another popover opened by keyboard with $name',
+      async ({ finalFocus }) => {
+        const { user } = await render(
+          <React.Fragment>
+            <Popover.Root defaultOpen>
+              <Popover.Trigger>First</Popover.Trigger>
+              <Popover.Portal>
+                <Popover.Positioner>
+                  <Popover.Popup data-testid="first" finalFocus={finalFocus} />
+                </Popover.Positioner>
+              </Popover.Portal>
+            </Popover.Root>
+            <Popover.Root>
+              <Popover.Trigger>Second</Popover.Trigger>
+              <Popover.Portal>
+                <Popover.Positioner>
+                  <Popover.Popup data-testid="second" />
+                </Popover.Positioner>
+              </Popover.Portal>
+            </Popover.Root>
+            <button type="button" ref={finalRef} />
+          </React.Fragment>,
+        );
 
-          const role = React.useMemo(
-            () => ({
-              reference: {
-                'aria-expanded': isOpen,
-                'aria-controls': isOpen ? 'floating' : undefined,
-              },
-              floating: {
-                id: 'floating',
-                role: 'listbox' as const,
-              },
-            }),
-            [isOpen],
-          );
-          const dismiss = useDismiss(context.rootStore);
-          const click = useClick(context.rootStore);
+        await waitFor(() => {
+          expect(screen.getByTestId('first')).toHaveFocus();
+        });
 
-          const { getReferenceProps, getFloatingProps } = useTestInteractions([
-            role,
-            dismiss,
-            click,
-          ]);
+        await act(async () => screen.getByText('Second').focus());
+        await user.keyboard('{Enter}');
 
-          return (
-            <>
-              <input
-                ref={refs.setReference}
-                {...getReferenceProps()}
-                data-testid="input"
-                role="combobox"
-              />
-              {isOpen && (
-                <FloatingPortal>
-                  <FloatingFocusManager
-                    store={context.rootStore}
-                    initialFocus={false}
-                    modal={false}
+        await waitFor(() => {
+          expect(screen.queryByTestId('first')).toBe(null);
+        });
+        await waitFor(() => {
+          expect(screen.getByTestId('second')).toHaveFocus();
+        });
+      },
+    );
+
+    // Finish the animation only after the keyboard interaction, even on a slow runner.
+    const exitStyle = (
+      <style>{`
+        @keyframes exit { to { opacity: 0; } }
+        [data-testid="exiting"][data-ending-style] { animation: exit 10s linear; }
+      `}</style>
+    );
+
+    async function finishExit(popup: HTMLElement) {
+      expect(popup).toHaveAttribute('data-ending-style');
+      popup.getAnimations().forEach((animation) => animation.finish());
+      await waitFor(() => expect(popup.isConnected).toBe(false));
+      await flushMicrotasks();
+    }
+
+    it.skipIf(isJSDOM).each([
+      { name: 'Tab', key: '{Tab}', expected: 'next' },
+      { name: 'typing', key: 'a', expected: 'editor' },
+    ])('respects $name during a controlled dialog exit', async ({ key, expected }) => {
+      globalThis.BASE_UI_ANIMATIONS_DISABLED = false;
+      function App({ open }: { open: boolean }) {
+        return (
+          <React.Fragment>
+            {exitStyle}
+            <input data-testid="editor" />
+            <input data-testid="next" />
+            <Dialog.Root open={open} modal={false}>
+              <Dialog.Portal>
+                <Dialog.Popup initialFocus={false} finalFocus={finalRef} data-testid="exiting" />
+              </Dialog.Portal>
+            </Dialog.Root>
+            {finalButton}
+          </React.Fragment>
+        );
+      }
+      const { user, rerender } = await render(<App open />);
+      await focus(screen.getByTestId('editor'));
+      await rerender(<App open={false} />);
+      const popup = screen.getByTestId('exiting');
+      expect(popup).toHaveAttribute('data-ending-style');
+      await user.keyboard(key);
+      expect(screen.getByTestId(expected)).toHaveFocus();
+      await finishExit(popup);
+      expect(screen.getByTestId(expected)).toHaveFocus();
+    });
+
+    it('uses an explicit target after an outside press that did not close the dialog', async () => {
+      function App() {
+        const [open, setOpen] = React.useState(false);
+        const [confirming, setConfirming] = React.useState(false);
+        return (
+          <React.Fragment>
+            <Dialog.Root
+              open={open}
+              onOpenChange={(nextOpen) => (nextOpen ? setOpen(true) : setConfirming(true))}
+            >
+              <Dialog.Trigger>Open</Dialog.Trigger>
+              <Dialog.Portal>
+                <Dialog.Backdrop data-testid="backdrop" />
+                <Dialog.Popup data-testid="popup" finalFocus={finalRef}>
+                  <input data-testid="editor" />
+                </Dialog.Popup>
+              </Dialog.Portal>
+            </Dialog.Root>
+            <Dialog.Root open={confirming} onOpenChange={setConfirming}>
+              <Dialog.Portal>
+                <Dialog.Popup>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setConfirming(false);
+                      setOpen(false);
+                    }}
                   >
-                    <div ref={refs.setFloating} style={floatingStyles} {...getFloatingProps()}>
-                      <button>one</button>
-                      <button>two</button>
-                    </div>
-                  </FloatingFocusManager>
-                </FloatingPortal>
-              )}
-              <button>outside</button>
-            </>
+                    Discard
+                  </button>
+                </Dialog.Popup>
+              </Dialog.Portal>
+            </Dialog.Root>
+            {finalButton}
+          </React.Fragment>
+        );
+      }
+
+      const { user } = await render(<App />);
+      await user.click(screen.getByText('Open'));
+      await waitFor(() => expect(screen.getByTestId('editor')).toHaveFocus());
+
+      fireEvent.pointerDown(screen.getByTestId('backdrop'), { pointerType: 'mouse' });
+      fireEvent.mouseDown(screen.getByTestId('backdrop'));
+      fireEvent.click(screen.getByTestId('backdrop'));
+      await waitFor(() => expect(screen.getByText('Discard')).toHaveFocus());
+      expect(screen.getByTestId('popup')).toHaveAttribute('data-open');
+
+      await user.keyboard('{Enter}');
+      await waitFor(() => expect(screen.queryByTestId('popup')).toBe(null));
+      await flushMicrotasks();
+      expect(screen.getByTestId('final')).toHaveFocus();
+    });
+
+    it.each(PRESSED_POPUPS.filter(({ component }) => component !== 'Combobox'))(
+      'leaves focus on the trigger after Shift+Tab out of a $component',
+      async ({ renderPopup }) => {
+        const { user } = await render(
+          <React.Fragment>
+            {renderPopup(finalRef)}
+            {finalButton}
+          </React.Fragment>,
+        );
+        await waitFor(() => {
+          expect(screen.getByTestId('popup')).toContainElement(
+            document.activeElement as HTMLElement,
           );
-        }
+        });
 
-        render(<App />);
-        await userEvent.click(screen.getByTestId('input'));
+        await user.keyboard('{Shift>}{Tab}{/Shift}');
+        // A closed Select keeps its popup mounted.
+        await waitFor(() => {
+          expect(screen.getByTestId('trigger')).toHaveAttribute('aria-expanded', 'false');
+        });
         await flushMicrotasks();
-        expect(screen.getByTestId('input')).toHaveFocus();
-        await userEvent.tab();
-        expect(screen.getByRole('button', { name: 'one' })).toHaveFocus();
-        await userEvent.tab({ shift: true });
-        expect(screen.getByTestId('input')).toHaveFocus();
-      });
+        expect(screen.getByTestId('trigger')).toHaveFocus();
+      },
+    );
 
-      test('returns focus to last connected element', async () => {
-        function Drawer({
-          open,
-          onOpenChange,
-        }: {
-          open: boolean;
-          onOpenChange: (open: boolean) => void;
-        }) {
-          const { refs, context } = useFloating({ open, onOpenChange });
-          const dismiss = useDismiss(context.rootStore);
-          const { getFloatingProps } = useTestInteractions([dismiss]);
-
-          return (
-            <FloatingFocusManager store={context.rootStore}>
-              <div ref={refs.setFloating} {...getFloatingProps()}>
-                <button data-testid="child-reference" />
-              </div>
-            </FloatingFocusManager>
-          );
-        }
-
-        function Parent() {
-          const [isOpen, setIsOpen] = React.useState(false);
-          const [isDrawerOpen, setIsDrawerOpen] = React.useState(false);
-
-          const { refs, context } = useFloating({
-            open: isOpen,
-            onOpenChange: setIsOpen,
-          });
-
-          const dismiss = useDismiss(context.rootStore);
-          const click = useClick(context.rootStore);
-
-          const { getReferenceProps, getFloatingProps } = useTestInteractions([click, dismiss]);
-
-          return (
-            <>
-              <button
-                ref={refs.setReference}
-                data-testid="parent-reference"
-                {...getReferenceProps()}
-              />
-              {isOpen && (
-                <FloatingFocusManager store={context.rootStore}>
-                  <div ref={refs.setFloating} {...getFloatingProps()}>
-                    Parent Floating
-                    <button
-                      data-testid="parent-floating-reference"
-                      onClick={() => {
-                        setIsDrawerOpen(true);
-                        setIsOpen(false);
-                      }}
-                    />
-                  </div>
-                </FloatingFocusManager>
-              )}
-              {isDrawerOpen && <Drawer open={isDrawerOpen} onOpenChange={setIsDrawerOpen} />}
-            </>
-          );
-        }
-
-        render(<Parent />);
-        await userEvent.click(screen.getByTestId('parent-reference'));
-        await flushMicrotasks();
-        expect(screen.getByTestId('parent-floating-reference')).toHaveFocus();
-        await userEvent.click(screen.getByTestId('parent-floating-reference'));
-        await flushMicrotasks();
-        expect(screen.getByTestId('child-reference')).toHaveFocus();
-        await userEvent.keyboard('{Escape}');
-        expect(screen.getByTestId('parent-reference')).toHaveFocus();
-      });
-
-      test('focus is placed on element with floating props when floating element is a wrapper', async () => {
+    it.skipIf(isJSDOM)(
+      'keeps keyboard focus in a dialog opened by a menu item during exit',
+      async () => {
+        globalThis.BASE_UI_ANIMATIONS_DISABLED = false;
         function App() {
-          const [isOpen, setIsOpen] = React.useState(false);
-
-          const { refs, context } = useFloating({
-            open: isOpen,
-            onOpenChange: setIsOpen,
-          });
-
-          const role = React.useMemo(
-            () => ({
-              reference: {
-                'aria-haspopup': 'dialog' as const,
-                'aria-expanded': isOpen,
-                'aria-controls': isOpen ? 'floating' : undefined,
-              },
-              floating: {
-                id: 'floating',
-                role: 'dialog' as const,
-              },
-            }),
-            [isOpen],
-          );
-
-          const { getReferenceProps, getFloatingProps } = useTestInteractions([role]);
-
+          const [open, setOpen] = React.useState(false);
           return (
-            <>
-              <button
-                ref={refs.setReference}
-                {...getReferenceProps({
-                  onClick: () => setIsOpen((v) => !v),
-                })}
-              />
-              {isOpen && (
-                <FloatingFocusManager store={context.rootStore}>
-                  <div ref={refs.setFloating} data-testid="outer">
-                    <div {...getFloatingProps()} data-testid="inner" />
-                  </div>
-                </FloatingFocusManager>
-              )}
-            </>
+            <React.Fragment>
+              {exitStyle}
+              <Menu.Root defaultOpen modal={false}>
+                <Menu.Trigger>Open</Menu.Trigger>
+                <Menu.Portal>
+                  <Menu.Positioner>
+                    <Menu.Popup data-testid="exiting" finalFocus={finalRef}>
+                      <Menu.Item onClick={() => setOpen(true)}>Edit</Menu.Item>
+                    </Menu.Popup>
+                  </Menu.Positioner>
+                </Menu.Portal>
+              </Menu.Root>
+              <Dialog.Root open={open} onOpenChange={setOpen}>
+                <Dialog.Portal>
+                  <Dialog.Popup>
+                    <input data-testid="editor" />
+                  </Dialog.Popup>
+                </Dialog.Portal>
+              </Dialog.Root>
+              {finalButton}
+            </React.Fragment>
           );
         }
+        const { user } = await render(<App />);
+        const menu = screen.getByRole('menu');
+        await waitFor(() => expect(menu).toContainElement(document.activeElement as HTMLElement));
+        await user.keyboard('{ArrowDown}{Enter}');
+        const editor = await screen.findByTestId('editor');
+        await waitFor(() => expect(editor).toHaveFocus());
+        await finishExit(menu);
+        expect(editor).toHaveFocus();
+      },
+    );
 
-        render(<App />);
+    it.each([...DEFAULT_TARGETS, ...EXPLICIT_TARGETS])(
+      'moves to the next menu of a menubar with the arrow keys with $name',
+      async ({ finalFocus }) => {
+        const { user } = await render(
+          <React.Fragment>
+            <Menubar>
+              {['File', 'Edit'].map((label) => (
+                <Menu.Root key={label}>
+                  <Menu.Trigger>{label}</Menu.Trigger>
+                  <Menu.Portal>
+                    <Menu.Positioner>
+                      <Menu.Popup data-testid={`${label} popup`} finalFocus={finalFocus}>
+                        <Menu.Item>{`${label} item`}</Menu.Item>
+                      </Menu.Popup>
+                    </Menu.Positioner>
+                  </Menu.Portal>
+                </Menu.Root>
+              ))}
+            </Menubar>
+            {finalButton}
+          </React.Fragment>,
+        );
 
-        await userEvent.click(screen.getByRole('button'));
-        await flushMicrotasks();
-
-        expect(screen.getByTestId('inner')).toHaveFocus();
-      });
-
-      test('floating element closes upon tabbing out of modal combobox', async () => {
-        function App() {
-          const [isOpen, setIsOpen] = React.useState(false);
-
-          const { refs, context } = useFloating({
-            open: isOpen,
-            onOpenChange: setIsOpen,
-          });
-
-          const click = useClick(context.rootStore);
-
-          const { getReferenceProps, getFloatingProps } = useTestInteractions([click]);
-
-          return (
-            <>
-              <input
-                ref={refs.setReference}
-                {...getReferenceProps()}
-                data-testid="input"
-                role="combobox"
-              />
-              {isOpen && (
-                <FloatingFocusManager store={context.rootStore} initialFocus={false}>
-                  <div ref={refs.setFloating} {...getFloatingProps()} data-testid="floating">
-                    <button tabIndex={-1}>one</button>
-                  </div>
-                </FloatingFocusManager>
-              )}
-              <button data-testid="after" />
-            </>
+        await user.click(screen.getByText('File'));
+        await waitFor(() => {
+          expect(screen.getByTestId('File popup')).toContainElement(
+            document.activeElement as HTMLElement,
           );
-        }
+        });
 
-        render(<App />);
-        await userEvent.click(screen.getByTestId('input'));
-        await flushMicrotasks();
-        expect(screen.getByTestId('input')).toHaveFocus();
-        await userEvent.tab();
-        await flushMicrotasks();
-        expect(screen.getByTestId('after')).toHaveFocus();
-      });
+        await user.keyboard('{ArrowRight}');
+        await waitFor(() => {
+          expect(screen.queryByTestId('File popup')).toBe(null);
+        });
 
-      test('untrapped typeable combobox closes on second tab sequence (click -> tab -> click -> tab)', async () => {
-        function App() {
-          const [isOpen, setIsOpen] = React.useState(false);
-
-          const { refs, context } = useFloating({
-            open: isOpen,
-            onOpenChange: setIsOpen,
-          });
-
-          const click = useClick(context.rootStore);
-          const { getReferenceProps, getFloatingProps } = useTestInteractions([click]);
-
-          return (
-            <>
-              <input
-                ref={refs.setReference}
-                {...getReferenceProps()}
-                data-testid="input"
-                role="combobox"
-              />
-              {isOpen && (
-                <FloatingFocusManager store={context.rootStore} initialFocus={false} modal>
-                  <div ref={refs.setFloating} {...getFloatingProps()} data-testid="floating">
-                    <button tabIndex={-1}>one</button>
-                  </div>
-                </FloatingFocusManager>
-              )}
-              <button data-testid="after" />
-            </>
+        await waitFor(() => {
+          expect(screen.getByTestId('Edit popup')).toContainElement(
+            document.activeElement as HTMLElement,
           );
-        }
-
-        render(<App />);
-
-        await userEvent.click(screen.getByTestId('input'));
-        await flushMicrotasks();
-
-        expect(screen.getByTestId('input')).toHaveFocus();
-
-        await userEvent.tab();
-        await flushMicrotasks();
-
-        expect(screen.getByTestId('after')).toHaveFocus();
-        expect(screen.queryByTestId('floating')).not.toBeInTheDocument();
-
-        await userEvent.click(screen.getByTestId('input'));
-        await flushMicrotasks();
-
-        expect(screen.getByTestId('input')).toHaveFocus();
-
-        await userEvent.tab();
-        await flushMicrotasks();
-
-        expect(screen.getByTestId('after')).toHaveFocus();
-        expect(screen.queryByTestId('floating')).not.toBeInTheDocument();
-      });
-
-      test('focus does not return to reference when floating element is triggered by hover', async () => {
-        function App() {
-          const [isOpen, setIsOpen] = React.useState(false);
-
-          const { refs, context } = useFloating({
-            open: isOpen,
-            onOpenChange: setIsOpen,
-          });
-
-          const hoverReferenceProps = useHoverTriggerInteraction(context.rootStore, {
-            triggerElementRef: refs.domReference,
-          });
-          useHoverPopupInteraction(context.rootStore);
-
-          const { getReferenceProps, getFloatingProps } = useTestInteractions([
-            { reference: hoverReferenceProps },
-          ]);
-
-          return (
-            <>
-              <button ref={refs.setReference} {...getReferenceProps()} data-testid="reference" />
-              {isOpen && (
-                <FloatingFocusManager store={context.rootStore}>
-                  <div ref={refs.setFloating} {...getFloatingProps()} data-testid="floating" />
-                </FloatingFocusManager>
-              )}
-            </>
-          );
-        }
-
-        render(<App />);
-
-        const reference = screen.getByTestId('reference');
-
-        act(() => reference.focus());
-
-        await userEvent.hover(reference);
-        await flushMicrotasks();
-
-        expect(screen.getByTestId('floating')).toHaveFocus();
-
-        await userEvent.unhover(screen.getByTestId('floating'));
-
-        expect(screen.queryByTestId('floating')).toBe(null);
-        expect(screen.getByTestId('reference')).not.toHaveFocus();
-      });
-
-      test('uses aria-hidden instead of inert on outside nodes if opened with hover and modal=true', async () => {
-        function App() {
-          const [isOpen, setIsOpen] = React.useState(false);
-
-          const { refs, context } = useFloating({
-            open: isOpen,
-            onOpenChange: setIsOpen,
-          });
-
-          const hoverReferenceProps = useHoverTriggerInteraction(context.rootStore, {
-            triggerElementRef: refs.domReference,
-          });
-          useHoverPopupInteraction(context.rootStore);
-
-          const { getReferenceProps, getFloatingProps } = useTestInteractions([
-            { reference: hoverReferenceProps },
-          ]);
-
-          return (
-            <>
-              <button ref={refs.setReference} {...getReferenceProps()} data-testid="reference" />
-              {isOpen && (
-                <FloatingFocusManager store={context.rootStore}>
-                  <div ref={refs.setFloating} {...getFloatingProps()} data-testid="floating" />
-                </FloatingFocusManager>
-              )}
-              <button>outside</button>
-            </>
-          );
-        }
-
-        render(<App />);
-
-        await userEvent.hover(screen.getByTestId('reference'));
-        await flushMicrotasks();
-
-        expect(screen.getByText('outside')).not.toHaveAttribute('inert');
-        expect(screen.getByText('outside')).toHaveAttribute('aria-hidden', 'true');
-      });
-
-      test('floating element with no focusable elements and no listbox role gets tabIndex=0 when initialFocus is -1', async () => {
-        function App() {
-          const [isOpen, setIsOpen] = React.useState(false);
-
-          const { refs, context } = useFloating({
-            open: isOpen,
-            onOpenChange: setIsOpen,
-          });
-
-          return (
-            <>
-              <button
-                data-testid="reference"
-                ref={refs.setReference}
-                onClick={() => setIsOpen(true)}
-              />
-              {isOpen && (
-                <FloatingFocusManager store={context.rootStore} initialFocus={false} modal={false}>
-                  <div ref={refs.setFloating} data-testid="floating" role="dialog" />
-                </FloatingFocusManager>
-              )}
-            </>
-          );
-        }
-
-        render(<App />);
-
-        const reference = screen.getByTestId('reference');
-        await userEvent.click(reference);
-        await flushMicrotasks();
-        fireEvent.focusOut(reference);
-        await flushMicrotasks();
-
-        expect(screen.getByTestId('floating')).toHaveAttribute('tabindex', '0');
-      });
-
-      test('floating element with managed tabIndex is downgraded once content becomes tabbable', async () => {
-        function App({ hasTabbableContent = false }: { hasTabbableContent?: boolean }) {
-          const { refs, context } = useFloating({
-            open: true,
-            onOpenChange() {},
-          });
-
-          return (
-            <>
-              <button data-testid="reference" ref={refs.setReference} />
-              <FloatingFocusManager store={context.rootStore} initialFocus={false} modal={false}>
-                <div ref={refs.setFloating} data-testid="floating" role="dialog">
-                  {hasTabbableContent && <button data-testid="inside" />}
-                </div>
-              </FloatingFocusManager>
-            </>
-          );
-        }
-
-        const { rerender } = render(<App />);
-        await flushMicrotasks();
-
-        const reference = screen.getByTestId('reference');
-        reference.focus();
-
-        expect(screen.getByTestId('floating')).toHaveAttribute('tabindex', '0');
-        expect(screen.getByTestId('floating')).toHaveAttribute('data-tabindex', '0');
-
-        rerender(<App hasTabbableContent />);
-        await flushMicrotasks();
-
-        fireEvent.focusOut(reference, { relatedTarget: screen.getByTestId('inside') });
-        await flushMicrotasks();
-
-        expect(screen.getByTestId('floating')).toHaveAttribute('tabindex', '-1');
-        expect(screen.getByTestId('floating')).toHaveAttribute('data-tabindex', '-1');
-      });
-
-      test('floating element with listbox role ignores tabIndex setting', async () => {
-        function App() {
-          const [isOpen, setIsOpen] = React.useState(false);
-
-          const { refs, context } = useFloating({
-            open: isOpen,
-            onOpenChange: setIsOpen,
-          });
-
-          const click = useClick(context.rootStore);
-          const { getReferenceProps, getFloatingProps } = useTestInteractions([click]);
-
-          return (
-            <>
-              <button
-                data-testid="reference"
-                ref={refs.setReference}
-                onClick={() => setIsOpen(true)}
-                {...getReferenceProps()}
-              >
-                ref
-              </button>
-              {isOpen && (
-                <FloatingFocusManager store={context.rootStore} initialFocus={false} modal={false}>
-                  <div
-                    ref={refs.setFloating}
-                    role="listbox"
-                    data-testid="floating"
-                    {...getFloatingProps()}
-                  >
-                    floating
-                  </div>
-                </FloatingFocusManager>
-              )}
-            </>
-          );
-        }
-
-        render(<App />);
-        await userEvent.click(screen.getByTestId('reference'));
-        await flushMicrotasks();
-
-        expect(screen.getByTestId('floating')).toHaveAttribute('tabindex', '-1');
-      });
-
-      test('handles manual tabindex on dialog floating element', async () => {
-        function App() {
-          const [isOpen, setIsOpen] = React.useState(false);
-
-          const { refs, context } = useFloating({
-            open: isOpen,
-            onOpenChange: setIsOpen,
-          });
-
-          return (
-            <>
-              <button
-                data-testid="reference"
-                ref={refs.setReference}
-                onClick={() => setIsOpen(true)}
-              />
-              {isOpen && (
-                <FloatingFocusManager store={context.rootStore} modal={false}>
-                  <div ref={refs.setFloating} data-testid="floating" role="dialog" />
-                </FloatingFocusManager>
-              )}
-            </>
-          );
-        }
-
-        render(<App />);
-
-        await userEvent.click(screen.getByTestId('reference'));
-        await flushMicrotasks();
-
-        expect(screen.getByTestId('floating')).toHaveAttribute('tabindex', '0');
-        await userEvent.tab({ shift: true });
-        expect(screen.getByTestId('reference')).toHaveFocus();
-        await userEvent.tab();
-        expect(screen.getByTestId('floating')).toHaveFocus();
-      });
-
-      test('standard tabbing back and forth of a non-modal floating element', async () => {
-        function App() {
-          const [isOpen, setIsOpen] = React.useState(false);
-
-          const { refs, context } = useFloating({
-            open: isOpen,
-            onOpenChange: setIsOpen,
-          });
-
-          const click = useClick(context.rootStore);
-          const { getReferenceProps, getFloatingProps } = useTestInteractions([click]);
-
-          return (
-            <>
-              <button data-testid="reference" ref={refs.setReference} {...getReferenceProps()} />
-              {isOpen && (
-                <FloatingPortal>
-                  <FloatingFocusManager store={context.rootStore} modal={false}>
-                    <div
-                      ref={refs.setFloating}
-                      data-testid="floating"
-                      role="dialog"
-                      {...getFloatingProps()}
-                    >
-                      <button data-testid="inner">inner</button>
-                    </div>
-                  </FloatingFocusManager>
-                </FloatingPortal>
-              )}
-            </>
-          );
-        }
-        render(<App />);
-
-        await userEvent.click(screen.getByTestId('reference'));
-        await flushMicrotasks();
-
-        expect(screen.getByTestId('floating')).toHaveAttribute('tabindex', '-1');
-        expect(screen.getByTestId('inner')).toHaveFocus();
-        await userEvent.tab({ shift: true });
-        expect(screen.getByTestId('reference')).toHaveFocus();
-        await userEvent.tab();
-        expect(screen.getByTestId('inner')).toHaveFocus();
-      });
-    },
-  );
+        });
+      },
+    );
+  });
 });

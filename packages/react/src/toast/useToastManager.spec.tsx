@@ -38,6 +38,12 @@ typedManager.add({
   },
 });
 
+typedManager.add({
+  title: 'internal-state',
+  // @ts-expect-error - transitionStatus is managed internally
+  transitionStatus: 'ending',
+});
+
 typedManager.update('typed', {
   data: {
     id: 'typed-update',

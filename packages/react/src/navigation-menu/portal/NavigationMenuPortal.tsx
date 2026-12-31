@@ -20,8 +20,7 @@ export const NavigationMenuPortal = React.forwardRef(function NavigationMenuPort
 
   const { mounted } = useNavigationMenuRootContext();
 
-  const shouldRender = mounted || keepMounted;
-  if (!shouldRender) {
+  if (!mounted && !keepMounted) {
     return null;
   }
 

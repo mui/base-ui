@@ -19,7 +19,7 @@ export const RadioIndicator = React.forwardRef(function RadioIndicator(
   componentProps: RadioIndicator.Props,
   forwardedRef: React.ForwardedRef<HTMLSpanElement>,
 ) {
-  const { render, className, style, keepMounted = false, ...elementProps } = componentProps;
+  const { keepMounted = false, ...elementProps } = componentProps;
 
   const rootState = useRadioRootContext();
 
@@ -34,15 +34,6 @@ export const RadioIndicator = React.forwardRef(function RadioIndicator(
 
   const indicatorRef = React.useRef<HTMLSpanElement | null>(null);
 
-  const shouldRender = keepMounted || mounted;
-
-  const element = useRenderElement('span', componentProps, {
-    ref: [forwardedRef, indicatorRef],
-    state,
-    props: elementProps,
-    stateAttributesMapping,
-  });
-
   useOpenChangeComplete({
     batch: true,
     enabled: !rendered,
@@ -55,11 +46,13 @@ export const RadioIndicator = React.forwardRef(function RadioIndicator(
     },
   });
 
-  if (!shouldRender) {
-    return null;
-  }
-
-  return element;
+  return useRenderElement('span', elementProps, {
+    enabled: keepMounted || mounted,
+    ref: [forwardedRef, indicatorRef],
+    state,
+    props: elementProps,
+    stateAttributesMapping,
+  });
 });
 
 export interface RadioIndicatorProps extends BaseUIComponentProps<'span', RadioIndicatorState> {
