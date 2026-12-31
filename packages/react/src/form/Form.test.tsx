@@ -3,13 +3,36 @@ import * as React from 'react';
 import * as ReactDOM from 'react-dom';
 import { Dialog } from '@base-ui/react/dialog';
 import { Form } from '@base-ui/react/form';
+import { Autocomplete } from '@base-ui/react/autocomplete';
 import { Checkbox } from '@base-ui/react/checkbox';
+import { CheckboxGroup } from '@base-ui/react/checkbox-group';
+import { Combobox } from '@base-ui/react/combobox';
 import { Field } from '@base-ui/react/field';
 import { Fieldset } from '@base-ui/react/fieldset';
 import { NumberField } from '@base-ui/react/number-field';
+import { OTPField } from '@base-ui/react/otp-field';
+import { PasswordFieldPreview as PasswordField } from '@base-ui/react/password-field';
+import { Radio } from '@base-ui/react/radio';
+import { RadioGroup } from '@base-ui/react/radio-group';
+import { Select } from '@base-ui/react/select';
+import { Slider } from '@base-ui/react/slider';
 import { Switch } from '@base-ui/react/switch';
-import { act, fireEvent, flushMicrotasks, screen, waitFor, within } from '@mui/internal-test-utils';
-import { createRenderer, describeConformance, isJSDOM } from '#test-utils';
+import {
+  act,
+  fireEvent,
+  flushMicrotasks,
+  reactMajor,
+  screen,
+  waitFor,
+  within,
+} from '@mui/internal-test-utils';
+import {
+  clickResetButton,
+  createRenderer,
+  describeConformance,
+  isJSDOM,
+  resetForm,
+} from '#test-utils';
 
 describe('<Form />', () => {
   const { render } = createRenderer();
@@ -1388,5 +1411,1029 @@ describe('<Form />', () => {
 
       expect(replacementValidate).toHaveBeenCalledTimes(1);
     });
+  });
+  describe('native reset', () => {
+    it('keeps controlled values that an onReset handler restores', async () => {
+      const onValueChange = vi.fn();
+      function App() {
+        const [text, setText] = React.useState('');
+        const [checked, setChecked] = React.useState(false);
+        function load() {
+          setText('loaded');
+          setChecked(true);
+        }
+        return (
+          <Form data-testid="form" onReset={load}>
+            <Field.Root name="text" data-testid="field">
+              <Field.Control
+                value={text}
+                onValueChange={(value) => {
+                  onValueChange(value);
+                  setText(value);
+                }}
+              />
+            </Field.Root>
+            <Checkbox.Root name="check" checked={checked} onCheckedChange={setChecked} />
+          </Form>
+        );
+      }
+      await render(<App />);
+      const form = screen.getByTestId<HTMLFormElement>('form');
+      fireEvent.change(screen.getByRole('textbox'), { target: { value: 'edited' } });
+      onValueChange.mockClear();
+
+      await resetForm();
+
+      expect(Object.fromEntries(new FormData(form))).toEqual({ text: 'loaded', check: 'on' });
+      expect(onValueChange).not.toHaveBeenCalled();
+      expect(screen.getByTestId('field')).not.toHaveAttribute('data-dirty');
+    });
+
+    it('does not change the initial errors object', async () => {
+      const errors = Object.freeze({ field: 'error' });
+      await render(
+        <Form data-testid="form" errors={errors}>
+          <Field.Root name="field">
+            <Field.Control />
+          </Field.Root>
+        </Form>,
+      );
+      expect(screen.getByRole('textbox')).toHaveAttribute('data-invalid');
+
+      await resetForm();
+
+      expect(screen.getByRole('textbox')).not.toHaveAttribute('data-invalid');
+      expect(errors).toEqual({ field: 'error' });
+    });
+
+    it('keeps the error of a control that cancels its reset', async () => {
+      const onFormSubmit = vi.fn();
+      const serverErrors = { kept: 'error', cleared: 'error' };
+      function App() {
+        const [errors, setErrors] = React.useState<Form.Props['errors']>();
+        return (
+          <Form data-testid="form" errors={errors} onFormSubmit={onFormSubmit}>
+            <Field.Root name="kept">
+              <Checkbox.Root
+                onCheckedChange={(checked, details) => {
+                  if (details.reason === 'form-reset') {
+                    details.cancel();
+                  }
+                }}
+              />
+            </Field.Root>
+            <Field.Root name="cleared">
+              <Field.Control />
+            </Field.Root>
+            <button type="button" onClick={() => setErrors(serverErrors)}>
+              Reject
+            </button>
+            <button type="submit">Submit</button>
+          </Form>
+        );
+      }
+      await render(<App />);
+      const checkbox = screen.getByRole('checkbox');
+      const input = screen.getByRole('textbox');
+      fireEvent.click(checkbox);
+      fireEvent.click(screen.getByRole('button', { name: 'Reject' }));
+      expect(checkbox).toHaveAttribute('data-invalid');
+      expect(input).toHaveAttribute('data-invalid');
+
+      await resetForm();
+
+      expect(checkbox).toHaveAttribute('aria-checked', 'true');
+      expect(checkbox).toHaveAttribute('data-invalid');
+      expect(input).not.toHaveAttribute('data-invalid');
+      // The app's object isn't changed.
+      expect(serverErrors).toEqual({ kept: 'error', cleared: 'error' });
+
+      fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+      expect(onFormSubmit).not.toHaveBeenCalled();
+    });
+
+    it('keeps the error of a control of another form', async () => {
+      await render(
+        <React.Fragment>
+          <Form data-testid="form" errors={{ own: 'error', other: 'error' }}>
+            <Field.Root name="own">
+              <Field.Control data-testid="own" />
+            </Field.Root>
+            <Field.Root name="other">
+              <Field.Control data-testid="other" form="other-form" />
+            </Field.Root>
+          </Form>
+          <form id="other-form" />
+        </React.Fragment>,
+      );
+      expect(screen.getByTestId('own')).toHaveAttribute('data-invalid');
+
+      await resetForm();
+
+      expect(screen.getByTestId('own')).not.toHaveAttribute('data-invalid');
+      expect(screen.getByTestId('other')).toHaveAttribute('data-invalid');
+    });
+
+    it('submits and validates the restored values right after a reset', async () => {
+      const handleSubmit = vi.fn();
+      function App() {
+        return (
+          <Form data-testid="form" onFormSubmit={(values) => handleSubmit(values)}>
+            <Field.Root name="check">
+              <Checkbox.Root />
+            </Field.Root>
+            <Field.Root name="quantity">
+              <NumberField.Root defaultValue={1}>
+                <NumberField.Input />
+                <NumberField.Increment />
+              </NumberField.Root>
+            </Field.Root>
+            <button
+              type="button"
+              onClick={(event) => {
+                event.currentTarget.form!.reset();
+                event.currentTarget.form!.requestSubmit();
+              }}
+            >
+              Reset and apply
+            </button>
+          </Form>
+        );
+      }
+      const { user } = await render(<App />);
+      await user.click(screen.getByRole('checkbox'));
+      await user.click(screen.getByRole('button', { name: 'Increase' }));
+      expect(screen.getByRole('textbox')).toHaveValue('2');
+
+      await user.click(screen.getByRole('button', { name: 'Reset and apply' }));
+
+      expect(handleSubmit.mock.calls).toEqual([[{ check: false, quantity: 1 }]]);
+    });
+
+    it('can be submitted from an effect after a reset', async () => {
+      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+      const handleSubmit = vi.fn();
+      function App() {
+        const formRef = React.useRef<HTMLFormElement>(null);
+        const [resetCount, setResetCount] = React.useState(0);
+        React.useEffect(() => {
+          if (resetCount > 0) {
+            formRef.current!.requestSubmit();
+          }
+        }, [resetCount]);
+        return (
+          <Form
+            ref={formRef}
+            data-testid="form"
+            onReset={() => setResetCount((count) => count + 1)}
+            onFormSubmit={(values) => handleSubmit(values)}
+          >
+            <Field.Root name="check">
+              <Checkbox.Root />
+            </Field.Root>
+          </Form>
+        );
+      }
+      await render(<App />);
+      fireEvent.click(screen.getByRole('checkbox'));
+
+      await resetForm();
+
+      expect(handleSubmit.mock.calls).toEqual([[{ check: false }]]);
+      expect(errorSpy).not.toHaveBeenCalled();
+    });
+
+    it('exposes the restored values to FormData when the reset is flushed', async () => {
+      const values: unknown[] = [];
+      const { user } = await render(
+        <form data-testid="form">
+          <NumberField.Root name="quantity" defaultValue={1}>
+            <NumberField.Input />
+            <NumberField.Increment />
+          </NumberField.Root>
+          <button
+            type="button"
+            onClick={(event) => {
+              const form = event.currentTarget.form!;
+              ReactDOM.flushSync(() => form.reset());
+              values.push(new FormData(form).get('quantity'));
+            }}
+          >
+            Read
+          </button>
+        </form>,
+      );
+      await user.click(screen.getByRole('button', { name: 'Increase' }));
+      const form = screen.getByTestId<HTMLFormElement>('form');
+      expect(new FormData(form).get('quantity')).toBe('2');
+
+      await user.click(screen.getByRole('button', { name: 'Read' }));
+
+      expect(values).toEqual(['1']);
+    });
+
+    it.each([
+      { name: 'a submission', validate: (form: HTMLFormElement) => form.requestSubmit() },
+      {
+        name: 'an imperative validation',
+        validate: (_: HTMLFormElement, actions: Form.Actions) => actions.validate(),
+      },
+    ])('shows the errors of $name right after a reset', async ({ validate }) => {
+      const actionsRef = React.createRef<Form.Actions>();
+      await render(
+        <Form
+          data-testid="form"
+          actionsRef={actionsRef}
+          onSubmit={(event) => event.preventDefault()}
+        >
+          <Field.Root name="text" data-testid="field">
+            <Field.Control required />
+            <Field.Error data-testid="error" />
+          </Field.Root>
+        </Form>,
+      );
+      const form = screen.getByTestId<HTMLFormElement>('form');
+      fireEvent.change(screen.getByRole('textbox'), { target: { value: 'x' } });
+      expect(screen.queryByTestId('error')).toBe(null);
+
+      await act(async () => {
+        form.reset();
+        validate(form, actionsRef.current!);
+      });
+
+      expect(screen.getByTestId('field')).toHaveAttribute('data-invalid');
+      expect(screen.getByTestId('error')).toBeInTheDocument();
+    });
+
+    it('stops revalidating after a reset that every control canceled', async () => {
+      await render(
+        <Form data-testid="form" onSubmit={(event) => event.preventDefault()}>
+          <Field.Root name="check" validate={(value) => (value ? 'error' : null)}>
+            <Checkbox.Root
+              onCheckedChange={(_, details) => {
+                if (details.reason === 'form-reset') {
+                  details.cancel();
+                }
+              }}
+            />
+          </Field.Root>
+          <button type="submit">Submit</button>
+        </Form>,
+      );
+      const checkbox = screen.getByRole('checkbox');
+      fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+      fireEvent.click(checkbox);
+      expect(checkbox).toHaveAttribute('data-invalid');
+      await resetForm();
+      expect(checkbox).toHaveAttribute('aria-checked', 'true');
+      fireEvent.click(checkbox);
+      expect(checkbox).not.toHaveAttribute('data-invalid');
+
+      fireEvent.click(checkbox);
+
+      expect(checkbox).not.toHaveAttribute('data-invalid');
+    });
+
+    it('does not validate a field mounted after a reset until the next submission', async () => {
+      function App({ business }: { business: boolean }) {
+        return (
+          <Form data-testid="form">
+            <Field.Root name="email">
+              <Field.Control required data-testid="email" />
+            </Field.Root>
+            {business && (
+              <Field.Root name="vat" validate={() => 'error'}>
+                <Field.Control data-testid="vat" />
+              </Field.Root>
+            )}
+            <button type="submit">Submit</button>
+          </Form>
+        );
+      }
+      const { setProps } = await render(<App business={false} />);
+      fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+      expect(screen.getByTestId('email')).toHaveAttribute('data-invalid');
+      await resetForm();
+      await setProps({ business: true });
+      const vat = screen.getByTestId('vat');
+
+      fireEvent.change(vat, { target: { value: '1' } });
+      await flushMicrotasks();
+      expect(vat).not.toHaveAttribute('data-invalid');
+
+      fireEvent.change(screen.getByTestId('email'), { target: { value: 'a' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+      expect(vat).toHaveAttribute('data-invalid');
+    });
+
+    // React resets the form itself once a function action settles.
+    describe.skipIf(reactMajor < 19)('form actions', () => {
+      it.each([{ refs: 'inline' }, { refs: 'stable' }])(
+        'resets controls with $refs callback refs when the action settles',
+        async ({ refs }) => {
+          const stableRef = () => {};
+          function App() {
+            const [, action] = React.useActionState(async () => ({}), {});
+            const ref = refs === 'inline' ? () => {} : stableRef;
+            return (
+              <Form data-testid="form" action={action}>
+                <Field.Root name="text" data-testid="field">
+                  <Field.Control ref={ref} data-testid="text" />
+                </Field.Root>
+                <Checkbox.Root name="check" inputRef={ref} />
+                <NumberField.Root name="quantity" defaultValue={1} inputRef={ref}>
+                  <NumberField.Input />
+                  <NumberField.Increment />
+                </NumberField.Root>
+                <button type="submit">Submit</button>
+              </Form>
+            );
+          }
+          await render(<App />);
+          const form = screen.getByTestId<HTMLFormElement>('form');
+          const values = () => Object.fromEntries(new FormData(form));
+          fireEvent.change(screen.getByTestId('text'), { target: { value: 'x' } });
+          fireEvent.click(screen.getByRole('checkbox'));
+          fireEvent.click(screen.getByRole('button', { name: 'Increase' }));
+          expect(values()).toEqual({ text: 'x', check: 'on', quantity: '2' });
+          expect(screen.getByTestId('field')).toHaveAttribute('data-dirty');
+
+          fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+
+          await waitFor(() => expect(values()).toEqual({ text: '', quantity: '1' }));
+          expect(screen.getByRole('checkbox')).toHaveAttribute('aria-checked', 'false');
+          expect(screen.getByTestId('field')).not.toHaveAttribute('data-dirty');
+        },
+      );
+
+      it.each([{ refs: 'inline' }, { refs: 'stable' }])(
+        'stops revalidating on change after an action with a form that has $refs callback refs',
+        async ({ refs }) => {
+          const stableRef = () => {};
+          const handleReset = vi.fn();
+          function App() {
+            const [, action] = React.useActionState(async () => ({}), {});
+            return (
+              <Form
+                ref={refs === 'inline' ? () => {} : stableRef}
+                action={action}
+                onReset={handleReset}
+              >
+                <Field.Root validate={(value) => (value === 'bad' ? 'error' : null)}>
+                  <Field.Control />
+                </Field.Root>
+                <button type="submit">Submit</button>
+              </Form>
+            );
+          }
+          await render(<App />);
+          fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+          await waitFor(() => expect(handleReset).toHaveBeenCalledTimes(1));
+          await flushMicrotasks();
+
+          const input = screen.getByRole('textbox');
+          fireEvent.change(input, { target: { value: 'bad' } });
+
+          expect(input).not.toHaveAttribute('data-invalid');
+        },
+      );
+
+      it('restores the defaults an action returned', async () => {
+        // Changing a default warns, but the browser restores the current one too.
+        const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+        const handleReset = vi.fn();
+        function App() {
+          const [saved, action] = React.useActionState(
+            async (_: unknown, data: FormData) => ({
+              check: data.has('check'),
+              quantity: Number(data.get('quantity')),
+            }),
+            { check: false, quantity: 1 },
+          );
+          return (
+            <Form data-testid="form" action={action} onReset={handleReset}>
+              <Checkbox.Root name="check" defaultChecked={saved.check} />
+              <NumberField.Root name="quantity" defaultValue={saved.quantity}>
+                <NumberField.Input />
+                <NumberField.Increment />
+              </NumberField.Root>
+              <button type="submit">Submit</button>
+            </Form>
+          );
+        }
+        await render(<App />);
+        const form = screen.getByTestId<HTMLFormElement>('form');
+        const values = () => Object.fromEntries(new FormData(form));
+        fireEvent.click(screen.getByRole('checkbox'));
+        fireEvent.click(screen.getByRole('button', { name: 'Increase' }));
+
+        fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+        await waitFor(() => expect(handleReset).toHaveBeenCalledTimes(1));
+        await flushMicrotasks();
+
+        expect(values()).toEqual({ check: 'on', quantity: '2' });
+        expect(screen.getByRole('checkbox')).toHaveAttribute('aria-checked', 'true');
+        expect(errorSpy).toHaveBeenCalled();
+      });
+
+      function ActionForm(props: {
+        onReset?: React.FormEventHandler | undefined;
+        gate?: Promise<void> | undefined;
+        useFormAction?: boolean | undefined;
+      }) {
+        const [errors, setErrors] = React.useState<Form.Props['errors']>();
+        async function action() {
+          await props.gate;
+          setErrors({ field: 'server error' });
+        }
+        return (
+          <Form
+            data-testid="form"
+            errors={errors}
+            onReset={props.onReset}
+            action={props.useFormAction ? undefined : action}
+          >
+            <Field.Root name="field">
+              <Field.Control />
+              <Field.Error data-testid="error" />
+            </Field.Root>
+            <button type="submit" formAction={props.useFormAction ? action : undefined}>
+              Submit
+            </button>
+          </Form>
+        );
+      }
+
+      it('keeps errors set by the action of a submit button', async () => {
+        const handleReset = vi.fn();
+        await render(<ActionForm useFormAction onReset={handleReset} />);
+
+        fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+        await waitFor(() => expect(handleReset).toHaveBeenCalledTimes(1));
+        await flushMicrotasks();
+
+        expect(screen.getByTestId('error')).toHaveTextContent('server error');
+      });
+
+      it('keeps the errors of an action when the user resets while it is pending', async () => {
+        const handleReset = vi.fn();
+        let settle = () => {};
+        const gate = new Promise<void>((resolve) => {
+          settle = resolve;
+        });
+        await render(<ActionForm gate={gate} onReset={handleReset} />);
+
+        fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+        await flushMicrotasks();
+        await resetForm();
+        expect(handleReset).toHaveBeenCalledTimes(1);
+
+        await act(async () => settle());
+        await waitFor(() => expect(handleReset).toHaveBeenCalledTimes(2));
+        await flushMicrotasks();
+
+        expect(screen.getByTestId('error')).toHaveTextContent('server error');
+      });
+
+      it('clears errors on a manual reset after the automatic one was prevented', async () => {
+        const handleReset = vi.fn((event: React.FormEvent) => {
+          if (handleReset.mock.calls.length === 1) {
+            event.preventDefault();
+          }
+        });
+        await render(<ActionForm onReset={handleReset} />);
+
+        fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+        await waitFor(() => expect(handleReset).toHaveBeenCalledTimes(1));
+        await flushMicrotasks();
+        expect(screen.getByTestId('error')).toHaveTextContent('server error');
+
+        await resetForm();
+
+        expect(screen.queryByTestId('error')).toBe(null);
+      });
+
+      const controls = [
+        { name: 'an unchanged input', control: <Field.Control defaultValue="admin" /> },
+        {
+          name: 'a changed checkbox',
+          control: <Checkbox.Root />,
+          change: () => fireEvent.click(screen.getByRole('checkbox')),
+        },
+        {
+          name: 'a changed number field',
+          control: (
+            <NumberField.Root defaultValue={1}>
+              <NumberField.Input />
+              <NumberField.Increment />
+            </NumberField.Root>
+          ),
+          change: () => fireEvent.click(screen.getByRole('button', { name: 'Increase' })),
+        },
+      ];
+
+      it.each(controls)(
+        'keeps errors returned through useActionState with $name',
+        async ({ control, change }) => {
+          const handleReset = vi.fn();
+          function App() {
+            const [errors, action] = React.useActionState<Form.Props['errors'], FormData>(
+              async () => ({ field: 'server error' }),
+              undefined,
+            );
+            return (
+              <Form errors={errors} action={action} onReset={handleReset}>
+                <Field.Root name="field">
+                  {control}
+                  <Field.Error data-testid="error" />
+                </Field.Root>
+                <button type="submit">Submit</button>
+              </Form>
+            );
+          }
+          await render(<App />);
+
+          // A field with a server error has to change before it can be submitted again.
+          for (let submissions = 1; submissions <= (change ? 2 : 1); submissions += 1) {
+            change?.();
+            fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+            // eslint-disable-next-line no-await-in-loop
+            await waitFor(() => expect(handleReset).toHaveBeenCalledTimes(submissions));
+            // eslint-disable-next-line no-await-in-loop
+            await flushMicrotasks();
+            expect(screen.getByTestId('error')).toHaveTextContent('server error');
+          }
+        },
+      );
+
+      it('keeps errors set after awaiting in an action, until the user resets', async () => {
+        const handleReset = vi.fn();
+        function App() {
+          const [errors, setErrors] = React.useState<Form.Props['errors']>();
+          return (
+            <Form
+              data-testid="form"
+              errors={errors}
+              onReset={handleReset}
+              action={async () => {
+                await Promise.resolve();
+                setErrors({ a: 'server error', b: 'server error' });
+              }}
+            >
+              <Field.Root name="a">
+                <Field.Control />
+                <Field.Error data-testid="error" />
+              </Field.Root>
+              <Field.Root name="b">
+                <Field.Control />
+                <Field.Error data-testid="error" />
+              </Field.Root>
+              <button type="submit">Submit</button>
+            </Form>
+          );
+        }
+        await render(<App />);
+
+        fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+        await waitFor(() => expect(handleReset).toHaveBeenCalledTimes(1));
+        await flushMicrotasks();
+        expect(screen.getAllByTestId('error')).toHaveLength(2);
+
+        await resetForm();
+        expect(screen.queryByTestId('error')).toBe(null);
+      });
+    });
+
+    it.skipIf(isJSDOM)('clears the errors of every field in one update', async () => {
+      const names = ['a', 'b', 'c', 'd', 'e', 'f'];
+      let renders = 0;
+      const Input = React.forwardRef(function Input(
+        props: React.ComponentPropsWithoutRef<'input'>,
+        ref: React.ForwardedRef<HTMLInputElement>,
+      ) {
+        renders += 1;
+        return <input {...props} ref={ref} />;
+      });
+      await render(
+        <Form errors={Object.fromEntries(names.map((name) => [name, 'error']))}>
+          {names.map((name) => (
+            <Field.Root key={name} name={name}>
+              <Field.Control render={(props) => <Input {...props} />} />
+            </Field.Root>
+          ))}
+          <button type="reset">Reset</button>
+        </Form>,
+        { strict: false },
+      );
+      const inputs = screen.getAllByRole('textbox');
+      expect(inputs[5]).toHaveAttribute('aria-invalid', 'true');
+      renders = 0;
+
+      await clickResetButton();
+
+      await waitFor(() => expect(inputs[5]).not.toHaveAttribute('aria-invalid'));
+      // Clearing them one by one renders every input once per field.
+      expect(renders).toBeLessThan(names.length * names.length);
+    });
+
+    it('does not validate the restored value after submitting with Enter', async () => {
+      const validate = vi.fn((value: unknown) => (value === '' ? 'error' : null));
+      const { user } = await render(
+        <Form
+          data-testid="form"
+          onSubmit={(event) => {
+            event.preventDefault();
+            event.currentTarget.reset();
+          }}
+        >
+          <Field.Root validate={validate}>
+            <Field.Control />
+          </Field.Root>
+          <button type="submit">Submit</button>
+        </Form>,
+      );
+
+      const input = screen.getByRole<HTMLInputElement>('textbox');
+      await user.type(input, 'a{Enter}');
+      await act(async () => {
+        await new Promise((resolve) => {
+          setTimeout(resolve, 20);
+        });
+      });
+
+      expect(input.value).toBe('');
+      expect(validate.mock.calls.map(([value]) => value)).toEqual(['a']);
+      expect(input).not.toHaveAttribute('data-invalid');
+    });
+
+    it('keeps revalidating on change after a control of another form is reset', async () => {
+      await render(
+        <React.Fragment>
+          <Form errors={{ other: 'error' }}>
+            <Field.Root validate={(value) => (value === 'bad' ? 'error' : null)}>
+              <Field.Control data-testid="own" />
+            </Field.Root>
+            <Field.Root name="other">
+              <Field.Control data-testid="other" form="other-form" />
+            </Field.Root>
+            <button type="submit">Submit</button>
+          </Form>
+          <form id="other-form" data-testid="form" />
+        </React.Fragment>,
+      );
+
+      fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+      const own = screen.getByTestId('own');
+      expect(screen.getByTestId('other')).toHaveAttribute('data-invalid');
+
+      await resetForm();
+      expect(screen.getByTestId('other')).not.toHaveAttribute('data-invalid');
+      expect(own).not.toHaveAttribute('data-invalid');
+      fireEvent.change(own, { target: { value: 'bad' } });
+
+      expect(own).toHaveAttribute('data-invalid');
+    });
+
+    it('keeps revalidating on change after an ancestor cancels the reset', async () => {
+      await render(
+        <div onReset={(event) => event.preventDefault()}>
+          <Form data-testid="form">
+            <Field.Root validate={(value) => (value === 'ok' ? null : 'error')}>
+              <Field.Control defaultValue="ok" />
+            </Field.Root>
+            <button type="submit">Submit</button>
+          </Form>
+        </div>,
+      );
+
+      const input = screen.getByRole<HTMLInputElement>('textbox');
+      fireEvent.change(input, { target: { value: 'bad' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+      expect(input).toHaveAttribute('data-invalid');
+
+      await resetForm();
+      fireEvent.change(input, { target: { value: 'ok' } });
+      expect(input).not.toHaveAttribute('data-invalid');
+
+      fireEvent.change(input, { target: { value: 'still bad' } });
+      expect(input).toHaveAttribute('data-invalid');
+    });
+
+    it('stops revalidating on change after a submitted form is reset', async () => {
+      await render(
+        <Form data-testid="form">
+          <Field.Root validate={() => 'error'}>
+            <Field.Control defaultValue="a" />
+          </Field.Root>
+          <button type="submit">Submit</button>
+        </Form>,
+      );
+
+      const input = screen.getByRole<HTMLInputElement>('textbox');
+      fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+      expect(input).toHaveAttribute('data-invalid');
+
+      await resetForm();
+      expect(input).not.toHaveAttribute('data-invalid');
+
+      fireEvent.change(input, { target: { value: 'b' } });
+      expect(input).not.toHaveAttribute('data-invalid');
+    });
+
+    it('keeps revalidating on change after a prevented reset', async () => {
+      await render(
+        <Form data-testid="form" onReset={(event) => event.preventDefault()}>
+          <Field.Root validate={(value) => (value === 'ok' ? null : 'error')}>
+            <Field.Control defaultValue="ok" />
+          </Field.Root>
+          <button type="submit">Submit</button>
+        </Form>,
+      );
+
+      const input = screen.getByRole<HTMLInputElement>('textbox');
+      fireEvent.change(input, { target: { value: 'bad' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+      expect(input).toHaveAttribute('data-invalid');
+
+      await resetForm();
+      fireEvent.change(input, { target: { value: 'ok' } });
+      expect(input).not.toHaveAttribute('data-invalid');
+
+      fireEvent.change(input, { target: { value: 'still bad' } });
+      expect(input).toHaveAttribute('data-invalid');
+    });
+
+    interface ControlProps {
+      value?: any;
+      defaultValue?: any;
+      onValueChange?: ((value: any) => void) | undefined;
+    }
+
+    type User = Awaited<ReturnType<typeof render>>['user'];
+
+    const textbox = () => screen.getByRole<HTMLInputElement>('textbox');
+    const checkedLabels = (role: string) =>
+      screen
+        .getAllByRole(role)
+        .filter((element) => element.getAttribute('aria-checked') === 'true')
+        .map((element) => element.getAttribute('aria-label'))
+        .join();
+
+    const controls = [
+      {
+        name: 'Field.Control',
+        initial: 'a',
+        control: (props: ControlProps) => <Field.Control {...props} />,
+        change: (user: User) => user.type(textbox(), 'b'),
+        displayed: () => textbox().value,
+        values: [['a'], ['ab']],
+      },
+      {
+        name: 'PasswordField',
+        initial: 'a',
+        control: (props: ControlProps) => (
+          <PasswordField.Root>
+            <PasswordField.Input data-testid="password" {...props} />
+          </PasswordField.Root>
+        ),
+        change: (user: User) => user.type(screen.getByTestId('password'), 'b'),
+        displayed: () => screen.getByTestId<HTMLInputElement>('password').value,
+        values: [['a'], ['ab']],
+      },
+      {
+        name: 'Checkbox',
+        initial: false,
+        control: ({ value, defaultValue, onValueChange }: ControlProps) => (
+          <Checkbox.Root
+            checked={value}
+            defaultChecked={defaultValue}
+            onCheckedChange={onValueChange}
+          />
+        ),
+        change: (user: User) => user.click(screen.getByRole('checkbox')),
+        displayed: () => screen.getByRole('checkbox').getAttribute('aria-checked'),
+        values: [[], ['on']],
+      },
+      {
+        name: 'Switch',
+        initial: true,
+        control: ({ value, defaultValue, onValueChange }: ControlProps) => (
+          <Switch.Root
+            checked={value}
+            defaultChecked={defaultValue}
+            onCheckedChange={onValueChange}
+          />
+        ),
+        change: (user: User) => user.click(screen.getByRole('switch')),
+        displayed: () => screen.getByRole('switch').getAttribute('aria-checked'),
+        values: [['on'], []],
+      },
+      {
+        name: 'CheckboxGroup',
+        initial: ['a'],
+        control: (props: ControlProps) => (
+          <CheckboxGroup {...props}>
+            <Checkbox.Root value="a" aria-label="a" />
+            <Checkbox.Root value="b" aria-label="b" />
+          </CheckboxGroup>
+        ),
+        change: (user: User) => user.click(screen.getByRole('checkbox', { name: 'b' })),
+        displayed: () => checkedLabels('checkbox'),
+        values: [['a'], ['a', 'b']],
+      },
+      {
+        name: 'RadioGroup',
+        initial: 'a',
+        control: (props: ControlProps) => (
+          <RadioGroup {...props}>
+            <Radio.Root value="a" aria-label="a" />
+            <Radio.Root value="b" aria-label="b" />
+          </RadioGroup>
+        ),
+        change: (user: User) => user.click(screen.getByRole('radio', { name: 'b' })),
+        displayed: () => checkedLabels('radio'),
+        values: [['a'], ['b']],
+      },
+      {
+        name: 'NumberField',
+        initial: 1,
+        control: (props: ControlProps) => (
+          <NumberField.Root {...props}>
+            <NumberField.Input />
+            <NumberField.Increment aria-label="Increase" />
+          </NumberField.Root>
+        ),
+        change: (user: User) => user.click(screen.getByRole('button', { name: 'Increase' })),
+        displayed: () => textbox().value,
+        values: [['1'], ['2']],
+      },
+      {
+        name: 'Slider',
+        initial: 10,
+        control: (props: ControlProps) => (
+          <Slider.Root {...props}>
+            <Slider.Control>
+              <Slider.Thumb />
+            </Slider.Control>
+          </Slider.Root>
+        ),
+        change: async (user: User) => {
+          await act(async () => screen.getByRole('slider').focus());
+          await user.keyboard('{ArrowRight}');
+        },
+        displayed: () => screen.getByRole('slider').getAttribute('aria-valuenow'),
+        values: [['10'], ['11']],
+      },
+      {
+        name: 'Select',
+        initial: 'a',
+        control: (props: ControlProps) => (
+          <Select.Root {...props}>
+            <Select.Trigger data-testid="trigger">
+              <Select.Value />
+            </Select.Trigger>
+            <Select.Portal>
+              <Select.Positioner>
+                <Select.Popup>
+                  <Select.Item value="a">a</Select.Item>
+                  <Select.Item value="b">b</Select.Item>
+                </Select.Popup>
+              </Select.Positioner>
+            </Select.Portal>
+          </Select.Root>
+        ),
+        change: async (user: User) => {
+          await user.click(screen.getByTestId('trigger'));
+          await user.click(await screen.findByRole('option', { name: 'b' }));
+        },
+        displayed: () => screen.getByTestId('trigger').textContent,
+        values: [['a'], ['b']],
+      },
+      {
+        name: 'Combobox',
+        initial: 'a',
+        control: (props: ControlProps) => (
+          <Combobox.Root items={['a', 'b']} {...props}>
+            <Combobox.Input data-testid="input" />
+            <Combobox.Portal>
+              <Combobox.Positioner>
+                <Combobox.Popup>
+                  <Combobox.List>
+                    {(item: string) => (
+                      <Combobox.Item key={item} value={item}>
+                        {item}
+                      </Combobox.Item>
+                    )}
+                  </Combobox.List>
+                </Combobox.Popup>
+              </Combobox.Positioner>
+            </Combobox.Portal>
+          </Combobox.Root>
+        ),
+        change: async (user: User) => {
+          await user.click(screen.getByTestId('input'));
+          await user.click(await screen.findByRole('option', { name: 'b' }));
+        },
+        displayed: () => screen.getByTestId<HTMLInputElement>('input').value,
+        values: [['a'], ['b']],
+      },
+      {
+        name: 'Autocomplete',
+        initial: 'a',
+        control: (props: ControlProps) => (
+          <Autocomplete.Root {...props}>
+            <Autocomplete.Input data-testid="input" />
+          </Autocomplete.Root>
+        ),
+        change: (user: User) => user.type(screen.getByTestId('input'), 'b'),
+        displayed: () => screen.getByTestId<HTMLInputElement>('input').value,
+        values: [['a'], ['ab']],
+      },
+      {
+        name: 'OTPField',
+        initial: '12',
+        control: (props: ControlProps) => (
+          <OTPField.Root length={3} {...props}>
+            <OTPField.Input />
+            <OTPField.Input />
+            <OTPField.Input />
+          </OTPField.Root>
+        ),
+        change: (user: User) => user.type(screen.getAllByRole('textbox')[2], '3'),
+        displayed: () =>
+          screen
+            .getAllByRole<HTMLInputElement>('textbox')
+            .map((input) => input.value)
+            .join(''),
+        values: [['12'], ['123']],
+      },
+    ];
+
+    const cases = controls.flatMap((row) =>
+      [false, true].flatMap((controlled) =>
+        (isJSDOM ? [false] : [false, true]).map((button) => ({
+          ...row,
+          controlled,
+          button,
+          title: `${controlled ? 'controlled' : 'uncontrolled'} ${row.name} after ${
+            button ? 'a reset button click' : 'form.reset()'
+          }`,
+        })),
+      ),
+    );
+
+    it.each(cases)(
+      'resets the value of $title only when uncontrolled, and its Field state',
+      async ({ initial, control, change, displayed, values, controlled, button }) => {
+        const onValueChange = vi.fn();
+        function App() {
+          const [value, setValue] = React.useState(initial);
+          return (
+            <Form data-testid="form">
+              <Field.Root name="field" data-testid="field">
+                {control(
+                  controlled
+                    ? {
+                        value,
+                        onValueChange(nextValue) {
+                          onValueChange();
+                          setValue(nextValue);
+                        },
+                      }
+                    : { defaultValue: initial, onValueChange },
+                )}
+              </Field.Root>
+              <button type="reset">Reset</button>
+            </Form>
+          );
+        }
+
+        const { user } = await render(<App />);
+        const form = screen.getByTestId<HTMLFormElement>('form');
+        const field = screen.getByTestId('field');
+        const initialDisplay = displayed();
+        const initiallyFilled = field.hasAttribute('data-filled');
+
+        await change(user);
+
+        expect(displayed()).not.toBe(initialDisplay);
+        expect(new FormData(form).getAll('field')).toEqual(values[1]);
+        expect(field).toHaveAttribute('data-dirty');
+
+        const changedDisplay = displayed();
+        const changedFilled = field.hasAttribute('data-filled');
+        onValueChange.mockClear();
+
+        await (button ? clickResetButton() : resetForm());
+        await waitFor(() => expect(field).not.toHaveAttribute('data-dirty'));
+
+        expect(onValueChange).toHaveBeenCalledTimes(controlled ? 0 : 1);
+        expect(displayed()).toBe(controlled ? changedDisplay : initialDisplay);
+        expect(new FormData(form).getAll('field')).toEqual(values[controlled ? 1 : 0]);
+        expect(field.hasAttribute('data-filled')).toBe(
+          controlled ? changedFilled : initiallyFilled,
+        );
+      },
+    );
   });
 });

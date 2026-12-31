@@ -1,5 +1,6 @@
 'use client';
 import * as React from 'react';
+import type { SubscribeFormReset } from '../../internals/useFormReset';
 import type { CompositeMetadata } from '../../internals/composite/list/CompositeList';
 import type { UseFieldValidationReturnValue } from '../../field/root/useFieldValidation';
 import type { ThumbMetadata } from '../thumb/SliderThumb';
@@ -11,6 +12,10 @@ export interface SliderRootContext {
    */
   lastUsedThumbIndex: number;
   controlRef: React.RefObject<HTMLElement | null>;
+  /**
+   * Restores the value when the form is reset. Attached to each thumb's input.
+   */
+  subscribeFormReset: SubscribeFormReset;
   validation: UseFieldValidationReturnValue;
   /**
    * Options to format the value.

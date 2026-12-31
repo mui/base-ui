@@ -1,5 +1,6 @@
 'use client';
 import * as React from 'react';
+import * as ReactDOM from 'react-dom';
 import { useRefWithInit } from '@base-ui/utils/useRefWithInit';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
@@ -16,9 +17,14 @@ import type { FieldRegistration } from '../../internals/form-context/FormContext
 import { LabelableProvider } from '../../internals/labelable-provider';
 import type { BaseUIComponentProps } from '../../internals/types';
 import { useRenderElement } from '../../internals/useRenderElement';
+import { useValueChanged } from '../../internals/useValueChanged';
 import { useFieldValidation } from './useFieldValidation';
 import { getFormError } from '../utils/getFormError';
 import { useFieldControlRegistration } from '../../internals/field-register-control/useFieldControlRegistration';
+
+// React 19 only. Spread so that bundlers don't look for the export in earlier versions.
+const useFormStatus: () => { pending: boolean } =
+  { ...ReactDOM }.useFormStatus ?? (() => ({ pending: false }));
 
 /**
  * @internal
@@ -124,6 +130,10 @@ const FieldRootInner = React.forwardRef(function FieldRootInner(
     [disabled, touched, dirty, valid, filled, focused],
   );
 
+  const [resetting, setResetting] = React.useState(false);
+  // Set until the restored value has rendered.
+  const resetPendingRef = React.useRef(false);
+
   const validation = useFieldValidation({
     setValidityData,
     validate,
@@ -135,6 +145,8 @@ const FieldRootInner = React.forwardRef(function FieldRootInner(
     shouldValidateOnChange,
     validationMode,
     field,
+    name: effectiveName,
+    resetting,
   });
 
   const [validateFieldControl, registerFieldControl] = useFieldControlRegistration({
@@ -142,11 +154,43 @@ const FieldRootInner = React.forwardRef(function FieldRootInner(
     commit: validation.commit,
     invalid,
     markedDirtyRef,
+    resetPendingRef,
     name,
     setRegisteredFieldName,
     field,
     setValidityData,
     validityData,
+  });
+
+  const { pending } = useFormStatus();
+  const wasPendingRef = React.useRef(false);
+  useIsoLayoutEffect(() => {
+    wasPendingRef.current = pending;
+  }, [pending]);
+
+  const resetField = useStableCallback(() => {
+    setResetting(true);
+    resetPendingRef.current = true;
+    // React resets the form itself in the commit that settles its action, before layout effects.
+    // The errors are then the action's result.
+    const isActionReset = wasPendingRef.current && !pending;
+    if (effectiveName && !isActionReset) {
+      // Setting state would render every field of the form once per field. This field, the only one
+      // that reads the error, is already rendering.
+      delete errors[effectiveName];
+    }
+  });
+
+  // Runs after the control's effects, which don't validate the restored value while resetting.
+  useValueChanged(resetting, () => {
+    if (resetting) {
+      resetPendingRef.current = false;
+      validation.commit(null);
+      markedDirtyRef.current = !!dirtyProp;
+      setResetting(false);
+      setDirty(false);
+      setTouched(false);
+    }
   });
 
   React.useImperativeHandle(actionsRef, () => ({ validate: validateFieldControl }), [
@@ -170,6 +214,7 @@ const FieldRootInner = React.forwardRef(function FieldRootInner(
       state,
       registerFieldControl,
       validation,
+      resetField,
     }),
     [
       invalid,
@@ -185,6 +230,7 @@ const FieldRootInner = React.forwardRef(function FieldRootInner(
       state,
       registerFieldControl,
       validation,
+      resetField,
     ],
   );
 

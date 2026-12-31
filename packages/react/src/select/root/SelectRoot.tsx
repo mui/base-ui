@@ -30,7 +30,6 @@ import type {
 import { getHighlightReason } from '../../utils/getHighlightReason';
 import { REASONS } from '../../internals/reasons';
 import { FOCUSABLE_POPUP_PROPS } from '../../utils/popups/popupStoreUtils';
-import { useFormContext } from '../../internals/form-context/FormContext';
 import { stringifyAsLabel, stringifyAsValue } from '../../internals/resolveValueLabel';
 import type { Group } from '../../internals/resolveValueLabel';
 import {
@@ -47,6 +46,7 @@ import { useSingleAnchorPopupRoot } from '../../utils/popups/popupRoot';
 import { createInitialPopupStoreState, createPopupStoreContext } from '../../utils/popups/store';
 import { handleHiddenInputInvalid } from '../../internals/handleHiddenInputInvalid';
 import { SelectFilterProviderContext } from '../filter-provider/SelectFilterProviderContext';
+import { useFormReset } from '../../internals/useFormReset';
 
 /** Set by the filter root, which keeps real focus on its input inside the popup. */
 interface SelectRootInternalProps<
@@ -96,7 +96,6 @@ export function SelectRootInternal<Value, Multiple extends boolean | undefined =
     resetOnPointerLeave,
   } = props;
 
-  const { clearErrors } = useFormContext();
   const {
     setDirty,
     setTouched,
@@ -115,9 +114,10 @@ export function SelectRootInternal<Value, Multiple extends boolean | undefined =
   const disabled = fieldDisabled || disabledProp;
   const name = fieldName ?? nameProp;
 
+  const initialValue = multiple ? (defaultValue ?? EMPTY_ARRAY) : defaultValue;
   const [value, setValueUnwrapped] = useControlled({
     controlled: valueProp,
-    default: multiple ? (defaultValue ?? EMPTY_ARRAY) : defaultValue,
+    default: initialValue,
     name: 'Select',
     state: 'value',
   });
@@ -260,7 +260,6 @@ export function SelectRootInternal<Value, Multiple extends boolean | undefined =
   }, [hasSelectedValue, setFilled]);
 
   useValueChanged(value, () => {
-    clearErrors(name);
     setDirty(isSelectedValueDirty(value, validityData.initialValue, isItemEqualToValue));
 
     validation.change(value);
@@ -458,7 +457,13 @@ export function SelectRootInternal<Value, Multiple extends boolean | undefined =
     itemRoot,
   });
 
-  const ref = useMergedRefs(inputRef, validation.inputRef);
+  const hiddenInputRef = React.useRef<HTMLInputElement>(null);
+  useFormReset((eventDetails) => {
+    if (valueProp === undefined && isSelectedValueDirty(value, initialValue, isItemEqualToValue)) {
+      setValue(initialValue, eventDetails);
+    }
+  }, hiddenInputRef);
+  const ref = useMergedRefs(inputRef, validation.inputRef, hiddenInputRef);
 
   const hiddenInputName = multiple ? undefined : name;
 
@@ -748,6 +753,7 @@ export type SelectRootChangeEventReason =
   | typeof REASONS.listNavigation
   | typeof REASONS.cancelOpen
   | typeof REASONS.imperativeAction
+  | typeof REASONS.formReset
   | typeof REASONS.none;
 
 export type SelectRootOpenChangeEventDetails = SelectRootChangeEventDetails & {

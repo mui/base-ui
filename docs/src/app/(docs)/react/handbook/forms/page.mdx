@@ -240,6 +240,27 @@ import { Form } from '@base-ui/react/form';
 </Form>;
 ```
 
+## Resetting forms
+
+A reset button (`<button type="reset">`) or a call to `form.reset()` restores uncontrolled controls to their default value and clears each field's dirty, touched, and validity state. React 19 also resets a form when its `action` function finishes. Controls report the change through their change callback with the `'form-reset'` reason, except a radio group that returns to having no selection.
+
+Controlled values don't change, as in React. Update them in the form's `onReset` handler:
+
+```tsx title="Resetting a controlled value"
+<Form onReset={() => setValue(null)}>
+  <Select.Root value={value} onValueChange={setValue} />
+</Form>
+```
+
+To cancel the whole reset, call `event.preventDefault()` in that handler. To keep the value of a single uncontrolled control, call `eventDetails.cancel()` in its change callback. This has no effect on `<Input>`, `<Field.Control>`, or `<PasswordField.Input>`, which the browser always restores.
+
+Submitting a `<Form>` right after `form.reset()` uses the restored values. To read them from the DOM right away, such as with `new FormData(form)`, wrap the call in React's `flushSync()`:
+
+```tsx title="Reading values right after a reset"
+flushSync(() => form.reset());
+const formData = new FormData(form);
+```
+
 ## Constraint validation
 
 Base UI form components support native HTML validation attributes for many validation rules:

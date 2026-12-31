@@ -1,6 +1,6 @@
 'use client';
 import * as React from 'react';
-import { useMergedRefs } from '@base-ui/utils/useMergedRefs';
+import { useMergedRefsN } from '@base-ui/utils/useMergedRefs';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { visuallyHiddenInput, visuallyHiddenInputPinned } from '@base-ui/utils/visuallyHidden';
 import { EMPTY_OBJECT } from '@base-ui/utils/empty';
@@ -11,6 +11,7 @@ import { NOOP } from '../../internals/noop';
 import { stateAttributesMapping } from '../utils/stateAttributesMapping';
 import { dispatchClickWithModifiers } from '../../utils/dispatchClickWithModifiers';
 import { useBaseUiId } from '../../internals/useBaseUiId';
+import { useFormResetInput } from '../../internals/useFormReset';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { useButton } from '../../internals/use-button';
 import { ACTIVE_COMPOSITE_ITEM } from '../../internals/composite/constants';
@@ -67,6 +68,7 @@ export const RadioRoot = React.forwardRef(function RadioRoot<Value>(
     setCheckedValue = NOOP,
     setTouched = NOOP,
     registerInputRef = NOOP,
+    subscribeFormReset,
   } = groupContext ?? {};
 
   const {
@@ -94,7 +96,8 @@ export const RadioRoot = React.forwardRef(function RadioRoot<Value>(
       registerFieldInput?.(element, { controlRef: radioRef, value: undefined }),
     [registerFieldInput],
   );
-  const mergedInputRef = useMergedRefs(inputRefProp, inputRef, registerInputRef, registerInput);
+  const mergedInputRef = useMergedRefsN([inputRefProp, inputRef, registerInputRef, registerInput]);
+  useFormResetInput(subscribeFormReset, inputRef);
 
   useIsoLayoutEffect(() => {
     if (inputRef.current?.checked) {
@@ -104,6 +107,8 @@ export const RadioRoot = React.forwardRef(function RadioRoot<Value>(
 
   useIsoLayoutEffect(() => {
     if (inputRef.current) {
+      // See `useFormReset`.
+      inputRef.current.defaultChecked = checked;
       registerInputRef(disabled && checked ? null : inputRef.current);
     }
   }, [checked, disabled, registerInputRef]);

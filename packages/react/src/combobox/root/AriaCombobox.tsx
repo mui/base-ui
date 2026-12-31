@@ -41,7 +41,6 @@ import type { ComboboxStoreContext, State as StoreState } from '../store';
 import { FOCUSABLE_POPUP_PROPS } from '../../utils/popups/popupStoreUtils';
 import { useFieldRootContext } from '../../internals/field-root-context/FieldRootContext';
 import { useRegisterFieldControl } from '../../internals/field-register-control/useRegisterFieldControl';
-import { useFormContext } from '../../internals/form-context/FormContext';
 import { useLabelableId } from '../../internals/labelable-provider/useLabelableId';
 import { matchesSelectedLabel } from './utils';
 import type { FilterItemToString } from './utils';
@@ -50,6 +49,7 @@ import { useOpenInteractionType } from '../../utils/popups/interactions/useOpenI
 import { isScrollableY } from '../../utils/scrollable';
 import type { BaseUIEvent, HTMLProps } from '../../internals/types';
 import { useValueChanged } from '../../internals/useValueChanged';
+import { useFormReset } from '../../internals/useFormReset';
 import { NOOP } from '../../internals/noop';
 import { getHiddenInputType } from '../../internals/getHiddenInputType';
 import { mergeProps } from '../../merge-props';
@@ -139,7 +139,6 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
     submitOnItemClick = false,
   } = props;
 
-  const { clearErrors } = useFormContext();
   const {
     setDirty,
     validityData,
@@ -276,9 +275,12 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
   const autoHighlightMode: StoreState['autoHighlight'] =
     autoHighlight === true ? 'input-change' : autoHighlight;
 
+  const initialSelectedValue = multiple
+    ? (defaultSelectedValue ?? EMPTY_ARRAY)
+    : defaultSelectedValue;
   const [selectedValue, setSelectedValueUnwrapped] = useControlled<any>({
     controlled: selectedValueProp,
-    default: multiple ? (defaultSelectedValue ?? EMPTY_ARRAY) : defaultSelectedValue,
+    default: initialSelectedValue,
     name: 'Combobox',
     state: 'selectedValue',
   });
@@ -607,6 +609,16 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
     },
   );
 
+  function handleInputReset() {
+    // The restored input isn't a query.
+    setQueryChangedAfterOpen(false);
+    if (selectionMode === 'none') {
+      // The highlighted index would otherwise complete the input with another item.
+      pendingQueryHighlightRef.current = null;
+      setIndices({ activeIndex: null });
+    }
+  }
+
   const setInputValue = useStableCallback(
     (next: string, eventDetails: AriaCombobox.ChangeEventDetails) => {
       props.onInputValueChange?.(next, eventDetails);
@@ -681,6 +693,10 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
         // A programmatic clear of an active query (e.g. after selecting an item with the
         // input inside the popup): restore the highlight to the selected item.
         pendingQueryHighlightRef.current = { hasQuery: false, selection: true };
+      }
+
+      if (eventDetails.reason === REASONS.formReset) {
+        handleInputReset();
       }
 
       setInputValueUnwrapped(next);
@@ -803,9 +819,11 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
 
       setSelectedValueUnwrapped(nextValue);
 
+      // A form reset restores the input itself, once the new selection is known to be accepted.
       const shouldFillInput =
-        (selectionMode === 'none' && popupRef.current && fillInputOnItemPress) ||
-        (single && !store.state.inputInsidePopup);
+        eventDetails.reason !== REASONS.formReset &&
+        ((selectionMode === 'none' && popupRef.current && fillInputOnItemPress) ||
+          (single && !store.state.inputInsidePopup));
 
       if (shouldFillInput) {
         setInputValue(
@@ -1200,15 +1218,14 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
   // This render-scoped flag prevents duplicate callbacks and resets so canceled writes can retry.
   let syncedSelectedLabel = false;
 
-  function syncInputToSelectedLabel() {
+  function syncInputToSelectedLabel(eventDetails?: AriaCombobox.ChangeEventDetails) {
     if (!syncedSelectedLabel && inputValue !== selectedLabelString) {
       syncedSelectedLabel = true;
-      setInputValue(selectedLabelString, createChangeEventDetails(REASONS.none));
+      setInputValue(selectedLabelString, eventDetails ?? createChangeEventDetails(REASONS.none));
     }
   }
 
   function handleFieldValueChanged() {
-    clearErrors(name);
     setDirty(isSelectedValueDirty(fieldRawValue, validityData.initialValue, isItemEqualToValue));
 
     validation.change(fieldRawValue);
@@ -1227,6 +1244,15 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
     }
   }
 
+  const [resetEvent, setResetEvent] = React.useState<Event>();
+
+  // Runs before the other label syncs, so theirs don't report the write or retry a canceled one.
+  useValueChanged(resetEvent, () => {
+    if (inputValue === selectedLabelString) {
+      handleInputReset();
+    }
+    syncInputToSelectedLabel(createChangeEventDetails(REASONS.formReset, resetEvent));
+  });
   useValueChanged(query, handleQueryChanged);
   useValueChanged(open, handleOpenChanged);
   useValueChanged(fieldRawValue, handleFieldValueChanged);
@@ -1466,6 +1492,40 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [store, ...Object.values(syncedValues)]);
 
+  useFormReset(
+    (eventDetails) => {
+      if (
+        selectionMode !== 'none' &&
+        selectedValueProp === undefined &&
+        isSelectedValueDirty(selectedValue, initialSelectedValue, isItemEqualToValue)
+      ) {
+        setSelectedValue(initialSelectedValue, eventDetails);
+        if (eventDetails.isCanceled) {
+          return;
+        }
+      }
+      const initialInputValue = String(defaultInputValue ?? '');
+      if (inputTracksSelection) {
+        setResetEvent(eventDetails.event);
+      } else if (
+        inputValue === initialInputValue &&
+        // The input can show a completion of another query.
+        (filterQueryProp ?? initialInputValue.trim()) === initialInputValue.trim()
+      ) {
+        handleInputReset();
+      } else if (selectionMode === 'none' || inputValueProp === undefined) {
+        // Autocomplete always controls the input, and handles its own controlled value.
+        setInputValue(
+          initialInputValue,
+          // Unless the input holds the value, canceling the query reset keeps the field resetting.
+          selectionMode === 'none'
+            ? eventDetails
+            : createChangeEventDetails(REASONS.formReset, eventDetails.event),
+        );
+      }
+    },
+    inputOwnsFormValue && inputElement ? inputRef : hiddenInputElementRef,
+  );
   const hiddenInputRef = useMergedRefs(inputRefProp, validation.inputRef, hiddenInputElementRef);
 
   const itemsContextValue: ComboboxDerivedItemsContext = React.useMemo(
@@ -1925,6 +1985,7 @@ export namespace AriaCombobox {
     | typeof REASONS.chipRemovePress
     | typeof REASONS.cancelOpen
     | typeof REASONS.imperativeAction
+    | typeof REASONS.formReset
     | typeof REASONS.none;
   export type OpenChangeEventDetails = ChangeEventDetails & {
     /** Prevents the popup from unmounting until the `unmount` action is called. */

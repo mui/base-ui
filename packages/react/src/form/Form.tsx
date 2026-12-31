@@ -1,9 +1,9 @@
 'use client';
 import * as React from 'react';
+import { addEventListener } from '@base-ui/utils/addEventListener';
 import { getTarget } from '@base-ui/utils/shadowDom';
 import { useRefWithInit } from '@base-ui/utils/useRefWithInit';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
-import { EMPTY_OBJECT } from '@base-ui/utils/empty';
 import { createGenericEventDetails } from '../internals/createBaseUIEventDetails';
 import type { BaseUIGenericEventDetails } from '../internals/createBaseUIEventDetails';
 import { REASONS } from '../internals/reasons';
@@ -66,10 +66,11 @@ export const Form = React.forwardRef(function Form<
     return hasInvalid;
   });
 
-  const [errors, setErrors] = React.useState(externalErrors);
+  // A copy, since fields delete their error when they reset.
+  const [errors, setErrors] = React.useState(() => ({ ...externalErrors }));
 
   useValueChanged(externalErrors, () => {
-    setErrors(externalErrors);
+    setErrors({ ...externalErrors });
   });
 
   React.useEffect(() => {
@@ -80,6 +81,20 @@ export const Form = React.forwardRef(function Form<
     submittedRef.current = false;
     focusFirstInvalid();
   }, [errors, focusFirstInvalid]);
+
+  React.useEffect(() => {
+    const form = elementRef.current;
+    // On the root node, so that handlers on the form and its ancestors can cancel the reset first.
+    // The element is captured because React detaches a changed form ref while it resets the form
+    // after an action.
+    return form
+      ? addEventListener(form.getRootNode(), 'reset', (event) => {
+          if (event.target === form && !event.defaultPrevented) {
+            submitCountRef.current = -Math.abs(submitCountRef.current);
+          }
+        })
+      : undefined;
+  }, []);
 
   React.useImperativeHandle(
     actionsRef,
@@ -114,7 +129,7 @@ export const Form = React.forwardRef(function Form<
             return;
           }
 
-          submitCountRef.current += 1;
+          submitCountRef.current = Math.abs(submitCountRef.current) + 1;
 
           // Async validation isn't supported to stop the submit event.
           fields.forEach((field) => {
@@ -152,7 +167,7 @@ export const Form = React.forwardRef(function Form<
       return;
     }
     setErrors((previousErrors) => {
-      if (!previousErrors || !Object.hasOwn(previousErrors, name)) {
+      if (!Object.hasOwn(previousErrors, name)) {
         return previousErrors;
       }
       const nextErrors = { ...previousErrors };
@@ -166,7 +181,7 @@ export const Form = React.forwardRef(function Form<
       elementRef,
       fields,
       validationMode,
-      errors: errors ?? EMPTY_OBJECT,
+      errors,
       clearErrors,
       submitCountRef,
     }),

@@ -20,6 +20,7 @@ import {
   isJSDOM,
   isScrollLocked,
   pressWithTouch,
+  resetForm,
   wait,
   waitSingleFrame,
 } from '#test-utils';
@@ -8431,5 +8432,113 @@ describe('<Select.Root />', () => {
 
     await setProps({ codes: ['A', 'C'] });
     expect(onValueChange.mock.calls.map((call) => call[0])).toEqual([[{ code: 'A' }]]);
+  });
+
+  describe('form reset', () => {
+    it('restores the default value, reports form-reset and clears field state', async () => {
+      const onValueChange = vi.fn();
+      const { user } = await render(
+        <form data-testid="form">
+          <Field.Root data-testid="field">
+            <Select.Root
+              name="s"
+              defaultValue="a"
+              onValueChange={(v, d) => onValueChange(v, d.reason)}
+            >
+              <Select.Trigger data-testid="trigger">
+                <Select.Value />
+              </Select.Trigger>
+              <Select.Portal>
+                <Select.Positioner>
+                  <Select.Popup>
+                    <Select.Item value="a">a</Select.Item>
+                    <Select.Item value="b">b</Select.Item>
+                  </Select.Popup>
+                </Select.Positioner>
+              </Select.Portal>
+            </Select.Root>
+          </Field.Root>
+        </form>,
+      );
+
+      const hiddenInput = document.querySelector<HTMLInputElement>('input[name="s"]')!;
+      await user.click(screen.getByTestId('trigger'));
+      await user.click(await screen.findByRole('option', { name: 'b' }));
+      expect(hiddenInput.value).toBe('b');
+      expect(screen.getByTestId('field')).toHaveAttribute('data-dirty');
+
+      await resetForm();
+
+      expect(onValueChange).toHaveBeenLastCalledWith('a', 'form-reset');
+      expect(hiddenInput.value).toBe('a');
+      expect(screen.getByTestId('trigger')).toHaveTextContent('a');
+      expect(screen.getByTestId('field')).not.toHaveAttribute('data-dirty');
+    });
+
+    it('restores the initial values when multiple', async () => {
+      const onValueChange = vi.fn();
+      const { user } = await render(
+        <form data-testid="form">
+          <Select.Root
+            multiple
+            defaultOpen
+            defaultValue={['a']}
+            onValueChange={(value, details) => onValueChange(value, details.reason)}
+          >
+            <Select.Trigger />
+            <Select.Portal>
+              <Select.Positioner>
+                <Select.Popup>
+                  <Select.Item value="a">a</Select.Item>
+                  <Select.Item value="b">b</Select.Item>
+                </Select.Popup>
+              </Select.Positioner>
+            </Select.Portal>
+          </Select.Root>
+        </form>,
+      );
+      const option = await screen.findByRole('option', { name: 'b' });
+      await user.click(option);
+      expect(onValueChange).toHaveBeenLastCalledWith(['a', 'b'], 'item-press');
+
+      await resetForm();
+
+      expect(onValueChange).toHaveBeenLastCalledWith(['a'], 'form-reset');
+      expect(option).toHaveAttribute('aria-selected', 'false');
+    });
+
+    it('does not report a reset when the value holds the same items again', async () => {
+      const onValueChange = vi.fn();
+      const { user } = await render(
+        <form data-testid="form">
+          <Select.Root
+            multiple
+            defaultOpen
+            defaultValue={['a']}
+            onValueChange={(value, details) => onValueChange(value, details.reason)}
+          >
+            <Select.Trigger />
+            <Select.Portal>
+              <Select.Positioner>
+                <Select.Popup>
+                  <Select.Item value="a">a</Select.Item>
+                  <Select.Item value="b">b</Select.Item>
+                </Select.Popup>
+              </Select.Positioner>
+            </Select.Portal>
+          </Select.Root>
+        </form>,
+      );
+      const option = await screen.findByRole('option', { name: 'b' });
+      await user.click(option);
+      expect(onValueChange).toHaveBeenLastCalledWith(['a', 'b'], 'item-press');
+      await user.click(option);
+      expect(onValueChange).toHaveBeenLastCalledWith(['a'], 'item-press');
+      onValueChange.mockClear();
+
+      await resetForm();
+
+      expect(onValueChange).not.toHaveBeenCalled();
+    });
   });
 });

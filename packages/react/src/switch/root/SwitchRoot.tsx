@@ -16,7 +16,6 @@ import type { FieldRootState } from '../../field/root/FieldRoot';
 import { useFieldRootContext } from '../../internals/field-root-context/FieldRootContext';
 import { useSetFieldFocused } from '../../internals/field-root-context/useSetFieldFocused';
 import { useRegisterFieldControl } from '../../internals/field-register-control/useRegisterFieldControl';
-import { useFormContext } from '../../internals/form-context/FormContext';
 import { useLabelableContext } from '../../internals/labelable-provider/LabelableContext';
 import { useAriaLabelledBy } from '../../internals/labelable-provider/useAriaLabelledBy';
 import { resolveRenderedAriaLabel } from '../../internals/resolveRenderedAriaLabel';
@@ -26,6 +25,7 @@ import { REASONS } from '../../internals/reasons';
 import type { BaseUIChangeEventDetails } from '../../types';
 import { useValueChanged } from '../../internals/useValueChanged';
 import { handleHiddenInputInvalid } from '../../internals/handleHiddenInputInvalid';
+import { useFormReset } from '../../internals/useFormReset';
 
 /**
  * Represents the switch itself.
@@ -55,7 +55,6 @@ export const SwitchRoot = React.forwardRef(function SwitchRoot(
     ...elementProps
   } = componentProps;
 
-  const { clearErrors } = useFormContext();
   const {
     state: fieldState,
     setTouched,
@@ -73,7 +72,6 @@ export const SwitchRoot = React.forwardRef(function SwitchRoot(
   const name = fieldName ?? nameProp;
 
   const inputRef = React.useRef<HTMLInputElement>(null);
-  const handleInputRef = useMergedRefs(inputRef, externalInputRef, validation.inputRef);
 
   const switchRef = React.useRef<HTMLButtonElement | null>(null);
   const setFocused = useSetFieldFocused(disabled, switchRef);
@@ -83,9 +81,10 @@ export const SwitchRoot = React.forwardRef(function SwitchRoot(
   const controlId = useLabelableId({ id: idProp });
   const hiddenInputId = nativeButton ? undefined : controlId;
 
+  const initialChecked = Boolean(defaultChecked);
   const [checked, setCheckedState] = useControlled({
     controlled: checkedProp,
-    default: Boolean(defaultChecked),
+    default: initialChecked,
     name: 'Switch',
     state: 'checked',
   });
@@ -94,10 +93,26 @@ export const SwitchRoot = React.forwardRef(function SwitchRoot(
 
   useIsoLayoutEffect(() => {
     setFilled(checked);
+    // See `useFormReset`.
+    inputRef.current!.defaultChecked = checked;
   }, [checked, setFilled]);
 
+  function setChecked(nextChecked: boolean, eventDetails: SwitchRoot.ChangeEventDetails) {
+    onCheckedChange?.(nextChecked, eventDetails);
+    if (!eventDetails.isCanceled) {
+      setCheckedState(nextChecked);
+    }
+  }
+
+  useFormReset((eventDetails) => {
+    if (checkedProp === undefined && checked !== initialChecked) {
+      setChecked(initialChecked, eventDetails);
+    }
+  }, inputRef);
+
+  const handleInputRef = useMergedRefs(inputRef, externalInputRef, validation.inputRef);
+
   useValueChanged(checked, () => {
-    clearErrors(name);
     setDirty(checked !== validityData.initialValue);
 
     validation.change(checked);
@@ -180,16 +195,10 @@ export const SwitchRoot = React.forwardRef(function SwitchRoot(
         return;
       }
 
-      const nextChecked = event.currentTarget.checked;
-      const eventDetails = createChangeEventDetails(REASONS.none, event.nativeEvent);
-
-      onCheckedChange?.(nextChecked, eventDetails);
-
-      if (eventDetails.isCanceled) {
-        return;
-      }
-
-      setCheckedState(nextChecked);
+      setChecked(
+        event.currentTarget.checked,
+        createChangeEventDetails(REASONS.none, event.nativeEvent),
+      );
     },
     onClick(event) {
       // The click dispatched from the root's `onClick` is an implementation detail
@@ -323,7 +332,7 @@ export interface SwitchRootProps
   uncheckedValue?: string | undefined;
 }
 
-export type SwitchRootChangeEventReason = typeof REASONS.none;
+export type SwitchRootChangeEventReason = typeof REASONS.none | typeof REASONS.formReset;
 export type SwitchRootChangeEventDetails = BaseUIChangeEventDetails<SwitchRoot.ChangeEventReason>;
 
 export namespace SwitchRoot {

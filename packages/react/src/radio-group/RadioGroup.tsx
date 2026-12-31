@@ -17,6 +17,7 @@ import { useFieldsetRootContext } from '../fieldset/root/FieldsetRootContext';
 import { useFormContext } from '../internals/form-context/FormContext';
 import { useLabelableContext } from '../internals/labelable-provider/LabelableContext';
 import { useValueChanged } from '../internals/useValueChanged';
+import { useFormReset } from '../internals/useFormReset';
 import { RadioGroupContext } from './RadioGroupContext';
 import type { BaseUIChangeEventDetails } from '../internals/createBaseUIEventDetails';
 import type { REASONS } from '../internals/reasons';
@@ -60,7 +61,7 @@ export const RadioGroup = React.forwardRef(function RadioGroup<Value>(
     validityData,
   } = useFieldRootContext();
   const { labelId } = useLabelableContext();
-  const { clearErrors, elementRef } = useFormContext();
+  const { elementRef } = useFormContext();
   const fieldsetContext = useFieldsetRootContext(true);
 
   const disabled = fieldDisabled || disabledProp;
@@ -164,8 +165,6 @@ export const RadioGroup = React.forwardRef(function RadioGroup<Value>(
   useRegisterFieldControl(controlRef, checkedValue ?? null, getFormValue, !disabled, nameProp);
 
   useValueChanged(checkedValue, () => {
-    clearErrors(name);
-
     setDirty(checkedValue !== validityData.initialValue);
     setFilled(checkedValue != null);
 
@@ -174,6 +173,19 @@ export const RadioGroup = React.forwardRef(function RadioGroup<Value>(
     const fallbackInput = firstEnabledInputRef.current;
     if (checkedValue == null && fallbackInput && !fallbackInput.disabled) {
       setInputRef(fallbackInput);
+    }
+  });
+
+  const subscribeFormReset = useFormReset((eventDetails) => {
+    if (externalValue !== undefined || checkedValue === defaultValue) {
+      return;
+    }
+    if (defaultValue === undefined) {
+      // `onValueChange` has no way to report "no value", so an empty initial state is restored
+      // without it.
+      setCheckedValueUnwrapped(undefined);
+    } else {
+      setCheckedValue(defaultValue, eventDetails);
     }
   });
 
@@ -196,6 +208,7 @@ export const RadioGroup = React.forwardRef(function RadioGroup<Value>(
       readOnly,
       registerInputRef,
       required,
+      subscribeFormReset,
       setCheckedValue,
       setTouched,
       touched,
@@ -209,6 +222,7 @@ export const RadioGroup = React.forwardRef(function RadioGroup<Value>(
       readOnly,
       registerInputRef,
       required,
+      subscribeFormReset,
       setCheckedValue,
       setTouched,
       touched,
@@ -322,7 +336,7 @@ export interface RadioGroupProps<Value = any> extends Omit<
   inputRef?: React.Ref<HTMLInputElement> | undefined;
 }
 
-export type RadioGroupChangeEventReason = typeof REASONS.none;
+export type RadioGroupChangeEventReason = typeof REASONS.none | typeof REASONS.formReset;
 
 export type RadioGroupChangeEventDetails = BaseUIChangeEventDetails<RadioGroup.ChangeEventReason>;
 

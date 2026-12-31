@@ -17,6 +17,7 @@ import {
   hiddenInputSizeTests,
   isJSDOM,
   isScrollLocked,
+  resetForm,
 } from '#test-utils';
 import { Combobox, ComboboxSeparatorDataAttributes } from '@base-ui/react/combobox';
 import { Autocomplete } from '@base-ui/react/autocomplete';
@@ -15191,6 +15192,381 @@ describe('<Combobox.Root />', () => {
 
       await user.keyboard('{ArrowRight}');
       expect(input).toHaveFocus();
+    });
+  });
+
+  describe('form reset', () => {
+    it('lists every item again when the popup is open', async () => {
+      const { user } = await render(
+        <form data-testid="form">
+          <Combobox.Root items={['apple', 'banana']} defaultValue="apple" defaultOpen>
+            <Combobox.Input />
+            <Combobox.Portal>
+              <Combobox.Positioner>
+                <Combobox.Popup>
+                  <Combobox.List>
+                    {(item: string) => (
+                      <Combobox.Item key={item} value={item}>
+                        {item}
+                      </Combobox.Item>
+                    )}
+                  </Combobox.List>
+                </Combobox.Popup>
+              </Combobox.Positioner>
+            </Combobox.Portal>
+          </Combobox.Root>
+        </form>,
+      );
+      const input = screen.getByRole('combobox');
+      await user.clear(input);
+      await user.type(input, 'ban');
+      expect(screen.getAllByRole('option')).toHaveLength(1);
+
+      await resetForm();
+
+      expect(input).toHaveValue('apple');
+      expect(screen.getAllByRole('option')).toHaveLength(2);
+    });
+
+    it('clears the query of an input inside the popup', async () => {
+      await render(
+        <form data-testid="form">
+          <Combobox.Root items={['a', 'b']} defaultValue="a" open>
+            <Combobox.Trigger />
+            <Combobox.Portal>
+              <Combobox.Positioner>
+                <Combobox.Popup>
+                  <Combobox.Input data-testid="input" />
+                </Combobox.Popup>
+              </Combobox.Positioner>
+            </Combobox.Portal>
+          </Combobox.Root>
+        </form>,
+      );
+      const input = screen.getByTestId<HTMLInputElement>('input');
+      expect(input.value).toBe('');
+      fireEvent.change(input, { target: { value: 'b' } });
+      expect(input.value).toBe('b');
+
+      await resetForm();
+
+      expect(input.value).toBe('');
+    });
+
+    it('restores the label of a controlled selection after a typed query', async () => {
+      const onValueChange = vi.fn();
+      const { user } = await render(
+        <form data-testid="form">
+          <Combobox.Root name="choice" value="b" onValueChange={onValueChange}>
+            <Combobox.Input />
+          </Combobox.Root>
+        </form>,
+      );
+      const input = screen.getByRole<HTMLInputElement>('combobox');
+      await user.type(input, 'x');
+      expect(input.value).toBe('bx');
+
+      await resetForm();
+
+      expect(input.value).toBe('b');
+      expect(onValueChange).not.toHaveBeenCalled();
+      const form = screen.getByTestId<HTMLFormElement>('form');
+      expect(new FormData(form).getAll('choice')).toEqual(['b']);
+    });
+
+    it('leaves a controlled input value alone when restoring the selection', async () => {
+      const onInputValueChange = vi.fn();
+      const onValueChange = vi.fn();
+      const { user } = await render(
+        <form data-testid="form">
+          <Combobox.Root
+            defaultOpen
+            items={['a', 'b']}
+            defaultValue="a"
+            onValueChange={(value) => onValueChange(value)}
+            filter={null}
+            inputValue="x"
+            onInputValueChange={onInputValueChange}
+          >
+            <Combobox.Input />
+            <Combobox.Portal>
+              <Combobox.Positioner>
+                <Combobox.Popup>
+                  <Combobox.List>
+                    {(item: string) => (
+                      <Combobox.Item key={item} value={item}>
+                        {item}
+                      </Combobox.Item>
+                    )}
+                  </Combobox.List>
+                </Combobox.Popup>
+              </Combobox.Positioner>
+            </Combobox.Portal>
+          </Combobox.Root>
+        </form>,
+      );
+      await user.click(screen.getByRole('option', { name: 'b' }));
+      onInputValueChange.mockClear();
+
+      await resetForm();
+
+      expect(onValueChange.mock.calls).toEqual([['b'], ['a']]);
+      expect(onInputValueChange).not.toHaveBeenCalled();
+    });
+
+    it('restores an explicit initial input value along with the selection, in one update', async () => {
+      const onInputValueChange = vi.fn();
+      const { user } = await render(
+        <form data-testid="form">
+          <Combobox.Root
+            defaultOpen
+            items={['a', 'b']}
+            filter={null}
+            name="choice"
+            defaultValue="a"
+            defaultInputValue="search"
+            onInputValueChange={(v, d) => onInputValueChange(v, d.reason)}
+          >
+            <Combobox.Input />
+            <Combobox.Portal>
+              <Combobox.Positioner>
+                <Combobox.Popup>
+                  <Combobox.List>
+                    {(item: string) => (
+                      <Combobox.Item key={item} value={item}>
+                        {item}
+                      </Combobox.Item>
+                    )}
+                  </Combobox.List>
+                </Combobox.Popup>
+              </Combobox.Positioner>
+            </Combobox.Portal>
+          </Combobox.Root>
+        </form>,
+      );
+      const form = screen.getByTestId<HTMLFormElement>('form');
+      const input = screen.getByRole<HTMLInputElement>('combobox');
+      await user.click(screen.getByRole('option', { name: 'b' }));
+      expect(input.value).toBe('b');
+      onInputValueChange.mockClear();
+
+      await resetForm();
+
+      expect(input.value).toBe('search');
+      expect(new FormData(form).getAll('choice')).toEqual(['a']);
+      expect(onInputValueChange.mock.calls).toEqual([['search', 'form-reset']]);
+    });
+
+    it('lists every item again when the query already matches the selection', async () => {
+      const { user } = await render(
+        <form data-testid="form">
+          <Combobox.Root items={['apple', 'applesauce', 'banana']} defaultValue="apple">
+            <Combobox.Input />
+            <Combobox.Portal>
+              <Combobox.Positioner>
+                <Combobox.Popup>
+                  <Combobox.List>
+                    {(item: string) => (
+                      <Combobox.Item key={item} value={item}>
+                        {item}
+                      </Combobox.Item>
+                    )}
+                  </Combobox.List>
+                </Combobox.Popup>
+              </Combobox.Positioner>
+            </Combobox.Portal>
+          </Combobox.Root>
+        </form>,
+      );
+      const input = screen.getByRole<HTMLInputElement>('combobox');
+      await user.type(input, 's');
+      await user.keyboard('{Backspace}');
+      expect(input.value).toBe('apple');
+      expect(screen.getAllByRole('option')).toHaveLength(2);
+
+      await resetForm();
+
+      expect(input.value).toBe('apple');
+      expect(screen.getAllByRole('option')).toHaveLength(3);
+    });
+
+    it('keeps a typed query when its reset is canceled and the items are refreshed', async () => {
+      const onInputValueChange = vi.fn();
+      function App() {
+        const [, setCount] = React.useState(0);
+        return (
+          <form data-testid="form">
+            <Combobox.Root
+              items={['apple', 'banana']}
+              defaultValue="apple"
+              onInputValueChange={(value, details) => {
+                onInputValueChange(value, details.reason);
+                if (details.reason === 'form-reset') {
+                  details.cancel();
+                  setCount((count) => count + 1);
+                }
+              }}
+            >
+              <Combobox.Input />
+            </Combobox.Root>
+          </form>
+        );
+      }
+      const { user } = await render(<App />);
+      const input = screen.getByRole<HTMLInputElement>('combobox');
+      await user.type(input, 's');
+      expect(input.value).toBe('apples');
+      onInputValueChange.mockClear();
+
+      await resetForm();
+
+      expect(onInputValueChange.mock.calls).toEqual([['apple', 'form-reset']]);
+      expect(input.value).toBe('apples');
+    });
+
+    it('does not retry a canceled query reset', async () => {
+      const onInputValueChange = vi.fn();
+      const { user } = await render(
+        <form data-testid="form">
+          <Combobox.Root
+            defaultOpen
+            items={['a', 'b']}
+            filter={null}
+            defaultValue="a"
+            onInputValueChange={(v, d) => {
+              onInputValueChange(v, d.reason);
+              if (d.reason === 'form-reset') {
+                d.cancel();
+              }
+            }}
+          >
+            <Combobox.Input />
+            <Combobox.Portal>
+              <Combobox.Positioner>
+                <Combobox.Popup>
+                  <Combobox.List>
+                    {(item: string) => (
+                      <Combobox.Item key={item} value={item}>
+                        {item}
+                      </Combobox.Item>
+                    )}
+                  </Combobox.List>
+                </Combobox.Popup>
+              </Combobox.Positioner>
+            </Combobox.Portal>
+          </Combobox.Root>
+        </form>,
+      );
+      const input = screen.getByRole<HTMLInputElement>('combobox');
+      await user.click(screen.getByRole('option', { name: 'b' }));
+      expect(input.value).toBe('b');
+      onInputValueChange.mockClear();
+
+      await resetForm();
+
+      expect(onInputValueChange.mock.calls).toEqual([['a', 'form-reset']]);
+      expect(input.value).toBe('b');
+    });
+
+    it('restores the initial selection and clears the query when multiple', async () => {
+      const onValueChange = vi.fn();
+      const { user } = await render(
+        <form data-testid="form">
+          <Combobox.Root
+            multiple
+            inline
+            open
+            items={['a', 'b']}
+            defaultValue={['a']}
+            onValueChange={(v, d) => onValueChange(v, d.reason)}
+          >
+            <Combobox.Input />
+            <Combobox.List>
+              {(item: string) => (
+                <Combobox.Item key={item} value={item}>
+                  {item}
+                </Combobox.Item>
+              )}
+            </Combobox.List>
+          </Combobox.Root>
+        </form>,
+      );
+      const input = screen.getByRole('combobox');
+      await user.click(screen.getByRole('option', { name: 'b' }));
+      expect(onValueChange).toHaveBeenLastCalledWith(['a', 'b'], 'item-press');
+      await user.type(input, 'x');
+      expect(input).toHaveValue('x');
+
+      await resetForm();
+
+      expect(onValueChange).toHaveBeenLastCalledWith(['a'], 'form-reset');
+      expect(input).toHaveValue('');
+    });
+
+    it('clears the query of an input inside the popup when restoring a selection', async () => {
+      function App() {
+        const [value, setValue] = React.useState<string | null>(null);
+        return (
+          <form data-testid="form">
+            <Combobox.Root
+              items={['apple', 'banana']}
+              value={value}
+              onValueChange={setValue}
+              defaultOpen
+            >
+              <Combobox.Trigger>Open</Combobox.Trigger>
+              <Combobox.Portal>
+                <Combobox.Positioner>
+                  <Combobox.Popup>
+                    <Combobox.Input data-testid="input" />
+                  </Combobox.Popup>
+                </Combobox.Positioner>
+              </Combobox.Portal>
+            </Combobox.Root>
+            <button type="button" onClick={() => setValue('apple')}>
+              Change
+            </button>
+          </form>
+        );
+      }
+
+      await render(<App />);
+      fireEvent.click(screen.getByRole('button', { name: 'Change' }));
+      fireEvent.change(screen.getByTestId('input'), { target: { value: 'ban' } });
+      expect(screen.getByTestId('input')).toHaveValue('ban');
+
+      await resetForm();
+
+      expect(screen.getByTestId('input')).toHaveValue('');
+    });
+
+    it('restores the current label of an unchanged selection', async () => {
+      function App() {
+        const [labelled, setLabelled] = React.useState(false);
+        return (
+          <form data-testid="form">
+            <Combobox.Root
+              defaultValue="us"
+              items={['us']}
+              itemToStringLabel={labelled ? () => 'United States' : undefined}
+            >
+              <Combobox.Input data-testid="input" />
+            </Combobox.Root>
+            <button type="button" onClick={() => setLabelled(true)}>
+              Label
+            </button>
+          </form>
+        );
+      }
+
+      await render(<App />);
+      fireEvent.click(screen.getByRole('button', { name: 'Label' }));
+      expect(screen.getByTestId('input')).toHaveValue('United States');
+      fireEvent.change(screen.getByTestId('input'), { target: { value: 'Uni' } });
+
+      await resetForm();
+
+      expect(screen.getByTestId('input')).toHaveValue('United States');
     });
   });
 });

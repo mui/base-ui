@@ -25,7 +25,6 @@ import type { CompositeMetadata } from '../../internals/composite/list/Composite
 import type { FieldRootState } from '../../field/root/FieldRoot';
 import { useFieldRootContext } from '../../internals/field-root-context/FieldRootContext';
 import { useRegisterFieldControl } from '../../internals/field-register-control/useRegisterFieldControl';
-import { useFormContext } from '../../internals/form-context/FormContext';
 import { useLabelableContext } from '../../internals/labelable-provider/LabelableContext';
 import { resolveAriaLabelledBy, getDefaultLabelId } from '../../utils/resolveAriaLabelledBy';
 import { asc } from '../utils/asc';
@@ -35,6 +34,7 @@ import type { ThumbMetadata } from '../thumb/SliderThumb';
 import { sliderStateAttributesMapping } from './stateAttributesMapping';
 import { SliderRootContext } from './SliderRootContext';
 import { REASONS } from '../../internals/reasons';
+import { useFormReset } from '../../internals/useFormReset';
 
 function areValuesEqual(
   newValue: number | readonly number[],
@@ -93,7 +93,6 @@ export const SliderRoot = React.forwardRef(function SliderRoot<
     ) => void,
   );
 
-  const { clearErrors } = useFormContext();
   const {
     state: fieldState,
     disabled: fieldDisabled,
@@ -158,8 +157,6 @@ export const SliderRoot = React.forwardRef(function SliderRoot<
   useRegisterFieldControl(validation.inputRef, fieldValue, undefined, !disabled, nameProp);
 
   useValueChanged(fieldValue, () => {
-    clearErrors(name);
-
     validation.change(fieldValue);
 
     const initialValue = validityData.initialValue as number | readonly number[] | undefined;
@@ -272,6 +269,16 @@ export const SliderRoot = React.forwardRef(function SliderRoot<
     ],
   );
 
+  const subscribeFormReset = useFormReset((eventDetails) => {
+    if (valueProp === undefined) {
+      setValue(
+        (defaultValue ?? min) as number | number[],
+        // No thumb is active during a form reset.
+        Object.assign(eventDetails, { activeThumbIndex: -1 }),
+      );
+    }
+  });
+
   const contextValue: SliderRootContext = React.useMemo(
     () => ({
       controlRef,
@@ -290,6 +297,7 @@ export const SliderRoot = React.forwardRef(function SliderRoot<
       name,
       onValueCommitted,
       renderBeforeHydration: thumbAlignment === 'edge',
+      subscribeFormReset,
       setActive,
       setDragging,
       setIndicatorPosition,
@@ -314,6 +322,7 @@ export const SliderRoot = React.forwardRef(function SliderRoot<
       name,
       onValueCommitted,
       range,
+      subscribeFormReset,
       setActive,
       setValue,
       state,
@@ -495,6 +504,7 @@ export interface SliderRootProps<
    * - `'track-press'` when the control track is pressed
    * - `'drag'` while dragging a thumb
    * - `'keyboard'` for keyboard input
+   * - `'form-reset'` when a form reset restores the default value
    * - `'none'` when the change is triggered without a specific interaction
    */
   onValueChange?:
@@ -526,7 +536,7 @@ export interface SliderRootProps<
 
 export interface SliderRootChangeEventCustomProperties {
   /**
-   * The index of the active thumb at the time of the change.
+   * The index of the active thumb at the time of the change, or `-1` when a form is reset.
    */
   activeThumbIndex: number;
 }
@@ -536,6 +546,7 @@ export type SliderRootChangeEventReason =
   | typeof REASONS.trackPress
   | typeof REASONS.drag
   | typeof REASONS.keyboard
+  | typeof REASONS.formReset
   | typeof REASONS.none;
 export type SliderRootChangeEventDetails = BaseUIChangeEventDetails<
   SliderRoot.ChangeEventReason,

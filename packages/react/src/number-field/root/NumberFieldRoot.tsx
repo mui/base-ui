@@ -15,7 +15,6 @@ import { activeElement } from '@base-ui/utils/shadowDom';
 import type { InputMode } from './NumberFieldRootContext';
 import { NumberFieldRootContext } from './NumberFieldRootContext';
 import { useFieldRootContext } from '../../internals/field-root-context/FieldRootContext';
-import { useFormContext } from '../../internals/form-context/FormContext';
 import type { FieldRootState } from '../../field/root/FieldRoot';
 import { useLabelableId } from '../../internals/labelable-provider/useLabelableId';
 import type { BaseUIComponentProps } from '../../internals/types';
@@ -39,6 +38,7 @@ import type {
 } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
 import { handleHiddenInputInvalid } from '../../internals/handleHiddenInputInvalid';
+import { useFormReset } from '../../internals/useFormReset';
 
 /**
  * Groups all parts of the number field and manages its state.
@@ -84,7 +84,6 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
     state: fieldState,
     validation,
   } = useFieldRootContext();
-  const { clearErrors } = useFormContext();
 
   const disabled = fieldDisabled || disabledProp;
   const name = fieldName ?? nameProp;
@@ -96,7 +95,7 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
   const maxWithDefault = max ?? Number.MAX_SAFE_INTEGER;
 
   const inputRef = React.useRef<HTMLInputElement>(null);
-  const hiddenInputRef = useMergedRefs(inputRefProp, validation.inputRef);
+  const hiddenInputElementRef = React.useRef<HTMLInputElement>(null);
 
   const id = useLabelableId({ id: idProp });
 
@@ -219,6 +218,24 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
       return { value: validatedValue, changed: shouldFireChange };
     },
   );
+
+  useFormReset((eventDetails) => {
+    const nextValue = valueProp === undefined ? defaultValue : value;
+    // The default value is restored as is, without clamping or rounding it again. A native reset
+    // fires no `change` event, so it isn't a commit.
+    if (value !== nextValue) {
+      onValueChangeProp?.(nextValue, eventDetails);
+      if (eventDetails.isCanceled) {
+        return;
+      }
+      setValueUnwrapped(nextValue);
+    }
+    // Drop any typed text and its pending commit, even when the value itself doesn't change.
+    hasPendingCommitRef.current = false;
+    allowInputSyncRef.current = true;
+    setInputValue(formatNumber(nextValue, locale, format));
+  }, hiddenInputElementRef);
+  const hiddenInputRef = useMergedRefs(inputRefProp, validation.inputRef, hiddenInputElementRef);
 
   const incrementValue = useStableCallback(
     ({
@@ -448,7 +465,6 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
               parsedValue,
               createChangeEventDetails(REASONS.none, event.nativeEvent),
             );
-            clearErrors(name);
             validation.change(result.value ?? parsedValue);
           },
         })}
@@ -583,6 +599,7 @@ export interface NumberFieldRootProps extends Omit<
    * - `'increment-press'` / `'decrement-press'` for button presses on the increment and decrement controls
    * - `'wheel'` for wheel-based scrubbing
    * - `'scrub'` for scrub area drags
+   * - `'form-reset'` when a form reset restores the default value
    * - `'none'` for autofill through the hidden input
    */
   onValueChange?:
@@ -648,6 +665,7 @@ export type NumberFieldRootChangeEventReason =
   | typeof REASONS.decrementPress
   | typeof REASONS.wheel
   | typeof REASONS.scrub
+  | typeof REASONS.formReset
   | typeof REASONS.none;
 export type NumberFieldRootChangeEventDetails = BaseUIChangeEventDetails<
   NumberFieldRootChangeEventReason,

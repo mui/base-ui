@@ -15,12 +15,12 @@ import { CompositeList } from '../../internals/composite/list/CompositeList';
 import { useFieldRootContext } from '../../internals/field-root-context/FieldRootContext';
 import { useRegisterFieldControl } from '../../internals/field-register-control/useRegisterFieldControl';
 import type { FieldRootState } from '../../field/root/FieldRoot';
-import { useFormContext } from '../../internals/form-context/FormContext';
 import { useLabelableContext } from '../../internals/labelable-provider/LabelableContext';
 import { useAriaLabelledBy } from '../../internals/labelable-provider/useAriaLabelledBy';
 import { useLabelableId } from '../../internals/labelable-provider/useLabelableId';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { useValueChanged } from '../../internals/useValueChanged';
+import { useFormReset } from '../../internals/useFormReset';
 import type { BaseUIComponentProps } from '../../internals/types';
 import {
   createChangeEventDetails,
@@ -88,7 +88,6 @@ export const OTPFieldRoot = React.forwardRef(function OTPFieldRoot(
     setFocused: setFieldFocused,
     setTouched,
   } = useFieldRootContext();
-  const { clearErrors } = useFormContext();
   const { getDescriptionProps, labelId } = useLabelableContext();
 
   const disabled = fieldDisabled || disabledProp;
@@ -212,7 +211,6 @@ export const OTPFieldRoot = React.forwardRef(function OTPFieldRoot(
   }
 
   useValueChanged(value, () => {
-    clearErrors(name);
     setDirty(value !== validityData.initialValue);
 
     validation.change(value);
@@ -293,6 +291,17 @@ export const OTPFieldRoot = React.forwardRef(function OTPFieldRoot(
       return normalizedValue;
     },
   );
+
+  useFormReset((eventDetails) => {
+    if (
+      valueProp === undefined &&
+      normalizeOTPValue(defaultValue, length, validationType, normalizeValue) !==
+        valueRef.current &&
+      setValue(defaultValue, REASONS.formReset, eventDetails.event) === null
+    ) {
+      eventDetails.cancel();
+    }
+  }, hiddenInputElementRef);
 
   const normalizeInput = useStableCallback(
     (rawValue: string, reason: OTPFieldRoot.InvalidEventReason, event: Event) => {
@@ -564,6 +573,7 @@ export interface OTPFieldRootProps extends Omit<
    * - `'input-clear'` when a character is removed by text input
    * - `'input-paste'` for paste interactions
    * - `'keyboard'` for keyboard interactions that change the value
+   * - `'form-reset'` when a form reset restores the default value
    */
   onValueChange?:
     ((value: string, eventDetails: OTPFieldRoot.ChangeEventDetails) => void) | undefined;
@@ -619,7 +629,8 @@ export type OTPFieldRootChangeEventReason =
   | typeof REASONS.inputChange
   | typeof REASONS.inputClear
   | typeof REASONS.inputPaste
-  | typeof REASONS.keyboard;
+  | typeof REASONS.keyboard
+  | typeof REASONS.formReset;
 export type OTPFieldRootChangeEventDetails =
   BaseUIChangeEventDetails<OTPFieldRoot.ChangeEventReason>;
 

@@ -24,7 +24,6 @@ import { useFieldRootContext } from '../../internals/field-root-context/FieldRoo
 import { useSetFieldFocused } from '../../internals/field-root-context/useSetFieldFocused';
 import { useRegisterFieldControl } from '../../internals/field-register-control/useRegisterFieldControl';
 import { useFieldItemContext } from '../../field/item/FieldItemContext';
-import { useFormContext } from '../../internals/form-context/FormContext';
 import { useLabelableContext } from '../../internals/labelable-provider/LabelableContext';
 import { useAriaLabelledBy } from '../../internals/labelable-provider/useAriaLabelledBy';
 import { resolveRenderedAriaLabel } from '../../internals/resolveRenderedAriaLabel';
@@ -36,6 +35,7 @@ import { createChangeEventDetails } from '../../internals/createBaseUIEventDetai
 import { REASONS } from '../../internals/reasons';
 import { useValueChanged } from '../../internals/useValueChanged';
 import { handleHiddenInputInvalid } from '../../internals/handleHiddenInputInvalid';
+import { useFormReset, useFormResetInput } from '../../internals/useFormReset';
 
 export const PARENT_CHECKBOX = 'data-parent';
 
@@ -69,7 +69,6 @@ export const CheckboxRoot = React.forwardRef(function CheckboxRoot(
     ...elementProps
   } = componentProps;
 
-  const { clearErrors } = useFormContext();
   const {
     disabled: rootDisabled,
     name: fieldName,
@@ -154,6 +153,39 @@ export const CheckboxRoot = React.forwardRef(function CheckboxRoot(
       registerFieldInput(element, { controlRef, value: registeredInputValue }),
     [registerFieldInput, registeredInputValue],
   );
+  function setChecked(nextChecked: boolean, details: CheckboxRoot.ChangeEventDetails) {
+    onCheckedChange?.(nextChecked, details);
+
+    if (details.isCanceled) {
+      return;
+    }
+
+    if (parentProps) {
+      parentProps.onCheckedChange(nextChecked, details);
+    } else if (groupContext && groupItemValue !== undefined) {
+      groupContext.parent.onChildCheckedChange(groupItemValue, nextChecked, details);
+    }
+
+    if (details.isCanceled) {
+      return;
+    }
+
+    setCheckedState(nextChecked);
+  }
+
+  const subscribeFormReset = useFormReset((eventDetails) => {
+    if (checkedProp === undefined && checked !== defaultChecked) {
+      setChecked(defaultChecked, eventDetails);
+    }
+  });
+  // A group owns the value of its checkboxes that have a `value`, so it resets them. Its parent
+  // checkbox takes part too: it can be the only one mounted.
+  useFormResetInput(
+    ((groupItemValue !== undefined || parentProps) && groupContext?.subscribeFormReset) ||
+      (!parent && subscribeFormReset),
+    inputRef,
+  );
+
   const mergedInputRef = useMergedRefs(inputRefProp, inputRef, parent ? undefined : registerInput);
   const ariaLabelledBy = useAriaLabelledBy(
     ariaLabelledByProp,
@@ -168,6 +200,8 @@ export const CheckboxRoot = React.forwardRef(function CheckboxRoot(
     if (inputRef.current) {
       // Re-assert on `checked` changes too: clicking the input natively resets `indeterminate`.
       inputRef.current.indeterminate = computedIndeterminate;
+      // See `useFormReset`.
+      inputRef.current.defaultChecked = checked;
     }
     // Inside a group, the group derives the filled state from its value.
     if (!groupContext) {
@@ -180,7 +214,6 @@ export const CheckboxRoot = React.forwardRef(function CheckboxRoot(
       return;
     }
 
-    clearErrors(name);
     setDirty(checked !== validityData.initialValue);
 
     validation.change(checked);
@@ -214,26 +247,10 @@ export const CheckboxRoot = React.forwardRef(function CheckboxRoot(
           return;
         }
 
-        const nextChecked = event.currentTarget.checked;
-        const details = createChangeEventDetails(REASONS.none, event.nativeEvent);
-
-        onCheckedChange?.(nextChecked, details);
-
-        if (details.isCanceled) {
-          return;
-        }
-
-        if (parentProps) {
-          parentProps.onCheckedChange(nextChecked, details);
-        } else if (groupContext && groupItemValue !== undefined) {
-          groupContext.parent.onChildCheckedChange(groupItemValue, nextChecked, details);
-        }
-
-        if (details.isCanceled) {
-          return;
-        }
-
-        setCheckedState(nextChecked);
+        setChecked(
+          event.currentTarget.checked,
+          createChangeEventDetails(REASONS.none, event.nativeEvent),
+        );
       },
       onClick(event) {
         // The click dispatched from the root's `onClick` is an implementation detail
@@ -246,9 +263,7 @@ export const CheckboxRoot = React.forwardRef(function CheckboxRoot(
     },
     // React <19 sets an empty value if `undefined` is passed explicitly
     // To avoid this, we only set the value if it's defined
-    valueProp !== undefined
-      ? { value: (groupContext ? checked && valueProp : valueProp) || '' }
-      : EMPTY_OBJECT,
+    valueProp !== undefined ? { value: valueProp } : EMPTY_OBJECT,
     getDescriptionProps,
     (props) => validation.getValidationProps(disabled, props),
   );
@@ -498,7 +513,7 @@ export interface CheckboxRootProps
   value?: string | undefined;
 }
 
-export type CheckboxRootChangeEventReason = typeof REASONS.none;
+export type CheckboxRootChangeEventReason = typeof REASONS.none | typeof REASONS.formReset;
 export type CheckboxRootChangeEventDetails =
   BaseUIChangeEventDetails<CheckboxRoot.ChangeEventReason>;
 

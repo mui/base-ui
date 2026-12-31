@@ -20,6 +20,7 @@ import type { BaseUIChangeEventDetails } from '../internals/createBaseUIEventDet
 import type { REASONS } from '../internals/reasons';
 import { useFormContext } from '../internals/form-context/FormContext';
 import { useValueChanged } from '../internals/useValueChanged';
+import { useFormReset } from '../internals/useFormReset';
 
 /**
  * Provides a shared state to a series of checkboxes.
@@ -50,7 +51,7 @@ export const CheckboxGroup = React.forwardRef(function CheckboxGroup(
     validityData,
   } = useFieldRootContext();
   const { labelId, registerControlId, getDescriptionProps } = useLabelableContext();
-  const { clearErrors, elementRef } = useFormContext();
+  const { elementRef } = useFormContext();
 
   const disabled = fieldDisabled || disabledProp;
   const defaultValue = defaultValueProp ?? EMPTY_ARRAY;
@@ -121,11 +122,16 @@ export const CheckboxGroup = React.forwardRef(function CheckboxGroup(
     setFilled(value.length > 0);
   }, [value, setFilled]);
 
-  useValueChanged(value, () => {
-    if (fieldName) {
-      clearErrors(fieldName);
+  const subscribeFormReset = useFormReset((eventDetails) => {
+    if (externalValue === undefined && !areArraysEqual(value, defaultValue)) {
+      setValue(defaultValue, eventDetails);
     }
+    if (!eventDetails.isCanceled) {
+      parent.lastChangeRef.current = null;
+    }
+  });
 
+  useValueChanged(value, () => {
     const initialValue = Array.isArray(validityData.initialValue)
       ? (validityData.initialValue as readonly string[])
       : EMPTY_ARRAY;
@@ -148,8 +154,9 @@ export const CheckboxGroup = React.forwardRef(function CheckboxGroup(
       disabled,
       validation,
       registerControlId,
+      subscribeFormReset,
     }),
-    [allValues, value, parent, disabled, validation, registerControlId],
+    [allValues, value, parent, disabled, validation, registerControlId, subscribeFormReset],
   );
 
   const element = useRenderElement('div', elementProps, {
@@ -209,7 +216,7 @@ export interface CheckboxGroupProps extends BaseUIComponentProps<'div', Checkbox
   disabled?: boolean | undefined;
 }
 
-export type CheckboxGroupChangeEventReason = typeof REASONS.none;
+export type CheckboxGroupChangeEventReason = typeof REASONS.none | typeof REASONS.formReset;
 export type CheckboxGroupChangeEventDetails =
   BaseUIChangeEventDetails<CheckboxGroup.ChangeEventReason>;
 

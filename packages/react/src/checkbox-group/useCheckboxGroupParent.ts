@@ -46,7 +46,7 @@ export function useCheckboxGroupParent(
     (
       nextValue: string[],
       mixed: string[],
-      eventDetails: BaseUIChangeEventDetails<BaseUIEventReasons['none']>,
+      eventDetails: BaseUIChangeEventDetails<BaseUIEventReasons['none' | 'formReset']>,
       from?: string[],
     ) => {
       onValueChange?.(nextValue, eventDetails);
@@ -86,7 +86,7 @@ export function useCheckboxGroupParent(
     (
       childValue: string,
       nextChecked: boolean,
-      eventDetails: BaseUIChangeEventDetails<BaseUIEventReasons['none']>,
+      eventDetails: BaseUIChangeEventDetails<BaseUIEventReasons['none' | 'formReset']>,
     ) => {
       const nextValue = nextChecked
         ? [...value, childValue]
@@ -153,6 +153,7 @@ export function useCheckboxGroupParent(
       onChildCheckedChange,
       registerChildId,
       disabledCountsRef,
+      lastChangeRef,
     }),
     [getParentProps, onChildCheckedChange, registerChildId],
   );
@@ -173,13 +174,17 @@ export interface UseCheckboxGroupParentParameters {
   onValueChange?:
     | ((
         value: string[],
-        eventDetails: BaseUIChangeEventDetails<BaseUIEventReasons['none']>,
+        eventDetails: BaseUIChangeEventDetails<BaseUIEventReasons['none' | 'formReset']>,
       ) => void)
     | undefined;
 }
 
 export interface UseCheckboxGroupParentReturnValue {
   disabledCountsRef: React.RefObject<Map<string, number>>;
+  /**
+   * What the parent cycle remembers. Set to `null` to restart the cycle.
+   */
+  lastChangeRef: React.RefObject<LastChange | null>;
   /**
    * Reports the `id` of the element a child checkbox exposes.
    */
@@ -190,7 +195,7 @@ export interface UseCheckboxGroupParentReturnValue {
   onChildCheckedChange: (
     value: string,
     checked: boolean,
-    eventDetails: BaseUIChangeEventDetails<BaseUIEventReasons['none']>,
+    eventDetails: BaseUIChangeEventDetails<BaseUIEventReasons['none' | 'formReset']>,
   ) => void;
   getParentProps: (indeterminate: boolean) => {
     indeterminate: boolean;
@@ -198,7 +203,7 @@ export interface UseCheckboxGroupParentReturnValue {
     'aria-controls': string | undefined;
     onCheckedChange: (
       checked: boolean,
-      eventDetails: BaseUIChangeEventDetails<BaseUIEventReasons['none']>,
+      eventDetails: BaseUIChangeEventDetails<BaseUIEventReasons['none' | 'formReset']>,
     ) => void;
   };
 }

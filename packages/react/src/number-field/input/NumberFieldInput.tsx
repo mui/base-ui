@@ -97,10 +97,9 @@ export const NumberFieldInput = React.forwardRef(function NumberFieldInput(
   });
 
   useValueChanged(value, () => {
-    clearErrors(name);
-
     if (blockRevalidationRef.current && !shouldValidateOnChange()) {
       blockRevalidationRef.current = false;
+      clearErrors(name);
       return;
     }
 

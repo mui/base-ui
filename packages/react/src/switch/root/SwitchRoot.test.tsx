@@ -4,11 +4,13 @@ import { platform } from '@base-ui/utils/platform';
 import { act, fireEvent, screen, waitFor } from '@mui/internal-test-utils';
 import { Switch } from '@base-ui/react/switch';
 import {
+  clickResetButton,
   createFormDataSpy,
   createRenderer,
   describeConformance,
   hiddenInputSizeTests,
   isJSDOM,
+  resetForm,
 } from '#test-utils';
 import { Field } from '@base-ui/react/field';
 import { Form } from '@base-ui/react/form';
@@ -621,8 +623,8 @@ describe('<Switch.Root />', () => {
         expect(submitSpy).toHaveBeenCalledTimes(1);
 
         await user.click(screen.getByRole('button', { name: 'Reset' }));
-        // Switch state is React-managed, so a native form reset does not change it.
-        expect(switchElement).toHaveAttribute('aria-checked', 'true');
+        // A native form reset restores the initial state.
+        expect(switchElement).toHaveAttribute('aria-checked', 'false');
         expect(switchElement).not.toHaveAttribute('aria-invalid');
         expect(switchElement).toHaveAttribute(
           'aria-describedby',
@@ -1364,5 +1366,123 @@ describe('<Switch.Root />', () => {
 
     await user.click(switchEl);
     expect(switchEl).toHaveAttribute('aria-checked', 'true');
+  });
+
+  describe('form reset', () => {
+    it('does not submit the unchecked value of a control disabled after it changed', async () => {
+      const element = (disabled: boolean) => (
+        <form data-testid="form">
+          <Switch.Root name="choice" uncheckedValue="no" disabled={disabled} />
+        </form>
+      );
+      const { rerender } = await render(element(false));
+      const form = screen.getByTestId<HTMLFormElement>('form');
+      const control = screen.getByRole('switch');
+      fireEvent.click(control);
+      expect(control).toHaveAttribute('aria-checked', 'true');
+      await rerender(element(true));
+
+      await resetForm();
+
+      expect(control).toHaveAttribute('aria-checked', 'false');
+      expect([...new FormData(form).keys()]).toEqual([]);
+    });
+
+    it.each([
+      { defaultChecked: true, initial: 'yes', changed: 'no' },
+      { defaultChecked: false, initial: 'no', changed: 'yes' },
+    ])('submits $initial after a reset', async ({ defaultChecked, initial, changed }) => {
+      await render(
+        <form data-testid="form">
+          <Switch.Root
+            name="choice"
+            value="yes"
+            uncheckedValue="no"
+            defaultChecked={defaultChecked}
+          />
+        </form>,
+      );
+      const form = screen.getByTestId<HTMLFormElement>('form');
+      const choice = () => new FormData(form).getAll('choice');
+      expect(choice()).toEqual([initial]);
+      fireEvent.click(screen.getByRole('switch'));
+      expect(choice()).toEqual([changed]);
+
+      await resetForm();
+
+      expect(choice()).toEqual([initial]);
+      expect(choice()).toEqual([initial]);
+    });
+
+    it('submits the restored state after a reset', async () => {
+      await render(
+        <form data-testid="form">
+          <Switch.Root name="notifications" />
+        </form>,
+      );
+
+      const form = screen.getByTestId<HTMLFormElement>('form');
+      fireEvent.click(screen.getByRole('switch'));
+      expect(new FormData(form).get('notifications')).toBe('on');
+
+      await resetForm();
+
+      expect(new FormData(form).get('notifications')).toBe(null);
+      expect(screen.getByRole('switch')).toHaveAttribute('aria-checked', 'false');
+    });
+
+    it('restores the initial state, reports form-reset and clears field state', async () => {
+      const onCheckedChange = vi.fn();
+      await render(
+        <form data-testid="form">
+          <Field.Root data-testid="field">
+            <Switch.Root name="s" onCheckedChange={(v, d) => onCheckedChange(v, d.reason)} />
+          </Field.Root>
+        </form>,
+      );
+
+      const input = document.querySelector<HTMLInputElement>('input[name="s"]')!;
+      fireEvent.click(screen.getByRole('switch'));
+      expect(input.checked).toBe(true);
+      expect(screen.getByTestId('field')).toHaveAttribute('data-dirty');
+
+      await resetForm();
+
+      expect(onCheckedChange).toHaveBeenLastCalledWith(false, 'form-reset');
+      expect(screen.getByRole('switch')).toHaveAttribute('aria-checked', 'false');
+      expect(input.checked).toBe(false);
+      expect(screen.getByTestId('field')).not.toHaveAttribute('data-dirty');
+    });
+
+    it.skipIf(isJSDOM)(
+      'keeps the hidden input in sync when a reset button click is canceled',
+      async () => {
+        await render(
+          <form>
+            <Field.Root data-testid="field">
+              <Switch.Root
+                name="s"
+                defaultChecked
+                onCheckedChange={(_, details) => {
+                  if (details.reason === 'form-reset') {
+                    details.cancel();
+                  }
+                }}
+              />
+            </Field.Root>
+            <button type="reset">Reset</button>
+          </form>,
+        );
+
+        fireEvent.click(screen.getByRole('switch'));
+        expect(screen.getByRole('switch')).toHaveAttribute('aria-checked', 'false');
+
+        await clickResetButton();
+
+        expect(screen.getByRole('switch')).toHaveAttribute('aria-checked', 'false');
+        expect(document.querySelector<HTMLInputElement>('input[name="s"]')!.checked).toBe(false);
+        expect(screen.getByTestId('field')).toHaveAttribute('data-dirty');
+      },
+    );
   });
 });

@@ -84,7 +84,7 @@ function getNativeErrors(element: HTMLInputElement | null): string[] {
 export function useFieldValidation(
   params: UseFieldValidationParameters,
 ): UseFieldValidationReturnValue {
-  const { elementRef } = useFormContext();
+  const { elementRef, clearErrors } = useFormContext();
 
   const {
     setValidityData,
@@ -97,6 +97,8 @@ export function useFieldValidation(
     shouldValidateOnChange,
     validationMode,
     field: { fields, key: fieldKey },
+    name,
+    resetting,
   } = params;
 
   const { getDescriptionProps } = useLabelableContext();
@@ -165,6 +167,13 @@ export function useFieldValidation(
       }
 
       setValidityData(nextValidityData);
+    }
+
+    if (resetting) {
+      timeout.clear();
+      clearCustomValidity();
+      publish(DEFAULT_VALIDITY_STATE, []);
+      return;
     }
 
     // A field can own several inputs (such as a checkbox or radio group), but only the last-mounted
@@ -308,6 +317,11 @@ export function useFieldValidation(
       return;
     }
 
+    // A form action can return new errors in the commit that resets the form.
+    if (!resetting) {
+      clearErrors(name);
+    }
+
     const validateOnChange = shouldValidateOnChange();
 
     if (validateOnChange && value !== '' && validationDebounceTime) {
@@ -358,6 +372,11 @@ export interface UseFieldValidationParameters {
   shouldValidateOnChange: () => boolean;
   validationMode: Form.ValidationMode;
   field: FieldRegistration;
+  name: string | undefined;
+  /**
+   * Whether a form reset is restoring the field, which skips validating the restored value.
+   */
+  resetting: boolean;
 }
 
 export interface UseFieldValidationReturnValue {

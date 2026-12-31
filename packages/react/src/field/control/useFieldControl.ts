@@ -11,6 +11,7 @@ import { useLabelableContext } from '../../internals/labelable-provider/Labelabl
 import { useLabelableId } from '../../internals/labelable-provider/useLabelableId';
 import type { UseRenderElementParameters } from '../../internals/useRenderElement';
 import { useValueChanged } from '../../internals/useValueChanged';
+import { useFormReset, useFormResetInput } from '../../internals/useFormReset';
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
 import type { FieldControl, FieldControlState } from './FieldControl';
@@ -51,7 +52,7 @@ export function useFieldControl(componentProps: FieldControl.Props): UseFieldCon
     validationMode,
     validation,
   } = useFieldRootContext();
-  const { clearErrors, elementRef: formElementRef, submitCountRef } = useFormContext();
+  const { elementRef: formElementRef, submitCountRef } = useFormContext();
 
   const ownerState = React.useContext(FieldControlOwnerContext);
   const owned = ownerState !== undefined;
@@ -72,6 +73,42 @@ export function useFieldControl(componentProps: FieldControl.Props): UseFieldCon
   const initialValue = validityData.initialValue ?? '';
   // The DOM value is always a string, so dirty comparisons must serialize the controlled value.
   const serializedValue = value == null ? undefined : String(value);
+
+  const subscribeFormReset = useFormReset((eventDetails, input) => {
+    // The browser restores options and `checked` to their defaults, which React doesn't keep in
+    // sync with controlled values.
+    if ((elementProps as React.ComponentProps<'input'>).checked !== undefined) {
+      input.defaultChecked = input.checked;
+    }
+    const previousValue = input.value;
+    const options = (input as { options?: HTMLOptionsCollection | undefined }).options;
+    for (const option of options ?? []) {
+      if (isControlled) {
+        option.defaultSelected = option.selected;
+      } else {
+        option.selected = option.defaultSelected;
+      }
+    }
+    if (isControlled || /^(checkbox|radio)$/.test(input.type)) {
+      return;
+    }
+    if (!options) {
+      // Assigning the value also tells React about it. It would otherwise ignore the same text
+      // being typed again. The browser sanitizes it, such as to a range's midpoint.
+      input.value = input.defaultValue;
+    }
+    const nextValue = input.value;
+    if (nextValue !== previousValue) {
+      onValueChange?.(
+        nextValue,
+        // The browser restores the input anyway, so canceling can't keep its value.
+        createChangeEventDetails(REASONS.formReset, eventDetails.event),
+      );
+    }
+    setFilled(nextValue !== '');
+  });
+  const inputRef = React.useRef<HTMLInputElement>(null);
+  useFormResetInput(!owned && subscribeFormReset, inputRef);
 
   const getValueFromInput = useStableCallback(() => validation.inputRef.current?.value);
 
@@ -99,13 +136,11 @@ export function useFieldControl(componentProps: FieldControl.Props): UseFieldCon
       return;
     }
 
-    clearErrors(name);
     setDirty(serializedValue !== initialValue);
 
     validation.change(serializedValue);
   });
 
-  const inputRef = React.useRef<HTMLElement>(null);
   const setFocused = useSetFieldFocused(disabled, inputRef);
   const enterValidationTimeout = useTimeout();
 
@@ -158,7 +193,6 @@ export function useFieldControl(componentProps: FieldControl.Props): UseFieldCon
 
         // Workaround for https://github.com/react/react/issues/9023
         if (!event.nativeEvent.defaultPrevented && !details.isCanceled) {
-          clearErrors(name);
           validation.change(inputValue);
         }
       },
@@ -224,7 +258,7 @@ export interface UseFieldControlReturnValue {
   /**
    * The ref to apply to the rendered element.
    */
-  ref: React.RefObject<HTMLElement | null>;
+  ref: React.RefObject<HTMLInputElement | null>;
   /**
    * The props to merge onto the rendered element, in order, before any that must override them.
    */
