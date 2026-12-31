@@ -130,17 +130,21 @@ function getVSCodeUrl(filePath: string): string {
   return `vscode://file${encodeURI(absolutePath)}`;
 }
 
-export async function EditPanel(props: EditPanelProps) {
+export function EditPanel(props: EditPanelProps) {
   const { experimentPath, ...otherProps } = props;
 
-  const dependencies = await getDependencyFiles(
-    [experimentPath, resolve(currentDirectory, './SettingsPanel.tsx')],
+  const dependencies = getDependencyFiles(
+    [
+      experimentPath,
+      resolve(currentDirectory, './SettingsPanel.tsx'),
+      resolve(currentDirectory, '../_css/reset.css'),
+      resolve(currentDirectory, '../_css/theme.css'),
+    ],
     true,
   );
 
   return (
     <div {...otherProps}>
-      <h2>Edit</h2>
       {process.env.NODE_ENV !== 'production' && (
         <a
           href={getVSCodeUrl(experimentPath)}
@@ -149,7 +153,10 @@ export async function EditPanel(props: EditPanelProps) {
           Open in VS Code
         </a>
       )}
-      <SandboxLink files={dependencies}>Open in CodeSandbox ({experimentPath})</SandboxLink>
+      {/* Keep the sidebar in place while the experiment's source files stream in. */}
+      <React.Suspense fallback={<SandboxLink disabled />}>
+        <SandboxLink files={dependencies} />
+      </React.Suspense>
     </div>
   );
 }

@@ -9,6 +9,7 @@ import { manyAlbumRows, manyFlatTracks, manyTrackRows } from './_components/data
 import { TrackItem } from './_components/data-shapes/TrackItem';
 import listboxClasses from './listbox.module.css';
 import classes from './listbox-tanstack.module.css';
+import { ExperimentHeader } from '../_components/ExperimentHeader';
 
 /**
  * Checks that Listbox works with a third-party virtualizer, using only its public API. Both lists
@@ -16,10 +17,16 @@ import classes from './listbox-tanstack.module.css';
  */
 export default function ListboxTanStackExperiment() {
   return (
-    <div className={classes.Page}>
-      <FlatTracks />
-      <GroupedTracks />
-    </div>
+    <React.Fragment>
+      <ExperimentHeader title="Listbox with TanStack Virtual">
+        Move through 3,000 tracks with the keyboard, then scroll away and jump back to the selected
+        one.
+      </ExperimentHeader>
+      <div className={classes.Examples}>
+        <FlatTracks />
+        <GroupedTracks />
+      </div>
+    </React.Fragment>
   );
 }
 

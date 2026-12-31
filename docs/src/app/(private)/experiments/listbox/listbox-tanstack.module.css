@@ -1,10 +1,9 @@
-.Page {
+.Examples {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
   gap: 2rem;
-  padding: 1.5rem;
-  font-family: system-ui, sans-serif;
+  max-width: 100%;
 }
 
 .Example {
@@ -12,6 +11,9 @@
   flex-direction: column;
   align-items: flex-start;
   gap: 0.75rem;
+  /* A fixed width, so the value below doesn't move the next list as it grows. */
+  inline-size: 16rem;
+  max-inline-size: 100%;
 }
 
 .List {

@@ -7,11 +7,14 @@ import { defaultRangeExtractor, useVirtualizer } from '@tanstack/react-virtual';
 import type { Range } from '@tanstack/react-virtual';
 import { FilePicker } from './_components/FilePicker';
 import classes from './listbox-examples.module.css';
+import { ExperimentHeader } from '../_components/ExperimentHeader';
 
 export default function ListboxExamplesExperiment() {
   return (
     <div className={classes.Page}>
-      <h1 className={classes.PageTitle}>Listbox examples</h1>
+      <ExperimentHeader title="Listbox examples">
+        Try single and multiple selection with the keyboard and pointer.
+      </ExperimentHeader>
       <div className={classes.Bento}>
         <Tile
           className={classes.FilePickerTile}

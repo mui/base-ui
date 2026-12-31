@@ -1,0 +1,58 @@
+.rtl {
+  width: 100%;
+  flex: 1;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  align-content: center;
+  gap: 1rem;
+}
+
+.preview,
+.popover {
+  padding: 1rem;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  transition:
+    transform 100ms ease-out,
+    opacity 100ms ease-out;
+
+  & h2 {
+    font-size: 1rem;
+    line-height: 1.5rem;
+    font-weight: 700;
+  }
+
+  &[data-starting-style],
+  &[data-ending-style] {
+    transform: scale(0.98);
+    opacity: 0;
+  }
+}
+
+.preview {
+  display: grid;
+  gap: 0.5rem;
+  width: min(18rem, 100vw - 2rem);
+}
+
+.avatar {
+  width: 4rem;
+  height: 4rem;
+  border-radius: 50%;
+  border: 1px solid var(--color-ink);
+  padding: 0.875rem;
+  background-color: var(--color-surface);
+}
+
+.stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.description,
+.preview p {
+  color: var(--color-muted);
+}
