@@ -120,9 +120,17 @@ export const CheckboxGroup = React.forwardRef(function CheckboxGroup(
   const outerGroup =
     parentGroup?.validation === validation && !parentGroup.disabled ? parentGroup : undefined;
   const nestedChangeRef = React.useRef(false);
+
+  // Re-registering a nested group replaces the outer control and cancels its pending
+  // validation. Keep the registration stable when only the array identity changed.
+  const [nestedValue, setNestedValue] = React.useState(value);
+  if (outerGroup && !areArraysEqual(nestedValue, value)) {
+    setNestedValue(value);
+  }
+
   useRegisterFieldControl(
     controlRef,
-    value,
+    outerGroup ? nestedValue : value,
     getFormValue,
     !disabled && (!!fieldName || !outerGroup),
     fieldName,

@@ -406,6 +406,45 @@ describe('<CheckboxGroup />', () => {
     });
   });
 
+  describe('debounced field validation', () => {
+    const { clock, render: renderWithClock } = createRenderer();
+    clock.withFakeTimers();
+
+    it('keeps pending validation when nested groups receive equivalent arrays', async () => {
+      const validate = vi.fn(() => 'Unavailable');
+
+      function App({ selected }: { selected: boolean }) {
+        return (
+          <Form>
+            <Field.Root
+              name="fruits"
+              validationMode="onChange"
+              validationDebounceTime={100}
+              validate={validate}
+            >
+              <CheckboxGroup value={selected ? ['apple'] : []}>
+                <Checkbox.Root value="apple" />
+                <CheckboxGroup value={[]}>
+                  <Checkbox.Root value="fuji" />
+                </CheckboxGroup>
+              </CheckboxGroup>
+              <Field.Error data-testid="error" />
+            </Field.Root>
+          </Form>
+        );
+      }
+
+      const { setProps } = await renderWithClock(<App selected={false} />);
+      await setProps({ selected: true });
+      clock.tick(50);
+      await setProps({ selected: true });
+      expect(validate).not.toHaveBeenCalled();
+      clock.tick(50);
+      expect(validate).toHaveBeenCalledExactlyOnceWith(['apple'], { fruits: ['apple'] });
+      expect(screen.getByTestId('error')).toHaveTextContent('Unavailable');
+    });
+  });
+
   describe('Field', () => {
     it.each([
       { name: 'named', fieldName: 'fruits' },
