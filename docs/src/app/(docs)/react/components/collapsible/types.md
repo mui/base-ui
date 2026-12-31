@@ -140,10 +140,10 @@ Renders a `<div>` element.
 
 **Panel CSS Variables:**
 
-| Variable                     | Type     | Description                     |
-| :--------------------------- | :------- | :------------------------------ |
-| `--collapsible-panel-height` | `number` | The collapsible panel's height. |
-| `--collapsible-panel-width`  | `number` | The collapsible panel's width.  |
+| Variable                     | Type     | Description                                                                  |
+| :--------------------------- | :------- | :--------------------------------------------------------------------------- |
+| `--collapsible-panel-height` | `string` | The panel's measured height in pixels, or `auto` when no measurement is set. |
+| `--collapsible-panel-width`  | `string` | The panel's measured width in pixels, or `auto` when no measurement is set.  |
 
 ### Panel.Props
 
@@ -171,13 +171,13 @@ CSS variables of [Panel](#panel).
 ```typescript
 declare namespace CollapsiblePanelCssVariables {
   /**
-   * The collapsible panel's height.
-   * @type number
+   * The panel's measured height in pixels, or `auto` when no measurement is set.
+   * @type string
    */
   const collapsiblePanelHeight: '--collapsible-panel-height';
   /**
-   * The collapsible panel's width.
-   * @type number
+   * The panel's measured width in pixels, or `auto` when no measurement is set.
+   * @type string
    */
   const collapsiblePanelWidth: '--collapsible-panel-width';
 }

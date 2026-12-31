@@ -5,6 +5,8 @@ import type { UserEvent } from '@testing-library/user-event';
 import type { createRenderer } from '#test-utils';
 import { isJSDOM } from '#test-utils';
 import { REASONS } from '../src/internals/reasons';
+import { waitSingleFrame } from './wait';
+import { waitForPositioned } from './waitForPositioned';
 
 /**
  * Behavior shared by every popup that supports multiple triggers and detached triggers
@@ -349,6 +351,38 @@ export function detachedTriggersConformanceTests(config: DetachedTriggersTestCon
             expectActiveTrigger(2);
           });
 
+          it.skipIf(!Positioner)(
+            'stays with a controlled `triggerId` when another trigger is used',
+            async () => {
+              const onOpenChange = vi.fn();
+              const { user } = await render(
+                <Fixture
+                  mode={mode}
+                  handle={getHandle()}
+                  rootProps={{ open: true, triggerId: 'trigger-1', onOpenChange }}
+                  // Far enough apart that moving to the other trigger shows.
+                  triggerProps={{ style: { width: 200 } }}
+                />,
+              );
+              await waitForPopupOpen();
+              const getLeft = () => screen.getByTestId('positioner').getBoundingClientRect().left;
+              await waitForPositioned(screen.getByTestId('positioner'));
+              const left = getLeft();
+
+              await openWith(switchInteraction, user, getTrigger(2));
+              await waitFor(() => {
+                expect(onOpenChange).toHaveBeenCalled();
+              });
+              await act(async () => {
+                await waitSingleFrame();
+                await waitSingleFrame();
+              });
+
+              expect(getLeft()).toBe(left);
+              expectActiveTrigger(1);
+            },
+          );
+
           // The focus manager restarts for the new trigger without closing, so the return
           // focus queued for the previous trigger must not run.
           it.skipIf(!Close)(
@@ -579,6 +613,31 @@ export function detachedTriggersConformanceTests(config: DetachedTriggersTestCon
           await waitForPopupClosed();
           expect(handle.isOpen).toBe(false);
           expectActiveTrigger(null);
+        });
+
+        it('stays unmounted when opened and closed in the same batch', async () => {
+          const handle = createHandle();
+          const onOpenChange = vi.fn();
+          const onOpenChangeComplete = vi.fn();
+          await render(
+            <Fixture
+              mode="detached"
+              handle={handle}
+              rootProps={{ onOpenChange, onOpenChangeComplete }}
+            />,
+          );
+
+          await act(async () => {
+            handle.open('trigger-2');
+            handle.close();
+          });
+          expect(onOpenChange.mock.calls.map(([open]) => open)).toEqual([true, false]);
+          expect(screen.queryByTestId('popup')).toBe(null);
+          expect(onOpenChangeComplete).not.toHaveBeenCalled();
+
+          await act(async () => handle.open('trigger-1'));
+          await waitForContent('1');
+          expectActiveTrigger(1);
         });
 
         if (throwOnMissingTrigger) {

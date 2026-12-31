@@ -83,7 +83,8 @@ export function normalizeOTPValue(
 
 /**
  * Replaces characters starting at the provided slot index, then re-normalizes the final OTP value
- * so paste and multi-character edits stay contiguous and length-bounded.
+ * so paste and multi-character edits stay contiguous and length-bounded. A full-length replacement
+ * is a new code, so it replaces every slot.
  */
 export function replaceOTPValue(
   currentValue: string,
@@ -94,6 +95,11 @@ export function replaceOTPValue(
   normalizeValue?: ((value: string) => string) | undefined,
 ) {
   const normalizedValue = normalizeOTPValue(nextValue, length, validationType, normalizeValue);
+
+  if (Array.from(normalizedValue).length === length) {
+    return normalizedValue;
+  }
+
   const prefix = currentValue.slice(0, index);
   const suffix = currentValue.slice(index + normalizedValue.length);
 

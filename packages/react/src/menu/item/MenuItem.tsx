@@ -10,14 +10,11 @@ const MenuItemPlain = React.forwardRef(function MenuItemPlain(
   forwardedRef: React.ForwardedRef<HTMLElement>,
 ) {
   const {
-    render,
-    className,
     id: idProp,
     label,
     nativeButton = false,
     disabled: disabledProp = false,
     closeOnClick = true,
-    style,
     ...elementProps
   } = componentProps;
 
@@ -31,7 +28,7 @@ const MenuItemPlain = React.forwardRef(function MenuItemPlain(
     highlighted,
   };
 
-  return useRenderElement('div', componentProps, {
+  return useRenderElement('div', elementProps, {
     state,
     props: [itemProps, elementProps, getItemProps],
     ref,

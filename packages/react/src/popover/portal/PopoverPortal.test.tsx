@@ -1,7 +1,8 @@
 import { describe } from 'vitest';
 import * as React from 'react';
 import { Popover } from '@base-ui/react/popover';
-import { createRenderer, describeConformance, portalConformanceTests } from '#test-utils';
+import { createRenderer, describeConformance } from '#test-utils';
+import { portalConformanceTests } from '../../../test/portalConformanceTests';
 
 describe('<Popover.Portal />', () => {
   const { render } = createRenderer();

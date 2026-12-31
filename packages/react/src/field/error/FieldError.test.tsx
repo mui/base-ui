@@ -1,11 +1,13 @@
-import { expect, describe, it, afterEach, vi } from 'vitest';
+import { beforeAll, expect, describe, it, afterEach, vi } from 'vitest';
 import * as React from 'react';
 import { act, fireEvent, reactMajor, screen, waitFor } from '@mui/internal-test-utils';
 import { Field } from '@base-ui/react/field';
 import { Form } from '@base-ui/react/form';
-import { createRenderer, describeConformance, isJSDOM } from '#test-utils';
+import { createRenderer, describeConformance, isJSDOM, resetBrowserPointer } from '#test-utils';
 
 describe('<Field.Error />', () => {
+  beforeAll(resetBrowserPointer);
+
   const { render } = createRenderer();
 
   describeConformance(<Field.Error match />, () => ({

@@ -12,7 +12,7 @@ const MenuListPlain = React.forwardRef(function MenuListPlain(
   componentProps: MenuList.Props,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const { render, className, style, id: idProp, ...elementProps } = componentProps;
+  const { id: idProp, ...elementProps } = componentProps;
 
   const { store, orientation } = useMenuRootContext();
 
@@ -34,7 +34,7 @@ const MenuListPlain = React.forwardRef(function MenuListPlain(
 
   const ariaLabelledBy = resolvePopupLabel(componentProps, activeTriggerElement, activeTriggerId);
 
-  return useRenderElement('div', componentProps, {
+  return useRenderElement('div', elementProps, {
     ref: [forwardedRef, setListElement],
     props: [
       {

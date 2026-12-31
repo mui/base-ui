@@ -20,14 +20,7 @@ export const FieldLabel = React.forwardRef(function FieldLabel(
   componentProps: FieldLabel.Props,
   forwardedRef: React.ForwardedRef<HTMLElement>,
 ) {
-  const {
-    render,
-    className,
-    style,
-    id: idProp,
-    nativeLabel = true,
-    ...elementProps
-  } = componentProps;
+  const { id: idProp, nativeLabel = true, ...elementProps } = componentProps;
 
   const fieldRootContext = useFieldRootContext(false);
   const fieldItemContext = useFieldItemContext();
@@ -40,7 +33,7 @@ export const FieldLabel = React.forwardRef(function FieldLabel(
   const labelRef = React.useRef<HTMLElement | null>(null);
   const labelProps = useLabel({
     id: idProp,
-    render,
+    render: componentProps.render,
     native: nativeLabel,
   });
 
@@ -67,7 +60,7 @@ export const FieldLabel = React.forwardRef(function FieldLabel(
     }, [nativeLabel]);
   }
 
-  const element = useRenderElement('label', componentProps, {
+  const element = useRenderElement('label', elementProps, {
     ref: [forwardedRef, labelRef],
     state,
     props: [labelProps, elementProps],

@@ -3,7 +3,7 @@ import * as React from 'react';
 import type { MuiRenderResult } from '@mui/internal-test-utils';
 import { createRenderer, screen } from '@mui/internal-test-utils';
 import { getReactElementRef } from './getReactElementRef';
-import { useMergedRefs } from './useMergedRefs';
+import { useMergedRefs, useMergedRefsN } from './useMergedRefs';
 
 describe('useMergedRefs', () => {
   const { render } = createRenderer();
@@ -171,5 +171,52 @@ describe('useMergedRefs', () => {
     expect(setup2.mock.calls.length).toBe(1);
     // Null handler hit because no cleanup is returned
     expect(nullHandler.mock.calls.length).toBe(1);
+  });
+
+  describe.each([
+    {
+      name: 'useMergedRefs',
+      useHook: (refs: React.Ref<HTMLDivElement>[]) => useMergedRefs(refs[0], refs[1]),
+    },
+    { name: 'useMergedRefsN', useHook: useMergedRefsN<HTMLDivElement> },
+  ])('$name', ({ useHook }) => {
+    function Div({ refs }: { refs: React.Ref<HTMLDivElement>[] }) {
+      return <div ref={useHook(refs)} data-testid="target" />;
+    }
+
+    it('does not attach the refs again when they are unchanged', () => {
+      const callbackRef = vi.fn();
+      const objectRef = React.createRef<HTMLDivElement>();
+      const view = render(<Div refs={[callbackRef, objectRef]} />, { strict: false });
+      const element = screen.getByTestId('target');
+      expect(callbackRef.mock.calls).toEqual([[element]]);
+
+      view.setProps({ refs: [callbackRef, objectRef] });
+
+      expect(callbackRef.mock.calls).toEqual([[element]]);
+      expect(objectRef.current).toBe(element);
+    });
+
+    it('detaches every ref before attaching the changed ones', () => {
+      const log: string[] = [];
+      const withCleanup = (element: HTMLDivElement | null) => {
+        log.push(element ? 'attach first' : 'null first');
+        return () => {
+          log.push('clean up first');
+        };
+      };
+      const withoutCleanup = (name: string) => (element: HTMLDivElement | null) => {
+        log.push(element ? `attach ${name}` : `null ${name}`);
+      };
+      const view = render(<Div refs={[withCleanup, withoutCleanup('second')]} />, {
+        strict: false,
+      });
+      expect(log).toEqual(['attach first', 'attach second']);
+      log.length = 0;
+
+      view.setProps({ refs: [withCleanup, withoutCleanup('third')] });
+
+      expect(log).toEqual(['clean up first', 'null second', 'attach first', 'attach third']);
+    });
   });
 });

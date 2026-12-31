@@ -1450,13 +1450,14 @@ describe('<Drawer.Viewport />', () => {
 
   it('dismisses when touch starts outside the popup, then continues swiping down inside it', async () => {
     const handleOpenChange = vi.fn();
+    const finalFocus = vi.fn();
 
     await render(
-      <Drawer.Root open onOpenChange={handleOpenChange} swipeDirection="down">
+      <Drawer.Root defaultOpen onOpenChange={handleOpenChange} swipeDirection="down">
         <Drawer.Portal>
           <Drawer.Backdrop data-testid="backdrop" />
           <Drawer.Viewport data-testid="viewport">
-            <Drawer.Popup data-testid="popup">
+            <Drawer.Popup data-testid="popup" finalFocus={finalFocus}>
               <Drawer.Content>Content</Drawer.Content>
             </Drawer.Popup>
           </Drawer.Viewport>
@@ -1488,6 +1489,10 @@ describe('<Drawer.Viewport />', () => {
       false,
       expect.objectContaining({ reason: 'swipe' }),
     );
+
+    await waitFor(() => {
+      expect(finalFocus.mock.calls).toEqual([['touch']]);
+    });
   });
 
   it('treats pen interactions on Drawer.Content as non-touch swipes', async () => {
@@ -3833,6 +3838,43 @@ describe('<Drawer.Viewport />', () => {
     fireTouch(screen.getByTestId('viewport'), 'touchstart', { touches: [] });
     expect(screen.getByTestId('backdrop')).not.toHaveAttribute('data-swiping');
   });
+
+  it.skipIf(isJSDOM).each([
+    { name: 'stays open below half the popup height', distance: 60, openChanges: [] },
+    { name: 'dismisses past half the popup height', distance: 110, openChanges: [false] },
+  ])(
+    '$name when a diagonal drag never locks onto the swipe axis',
+    async ({ distance, openChanges }) => {
+      const onOpenChange = vi.fn();
+      await render(
+        <Drawer.Root open onOpenChange={onOpenChange}>
+          <Drawer.Portal>
+            <Drawer.Viewport>
+              <Drawer.Popup
+                data-testid="popup"
+                style={{ position: 'fixed', top: 0, left: 0, width: 300, height: 200 }}
+              >
+                Drawer
+              </Drawer.Popup>
+            </Drawer.Viewport>
+          </Drawer.Portal>
+        </Drawer.Root>,
+      );
+
+      const popup = screen.getByTestId('popup');
+      const pointer = { pointerType: 'mouse', pointerId: 1, button: 0, buttons: 1 };
+      firePointer.down(popup, { ...pointer, clientX: 40, clientY: 20, timeStamp: 1000 });
+      firePointer.move(popup, { ...pointer, clientX: 40, clientY: 21, timeStamp: 1010 });
+
+      // Both drags exceed the hook's 40px fallback and stay mostly horizontal.
+      const end = { ...pointer, clientX: 240, clientY: 21 + distance };
+      firePointer.move(popup, { ...end, timeStamp: 1400 });
+      expect(popup.style.getPropertyValue('--drawer-swipe-movement-y')).toBe(`${distance}px`);
+
+      firePointer.up(popup, { ...end, buttons: 0, timeStamp: 1500 });
+      expect(onOpenChange.mock.calls.map(([open]) => open)).toEqual(openChanges);
+    },
+  );
 
   it('uses regular horizontal dismissal when snap points are configured', async () => {
     const handleOpenChange = vi.fn();

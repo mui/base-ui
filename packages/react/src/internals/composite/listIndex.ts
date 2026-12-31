@@ -1,17 +1,12 @@
-import { floor } from '@floating-ui/utils';
 import { getComputedStyle } from '@floating-ui/utils/dom';
 
 import { closest } from '@base-ui/utils/shadowDom';
 import { isElementDisabled } from '@base-ui/utils/isElementDisabled';
-import type { Dimensions } from '@floating-ui/react-dom';
+import type { Dimensions } from '@floating-ui/utils';
 import { stopEvent } from '../../utils/popups/event';
 import { ARROW_DOWN, ARROW_LEFT, ARROW_RIGHT, ARROW_UP } from '../../utils/popups/constants';
 
 export type DisabledIndices = ReadonlyArray<number> | ((index: number) => boolean);
-
-export function isDifferentGridRow(index: number, cols: number, prevRow: number) {
-  return Math.floor(index / cols) !== prevRow;
-}
 
 export function isIndexOutOfListBounds(list: ReadonlyArray<HTMLElement | null>, index: number) {
   return index < 0 || index >= list.length;
@@ -109,327 +104,180 @@ export function findNonDisabledListIndex(
   return index;
 }
 
-export function getGridNavigatedIndex(
+export interface GridNavigationOptions {
+  event: React.KeyboardEvent;
+  loopFocus: boolean;
+  onLoop?:
+    ((event: React.KeyboardEvent, prevIndex: number, nextIndex: number) => number) | undefined;
+  cols: number;
+  disabledIndices: DisabledIndices | undefined;
+  minIndex: number;
+  maxIndex: number;
+  prevIndex: number;
+  stopEvent?: boolean | undefined;
+}
+
+/**
+ * The index ArrowUp or ArrowDown moves to in a grid, or `prevIndex` for any other key. Separate
+ * from the horizontal keys so grids that only move across rows don't bundle those.
+ */
+export function getGridRowNavigatedIndex(
   list: Array<HTMLElement | null>,
   {
     event,
-    orientation,
     loopFocus,
     onLoop,
-    rtl,
     cols,
     disabledIndices,
     minIndex,
     maxIndex,
     prevIndex,
     stopEvent: stop,
-  }: {
-    event: React.KeyboardEvent;
-    orientation: 'horizontal' | 'vertical' | 'both';
-    loopFocus: boolean;
-    onLoop?:
-      ((event: React.KeyboardEvent, prevIndex: number, nextIndex: number) => number) | undefined;
-    rtl: boolean;
-    cols: number;
-    disabledIndices: DisabledIndices | undefined;
-    minIndex: number;
-    maxIndex: number;
-    prevIndex: number;
-    stopEvent?: boolean | undefined;
-  },
+  }: GridNavigationOptions,
 ) {
+  const isUp = event.key === ARROW_UP;
+
+  if (!isUp && event.key !== ARROW_DOWN) {
+    return prevIndex;
+  }
+
+  if (stop) {
+    stopEvent(event);
+  }
+
+  const loop = (index: number) => (onLoop ? onLoop(event, prevIndex, index) : index);
+
   let nextIndex = prevIndex;
+  const rows: number[][] = [];
+  let currentRowEl: Element | null = null;
+  let hasRoleRow = false;
+  let visibleItemCount = 0;
+  let maxRowLength = 0;
 
-  let verticalDirection: 'up' | 'down' | undefined;
-  if (event.key === ARROW_UP) {
-    verticalDirection = 'up';
-  } else if (event.key === ARROW_DOWN) {
-    verticalDirection = 'down';
+  list.forEach((el, index) => {
+    if (el == null) {
+      return;
+    }
+
+    const rowEl = closest(el, '[role="row"]');
+    if (rowEl !== currentRowEl || visibleItemCount === 0) {
+      currentRowEl = rowEl;
+      rows.push([]);
+    }
+
+    hasRoleRow ||= rowEl != null;
+    visibleItemCount += 1;
+    maxRowLength = Math.max(maxRowLength, rows[rows.length - 1].push(index));
+  });
+
+  const hasDomRows = hasRoleRow && rows.some((row) => row.length !== cols);
+  const verticalCols = hasRoleRow ? maxRowLength : cols;
+
+  let rowIndex: number | undefined;
+  if (hasDomRows) {
+    const hasVirtualizedGaps = visibleItemCount < list.length;
+    rowIndex = getIndexInNextRow(
+      rows.length,
+      findRow(prevIndex),
+      (row) => rows[row],
+      loopFocus && !hasVirtualizedGaps,
+      loop,
+    );
+
+    if (rowIndex === undefined && hasVirtualizedGaps) {
+      // The next row may not be mounted, so infer the rows from the widest mounted one.
+      // Only the rows it visits are built, as a virtualized grid can have many.
+      rowIndex = getIndexInNextRow(
+        Math.floor(maxIndex / verticalCols) + 1,
+        Math.floor(prevIndex / verticalCols),
+        (row) => {
+          const start = row * verticalCols;
+          const length = Math.min(verticalCols, maxIndex + 1 - start);
+          return Array.from({ length }, (_, col) => start + col);
+        },
+        loopFocus,
+      );
+    }
   }
 
-  if (verticalDirection) {
-    // -------------------------------------------------------------------------
-    // Detect row structure only when handling vertical navigation. This keeps
-    // the non-vertical key paths free from row inference work.
-    // -------------------------------------------------------------------------
-    const rows: number[][] = [];
-    const rowIndexMap: number[] = [];
-    let hasRoleRow = false;
-    let visibleItemCount = 0;
-    {
-      let currentRowEl: Element | null = null;
-      let currentRowIndex = -1;
+  if (rowIndex !== undefined) {
+    nextIndex = rowIndex;
+  } else if (prevIndex === -1) {
+    nextIndex = isUp ? maxIndex : minIndex;
+  } else {
+    nextIndex = findNonDisabledListIndex(list, {
+      startingIndex: prevIndex,
+      amount: verticalCols,
+      decrement: isUp,
+      disabledIndices,
+    });
 
-      list.forEach((el, idx) => {
-        if (el == null) {
-          return;
-        }
+    const col = prevIndex % verticalCols;
 
-        visibleItemCount += 1;
-
-        const rowEl = closest(el, '[role="row"]');
-        if (rowEl) {
-          hasRoleRow = true;
-        }
-
-        if (rowEl !== currentRowEl || currentRowIndex === -1) {
-          currentRowEl = rowEl;
-          currentRowIndex += 1;
-          rows[currentRowIndex] = [];
-        }
-        rows[currentRowIndex].push(idx);
-        rowIndexMap[idx] = currentRowIndex;
-      });
+    if (loopFocus && isUp && (prevIndex - verticalCols < minIndex || nextIndex < 0)) {
+      const maxCol = maxIndex % verticalCols;
+      nextIndex = loop(maxIndex - maxCol + col - (maxCol < col ? verticalCols : 0));
+    } else if (loopFocus && !isUp && prevIndex + verticalCols > maxIndex) {
+      nextIndex = loop(
+        findNonDisabledListIndex(list, {
+          startingIndex: col - verticalCols,
+          amount: verticalCols,
+          disabledIndices,
+        }),
+      );
     }
+  }
 
-    let hasDomRows = false;
-    let inferredDomCols = 0;
+  return isIndexOutOfListBounds(list, nextIndex) ? prevIndex : nextIndex;
 
-    if (hasRoleRow) {
-      for (const row of rows) {
-        const rowLength = row.length;
+  function findRow(index: number) {
+    return rows.findIndex((row) => row.includes(index));
+  }
 
-        if (rowLength > inferredDomCols) {
-          inferredDomCols = rowLength;
-        }
-
-        if (rowLength !== cols) {
-          hasDomRows = true;
-        }
-      }
-    }
-
-    const hasVirtualizedGaps = hasDomRows && visibleItemCount < list.length;
-    const verticalCols = inferredDomCols || cols;
-
-    const navigateVertically = (direction: 'up' | 'down') => {
-      if (!hasDomRows || prevIndex === -1) {
-        return undefined;
-      }
-
-      const currentRow = rowIndexMap[prevIndex];
-      if (currentRow == null) {
-        return undefined;
-      }
-
-      const colInRow = rows[currentRow].indexOf(prevIndex);
-      const step = direction === 'up' ? -1 : 1;
-
-      for (let nextRow = currentRow + step, i = 0; i < rows.length; i += 1, nextRow += step) {
-        if (nextRow < 0 || nextRow >= rows.length) {
-          if (!loopFocus || hasVirtualizedGaps) {
-            return undefined;
-          }
-          nextRow = nextRow < 0 ? rows.length - 1 : 0;
-          if (onLoop) {
-            const clampedCol = Math.min(colInRow, rows[nextRow].length - 1);
-            const targetItemIndex = rows[nextRow][clampedCol] ?? rows[nextRow][0];
-            const returnedItemIndex = onLoop(event, prevIndex, targetItemIndex);
-            nextRow = rowIndexMap[returnedItemIndex] ?? nextRow;
-          }
-        }
-
-        const targetRow = rows[nextRow];
-        for (let col = Math.min(colInRow, targetRow.length - 1); col >= 0; col -= 1) {
-          const candidate = targetRow[col];
-          if (!isListIndexDisabled(list, candidate, disabledIndices)) {
-            return candidate;
-          }
-        }
-      }
-
+  /** The enabled item closest to the current column in the next row that has one. */
+  function getIndexInNextRow(
+    rowCount: number,
+    currentRow: number,
+    getRow: (row: number) => number[],
+    wraps: boolean,
+    onWrap?: (nextIndex: number) => number,
+  ) {
+    if (currentRow === -1) {
       return undefined;
-    };
-
-    const navigateVerticallyWithInferredRows = (direction: 'up' | 'down') => {
-      if (!hasVirtualizedGaps || prevIndex === -1) {
-        return undefined;
-      }
-
-      const colInRow = prevIndex % verticalCols;
-      const rowStep = direction === 'up' ? -verticalCols : verticalCols;
-      const lastRowStart = maxIndex - (maxIndex % verticalCols);
-      const rowCount = floor(maxIndex / verticalCols) + 1;
-
-      for (
-        let rowStart = prevIndex - colInRow + rowStep, i = 0;
-        i < rowCount;
-        i += 1, rowStart += rowStep
-      ) {
-        if (rowStart < 0 || rowStart > maxIndex) {
-          if (!loopFocus) {
-            return undefined;
-          }
-          rowStart = rowStart < 0 ? lastRowStart : 0;
-        }
-
-        const rowEnd = Math.min(rowStart + verticalCols - 1, maxIndex);
-        for (
-          let candidate = Math.min(rowStart + colInRow, rowEnd);
-          candidate >= rowStart;
-          candidate -= 1
-        ) {
-          if (!isListIndexDisabled(list, candidate, disabledIndices)) {
-            return candidate;
-          }
-        }
-      }
-
-      return undefined;
-    };
-
-    if (stop) {
-      stopEvent(event);
     }
 
-    const verticalCandidate =
-      navigateVertically(verticalDirection) ??
-      navigateVerticallyWithInferredRows(verticalDirection);
+    let row = currentRow;
+    const colInRow = getRow(row).indexOf(prevIndex);
 
-    if (verticalCandidate !== undefined) {
-      nextIndex = verticalCandidate;
-    } else if (prevIndex === -1) {
-      nextIndex = verticalDirection === 'up' ? maxIndex : minIndex;
-    } else {
-      nextIndex = findNonDisabledListIndex(list, {
-        startingIndex: prevIndex,
-        amount: verticalCols,
-        decrement: verticalDirection === 'up',
-        disabledIndices,
-      });
+    for (let i = 0; i < rowCount; i += 1) {
+      row += isUp ? -1 : 1;
 
-      if (loopFocus) {
-        if (verticalDirection === 'up' && (prevIndex - verticalCols < minIndex || nextIndex < 0)) {
-          const col = prevIndex % verticalCols;
-          const maxCol = maxIndex % verticalCols;
-          const offset = maxIndex - (maxCol - col);
-
-          if (maxCol === col) {
-            nextIndex = maxIndex;
-          } else {
-            nextIndex = maxCol > col ? offset : offset - verticalCols;
-          }
-          if (onLoop) {
-            nextIndex = onLoop(event, prevIndex, nextIndex);
-          }
+      if (row < 0 || row >= rowCount) {
+        if (!wraps) {
+          return undefined;
         }
 
-        if (verticalDirection === 'down' && prevIndex + verticalCols > maxIndex) {
-          nextIndex = findNonDisabledListIndex(list, {
-            startingIndex: (prevIndex % verticalCols) - verticalCols,
-            amount: verticalCols,
-            disabledIndices,
-          });
-          if (onLoop) {
-            nextIndex = onLoop(event, prevIndex, nextIndex);
-          }
+        row = isUp ? rowCount - 1 : 0;
+        if (onWrap) {
+          const wrappedItems = getRow(row);
+          const returnedRow = findRow(
+            onWrap(wrappedItems[Math.min(colInRow, wrappedItems.length - 1)]),
+          );
+          row = returnedRow === -1 ? row : returnedRow;
+        }
+      }
+
+      const items = getRow(row);
+      for (let col = Math.min(colInRow, items.length - 1); col >= 0; col -= 1) {
+        const candidate = items[col];
+        if (!isListIndexDisabled(list, candidate, disabledIndices)) {
+          return candidate;
         }
       }
     }
 
-    if (isIndexOutOfListBounds(list, nextIndex)) {
-      nextIndex = prevIndex;
-    }
+    return undefined;
   }
-
-  // Remains on the same row/column.
-  if (orientation === 'both') {
-    const prevRow = floor(prevIndex / cols);
-
-    if (event.key === (rtl ? ARROW_LEFT : ARROW_RIGHT)) {
-      if (stop) {
-        stopEvent(event);
-      }
-
-      if (prevIndex % cols !== cols - 1) {
-        nextIndex = findNonDisabledListIndex(list, {
-          startingIndex: prevIndex,
-          disabledIndices,
-        });
-
-        if (loopFocus && isDifferentGridRow(nextIndex, cols, prevRow)) {
-          nextIndex = findNonDisabledListIndex(list, {
-            startingIndex: prevIndex - (prevIndex % cols) - 1,
-            disabledIndices,
-          });
-          if (onLoop) {
-            nextIndex = onLoop(event, prevIndex, nextIndex);
-          }
-        }
-      } else if (loopFocus) {
-        nextIndex = findNonDisabledListIndex(list, {
-          startingIndex: prevIndex - (prevIndex % cols) - 1,
-          disabledIndices,
-        });
-        if (onLoop) {
-          nextIndex = onLoop(event, prevIndex, nextIndex);
-        }
-      }
-
-      if (isDifferentGridRow(nextIndex, cols, prevRow)) {
-        nextIndex = prevIndex;
-      }
-    }
-
-    if (event.key === (rtl ? ARROW_RIGHT : ARROW_LEFT)) {
-      if (stop) {
-        stopEvent(event);
-      }
-
-      if (prevIndex % cols !== 0) {
-        nextIndex = findNonDisabledListIndex(list, {
-          startingIndex: prevIndex,
-          decrement: true,
-          disabledIndices,
-        });
-
-        if (loopFocus && isDifferentGridRow(nextIndex, cols, prevRow)) {
-          nextIndex = findNonDisabledListIndex(list, {
-            startingIndex: prevIndex + (cols - (prevIndex % cols)),
-            decrement: true,
-            disabledIndices,
-          });
-          if (onLoop) {
-            nextIndex = onLoop(event, prevIndex, nextIndex);
-          }
-        }
-      } else if (loopFocus) {
-        nextIndex = findNonDisabledListIndex(list, {
-          startingIndex: prevIndex + (cols - (prevIndex % cols)),
-          decrement: true,
-          disabledIndices,
-        });
-        if (onLoop) {
-          nextIndex = onLoop(event, prevIndex, nextIndex);
-        }
-      }
-
-      if (isDifferentGridRow(nextIndex, cols, prevRow)) {
-        nextIndex = prevIndex;
-      }
-    }
-
-    const lastRow = floor(maxIndex / cols) === prevRow;
-
-    if (isIndexOutOfListBounds(list, nextIndex)) {
-      if (loopFocus && lastRow) {
-        nextIndex =
-          event.key === (rtl ? ARROW_RIGHT : ARROW_LEFT)
-            ? maxIndex
-            : findNonDisabledListIndex(list, {
-                startingIndex: prevIndex - (prevIndex % cols) - 1,
-                disabledIndices,
-              });
-        if (onLoop) {
-          nextIndex = onLoop(event, prevIndex, nextIndex);
-        }
-      } else {
-        nextIndex = prevIndex;
-      }
-    }
-  }
-
-  return nextIndex;
 }
 
 /** For each cell index, gets the item index that occupies that cell */
@@ -566,4 +414,54 @@ export function isElementVisible(
   }
 
   return styles.display !== 'none' && styles.display !== 'contents';
+}
+
+export function getGridNavigatedIndex(
+  list: Array<HTMLElement | null>,
+  options: GridNavigationOptions & {
+    orientation: 'horizontal' | 'vertical' | 'both';
+    rtl: boolean;
+  },
+) {
+  const { event, orientation, loopFocus, onLoop, rtl, cols, disabledIndices, maxIndex, prevIndex } =
+    options;
+
+  const isBackward = event.key === (rtl ? ARROW_RIGHT : ARROW_LEFT);
+
+  if (orientation !== 'both' || (!isBackward && event.key !== (rtl ? ARROW_LEFT : ARROW_RIGHT))) {
+    return getGridRowNavigatedIndex(list, options);
+  }
+
+  if (options.stopEvent) {
+    stopEvent(event);
+  }
+
+  const loop = (index: number) => (onLoop ? onLoop(event, prevIndex, index) : index);
+
+  const col = prevIndex % cols;
+  const row = Math.floor(prevIndex / cols);
+  const isAtRowEnd = col === (isBackward ? 0 : cols - 1);
+  const findFrom = (startingIndex: number) =>
+    findNonDisabledListIndex(list, { startingIndex, decrement: isBackward, disabledIndices });
+
+  let nextIndex = prevIndex;
+
+  if (!isAtRowEnd) {
+    nextIndex = findFrom(prevIndex);
+  }
+
+  if (loopFocus && (isAtRowEnd || Math.floor(nextIndex / cols) !== row)) {
+    nextIndex = loop(findFrom(prevIndex - col + (isBackward ? cols : -1)));
+  }
+
+  if (Math.floor(nextIndex / cols) !== row) {
+    return prevIndex;
+  }
+
+  // The last row can be shorter than the others.
+  if (isIndexOutOfListBounds(list, nextIndex) && loopFocus && Math.floor(maxIndex / cols) === row) {
+    return loop(isBackward ? maxIndex : findFrom(prevIndex - col - 1));
+  }
+
+  return isIndexOutOfListBounds(list, nextIndex) ? prevIndex : nextIndex;
 }

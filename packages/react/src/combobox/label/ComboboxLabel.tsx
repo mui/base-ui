@@ -22,18 +22,18 @@ export const ComboboxLabel = React.forwardRef(function ComboboxLabel(
   componentProps: ComboboxLabel.Props,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const { render, className, style, ...elementProps } = componentProps;
   // Keep label id derived from the root and ignore runtime `id` overrides from untyped consumers.
-  const elementPropsWithoutId = elementProps as typeof elementProps & { id?: string | undefined };
-  delete elementPropsWithoutId.id;
+  const { id: ignoredId, ...elementProps } = componentProps as typeof componentProps & {
+    id?: string | undefined;
+  };
 
   const fieldRootContext = useFieldRootContext();
   const store = useComboboxRootContext();
 
-  const inputInsidePopup = store.useState('inputInsidePopup');
-  const triggerElement = store.useState('triggerElement');
-  const inputElement = store.useState('inputElement');
-  const rootId = store.useState('id');
+  const inputInsidePopup = store.useField('inputInsidePopup');
+  const triggerElement = store.useField('triggerElement');
+  const inputElement = store.useField('inputElement');
+  const rootId = store.useField('id');
   const defaultLabelId = getDefaultLabelId(rootId);
 
   const localControlId = triggerElement?.id ?? (inputInsidePopup ? rootId : undefined);
@@ -56,12 +56,12 @@ export const ComboboxLabel = React.forwardRef(function ComboboxLabel(
   const setLabelId = useStoreIdSetter(store, 'labelId');
   const labelProps = useLabel({
     id: defaultLabelId,
-    render,
+    render: componentProps.render,
     fallbackControlId: localControlId,
     setLabelId,
   });
 
-  return useRenderElement('div', componentProps, {
+  return useRenderElement('div', elementProps, {
     ref: forwardedRef,
     state: fieldRootContext.state,
     props: [labelProps, elementProps],

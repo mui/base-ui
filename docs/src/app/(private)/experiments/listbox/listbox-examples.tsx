@@ -3,6 +3,8 @@ import * as React from 'react';
 import { ListboxPreview as Listbox } from '@base-ui/react/listbox';
 import { useInterval } from '@base-ui/utils/useInterval';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
+import { defaultRangeExtractor, useVirtualizer } from '@tanstack/react-virtual';
+import type { Range } from '@tanstack/react-virtual';
 import { FilePicker } from './_components/FilePicker';
 import classes from './listbox-examples.module.css';
 
@@ -25,6 +27,7 @@ export default function ListboxExamplesExperiment() {
         <PlanPicker />
         <AccentColor />
         <Reactions />
+        <FileBrowser />
         <LogStream />
         <IconPicker />
       </div>
@@ -542,6 +545,152 @@ function Reactions() {
             </Listbox.Item>
           ))}
         </Listbox.List>
+      </Tile>
+    </Listbox.Root>
+  );
+}
+
+/* File browser: thousands of virtualized rows, where the selected ones can be deleted. */
+
+interface FileEntry {
+  id: number;
+  name: string;
+  kind: string;
+  size: string;
+}
+
+const FILE_KINDS = [
+  { prefix: 'IMG_', extension: 'jpg', kind: 'Image' },
+  { prefix: 'report-', extension: 'pdf', kind: 'PDF' },
+  { prefix: 'notes-', extension: 'md', kind: 'Markdown' },
+  { prefix: 'clip-', extension: 'mov', kind: 'Video' },
+  { prefix: 'export-', extension: 'csv', kind: 'Spreadsheet' },
+];
+
+const initialFiles: FileEntry[] = Array.from({ length: 2400 }, (_, index) => {
+  const { prefix, extension, kind } = FILE_KINDS[(index * 7) % FILE_KINDS.length];
+  return {
+    id: index + 1,
+    name: `${prefix}${String(index + 1).padStart(4, '0')}.${extension}`,
+    kind,
+    size: `${((index * 37) % 900) + 12} KB`,
+  };
+});
+
+const FILE_ROW_SIZE = 32;
+const countFormat = new Intl.NumberFormat('en-US');
+
+function FileBrowser() {
+  const [files, setFiles] = React.useState(initialFiles);
+  const [selected, setSelected] = React.useState<number[]>([]);
+  const [focusedRow, setFocusedRow] = React.useState(-1);
+  const listRef = React.useRef<HTMLDivElement>(null);
+
+  const items = React.useMemo(
+    () =>
+      Listbox.createItems(files, {
+        getValue: (file) => file.id,
+        getLabel: (file) => file.name,
+      }),
+    [files],
+  );
+
+  // Keep the focused item rendered, so it keeps focus when the list scrolls away from it.
+  const rangeExtractor = React.useCallback(
+    (range: Range) => {
+      const indexes = defaultRangeExtractor(range);
+      if (focusedRow === -1 || focusedRow >= range.count || indexes.includes(focusedRow)) {
+        return indexes;
+      }
+      return [...indexes, focusedRow].sort((a, b) => a - b);
+    },
+    [focusedRow],
+  );
+
+  const virtualizer = useVirtualizer({
+    count: files.length,
+    getScrollElement: () => listRef.current,
+    estimateSize: () => FILE_ROW_SIZE,
+    overscan: 5,
+    rangeExtractor,
+  });
+
+  function deleteSelected() {
+    const removed = new Set(selected);
+    setFiles((previous) => previous.filter((file) => !removed.has(file.id)));
+    setSelected([]);
+  }
+
+  return (
+    <Listbox.Root
+      items={items}
+      multiple="opt-in"
+      value={selected}
+      onValueChange={setSelected}
+      onItemHighlighted={(_, eventDetails) => {
+        // An item that's already rendered scrolls into view on its own when it receives focus.
+        const { index } = eventDetails;
+        const isRendered = virtualizer.getVirtualItems().some((row) => row.index === index);
+        if (index !== -1 && !isRendered) {
+          virtualizer.scrollToIndex(index);
+        }
+      }}
+    >
+      <Tile
+        className={classes.InboxTile}
+        mode="opt-in multiple, virtualized"
+        title={
+          <Listbox.Label render={<h2 />} className={classes.TileTitle}>
+            Files
+          </Listbox.Label>
+        }
+      >
+        <Listbox.List
+          ref={listRef}
+          className={`${classes.List} ${classes.Fill}`}
+          onKeyDown={(event) => {
+            if ((event.key === 'Delete' || event.key === 'Backspace') && selected.length > 0) {
+              deleteSelected();
+            }
+          }}
+        >
+          <div
+            role="presentation"
+            className={classes.VirtualContent}
+            style={{ blockSize: virtualizer.getTotalSize() }}
+          >
+            {virtualizer.getVirtualItems().map((virtualRow) => {
+              const file = files[virtualRow.index];
+              return (
+                <Listbox.Item
+                  key={file.id}
+                  value={file.id}
+                  className={`${classes.Item} ${classes.VirtualRow}`}
+                  style={{ transform: `translateY(${virtualRow.start}px)` }}
+                  onFocus={() => setFocusedRow(virtualRow.index)}
+                >
+                  <span className={classes.FileName}>{file.name}</span>
+                  <span className={classes.Count}>
+                    {file.kind} · {file.size}
+                  </span>
+                </Listbox.Item>
+              );
+            })}
+          </div>
+        </Listbox.List>
+        <div className={classes.StatusBar}>
+          <span>
+            {countFormat.format(selected.length)} of {countFormat.format(files.length)} selected
+          </span>
+          <button
+            type="button"
+            className={classes.Button}
+            disabled={selected.length === 0}
+            onClick={deleteSelected}
+          >
+            Delete
+          </button>
+        </div>
       </Tile>
     </Listbox.Root>
   );

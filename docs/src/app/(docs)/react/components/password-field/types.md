@@ -99,16 +99,16 @@ history.
 
 **Input Data Attributes:**
 
-| Attribute     | Type | Description                                                                 |
-| :------------ | :--- | :-------------------------------------------------------------------------- |
-| data-revealed | -    | Present when the password is revealed as plain text.                        |
-| data-disabled | -    | Present when the input is disabled.                                         |
-| data-valid    | -    | Present when the input is in a valid state (when wrapped in Field.Root).    |
-| data-invalid  | -    | Present when the input is in an invalid state (when wrapped in Field.Root). |
-| data-dirty    | -    | Present when the input's value has changed (when wrapped in Field.Root).    |
-| data-touched  | -    | Present when the input has been touched (when wrapped in Field.Root).       |
-| data-filled   | -    | Present when the input is filled (when wrapped in Field.Root).              |
-| data-focused  | -    | Present when the input is focused (when wrapped in Field.Root).             |
+| Attribute     | Type | Description                                           |
+| :------------ | :--- | :---------------------------------------------------- |
+| data-revealed | -    | Present when the password is revealed as plain text.  |
+| data-disabled | -    | Present when the field is disabled.                   |
+| data-valid    | -    | Present when the enclosing field is valid.            |
+| data-invalid  | -    | Present when the enclosing field is invalid.          |
+| data-dirty    | -    | Present when the enclosing field's value has changed. |
+| data-touched  | -    | Present when the enclosing field has been touched.    |
+| data-filled   | -    | Present when the enclosing field has a value.         |
+| data-focused  | -    | Present when the enclosing field has focus.           |
 
 ### Input.Props
 
@@ -190,7 +190,7 @@ Its pressed state is announced to screen readers, so don't change the label when
 | Attribute     | Type | Description                                          |
 | :------------ | :--- | :--------------------------------------------------- |
 | data-revealed | -    | Present when the password is revealed as plain text. |
-| data-disabled | -    | Present when the toggle is disabled.                 |
+| data-disabled | -    | Present when the field is disabled.                  |
 
 ### Toggle.Props
 
@@ -226,9 +226,9 @@ Renders a `<span>` element that is hidden from assistive technology.
 | Attribute           | Type | Description                                          |
 | :------------------ | :--- | :--------------------------------------------------- |
 | data-revealed       | -    | Present when the password is revealed as plain text. |
-| data-disabled       | -    | Present when the toggle is disabled.                 |
-| data-starting-style | -    | Present when the indicator is animating in.          |
-| data-ending-style   | -    | Present when the indicator is animating out.         |
+| data-disabled       | -    | Present when the field is disabled.                  |
+| data-starting-style | -    | Present when the component begins animating in.      |
+| data-ending-style   | -    | Present when the component is animating out.         |
 
 ### ToggleIndicator.Props
 
@@ -262,16 +262,16 @@ Renders a `<div>` element.
 
 **Group Data Attributes:**
 
-| Attribute     | Type | Description                                                                 |
-| :------------ | :--- | :-------------------------------------------------------------------------- |
-| data-revealed | -    | Present when the password is revealed as plain text.                        |
-| data-disabled | -    | Present when the field is disabled.                                         |
-| data-valid    | -    | Present when the field is in a valid state (when wrapped in Field.Root).    |
-| data-invalid  | -    | Present when the field is in an invalid state (when wrapped in Field.Root). |
-| data-dirty    | -    | Present when the field's value has changed (when wrapped in Field.Root).    |
-| data-touched  | -    | Present when the field has been touched (when wrapped in Field.Root).       |
-| data-filled   | -    | Present when the field is filled (when wrapped in Field.Root).              |
-| data-focused  | -    | Present when the field is focused (when wrapped in Field.Root).             |
+| Attribute     | Type | Description                                           |
+| :------------ | :--- | :---------------------------------------------------- |
+| data-revealed | -    | Present when the password is revealed as plain text.  |
+| data-disabled | -    | Present when the field is disabled.                   |
+| data-valid    | -    | Present when the enclosing field is valid.            |
+| data-invalid  | -    | Present when the enclosing field is invalid.          |
+| data-dirty    | -    | Present when the enclosing field's value has changed. |
+| data-touched  | -    | Present when the enclosing field has been touched.    |
+| data-filled   | -    | Present when the enclosing field has a value.         |
+| data-focused  | -    | Present when the enclosing field has focus.           |
 
 ### Group.Props
 
@@ -456,17 +456,17 @@ declare namespace PasswordFieldPreviewGroupDataAttributes {
   const revealed: 'data-revealed';
   /** Present when the field is disabled. */
   const disabled: 'data-disabled';
-  /** Present when the field is in a valid state (when wrapped in Field.Root). */
+  /** Present when the enclosing field is valid. */
   const valid: 'data-valid';
-  /** Present when the field is in an invalid state (when wrapped in Field.Root). */
+  /** Present when the enclosing field is invalid. */
   const invalid: 'data-invalid';
-  /** Present when the field has been touched (when wrapped in Field.Root). */
+  /** Present when the enclosing field has been touched. */
   const touched: 'data-touched';
-  /** Present when the field's value has changed (when wrapped in Field.Root). */
+  /** Present when the enclosing field's value has changed. */
   const dirty: 'data-dirty';
-  /** Present when the field is filled (when wrapped in Field.Root). */
+  /** Present when the enclosing field has a value. */
   const filled: 'data-filled';
-  /** Present when the field is focused (when wrapped in Field.Root). */
+  /** Present when the enclosing field has focus. */
   const focused: 'data-focused';
 }
 ```
@@ -479,19 +479,19 @@ Data attributes of [Input](#input).
 declare namespace PasswordFieldPreviewInputDataAttributes {
   /** Present when the password is revealed as plain text. */
   const revealed: 'data-revealed';
-  /** Present when the input is disabled. */
+  /** Present when the field is disabled. */
   const disabled: 'data-disabled';
-  /** Present when the input is in a valid state (when wrapped in Field.Root). */
+  /** Present when the enclosing field is valid. */
   const valid: 'data-valid';
-  /** Present when the input is in an invalid state (when wrapped in Field.Root). */
+  /** Present when the enclosing field is invalid. */
   const invalid: 'data-invalid';
-  /** Present when the input has been touched (when wrapped in Field.Root). */
+  /** Present when the enclosing field has been touched. */
   const touched: 'data-touched';
-  /** Present when the input's value has changed (when wrapped in Field.Root). */
+  /** Present when the enclosing field's value has changed. */
   const dirty: 'data-dirty';
-  /** Present when the input is filled (when wrapped in Field.Root). */
+  /** Present when the enclosing field has a value. */
   const filled: 'data-filled';
-  /** Present when the input is focused (when wrapped in Field.Root). */
+  /** Present when the enclosing field has focus. */
   const focused: 'data-focused';
 }
 ```
@@ -504,7 +504,7 @@ Data attributes of [Toggle](#toggle).
 declare namespace PasswordFieldPreviewToggleDataAttributes {
   /** Present when the password is revealed as plain text. */
   const revealed: 'data-revealed';
-  /** Present when the toggle is disabled. */
+  /** Present when the field is disabled. */
   const disabled: 'data-disabled';
 }
 ```
@@ -517,11 +517,11 @@ Data attributes of [ToggleIndicator](#toggleindicator).
 declare namespace PasswordFieldPreviewToggleIndicatorDataAttributes {
   /** Present when the password is revealed as plain text. */
   const revealed: 'data-revealed';
-  /** Present when the toggle is disabled. */
+  /** Present when the field is disabled. */
   const disabled: 'data-disabled';
-  /** Present when the indicator is animating in. */
+  /** Present when the component begins animating in. */
   const startingStyle: 'data-starting-style';
-  /** Present when the indicator is animating out. */
+  /** Present when the component is animating out. */
   const endingStyle: 'data-ending-style';
 }
 ```

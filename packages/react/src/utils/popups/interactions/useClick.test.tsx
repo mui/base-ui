@@ -7,7 +7,7 @@ import { useFloating } from '../../../../test/floating-ui-tests/useFloating';
 import { useHoverPopupInteraction } from './useHoverPopupInteraction';
 import { useHoverTriggerInteraction } from './useHoverTriggerInteraction';
 import { REASONS } from '../../../internals/reasons';
-import type { UseFloatingOptions } from '../types';
+import type { UseFloatingOptions } from '../../../../test/floating-ui-tests/types';
 import type { UseClickProps } from './useClick';
 
 function App({
