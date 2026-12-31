@@ -115,15 +115,12 @@ export const CheckboxGroup = React.forwardRef(function CheckboxGroup(
     return value.filter((inputValue) => successfulValues.has(inputValue));
   });
 
-  // Nested groups sharing one field must not replace the outer group's registration.
+  // A nested group shares the field with the outer group, whose value the field holds. A disabled
+  // outer group leaves the field to the nested one.
   const parentGroup = useCheckboxGroupContext();
-  useRegisterFieldControl(
-    controlRef,
-    value,
-    getFormValue,
-    !disabled && parentGroup?.validation !== validation,
-    fieldName,
-  );
+  const outerGroup =
+    parentGroup?.validation === validation && !parentGroup.disabled ? parentGroup : undefined;
+  useRegisterFieldControl(controlRef, value, getFormValue, !disabled && !outerGroup, fieldName);
 
   useIsoLayoutEffect(() => {
     setFilled(value.length > 0);
@@ -142,9 +139,11 @@ export const CheckboxGroup = React.forwardRef(function CheckboxGroup(
       ? (validityData.initialValue as readonly string[])
       : EMPTY_ARRAY;
 
-    setDirty(!areArraysEqual(value, initialValue));
+    const nextFieldValue = outerGroup ? outerGroup.value : value;
 
-    validation.change(value);
+    setDirty(!areArraysEqual(nextFieldValue, initialValue));
+
+    validation.change(nextFieldValue);
   });
 
   const state: CheckboxGroupState = {

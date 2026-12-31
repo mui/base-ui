@@ -1656,6 +1656,71 @@ describe('<CheckboxGroup />', () => {
       expect(validate).toHaveBeenLastCalledWith(['main'], {});
     });
 
+    it('validates and submits an enabled group nested in a disabled one', async () => {
+      const onFormSubmit = vi.fn();
+      const { user } = await render(
+        <Form onFormSubmit={onFormSubmit}>
+          <Field.Root name="fruits">
+            <CheckboxGroup disabled>
+              <CheckboxGroup>
+                <Checkbox.Root value="apple" required data-testid="apple" />
+              </CheckboxGroup>
+            </CheckboxGroup>
+          </Field.Root>
+          <button type="submit">Submit</button>
+        </Form>,
+      );
+
+      await user.click(screen.getByText('Submit'));
+      expect(onFormSubmit).not.toHaveBeenCalled();
+
+      await user.click(screen.getByTestId('apple'));
+      await user.click(screen.getByText('Submit'));
+      expect(onFormSubmit.mock.lastCall?.[0]).toEqual({ fruits: ['apple'] });
+    });
+
+    it('keeps the error of the outer group when only a nested group changes', async () => {
+      function App() {
+        const [value, setValue] = React.useState<string[]>([]);
+        const [nestedValue, setNestedValue] = React.useState<string[]>([]);
+        return (
+          <Form>
+            <Field.Root
+              name="fruits"
+              validationMode="onChange"
+              validate={(fieldValue) => ((fieldValue as string[]).length === 0 ? 'Pick one' : null)}
+            >
+              <CheckboxGroup value={value} onValueChange={setValue}>
+                <CheckboxGroup
+                  value={nestedValue}
+                  onValueChange={(nextValue) => {
+                    setNestedValue(nextValue);
+                    setValue(nextValue.length === 2 ? ['nested'] : []);
+                  }}
+                >
+                  <Checkbox.Root value="a" data-testid="a" />
+                  <Checkbox.Root value="b" data-testid="b" />
+                </CheckboxGroup>
+              </CheckboxGroup>
+              <Field.Error data-testid="error" />
+            </Field.Root>
+            <button type="submit">Submit</button>
+          </Form>
+        );
+      }
+
+      const { user } = await render(<App />);
+      await user.click(screen.getByText('Submit'));
+      expect(screen.getByTestId('error')).toHaveTextContent('Pick one');
+
+      await user.click(screen.getByTestId('a'));
+      expect(screen.getByTestId('a')).toHaveAttribute('aria-checked', 'true');
+      expect(screen.getByTestId('error')).toHaveTextContent('Pick one');
+
+      await user.click(screen.getByTestId('b'));
+      expect(screen.queryByTestId('error')).toBe(null);
+    });
+
     it('keeps errors from Form when the controlled value is recreated with the same items', async () => {
       const errors = { fruits: 'Server error' };
 
