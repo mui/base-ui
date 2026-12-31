@@ -9,7 +9,7 @@ export const swipeProgress = '--drawer-swipe-progress';
  */
 export const swipeStrength = '--drawer-swipe-strength';
 /**
- * The height of the frontmost drawer. Set during a swipe or while a snap point is active.
+ * The height of the frontmost drawer. Can be unset at zero swipe progress, including at the highest snap point.
  * @type {CSS length}
  */
 export const height = '--drawer-height';
