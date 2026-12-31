@@ -3,6 +3,7 @@ import * as React from 'react';
 import { isElement } from '@floating-ui/utils/dom';
 import { addEventListener } from '@base-ui/utils/addEventListener';
 import { ownerDocument, ownerWindow } from '@base-ui/utils/owner';
+import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { useAnimationFrame } from '@base-ui/utils/useAnimationFrame';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { useValueAsRef } from '@base-ui/utils/useValueAsRef';
@@ -17,7 +18,8 @@ import {
 import { REASONS } from '../../internals/reasons';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { useDirection } from '../../internals/direction-context/DirectionContext';
-import { useSliderRootContext } from '../root/SliderRootContext';
+import { INITIAL_THUMB_MAP, useSliderRootContext } from '../root/SliderRootContext';
+import * as SliderThumbDataAttributes from '../thumb/SliderThumbDataAttributes';
 import { sliderStateAttributesMapping } from '../root/stateAttributesMapping';
 import type { SliderRootState } from '../root/SliderRoot';
 import { isTouchLikePointerType } from '../../internals/usePressAndHold';
@@ -28,13 +30,31 @@ import type { ResolveThumbCollisionResult } from '../utils/resolveThumbCollision
 
 const INTENTIONAL_DRAG_COUNT_THRESHOLD = 2;
 
-// The border plus padding on one side of the control, or 0 where it can't be read.
-function getControlOffset(
+// The border plus padding on one side of an element, or 0 where it can't be read.
+function getBoxOffset(
   styles: CSSStyleDeclaration | null,
   side: 'InlineStart' | 'InlineEnd' | 'Top' | 'Bottom',
 ) {
   return styles
     ? (parseFloat(styles[`border${side}Width`]) || 0) + (parseFloat(styles[`padding${side}`]) || 0)
+    : 0;
+}
+
+// `offsetWidth` rounds fractional sizes, and a bounding rect includes transforms.
+function getLayoutSize(styles: CSSStyleDeclaration, vertical: boolean): number {
+  const size = parseFloat(vertical ? styles.height : styles.width) || 0;
+  return styles.boxSizing === 'border-box'
+    ? size
+    : size +
+        getBoxOffset(styles, vertical ? 'Top' : 'InlineStart') +
+        getBoxOffset(styles, vertical ? 'Bottom' : 'InlineEnd');
+}
+
+function getThumbSize(thumb: HTMLElement, control: HTMLElement, vertical: boolean): number {
+  // A hidden thumb takes no space on a visible track. When the whole slider is hidden,
+  // keep the layout size so an inset transition does not start from zero on reveal.
+  return thumb.getClientRects().length || !control.getClientRects().length
+    ? getLayoutSize(ownerWindow(thumb).getComputedStyle(thumb), vertical)
     : 0;
 }
 
@@ -95,12 +115,11 @@ export const SliderControl = React.forwardRef(function SliderControl(
   const vertical = orientation === 'vertical';
 
   const stylesRef = React.useRef<CSSStyleDeclaration>(null);
-  // A ref callback that changes on every render detaches before the thumbs' layout effects
-  // measure the control, so keep the element instead of clearing it.
+  // Computed styles are live. Reuse them until the underlying element changes.
   const setControlRef = useStableCallback((element: HTMLElement | null) => {
-    if (element) {
+    if (element && element !== controlRef.current) {
       controlRef.current = element;
-      stylesRef.current ??= ownerWindow(element).getComputedStyle(element);
+      stylesRef.current = ownerWindow(element).getComputedStyle(element);
     }
   });
 
@@ -137,12 +156,17 @@ export const SliderControl = React.forwardRef(function SliderControl(
 
     const { width, height, bottom, left, right } = control.getBoundingClientRect();
 
+    // The pointer and bounding rect are in viewport pixels. Padding, borders and
+    // the stored thumb inset are in the control's layout pixels.
+    const size = vertical ? height : width;
     const styles = stylesRef.current;
-    const offsetStart = getControlOffset(styles, vertical ? 'Top' : 'InlineStart');
-    const offsetEnd = getControlOffset(styles, vertical ? 'Bottom' : 'InlineEnd');
-    const insetThumbOffset = gesture.insetThumbOffset;
-    const controlSize =
-      (vertical ? height : width) - offsetStart - offsetEnd - insetThumbOffset * 2;
+    const offsetStart =
+      getBoxOffset(styles, vertical ? 'Top' : 'InlineStart') + gesture.insetThumbOffset;
+    const offsetEnd =
+      getBoxOffset(styles, vertical ? 'Bottom' : 'InlineEnd') + gesture.insetThumbOffset;
+    const layoutSize = (offsetStart || offsetEnd) && styles && getLayoutSize(styles, vertical);
+    const scale = layoutSize ? size / layoutSize : 1;
+    const controlSize = size - (offsetStart + offsetEnd) * scale;
     // The control can be removed or hidden by Suspense mid-drag. Keep the last measurable value.
     // A press isn't in the ref yet, so it still starts on a control without a size.
     if (controlSize <= 0 && gestureRef.current === gesture) {
@@ -152,10 +176,10 @@ export const SliderControl = React.forwardRef(function SliderControl(
     const fingerPosition = fingerCoords[vertical ? 'y' : 'x'] - (gesture.thumbCenterOffset ?? 0);
 
     const valueSize = vertical
-      ? bottom - fingerPosition - offsetEnd
-      : (direction === 'rtl' ? right - fingerPosition : fingerPosition - left) - offsetStart;
-    // the value at the finger origin scaled down to fit the range [0, 1]
-    const valueRescaled = clamp((valueSize - insetThumbOffset) / controlSize, 0, 1);
+      ? bottom - fingerPosition - offsetEnd * scale
+      : (direction === 'rtl' ? right - fingerPosition : fingerPosition - left) -
+        offsetStart * scale;
+    const valueRescaled = clamp(valueSize / controlSize, 0, 1);
 
     const roundedValue = roundValueToStep((max - min) * valueRescaled + min, step, min);
     const newValue = clamp(roundedValue, min, max);
@@ -216,10 +240,13 @@ export const SliderControl = React.forwardRef(function SliderControl(
     latestValuesRef.current = values;
 
     const thumbEl = thumbRefs.current[closestThumbIndex];
-    const insetThumbOffset =
-      inset && isElement(thumbEl)
-        ? thumbEl.getBoundingClientRect()[vertical ? 'height' : 'width'] / 2
-        : 0;
+    const control = controlRef.current;
+    let insetThumbOffset = 0;
+    if (inset && thumbEl && control) {
+      // A zoomed track puts the thumb and control in different CSS pixel units.
+      const zoom = thumbEl.currentCSSZoom / control.currentCSSZoom || 1;
+      insetThumbOffset = (getThumbSize(thumbEl, control, vertical) * zoom) / 2;
+    }
 
     return {
       thumbIndex: closestThumbIndex,
@@ -441,12 +468,60 @@ export const SliderControl = React.forwardRef(function SliderControl(
     }
   }, [disabled, finishGesture]);
 
+  // Edge-aligned thumbs and the indicator are positioned in CSS from the thumb sizes.
+  useIsoLayoutEffect(() => {
+    const control = controlRef.current;
+    if (!inset || !control || thumbMap === INITIAL_THUMB_MAP) {
+      return undefined;
+    }
+
+    // The composite list skips thumbs in a portal that's not connected yet.
+    const thumbs = thumbRefs.current.length
+      ? thumbRefs.current.filter((thumb) => thumb !== null)
+      : Array.from(control.querySelectorAll<HTMLElement>('[data-base-ui-slider-thumb]'));
+
+    const updateThumbSizes = () => {
+      // Read all sizes before writing styles.
+      const sizes = thumbs.map((thumb) => getThumbSize(thumb, control, vertical));
+      thumbs.forEach((thumb, i) => {
+        control.style.setProperty(
+          `--base-ui-slider-thumb-size-${thumb.getAttribute(SliderThumbDataAttributes.index)}`,
+          `${sizes[i]}px`,
+        );
+      });
+    };
+
+    updateThumbSizes();
+
+    const ResizeObserverCtor = ownerWindow(control).ResizeObserver;
+    if (typeof ResizeObserverCtor !== 'function') {
+      return undefined;
+    }
+
+    const resizeObserver = new ResizeObserverCtor(updateThumbSizes);
+    thumbs.forEach((thumb) => resizeObserver.observe(thumb, { box: 'border-box' }));
+
+    return () => {
+      resizeObserver.disconnect();
+    };
+    // `thumbMap` changes when a thumb mounts, unmounts, or renders a different element.
+  }, [controlRef, inset, thumbMap, thumbRefs, vertical]);
+
   return useRenderElement('div', componentProps, {
     state,
     ref: [forwardedRef, setControlRef],
     props: [
       {
-        ['data-base-ui-slider-control' as string]: renderBeforeHydration ? '' : undefined,
+        ['data-base-ui-slider-control' as string]: renderBeforeHydration
+          ? values.length
+          : undefined,
+        // Streamed parts can paint before the thumb script runs.
+        style:
+          renderBeforeHydration && thumbMap === INITIAL_THUMB_MAP
+            ? { ['--base-ui-slider-pending' as string]: 'hidden' }
+            : undefined,
+        // The prehydration script writes the edge thumb sizes to this element's style.
+        suppressHydrationWarning: renderBeforeHydration || undefined,
         onPointerDown(event) {
           const control = controlRef.current;
           const target = getTarget(event.nativeEvent);
