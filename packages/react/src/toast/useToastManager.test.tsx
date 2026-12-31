@@ -2,7 +2,7 @@ import { expect, vi, describe, it } from 'vitest';
 import * as React from 'react';
 import { Toast } from '@base-ui/react/toast';
 import { Dialog } from '@base-ui/react/dialog';
-import { fireEvent, flushMicrotasks, screen } from '@mui/internal-test-utils';
+import { fireEvent, flushMicrotasks, screen, waitFor } from '@mui/internal-test-utils';
 import { createRenderer, isJSDOM } from '#test-utils';
 import { useToastManager } from './useToastManager';
 import { List } from './utils/test-utils';
@@ -2056,6 +2056,8 @@ describe('toasts in a dialog', () => {
     expect(screen.getByRole('dialog')).not.toBe(null);
 
     const addToastButton = screen.getByRole('button', { name: 'add' });
+    // The dialog moves focus on the next frame, which could otherwise undo the key presses below.
+    await waitFor(() => expect(addToastButton).toHaveFocus());
     await user.click(addToastButton);
 
     const toast = screen.getByRole('dialog', { name: 'Toast in dialog' });

@@ -2638,4 +2638,26 @@ describe('<Tabs.Root />', () => {
       expect(secondTab).toHaveAttribute('aria-selected', 'false');
     });
   });
+
+  it('falls back when a selected tab with an undefined value becomes disabled', async () => {
+    function App({ disabled }: { disabled: boolean }) {
+      return (
+        <Tabs.Root>
+          <Tabs.List>
+            <Tabs.Tab value="a">A</Tabs.Tab>
+            <Tabs.Tab value={undefined} disabled={disabled}>
+              B
+            </Tabs.Tab>
+          </Tabs.List>
+        </Tabs.Root>
+      );
+    }
+
+    const { setProps, user } = await render(<App disabled={false} />);
+    await user.click(screen.getByRole('tab', { name: 'B' }));
+    expect(screen.getByRole('tab', { name: 'B' })).toHaveAttribute('aria-selected', 'true');
+
+    await setProps({ disabled: true });
+    expect(screen.getByRole('tab', { name: 'A' })).toHaveAttribute('aria-selected', 'true');
+  });
 });

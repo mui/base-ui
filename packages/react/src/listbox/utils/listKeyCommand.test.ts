@@ -1,5 +1,5 @@
 import { expect, describe, it } from 'vitest';
-import { resolveListKeyCommand } from './listKeyCommand';
+import { resolveItemKeyPress, resolveListKeyCommand } from './listKeyCommand';
 import type { ListKey, ListKeyContext } from './listKeyCommand';
 
 function resolve(key: string | Partial<ListKey>, context: Partial<ListKeyContext> = {}) {
@@ -16,6 +16,7 @@ function resolve(key: string | Partial<ListKey>, context: Partial<ListKeyContext
       orientation: 'vertical',
       rtl: false,
       currentIndex: 2,
+      listFocused: false,
       count: 5,
       multiple: false,
       activateOnFocus: false,
@@ -55,6 +56,22 @@ describe('resolveListKeyCommand', () => {
     ])('$name does nothing, without wrapping', ({ key, currentIndex }) => {
       expect(resolve(key, { currentIndex })).toEqual({ type: 'none' });
     });
+
+    it.each([
+      { name: 'ArrowDown', key: 'ArrowDown', currentIndex: 4 },
+      { name: 'ArrowUp', key: 'ArrowUp', currentIndex: 0 },
+      { name: 'End', key: 'End', currentIndex: 4 },
+      { name: 'Home', key: 'Home', currentIndex: 0 },
+    ])(
+      '$name moves to the item at the end when the list has focus instead of it',
+      ({ key, currentIndex }) => {
+        expect(resolve(key, { currentIndex, listFocused: true })).toEqual({
+          type: 'move',
+          index: currentIndex,
+          focusOnly: false,
+        });
+      },
+    );
 
     it('starts from the first item when no item holds the tab stop', () => {
       expect(resolve('ArrowDown', { currentIndex: null })).toEqual({
@@ -196,6 +213,66 @@ describe('resolveListKeyCommand', () => {
       expect(resolve({ key: 'ArrowDown', shiftKey: true }, { multiple: false })).toEqual({
         type: 'none',
       });
+    });
+  });
+});
+
+describe('resolveItemKeyPress', () => {
+  const key = { key: '', shiftKey: false, ctrlKey: false, metaKey: false, altKey: false };
+
+  it.each([
+    { name: 'Space', press: { key: ' ' }, expected: { shiftKey: false, ctrlKey: false } },
+    { name: 'Enter', press: { key: 'Enter' }, expected: { shiftKey: false, ctrlKey: false } },
+    {
+      name: 'Shift+Space',
+      press: { key: ' ', shiftKey: true },
+      expected: { shiftKey: true, ctrlKey: false },
+    },
+    {
+      name: 'Ctrl+Space',
+      press: { key: ' ', ctrlKey: true },
+      expected: { shiftKey: false, ctrlKey: true },
+    },
+    {
+      name: 'Cmd+Enter',
+      press: { key: 'Enter', metaKey: true },
+      expected: { shiftKey: false, ctrlKey: true },
+    },
+    {
+      name: 'Alt+Enter',
+      press: { key: 'Enter', altKey: true },
+      expected: { shiftKey: false, ctrlKey: false },
+    },
+    {
+      name: 'Alt+Space',
+      press: { key: ' ', code: 'Space', altKey: true },
+      expected: { shiftKey: false, ctrlKey: false },
+    },
+  ])('presses the item on $name', ({ press, expected }) => {
+    expect(resolveItemKeyPress({ ...key, ...press }, { multiple: true, mac: false })).toEqual(
+      expected,
+    );
+  });
+
+  it('does not press the item on another key', () => {
+    expect(resolveItemKeyPress({ ...key, key: 'a' }, { multiple: true, mac: false })).toBe(null);
+  });
+
+  describe('Option+Space', () => {
+    const optionSpace = { ...key, key: '\u00a0', code: 'Space', altKey: true };
+
+    it('toggles the item on macOS with multiple selection', () => {
+      expect(resolveItemKeyPress(optionSpace, { multiple: 'opt-in', mac: true })).toEqual({
+        shiftKey: false,
+        ctrlKey: true,
+      });
+    });
+
+    it.each([
+      { name: 'on macOS with single selection', multiple: false as const, mac: true },
+      { name: 'on other platforms', multiple: true as const, mac: false },
+    ])('does not press the item $name', ({ multiple, mac }) => {
+      expect(resolveItemKeyPress(optionSpace, { multiple, mac })).toBe(null);
     });
   });
 });

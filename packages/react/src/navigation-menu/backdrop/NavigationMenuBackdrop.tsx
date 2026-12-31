@@ -16,8 +16,6 @@ export const NavigationMenuBackdrop = React.forwardRef(function NavigationMenuBa
   componentProps: NavigationMenuBackdrop.Props,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const { render, className, style, ...elementProps } = componentProps;
-
   const { open, mounted, transitionStatus } = useNavigationMenuRootContext();
 
   const state: NavigationMenuBackdropState = { open, transitionStatus };
@@ -34,7 +32,7 @@ export const NavigationMenuBackdrop = React.forwardRef(function NavigationMenuBa
           WebkitUserSelect: 'none',
         },
       },
-      elementProps,
+      componentProps,
     ],
     stateAttributesMapping: popupTransitionStateMapping,
   });

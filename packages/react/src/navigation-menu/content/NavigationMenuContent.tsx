@@ -44,7 +44,7 @@ export const NavigationMenuContent = React.forwardRef(function NavigationMenuCon
   componentProps: NavigationMenuContent.Props,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const { render, className, style, keepMounted = false, ...elementProps } = componentProps;
+  const { keepMounted = false, ...elementProps } = componentProps;
 
   const {
     mounted: popupMounted,
@@ -141,9 +141,7 @@ export const NavigationMenuContent = React.forwardRef(function NavigationMenuCon
   if (shouldRenderInline) {
     return (
       <CompositeRoot
-        render={render}
-        className={className}
-        style={style}
+        componentProps={elementProps}
         state={state}
         refs={[forwardedRef]}
         props={[defaultProps, { hidden: true }, elementProps]}
@@ -159,9 +157,7 @@ export const NavigationMenuContent = React.forwardRef(function NavigationMenuCon
   return ReactDOM.createPortal(
     <PopupTreeNode id={nodeId}>
       <CompositeRoot
-        render={render}
-        className={className}
-        style={style}
+        componentProps={elementProps}
         state={state}
         refs={[forwardedRef, ref, handleCurrentContentRef]}
         props={[defaultProps, hidden ? { hidden: true } : EMPTY_OBJECT, elementProps]}
@@ -192,8 +188,9 @@ export interface NavigationMenuContentProps extends BaseUIComponentProps<
   NavigationMenuContentState
 > {
   /**
-   * Whether to keep the content mounted in the DOM while the popup is closed.
+   * Whether to keep the content mounted in the DOM while it is inactive.
    * Ensures the content is present during server-side rendering for web crawlers.
+   * To also keep it mounted after the menu closes, set `keepMounted` on `<NavigationMenu.Portal>`.
    * @default false
    */
   keepMounted?: boolean | undefined;

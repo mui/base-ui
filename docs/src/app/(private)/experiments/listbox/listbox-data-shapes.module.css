@@ -14,9 +14,16 @@
 
 .Grid {
   display: grid;
-  grid-template-columns: 12rem 16rem;
+  grid-template-columns: 12rem 16rem 16rem;
   gap: 1.5rem 2rem;
   align-items: start;
+}
+
+.ColumnTitle {
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  font-weight: 700;
 }
 
 .RowTitle {

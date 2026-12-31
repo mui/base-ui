@@ -29,7 +29,7 @@ export const MenuInput = React.forwardRef(function MenuInput(
   const { store } = useMenuRootContext();
   const value = useFilterDropdownValueContext();
 
-  const { onKeyDown, ...navigationProps } = store.useState('inputProps');
+  const { onKeyDown, ...navigationProps } = store.useField('inputProps');
   const activeItemId = store.useState('highlightedItemId');
 
   const handleKeyDown = useMenuFilterKeyDown(value !== '');

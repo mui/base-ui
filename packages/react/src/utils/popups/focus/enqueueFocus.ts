@@ -28,10 +28,5 @@ export function enqueueFocus(el: FocusableElement | null, options: Options) {
 
   const currentRafId = requestAnimationFrame(exec);
   rafId = currentRafId;
-  return () => {
-    if (rafId === currentRafId) {
-      cancelAnimationFrame(currentRafId);
-      rafId = 0;
-    }
-  };
+  return () => cancelAnimationFrame(currentRafId);
 }

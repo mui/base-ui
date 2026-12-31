@@ -1,5 +1,6 @@
 'use client';
 import * as React from 'react';
+import { platform } from '@base-ui/utils/platform';
 import { useId } from '@base-ui/utils/useId';
 import { ContextMenuRootContext } from './ContextMenuRootContext';
 import { Menu } from '../../menu';
@@ -22,8 +23,7 @@ export function ContextMenuRoot(props: ContextMenuRoot.Props) {
 
   const backdropRef = React.useRef<HTMLDivElement | null>(null);
   const internalBackdropRef = React.useRef<HTMLDivElement | null>(null);
-  const actionsRef: ContextMenuRootContext['actionsRef'] = React.useRef(null);
-  const positionerRef = React.useRef<HTMLElement | null>(null);
+  const storeRef: ContextMenuRootContext['storeRef'] = React.useRef(null);
   const allowMouseUpTriggerRef = React.useRef(true);
   const initialCursorPointRef = React.useRef<{ x: number; y: number } | null>(null);
   const id = useId();
@@ -32,12 +32,36 @@ export function ContextMenuRoot(props: ContextMenuRoot.Props) {
     () => ({
       anchor,
       setAnchor,
-      actionsRef,
       backdropRef,
       internalBackdropRef,
-      positionerRef,
+      storeRef,
       allowMouseUpTriggerRef,
       initialCursorPointRef,
+      isOpeningRelease(event) {
+        const initialCursorPoint = initialCursorPointRef.current;
+        initialCursorPointRef.current = null;
+        return (
+          (initialCursorPoint != null &&
+            Math.abs(event.clientX - initialCursorPoint.x) <= 1 &&
+            Math.abs(event.clientY - initialCursorPoint.y) <= 1) ||
+          // On non-macOS platforms, this mouseup belongs to the right-click gesture
+          // that opened the context menu, so it must not activate an item.
+          (!platform.os.mac && event.button === 2)
+        );
+      },
+      getPositioning(positionerProps, collisionAvoidance) {
+        const opensAtPointer = !positionerProps.side && positionerProps.align !== 'center';
+        return {
+          anchor: positionerProps.anchor ?? anchor,
+          sideOffset: positionerProps.sideOffset ?? (opensAtPointer ? -5 : undefined),
+          alignOffset: positionerProps.alignOffset ?? (opensAtPointer ? 2 : undefined),
+          arrowPadding: 0,
+          shift: {
+            crossAxis: !('side' in collisionAvoidance && collisionAvoidance.side === 'flip'),
+            rootBoundary: 'layoutViewport',
+          },
+        };
+      },
       rootId: id,
     }),
     [anchor, id],

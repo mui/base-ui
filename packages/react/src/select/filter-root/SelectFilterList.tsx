@@ -38,12 +38,12 @@ export const SelectFilterList = React.forwardRef(function SelectFilterList(
   const { listRef } = useFilterDropdownItemContext();
   const { subscribeMapChange } = useCompositeListContext();
 
-  const id = store.useState('id');
-  const labelId = store.useState('labelId');
+  const id = store.useField('id');
+  const labelId = store.useField('labelId');
   const multiple = store.useState('multiple');
-  const readOnly = store.useState('readOnly');
-  const hasScrollArrows = store.useState('hasScrollArrows');
-  const openMethod = store.useState('openMethod');
+  const readOnly = store.useField('readOnly');
+  const hasScrollArrows = store.useField('hasScrollArrows');
+  const openMethod = store.useField('openMethod');
   const setListElement = store.useStateSetter('listElement');
   const highlightedItemId = store.useState('highlightedItemId');
 
@@ -115,7 +115,7 @@ export const SelectFilterList = React.forwardRef(function SelectFilterList(
       // The list's scroll range changed with its content.
       const listElement = store.state.listElement;
       if (listElement) {
-        store.context.handleScrollArrowVisibility(listElement);
+        store.syncScrollArrows(listElement);
       }
     }
   });

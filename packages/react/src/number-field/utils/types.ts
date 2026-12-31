@@ -21,6 +21,10 @@ export interface IncrementValueParameters {
    * Number of multiples of the directional step to apply. Defaults to one.
    */
   steps?: number | undefined;
+  /**
+   * Whether an applied change is final and reported through `onValueCommitted` right away.
+   */
+  commit?: boolean | undefined;
 }
 
 /**

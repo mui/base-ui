@@ -3,7 +3,7 @@ import * as React from 'react';
 import { Tooltip } from '@base-ui/react/tooltip';
 import styles from '../../index.module.css';
 
-const demoTooltip = Tooltip.createHandle();
+const demoTooltip = Tooltip.createHandle<string>();
 
 export default function TooltipDetachedTriggersControlledDemo() {
   const [open, setOpen] = React.useState(false);
@@ -22,7 +22,8 @@ export default function TooltipDetachedTriggersControlledDemo() {
             className={styles.IconButton}
             handle={demoTooltip}
             id="trigger-1"
-            aria-label="Trigger 1"
+            payload="Listen to audio preview"
+            aria-label="Listen to audio preview"
           >
             <HeadphonesIcon aria-hidden="true" />
           </Tooltip.Trigger>
@@ -31,7 +32,8 @@ export default function TooltipDetachedTriggersControlledDemo() {
             className={styles.IconButton}
             handle={demoTooltip}
             id="trigger-2"
-            aria-label="Trigger 2"
+            payload="Set a timer"
+            aria-label="Set a timer"
           >
             <StopwatchIcon aria-hidden="true" />
           </Tooltip.Trigger>
@@ -40,7 +42,8 @@ export default function TooltipDetachedTriggersControlledDemo() {
             className={styles.IconButton}
             handle={demoTooltip}
             id="trigger-3"
-            aria-label="Trigger 3"
+            payload="Delete"
+            aria-label="Delete"
           >
             <TrashIcon aria-hidden="true" />
           </Tooltip.Trigger>
@@ -64,14 +67,16 @@ export default function TooltipDetachedTriggersControlledDemo() {
         onOpenChange={handleOpenChange}
         triggerId={triggerId}
       >
-        <Tooltip.Portal>
-          <Tooltip.Positioner sideOffset={11} className={styles.Positioner}>
-            <Tooltip.Popup className={styles.Popup}>
-              <Tooltip.Arrow className={styles.Arrow} />
-              Controlled tooltip
-            </Tooltip.Popup>
-          </Tooltip.Positioner>
-        </Tooltip.Portal>
+        {({ payload }) => (
+          <Tooltip.Portal>
+            <Tooltip.Positioner sideOffset={11} className={styles.Positioner}>
+              <Tooltip.Popup className={styles.Popup}>
+                <Tooltip.Arrow className={styles.Arrow} />
+                {payload}
+              </Tooltip.Popup>
+            </Tooltip.Positioner>
+          </Tooltip.Portal>
+        )}
       </Tooltip.Root>
     </Tooltip.Provider>
   );

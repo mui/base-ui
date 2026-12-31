@@ -21,8 +21,6 @@ export const ToolbarLink = React.forwardRef(function ToolbarLink(
   componentProps: ToolbarLink.Props,
   forwardedRef: React.ForwardedRef<HTMLAnchorElement>,
 ) {
-  const { className, render, style, ...elementProps } = componentProps;
-
   const { orientation } = useToolbarRootContext();
 
   const state: ToolbarLinkState = {
@@ -31,14 +29,12 @@ export const ToolbarLink = React.forwardRef(function ToolbarLink(
 
   return (
     <CompositeItem
+      componentProps={componentProps}
       tag="a"
-      render={render}
-      className={className}
-      style={style}
       metadata={TOOLBAR_LINK_METADATA}
       state={state}
       refs={[forwardedRef]}
-      props={[elementProps]}
+      props={[componentProps]}
     />
   );
 });

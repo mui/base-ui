@@ -16,14 +16,14 @@ export const ComboboxGroup = React.forwardRef(function ComboboxGroup(
   componentProps: ComboboxGroup.Props,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const { render, className, style, items, ...elementProps } = componentProps;
+  const { items, ...elementProps } = componentProps;
 
   const store = useComboboxRootContext();
-  const grid = store.useState('grid');
+  const grid = store.useField('grid');
 
   const [labelId, setLabelId] = React.useState<string | undefined>();
 
-  const element = useRenderElement('div', componentProps, {
+  const element = useRenderElement('div', elementProps, {
     ref: forwardedRef,
     props: [
       {

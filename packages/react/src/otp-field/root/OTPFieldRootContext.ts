@@ -12,7 +12,6 @@ export interface OTPFieldRootContext {
   id: string | undefined;
   inputMode: React.HTMLAttributes<HTMLInputElement>['inputMode'];
   inputAriaLabelledBy: string | undefined;
-  invalid: boolean | undefined;
   mask: boolean;
   pattern: string | undefined;
   normalizeInput: (value: string, reason: OTPFieldRoot.InvalidEventReason, event: Event) => string;

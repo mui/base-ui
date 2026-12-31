@@ -195,6 +195,69 @@ describe('<ScrollArea.Content />', () => {
     await waitFor(() => expect(root).toHaveAttribute('data-has-overflow-y'));
   });
 
+  it.skipIf(isJSDOM)(
+    'keeps observing the same content when the forwarded ref changes',
+    async () => {
+      const observe = vi.spyOn(ResizeObserver.prototype, 'observe');
+      const disconnect = vi.spyOn(ResizeObserver.prototype, 'disconnect');
+
+      const renderArea = (ref?: React.Ref<HTMLDivElement>) => (
+        <ScrollArea.Root>
+          <ScrollArea.Viewport>{ref && <ScrollArea.Content ref={ref} />}</ScrollArea.Viewport>
+        </ScrollArea.Root>
+      );
+
+      const first = React.createRef<HTMLDivElement>();
+      const second = React.createRef<HTMLDivElement>();
+      const { rerender } = await render(renderArea(first));
+      const content = first.current;
+      expect(observe).toHaveBeenCalledWith(content);
+      observe.mockClear();
+      disconnect.mockClear();
+
+      await rerender(renderArea(second));
+      expect(first.current).toBe(null);
+      expect(second.current).toBe(content);
+      expect(disconnect).not.toHaveBeenCalled();
+      expect(observe).not.toHaveBeenCalledWith(content);
+
+      await rerender(renderArea());
+      await waitFor(() => expect(disconnect).toHaveBeenCalledTimes(1));
+    },
+  );
+
+  const EmptyContent = React.forwardRef<HTMLDivElement>(function EmptyContent() {
+    return null;
+  });
+
+  it.skipIf(isJSDOM).each([
+    { name: 'shrinks', replacement: <section /> },
+    { name: 'renders nothing', replacement: <EmptyContent /> },
+  ])(
+    'updates the tab order when replacement content $name and then overflows again',
+    async ({ replacement }) => {
+      const renderArea = (element: React.ReactElement, height: number) => (
+        <ScrollArea.Root style={{ width: 100, height: 100 }}>
+          <ScrollArea.Viewport data-testid="viewport" style={{ width: '100%', height: '100%' }}>
+            <ScrollArea.Content render={element} style={{ height }} />
+          </ScrollArea.Viewport>
+        </ScrollArea.Root>
+      );
+
+      const { rerender, user } = await render(renderArea(<div />, 500));
+      const viewport = screen.getByTestId('viewport');
+      await waitFor(() => expect(viewport).toHaveAttribute('tabindex', '0'));
+
+      await rerender(renderArea(replacement, 50));
+      await waitFor(() => expect(viewport).toHaveAttribute('tabindex', '-1'));
+
+      await rerender(renderArea(<section />, 500));
+      await waitFor(() => expect(viewport).toHaveAttribute('tabindex', '0'));
+      await user.tab();
+      expect(viewport).toHaveFocus();
+    },
+  );
+
   it('supports a custom content renderer that does not forward its ref', async () => {
     const ContentWithoutRef = React.forwardRef<
       HTMLDivElement,
