@@ -186,6 +186,13 @@ export class RowHeightLedger<RowModel> {
       return;
     }
 
+    // A row in a hidden list, such as in a closed popup that stays mounted, is reported to have no
+    // height. That says nothing about the row, and would collapse the geometry and the average.
+    if (!entry.needsFirstMeasurement && entry.content <= 0) {
+      this.demote(entry, rowId, getEstimatedHeight());
+      return;
+    }
+
     if (!isScrollbarDrag) {
       const deferredHeight = this.deferredHeights.get(rowId);
       if (deferredHeight != null) {

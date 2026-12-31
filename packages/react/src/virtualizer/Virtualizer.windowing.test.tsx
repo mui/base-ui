@@ -574,6 +574,39 @@ describe('<Virtualizer /> windowing', () => {
     },
   );
 
+  it.skipIf(isJSDOM)('keeps the measured heights while an ancestor is hidden', async () => {
+    vi.restoreAllMocks();
+
+    function Test(props: { hidden: boolean }) {
+      return (
+        <div hidden={props.hidden}>
+          <TestVirtualizedList
+            estimatedItemHeight={20}
+            overscanPx={0}
+            render={<div data-testid="virtualizer" style={{ height: 120, width: 200 }} />}
+            items={createItems(200)}
+          >
+            {renderTallItem}
+          </TestVirtualizedList>
+        </div>
+      );
+    }
+
+    const { rerender } = await render(<Test hidden={false} />);
+    const virtualizer = screen.getByTestId('virtualizer');
+    const getTotalSize = () => virtualizer.style.getPropertyValue('--total-size');
+    await waitFor(() => expect(getTotalSize()).toBe('12000px'));
+
+    await rerender(<Test hidden />);
+    // The rows report a height of zero, and the estimate is refined once scrolling is idle.
+    await act(() => wait(300));
+    expect(getTotalSize()).toBe('12000px');
+
+    await rerender(<Test hidden={false} />);
+    await act(() => wait(300));
+    expect(getTotalSize()).toBe('12000px');
+  });
+
   it.skipIf(isJSDOM)('does not seed the estimate with transient mount measurements', async () => {
     vi.restoreAllMocks();
     const items = createItems(200);

@@ -161,6 +161,16 @@ describe('RowHeightLedger', () => {
       expect(ledger.hasDeferredHeights()).toBe(false);
     });
 
+    it('sends a row measured without a height back to its estimate', () => {
+      const { ledger } = createSubject();
+      const entry = measured(0);
+
+      ledger.applyRowHeight(entry, 'a', false, ESTIMATE);
+
+      expect(entry.content).toBe(30);
+      expect(entry.needsFirstMeasurement).toBe(true);
+    });
+
     it('leaves a row with a declared height alone', () => {
       const { ledger } = createSubject();
       const entry: RowHeightEntry = {
