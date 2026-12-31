@@ -878,6 +878,283 @@ describe('<Select.Root />', () => {
       });
     });
 
+    it.each([
+      { name: 'before the highlighted item', selected: 'a', options: ['x', 'a', 'b', 'c'] },
+      { name: 'before the selected item', selected: 'c', options: ['a', 'b', 'x', 'c'] },
+      { name: 'before both', selected: 'c', options: ['x', 'a', 'b', 'c'] },
+    ])(
+      'keeps the focused item highlighted when an option is inserted $name',
+      async ({ selected, options }) => {
+        const { user, setProps } = await render(
+          <OpenSelect value={selected} options={['a', 'b', 'c']} />,
+        );
+        await waitFor(() => {
+          expect(screen.getByRole('option', { name: selected })).toHaveFocus();
+        });
+        await user.keyboard(selected === 'a' ? '{ArrowDown}' : '{ArrowUp}');
+        const optionB = screen.getByRole('option', { name: 'b' });
+        await waitFor(() => {
+          expect(optionB).toHaveFocus();
+        });
+
+        await setProps({ value: selected, options });
+
+        expect(optionB).toHaveFocus();
+        expect(
+          screen.getAllByRole('option').filter((item) => item.hasAttribute('data-highlighted')),
+        ).toEqual([optionB]);
+
+        await user.keyboard('{ArrowDown}');
+        expect(
+          screen.getByRole('option', { name: options[options.indexOf('b') + 1] }),
+        ).toHaveAttribute('data-highlighted');
+      },
+    );
+
+    it.each([
+      {
+        name: 'keeps focus when the first selected option changes on reorder',
+        initial: ['a', 'b', 'c'],
+        next: ['b', 'c', 'a'],
+        expected: 'b',
+      },
+      {
+        name: 'focuses the first selected option when it becomes available',
+        initial: ['c', 'b'],
+        next: ['a', 'c', 'b'],
+        expected: 'a',
+      },
+    ])('$name in multiple mode', async ({ initial, next, expected }) => {
+      function ReorderedSelect(props: { options: string[] }) {
+        return (
+          <Select.Root multiple defaultValue={['a', 'c']} defaultOpen>
+            <Select.Trigger>
+              <Select.Value />
+            </Select.Trigger>
+            <Select.Portal>
+              <Select.Positioner>
+                <Select.Popup>
+                  {props.options.map((option) => (
+                    <Select.Item key={option} value={option}>
+                      {option}
+                    </Select.Item>
+                  ))}
+                </Select.Popup>
+              </Select.Positioner>
+            </Select.Portal>
+          </Select.Root>
+        );
+      }
+
+      const { user, setProps } = await render(<ReorderedSelect options={initial} />);
+      await waitFor(() => {
+        expect(screen.getByRole('option', { name: initial[0] })).toHaveFocus();
+      });
+      await user.keyboard('{ArrowDown}');
+      const optionB = screen.getByRole('option', { name: 'b' });
+      await waitFor(() => {
+        expect(optionB).toHaveFocus();
+      });
+
+      await setProps({ options: next });
+      await flushMicrotasks();
+
+      const highlighted = screen.getByRole('option', { name: expected });
+      expect(highlighted).toHaveAttribute('data-highlighted');
+      expect(highlighted).toHaveFocus();
+    });
+
+    it('keeps the highlight on the focused item when a hidden selected item mounts', async () => {
+      function PlaceholderSelect({ cleared }: { cleared: boolean }) {
+        const first = cleared ? null : 'a';
+        return (
+          <Select.Root open value={first}>
+            <Select.Trigger />
+            <Select.Portal>
+              <Select.Positioner>
+                <Select.Popup>
+                  <Select.Item key={String(first)} value={first} hidden={cleared}>
+                    first
+                  </Select.Item>
+                  <Select.Item value="b">b</Select.Item>
+                </Select.Popup>
+              </Select.Positioner>
+            </Select.Portal>
+          </Select.Root>
+        );
+      }
+
+      const { user, setProps } = await render(<PlaceholderSelect cleared={false} />);
+      await waitFor(() => {
+        expect(screen.getByRole('option', { name: 'first' })).toHaveFocus();
+      });
+      await user.keyboard('{ArrowDown}');
+      const optionB = screen.getByRole('option', { name: 'b' });
+      await waitFor(() => {
+        expect(optionB).toHaveFocus();
+      });
+
+      await setProps({ cleared: true });
+      await flushMicrotasks();
+      expect(optionB).toHaveFocus();
+      expect(optionB).toHaveAttribute('data-highlighted');
+    });
+
+    it('moves focus to the selected item when it mounts in place of the highlighted one', async () => {
+      const { setProps } = await render(<OpenSelect value="a" options={['a', 'b']} />);
+      const optionA = screen.getByRole('option', { name: 'a' });
+      await waitFor(() => {
+        expect(optionA).toHaveFocus();
+      });
+
+      await setProps({ value: 'c' });
+      expect(optionA).toHaveFocus();
+
+      await setProps({ value: 'c', options: ['c', 'a', 'b'] });
+      const optionC = screen.getByRole('option', { name: 'c' });
+      await waitFor(() => {
+        expect(optionC).toHaveFocus();
+      });
+      expect(optionC).toHaveAttribute('data-highlighted');
+      expect(optionA).not.toHaveAttribute('data-highlighted');
+    });
+
+    it.skipIf(isJSDOM)(
+      'returns to the selected item when reopened while closing after options were added',
+      async ({ onTestFinished }) => {
+        globalThis.BASE_UI_ANIMATIONS_DISABLED = false;
+        onTestFinished(() => {
+          globalThis.BASE_UI_ANIMATIONS_DISABLED = true;
+        });
+
+        function ReopenedSelect(props: { open: boolean; options: string[] }) {
+          return (
+            <Select.Root open={props.open} defaultValue="a" modal={false}>
+              <style>
+                {
+                  '@keyframes select-reopen{to{opacity:0}}[role="listbox"][data-ending-style]{animation:select-reopen 10s linear}'
+                }
+              </style>
+              <Select.Trigger data-testid="trigger" />
+              <Select.Portal>
+                <Select.Positioner>
+                  <Select.Popup>
+                    {props.options.map((option) => (
+                      <Select.Item key={option} value={option}>
+                        {option}
+                      </Select.Item>
+                    ))}
+                  </Select.Popup>
+                </Select.Positioner>
+              </Select.Portal>
+            </Select.Root>
+          );
+        }
+
+        const { user, setProps } = await render(<ReopenedSelect open options={['a', 'b', 'c']} />);
+        const optionA = screen.getByRole('option', { name: 'a' });
+        const optionC = screen.getByRole('option', { name: 'c' });
+        await waitFor(() => {
+          expect(optionA).toHaveFocus();
+        });
+        await user.keyboard('{ArrowDown}{ArrowDown}');
+        await waitFor(() => {
+          expect(optionC).toHaveFocus();
+        });
+
+        const options = ['a', 'b', 'c', 'd'];
+        await setProps({ open: true, options });
+        await setProps({ open: false, options });
+        await waitFor(() => {
+          expect(screen.getByRole('listbox', { hidden: true })).toHaveAttribute(
+            'data-ending-style',
+          );
+        });
+        expect(optionC).toHaveAttribute('data-highlighted');
+
+        await setProps({ open: true, options });
+        await waitFor(() => {
+          expect(optionA).toHaveAttribute('data-highlighted');
+        });
+        await waitFor(() => {
+          expect(optionA).toHaveFocus();
+        });
+      },
+    );
+
+    it('highlights an item whose value changes to the selected value after navigating', async () => {
+      function ChangingSelect(props: { firstValue: string }) {
+        return (
+          <Select.Root value="z">
+            <Select.Trigger data-testid="trigger" />
+            <Select.Portal>
+              <Select.Positioner>
+                <Select.Popup>
+                  <Select.Item value={props.firstValue}>a</Select.Item>
+                  <Select.Item value="b">b</Select.Item>
+                </Select.Popup>
+              </Select.Positioner>
+            </Select.Portal>
+          </Select.Root>
+        );
+      }
+
+      const { user, setProps } = await render(<ChangingSelect firstValue="a" />);
+      await act(async () => screen.getByTestId('trigger').focus());
+      await user.keyboard('{Enter}');
+      await waitFor(() => {
+        expect(screen.getByRole('option', { name: 'a' })).toHaveFocus();
+      });
+      await user.keyboard('{ArrowDown}');
+      await waitFor(() => {
+        expect(screen.getByRole('option', { name: 'b' })).toHaveFocus();
+      });
+
+      await setProps({ firstValue: 'z' });
+      const optionA = screen.getByRole('option', { name: 'a' });
+      await waitFor(() => {
+        expect(optionA).toHaveFocus();
+      });
+      expect(optionA).toHaveAttribute('data-highlighted');
+    });
+
+    it('moves the highlight when an option is added as an arrow key is pressed', async () => {
+      function LoadingSelect() {
+        const [options, setOptions] = React.useState(['a', 'b', 'c']);
+        return (
+          <Select.Root defaultValue="a" defaultOpen>
+            <Select.Trigger>
+              <Select.Value />
+            </Select.Trigger>
+            <Select.Portal>
+              <Select.Positioner>
+                <Select.Popup onKeyDown={() => setOptions(['a', 'b', 'c', 'd'])}>
+                  {options.map((option) => (
+                    <Select.Item key={option} value={option}>
+                      {option}
+                    </Select.Item>
+                  ))}
+                </Select.Popup>
+              </Select.Positioner>
+            </Select.Portal>
+          </Select.Root>
+        );
+      }
+
+      const { user } = await render(<LoadingSelect />);
+      await waitFor(() => {
+        expect(screen.getByRole('option', { name: 'a' })).toHaveFocus();
+      });
+
+      await user.keyboard('{ArrowDown}');
+
+      expect(screen.getByRole('option', { name: 'd' })).toBeInTheDocument();
+      await waitFor(() => {
+        expect(screen.getByRole('option', { name: 'b' })).toHaveFocus();
+      });
+      expect(screen.getByRole('option', { name: 'b' })).toHaveAttribute('data-highlighted');
+    });
+
     it('highlights an open item whose value changes to the selected value', async () => {
       const { setProps } = await render(<OpenSelect value="z" options={['a', 'b', 'c']} />);
       const optionC = screen.getByRole('option', { name: 'c' });

@@ -26,8 +26,13 @@ import { createChangeEventDetails } from '../../internals/createBaseUIEventDetai
 
 const VOICE_OVER_EXPANDED_PROPS = { 'aria-expanded': undefined };
 
+interface MenuSubmenuTriggerPlainProps extends MenuSubmenuTriggerProps {
+  /** Leaves the trigger out of the parent menu's list. */
+  filteredOut?: boolean | undefined;
+}
+
 const MenuSubmenuTriggerPlain = React.forwardRef(function MenuSubmenuTriggerPlain(
-  componentProps: MenuSubmenuTrigger.Props,
+  componentProps: MenuSubmenuTriggerPlainProps,
   forwardedRef: React.ForwardedRef<HTMLElement>,
 ) {
   const {
@@ -38,6 +43,7 @@ const MenuSubmenuTriggerPlain = React.forwardRef(function MenuSubmenuTriggerPlai
     delay = 100,
     closeDelay = 0,
     disabled: disabledProp = false,
+    filteredOut,
     ...elementProps
   } = componentProps;
 
@@ -53,7 +59,12 @@ const MenuSubmenuTriggerPlain = React.forwardRef(function MenuSubmenuTriggerPlai
   const { store, parentVirtualFocus } = context;
   const parentMenuStore = context.parent.store;
 
-  const listItem = useCompositeListItem({ guess: true, label });
+  // A negative index keeps the item out of the list.
+  const listItem = useCompositeListItem({
+    guess: true,
+    label,
+    index: filteredOut ? -1 : undefined,
+  });
   const thisTriggerId = useBaseUiId(idProp);
 
   const open = store.useState('open');
@@ -193,7 +204,7 @@ const MenuSubmenuTriggerPlain = React.forwardRef(function MenuSubmenuTriggerPlai
       {
         onMouseEnter(event) {
           if (parentMenuStore.state.highlightItemOnHover) {
-            parentMenuStore.setActiveIndex(listItem.index, REASONS.pointer, event.nativeEvent);
+            parentMenuStore.highlightItem(event.currentTarget, REASONS.pointer, event.nativeEvent);
           }
         },
       },
@@ -256,7 +267,13 @@ export const MenuSubmenuTrigger = React.forwardRef(function MenuSubmenuTrigger(
 
   const mergedProps = filterItem.props ? mergeProps(filterItem.props, props) : props;
 
-  return <MenuSubmenuTriggerPlain {...mergedProps} ref={filterItem.ref} />;
+  return (
+    <MenuSubmenuTriggerPlain
+      {...mergedProps}
+      filteredOut={filterItem.filteredOut}
+      ref={filterItem.ref}
+    />
+  );
 });
 
 export interface MenuSubmenuTriggerState {

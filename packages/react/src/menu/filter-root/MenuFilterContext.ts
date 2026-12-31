@@ -18,6 +18,8 @@ export interface MenuFilterItemParams {
 export interface MenuFilterItemResult {
   /** Whether the item matches the query. A hidden item renders nothing. */
   visible: boolean;
+  /** Whether the query filtered the item out while it stays rendered, as its submenu closes. */
+  filteredOut?: boolean | undefined;
   /** Registers the element with the filter. */
   ref: React.Ref<HTMLElement> | null;
   /** Props the filter needs on the element, merged under the consumer's. */
@@ -117,5 +119,5 @@ export function useMenuFilterItem(
   const item = useItem({ label: props.label, children: props.children, render: props.render });
   const ref = useMergedRefs(forwardedRef, item.ref);
 
-  return { visible: item.visible, ref, props: item.props };
+  return { ...item, ref };
 }

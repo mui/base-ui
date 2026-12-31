@@ -1044,6 +1044,197 @@ describe('<Menu.Root />', () => {
       expect(screen.queryByRole('menuitem', { name: 'Add to Library' })).toHaveFocus();
     });
 
+    it.each([
+      { name: 'inserted before it', files: ['x', 'a', 'b', 'c'] },
+      { name: 'removed before it', files: ['b', 'c'] },
+      { name: 'reordered', files: ['c', 'a', 'b'] },
+    ])('keeps the focused item highlighted when items are $name', async ({ files }) => {
+      const onSelect = vi.fn();
+      function Files(props: { files: string[] }) {
+        return (
+          <Menu.Root>
+            <Menu.Trigger>Open</Menu.Trigger>
+            <Menu.Portal>
+              <Menu.Positioner>
+                <Menu.Popup>
+                  {props.files.map((file) => (
+                    <Menu.Item key={file} onClick={() => onSelect(file)}>
+                      {file}
+                    </Menu.Item>
+                  ))}
+                </Menu.Popup>
+              </Menu.Positioner>
+            </Menu.Portal>
+          </Menu.Root>
+        );
+      }
+
+      const { user, setProps } = await renderFakeTimers(<Files files={['a', 'b', 'c']} />);
+      await act(async () => screen.getByText('Open').focus());
+      await user.keyboard('[ArrowDown]');
+      await waitFor(() => {
+        expect(screen.getByText('a')).toHaveFocus();
+      });
+      await user.keyboard('[ArrowDown]');
+      await waitFor(() => {
+        expect(screen.getByText('b')).toHaveFocus();
+      });
+
+      await setProps({ files });
+
+      expect(screen.getByText('b')).toHaveFocus();
+      expect(
+        screen.getAllByRole('menuitem').filter((item) => item.hasAttribute('data-highlighted')),
+      ).toEqual([screen.getByText('b')]);
+
+      await user.keyboard('[Enter]');
+      expect(onSelect.mock.calls).toEqual([['b']]);
+    });
+
+    it.each([
+      { name: 'as an arrow key is pressed', keys: '[ArrowDown]', expected: 'b' },
+      { name: 'as the highlight wraps', keys: '[End][ArrowDown]', expected: 'a' },
+    ])('moves the highlight when an item is added $name', async ({ keys, expected }) => {
+      function LoadingMenu() {
+        const [files, setFiles] = React.useState(['a', 'b', 'c']);
+        const addFile = () => setFiles(['a', 'b', 'c', 'd']);
+        const reachedEndRef = React.useRef(false);
+        return (
+          <Menu.Root
+            onItemHighlighted={(item) => {
+              if (item?.textContent === 'c') {
+                reachedEndRef.current = true;
+              } else if (reachedEndRef.current) {
+                addFile();
+              }
+            }}
+          >
+            <Menu.Trigger>Open</Menu.Trigger>
+            <Menu.Portal>
+              <Menu.Positioner>
+                <Menu.Popup
+                  onKeyDown={(event) => {
+                    if (event.key === 'ArrowDown' && !reachedEndRef.current) {
+                      addFile();
+                    }
+                  }}
+                >
+                  {files.map((file) => (
+                    <Menu.Item key={file}>{file}</Menu.Item>
+                  ))}
+                </Menu.Popup>
+              </Menu.Positioner>
+            </Menu.Portal>
+          </Menu.Root>
+        );
+      }
+
+      const { user } = await renderFakeTimers(<LoadingMenu />);
+      await act(async () => screen.getByText('Open').focus());
+      await user.keyboard('[ArrowDown]');
+      await waitFor(() => {
+        expect(screen.getByText('a')).toHaveFocus();
+      });
+
+      await user.keyboard(keys);
+
+      expect(screen.getByText('d')).toBeInTheDocument();
+      await waitFor(() => {
+        expect(screen.getByText(expected)).toHaveFocus();
+      });
+      expect(screen.getByText(expected)).toHaveAttribute('data-highlighted');
+    });
+
+    it('keeps focus in an input inside the popup when an item is inserted before the others', async () => {
+      function InputMenu() {
+        const [files, setFiles] = React.useState(['a', 'b']);
+        return (
+          <Menu.Root>
+            <Menu.Trigger>Open</Menu.Trigger>
+            <Menu.Portal>
+              <Menu.Positioner>
+                <Menu.Popup>
+                  {files.map((file) => (
+                    <Menu.Item key={file}>{file}</Menu.Item>
+                  ))}
+                  <input
+                    aria-label="Name"
+                    onKeyDown={(event) => {
+                      event.stopPropagation();
+                      if (event.key === 'Enter') {
+                        setFiles(['new', ...files]);
+                      }
+                    }}
+                  />
+                </Menu.Popup>
+              </Menu.Positioner>
+            </Menu.Portal>
+          </Menu.Root>
+        );
+      }
+
+      const { user } = await renderFakeTimers(<InputMenu />);
+      await act(async () => screen.getByText('Open').focus());
+      await user.keyboard('[ArrowDown]');
+      await waitFor(() => {
+        expect(screen.getByText('a')).toHaveFocus();
+      });
+      const input = screen.getByRole('textbox', { name: 'Name' });
+      await act(async () => input.focus());
+
+      await user.keyboard('[Enter]');
+      clock.tick(100);
+      await flushMicrotasks();
+      expect(screen.getByText('new')).toBeInTheDocument();
+      expect(input).toHaveFocus();
+    });
+
+    it('keeps focus in a dialog opened from an item when an item is inserted before it', async () => {
+      function DialogMenu(props: { files: string[] }) {
+        return (
+          <Menu.Root defaultOpen>
+            <Menu.Trigger>Open</Menu.Trigger>
+            <Menu.Portal>
+              <Menu.Positioner>
+                <Menu.Popup>
+                  {props.files.map((file) => (
+                    <Menu.Item key={file}>{file}</Menu.Item>
+                  ))}
+                  <Dialog.Root modal={false}>
+                    <Dialog.Trigger
+                      nativeButton={false}
+                      render={<Menu.Item closeOnClick={false} />}
+                    >
+                      Rename
+                    </Dialog.Trigger>
+                    <Dialog.Portal>
+                      <Dialog.Popup>
+                        <input aria-label="Name" />
+                      </Dialog.Popup>
+                    </Dialog.Portal>
+                  </Dialog.Root>
+                </Menu.Popup>
+              </Menu.Positioner>
+            </Menu.Portal>
+          </Menu.Root>
+        );
+      }
+
+      const { user, setProps } = await renderFakeTimers(<DialogMenu files={['a']} />);
+      await act(async () => screen.getByText('Rename').focus());
+      await user.keyboard('[Enter]');
+      const input = await screen.findByRole('textbox', { name: 'Name' });
+      await act(async () => input.focus());
+      expect(input).toHaveFocus();
+
+      await setProps({ files: ['x', 'a'] });
+      await flushMicrotasks();
+      clock.tick(100);
+      await flushMicrotasks();
+      expect(screen.getByText('x')).toBeInTheDocument();
+      expect(input).toHaveFocus();
+    });
+
     it('focuses the item that takes the place of a focused one that is removed', async () => {
       function RecentFiles() {
         const [files, setFiles] = React.useState(['a', 'b', 'c']);
@@ -1086,6 +1277,61 @@ describe('<Menu.Root />', () => {
 
       await user.keyboard('[Enter]');
       expect(screen.queryByText('b')).toBe(null);
+    });
+
+    it('keeps the item that replaced a removed one highlighted when an item is inserted before it', async () => {
+      function RecentFiles() {
+        const [files, setFiles] = React.useState(['a', 'b', 'c', 'd']);
+        return (
+          <React.Fragment>
+            <button type="button" onClick={() => setFiles(['new', ...files])}>
+              Insert
+            </button>
+            <Menu.Root modal={false}>
+              <Menu.Trigger>Open</Menu.Trigger>
+              <Menu.Portal>
+                <Menu.Positioner>
+                  <Menu.Popup>
+                    {files.map((file) => (
+                      <Menu.Item
+                        key={file}
+                        closeOnClick={false}
+                        onClick={() => setFiles(files.filter((other) => other !== file))}
+                      >
+                        {file}
+                      </Menu.Item>
+                    ))}
+                  </Menu.Popup>
+                </Menu.Positioner>
+              </Menu.Portal>
+            </Menu.Root>
+          </React.Fragment>
+        );
+      }
+
+      const { user } = await renderFakeTimers(<RecentFiles />);
+      await act(async () => screen.getByText('Open').focus());
+      await user.keyboard('[ArrowDown]');
+      await waitFor(() => {
+        expect(screen.getByText('a')).toHaveFocus();
+      });
+      await user.keyboard('[ArrowDown][Enter]');
+      const itemC = screen.getByText('c');
+      await waitFor(() => {
+        expect(itemC).toHaveFocus();
+      });
+
+      // Inserts without moving focus or pressing outside.
+      fireEvent.click(screen.getByText('Insert'), { detail: 1 });
+      await flushMicrotasks();
+      expect(screen.getByText('new')).toBeInTheDocument();
+      expect(itemC).toHaveFocus();
+      expect(itemC).toHaveAttribute('data-highlighted');
+
+      await user.keyboard('[ArrowDown]');
+      await waitFor(() => {
+        expect(screen.getByText('d')).toHaveFocus();
+      });
     });
   });
 
@@ -1393,23 +1639,48 @@ describe('<Menu.Root />', () => {
       it('does not report a stale highlight reason for a later list change', async () => {
         const onItemHighlighted = vi.fn();
         const { setProps, user } = await render(
-          <ReportingMenu onItemHighlighted={onItemHighlighted} inserted={false} />,
+          <ReportingMenu onItemHighlighted={onItemHighlighted} inserted />,
         );
 
-        await openWithKeyboard(user);
-        await user.keyboard('[ArrowDown]');
+        await act(async () => screen.getByRole('button', { name: 'Toggle' }).focus());
+        await user.keyboard('[Enter]');
         await waitFor(() => {
-          expect(screen.getByRole('menuitem', { name: 'Two' })).toHaveFocus();
+          expect(screen.getByRole('menuitem', { name: 'Archive' })).toHaveFocus();
+        });
+        await user.keyboard('[ArrowDown][ArrowUp]');
+        await waitFor(() => {
+          expect(screen.getByRole('menuitem', { name: 'Archive' })).toHaveFocus();
         });
         expect(onItemHighlighted.mock.lastCall?.[1].reason).toBe(REASONS.keyboard);
 
         onItemHighlighted.mockClear();
-        await setProps({ inserted: true });
+        await setProps({ inserted: false });
 
         await waitFor(() => {
           expect(onItemHighlighted).toHaveBeenCalled();
         });
         expect(onItemHighlighted.mock.lastCall?.[1].reason).toBe(REASONS.none);
+      });
+
+      it('does not report the highlighted item again when an item is inserted before it', async () => {
+        const onItemHighlighted = vi.fn();
+        const { setProps, user } = await render(
+          <ReportingMenu onItemHighlighted={onItemHighlighted} inserted={false} />,
+        );
+
+        await openWithKeyboard(user);
+        await user.keyboard('[ArrowDown]');
+        const two = screen.getByRole('menuitem', { name: 'Two' });
+        await waitFor(() => {
+          expect(two).toHaveFocus();
+        });
+        expect(onItemHighlighted.mock.lastCall?.[0]).toBe(two);
+
+        onItemHighlighted.mockClear();
+        await setProps({ inserted: true });
+
+        expect(screen.getByRole('menuitem', { name: 'Archive' })).toBeVisible();
+        expect(onItemHighlighted).not.toHaveBeenCalled();
       });
 
       it('reports highlights correctly after onItemHighlighted is removed and added back', async () => {

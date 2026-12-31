@@ -110,7 +110,6 @@ export function SelectFilterDropdown(props: SelectFilterDropdownProps) {
 
   useKeyboardOpenReset(store, open, keyboardOpen);
 
-  const getActiveIndex = useStableCallback(() => store.state.activeIndex);
   const setActiveIndex = useStableCallback((index: number | null) => {
     store.set('activeIndex', index);
   });
@@ -160,7 +159,7 @@ export function SelectFilterDropdown(props: SelectFilterDropdownProps) {
         locale={locale}
         triggerId={triggerId}
         listRef={store.context.listRef}
-        getActiveIndex={getActiveIndex}
+        hostStore={store}
         setActiveIndex={setActiveIndex}
       >
         {children}

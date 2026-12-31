@@ -216,6 +216,46 @@ export function filterablePopupConformanceTests(config: FilterablePopupConforman
       expect([...new FormData(form!).values()]).not.toContain('zz');
     });
 
+    it('keeps a manually highlighted item when an earlier result is replaced', async () => {
+      function Test({ hideAlpha }: { hideAlpha: boolean }) {
+        return createComponent({
+          hideAlpha,
+          rootProps: { open: true },
+          providerProps: { autoHighlight: 'always' },
+        });
+      }
+
+      const { user, setProps } = await render(<Test hideAlpha />);
+      await findFocusedInput();
+      const beta = screen.getByRole(itemRole, { name: 'Beta' });
+      expect(beta).toHaveAttribute('data-highlighted');
+
+      await user.keyboard('[End]');
+      expect(screen.getByText('Gamma')).toHaveAttribute('data-highlighted');
+      await user.keyboard('[ArrowUp]');
+      expect(beta).toHaveAttribute('data-highlighted');
+
+      await setProps({ hideAlpha: false });
+      expect(screen.getByText('Alpha')).toBeVisible();
+      expect(beta).toHaveAttribute('data-highlighted');
+    });
+
+    it('does not activate an item hidden after it was highlighted', async () => {
+      const onAlphaClick = vi.fn();
+      const { user } = await render(
+        createComponent({ providerProps: { autoHighlight: true }, onAlphaClick }),
+      );
+      await user.click(screen.getByTestId('trigger'));
+      const input = await findFocusedInput();
+      await user.keyboard('a');
+      const alpha = screen.getByRole(itemRole, { name: 'Alpha' });
+      expect(input).toHaveAttribute('aria-activedescendant', alpha.id);
+      alpha.style.display = 'none';
+      await user.keyboard('[Enter]');
+      expect(onAlphaClick).not.toHaveBeenCalled();
+      expect(input).toHaveFocus();
+    });
+
     it('keeps the automatic highlight when typing moves it out from under the pointer', async () => {
       const { user } = await render(createComponent({ providerProps: { autoHighlight: true } }));
       await user.click(screen.getByTestId('trigger'));
@@ -481,12 +521,13 @@ export interface FilterablePopupTestProps {
   popupProps?: { 'aria-label'?: string; render?: React.ReactElement };
   listProps?: { 'aria-label'?: string; render?: React.ReactElement };
   providerProps?: {
-    autoHighlight?: boolean | undefined;
+    autoHighlight?: boolean | 'always' | undefined;
     defaultValue?: string | undefined;
     onValueChange?: ((value: string, eventDetails: { reason: string }) => void) | undefined;
   };
   onInputFocus?: () => void;
   onAlphaClick?: () => void;
+  hideAlpha?: boolean;
   portalContainer?: HTMLElement;
 }
 

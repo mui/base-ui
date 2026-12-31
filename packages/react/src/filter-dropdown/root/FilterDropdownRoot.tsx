@@ -1,8 +1,11 @@
 'use client';
 import * as React from 'react';
+import type { ReadonlyStore } from '@base-ui/utils/store';
+import { EMPTY_ARRAY } from '@base-ui/utils/empty';
 import { useRefWithInit } from '@base-ui/utils/useRefWithInit';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
+import { getMinListIndex } from '../../internals/composite/listIndex';
 import { getFilter } from '../../internals/filter';
 import { useBaseUiId } from '../../internals/useBaseUiId';
 import { useItemRegistry } from '../../internals/useItemRegistry';
@@ -38,7 +41,7 @@ export function FilterDropdownRoot(props: FilterDropdownRoot.Props): React.JSX.E
     autoHighlight = false,
     triggerId: triggerIdProp,
     listRef,
-    getActiveIndex,
+    hostStore,
     setActiveIndex,
     focusOwnerRef: focusOwnerRefProp,
   } = props;
@@ -87,6 +90,7 @@ export function FilterDropdownRoot(props: FilterDropdownRoot.Props): React.JSX.E
 
   const fallbackFocusOwnerRef = React.useRef<HTMLElement | null>(null);
   const lastFilterQueryRef = React.useRef<string | null>(null);
+  const autoHighlightedIndexRef = React.useRef<number | null>(null);
 
   const defaultMatchItem = React.useMemo(() => getFilter({ locale }).contains, [locale]);
 
@@ -114,14 +118,35 @@ export function FilterDropdownRoot(props: FilterDropdownRoot.Props): React.JSX.E
     },
   );
 
+  // Once navigation leaves the automatic highlight, returning to the same index is a user choice.
+  useIsoLayoutEffect(() => {
+    if (!autoHighlightEnabled) {
+      return undefined;
+    }
+    return hostStore.subscribe(({ activeIndex }) => {
+      if (activeIndex !== autoHighlightedIndexRef.current) {
+        autoHighlightedIndexRef.current = null;
+      }
+    });
+  }, [autoHighlightEnabled, hostStore]);
+
+  // An item can be hidden without being filtered out, such as with CSS or in a hidden group.
+  const highlightFirstItem = useStableCallback(() => {
+    const index = getMinListIndex(listRef, EMPTY_ARRAY);
+    autoHighlightedIndexRef.current = index < listRef.current.length ? index : null;
+    setActiveIndex(autoHighlightedIndexRef.current);
+  });
+
   const handleItemsChange = useStableCallback((previousItems: readonly (HTMLElement | null)[]) => {
     const items = listRef.current;
-    const activeIndex = getActiveIndex();
+    const activeIndex = hostStore.state.activeIndex;
 
     // A positional highlight must not silently move to another item. A change that leaves the
     // highlighted item in place keeps it, such as an item appended after it or one that renders
-    // once before the query filters it out. A query change already reset the highlight.
+    // once before the query filters it out. An automatic highlight is placed again instead, since
+    // a query change places it before the list holds the new results.
     if (
+      !(autoHighlightEnabled && activeIndex === autoHighlightedIndexRef.current) &&
       activeIndex != null &&
       items[activeIndex] != null &&
       items[activeIndex] === previousItems[activeIndex]
@@ -129,7 +154,11 @@ export function FilterDropdownRoot(props: FilterDropdownRoot.Props): React.JSX.E
       return;
     }
 
-    setActiveIndex(autoHighlightEnabled && items.length > 0 ? 0 : null);
+    if (autoHighlightEnabled) {
+      highlightFirstItem();
+    } else {
+      setActiveIndex(null);
+    }
   });
 
   // Re-runs on the registry snapshot published once every item in the commit has registered,
@@ -150,8 +179,8 @@ export function FilterDropdownRoot(props: FilterDropdownRoot.Props): React.JSX.E
       store.set('visibleItemIds', null);
       // Registry updates, such as an item's text changing, keep the current highlight.
       if (autoHighlightEnabled && liveItems.size > 0) {
-        if (queryChanged || getActiveIndex() == null) {
-          setActiveIndex(0);
+        if (queryChanged || hostStore.state.activeIndex == null) {
+          highlightFirstItem();
         }
       } else if (filterQuery === '' && queryChanged) {
         setActiveIndex(null);
@@ -181,13 +210,13 @@ export function FilterDropdownRoot(props: FilterDropdownRoot.Props): React.JSX.E
       // The first filtered snapshot can land after initial keyboard navigation in React 18. It
       // has no prior result identity to invalidate, unless the controlled query itself changed.
       if (autoHighlightEnabled && nextIds.size > 0) {
-        setActiveIndex(0);
+        highlightFirstItem();
       } else if (currentIds !== null || queryChanged) {
         setActiveIndex(null);
       }
       store.set('visibleItemIds', nextIds);
     } else if (autoHighlightEnabled && queryChanged && nextIds.size > 0) {
-      setActiveIndex(0);
+      highlightFirstItem();
     }
   }, [
     open,
@@ -198,8 +227,9 @@ export function FilterDropdownRoot(props: FilterDropdownRoot.Props): React.JSX.E
     matchItem,
     autoHighlightEnabled,
     store,
+    highlightFirstItem,
     setActiveIndex,
-    getActiveIndex,
+    hostStore,
   ]);
 
   const contextValue: FilterDropdownRootContext = React.useMemo(
@@ -300,9 +330,9 @@ export interface FilterDropdownRootProps {
    */
   listRef: React.RefObject<Array<HTMLElement | null>>;
   /**
-   * Reads the host's highlighted index.
+   * The host's store keeps the active index for both navigation and filtering.
    */
-  getActiveIndex: () => number | null;
+  hostStore: ReadonlyStore<{ activeIndex: number | null }>;
   /**
    * Moves the host's highlight.
    */

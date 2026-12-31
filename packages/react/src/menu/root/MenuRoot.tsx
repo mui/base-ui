@@ -352,8 +352,6 @@ export const MenuRootInternal = fastComponent(function MenuRootInternal<Payload>
     },
   });
 
-  const lastHighlightIndexRef = React.useRef(-1);
-
   // Runs when `activeIndex` commits and again when the item registry settles, since an index
   // can come to point at a different element while its value stays the same.
   const syncHighlightedItem = useStableCallback(() => {
@@ -366,29 +364,25 @@ export const MenuRootInternal = fastComponent(function MenuRootInternal<Payload>
       return;
     }
 
-    const itemIndex = item === undefined ? -1 : index!;
-    if (lastHighlightIndexRef.current === itemIndex && store.context.reportedItem === item) {
+    // The tag left by the write that produced this committed value.
+    const { highlightReason, highlightEvent } = store.context;
+    store.context.highlightReason = REASONS.none;
+    store.context.highlightEvent = undefined;
+    if (store.context.reportedItem === item) {
       return;
     }
 
-    lastHighlightIndexRef.current = itemIndex;
     store.context.reportedItem = item;
     // Only virtual focus renders from the highlighted element. Publishing it in every menu would
     // notify each item's subscription on every highlight change.
     if (virtualFocus) {
       store.set('highlightedItem', item);
     }
-    // The tag left by the write that produced this committed value.
-    const { highlightReason, highlightEvent } = store.context;
-    store.context.highlightReason = REASONS.none;
-    store.context.highlightEvent = undefined;
     onItemHighlighted?.(
       item,
       createGenericEventDetails(highlightReason, highlightEvent, {
         label:
-          item === undefined
-            ? undefined
-            : (store.context.itemLabels.current[itemIndex] ?? undefined),
+          item === undefined ? undefined : (store.context.itemLabels.current[index!] ?? undefined),
       }),
     );
   });
