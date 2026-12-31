@@ -1715,7 +1715,13 @@ describe('<CheckboxGroup />', () => {
       expect(onFormSubmit.mock.lastCall?.[0]).toEqual({ fruits: ['fuji'] });
     });
 
-    it('keeps the error of the outer group when only a nested group changes', async () => {
+    it.each([
+      { name: 'immediately', delay: 0 },
+      { name: 'after a debounce', delay: 20 },
+    ])('validates the outer selection $name when both groups update', async ({ delay }) => {
+      const validate = vi.fn((value: unknown) =>
+        (value as string[]).length === 0 ? 'Pick one' : null,
+      );
       function App() {
         const [value, setValue] = React.useState<string[]>([]);
         const [nestedValue, setNestedValue] = React.useState<string[]>([]);
@@ -1724,7 +1730,8 @@ describe('<CheckboxGroup />', () => {
             <Field.Root
               name="fruits"
               validationMode="onChange"
-              validate={(fieldValue) => ((fieldValue as string[]).length === 0 ? 'Pick one' : null)}
+              validationDebounceTime={delay}
+              validate={validate}
             >
               <CheckboxGroup value={value} onValueChange={setValue}>
                 <CheckboxGroup
@@ -1746,14 +1753,17 @@ describe('<CheckboxGroup />', () => {
       }
 
       const { user } = await render(<App />);
-      await user.click(screen.getByText('Submit'));
-      expect(screen.getByTestId('error')).toHaveTextContent('Pick one');
+      expect(screen.queryByTestId('error')).toBe(null);
 
       await user.click(screen.getByTestId('a'));
       expect(screen.getByTestId('a')).toHaveAttribute('aria-checked', 'true');
-      expect(screen.getByTestId('error')).toHaveTextContent('Pick one');
+      expect(await screen.findByTestId('error')).toHaveTextContent('Pick one');
+      expect(validate).toHaveBeenLastCalledWith([], { fruits: [] });
 
       await user.click(screen.getByTestId('b'));
+      await waitFor(() => {
+        expect(validate).toHaveBeenLastCalledWith(['nested'], { fruits: [] });
+      });
       expect(screen.queryByTestId('error')).toBe(null);
     });
 

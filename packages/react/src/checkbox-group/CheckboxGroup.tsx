@@ -115,29 +115,22 @@ export const CheckboxGroup = React.forwardRef(function CheckboxGroup(
     return value.filter((inputValue) => successfulValues.has(inputValue));
   });
 
-  // Only the outer group registers an unnamed field. Named groups register independently.
+  // Named groups register independently. In an unnamed field only the outer group registers.
   const parentGroup = useCheckboxGroupContext();
-  const outerValue =
-    parentGroup?.validation === validation && !parentGroup.disabled ? parentGroup.value : undefined;
-  const previousOuterValueRef = React.useRef(outerValue);
-  useRegisterFieldControl(
-    controlRef,
-    value,
-    getFormValue,
-    !disabled && (!!fieldName || !outerValue),
-    fieldName,
-  );
+  const outerGroup =
+    !fieldName && parentGroup?.validation === validation && !parentGroup.disabled
+      ? parentGroup
+      : undefined;
+  useRegisterFieldControl(controlRef, value, getFormValue, !disabled && !outerGroup, fieldName);
 
   useIsoLayoutEffect(() => {
     setFilled(value.length > 0);
   }, [value, setFilled]);
 
   useValueChanged(value, (previousValue) => {
-    if (areArraysEqual(value, previousValue)) {
-      return;
-    }
-
-    if (fieldName) {
+    // An equal array preserves server errors, but registration may have switched from
+    // a nested group, so the field still needs to validate its current value.
+    if (fieldName && !areArraysEqual(value, previousValue)) {
       clearErrors(fieldName);
     }
 
@@ -145,21 +138,11 @@ export const CheckboxGroup = React.forwardRef(function CheckboxGroup(
       ? (validityData.initialValue as readonly string[])
       : EMPTY_ARRAY;
 
-    // If both groups update together, the parent registers last, even for a new array
-    // with the same items. Validate the value that the field will submit.
-    const nextFieldValue =
-      outerValue && (!fieldName || outerValue !== previousOuterValueRef.current)
-        ? outerValue
-        : value;
-
+    const nextFieldValue = outerGroup ? outerGroup.value : value;
     setDirty(!areArraysEqual(nextFieldValue, initialValue));
 
     validation.change(nextFieldValue);
   });
-
-  useIsoLayoutEffect(() => {
-    previousOuterValueRef.current = outerValue;
-  }, [outerValue]);
 
   const state: CheckboxGroupState = {
     ...fieldState,
