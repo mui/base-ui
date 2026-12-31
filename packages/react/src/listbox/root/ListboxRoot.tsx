@@ -18,7 +18,7 @@ import type {
   ListboxPrimitiveValue,
 } from '../items/createItems';
 import { ListboxItemsContext } from './ListboxItemsContext';
-import { ListboxRootContext } from './ListboxRootContext';
+import { ListboxRootContext, ListboxSelectionContext } from './ListboxRootContext';
 import { ListboxStore } from '../store';
 import { getSelectedValueSet } from '../utils/listSelection';
 import { useHighlightChangeNotifier } from '../utils/useHighlightChangeNotifier';
@@ -175,10 +175,12 @@ export function ListboxRoot<Value, Multiple extends boolean | 'opt-in' | undefin
 
   return (
     <ListboxRootContext.Provider value={store}>
-      <ListboxItemsContext.Provider value={items}>
-        <ListboxItemsSync store={store} items={items} />
-        {children}
-      </ListboxItemsContext.Provider>
+      <ListboxSelectionContext.Provider value={getSelectedValueSet(selectedValues)}>
+        <ListboxItemsContext.Provider value={items}>
+          <ListboxItemsSync store={store} items={items} />
+          {children}
+        </ListboxItemsContext.Provider>
+      </ListboxSelectionContext.Provider>
     </ListboxRootContext.Provider>
   );
 }

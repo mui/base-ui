@@ -18,18 +18,17 @@ import { useCompositeListItem } from '../../internals/composite/list/useComposit
 import { isEventFromCurrentTarget } from '../../utils/popups/element';
 import { isMacToggleKey } from '../utils/listKeyCommand';
 import { ListboxItemsContext } from '../root/ListboxItemsContext';
-import { useListboxRootContext } from '../root/ListboxRootContext';
+import { ListboxSelectionContext, useListboxRootContext } from '../root/ListboxRootContext';
 import { ListboxItemContext } from './ListboxItemContext';
 
-/**
- * An individual option in the listbox.
- * Renders a `<div>` element.
- *
- * Documentation: [Base UI Listbox](https://base-ui.com/react/components/listbox)
- */
-export const ListboxItem = React.memo(
-  React.forwardRef(function ListboxItem(
-    componentProps: ListboxItem.Props,
+interface ListboxItemInnerProps extends ListboxItemProps {
+  selected: boolean;
+}
+
+// Memoized, so that a selection change only renders the items it selects or deselects.
+const ListboxItemInner = React.memo(
+  React.forwardRef(function ListboxItemInner(
+    componentProps: ListboxItemInnerProps,
     forwardedRef: React.ForwardedRef<HTMLElement>,
   ) {
     const {
@@ -37,6 +36,7 @@ export const ListboxItem = React.memo(
       label,
       disabled: disabledProp,
       nativeButton = false,
+      selected,
       ...elementProps
     } = componentProps;
 
@@ -62,10 +62,9 @@ export const ListboxItem = React.memo(
       metadata,
     });
 
-    const rootDisabled = store.useField('disabled');
-    const active = store.useState('isActive', itemValue);
-    const highlighted = store.useState('isHighlighted', itemValue);
-    const selected = store.useState('isSelected', itemValue);
+    const status = store.useState('itemStatus', itemValue);
+    const rootDisabled = status === 'disabled';
+    const highlighted = status === 'highlighted';
 
     const index = listItem.index;
     const hasRegistered = index !== -1;
@@ -167,7 +166,7 @@ export const ListboxItem = React.memo(
       // With `items`, some items may not be rendered, so assistive technology can't count them.
       'aria-setsize': items && hasRegistered ? items.size : undefined,
       'aria-posinset': items && hasRegistered ? index + 1 : undefined,
-      tabIndex: active && !rootDisabled ? 0 : -1,
+      tabIndex: highlighted || status === 'active' ? 0 : -1,
       onFocus(event) {
         // Track DOM focus even while disabled, so the tab stop is correct on re-enable.
         if (isEventFromCurrentTarget(event)) {
@@ -269,6 +268,22 @@ export const ListboxItem = React.memo(
     });
 
     return <ListboxItemContext.Provider value={selected}>{element}</ListboxItemContext.Provider>;
+  }),
+);
+
+/**
+ * An individual option in the listbox.
+ * Renders a `<div>` element.
+ *
+ * Documentation: [Base UI Listbox](https://base-ui.com/react/components/listbox)
+ */
+export const ListboxItem = React.memo(
+  React.forwardRef(function ListboxItem(
+    componentProps: ListboxItem.Props,
+    forwardedRef: React.ForwardedRef<HTMLElement>,
+  ) {
+    const selected = React.useContext(ListboxSelectionContext).has(componentProps.value);
+    return <ListboxItemInner {...componentProps} ref={forwardedRef} selected={selected} />;
   }),
 );
 

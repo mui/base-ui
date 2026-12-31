@@ -6,7 +6,7 @@ import type { ListboxItems } from './items/createItems';
 import { createChangeEventDetails } from '../internals/createBaseUIEventDetails';
 import { ListFocus } from './utils/listFocus';
 import type { ListKeyCommand } from './utils/listKeyCommand';
-import { ListSelection, getSelectedValueSet } from './utils/listSelection';
+import { ListSelection } from './utils/listSelection';
 import { RenderedItems } from './utils/renderedItems';
 import type { ItemSource } from './utils/itemSource';
 import type { PressModifiers, SelectionReason } from './utils/listSelection';
@@ -19,7 +19,10 @@ export type State = {
   multiple: boolean | 'opt-in';
   activateOnFocus: boolean;
 
-  /** The selected values. An array even when `multiple` is `false`. */
+  /**
+   * The selected values. An array even when `multiple` is `false`. Event handlers read it here, while
+   * items render from `ListboxSelectionContext`.
+   */
   value: any[];
 
   /**
@@ -81,9 +84,19 @@ function getHighlightedValue(state: State) {
 }
 
 export const selectors = {
-  isActive: (state: State, itemValue: any) => Object.is(state.activeValue, itemValue),
-  isHighlighted: (state: State, itemValue: any) => Object.is(getHighlightedValue(state), itemValue),
-  isSelected: (state: State, itemValue: any) => getSelectedValueSet(state.value).has(itemValue),
+  /**
+   * What an item renders from the store, as a single value so that each item needs one subscription.
+   * An `active` item holds the tab stop, and so does a `highlighted` one, which also has focus.
+   */
+  itemStatus: (state: State, itemValue: any) => {
+    if (state.disabled) {
+      return 'disabled';
+    }
+    if (!Object.is(state.activeValue, itemValue)) {
+      return 'inactive';
+    }
+    return state.itemFocused ? 'highlighted' : 'active';
+  },
 };
 
 export class ListboxStore extends SelectorStore<Readonly<State>, Context, typeof selectors> {

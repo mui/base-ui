@@ -141,6 +141,82 @@ describe('<Listbox.Root />', () => {
       expect(screen.getByRole('option', { name: 'a' })).not.toHaveAttribute('data-selected');
     });
 
+    it('selects the items in the commit that changes the value', async () => {
+      const committed = vi.fn();
+      function App({ value }: { value: string[] }) {
+        const listRef = React.useRef<HTMLDivElement>(null);
+        React.useLayoutEffect(() => {
+          const selected = within(listRef.current!).queryAllByRole('option', { selected: true });
+          committed(selected.map((option) => option.textContent));
+        }, [value]);
+        return (
+          <Listbox.Root multiple value={value}>
+            <Listbox.List ref={listRef}>
+              <Listbox.Item value="a">a</Listbox.Item>
+              <Listbox.Item value="b">b</Listbox.Item>
+            </Listbox.List>
+          </Listbox.Root>
+        );
+      }
+
+      const { setProps } = await render(<App value={[]} />);
+      expect(committed).toHaveBeenLastCalledWith([]);
+
+      await setProps({ value: ['a', 'b'] });
+      expect(committed).toHaveBeenLastCalledWith(['a', 'b']);
+
+      await setProps({ value: ['b'] });
+      expect(committed).toHaveBeenLastCalledWith(['b']);
+    });
+
+    it('renders each item once when its parent renders with a new value', async () => {
+      const renderItem = vi.fn((props: React.ComponentProps<'div'>) => <div {...props} />);
+      function App({ value }: { value: string[] }) {
+        return (
+          <Listbox.Root multiple value={value}>
+            <Listbox.List>
+              {['a', 'b', 'c'].map((item) => (
+                <Listbox.Item key={item} value={item} render={(props) => renderItem(props)}>
+                  {item}
+                </Listbox.Item>
+              ))}
+            </Listbox.List>
+          </Listbox.Root>
+        );
+      }
+
+      // Selecting `a` keeps the tab stop on it, so only the selection changes.
+      const { setProps } = await render(<App value={[]} />, { strict: false });
+      renderItem.mockClear();
+
+      await setProps({ value: ['a', 'b', 'c'] });
+      expect(screen.getAllByRole('option', { selected: true })).toHaveLength(3);
+      expect(renderItem.mock.calls.map(([props]) => props.children)).toEqual(['a', 'b', 'c']);
+    });
+
+    it('only renders the items whose selection changed when their props are the same', async () => {
+      const renderItem = vi.fn((props: React.ComponentProps<'div'>) => <div {...props} />);
+      const items = ['a', 'b', 'c'].map((item) => (
+        <Listbox.Item key={item} value={item} render={(props) => renderItem(props)}>
+          {item}
+        </Listbox.Item>
+      ));
+      function App({ value }: { value: string[] }) {
+        return (
+          <Listbox.Root multiple value={value}>
+            <Listbox.List>{items}</Listbox.List>
+          </Listbox.Root>
+        );
+      }
+
+      const { setProps } = await render(<App value={['a']} />, { strict: false });
+      renderItem.mockClear();
+
+      await setProps({ value: ['a', 'c'] });
+      expect(screen.getByRole('option', { name: 'c' })).toHaveAttribute('aria-selected', 'true');
+      expect(renderItem.mock.calls.map(([props]) => props.children)).toEqual(['c']);
+    });
+
     it('keeps the selection when the value is not updated', async () => {
       const handleValueChange = vi.fn();
       const { user } = await render(
