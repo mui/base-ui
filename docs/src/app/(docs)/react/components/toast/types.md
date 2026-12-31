@@ -240,6 +240,7 @@ Renders a `<div>` element.
 | `--anchor-width`     | `number` | The anchor's width.                                                                    |
 | `--available-height` | `number` | The available height between the anchor and the edge of the viewport.                  |
 | `--available-width`  | `number` | The available width between the anchor and the edge of the viewport.                   |
+| `--toast-index`      | `number` | Indicates the index of the toast in the list.                                          |
 | `--transform-origin` | `string` | The coordinates that this element is anchored to. Used for animations and transitions. |
 
 ### Positioner.Props
@@ -975,6 +976,11 @@ declare namespace ToastPositionerCssVariables {
    * @type string
    */
   const transformOrigin: '--transform-origin';
+  /**
+   * Indicates the index of the toast in the list.
+   * @type number
+   */
+  const index: '--toast-index';
 }
 ```
 

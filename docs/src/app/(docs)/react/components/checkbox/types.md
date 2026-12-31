@@ -34,20 +34,21 @@ Renders a `<span>` element and a hidden `<input>` beside.
 
 **Root Data Attributes:**
 
-| Attribute          | Type | Description                                                                    |
-| :----------------- | :--- | :----------------------------------------------------------------------------- |
-| data-checked       | -    | Present when the checkbox is checked.                                          |
-| data-unchecked     | -    | Present when the checkbox is not checked.                                      |
-| data-disabled      | -    | Present when the checkbox is disabled.                                         |
-| data-readonly      | -    | Present when the checkbox is readonly.                                         |
-| data-required      | -    | Present when the checkbox is required.                                         |
-| data-valid         | -    | Present when the checkbox is in a valid state (when wrapped in Field.Root).    |
-| data-invalid       | -    | Present when the checkbox is in an invalid state (when wrapped in Field.Root). |
-| data-dirty         | -    | Present when the checkbox's value has changed (when wrapped in Field.Root).    |
-| data-touched       | -    | Present when the checkbox has been touched (when wrapped in Field.Root).       |
-| data-filled        | -    | Present when the checkbox is checked (when wrapped in Field.Root).             |
-| data-focused       | -    | Present when the checkbox is focused (when wrapped in Field.Root).             |
-| data-indeterminate | -    | Present when the checkbox is in an indeterminate state.                        |
+| Attribute          | Type | Description                                                                                      |
+| :----------------- | :--- | :----------------------------------------------------------------------------------------------- |
+| data-checked       | -    | Present when the checkbox is checked.                                                            |
+| data-unchecked     | -    | Present when the checkbox is not checked.                                                        |
+| data-disabled      | -    | Present when the checkbox is disabled.                                                           |
+| data-readonly      | -    | Present when the checkbox is readonly.                                                           |
+| data-required      | -    | Present when the checkbox is required.                                                           |
+| data-valid         | -    | Present when the enclosing field is valid.                                                       |
+| data-invalid       | -    | Present when the enclosing field is invalid.                                                     |
+| data-dirty         | -    | Present when the enclosing field's value has changed.                                            |
+| data-touched       | -    | Present when the enclosing field has been touched.                                               |
+| data-filled        | -    | Present when the enclosing field has a value. Use `data-checked` for this checkbox.              |
+| data-focused       | -    | Present when the enclosing field has focus. Use `:focus` on the checkbox root for this checkbox. |
+| data-indeterminate | -    | Present when the checkbox is in an indeterminate state.                                          |
+| data-parent        | -    | Present when the checkbox controls all children of a checkbox group.                             |
 
 ### Root.Props
 
@@ -128,22 +129,22 @@ Renders a `<span>` element.
 
 **Indicator Data Attributes:**
 
-| Attribute           | Type | Description                                                                    |
-| :------------------ | :--- | :----------------------------------------------------------------------------- |
-| data-checked        | -    | Present when the checkbox is checked.                                          |
-| data-unchecked      | -    | Present when the checkbox is not checked.                                      |
-| data-disabled       | -    | Present when the checkbox is disabled.                                         |
-| data-readonly       | -    | Present when the checkbox is readonly.                                         |
-| data-required       | -    | Present when the checkbox is required.                                         |
-| data-valid          | -    | Present when the checkbox is in a valid state (when wrapped in Field.Root).    |
-| data-invalid        | -    | Present when the checkbox is in an invalid state (when wrapped in Field.Root). |
-| data-dirty          | -    | Present when the checkbox's value has changed (when wrapped in Field.Root).    |
-| data-touched        | -    | Present when the checkbox has been touched (when wrapped in Field.Root).       |
-| data-filled         | -    | Present when the checkbox is checked (when wrapped in Field.Root).             |
-| data-focused        | -    | Present when the checkbox is focused (when wrapped in Field.Root).             |
-| data-indeterminate  | -    | Present when the checkbox is in an indeterminate state.                        |
-| data-starting-style | -    | Present when the checkbox indicator begins animating in.                       |
-| data-ending-style   | -    | Present when the checkbox indicator is animating out.                          |
+| Attribute           | Type | Description                                                                                      |
+| :------------------ | :--- | :----------------------------------------------------------------------------------------------- |
+| data-checked        | -    | Present when the checkbox is checked.                                                            |
+| data-unchecked      | -    | Present when the checkbox is not checked.                                                        |
+| data-disabled       | -    | Present when the checkbox is disabled.                                                           |
+| data-readonly       | -    | Present when the checkbox is readonly.                                                           |
+| data-required       | -    | Present when the checkbox is required.                                                           |
+| data-valid          | -    | Present when the enclosing field is valid.                                                       |
+| data-invalid        | -    | Present when the enclosing field is invalid.                                                     |
+| data-dirty          | -    | Present when the enclosing field's value has changed.                                            |
+| data-touched        | -    | Present when the enclosing field has been touched.                                               |
+| data-filled         | -    | Present when the enclosing field has a value. Use `data-checked` for this checkbox.              |
+| data-focused        | -    | Present when the enclosing field has focus. Use `:focus` on the checkbox root for this checkbox. |
+| data-indeterminate  | -    | Present when the checkbox is in an indeterminate state.                                          |
+| data-starting-style | -    | Present when the checkbox indicator begins animating in.                                         |
+| data-ending-style   | -    | Present when the checkbox indicator is animating out.                                            |
 
 ### Indicator.Props
 
@@ -202,17 +203,17 @@ declare namespace CheckboxIndicatorDataAttributes {
   const startingStyle: 'data-starting-style';
   /** Present when the checkbox indicator is animating out. */
   const endingStyle: 'data-ending-style';
-  /** Present when the checkbox is in a valid state (when wrapped in Field.Root). */
+  /** Present when the enclosing field is valid. */
   const valid: 'data-valid';
-  /** Present when the checkbox is in an invalid state (when wrapped in Field.Root). */
+  /** Present when the enclosing field is invalid. */
   const invalid: 'data-invalid';
-  /** Present when the checkbox has been touched (when wrapped in Field.Root). */
+  /** Present when the enclosing field has been touched. */
   const touched: 'data-touched';
-  /** Present when the checkbox's value has changed (when wrapped in Field.Root). */
+  /** Present when the enclosing field's value has changed. */
   const dirty: 'data-dirty';
-  /** Present when the checkbox is checked (when wrapped in Field.Root). */
+  /** Present when the enclosing field has a value. Use `data-checked` for this checkbox. */
   const filled: 'data-filled';
-  /** Present when the checkbox is focused (when wrapped in Field.Root). */
+  /** Present when the enclosing field has focus. Use `:focus` on the checkbox root for this checkbox. */
   const focused: 'data-focused';
 }
 ```
@@ -235,18 +236,20 @@ declare namespace CheckboxRootDataAttributes {
   const readonly: 'data-readonly';
   /** Present when the checkbox is required. */
   const required: 'data-required';
-  /** Present when the checkbox is in a valid state (when wrapped in Field.Root). */
+  /** Present when the enclosing field is valid. */
   const valid: 'data-valid';
-  /** Present when the checkbox is in an invalid state (when wrapped in Field.Root). */
+  /** Present when the enclosing field is invalid. */
   const invalid: 'data-invalid';
-  /** Present when the checkbox has been touched (when wrapped in Field.Root). */
+  /** Present when the enclosing field has been touched. */
   const touched: 'data-touched';
-  /** Present when the checkbox's value has changed (when wrapped in Field.Root). */
+  /** Present when the enclosing field's value has changed. */
   const dirty: 'data-dirty';
-  /** Present when the checkbox is checked (when wrapped in Field.Root). */
+  /** Present when the enclosing field has a value. Use `data-checked` for this checkbox. */
   const filled: 'data-filled';
-  /** Present when the checkbox is focused (when wrapped in Field.Root). */
+  /** Present when the enclosing field has focus. Use `:focus` on the checkbox root for this checkbox. */
   const focused: 'data-focused';
+  /** Present when the checkbox controls all children of a checkbox group. */
+  const parent: 'data-parent';
 }
 ```
 

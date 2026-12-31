@@ -16,6 +16,9 @@ export type * from './description/DrawerDescription';
 export type * from './close/DrawerClose';
 export type * from './virtual-keyboard-provider/DrawerVirtualKeyboardProvider';
 
+export * as DrawerIndentCssVariables from './indent/DrawerIndentCssVars';
+export * as DrawerIndentDataAttributes from './indent/DrawerIndentDataAttributes';
+export * as DrawerIndentBackgroundDataAttributes from './indent/DrawerIndentDataAttributes';
 export * as DrawerBackdropCssVariables from './backdrop/DrawerBackdropCssVars';
 export * as DrawerBackdropDataAttributes from './backdrop/DrawerBackdropDataAttributes';
 export * as DrawerPopupCssVariables from './popup/DrawerPopupCssVars';

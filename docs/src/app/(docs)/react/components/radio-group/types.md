@@ -155,9 +155,17 @@ Renders a `<div>` element.
 
 **RadioGroup Data Attributes:**
 
-| Attribute     | Type | Description                               |
-| :------------ | :--- | :---------------------------------------- |
-| data-disabled | -    | Present when the radio group is disabled. |
+| Attribute     | Type | Description                                           |
+| :------------ | :--- | :---------------------------------------------------- |
+| data-disabled | -    | Present when the radio group is disabled.             |
+| data-readonly | -    | Present when the radio group is read-only.            |
+| data-required | -    | Present when the radio group is required.             |
+| data-valid    | -    | Present when the enclosing field is valid.            |
+| data-invalid  | -    | Present when the enclosing field is invalid.          |
+| data-dirty    | -    | Present when the enclosing field's value has changed. |
+| data-touched  | -    | Present when the enclosing field has been touched.    |
+| data-filled   | -    | Present when the enclosing field has a value.         |
+| data-focused  | -    | Present when the enclosing field has focus.           |
 
 ### RadioGroup.Props
 
@@ -228,6 +236,22 @@ Data attributes of [RadioGroup](#radiogroup).
 declare namespace RadioGroupDataAttributes {
   /** Present when the radio group is disabled. */
   const disabled: 'data-disabled';
+  /** Present when the radio group is required. */
+  const required: 'data-required';
+  /** Present when the radio group is read-only. */
+  const readonly: 'data-readonly';
+  /** Present when the enclosing field is valid. */
+  const valid: 'data-valid';
+  /** Present when the enclosing field is invalid. */
+  const invalid: 'data-invalid';
+  /** Present when the enclosing field has been touched. */
+  const touched: 'data-touched';
+  /** Present when the enclosing field's value has changed. */
+  const dirty: 'data-dirty';
+  /** Present when the enclosing field has a value. */
+  const filled: 'data-filled';
+  /** Present when the enclosing field has focus. */
+  const focused: 'data-focused';
 }
 ```
 
