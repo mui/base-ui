@@ -503,6 +503,34 @@ describe('<Slider.Control />', () => {
       expect(getValues()).toEqual([0, 2]);
     });
 
+    it('moves a thumb next to a disabled one whose value has floating-point noise', async () => {
+      const onValueChange = vi.fn();
+      await renderSlider(
+        {
+          defaultValue: [0.1 + 0.2, 0.8],
+          max: 1,
+          step: 0.1,
+          minStepsBetweenValues: 1,
+          onValueChange,
+        },
+        0,
+      );
+
+      fireEvent.pointerDown(screen.getByTestId('control'), { buttons: 1, clientX: 90 });
+      fireEvent.pointerUp(document.body, { clientX: 90 });
+      expect(onValueChange.mock.lastCall?.[0]).toEqual([0.1 + 0.2, 0.9]);
+    });
+
+    it('swaps with an enabled thumb that sits next to a disabled one', async () => {
+      await renderSlider(
+        { defaultValue: [20, 65, 80], thumbCollisionBehavior: 'swap', minStepsBetweenValues: 10 },
+        2,
+      );
+
+      drag(0, 20, 70);
+      expect(getValues()).toEqual([55, 70, 80]);
+    });
+
     it('still pushes enabled thumbs', async () => {
       await renderSlider({ defaultValue: [20, 50, 80] }, 0);
 

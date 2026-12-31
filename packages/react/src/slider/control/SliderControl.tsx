@@ -215,7 +215,12 @@ export const SliderControl = React.forwardRef(function SliderControl(
     disabledIndices.forEach((i) => {
       const value = values[i];
       if (value !== undefined) {
-        const bound = value + (thumbIndex - i) * step * minStepsBetweenValues;
+        let distance = thumbIndex - i;
+        // Swapping puts the dragged thumb one position closer.
+        if (thumbCollisionBehavior === 'swap' && Math.abs(distance) > 1) {
+          distance -= Math.sign(distance);
+        }
+        const bound = value + distance * step * minStepsBetweenValues;
         newValue = i < thumbIndex ? Math.max(newValue, bound) : Math.min(newValue, bound);
       }
     });
@@ -240,9 +245,11 @@ export const SliderControl = React.forwardRef(function SliderControl(
     // repair it by moving a disabled thumb.
     if (Array.isArray(result.value)) {
       for (const index of disabledIndices) {
-        if (result.value[index] !== values[index]) {
+        if (Math.abs(result.value[index] - values[index]) > 1e-7) {
           return null;
         }
+        // Resolving the collision rounds every value.
+        result.value[index] = values[index];
       }
     }
     return result;
