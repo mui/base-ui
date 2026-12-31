@@ -296,6 +296,9 @@ describe('<Virtualizer /> in a grouped Combobox', () => {
       }),
     }));
 
+    // The height of a line of text differs between browsers.
+    const rowStyle = { height: 20 };
+
     function PagedCombobox() {
       return (
         <Combobox.Root defaultOpen items={pagedGroups}>
@@ -309,11 +312,11 @@ describe('<Virtualizer /> in a grouped Combobox', () => {
               overscanPx={0}
               render={<div ref={setElementClientHeight(40)} data-testid="virtualizer" />}
               renderGroupHeader={(group: ProduceGroup) => (
-                <Combobox.GroupLabel>{group.value}</Combobox.GroupLabel>
+                <Combobox.GroupLabel style={rowStyle}>{group.value}</Combobox.GroupLabel>
               )}
             >
               {(item) => (
-                <Combobox.Item key={item.id} value={item}>
+                <Combobox.Item key={item.id} value={item} style={rowStyle}>
                   {item.label}
                 </Combobox.Item>
               )}

@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { expect, vi, describe, beforeEach, it } from 'vitest';
-import { fireEvent, screen, waitFor } from '@mui/internal-test-utils';
+import { act, fireEvent, screen, waitFor } from '@mui/internal-test-utils';
 import {
   createRenderer,
   isJSDOM,
@@ -31,6 +31,19 @@ function TrailingList(props: {
         <TestListItem style={{ display: 'block', height: 20 }}>{item.label}</TestListItem>
       )}
     </TestVirtualizedList>
+  );
+}
+
+/**
+ * Waits for a rendered frame, which is when resizes are reported. WebKit can skip rendering one
+ * when the content that resized is out of view.
+ */
+function nextFrame() {
+  return act(
+    () =>
+      new Promise<void>((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+      }),
   );
 }
 
@@ -185,17 +198,21 @@ describe('<Virtualizer /> trailing', () => {
       // Windowing moves the trailing content into the virtual layout; it must be measured there
       // again, since the element that was observed is gone with the branch that rendered it.
       await rerender(<Test enabled trailingHeight={40} />);
+      await nextFrame();
       await waitFor(() => expect(virtualizer.scrollHeight).toBe(2040));
 
       // And the observer attached there must still be the live one.
       await rerender(<Test enabled trailingHeight={60} />);
+      await nextFrame();
       await waitFor(() => expect(virtualizer.scrollHeight).toBe(2060));
 
       // The way back is what the Combobox autofill pass takes first: the normal-flow element
       // replaces the windowed one and is the one observed from then on.
       await rerender(<Test enabled={false} trailingHeight={60} />);
+      await nextFrame();
       await waitFor(() => expect(virtualizer.scrollHeight).toBe(2060));
       await rerender(<Test enabled={false} trailingHeight={90} />);
+      await nextFrame();
       await waitFor(() => expect(virtualizer.scrollHeight).toBe(2090));
       // Layout grows at once; the published total follows the observer's notification.
       await waitFor(() =>
@@ -238,6 +255,7 @@ describe('<Virtualizer /> trailing', () => {
       );
 
       await rerender(<Test tag="section" trailingHeight={40} />);
+      await nextFrame();
       const virtualizer = screen.getByTestId('virtualizer');
       expect(virtualizer.tagName).toBe('SECTION');
       await waitFor(() =>
@@ -246,6 +264,7 @@ describe('<Virtualizer /> trailing', () => {
 
       // The content in the new wrapper must be the one observed.
       await rerender(<Test tag="section" trailingHeight={60} />);
+      await nextFrame();
       await waitFor(() =>
         expect(virtualizer.style.getPropertyValue('--total-size')).toBe('2060px'),
       );

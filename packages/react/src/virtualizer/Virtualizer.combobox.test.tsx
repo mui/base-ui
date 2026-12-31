@@ -6,6 +6,7 @@ import { Combobox } from '@base-ui/react/combobox';
 import { Virtualizer } from '@base-ui/react/virtualizer';
 import { act, fireEvent, flushMicrotasks, screen, waitFor } from '@mui/internal-test-utils';
 import {
+  hoverItem,
   createRenderer,
   describeConformance,
   isJSDOM,
@@ -920,10 +921,10 @@ describe('<Virtualizer /> in Combobox', () => {
     // And the nested list highlights its own items at their own indexes. (Hover rather than
     // keys: the outer list's focus management keeps focus on its input while it is open.)
     const nestedInput = screen.getByTestId('nested-input');
-    await user.hover(nestedA);
+    await hoverItem(user, nestedA);
     await waitFor(() => expect(nestedInput).toHaveAttribute('aria-activedescendant', nestedA.id));
     // Two nested items at two indexes, not both at the outer row's.
-    await user.hover(screen.getByRole('option', { name: 'Nested B' }));
+    await hoverItem(user, screen.getByRole('option', { name: 'Nested B' }));
     await waitFor(() => expect(nestedA).not.toHaveAttribute('data-highlighted'));
   });
 
