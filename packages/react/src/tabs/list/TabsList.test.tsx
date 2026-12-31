@@ -2,7 +2,7 @@ import { expect, describe, it } from 'vitest';
 import * as React from 'react';
 import { act, fireEvent, flushMicrotasks, screen } from '@mui/internal-test-utils';
 import { Tabs } from '@base-ui/react/tabs';
-import { createRenderer, describeConformance } from '#test-utils';
+import { createRenderer, describeConformance, isJSDOM } from '#test-utils';
 
 describe('<Tabs.List />', () => {
   const { render } = createRenderer();
@@ -171,6 +171,35 @@ describe('<Tabs.List />', () => {
         </Tabs.Root>
       );
     }
+
+    it.skipIf(isJSDOM)(
+      'keeps the enabled tab tabbable when revealed with a disabled selection',
+      async () => {
+        function App({ hidden }: { hidden: boolean }) {
+          return (
+            <div hidden={hidden}>
+              <Tabs.Root value={hidden ? 'b' : 'a'}>
+                <Tabs.List>
+                  <Tabs.Tab value="a" disabled>
+                    Alpha
+                  </Tabs.Tab>
+                  <Tabs.Tab value="b">Beta</Tabs.Tab>
+                </Tabs.List>
+              </Tabs.Root>
+            </div>
+          );
+        }
+
+        const { user, setProps } = await render(<App hidden />);
+        const beta = screen.getByText('Beta');
+        expect(beta.tabIndex).toBe(0);
+
+        await setProps({ hidden: false });
+        expect(screen.getByText('Alpha')).toHaveAttribute('aria-selected', 'true');
+        await user.tab();
+        expect(beta).toHaveFocus();
+      },
+    );
 
     it('does not hold the tab stop on mount', async () => {
       const { user } = await render(<TestComponent hidden />);

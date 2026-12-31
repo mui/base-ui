@@ -186,7 +186,8 @@ export const TabsTab = React.forwardRef(function TabsTab(
         onClick,
         onFocus,
         onPointerDown,
-        [ACTIVE_COMPOSITE_ITEM as string]: active ? '' : undefined,
+        // Disabled tabs allow arrow navigation, but selection must not give them the tab stop.
+        [ACTIVE_COMPOSITE_ITEM as string]: active && !disabled ? '' : undefined,
         onKeyDownCapture() {
           isNavigatingRef.current = true;
         },
