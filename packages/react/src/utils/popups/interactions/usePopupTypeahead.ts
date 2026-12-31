@@ -91,6 +91,9 @@ export function usePopupTypeahead(
         // Items skip Space when its default is already prevented, so decide before they handle it.
         // This is on the items because the popup also gets keys from the submenus inside it.
         onKeyDownCapture(event: React.KeyboardEvent) {
+          if (isEventFromNestedPopup(event)) {
+            return;
+          }
           // A submenu trigger can stop an arrow before it reaches the parent popup.
           if (event.key.startsWith('Arrow')) {
             typeahead.endSession();

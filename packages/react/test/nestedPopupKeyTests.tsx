@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { act, flushMicrotasks, screen, waitFor } from '@mui/internal-test-utils';
+import { act, fireEvent, flushMicrotasks, screen, waitFor } from '@mui/internal-test-utils';
 import { activeElement, contains } from '@base-ui/utils/shadowDom';
 import { Menu } from '@base-ui/react/menu';
 import { Menubar } from '@base-ui/react/menubar';
@@ -155,6 +155,40 @@ export function nestedPopupKeyTests(
   render: ReturnType<typeof createRenderer>['render'],
 ) {
   describe('nested popup keys', () => {
+    it('allows repeated spaces in an input portaled from a menu item', async () => {
+      function App({ open }: { open: boolean }) {
+        return (
+          <Menu.Root defaultOpen>
+            <Menu.Portal>
+              <Menu.Positioner>
+                <Menu.Popup>
+                  <Menu.Item closeOnClick={false}>
+                    Edit
+                    <NestedPopup open={open} container={undefined}>
+                      <input data-testid="nested-input" />
+                    </NestedPopup>
+                  </Menu.Item>
+                </Menu.Popup>
+              </Menu.Positioner>
+            </Menu.Portal>
+          </Menu.Root>
+        );
+      }
+
+      const { user, setProps } = await render(<App open={false} />);
+      await waitFor(() => expect(screen.getByRole('menu')).toHaveFocus());
+      await user.keyboard('[ArrowDown]');
+      await waitFor(() => expect(screen.getByRole('menuitem')).toHaveFocus());
+      await setProps({ open: true });
+      const input = screen.getByTestId('nested-input');
+      await waitFor(() =>
+        expect(contains(input.parentElement, activeElement(document))).toBe(true),
+      );
+      await act(async () => input.focus());
+      expect(input).toHaveFocus();
+      expect(fireEvent.keyDown(input, { key: ' ', code: 'Space', repeat: true })).toBe(true);
+    });
+
     it.each(cases)(
       'are not handled by a parent $parent when portaled into $placement',
       async ({ Parent, placement }) => {
