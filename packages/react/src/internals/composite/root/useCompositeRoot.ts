@@ -113,6 +113,26 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
 
   // Moves the tab stop to the item that should hold it: the focused item, otherwise the active
   // item, otherwise the highlighted one.
+  // Whether the item is visible apart from what hides the whole composite.
+  function isVisibleInRoot(element: HTMLElement) {
+    const root = rootRef.current;
+    // `visibility` is inherited, so it only tells the item apart when the root is visible.
+    if (
+      isHiddenByStyles(getComputedStyle(element)) &&
+      !(root && isHiddenByStyles(getComputedStyle(root)))
+    ) {
+      return false;
+    }
+    let node: HTMLElement | null = element;
+    while (node && node !== root) {
+      if (getComputedStyle(node).display === 'none') {
+        return false;
+      }
+      node = node.parentElement;
+    }
+    return true;
+  }
+
   const syncTabStop = useStableCallback(() => {
     const elements = elementsRef.current;
 
@@ -149,10 +169,10 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
       isTabStopLost = fallbackIndex === -1;
       if (!isTabStopLost) {
         nextIndex = fallbackIndex;
-      } else if (isListIndexDisabled(elements, nextIndex, disabledIndices, isVisibleItself)) {
+      } else if (isListIndexDisabled(elements, nextIndex, disabledIndices, isVisibleInRoot)) {
         // No item can take focus, for example while an ancestor hides the composite, so choose the
         // tab stop it needs once shown.
-        nextIndex = getFallbackIndex(elements, disabledIndices, nextIndex, isVisibleItself);
+        nextIndex = getFallbackIndex(elements, disabledIndices, nextIndex, isVisibleInRoot);
       }
     }
 
@@ -184,8 +204,8 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
       if (
         !isListIndexDisabled(elements, index, disabledIndices) ||
         (isTabStopLostRef.current &&
-          isListIndexDisabled(elements, highlightedIndex, disabledIndices, isVisibleItself) &&
-          !isListIndexDisabled(elements, index, disabledIndices, isVisibleItself))
+          isListIndexDisabled(elements, highlightedIndex, disabledIndices, isVisibleInRoot) &&
+          !isListIndexDisabled(elements, index, disabledIndices, isVisibleInRoot))
       ) {
         syncTabStop();
       }
@@ -399,17 +419,6 @@ function getElementIndex(elements: Array<HTMLElement | null>, element: Element |
   return element ? elements.indexOf(element as HTMLElement) : -1;
 }
 
-// Whether the element is visible apart from what its ancestors hide.
-function isVisibleItself(element: HTMLElement) {
-  const styles = getComputedStyle(element);
-  const parent = element.parentElement;
-  // `visibility` is inherited, so it's the element's own only when its parent is visible.
-  return (
-    styles.display !== 'none' &&
-    (!isHiddenByStyles(styles) || (parent != null && isHiddenByStyles(getComputedStyle(parent))))
-  );
-}
-
 // Resolves the item that should hold the tab stop: the active item when it can take focus,
 // otherwise the first item that can. Falls back to index 0 by default so an all-disabled composite
 // keeps the index in range and regains a tab stop as soon as one of its items becomes focusable.
@@ -417,7 +426,7 @@ function getFallbackIndex(
   elements: Array<HTMLElement | null>,
   disabledIndices?: number[],
   defaultIndex = 0,
-  isVisible?: typeof isVisibleItself,
+  isVisible?: (element: HTMLElement) => boolean,
 ) {
   let fallbackIndex = -1;
 

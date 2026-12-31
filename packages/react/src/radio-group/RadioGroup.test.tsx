@@ -996,6 +996,43 @@ describe('<RadioGroup />', () => {
   });
 
   describe('tab stop', () => {
+    // jsdom can't tell that an ancestor hides an element.
+    it.skipIf(isJSDOM)(
+      'stays on a visible radio when an update runs inside closed details',
+      async () => {
+        function App({ label }: { label: string }) {
+          return (
+            <details open data-testid="details">
+              <summary>Options</summary>
+              <RadioGroup value="b">
+                <Radio.Root value="a" data-testid="a">
+                  {label}
+                </Radio.Root>
+                <label hidden>
+                  <Radio.Root value="b" data-testid="b" />
+                </label>
+              </RadioGroup>
+            </details>
+          );
+        }
+
+        const { user, setProps } = await render(<App label="One" />);
+        const details = screen.getByTestId<HTMLDetailsElement>('details');
+        const summary = screen.getByText('Options');
+        expect(screen.getByTestId('a')).toHaveAttribute('tabindex', '0');
+
+        await user.click(summary);
+        expect(details.open).toBe(false);
+        await setProps({ label: 'Two' });
+        await user.click(summary);
+        expect(details.open).toBe(true);
+
+        await act(async () => summary.focus());
+        await user.tab();
+        expect(screen.getByTestId('a')).toHaveFocus();
+      },
+    );
+
     it.each([
       { name: 'checked radio', value: 'b', expected: 'b' },
       { name: 'first enabled radio', value: 'c', expected: 'a' },
