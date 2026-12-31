@@ -1,5 +1,5 @@
 import { expect, vi, describe, it } from 'vitest';
-import { act, screen } from '@mui/internal-test-utils';
+import { act, fireEvent, screen } from '@mui/internal-test-utils';
 import { DirectionProvider } from '@base-ui/react/direction-provider';
 import type { TextDirection } from '@base-ui/react/direction-provider';
 import { ToggleGroup } from '@base-ui/react/toggle-group';
@@ -551,6 +551,32 @@ describe('<ToggleGroup />', () => {
         expect(button1).toHaveAttribute('aria-pressed', 'false');
       },
     );
+
+    it('toggles once while Space is held', async () => {
+      const handleValueChange = vi.fn();
+
+      await render(
+        <ToggleGroup onValueChange={handleValueChange}>
+          <Toggle value="one" />
+          <Toggle value="two" />
+        </ToggleGroup>,
+      );
+
+      const [button1] = screen.getAllByRole('button');
+
+      await act(async () => {
+        button1.focus();
+      });
+
+      fireEvent.keyDown(button1, { key: ' ' });
+      expect(button1).toHaveAttribute('aria-pressed', 'true');
+
+      fireEvent.keyDown(button1, { key: ' ', repeat: true });
+      fireEvent.keyUp(button1, { key: ' ' });
+
+      expect(button1).toHaveAttribute('aria-pressed', 'true');
+      expect(handleValueChange).toHaveBeenCalledTimes(1);
+    });
   });
 
   describe('prop: onValueChange', () => {
