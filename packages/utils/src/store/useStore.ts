@@ -92,11 +92,6 @@ type StoreBatch = {
 };
 
 function createSubscribe(reads: CachedRead[], previous: StoreBatch | undefined) {
-  const first = reads[0].store;
-  if (reads.every((read) => read.store === first)) {
-    return first.subscribe;
-  }
-
   if (previous && reads.every((read, index) => read.store === previous.reads[index].store)) {
     return previous.subscribe;
   }
