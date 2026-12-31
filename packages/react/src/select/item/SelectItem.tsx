@@ -9,6 +9,7 @@ import { useButton } from '../../internals/use-button';
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
 import { removeItem } from '../../internals/itemEquality';
+import { isEventFromNestedPopup } from '../../utils/popups/element';
 import { isVirtualClick } from '../../utils/popups/event';
 import { dispatchClickWithModifiers } from '../../utils/dispatchClickWithModifiers';
 import { useSelectFilterImpl } from '../filter-root/SelectFilterContext';
@@ -109,8 +110,10 @@ export const SelectItemPlain = React.forwardRef(function SelectItem(
     role: 'option',
     'aria-selected': selected,
     tabIndex: activity === 'open' ? 0 : -1,
-    onKeyDown() {
-      store.set('activeIndex', index);
+    onKeyDown(event) {
+      if (!isEventFromNestedPopup(event)) {
+        store.set('activeIndex', index);
+      }
     },
     onClick(event) {
       const isMouseClick = pointerTypeRef.current !== 'touch';

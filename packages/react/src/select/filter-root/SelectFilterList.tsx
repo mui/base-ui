@@ -17,6 +17,7 @@ import { useCompositeListContext } from '../../internals/composite/list/Composit
 import { useLabelableContext } from '../../internals/labelable-provider/LabelableContext';
 import { resolveAriaLabelledBy } from '../../utils/resolveAriaLabelledBy';
 import { resolvePopupLabel } from '../../internals/resolvePopupLabel';
+import { isEventFromNestedPopup } from '../../utils/popups/element';
 import { styleDisableScrollbar } from '../../utils/styles';
 import { dispatchClickWithModifiers } from '../../utils/dispatchClickWithModifiers';
 import type { HTMLProps } from '../../internals/types';
@@ -60,6 +61,7 @@ export const SelectFilterList = React.forwardRef(function SelectFilterList(
       owner == null ||
       activeElement(ownerDocument(owner)) === owner ||
       !contains(event.currentTarget, getTarget(event.nativeEvent) as Element) ||
+      isEventFromNestedPopup(event) ||
       // An option that already acted on the key keeps it.
       event.defaultPrevented
     ) {

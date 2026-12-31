@@ -1,0 +1,26 @@
+.Page {
+  isolation: isolate;
+  width: min(100%, 26rem);
+}
+
+.Root {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+
+  &[data-orientation='vertical'] {
+    flex-direction: column;
+    align-items: stretch;
+    width: max-content;
+    text-align: start;
+
+    & > button {
+      justify-content: flex-start;
+    }
+  }
+}
+
+.Separator {
+  color: var(--color-line);
+  margin-block: 1.5rem;
+}

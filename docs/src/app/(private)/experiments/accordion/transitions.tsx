@@ -3,10 +3,11 @@ import * as React from 'react';
 import clsx from 'clsx';
 import type { Accordion as BaseAccordion } from '@base-ui/react/accordion';
 import * as Accordion from './_components/Accordion';
-import layoutStyles from './accordion.module.css';
+import layoutStyles from '../_components/DisclosureExamples.module.css';
 import styles from './transitions.module.css';
 import type { SettingsMetadata } from '../_components/SettingsPanel';
 import { useExperimentSettings } from '../_components/SettingsPanel';
+import { ExperimentHeader } from '../_components/ExperimentHeader';
 
 interface Settings extends Record<string, boolean> {}
 
@@ -43,7 +44,6 @@ interface ExampleAccordionProps extends Pick<
 > {
   hiddenTextIndex?: number;
   rootClassName?: string;
-  triggerNumbers: [number, number, number];
 }
 
 function ExampleAccordion({
@@ -54,7 +54,6 @@ function ExampleAccordion({
   multiple,
   onValueChange,
   rootClassName,
-  triggerNumbers,
   value,
 }: ExampleAccordionProps) {
   return (
@@ -70,9 +69,7 @@ function ExampleAccordion({
       {ITEMS.map((item, index) => (
         <Accordion.Item key={item.title} value={index}>
           <Accordion.Header>
-            <Accordion.Trigger>
-              Trigger {triggerNumbers[index]}: {item.title}
-            </Accordion.Trigger>
+            <Accordion.Trigger>{item.title}</Accordion.Trigger>
           </Accordion.Header>
           <Accordion.Panel className={styles.panel}>
             <Accordion.Content>
@@ -91,22 +88,16 @@ function ActivityComparison({ multiple }: Pick<ExampleAccordionProps, 'multiple'
 
   return (
     <React.Fragment>
-      <button
-        type="button"
-        className={layoutStyles.nativeButton}
-        onClick={() => setVisible((prev) => !prev)}
-      >
+      <button type="button" onClick={() => setVisible((prev) => !prev)}>
         {visible ? 'Hide sections' : 'Show sections'}
       </button>
 
-      <small>regular mount</small>
-      {visible ? (
-        <ExampleAccordion defaultValue={[0]} multiple={multiple} triggerNumbers={[46, 47, 48]} />
-      ) : null}
+      <small>Regular mount</small>
+      {visible ? <ExampleAccordion defaultValue={[0]} multiple={multiple} /> : null}
 
       <small>React.Activity</small>
       <React.Activity mode={visible ? 'visible' : 'hidden'}>
-        <ExampleAccordion defaultValue={[0]} multiple={multiple} triggerNumbers={[49, 50, 51]} />
+        <ExampleAccordion defaultValue={[0]} multiple={multiple} />
       </React.Activity>
     </React.Fragment>
   );
@@ -122,7 +113,7 @@ function ComplexAccordion() {
     >
       <Accordion.Item value={0}>
         <Accordion.Header>
-          <Accordion.Trigger>Trigger 40: Account details</Accordion.Trigger>
+          <Accordion.Trigger>Account details</Accordion.Trigger>
         </Accordion.Header>
         <Accordion.Panel className={styles.panel}>
           <Accordion.Content>
@@ -167,7 +158,7 @@ function ComplexAccordion() {
 
       <Accordion.Item value={1}>
         <Accordion.Header>
-          <Accordion.Trigger>Trigger 41: Delivery plan</Accordion.Trigger>
+          <Accordion.Trigger>Delivery plan</Accordion.Trigger>
         </Accordion.Header>
         <Accordion.Panel className={styles.panel}>
           <Accordion.Content>
@@ -191,7 +182,7 @@ function ComplexAccordion() {
 
       <Accordion.Item value={2}>
         <Accordion.Header>
-          <Accordion.Trigger>Trigger 42: Release notes</Accordion.Trigger>
+          <Accordion.Trigger>Release notes</Accordion.Trigger>
         </Accordion.Header>
         <Accordion.Panel className={styles.panel}>
           <Accordion.Content>
@@ -227,49 +218,33 @@ export default function CssTransitions() {
 
   return (
     <div className={layoutStyles.grid}>
+      <ExperimentHeader title="Accordion transitions">
+        Switch panels before the transition ends. Watch the height of the accordion as its content
+        changes.
+      </ExperimentHeader>
       <div className={layoutStyles.wrapper}>
-        <pre>keepMounted: true</pre>
-        <ExampleAccordion
-          defaultValue={[0]}
-          keepMounted
-          multiple={multiple}
-          triggerNumbers={[28, 29, 30]}
-        />
-        <small>———</small>
+        <h2>keepMounted: true</h2>
+        <ExampleAccordion defaultValue={[0]} keepMounted multiple={multiple} />
       </div>
 
       <div className={layoutStyles.wrapper}>
-        <pre>keepMounted: false</pre>
-        <ExampleAccordion
-          defaultValue={[0]}
-          keepMounted={false}
-          multiple={multiple}
-          triggerNumbers={[31, 32, 33]}
-        />
-        <small>———</small>
+        <h2>keepMounted: false</h2>
+        <ExampleAccordion defaultValue={[0]} keepMounted={false} multiple={multiple} />
       </div>
 
       <div className={layoutStyles.wrapper}>
-        <pre>controlled</pre>
-        <ExampleAccordion
-          multiple={multiple}
-          onValueChange={setValue}
-          triggerNumbers={[34, 35, 36]}
-          value={value}
-        />
-        <small>———</small>
+        <h2>Controlled</h2>
+        <ExampleAccordion multiple={multiple} onValueChange={setValue} value={value} />
+      </div>
 
-        <pre>slow</pre>
-        <ExampleAccordion
-          defaultValue={[0]}
-          multiple={multiple}
-          rootClassName={styles.slowRoot}
-          triggerNumbers={[37, 38, 39]}
-        />
-        <small>———</small>
+      <div className={layoutStyles.wrapper}>
+        <h2>Slow</h2>
+        <ExampleAccordion defaultValue={[0]} multiple={multiple} rootClassName={styles.slowRoot} />
+      </div>
 
-        <pre>
-          switch items:{' '}
+      <div className={layoutStyles.wrapper}>
+        <h2>
+          Switch items,{' '}
           <a
             href="https://github.com/mui/base-ui/issues/3099"
             style={{ color: 'var(--color-blue)', textDecoration: 'underline' }}
@@ -277,26 +252,24 @@ export default function CssTransitions() {
           >
             Issue #3099
           </a>
-        </pre>
+        </h2>
 
         <ComplexAccordion />
-        <small>———</small>
       </div>
 
       <div className={layoutStyles.wrapper}>
-        <pre>hiddenUntilFound</pre>
+        <h2>hiddenUntilFound</h2>
         <ExampleAccordion
           defaultValue={[]}
           hiddenTextIndex={1}
           hiddenUntilFound
           multiple={multiple}
-          triggerNumbers={[43, 44, 45]}
         />
-        <small>———</small>
+      </div>
 
-        <pre>React.Activity</pre>
+      <div className={layoutStyles.wrapper}>
+        <h2>React.Activity</h2>
         <ActivityComparison multiple={multiple} />
-        <small>———</small>
       </div>
     </div>
   );

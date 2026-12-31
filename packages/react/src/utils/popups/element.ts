@@ -1,6 +1,6 @@
 import { isElement, isHTMLElement } from '@floating-ui/utils/dom';
 import { platform } from '@base-ui/utils/platform';
-import { closest, contains } from '@base-ui/utils/shadowDom';
+import { closest, contains, getTarget } from '@base-ui/utils/shadowDom';
 import { FOCUSABLE_ATTRIBUTE, TYPEABLE_SELECTOR } from './constants';
 import type { PopupTriggerMap } from './popupTriggerMap';
 import * as TooltipTriggerDataAttributes from '../../tooltip/trigger/TooltipTriggerDataAttributes';
@@ -48,6 +48,27 @@ export function isEventFromCurrentTarget(event: React.SyntheticEvent) {
     event.target === event.currentTarget ||
     isEventTargetWithin(event.nativeEvent, event.currentTarget)
   );
+}
+
+/**
+ * Whether an event bubbled through React from a separate popup, such as a Dialog inside a Menu.
+ * Submenus don't count, since their parent menus handle the keys they let through.
+ */
+export function isEventFromNestedPopup(event: React.SyntheticEvent) {
+  const popupSelector = `[${FOCUSABLE_ATTRIBUTE}]`;
+  const popup = closest(event.currentTarget, popupSelector);
+  const targetPopup = closest(getTarget(event.nativeEvent) as Element | null, popupSelector);
+
+  if (popup === targetPopup) {
+    return false;
+  }
+
+  // Independent menus in the same Menubar share their owner id.
+  if (!targetPopup?.hasAttribute('data-nested')) {
+    return true;
+  }
+  const menuRootId = popup?.getAttribute('data-rootownerid');
+  return !menuRootId || targetPopup.getAttribute('data-rootownerid') !== menuRootId;
 }
 
 export function isRootElement(element: Element): boolean {

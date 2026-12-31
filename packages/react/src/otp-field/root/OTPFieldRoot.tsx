@@ -133,7 +133,10 @@ export const OTPFieldRoot = React.forwardRef(function OTPFieldRoot(
     : undefined;
   const validationConfig = getOTPValidationConfig(validationType);
   const pattern = validationConfig?.slotPattern;
-  const hiddenInputPattern = validationConfig?.getRootPattern(length);
+  // `minLength` only applies to edits made directly in the hidden input, so `required` needs a
+  // pattern to reject incomplete values.
+  const hiddenInputPattern =
+    validationConfig?.getRootPattern(length) ?? (required ? `.{${length}}` : undefined);
   const inputMode = inputModeProp ?? validationConfig?.inputMode;
   const hasValidLength = Number.isInteger(length) && length > 0;
 
@@ -144,6 +147,7 @@ export const OTPFieldRoot = React.forwardRef(function OTPFieldRoot(
   const [inputCount, setInputCount] = React.useState(0);
   const [focusedIndex, setFocusedIndex] = React.useState(() => Math.min(value.length, length - 1));
   const [focused, setFocusedState] = React.useState(false);
+  const [completionDeferred, setCompletionDeferred] = React.useState(false);
 
   const activeIndex = focused
     ? Math.min(focusedIndex, Math.max(length - 1, 0))
@@ -211,6 +215,15 @@ export const OTPFieldRoot = React.forwardRef(function OTPFieldRoot(
     }
   }
 
+  const completePendingValue = useStableCallback(() => {
+    const pendingCompleteValue = pendingCompleteValueRef.current;
+    pendingCompleteValueRef.current = null;
+
+    if (pendingCompleteValue?.value === value) {
+      completeValue(value, pendingCompleteValue.eventDetails);
+    }
+  });
+
   useValueChanged(value, () => {
     clearErrors(name);
     setDirty(value !== validityData.initialValue);
@@ -238,13 +251,23 @@ export const OTPFieldRoot = React.forwardRef(function OTPFieldRoot(
       setFocusedIndex(value.length);
     }
 
-    const pendingCompleteValue = pendingCompleteValueRef.current;
-    pendingCompleteValueRef.current = null;
-
-    if (pendingCompleteValue?.value === value) {
-      completeValue(value, pendingCompleteValue.eventDetails);
+    if (invalid && pendingCompleteValueRef.current) {
+      setCompletionDeferred(true);
+    } else {
+      completePendingValue();
     }
   });
+
+  // The form error cleared by a value change blocks submission until that update commits. Complete
+  // one commit later still, after `Form` has handled its changed errors, so it can still move focus
+  // to a new error.
+  useIsoLayoutEffect(() => {
+    if (completionDeferred) {
+      setCompletionDeferred(false);
+    } else {
+      completePendingValue();
+    }
+  }, [completionDeferred, completePendingValue]);
 
   const setValue = useStableCallback(
     (
@@ -363,7 +386,6 @@ export const OTPFieldRoot = React.forwardRef(function OTPFieldRoot(
       id,
       inputMode,
       inputAriaLabelledBy,
-      invalid,
       mask,
       pattern,
       normalizeInput,
@@ -383,7 +405,6 @@ export const OTPFieldRoot = React.forwardRef(function OTPFieldRoot(
       id,
       inputMode,
       inputAriaLabelledBy,
-      invalid,
       mask,
       pattern,
       normalizeInput,

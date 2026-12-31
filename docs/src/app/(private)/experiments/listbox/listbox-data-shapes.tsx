@@ -10,6 +10,7 @@ import { VirtualizedFlatWithGroupsListbox } from './_components/data-shapes/Virt
 import { VirtualizedFlatListbox } from './_components/data-shapes/VirtualizedFlatListbox';
 import { VirtualizedNestedListbox } from './_components/data-shapes/VirtualizedNestedListbox';
 import classes from './listbox-data-shapes.module.css';
+import { ExperimentHeader } from '../_components/ExperimentHeader';
 
 /**
  * One listbox per shape of data, each in a file of its own. The lists of 12 tracks render every
@@ -22,9 +23,12 @@ export default function ListboxDataShapesExperiment() {
 
   return (
     <div className={classes.Page}>
-      <h1 className={classes.Title}>Listbox data shapes</h1>
+      <ExperimentHeader title="Listbox data shapes">
+        Compare the same selection across item formats, with and without virtualization. Change the
+        selection mode in the sidebar.
+      </ExperimentHeader>
       <div className={classes.Grid} key={String(settings.multiple)}>
-        <div />
+        <div className={classes.Corner} />
         <h2 className={classes.ColumnTitle}>Listbox, 12 tracks</h2>
         <h2 className={classes.ColumnTitle}>Virtualized listbox, 3,000 tracks</h2>
 

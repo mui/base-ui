@@ -216,6 +216,8 @@ type SelectTriggerState = {
   open: boolean;
   /** Whether the select popup is readonly. */
   readOnly: boolean;
+  /** Whether the select is required. */
+  required: boolean;
   /** Indicates which side the corresponding popup is positioned relative to its anchor. */
   popupSide: Side | null;
   /** The value of the currently selected item. */
@@ -595,6 +597,12 @@ Renders a `<div>` element.
 | data-starting-style | -                                                                                    | Present when the select begins animating in.                          |
 | data-ending-style   | -                                                                                    | Present when the select is animating out.                             |
 
+**Popup CSS Variables:**
+
+| Variable             | Type     | Description                                                                    |
+| :------------------- | :------- | :----------------------------------------------------------------------------- |
+| `--transform-origin` | `string` | The transform origin when the popup aligns the selected item with the trigger. |
+
 ### Popup.Props
 
 Re-export of [Popup](#popup) props.
@@ -792,6 +800,18 @@ Renders a `<div>` element.
 | className | `string \| ((state: Select.Trigger.State) => string \| undefined)`                           | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.                                                                                      |
 | style     | `React.CSSProperties \| ((state: Select.Trigger.State) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                                                   |
 | render    | `ReactElement \| ((props: HTMLProps, state: Select.Trigger.State) => ReactElement)`          | -       | Allows you to replace the component's HTML element&#xA;with a different tag, or compose it with another component. Accepts a `ReactElement` or a function that returns the element to render. |
+
+**Label Data Attributes:**
+
+| Attribute     | Type | Description                                    |
+| :------------ | :--- | :--------------------------------------------- |
+| data-disabled | -    | Present when the field is disabled.            |
+| data-valid    | -    | Present when the field is in a valid state.    |
+| data-invalid  | -    | Present when the field is in an invalid state. |
+| data-dirty    | -    | Present when the field's value has changed.    |
+| data-touched  | -    | Present when the field has been touched.       |
+| data-filled   | -    | Present when the field is filled.              |
+| data-focused  | -    | Present when the field control is focused.     |
 
 ### Label.Props
 
@@ -1185,6 +1205,43 @@ declare namespace SelectItemIndicatorDataAttributes {
 }
 ```
 
+### SelectLabelDataAttributes
+
+Data attributes of [Label](#label).
+
+```typescript
+declare namespace SelectLabelDataAttributes {
+  /** Present when the field is disabled. */
+  const disabled: 'data-disabled';
+  /** Present when the field is in a valid state. */
+  const valid: 'data-valid';
+  /** Present when the field is in an invalid state. */
+  const invalid: 'data-invalid';
+  /** Present when the field has been touched. */
+  const touched: 'data-touched';
+  /** Present when the field's value has changed. */
+  const dirty: 'data-dirty';
+  /** Present when the field is filled. */
+  const filled: 'data-filled';
+  /** Present when the field control is focused. */
+  const focused: 'data-focused';
+}
+```
+
+### SelectPopupCssVariables
+
+CSS variables of [Popup](#popup).
+
+```typescript
+declare namespace SelectPopupCssVariables {
+  /**
+   * The transform origin when the popup aligns the selected item with the trigger.
+   * @type string
+   */
+  const transformOrigin: '--transform-origin';
+}
+```
+
 ### SelectPopupDataAttributes
 
 Data attributes of [Popup](#popup).
@@ -1457,7 +1514,7 @@ type Orientation = 'horizontal' | 'vertical';
 - `Select.Clear`: `Select.Clear`, `Select.Clear.State`, `Select.Clear.Props`
 - `Select.Empty`: `Select.Empty`, `Select.Empty.State`, `Select.Empty.Props`
 - `Select.useFilter`
-- `Default`: `SelectFilter`, `SelectFilterOptions`, `SelectTriggerDataAttributes`, `SelectValueDataAttributes`, `SelectIconDataAttributes`, `SelectBackdropDataAttributes`, `SelectPositionerCssVariables`, `SelectPositionerDataAttributes`, `SelectPopupDataAttributes`, `SelectItemDataAttributes`, `SelectItemIndicatorDataAttributes`, `SelectArrowDataAttributes`, `SelectScrollDownArrowDataAttributes`, `SelectScrollUpArrowDataAttributes`, `SelectInputDataAttributes`, `SelectClearDataAttributes`, `SelectSeparatorDataAttributes`, `SelectRootProps`, `SelectRootState`, `SelectRootActions`, `SelectRootChangeEventReason`, `SelectRootOpenChangeEventDetails`, `SelectRootChangeEventDetails`, `SelectRootHighlightEventReason`, `SelectRootHighlightEventDetails`, `SelectLabelState`, `SelectLabelProps`, `SelectTriggerState`, `SelectTriggerProps`, `SelectValueState`, `SelectValueProps`, `SelectIconState`, `SelectIconProps`, `SelectPortalState`, `SelectPortalProps`, `SelectBackdropState`, `SelectBackdropProps`, `SelectPositionerState`, `SelectPositionerProps`, `SelectPopupProps`, `SelectPopupState`, `SelectListProps`, `SelectListState`, `SelectItemState`, `SelectItemProps`, `SelectItemIndicatorState`, `SelectItemIndicatorProps`, `SelectItemTextState`, `SelectItemTextProps`, `SelectArrowState`, `SelectArrowProps`, `SelectScrollDownArrowState`, `SelectScrollDownArrowProps`, `SelectScrollUpArrowState`, `SelectScrollUpArrowProps`, `SelectGroupState`, `SelectGroupProps`, `SelectGroupLabelState`, `SelectGroupLabelProps`, `SelectSeparatorProps`, `SelectSeparatorState`, `SelectFilterProviderState`, `SelectFilterProviderProps`, `SelectFilterProviderChangeEventReason`, `SelectFilterProviderChangeEventDetails`, `SelectInputState`, `SelectInputProps`, `SelectClearState`, `SelectClearProps`, `SelectEmptyState`, `SelectEmptyProps`
+- `Default`: `SelectFilter`, `SelectFilterOptions`, `SelectLabelDataAttributes`, `SelectTriggerDataAttributes`, `SelectValueDataAttributes`, `SelectIconDataAttributes`, `SelectBackdropDataAttributes`, `SelectPositionerCssVariables`, `SelectPositionerDataAttributes`, `SelectPopupCssVariables`, `SelectPopupDataAttributes`, `SelectItemDataAttributes`, `SelectItemIndicatorDataAttributes`, `SelectArrowDataAttributes`, `SelectScrollDownArrowDataAttributes`, `SelectScrollUpArrowDataAttributes`, `SelectInputDataAttributes`, `SelectClearDataAttributes`, `SelectSeparatorDataAttributes`, `SelectRootProps`, `SelectRootState`, `SelectRootActions`, `SelectRootChangeEventReason`, `SelectRootOpenChangeEventDetails`, `SelectRootChangeEventDetails`, `SelectRootHighlightEventReason`, `SelectRootHighlightEventDetails`, `SelectLabelState`, `SelectLabelProps`, `SelectTriggerState`, `SelectTriggerProps`, `SelectValueState`, `SelectValueProps`, `SelectIconState`, `SelectIconProps`, `SelectPortalState`, `SelectPortalProps`, `SelectBackdropState`, `SelectBackdropProps`, `SelectPositionerState`, `SelectPositionerProps`, `SelectPopupProps`, `SelectPopupState`, `SelectListProps`, `SelectListState`, `SelectItemState`, `SelectItemProps`, `SelectItemIndicatorState`, `SelectItemIndicatorProps`, `SelectItemTextState`, `SelectItemTextProps`, `SelectArrowState`, `SelectArrowProps`, `SelectScrollDownArrowState`, `SelectScrollDownArrowProps`, `SelectScrollUpArrowState`, `SelectScrollUpArrowProps`, `SelectGroupState`, `SelectGroupProps`, `SelectGroupLabelState`, `SelectGroupLabelProps`, `SelectSeparatorProps`, `SelectSeparatorState`, `SelectFilterProviderState`, `SelectFilterProviderProps`, `SelectFilterProviderChangeEventReason`, `SelectFilterProviderChangeEventDetails`, `SelectInputState`, `SelectInputProps`, `SelectClearState`, `SelectClearProps`, `SelectEmptyState`, `SelectEmptyProps`
 
 ## Canonical Types
 

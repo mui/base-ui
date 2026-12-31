@@ -243,6 +243,7 @@ Renders a `<div>` element.
 | data-closed        | -                                                                          | Present when the tooltip is closed.                                   |
 | data-anchor-hidden | -                                                                          | Present when the anchor is hidden.                                    |
 | data-align         | `'start' \| 'center' \| 'end'`                                             | Indicates how the popup is aligned relative to specified side.        |
+| data-instant       | `'delay' \| 'dismiss' \| 'focus' \| 'tracking-cursor'`                     | Present if animations should be instant.                              |
 | data-side          | `'top' \| 'bottom' \| 'left' \| 'right' \| 'inline-end' \| 'inline-start'` | Indicates which side the popup is positioned relative to the trigger. |
 
 **Positioner CSS Variables:**
@@ -595,6 +596,11 @@ declare namespace TooltipPositionerDataAttributes {
    * @type 'start' | 'center' | 'end'
    */
   const align: 'data-align';
+  /**
+   * Present if animations should be instant.
+   * @type 'delay' | 'dismiss' | 'focus' | 'tracking-cursor'
+   */
+  const instant: 'data-instant';
 }
 ```
 

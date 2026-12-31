@@ -2,6 +2,7 @@ import * as React from 'react';
 import { Tabs } from '@base-ui/react/tabs';
 import { HydrationDelay } from './_tabs-streaming-ssr-client';
 import classes from './tabs-streaming-ssr.module.css';
+import { ExperimentHeader } from '../_components/ExperimentHeader';
 
 function DemoTabs() {
   return (
@@ -37,16 +38,10 @@ async function Delayed(props: React.PropsWithChildren) {
 export default function TabsStreamingSsrExperiment() {
   return (
     <div className={classes.page}>
-      <h1>
-        Tabs <code>renderBeforeHydration</code> with streaming SSR
-      </h1>
-      <p>
-        Both tab bars are identical. The second one streams inside a Suspense boundary that resolves
-        ~1.5s after the shell, and hydration is artificially held back for 5s after the client
-        bundle loads. Before the fix, its indicator stayed <code>[hidden]</code> until hydration
-        because the pre-hydration script bailed permanently when it executed inside React&apos;s
-        hidden streaming segment; it must now appear as soon as the segment is revealed.
-      </p>
+      <ExperimentHeader title="Tab indicators with streaming SSR">
+        The second tab list streams in after 1.5 seconds. Its indicator should appear when the list
+        is revealed, before hydration starts.
+      </ExperimentHeader>
       <h2>Outside Suspense (indicator visible before hydration)</h2>
       <DemoTabs />
       <h2>Inside a streamed Suspense boundary</h2>

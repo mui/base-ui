@@ -1,52 +1,74 @@
-.Root {
-  display: inline-flex;
-  background-color: var(--color-gray-100);
-  padding: 0 0.75rem;
-
-  &[data-orientation='vertical'] {
-    flex-direction: column;
-    align-self: flex-start;
-    padding: 0.75rem 0;
-  }
-}
-
-.Toggle {
-  &[data-orientation='horizontal'] {
-    margin-block: 0.5rem;
-  }
-
-  &[data-orientation='vertical'] {
-    margin-inline: 0.5rem;
-  }
-}
-
-.Separator[data-orientation='vertical'] {
-  width: 1px;
-  align-self: stretch;
-  background-color: var(--color-gray-200);
-}
-
-.Separator[data-orientation='horizontal'] {
-  height: 1px;
-  align-self: stretch;
-  background-color: var(--color-gray-200);
-}
-
 .Switch[data-orientation='horizontal'] {
-  inset-inline: 0.5rem;
+  margin-inline: 0.375rem;
 }
 
 .Switch[data-orientation='vertical'] {
-  margin-block: 0.25rem;
-  justify-content: center;
-  align-items: center;
+  margin-block: 0.375rem;
 }
 
-.Switch[data-disabled] {
-  cursor: not-allowed !important;
-  background-image: linear-gradient(
-    to right,
-    color-mix(in srgb, var(--color-gray-700) 30%, transparent) 35%,
-    color-mix(in srgb, var(--color-gray-200) 30%, transparent) 65%
-  );
+.PopoverPositioner {
+  max-width: var(--available-width);
+}
+
+.PopoverPositioner .ColorPicker {
+  width: min(24rem, var(--available-width));
+}
+
+.Dialog {
+  max-height: calc(100dvh - 5rem);
+  overflow-y: auto;
+}
+
+.Actions {
+  flex-wrap: wrap;
+}
+
+.Row {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  font-size: 0.875rem;
+}
+
+.Slider {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+  gap: 1rem;
+}
+
+.Value {
+  flex: 0 0 2rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.r {
+  background-color: var(--color-red);
+}
+
+.g {
+  background-color: light-dark(oklch(49% 0.14 145deg), oklch(78% 0.18 145deg));
+}
+
+.b {
+  background-color: var(--color-blue);
+}
+
+.Field {
+  flex: 0 0 3.25rem;
+  min-width: 0;
+}
+
+.Input {
+  width: 100%;
+  height: 2rem;
+  border: 1px solid var(--color-ink);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+
+  &:focus {
+    outline: 2px solid var(--color-ink);
+    outline-offset: -1px;
+  }
 }

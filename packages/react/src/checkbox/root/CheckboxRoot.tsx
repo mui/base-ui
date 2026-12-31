@@ -36,8 +36,9 @@ import { createChangeEventDetails } from '../../internals/createBaseUIEventDetai
 import { REASONS } from '../../internals/reasons';
 import { useValueChanged } from '../../internals/useValueChanged';
 import { handleHiddenInputInvalid } from '../../internals/handleHiddenInputInvalid';
+import * as CheckboxRootDataAttributes from './CheckboxRootDataAttributes';
 
-export const PARENT_CHECKBOX = 'data-parent';
+export const PARENT_CHECKBOX = CheckboxRootDataAttributes.parent;
 
 /**
  * Represents the checkbox itself.

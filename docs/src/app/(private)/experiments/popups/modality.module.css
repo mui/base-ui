@@ -1,0 +1,63 @@
+.SelectDropdownArrow {
+  font-size: 0.625rem;
+  line-height: 1;
+}
+
+.Positioner {
+  z-index: 2001;
+  outline: none;
+}
+
+.SelectPopup {
+  overflow-y: auto;
+  padding-block: 0.25rem;
+  max-height: var(--available-height);
+  scroll-padding: 0.25rem;
+}
+
+.MenuPopup {
+  min-width: min(12.5rem, var(--available-width));
+}
+
+.DialogPopup {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(24rem, calc(100% - 2rem));
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+  background-color: var(--color-surface);
+  color: var(--color-ink);
+  border: 1px solid var(--color-ink);
+  box-shadow: var(--popup-shadow);
+  padding: 1rem;
+  z-index: 2100;
+
+  h2 {
+    font-weight: 700;
+  }
+
+  p {
+    margin-top: 0.25rem;
+    color: var(--color-muted);
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+  }
+}
+
+.DialogControls {
+  display: flex;
+  flex-direction: row-reverse;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+
+.Backdrop {
+  background: var(--color-backdrop);
+  position: fixed;
+  inset: 0;
+  backdrop-filter: blur(4px);
+  z-index: 2000;
+}

@@ -3,10 +3,11 @@ import * as React from 'react';
 import clsx from 'clsx';
 import type { Accordion as BaseAccordion } from '@base-ui/react/accordion';
 import * as Accordion from './_components/Accordion';
-import layoutStyles from './accordion.module.css';
+import layoutStyles from '../_components/DisclosureExamples.module.css';
 import styles from './animations.module.css';
 import type { SettingsMetadata } from '../_components/SettingsPanel';
 import { useExperimentSettings } from '../_components/SettingsPanel';
+import { ExperimentHeader } from '../_components/ExperimentHeader';
 
 interface Settings extends Record<string, boolean> {}
 
@@ -44,7 +45,6 @@ interface ExampleAccordionProps extends Pick<
   hiddenTextIndex?: number;
   panelStyle?: BaseAccordion.Panel.Props['style'];
   rootClassName?: string;
-  triggerNumbers: [number, number, number];
 }
 
 function ExampleAccordion({
@@ -56,7 +56,6 @@ function ExampleAccordion({
   onValueChange,
   panelStyle,
   rootClassName,
-  triggerNumbers,
   value,
 }: ExampleAccordionProps) {
   return (
@@ -72,9 +71,7 @@ function ExampleAccordion({
       {ITEMS.map((item, index) => (
         <Accordion.Item key={item.title} value={index}>
           <Accordion.Header>
-            <Accordion.Trigger>
-              Trigger {triggerNumbers[index]}: {item.title}
-            </Accordion.Trigger>
+            <Accordion.Trigger>{item.title}</Accordion.Trigger>
           </Accordion.Header>
           <Accordion.Panel className={styles.panel} style={panelStyle}>
             <Accordion.Content>
@@ -91,7 +88,7 @@ function ExampleAccordion({
 function getInlinePanelStyle(state: { open: boolean }) {
   return {
     animationDuration: 'var(--duration)',
-    animationName: state.open ? 'panel-slide-down' : 'panel-slide-up',
+    animationName: state.open ? styles.slideDown : styles.slideUp,
     animationTimingFunction: state.open ? 'ease-out' : 'ease-in',
     overflow: 'hidden',
   } as const;
@@ -102,22 +99,16 @@ function ActivityComparison({ multiple }: Pick<ExampleAccordionProps, 'multiple'
 
   return (
     <React.Fragment>
-      <button
-        type="button"
-        className={layoutStyles.nativeButton}
-        onClick={() => setVisible((prev) => !prev)}
-      >
+      <button type="button" onClick={() => setVisible((prev) => !prev)}>
         {visible ? 'Hide sections' : 'Show sections'}
       </button>
 
-      <small>regular mount</small>
-      {visible ? (
-        <ExampleAccordion defaultValue={[0]} multiple={multiple} triggerNumbers={[70, 71, 72]} />
-      ) : null}
+      <small>Regular mount</small>
+      {visible ? <ExampleAccordion defaultValue={[0]} multiple={multiple} /> : null}
 
       <small>React.Activity</small>
       <React.Activity mode={visible ? 'visible' : 'hidden'}>
-        <ExampleAccordion defaultValue={[0]} multiple={multiple} triggerNumbers={[73, 74, 75]} />
+        <ExampleAccordion defaultValue={[0]} multiple={multiple} />
       </React.Activity>
     </React.Fragment>
   );
@@ -130,94 +121,52 @@ export default function CssAnimations() {
 
   return (
     <div className={layoutStyles.grid}>
-      <style>{`
-        @keyframes panel-slide-down {
-          from {
-            height: 0;
-          }
-
-          to {
-            height: var(--accordion-panel-height);
-          }
-        }
-
-        @keyframes panel-slide-up {
-          from {
-            height: var(--accordion-panel-height);
-          }
-
-          to {
-            height: 0;
-          }
-        }
-      `}</style>
-
+      <ExperimentHeader title="Accordion animations">
+        Open and close panels mid-animation. Turn off “Allow multiple open” and try again.
+      </ExperimentHeader>
       <div className={layoutStyles.wrapper}>
-        <pre>keepMounted: true</pre>
-        <ExampleAccordion
-          defaultValue={[0]}
-          keepMounted
-          multiple={multiple}
-          triggerNumbers={[52, 53, 54]}
-        />
-        <small>———</small>
+        <h2>keepMounted: true</h2>
+        <ExampleAccordion defaultValue={[0]} keepMounted multiple={multiple} />
       </div>
 
       <div className={layoutStyles.wrapper}>
-        <pre>keepMounted: false</pre>
-        <ExampleAccordion
-          defaultValue={[0]}
-          keepMounted={false}
-          multiple={multiple}
-          triggerNumbers={[55, 56, 57]}
-        />
-        <small>———</small>
+        <h2>keepMounted: false</h2>
+        <ExampleAccordion defaultValue={[0]} keepMounted={false} multiple={multiple} />
       </div>
 
       <div className={layoutStyles.wrapper}>
-        <pre>controlled</pre>
-        <ExampleAccordion
-          multiple={multiple}
-          onValueChange={setValue}
-          triggerNumbers={[58, 59, 60]}
-          value={value}
-        />
-        <small>———</small>
-
-        <pre>slow</pre>
-        <ExampleAccordion
-          defaultValue={[0]}
-          multiple={multiple}
-          rootClassName={styles.slowRoot}
-          triggerNumbers={[61, 62, 63]}
-        />
-        <small>———</small>
+        <h2>Controlled</h2>
+        <ExampleAccordion multiple={multiple} onValueChange={setValue} value={value} />
       </div>
 
       <div className={layoutStyles.wrapper}>
-        <pre>hiddenUntilFound</pre>
+        <h2>Slow</h2>
+        <ExampleAccordion defaultValue={[0]} multiple={multiple} rootClassName={styles.slowRoot} />
+      </div>
+
+      <div className={layoutStyles.wrapper}>
+        <h2>hiddenUntilFound</h2>
         <ExampleAccordion
           defaultValue={[]}
           hiddenTextIndex={1}
           hiddenUntilFound
           multiple={multiple}
-          triggerNumbers={[64, 65, 66]}
         />
-        <small>———</small>
+      </div>
 
-        <pre>inline style</pre>
+      <div className={layoutStyles.wrapper}>
+        <h2>Inline style</h2>
         <ExampleAccordion
           defaultValue={[0]}
           keepMounted
           multiple={multiple}
           panelStyle={getInlinePanelStyle}
-          triggerNumbers={[67, 68, 69]}
         />
-        <small>———</small>
+      </div>
 
-        <pre>React.Activity</pre>
+      <div className={layoutStyles.wrapper}>
+        <h2>React.Activity</h2>
         <ActivityComparison multiple={multiple} />
-        <small>———</small>
       </div>
     </div>
   );

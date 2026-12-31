@@ -891,6 +891,33 @@ describe('<Autocomplete.Root />', () => {
     expect(hiddenInput).not.toHaveAttribute('autocomplete');
   });
 
+  it('passes the required state to the input group, input and trigger', async () => {
+    const { setProps } = await render(
+      <Autocomplete.Root required>
+        <Autocomplete.InputGroup className={(state) => (state.required ? 'required' : '')}>
+          <Autocomplete.Input className={(state) => (state.required ? 'required' : '')} />
+          <Autocomplete.Trigger className={(state) => (state.required ? 'required' : '')} />
+        </Autocomplete.InputGroup>
+      </Autocomplete.Root>,
+    );
+
+    const parts = [
+      screen.getByRole('group'),
+      screen.getByRole('combobox'),
+      screen.getByRole('button'),
+    ];
+    for (const part of parts) {
+      expect(part).toHaveClass('required');
+      expect(part).toHaveAttribute('data-required', '');
+    }
+
+    await setProps({ required: false });
+    for (const part of parts) {
+      expect(part).not.toHaveClass('required');
+      expect(part).not.toHaveAttribute('data-required');
+    }
+  });
+
   it('does not expose data-placeholder on Trigger or InputGroup', async () => {
     const { user } = await render(
       <Autocomplete.Root items={['alpha', 'beta']} openOnInputClick>

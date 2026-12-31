@@ -1,6 +1,6 @@
 import { afterEach, expect, vi, describe, beforeEach, it, onTestFinished } from 'vitest';
 import * as React from 'react';
-import { act, fireEvent, screen, waitFor } from '@mui/internal-test-utils';
+import { act, fireEvent, flushMicrotasks, screen, waitFor } from '@mui/internal-test-utils';
 import {
   createRenderer,
   describeConformance,
@@ -15,6 +15,7 @@ import { platform } from '@base-ui/utils/platform';
 import { Menubar } from '@base-ui/react/menubar';
 import { DirectionProvider } from '@base-ui/react/direction-provider';
 import { Menu } from '@base-ui/react/menu';
+import { PreviewCard } from '@base-ui/react/preview-card';
 import { useRefWithInit } from '@base-ui/utils/useRefWithInit';
 
 vi.mock('@base-ui/utils/platform', async (importOriginal) =>
@@ -1826,6 +1827,50 @@ describe('Ctrl+N and Ctrl+P in a menubar', () => {
     await user.keyboard('[ArrowDown]');
     expect(screen.getByRole('menuitem', { name: 'Edit' })).toHaveFocus();
   });
+
+  it.each([
+    { name: 'ArrowDown', keys: '[ArrowDown]' },
+    { name: 'Ctrl+N', keys: '{Control>}n{/Control}' },
+  ])(
+    'does not navigate a vertical menubar containing the menu portal on $name in a nested popup',
+    async ({ keys }) => {
+      setApplePlatform(true);
+      const container = React.createRef<HTMLDivElement>();
+      const { user } = await render(
+        <Menubar ref={container} orientation="vertical">
+          <Menu.Root open>
+            <Menu.Trigger>File</Menu.Trigger>
+            <Menu.Portal container={container}>
+              <Menu.Positioner>
+                <Menu.Popup>
+                  <PreviewCard.Root open>
+                    <PreviewCard.Portal>
+                      <PreviewCard.Positioner>
+                        <PreviewCard.Popup>
+                          <button>Nested</button>
+                        </PreviewCard.Popup>
+                      </PreviewCard.Positioner>
+                    </PreviewCard.Portal>
+                  </PreviewCard.Root>
+                </Menu.Popup>
+              </Menu.Positioner>
+            </Menu.Portal>
+          </Menu.Root>
+          <Menu.Root>
+            <Menu.Trigger>Edit</Menu.Trigger>
+          </Menu.Root>
+        </Menubar>,
+      );
+      const button = screen.getByText('Nested');
+      expect(container.current).toContainElement(button);
+      await act(async () => button.focus());
+      expect(button).toHaveFocus();
+
+      await user.keyboard(keys);
+      await flushMicrotasks();
+      expect(button).toHaveFocus();
+    },
+  );
 
   it('opens a menu on its first item on Apple platforms', async () => {
     setApplePlatform(true);

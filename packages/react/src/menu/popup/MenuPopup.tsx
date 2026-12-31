@@ -2,6 +2,8 @@
 import * as React from 'react';
 import { isHTMLElement } from '@floating-ui/utils/dom';
 import type { InteractionType } from '@base-ui/utils/useEnhancedClickHandler';
+import { isEventFromNestedPopup } from '../../utils/popups/element';
+import { getNavigationKey } from '../../utils/popups/event';
 import { FloatingFocusManager } from '../../utils/popups/focus/FloatingFocusManager';
 import { usePopupOpenComplete } from '../../utils/popups/popupStoreUtils';
 import { useHoverPopupInteraction } from '../../utils/popups/interactions/useHoverPopupInteraction';
@@ -153,10 +155,15 @@ export const MenuPopupPlain = React.forwardRef(function MenuPopupPlain(
               'aria-labelledby': ariaLabelledBy,
             }),
         onKeyDown(event) {
-          submenuRootContext?.onPopupKeyDown?.(event);
-          // A portal `container` inside the toolbar puts the popup in its DOM, where the toolbar
-          // can't tell the popup's keys apart from its own.
-          if (insideToolbar && COMPOSITE_KEYS.has(event.key)) {
+          if (submenuRootContext?.onPopupKeyDown && !isEventFromNestedPopup(event)) {
+            submenuRootContext.onPopupKeyDown(event);
+          }
+          // A portal `container` inside the toolbar or menubar puts the popup in its DOM, where the
+          // keys can't be told apart from its own. A menubar still handles its menus' keys.
+          if (
+            COMPOSITE_KEYS.has(getNavigationKey(event)) &&
+            (insideToolbar || (parent.type === 'menubar' && isEventFromNestedPopup(event)))
+          ) {
             event.stopPropagation();
           }
         },

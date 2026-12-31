@@ -114,11 +114,13 @@ Renders a `<button>` element.
 
 **Trigger Data Attributes:**
 
-| Attribute       | Type     | Description                                                 |
-| :-------------- | :------- | :---------------------------------------------------------- |
-| data-panel-open | -        | Present when the accordion panel is open.                   |
-| data-disabled   | -        | Present when the trigger or its accordion item is disabled. |
-| data-index      | `number` | Indicates the index of the accordion item.                  |
+| Attribute        | Type     | Description                                                 |
+| :--------------- | :------- | :---------------------------------------------------------- |
+| data-panel-open  | -        | Present when the accordion panel is open.                   |
+| data-orientation | -        | Indicates the orientation of the accordion.                 |
+| data-disabled    | -        | Present when the trigger or its accordion item is disabled. |
+| data-hidden      | -        | Present when the accordion item's panel is hidden.          |
+| data-index       | `number` | Indicates the index of the accordion item.                  |
 
 ### Trigger.Props
 
@@ -182,11 +184,14 @@ Renders a `<div>` element.
 
 **Item Data Attributes:**
 
-| Attribute     | Type     | Description                                  |
-| :------------ | :------- | :------------------------------------------- |
-| data-open     | -        | Present when the accordion item is open.     |
-| data-disabled | -        | Present when the accordion item is disabled. |
-| data-index    | `number` | Indicates the index of the accordion item.   |
+| Attribute        | Type     | Description                                        |
+| :--------------- | :------- | :------------------------------------------------- |
+| data-open        | -        | Present when the accordion item is open.           |
+| data-closed      | -        | Present when the accordion item is closed.         |
+| data-orientation | -        | Indicates the orientation of the accordion.        |
+| data-disabled    | -        | Present when the accordion item is disabled.       |
+| data-hidden      | -        | Present when the accordion item's panel is hidden. |
+| data-index       | `number` | Indicates the index of the accordion item.         |
 
 ### Item.Props
 
@@ -268,11 +273,14 @@ Renders an `<h3>` element.
 
 **Header Data Attributes:**
 
-| Attribute     | Type     | Description                                  |
-| :------------ | :------- | :------------------------------------------- |
-| data-open     | -        | Present when the accordion item is open.     |
-| data-disabled | -        | Present when the accordion item is disabled. |
-| data-index    | `number` | Indicates the index of the accordion item.   |
+| Attribute        | Type     | Description                                        |
+| :--------------- | :------- | :------------------------------------------------- |
+| data-open        | -        | Present when the accordion item is open.           |
+| data-closed      | -        | Present when the accordion item is closed.         |
+| data-orientation | -        | Indicates the orientation of the accordion.        |
+| data-disabled    | -        | Present when the accordion item is disabled.       |
+| data-hidden      | -        | Present when the accordion item's panel is hidden. |
+| data-index       | `number` | Indicates the index of the accordion item.         |
 
 ### Header.Props
 
@@ -325,14 +333,16 @@ Renders a `<div>` element.
 
 **Panel Data Attributes:**
 
-| Attribute           | Type     | Description                                  |
-| :------------------ | :------- | :------------------------------------------- |
-| data-open           | -        | Present when the accordion panel is open.    |
-| data-orientation    | -        | Indicates the orientation of the accordion.  |
-| data-disabled       | -        | Present when the accordion item is disabled. |
-| data-index          | `number` | Indicates the index of the accordion item.   |
-| data-starting-style | -        | Present when the panel begins animating in.  |
-| data-ending-style   | -        | Present when the panel is animating out.     |
+| Attribute           | Type     | Description                                                                                                                                       |
+| :------------------ | :------- | :------------------------------------------------------------------------------------------------------------------------------------------------ |
+| data-open           | -        | Present when the accordion panel is open.                                                                                                         |
+| data-closed         | -        | Present when the accordion panel is closed.                                                                                                       |
+| data-orientation    | -        | Indicates the orientation of the accordion.                                                                                                       |
+| data-disabled       | -        | Present when the accordion item is disabled.                                                                                                      |
+| data-hidden         | -        | Present when the accordion item's panel is hidden.                                                                                                |
+| data-index          | `number` | Indicates the index of the accordion item.                                                                                                        |
+| data-starting-style | -        | Present when the panel begins animating in. May also be present while a&#xA;`hiddenUntilFound` panel is closed to prepare its opening transition. |
+| data-ending-style   | -        | Present when the panel is animating out.                                                                                                          |
 
 **Panel CSS Variables:**
 
@@ -394,6 +404,12 @@ declare namespace AccordionHeaderDataAttributes {
   const disabled: 'data-disabled';
   /** Present when the accordion item is open. */
   const open: 'data-open';
+  /** Present when the accordion item is closed. */
+  const closed: 'data-closed';
+  /** Present when the accordion item's panel is hidden. */
+  const hidden: 'data-hidden';
+  /** Indicates the orientation of the accordion. */
+  const orientation: 'data-orientation';
 }
 ```
 
@@ -412,6 +428,12 @@ declare namespace AccordionItemDataAttributes {
   const disabled: 'data-disabled';
   /** Present when the accordion item is open. */
   const open: 'data-open';
+  /** Present when the accordion item is closed. */
+  const closed: 'data-closed';
+  /** Present when the accordion item's panel is hidden. */
+  const hidden: 'data-hidden';
+  /** Indicates the orientation of the accordion. */
+  const orientation: 'data-orientation';
 }
 ```
 
@@ -447,14 +469,21 @@ declare namespace AccordionPanelDataAttributes {
   const index: 'data-index';
   /** Present when the accordion panel is open. */
   const open: 'data-open';
+  /** Present when the accordion panel is closed. */
+  const closed: 'data-closed';
   /** Indicates the orientation of the accordion. */
   const orientation: 'data-orientation';
   /** Present when the accordion item is disabled. */
   const disabled: 'data-disabled';
-  /** Present when the panel begins animating in. */
+  /**
+   * Present when the panel begins animating in. May also be present while a
+   * `hiddenUntilFound` panel is closed to prepare its opening transition.
+   */
   const startingStyle: 'data-starting-style';
   /** Present when the panel is animating out. */
   const endingStyle: 'data-ending-style';
+  /** Present when the accordion item's panel is hidden. */
+  const hidden: 'data-hidden';
 }
 ```
 
@@ -486,6 +515,10 @@ declare namespace AccordionTriggerDataAttributes {
   const panelOpen: 'data-panel-open';
   /** Present when the trigger or its accordion item is disabled. */
   const disabled: 'data-disabled';
+  /** Present when the accordion item's panel is hidden. */
+  const hidden: 'data-hidden';
+  /** Indicates the orientation of the accordion. */
+  const orientation: 'data-orientation';
 }
 ```
 
