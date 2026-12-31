@@ -157,9 +157,12 @@ export const MenuPopupPlain = React.forwardRef(function MenuPopupPlain(
           if (submenuRootContext?.onPopupKeyDown && !isEventFromNestedPopup(event)) {
             submenuRootContext.onPopupKeyDown(event);
           }
-          // A portal `container` inside the toolbar puts the popup in its DOM, where the toolbar
-          // can't tell the popup's keys apart from its own.
-          if (insideToolbar && COMPOSITE_KEYS.has(event.key)) {
+          // A portal `container` inside the toolbar or menubar puts the popup in its DOM, where the
+          // keys can't be told apart from its own. A menubar still handles its menus' keys.
+          if (
+            COMPOSITE_KEYS.has(event.key) &&
+            (insideToolbar || (parent.type === 'menubar' && isEventFromNestedPopup(event)))
+          ) {
             event.stopPropagation();
           }
         },

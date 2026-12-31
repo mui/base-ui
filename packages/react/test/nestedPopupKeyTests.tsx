@@ -265,11 +265,11 @@ export function nestedPopupKeyTests(
         try {
           const { user } = await render(<App />);
           await waitFor(() => {
+            // A menu and its submenu both start open, so either can end up with focus.
+            const focused = activeElement(document);
             expect(
-              contains(
-                screen.queryByTestId('outer') ?? screen.getByTestId('parent'),
-                activeElement(document),
-              ),
+              contains(screen.queryByTestId('outer'), focused) ||
+                contains(screen.getByTestId('parent'), focused),
             ).toBe(true);
           });
           await act(async () => openNestedPopup());

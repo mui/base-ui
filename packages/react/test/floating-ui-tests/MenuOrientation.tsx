@@ -271,6 +271,7 @@ export const MenuComponent = React.forwardRef<
                   id={context.defaultPopupId}
                   // `Menu.Popup` shares this id with its submenus.
                   data-rootownerid="menu"
+                  data-nested={isNested ? '' : undefined}
                   role="menu"
                   aria-labelledby={triggerId}
                   className={c(

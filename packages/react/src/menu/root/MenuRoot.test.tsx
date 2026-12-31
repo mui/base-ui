@@ -14,6 +14,7 @@ import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { Menu } from '@base-ui/react/menu';
 import { Menubar } from '@base-ui/react/menubar';
 import { Dialog } from '@base-ui/react/dialog';
+import { Popover } from '@base-ui/react/popover';
 import { AlertDialog } from '@base-ui/react/alert-dialog';
 import { platform } from '@base-ui/utils/platform';
 import {
@@ -1612,6 +1613,46 @@ describe('<Menu.Root />', () => {
     await user.keyboard('[ArrowRight]');
     expect(item).toHaveFocus();
   });
+
+  it.each(['ArrowRight', 'End'])(
+    'does not navigate a Menubar containing the menu portal when %s is pressed in a nested popup',
+    async (key) => {
+      const container = React.createRef<HTMLDivElement>();
+      const { user } = await render(
+        <Menubar ref={container}>
+          <Menu.Root open>
+            <Menu.Trigger>File</Menu.Trigger>
+            <Menu.Portal container={container}>
+              <Menu.Positioner>
+                <Menu.Popup>
+                  <Popover.Root open>
+                    <Popover.Portal>
+                      <Popover.Positioner>
+                        <Popover.Popup>
+                          <button>Nested</button>
+                        </Popover.Popup>
+                      </Popover.Positioner>
+                    </Popover.Portal>
+                  </Popover.Root>
+                </Menu.Popup>
+              </Menu.Positioner>
+            </Menu.Portal>
+          </Menu.Root>
+          <Menu.Root>
+            <Menu.Trigger>Edit</Menu.Trigger>
+          </Menu.Root>
+        </Menubar>,
+      );
+      const button = screen.getByText('Nested');
+      expect(container.current).toContainElement(button);
+      await act(async () => button.focus());
+      expect(button).toHaveFocus();
+
+      await user.keyboard(`[${key}]`);
+      await flushMicrotasks();
+      expect(button).toHaveFocus();
+    },
+  );
 
   it('moves a horizontal parent menu when ArrowLeft closes its vertical submenu', async () => {
     const { user } = await render(
