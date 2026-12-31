@@ -271,6 +271,179 @@ describe('<Tabs.Tab />', () => {
       expect(handleValueChange).toHaveBeenCalledTimes(1);
       expect(secondTab).toHaveAttribute('aria-selected', 'true');
     });
+
+    it('calls onValueChange only once when clicking an inactive tab with activateOnFocus and controlled value', async () => {
+      const handleValueChange = vi.fn();
+      const { user } = await render(
+        <Tabs.Root value={0} onValueChange={handleValueChange}>
+          <Tabs.List activateOnFocus>
+            <Tabs.Tab value={0}>One</Tabs.Tab>
+            <Tabs.Tab value={1}>Two</Tabs.Tab>
+          </Tabs.List>
+        </Tabs.Root>,
+      );
+
+      const [, secondTab] = screen.getAllByRole('tab');
+
+      await user.click(secondTab);
+
+      expect(handleValueChange).toHaveBeenCalledTimes(1);
+      expect(handleValueChange.mock.calls[0][0]).toBe(1);
+
+      // Clicking the already-focused inactive tab again should request activation again.
+      await user.click(secondTab);
+
+      expect(handleValueChange).toHaveBeenCalledTimes(2);
+    });
+
+    it('still activates on click after a press that focused the tab was released outside', async () => {
+      const handleValueChange = vi.fn();
+      const { user } = await render(
+        <Tabs.Root value={0} onValueChange={handleValueChange}>
+          <Tabs.List activateOnFocus>
+            <Tabs.Tab value={0}>One</Tabs.Tab>
+            <Tabs.Tab value={1}>Two</Tabs.Tab>
+          </Tabs.List>
+        </Tabs.Root>,
+      );
+
+      const [firstTab, secondTab] = screen.getAllByRole('tab');
+
+      await user.pointer({ keys: '[MouseLeft>]', target: secondTab });
+      expect(handleValueChange).toHaveBeenCalledTimes(1);
+
+      await user.pointer({ keys: '[/MouseLeft]', target: firstTab });
+
+      await user.click(secondTab);
+      expect(handleValueChange).toHaveBeenCalledTimes(2);
+    });
+
+    it('still activates on keyboard Enter after a press that focused the tab was released outside', async () => {
+      const handleValueChange = vi.fn();
+      const { user } = await render(
+        <Tabs.Root value={0} onValueChange={handleValueChange}>
+          <Tabs.List activateOnFocus>
+            <Tabs.Tab value={0}>One</Tabs.Tab>
+            <Tabs.Tab value={1}>Two</Tabs.Tab>
+          </Tabs.List>
+        </Tabs.Root>,
+      );
+
+      const [firstTab, secondTab] = screen.getAllByRole('tab');
+
+      await user.pointer({ keys: '[MouseLeft>]', target: secondTab });
+      expect(handleValueChange).toHaveBeenCalledTimes(1);
+
+      await user.pointer({ keys: '[/MouseLeft]', target: firstTab });
+
+      await user.keyboard('{Enter}');
+      expect(handleValueChange).toHaveBeenCalledTimes(2);
+    });
+
+    it('calls onValueChange only once on touch tap sequence with activateOnFocus and controlled value', async () => {
+      const handleValueChange = vi.fn();
+      await render(
+        <Tabs.Root value={0} onValueChange={handleValueChange}>
+          <Tabs.List activateOnFocus>
+            <Tabs.Tab value={0}>One</Tabs.Tab>
+            <Tabs.Tab value={1}>Two</Tabs.Tab>
+          </Tabs.List>
+        </Tabs.Root>,
+      );
+
+      const [, secondTab] = screen.getAllByRole('tab');
+
+      fireEvent.pointerDown(secondTab, { button: 0, pointerType: 'touch' });
+      fireEvent.pointerUp(secondTab, { button: 0, pointerType: 'touch' });
+      fireEvent.mouseDown(secondTab, { button: 0 });
+      fireEvent.focus(secondTab);
+      fireEvent.mouseUp(secondTab, { button: 0 });
+      fireEvent.click(secondTab, { detail: 1 });
+
+      expect(handleValueChange).toHaveBeenCalledTimes(1);
+      expect(handleValueChange.mock.calls[0][0]).toBe(1);
+    });
+
+    it('still activates on programmatic click after a press that focused the tab was released outside', async () => {
+      const handleValueChange = vi.fn();
+      const { user } = await render(
+        <Tabs.Root value={0} onValueChange={handleValueChange}>
+          <Tabs.List activateOnFocus>
+            <Tabs.Tab value={0}>One</Tabs.Tab>
+            <Tabs.Tab value={1}>Two</Tabs.Tab>
+          </Tabs.List>
+        </Tabs.Root>,
+      );
+
+      const [firstTab, secondTab] = screen.getAllByRole('tab');
+
+      await user.pointer({ keys: '[MouseLeft>]', target: secondTab });
+      expect(handleValueChange).toHaveBeenCalledTimes(1);
+
+      await user.pointer({ keys: '[/MouseLeft]', target: firstTab });
+
+      fireEvent.click(secondTab, { detail: 0 });
+      expect(handleValueChange).toHaveBeenCalledTimes(2);
+    });
+
+    it('calls onValueChange only once when onValueChange moves focus away during press', async () => {
+      let outsideButton: HTMLButtonElement | null = null;
+      const handleValueChange = vi.fn(() => {
+        outsideButton?.focus();
+      });
+
+      const { user } = await render(
+        <div>
+          <Tabs.Root value={0} onValueChange={handleValueChange}>
+            <Tabs.List activateOnFocus>
+              <Tabs.Tab value={0}>One</Tabs.Tab>
+              <Tabs.Tab value={1}>Two</Tabs.Tab>
+            </Tabs.List>
+          </Tabs.Root>
+          <button
+            type="button"
+            ref={(node) => {
+              outsideButton = node;
+            }}
+          >
+            Outside
+          </button>
+        </div>,
+      );
+
+      const [, secondTab] = screen.getAllByRole('tab');
+
+      await user.click(secondTab);
+
+      expect(handleValueChange).toHaveBeenCalledTimes(1);
+      expect(handleValueChange.mock.calls[0][0]).toBe(1);
+    });
+
+    it('calls onValueChange only once when a consumer onMouseDown handler focuses the tab', async () => {
+      const handleValueChange = vi.fn();
+      const { user } = await render(
+        <Tabs.Root value={0} onValueChange={handleValueChange}>
+          <Tabs.List activateOnFocus>
+            <Tabs.Tab value={0}>One</Tabs.Tab>
+            <Tabs.Tab
+              value={1}
+              onMouseDown={(event) => {
+                event.currentTarget.focus();
+              }}
+            >
+              Two
+            </Tabs.Tab>
+          </Tabs.List>
+        </Tabs.Root>,
+      );
+
+      const [, secondTab] = screen.getAllByRole('tab');
+
+      await user.click(secondTab);
+
+      expect(handleValueChange).toHaveBeenCalledTimes(1);
+      expect(handleValueChange.mock.calls[0][0]).toBe(1);
+    });
   });
 
   describe('keyboard activation', () => {
