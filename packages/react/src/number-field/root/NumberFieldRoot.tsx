@@ -599,6 +599,7 @@ export interface NumberFieldRootProps extends Omit<
    * - `'increment-press'` / `'decrement-press'` for button presses on the increment and decrement controls
    * - `'wheel'` for wheel-based scrubbing
    * - `'scrub'` for scrub area drags
+   * - `'form-reset'` when a form reset restores the default value
    * - `'none'` for autofill through the hidden input
    */
   onValueChange?:

@@ -3764,6 +3764,78 @@ describe('<Autocomplete.Root />', () => {
       expect(input).toHaveValue('pear');
     });
 
+    it.each([
+      { name: 'an empty default', defaultValue: undefined, restored: '' },
+      { name: 'a default equal to the completion', defaultValue: 'banana', restored: 'banana' },
+    ])('drops the inline completion when restoring $name', async ({ defaultValue, restored }) => {
+      const onValueChange = vi.fn();
+      const { user } = await render(
+        <form data-testid="form">
+          <Autocomplete.Root
+            name="fruit"
+            mode="both"
+            items={['apple', 'banana']}
+            defaultValue={defaultValue}
+            onValueChange={(value, details) => onValueChange(value, details.reason)}
+          >
+            <Autocomplete.Input />
+            <Autocomplete.Portal>
+              <Autocomplete.Positioner>
+                <Autocomplete.Popup>
+                  <Autocomplete.List>
+                    {(item: string) => (
+                      <Autocomplete.Item key={item} value={item}>
+                        {item}
+                      </Autocomplete.Item>
+                    )}
+                  </Autocomplete.List>
+                </Autocomplete.Popup>
+              </Autocomplete.Positioner>
+            </Autocomplete.Portal>
+          </Autocomplete.Root>
+        </form>,
+      );
+      const form = screen.getByTestId<HTMLFormElement>('form');
+      const input = screen.getByRole<HTMLInputElement>('combobox');
+      await user.clear(input);
+      await user.type(input, 'b');
+      await user.keyboard('{ArrowDown}');
+      expect(input.value).toBe('banana');
+
+      await resetForm();
+      await flushMicrotasks();
+
+      expect(onValueChange).toHaveBeenLastCalledWith(restored, 'form-reset');
+      expect(input.value).toBe(restored);
+      expect(new FormData(form).get('fruit')).toBe(restored);
+      expect(input).not.toHaveAttribute('aria-activedescendant');
+
+      // The typed text must not come back once nothing is highlighted.
+      await user.keyboard('{Escape}');
+      expect(input.value).not.toBe('b');
+    });
+
+    it('follows the form that owns the visible input', async () => {
+      await render(
+        <React.Fragment>
+          <form data-testid="a">
+            <Autocomplete.Root name="q" items={['apple']}>
+              <Autocomplete.Input form="form-b" />
+            </Autocomplete.Root>
+          </form>
+          <form data-testid="b" id="form-b" />
+        </React.Fragment>,
+      );
+      const input = screen.getByRole<HTMLInputElement>('combobox');
+      fireEvent.change(input, { target: { value: 'draft' } });
+
+      await resetForm(screen.getByTestId('a'));
+      expect(input.value).toBe('draft');
+
+      await resetForm(screen.getByTestId('b'));
+      expect(input.value).toBe('');
+    });
+
     it('restores the default value and reports form-reset', async () => {
       const onValueChange = vi.fn();
       await render(

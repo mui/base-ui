@@ -2309,6 +2309,59 @@ describe('<CheckboxGroup />', () => {
       expect(parent).toHaveAttribute('aria-checked', 'true');
     });
 
+    it('resets while only the parent checkbox is mounted', async () => {
+      function App() {
+        const [expanded, setExpanded] = React.useState(true);
+        return (
+          <form data-testid="form">
+            <CheckboxGroup allValues={['a', 'b']} defaultValue={['a']}>
+              <Checkbox.Root parent data-testid="parent" />
+              {expanded && <Checkbox.Root value="a" name="a" />}
+              {expanded && <Checkbox.Root value="b" name="b" data-testid="b" />}
+            </CheckboxGroup>
+            <button type="button" onClick={() => setExpanded((previous) => !previous)}>
+              Toggle
+            </button>
+          </form>
+        );
+      }
+      await render(<App />);
+      const parent = screen.getByTestId('parent');
+      const toggle = screen.getByRole('button', { name: 'Toggle' });
+      fireEvent.click(parent);
+      expect(parent).toHaveAttribute('aria-checked', 'true');
+      fireEvent.click(toggle);
+      expect(screen.queryByTestId('b')).toBe(null);
+
+      await resetForm();
+      expect(parent).toHaveAttribute('aria-checked', 'mixed');
+      fireEvent.click(toggle);
+
+      const form = screen.getByTestId<HTMLFormElement>('form');
+      expect(Object.fromEntries(new FormData(form))).toEqual({ a: 'a' });
+    });
+
+    it('keeps the input of a checked parent checkbox checked', async () => {
+      await render(
+        <form data-testid="form">
+          <CheckboxGroup allValues={['a', 'b']} defaultValue={['a', 'b']}>
+            <Checkbox.Root parent data-testid="parent" />
+            <Checkbox.Root value="a" />
+            <Checkbox.Root value="b" />
+          </CheckboxGroup>
+        </form>,
+      );
+      const parent = screen.getByTestId('parent');
+      const input = parent.nextElementSibling as HTMLInputElement;
+      expect(input.checked).toBe(true);
+
+      await resetForm();
+
+      expect(input.checked).toBe(true);
+      fireEvent.click(parent);
+      expect(parent).toHaveAttribute('aria-checked', 'false');
+    });
+
     it('submits the restored state right after form.reset()', async () => {
       await render(
         <form data-testid="form">

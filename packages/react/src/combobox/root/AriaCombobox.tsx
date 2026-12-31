@@ -609,6 +609,16 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
     },
   );
 
+  function handleInputReset() {
+    // The restored input isn't a query.
+    setQueryChangedAfterOpen(false);
+    if (selectionMode === 'none') {
+      // The highlighted index would otherwise complete the input with another item.
+      pendingQueryHighlightRef.current = null;
+      setIndices({ activeIndex: null });
+    }
+  }
+
   const setInputValue = useStableCallback(
     (next: string, eventDetails: AriaCombobox.ChangeEventDetails) => {
       props.onInputValueChange?.(next, eventDetails);
@@ -683,6 +693,10 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
         // A programmatic clear of an active query (e.g. after selecting an item with the
         // input inside the popup): restore the highlight to the selected item.
         pendingQueryHighlightRef.current = { hasQuery: false, selection: true };
+      }
+
+      if (eventDetails.reason === REASONS.formReset) {
+        handleInputReset();
       }
 
       setInputValueUnwrapped(next);
@@ -1234,6 +1248,9 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
 
   // Runs before the other label syncs, so theirs don't report the write or retry a canceled one.
   useValueChanged(resetEvent, () => {
+    if (inputValue === selectedLabelString) {
+      handleInputReset();
+    }
     syncInputToSelectedLabel(createChangeEventDetails(REASONS.formReset, resetEvent));
   });
   useValueChanged(query, handleQueryChanged);
@@ -1475,36 +1492,40 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [store, ...Object.values(syncedValues)]);
 
-  useFormReset((eventDetails) => {
-    if (
-      selectionMode !== 'none' &&
-      selectedValueProp === undefined &&
-      isSelectedValueDirty(selectedValue, initialSelectedValue, isItemEqualToValue)
-    ) {
-      setSelectedValue(initialSelectedValue, eventDetails);
-      if (eventDetails.isCanceled) {
-        return;
+  useFormReset(
+    (eventDetails) => {
+      if (
+        selectionMode !== 'none' &&
+        selectedValueProp === undefined &&
+        isSelectedValueDirty(selectedValue, initialSelectedValue, isItemEqualToValue)
+      ) {
+        setSelectedValue(initialSelectedValue, eventDetails);
+        if (eventDetails.isCanceled) {
+          return;
+        }
       }
-    }
-    // The restored input isn't a query.
-    setQueryChangedAfterOpen(false);
-    const initialInputValue = String(defaultInputValue ?? '');
-    if (inputTracksSelection) {
-      setResetEvent(eventDetails.event);
-    } else if (
-      // Autocomplete always controls the input, and handles its own controlled value.
-      (selectionMode === 'none' || inputValueProp === undefined) &&
-      inputValue !== initialInputValue
-    ) {
-      setInputValue(
-        initialInputValue,
-        // Unless the input holds the value, canceling the query reset keeps the field resetting.
-        selectionMode === 'none'
-          ? eventDetails
-          : createChangeEventDetails(REASONS.formReset, eventDetails.event),
-      );
-    }
-  }, hiddenInputElementRef);
+      const initialInputValue = String(defaultInputValue ?? '');
+      if (inputTracksSelection) {
+        setResetEvent(eventDetails.event);
+      } else if (
+        inputValue === initialInputValue &&
+        // The input can show a completion of another query.
+        (filterQueryProp ?? initialInputValue.trim()) === initialInputValue.trim()
+      ) {
+        handleInputReset();
+      } else if (selectionMode === 'none' || inputValueProp === undefined) {
+        // Autocomplete always controls the input, and handles its own controlled value.
+        setInputValue(
+          initialInputValue,
+          // Unless the input holds the value, canceling the query reset keeps the field resetting.
+          selectionMode === 'none'
+            ? eventDetails
+            : createChangeEventDetails(REASONS.formReset, eventDetails.event),
+        );
+      }
+    },
+    inputOwnsFormValue && inputElement ? inputRef : hiddenInputElementRef,
+  );
   const hiddenInputRef = useMergedRefs(inputRefProp, validation.inputRef, hiddenInputElementRef);
 
   const itemsContextValue: ComboboxDerivedItemsContext = React.useMemo(

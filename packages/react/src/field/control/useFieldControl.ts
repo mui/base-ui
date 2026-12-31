@@ -11,7 +11,7 @@ import { useLabelableContext } from '../../internals/labelable-provider/Labelabl
 import { useLabelableId } from '../../internals/labelable-provider/useLabelableId';
 import type { UseRenderElementParameters } from '../../internals/useRenderElement';
 import { useValueChanged } from '../../internals/useValueChanged';
-import { useFormReset } from '../../internals/useFormReset';
+import { useFormReset, useFormResetRef } from '../../internals/useFormReset';
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
 import type { FieldControl, FieldControlState } from './FieldControl';
@@ -74,16 +74,29 @@ export function useFieldControl(componentProps: FieldControl.Props): UseFieldCon
   // The DOM value is always a string, so dirty comparisons must serialize the controlled value.
   const serializedValue = value == null ? undefined : String(value);
 
-  const inputRef = React.useRef<HTMLInputElement>(null);
-  useFormReset((eventDetails, input) => {
-    // The browser restores these without going through `value`.
-    if (isControlled || /^(select|checkbox|radio)/.test(input.type)) {
-      return;
+  const subscribeFormReset = useFormReset((eventDetails, input) => {
+    // The browser restores options and `checked` to their defaults, which React doesn't keep in
+    // sync with controlled values.
+    if ((elementProps as React.ComponentProps<'input'>).checked !== undefined) {
+      input.defaultChecked = input.checked;
     }
     const previousValue = input.value;
-    // Assigning the value also tells React about it. It would otherwise ignore the same text being
-    // typed again. The browser sanitizes it, such as to a range's midpoint.
-    input.value = input.defaultValue;
+    const options = (input as { options?: HTMLOptionsCollection | undefined }).options;
+    for (const option of options ?? []) {
+      if (isControlled) {
+        option.defaultSelected = option.selected;
+      } else {
+        option.selected = option.defaultSelected;
+      }
+    }
+    if (isControlled || /^(checkbox|radio)$/.test(input.type)) {
+      return;
+    }
+    if (!options) {
+      // Assigning the value also tells React about it. It would otherwise ignore the same text
+      // being typed again. The browser sanitizes it, such as to a range's midpoint.
+      input.value = input.defaultValue;
+    }
     const nextValue = input.value;
     if (nextValue !== previousValue) {
       onValueChange?.(
@@ -93,7 +106,9 @@ export function useFieldControl(componentProps: FieldControl.Props): UseFieldCon
       );
     }
     setFilled(nextValue !== '');
-  }, !owned && inputRef);
+  });
+  const inputRef = React.useRef<HTMLInputElement>(null);
+  const controlRef = useFormResetRef(!owned && subscribeFormReset, inputRef);
 
   const getValueFromInput = useStableCallback(() => validation.inputRef.current?.value);
 
@@ -140,7 +155,7 @@ export function useFieldControl(componentProps: FieldControl.Props): UseFieldCon
   if (owned) {
     return {
       state: ownerState,
-      ref: inputRef,
+      ref: controlRef,
       props: [
         {
           ...baseProps,
@@ -232,7 +247,7 @@ export function useFieldControl(componentProps: FieldControl.Props): UseFieldCon
     (externalProps) => validation.getValidationProps(disabled, externalProps),
   ];
 
-  return { state, ref: inputRef, props };
+  return { state, ref: controlRef, props };
 }
 
 export interface UseFieldControlReturnValue {
@@ -243,7 +258,7 @@ export interface UseFieldControlReturnValue {
   /**
    * The ref to apply to the rendered element.
    */
-  ref: React.RefObject<HTMLElement | null>;
+  ref: React.RefCallback<HTMLInputElement>;
   /**
    * The props to merge onto the rendered element, in order, before any that must override them.
    */

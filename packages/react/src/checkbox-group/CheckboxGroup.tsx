@@ -131,7 +131,10 @@ export const CheckboxGroup = React.forwardRef(function CheckboxGroup(
     }
     return (
       externalValue === undefined &&
-      ((input) => defaultValue.includes(input.getAttribute('value') ?? input.name))
+      ((input, isParent) =>
+        isParent
+          ? defaultValue.length === allValues?.length
+          : defaultValue.includes(input.getAttribute('value') ?? input.name))
     );
   });
 

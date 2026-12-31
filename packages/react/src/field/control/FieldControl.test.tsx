@@ -12,6 +12,7 @@ import {
 import { Field } from '@base-ui/react/field';
 import { Form } from '@base-ui/react/form';
 import {
+  clickResetButton,
   createRenderer,
   describeConformance,
   isJSDOM,
@@ -756,17 +757,17 @@ describe('<Field.Control />', () => {
       expect(new FormData(form).getAll('choice')).toEqual(['on']);
     });
 
-    it('leaves the value of a select to the browser', async () => {
+    it('restores the default option of an uncontrolled select', async () => {
       const onValueChange = vi.fn();
-      await render(
+      const { user } = await render(
         <form data-testid="form">
           <Field.Root name="choice">
             <Field.Control
-              defaultValue="b"
-              onValueChange={onValueChange}
+              defaultValue=""
+              onValueChange={(value, details) => onValueChange(value, details.reason)}
               render={
                 <select>
-                  <option value="a">a</option>
+                  <option value="">None</option>
                   <option value="b">b</option>
                 </select>
               }
@@ -775,12 +776,113 @@ describe('<Field.Control />', () => {
         </form>,
       );
       const select = screen.getByRole<HTMLSelectElement>('combobox');
+      await user.selectOptions(select, 'b');
       expect(select).toHaveAttribute('data-filled');
 
       await resetForm();
 
-      expect(onValueChange).not.toHaveBeenCalled();
-      expect(select).toHaveAttribute('data-filled');
+      expect(select.value).toBe('');
+      expect(select).not.toHaveAttribute('data-filled');
+      expect(select).not.toHaveAttribute('data-dirty');
+      expect(onValueChange.mock.calls).toEqual([
+        ['b', 'none'],
+        ['', 'form-reset'],
+      ]);
+    });
+
+    describe.each([
+      { name: 'a scripted reset', reset: () => resetForm(), browserOnly: false },
+      { name: 'a pressed reset button', reset: () => clickResetButton(), browserOnly: true },
+    ])('with $name', ({ reset, browserOnly }) => {
+      it.skipIf(browserOnly && isJSDOM)('keeps a controlled select', async () => {
+        function App() {
+          const [value, setValue] = React.useState('a');
+          return (
+            <form data-testid="form">
+              <Field.Root name="choice">
+                <Field.Control
+                  value={value}
+                  onValueChange={setValue}
+                  render={
+                    <select>
+                      <option value="a">a</option>
+                      <option value="b">b</option>
+                    </select>
+                  }
+                />
+              </Field.Root>
+              <button type="reset">Reset</button>
+            </form>
+          );
+        }
+        const { user } = await render(<App />);
+        const select = screen.getByRole<HTMLSelectElement>('combobox');
+        await user.selectOptions(select, 'b');
+
+        await reset();
+
+        expect(select.value).toBe('b');
+      });
+
+      it.skipIf(browserOnly && isJSDOM)('keeps a controlled native checkbox', async () => {
+        function App() {
+          const [checked, setChecked] = React.useState(false);
+          return (
+            <form data-testid="form">
+              <Field.Control
+                type="checkbox"
+                checked={checked}
+                onChange={(event) => setChecked(event.currentTarget.checked)}
+              />
+              <button type="reset">Reset</button>
+            </form>
+          );
+        }
+        const { user } = await render(<App />);
+        const checkbox = screen.getByRole<HTMLInputElement>('checkbox');
+        await user.click(checkbox);
+        expect(checkbox.checked).toBe(true);
+
+        await reset();
+
+        expect(checkbox.checked).toBe(true);
+      });
+    });
+
+    it('resets an input that a render element mounts later', async () => {
+      const onValueChange = vi.fn();
+      let showInput!: () => void;
+      const DeferredInput = React.forwardRef(function DeferredInput(
+        props: React.ComponentPropsWithoutRef<'input'>,
+        ref: React.ForwardedRef<HTMLInputElement>,
+      ) {
+        const [shown, setShown] = React.useState(false);
+        showInput = () => setShown(true);
+        return shown ? <input ref={ref} {...props} /> : null;
+      });
+      await render(
+        <form data-testid="form">
+          <Field.Root data-testid="field">
+            <Field.Control
+              render={<DeferredInput />}
+              onValueChange={(value) => onValueChange(value)}
+            />
+          </Field.Root>
+        </form>,
+      );
+      await act(async () => showInput());
+      const field = screen.getByTestId('field');
+      const input = screen.getByRole('textbox');
+      fireEvent.change(input, { target: { value: 'x' } });
+      fireEvent.blur(input);
+      expect(field).toHaveAttribute('data-touched');
+
+      await resetForm();
+
+      expect(onValueChange.mock.calls).toEqual([['x'], ['']]);
+      expect(field).not.toHaveAttribute('data-dirty');
+      expect(field).not.toHaveAttribute('data-touched');
+      expect(field).not.toHaveAttribute('data-filled');
     });
 
     it('reports the same text typed again after a reset', async () => {

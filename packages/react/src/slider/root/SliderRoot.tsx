@@ -504,6 +504,7 @@ export interface SliderRootProps<
    * - `'track-press'` when the control track is pressed
    * - `'drag'` while dragging a thumb
    * - `'keyboard'` for keyboard input
+   * - `'form-reset'` when a form reset restores the default value
    * - `'none'` when the change is triggered without a specific interaction
    */
   onValueChange?:
@@ -535,7 +536,7 @@ export interface SliderRootProps<
 
 export interface SliderRootChangeEventCustomProperties {
   /**
-   * The index of the active thumb at the time of the change.
+   * The index of the active thumb at the time of the change, or `-1` when a form is reset.
    */
   activeThumbIndex: number;
 }

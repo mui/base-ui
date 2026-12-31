@@ -33,13 +33,7 @@ const FieldRootInner = React.forwardRef(function FieldRootInner(
   componentProps: FieldRoot.Props,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const {
-    fields,
-    errors,
-    validationMode: formValidationMode,
-    submitCountRef,
-    elementRef: formElementRef,
-  } = useFormContext();
+  const { fields, errors, validationMode: formValidationMode, submitCountRef } = useFormContext();
 
   const {
     validate: validateProp,
@@ -137,6 +131,8 @@ const FieldRootInner = React.forwardRef(function FieldRootInner(
   );
 
   const [resetting, setResetting] = React.useState(false);
+  // Set until the restored value has rendered.
+  const resetPendingRef = React.useRef(false);
 
   const validation = useFieldValidation({
     setValidityData,
@@ -158,6 +154,7 @@ const FieldRootInner = React.forwardRef(function FieldRootInner(
     commit: validation.commit,
     invalid,
     markedDirtyRef,
+    resetPendingRef,
     name,
     setRegisteredFieldName,
     field,
@@ -171,11 +168,9 @@ const FieldRootInner = React.forwardRef(function FieldRootInner(
     wasPendingRef.current = pending;
   }, [pending]);
 
-  const resetField = useStableCallback((event: Event) => {
+  const resetField = useStableCallback(() => {
     setResetting(true);
-    if (event.target === formElementRef.current) {
-      submitCountRef.current = -Math.abs(submitCountRef.current);
-    }
+    resetPendingRef.current = true;
     // React resets the form itself in the commit that settles its action, before layout effects.
     // The errors are then the action's result.
     const isActionReset = wasPendingRef.current && !pending;
@@ -189,6 +184,7 @@ const FieldRootInner = React.forwardRef(function FieldRootInner(
   // Runs after the control's effects, which don't validate the restored value while resetting.
   useValueChanged(resetting, () => {
     if (resetting) {
+      resetPendingRef.current = false;
       validation.commit(null);
       markedDirtyRef.current = !!dirtyProp;
       setResetting(false);

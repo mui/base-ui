@@ -6,6 +6,7 @@ import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { useFieldRootContext } from './field-root-context/FieldRootContext';
 import { createChangeEventDetails } from './createBaseUIEventDetails';
 import type { BaseUIChangeEventDetails } from './createBaseUIEventDetails';
+import { NOOP } from './noop';
 import { REASONS } from './reasons';
 
 export type FormResetEventDetails = BaseUIChangeEventDetails<typeof REASONS.formReset>;
@@ -73,7 +74,7 @@ export function useFormReset(
             if (eventDetails.isCanceled) {
               isCheckedByDefault = false;
             } else {
-              resetField(event);
+              resetField();
             }
           });
         }
@@ -101,5 +102,37 @@ export function useFormResetInput(
   React.useEffect(
     () => (subscribe && inputRef && inputRef.current ? subscribe(inputRef, itemValue) : undefined),
     [subscribe, inputRef, itemValue],
+  );
+}
+
+/**
+ * Same as `useFormResetInput`, for an input that a custom render element can mount later.
+ */
+export function useFormResetRef(
+  subscribe: SubscribeFormReset | false,
+  // Keeps the last input, see `useFormResetInput`.
+  inputRef: React.RefObject<HTMLInputElement | null>,
+) {
+  const unsubscribeRef = React.useRef(NOOP);
+
+  const connect = useStableCallback((connected: boolean) => {
+    unsubscribeRef.current();
+    unsubscribeRef.current =
+      connected && subscribe && inputRef.current ? subscribe(inputRef) : NOOP;
+  });
+
+  React.useEffect(() => {
+    connect(true);
+    return () => connect(false);
+  }, [subscribe, connect]);
+
+  return React.useCallback(
+    (input: HTMLInputElement | null) => {
+      if (input && input !== inputRef.current) {
+        inputRef.current = input;
+        connect(true);
+      }
+    },
+    [inputRef, connect],
   );
 }

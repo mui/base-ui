@@ -186,11 +186,13 @@ export const CheckboxRoot = React.forwardRef(function CheckboxRoot(
       return defaultChecked;
     };
   });
-  // A group owns the value of its checkboxes that have a `value`, so it resets them.
+  // A group owns the value of its checkboxes that have a `value`, so it resets them. Its parent
+  // checkbox takes part too: it can be the only one mounted.
   useFormResetInput(
-    (groupItemValue !== undefined && groupContext?.subscribeFormReset) ||
+    ((groupItemValue !== undefined || parentProps) && groupContext?.subscribeFormReset) ||
       (!parent && subscribeFormReset),
     inputRef,
+    parent,
   );
 
   const mergedInputRef = useMergedRefs(inputRefProp, inputRef, parent ? undefined : registerInput);

@@ -292,7 +292,6 @@ export const OTPFieldRoot = React.forwardRef(function OTPFieldRoot(
     },
   );
 
-  // The hidden input carries the `form` attribute, unlike the slot inputs.
   useFormReset((eventDetails) => {
     if (
       valueProp === undefined &&
@@ -574,6 +573,7 @@ export interface OTPFieldRootProps extends Omit<
    * - `'input-clear'` when a character is removed by text input
    * - `'input-paste'` for paste interactions
    * - `'keyboard'` for keyboard interactions that change the value
+   * - `'form-reset'` when a form reset restores the default value
    */
   onValueChange?:
     ((value: string, eventDetails: OTPFieldRoot.ChangeEventDetails) => void) | undefined;

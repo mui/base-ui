@@ -1,5 +1,6 @@
 'use client';
 import * as React from 'react';
+import { addEventListener } from '@base-ui/utils/addEventListener';
 import { getTarget } from '@base-ui/utils/shadowDom';
 import { useRefWithInit } from '@base-ui/utils/useRefWithInit';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
@@ -80,6 +81,20 @@ export const Form = React.forwardRef(function Form<
     submittedRef.current = false;
     focusFirstInvalid();
   }, [errors, focusFirstInvalid]);
+
+  React.useEffect(() => {
+    const form = elementRef.current;
+    // On the root node, so that handlers on the form and its ancestors can cancel the reset first.
+    // The element is captured because React detaches a changed form ref while it resets the form
+    // after an action.
+    return form
+      ? addEventListener(form.getRootNode(), 'reset', (event) => {
+          if (event.target === form && !event.defaultPrevented) {
+            submitCountRef.current = -Math.abs(submitCountRef.current);
+          }
+        })
+      : undefined;
+  }, []);
 
   React.useImperativeHandle(
     actionsRef,

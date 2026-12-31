@@ -1,7 +1,9 @@
 'use client';
 import * as React from 'react';
+import * as ReactDOM from 'react-dom';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
+import { NOOP } from '../noop';
 import { getCombinedFieldValidityData } from '../../field/utils/getCombinedFieldValidityData';
 import type { FieldRegistration } from '../form-context/FormContext';
 import type { FieldValidityData } from '../../field/root/FieldRoot';
@@ -19,6 +21,7 @@ export function useFieldControlRegistration(params: UseFieldControlRegistrationP
     commit,
     invalid,
     markedDirtyRef,
+    resetPendingRef,
     name,
     setRegisteredFieldName,
     field: { fields, key: fieldKey },
@@ -40,6 +43,11 @@ export function useFieldControlRegistration(params: UseFieldControlRegistrationP
   }
 
   const validate = useStableCallback(() => {
+    if (resetPendingRef.current) {
+      // Submitting right after `form.reset()` would otherwise validate and submit the values from
+      // before it, and the reset would then clear the errors.
+      ReactDOM.flushSync(NOOP);
+    }
     const registration = registrationRef.current;
     markedDirtyRef.current = true;
     commit(registration ? getRegistrationValue(registration) : validityData.value);
@@ -133,6 +141,7 @@ export interface UseFieldControlRegistrationParameters {
   commit: (value: unknown) => void;
   invalid: boolean;
   markedDirtyRef: React.RefObject<boolean>;
+  resetPendingRef: React.RefObject<boolean>;
   name: string | undefined;
   setRegisteredFieldName: (name: string | undefined) => void;
   field: FieldRegistration;

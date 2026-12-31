@@ -35,7 +35,7 @@ export interface FieldRootContext {
   /**
    * Returns the field to its pristine state once its control has restored its value.
    */
-  resetField: (event: Event) => void;
+  resetField: () => void;
 }
 
 export const DEFAULT_FIELD_ROOT_CONTEXT: FieldRootContext = {

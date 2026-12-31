@@ -15357,6 +15357,73 @@ describe('<Combobox.Root />', () => {
       expect(onInputValueChange.mock.calls).toEqual([['search', 'form-reset']]);
     });
 
+    it('lists every item again when the query already matches the selection', async () => {
+      const { user } = await render(
+        <form data-testid="form">
+          <Combobox.Root items={['apple', 'applesauce', 'banana']} defaultValue="apple">
+            <Combobox.Input />
+            <Combobox.Portal>
+              <Combobox.Positioner>
+                <Combobox.Popup>
+                  <Combobox.List>
+                    {(item: string) => (
+                      <Combobox.Item key={item} value={item}>
+                        {item}
+                      </Combobox.Item>
+                    )}
+                  </Combobox.List>
+                </Combobox.Popup>
+              </Combobox.Positioner>
+            </Combobox.Portal>
+          </Combobox.Root>
+        </form>,
+      );
+      const input = screen.getByRole<HTMLInputElement>('combobox');
+      await user.type(input, 's');
+      await user.keyboard('{Backspace}');
+      expect(input.value).toBe('apple');
+      expect(screen.getAllByRole('option')).toHaveLength(2);
+
+      await resetForm();
+
+      expect(input.value).toBe('apple');
+      expect(screen.getAllByRole('option')).toHaveLength(3);
+    });
+
+    it('keeps a typed query when its reset is canceled and the items are refreshed', async () => {
+      const onInputValueChange = vi.fn();
+      function App() {
+        const [, setCount] = React.useState(0);
+        return (
+          <form data-testid="form">
+            <Combobox.Root
+              items={['apple', 'banana']}
+              defaultValue="apple"
+              onInputValueChange={(value, details) => {
+                onInputValueChange(value, details.reason);
+                if (details.reason === 'form-reset') {
+                  details.cancel();
+                  setCount((count) => count + 1);
+                }
+              }}
+            >
+              <Combobox.Input />
+            </Combobox.Root>
+          </form>
+        );
+      }
+      const { user } = await render(<App />);
+      const input = screen.getByRole<HTMLInputElement>('combobox');
+      await user.type(input, 's');
+      expect(input.value).toBe('apples');
+      onInputValueChange.mockClear();
+
+      await resetForm();
+
+      expect(onInputValueChange.mock.calls).toEqual([['apple', 'form-reset']]);
+      expect(input.value).toBe('apples');
+    });
+
     it('does not retry a canceled query reset', async () => {
       const onInputValueChange = vi.fn();
       const { user } = await render(
