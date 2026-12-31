@@ -370,12 +370,11 @@ export const ToastRoot = React.forwardRef(function ToastRoot(
   const isHighPriority = toast.priority === 'high';
   const renderProps = getRenderElementProps(elementProps.render);
   const explicitAriaLabel = resolveRenderedAriaLabel(elementProps);
-  const explicitAriaLabelledBy = (
-    renderProps && 'aria-labelledby' in renderProps ? renderProps : elementProps
-  )['aria-labelledby'];
+  const hasAriaLabelledByProp =
+    'aria-labelledby' in elementProps || Boolean(renderProps && 'aria-labelledby' in renderProps);
   const hasExplicitLabel = Boolean(
-    (typeof explicitAriaLabel === 'string' && explicitAriaLabel.trim().length > 0) ||
-    (typeof explicitAriaLabelledBy === 'string' && explicitAriaLabelledBy.trim().length > 0),
+    hasAriaLabelledByProp ||
+    (typeof explicitAriaLabel === 'string' && explicitAriaLabel.trim().length > 0),
   );
   const useDescriptionAsLabel = !titleId && !hasExplicitLabel;
 

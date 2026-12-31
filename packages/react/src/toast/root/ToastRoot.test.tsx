@@ -402,6 +402,63 @@ describe('<Toast.Root />', () => {
     expect(root).not.toHaveAttribute('aria-describedby');
   });
 
+  it('preserves aria-describedby when aria-labelledby prop is explicitly passed as undefined or empty', async () => {
+    await render(
+      <Toast.Provider>
+        <Toast.Viewport>
+          <Toast.Root
+            toast={{ id: 'desc-only-undef-labelledby', description: 'Saved changes' }}
+            aria-labelledby={undefined}
+            data-testid="undef-root"
+          >
+            <Toast.Description data-testid="undef-description" />
+          </Toast.Root>
+          <Toast.Root
+            toast={{ id: 'desc-only-empty-labelledby', description: 'Saved changes' }}
+            aria-labelledby=""
+            data-testid="empty-root"
+          >
+            <Toast.Description data-testid="empty-description" />
+          </Toast.Root>
+          <Toast.Root
+            toast={{ id: 'desc-only-render-undef-labelledby', description: 'Saved changes' }}
+            render={<div aria-labelledby={undefined} />}
+            data-testid="render-undef-root"
+          >
+            <Toast.Description data-testid="render-undef-description" />
+          </Toast.Root>
+          <Toast.Root
+            toast={{ id: 'desc-only-render-empty-labelledby', description: 'Saved changes' }}
+            render={<div aria-labelledby="" />}
+            data-testid="render-empty-root"
+          >
+            <Toast.Description data-testid="render-empty-description" />
+          </Toast.Root>
+        </Toast.Viewport>
+      </Toast.Provider>,
+    );
+
+    const undefRoot = screen.getByTestId('undef-root');
+    const undefDescription = screen.getByTestId('undef-description');
+    expect(undefRoot).not.toHaveAttribute('aria-labelledby');
+    expect(undefRoot).toHaveAttribute('aria-describedby', undefDescription.id);
+
+    const emptyRoot = screen.getByTestId('empty-root');
+    const emptyDescription = screen.getByTestId('empty-description');
+    expect(emptyRoot).toHaveAttribute('aria-labelledby', '');
+    expect(emptyRoot).toHaveAttribute('aria-describedby', emptyDescription.id);
+
+    const renderUndefRoot = screen.getByTestId('render-undef-root');
+    const renderUndefDescription = screen.getByTestId('render-undef-description');
+    expect(renderUndefRoot).not.toHaveAttribute('aria-labelledby');
+    expect(renderUndefRoot).toHaveAttribute('aria-describedby', renderUndefDescription.id);
+
+    const renderEmptyRoot = screen.getByTestId('render-empty-root');
+    const renderEmptyDescription = screen.getByTestId('render-empty-description');
+    expect(renderEmptyRoot).toHaveAttribute('aria-labelledby', '');
+    expect(renderEmptyRoot).toHaveAttribute('aria-describedby', renderEmptyDescription.id);
+  });
+
   it.skipIf(isJSDOM)('recalculates height when content mutates', async () => {
     function ToastList() {
       return Toast.useToastManager().toasts.map((toastItem) => (
