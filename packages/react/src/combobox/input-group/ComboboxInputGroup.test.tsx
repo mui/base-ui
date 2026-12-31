@@ -93,6 +93,43 @@ describe('<Combobox.InputGroup />', () => {
     expect(screen.queryByRole('listbox')).not.toBe(null);
   });
 
+  it.each([
+    { name: 'right', key: 'MouseRight' },
+    { name: 'middle', key: 'MouseMiddle' },
+  ])('ignores $name button presses on the padding', async ({ key }) => {
+    const { user } = await render(
+      <Combobox.Root items={['a', 'b']}>
+        <Combobox.InputGroup data-testid="group" style={{ padding: 10 }}>
+          <Combobox.Input data-testid="input" />
+        </Combobox.InputGroup>
+
+        <Combobox.Portal>
+          <Combobox.Positioner>
+            <Combobox.Popup>
+              <Combobox.List>
+                <Combobox.Item value="a">a</Combobox.Item>
+                <Combobox.Item value="b">b</Combobox.Item>
+              </Combobox.List>
+            </Combobox.Popup>
+          </Combobox.Positioner>
+        </Combobox.Portal>
+      </Combobox.Root>,
+    );
+
+    const group = screen.getByTestId('group');
+    const input = screen.getByTestId('input');
+
+    await user.pointer({ keys: `[${key}]`, target: group });
+
+    expect(input).not.toHaveFocus();
+    expect(screen.queryByRole('listbox')).toBe(null);
+
+    await user.pointer({ keys: '[MouseLeft]', target: group });
+
+    expect(input).toHaveFocus();
+    expect(screen.queryByRole('listbox')).not.toBe(null);
+  });
+
   it('focuses the input and opens when pressing a non-interactive child inside a tabbable ancestor', async () => {
     const { user } = await render(
       <div tabIndex={0}>

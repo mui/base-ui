@@ -65,6 +65,26 @@ describe('<Combobox.Chips />', () => {
     expect(input).toHaveFocus();
   });
 
+  it('does not focus the input when right-clicking the Chips area', async () => {
+    const { user } = await render(
+      <Combobox.Root multiple defaultValue={['apple']}>
+        <Combobox.Chips data-testid="chips">
+          <Combobox.Chip>apple</Combobox.Chip>
+          <Combobox.Input data-testid="input" />
+        </Combobox.Chips>
+      </Combobox.Root>,
+    );
+
+    const chips = screen.getByTestId('chips');
+    const input = screen.getByTestId('input');
+
+    await user.pointer({ keys: '[MouseRight]', target: chips });
+    expect(input).not.toHaveFocus();
+
+    await user.pointer({ keys: '[MouseLeft]', target: chips });
+    expect(input).toHaveFocus();
+  });
+
   it('does not focus the input when pressing content in a nested React portal', async () => {
     const { user } = await render(
       <Combobox.Root items={['apple']} multiple>
