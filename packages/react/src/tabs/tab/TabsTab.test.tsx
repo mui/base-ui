@@ -388,7 +388,7 @@ describe('<Tabs.Tab />', () => {
 
     it('calls onValueChange only once when onValueChange moves focus away during press', async () => {
       let outsideButton: HTMLButtonElement | null = null;
-      const handleValueChange = vi.fn(() => {
+      const handleValueChange = vi.fn((_value: unknown) => {
         outsideButton?.focus();
       });
 
