@@ -300,19 +300,19 @@ Renders a `<div>` element.
 
 **Popup Data Attributes:**
 
-| Attribute                  | Type                                  | Description                                                          |
-| :------------------------- | :------------------------------------ | :------------------------------------------------------------------- |
-| data-open                  | -                                     | Present when the drawer is open.                                     |
-| data-closed                | -                                     | Present when the drawer is closed.                                   |
-| data-expanded              | -                                     | Present when the drawer is at the expanded (full-height) snap point. |
-| data-nested                | -                                     | Present when the drawer is nested within another drawer.             |
-| data-nested-drawer-open    | -                                     | Present when a nested drawer is open.                                |
-| data-nested-drawer-swiping | -                                     | Present when a nested drawer is being swiped.                        |
-| data-swipe-direction       | `'up' \| 'down' \| 'left' \| 'right'` | Indicates the swipe direction.                                       |
-| data-swipe-dismiss         | -                                     | Present when the drawer is dismissed by swiping.                     |
-| data-swiping               | -                                     | Present when the drawer is being swiped.                             |
-| data-starting-style        | -                                     | Present when the drawer begins animating in.                         |
-| data-ending-style          | -                                     | Present when the drawer is animating out.                            |
+| Attribute                  | Type                                  | Description                                                                       |
+| :------------------------- | :------------------------------------ | :-------------------------------------------------------------------------------- |
+| data-open                  | -                                     | Present when the drawer is open.                                                  |
+| data-closed                | -                                     | Present when the drawer is closed.                                                |
+| data-expanded              | -                                     | Present when the drawer is at the expanded (full-height) snap point.              |
+| data-nested                | -                                     | Present when the drawer is nested within another drawer, dialog, or alert dialog. |
+| data-nested-drawer-open    | -                                     | Present when a nested drawer is open.                                             |
+| data-nested-drawer-swiping | -                                     | Present when a nested drawer is being swiped.                                     |
+| data-swipe-direction       | `'up' \| 'down' \| 'left' \| 'right'` | Indicates the swipe direction.                                                    |
+| data-swipe-dismiss         | -                                     | Present when the drawer is dismissed by swiping.                                  |
+| data-swiping               | -                                     | Present when the drawer is being swiped.                                          |
+| data-starting-style        | -                                     | Present when the drawer begins animating in.                                      |
+| data-ending-style          | -                                     | Present when the drawer is animating out.                                         |
 
 **Popup CSS Variables:**
 
@@ -471,13 +471,13 @@ Renders a `<div>` element.
 
 **Viewport Data Attributes:**
 
-| Attribute           | Type | Description                                              |
-| :------------------ | :--- | :------------------------------------------------------- |
-| data-open           | -    | Present when the drawer is open.                         |
-| data-closed         | -    | Present when the drawer is closed.                       |
-| data-nested         | -    | Present when the drawer is nested within another drawer. |
-| data-starting-style | -    | Present when the drawer begins animating in.             |
-| data-ending-style   | -    | Present when the drawer is animating out.                |
+| Attribute           | Type | Description                                                                       |
+| :------------------ | :--- | :-------------------------------------------------------------------------------- |
+| data-open           | -    | Present when the drawer is open.                                                  |
+| data-closed         | -    | Present when the drawer is closed.                                                |
+| data-nested         | -    | Present when the drawer is nested within another drawer, dialog, or alert dialog. |
+| data-starting-style | -    | Present when the drawer begins animating in.                                      |
+| data-ending-style   | -    | Present when the drawer is animating out.                                         |
 
 **Viewport CSS Variables:**
 
@@ -875,7 +875,7 @@ declare namespace DrawerPopupDataAttributes {
   const swipeDirection: 'data-swipe-direction';
   /** Present when the drawer is being swiped. */
   const swiping: 'data-swiping';
-  /** Present when the drawer is nested within another drawer. */
+  /** Present when the drawer is nested within another drawer, dialog, or alert dialog. */
   const nested: 'data-nested';
 }
 ```
@@ -944,7 +944,7 @@ declare namespace DrawerViewportDataAttributes {
   const startingStyle: 'data-starting-style';
   /** Present when the drawer is animating out. */
   const endingStyle: 'data-ending-style';
-  /** Present when the drawer is nested within another drawer. */
+  /** Present when the drawer is nested within another drawer, dialog, or alert dialog. */
   const nested: 'data-nested';
 }
 ```

@@ -414,9 +414,9 @@ Renders a `<div>` element.
 
 **List Data Attributes:**
 
-| Attribute  | Type | Description                     |
-| :--------- | :--- | :------------------------------ |
-| data-empty | -    | Present when the list is empty. |
+| Attribute  | Type | Description                                                                                                                             |
+| :--------- | :--- | :-------------------------------------------------------------------------------------------------------------------------------------- |
+| data-empty | -    | Present when the filtered items array is empty. Always present with static children if neither `items` nor `filteredItems` is provided. |
 
 ### List.Props
 
@@ -1191,7 +1191,7 @@ Data attributes of [List](#list).
 
 ```typescript
 declare namespace AutocompleteListDataAttributes {
-  /** Present when the list is empty. */
+  /** Present when the filtered items array is empty. Always present with static children if neither `items` nor `filteredItems` is provided. */
   const empty: 'data-empty';
 }
 ```

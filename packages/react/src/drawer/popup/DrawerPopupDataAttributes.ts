@@ -42,6 +42,6 @@ export const swipeDirection = 'data-swipe-direction';
  */
 export const swiping = 'data-swiping';
 /**
- * Present when the drawer is nested within another drawer.
+ * Present when the drawer is nested within another drawer, dialog, or alert dialog.
  */
 export const nested = 'data-nested';
