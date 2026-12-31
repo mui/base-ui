@@ -144,7 +144,7 @@ export const CheckboxRoot = React.forwardRef(function CheckboxRoot(
   useRegisterFieldControl(controlRef, checked, undefined, !groupContext && !disabled, nameProp);
 
   const registerChildId = parentContext?.registerChildId;
-  const disabledCounts = parentContext?.disabledCountsRef.current;
+  const lockedCounts = parentContext?.lockedCountsRef.current;
 
   const inputRef = React.useRef<HTMLInputElement>(null);
   const registerFieldInput = validation.registerInput;
@@ -366,22 +366,24 @@ export const CheckboxRoot = React.forwardRef(function CheckboxRoot(
     return registerChildId(groupItemValue, renderedId);
   }, [registerChildId, groupItemValue, renderedId]);
 
-  // Passive effect: a disabled child hidden by Suspense is still one the parent must not change.
+  const locked = disabled || readOnly;
+
+  // Passive effect: a locked child hidden by Suspense is still one the parent must not change.
   React.useEffect(() => {
-    if (!disabledCounts || groupItemValue === undefined || !disabled) {
+    if (!lockedCounts || groupItemValue === undefined || !locked) {
       return undefined;
     }
 
-    disabledCounts.set(groupItemValue, (disabledCounts.get(groupItemValue) ?? 0) + 1);
+    lockedCounts.set(groupItemValue, (lockedCounts.get(groupItemValue) ?? 0) + 1);
     return () => {
-      const count = disabledCounts.get(groupItemValue)! - 1;
+      const count = lockedCounts.get(groupItemValue)! - 1;
       if (count) {
-        disabledCounts.set(groupItemValue, count);
+        lockedCounts.set(groupItemValue, count);
       } else {
-        disabledCounts.delete(groupItemValue);
+        lockedCounts.delete(groupItemValue);
       }
     };
-  }, [disabledCounts, groupItemValue, disabled]);
+  }, [lockedCounts, groupItemValue, locked]);
 
   return (
     <CheckboxRootContext.Provider value={state}>

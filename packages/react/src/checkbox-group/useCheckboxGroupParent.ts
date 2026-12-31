@@ -20,9 +20,9 @@ export function useCheckboxGroupParent(
   const lastChangeRef = React.useRef<LastChange | null>(null);
   const [changeCommit, forceRender] = React.useState({});
 
-  // How many disabled checkboxes each value has, which the parent leaves unchanged. Children
-  // count themselves in a passive effect, which stays connected while Suspense hides them.
-  const disabledCountsRef = React.useRef(new Map<string, number>());
+  // How many disabled or read-only checkboxes each value has, which the parent leaves unchanged.
+  // Children count themselves in a passive effect, which stays connected while Suspense hides them.
+  const lockedCountsRef = React.useRef(new Map<string, number>());
 
   // The ids each value's checkboxes reported, so the parent can name them in `aria-controls`.
   // A `Map` rather than an object: checkbox values are consumer data, and a value like
@@ -123,20 +123,20 @@ export function useCheckboxGroupParent(
             ? lastChange.proposed
             : value;
 
-        // Disabled children keep their current state while enabled children cycle through all,
-        // none, and the remembered mixed selection.
-        const isDisabled = (v: string) => Boolean(disabledCountsRef.current.get(v));
+        // Disabled and read-only children keep their current state while the others cycle through
+        // all, none, and the remembered mixed selection.
+        const isLocked = (v: string) => Boolean(lockedCountsRef.current.get(v));
         const proposedSet = new Set(proposed);
         const mixedSet = new Set(mixed);
         const isProposed = (v: string) => proposedSet.has(v);
         const isMixed = (v: string) => mixedSet.has(v);
-        const enabled = allValues.filter((v) => !isDisabled(v));
+        const unlocked = allValues.filter((v) => !isLocked(v));
 
-        const allChecked = enabled.every(isProposed);
-        const restoreMixed = !allChecked && !enabled.some(isProposed) && enabled.some(isMixed);
+        const allChecked = unlocked.every(isProposed);
+        const restoreMixed = !allChecked && !unlocked.some(isProposed) && unlocked.some(isMixed);
 
         const next = allValues.filter((v) =>
-          isDisabled(v) ? value.includes(v) : !allChecked && (!restoreMixed || isMixed(v)),
+          isLocked(v) ? value.includes(v) : !allChecked && (!restoreMixed || isMixed(v)),
         );
         // The mixed selection keeps its own order, which a form may compare with the initial value.
         const nextValue = next.length === mixed.length && next.every(isMixed) ? mixed : next;
@@ -152,7 +152,7 @@ export function useCheckboxGroupParent(
       getParentProps,
       onChildCheckedChange,
       registerChildId,
-      disabledCountsRef,
+      lockedCountsRef,
     }),
     [getParentProps, onChildCheckedChange, registerChildId],
   );
@@ -179,7 +179,7 @@ export interface UseCheckboxGroupParentParameters {
 }
 
 export interface UseCheckboxGroupParentReturnValue {
-  disabledCountsRef: React.RefObject<Map<string, number>>;
+  lockedCountsRef: React.RefObject<Map<string, number>>;
   /**
    * Reports the `id` of the element a child checkbox exposes.
    */

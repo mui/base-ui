@@ -597,6 +597,34 @@ describe('useCheckboxGroupParent', () => {
     expect(checkboxB).toHaveAttribute('aria-checked', 'true');
   });
 
+  it('keeps read-only checkboxes unchanged', async () => {
+    function App(props: { readOnly: boolean }) {
+      const [value, setValue] = React.useState<string[]>(['a']);
+      return (
+        <CheckboxGroup value={value} onValueChange={setValue} allValues={allValues}>
+          <Checkbox.Root parent data-testid="parent" />
+          <Checkbox.Root value="a" readOnly={props.readOnly} data-testid="a" />
+          <Checkbox.Root value="b" readOnly={props.readOnly} data-testid="b" />
+          <Checkbox.Root value="c" data-testid="c" />
+        </CheckboxGroup>
+      );
+    }
+
+    const { rerender } = await render(<App readOnly />);
+    const parent = screen.getByTestId('parent');
+
+    fireEvent.click(parent);
+    expect(getCheckedValues()).toEqual(['a', 'c']);
+    expect(parent).toHaveAttribute('aria-checked', 'mixed');
+
+    fireEvent.click(parent);
+    expect(getCheckedValues()).toEqual(['a']);
+
+    await rerender(<App readOnly={false} />);
+    fireEvent.click(parent);
+    expect(getCheckedValues()).toEqual(allValues);
+  });
+
   describe('disabled child that leaves the tree', () => {
     const pending = new Promise<never>(() => {});
     function Suspender(props: { suspended: boolean; children: React.ReactNode }) {
