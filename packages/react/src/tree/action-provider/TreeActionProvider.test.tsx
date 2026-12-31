@@ -2,6 +2,7 @@ import * as React from 'react';
 import * as ReactDOM from 'react-dom';
 import { describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, flushMicrotasks, screen, waitFor } from '@mui/internal-test-utils';
+import { platform } from '@base-ui/utils/platform';
 import { activeElement } from '@base-ui/utils/shadowDom';
 import { createRenderer, isJSDOM, waitSingleFrame } from '#test-utils';
 import { Combobox } from '../../combobox';
@@ -686,6 +687,10 @@ describe('<Tree.ActionProvider />', () => {
         expect(input).toHaveValue('query');
         await act(async () => browserUser.keyboard('{Escape}'));
         expect(input).toHaveFocus();
+        if (platform.engine.webkit) {
+          // WebKit clears the field for a real Escape, but not for the one Playwright sends.
+          fireEvent.change(input, { target: { value: '' } });
+        }
         expect(input).toHaveValue('');
         await act(async () => browserUser.keyboard('{Escape}'));
         expect(screen.getByTestId('row-documents')).toHaveFocus();

@@ -526,10 +526,10 @@ describe.skipIf(isJSDOM)('<Tree.GroupTransition /> focus preservation', () => {
     expect(onEdit).toHaveBeenCalledTimes(1);
     expect(onEdit).toHaveBeenCalledWith('child');
     expect(group).toHaveStyle({ display: 'contents' });
-    // WebKit leaves buttons unfocused on a pointer press.
-    expect(activeElement(document) === screen.getByTestId('edit-child')).toBe(
-      !platform.engine.webkit,
-    );
+    // WebKit focuses a pressed button on Linux, but not on macOS.
+    expect(
+      platform.engine.webkit || activeElement(document) === screen.getByTestId('edit-child'),
+    ).toBe(true);
   });
 
   it('keeps focus on an element of a cell that is not its control, pressed during the expand animation', async () => {

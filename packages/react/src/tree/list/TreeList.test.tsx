@@ -341,6 +341,9 @@ describe.skipIf(isJSDOM)('<Tree.List /> keyboard scroll-into-view', () => {
       const { scroller } = await renderTreeFarDownThePage();
       await settle();
 
+      // Focusing the first row alone can leave the rest of the list below the fold, where the page
+      // has to scroll to follow the focus.
+      scroller.scrollIntoView({ block: 'center' });
       await act(async () => {
         (screen.getByText('Item 0').closest('[role="treeitem"]') as HTMLElement).focus();
       });
