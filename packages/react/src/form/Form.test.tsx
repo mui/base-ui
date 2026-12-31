@@ -1694,6 +1694,38 @@ describe('<Form />', () => {
       expect(checkbox).not.toHaveAttribute('data-invalid');
     });
 
+    it('does not validate a field mounted after a reset until the next submission', async () => {
+      function App({ business }: { business: boolean }) {
+        return (
+          <Form data-testid="form">
+            <Field.Root name="email">
+              <Field.Control required data-testid="email" />
+            </Field.Root>
+            {business && (
+              <Field.Root name="vat" validate={() => 'error'}>
+                <Field.Control data-testid="vat" />
+              </Field.Root>
+            )}
+            <button type="submit">Submit</button>
+          </Form>
+        );
+      }
+      const { setProps } = await render(<App business={false} />);
+      fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+      expect(screen.getByTestId('email')).toHaveAttribute('data-invalid');
+      await resetForm();
+      await setProps({ business: true });
+      const vat = screen.getByTestId('vat');
+
+      fireEvent.change(vat, { target: { value: '1' } });
+      await flushMicrotasks();
+      expect(vat).not.toHaveAttribute('data-invalid');
+
+      fireEvent.change(screen.getByTestId('email'), { target: { value: 'a' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+      expect(vat).toHaveAttribute('data-invalid');
+    });
+
     // React resets the form itself once a function action settles.
     describe.skipIf(reactMajor < 19)('form actions', () => {
       it.each([{ refs: 'inline' }, { refs: 'stable' }])(

@@ -11,7 +11,7 @@ import { useLabelableContext } from '../../internals/labelable-provider/Labelabl
 import { useLabelableId } from '../../internals/labelable-provider/useLabelableId';
 import type { UseRenderElementParameters } from '../../internals/useRenderElement';
 import { useValueChanged } from '../../internals/useValueChanged';
-import { useFormReset, useFormResetRef } from '../../internals/useFormReset';
+import { useFormReset, useFormResetInput } from '../../internals/useFormReset';
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
 import type { FieldControl, FieldControlState } from './FieldControl';
@@ -108,7 +108,7 @@ export function useFieldControl(componentProps: FieldControl.Props): UseFieldCon
     setFilled(nextValue !== '');
   });
   const inputRef = React.useRef<HTMLInputElement>(null);
-  const controlRef = useFormResetRef(!owned && subscribeFormReset, inputRef);
+  useFormResetInput(!owned && subscribeFormReset, inputRef);
 
   const getValueFromInput = useStableCallback(() => validation.inputRef.current?.value);
 
@@ -155,7 +155,7 @@ export function useFieldControl(componentProps: FieldControl.Props): UseFieldCon
   if (owned) {
     return {
       state: ownerState,
-      ref: controlRef,
+      ref: inputRef,
       props: [
         {
           ...baseProps,
@@ -247,7 +247,7 @@ export function useFieldControl(componentProps: FieldControl.Props): UseFieldCon
     (externalProps) => validation.getValidationProps(disabled, externalProps),
   ];
 
-  return { state, ref: controlRef, props };
+  return { state, ref: inputRef, props };
 }
 
 export interface UseFieldControlReturnValue {
@@ -258,7 +258,7 @@ export interface UseFieldControlReturnValue {
   /**
    * The ref to apply to the rendered element.
    */
-  ref: React.RefCallback<HTMLInputElement>;
+  ref: React.RefObject<HTMLInputElement | null>;
   /**
    * The props to merge onto the rendered element, in order, before any that must override them.
    */

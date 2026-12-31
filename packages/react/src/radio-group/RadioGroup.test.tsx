@@ -2509,13 +2509,9 @@ describe('<RadioGroup />', () => {
       fireEvent.click(screen.getByTestId('other'));
       expect(new FormData(form).getAll('choice')).toEqual(['2']);
 
-      let submitted;
-      await act(async () => {
-        form.reset();
-        submitted = new FormData(form).getAll('choice');
-      });
+      await resetForm();
 
-      expect(submitted).toEqual(['1']);
+      expect(new FormData(form).getAll('choice')).toEqual(['1']);
       expect(screen.getByTestId('number')).toHaveAttribute('aria-checked', 'true');
       expect(new FormData(form).getAll('choice')).toEqual(['1']);
     });
@@ -2594,7 +2590,7 @@ describe('<RadioGroup />', () => {
       expect(new FormData(form).get('fruit')).toBe('b');
     });
 
-    it('submits the restored state right after form.reset()', async () => {
+    it('submits the restored state after a reset', async () => {
       await render(
         <form data-testid="form">
           <RadioGroup name="size" defaultValue="s">
@@ -2608,13 +2604,9 @@ describe('<RadioGroup />', () => {
       fireEvent.click(screen.getByTestId('m'));
       expect(new FormData(form).get('size')).toBe('m');
 
-      let submitted: FormDataEntryValue | null = 'not read';
-      await act(async () => {
-        form.reset();
-        submitted = new FormData(form).get('size');
-      });
+      await resetForm();
 
-      expect(submitted).toBe('s');
+      expect(new FormData(form).get('size')).toBe('s');
       expect(screen.getByTestId('s')).toHaveAttribute('aria-checked', 'true');
     });
 

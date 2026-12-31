@@ -129,13 +129,6 @@ export const CheckboxGroup = React.forwardRef(function CheckboxGroup(
     if (!eventDetails.isCanceled) {
       parent.lastChangeRef.current = null;
     }
-    return (
-      externalValue === undefined &&
-      ((input, isParent) =>
-        isParent
-          ? defaultValue.length === allValues?.length
-          : defaultValue.includes(input.getAttribute('value') ?? input.name))
-    );
   });
 
   useValueChanged(value, () => {

@@ -1391,37 +1391,30 @@ describe('<Switch.Root />', () => {
     it.each([
       { defaultChecked: true, initial: 'yes', changed: 'no' },
       { defaultChecked: false, initial: 'no', changed: 'yes' },
-    ])(
-      'submits $initial right after a reset, before React commits',
-      async ({ defaultChecked, initial, changed }) => {
-        await render(
-          <form data-testid="form">
-            <Switch.Root
-              name="choice"
-              value="yes"
-              uncheckedValue="no"
-              defaultChecked={defaultChecked}
-            />
-          </form>,
-        );
-        const form = screen.getByTestId<HTMLFormElement>('form');
-        const choice = () => new FormData(form).getAll('choice');
-        expect(choice()).toEqual([initial]);
-        fireEvent.click(screen.getByRole('switch'));
-        expect(choice()).toEqual([changed]);
+    ])('submits $initial after a reset', async ({ defaultChecked, initial, changed }) => {
+      await render(
+        <form data-testid="form">
+          <Switch.Root
+            name="choice"
+            value="yes"
+            uncheckedValue="no"
+            defaultChecked={defaultChecked}
+          />
+        </form>,
+      );
+      const form = screen.getByTestId<HTMLFormElement>('form');
+      const choice = () => new FormData(form).getAll('choice');
+      expect(choice()).toEqual([initial]);
+      fireEvent.click(screen.getByRole('switch'));
+      expect(choice()).toEqual([changed]);
 
-        let submitted;
-        await act(async () => {
-          form.reset();
-          submitted = choice();
-        });
+      await resetForm();
 
-        expect(submitted).toEqual([initial]);
-        expect(choice()).toEqual([initial]);
-      },
-    );
+      expect(choice()).toEqual([initial]);
+      expect(choice()).toEqual([initial]);
+    });
 
-    it('submits the restored state right after form.reset()', async () => {
+    it('submits the restored state after a reset', async () => {
       await render(
         <form data-testid="form">
           <Switch.Root name="notifications" />
@@ -1432,13 +1425,9 @@ describe('<Switch.Root />', () => {
       fireEvent.click(screen.getByRole('switch'));
       expect(new FormData(form).get('notifications')).toBe('on');
 
-      let submitted: FormDataEntryValue | null = 'not read';
-      await act(async () => {
-        form.reset();
-        submitted = new FormData(form).get('notifications');
-      });
+      await resetForm();
 
-      expect(submitted).toBe(null);
+      expect(new FormData(form).get('notifications')).toBe(null);
       expect(screen.getByRole('switch')).toHaveAttribute('aria-checked', 'false');
     });
 

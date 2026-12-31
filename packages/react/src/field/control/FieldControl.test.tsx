@@ -849,42 +849,6 @@ describe('<Field.Control />', () => {
       });
     });
 
-    it('resets an input that a render element mounts later', async () => {
-      const onValueChange = vi.fn();
-      let showInput!: () => void;
-      const DeferredInput = React.forwardRef(function DeferredInput(
-        props: React.ComponentPropsWithoutRef<'input'>,
-        ref: React.ForwardedRef<HTMLInputElement>,
-      ) {
-        const [shown, setShown] = React.useState(false);
-        showInput = () => setShown(true);
-        return shown ? <input ref={ref} {...props} /> : null;
-      });
-      await render(
-        <form data-testid="form">
-          <Field.Root data-testid="field">
-            <Field.Control
-              render={<DeferredInput />}
-              onValueChange={(value) => onValueChange(value)}
-            />
-          </Field.Root>
-        </form>,
-      );
-      await act(async () => showInput());
-      const field = screen.getByTestId('field');
-      const input = screen.getByRole('textbox');
-      fireEvent.change(input, { target: { value: 'x' } });
-      fireEvent.blur(input);
-      expect(field).toHaveAttribute('data-touched');
-
-      await resetForm();
-
-      expect(onValueChange.mock.calls).toEqual([['x'], ['']]);
-      expect(field).not.toHaveAttribute('data-dirty');
-      expect(field).not.toHaveAttribute('data-touched');
-      expect(field).not.toHaveAttribute('data-filled');
-    });
-
     it('reports the same text typed again after a reset', async () => {
       const onValueChange = vi.fn();
       await render(

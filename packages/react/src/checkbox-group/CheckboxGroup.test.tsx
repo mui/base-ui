@@ -2,7 +2,7 @@ import { expect, vi, describe, it } from 'vitest';
 import * as React from 'react';
 import * as ReactDOM from 'react-dom';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
-import { act, screen, fireEvent, waitFor } from '@mui/internal-test-utils';
+import { screen, fireEvent, waitFor } from '@mui/internal-test-utils';
 import { CheckboxGroup } from '@base-ui/react/checkbox-group';
 import { Checkbox } from '@base-ui/react/checkbox';
 import { Field } from '@base-ui/react/field';
@@ -2362,7 +2362,7 @@ describe('<CheckboxGroup />', () => {
       expect(parent).toHaveAttribute('aria-checked', 'false');
     });
 
-    it('submits the restored state right after form.reset()', async () => {
+    it('submits the restored state after a reset', async () => {
       await render(
         <form data-testid="form">
           <CheckboxGroup defaultValue={['a']}>
@@ -2377,13 +2377,9 @@ describe('<CheckboxGroup />', () => {
       fireEvent.click(screen.getByTestId('b'));
       expect([...new FormData(form).entries()]).toEqual([['b', 'b']]);
 
-      let submitted: [string, FormDataEntryValue][] = [];
-      await act(async () => {
-        form.reset();
-        submitted = [...new FormData(form).entries()];
-      });
+      await resetForm();
 
-      expect(submitted).toEqual([['a', 'a']]);
+      expect([...new FormData(form).entries()]).toEqual([['a', 'a']]);
       expect(screen.getByTestId('b')).toHaveAttribute('aria-checked', 'false');
     });
 
@@ -2433,13 +2429,9 @@ describe('<CheckboxGroup />', () => {
       fireEvent.click(screen.getByTestId('b'));
       expect([...new FormData(form).keys()]).toEqual(['a', 'b']);
 
-      let submitted: string[] = [];
-      await act(async () => {
-        form.reset();
-        submitted = [...new FormData(form).keys()];
-      });
+      await resetForm();
 
-      expect(submitted).toEqual(['a']);
+      expect([...new FormData(form).keys()]).toEqual(['a']);
     });
 
     it('restores a checkbox mounted after the value changed', async () => {

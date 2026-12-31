@@ -178,7 +178,7 @@ export const RadioGroup = React.forwardRef(function RadioGroup<Value>(
 
   const subscribeFormReset = useFormReset((eventDetails) => {
     if (externalValue !== undefined || checkedValue === defaultValue) {
-      return false;
+      return;
     }
     if (defaultValue === undefined) {
       // `onValueChange` has no way to report "no value", so an empty initial state is restored
@@ -187,7 +187,6 @@ export const RadioGroup = React.forwardRef(function RadioGroup<Value>(
     } else {
       setCheckedValue(defaultValue, eventDetails);
     }
-    return (_, itemValue) => itemValue === defaultValue;
   });
 
   const ariaLabelledby = labelId ?? fieldsetContext?.legendId;

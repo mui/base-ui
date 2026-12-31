@@ -2121,37 +2121,30 @@ describe('<Checkbox.Root />', () => {
     it.each([
       { defaultChecked: true, initial: 'yes', changed: 'no' },
       { defaultChecked: false, initial: 'no', changed: 'yes' },
-    ])(
-      'submits $initial right after a reset, before React commits',
-      async ({ defaultChecked, initial, changed }) => {
-        await render(
-          <form data-testid="form">
-            <Checkbox.Root
-              name="choice"
-              value="yes"
-              uncheckedValue="no"
-              defaultChecked={defaultChecked}
-            />
-          </form>,
-        );
-        const form = screen.getByTestId<HTMLFormElement>('form');
-        const choice = () => new FormData(form).getAll('choice');
-        expect(choice()).toEqual([initial]);
-        fireEvent.click(screen.getByRole('checkbox'));
-        expect(choice()).toEqual([changed]);
+    ])('submits $initial after a reset', async ({ defaultChecked, initial, changed }) => {
+      await render(
+        <form data-testid="form">
+          <Checkbox.Root
+            name="choice"
+            value="yes"
+            uncheckedValue="no"
+            defaultChecked={defaultChecked}
+          />
+        </form>,
+      );
+      const form = screen.getByTestId<HTMLFormElement>('form');
+      const choice = () => new FormData(form).getAll('choice');
+      expect(choice()).toEqual([initial]);
+      fireEvent.click(screen.getByRole('checkbox'));
+      expect(choice()).toEqual([changed]);
 
-        let submitted;
-        await act(async () => {
-          form.reset();
-          submitted = choice();
-        });
+      await resetForm();
 
-        expect(submitted).toEqual([initial]);
-        expect(choice()).toEqual([initial]);
-      },
-    );
+      expect(choice()).toEqual([initial]);
+      expect(choice()).toEqual([initial]);
+    });
 
-    it('submits the restored state right after form.reset()', async () => {
+    it('submits the restored state after a reset', async () => {
       await render(
         <form data-testid="form">
           <Checkbox.Root name="terms" />
@@ -2162,13 +2155,9 @@ describe('<Checkbox.Root />', () => {
       fireEvent.click(screen.getByRole('checkbox'));
       expect(new FormData(form).get('terms')).toBe('on');
 
-      let submitted: FormDataEntryValue | null = 'not read';
-      await act(async () => {
-        form.reset();
-        submitted = new FormData(form).get('terms');
-      });
+      await resetForm();
 
-      expect(submitted).toBe(null);
+      expect(new FormData(form).get('terms')).toBe(null);
       expect(screen.getByRole('checkbox')).toHaveAttribute('aria-checked', 'false');
     });
 

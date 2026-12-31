@@ -72,7 +72,6 @@ export const SwitchRoot = React.forwardRef(function SwitchRoot(
   const name = fieldName ?? nameProp;
 
   const inputRef = React.useRef<HTMLInputElement>(null);
-  const uncheckedInputRef = React.useRef<HTMLInputElement>(null);
 
   const switchRef = React.useRef<HTMLButtonElement | null>(null);
   const setFocused = useSetFieldFocused(disabled, switchRef);
@@ -106,16 +105,9 @@ export const SwitchRoot = React.forwardRef(function SwitchRoot(
   }
 
   useFormReset((eventDetails) => {
-    if (checkedProp !== undefined || checked === initialChecked) {
-      return false;
+    if (checkedProp === undefined && checked !== initialChecked) {
+      setChecked(initialChecked, eventDetails);
     }
-    setChecked(initialChecked, eventDetails);
-    return () => {
-      if (uncheckedInputRef.current) {
-        uncheckedInputRef.current.disabled = disabled || initialChecked;
-      }
-      return initialChecked;
-    };
   }, inputRef);
 
   const handleInputRef = useMergedRefs(inputRef, externalInputRef, validation.inputRef);
@@ -247,15 +239,8 @@ export const SwitchRoot = React.forwardRef(function SwitchRoot(
   return (
     <SwitchRootContext.Provider value={state}>
       {element}
-      {name && uncheckedValue !== undefined && (
-        <input
-          ref={uncheckedInputRef}
-          type="hidden"
-          form={form}
-          name={name}
-          value={uncheckedValue}
-          disabled={disabled || checked}
-        />
+      {!checked && name && uncheckedValue !== undefined && (
+        <input type="hidden" form={form} name={name} value={uncheckedValue} disabled={disabled} />
       )}
       <input {...inputProps} suppressHydrationWarning />
     </SwitchRootContext.Provider>

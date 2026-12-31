@@ -146,7 +146,6 @@ export const CheckboxRoot = React.forwardRef(function CheckboxRoot(
   const disabledCounts = parentContext?.disabledCountsRef.current;
 
   const inputRef = React.useRef<HTMLInputElement>(null);
-  const uncheckedInputRef = React.useRef<HTMLInputElement>(null);
   const registerFieldInput = validation.registerInput;
   const registeredInputValue = groupContext ? value : undefined;
   const registerInput = React.useCallback(
@@ -175,16 +174,9 @@ export const CheckboxRoot = React.forwardRef(function CheckboxRoot(
   }
 
   const subscribeFormReset = useFormReset((eventDetails) => {
-    if (checkedProp !== undefined || checked === defaultChecked) {
-      return false;
+    if (checkedProp === undefined && checked !== defaultChecked) {
+      setChecked(defaultChecked, eventDetails);
     }
-    setChecked(defaultChecked, eventDetails);
-    return () => {
-      if (uncheckedInputRef.current) {
-        uncheckedInputRef.current.disabled = disabled || defaultChecked;
-      }
-      return defaultChecked;
-    };
   });
   // A group owns the value of its checkboxes that have a `value`, so it resets them. Its parent
   // checkbox takes part too: it can be the only one mounted.
@@ -192,7 +184,6 @@ export const CheckboxRoot = React.forwardRef(function CheckboxRoot(
     ((groupItemValue !== undefined || parentProps) && groupContext?.subscribeFormReset) ||
       (!parent && subscribeFormReset),
     inputRef,
-    parent,
   );
 
   const mergedInputRef = useMergedRefs(inputRefProp, inputRef, parent ? undefined : registerInput);
@@ -410,15 +401,8 @@ export const CheckboxRoot = React.forwardRef(function CheckboxRoot(
   return (
     <CheckboxRootContext.Provider value={state}>
       {element}
-      {!groupContext && name && !parent && uncheckedValue !== undefined && (
-        <input
-          ref={uncheckedInputRef}
-          type="hidden"
-          form={form}
-          name={name}
-          value={uncheckedValue}
-          disabled={disabled || checked}
-        />
+      {!checked && !groupContext && name && !parent && uncheckedValue !== undefined && (
+        <input type="hidden" form={form} name={name} value={uncheckedValue} disabled={disabled} />
       )}
       <input {...inputProps} suppressHydrationWarning />
     </CheckboxRootContext.Provider>

@@ -97,7 +97,7 @@ export const RadioRoot = React.forwardRef(function RadioRoot<Value>(
     [registerFieldInput],
   );
   const mergedInputRef = useMergedRefsN([inputRefProp, inputRef, registerInputRef, registerInput]);
-  useFormResetInput(subscribeFormReset, inputRef, value);
+  useFormResetInput(subscribeFormReset, inputRef);
 
   useIsoLayoutEffect(() => {
     if (inputRef.current?.checked) {
