@@ -34,6 +34,7 @@ import { isReactEvent, isVirtualClick } from '../event';
 // one (a modal Dialog that isn't nested in its React tree, for example) belongs to that layer, so it
 // isn't an outside press here.
 let openCount = 0;
+const propagatedEscapes = new WeakSet<Event>();
 const eventLayers = new WeakMap<Event, number>();
 
 function getEventLayer(event: Event) {
@@ -196,10 +197,13 @@ function createDismiss(
     }
 
     const { escapeKey = true, escapeKeyBubbles } = getLatest().props;
-    const native = isReactEvent(event) ? event.nativeEvent : event;
+    const reactEvent = isReactEvent(event);
+    const native = reactEvent ? event.nativeEvent : event;
+    const canPropagate = reactEvent && propagatedEscapes.has(native);
 
     if (
       !escapeKey ||
+      (!canPropagate && getEventLayer(native) > layer) ||
       // Wait until IME is settled. Pressing `Escape` while composing should close the compose menu,
       // but not the floating element. The timeout covers Safari, which fires `compositionend` before
       // `keydown`; the native event identifies an active composition. Key code 229 indicates that an
@@ -220,7 +224,10 @@ function createDismiss(
       event.preventDefault();
     }
 
-    if (!escapeKeyBubbles && !eventDetails.isPropagationAllowed) {
+    // An explicit opt-in lets ancestor handlers run without releasing the document claim.
+    if (eventDetails.isPropagationAllowed) {
+      propagatedEscapes.add(native);
+    } else if (!escapeKeyBubbles) {
       event.stopPropagation();
     }
   }
@@ -546,11 +553,7 @@ function createDismiss(
         },
         true,
       ),
-      addEventListener(doc, 'keydown', (event) => {
-        if (layer >= getEventLayer(event)) {
-          closeOnEscapeKeyDown(event);
-        }
-      }),
+      addEventListener(doc, 'keydown', closeOnEscapeKeyDown),
       addEventListener(doc, 'compositionend', () => {
         // Safari fires `compositionend` before `keydown`, so we need to wait
         // until the next tick before dismissing. Open this bounded window on compositionend

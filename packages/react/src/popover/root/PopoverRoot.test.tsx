@@ -1440,8 +1440,7 @@ describe('<Popover.Root />', () => {
       });
     });
 
-    // These pin current behavior, including limitations, so a change to it is a deliberate decision.
-    it('currently closes the popover along with a hover-opened preview card inside it on Escape from the popover', async () => {
+    it('closes a hover-opened preview card before its popover on Escape', async () => {
       const { user } = await render(
         <Popover.Root>
           <Popover.Trigger>Popover</Popover.Trigger>
@@ -1480,16 +1479,18 @@ describe('<Popover.Root />', () => {
 
       await user.keyboard('{Escape}');
 
-      // Current behavior, not necessarily the desired one: the preview card is in another popup tree,
-      // so it doesn't keep the Escape from the popover. Hover content would ideally close on its own.
       await waitFor(() => {
         expect(screen.queryByTestId('card-popup')).toBe(null);
       });
+      expect(inside).toHaveFocus();
+
+      await user.keyboard('{Escape}');
       await waitFor(() => {
         expect(screen.queryByTestId('popover-popup')).toBe(null);
       });
     });
 
+    // These pin current behavior, including limitations, so a change to it is a deliberate decision.
     it('currently closes a hover-opened popover when the pointer leaves it for a tooltip popup opened inside it', async () => {
       await render(
         <Popover.Root>

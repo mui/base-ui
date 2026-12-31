@@ -20,6 +20,7 @@ import {
 import type { PopupTestConfig } from '#test-utils';
 import { Menu } from '@base-ui/react/menu';
 import { Popover } from '@base-ui/react/popover';
+import { Tooltip } from '@base-ui/react/tooltip';
 import { Select } from '@base-ui/react/select';
 import { NumberField } from '@base-ui/react/number-field';
 import { ScrollArea } from '@base-ui/react/scroll-area';
@@ -1565,6 +1566,95 @@ describe('<Dialog.Root />', () => {
 
     expect(screen.getByRole('dialog')).not.toBe(null);
     expect(handleOpenChange.mock.calls.length).toBe(0);
+  });
+
+  it.each([
+    {
+      name: 'tooltip',
+      popup: (
+        <Tooltip.Root>
+          <Tooltip.Trigger delay={0}>Trigger</Tooltip.Trigger>
+          <Tooltip.Portal>
+            <Tooltip.Positioner>
+              <Tooltip.Popup>Content</Tooltip.Popup>
+            </Tooltip.Positioner>
+          </Tooltip.Portal>
+        </Tooltip.Root>
+      ),
+    },
+    {
+      name: 'popover',
+      popup: (
+        <Popover.Root>
+          <Popover.Trigger openOnHover delay={0}>
+            Trigger
+          </Popover.Trigger>
+          <Popover.Portal>
+            <Popover.Positioner>
+              <Popover.Popup initialFocus={false}>Content</Popover.Popup>
+            </Popover.Positioner>
+          </Popover.Portal>
+        </Popover.Root>
+      ),
+    },
+  ])('closes a hovered $name before its containing dialog on Escape', async ({ popup }) => {
+    const { user } = await render(
+      <Dialog.Root defaultOpen>
+        <Dialog.Portal>
+          <Dialog.Popup>
+            <button type="button">Other</button>
+            {popup}
+          </Dialog.Popup>
+        </Dialog.Portal>
+      </Dialog.Root>,
+    );
+
+    const other = screen.getByText('Other');
+    await user.click(other);
+    await user.hover(screen.getByText('Trigger'));
+    await screen.findByText('Content');
+    expect(other).toHaveFocus();
+
+    await user.keyboard('[Escape]');
+    expect(screen.queryByText('Content')).toBe(null);
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+
+    await user.keyboard('[Escape]');
+    expect(screen.queryByRole('dialog')).toBe(null);
+  });
+
+  it('lets Escape reach the dialog when the focused tooltip trigger allows propagation', async () => {
+    const { user } = await render(
+      <Dialog.Root defaultOpen>
+        <Dialog.Portal>
+          <Dialog.Popup>
+            <button type="button">Other</button>
+            <Tooltip.Root
+              onOpenChange={(_, details) => {
+                if (details.reason === REASONS.escapeKey) {
+                  details.allowPropagation();
+                }
+              }}
+            >
+              <Tooltip.Trigger delay={0}>Trigger</Tooltip.Trigger>
+              <Tooltip.Portal>
+                <Tooltip.Positioner>
+                  <Tooltip.Popup>Hint</Tooltip.Popup>
+                </Tooltip.Positioner>
+              </Tooltip.Portal>
+            </Tooltip.Root>
+          </Dialog.Popup>
+        </Dialog.Portal>
+      </Dialog.Root>,
+    );
+
+    await user.click(screen.getByText('Other'));
+    await user.hover(screen.getByText('Trigger'));
+    await act(async () => screen.getByText('Trigger').focus());
+    await screen.findByText('Hint');
+    expect(screen.getByText('Trigger')).toHaveFocus();
+    await user.keyboard('[Escape]');
+    expect(screen.queryByRole('dialog')).toBe(null);
   });
 
   it('closes one sibling dialog per Escape press when several open together', async () => {
