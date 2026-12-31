@@ -81,6 +81,48 @@ describe('<Virtualizer /> trailing', () => {
     await waitFor(() => expect(virtualizer.scrollHeight).toBe(2040));
   });
 
+  it.skipIf(isJSDOM)('is measured without the scale of an ancestor', async () => {
+    vi.restoreAllMocks();
+
+    // A popup mid entrance animation, which a transform ends without resizing anything.
+    await render(
+      <div style={{ transform: 'scale(0.5)' }}>
+        <TrailingList trailing={<div style={{ height: 40 }} />} />
+      </div>,
+    );
+    const virtualizer = screen.getByTestId('virtualizer');
+
+    await waitFor(() => expect(virtualizer.style.getPropertyValue('--total-size')).toBe('2040px'));
+    expect(virtualizer.scrollHeight).toBe(2040);
+  });
+
+  it.skipIf(isJSDOM)(
+    'counts the padding of the scrollport around it in an empty list',
+    async () => {
+      vi.restoreAllMocks();
+
+      function Test(props: { trailing?: React.ReactNode }) {
+        return (
+          <TestVirtualizedList
+            render={<div data-testid="virtualizer" style={{ paddingBlock: 10, width: 200 }} />}
+            trailing={props.trailing}
+            items={createItems(0)}
+          >
+            {(item: TestItem) => <TestListItem>{item.label}</TestListItem>}
+          </TestVirtualizedList>
+        );
+      }
+
+      const { rerender } = await render(<Test />);
+      const virtualizer = screen.getByTestId('virtualizer');
+      expect(virtualizer.style.getPropertyValue('--total-size')).toBe('0px');
+
+      await rerender(<Test trailing={<div style={{ height: 40 }} />} />);
+      await waitFor(() => expect(virtualizer.style.getPropertyValue('--total-size')).toBe('60px'));
+      expect(virtualizer.scrollHeight).toBe(60);
+    },
+  );
+
   it.skipIf(isJSDOM)('sits after the last item and scrolls with it', async () => {
     vi.restoreAllMocks();
 

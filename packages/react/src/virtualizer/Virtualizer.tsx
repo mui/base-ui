@@ -71,6 +71,7 @@ import {
   createScrollOffsetReader,
   findScrollContainer,
   getScrollportPadding,
+  getLayoutHeight,
 } from './scrollport';
 import { useEngineMode } from './useEngineMode';
 import { useItemHeightEstimate } from './useItemHeightEstimate';
@@ -1120,12 +1121,45 @@ export const Virtualizer = React.forwardRef(function Virtualizer<Value>(
     }, [enabled, isTable, rows.length, rowsInsetTotal, rowsMeta]);
   }
 
+  const measureTableSurroundings = useStableCallback(() => {
+    const scrollElement = scrollElementRef.current;
+    const root = rootElementRef.current;
+
+    if (!isTable || scrollElement == null || root == null) {
+      return;
+    }
+
+    const at = createScrollOffsetReader(scrollElement);
+    const startSpacerSection = startSpacerSectionRef.current;
+    const rootRect = root.getBoundingClientRect();
+    // While windowing, the root is stuck to the scrollport, so its rect says nothing about where
+    // the table lays it out. The row group reserving the space of the rows above it is in normal
+    // flow just before it, and begins where the rows' space does.
+    const start =
+      startSpacerSection == null
+        ? at(rootRect.top)
+        : at(startSpacerSection.getBoundingClientRect().top);
+    const reservedEnd = endSpacerRef.current?.getBoundingClientRect().bottom ?? rootRect.bottom;
+    const nextInset = {
+      start: Math.max(0, start),
+      end: Math.max(0, scrollElement.scrollHeight - at(reservedEnd)),
+    };
+    setMeasuredInset((previousInset) =>
+      Math.abs(previousInset.start - nextInset.start) < 0.5 &&
+      // `scrollHeight` is a whole number of pixels; the end it is measured against is not.
+      Math.abs(previousInset.end - nextInset.end) < 1
+        ? previousInset
+        : nextInset,
+    );
+  });
+
   // Measured through the wrapper's ref rather than an effect: the wrapper is recreated when the
   // content appears, when the branch below switches, and when the `render` prop replaces the root,
   // and the observer has to follow it each time. Its content resizing is the observer's own
   // business, and a consumer writing the node inline hands over a new one on every render.
   const disconnectTrailingObserverRef = React.useRef<(() => void) | undefined>(undefined);
-  const trailingRef = useStableCallback((element: HTMLDivElement | null) => {
+  // The table layout measures everything around its section at once, trailing rows included.
+  const trailingRef = useStableCallback((element: HTMLElement | null) => {
     disconnectTrailingObserverRef.current?.();
     disconnectTrailingObserverRef.current = undefined;
 
@@ -1135,10 +1169,13 @@ export const Virtualizer = React.forwardRef(function Virtualizer<Value>(
 
     const win = ownerWindow(element);
     const measure = () => {
-      setTrailingHeight((previous) => {
-        const next = element.getBoundingClientRect().height;
-        return Math.abs(previous - next) < 1 ? previous : next;
-      });
+      if (isTable) {
+        measureTableSurroundings();
+        return;
+      }
+
+      const next = getLayoutHeight(element) || 0;
+      setTrailingHeight((previous) => (Math.abs(previous - next) < 1 ? previous : next));
     };
 
     measure();
@@ -1184,13 +1221,13 @@ export const Virtualizer = React.forwardRef(function Virtualizer<Value>(
     setMode,
   });
 
-  // The scrollport's padding is only read when one of its boxes changes, so unpadded lists never
-  // pay for the style lookup per render. Padding changes the content box the engine observes
-  // under `border-box` sizing, but under `content-box` with a fixed height only the border box
-  // moves, so that box is watched too. Every notification, the first included, re-reads the
-  // padding; an unchanged value keeps the previous state object, which is no render. Padding
-  // moved from one edge to the other without changing the total moves neither box and waits for
-  // the next resize.
+  // The scrollport's padding is only read when one of its boxes or its own styling changes, so
+  // unpadded lists never pay for the style lookup per render. Padding changes the content box the
+  // engine observes under `border-box` sizing, but under `content-box` with a fixed height only
+  // the border box moves, so that box is watched too. Padding moved from one edge to the other
+  // moves neither box, which is what the attributes are watched for. Every notification, the
+  // first included, re-reads the padding; an unchanged value keeps the previous state object,
+  // which is no render.
   const publishScrollportPadding = useStableCallback((element: HTMLElement) => {
     const nextPadding = getScrollportPadding(element);
     setScrollportPadding((previousPadding) =>
@@ -1214,9 +1251,15 @@ export const Virtualizer = React.forwardRef(function Virtualizer<Value>(
       return;
     }
 
-    const observer = new win.ResizeObserver(() => publishScrollportPadding(element));
-    observer.observe(element, { box: 'border-box' });
-    disconnectScrollportObserverRef.current = () => observer.disconnect();
+    const publish = () => publishScrollportPadding(element);
+    const boxObserver = new win.ResizeObserver(publish);
+    boxObserver.observe(element, { box: 'border-box' });
+    const styleObserver = new win.MutationObserver(publish);
+    styleObserver.observe(element, { attributeFilter: ['class', 'style'] });
+    disconnectScrollportObserverRef.current = () => {
+      boxObserver.disconnect();
+      styleObserver.disconnect();
+    };
   });
 
   useIsoLayoutEffect(() => {
@@ -1230,42 +1273,15 @@ export const Virtualizer = React.forwardRef(function Virtualizer<Value>(
   }, [enabled, publishScrollportPadding, rootSize]);
 
   // A table section's surroundings are measured when something around it can have moved: the
-  // scrollport was resized or padded differently, the layout was switched, or the rows after the
-  // reserved space changed. Not on every commit: the measurement decides which rows the window
-  // holds, and the window decides how the section is laid out, so a measurement that re-ran on
-  // the commit it caused could feed itself indefinitely. A header that wraps onto another line
-  // without the scrollport resizing is not caught, which is rare enough to leave.
+  // scrollport was resized or padded differently, the layout was switched, or the trailing rows
+  // were added, removed or, through their observer, resized. Not on every commit: the measurement
+  // decides which rows the window holds, and the window decides how the section is laid out, so a
+  // measurement that re-ran on the commit it caused could feed itself indefinitely. A header that
+  // wraps onto another line without the scrollport resizing is not caught, which is rare enough
+  // to leave.
   useIsoLayoutEffect(() => {
-    const scrollElement = scrollElementRef.current;
-    const root = rootElementRef.current;
-
-    if (!isTable || scrollElement == null || root == null) {
-      return;
-    }
-
-    const at = createScrollOffsetReader(scrollElement);
-    const startSpacerSection = startSpacerSectionRef.current;
-    const rootRect = root.getBoundingClientRect();
-    // While windowing, the root is stuck to the scrollport, so its rect says nothing about where
-    // the table lays it out. The row group reserving the space of the rows above it is in normal
-    // flow just before it, and begins where the rows' space does.
-    const start =
-      startSpacerSection == null
-        ? at(rootRect.top)
-        : at(startSpacerSection.getBoundingClientRect().top);
-    const reservedEnd = endSpacerRef.current?.getBoundingClientRect().bottom ?? rootRect.bottom;
-    const nextInset = {
-      start: Math.max(0, start),
-      end: Math.max(0, scrollElement.scrollHeight - at(reservedEnd)),
-    };
-    setMeasuredInset((previousInset) =>
-      Math.abs(previousInset.start - nextInset.start) < 0.5 &&
-      // `scrollHeight` is a whole number of pixels; the end it is measured against is not.
-      Math.abs(previousInset.end - nextInset.end) < 1
-        ? previousInset
-        : nextInset,
-    );
-  }, [enabled, hasTrailing, isTable, rootSize, scrollportPadding]);
+    measureTableSurroundings();
+  }, [enabled, hasTrailing, isTable, measureTableSurroundings, rootSize, scrollportPadding]);
 
   // In the table layout the scroll container is not the root but an ancestor of it, found and
   // bound from the root's ref rather than from a layout effect: an ancestor's own ref is not
@@ -1654,10 +1670,10 @@ export const Virtualizer = React.forwardRef(function Virtualizer<Value>(
       : renderGroupedWindow(windowEntries, rows, grouped, getGroupHeaderId, renderRow);
 
   // The scrollable content spans the rows plus what they are laid out inside of, which is the
-  // height a scrollport needs to show the collection without scrolling. An empty collection has
-  // nothing to surround, so it stays at zero.
-  const scrollableSize =
-    totalSize > 0 ? totalSize + rowsInsetTotal + trailingHeight : totalSize + trailingHeight;
+  // height a scrollport needs to show the collection without scrolling. An empty collection
+  // without trailing content has nothing to surround, so it stays at zero.
+  const contentSize = totalSize + trailingHeight;
+  const scrollableSize = contentSize > 0 ? contentSize + rowsInsetTotal : 0;
 
   const state: VirtualizerState = {
     // Items, not rows: a collection of empty groups renders their headers and is still empty.
@@ -1678,12 +1694,7 @@ export const Virtualizer = React.forwardRef(function Virtualizer<Value>(
         ...noScrollAnchoringStyle,
         ...(enabled ? { position: 'sticky', top: insetTop, bottom: insetBottom } : null),
       } as React.CSSProperties,
-      children: (
-        <React.Fragment>
-          {renderedRows}
-          {!enabled && trailing}
-        </React.Fragment>
-      ),
+      children: renderedRows,
     };
   } else {
     defaultProps = {
@@ -1777,24 +1788,32 @@ export const Virtualizer = React.forwardRef(function Virtualizer<Value>(
     props: [defaultProps, elementProps],
   });
 
-  if (!isTable || !enabled) {
+  if (!isTable) {
     return element;
   }
 
   // The row groups holding the space of the rows outside the window, on either side of the one
   // holding the rows: siblings of the root rather than part of it, since a row group holds rows
-  // alone. Trailing content is rows of the consumer's own after the reserved space, measured as
-  // part of the section's surroundings rather than on their own.
+  // alone. Trailing content is rows of the consumer's own after the reserved space, in a row group
+  // of their own whose size can be observed apart from the space before them.
   return (
     <React.Fragment>
-      <tbody ref={startSpacerSectionRef} style={noScrollAnchoringStyle}>
-        <tr ref={startSpacerRowRef} aria-hidden style={{ height: spacerHeight }} />
-      </tbody>
+      {enabled && (
+        <tbody ref={startSpacerSectionRef} style={noScrollAnchoringStyle}>
+          <tr ref={startSpacerRowRef} aria-hidden style={{ height: spacerHeight }} />
+        </tbody>
+      )}
       {element}
-      <tbody style={noScrollAnchoringStyle}>
-        <tr ref={endSpacerRef} aria-hidden style={{ height: endSpacerHeight }} />
-        {trailing}
-      </tbody>
+      {enabled && (
+        <tbody style={noScrollAnchoringStyle}>
+          <tr ref={endSpacerRef} aria-hidden style={{ height: endSpacerHeight }} />
+        </tbody>
+      )}
+      {hasTrailing && (
+        <tbody ref={trailingRef} style={noScrollAnchoringStyle}>
+          {trailing}
+        </tbody>
+      )}
     </React.Fragment>
   );
 }) as {

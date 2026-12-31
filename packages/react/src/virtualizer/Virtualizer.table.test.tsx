@@ -126,6 +126,19 @@ function getRow(label: string) {
   return screen.getByText(label).closest('tr')!;
 }
 
+/**
+ * Waits for a rendered frame, which is when resizes are reported. WebKit can skip rendering one
+ * when the content that resized is out of view.
+ */
+function nextFrame() {
+  return act(
+    () =>
+      new Promise<void>((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+      }),
+  );
+}
+
 describe('<Virtualizer /> table layout', () => {
   const { render } = createRenderer();
 
@@ -631,14 +644,11 @@ describe('<Virtualizer /> table layout', () => {
 
       const section = getSection();
       const trailing = screen.getByTestId('trailing');
-      // After the reserved space, in the row group that holds it.
+      // In a row group of its own, after the one reserving the space of the rows below the window.
       const spacerSection = section.nextElementSibling!;
-      expect(trailing.parentElement).toBe(spacerSection);
-      expect(trailing.previousElementSibling).toHaveAttribute('aria-hidden', 'true');
-      expect(spacerSection.lastElementChild).toBe(trailing);
-      expect(Array.from(spacerSection.children).every((child) => child.tagName === 'TR')).toBe(
-        true,
-      );
+      expect(spacerSection.firstElementChild).toHaveAttribute('aria-hidden', 'true');
+      expect(trailing.parentElement!.tagName).toBe('TBODY');
+      expect(trailing.parentElement).toBe(spacerSection.nextElementSibling);
 
       await waitFor(() =>
         expect(section.style.getPropertyValue('--total-size')).toBe(
@@ -654,6 +664,58 @@ describe('<Virtualizer /> table layout', () => {
       expect(trailing.getBoundingClientRect().bottom).toBeCloseTo(
         scroller.getBoundingClientRect().bottom,
         0,
+      );
+    });
+
+    it.each([
+      { name: 'while windowing', enabled: true },
+      { name: 'while virtualization is disabled', enabled: false },
+    ])('follows the height of trailing rows $name', async ({ enabled }) => {
+      function Test(props: { height: number }) {
+        return (
+          <TestTable
+            enabled={enabled}
+            items={createRows(50)}
+            trailing={
+              <tr>
+                <td colSpan={2} style={{ height: props.height, padding: 0 }}>
+                  Loading…
+                </td>
+              </tr>
+            }
+          />
+        );
+      }
+
+      const { rerender } = await render(<Test height={40} />);
+      const getTotalSize = () => getSection().style.getPropertyValue('--total-size');
+      await waitFor(() => expect(getTotalSize()).toBe(`${HEADER_HEIGHT + 50 * 20 + 40}px`));
+
+      await rerender(<Test height={200} />);
+      await nextFrame();
+      await waitFor(() => expect(getTotalSize()).toBe(`${HEADER_HEIGHT + 50 * 20 + 200}px`));
+      expect(screen.getByTestId('scroller').scrollHeight).toBe(HEADER_HEIGHT + 50 * 20 + 200);
+    });
+
+    it('resolves percentage scroll padding against a scroll container that is not positioned', async () => {
+      const actionsRef = React.createRef<Virtualizer.Actions>();
+      await render(
+        <TestTable
+          actionsRef={actionsRef}
+          items={createRows(200)}
+          scrollerStyle={{ scrollPaddingTop: 'calc(20% + 15px)' }}
+        />,
+      );
+      const scroller = screen.getByTestId('scroller');
+      await screen.findByText('Item 1');
+      expect(getComputedStyle(scroller).position).toBe('static');
+
+      await act(async () => actionsRef.current?.scrollToIndex(100, { align: 'start' }));
+
+      await waitFor(() =>
+        expect(
+          getRow('Item 101').getBoundingClientRect().top - scroller.getBoundingClientRect().top,
+        ).toBeCloseTo(0.2 * SCROLLER_HEIGHT + 15, 0),
       );
     });
 

@@ -755,6 +755,40 @@ describe('<Virtualizer /> standalone', () => {
     expect(actionsRef.current?.getIndexAtOffset(9)).toBe(0);
   });
 
+  it.skipIf(isJSDOM)('follows scrollport padding that moves between its edges', async () => {
+    vi.restoreAllMocks();
+
+    const actionsRef = React.createRef<Virtualizer.Actions>();
+    const items = createItems(100);
+
+    function Test(props: { paddingTop: number; paddingBottom: number }) {
+      return (
+        <TestListbox
+          actionsRef={actionsRef}
+          estimatedItemHeight={20}
+          overscanPx={0}
+          style={{ boxSizing: 'border-box', height: 100, ...props }}
+          items={items}
+        />
+      );
+    }
+
+    const { rerender } = await render(<Test paddingTop={16} paddingBottom={0} />);
+    await screen.findByText('Item 1');
+    await waitFor(() => expect(actionsRef.current?.getItemMetrics(0)?.offset).toBe(16));
+    // The first size reports read the padding too; let them pass, so that only the change is left
+    // to notice it.
+    await act(
+      () =>
+        new Promise<void>((resolve) => {
+          setTimeout(resolve, 300);
+        }),
+    );
+
+    await rerender(<Test paddingTop={0} paddingBottom={16} />);
+    await waitFor(() => expect(actionsRef.current?.getItemMetrics(0)?.offset).toBe(0));
+  });
+
   it('returns no geometry for an empty collection', async () => {
     const actionsRef = React.createRef<Virtualizer.Actions>();
 

@@ -2,7 +2,7 @@ import { clamp } from '@base-ui/utils/clamp';
 import { ownerDocument, ownerWindow } from '@base-ui/utils/owner';
 import type { RowWindow, RowsGeometry } from './geometry';
 import { getLaidOutRowElements } from './getLaidOutRowElements';
-import { getLayoutScale, toScrollOffset } from './scrollport';
+import { getLayoutHeight, getLayoutScale, toScrollOffset } from './scrollport';
 import type { RowsInset } from './scrollport';
 import { getMaxScrollOffset } from '../utils/scrollEdges';
 import type { VirtualizerRow } from '../internals/virtualization/types';
@@ -1144,19 +1144,26 @@ function resolveScrollPadding(scrollElement: HTMLElement, value: string) {
   }
 
   // Computed scroll-padding preserves percentages and calculations. Resolve them through layout
-  // against the scrollport's corresponding dimension, as required by CSS Scroll Snap.
-  const probe = ownerDocument(scrollElement).createElement('div');
-  Object.assign(probe.style, {
+  // against the scrollport's corresponding dimension, as required by CSS Scroll Snap. The probe
+  // is given a parent of that height, since the scroll element is not necessarily positioned and
+  // a percentage would then resolve against an ancestor of it.
+  const doc = ownerDocument(scrollElement);
+  const scrollport = doc.createElement('div');
+  Object.assign(scrollport.style, {
     boxSizing: 'border-box',
-    height: value,
+    height: `${scrollElement.clientHeight}px`,
     pointerEvents: 'none',
     position: 'absolute',
+    top: '0px',
     visibility: 'hidden',
     width: '0px',
   });
-  scrollElement.append(probe);
-  const pixels = probe.getBoundingClientRect().height;
-  probe.remove();
+  const probe = doc.createElement('div');
+  Object.assign(probe.style, { boxSizing: 'border-box', height: value });
+  scrollport.append(probe);
+  scrollElement.append(scrollport);
+  const pixels = getLayoutHeight(probe);
+  scrollport.remove();
 
   return Number.isFinite(pixels) ? Math.max(0, pixels) : 0;
 }

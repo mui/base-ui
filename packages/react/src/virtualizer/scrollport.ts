@@ -35,25 +35,32 @@ export function getContentHeight(element: HTMLElement) {
 }
 
 /**
- * The factor an ancestor transform — a popup mid entrance animation — scales the scrollport's
- * client rect by. Rects are in the viewport's space; scroll offsets are in layout space, and the
- * scrollport's rect against its layout height gives the factor back. That height is read from
- * computed style rather than `offsetHeight`, which rounds to whole pixels: a popup sized by its
- * positioner is rarely a whole number of pixels tall, and the rounding would read as a transform.
+ * An element's border-box height in layout space, which no transform scales, or `NaN` when it has
+ * no box. Read from computed style rather than `offsetHeight`, which rounds to whole pixels.
  * Under `content-box` the computed height is the content alone, without the padding, the borders
  * or a horizontal scrollbar that takes up space; the last two are whole pixels, so the rounded
  * difference of the two DOM heights restores them exactly.
  */
+export function getLayoutHeight(element: HTMLElement) {
+  const styles = ownerWindow(element).getComputedStyle(element);
+  const height = Number.parseFloat(styles.height);
+  return styles.boxSizing === 'border-box'
+    ? height
+    : height +
+        Number.parseFloat(styles.paddingTop) +
+        Number.parseFloat(styles.paddingBottom) +
+        (element.offsetHeight - element.clientHeight);
+}
+
+/**
+ * The factor an ancestor transform — a popup mid entrance animation — scales the scrollport's
+ * client rect by. Rects are in the viewport's space; scroll offsets are in layout space, and the
+ * scrollport's rect against its layout height gives the factor back. A popup sized by its
+ * positioner is rarely a whole number of pixels tall, so a rounded height would read as a
+ * transform.
+ */
 export function getLayoutScale(scrollElement: HTMLElement, scrollElementRect: DOMRect) {
-  const styles = ownerWindow(scrollElement).getComputedStyle(scrollElement);
-  let layoutHeight = Number.parseFloat(styles.height);
-  if (styles.boxSizing !== 'border-box') {
-    layoutHeight +=
-      Number.parseFloat(styles.paddingTop) +
-      Number.parseFloat(styles.paddingBottom) +
-      (scrollElement.offsetHeight - scrollElement.clientHeight);
-  }
-  const measuredScale = scrollElementRect.height / layoutHeight;
+  const measuredScale = scrollElementRect.height / getLayoutHeight(scrollElement);
   return Number.isFinite(measuredScale) && measuredScale > 0 ? measuredScale : 1;
 }
 
