@@ -1679,6 +1679,27 @@ describe('<CheckboxGroup />', () => {
       expect(onFormSubmit.mock.lastCall?.[0]).toEqual({ fruits: ['apple'] });
     });
 
+    it('submits a nested group that the outer group does not track', async () => {
+      const onFormSubmit = vi.fn();
+      const { user } = await render(
+        <Form onFormSubmit={onFormSubmit}>
+          <Field.Root name="fruits">
+            <CheckboxGroup>
+              <Checkbox.Root value="apple" />
+              <CheckboxGroup>
+                <Checkbox.Root value="fuji" data-testid="fuji" />
+              </CheckboxGroup>
+            </CheckboxGroup>
+          </Field.Root>
+          <button type="submit">Submit</button>
+        </Form>,
+      );
+
+      await user.click(screen.getByTestId('fuji'));
+      await user.click(screen.getByText('Submit'));
+      expect(onFormSubmit.mock.lastCall?.[0]).toEqual({ fruits: ['fuji'] });
+    });
+
     it('keeps the error of the outer group when only a nested group changes', async () => {
       function App() {
         const [value, setValue] = React.useState<string[]>([]);

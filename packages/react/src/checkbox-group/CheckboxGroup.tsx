@@ -120,7 +120,14 @@ export const CheckboxGroup = React.forwardRef(function CheckboxGroup(
   const parentGroup = useCheckboxGroupContext();
   const outerGroup =
     parentGroup?.validation === validation && !parentGroup.disabled ? parentGroup : undefined;
-  useRegisterFieldControl(controlRef, value, getFormValue, !disabled && !outerGroup, fieldName);
+  useRegisterFieldControl(
+    controlRef,
+    value,
+    getFormValue,
+    // In a named field, the group that changed last provides the submitted value.
+    !disabled && (!!fieldName || !outerGroup),
+    fieldName,
+  );
 
   useIsoLayoutEffect(() => {
     setFilled(value.length > 0);
