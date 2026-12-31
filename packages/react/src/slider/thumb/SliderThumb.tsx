@@ -170,6 +170,15 @@ export const SliderThumb = React.forwardRef(function SliderThumb(
   const thumbValue = sliderValues[index];
   const thumbValuePercent = valueToPercent(thumbValue, min, max);
 
+  // The furthest values the keyboard can move this thumb to.
+  const minDistance = step * minStepsBetweenValues;
+  const lowerBound = Number.isFinite(sliderValues[index - 1])
+    ? getNewValue(sliderValues[index - 1], minDistance, 1, min, max)
+    : min;
+  const upperBound = Number.isFinite(sliderValues[index + 1])
+    ? getNewValue(sliderValues[index + 1], minDistance, -1, min, max)
+    : max;
+
   const visibility = useSliderVisibility(context, thumbValuePercent);
 
   const startEdge = vertical ? 'bottom' : 'insetInlineStart';
@@ -227,6 +236,12 @@ export const SliderThumb = React.forwardRef(function SliderThumb(
       'aria-labelledby': ariaLabelledByProp ?? (ariaLabel == null ? labelId : undefined),
       'aria-describedby': ariaDescribedByProp,
       'aria-orientation': orientation,
+      // The native `min` and `max` stay the slider's own, as `min` is also the origin of the steps.
+      ...(range &&
+        thumbValue !== undefined && {
+          'aria-valuemin': Math.min(thumbValue, lowerBound),
+          'aria-valuemax': Math.max(thumbValue, upperBound),
+        }),
       'aria-valuenow': thumbValue,
       'aria-valuetext': ariaValueText,
       disabled,
@@ -285,13 +300,9 @@ export const SliderThumb = React.forwardRef(function SliderThumb(
 
         let newValue: number;
         if (key === END) {
-          newValue = Number.isFinite(sliderValues[index + 1])
-            ? sliderValues[index + 1] - step * minStepsBetweenValues
-            : max;
+          newValue = upperBound;
         } else if (key === HOME) {
-          newValue = Number.isFinite(sliderValues[index - 1])
-            ? sliderValues[index - 1] + step * minStepsBetweenValues
-            : min;
+          newValue = lowerBound;
         } else {
           // The remaining keys are the arrow and page keys.
           const forward =

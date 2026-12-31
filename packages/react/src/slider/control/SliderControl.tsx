@@ -278,6 +278,21 @@ export const SliderControl = React.forwardRef(function SliderControl(
     reason: typeof REASONS.trackPress | typeof REASONS.drag,
     nativeEvent: TouchEvent | PointerEvent,
   ) {
+    // Collisions can push a disabled thumb or swap with it, so ignore a move that would.
+    const nextValues = finger.value as number[];
+    let blocked = false;
+    thumbMap.forEach((thumb) => {
+      const index = thumb.valueIndex ?? thumb.index;
+      blocked ||=
+        !!thumb.disabled &&
+        // Resolving a collision also rounds away floating-point noise.
+        (index === finger.thumbIndex || Math.abs(nextValues[index] - values[index]) > 1e-7);
+    });
+
+    if (blocked) {
+      return;
+    }
+
     const applied = setValue(
       finger.value,
       createChangeEventDetails(reason, nativeEvent, undefined, {

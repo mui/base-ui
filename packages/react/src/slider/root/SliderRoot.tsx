@@ -149,7 +149,12 @@ export const SliderRoot = React.forwardRef(function SliderRoot<
 
   useRegisterFieldControl(validation.inputRef, fieldValue, undefined, !disabled, nameProp);
 
-  useValueChanged(fieldValue, () => {
+  useValueChanged(fieldValue, (previousValue) => {
+    // An inline `value={[a, b]}` is a new array on every render.
+    if (areValuesEqual(fieldValue, previousValue)) {
+      return;
+    }
+
     clearErrors(name);
 
     validation.change(fieldValue);

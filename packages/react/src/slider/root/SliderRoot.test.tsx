@@ -216,6 +216,81 @@ describe('<Slider.Root />', () => {
       expect(thumb1.querySelector('input')).toHaveAttribute('aria-valuetext', '44 start range');
       expect(thumb2.querySelector('input')).toHaveAttribute('aria-valuetext', '50 end range');
     });
+
+    it('exposes the bounds that neighboring values leave for each range thumb', async () => {
+      const { user } = await render(
+        <TestMultiThumbSlider defaultValue={[20, 50, 80]} minStepsBetweenValues={5} />,
+      );
+      const sliders = screen.getAllByRole('slider');
+      const getBounds = () =>
+        sliders.map((slider) => [
+          slider.getAttribute('aria-valuemin'),
+          slider.getAttribute('aria-valuemax'),
+        ]);
+
+      expect(getBounds()).toEqual([
+        ['0', '45'],
+        ['25', '75'],
+        ['55', '100'],
+      ]);
+
+      await user.keyboard('[Tab]');
+      expect(sliders[0]).toHaveFocus();
+      await user.keyboard(`[${END}]`);
+
+      expect(sliders[0]).toHaveAttribute('aria-valuenow', '45');
+      expect(getBounds()).toEqual([
+        ['0', '45'],
+        ['50', '75'],
+        ['55', '100'],
+      ]);
+    });
+
+    it.each([
+      { name: 'End', values: [0.2, 0.5], index: 0, bound: 'aria-valuemax', expected: '0.4' },
+      { name: 'Home', values: [0.4, 0.7], index: 1, bound: 'aria-valuemin', expected: '0.5' },
+    ])(
+      'reaches the exposed decimal bound with $name',
+      async ({ name, values, index, bound, expected }) => {
+        const { user } = await render(
+          <TestRangeSlider defaultValue={values} step={0.1} minStepsBetweenValues={1} max={1} />,
+        );
+        const slider = screen.getAllByRole('slider')[index];
+        await act(async () => slider.focus());
+        expect(slider).toHaveAttribute(bound, expected);
+        expect(slider).toHaveAttribute('aria-valuenow', String(values[index]));
+        await user.keyboard(`[${name}]`);
+        expect(slider).toHaveAttribute('aria-valuenow', expected);
+      },
+    );
+
+    it('does not change the value when End is pressed at the decimal bound', async () => {
+      const onValueChange = vi.fn();
+      const { user } = await render(
+        <TestRangeSlider
+          defaultValue={[0.3, 0.4]}
+          step={0.1}
+          minStepsBetweenValues={1}
+          max={1}
+          onValueChange={onValueChange}
+        />,
+      );
+      const [start] = screen.getAllByRole('slider');
+      await user.tab();
+      expect(start).toHaveFocus();
+      expect(start).toHaveAttribute('aria-valuenow', '0.3');
+      await user.keyboard('[End]');
+      expect(onValueChange).not.toHaveBeenCalled();
+      expect(start).toHaveAttribute('aria-valuemax', '0.3');
+    });
+
+    it('keeps the current value inside the exposed bounds when values are too close', async () => {
+      await render(<TestRangeSlider defaultValue={[20, 22]} minStepsBetweenValues={5} />);
+      const [start, end] = screen.getAllByRole('slider');
+
+      expect(start).toHaveAttribute('aria-valuemax', '20');
+      expect(end).toHaveAttribute('aria-valuemin', '22');
+    });
   });
 
   describe.skipIf(isJSDOM || isWebKit)('rtl', () => {
@@ -3569,6 +3644,37 @@ describe('<Slider.Root />', () => {
         expect(validateSpy.mock.calls.length).toBe(initialCallCount + 1);
         expect(validateSpy.mock.lastCall?.[0]).toBe(5);
         expect(slider).toHaveAttribute('aria-invalid', 'true');
+      });
+
+      it('does not revalidate when a controlled range is recreated with the same values', async () => {
+        const validate = vi.fn();
+
+        function App({ value }: { value: number }) {
+          return (
+            <Field.Root
+              validationMode="onChange"
+              validate={validate}
+              render={(props) => (
+                <div {...props}>
+                  <Slider.Root value={[value, 80]}>
+                    <Slider.Control>
+                      <Slider.Thumb index={0} />
+                      <Slider.Thumb index={1} />
+                    </Slider.Control>
+                  </Slider.Root>
+                </div>
+              )}
+            />
+          );
+        }
+
+        const { setProps } = await render(<App value={20} />);
+        expect(validate).not.toHaveBeenCalled();
+
+        await setProps({ value: 30 });
+        await flushMicrotasks();
+        expect(validate).toHaveBeenCalledTimes(1);
+        expect(validate.mock.lastCall?.[0]).toEqual([30, 80]);
       });
 
       it('receives an array value for range sliders', async () => {
