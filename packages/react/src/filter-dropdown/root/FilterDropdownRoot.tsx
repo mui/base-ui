@@ -114,23 +114,28 @@ export function FilterDropdownRoot(props: FilterDropdownRoot.Props): React.JSX.E
     },
   );
 
-  const handleItemsChange = useStableCallback((previousItems: readonly (HTMLElement | null)[]) => {
-    const items = listRef.current;
-    const activeIndex = getActiveIndex();
+  const handleItemsChange = useStableCallback(
+    (previousItems: readonly (HTMLElement | null)[] | null) => {
+      if (previousItems === null) {
+        return;
+      }
+      const items = listRef.current;
+      const activeIndex = getActiveIndex();
 
-    // A positional highlight must not silently move to another item. A change that leaves the
-    // highlighted item in place keeps it, such as an item appended after it or one that renders
-    // once before the query filters it out. A query change already reset the highlight.
-    if (
-      activeIndex != null &&
-      items[activeIndex] != null &&
-      items[activeIndex] === previousItems[activeIndex]
-    ) {
-      return;
-    }
+      // A positional highlight must not silently move to another item. A change that leaves the
+      // highlighted item in place keeps it, such as an item appended after it or one that renders
+      // once before the query filters it out. A query change already reset the highlight.
+      if (
+        activeIndex != null &&
+        items[activeIndex] != null &&
+        items[activeIndex] === previousItems[activeIndex]
+      ) {
+        return;
+      }
 
-    setActiveIndex(autoHighlightEnabled && items.length > 0 ? 0 : null);
-  });
+      setActiveIndex(autoHighlightEnabled && items.length > 0 ? 0 : null);
+    },
+  );
 
   // Re-runs on the registry snapshot published once every item in the commit has registered,
   // and on the committed query, because a controlled consumer can reject a proposed change. It
