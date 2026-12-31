@@ -12,7 +12,9 @@ import {
 } from '@mui/internal-test-utils';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { Menu } from '@base-ui/react/menu';
+import { Menubar } from '@base-ui/react/menubar';
 import { Dialog } from '@base-ui/react/dialog';
+import { Popover } from '@base-ui/react/popover';
 import { AlertDialog } from '@base-ui/react/alert-dialog';
 import { platform } from '@base-ui/utils/platform';
 import {
@@ -1577,6 +1579,164 @@ describe('<Menu.Root />', () => {
 
       expect(submenuListener).toHaveBeenCalled();
     });
+  });
+
+  it('does not navigate the Menubar from a separate menu', async () => {
+    const { user } = await render(
+      <Menubar>
+        <Menu.Root open>
+          <Menu.Trigger>File</Menu.Trigger>
+          <Menu.Portal>
+            <Menu.Positioner>
+              <Menu.Popup>
+                <Menu.Root open>
+                  <Menu.Portal>
+                    <Menu.Positioner>
+                      <Menu.Popup>
+                        <Menu.Item>Nested</Menu.Item>
+                      </Menu.Popup>
+                    </Menu.Positioner>
+                  </Menu.Portal>
+                </Menu.Root>
+              </Menu.Popup>
+            </Menu.Positioner>
+          </Menu.Portal>
+        </Menu.Root>
+        <Menu.Root>
+          <Menu.Trigger>Edit</Menu.Trigger>
+        </Menu.Root>
+      </Menubar>,
+    );
+    const item = screen.getByText('Nested');
+    await act(async () => item.focus());
+    expect(item).toHaveFocus();
+    await user.keyboard('[ArrowRight]');
+    expect(item).toHaveFocus();
+  });
+
+  it.each(['ArrowRight', 'End'])(
+    'does not navigate a Menubar containing the menu portal when %s is pressed in a nested popup',
+    async (key) => {
+      const container = React.createRef<HTMLDivElement>();
+      const { user } = await render(
+        <Menubar ref={container}>
+          <Menu.Root open>
+            <Menu.Trigger>File</Menu.Trigger>
+            <Menu.Portal container={container}>
+              <Menu.Positioner>
+                <Menu.Popup>
+                  <Popover.Root open>
+                    <Popover.Portal>
+                      <Popover.Positioner>
+                        <Popover.Popup>
+                          <button>Nested</button>
+                        </Popover.Popup>
+                      </Popover.Positioner>
+                    </Popover.Portal>
+                  </Popover.Root>
+                </Menu.Popup>
+              </Menu.Positioner>
+            </Menu.Portal>
+          </Menu.Root>
+          <Menu.Root>
+            <Menu.Trigger>Edit</Menu.Trigger>
+          </Menu.Root>
+        </Menubar>,
+      );
+      const button = screen.getByText('Nested');
+      expect(container.current).toContainElement(button);
+      await act(async () => button.focus());
+      expect(button).toHaveFocus();
+
+      await user.keyboard(`[${key}]`);
+      await flushMicrotasks();
+      expect(button).toHaveFocus();
+    },
+  );
+
+  it('moves a horizontal parent menu when ArrowLeft closes its vertical submenu', async () => {
+    const { user } = await render(
+      <Menu.Root defaultOpen orientation="horizontal">
+        <Menu.Portal>
+          <Menu.Positioner>
+            <Menu.Popup>
+              <Menu.Item>First</Menu.Item>
+              <Menu.SubmenuRoot>
+                <Menu.SubmenuTrigger>More</Menu.SubmenuTrigger>
+                <Menu.Portal>
+                  <Menu.Positioner>
+                    <Menu.Popup>
+                      <Menu.Item>Nested</Menu.Item>
+                    </Menu.Popup>
+                  </Menu.Positioner>
+                </Menu.Portal>
+              </Menu.SubmenuRoot>
+              <Menu.Item>Last</Menu.Item>
+            </Menu.Popup>
+          </Menu.Positioner>
+        </Menu.Portal>
+      </Menu.Root>,
+    );
+
+    const first = screen.getByRole('menuitem', { name: 'First' });
+    const submenuTrigger = screen.getByRole('menuitem', { name: 'More' });
+    await act(async () => first.focus());
+    await user.keyboard('[ArrowRight]');
+    await waitFor(() => {
+      expect(submenuTrigger).toHaveFocus();
+    });
+    await user.keyboard('[ArrowDown]');
+    await waitFor(() => {
+      expect(screen.getByRole('menuitem', { name: 'Nested' })).toHaveFocus();
+    });
+
+    await user.keyboard('[ArrowLeft]');
+    await waitFor(() => {
+      expect(first).toHaveFocus();
+    });
+    expect(submenuTrigger).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('keeps a submenu open when ArrowLeft is pressed in a separate menu nested in it', async () => {
+    const { user } = await render(
+      <Menu.Root defaultOpen>
+        <Menu.Portal>
+          <Menu.Positioner>
+            <Menu.Popup>
+              <Menu.SubmenuRoot defaultOpen>
+                <Menu.SubmenuTrigger>More</Menu.SubmenuTrigger>
+                <Menu.Portal>
+                  <Menu.Positioner>
+                    <Menu.Popup>
+                      <Menu.Root defaultOpen>
+                        <Menu.Portal>
+                          <Menu.Positioner>
+                            <Menu.Popup>
+                              <Menu.Item>One</Menu.Item>
+                            </Menu.Popup>
+                          </Menu.Positioner>
+                        </Menu.Portal>
+                      </Menu.Root>
+                    </Menu.Popup>
+                  </Menu.Positioner>
+                </Menu.Portal>
+              </Menu.SubmenuRoot>
+            </Menu.Popup>
+          </Menu.Positioner>
+        </Menu.Portal>
+      </Menu.Root>,
+    );
+
+    const submenuTrigger = screen.getByRole('menuitem', { name: 'More' });
+    const item = screen.getByRole('menuitem', { name: 'One' });
+    await act(async () => item.focus());
+    expect(item).toHaveFocus();
+    expect(submenuTrigger).toHaveAttribute('aria-expanded', 'true');
+
+    await user.keyboard('[ArrowLeft]');
+    await flushMicrotasks();
+    expect(submenuTrigger).toHaveAttribute('aria-expanded', 'true');
+    expect(item).toHaveFocus();
   });
 
   describe('sibling submenus', () => {
