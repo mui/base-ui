@@ -327,7 +327,7 @@ Renders a `<div>` element.
 
 | Attribute           | Type     | Description                                  |
 | :------------------ | :------- | :------------------------------------------- |
-| data-open           | -        | Present when the accordion panel is open.    |
+| data-open           | -        | Present when the accordion item is open.     |
 | data-orientation    | -        | Indicates the orientation of the accordion.  |
 | data-disabled       | -        | Present when the accordion item is disabled. |
 | data-index          | `number` | Indicates the index of the accordion item.   |
@@ -445,12 +445,12 @@ declare namespace AccordionPanelDataAttributes {
    * @type number
    */
   const index: 'data-index';
-  /** Present when the accordion panel is open. */
+  /** Present when the accordion item is disabled. */
+  const disabled: 'data-disabled';
+  /** Present when the accordion item is open. */
   const open: 'data-open';
   /** Indicates the orientation of the accordion. */
   const orientation: 'data-orientation';
-  /** Present when the accordion item is disabled. */
-  const disabled: 'data-disabled';
   /** Present when the panel begins animating in. */
   const startingStyle: 'data-starting-style';
   /** Present when the panel is animating out. */
