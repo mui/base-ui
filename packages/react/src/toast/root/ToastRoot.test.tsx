@@ -312,6 +312,96 @@ describe('<Toast.Root />', () => {
     expect(root).toHaveAttribute('aria-describedby', description.id);
   });
 
+  it('preserves explicit aria-label and aria-describedby for description-only toasts', async () => {
+    await render(
+      <Toast.Provider>
+        <Toast.Viewport>
+          <Toast.Root
+            toast={{ id: 'desc-only-label', description: 'Saved changes' }}
+            aria-label="Notification"
+            data-testid="root"
+          >
+            <Toast.Description data-testid="description" />
+          </Toast.Root>
+          <Toast.Root
+            toast={{ id: 'desc-only-render-label', description: 'Saved changes' }}
+            render={<div aria-label="Rendered notification" />}
+            data-testid="render-root"
+          >
+            <Toast.Description data-testid="render-description" />
+          </Toast.Root>
+        </Toast.Viewport>
+      </Toast.Provider>,
+    );
+
+    const root = screen.getByTestId('root');
+    const description = screen.getByTestId('description');
+    expect(root).toHaveAttribute('aria-label', 'Notification');
+    expect(root).not.toHaveAttribute('aria-labelledby');
+    expect(root).toHaveAttribute('aria-describedby', description.id);
+
+    const renderRoot = screen.getByTestId('render-root');
+    const renderDescription = screen.getByTestId('render-description');
+    expect(renderRoot).toHaveAttribute('aria-label', 'Rendered notification');
+    expect(renderRoot).not.toHaveAttribute('aria-labelledby');
+    expect(renderRoot).toHaveAttribute('aria-describedby', renderDescription.id);
+  });
+
+  it('preserves explicit aria-labelledby and aria-describedby for description-only toasts', async () => {
+    await render(
+      <Toast.Provider>
+        <Toast.Viewport>
+          <span id="custom-label">Custom label</span>
+          <Toast.Root
+            toast={{ id: 'desc-only-labelledby', description: 'Saved changes' }}
+            aria-labelledby="custom-label"
+            data-testid="root"
+          >
+            <Toast.Description data-testid="description" />
+          </Toast.Root>
+          <Toast.Root
+            toast={{ id: 'desc-only-render-labelledby', description: 'Saved changes' }}
+            render={<div aria-labelledby="custom-label" />}
+            data-testid="render-root"
+          >
+            <Toast.Description data-testid="render-description" />
+          </Toast.Root>
+        </Toast.Viewport>
+      </Toast.Provider>,
+    );
+
+    const root = screen.getByTestId('root');
+    const description = screen.getByTestId('description');
+    expect(root).toHaveAttribute('aria-labelledby', 'custom-label');
+    expect(root).toHaveAttribute('aria-describedby', description.id);
+
+    const renderRoot = screen.getByTestId('render-root');
+    const renderDescription = screen.getByTestId('render-description');
+    expect(renderRoot).toHaveAttribute('aria-labelledby', 'custom-label');
+    expect(renderRoot).toHaveAttribute('aria-describedby', renderDescription.id);
+  });
+
+  it('falls back to description when explicit aria-label is whitespace-only', async () => {
+    await render(
+      <Toast.Provider>
+        <Toast.Viewport>
+          <Toast.Root
+            toast={{ id: 'desc-only-blank-label', description: 'Saved changes' }}
+            aria-label="   "
+            data-testid="root"
+          >
+            <Toast.Description data-testid="description" />
+          </Toast.Root>
+        </Toast.Viewport>
+      </Toast.Provider>,
+    );
+
+    const root = screen.getByTestId('root');
+    const description = screen.getByTestId('description');
+    expect(root).toHaveAttribute('aria-labelledby', description.id);
+    expect(root).not.toHaveAttribute('aria-describedby');
+  });
+
   it.skipIf(isJSDOM)('recalculates height when content mutates', async () => {
     function ToastList() {
       return Toast.useToastManager().toasts.map((toastItem) => (
