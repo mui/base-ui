@@ -73,8 +73,23 @@ const FieldRootInner = React.forwardRef(function FieldRootInner(
     }
   }, [dirtyProp]);
 
+  const [validityData, setValidityData] = React.useState<FieldValidityData>({
+    state: DEFAULT_VALIDITY_STATE,
+    error: '',
+    errors: [],
+    value: null,
+    initialValue: null,
+  });
+
   const setDirty: typeof setDirtyUnwrapped = useStableCallback((value) => {
-    if (dirtyProp !== undefined) {
+    // A control enabled with a new value can still be comparing against the previous
+    // render's initialValue. Its first registered value is pristine.
+    if (
+      dirtyProp !== undefined ||
+      (value &&
+        'initialValue' in field &&
+        !Object.is(field.initialValue, validityData.initialValue))
+    ) {
       return;
     }
 
@@ -98,14 +113,6 @@ const FieldRootInner = React.forwardRef(function FieldRootInner(
   );
 
   const invalid = invalidProp === true || !!getFormError(errors, effectiveName);
-
-  const [validityData, setValidityData] = React.useState<FieldValidityData>({
-    state: DEFAULT_VALIDITY_STATE,
-    error: '',
-    errors: [],
-    value: null,
-    initialValue: null,
-  });
 
   // App-controlled invalidity (the `invalid` prop and `<Form>` errors) keeps the field marked
   // invalid even while disabled. Only computed validity (native constraints and `validate`)
@@ -143,6 +150,7 @@ const FieldRootInner = React.forwardRef(function FieldRootInner(
     invalid,
     markedDirtyRef,
     name,
+    setDirty,
     setRegisteredFieldName,
     field,
     setValidityData,
