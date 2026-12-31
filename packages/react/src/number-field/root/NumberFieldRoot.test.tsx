@@ -751,6 +751,7 @@ describe('<NumberField />', () => {
 
       expect(onValueCommitted.mock.calls.length).toBe(1);
       expect(onValueCommitted.mock.calls[0][0]).toBe(null);
+      expect(onValueCommitted.mock.calls[0][1].reason).toBe(REASONS.inputClear);
     });
 
     it('reports and displays the clamped value on blur, not the raw input', async () => {
@@ -2511,6 +2512,83 @@ describe('<NumberField />', () => {
       expect(input).toHaveAttribute('data-dirty', '');
     });
 
+    it('updates [data-dirty] when the controlled value changes externally', async () => {
+      function App() {
+        const [value, setValue] = React.useState<number | null>(1);
+        return (
+          <Field.Root>
+            <NumberField value={value} onValueChange={setValue} />
+            <button onClick={() => setValue(2)}>change</button>
+            <button onClick={() => setValue(1)}>reset</button>
+          </Field.Root>
+        );
+      }
+
+      await render(<App />);
+      const input = screen.getByRole('textbox');
+      expect(input).not.toHaveAttribute('data-dirty');
+
+      fireEvent.click(screen.getByText('change'));
+      expect(input).toHaveAttribute('data-dirty', '');
+
+      fireEvent.click(screen.getByText('reset'));
+      expect(input).not.toHaveAttribute('data-dirty');
+
+      fireEvent.change(input, { target: { value: '7' } });
+      expect(input).toHaveAttribute('data-dirty', '');
+
+      fireEvent.click(screen.getByText('reset'));
+      expect(input).not.toHaveAttribute('data-dirty');
+    });
+
+    it('keeps updating [data-dirty] while the field is disabled after being enabled', async () => {
+      function App(props: NumberFieldBase.Root.Props) {
+        return (
+          <Field.Root>
+            <NumberField {...props} />
+          </Field.Root>
+        );
+      }
+
+      const { setProps } = await render(<App value={1} disabled={false} />);
+      const input = screen.getByRole('textbox');
+      expect(input).not.toHaveAttribute('data-dirty');
+
+      await setProps({ value: 2, disabled: false });
+      expect(input).toHaveAttribute('data-dirty', '');
+
+      await setProps({ value: 2, disabled: true });
+      expect(input).toHaveAttribute('data-dirty', '');
+
+      await setProps({ value: 1, disabled: true });
+      expect(input).not.toHaveAttribute('data-dirty');
+
+      await setProps({ value: 1, disabled: false });
+      expect(input).not.toHaveAttribute('data-dirty');
+    });
+
+    it('keeps a field pristine when it is enabled with a new value', async () => {
+      function App(props: { value: number; disabled: boolean }) {
+        return (
+          <Field.Root>
+            <NumberField {...props} />
+          </Field.Root>
+        );
+      }
+
+      const { setProps } = await render(<App value={1} disabled />);
+      const input = screen.getByRole('textbox');
+
+      await setProps({ value: 2, disabled: true });
+      expect(input).not.toHaveAttribute('data-dirty');
+
+      await setProps({ value: 1, disabled: false });
+      expect(input).not.toHaveAttribute('data-dirty');
+
+      await setProps({ value: 2, disabled: false });
+      expect(input).toHaveAttribute('data-dirty', '');
+    });
+
     describe('[data-filled]', () => {
       it('adds [data-filled] attribute when filled', async () => {
         await render(
@@ -3489,6 +3567,52 @@ describe('<NumberField />', () => {
 
       expect(input).toHaveValue('1235');
       expect(onValueChange.mock.lastCall?.[0]).toBe(1235);
+    });
+
+    it('leaves the field unchanged when the paste is canceled', async () => {
+      const onValueChange = vi.fn((_value, details) => {
+        if (details.reason === REASONS.inputPaste) {
+          details.cancel();
+        }
+      });
+      const onValueCommitted = vi.fn();
+      const props = { defaultValue: 123, onValueChange, onValueCommitted };
+      const { setProps } = await render(<NumberField {...props} />);
+      const input = screen.getByRole<HTMLInputElement>('textbox');
+
+      await act(async () => input.focus());
+      input.setSelectionRange(1, 1);
+      pasteText(input, '5');
+      expect(onValueChange.mock.calls.map((call) => call[0])).toEqual([1523]);
+      await setProps(props);
+      expect(input).toHaveValue('123');
+      expect([input.selectionStart, input.selectionEnd]).toEqual([1, 1]);
+
+      await act(async () => input.blur());
+      expect(input).toHaveValue('123');
+      expect(onValueChange).toHaveBeenCalledOnce();
+      expect(onValueCommitted).not.toHaveBeenCalled();
+    });
+
+    it('keeps the unsaved text when a paste over it is canceled', async () => {
+      const onValueChange = vi.fn((_value, details) => {
+        if (details.reason === REASONS.inputPaste) {
+          details.cancel();
+        }
+      });
+      const { setProps } = await render(<NumberField onValueChange={onValueChange} />);
+      const input = screen.getByRole<HTMLInputElement>('textbox');
+
+      await act(async () => input.focus());
+      fireEvent.change(input, { target: { value: '1.50' } });
+      input.setSelectionRange(4, 4);
+      pasteText(input, '9');
+      expect(onValueChange.mock.lastCall?.[0]).toBe(1.509);
+      await setProps({ onValueChange });
+      expect(input).toHaveValue('1.50');
+
+      fireEvent.keyDown(input, { key: 'ArrowUp' });
+      expect(onValueChange.mock.lastCall?.[0]).toBe(2.5);
     });
 
     it('replaces the selected range when pasting over a selection', async () => {

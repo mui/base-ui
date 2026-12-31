@@ -13,6 +13,7 @@ import { SwitchRootContext } from './SwitchRootContext';
 import { stateAttributesMapping } from '../stateAttributesMapping';
 import { dispatchClickWithModifiers } from '../../utils/dispatchClickWithModifiers';
 import type { FieldRootState } from '../../field/root/FieldRoot';
+import { useFieldItemContext } from '../../field/item/FieldItemContext';
 import { useFieldRootContext } from '../../internals/field-root-context/FieldRootContext';
 import { useSetFieldFocused } from '../../internals/field-root-context/useSetFieldFocused';
 import { useRegisterFieldControl } from '../../internals/field-register-control/useRegisterFieldControl';
@@ -39,7 +40,6 @@ export const SwitchRoot = React.forwardRef(function SwitchRoot(
 ) {
   const {
     checked: checkedProp,
-    className,
     defaultChecked,
     'aria-labelledby': ariaLabelledByProp,
     form,
@@ -51,10 +51,8 @@ export const SwitchRoot = React.forwardRef(function SwitchRoot(
     readOnly = false,
     required = false,
     disabled: disabledProp = false,
-    render,
     uncheckedValue,
     value,
-    style,
     ...elementProps
   } = componentProps;
 
@@ -70,9 +68,10 @@ export const SwitchRoot = React.forwardRef(function SwitchRoot(
     name: fieldName,
     validation,
   } = useFieldRootContext();
+  const fieldItemContext = useFieldItemContext();
   const { labelId } = useLabelableContext();
 
-  const disabled = fieldDisabled || disabledProp;
+  const disabled = fieldDisabled || fieldItemContext.disabled || disabledProp;
   const name = fieldName ?? nameProp;
 
   const inputRef = React.useRef<HTMLInputElement>(null);
@@ -218,7 +217,7 @@ export const SwitchRoot = React.forwardRef(function SwitchRoot(
     [fieldState, checked, disabled, readOnly, required],
   );
 
-  const element = useRenderElement('span', componentProps, {
+  const element = useRenderElement('span', elementProps, {
     state,
     ref: [forwardedRef, switchRef, buttonRef],
     props: [

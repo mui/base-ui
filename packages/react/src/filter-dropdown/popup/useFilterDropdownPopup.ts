@@ -4,7 +4,7 @@ import { isElement, isHTMLElement } from '@floating-ui/utils/dom';
 import { ownerDocument } from '@base-ui/utils/owner';
 import { warn } from '@base-ui/utils/warn';
 import { activeElement, contains, getTarget } from '@base-ui/utils/shadowDom';
-import { isTypeableElement } from '../../utils/popups/element';
+import { isEventFromNestedPopup, isTypeableElement } from '../../utils/popups/element';
 import { useFilterDropdownRootContext } from '../root/FilterDropdownRootContext';
 import { refocusOwner, isRefocusingOwner } from '../utils/refocusOwner';
 import type { Orientation } from '../../internals/types';
@@ -100,8 +100,6 @@ export function useFilterDropdownPopup(
   }
 
   return {
-    // The input owns virtual focus.
-    'aria-activedescendant': undefined,
     // Not valid on a dialog; the list's implicit orientation is already vertical.
     'aria-orientation': undefined,
     onMouseDown(event) {
@@ -149,11 +147,15 @@ export function useFilterDropdownPopup(
     },
     onKeyDown(event) {
       const target = getTarget(event.nativeEvent);
-      if (target === focusOwnerRef.current || isTypeableElement(target)) {
+      if (
+        target === focusOwnerRef.current ||
+        isTypeableElement(target) ||
+        isEventFromNestedPopup(event)
+      ) {
         return;
       }
 
-      if (isCrossOrientationCloseKey(event.key, orientation, direction === 'rtl', false)) {
+      if (isCrossOrientationCloseKey(event.key, orientation, direction === 'rtl')) {
         focusOwnerRef.current?.focus({ preventScroll: true });
         // Nested popups bubble through this React tree, so keep the key from the parent.
         event.stopPropagation();

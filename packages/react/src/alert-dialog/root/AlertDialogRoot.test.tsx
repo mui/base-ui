@@ -9,9 +9,11 @@ import {
   isJSDOM,
   popupConformanceTests,
   popupDismissConformanceTests,
+  popupFocusConformanceTests,
 } from '#test-utils';
 import type { PopupTestConfig } from '#test-utils';
 import { useDialogRootContext } from '../../dialog/root/DialogRootContext';
+import { portalConformanceTests } from '../../../test/portalConformanceTests';
 
 describe('<AlertDialog.Root />', () => {
   const { render } = createRenderer();
@@ -58,6 +60,39 @@ describe('<AlertDialog.Root />', () => {
     openInteractions: ['click'],
     ariaExpanded: true,
     throwOnMissingTrigger: false,
+  });
+
+  popupFocusConformanceTests({
+    render,
+    focusTrap: true,
+    // `restoreFocus` is unset: focus recovery only runs alongside closing on focus out, which an
+    // alert dialog turns off, so focus is lost when the focused element is removed.
+
+    // The current trigger defers screen reader focus by one frame.
+    immediateScreenReaderFocus: false,
+    createComponent: ({ children, open, onOpenChange, keepMounted, ...focusProps }) => (
+      <AlertDialog.Root open={open} onOpenChange={onOpenChange}>
+        <AlertDialog.Trigger>Open</AlertDialog.Trigger>
+        <AlertDialog.Portal keepMounted={keepMounted}>
+          <AlertDialog.Backdrop />
+          <AlertDialog.Popup {...focusProps}>
+            {children}
+            <AlertDialog.Close>Close</AlertDialog.Close>
+          </AlertDialog.Popup>
+        </AlertDialog.Portal>
+      </AlertDialog.Root>
+    ),
+  });
+
+  portalConformanceTests({
+    render,
+    createComponent: (props) => (
+      <AlertDialog.Root open>
+        <AlertDialog.Portal {...props.portal}>
+          <AlertDialog.Popup data-testid="popup">{props.children}</AlertDialog.Popup>
+        </AlertDialog.Portal>
+      </AlertDialog.Root>
+    ),
   });
 
   it('ARIA attributes', async () => {
@@ -370,9 +405,9 @@ describe('<AlertDialog.Root />', () => {
 
 function AlertDialogState(props: React.HTMLAttributes<HTMLDivElement>) {
   const store = useDialogRootContext();
-  const modal = store.useState('modal');
-  const disablePointerDismissal = store.useState('disablePointerDismissal');
-  const role = store.useState('role');
+  const modal = store.useField('modal');
+  const disablePointerDismissal = store.useField('disablePointerDismissal');
+  const role = store.useField('role');
 
   return (
     <div

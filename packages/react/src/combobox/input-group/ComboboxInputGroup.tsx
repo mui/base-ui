@@ -9,7 +9,7 @@ import { useComboboxRootContext } from '../root/ComboboxRootContext';
 import type { Side } from '../../internals/useAnchorPositioning';
 import { triggerStateAttributesMapping } from '../utils/stateAttributesMapping';
 import { handleInputPress } from '../utils/handleInputPress';
-import { useListEmpty, usePopupSide } from '../utils/parts';
+import { useListEmpty } from '../utils/parts';
 
 /**
  * A wrapper for the input and its associated controls.
@@ -21,18 +21,17 @@ export const ComboboxInputGroup = React.forwardRef(function ComboboxInputGroup(
   componentProps: ComboboxInputGroup.Props,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const { render, className, style, ...elementProps } = componentProps;
-
   const { state: fieldState } = useFieldRootContext();
   const store = useComboboxRootContext();
 
   const open = store.useState('open');
-  const comboboxDisabled = store.useState('disabled');
-  const readOnly = store.useState('readOnly');
+  const comboboxDisabled = store.useField('disabled');
+  const readOnly = store.useField('readOnly');
+  const required = store.useField('required');
   const hasSelectedValue = store.useState('hasSelectedValue');
-  const selectionMode = store.useState('selectionMode');
+  const selectionMode = store.useField('selectionMode');
 
-  const popupSide = usePopupSide(store);
+  const popupSide = store.useState('visiblePopupSide');
   const disabled = comboboxDisabled;
   const listEmpty = useListEmpty();
   const placeholder = selectionMode === 'none' ? false : !hasSelectedValue;
@@ -42,6 +41,7 @@ export const ComboboxInputGroup = React.forwardRef(function ComboboxInputGroup(
     open,
     disabled,
     readOnly,
+    required,
     popupSide,
     listEmpty,
     placeholder,
@@ -60,7 +60,7 @@ export const ComboboxInputGroup = React.forwardRef(function ComboboxInputGroup(
           });
         },
       },
-      elementProps,
+      componentProps,
     ],
     state,
     stateAttributesMapping: triggerStateAttributesMapping,
@@ -80,6 +80,10 @@ export interface ComboboxInputGroupState extends FieldRoot.State {
    * Whether the component should ignore user edits.
    */
   readOnly: boolean;
+  /**
+   * Whether the combobox is required.
+   */
+  required: boolean;
   /**
    * Indicates which side the corresponding popup is positioned relative to its anchor.
    */

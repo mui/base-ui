@@ -15,8 +15,6 @@ export const NavigationMenuIcon = React.forwardRef(function NavigationMenuIcon(
   componentProps: NavigationMenuIcon.Props,
   forwardedRef: React.ForwardedRef<HTMLSpanElement>,
 ) {
-  const { render, className, style, ...elementProps } = componentProps;
-
   const { value: itemValue } = useNavigationMenuItemContext();
   const { open, value } = useNavigationMenuRootContext();
 
@@ -25,7 +23,7 @@ export const NavigationMenuIcon = React.forwardRef(function NavigationMenuIcon(
   return useRenderElement('span', componentProps, {
     state,
     ref: forwardedRef,
-    props: [{ 'aria-hidden': true, children: '▼' }, elementProps],
+    props: [{ 'aria-hidden': true, children: '▼' }, componentProps],
     stateAttributesMapping: triggerOpenStateMapping,
   });
 });

@@ -71,9 +71,9 @@ export function isControlFocusable(element: HTMLElement, container: HTMLElement)
 }
 
 /** Follows open shadow roots and slot assignment, the order Tab visits the elements in. */
-function walkComposedTree(container: ParentNode, visit: (element: Element) => boolean | void) {
+function walkComposedTree(container: Element, visit: (element: Element) => boolean | void) {
   const visited = new Set<Element>();
-  const walk = (parent: ParentNode): boolean => {
+  const walk = (parent: Element): boolean => {
     for (const child of getComposedChildren(parent)) {
       if (!visited.has(child)) {
         visited.add(child);

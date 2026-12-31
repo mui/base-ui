@@ -9,7 +9,8 @@ import { PopupTreeRegistry } from '../../utils/popups/tree/PopupTreeRegistry';
 import type { PopupNodeType } from '../../utils/popups/tree/PopupTreeRegistry';
 import type { HTMLProps } from '../../internals/types';
 import { NullStore } from '../../utils/popups/NullStore';
-import type { AdaptiveOriginMiddleware } from '../../utils/popups/positioning/adaptiveOriginConstants';
+import { selectAdaptiveOrigin } from '../../utils/popups/positioning/adaptiveOriginConstants';
+import type { AdaptiveOrigin } from '../../utils/popups/positioning/types';
 import { REASONS } from '../../internals/reasons';
 import type {
   PopupStoreContext,
@@ -34,6 +35,8 @@ export type State<Payload> = PopupStoreState<Payload> & {
   allowMouseEnter: boolean;
   highlightItemOnHover: boolean;
   parent: MenuParent;
+  /** Whether releasing the press that opened the menu may activate an item. */
+  allowMouseUpTriggerRef: React.RefObject<boolean>;
   rootId: string | undefined;
   activeIndex: number | null;
   /** The `Menu.List` element, which takes the `menu` role from the popup when rendered. */
@@ -65,22 +68,21 @@ export type State<Payload> = PopupStoreState<Payload> & {
   itemProps: HTMLProps;
   closeDelay: number;
   keyboardEventRelay: ((event: React.KeyboardEvent<any>) => void) | undefined;
-  adaptiveOrigin: AdaptiveOriginMiddleware | undefined;
+  adaptiveOrigin: AdaptiveOrigin | undefined;
 };
 
 type Context = PopupStoreContext<MenuRoot.ChangeEventDetails> & {
-  readonly positionerRef: React.RefObject<HTMLElement | null>;
   readonly popupRef: React.RefObject<HTMLElement | null>;
-  readonly typingRef: React.RefObject<boolean>;
   readonly itemDomElements: React.RefObject<(HTMLElement | null)[]>;
   readonly itemLabels: React.RefObject<(string | null)[]>;
   /** Why the next `activeIndex` write happens, consumed by `onItemHighlighted` on commit. */
   highlightReason: MenuRoot.HighlightEventReason;
   /** The event that caused the next `activeIndex` write, reported along with `highlightReason`. */
   highlightEvent: Event | undefined;
+  /** The item at `activeIndex` when the index was last set or the items last changed. */
+  activeItem: HTMLElement | null | undefined;
   /** The item last committed as highlighted, kept in every menu so reasons compare against it. */
   reportedItem: HTMLElement | undefined;
-  allowMouseUpTriggerRef: React.RefObject<boolean>;
   /** The element that holds real focus while virtual list navigation is active. */
   virtualFocusRef: React.RefObject<HTMLElement | null> | undefined;
   /** Whether a filterable menu's trigger was last pressed by a screen reader. */
@@ -117,19 +119,26 @@ export interface MenuCommittedOpenState {
 
 const selectors = {
   ...popupStoreSelectors,
-  disabled: (state: State<unknown>) =>
-    state.parent.type === 'menubar'
-      ? state.parent.context.disabled || state.disabled
-      : state.disabled,
+  adaptiveOrigin: selectAdaptiveOrigin,
+  disabled: (state: State<unknown>): boolean => {
+    if (state.disabled) {
+      return true;
+    }
+
+    if (state.parent.type === 'menu') {
+      return state.parent.store.select('disabled');
+    }
+
+    if (state.parent.type === 'menubar') {
+      return state.parent.context.disabled;
+    }
+
+    return false;
+  },
   modal: (state: State<unknown>) =>
     (state.parent.type === undefined || state.parent.type === 'context-menu') &&
     (state.modal ?? true),
-  openMethod: (state: State<unknown>) => state.openMethod,
-  keyboardOpen: (state: State<unknown>) => state.keyboardOpen,
 
-  allowMouseEnter: (state: State<unknown>) => state.allowMouseEnter,
-  highlightItemOnHover: (state: State<unknown>) => state.highlightItemOnHover,
-  parent: (state: State<unknown>) => state.parent,
   rootId: (state: State<unknown>): string | undefined => {
     if (state.parent.type === 'menu') {
       return state.parent.store.select('rootId');
@@ -137,15 +146,19 @@ const selectors = {
 
     return state.parent.type !== undefined ? state.parent.context.rootId : state.rootId;
   },
-  activeIndex: (state: State<unknown>) => state.activeIndex,
-  listElement: (state: State<unknown>) => state.listElement,
+  // Every menu opened from one trigger shares the ref of its outermost parent.
+  allowMouseUpTriggerRef: (state: State<unknown>): React.RefObject<boolean> => {
+    if (state.parent.type === 'menu') {
+      return state.parent.store.select('allowMouseUpTriggerRef');
+    }
+
+    return (state.parent.type !== undefined ? state.parent.context : state).allowMouseUpTriggerRef;
+  },
   /** The trigger's `aria-controls`: the list when one holds the `menu` role, else the popup. */
   triggerControlsId: (state: State<unknown>, triggerId: string | undefined) => {
     const popupId = popupStoreSelectors.triggerPopupId(state, triggerId);
     return popupId ? state.listElement?.id || popupId : undefined;
   },
-  filterTriggerProps: (state: State<unknown>) => state.filterTriggerProps,
-  inputProps: (state: State<unknown>) => state.inputProps,
   // `aria-selected` is invalid on `menuitem`, but Safari VoiceOver needs it for arrow-key
   // navigation. Limit it to WebKit while the input has focus so normal VoiceOver navigation
   // does not encounter the invalid attribute.
@@ -155,7 +168,6 @@ const selectors = {
   isActive: (state: State<unknown>, itemIndex: number) => state.activeIndex === itemIndex,
   highlightedWhileOpen: (state: State<unknown>, highlighted: boolean) =>
     highlighted && popupStoreSelectors.open(state),
-  hoverEnabled: (state: State<unknown>) => state.hoverEnabled,
   // `trigger-change` describes a popup moving between triggers, which only has
   // meaning while it is open. Dropping it once closed keeps a late or stale
   // restoration from marking a closing popup instant and skipping its exit
@@ -177,10 +189,6 @@ const selectors = {
     state.activeTriggerElement && state.triggerParentNodeId !== undefined
       ? state.triggerParentNodeId
       : state.popupParentNodeId,
-  itemProps: (state: State<unknown>) => state.itemProps,
-  closeDelay: (state: State<unknown>) => state.closeDelay,
-  adaptiveOrigin: (state: State<unknown>): AdaptiveOriginMiddleware | undefined =>
-    state.adaptiveOrigin,
   keyboardEventRelay: (state: State<unknown>): React.KeyboardEventHandler<any> | undefined => {
     if (state.keyboardEventRelay) {
       return state.keyboardEventRelay;
@@ -212,19 +220,11 @@ export class MenuStore<Payload> extends BasePopupStore<
   MenuRoot.ChangeEventDetails
 > {
   constructor(initialState?: Partial<State<Payload>>, defaultPopupId?: string | undefined) {
-    const state = createInitialState<Payload>(defaultPopupId, initialState);
-
-    super(state, createInitialContext(), selectors);
-
-    // Share the mouse-up trigger ref of the parent menu, if any. This observes the store's own
-    // state, so the subscription lives exactly as long as the store and needs no cleanup.
-    void this.observe('parent', (parent) => {
-      if (parent.type === 'menu') {
-        this.context.allowMouseUpTriggerRef = parent.store.context.allowMouseUpTriggerRef;
-      } else if (parent.type !== undefined) {
-        this.context.allowMouseUpTriggerRef = parent.context.allowMouseUpTriggerRef;
-      }
-    });
+    super(
+      createInitialState<Payload>(defaultPopupId, initialState),
+      createInitialContext(),
+      selectors,
+    );
   }
 
   /**
@@ -267,27 +267,21 @@ export class MenuStore<Payload> extends BasePopupStore<
       return undefined;
     }
 
-    let rootId = parent.store.select('rootId');
-    let floatingTreeRoot = parent.store.select('popupTree');
-    let keyboardEventRelay = parent.store.select('keyboardEventRelay');
+    const getSharedState = () =>
+      [
+        parent.store.select('disabled'),
+        parent.store.select('rootId'),
+        parent.store.select('popupTree'),
+        parent.store.select('keyboardEventRelay'),
+      ] as const;
+    let sharedState = getSharedState();
 
     return parent.store.subscribe(() => {
-      const nextRootId = parent.store.select('rootId');
-      const nextFloatingTreeRoot = parent.store.select('popupTree');
-      const nextKeyboardEventRelay = parent.store.select('keyboardEventRelay');
-
-      if (
-        rootId === nextRootId &&
-        floatingTreeRoot === nextFloatingTreeRoot &&
-        keyboardEventRelay === nextKeyboardEventRelay
-      ) {
-        return;
+      const nextSharedState = getSharedState();
+      if (nextSharedState.some((value, index) => value !== sharedState[index])) {
+        sharedState = nextSharedState;
+        this.notifyAll();
       }
-
-      rootId = nextRootId;
-      floatingTreeRoot = nextFloatingTreeRoot;
-      keyboardEventRelay = nextKeyboardEventRelay;
-      this.notifyAll();
     });
   }
 
@@ -381,12 +375,13 @@ export class MenuStore<Payload> extends BasePopupStore<
     reason: MenuRoot.HighlightEventReason,
     event?: Event | undefined,
   ) {
+    const item =
+      activeIndex === null ? undefined : this.context.itemDomElements.current[activeIndex];
+    this.context.activeItem = item;
     // Only a write that changes the index is reported. Tagging a no-op, or a write back to the
     // reported item before the change commits, would let a later registry-driven re-emit report
     // this reason instead of `none`.
     if (this.state.activeIndex !== activeIndex) {
-      const item =
-        activeIndex === null ? undefined : this.context.itemDomElements.current[activeIndex];
       const isWriteBack = item === this.context.reportedItem;
       this.context.highlightReason = isWriteBack ? 'none' : reason;
       this.context.highlightEvent = isWriteBack ? undefined : event;
@@ -424,14 +419,12 @@ export function createNullMenuStore<Payload>(): MenuHandleStore<Payload> {
 function createInitialContext(): Context {
   return {
     ...createPopupStoreContext(),
-    positionerRef: React.createRef<HTMLElement | null>(),
-    typingRef: { current: false },
     itemDomElements: { current: [] },
     itemLabels: { current: [] },
     highlightReason: 'none',
     highlightEvent: undefined,
+    activeItem: undefined,
     reportedItem: undefined,
-    allowMouseUpTriggerRef: { current: false },
     virtualFocusRef: undefined,
     triggerFocusTargetRef: React.createRef<HTMLElement>(),
     beforeTriggerFocusGuardRef: React.createRef<HTMLElement>(),
@@ -458,6 +451,7 @@ function createInitialState<Payload>(
     parent: {
       type: undefined,
     },
+    allowMouseUpTriggerRef: { current: false },
     rootId: undefined,
     activeIndex: null,
     listElement: null,

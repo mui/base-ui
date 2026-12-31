@@ -433,7 +433,7 @@ describe('BasePopupStore', () => {
         activeTriggerId: 'trigger',
         activeTriggerElement: trigger,
       });
-      store.context.triggerElements.add('trigger', trigger);
+      store.context.triggerElements.set('trigger', trigger);
 
       store.setOpen(false, createDetails(REASONS.escapeKey));
 
@@ -466,7 +466,7 @@ describe('BasePopupStore', () => {
         activeTriggerId: 'trigger',
         activeTriggerElement: staleTrigger,
       });
-      store.context.triggerElements.add('trigger', trigger);
+      store.context.triggerElements.set('trigger', trigger);
 
       store.setOpen(false, createDetails(REASONS.escapeKey));
 
@@ -476,7 +476,7 @@ describe('BasePopupStore', () => {
     it('reports no trigger for a close request that carries none while no trigger is active', () => {
       const onOpenChange = vi.fn();
       const store = new TestPopupStore(onOpenChange, { open: true, mounted: true });
-      store.context.triggerElements.add('trigger', document.createElement('button'));
+      store.context.triggerElements.set('trigger', document.createElement('button'));
 
       store.setOpen(false, createDetails(REASONS.escapeKey));
 

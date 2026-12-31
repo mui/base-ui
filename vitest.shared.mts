@@ -49,6 +49,8 @@ function getBrowserConfig(): BrowserModeConfig {
   };
 }
 
+const browser = getBrowserConfig();
+
 const config: UserWorkspaceConfig = {
   test: {
     sequence: {
@@ -64,6 +66,12 @@ const config: UserWorkspaceConfig = {
     ],
     globals: true,
     setupFiles: [resolve(WORKSPACE_ROOT, './test/setupVitest.ts')],
+    // Each jsdom test file still gets its own globals and modules, but workers are reused across
+    // files instead of starting a process and loading jsdom for every one.
+    // In browsers this pool would turn off the isolation between files.
+    pool: browser ? undefined : 'vmForks',
+    // Recycle workers before their heaps add up to more than CI's 8 GB containers can hold.
+    vmMemoryLimit: '300MB',
     environment: 'jsdom',
     environmentOptions: {
       jsdom: {
@@ -71,7 +79,10 @@ const config: UserWorkspaceConfig = {
         url: 'http://localhost',
       },
     },
-    browser: getBrowserConfig(),
+    browser,
+    // One real pointer action can take over a second in Firefox on CI, so tests with several of them
+    // run past the default 15 seconds.
+    ...(environment === 'firefox' && { testTimeout: 30_000 }),
     env: {
       VITEST: 'true',
     },

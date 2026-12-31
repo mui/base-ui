@@ -1904,6 +1904,31 @@ describeTree('TreeRoot - Keyboard', ({ render, renderElement, parts }) => {
       expect(view.getSelectedTreeItems()).toEqual([]);
     });
 
+    it('should select with Space when no label continues the query with a space', async () => {
+      const view = await render({
+        multiple: true,
+        items: [
+          { value: '1', label: 'Documents' },
+          { value: '2', label: 'New' },
+          { value: '3', label: 'Folder' },
+        ],
+      });
+
+      act(() => {
+        view.getItemRoot('1').focus();
+      });
+      fireEvent.keyDown(view.getItemRoot('1'), { key: 'n' });
+      expect(view.getFocusedValue()).toBe('2');
+
+      fireEvent.keyDown(view.getItemRoot('2'), { key: ' ' });
+      expect(view.getSelectedTreeItems()).toEqual(['2']);
+      expect(view.getFocusedValue()).toBe('2');
+
+      // Without a new search, "nf" would match nothing.
+      fireEvent.keyDown(view.getItemRoot('2'), { key: 'f' });
+      expect(view.getFocusedValue()).toBe('3');
+    });
+
     it('should select with Space once an arrow key moved focus during a query', async () => {
       const view = await render({
         items: [
@@ -2227,8 +2252,8 @@ describeTree('TreeRoot - Keyboard', ({ render, renderElement, parts }) => {
     });
 
     it.each([
-      [499, '3'],
-      [500, '1'],
+      [TYPEAHEAD_RESET_MS - 1, '3'],
+      [TYPEAHEAD_RESET_MS, '1'],
     ])('should reset the query %sms after the last key press', async (delay, expectedItemId) => {
       const view = await render({
         items: [

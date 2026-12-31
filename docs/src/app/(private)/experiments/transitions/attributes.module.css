@@ -1,0 +1,230 @@
+.page {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  gap: 1rem;
+  width: min(100%, 40rem);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+
+.section {
+  display: grid;
+  align-content: start;
+  gap: 1rem;
+  padding: 1rem;
+  border: 1px solid var(--color-ink);
+}
+
+.sectionTitle {
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.stack {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.fade {
+  transition:
+    opacity 140ms ease,
+    transform 140ms ease;
+}
+
+.fade[data-starting-style],
+.fade[data-ending-style] {
+  opacity: 0;
+  transform: translateY(-4px) scale(0.98);
+}
+
+.indicatorFade {
+  transition:
+    opacity 140ms ease,
+    transform 140ms ease;
+  transform-origin: center;
+}
+
+.indicatorFade[data-starting-style],
+.indicatorFade[data-ending-style] {
+  opacity: 0;
+  transform: scale(0);
+}
+
+.fieldRoot {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  width: 100%;
+  max-width: 16rem;
+}
+
+.errorSlot {
+  height: 0;
+  overflow: hidden;
+  transition: height 180ms ease;
+  interpolate-size: allow-keywords;
+}
+
+.errorSlot:has(.error) {
+  height: auto;
+}
+
+.errorSlot:has(.error[data-starting-style]),
+.errorSlot:has(.error[data-ending-style]) {
+  height: 0;
+}
+
+.validitySlot {
+  height: 0;
+  overflow: hidden;
+  transition: height 180ms ease;
+  interpolate-size: allow-keywords;
+}
+
+.validitySlot:has(.validityBadge) {
+  height: auto;
+}
+
+.validitySlot:has(.validityBadge[data-starting-style]),
+.validitySlot:has(.validityBadge[data-ending-style]) {
+  height: 0;
+}
+
+.label {
+  font-weight: 700;
+}
+
+.error {
+  color: var(--color-red);
+}
+
+.description {
+  margin: 0;
+  color: var(--color-muted);
+}
+
+.validityBadge {
+  align-items: center;
+  color: var(--color-red);
+  display: inline-flex;
+  gap: 0.375rem;
+}
+
+.validityBadge[data-starting-style],
+.validityBadge[data-ending-style] {
+  opacity: 0;
+  transform: translateY(-2px) scale(0.98);
+}
+
+.validityIcon {
+  background: var(--color-red);
+  border-radius: 999px;
+  display: inline-flex;
+  height: 0.4rem;
+  width: 0.4rem;
+}
+
+.avatarRoot {
+  align-items: center;
+  background: var(--color-active);
+  border-radius: 999px;
+  display: inline-flex;
+  height: 48px;
+  justify-content: center;
+  overflow: hidden;
+  position: relative;
+  width: 48px;
+}
+
+.avatarImage {
+  height: 100%;
+  object-fit: cover;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  transition:
+    opacity 160ms ease,
+    filter 160ms ease,
+    transform 160ms ease;
+}
+
+.avatarImage[data-starting-style],
+.avatarImage[data-ending-style] {
+  opacity: 0;
+  filter: blur(10px);
+  transform: scale(0.98);
+}
+
+.avatarFallback {
+  inset: 0;
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition:
+    opacity 160ms ease,
+    filter 160ms ease;
+}
+
+.avatarFallback[data-starting-style],
+.avatarFallback[data-ending-style] {
+  opacity: 0;
+  filter: blur(10px);
+}
+
+.option {
+  align-items: center;
+  display: inline-flex;
+  justify-self: start;
+  gap: 0.5rem;
+}
+
+.radioGroup {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.checkboxBox,
+.radioBox {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 1rem;
+  height: 1rem;
+  border: 1px solid var(--color-ink);
+  color: var(--color-surface);
+
+  /* Keep the indicator visible throughout its exit transition. */
+  &:has(.indicatorFade) {
+    background-color: var(--color-ink);
+  }
+}
+
+.radioBox,
+.radioIndicator {
+  border-radius: 50%;
+}
+
+.checkboxIndicator::before {
+  content: '';
+  display: block;
+  width: 0.3125rem;
+  height: 0.5625rem;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: translateY(-1px) rotate(45deg);
+}
+
+.radioIndicator {
+  background: currentColor;
+  height: 0.5rem;
+  width: 0.5rem;
+}

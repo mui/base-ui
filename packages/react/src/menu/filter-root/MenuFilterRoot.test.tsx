@@ -3,6 +3,7 @@ import * as React from 'react';
 import {
   act,
   fireEvent,
+  flushMicrotasks,
   ignoreActWarnings,
   reactMajor,
   screen,
@@ -99,7 +100,13 @@ describe('<Menu.FilterProvider><Menu.Root/></Menu.FilterProvider>', () => {
               <Menu.Popup {...props.popupProps}>
                 <Menu.Input aria-label="Filter" onFocus={props.onInputFocus} />
                 <Menu.List {...props.listProps}>
-                  <Menu.Item onClick={props.onAlphaClick}>Alpha</Menu.Item>
+                  <Menu.Item
+                    key={props.hideAlpha ? 'hidden' : 'alpha'}
+                    hidden={props.hideAlpha}
+                    onClick={props.onAlphaClick}
+                  >
+                    Alpha
+                  </Menu.Item>
                   <Menu.Item>Beta</Menu.Item>
                   <Menu.Item>Gamma</Menu.Item>
                 </Menu.List>
@@ -396,6 +403,213 @@ describe('<Menu.FilterProvider><Menu.Root/></Menu.FilterProvider>', () => {
           expect(rename).toHaveAttribute('data-highlighted');
         });
         expect(input).toHaveAttribute('aria-activedescendant', rename.id);
+      });
+
+      it.each([
+        // The rendered items are the same before and after the query.
+        { name: 'matches every item', items: ['Copy link', 'Copy text'] },
+        { name: 'removes an item before it', items: ['Archive', 'Copy link', 'Copy text'] },
+      ])('skips a hidden first match when the query $name', async ({ items }) => {
+        const onSelect = vi.fn();
+        const { user } = await render(
+          <Menu.FilterProvider autoHighlight>
+            <Menu.Root defaultOpen>
+              <Menu.Portal>
+                <Menu.Positioner>
+                  <Menu.Popup>
+                    <Menu.Input aria-label="Filter actions" />
+                    <Menu.List>
+                      {items.map((item) => (
+                        <Menu.Item
+                          key={item}
+                          style={item === 'Copy link' ? { display: 'none' } : undefined}
+                          onClick={() => onSelect(item)}
+                        >
+                          {item}
+                        </Menu.Item>
+                      ))}
+                    </Menu.List>
+                  </Menu.Popup>
+                </Menu.Positioner>
+              </Menu.Portal>
+            </Menu.Root>
+          </Menu.FilterProvider>,
+        );
+
+        const input = screen.getByRole('searchbox', { name: 'Filter actions' });
+        await user.type(input, 'copy');
+
+        const item = screen.getByRole('menuitem', { name: 'Copy text' });
+        expect(item).toHaveAttribute('data-highlighted');
+        expect(input).toHaveAttribute('aria-activedescendant', item.id);
+
+        await user.keyboard('[Enter]');
+        expect(onSelect.mock.calls).toEqual([['Copy text']]);
+      });
+
+      it('highlights the first visible match when the query replaces a hidden one', async () => {
+        const onSelect = vi.fn();
+        const onItemHighlighted = vi.fn();
+        const { user } = await render(
+          <Menu.FilterProvider autoHighlight>
+            <Menu.Root
+              defaultOpen
+              onItemHighlighted={(item) => onItemHighlighted(item?.textContent)}
+            >
+              <Menu.Portal>
+                <Menu.Positioner>
+                  <Menu.Popup>
+                    <Menu.Input aria-label="Filter actions" />
+                    <Menu.List>
+                      <Menu.Item style={{ display: 'none' }}>Archive</Menu.Item>
+                      <Menu.Item onClick={() => onSelect('Browse')}>Browse</Menu.Item>
+                      <Menu.Item onClick={() => onSelect('Backup')}>Backup</Menu.Item>
+                    </Menu.List>
+                  </Menu.Popup>
+                </Menu.Positioner>
+              </Menu.Portal>
+            </Menu.Root>
+          </Menu.FilterProvider>,
+        );
+
+        const input = screen.getByRole('searchbox', { name: 'Filter actions' });
+        await user.type(input, 'a');
+        expect(screen.getByRole('menuitem', { name: 'Backup' })).toHaveAttribute(
+          'data-highlighted',
+        );
+        onItemHighlighted.mockClear();
+
+        fireEvent.change(input, { target: { value: 'b' } });
+        await flushMicrotasks();
+        expect(screen.getByRole('menuitem', { name: 'Browse' })).toHaveAttribute(
+          'data-highlighted',
+        );
+        expect(onItemHighlighted.mock.calls).toEqual([['Browse']]);
+
+        await user.keyboard('[Enter]');
+        expect(onSelect.mock.calls).toEqual([['Browse']]);
+      });
+
+      describe('when the items change', () => {
+        function Actions(props: { items: string[]; onSelect?: (item: string) => void }) {
+          return (
+            <Menu.Root defaultOpen>
+              <Menu.Portal>
+                <Menu.Positioner>
+                  <Menu.Popup>
+                    <Menu.Input aria-label="Filter actions" />
+                    <Menu.List>
+                      {props.items.map((item) => (
+                        <Menu.Item
+                          key={item}
+                          style={item === 'Archive' ? { display: 'none' } : undefined}
+                          onClick={() => props.onSelect?.(item)}
+                        >
+                          {item}
+                        </Menu.Item>
+                      ))}
+                    </Menu.List>
+                  </Menu.Popup>
+                </Menu.Positioner>
+              </Menu.Portal>
+            </Menu.Root>
+          );
+        }
+
+        it('keeps the navigated item highlighted after a match was removed', async () => {
+          const onSelect = vi.fn();
+          function Test(props: { items: string[] }) {
+            return (
+              <Menu.FilterProvider autoHighlight>
+                <Actions items={props.items} onSelect={onSelect} />
+              </Menu.FilterProvider>
+            );
+          }
+
+          const { user, setProps } = await render(<Test items={['Alpha', 'Apple', 'Avocado']} />);
+          await user.type(screen.getByRole('searchbox', { name: 'Filter actions' }), 'a');
+          await setProps({ items: ['Alpha', 'Apple'] });
+          expect(screen.getByRole('menuitem', { name: 'Alpha' })).toHaveAttribute(
+            'data-highlighted',
+          );
+
+          await user.keyboard('[ArrowDown]');
+          const apple = screen.getByRole('menuitem', { name: 'Apple' });
+          expect(apple).toHaveAttribute('data-highlighted');
+
+          await setProps({ items: ['Alpha', 'Apple', 'Hello'] });
+          await flushMicrotasks();
+          expect(apple).toHaveAttribute('data-highlighted');
+
+          await user.keyboard('[Enter]');
+          expect(onSelect.mock.calls).toEqual([['Apple']]);
+        });
+
+        it('highlights the first visible item when external results arrive after the query', async () => {
+          function Test(props: { items: string[] }) {
+            return (
+              <Menu.FilterProvider autoHighlight filter={null}>
+                <Actions items={props.items} />
+              </Menu.FilterProvider>
+            );
+          }
+
+          const { user, setProps } = await render(<Test items={['Archive', 'Backup']} />);
+          await user.type(screen.getByRole('searchbox', { name: 'Filter actions' }), 'b');
+          expect(screen.getByRole('menuitem', { name: 'Backup' })).toHaveAttribute(
+            'data-highlighted',
+          );
+
+          await setProps({ items: ['Browse', 'Backup'] });
+          await flushMicrotasks();
+          expect(screen.getByRole('menuitem', { name: 'Browse' })).toHaveAttribute(
+            'data-highlighted',
+          );
+        });
+
+        it('skips a hidden first item on open when always highlighting', async () => {
+          await render(
+            <Menu.FilterProvider autoHighlight="always">
+              <Actions items={['Archive', 'Browse']} />
+            </Menu.FilterProvider>,
+          );
+          await waitFor(() => {
+            expect(screen.getByRole('menuitem', { name: 'Browse' })).toHaveAttribute(
+              'data-highlighted',
+            );
+          });
+        });
+      });
+
+      it('does not activate the only match when it is hidden', async () => {
+        const onSelect = vi.fn();
+        const { user } = await render(
+          <Menu.FilterProvider autoHighlight>
+            <Menu.Root defaultOpen>
+              <Menu.Portal>
+                <Menu.Positioner>
+                  <Menu.Popup>
+                    <Menu.Input aria-label="Filter actions" />
+                    <Menu.List>
+                      <Menu.Item style={{ display: 'none' }} onClick={onSelect}>
+                        Copy
+                      </Menu.Item>
+                      <Menu.Item>Delete</Menu.Item>
+                    </Menu.List>
+                  </Menu.Popup>
+                </Menu.Positioner>
+              </Menu.Portal>
+            </Menu.Root>
+          </Menu.FilterProvider>,
+        );
+
+        const input = screen.getByRole('searchbox', { name: 'Filter actions' });
+        await user.type(input, 'copy');
+        expect(screen.queryByText('Delete')).toBe(null);
+        expect(input).not.toHaveAttribute('aria-activedescendant');
+
+        await user.keyboard('[Enter]');
+        expect(onSelect).not.toHaveBeenCalled();
       });
 
       it.each([true, 'always'] as const)(
@@ -1756,6 +1970,10 @@ describe('<Menu.FilterProvider><Menu.Root/></Menu.FilterProvider>', () => {
 
         const { user } = await render(<Test />);
         const input = screen.getByRole('searchbox', { name: 'Filter fruit' });
+        // The parent menu takes focus on a frame after it opens, which would blur the input.
+        await waitFor(() => {
+          expect(screen.getByRole('menuitem', { name: 'Fruit' })).toHaveFocus();
+        });
         await user.click(input);
         await user.type(input, 'ap');
         await waitFor(() => {

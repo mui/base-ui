@@ -1,11 +1,12 @@
 'use client';
 import * as React from 'react';
 import { inertValue } from '@base-ui/utils/inertValue';
+import { activeElement } from '@base-ui/utils/shadowDom';
+import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { useTimeout } from '@base-ui/utils/useTimeout';
 import { PopupTreeNode } from '../../utils/popups/tree/PopupTree';
 import { MenuPositionerContext } from './MenuPositionerContext';
 import { useMenuRootContext } from '../root/MenuRootContext';
-import type { MenuRoot } from '../root/MenuRoot';
 import type {
   Align,
   Side,
@@ -13,7 +14,7 @@ import type {
 } from '../../internals/useAnchorPositioning';
 import type { BaseUIComponentProps } from '../../internals/types';
 import { CompositeList } from '../../internals/composite/list/CompositeList';
-import { InternalBackdrop } from '../../utils/popups/InternalBackdrop';
+import { AnchoredBackdrop } from '../../utils/popups/AnchoredBackdrop';
 import { useMenuPortalContext } from '../portal/MenuPortalContext';
 import { DROPDOWN_COLLISION_AVOIDANCE, POPUP_COLLISION_AVOIDANCE } from '../../internals/constants';
 import { useContextMenuRootContext } from '../../context-menu/root/ContextMenuRootContext';
@@ -36,14 +37,14 @@ export const MenuPositioner = React.forwardRef(function MenuPositioner(
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
   const { store, virtualFocus, syncHighlightedItem } = useMenuRootContext();
-  const keepMounted = useMenuPortalContext();
+  useMenuPortalContext();
   const contextMenuContext = useContextMenuRootContext(true);
 
-  const parent = store.useState('parent');
+  const parent = store.useField('parent');
   const floatingTreeRoot = store.useState('popupTree');
   const menuEvents = getMenuTreeEvents(floatingTreeRoot);
   const modal = store.useState('modal');
-  const openMethod = store.useState('openMethod');
+  const openMethod = store.useField('openMethod');
   const triggerElement = store.useState('activeTriggerElement');
   const positionerElement = store.useState('positionerElement');
   const lastOpenChangeReason = store.useState('lastOpenChangeReason');
@@ -51,17 +52,11 @@ export const MenuPositioner = React.forwardRef(function MenuPositioner(
   const floatingParentNodeId = store.useState('popupParentNodeId');
   const domReference = store.useState('anchorElement');
 
-  let { anchor, side, sideOffset, align, alignOffset } = componentProps;
+  let { side, align } = componentProps;
   if (parent.type !== undefined) {
     align ??= 'start';
   }
-  if (parent.type === 'context-menu') {
-    anchor ??= parent.context?.anchor;
-    if (!side && align !== 'center') {
-      alignOffset ??= 2;
-      sideOffset ??= -5;
-    }
-  } else if (parent.type === 'menu') {
+  if (parent.type === 'menu') {
     side ??= 'inline-end';
   } else if (parent.type === 'menubar') {
     side ??= parent.context.orientation === 'vertical' ? 'inline-end' : 'bottom';
@@ -71,8 +66,6 @@ export const MenuPositioner = React.forwardRef(function MenuPositioner(
     parent.type === 'menu' ? POPUP_COLLISION_AVOIDANCE : DROPDOWN_COLLISION_AVOIDANCE;
   const collisionAvoidance = componentProps.collisionAvoidance ?? defaultCollisionAvoidance;
 
-  const contextMenu = parent.type === 'context-menu';
-
   const {
     element,
     positioning: positioner,
@@ -80,23 +73,14 @@ export const MenuPositioner = React.forwardRef(function MenuPositioner(
     mounted,
   } = usePopupPositioner(store, componentProps, {
     forwardedRef,
-    keepMounted,
     positioning: {
-      anchor,
       collisionAvoidance,
       positionMethod: contextMenuContext ? 'fixed' : componentProps.positionMethod,
       side,
-      sideOffset,
       align,
-      alignOffset,
-      arrowPadding: contextMenu ? 0 : componentProps.arrowPadding,
-      shift: contextMenu
-        ? {
-            crossAxis: !('side' in collisionAvoidance && collisionAvoidance.side === 'flip'),
-            rootBoundary: 'layoutViewport',
-          }
-        : undefined,
       lazyFlip: virtualFocus ? 'placement' : false,
+      ...(parent.type === 'context-menu' &&
+        parent.context.getPositioning(componentProps, collisionAvoidance)),
     },
     state: { nested: parent.type === 'menu' },
   });
@@ -116,6 +100,8 @@ export const MenuPositioner = React.forwardRef(function MenuPositioner(
         ) {
           store.setOpen(false, createChangeEventDetails(REASONS.siblingOpen));
         }
+      } else if (details.nodeId === store.select('popupParentNodeId')) {
+        store.setOpen(false, createChangeEventDetails(details.reason ?? REASONS.siblingOpen));
       }
     }
 
@@ -125,27 +111,6 @@ export const MenuPositioner = React.forwardRef(function MenuPositioner(
       menuEvents.off('nodeOpenChange', onMenuOpenChange);
     };
   }, [store, menuEvents, floatingNodeId]);
-
-  React.useEffect(() => {
-    if (store.select('popupParentNodeId') == null) {
-      return undefined;
-    }
-
-    function onParentClose(details: MenuNodeOpenChangeDetails) {
-      if (details.open || details.nodeId !== store.select('popupParentNodeId')) {
-        return;
-      }
-
-      const reason: MenuRoot.ChangeEventReason = details.reason ?? REASONS.siblingOpen;
-      store.setOpen(false, createChangeEventDetails(reason));
-    }
-
-    menuEvents.on('nodeOpenChange', onParentClose);
-
-    return () => {
-      menuEvents.off('nodeOpenChange', onParentClose);
-    };
-  }, [menuEvents, store]);
 
   const closeTimeout = useTimeout();
 
@@ -166,7 +131,7 @@ export const MenuPositioner = React.forwardRef(function MenuPositioner(
       }
 
       if (event.target && triggerElement && triggerElement !== event.target) {
-        const delay = store.select('closeDelay');
+        const delay = store.state.closeDelay;
         if (delay > 0) {
           if (!closeTimeout.isStarted()) {
             closeTimeout.start(delay, () => {
@@ -226,10 +191,25 @@ export const MenuPositioner = React.forwardRef(function MenuPositioner(
     backdropCutout = triggerElement as HTMLElement | null;
   }
 
+  const handleMapChange = useStableCallback(() => {
+    // Items added, removed or reordered can move the focused item, and the highlight follows it.
+    const { activeItem } = store.context;
+    if (activeItem && activeItem === activeElement(activeItem)) {
+      store.highlightItem(activeItem, REASONS.none);
+    }
+
+    syncHighlightedItem();
+
+    // Another item can take the highlighted index, such as when the highlighted one is removed.
+    const { activeIndex } = store.state;
+    store.context.activeItem =
+      activeIndex === null ? undefined : store.context.itemDomElements.current[activeIndex];
+  });
+
   return (
     <MenuPositionerContext.Provider value={positioner}>
       {mounted && isModal && (
-        <InternalBackdrop
+        <AnchoredBackdrop
           ref={parent.type === 'context-menu' ? parent.context.internalBackdropRef : null}
           inert={inertValue(!open)}
           cutout={backdropCutout}
@@ -239,7 +219,7 @@ export const MenuPositioner = React.forwardRef(function MenuPositioner(
         <CompositeList
           elementsRef={store.context.itemDomElements}
           labelsRef={store.context.itemLabels}
-          onMapChange={syncHighlightedItem}
+          onMapChange={handleMapChange}
         >
           {element}
         </CompositeList>

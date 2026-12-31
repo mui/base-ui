@@ -132,6 +132,18 @@ describe('<Avatar.Image />', () => {
     expect(screen.queryByText('JD')).toBe(null);
   });
 
+  it('uses anonymous CORS for an empty crossOrigin on the loading probe', async () => {
+    const imageMock = installImageMock();
+
+    await render(
+      <Avatar.Root>
+        <Avatar.Image crossOrigin="" src="avatar.png" />
+      </Avatar.Root>,
+    );
+
+    expect(imageMock.images[0].crossOrigin).toBe('anonymous');
+  });
+
   it.skipIf(!isJSDOM)('passes responsive image props to the loading probe', async () => {
     const imageMock = installImageMock();
 
@@ -799,39 +811,42 @@ describe('<Avatar.Image />', () => {
       restoreImage = () => {};
       const onLoadingStatusChange = vi.fn();
 
-      function Test({ src }: { src: string }) {
+      function Test() {
+        const [src, setSrc] = React.useState(TRANSPARENT_IMAGE_DATA_URI);
         return (
-          <Avatar.Root>
-            <Avatar.Image
-              data-testid="image"
-              keepMounted
-              src={src}
-              onLoadingStatusChange={onLoadingStatusChange}
-            />
-            <Avatar.Fallback>JD</Avatar.Fallback>
-          </Avatar.Root>
+          <div>
+            <button onClick={() => setSrc('/missing-avatar.png')}>Change source</button>
+            <Avatar.Root>
+              <Avatar.Image
+                data-testid="image"
+                keepMounted
+                src={src}
+                onLoadingStatusChange={onLoadingStatusChange}
+              />
+              <Avatar.Fallback>JD</Avatar.Fallback>
+            </Avatar.Root>
+          </div>
         );
       }
 
-      const { rerender } = await render(<Test src={TRANSPARENT_IMAGE_DATA_URI} />);
+      await render(<Test />);
 
       await waitFor(() => {
         expect(screen.queryByText('JD')).toBe(null);
       });
+      expect(onLoadingStatusChange).toHaveBeenLastCalledWith('loaded');
+      onLoadingStatusChange.mockClear();
 
       // The browser reports `complete === false` synchronously after the source changes, which
-      // is what the reset relies on.
-      await rerender(<Test src="/missing-avatar.png" />);
+      // is what the reset relies on. Awaiting here would give the request time to fail.
+      fireEvent.click(screen.getByText('Change source'));
 
       expect(screen.getByTestId('image')).toHaveAttribute('data-loading');
 
       await waitFor(() => {
         expect(screen.getByTestId('image')).toHaveAttribute('data-error');
       });
-      // The cached first source resolves in the initial layout effect, so it never reports
-      // `loading`; the swap to an unloaded source does.
       expect(onLoadingStatusChange.mock.calls.map(([status]) => status)).toEqual([
-        'loaded',
         'loading',
         'error',
       ]);
@@ -1028,11 +1043,13 @@ describe('<Avatar.Image />', () => {
         }
       `;
 
-      function Test({ src }: { src: string }) {
+      function Test() {
+        const [src, setSrc] = React.useState(TRANSPARENT_IMAGE_DATA_URI);
         return (
           <div>
             {/* eslint-disable-next-line react/no-danger */}
             <style dangerouslySetInnerHTML={{ __html: style }} />
+            <button onClick={() => setSrc('/missing-avatar.png')}>Change source</button>
             <Avatar.Root>
               <Avatar.Image
                 className="animation-test-image"
@@ -1045,15 +1062,15 @@ describe('<Avatar.Image />', () => {
         );
       }
 
-      const { rerender } = await render(<Test src={TRANSPARENT_IMAGE_DATA_URI} />);
+      await render(<Test />);
 
       await waitFor(() => {
         expect(screen.getByTestId('image')).not.toHaveAttribute('data-loading');
       });
 
       // The element never unmounts, so an exit animation would run and then reverse itself.
-      // `data-loading` carries the state instead.
-      await rerender(<Test src="/missing-avatar.png" />);
+      // `data-loading` carries the state instead, until the request fails.
+      fireEvent.click(screen.getByText('Change source'));
 
       expect(screen.getByTestId('image')).not.toHaveAttribute('data-ending-style');
       expect(screen.getByTestId('image')).toHaveAttribute('data-loading');

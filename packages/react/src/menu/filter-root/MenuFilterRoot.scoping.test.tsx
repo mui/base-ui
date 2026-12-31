@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { expect, describe, it, vi, beforeEach } from 'vitest';
-import { act, fireEvent, screen, waitFor } from '@mui/internal-test-utils';
+import { act, fireEvent, flushMicrotasks, screen, waitFor } from '@mui/internal-test-utils';
 import { useRefWithInit } from '@base-ui/utils/useRefWithInit';
 import { Menu } from '@base-ui/react/menu';
 import { createRenderer, isJSDOM, resetBrowserPointer, waitSingleFrame } from '#test-utils';
@@ -196,6 +196,8 @@ describe('<Menu.FilterProvider><Menu.Root/></Menu.FilterProvider>', () => {
         ),
       ).rejects.toThrow('<Menu.Input> must be placed in a menu wrapped in <Menu.FilterProvider>.');
     } finally {
+      // A render that throws leaves React's `act` queue open, and updates in the next test escape it.
+      await flushMicrotasks();
       errorSpy.mockRestore();
     }
   });
@@ -430,7 +432,7 @@ describe('<Menu.FilterProvider><Menu.Root/></Menu.FilterProvider>', () => {
       return (
         <React.Fragment>
           <style>
-            {'.exiting { transition: opacity 300ms; } .exiting[data-ending-style] { opacity: 0; }'}
+            {'.exiting { transition: opacity 10s; } .exiting[data-ending-style] { opacity: 0; }'}
           </style>
           <Menu.FilterProvider>
             <Menu.Root defaultOpen>

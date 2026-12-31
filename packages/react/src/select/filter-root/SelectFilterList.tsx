@@ -16,6 +16,7 @@ import { useCompositeListContext } from '../../internals/composite/list/Composit
 import { useLabelableContext } from '../../internals/labelable-provider/LabelableContext';
 import { resolveAriaLabelledBy } from '../../utils/resolveAriaLabelledBy';
 import { resolvePopupLabel } from '../../internals/resolvePopupLabel';
+import { isEventFromNestedPopup } from '../../utils/popups/element';
 import { styleDisableScrollbar } from '../../utils/styles';
 import { dispatchClickWithModifiers } from '../../utils/dispatchClickWithModifiers';
 import type { HTMLProps } from '../../internals/types';
@@ -38,12 +39,12 @@ export const SelectFilterList = React.forwardRef(function SelectFilterList(
   const { listRef } = useFilterDropdownItemContext();
   const { subscribeMapChange } = useCompositeListContext();
 
-  const id = store.useState('id');
-  const labelId = store.useState('labelId');
+  const id = store.useField('id');
+  const labelId = store.useField('labelId');
   const multiple = store.useState('multiple');
-  const readOnly = store.useState('readOnly');
-  const hasScrollArrows = store.useState('hasScrollArrows');
-  const openMethod = store.useState('openMethod');
+  const readOnly = store.useField('readOnly');
+  const hasScrollArrows = store.useField('hasScrollArrows');
+  const openMethod = store.useField('openMethod');
   const setListElement = store.useStateSetter('listElement');
   const highlightedItemId = store.useState('highlightedItemId');
 
@@ -58,6 +59,7 @@ export const SelectFilterList = React.forwardRef(function SelectFilterList(
       owner == null ||
       activeElement(ownerDocument(owner)) === owner ||
       !contains(event.currentTarget, getTarget(event.nativeEvent) as Element) ||
+      isEventFromNestedPopup(event) ||
       // An option that already acted on the key keeps it.
       event.defaultPrevented
     ) {
@@ -115,7 +117,7 @@ export const SelectFilterList = React.forwardRef(function SelectFilterList(
       // The list's scroll range changed with its content.
       const listElement = store.state.listElement;
       if (listElement) {
-        store.context.handleScrollArrowVisibility(listElement);
+        store.syncScrollArrows(listElement);
       }
     }
   });

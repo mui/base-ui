@@ -284,6 +284,20 @@ describe('<Combobox.Input />', () => {
       const input = screen.getByTestId('input');
       expect(input).toHaveAttribute('aria-required', 'true');
     });
+
+    it('applies the data-required style hook only when required', async () => {
+      const { setProps } = await render(
+        <Combobox.Root required>
+          <Combobox.Input data-testid="input" />
+        </Combobox.Root>,
+      );
+
+      const input = screen.getByTestId('input');
+      expect(input).toHaveAttribute('data-required', '');
+
+      await setProps({ required: false });
+      expect(input).not.toHaveAttribute('data-required');
+    });
   });
 
   describe('onOpenChange reason', () => {
@@ -704,6 +718,30 @@ describe('<Combobox.Input />', () => {
       expect(handleValueChange.mock.calls[0][0]).toEqual(['apple', 'banana']);
     });
 
+    it('ignores navigation toward chips when the multiple value is null', async () => {
+      const handleError = vi.fn((event: ErrorEvent) => event.preventDefault());
+      window.addEventListener('error', handleError);
+
+      try {
+        const { user } = await render(
+          <Combobox.Root multiple value={null}>
+            <Combobox.Chips>
+              <Combobox.Input />
+            </Combobox.Chips>
+          </Combobox.Root>,
+        );
+
+        const input = screen.getByRole('combobox');
+        await act(async () => input.focus());
+        await user.keyboard('{ArrowLeft}');
+
+        expect(handleError).not.toHaveBeenCalled();
+        expect(input).toHaveFocus();
+      } finally {
+        window.removeEventListener('error', handleError);
+      }
+    });
+
     it('keeps focus on the input when navigating toward chips but none are rendered', async () => {
       const { user } = await render(
         <Combobox.Root multiple defaultValue={['apple']}>
@@ -942,6 +980,40 @@ describe('<Combobox.Input />', () => {
 
       expect(onValueChange).toHaveBeenCalledWith([], expect.anything());
       expect(onOuterKeyDown).not.toHaveBeenCalled();
+    });
+
+    it('keeps a closed value on IME Escape', async () => {
+      const onValueChange = vi.fn();
+      await render(
+        <Combobox.Root multiple defaultValue={['apple']} onValueChange={onValueChange}>
+          <Combobox.Input />
+        </Combobox.Root>,
+      );
+
+      const input = screen.getByRole('combobox');
+      await act(() => input.focus());
+      fireEvent.keyDown(input, { key: 'Escape', keyCode: 229, which: 229 });
+      expect(onValueChange).not.toHaveBeenCalled();
+      fireEvent.keyDown(input, { key: 'Escape' });
+      expect(onValueChange).toHaveBeenCalledWith([], expect.anything());
+    });
+
+    it('keeps focus in the input on IME ArrowLeft', async () => {
+      await render(
+        <Combobox.Root multiple defaultValue={['apple']}>
+          <Combobox.Chips>
+            <Combobox.Chip data-testid="chip-apple">apple</Combobox.Chip>
+            <Combobox.Input />
+          </Combobox.Chips>
+        </Combobox.Root>,
+      );
+
+      const input = screen.getByRole('combobox');
+      await act(() => input.focus());
+      fireEvent.keyDown(input, { key: 'ArrowLeft', keyCode: 229, which: 229 });
+      expect(input).toHaveFocus();
+      fireEvent.keyDown(input, { key: 'ArrowLeft' });
+      expect(screen.getByTestId('chip-apple')).toHaveFocus();
     });
 
     it('lets Escape propagate when a closed multiple value is already empty', async () => {

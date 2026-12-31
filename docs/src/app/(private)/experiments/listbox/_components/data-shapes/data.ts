@@ -70,3 +70,28 @@ export const albumRows: Album[] = nestedAlbums.map((album) => ({
 }));
 
 export const flatTracks: Track[] = nestedAlbums.flatMap((album) => album.tracks);
+
+/** The same nested shape with 3,000 tracks in 100 albums, for the virtualized lists. */
+export const manyNestedAlbums: AlbumWithTracks[] = Array.from({ length: 100 }, (_, albumIndex) => ({
+  id: `album-${albumIndex + 1}`,
+  title: `Album ${String(albumIndex + 1).padStart(3, '0')}`,
+  tracks: Array.from({ length: 30 }, (__, trackIndex) => {
+    const number = albumIndex * 30 + trackIndex + 1;
+    return {
+      id: `track-${number}`,
+      title: `Track ${String(number).padStart(4, '0')}`,
+      explicit: number % 10 === 0,
+    };
+  }),
+}));
+
+export const manyFlatTracks: Track[] = manyNestedAlbums.flatMap((album) => album.tracks);
+
+export const manyTrackRows: TrackWithAlbum[] = manyNestedAlbums.flatMap((album) =>
+  album.tracks.map((track) => ({ ...track, albumId: album.id })),
+);
+
+export const manyAlbumRows: Album[] = manyNestedAlbums.map((album) => ({
+  id: album.id,
+  title: album.title,
+}));

@@ -6,7 +6,6 @@ import { useRefWithInit } from '@base-ui/utils/useRefWithInit';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { useBaseUiId } from '../../internals/useBaseUiId';
 import { resolveRenderedId } from '../../internals/resolveRenderedId';
-import { TYPEAHEAD_RESET_MS } from '../../internals/constants';
 import { useTypeahead } from '../../utils/popups/interactions/useTypeahead';
 import { useTreeRootContext } from '../root/TreeRootContext';
 import { useWarnMisplacedTreeRootFeatures } from '../root/TreeRootFeatures';
@@ -72,18 +71,9 @@ export function useTreeRootProps(props: {
     },
     disabledIndices: (index) =>
       !selectors.canItemBeFocused(store.state, typeaheadRows.current[index]),
-    resetMs: TYPEAHEAD_RESET_MS,
     onMatch: store.interaction.handleTypeaheadMatch,
   });
-  useIsoLayoutEffect(
-    () =>
-      store.interaction.registerTypeahead({
-        onKeyDown: typeahead.onKeyDown,
-        isTyping: typeahead.isTyping,
-        endSession: typeahead.endSession,
-      }),
-    [store, typeahead.onKeyDown, typeahead.isTyping, typeahead.endSession],
-  );
+  useIsoLayoutEffect(() => store.interaction.registerTypeahead(typeahead), [store, typeahead]);
 
   const rootProps = {
     id,

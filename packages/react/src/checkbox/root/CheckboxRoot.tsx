@@ -36,8 +36,9 @@ import { createChangeEventDetails } from '../../internals/createBaseUIEventDetai
 import { REASONS } from '../../internals/reasons';
 import { useValueChanged } from '../../internals/useValueChanged';
 import { handleHiddenInputInvalid } from '../../internals/handleHiddenInputInvalid';
+import * as CheckboxRootDataAttributes from './CheckboxRootDataAttributes';
 
-export const PARENT_CHECKBOX = 'data-parent';
+export const PARENT_CHECKBOX = CheckboxRootDataAttributes.parent;
 
 /**
  * Represents the checkbox itself.
@@ -51,7 +52,6 @@ export const CheckboxRoot = React.forwardRef(function CheckboxRoot(
 ) {
   const {
     checked: checkedProp,
-    className,
     defaultChecked = false,
     'aria-labelledby': ariaLabelledByProp,
     disabled: disabledProp = false,
@@ -63,12 +63,10 @@ export const CheckboxRoot = React.forwardRef(function CheckboxRoot(
     onCheckedChange,
     parent = false,
     readOnly = false,
-    render,
     required = false,
     uncheckedValue,
     value: valueProp,
     nativeButton = false,
-    style,
     ...elementProps
   } = componentProps;
 
@@ -160,7 +158,7 @@ export const CheckboxRoot = React.forwardRef(function CheckboxRoot(
   const mergedInputRef = useMergedRefs(inputRefProp, inputRef, parent ? undefined : registerInput);
   const ariaLabelledBy = useAriaLabelledBy(
     ariaLabelledByProp,
-    labelId,
+    ownsControlId ? labelId : undefined,
     inputRef,
     !nativeButton,
     controlId,
@@ -270,7 +268,7 @@ export const CheckboxRoot = React.forwardRef(function CheckboxRoot(
 
   const stateAttributesMapping = getCheckboxStateAttributesMapping(state);
 
-  const element = useRenderElement('span', componentProps, {
+  const element = useRenderElement('span', elementProps, {
     state,
     ref: [buttonRef, controlRef, forwardedRef],
     props: [
@@ -312,31 +310,23 @@ export const CheckboxRoot = React.forwardRef(function CheckboxRoot(
           }
 
           const formToSubmit = inputRef.current?.form ?? null;
-          const currentTarget = event.currentTarget;
           const nativeEvent = event.nativeEvent;
-          const originalPreventDefault = event.preventDefault;
-          const originalNativePreventDefault = nativeEvent.preventDefault;
-          let preventDefaultCalledAfterPropagation = false;
-
-          event.preventDefault = () => {
-            preventDefaultCalledAfterPropagation = true;
-            originalPreventDefault.call(event);
-          };
-          nativeEvent.preventDefault = () => {
-            preventDefaultCalledAfterPropagation = true;
-            originalNativePreventDefault.call(nativeEvent);
-          };
+          const originalPreventDefault = nativeEvent.preventDefault;
+          let preventedByAncestor = false;
 
           // Enter should not activate/toggle the checkbox. Cancel the native button behavior
           // without setting React's synthetic `defaultPrevented`, so ancestor React handlers
-          // can still opt out by calling `preventDefault()` during propagation.
-          originalNativePreventDefault.call(nativeEvent);
+          // can still opt out by calling `preventDefault()` during propagation. The synthetic
+          // method calls the native one, so replacing that one catches both.
+          nativeEvent.preventDefault();
+          nativeEvent.preventDefault = () => {
+            preventedByAncestor = true;
+          };
 
-          ownerWindow(currentTarget).queueMicrotask(() => {
-            event.preventDefault = originalPreventDefault;
-            nativeEvent.preventDefault = originalNativePreventDefault;
+          ownerWindow(event.currentTarget).queueMicrotask(() => {
+            nativeEvent.preventDefault = originalPreventDefault;
 
-            if (!preventDefaultCalledAfterPropagation) {
+            if (!preventedByAncestor) {
               getDefaultFormSubmitter(formToSubmit)?.click();
             }
           });
@@ -433,7 +423,7 @@ export interface CheckboxRootProps
     NonNativeButtonProps,
     Omit<BaseUIComponentProps<'span', CheckboxRootState>, 'onChange' | 'value'> {
   /**
-   * The id of the input element.
+   * The ID of the hidden input, or of the visible button when `nativeButton` is enabled.
    */
   id?: string | undefined;
   /**
@@ -498,6 +488,7 @@ export interface CheckboxRootProps
   parent?: boolean | undefined;
   /**
    * The value submitted with the form when the checkbox is unchecked.
+   * Ignored inside a `<CheckboxGroup>` and on parent checkboxes.
    * By default, unchecked checkboxes do not submit any value, matching native checkbox behavior.
    */
   uncheckedValue?: string | undefined;

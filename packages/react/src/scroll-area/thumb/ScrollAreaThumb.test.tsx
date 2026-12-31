@@ -213,6 +213,7 @@ describe('<ScrollArea.Thumb />', () => {
 
     it('uses the negative RTL range and clears scrolling on pointer cancel', async () => {
       const { scrollbar, thumb, user, viewport } = await renderHorizontal('rtl');
+      vi.spyOn(thumb, 'setPointerCapture').mockImplementation(() => {});
       const rect = thumb.getBoundingClientRect();
 
       await user.pointer({

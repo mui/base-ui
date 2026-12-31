@@ -178,7 +178,8 @@ describe('createTreeItemsSource', () => {
       const { received, notify } = createParent();
       source.submit(removeChild('a', 'a1'), notify);
 
-      render(structuredClone(received[0]));
+      // Not `structuredClone`, whose copies belong to another realm in the jsdom workers.
+      render(JSON.parse(JSON.stringify(received[0])));
 
       expect(effects.map((effect) => effect.removedValues)).toEqual([new Set(['a1'])]);
     });

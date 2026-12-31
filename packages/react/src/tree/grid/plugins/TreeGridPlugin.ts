@@ -25,8 +25,8 @@ import {
   getComposedParentElement,
   getFocusableCandidates,
   getTabbableNearElement,
-  getTabIndex,
   isFocusableCandidate,
+  isInTabOrder,
   isTabbableRadio,
   tabbable,
 } from '../../../utils/popups/focus/tabbable';
@@ -272,7 +272,7 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> implements TreeRowNavigatio
   private warnAboutControls(cell: HTMLElement) {
     const elements = getCellElements(cell);
     // Natively disabled controls count: they can't take focus, but they're still the control.
-    const controls = elements.filter((element) => isInTabOrder(element, elements)).length;
+    const controls = elements.filter((element) => isTabStop(element, elements)).length;
     const empty = cell.childElementCount === 0 && (cell.textContent ?? '').trim() === '';
     if (elements.length === 0 && !empty) {
       warn(
@@ -297,7 +297,7 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> implements TreeRowNavigatio
     const elements = getCellElements(cell).filter((element) =>
       isControlFocusable(element, itemElement),
     );
-    return elements.find((element) => isInTabOrder(element, elements)) ?? elements[0] ?? null;
+    return elements.find((element) => isTabStop(element, elements)) ?? elements[0] ?? null;
   }
 
   /**
@@ -1001,8 +1001,8 @@ function getAdjacentTabbable(
   return elements[nextIndex] ?? null;
 }
 
-function isInTabOrder(element: HTMLElement, elements: HTMLElement[]): boolean {
-  return getTabIndex(element) >= 0 && isTabbableRadio(element, elements);
+function isTabStop(element: HTMLElement, elements: HTMLElement[]): boolean {
+  return isInTabOrder(element) && isTabbableRadio(element, elements);
 }
 
 function getCellElements(cell: HTMLElement): HTMLElement[] {

@@ -3,8 +3,6 @@ import * as React from 'react';
 
 export interface TabsListContext {
   activateOnFocus: boolean;
-  registerIndicatorUpdateListener: (listener: () => void) => () => void;
-  registerTabResizeObserverElement: (element: HTMLElement) => () => void;
   tabsListElement: HTMLElement | null;
 }
 

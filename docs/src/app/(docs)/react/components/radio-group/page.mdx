@@ -33,22 +33,20 @@ import { RadioGroup } from '@base-ui/react/radio-group';
 
 ### Labeling a radio group
 
-Label the group with `aria-labelledby` and a sibling label element:
+Label the group with `aria-labelledby` and a sibling label element. Wrap each radio in a `<label>` to give it its own name.
 
 ```tsx title="Using aria-labelledby to label a radio group"
 <div id="storage-type-label">Storage type</div>
-<RadioGroup aria-labelledby="storage-type-label">{/* ... */}</RadioGroup>
-```
-
-An enclosing `<label>` is the simplest labeling pattern for each radio:
-
-```tsx title="Using an enclosing label to label a radio button"
-// @highlight
-<label>
-  <Radio.Root value="ssd" />
-  SSD
-  {/* @highlight */}
-</label>
+<RadioGroup aria-labelledby="storage-type-label">
+  <label>
+    <Radio.Root value="ssd" />
+    SSD
+  </label>
+  <label>
+    <Radio.Root value="hdd" />
+    HDD
+  </label>
+</RadioGroup>
 ```
 
 ### Rendering as a native button
@@ -83,7 +81,7 @@ Native buttons with wrapping labels are supported by using the `render` callback
         SSD
       </label>
     )}
-    {/* @highlight-end */}
+    // @highlight-end
   />
 </RadioGroup>
 ```

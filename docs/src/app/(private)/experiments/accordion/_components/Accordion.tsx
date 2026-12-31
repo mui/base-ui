@@ -13,9 +13,7 @@ export function Item({ className, ...props }: Accordion.Item.Props) {
   return <Accordion.Item className={clsx(styles.item, className)} {...props} />;
 }
 
-export function Header({ className, ...props }: Accordion.Header.Props) {
-  return <Accordion.Header className={clsx(styles.header, className)} {...props} />;
-}
+export const Header = Accordion.Header;
 
 export function Trigger({ children, className, ...props }: Accordion.Trigger.Props) {
   return (

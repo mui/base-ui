@@ -30,11 +30,8 @@ export const AvatarImage = React.forwardRef(function AvatarImage(
   forwardedRef: React.ForwardedRef<HTMLImageElement>,
 ) {
   const {
-    className,
-    render,
     onLoadingStatusChange: onLoadingStatusChangeProp,
     keepMounted = false,
-    style,
     // Split out so they can be applied after every other prop. React 17 and 18 set attributes in
     // props order, and Safari and Firefox start fetching as soon as `src` lands, ignoring a
     // `loading` or `srcSet` that arrives after it. React 19 orders these itself.
@@ -94,7 +91,7 @@ export const AvatarImage = React.forwardRef(function AvatarImage(
     sizes,
     elementProps.crossOrigin,
     elementProps.referrerPolicy,
-    render,
+    componentProps.render,
     setImageLoadingStatus,
     setMounted,
   ]);
@@ -163,7 +160,7 @@ export const AvatarImage = React.forwardRef(function AvatarImage(
     sourceProps.src = src;
   }
 
-  return useRenderElement('img', componentProps, {
+  return useRenderElement('img', elementProps, {
     state,
     ref: [forwardedRef, imageRef],
     props: [renderedStatusProps, elementProps, sourceProps],

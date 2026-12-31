@@ -11,41 +11,41 @@ Renders a `<div>` element.
 
 **Root Props:**
 
-| Prop                   | Type                                                                                      | Default        | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| :--------------------- | :---------------------------------------------------------------------------------------- | :------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| name                   | `string`                                                                                  | -              | Identifies the field when a form is submitted.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| defaultValue           | `number \| number[]`                                                                      | -              | The uncontrolled value of the slider when it's initially rendered. To render a controlled slider, use the `value` prop instead.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| value                  | `number \| number[]`                                                                      | -              | The value of the slider.&#xA;For range sliders, provide an array with one value per thumb.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| onValueChange          | `((value: number \| number[], eventDetails: Slider.Root.ChangeEventDetails) => void)`     | -              | Callback function that is fired when the slider's value changed.&#xA;Receives the new value as the first argument; the originating event is&#xA;available as `eventDetails.event`. The value is also reflected on&#xA;`eventDetails.event.target.value` for form integration. The `eventDetails.reason` indicates what triggered the change: `'input-change'` when the hidden range input emits a change event (for example, via form integration)`'track-press'` when the control track is pressed`'drag'` while dragging a thumb`'keyboard'` for keyboard input`'none'` when the change is triggered without a specific interaction |
-| onValueCommitted       | `((value: number \| number[], eventDetails: Slider.Root.CommitEventDetails) => void)`     | -              | Callback function that is fired when a value change is committed.&#xA;Does not fire if the value did not change, or if the change was canceled.&#xA;**Warning**: This is a generic event, not a change event. The `eventDetails.reason` indicates what triggered the commit: `'drag'` while dragging a thumb`'track-press'` when the control track is pressed`'keyboard'` for keyboard input`'input-change'` when the hidden range input emits a change event (for example, via form integration)`'none'` when the commit occurs without a specific interaction                                                                       |
-| form                   | `string`                                                                                  | -              | Identifies the form that owns the slider inputs.&#xA;Useful when the slider is rendered outside the form.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| locale                 | `Intl.LocalesArgument`                                                                    | -              | The locale used by `Intl.NumberFormat` when formatting the value.&#xA;Defaults to the user's runtime locale.&#xA;When server rendering, `en-US` is used until hydration.                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| thumbAlignment         | `'center' \| 'edge' \| 'edge-client-only'`                                                | `'center'`     | How the thumb(s) are aligned relative to `Slider.Control` when the value is at `min` or `max`: `center`: The center of the thumb is aligned with the control edge`edge`: The thumb is inset within the control such that its edge is aligned with the control edge`edge-client-only`: Same as `edge` but renders after React hydration on the client, reducing bundle size in return                                                                                                                                                                                                                                                  |
-| thumbCollisionBehavior | `'push' \| 'swap' \| 'none'`                                                              | `'push'`       | Controls how thumbs behave when they collide during pointer interactions. `'push'` (default): Thumbs push each other without restoring their previous positions when dragged back.`'swap'`: Thumbs swap places when dragged past each other.`'none'`: Thumbs cannot move past each other; excess movement is ignored.                                                                                                                                                                                                                                                                                                                 |
-| step                   | `number`                                                                                  | `1`            | The granularity with which the slider can step through values. (A "discrete" slider.)&#xA;The `min` prop serves as the origin for the valid values.&#xA;We recommend (max - min) to be evenly divisible by the step.                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| largeStep              | `number`                                                                                  | `10`           | The granularity with which the slider can step through values when using Page Up/Page Down or Shift + Arrow Up/Arrow Down.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| minStepsBetweenValues  | `number`                                                                                  | `0`            | The minimum steps between values in a range slider.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| min                    | `number`                                                                                  | `0`            | The minimum allowed value of the slider.&#xA;Should not be equal to max.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| max                    | `number`                                                                                  | `100`          | The maximum allowed value of the slider.&#xA;Should not be equal to min.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| format                 | `Intl.NumberFormatOptions`                                                                | -              | Options to format the value.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| disabled               | `boolean`                                                                                 | `false`        | Whether the slider should ignore user interaction.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| orientation            | `Orientation`                                                                             | `'horizontal'` | The component orientation.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| className              | `string \| ((state: Slider.Root.State) => string \| undefined)`                           | -              | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| style                  | `React.CSSProperties \| ((state: Slider.Root.State) => React.CSSProperties \| undefined)` | -              | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| render                 | `ReactElement \| ((props: HTMLProps, state: Slider.Root.State) => ReactElement)`          | -              | Allows you to replace the component's HTML element&#xA;with a different tag, or compose it with another component. Accepts a `ReactElement` or a function that returns the element to render.                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| Prop                   | Type                                                                                      | Default        | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| :--------------------- | :---------------------------------------------------------------------------------------- | :------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| name                   | `string`                                                                                  | -              | Identifies the field when a form is submitted.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| defaultValue           | `number \| number[]`                                                                      | -              | The uncontrolled value of the slider when it's initially rendered. To render a controlled slider, use the `value` prop instead.                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| value                  | `number \| number[]`                                                                      | -              | The value of the slider.&#xA;For range sliders, provide an array with one value per thumb.                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| onValueChange          | `((value: number \| number[], eventDetails: Slider.Root.ChangeEventDetails) => void)`     | -              | Called with the new value when the slider changes.&#xA;For form integration, `eventDetails.event` is a copy of the native event&#xA;with `target.value` and `target.name` set to the slider's value and name. The `eventDetails.reason` indicates what triggered the change: `'input-change'` when the hidden range input emits a change event (for example, via form integration)`'track-press'` when the control track is pressed`'drag'` while dragging a thumb`'keyboard'` for keyboard input`'none'` when the change is triggered without a specific interaction |
+| onValueCommitted       | `((value: number \| number[], eventDetails: Slider.Root.CommitEventDetails) => void)`     | -              | Callback function that is fired when a value change is committed.&#xA;Does not fire if the value did not change, or if the change was canceled.&#xA;**Warning**: This is a generic event, not a change event. The `eventDetails.reason` indicates what triggered the commit: `'drag'` when a thumb drag ends`'track-press'` when a press on the track ends`'keyboard'` for keyboard input`'input-change'` when the hidden range input emits a change event (for example, via form integration)`'none'` when the commit occurs without a specific interaction          |
+| form                   | `string`                                                                                  | -              | Identifies the form that owns the slider inputs.&#xA;Useful when the slider is rendered outside the form.                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| locale                 | `Intl.LocalesArgument`                                                                    | -              | The locale used by `Intl.NumberFormat` when formatting the value.&#xA;Defaults to the user's runtime locale.&#xA;When server rendering, `en-US` is used until hydration.                                                                                                                                                                                                                                                                                                                                                                                              |
+| thumbAlignment         | `'center' \| 'edge' \| 'edge-client-only'`                                                | `'center'`     | How the thumb(s) are aligned relative to `Slider.Control` when the value is at `min` or `max`: `center`: The center of the thumb is aligned with the control edge`edge`: The thumb is inset within the control such that its edge is aligned with the control edge, based on its size before transforms`edge-client-only`: Same as `edge`, but hides the thumbs and indicator until hydration and omits the inline script                                                                                                                                             |
+| thumbCollisionBehavior | `'push' \| 'swap' \| 'none'`                                                              | `'push'`       | Controls how thumbs behave when they collide during pointer interactions. `'push'` (default): Thumbs push each other without restoring their previous positions when dragged back.`'swap'`: Thumbs swap places when dragged past each other.`'none'`: Thumbs cannot move past each other; excess movement is ignored.                                                                                                                                                                                                                                                 |
+| step                   | `number`                                                                                  | `1`            | The granularity with which the slider can step through values. (A "discrete" slider.)&#xA;The `min` prop serves as the origin for the valid values.&#xA;We recommend (max - min) to be evenly divisible by the step.                                                                                                                                                                                                                                                                                                                                                  |
+| largeStep              | `number`                                                                                  | `10`           | The increment for Page Up, Page Down, or Shift plus an arrow key.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| minStepsBetweenValues  | `number`                                                                                  | `0`            | The minimum steps between values in a range slider.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| min                    | `number`                                                                                  | `0`            | The minimum allowed value of the slider.&#xA;Should not be equal to max.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| max                    | `number`                                                                                  | `100`          | The maximum allowed value of the slider.&#xA;Should not be equal to min.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| format                 | `Intl.NumberFormatOptions`                                                                | -              | Options to format the value.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| disabled               | `boolean`                                                                                 | `false`        | Whether the slider should ignore user interaction.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| orientation            | `Orientation`                                                                             | `'horizontal'` | The component orientation.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| className              | `string \| ((state: Slider.Root.State) => string \| undefined)`                           | -              | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| style                  | `React.CSSProperties \| ((state: Slider.Root.State) => React.CSSProperties \| undefined)` | -              | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| render                 | `ReactElement \| ((props: HTMLProps, state: Slider.Root.State) => ReactElement)`          | -              | Allows you to replace the component's HTML element&#xA;with a different tag, or compose it with another component. Accepts a `ReactElement` or a function that returns the element to render.                                                                                                                                                                                                                                                                                                                                                                         |
 
 **Root Data Attributes:**
 
-| Attribute        | Type                         | Description                                                                  |
-| :--------------- | :--------------------------- | :--------------------------------------------------------------------------- |
-| data-dragging    | -                            | Present while the user is dragging.                                          |
-| data-orientation | `'horizontal' \| 'vertical'` | Indicates the orientation of the slider.                                     |
-| data-disabled    | -                            | Present when the slider is disabled.                                         |
-| data-valid       | -                            | Present when the slider is in a valid state (when wrapped in Field.Root).    |
-| data-invalid     | -                            | Present when the slider is in an invalid state (when wrapped in Field.Root). |
-| data-dirty       | -                            | Present when the slider's value has changed (when wrapped in Field.Root).    |
-| data-touched     | -                            | Present when the slider has been touched (when wrapped in Field.Root).       |
-| data-focused     | -                            | Present when the slider is focused (when wrapped in Field.Root).             |
+| Attribute        | Type                         | Description                                           |
+| :--------------- | :--------------------------- | :---------------------------------------------------- |
+| data-dragging    | -                            | Present while the user is dragging.                   |
+| data-orientation | `'horizontal' \| 'vertical'` | Indicates the orientation of the slider.              |
+| data-disabled    | -                            | Present when the slider is disabled.                  |
+| data-valid       | -                            | Present when the enclosing field is valid.            |
+| data-invalid     | -                            | Present when the enclosing field is invalid.          |
+| data-dirty       | -                            | Present when the enclosing field's value has changed. |
+| data-touched     | -                            | Present when the enclosing field has been touched.    |
+| data-focused     | -                            | Present when the enclosing field has focus.           |
 
 ### Root.Props
 
@@ -73,8 +73,7 @@ type SliderRootState = {
   /** The component orientation. */
   orientation: Orientation;
   /**
-   * The step increment of the slider when incrementing or decrementing. It will snap
-   * to multiples of this value. Decimal values are supported.
+   * The step increment, starting at `min`. Decimal values are supported.
    * @default 1
    */
   step: number;
@@ -162,16 +161,16 @@ Renders an `<output>` element.
 
 **Value Data Attributes:**
 
-| Attribute        | Type                         | Description                                                                  |
-| :--------------- | :--------------------------- | :--------------------------------------------------------------------------- |
-| data-dragging    | -                            | Present while the user is dragging.                                          |
-| data-orientation | `'horizontal' \| 'vertical'` | Indicates the orientation of the slider.                                     |
-| data-disabled    | -                            | Present when the slider is disabled.                                         |
-| data-valid       | -                            | Present when the slider is in a valid state (when wrapped in Field.Root).    |
-| data-invalid     | -                            | Present when the slider is in an invalid state (when wrapped in Field.Root). |
-| data-dirty       | -                            | Present when the slider's value has changed (when wrapped in Field.Root).    |
-| data-touched     | -                            | Present when the slider has been touched (when wrapped in Field.Root).       |
-| data-focused     | -                            | Present when the slider is focused (when wrapped in Field.Root).             |
+| Attribute        | Type                         | Description                                           |
+| :--------------- | :--------------------------- | :---------------------------------------------------- |
+| data-dragging    | -                            | Present while the user is dragging.                   |
+| data-orientation | `'horizontal' \| 'vertical'` | Indicates the orientation of the slider.              |
+| data-disabled    | -                            | Present when the slider is disabled.                  |
+| data-valid       | -                            | Present when the enclosing field is valid.            |
+| data-invalid     | -                            | Present when the enclosing field is invalid.          |
+| data-dirty       | -                            | Present when the enclosing field's value has changed. |
+| data-touched     | -                            | Present when the enclosing field has been touched.    |
+| data-focused     | -                            | Present when the enclosing field has focus.           |
 
 ### Value.Props
 
@@ -199,8 +198,7 @@ type SliderValueState = {
   /** The component orientation. */
   orientation: Orientation;
   /**
-   * The step increment of the slider when incrementing or decrementing. It will snap
-   * to multiples of this value. Decimal values are supported.
+   * The step increment, starting at `min`. Decimal values are supported.
    * @default 1
    */
   step: number;
@@ -234,16 +232,16 @@ Renders a `<div>` element.
 
 **Indicator Data Attributes:**
 
-| Attribute        | Type                         | Description                                                                  |
-| :--------------- | :--------------------------- | :--------------------------------------------------------------------------- |
-| data-dragging    | -                            | Present while the user is dragging.                                          |
-| data-orientation | `'horizontal' \| 'vertical'` | Indicates the orientation of the slider.                                     |
-| data-disabled    | -                            | Present when the slider is disabled.                                         |
-| data-valid       | -                            | Present when the slider is in a valid state (when wrapped in Field.Root).    |
-| data-invalid     | -                            | Present when the slider is in an invalid state (when wrapped in Field.Root). |
-| data-dirty       | -                            | Present when the slider's value has changed (when wrapped in Field.Root).    |
-| data-touched     | -                            | Present when the slider has been touched (when wrapped in Field.Root).       |
-| data-focused     | -                            | Present when the slider is focused (when wrapped in Field.Root).             |
+| Attribute        | Type                         | Description                                           |
+| :--------------- | :--------------------------- | :---------------------------------------------------- |
+| data-dragging    | -                            | Present while the user is dragging.                   |
+| data-orientation | `'horizontal' \| 'vertical'` | Indicates the orientation of the slider.              |
+| data-disabled    | -                            | Present when the slider is disabled.                  |
+| data-valid       | -                            | Present when the enclosing field is valid.            |
+| data-invalid     | -                            | Present when the enclosing field is invalid.          |
+| data-dirty       | -                            | Present when the enclosing field's value has changed. |
+| data-touched     | -                            | Present when the enclosing field has been touched.    |
+| data-focused     | -                            | Present when the enclosing field has focus.           |
 
 ### Indicator.Props
 
@@ -271,8 +269,7 @@ type SliderIndicatorState = {
   /** The component orientation. */
   orientation: Orientation;
   /**
-   * The step increment of the slider when incrementing or decrementing. It will snap
-   * to multiples of this value. Decimal values are supported.
+   * The step increment, starting at `min`. Decimal values are supported.
    * @default 1
    */
   step: number;
@@ -306,16 +303,16 @@ Renders a `<div>` element.
 
 **Track Data Attributes:**
 
-| Attribute        | Type                         | Description                                                                  |
-| :--------------- | :--------------------------- | :--------------------------------------------------------------------------- |
-| data-dragging    | -                            | Present while the user is dragging.                                          |
-| data-orientation | `'horizontal' \| 'vertical'` | Indicates the orientation of the slider.                                     |
-| data-disabled    | -                            | Present when the slider is disabled.                                         |
-| data-valid       | -                            | Present when the slider is in a valid state (when wrapped in Field.Root).    |
-| data-invalid     | -                            | Present when the slider is in an invalid state (when wrapped in Field.Root). |
-| data-dirty       | -                            | Present when the slider's value has changed (when wrapped in Field.Root).    |
-| data-touched     | -                            | Present when the slider has been touched (when wrapped in Field.Root).       |
-| data-focused     | -                            | Present when the slider is focused (when wrapped in Field.Root).             |
+| Attribute        | Type                         | Description                                           |
+| :--------------- | :--------------------------- | :---------------------------------------------------- |
+| data-dragging    | -                            | Present while the user is dragging.                   |
+| data-orientation | `'horizontal' \| 'vertical'` | Indicates the orientation of the slider.              |
+| data-disabled    | -                            | Present when the slider is disabled.                  |
+| data-valid       | -                            | Present when the enclosing field is valid.            |
+| data-invalid     | -                            | Present when the enclosing field is invalid.          |
+| data-dirty       | -                            | Present when the enclosing field's value has changed. |
+| data-touched     | -                            | Present when the enclosing field has been touched.    |
+| data-focused     | -                            | Present when the enclosing field has focus.           |
 
 ### Track.Props
 
@@ -343,8 +340,7 @@ type SliderTrackState = {
   /** The component orientation. */
   orientation: Orientation;
   /**
-   * The step increment of the slider when incrementing or decrementing. It will snap
-   * to multiples of this value. Decimal values are supported.
+   * The step increment, starting at `min`. Decimal values are supported.
    * @default 1
    */
   step: number;
@@ -375,7 +371,7 @@ Renders a `<div>` element and a nested `<input type="range">`.
 | aria-valuetext   | `string`                                                                                   | -       | A string value forwarded to the [`aria-valuetext`](https://developer.mozilla.org/en-US/docs/Web/Accessibility/ARIA/Reference/Attributes/aria-valuetext) attribute of the `input`.&#xA;Ignored when `getAriaValueText` is provided.               |
 | getAriaLabel     | `((index: number) => string) \| null`                                                      | -       | A function which returns a string value for the [`aria-label`](https://developer.mozilla.org/en-US/docs/Web/Accessibility/ARIA/Reference/Attributes/aria-label) attribute of the `input`.                                                        |
 | getAriaValueText | `((formattedValue: string, value: number, index: number) => string) \| null`               | -       | A function which returns a string value for the [`aria-valuetext`](https://developer.mozilla.org/en-US/docs/Web/Accessibility/ARIA/Reference/Attributes/aria-valuetext) attribute of the `input`.&#xA;This is important for screen reader users. |
-| index            | `number`                                                                                   | -       | The index of the thumb which corresponds to the index of its value in the&#xA;`value` or `defaultValue` array.&#xA;This prop is required to support server-side rendering for range sliders&#xA;with multiple thumbs.                            |
+| index            | `number`                                                                                   | -       | The zero-based index of the thumb in the values sorted from lowest to highest.&#xA;This prop is required to support server-side rendering for range sliders&#xA;with multiple thumbs.                                                            |
 | onBlur           | `React.FocusEventHandler<HTMLInputElement>`                                                | -       | A blur handler forwarded to the `input`.                                                                                                                                                                                                         |
 | onFocus          | `React.FocusEventHandler<HTMLInputElement>`                                                | -       | A focus handler forwarded to the `input`.                                                                                                                                                                                                        |
 | onKeyDown        | `React.KeyboardEventHandler<HTMLInputElement>`                                             | -       | A keydown handler forwarded to the `input`.                                                                                                                                                                                                      |
@@ -397,17 +393,17 @@ Renders a `<div>` element and a nested `<input type="range">`.
 
 **Thumb Data Attributes:**
 
-| Attribute        | Type                         | Description                                                                  |
-| :--------------- | :--------------------------- | :--------------------------------------------------------------------------- |
-| data-dragging    | -                            | Present while the user is dragging.                                          |
-| data-orientation | `'horizontal' \| 'vertical'` | Indicates the orientation of the slider.                                     |
-| data-disabled    | -                            | Present when the thumb or the slider is disabled.                            |
-| data-valid       | -                            | Present when the slider is in a valid state (when wrapped in Field.Root).    |
-| data-invalid     | -                            | Present when the slider is in an invalid state (when wrapped in Field.Root). |
-| data-dirty       | -                            | Present when the slider's value has changed (when wrapped in Field.Root).    |
-| data-touched     | -                            | Present when the slider has been touched (when wrapped in Field.Root).       |
-| data-focused     | -                            | Present when the slider is focused (when wrapped in Field.Root).             |
-| data-index       | -                            | Indicates the index of the thumb in range sliders.                           |
+| Attribute        | Type                         | Description                                           |
+| :--------------- | :--------------------------- | :---------------------------------------------------- |
+| data-dragging    | -                            | Present while the user is dragging.                   |
+| data-orientation | `'horizontal' \| 'vertical'` | Indicates the orientation of the slider.              |
+| data-disabled    | -                            | Present when the thumb or the slider is disabled.     |
+| data-valid       | -                            | Present when the enclosing field is valid.            |
+| data-invalid     | -                            | Present when the enclosing field is invalid.          |
+| data-dirty       | -                            | Present when the enclosing field's value has changed. |
+| data-touched     | -                            | Present when the enclosing field has been touched.    |
+| data-focused     | -                            | Present when the enclosing field has focus.           |
+| data-index       | -                            | Indicates the index of the thumb in range sliders.    |
 
 ### Thumb.Props
 
@@ -435,8 +431,7 @@ type SliderThumbState = {
   /** The component orientation. */
   orientation: Orientation;
   /**
-   * The step increment of the slider when incrementing or decrementing. It will snap
-   * to multiples of this value. Decimal values are supported.
+   * The step increment, starting at `min`. Decimal values are supported.
    * @default 1
    */
   step: number;
@@ -470,16 +465,16 @@ Renders a `<div>` element.
 
 **Control Data Attributes:**
 
-| Attribute        | Type                         | Description                                                                  |
-| :--------------- | :--------------------------- | :--------------------------------------------------------------------------- |
-| data-dragging    | -                            | Present while the user is dragging.                                          |
-| data-orientation | `'horizontal' \| 'vertical'` | Indicates the orientation of the slider.                                     |
-| data-disabled    | -                            | Present when the slider is disabled.                                         |
-| data-valid       | -                            | Present when the slider is in a valid state (when wrapped in Field.Root).    |
-| data-invalid     | -                            | Present when the slider is in an invalid state (when wrapped in Field.Root). |
-| data-dirty       | -                            | Present when the slider's value has changed (when wrapped in Field.Root).    |
-| data-touched     | -                            | Present when the slider has been touched (when wrapped in Field.Root).       |
-| data-focused     | -                            | Present when the slider is focused (when wrapped in Field.Root).             |
+| Attribute        | Type                         | Description                                           |
+| :--------------- | :--------------------------- | :---------------------------------------------------- |
+| data-dragging    | -                            | Present while the user is dragging.                   |
+| data-orientation | `'horizontal' \| 'vertical'` | Indicates the orientation of the slider.              |
+| data-disabled    | -                            | Present when the slider is disabled.                  |
+| data-valid       | -                            | Present when the enclosing field is valid.            |
+| data-invalid     | -                            | Present when the enclosing field is invalid.          |
+| data-dirty       | -                            | Present when the enclosing field's value has changed. |
+| data-touched     | -                            | Present when the enclosing field has been touched.    |
+| data-focused     | -                            | Present when the enclosing field has focus.           |
 
 ### Control.Props
 
@@ -507,8 +502,7 @@ type SliderControlState = {
   /** The component orientation. */
   orientation: Orientation;
   /**
-   * The step increment of the slider when incrementing or decrementing. It will snap
-   * to multiples of this value. Decimal values are supported.
+   * The step increment, starting at `min`. Decimal values are supported.
    * @default 1
    */
   step: number;
@@ -540,6 +534,19 @@ Renders a `<div>` element.
 | style     | `React.CSSProperties \| ((state: Slider.Root.State) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                                                   |
 | render    | `ReactElement \| ((props: HTMLProps, state: Slider.Root.State) => ReactElement)`          | -       | Allows you to replace the component's HTML element&#xA;with a different tag, or compose it with another component. Accepts a `ReactElement` or a function that returns the element to render. |
 
+**Label Data Attributes:**
+
+| Attribute        | Type                         | Description                                           |
+| :--------------- | :--------------------------- | :---------------------------------------------------- |
+| data-dragging    | -                            | Present while the user is dragging.                   |
+| data-orientation | `'horizontal' \| 'vertical'` | Indicates the orientation of the slider.              |
+| data-disabled    | -                            | Present when the slider is disabled.                  |
+| data-valid       | -                            | Present when the enclosing field is valid.            |
+| data-invalid     | -                            | Present when the enclosing field is invalid.          |
+| data-dirty       | -                            | Present when the enclosing field's value has changed. |
+| data-touched     | -                            | Present when the enclosing field has been touched.    |
+| data-focused     | -                            | Present when the enclosing field has focus.           |
+
 ### Label.Props
 
 Re-export of [Label](#label) props.
@@ -566,8 +573,7 @@ type SliderLabelState = {
   /** The component orientation. */
   orientation: Orientation;
   /**
-   * The step increment of the slider when incrementing or decrementing. It will snap
-   * to multiples of this value. Decimal values are supported.
+   * The step increment, starting at `min`. Decimal values are supported.
    * @default 1
    */
   step: number;
@@ -603,15 +609,15 @@ declare namespace SliderControlDataAttributes {
   const orientation: 'data-orientation';
   /** Present when the slider is disabled. */
   const disabled: 'data-disabled';
-  /** Present when the slider is in a valid state (when wrapped in Field.Root). */
+  /** Present when the enclosing field is valid. */
   const valid: 'data-valid';
-  /** Present when the slider is in an invalid state (when wrapped in Field.Root). */
+  /** Present when the enclosing field is invalid. */
   const invalid: 'data-invalid';
-  /** Present when the slider has been touched (when wrapped in Field.Root). */
+  /** Present when the enclosing field has been touched. */
   const touched: 'data-touched';
-  /** Present when the slider's value has changed (when wrapped in Field.Root). */
+  /** Present when the enclosing field's value has changed. */
   const dirty: 'data-dirty';
-  /** Present when the slider is focused (when wrapped in Field.Root). */
+  /** Present when the enclosing field has focus. */
   const focused: 'data-focused';
 }
 ```
@@ -631,15 +637,43 @@ declare namespace SliderIndicatorDataAttributes {
   const orientation: 'data-orientation';
   /** Present when the slider is disabled. */
   const disabled: 'data-disabled';
-  /** Present when the slider is in a valid state (when wrapped in Field.Root). */
+  /** Present when the enclosing field is valid. */
   const valid: 'data-valid';
-  /** Present when the slider is in an invalid state (when wrapped in Field.Root). */
+  /** Present when the enclosing field is invalid. */
   const invalid: 'data-invalid';
-  /** Present when the slider has been touched (when wrapped in Field.Root). */
+  /** Present when the enclosing field has been touched. */
   const touched: 'data-touched';
-  /** Present when the slider's value has changed (when wrapped in Field.Root). */
+  /** Present when the enclosing field's value has changed. */
   const dirty: 'data-dirty';
-  /** Present when the slider is focused (when wrapped in Field.Root). */
+  /** Present when the enclosing field has focus. */
+  const focused: 'data-focused';
+}
+```
+
+### SliderLabelDataAttributes
+
+Data attributes of [Label](#label).
+
+```typescript
+declare namespace SliderLabelDataAttributes {
+  /** Present while the user is dragging. */
+  const dragging: 'data-dragging';
+  /**
+   * Indicates the orientation of the slider.
+   * @type 'horizontal' | 'vertical'
+   */
+  const orientation: 'data-orientation';
+  /** Present when the slider is disabled. */
+  const disabled: 'data-disabled';
+  /** Present when the enclosing field is valid. */
+  const valid: 'data-valid';
+  /** Present when the enclosing field is invalid. */
+  const invalid: 'data-invalid';
+  /** Present when the enclosing field has been touched. */
+  const touched: 'data-touched';
+  /** Present when the enclosing field's value has changed. */
+  const dirty: 'data-dirty';
+  /** Present when the enclosing field has focus. */
   const focused: 'data-focused';
 }
 ```
@@ -668,15 +702,15 @@ declare namespace SliderRootDataAttributes {
   const orientation: 'data-orientation';
   /** Present when the slider is disabled. */
   const disabled: 'data-disabled';
-  /** Present when the slider is in a valid state (when wrapped in Field.Root). */
+  /** Present when the enclosing field is valid. */
   const valid: 'data-valid';
-  /** Present when the slider is in an invalid state (when wrapped in Field.Root). */
+  /** Present when the enclosing field is invalid. */
   const invalid: 'data-invalid';
-  /** Present when the slider has been touched (when wrapped in Field.Root). */
+  /** Present when the enclosing field has been touched. */
   const touched: 'data-touched';
-  /** Present when the slider's value has changed (when wrapped in Field.Root). */
+  /** Present when the enclosing field's value has changed. */
   const dirty: 'data-dirty';
-  /** Present when the slider is focused (when wrapped in Field.Root). */
+  /** Present when the enclosing field has focus. */
   const focused: 'data-focused';
 }
 ```
@@ -698,15 +732,15 @@ declare namespace SliderThumbDataAttributes {
   const orientation: 'data-orientation';
   /** Present when the thumb or the slider is disabled. */
   const disabled: 'data-disabled';
-  /** Present when the slider is in a valid state (when wrapped in Field.Root). */
+  /** Present when the enclosing field is valid. */
   const valid: 'data-valid';
-  /** Present when the slider is in an invalid state (when wrapped in Field.Root). */
+  /** Present when the enclosing field is invalid. */
   const invalid: 'data-invalid';
-  /** Present when the slider has been touched (when wrapped in Field.Root). */
+  /** Present when the enclosing field has been touched. */
   const touched: 'data-touched';
-  /** Present when the slider's value has changed (when wrapped in Field.Root). */
+  /** Present when the enclosing field's value has changed. */
   const dirty: 'data-dirty';
-  /** Present when the slider is focused (when wrapped in Field.Root). */
+  /** Present when the enclosing field has focus. */
   const focused: 'data-focused';
 }
 ```
@@ -726,15 +760,15 @@ declare namespace SliderTrackDataAttributes {
   const orientation: 'data-orientation';
   /** Present when the slider is disabled. */
   const disabled: 'data-disabled';
-  /** Present when the slider is in a valid state (when wrapped in Field.Root). */
+  /** Present when the enclosing field is valid. */
   const valid: 'data-valid';
-  /** Present when the slider is in an invalid state (when wrapped in Field.Root). */
+  /** Present when the enclosing field is invalid. */
   const invalid: 'data-invalid';
-  /** Present when the slider has been touched (when wrapped in Field.Root). */
+  /** Present when the enclosing field has been touched. */
   const touched: 'data-touched';
-  /** Present when the slider's value has changed (when wrapped in Field.Root). */
+  /** Present when the enclosing field's value has changed. */
   const dirty: 'data-dirty';
-  /** Present when the slider is focused (when wrapped in Field.Root). */
+  /** Present when the enclosing field has focus. */
   const focused: 'data-focused';
 }
 ```
@@ -754,15 +788,15 @@ declare namespace SliderValueDataAttributes {
   const orientation: 'data-orientation';
   /** Present when the slider is disabled. */
   const disabled: 'data-disabled';
-  /** Present when the slider is in a valid state (when wrapped in Field.Root). */
+  /** Present when the enclosing field is valid. */
   const valid: 'data-valid';
-  /** Present when the slider is in an invalid state (when wrapped in Field.Root). */
+  /** Present when the enclosing field is invalid. */
   const invalid: 'data-invalid';
-  /** Present when the slider has been touched (when wrapped in Field.Root). */
+  /** Present when the enclosing field has been touched. */
   const touched: 'data-touched';
-  /** Present when the slider's value has changed (when wrapped in Field.Root). */
+  /** Present when the enclosing field's value has changed. */
   const dirty: 'data-dirty';
-  /** Present when the slider is focused (when wrapped in Field.Root). */
+  /** Present when the enclosing field has focus. */
   const focused: 'data-focused';
 }
 ```
@@ -794,7 +828,7 @@ type Orientation = 'horizontal' | 'vertical';
 - `Slider.Track`: `Slider.Track`, `Slider.Track.State`, `Slider.Track.Props`
 - `Slider.Thumb`: `Slider.Thumb`, `Slider.Thumb.State`, `Slider.Thumb.Props`
 - `Slider.Indicator`: `Slider.Indicator`, `Slider.Indicator.State`, `Slider.Indicator.Props`
-- `Default`: `SliderRootDataAttributes`, `SliderValueDataAttributes`, `SliderControlDataAttributes`, `SliderTrackDataAttributes`, `SliderThumbDataAttributes`, `SliderIndicatorDataAttributes`, `SliderRootState`, `SliderRootProps`, `SliderRootChangeEventCustomProperties`, `SliderRootChangeEventReason`, `SliderRootChangeEventDetails`, `SliderRootCommitEventReason`, `SliderRootCommitEventDetails`, `SliderLabelState`, `SliderLabelProps`, `SliderValueState`, `SliderValueProps`, `SliderControlState`, `SliderControlProps`, `SliderTrackState`, `SliderTrackProps`, `ThumbMetadata`, `SliderThumbState`, `SliderThumbProps`, `SliderIndicatorState`, `SliderIndicatorProps`
+- `Default`: `SliderRootDataAttributes`, `SliderLabelDataAttributes`, `SliderValueDataAttributes`, `SliderControlDataAttributes`, `SliderTrackDataAttributes`, `SliderThumbDataAttributes`, `SliderIndicatorDataAttributes`, `SliderRootState`, `SliderRootProps`, `SliderRootChangeEventCustomProperties`, `SliderRootChangeEventReason`, `SliderRootChangeEventDetails`, `SliderRootCommitEventReason`, `SliderRootCommitEventDetails`, `SliderLabelState`, `SliderLabelProps`, `SliderValueState`, `SliderValueProps`, `SliderControlState`, `SliderControlProps`, `SliderTrackState`, `SliderTrackProps`, `ThumbMetadata`, `SliderThumbState`, `SliderThumbProps`, `SliderIndicatorState`, `SliderIndicatorProps`
 
 ## Canonical Types
 

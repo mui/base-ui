@@ -9,6 +9,7 @@ export type * from './thumb/SliderThumb';
 export type * from './indicator/SliderIndicator';
 
 export * as SliderRootDataAttributes from './root/SliderRootDataAttributes';
+export * as SliderLabelDataAttributes from './root/SliderRootDataAttributes';
 export * as SliderValueDataAttributes from './value/SliderValueDataAttributes';
 export * as SliderControlDataAttributes from './control/SliderControlDataAttributes';
 export * as SliderTrackDataAttributes from './track/SliderTrackDataAttributes';

@@ -16,14 +16,7 @@ export const ToastClose = React.forwardRef(function ToastClose(
   componentProps: ToastClose.Props,
   forwardedRef: React.ForwardedRef<HTMLButtonElement>,
 ) {
-  const {
-    render,
-    className,
-    style,
-    disabled,
-    nativeButton = true,
-    ...elementProps
-  } = componentProps;
+  const { disabled, nativeButton = true, ...elementProps } = componentProps;
 
   const store = useToastProviderContext();
   const { toast, expanded } = useToastRootContext();
@@ -39,7 +32,7 @@ export const ToastClose = React.forwardRef(function ToastClose(
     type: toast.type,
   };
 
-  return useRenderElement('button', componentProps, {
+  return useRenderElement('button', elementProps, {
     ref: [forwardedRef, buttonRef],
     state,
     props: [

@@ -9,7 +9,8 @@ import type { StateAttributesMapping } from './getStateAttributesProps';
 import { getStateAttributesProps } from './getStateAttributesProps';
 import { resolveClassName } from '../utils/resolveClassName';
 import { resolveStyle } from '../utils/resolveStyle';
-import { mergeProps, mergePropsN, mergeClassNames } from '../merge-props';
+import { mergeProps } from '../merge-props';
+import { mergeClassNames, mergePropsInto } from '../merge-props/mergeProps';
 
 type IntrinsicTagName = keyof React.JSX.IntrinsicElements;
 
@@ -54,11 +55,25 @@ export function useRenderElement<
   const className = resolveClassName(componentProps.className, state);
   const style = resolveStyle(componentProps.style, state);
 
-  // `getStateAttributesProps` returns a new object, so `outProps` is always mutable.
-  const stateProps = getStateAttributesProps(state, params.stateAttributesMapping);
-  const outProps: React.HTMLAttributes<any> & React.RefAttributes<any> = props
-    ? { ...stateProps, ...resolveRenderFunctionProps<TagName>(props) }
-    : stateProps;
+  // `outProps` is mutated below. `getStateAttributesProps` returns a new object, and a function in
+  // `props` must return either a new object or the one it receives.
+  let outProps: React.HTMLAttributes<any> & React.RefAttributes<any> = getStateAttributesProps(
+    state,
+    params.stateAttributesMapping,
+  );
+
+  if (props) {
+    const entries = Array.isArray(props) ? props : [props];
+    const firstProps = entries[0] as React.HTMLAttributes<any> | undefined;
+    // Merging drops empty class names, but `render` still receives one that the first props set.
+    if (firstProps && firstProps !== componentProps && firstProps.className === '') {
+      outProps.className = '';
+    }
+
+    for (const entry of entries) {
+      outProps = mergePropsInto(outProps, entry, entry === componentProps);
+    }
+  }
 
   if (canUseRefs) {
     outProps.ref = Array.isArray(ref)
@@ -77,16 +92,6 @@ export function useRenderElement<
   return evaluateRenderProp(element, renderProp, outProps, state) as Enabled extends false
     ? null
     : React.ReactElement;
-}
-
-function resolveRenderFunctionProps<TagName extends IntrinsicTagName | undefined>(
-  props: NonNullable<UseRenderElementParameters<any, any, TagName, any>['props']>,
-): RenderFunctionProps<TagName> {
-  if (Array.isArray(props)) {
-    return mergePropsN(props) as RenderFunctionProps<TagName>;
-  }
-
-  return mergeProps(undefined, props) as RenderFunctionProps<TagName>;
 }
 
 // The symbol React uses internally for lazy components
@@ -116,6 +121,14 @@ export function unwrapLazyRenderProp<Render>(render: Render): Render {
   // Keep the wrapper unless it unwraps to an element, so an invalid render prop is still
   // reported as one instead of silently falling back to the default element.
   return React.isValidElement(unwrapped) ? (unwrapped as Render) : render;
+}
+
+/** Returns the props of a `render` element, or `undefined` for a render callback or no `render`. */
+export function getRenderElementProps(render: unknown) {
+  const element = unwrapLazyRenderProp(render);
+  return React.isValidElement(element)
+    ? (element.props as React.HTMLAttributes<HTMLElement>)
+    : undefined;
 }
 
 function evaluateRenderProp<T extends React.ElementType, S>(
@@ -200,6 +213,10 @@ type RenderFunctionProps<TagName> = TagName extends keyof React.JSX.IntrinsicEle
   ? React.JSX.IntrinsicElements[TagName]
   : React.HTMLAttributes<any>;
 
+// The props of the part itself, whose `className` and `style` can also be functions of the state.
+type PartProps<TagName> = Omit<RenderFunctionProps<TagName>, 'className' | 'style'> &
+  UseRenderElementComponentProps<any>;
+
 export type UseRenderElementParameters<
   State,
   RenderedElementType extends Element,
@@ -226,11 +243,15 @@ export type UseRenderElementParameters<
   state?: State | undefined;
   /**
    * Intrinsic props to be spread on the rendered element.
+   * Include the object passed as `componentProps` to spread the part's own props. Its `render`,
+   * `className` and `style` are left out, as they are resolved separately.
    */
   props?:
     | RenderFunctionProps<TagName>
+    | PartProps<TagName>
     | Array<
         | RenderFunctionProps<TagName>
+        | PartProps<TagName>
         | undefined
         | ((props: RenderFunctionProps<TagName>) => RenderFunctionProps<TagName>)
       >

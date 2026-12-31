@@ -1,5 +1,6 @@
 'use client';
 import * as React from 'react';
+import { useContextCallback } from '@base-ui/utils/store';
 import { useForcedRerendering } from '@base-ui/utils/useForcedRerendering';
 import { platform } from '@base-ui/utils/platform';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
@@ -9,12 +10,12 @@ import type { BaseUIComponentProps, BaseUIEvent, HTMLProps } from '../../interna
 import { useRenderElement } from '../../internals/useRenderElement';
 import { makeEventPreventable } from '../../merge-props';
 import { useDirection } from '../../internals/direction-context';
-import { TYPEAHEAD_RESET_MS } from '../../internals/constants';
 import { CompositeList } from '../../internals/composite/list/CompositeList';
 import { useTypeahead } from '../../utils/popups/interactions/useTypeahead';
+import { ListboxItemsContext } from '../root/ListboxItemsContext';
 import { useListboxRootContext } from '../root/ListboxRootContext';
 import { isEventFromCurrentTarget } from '../../utils/popups/element';
-import { resolveListKeyCommand } from '../utils/listKeyCommand';
+import { resolveItemKeyPress, resolveListKeyCommand } from '../utils/listKeyCommand';
 import type { RenderedItem } from '../utils/renderedItems';
 
 const KEYS_THAT_KEEP_TYPING = new Set(['Shift', 'CapsLock', 'AltGraph', 'Dead']);
@@ -29,34 +30,42 @@ export const ListboxList = React.forwardRef(function ListboxList(
   componentProps: ListboxList.Props,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const { className, render, style, children, ...elementProps } = componentProps;
+  const { children, ...elementProps } = componentProps;
 
   const store = useListboxRootContext();
 
-  const id = store.useState('id');
-  const labelId = store.useState('labelId');
-  const orientation = store.useState('orientation');
-  const disabled = store.useState('disabled');
-  const multiple = store.useState('multiple');
+  const id = store.useField('id');
+  const labelId = store.useField('labelId');
+  const orientation = store.useField('orientation');
+  const disabled = store.useField('disabled');
+  const multiple = store.useField('multiple');
+  const items = React.useContext(ListboxItemsContext);
+  // With `items`, the list knows every item, including those that aren't rendered.
+  const itemCount = items?.size;
+  const activeItemRendered = store.useField('activeItemRendered');
   const direction = useDirection();
   const { elementsRef } = store.context;
   const matchedItemRef = React.useRef<HTMLElement | null>(null);
+  // A match that wasn't rendered. The list holds focus for it, and it takes focus once it renders.
+  const unrenderedMatchRef = React.useRef<{ value: any } | null>(null);
 
   // Typeahead, like Select and Menu: keys typed in quick succession build one search, which resets
   // after a pause, and typing the same letter again cycles through the items that start with it.
   const {
     onKeyDown: handleTypeahead,
-    isTyping,
+    isSearchSpace,
     endSession,
   } = useTypeahead({
     getLabel: (index) => store.getLabelAt(index),
     getCount: () => store.getCount(),
     elementsRef,
-    getActiveIndex: () => store.state.activeIndex,
-    resetMs: TYPEAHEAD_RESET_MS,
+    getActiveIndex: () => store.getActiveIndex(),
     onMatch(index, event) {
       event.preventDefault();
       matchedItemRef.current = elementsRef.current[index];
+      unrenderedMatchRef.current = matchedItemRef.current
+        ? null
+        : { value: store.getValueAt(index) };
       const details = store.navigateToItem(index, event.nativeEvent);
       matchedItemRef.current = null;
       if (!details?.isPropagationAllowed) {
@@ -73,6 +82,11 @@ export const ListboxList = React.forwardRef(function ListboxList(
 
   const setListElement = store.useStateSetter('listElement');
 
+  // In a virtualized list, the item that holds the tab stop may not be rendered, so the list takes
+  // its place in the tab order until it renders. It's set even when disabled, since browsers can
+  // make a scrollable list a tab stop.
+  const tabIndex = !disabled && itemCount != null && itemCount > 0 && !activeItemRendered ? 0 : -1;
+
   const state: ListboxListState = {
     disabled,
     orientation,
@@ -84,8 +98,22 @@ export const ListboxList = React.forwardRef(function ListboxList(
       !event.ctrlKey &&
       !event.metaKey &&
       !event.altKey &&
-      (event.key !== ' ' || (!event.shiftKey && isTyping()))
+      (event.key !== ' ' || (!event.shiftKey && isSearchSpace(event)))
     );
+  }
+
+  /**
+   * Whether focus moves between the list and a match that wasn't rendered: to the list that holds
+   * focus for it, or to the match once it renders.
+   */
+  function isFocusOnUnrenderedMatch(event: React.FocusEvent) {
+    const match = unrenderedMatchRef.current;
+    if (!match || !store.isActiveValue(match.value)) {
+      unrenderedMatchRef.current = null;
+      return false;
+    }
+    // An item that takes focus becomes the active one, so an item that has focus is the match.
+    return event.target !== event.currentTarget || store.isHoldingFocus();
   }
 
   const defaultProps: HTMLProps = {
@@ -95,8 +123,7 @@ export const ListboxList = React.forwardRef(function ListboxList(
     'aria-multiselectable': multiple ? true : undefined,
     'aria-disabled': disabled || undefined,
     'aria-orientation': orientation,
-    // Keep this explicit even when disabled. Browsers can make a scrollable list a tab stop.
-    tabIndex: -1,
+    tabIndex,
     onKeyDownCapture(event) {
       // Suppress the item's Space activation before useButton runs. The search itself
       // stays in the bubble phase so item and list handlers can prevent it.
@@ -114,7 +141,11 @@ export const ListboxList = React.forwardRef(function ListboxList(
         store.focusList();
       }
       // Focus that moves to another item ends the search, even when it comes back to the match.
-      if (event.target !== matchedItemRef.current && isEventFromCurrentTarget(event)) {
+      if (
+        event.target !== matchedItemRef.current &&
+        !isFocusOnUnrenderedMatch(event) &&
+        isEventFromCurrentTarget(event)
+      ) {
         endSession();
       }
     },
@@ -163,7 +194,7 @@ export const ListboxList = React.forwardRef(function ListboxList(
     store.context.pointerPressed = false;
     endSession();
   });
-  store.useContextCallback('finishPreventedKeyDown', finishPreventedKeyDown);
+  useContextCallback(store.context, 'finishPreventedKeyDown', finishPreventedKeyDown);
 
   function handleKeyDown(event: React.KeyboardEvent) {
     if (disabled || !isEventFromCurrentTarget(event)) {
@@ -176,6 +207,25 @@ export const ListboxList = React.forwardRef(function ListboxList(
     // for something else. An item's own button does the same for Enter and Space.
     const prevented = (event as BaseUIEvent<React.KeyboardEvent>).baseUIHandlerPrevented === true;
 
+    // The list holds focus for an item that isn't rendered, so it takes the item's key presses.
+    if (event.target === event.currentTarget && store.isHoldingFocus()) {
+      const modifiers = resolveItemKeyPress(event, { multiple, mac: platform.os.mac });
+      if (modifiers && !(event.key === ' ' && isTypeaheadKey(event))) {
+        // Like an item's own button, ignore a press that a handler canceled.
+        if (prevented || event.defaultPrevented) {
+          endSession();
+          return;
+        }
+        event.preventDefault();
+        // Holding the key presses the item once, not on every repeat.
+        if (!event.repeat) {
+          endSession();
+          store.pressHeldItem(modifiers, event.nativeEvent);
+        }
+        return;
+      }
+    }
+
     if (!prevented && isTypeaheadKey(event)) {
       handleTypeahead(event);
     } else if (prevented || !KEYS_THAT_KEEP_TYPING.has(event.key)) {
@@ -185,7 +235,8 @@ export const ListboxList = React.forwardRef(function ListboxList(
     const command = resolveListKeyCommand(event, {
       orientation,
       rtl: direction === 'rtl',
-      currentIndex: store.state.activeIndex,
+      currentIndex: store.getActiveIndex(),
+      listFocused: event.target === event.currentTarget,
       count: store.getCount(),
       multiple,
       activateOnFocus: store.state.activateOnFocus,
@@ -197,11 +248,11 @@ export const ListboxList = React.forwardRef(function ListboxList(
     }
   }
 
-  // Keeps the tab stop on an item that exists. Runs when the selection or the rendered items
-  // change.
-  const value = store.useState('value');
+  // Keeps the tab stop on an item that exists. Runs when the selection, the rendered items or
+  // `items` change.
+  const value = store.useField('value');
   const requestItemSync = useForcedRerendering();
-  store.useContextCallback('requestItemSync', requestItemSync);
+  useContextCallback(store.context, 'requestItemSync', requestItemSync);
   const syncActiveItem = useStableCallback(
     (map?: Map<Element, RenderedItem & { index: number }>) => {
       store.syncRenderedItems(map);
@@ -209,13 +260,13 @@ export const ListboxList = React.forwardRef(function ListboxList(
   );
   useIsoLayoutEffect(() => {
     syncActiveItem();
-  }, [value, syncActiveItem]);
+  }, [value, items, syncActiveItem]);
 
   useIsoLayoutEffect(() => {
     store.flushItemChanges();
   });
 
-  const element = useRenderElement('div', componentProps, {
+  const element = useRenderElement('div', elementProps, {
     ref: [forwardedRef, setListElement],
     state,
     props: [

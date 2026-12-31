@@ -22,8 +22,6 @@ export const NavigationMenuList = React.forwardRef(function NavigationMenuList(
   componentProps: NavigationMenuList.Props,
   forwardedRef: React.ForwardedRef<HTMLUListElement>,
 ) {
-  const { render, className, style, ...elementProps } = componentProps;
-
   const {
     orientation,
     open,
@@ -48,7 +46,7 @@ export const NavigationMenuList = React.forwardRef(function NavigationMenuList(
 
   const dismiss = useDismiss(store, {
     enabled: interactionsEnabled,
-    outsidePressEvent: 'intentional',
+    isIntentionalPress: () => true,
     outsidePress(event) {
       const target = getTarget(event) as HTMLElement | null;
       return closest(target, `[${NAVIGATION_MENU_TRIGGER_IDENTIFIER}]`) === null;
@@ -76,7 +74,7 @@ export const NavigationMenuList = React.forwardRef(function NavigationMenuList(
         },
       };
 
-  const props = [dismissProps?.floating || EMPTY_OBJECT, defaultProps, elementProps];
+  const props = [dismissProps?.floating || EMPTY_OBJECT, defaultProps, componentProps];
 
   // When nested, skip the CompositeRoot wrapper so that triggers can participate
   // in the parent Content's composite navigation context. The key propagation
@@ -94,9 +92,7 @@ export const NavigationMenuList = React.forwardRef(function NavigationMenuList(
         element
       ) : (
         <CompositeRoot
-          render={render}
-          className={className}
-          style={style}
+          componentProps={componentProps}
           state={state}
           refs={[forwardedRef]}
           props={props}

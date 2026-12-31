@@ -1,8 +1,9 @@
 import * as React from 'react';
 import { expect, vi, describe, it, onTestFinished } from 'vitest';
+import { platform } from '@base-ui/utils/platform';
 import { act, fireEvent, screen, waitFor } from '@mui/internal-test-utils';
 import type { createRenderer } from '#test-utils';
-import { firePointer, isJSDOM, waitSingleFrame } from '#test-utils';
+import { firePointer, hoverItem, isJSDOM, waitSingleFrame } from '#test-utils';
 
 /**
  * Contracts that `Menu.FilterProvider` and `Select.FilterProvider` share: input focus by opening
@@ -166,6 +167,25 @@ export function filterablePopupConformanceTests(config: FilterablePopupConforman
       expect(reopenedInput).not.toHaveAttribute('aria-activedescendant');
     });
 
+    it('keeps the highlight when the trigger is focused while open', async () => {
+      const { user } = await render(createComponent({}));
+      const trigger = screen.getByTestId('trigger');
+      await act(async () => trigger.focus());
+      await user.keyboard('[ArrowDown]');
+
+      const input = await findFocusedInput();
+      const alpha = screen.getByRole(itemRole, { name: 'Alpha' });
+      await waitFor(() => {
+        expect(input).toHaveAttribute('aria-activedescendant', alpha.id);
+      });
+
+      await act(async () => trigger.focus());
+
+      expect(trigger).toHaveFocus();
+      expect(trigger).toHaveAttribute('aria-expanded', 'true');
+      expect(input).toHaveAttribute('aria-activedescendant', alpha.id);
+    });
+
     it('does not submit a surrounding form with Enter while nothing is highlighted', async () => {
       const onSubmit = vi.fn();
       const { user } = await render(<FormTest onSubmit={onSubmit} />);
@@ -196,13 +216,53 @@ export function filterablePopupConformanceTests(config: FilterablePopupConforman
       expect([...new FormData(form!).values()]).not.toContain('zz');
     });
 
+    it('keeps a manually highlighted item when an earlier result is replaced', async () => {
+      function Test({ hideAlpha }: { hideAlpha: boolean }) {
+        return createComponent({
+          hideAlpha,
+          rootProps: { open: true },
+          providerProps: { autoHighlight: 'always' },
+        });
+      }
+
+      const { user, setProps } = await render(<Test hideAlpha />);
+      await findFocusedInput();
+      const beta = screen.getByRole(itemRole, { name: 'Beta' });
+      expect(beta).toHaveAttribute('data-highlighted');
+
+      await user.keyboard('[End]');
+      expect(screen.getByText('Gamma')).toHaveAttribute('data-highlighted');
+      await user.keyboard('[ArrowUp]');
+      expect(beta).toHaveAttribute('data-highlighted');
+
+      await setProps({ hideAlpha: false });
+      expect(screen.getByText('Alpha')).toBeVisible();
+      expect(beta).toHaveAttribute('data-highlighted');
+    });
+
+    it('does not activate an item hidden after it was highlighted', async () => {
+      const onAlphaClick = vi.fn();
+      const { user } = await render(
+        createComponent({ providerProps: { autoHighlight: true }, onAlphaClick }),
+      );
+      await user.click(screen.getByTestId('trigger'));
+      const input = await findFocusedInput();
+      await user.keyboard('a');
+      const alpha = screen.getByRole(itemRole, { name: 'Alpha' });
+      expect(input).toHaveAttribute('aria-activedescendant', alpha.id);
+      alpha.style.display = 'none';
+      await user.keyboard('[Enter]');
+      expect(onAlphaClick).not.toHaveBeenCalled();
+      expect(input).toHaveFocus();
+    });
+
     it('keeps the automatic highlight when typing moves it out from under the pointer', async () => {
       const { user } = await render(createComponent({ providerProps: { autoHighlight: true } }));
       await user.click(screen.getByTestId('trigger'));
       const input = await findFocusedInput();
       await user.keyboard('a');
       const gamma = screen.getByRole(itemRole, { name: 'Gamma' });
-      await user.hover(gamma);
+      await hoverItem(user, gamma);
       await waitFor(() => {
         expect(input).toHaveAttribute('aria-activedescendant', gamma.id);
       });
@@ -357,6 +417,10 @@ export function filterablePopupConformanceTests(config: FilterablePopupConforman
         });
         await user.keyboard('[Escape]');
         expect(screen.getByRole('dialog')).toHaveAttribute('data-ending-style');
+        if (platform.engine.webkit) {
+          // The closing popup blurs its input in WebKit, but the user can still press it again.
+          await act(async () => input.focus());
+        }
         expect(input).toHaveFocus();
         return { trigger, input };
       }
@@ -457,12 +521,13 @@ export interface FilterablePopupTestProps {
   popupProps?: { 'aria-label'?: string; render?: React.ReactElement };
   listProps?: { 'aria-label'?: string; render?: React.ReactElement };
   providerProps?: {
-    autoHighlight?: boolean | undefined;
+    autoHighlight?: boolean | 'always' | undefined;
     defaultValue?: string | undefined;
     onValueChange?: ((value: string, eventDetails: { reason: string }) => void) | undefined;
   };
   onInputFocus?: () => void;
   onAlphaClick?: () => void;
+  hideAlpha?: boolean;
   portalContainer?: HTMLElement;
 }
 

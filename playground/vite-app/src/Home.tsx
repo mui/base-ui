@@ -15,10 +15,7 @@ function Nav() {
       {routes.map((entry) => {
         if (entry.type === 'header') {
           return (
-            <li
-              key={entry.label}
-              className="pt-2 text-xs font-semibold uppercase tracking-wide text-gray-500"
-            >
+            <li key={entry.label} className="pt-2 font-bold">
               {entry.label}
             </li>
           );
@@ -27,7 +24,7 @@ function Nav() {
         if (entry.type === 'route' && entry.showInNav) {
           return (
             <li key={entry.path}>
-              <Link className="text-gray-800 hover:underline" to={entry.path}>
+              <Link className="hover:underline" to={entry.path}>
                 {entry.label}
               </Link>
             </li>

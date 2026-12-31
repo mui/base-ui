@@ -1,47 +1,26 @@
 .Page {
-  display: flex;
-  flex-direction: column;
+  max-width: 100%;
   padding-bottom: 30vh;
 
-  h2 {
-    margin-bottom: 1rem;
+  & h2 {
+    margin-bottom: 0.75rem;
   }
 }
 
 .Container {
   display: flex;
-  flex-direction: row;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 0;
-  margin-bottom: 32px;
+  gap: 0.5rem;
+  margin-bottom: 2rem;
 }
 
-.Trigger {
-  border-radius: 0;
-}
-
-.ActionButton {
-  border-radius: 0;
-}
-
-.Trigger,
-.ActionButton {
-  &:first-of-type {
-    border-radius: 0.375rem 0 0 0.375rem;
-  }
-
-  &:last-of-type {
-    border-radius: 0 0.375rem 0.375rem 0;
-    border-right-style: solid;
-  }
+.ViewportPopup {
+  padding-block: 0.25rem;
 }
 
 .MenuSection {
-  margin-top: 0.5rem;
-  margin-bottom: 0.5rem;
-
-  &:not(:last-child) {
-    padding-bottom: 0.5rem;
-    border-bottom: 1px solid var(--color-gray-200);
-  }
+  padding: 0.5rem 1rem;
+  color: var(--color-muted);
+  font-size: 0.875rem;
 }

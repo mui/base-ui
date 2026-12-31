@@ -1,0 +1,46 @@
+.Root {
+  position: relative;
+  display: flex;
+  margin-block: 1rem;
+  color: var(--color-ink);
+}
+
+.Track {
+  position: relative;
+  display: flex;
+  width: 40px;
+  height: 26px;
+  border-radius: 5px;
+  border: 2px solid currentColor;
+  padding: 2px;
+
+  &::after {
+    content: '';
+    background-color: currentColor;
+    position: absolute;
+    top: 50%;
+    translate: 0 -50%;
+    right: -6px;
+    width: 3px;
+    height: 14px;
+    border-radius: 0 6px 6px 0;
+  }
+}
+
+.Icon {
+  position: absolute;
+  width: 44px;
+  height: 44px;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+  stroke: var(--color-surface);
+  stroke-width: 1.5;
+  paint-order: stroke;
+}
+
+.Indicator {
+  background-color: light-dark(oklch(72% 0.2 145deg), oklch(58% 0.17 145deg));
+  border-radius: 2px;
+  height: revert-layer !important;
+}

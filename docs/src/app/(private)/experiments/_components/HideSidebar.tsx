@@ -1,20 +1,24 @@
 'use client';
 import * as React from 'react';
+import { PanelLeftClose } from 'lucide-react';
 import { ExperimentRootContext } from './ExperimentRoot';
-import { Button } from './Button';
+import classes from './Sidebar.module.css';
 
-export function HideSidebar(props: React.HTMLAttributes<HTMLDivElement>) {
+export function HideSidebar() {
   const rootContext = React.useContext(ExperimentRootContext);
   if (!rootContext) {
     return null;
   }
 
   return (
-    <div {...props}>
-      <h2>Sidebar visibility</h2>
-      <Button onClick={() => rootContext.setSidebarVisible(false)} variant="text" fullWidth>
-        Hide sidebar
-      </Button>
-    </div>
+    <button
+      type="button"
+      className={classes.hide}
+      title="Hide sidebar"
+      aria-label="Hide sidebar"
+      onClick={() => rootContext.setSidebarVisible(false)}
+    >
+      <PanelLeftClose size={16} aria-hidden />
+    </button>
   );
 }

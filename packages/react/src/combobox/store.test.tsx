@@ -120,8 +120,8 @@ describe('combobox store synchronization', () => {
     // Memoized so it re-renders from its own store subscription, not from the parent.
     const OwnershipProbe = React.memo(function OwnershipProbe() {
       const store = useComboboxRootContext();
-      const inline = store.useState('inline');
-      const inputOwnsFormValue = store.useState('inputOwnsFormValue');
+      const inline = store.useField('inline');
+      const inputOwnsFormValue = store.useField('inputOwnsFormValue');
       observed.push(`${inline}:${inputOwnsFormValue}`);
       return null;
     });
@@ -275,29 +275,29 @@ describe('combobox store synchronization', () => {
       const input = screen.getByTestId('input');
       const trigger = screen.getByTestId('trigger');
 
-      expect(store.select('anchorElement')).toBe(input);
+      expect(store.state.anchorElement).toBe(input);
 
       // A trigger press opens the popup, and the anchor stays on the input.
       fireEvent.mouseDown(trigger);
       await screen.findByRole('listbox');
       await waitFor(() => {
-        expect(store.select('anchorElement')).toBe(input);
+        expect(store.state.anchorElement).toBe(input);
       });
 
       await user.keyboard('{Escape}');
       await waitFor(() => {
         expect(screen.queryByRole('listbox')).toBe(null);
       });
-      expect(store.select('anchorElement')).toBe(input);
+      expect(store.state.anchorElement).toBe(input);
 
       // Positioning clears the anchor while a closed popup stays mounted; reopening restores it.
       act(() => {
         store.clearPositioning();
       });
-      expect(store.select('anchorElement')).toBe(null);
+      expect(store.state.anchorElement).toBe(null);
       await user.click(input);
       await screen.findByRole('listbox');
-      expect(store.select('anchorElement')).toBe(input);
+      expect(store.state.anchorElement).toBe(input);
     });
   });
 });

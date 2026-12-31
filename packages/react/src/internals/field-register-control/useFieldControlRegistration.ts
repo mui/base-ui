@@ -1,5 +1,6 @@
 'use client';
 import * as React from 'react';
+import { areArraysEqual } from '@base-ui/utils/areArraysEqual';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { getCombinedFieldValidityData } from '../../field/utils/getCombinedFieldValidityData';
@@ -21,26 +22,19 @@ export function useFieldControlRegistration(params: UseFieldControlRegistrationP
     markedDirtyRef,
     name,
     setRegisteredFieldName,
-    field: { fields, key: fieldKey },
+    setDirty,
+    field,
     setValidityData,
     validityData,
   } = params;
 
+  const { fields, key: fieldKey } = field;
   const activeFieldControlSourceRef = React.useRef<symbol | null>(null);
   const registrationRef = React.useRef<FieldControlRegistration | null>(null);
-  const initialValueCapturedRef = React.useRef(false);
 
   const getValueForForm = useStableCallback(() => {
     const registration = registrationRef.current;
-    if (!registration) {
-      return undefined;
-    }
-
-    if (registration.getValue) {
-      return registration.getValue();
-    }
-
-    return registration.value;
+    return registration?.getValue ? registration.getValue() : registration?.value;
   });
 
   function getRegistrationValue(registration: FieldControlRegistration) {
@@ -50,13 +44,7 @@ export function useFieldControlRegistration(params: UseFieldControlRegistrationP
   const validate = useStableCallback(() => {
     const registration = registrationRef.current;
     markedDirtyRef.current = true;
-
-    if (!registration) {
-      commit(validityData.value);
-      return;
-    }
-
-    commit(getRegistrationValue(registration));
+    commit(registration ? getRegistrationValue(registration) : validityData.value);
   });
 
   const refreshRegistration = useStableCallback((registration: FieldControlRegistration) => {
@@ -69,32 +57,39 @@ export function useFieldControlRegistration(params: UseFieldControlRegistrationP
     });
   });
 
-  // The baseline belongs to the field, not to a control instance: registration re-runs on every
-  // value change, and a control that unmounts and remounts (or is swapped for another one) comes
-  // back as a brand new registration. Capturing more than once would turn whichever value the
-  // control happens to hold at that point into the initial value, so a modified field would read
-  // pristine and its real initial value would read dirty. Consumers that want a fresh baseline
-  // remount or key `<Field.Root>` itself.
-  function captureInitialValue(registration: FieldControlRegistration) {
-    if (initialValueCapturedRef.current) {
-      return;
+  // The first enabled control sets the field's baseline. A replacement control doesn't
+  // observe a value change on mount, so clear stale dirty state when it restores that value.
+  function registerInitialValue(registration: FieldControlRegistration) {
+    const value = getRegistrationValue(registration);
+    if (!('initialValue' in field)) {
+      field.initialValue = value;
+      setValidityData((prev) =>
+        Object.is(prev.initialValue, value) ? prev : { ...prev, initialValue: value },
+      );
     }
 
-    initialValueCapturedRef.current = true;
-    const initialValue = getRegistrationValue(registration);
-
-    setValidityData((prev) =>
-      prev.initialValue === initialValue ? prev : { ...prev, initialValue },
-    );
+    const { initialValue } = field;
+    if (
+      Object.is(value, initialValue) ||
+      (Array.isArray(value) && Array.isArray(initialValue) && areArraysEqual(value, initialValue))
+    ) {
+      setDirty(false);
+    }
   }
 
   useIsoLayoutEffect(() => {
     const registration = registrationRef.current;
     if (registration) {
       setRegisteredFieldName(name ? undefined : registration.name);
+    }
+  }, [name, setRegisteredFieldName]);
+
+  useIsoLayoutEffect(() => {
+    const registration = registrationRef.current;
+    if (registration) {
       refreshRegistration(registration);
     }
-  }, [invalid, name, refreshRegistration, setRegisteredFieldName, validityData]);
+  }, [invalid, name, refreshRegistration, validityData]);
 
   useIsoLayoutEffect(() => {
     return () => {
@@ -128,7 +123,9 @@ export function useFieldControlRegistration(params: UseFieldControlRegistrationP
         setRegisteredFieldName(registration.name);
       }
 
-      captureInitialValue(registration);
+      if (previousSource !== source) {
+        registerInitialValue(registration);
+      }
       refreshRegistration(registration);
     },
   );
@@ -142,6 +139,7 @@ export interface UseFieldControlRegistrationParameters {
   invalid: boolean;
   markedDirtyRef: React.RefObject<boolean>;
   name: string | undefined;
+  setDirty: (dirty: boolean) => void;
   setRegisteredFieldName: (name: string | undefined) => void;
   field: FieldRegistration;
   setValidityData: React.Dispatch<React.SetStateAction<FieldValidityData>>;

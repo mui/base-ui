@@ -24,8 +24,6 @@ import {
   getPreviousNavigableItem,
 } from '../store/treeNavigation';
 
-type TreeTypeahead = Pick<UseTypeaheadReturnValue, 'onKeyDown' | 'isTyping' | 'endSession'>;
-
 function isPrintableKey(key: string): boolean {
   return key.length === 1 && !!key.match(/\S/);
 }
@@ -33,7 +31,7 @@ function isPrintableKey(key: string): boolean {
 export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
   declare private store: TreeStore<TreeMultiple | undefined, TItem>;
 
-  private typeahead: TreeTypeahead | null = null;
+  private typeahead: UseTypeaheadReturnValue | null = null;
 
   private keyboardClick = false;
 
@@ -41,7 +39,7 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
     this.store = store;
   }
 
-  public registerTypeahead(typeahead: TreeTypeahead) {
+  public registerTypeahead(typeahead: UseTypeaheadReturnValue) {
     this.typeahead = typeahead;
     return () => {
       if (this.typeahead === typeahead) {
@@ -102,11 +100,11 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
       return;
     }
 
-    // While a typeahead is in progress, an unmodified Space belongs to a multi-word label
-    // ("New Folder") and falls through to it below. Ctrl+Space, and Shift+Space with multiple
-    // selection, never type.
+    // An unmodified Space that continues a typeahead search ("New Folder") falls through to it
+    // below. Ctrl+Space, and Shift+Space with multiple selection, never type.
     const modifiedSpace = ctrlPressed || (event.shiftKey && multiple !== false);
-    if (macToggle || (key === ' ' && (modifiedSpace || !this.typeahead?.isTyping()))) {
+    if (macToggle || (key === ' ' && (modifiedSpace || !this.typeahead?.isSearchSpace(event)))) {
+      this.typeahead?.endSession();
       this.activateItem(itemValue, event, ctrlPressed, macToggle);
       // Even on an item that can't be selected, so the page doesn't scroll.
       event.preventDefault();

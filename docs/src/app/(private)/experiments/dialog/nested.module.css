@@ -65,20 +65,28 @@
 .dialog {
   --transition-duration: 150ms;
 
-  background: #fff;
-  border: 1px solid #f5f5f5;
-  min-width: 300px;
-  max-width: 500px;
-  border-radius: 4px;
-  box-shadow: rgb(0 0 0 / 0.2) 0 18px 50px -10px;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  border: 1px solid var(--color-ink);
+  width: 31.25rem;
+  max-width: calc(100% - 3rem);
+  max-height: calc(100dvh - 3rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  box-shadow: var(--popup-shadow);
   position: fixed;
   top: 50%;
   left: 50%;
-  padding: 16px;
-  font-family: 'IBM Plex Sans', sans-serif;
+  padding: 1rem;
+  font-size: 0.875rem;
+  line-height: 1.375rem;
   z-index: 1;
   transform: translate(-50%, -50%);
   opacity: calc(pow(0.95, var(--nested-dialogs)));
+
+  p + p {
+    margin-top: 1rem;
+  }
 
   &.withTransitions {
     transition:
@@ -131,7 +139,7 @@
 }
 
 .backdrop {
-  background: radial-gradient(#cecdcf36, #8b94ab47);
+  background: radial-gradient(transparent, var(--color-backdrop));
   z-index: 0;
   position: fixed;
   inset: 0;
@@ -168,109 +176,36 @@
   }
 }
 
-.title {
-  font-size: 1.5rem;
-  font-weight: 600;
-}
-
 .page {
-  max-width: 1000px;
-  margin: 0 auto;
-  padding: 16px;
-  font-family: 'IBM Plex Sans', sans-serif;
-
-  & h1 {
-    font-family: 'General Sans', sans-serif;
-    font-weight: 600;
-    font-size: 2rem;
-  }
-
-  & h2 {
-    font-size: 1.5rem;
-    font-weight: 600;
-  }
-
-  & label {
-    font-size: 0.8333rem;
-  }
-
-  & label + label {
-    margin-left: 16px;
-  }
+  width: min(100%, 32rem);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  max-width: 100%;
 }
 
 .springWrapper {
   position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-}
-
-.button {
-  background: #eee;
-  padding: 8px 16px;
-  border: 1px solid #d8d8d8;
-  border-radius: 4px;
-  font-family: inherit;
-
-  &:hover {
-    background: #ffbf2b;
-  }
-
-  &:focus-visible {
-    outline: 2px solid #ffbf2b;
-  }
-
-  &:active {
-    background: #cc9922;
-    border-color: #cc9922;
-
-    &:focus-visible {
-      outline-color: #cc9922;
-    }
-  }
+  inset: 0 0 auto;
 }
 
 .form {
   display: flex;
-  gap: 16px;
-  margin-top: 24px;
   flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 1rem;
 
-  & input[type='text'],
-  & textarea {
-    padding: 8px;
-    border: 1px solid #d8d8d8;
-    border-radius: 4px;
-    font-family: inherit;
-    box-sizing: border-box;
-  }
-
-  & textarea {
-    resize: vertical;
-    min-height: 100px;
-    width: 100%;
-  }
-
-  & > * {
-    flex: 1 0 auto;
-    margin: 0;
+  & input {
+    flex: 1 1 10rem;
   }
 }
 
 .controls {
   display: flex;
-  gap: 16px;
-  margin-top: 16px;
-  border-top: 1px solid #d8d8d8;
-  padding-top: 16px;
-
-  & > * {
-    flex: 1 1 50%;
-    margin: 0;
-  }
-}
-
-.demo {
-  margin-right: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  margin-top: 1rem;
+  border-top: 1px solid var(--color-line);
+  padding-top: 1rem;
 }

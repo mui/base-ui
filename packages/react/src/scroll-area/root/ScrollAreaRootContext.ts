@@ -9,7 +9,7 @@ export interface ScrollAreaRootContext {
   setThumbSize: React.Dispatch<React.SetStateAction<Size>>;
   hasMeasuredScrollbar: boolean;
   setHasMeasuredScrollbar: React.Dispatch<React.SetStateAction<boolean>>;
-  touchModality: boolean;
+  touchModalityRef: React.RefObject<boolean>;
   hovering: boolean;
   setHovering: React.Dispatch<React.SetStateAction<boolean>>;
   scrollingX: boolean;
