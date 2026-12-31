@@ -24,10 +24,11 @@ export default function ListboxDataShapesExperiment() {
   return (
     <div className={classes.Page}>
       <ExperimentHeader title="Listbox data shapes">
-        Compare the same selection across item formats. Change the selection mode in the sidebar.
+        Compare the same selection across item formats, with and without virtualization. Change the
+        selection mode in the sidebar.
       </ExperimentHeader>
       <div className={classes.Grid} key={String(settings.multiple)}>
-        <div />
+        <div className={classes.Corner} />
         <h2 className={classes.ColumnTitle}>Listbox, 12 tracks</h2>
         <h2 className={classes.ColumnTitle}>Virtualized listbox, 3,000 tracks</h2>
 

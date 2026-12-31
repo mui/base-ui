@@ -11,6 +11,7 @@ const names: Record<string, string> = {
   'combobox/dialog-combobox-multiple': 'Multiple selection in a dialog',
   'combobox/priority-combobox': 'Priority',
   'forms/rhf': 'React Hook Form',
+  'listbox/listbox-tanstack': 'TanStack Virtual',
   'menu/menu-anchor-el': 'Anchor element',
   'menu/menu-anchor-ref': 'Anchor ref',
   'performance/triggers-perf': 'Popup triggers',
