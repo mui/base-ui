@@ -1,5 +1,7 @@
 'use client';
 import * as React from 'react';
+import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
+import { warn } from '@base-ui/utils/warn';
 import { useSelectRootContext } from '../root/SelectRootContext';
 import { useCompositeListItem } from '../../internals/composite/list/useCompositeListItem';
 import type { BaseUIComponentProps, HTMLProps, NonNativeButtonProps } from '../../internals/types';
@@ -13,6 +15,8 @@ import { isEventFromNestedPopup } from '../../utils/popups/element';
 import { isVirtualClick } from '../../utils/popups/event';
 import { dispatchClickWithModifiers } from '../../utils/dispatchClickWithModifiers';
 import { useSelectFilterImpl } from '../filter-root/SelectFilterContext';
+import { useVirtualizerItem } from '../../virtualizer/host';
+import { useVirtualItemDiagnostics } from '../../internals/virtualization/useVirtualItemDiagnostics';
 import type { SelectItemMetadata } from '../store';
 
 interface SelectItemPlainProps extends SelectItemProps {
@@ -40,8 +44,11 @@ export const SelectItemPlain = React.forwardRef(function SelectItem(
     (): SelectItemMetadata => ({ value: itemValue, textRef }),
     [itemValue],
   );
+  const virtualItem = useVirtualizerItem();
+  const virtualized = virtualItem !== undefined;
   const listItem = useCompositeListItem({
     guess: true,
+    index: virtualItem?.index,
     label,
     textRef,
     metadata,
@@ -54,8 +61,12 @@ export const SelectItemPlain = React.forwardRef(function SelectItem(
     disabled: selectDisabled,
     readOnly,
     isItemEqualToValue,
+    isItemDisabled,
   } = store.useField('itemRoot');
-  const disabled = selectDisabled || disabledProp;
+  const disabled =
+    selectDisabled ||
+    disabledProp ||
+    (listItem.index >= 0 && isItemDisabled?.(itemValue, listItem.index) === true);
   const activity = store.useState('itemActivity', listItem.index);
   const highlighted = activity !== undefined;
   const selected = store.useState('isSelected', itemValue);
@@ -63,6 +74,44 @@ export const SelectItemPlain = React.forwardRef(function SelectItem(
   const index = listItem.index;
 
   const itemRef = React.useRef<HTMLDivElement | null>(null);
+
+  if (process.env.NODE_ENV !== 'production') {
+    // The build-time environment never changes during a component's lifetime.
+    // eslint-disable-next-line react-hooks/rules-of-hooks
+    React.useEffect(() => {
+      if (virtualized && label != null) {
+        warn(
+          'A virtualized <Select.Item> received a `label` prop, which is ignored: typeahead ' +
+            'matches labels derived from the `items` prop on <Select.Root>. ' +
+            'Pass `itemToStringLabel` there instead.',
+        );
+      }
+    }, [label, virtualized]);
+  }
+
+  useVirtualItemDiagnostics({
+    componentName: 'Select',
+    disabledProp,
+    hasDisabledAccessor: isItemDisabled !== undefined,
+    disabledAccessorAdvice: 'Pass `isItemDisabled` to <Select.Root>',
+    virtualItem,
+  });
+
+  // The list registers an item that mounts on its own only in a follow-up render. List navigation
+  // focuses the item in the commit that renders it for the highlight, so it needs the element now.
+  useIsoLayoutEffect(() => {
+    const element = itemRef.current;
+    if (!virtualized || element === null) {
+      return undefined;
+    }
+    const list = store.context.listRef.current;
+    list[index] = element;
+    return () => {
+      if (list[index] === element) {
+        list[index] = null;
+      }
+    };
+  }, [index, store, virtualized]);
 
   const pointerTypeRef = React.useRef<'mouse' | 'touch' | 'pen'>('mouse');
   const allowMouseSelectionRef = React.useRef(false);
@@ -112,7 +161,7 @@ export const SelectItemPlain = React.forwardRef(function SelectItem(
     tabIndex: activity === 'open' ? 0 : -1,
     onKeyDown(event) {
       if (!isEventFromNestedPopup(event)) {
-        store.set('activeIndex', index);
+        store.setActiveIndex(index, REASONS.keyboard);
       }
     },
     onClick(event) {
@@ -196,7 +245,7 @@ export const SelectItemPlain = React.forwardRef(function SelectItem(
   const element = useRenderElement('div', elementProps, {
     ref: [buttonRef, forwardedRef, listItem.ref, itemRef],
     state,
-    props: [itemProps, defaultProps, elementProps, getButtonProps],
+    props: [itemProps, virtualItem?.props, defaultProps, elementProps, getButtonProps],
   });
 
   const contextValue: SelectItemContext = React.useMemo(

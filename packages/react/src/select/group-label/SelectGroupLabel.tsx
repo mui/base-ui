@@ -1,7 +1,8 @@
 'use client';
 import * as React from 'react';
 import type { BaseUIComponentProps } from '../../internals/types';
-import { useRegisteredLabelId } from '../../utils/useRegisteredLabelId';
+import { useGroupLabelId } from '../../internals/virtualization/useGroupLabelId';
+import { useVirtualizerGroupHeader } from '../../virtualizer/host';
 import { useSelectGroupContext } from '../group/SelectGroupContext';
 import { useRenderElement } from '../../internals/useRenderElement';
 
@@ -17,9 +18,10 @@ export const SelectGroupLabel = React.forwardRef(function SelectGroupLabel(
 ) {
   const { id: idProp, ...elementProps } = componentProps;
 
-  const { setLabelId } = useSelectGroupContext();
-
-  const id = useRegisteredLabelId(componentProps, setLabelId);
+  // Inside a virtualizer, no `<Select.Group>` surrounds the label.
+  const isVirtualized = useVirtualizerGroupHeader() != null;
+  const groupContext = useSelectGroupContext(isVirtualized);
+  const id = useGroupLabelId('Select', componentProps, groupContext?.setLabelId);
 
   return useRenderElement('div', elementProps, {
     ref: forwardedRef,

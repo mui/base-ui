@@ -93,6 +93,8 @@ const ComboboxItemInner = React.forwardRef(function ComboboxItemInner(
     disabledProp,
     // Only Combobox accepts a `createItems()` collection, so there is nothing to advise elsewhere.
     hasDisabledAccessor: isValueDisabled != null || componentName !== 'Combobox',
+    disabledAccessorAdvice:
+      'Create the items with `Combobox.createItems()` and its `isDisabled` option',
     virtualItem,
   });
 

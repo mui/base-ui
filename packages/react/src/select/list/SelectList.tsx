@@ -6,6 +6,7 @@ import { useSelectPositionerContext } from '../positioner/SelectPositionerContex
 import { useRenderElement } from '../../internals/useRenderElement';
 import { styleDisableScrollbar } from '../../utils/styles';
 import { LIST_FUNCTIONAL_STYLES } from '../popup/utils';
+import { SelectVirtualizerHost } from './SelectVirtualizerHost';
 import { useSelectFilterImpl } from '../filter-root/SelectFilterContext';
 
 export const SelectListPlain = React.forwardRef(function SelectList(
@@ -15,7 +16,7 @@ export const SelectListPlain = React.forwardRef(function SelectList(
   const store = useSelectRootContext();
   const multiple = store.useState('multiple');
   const readOnly = store.useField('readOnly');
-  const { alignItemWithTriggerActive } = useSelectPositionerContext();
+  const { alignItemWithTriggerActive, virtualized } = useSelectPositionerContext();
 
   const hasScrollArrows = store.useField('hasScrollArrows');
   const openMethod = store.useField('openMethod');
@@ -26,22 +27,32 @@ export const SelectListPlain = React.forwardRef(function SelectList(
     role: 'listbox',
     'aria-multiselectable': multiple || undefined,
     'aria-readonly': readOnly || undefined,
-    onScroll(event) {
-      store.context.scrollHandlerRef.current?.(event.currentTarget);
-    },
+    // The virtualizer is what scrolls when there is one, and scroll events don't bubble.
+    onScroll: virtualized
+      ? undefined
+      : (event) => store.context.scrollHandlerRef.current?.(event.currentTarget),
     ...(alignItemWithTriggerActive && {
       style: LIST_FUNCTIONAL_STYLES,
     }),
     className:
-      hasScrollArrows && openMethod !== 'touch' ? styleDisableScrollbar.className : undefined,
+      hasScrollArrows && openMethod !== 'touch' && !virtualized
+        ? styleDisableScrollbar.className
+        : undefined,
   };
 
   const setListElement = store.useStateSetter('listElement');
 
-  return useRenderElement('div', componentProps, {
+  const element = useRenderElement('div', componentProps, {
     ref: [forwardedRef, setListElement],
-    props: [defaultProps, componentProps],
+    props: [
+      defaultProps,
+      virtualized ? { ...componentProps, onScroll: undefined } : componentProps,
+    ],
   });
+
+  return (
+    <SelectVirtualizerHost onScroll={componentProps.onScroll}>{element}</SelectVirtualizerHost>
+  );
 });
 
 /**

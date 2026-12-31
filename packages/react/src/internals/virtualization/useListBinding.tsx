@@ -3,7 +3,11 @@ import * as React from 'react';
 import { warn } from '@base-ui/utils/warn';
 import { EMPTY_ARRAY } from '@base-ui/utils/empty';
 import { useBaseUiId } from '../useBaseUiId';
-import { useVirtualizerHost, useVirtualizerHostState } from '../../virtualizer/host';
+import {
+  useVirtualizerHost,
+  useVirtualizerHostState,
+  VirtualizerOwnerContext,
+} from '../../virtualizer/host';
 import type { VirtualizerHost, VirtualizerHostState } from '../../virtualizer/host';
 import type { VirtualizerLayout } from '../../virtualizer/Virtualizer';
 import type {
@@ -15,6 +19,7 @@ import type {
   VirtualizerRenderGroupHeader,
   VirtualizerScrollAlignment,
 } from '../../virtualizer/types';
+import type { HTMLProps } from '../types';
 import { isGroupedItems } from '../resolveValueLabel';
 import { isGroupHeaderRow } from './types';
 import { VirtualizerGroupHeaderRow, VirtualizerItemRow } from './VirtualizerRows';
@@ -91,6 +96,8 @@ export interface ListBinding<Item> {
   renderRow: (
     params: VirtualizerRenderRowParameters<VirtualizerRowModel<Item>>,
   ) => React.ReactElement;
+  /** Props the owning list contributes to the scrollport, if any. */
+  scrollportProps: HTMLProps | undefined;
   /** Whether the activation asks for its item to be scrolled into view. */
   scrollsActiveItem: boolean;
   scrollToRowAlignment: VirtualizerScrollAlignment;
@@ -306,6 +313,7 @@ export function useListBinding<Item>(
     items,
     pinnedItemIndex: focusedItemIndex,
     renderRow,
+    scrollportProps: hostState?.scrollportProps,
     scrollsActiveItem: scrollActiveIntoView,
     scrollToRowAlignment: scrollActiveAlignment,
     scrollToRowPaddingEnd: scrollActivePaddingEnd,
@@ -324,15 +332,34 @@ export function useListBinding<Item>(
 export function useVirtualizerSources(hasOwnCollection: boolean) {
   const host = useVirtualizerHost();
   const hostState = useVirtualizerHostState();
+  const owner = React.useContext(VirtualizerOwnerContext);
 
   if (!hasOwnCollection && (!host || !hostState)) {
     throw new Error(
       '<Virtualizer> was rendered without an `items` prop and outside of a component ' +
         'that publishes a collection to virtualize, so it has no collection to render. Pass ' +
         '`items`, or place it inside a list that supports virtualization, such as ' +
-        '<Combobox.List>, <Autocomplete.List> or <Listbox.List>. ' +
+        '<Combobox.List>, <Autocomplete.List>, <Listbox.List>, or the <Select.List> of a select ' +
+        'that is not filterable. ' +
         'Documentation: https://base-ui.com/react/utils/virtualizer',
     );
+  }
+
+  if (process.env.NODE_ENV !== 'production') {
+    // The build-time environment never changes during a component's lifetime.
+    // eslint-disable-next-line react-hooks/rules-of-hooks
+    React.useEffect(() => {
+      // An own collection satisfies the check above, so a virtualizer placed outside the list part
+      // renders without complaint. Only the owner knows which part that should have been.
+      if (owner != null && host == null) {
+        warn(
+          `<Virtualizer> must be placed inside <${owner.listPartName}>. ` +
+            `Rendered elsewhere in <${owner.componentName}.Root>, it windows its own \`items\` ` +
+            'without connecting to the list, so keyboard navigation, selection, and ' +
+            'accessibility metadata are left unwired.',
+        );
+      }
+    }, [host, owner]);
   }
 
   return { host, hostState };

@@ -6,6 +6,8 @@ import { popupStoreSelectors } from '../utils/popups/store';
 import { isKeyboardOpen } from '../utils/isKeyboardOpen';
 import { normalizeScrollOffset } from '../utils/scrollEdges';
 import { getMaxScrollTop } from './popup/utils';
+import type { ListHighlightReason } from '../internals/list/scrollActivation';
+import type { VirtualizerRegistry } from '../virtualizer/host';
 import type { SelectRoot } from './root/SelectRoot';
 import { ValuePopupStore, valuePopupSelectors } from '../utils/popups/value-popup/ValuePopupStore';
 import type {
@@ -24,7 +26,10 @@ export type State = ValuePopupState & {
     | Record<string, React.ReactNode>
     | ReadonlyArray<{ label: React.ReactNode; value: any }>
     | ReadonlyArray<Group<any>>
+    | ReadonlyArray<unknown>
     | undefined;
+  /** What moved the highlight to `activeIndex`, which decides whether a `<Virtualizer>` scrolls. */
+  highlightType: ListHighlightReason;
   highlightItemOnHover: boolean;
   itemToStringValue: ((item: any) => string) | undefined;
 
@@ -35,6 +40,7 @@ export type State = ValuePopupState & {
     disabled: boolean;
     readOnly: boolean;
     isItemEqualToValue: (itemValue: any, selectedValue: any) => boolean;
+    isItemDisabled: ((itemValue: any, index: number) => boolean) | undefined;
   };
   listElement: HTMLDivElement | null;
 
@@ -49,7 +55,10 @@ export type State = ValuePopupState & {
   navigateFromSelected: boolean;
   inputProps: HTMLProps;
   highlightedItem: HTMLElement | undefined;
-  /** The values of the mounted items in list order, as the list last published them. */
+  /**
+   * The values of the mounted items in list order, as the list last published them, or of all
+   * `items` when a `<Virtualizer>` renders the list.
+   */
   itemValues: readonly any[];
   /**
    * The value `selectedIndex` locates. It follows `selectedValue` while closed and opening. Once
@@ -64,6 +73,8 @@ export type State = ValuePopupState & {
  * `selectors`, so writing to a ref never notifies subscribers.
  */
 export type SelectStoreContext = ValuePopupContext<SelectRoot.OpenChangeEventDetails> & {
+  /** Holds the `<Virtualizer>` that renders the list, if there is one. */
+  readonly virtualizationRegistry: VirtualizerRegistry;
   /** Only the presence of scroll arrows affects the list's scrollbar. */
   scrollArrowCount: number;
   readonly scrollHandlerRef: React.RefObject<((scroller: HTMLDivElement) => void) | null>;
@@ -74,7 +85,7 @@ export type SelectStoreContext = ValuePopupContext<SelectRoot.OpenChangeEventDet
     dragY: number;
   }>;
   /**
-   * The latest values of the mounted items in list order. Unlike `itemValues`, it also follows an
+   * The latest values of the items that `itemValues` holds. Unlike `itemValues`, it also follows an
    * item whose value is replaced by an equal one.
    */
   readonly valuesRef: React.RefObject<readonly any[]>;
@@ -202,6 +213,26 @@ export class SelectStore extends ValuePopupStore<
       newState.selectionMode === 'multiple',
     );
     super.setState({ ...newState, selectionAnchor, selectedIndex });
+  }
+
+  /** Moves the highlight along with the reason, so that the two never describe different moves. */
+  setActiveIndex(activeIndex: number | null, highlightType: ListHighlightReason) {
+    // Highlighting an item focuses it, which reports the same index again without a reason.
+    if (activeIndex !== this.state.activeIndex || highlightType !== 'none') {
+      this.update({ activeIndex, highlightType });
+    }
+  }
+
+  /**
+   * The element that scrolls the items: the `<Virtualizer>` in the list, the list, or the popup
+   * when there's no list.
+   */
+  getScroller(): HTMLElement | null {
+    return (
+      this.context.virtualizationRegistry.virtualizer?.getScrollElement() ??
+      this.state.listElement ??
+      this.context.popupRef.current
+    );
   }
 
   /** Shows the scroll arrows on the sides the scroller can still scroll to. */

@@ -2,6 +2,7 @@
 import * as React from 'react';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { warn } from '@base-ui/utils/warn';
+import type { HTMLProps } from '../internals/types';
 import type {
   VirtualizerActiveIndex,
   VirtualizerGroup,
@@ -188,6 +189,15 @@ export interface VirtualizerHostState {
    */
   items: ReadonlyArray<unknown>;
   /**
+   * Props the host contributes to the virtualizer's scrollport.
+   *
+   * The virtualizer is the element that scrolls, so behavior a host would otherwise put on its own
+   * scrolling element belongs here instead: a scroll handler, or a class that styles the
+   * scrollbar. Merged ahead of the props passed to `<Virtualizer>` itself, so an application's own
+   * props still win.
+   */
+  scrollportProps?: HTMLProps | undefined;
+  /**
    * Whether the host currently needs every item mounted, which suspends windowing for as long as
    * it is `true`. A host that never needs this omits the field.
    *
@@ -200,7 +210,28 @@ export interface VirtualizerHostState {
   windowingSuspended?: boolean | undefined;
 }
 
+/**
+ * The component that owns a host, published above the part that actually hosts a virtualizer.
+ *
+ * A virtualizer given its own `items` needs no host, so nothing would otherwise notice one placed
+ * in the wrong part of a component that supports virtualization — it would quietly window its own
+ * collection while the component around it went on managing a collection of its own. This names
+ * the part it should have been placed in, so that mistake can be reported.
+ */
+export interface VirtualizerOwner {
+  /**
+   * Part namespace of the owning component, such as `Select`.
+   */
+  componentName: string;
+  /**
+   * The part that must contain the virtualizer, such as `Select.List`.
+   */
+  listPartName: string;
+}
+
 export const VirtualizerHostContext = React.createContext<VirtualizerHost | undefined>(undefined);
+
+export const VirtualizerOwnerContext = React.createContext<VirtualizerOwner | undefined>(undefined);
 
 export const VirtualizerHostStateContext = React.createContext<VirtualizerHostState | undefined>(
   undefined,

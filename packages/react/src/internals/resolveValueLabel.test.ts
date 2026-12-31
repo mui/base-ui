@@ -1,5 +1,10 @@
 import { expect, describe, it, vi } from 'vitest';
-import { hasNullItemLabel, isGroupedItems, resolveSelectedLabel } from './resolveValueLabel';
+import {
+  getItemValue,
+  hasNullItemLabel,
+  isGroupedItems,
+  resolveSelectedLabel,
+} from './resolveValueLabel';
 
 describe('resolveValueLabel', () => {
   describe('isGroupedItems', () => {
@@ -160,6 +165,37 @@ describe('resolveValueLabel', () => {
     it('falls back to the stringified label when an own key has a nullish label', () => {
       expect(resolveSelectedLabel('sans', { sans: undefined })).toBe('sans');
       expect(resolveSelectedLabel('sans', { sans: null })).toBe('sans');
+    });
+  });
+
+  describe('getItemValue', () => {
+    it.each([
+      { name: 'a labeled item', item: { label: 'A', value: 'a' }, expected: 'a' },
+      {
+        name: 'a labeled item with an object value',
+        item: { label: 'A', value: { id: 1 } },
+        expected: { id: 1 },
+      },
+      { name: 'a labeled item with a numeric value', item: { label: 'A', value: 3 }, expected: 3 },
+      { name: 'a plain string', item: 'a', expected: 'a' },
+      { name: 'an object without a label', item: { value: 'a' }, expected: { value: 'a' } },
+      { name: 'null', item: null, expected: null },
+      { name: 'undefined', item: undefined, expected: undefined },
+    ])('returns the value of $name', ({ item, expected }) => {
+      expect(getItemValue(item)).toEqual(expected);
+    });
+  });
+
+  describe('an items array with plain values', () => {
+    const items = [null, undefined, 'plain', 3, { label: 'Labeled', value: 'labeled' }];
+
+    it.each([
+      { value: 'labeled', expected: 'Labeled' },
+      { value: 'plain', expected: 'plain' },
+      { value: 3, expected: '3' },
+      { value: 'missing', expected: 'missing' },
+    ])('resolves the label of $value', ({ value, expected }) => {
+      expect(resolveSelectedLabel(value, items)).toBe(expected);
     });
   });
 });

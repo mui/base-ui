@@ -11,8 +11,9 @@ import type { TransitionStatus } from '../../internals/useTransitionStatus';
 import { useOpenChangeComplete } from '../../internals/useOpenChangeComplete';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { transitionStatusMapping } from '../../internals/stateAttributesMapping';
-import { normalizeScrollOffset, SCROLL_EDGE_TOLERANCE_PX } from '../../utils/scrollEdges';
+import { normalizeScrollOffset } from '../../utils/scrollEdges';
 import { getMaxScrollTop } from '../popup/utils';
+import { getTargetScrollTop, getVirtualizedTargetScrollTop } from '../utils/scrollArrowStepping';
 
 /**
  * @internal
@@ -85,7 +86,7 @@ export const SelectScrollArrow = React.forwardRef(function SelectScrollArrow(
       store.set('activeIndex', null);
 
       function scrollNextItem() {
-        const scroller = store.state.listElement ?? store.context.popupRef.current;
+        const scroller = store.getScroller();
         if (!scroller) {
           return;
         }
@@ -106,8 +107,25 @@ export const SelectScrollArrow = React.forwardRef(function SelectScrollArrow(
           return;
         }
 
-        if (items.length > 0) {
-          const scrollArrowHeight = scrollArrowRef.current?.offsetHeight || 0;
+        const scrollArrowHeight = scrollArrowRef.current?.offsetHeight || 0;
+        const { virtualizer } = store.context.virtualizationRegistry;
+
+        if (virtualizer) {
+          // Only the virtualizer knows where an item that isn't rendered is.
+          const target = getVirtualizedTargetScrollTop(
+            virtualizer,
+            items.length,
+            isUp,
+            scrollTop,
+            scroller.clientHeight,
+            scrollArrowHeight,
+            maxScrollTop,
+          );
+          // An item may not have a position yet, in which case the next step tries again.
+          if (target !== null) {
+            scroller.scrollTop = target;
+          }
+        } else if (items.length > 0) {
           scroller.scrollTop = getTargetScrollTop(
             items,
             isUp,
@@ -177,37 +195,4 @@ export interface SelectScrollArrowProps extends BaseUIComponentProps<
 export namespace SelectScrollArrow {
   export type State = SelectScrollArrowState;
   export type Props = SelectScrollArrowProps;
-}
-
-function getTargetScrollTop(
-  items: Array<HTMLElement | null>,
-  isUp: boolean,
-  scrollTop: number,
-  clientHeight: number,
-  scrollArrowHeight: number,
-  maxScrollTop: number,
-) {
-  if (isUp) {
-    const visibleTop = scrollTop + scrollArrowHeight - SCROLL_EDGE_TOLERANCE_PX;
-    const firstVisibleIndex = items.findIndex((item) => item && item.offsetTop >= visibleTop);
-    const previousItem = items[firstVisibleIndex - 1];
-
-    return previousItem
-      ? normalizeScrollOffset(previousItem.offsetTop - scrollArrowHeight, maxScrollTop)
-      : 0;
-  }
-
-  const visibleBottom = scrollTop + clientHeight - scrollArrowHeight + SCROLL_EDGE_TOLERANCE_PX;
-  const nextIndex = items.findIndex(
-    (item) => item && item.offsetTop + item.offsetHeight > visibleBottom,
-  );
-  // A first item that is taller than the list is skipped, as aligning its end wouldn't scroll past it.
-  const nextItem = nextIndex === 0 ? items[1] : items[nextIndex];
-
-  return nextItem
-    ? normalizeScrollOffset(
-        nextItem.offsetTop + nextItem.offsetHeight - clientHeight + scrollArrowHeight,
-        maxScrollTop,
-      )
-    : maxScrollTop;
 }

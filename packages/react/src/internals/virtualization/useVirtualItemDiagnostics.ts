@@ -11,6 +11,8 @@ export interface UseVirtualItemDiagnosticsParameters {
    * the list has no way to declare it.
    */
   hasDisabledAccessor: boolean;
+  /** How to declare which items are disabled, as a sentence without the leading subject. */
+  disabledAccessorAdvice: string;
   virtualItem: VirtualizerItemMetadata | undefined;
 }
 
@@ -18,7 +20,8 @@ export interface UseVirtualItemDiagnosticsParameters {
  * Development-only diagnostics for an item rendered through a built-in list virtualizer.
  */
 export function useVirtualItemDiagnostics(parameters: UseVirtualItemDiagnosticsParameters) {
-  const { componentName, disabledProp, hasDisabledAccessor, virtualItem } = parameters;
+  const { componentName, disabledProp, hasDisabledAccessor, disabledAccessorAdvice, virtualItem } =
+    parameters;
 
   if (process.env.NODE_ENV !== 'production') {
     // The build-time environment never changes during a component's lifetime.
@@ -28,11 +31,10 @@ export function useVirtualItemDiagnostics(parameters: UseVirtualItemDiagnosticsP
         warn(
           `A virtualized <${componentName}.Item> is disabled, but the \`items\` of ` +
             `<${componentName}.Root> do not declare disabled items. The disabled state will be ` +
-            'unavailable while the item is unmounted. Create the items with ' +
-            `\`${componentName}.createItems()\` and its \`isDisabled\` option so keyboard ` +
+            `unavailable while the item is unmounted. ${disabledAccessorAdvice} so keyboard ` +
             'navigation can skip it.',
         );
       }
-    }, [componentName, disabledProp, hasDisabledAccessor, virtualItem]);
+    }, [componentName, disabledAccessorAdvice, disabledProp, hasDisabledAccessor, virtualItem]);
   }
 }

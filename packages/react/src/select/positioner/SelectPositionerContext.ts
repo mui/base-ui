@@ -1,10 +1,17 @@
 'use client';
 import * as React from 'react';
+import type { SelectCollection } from '../utils/getSelectCollection';
 import type { Side, UseAnchorPositioningReturnValue } from '../../internals/useAnchorPositioning';
 
 export interface SelectPositionerContext extends Omit<UseAnchorPositioningReturnValue, 'side'> {
   side: 'none' | Side;
   alignItemWithTriggerActive: boolean;
+  /** Whether `alignItemWithTrigger` was set to `true`, rather than left at its default. */
+  alignItemWithTriggerExplicit: boolean;
+  /** The items that a `<Virtualizer>` in the list renders. */
+  collection: SelectCollection;
+  /** Whether a `<Virtualizer>` renders the list, whether or not it's enabled. */
+  virtualized: boolean;
   setControlledAlignItemWithTrigger: React.Dispatch<React.SetStateAction<boolean>>;
 }
 

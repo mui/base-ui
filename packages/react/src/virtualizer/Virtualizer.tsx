@@ -533,6 +533,7 @@ export const Virtualizer = React.forwardRef(function Virtualizer<Value>(
     items: collection,
     pinnedItemIndex,
     renderRow: renderRowProp,
+    scrollportProps,
     scrollsActiveItem,
     scrollToRowAlignment,
     scrollToRowPaddingEnd,
@@ -1786,7 +1787,10 @@ export const Virtualizer = React.forwardRef(function Virtualizer<Value>(
       isTable ? null : gesture.scrollElementRefCallback,
       isTable ? null : scrollportBoxRef,
     ],
-    props: [defaultProps, elementProps],
+    // The owning list's scrollport props sit between the engine's own and the application's, so a
+    // list can put its scroll handler and scrollbar styling on the element that actually scrolls
+    // while props passed to `<Virtualizer>` still win.
+    props: [defaultProps, scrollportProps, elementProps],
   });
 
   if (!isTable) {
