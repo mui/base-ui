@@ -25,6 +25,7 @@ import {
   findItemIndex,
   findSelectionIndex,
 } from '../../internals/itemEquality';
+import { isElementVisible } from '../../internals/composite/listIndex';
 import type { CompositeMetadata } from '../../internals/composite/list/CompositeList';
 import type { SelectItemMetadata } from '../store';
 import { usePositioner } from '../../utils/popups/positioning/usePositioner';
@@ -198,7 +199,9 @@ export const SelectPositioner = React.forwardRef(function SelectPositioner(
         if (
           selectsNewItem &&
           selectedIndex !== null &&
-          findItemIndex(previousValues, itemValues[selectedIndex], isItemEqualToValue) === -1
+          findItemIndex(previousValues, itemValues[selectedIndex], isItemEqualToValue) === -1 &&
+          // Such as a placeholder option.
+          isElementVisible(elements[selectedIndex])
         ) {
           store.set('activeIndex', selectedIndex);
           (elements[selectedIndex] as HTMLElement).focus({ preventScroll: true });

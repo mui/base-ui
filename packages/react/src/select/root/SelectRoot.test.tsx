@@ -964,6 +964,42 @@ describe('<Select.Root />', () => {
       expect(highlighted).toHaveFocus();
     });
 
+    it('keeps the highlight on the focused item when a hidden selected item mounts', async () => {
+      function PlaceholderSelect({ cleared }: { cleared: boolean }) {
+        const first = cleared ? null : 'a';
+        return (
+          <Select.Root open value={first}>
+            <Select.Trigger />
+            <Select.Portal>
+              <Select.Positioner>
+                <Select.Popup>
+                  <Select.Item key={String(first)} value={first} hidden={cleared}>
+                    first
+                  </Select.Item>
+                  <Select.Item value="b">b</Select.Item>
+                </Select.Popup>
+              </Select.Positioner>
+            </Select.Portal>
+          </Select.Root>
+        );
+      }
+
+      const { user, setProps } = await render(<PlaceholderSelect cleared={false} />);
+      await waitFor(() => {
+        expect(screen.getByRole('option', { name: 'first' })).toHaveFocus();
+      });
+      await user.keyboard('{ArrowDown}');
+      const optionB = screen.getByRole('option', { name: 'b' });
+      await waitFor(() => {
+        expect(optionB).toHaveFocus();
+      });
+
+      await setProps({ cleared: true });
+      await flushMicrotasks();
+      expect(optionB).toHaveFocus();
+      expect(optionB).toHaveAttribute('data-highlighted');
+    });
+
     it('moves focus to the selected item when it mounts in place of the highlighted one', async () => {
       const { setProps } = await render(<OpenSelect value="a" options={['a', 'b']} />);
       const optionA = screen.getByRole('option', { name: 'a' });
