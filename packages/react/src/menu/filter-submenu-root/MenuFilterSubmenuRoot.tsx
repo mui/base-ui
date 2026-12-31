@@ -39,8 +39,6 @@ export function MenuFilterSubmenuRoot(props: MenuFilterSubmenuRootProps): React.
   const parent = useMenuRootContext();
   const parentStore = parent.store;
 
-  const parentDisabled = parentStore.useState('disabled');
-
   const { rootProps, dropdownProps } = useMenuFilterRoot(props);
 
   const parentReferenceRef = React.useRef<ParentReference | null>(null);
@@ -102,12 +100,7 @@ export function MenuFilterSubmenuRoot(props: MenuFilterSubmenuRootProps): React.
   }
 
   return (
-    <MenuRootInternal
-      {...rootProps}
-      isSubmenu
-      disabled={parentDisabled || props.disabled}
-      onOpenChange={handleOpenChange}
-    >
+    <MenuRootInternal {...rootProps} isSubmenu onOpenChange={handleOpenChange}>
       <MenuFilterSubmenuNavigation
         parent={parent}
         getReturnElement={() =>
