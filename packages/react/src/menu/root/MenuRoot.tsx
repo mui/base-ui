@@ -363,6 +363,10 @@ export const MenuRootInternal = fastComponent(function MenuRootInternal<Payload>
       return;
     }
 
+    // The tag left by the write that produced this committed value.
+    const { highlightReason, highlightEvent } = store.context;
+    store.context.highlightReason = REASONS.none;
+    store.context.highlightEvent = undefined;
     if (store.context.reportedItem === item) {
       return;
     }
@@ -373,10 +377,6 @@ export const MenuRootInternal = fastComponent(function MenuRootInternal<Payload>
     if (virtualFocus) {
       store.set('highlightedItem', item);
     }
-    // The tag left by the write that produced this committed value.
-    const { highlightReason, highlightEvent } = store.context;
-    store.context.highlightReason = REASONS.none;
-    store.context.highlightEvent = undefined;
     onItemHighlighted?.(
       item,
       createGenericEventDetails(highlightReason, highlightEvent, {

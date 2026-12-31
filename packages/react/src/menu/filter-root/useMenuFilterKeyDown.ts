@@ -11,9 +11,11 @@ import { createChangeEventDetails } from '../../internals/createBaseUIEventDetai
 import { REASONS } from '../../internals/reasons';
 import { stopEvent } from '../../utils/popups/event';
 import { getMaxListIndex, getMinListIndex } from '../../internals/composite/listIndex';
-import { dispatchClickWithModifiers } from '../../utils/dispatchClickWithModifiers';
 import { isMainOrientationKey } from '../../utils/popups/interactions/useListNavigation';
-import { getFilterKeyAction } from '../../filter-dropdown/utils/getFilterKeyAction';
+import {
+  activateFilterItem,
+  getFilterKeyAction,
+} from '../../filter-dropdown/utils/getFilterKeyAction';
 
 /**
  * Routes keys for a filterable menu's input, which holds real focus while the list is navigated
@@ -86,8 +88,7 @@ export function useMenuFilterKeyDown(hasValue: boolean) {
         break;
       }
       case 'activate':
-        event.preventDefault();
-        dispatchClickWithModifiers(activeItem!, event);
+        activateFilterItem(activeItem!, event);
         break;
       case 'block':
         stopEvent(event);

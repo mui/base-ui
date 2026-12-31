@@ -169,42 +169,47 @@ export const SelectPositioner = React.forwardRef(function SelectPositioner(
       // An item that newly holds the current value takes the selected index, as when the
       // selected option mounts after the value changed. Items that were already there keep it,
       // so a selection or a controlled change while open doesn't move list navigation.
-      const selectsNewItem = itemValues.some(
-        (itemValue, index) =>
-          isNewItem(itemValue, index) &&
-          findSelectionIndex([itemValue], value, isItemEqualToValue, multiple) !== null,
-      );
+      const selectsNewItem =
+        itemsChanged &&
+        itemValues.some(
+          (itemValue, index) =>
+            isNewItem(itemValue, index) &&
+            findSelectionIndex([itemValue], value, isItemEqualToValue, multiple) !== null,
+        );
 
-      // Items added, removed or reordered can move the focused item, and the highlight follows it,
-      // unless the selected value has just become available.
       const { activeIndex } = store.state;
       const focusedItem = activeIndex === null ? null : previousElements[activeIndex];
-      let highlightedItem: Element | null = null;
-      if (focusedItem && focusedItem === activeElement(focusedItem)) {
-        highlightedItem = focusedItem;
-        const selectedIndex = findSelectionIndex(itemValues, value, isItemEqualToValue, multiple);
-        // In multiple mode another selected item may already have been mounted.
-        if (
-          selectedIndex !== null &&
-          findItemIndex(previousValues, itemValues[selectedIndex], isItemEqualToValue) === -1
-        ) {
-          highlightedItem = elements[selectedIndex];
-        }
-      }
-      const highlightedIndex = highlightedItem ? elements.indexOf(highlightedItem) : -1;
-
       valuesRef.current = itemValues;
       itemTextRefsRef.current = itemTextRefs;
       store.update({
-        activeIndex: highlightedIndex === -1 ? activeIndex : highlightedIndex,
         // Equal items keep the published array, so the selection isn't compared with each of them
         // again. Interactions read the latest values from `valuesRef`.
         itemValues: itemsChanged ? itemValues : previousValues,
         selectionAnchor: selectsNewItem ? value : store.state.selectionAnchor,
       });
+      // Keep focus on the same option when items move. Only a newly available selection
+      // can take it. The store has already resolved its index in the new list.
+      if (
+        (elementsChanged || selectsNewItem) &&
+        focusedItem &&
+        focusedItem === activeElement(focusedItem)
+      ) {
+        const { selectedIndex } = store.state;
+        if (
+          selectsNewItem &&
+          selectedIndex !== null &&
+          findItemIndex(previousValues, itemValues[selectedIndex], isItemEqualToValue) === -1
+        ) {
+          store.set('activeIndex', selectedIndex);
+          (elements[selectedIndex] as HTMLElement).focus({ preventScroll: true });
+        } else {
+          const index = elements.indexOf(focusedItem);
+          if (index !== -1) {
+            store.set('activeIndex', index);
+          }
+        }
+      }
       store.context.syncHighlight();
-      // Focus doesn't follow on its own when the option takes the highlighted item's index.
-      (highlightedItem as HTMLElement | null)?.focus({ preventScroll: true });
 
       // Filtering unmounts options without removing them from the select: the value stays, and
       // `Select.Value` resolves its label from `items` rather than from a mounted option.

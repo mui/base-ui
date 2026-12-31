@@ -216,6 +216,22 @@ export function filterablePopupConformanceTests(config: FilterablePopupConforman
       expect([...new FormData(form!).values()]).not.toContain('zz');
     });
 
+    it('does not activate an item hidden after it was highlighted', async () => {
+      const onAlphaClick = vi.fn();
+      const { user } = await render(
+        createComponent({ providerProps: { autoHighlight: true }, onAlphaClick }),
+      );
+      await user.click(screen.getByTestId('trigger'));
+      const input = await findFocusedInput();
+      await user.keyboard('a');
+      const alpha = screen.getByRole(itemRole, { name: 'Alpha' });
+      expect(input).toHaveAttribute('aria-activedescendant', alpha.id);
+      alpha.style.display = 'none';
+      await user.keyboard('[Enter]');
+      expect(onAlphaClick).not.toHaveBeenCalled();
+      expect(input).toHaveFocus();
+    });
+
     it('keeps the automatic highlight when typing moves it out from under the pointer', async () => {
       const { user } = await render(createComponent({ providerProps: { autoHighlight: true } }));
       await user.click(screen.getByTestId('trigger'));
