@@ -1,7 +1,5 @@
 import { REASONS } from '../../internals/reasons';
 import type { ListboxStore } from '../store';
-import { createItemReference, resolveItemReference } from './itemReference';
-import type { ItemReference } from './itemReference';
 
 /** Which modifiers were held during a press. */
 export interface PressModifiers {
@@ -30,6 +28,11 @@ export function getSelectedValueSet(value: any[]) {
 
 type SelectionEvent = MouseEvent | KeyboardEvent;
 
+/** An item remembered by its value, so it's found again after the items around it change. */
+interface Anchor {
+  value: any;
+}
+
 interface KeyboardRange {
   anchorIndex: number;
   previousRange: any[] | null;
@@ -44,10 +47,10 @@ export class ListSelection {
   declare private readonly store: ListboxStore;
 
   /** The last pressed or selected item, which Shift+press extends a range from. */
-  private pressAnchor: ItemReference | null = null;
+  private pressAnchor: Anchor | null = null;
 
   /** The item that had focus when `pressAnchor` was last set or kept. */
-  private anchorFocus: ItemReference | null = null;
+  private anchorFocus: Anchor | null = null;
 
   /** Enabled values in the last range. Filtering or reordering can change what's between its endpoints. */
   private activeRange: any[] | null = null;
@@ -88,27 +91,37 @@ export class ListSelection {
       nextValue = select(value, store, index);
     }
 
-    // A rejected change leaves the anchor where it was, with the selection it belongs to.
-    if (this.store.commitSelection(nextValue, REASONS.itemPress, event).isCanceled) {
-      return;
-    }
-
-    this.pressAnchor = this.createAnchor(nextAnchor);
-    this.anchorFocus = this.createAnchor(index);
-    this.activeRange = nextRange;
+    this.commit(nextValue, REASONS.itemPress, event, nextAnchor, index, nextRange);
   }
 
   /** Remembers the item at a position as an anchor. */
-  private createAnchor(index: number): ItemReference {
-    return createItemReference(this.store, index);
+  private createAnchor(index: number): Anchor {
+    return { value: this.store.getValueAt(index) };
+  }
+
+  /** Commits a selection and moves the anchors to the items it was made from. */
+  private commit(
+    nextValue: any[],
+    reason: SelectionReason,
+    event: SelectionEvent,
+    anchorIndex: number,
+    focusIndex: number,
+    range: any[] | null,
+  ) {
+    const { store } = this;
+    const details = store.commitSelection(nextValue, reason, event);
+    // A rejected change leaves the anchor where it was, with the selection it belongs to.
+    if (!details.isCanceled) {
+      this.pressAnchor = this.createAnchor(anchorIndex);
+      this.anchorFocus = this.createAnchor(focusIndex);
+      this.activeRange = range;
+    }
+    return details;
   }
 
   /** Where an anchor's item is now, or `null` when there's no anchor or its item is gone. */
-  private resolveAnchor(anchor: ItemReference | null): number | null {
-    if (anchor === null) {
-      return null;
-    }
-    const index = resolveItemReference(this.store, anchor);
+  private resolveAnchor(anchor: Anchor | null): number | null {
+    const index = anchor === null ? -1 : this.store.indexOfValue(anchor.value);
     return index === -1 ? null : index;
   }
 
@@ -141,13 +154,7 @@ export class ListSelection {
     } else {
       nextValue = select(store.state.value, store, index);
     }
-    const details = store.commitSelection(nextValue, REASONS.listNavigation, event);
-    if (!details.isCanceled) {
-      this.pressAnchor = this.createAnchor(index);
-      this.anchorFocus = this.pressAnchor;
-      this.activeRange = null;
-    }
-    return details;
+    return this.commit(nextValue, REASONS.listNavigation, event, index, index, null);
   }
 
   /** Extends the keyboard range, keeping its anchor for Shift+press. */
@@ -156,29 +163,14 @@ export class ListSelection {
     const { anchorIndex, previousRange } = range;
     const nextRange = enabledValuesBetween(store, anchorIndex, index);
     const nextValue = resizeRange(store, previousRange, nextRange);
-    if (store.commitSelection(nextValue, REASONS.listNavigation, event).isCanceled) {
-      return;
-    }
-    this.pressAnchor = this.createAnchor(anchorIndex);
-    this.anchorFocus = this.createAnchor(index);
-    this.activeRange = nextRange;
+    this.commit(nextValue, REASONS.listNavigation, event, anchorIndex, index, nextRange);
   }
 
   /** Adds a range to the selection. `anchorIndex` is where the next Shift+press extends from. */
   selectRange(from: number, to: number, anchorIndex: number, event: SelectionEvent) {
     const { store } = this;
-    if (
-      store.commitSelection(
-        addRange(store.state.value, enabledValuesBetween(store, from, to)),
-        REASONS.listNavigation,
-        event,
-      ).isCanceled
-    ) {
-      return;
-    }
-    this.pressAnchor = this.createAnchor(anchorIndex);
-    this.anchorFocus = this.createAnchor(anchorIndex);
-    this.activeRange = null;
+    const nextValue = addRange(store.state.value, enabledValuesBetween(store, from, to));
+    this.commit(nextValue, REASONS.listNavigation, event, anchorIndex, anchorIndex, null);
   }
 
   /** Disabled items keep their state: the selected ones stay selected, and the others aren't. */
@@ -226,15 +218,10 @@ function replaceWith(currentValue: any[], store: ListboxStore, values: any[]): a
   if (store.state.multiple === false || currentValue.length === 0) {
     return values;
   }
-  // Looking each selected value up would scan the items every time, so they're walked once.
-  const disabledValues = new Set<any>();
-  const count = store.getCount();
-  for (let i = 0; i < count; i += 1) {
-    if (store.isItemDisabled(i)) {
-      disabledValues.add(store.getValueAt(i));
-    }
-  }
-  const selectedDisabled = currentValue.filter((value) => disabledValues.has(value));
+  const selectedDisabled = currentValue.filter((value) => {
+    const index = store.indexOfValue(value);
+    return index !== -1 && store.isItemDisabled(index);
+  });
   return selectedDisabled.length === 0 ? values : [...values, ...selectedDisabled];
 }
 
@@ -256,25 +243,16 @@ function toggle(currentValue: any[], store: ListboxStore, index: number): any[] 
 /** Shift+click and Shift+Arrow deselect every enabled item that leaves the range. */
 function resizeRange(store: ListboxStore, previousRange: any[] | null, range: any[]) {
   const { value } = store.state;
-  if (!previousRange) {
-    return addRange(value, range);
-  }
-
   const leaving = new Set(previousRange);
   for (const item of range) {
     leaving.delete(item);
   }
-  if (leaving.size === 0) {
-    return addRange(value, range);
-  }
 
-  // Keep filtered-out and disabled selections. Looking up each value separately would
-  // scan the rendered items once per value.
+  // Keep filtered-out and disabled selections.
   const removed = new Set<any>();
-  const count = store.getCount();
-  for (let i = 0; i < count && removed.size < leaving.size; i += 1) {
-    const item = enabledValueAt(store, i);
-    if (leaving.has(item)) {
+  for (const item of leaving) {
+    const index = store.indexOfValue(item);
+    if (index !== -1 && !store.isItemDisabled(index)) {
       removed.add(item);
     }
   }
