@@ -8,6 +8,7 @@ import { resolveRenderedId } from '../../internals/resolveRenderedId';
 import { useRenderElement } from '../../internals/useRenderElement';
 import type { BaseUIComponentProps, NativeButtonProps } from '../../internals/types';
 import { useButton } from '../../internals/use-button';
+import { isValidLinkElement } from '../../internals/use-button/useButton';
 import { ACTIVE_COMPOSITE_ITEM } from '../../internals/composite/constants';
 import { useCompositeItem } from '../../internals/composite/item/useCompositeItem';
 import { useCompositeRootContext } from '../../internals/composite/root/CompositeRootContext';
@@ -103,8 +104,8 @@ export const TabsTab = React.forwardRef(function TabsTab(
 
   const tabPanelId = mountedTabPanels.get(value);
 
-  // Secondary presses (context menu, middle click) may focus the tab, but
-  // must not activate it with `activateOnFocus`.
+  // Secondary presses (context menu, middle click, modified link click) may focus the tab,
+  // but must not activate it with `activateOnFocus`.
   const isSecondaryPressRef = React.useRef(false);
 
   // Both callers guard on `!active`, so the current value is never re-committed.
@@ -118,7 +119,7 @@ export const TabsTab = React.forwardRef(function TabsTab(
   }
 
   function onClick(event: React.MouseEvent<HTMLButtonElement>) {
-    if (active || disabled) {
+    if (active || disabled || isModifiedLinkPress(event)) {
       return;
     }
 
@@ -140,7 +141,7 @@ export const TabsTab = React.forwardRef(function TabsTab(
       return;
     }
 
-    isSecondaryPressRef.current = event.button !== 0;
+    isSecondaryPressRef.current = event.button !== 0 || isModifiedLinkPress(event);
 
     // Registered for every button so a secondary press doesn't leave the tab
     // stuck in the pressing state, which would suppress later focus activation.
@@ -189,6 +190,15 @@ export const TabsTab = React.forwardRef(function TabsTab(
 
   return element;
 });
+
+// With a modifier key held, the browser opens the link elsewhere or downloads it, so the current
+// page keeps its selected tab.
+function isModifiedLinkPress(event: React.MouseEvent) {
+  return (
+    (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) &&
+    isValidLinkElement(event.currentTarget)
+  );
+}
 
 export type TabsTabValue = any | null;
 
