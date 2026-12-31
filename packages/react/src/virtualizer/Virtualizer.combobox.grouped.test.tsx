@@ -42,15 +42,15 @@ const groups: ProduceGroup[] = [
 ];
 
 function GroupedCombobox(props: {
-  getDisabled?: (item: Produce) => boolean;
+  isDisabled?: (item: Produce) => boolean;
   renderGroupHeader?: (group: ProduceGroup) => React.ReactElement;
 }) {
-  const { getDisabled } = props;
-  const items = getDisabled
+  const { isDisabled } = props;
+  const items = isDisabled
     ? Combobox.createItems(groups, {
         getValue: (item) => item.id,
         getLabel: (item) => item.label,
-        getDisabled,
+        isDisabled,
       })
     : groups;
 
@@ -74,7 +74,7 @@ function GroupedCombobox(props: {
                 }
               >
                 {(item) => (
-                  <Combobox.Item key={item.id} value={getDisabled ? item.id : item}>
+                  <Combobox.Item key={item.id} value={isDisabled ? item.id : item}>
                     {item.label}
                   </Combobox.Item>
                 )}
@@ -227,7 +227,7 @@ describe('<Virtualizer /> in a grouped Combobox', () => {
   });
 
   it('skips a disabled item across a group boundary', async () => {
-    const { user } = await render(<GroupedCombobox getDisabled={(item) => item.id === 'carrot'} />);
+    const { user } = await render(<GroupedCombobox isDisabled={(item) => item.id === 'carrot'} />);
 
     await user.click(screen.getByTestId('input'));
     await user.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}');

@@ -655,7 +655,7 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
   );
 
   const { getFirstEnabledIndex, isIndexDisabled } = useDisabledIndex({
-    getDisabled: itemDisabled ? (index) => itemDisabled(flatFilteredItems[index]) : undefined,
+    isDisabled: itemDisabled ? (index) => itemDisabled(flatFilteredItems[index]) : undefined,
     hasItemCollection: hasItems,
     listRef,
   });

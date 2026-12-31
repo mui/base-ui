@@ -1706,7 +1706,7 @@ type CreateComboboxItemsOptions<
    * skips it, including while the item isn't rendered.
    * @default () => false
    */
-  getDisabled?: (item: Item) => boolean;
+  isDisabled?: (item: Item) => boolean;
 };
 ```
 

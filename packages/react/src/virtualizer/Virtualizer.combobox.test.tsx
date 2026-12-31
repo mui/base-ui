@@ -154,7 +154,7 @@ describe('<Virtualizer /> in Combobox', () => {
         items={Combobox.createItems(createItems(100), {
           getValue: (item) => item,
           getLabel: (item) => item,
-          getDisabled: (item) => item === 'Item 100',
+          isDisabled: (item) => item === 'Item 100',
         })}
       >
         <Combobox.Input data-testid="input" />
@@ -199,7 +199,7 @@ describe('<Virtualizer /> in Combobox', () => {
         items={Combobox.createItems(createItems(100), {
           getValue: (item) => item,
           getLabel: (item) => item,
-          getDisabled: (item) => Number(item.slice('Item '.length)) <= 50,
+          isDisabled: (item) => Number(item.slice('Item '.length)) <= 50,
         })}
       >
         <Combobox.Input data-testid="input" />
@@ -249,7 +249,7 @@ describe('<Virtualizer /> in Combobox', () => {
         items={Combobox.createItems(createItems(3), {
           getValue: (item) => item,
           getLabel: (item) => item,
-          getDisabled: (item) => item === 'Item 1',
+          isDisabled: (item) => item === 'Item 1',
         })}
       >
         <Combobox.List>
@@ -272,7 +272,7 @@ describe('<Virtualizer /> in Combobox', () => {
         items={Combobox.createItems(['alpha', 'alpine', 'beta'], {
           getValue: (item) => item,
           getLabel: (item) => item,
-          getDisabled: (item) => item === 'alpha',
+          isDisabled: (item) => item === 'alpha',
         })}
         autoHighlight
       >

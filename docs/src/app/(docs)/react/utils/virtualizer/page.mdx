@@ -131,7 +131,7 @@ Only declare a height the items genuinely have. An item that turns out to be a d
 
 ## Disabled items
 
-The `disabled` prop only marks a rendered item as disabled, so it is unavailable while the item is outside the rendered window. Declare disabled items in the data instead: create the items with `Combobox.createItems()` and its `getDisabled` option, which is what keyboard navigation uses to skip disabled items, including those that are not mounted. Without it, a disabled item can still be highlighted with the keyboard, though not selected. In a Listbox, use the `isDisabled` option of `Listbox.createItems()`.
+The `disabled` prop only marks a rendered item as disabled, so it is unavailable while the item is outside the rendered window. Declare disabled items in the data instead: create the items with `Combobox.createItems()` and its `isDisabled` option, which is what keyboard navigation uses to skip disabled items, including those that are not mounted. Without it, a disabled item can still be highlighted with the keyboard, though not selected. In a Listbox, use the `isDisabled` option of `Listbox.createItems()`.
 
 ## Scrolling to an item
 

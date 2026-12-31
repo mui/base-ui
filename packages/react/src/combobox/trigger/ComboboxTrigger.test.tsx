@@ -1059,11 +1059,11 @@ describe('<Combobox.Trigger />', () => {
       });
     });
 
-    it('skips unmounted items that `getDisabled` declares disabled', async () => {
+    it('skips unmounted items that `isDisabled` declares disabled', async () => {
       const items = Combobox.createItems(['Banana', 'Blueberry', 'Lemon', 'Lime'], {
         getValue: (item) => item,
         getLabel: (item) => item,
-        getDisabled: (item) => item === 'Lemon',
+        isDisabled: (item) => item === 'Lemon',
       });
       const { user } = await render(
         <Combobox.Root items={items}>

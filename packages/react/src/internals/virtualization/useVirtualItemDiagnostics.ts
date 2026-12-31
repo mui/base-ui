@@ -29,7 +29,7 @@ export function useVirtualItemDiagnostics(parameters: UseVirtualItemDiagnosticsP
           `A virtualized <${componentName}.Item> is disabled, but the \`items\` of ` +
             `<${componentName}.Root> do not declare disabled items. The disabled state will be ` +
             'unavailable while the item is unmounted. Create the items with ' +
-            `\`${componentName}.createItems()\` and its \`getDisabled\` option so keyboard ` +
+            `\`${componentName}.createItems()\` and its \`isDisabled\` option so keyboard ` +
             'navigation can skip it.',
         );
       }

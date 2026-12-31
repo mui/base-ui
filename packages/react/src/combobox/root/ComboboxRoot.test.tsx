@@ -2739,7 +2739,7 @@ describe('<Combobox.Root />', () => {
         });
       });
 
-      it('reaches items outside an external virtualizer window through getDisabled', async () => {
+      it('reaches items outside an external virtualizer window through isDisabled', async () => {
         // An external virtualizer leaves most items unmounted and registers no built-in
         // virtualizer, so the root has no element to consult for them. Navigation must still
         // reach them: the collection's accessor classifies unmounted items, and a missing element
@@ -2765,7 +2765,7 @@ describe('<Combobox.Root />', () => {
             items={Combobox.createItems(items, {
               getValue: (item) => item,
               getLabel: (item) => item,
-              getDisabled: (item) => item === 'item-10',
+              isDisabled: (item) => item === 'item-10',
             })}
             virtualized
             onItemHighlighted={onItemHighlighted}
@@ -4215,7 +4215,7 @@ describe('<Combobox.Root />', () => {
             items={Combobox.createItems(items, {
               getValue: (item) => item,
               getLabel: (item) => item,
-              getDisabled: (item) => props.disabledValues?.includes(item) ?? false,
+              isDisabled: (item) => props.disabledValues?.includes(item) ?? false,
             })}
           >
             <Combobox.Input data-testid="input" />
@@ -4319,13 +4319,13 @@ describe('<Combobox.Root />', () => {
       });
     });
 
-    it('uses getDisabled to skip items during navigation', async () => {
+    it('uses isDisabled to skip items during navigation', async () => {
       const { user } = await render(
         <Combobox.Root
           items={Combobox.createItems(['apple', 'banana', 'cherry'], {
             getValue: (item) => item,
             getLabel: (item) => item,
-            getDisabled: (item) => item === 'banana',
+            isDisabled: (item) => item === 'banana',
           })}
         >
           <Combobox.Input data-testid="input" />
@@ -4357,13 +4357,13 @@ describe('<Combobox.Root />', () => {
       );
     });
 
-    it('combines getDisabled with rendered item disabled state', async () => {
+    it('combines isDisabled with rendered item disabled state', async () => {
       const { user } = await render(
         <Combobox.Root
           items={Combobox.createItems(['apple', 'banana', 'cherry'], {
             getValue: (item) => item,
             getLabel: (item) => item,
-            getDisabled: () => false,
+            isDisabled: () => false,
           })}
         >
           <Combobox.Input data-testid="input" />
@@ -10590,7 +10590,7 @@ describe('<Combobox.Root />', () => {
           items={Combobox.createItems(['alpha', 'alpine', 'beta'], {
             getValue: (item) => item,
             getLabel: (item) => item,
-            getDisabled: (item) => item === 'alpha',
+            isDisabled: (item) => item === 'alpha',
           })}
           autoHighlight
         >
@@ -10626,7 +10626,7 @@ describe('<Combobox.Root />', () => {
           items={Combobox.createItems(['alpha', 'alpine', 'beta'], {
             getValue: (item) => item,
             getLabel: (item) => item,
-            getDisabled: () => true,
+            isDisabled: () => true,
           })}
           autoHighlight
         >

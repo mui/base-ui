@@ -71,7 +71,7 @@ export interface CreateComboboxItemsOptions<
    * skips it, including while the item isn't rendered.
    * @default () => false
    */
-  getDisabled?: ((item: Item) => boolean) | undefined;
+  isDisabled?: ((item: Item) => boolean) | undefined;
 }
 
 /**
@@ -109,7 +109,7 @@ function createCollection<Item, Value extends ComboboxPrimitiveValue>(
   options: CreateComboboxItemsOptions<Item, Value>,
   isExternal = false,
 ): ItemCollection<Item, Value> {
-  const { getValue, getLabel, getDisabled } = options;
+  const { getValue, getLabel, isDisabled } = options;
 
   let valueToItem: Map<Value, Item> | null = null;
   let values: Value[] | null = null;
@@ -183,7 +183,7 @@ function createCollection<Item, Value extends ComboboxPrimitiveValue>(
       return findCollectionItem(ensureDerived(), itemValue, isEqual);
     },
     itemLabel: getLabel,
-    itemDisabled: getDisabled,
+    itemDisabled: isDisabled,
     label(
       itemValue: Value,
       isEqual: ItemEqualityComparer<Value>,

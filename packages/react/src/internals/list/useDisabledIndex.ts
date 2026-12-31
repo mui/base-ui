@@ -6,10 +6,10 @@ import { useStableCallback } from '@base-ui/utils/useStableCallback';
 export interface UseDisabledIndexParameters {
   /**
    * Whether the list's data declares the item at an index in the navigable collection disabled,
-   * such as through the `getDisabled` accessor of a `createItems()` collection. Consulted first,
+   * such as through the `isDisabled` accessor of a `createItems()` collection. Consulted first,
    * because it is the only thing that can classify an item that is not in the DOM.
    */
-  getDisabled: ((index: number) => boolean) | undefined;
+  isDisabled: ((index: number) => boolean) | undefined;
   /**
    * Whether the list knows its collection independently of the DOM — an `items` prop, as opposed
    * to items discovered as their elements register.
@@ -46,10 +46,10 @@ export interface DisabledIndex {
  * navigation once.
  */
 export function useDisabledIndex(parameters: UseDisabledIndexParameters): DisabledIndex {
-  const { getDisabled, hasItemCollection, listRef } = parameters;
+  const { isDisabled, hasItemCollection, listRef } = parameters;
 
   const isIndexDisabled = useStableCallback((index: number) => {
-    if (getDisabled?.(index) === true) {
+    if (isDisabled?.(index) === true) {
       return true;
     }
 
