@@ -258,6 +258,24 @@ describe('<Slider.Root />', () => {
       ]);
     });
 
+    it.each([
+      { name: 'End', values: [0.2, 0.5], index: 0, bound: 'aria-valuemax', expected: '0.4' },
+      { name: 'Home', values: [0.4, 0.7], index: 1, bound: 'aria-valuemin', expected: '0.5' },
+    ])(
+      'reaches the exposed decimal bound with $name',
+      async ({ name, values, index, bound, expected }) => {
+        const { user } = await render(
+          <TestRangeSlider defaultValue={values} step={0.1} minStepsBetweenValues={1} max={1} />,
+        );
+        const slider = screen.getAllByRole('slider')[index];
+        await act(async () => slider.focus());
+        expect(slider).toHaveAttribute(bound, expected);
+        expect(slider).toHaveAttribute('aria-valuenow', String(values[index]));
+        await user.keyboard(`[${name}]`);
+        expect(slider).toHaveAttribute('aria-valuenow', expected);
+      },
+    );
+
     it('keeps the current value inside the exposed bounds when values are too close', async () => {
       await render(<TestRangeSlider defaultValue={[20, 22]} minStepsBetweenValues={5} />);
       const [start, end] = screen.getAllByRole('slider');

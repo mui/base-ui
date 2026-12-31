@@ -114,15 +114,23 @@ export const SliderControl = React.forwardRef(function SliderControl(
   const range = values.length > 1;
   const vertical = orientation === 'vertical';
 
-  const disabledIndices = React.useMemo(() => {
+  // Gestures track value indices, but the composite list stores elements in DOM order.
+  const [disabledIndices, thumbPositions] = React.useMemo(() => {
     const indices = new Set<number>();
+    const positions: number[] = [];
     thumbMap.forEach((thumb) => {
+      const index = thumb.valueIndex ?? thumb.index;
+      positions[index] = thumb.index;
       if (thumb.disabled) {
-        indices.add(thumb.valueIndex ?? thumb.index);
+        indices.add(index);
       }
     });
-    return indices;
+    return [indices, positions] as const;
   }, [thumbMap]);
+
+  function getThumb(index: number) {
+    return thumbRefs.current[thumbPositions[index] ?? index];
+  }
 
   const stylesRef = React.useRef<CSSStyleDeclaration>(null);
   // Computed styles are live. Reuse them until the underlying element changes.
@@ -257,20 +265,25 @@ export const SliderControl = React.forwardRef(function SliderControl(
 
       for (let i = 0; i < thumbRefs.current.length; i += 1) {
         const thumbEl = thumbRefs.current[i];
-        if (isElement(thumbEl) && !thumbMap.get(thumbEl)?.disabled) {
-          const distance = Math.abs(fingerCoords[axis] - getMidpoint(thumbEl, vertical));
+        if (!thumbEl) {
+          continue;
+        }
+        const thumb = thumbMap.get(thumbEl);
+        if (thumb?.disabled) {
+          continue;
+        }
 
-          if (minDistance === undefined || distance <= minDistance) {
-            closestThumbIndex = i;
-            minDistance = distance;
-          }
+        const distance = Math.abs(fingerCoords[axis] - getMidpoint(thumbEl, vertical));
+        if (minDistance === undefined || distance <= minDistance) {
+          closestThumbIndex = thumb?.valueIndex ?? i;
+          minDistance = distance;
         }
       }
     }
 
     latestValuesRef.current = values;
 
-    const thumbEl = thumbRefs.current[closestThumbIndex];
+    const thumbEl = getThumb(closestThumbIndex);
     const control = controlRef.current;
     let insetThumbOffset = 0;
     if (inset && thumbEl && control) {
@@ -295,7 +308,7 @@ export const SliderControl = React.forwardRef(function SliderControl(
   }
 
   function focusThumb(thumbIndex: number) {
-    getThumbInput(thumbRefs.current[thumbIndex])?.focus({
+    getThumbInput(getThumb(thumbIndex))?.focus({
       preventScroll: true,
       // Prevent pointer-driven focus rings in browsers that support this option.
       // Supported in Chrome from 144+.
@@ -332,7 +345,7 @@ export const SliderControl = React.forwardRef(function SliderControl(
     gesture.appliedValue = finger.value;
     gesture.appliedReason = reason;
 
-    if (!thumbRefs.current[finger.thumbIndex]) {
+    if (!getThumb(finger.thumbIndex)) {
       gesture.thumbCenterOffset = null;
     }
   }
@@ -604,7 +617,7 @@ export const SliderControl = React.forwardRef(function SliderControl(
           ]);
 
           const pressedOnFocusedThumb = contains(
-            thumbRefs.current[finger.thumbIndex],
+            getThumb(finger.thumbIndex),
             activeElement(ownerDocument(control)),
           );
 

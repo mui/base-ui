@@ -516,12 +516,15 @@ describe('<Slider.Control />', () => {
       expect(onValueChange).not.toHaveBeenCalled();
     });
 
-    it('does not move a disabled thumb when a track press resolves to it', async () => {
+    it('moves and focuses the enabled thumb on a track press in reversed DOM order', async () => {
       await renderSlider({ defaultValue: [20, 80] }, 1, [1, 0]);
 
       fireEvent.pointerDown(screen.getByTestId('control'), { buttons: 1, clientX: 30 });
       fireEvent.pointerUp(document.body, { clientX: 30 });
-      expect(getValues()).toContain(80);
+      expect(getValues()).toEqual([30, 80]);
+      await waitFor(() =>
+        expect(screen.getByTestId('thumb-0').querySelector('input')).toHaveFocus(),
+      );
     });
 
     it('stops moving a thumb that becomes disabled during its drag', async () => {
