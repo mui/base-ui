@@ -268,13 +268,21 @@ function createPressAndHold(getParams: () => UsePressAndHoldParameters) {
     if (event.defaultPrevented) {
       return true;
     }
-    // Only the click of a press can repeat it. The keyboard and assistive technology click without
-    // a press before, so `ignoreClick` can still hold the result of the last touch. NVDA in
-    // Firefox clicks with the `detail` of a mouse, but without any pointer event.
-    const isPointerClick = isClickPending && event.detail !== 0;
+
+    const isPressClick = isClickPending;
     isClickPending = false;
-    if (!isPointerClick) {
+
+    // The keyboard and assistive technology click without a press before, so `ignoreClick` can
+    // still hold the result of the last touch.
+    if (event.detail === 0) {
       return false;
+    }
+
+    // NVDA in Firefox also clicks without a press, but with the `detail` of a mouse. A label that
+    // wraps the element forwards its own click the same way, except that the click keeps the type
+    // of the pointer that pressed the label.
+    if (!isPressClick) {
+      return Boolean((event.nativeEvent as PointerEvent).pointerType);
     }
 
     return isTouchLikePointerType(pointerType) ? ignoreClick : true;

@@ -1,7 +1,8 @@
-import { expect, describe, it, onTestFinished } from 'vitest';
-import { screen, fireEvent } from '@mui/internal-test-utils';
+import { expect, describe, it, onTestFinished, vi } from 'vitest';
+import { act, screen, fireEvent } from '@mui/internal-test-utils';
+import { platform } from '@base-ui/utils/platform';
 import { NumberField } from '@base-ui/react/number-field';
-import { createRenderer, describeConformance } from '#test-utils';
+import { createRenderer, describeConformance, isJSDOM } from '#test-utils';
 import { CHANGE_VALUE_TICK_DELAY, START_AUTO_CHANGE_DELAY } from '../utils/constants';
 
 // Mirrors the touch settle delay in `usePressAndHold`.
@@ -305,4 +306,34 @@ describe('<NumberField.Increment />', () => {
       expect(input).toHaveValue('1');
     });
   });
+
+  // A label forwards its click to the first button inside it, which got no press of its own.
+  it.skipIf(isJSDOM || platform.engine.webkit)(
+    'ignores the click that a wrapping label forwards',
+    async () => {
+      const onDecrementClick = vi.fn();
+      await render(
+        <label>
+          <span>Amount</span>
+          <NumberField.Root defaultValue={5}>
+            <NumberField.Decrement onClick={onDecrementClick} />
+            <NumberField.Input />
+            <NumberField.Increment />
+          </NumberField.Root>
+        </label>,
+      );
+
+      const { userEvent: browserUser } = await import('vitest/browser');
+      const input = screen.getByRole('textbox');
+
+      await act(() => browserUser.click(screen.getByText('Amount')));
+
+      expect(onDecrementClick).toHaveBeenCalledTimes(1);
+      expect(input).toHaveValue('5');
+
+      await act(() => browserUser.click(screen.getByRole('button', { name: 'Decrease' })));
+
+      expect(input).toHaveValue('4');
+    },
+  );
 });
