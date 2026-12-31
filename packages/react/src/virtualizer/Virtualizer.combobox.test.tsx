@@ -793,7 +793,7 @@ describe('<Virtualizer /> in Combobox', () => {
   it('keeps an offscreen highlighted item mounted for selection', async () => {
     const handleItemClick = vi.fn();
     const { user } = await render(
-      <Combobox.Root defaultOpen items={createItems(20)}>
+      <Combobox.Root defaultOpen items={createItems(200)}>
         <Combobox.Input data-testid="input" />
         <Combobox.List>
           <Virtualizer
@@ -821,19 +821,19 @@ describe('<Virtualizer /> in Combobox', () => {
 
     const input = screen.getByTestId('input');
     await user.click(input);
-    await user.keyboard(
-      '{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}',
-    );
+    expect(screen.queryByRole('option', { name: 'Item 200' })).toBe(null);
+    // Up from the input wraps to the last item, far outside the window that stays at the top.
+    await user.keyboard('{ArrowUp}');
 
     const activeId = input.getAttribute('aria-activedescendant');
     expect(activeId).not.toBe(null);
 
     const activeItem = input.ownerDocument.getElementById(activeId as string);
-    expect(activeItem).toHaveTextContent('Item 8');
-    expect(screen.getAllByRole('option').length).toBeLessThan(20);
+    expect(activeItem).toHaveTextContent('Item 200');
+    expect(screen.getAllByRole('option').length).toBeLessThan(100);
 
     await user.keyboard('{Enter}');
-    await waitFor(() => expect(input).toHaveValue('Item 8'));
+    await waitFor(() => expect(input).toHaveValue('Item 200'));
     expect(handleItemClick).toHaveBeenCalledTimes(1);
   });
 
