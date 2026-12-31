@@ -911,7 +911,20 @@ describe('<Select.Root />', () => {
       },
     );
 
-    it('keeps the focused item highlighted when a reorder changes the first selected option', async () => {
+    it.each([
+      {
+        name: 'keeps focus when the first selected option changes on reorder',
+        initial: ['a', 'b', 'c'],
+        next: ['b', 'c', 'a'],
+        expected: 'b',
+      },
+      {
+        name: 'focuses the first selected option when it becomes available',
+        initial: ['c', 'b'],
+        next: ['a', 'c', 'b'],
+        expected: 'a',
+      },
+    ])('$name in multiple mode', async ({ initial, next, expected }) => {
       function ReorderedSelect(props: { options: string[] }) {
         return (
           <Select.Root multiple defaultValue={['a', 'c']} defaultOpen>
@@ -933,9 +946,9 @@ describe('<Select.Root />', () => {
         );
       }
 
-      const { user, setProps } = await render(<ReorderedSelect options={['a', 'b', 'c']} />);
+      const { user, setProps } = await render(<ReorderedSelect options={initial} />);
       await waitFor(() => {
-        expect(screen.getByRole('option', { name: 'a' })).toHaveFocus();
+        expect(screen.getByRole('option', { name: initial[0] })).toHaveFocus();
       });
       await user.keyboard('{ArrowDown}');
       const optionB = screen.getByRole('option', { name: 'b' });
@@ -943,11 +956,12 @@ describe('<Select.Root />', () => {
         expect(optionB).toHaveFocus();
       });
 
-      await setProps({ options: ['b', 'c', 'a'] });
+      await setProps({ options: next });
       await flushMicrotasks();
 
-      expect(optionB).toHaveAttribute('data-highlighted');
-      expect(optionB).toHaveFocus();
+      const highlighted = screen.getByRole('option', { name: expected });
+      expect(highlighted).toHaveAttribute('data-highlighted');
+      expect(highlighted).toHaveFocus();
     });
 
     it('moves focus to the selected item when it mounts in place of the highlighted one', async () => {

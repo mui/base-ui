@@ -182,10 +182,12 @@ export const SelectPositioner = React.forwardRef(function SelectPositioner(
       let highlightedItem: Element | null = null;
       if (focusedItem && focusedItem === activeElement(focusedItem)) {
         highlightedItem = focusedItem;
-        const getSelectionIndex = (values: readonly unknown[]) =>
-          findSelectionIndex(values, value, isItemEqualToValue, multiple);
-        const selectedIndex = getSelectionIndex(itemValues);
-        if (selectedIndex !== null && getSelectionIndex(previousValues) === null) {
+        const selectedIndex = findSelectionIndex(itemValues, value, isItemEqualToValue, multiple);
+        // In multiple mode another selected item may already have been mounted.
+        if (
+          selectedIndex !== null &&
+          findItemIndex(previousValues, itemValues[selectedIndex], isItemEqualToValue) === -1
+        ) {
           highlightedItem = elements[selectedIndex];
         }
       }
