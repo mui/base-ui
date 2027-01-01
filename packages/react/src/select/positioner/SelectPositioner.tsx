@@ -17,7 +17,7 @@ import type {
 } from '../../internals/useAnchorPositioning';
 import { SelectPositionerContext } from './SelectPositionerContext';
 import { AnchoredBackdrop } from '../../utils/popups/AnchoredBackdrop';
-import { DROPDOWN_COLLISION_AVOIDANCE } from '../../internals/constants';
+import { AVAILABLE_SIZE_SEEDS, DROPDOWN_COLLISION_AVOIDANCE } from '../../internals/constants';
 import { clearStyles } from '../popup/utils';
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
@@ -34,7 +34,7 @@ import { getSelectCollection, getSelectItemLabel } from '../utils/getSelectColle
 import { usePositioner } from '../../utils/popups/positioning/usePositioner';
 import { useAnchoredPopupScrollLock } from '../../utils/popups/useAnchoredPopupScrollLock';
 
-const FIXED: React.CSSProperties = { position: 'fixed' };
+const ALIGNED_STYLES: React.CSSProperties = { position: 'fixed', ...AVAILABLE_SIZE_SEEDS };
 
 /**
  * Positions the select popup.
@@ -141,7 +141,9 @@ export const SelectPositioner = React.forwardRef(function SelectPositioner(
   });
 
   const renderedSide = alignItemWithTriggerActive ? 'none' : positioning.side;
-  const positionerStyles = alignItemWithTriggerActive ? FIXED : positioning.positionerStyles;
+  const positionerStyles = alignItemWithTriggerActive
+    ? ALIGNED_STYLES
+    : positioning.positionerStyles;
 
   const state: SelectPositionerState = {
     open,

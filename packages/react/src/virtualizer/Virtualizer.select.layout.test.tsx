@@ -95,8 +95,14 @@ function isInsideScrollport(element: HTMLElement) {
   return rect.top >= scrollport.top - 0.5 && rect.bottom <= scrollport.bottom + 0.5;
 }
 
-function CountrySelect(props: { variableHeight?: boolean; value?: Country | null }) {
-  const { variableHeight = false, value } = props;
+function CountrySelect(props: {
+  variableHeight?: boolean;
+  value?: Country | null;
+  defaultOpen?: boolean;
+  scrollerStyle?: React.CSSProperties;
+  onItemRender?: (index: number) => void;
+}) {
+  const { variableHeight = false, value, defaultOpen, scrollerStyle, onItemRender } = props;
   return (
     <React.Fragment>
       <style>{STYLES}</style>
@@ -104,6 +110,7 @@ function CountrySelect(props: { variableHeight?: boolean; value?: Country | null
         items={ITEMS}
         itemToStringLabel={getLabel}
         value={value}
+        defaultOpen={defaultOpen}
         onValueChange={() => {}}
       >
         <Select.Trigger data-testid="trigger">
@@ -116,18 +123,22 @@ function CountrySelect(props: { variableHeight?: boolean; value?: Country | null
               <Select.List className="List">
                 <Virtualizer<Country>
                   className="Scroller"
+                  style={scrollerStyle}
                   getItemKey={(item) => item.code}
                   estimatedItemHeight={variableHeight ? 40 : 32}
                 >
-                  {(item, index) => (
-                    <Select.Item
-                      className="Item"
-                      value={item}
-                      data-tall={variableHeight && index % 3 === 0 ? '' : undefined}
-                    >
-                      <Select.ItemText>{item.name}</Select.ItemText>
-                    </Select.Item>
-                  )}
+                  {(item, index) => {
+                    onItemRender?.(index);
+                    return (
+                      <Select.Item
+                        className="Item"
+                        value={item}
+                        data-tall={variableHeight && index % 3 === 0 ? '' : undefined}
+                      >
+                        <Select.ItemText>{item.name}</Select.ItemText>
+                      </Select.Item>
+                    );
+                  }}
                 </Virtualizer>
               </Select.List>
             </Select.Popup>
@@ -141,6 +152,23 @@ function CountrySelect(props: { variableHeight?: boolean; value?: Country | null
 
 describe.skipIf(isJSDOM)('<Virtualizer /> inside Select — real layout', () => {
   const { render } = createRenderer();
+
+  it('renders only a window when `--available-height` alone limits the height', async () => {
+    const renderedIndexes = new Set<number>();
+    // Opening with a click mounts the popup hidden first, which can let the virtualizer register
+    // before the popup is aligned with the trigger.
+    await render(
+      <CountrySelect
+        defaultOpen
+        scrollerStyle={{ height: 'auto', maxHeight: 'min(20rem, var(--available-height))' }}
+        onItemRender={(index) => renderedIndexes.add(index)}
+      />,
+    );
+    await waitFor(() => expect(getOption('Country 0')).toBeVisible());
+    await nextFrames(3);
+
+    expect(renderedIndexes.size).toBeLessThan(200);
+  });
 
   it('keeps its rows through an estimate change made while the popup is closed', async () => {
     // Select keeps the popup mounted but hidden after it closes. Rows measured under
