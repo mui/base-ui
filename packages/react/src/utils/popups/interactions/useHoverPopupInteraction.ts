@@ -38,7 +38,10 @@ export function useHoverPopupInteraction(
   useIsoLayoutEffect(() => {
     if (!open) {
       intent.reset();
+      return undefined;
     }
+
+    return intent.releaseOpen;
   }, [open, intent]);
 
   React.useEffect(() => intent.releasePopup, [intent]);

@@ -3,7 +3,7 @@ import { expect, vi, describe, it } from 'vitest';
 import { act, fireEvent, flushMicrotasks, screen, waitFor } from '@mui/internal-test-utils';
 import type { UserEvent } from '@testing-library/user-event';
 import type { createRenderer } from '#test-utils';
-import { isJSDOM } from '#test-utils';
+import { enterWithMouse, isJSDOM } from '#test-utils';
 import { REASONS } from '../src/internals/reasons';
 import { waitSingleFrame } from './wait';
 import { waitForPositioned } from './waitForPositioned';
@@ -34,6 +34,7 @@ export function detachedTriggersConformanceTests(config: DetachedTriggersTestCon
     Viewport,
     Close,
     triggerProps,
+    hoverTriggerProps,
     openInteractions,
     ariaExpanded,
     throwOnMissingTrigger,
@@ -68,6 +69,7 @@ export function detachedTriggersConformanceTests(config: DetachedTriggersTestCon
           key={number}
           {...triggerProps}
           {...fixtureTriggerProps}
+          {...(props.disabledTrigger === number ? { disabled: true } : {})}
           {...(detached ? { handle } : {})}
           id={`trigger-${number}`}
           data-testid={`trigger-${number}`}
@@ -271,6 +273,191 @@ export function detachedTriggersConformanceTests(config: DetachedTriggersTestCon
               }
             },
           );
+
+          describe.skipIf(!hoverTriggerProps)('hover delay', () => {
+            const delay = 100;
+
+            async function advance(ms: number) {
+              await act(async () => {
+                await vi.advanceTimersByTimeAsync(ms);
+              });
+            }
+
+            it.each([
+              { name: 'on the first hover', number: 1 },
+              { name: 'on another trigger after closing', number: 2 },
+            ])('opens after the delay $name while the pointer trembles', async ({ number }) => {
+              await render(
+                <Fixture
+                  mode={mode}
+                  handle={getHandle()}
+                  triggerProps={{ ...hoverTriggerProps, delay, closeDelay: 0 }}
+                />,
+              );
+              vi.useFakeTimers();
+
+              if (number === 2) {
+                const first = getTrigger(1);
+                enterWithMouse(first);
+                await advance(delay);
+                expectActiveTrigger(1);
+
+                fireEvent.mouseLeave(first, { relatedTarget: document.body });
+                await advance(50);
+              }
+
+              expect(screen.queryByTestId('popup')).toBe(null);
+              const trigger = getTrigger(number);
+              enterWithMouse(trigger);
+              await advance(50);
+              fireEvent.mouseMove(trigger, { movementX: 1, movementY: 0 });
+              await advance(49);
+              expect(screen.queryByTestId('popup')).toBe(null);
+
+              fireEvent.mouseMove(trigger, { movementX: -1, movementY: 0 });
+              await advance(1);
+              expectActiveTrigger(number);
+            });
+
+            // Preview Card has a fixed open delay and no disabled prop.
+            it.skipIf(triggerProps?.href != null)(
+              'starts a fresh delay when the previous trigger was disabled under the pointer',
+              async () => {
+                const onOpenChange = vi.fn();
+                const { setProps } = await render(
+                  <Fixture
+                    mode={mode}
+                    handle={getHandle()}
+                    rootProps={{ onOpenChange }}
+                    triggerProps={{ ...hoverTriggerProps, delay }}
+                  />,
+                );
+                vi.useFakeTimers();
+
+                const first = getTrigger(1);
+                const second = getTrigger(2);
+                enterWithMouse(first);
+                await advance(50);
+                await setProps({ disabledTrigger: 1 });
+                fireEvent.mouseLeave(first, { relatedTarget: second });
+                enterWithMouse(second, { movementX: 1, movementY: 0 });
+
+                await advance(delay - 1);
+                expect(onOpenChange).not.toHaveBeenCalled();
+                await advance(1);
+                expectActiveTrigger(2);
+                expect(onOpenChange).toHaveBeenCalledTimes(1);
+              },
+            );
+
+            it.skipIf(triggerProps?.href != null)(
+              'starts a fresh delay when both triggers were disabled while the pointer switched',
+              async () => {
+                const { setProps } = await render(
+                  <Fixture
+                    mode={mode}
+                    handle={getHandle()}
+                    triggerProps={{ ...hoverTriggerProps, delay }}
+                  />,
+                );
+                vi.useFakeTimers();
+
+                const first = getTrigger(1);
+                const second = getTrigger(2);
+                enterWithMouse(first);
+                await advance(25);
+                await setProps({
+                  triggerProps: { ...hoverTriggerProps, delay, disabled: true },
+                });
+                fireEvent.mouseLeave(first, { relatedTarget: second });
+                enterWithMouse(second);
+                await advance(25);
+                await setProps({ triggerProps: { ...hoverTriggerProps, delay } });
+                fireEvent.mouseMove(second, { movementX: 1, movementY: 0 });
+
+                await advance(delay - 1);
+                expect(screen.queryByTestId('popup')).toBe(null);
+                await advance(1);
+                expectActiveTrigger(2);
+              },
+            );
+
+            it('does not reopen from a hover that began before the parent opened and closed it', async () => {
+              const onOpenChange = vi.fn();
+              const { setProps } = await render(
+                <Fixture
+                  mode={mode}
+                  handle={getHandle()}
+                  rootProps={{ open: false, onOpenChange }}
+                  triggerProps={{ ...hoverTriggerProps, delay: 1000 }}
+                />,
+                // Strict Mode's extra cleanup when the popup mounts would cancel the hover too.
+                { strict: false },
+              );
+              vi.useFakeTimers();
+
+              enterWithMouse(getTrigger(1));
+              await advance(100);
+              await setProps({ rootProps: { open: true, onOpenChange } });
+              expect(screen.queryByTestId('popup')).not.toBe(null);
+              await advance(100);
+              await setProps({ rootProps: { open: false, onOpenChange } });
+              expect(screen.queryByTestId('popup')).toBe(null);
+
+              await advance(2000);
+              expect(onOpenChange).not.toHaveBeenCalled();
+            });
+
+            it.skipIf(isJSDOM).each([
+              { name: 'directly from the previous one', hasGap: false },
+              { name: 'across a gap', hasGap: true },
+            ])(
+              'opens on a trigger entered $name while the popup is still exiting',
+              async ({ hasGap }) => {
+                globalThis.BASE_UI_ANIMATIONS_DISABLED = false;
+                const { user } = await render(
+                  <React.Fragment>
+                    <style>{`
+                      @keyframes test-exit { to { opacity: 0; } }
+                      [data-testid='popup'][data-ending-style] { animation: test-exit 10s; }
+                    `}</style>
+                    <Fixture
+                      mode={mode}
+                      handle={getHandle()}
+                      triggerProps={{ ...hoverTriggerProps, delay: 500 }}
+                    />
+                  </React.Fragment>,
+                );
+
+                enterWithMouse(getTrigger(1));
+                const popup = await screen.findByTestId('popup');
+                await user.keyboard('{Escape}');
+                const rect = getTrigger(1).getBoundingClientRect();
+                fireEvent.mouseLeave(getTrigger(1), {
+                  relatedTarget: hasGap ? document.body : getTrigger(2),
+                  clientX: rect.left + rect.width / 2,
+                  clientY: rect.top + rect.height / 2,
+                });
+                await waitFor(() => {
+                  expect(popup.getAnimations()).toHaveLength(1);
+                });
+
+                enterWithMouse(getTrigger(2));
+                // A safe polygon left behind by the first trigger would follow this.
+                fireEvent.mouseMove(document.body, { clientX: 500, clientY: 500 });
+                expect(popup).toHaveAttribute('data-ending-style');
+                popup.getAnimations()[0].finish();
+                await waitFor(() => {
+                  expect(popup.isConnected).toBe(false);
+                });
+
+                await waitFor(() => {
+                  expect(screen.queryByTestId('popup')).not.toBe(null);
+                });
+                expectActiveTrigger(2);
+              },
+            );
+          });
 
           it('sets the payload of the active trigger and renders content based on it', async () => {
             const { user } = await render(<Fixture mode={mode} handle={getHandle()} />);
@@ -946,6 +1133,11 @@ export interface DetachedTriggersTestConfig {
    */
   triggerProps?: Record<string, unknown>;
   /**
+   * Props that make a trigger open the popup on hover, e.g. `{ openOnHover: true }`. Omit for
+   * popups that can't open on hover.
+   */
+  hoverTriggerProps?: Record<string, unknown>;
+  /**
    * Interactions that open the popup from a trigger. The first one is the primary interaction.
    */
   openInteractions: readonly [OpenInteraction, ...OpenInteraction[]];
@@ -964,6 +1156,7 @@ interface FixtureProps {
   mode: 'contained' | 'detached';
   handle?: DetachedTriggersTestHandle | undefined;
   triggerCount?: number;
+  disabledTrigger?: number;
   rootProps?: Record<string, unknown>;
   rootMounted?: boolean;
   /**

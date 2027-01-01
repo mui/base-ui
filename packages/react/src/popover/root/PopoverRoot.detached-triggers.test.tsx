@@ -222,6 +222,8 @@ describe('<Popover.Root />', () => {
     Popup: Popover.Popup,
     Viewport: Popover.Viewport,
     Close: Popover.Close,
+    // Keeps the real browser pointer from hovering the triggers; the suite dispatches the events.
+    hoverTriggerProps: { openOnHover: true, style: { pointerEvents: 'none' } },
     openInteractions: ['click'],
     ariaExpanded: true,
     throwOnMissingTrigger: true,

@@ -105,7 +105,8 @@ function createHoverIntent(store: PopupInteractionStore) {
   const { context } = store;
   const { events, triggerElements } = context;
 
-  const openChangeTimeout = new Timeout();
+  const openTimeout = new Timeout();
+  const closeTimeout = new Timeout();
   const restTimeout = new Timeout();
   const childCloseTimeout = new Timeout();
 
@@ -116,6 +117,12 @@ function createHoverIntent(store: PopupInteractionStore) {
 
   let canRest = false;
   let restPending = false;
+
+  // The trigger that a pending open belongs to.
+  let pendingTrigger: Latest<Element | null> | undefined;
+
+  // Whether the last request was to open. A controlled popup can apply it later.
+  let openRequested = false;
 
   let trackPointer: ((event: MouseEvent) => void) | undefined;
   let stopTracking: (() => void) | undefined;
@@ -138,11 +145,19 @@ function createHoverIntent(store: PopupInteractionStore) {
   }
 
   /**
-   * Cancels a pending hover open: the open delay and rest detection.
+   * Cancels a pending hover open or close: both delays and rest detection.
    */
   function cancelPendingOpen() {
-    openChangeTimeout.clear();
+    openTimeout.clear();
+    closeTimeout.clear();
     clearRest();
+  }
+
+  function enterTrigger(trigger: Latest<Element | null>) {
+    // The previous trigger can lose its leave listener during the delay, e.g. when disabled.
+    cancelPendingOpen();
+    pendingTrigger = trigger;
+    canRest = true;
   }
 
   function stopSafePolygon() {
@@ -194,6 +209,10 @@ function createHoverIntent(store: PopupInteractionStore) {
     positioner.style.pointerEvents = 'auto';
   }
 
+  function isClosed() {
+    return !store.select('open') && !openRequested;
+  }
+
   function close(event: MouseEvent) {
     store.setOpen(false, createChangeEventDetails(REASONS.triggerHover, event));
     store.select('popupTree')?.events.emit('nodeHoverClose', event);
@@ -202,10 +221,11 @@ function createHoverIntent(store: PopupInteractionStore) {
   function closeWithDelay(event: MouseEvent, delay: HoverTriggerOptions['closeDelay']) {
     const closeDelay = isMouseLikePointerType(pointerType) && resolve(delay);
 
-    openChangeTimeout.clear();
+    openTimeout.clear();
+    closeTimeout.clear();
 
     if (closeDelay) {
-      openChangeTimeout.start(closeDelay, () => close(event));
+      closeTimeout.start(closeDelay, () => close(event));
     } else {
       close(event);
     }
@@ -238,11 +258,31 @@ function createHoverIntent(store: PopupInteractionStore) {
   // A close request while the popup is already closed isn't an open change, but it still
   // cancels a pending open. The emitter lives as long as this intent, so it needs no cleanup.
   events.on('droppedClose', cancel);
+  events.on('openChange', (details) => {
+    openRequested = details.open;
+  });
 
   return {
     cancelPendingOpen,
     block,
     unblock,
+
+    /**
+     * Returning from a nested trigger doesn't fire another mouseenter on the parent.
+     * Use the same timer as mousemove so a larger movement replaces this pending open.
+     */
+    reenterTrigger(trigger: Latest<Element | null>, delay: number, open: () => void) {
+      enterTrigger(trigger);
+      if (delay) {
+        restPending = true;
+        restTimeout.start(delay, () => {
+          restPending = false;
+          open();
+        });
+      } else {
+        open();
+      }
+    },
 
     /**
      * Forgets the interaction once the popup has closed.
@@ -256,10 +296,29 @@ function createHoverIntent(store: PopupInteractionStore) {
 
     /**
      * Clears the timers and the safe polygon when a trigger unmounts or moves to another store.
+     * A pending open of another trigger is kept.
      */
-    release() {
-      cancelPendingOpen();
+    release(trigger: Latest<Element | null>) {
+      closeTimeout.clear();
       stopSafePolygon();
+
+      if (pendingTrigger === trigger) {
+        cancelPendingOpen();
+      }
+    },
+
+    /**
+     * Stops what was in flight while the popup was open, once it closes or unmounts. A trigger
+     * entered after that, while the popup is exiting, can still open it.
+     */
+    releaseOpen() {
+      cancelPendingOpen();
+
+      // The popup can also be replaced while it's open.
+      if (!store.select('open')) {
+        openRequested = false;
+        stopSafePolygon();
+      }
     },
 
     /**
@@ -326,12 +385,14 @@ function createHoverIntent(store: PopupInteractionStore) {
 
             const restMs = resolve(latestOptions.current.restMs);
 
+            // Minor movement doesn't restart the delay, even before the popup has an anchor.
             if (
               !restMs ||
-              (!isOverInactive &&
-                (isOpen ||
-                  // Minor movement doesn't restart rest detection.
-                  (restPending && event.movementX ** 2 + event.movementY ** 2 < 2)))
+              (isOpen
+                ? !isOverInactive
+                : restPending &&
+                  pendingTrigger === triggerElementRef &&
+                  event.movementX ** 2 + event.movementY ** 2 < 2)
             ) {
               return;
             }
@@ -354,6 +415,7 @@ function createHoverIntent(store: PopupInteractionStore) {
               openAfterRest();
             } else {
               restPending = true;
+              pendingTrigger = triggerElementRef;
               restTimeout.start(restMs, openAfterRest);
             }
           },
@@ -378,8 +440,7 @@ function createHoverIntent(store: PopupInteractionStore) {
           }
 
           function onMouseEnter(event: MouseEvent) {
-            openChangeTimeout.clear();
-            canRest = true;
+            enterTrigger(triggerElementRef);
 
             if (isIgnored()) {
               return;
@@ -395,13 +456,10 @@ function createHoverIntent(store: PopupInteractionStore) {
             ) {
               // Open immediately when moving between triggers while open, or during a hover-driven
               // close transition (including same-trigger re-entry).
-              // Rest detection still pending from the previous trigger must not move the popup back
-              // once this trigger takes over. A click-like open skips clearing it on mouse leave.
-              cancelPendingOpen();
               open(event, trigger!);
             } else if (!isOpen) {
               if (delay) {
-                openChangeTimeout.start(delay, () => open(event, trigger!));
+                openTimeout.start(delay, () => open(event, trigger!));
               } else if (!(resolve(restMs) > 0)) {
                 open(event, trigger!);
               }
@@ -421,14 +479,19 @@ function createHoverIntent(store: PopupInteractionStore) {
               return;
             }
 
+            // Nothing to keep open. A later close request would cancel the pending open of the next
+            // trigger, when it's entered while the popup is exiting. A controlled popup can still
+            // apply an open request, so that one needs the usual close.
+            if (isClosed()) {
+              cancelPendingOpen();
+              close(event);
+              return;
+            }
+
             const options = latestOptions.current;
             const positioning = context.positioning ?? options.getPositioning?.();
 
             if (!options.disableSafePolygon && positioning) {
-              if (!store.select('open')) {
-                openChangeTimeout.clear();
-              }
-
               const currentTrigger = triggerElementRef.current;
               const doc = ownerDocument(store.select('anchorElement'));
 
@@ -444,6 +507,7 @@ function createHoverIntent(store: PopupInteractionStore) {
                   stopSafePolygon();
 
                   if (
+                    !isClosed() &&
                     latestOptions.current.enabled !== false &&
                     !isClickLikeOpen() &&
                     currentTrigger === store.select('anchorElement')
@@ -544,7 +608,8 @@ function createHoverIntent(store: PopupInteractionStore) {
 
       return mergeCleanups(
         addEventListener(positioner, 'mouseenter', () => {
-          openChangeTimeout.clear();
+          openTimeout.clear();
+          closeTimeout.clear();
           unblock();
 
           childCloseTimeout.clear();
@@ -601,7 +666,6 @@ function createHoverIntent(store: PopupInteractionStore) {
      */
     releasePopup() {
       childCloseTimeout.clear();
-      cancelPendingOpen();
       unblock();
     },
   };
