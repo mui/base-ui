@@ -159,6 +159,58 @@ describe('<Tabs.List />', () => {
     });
   });
 
+  it('preserves manual keyboard navigation when a label changes after focus leaves the list', async () => {
+    function App({ label }: { label: string }) {
+      return (
+        <React.Fragment>
+          <Tabs.Root value="a">
+            <Tabs.List>
+              <Tabs.Tab value="a">Alpha</Tabs.Tab>
+              <Tabs.Tab value="b">{label}</Tabs.Tab>
+            </Tabs.List>
+          </Tabs.Root>
+          <button>After</button>
+        </React.Fragment>
+      );
+    }
+    const { user, setProps } = await render(<App label="Beta" />);
+    await user.tab();
+    await user.keyboard('{ArrowRight}');
+    expect(screen.getByText('Beta')).toHaveFocus();
+    await user.tab();
+    expect(screen.getByText('After')).toHaveFocus();
+    expect(screen.getByText('Alpha')).toHaveAttribute('aria-selected', 'true');
+    await setProps({ label: 'Updated' });
+    await user.tab({ shift: true });
+    expect(screen.getByText('Updated')).toHaveFocus();
+  });
+
+  it.skipIf(isJSDOM)(
+    'scrolls a disabled selected tab into view on mount without making it the tab stop',
+    async () => {
+      await render(
+        <Tabs.Root value="b">
+          <Tabs.List style={{ display: 'flex', overflow: 'auto', width: 100 }}>
+            <Tabs.Tab value="a" style={{ flex: 'none', width: 100 }}>
+              Alpha
+            </Tabs.Tab>
+            <Tabs.Tab value="b" disabled style={{ flex: 'none', width: 100 }}>
+              Beta
+            </Tabs.Tab>
+          </Tabs.List>
+        </Tabs.Root>,
+      );
+      const tab = screen.getByText('Beta');
+      const list = screen.getByRole('tablist');
+      expect(tab).toHaveAttribute('aria-selected', 'true');
+      expect(list.scrollLeft).toBeGreaterThan(0);
+      expect(tab.getBoundingClientRect().right).toBeLessThanOrEqual(
+        list.getBoundingClientRect().right,
+      );
+      expect(screen.getByText('Alpha')).toHaveAttribute('tabindex', '0');
+    },
+  );
+
   describe('hidden selected tab', () => {
     function TestComponent({ hidden, value = 1 }: { hidden: boolean; value?: number }) {
       return (

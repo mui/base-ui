@@ -174,6 +174,9 @@ export const TabsTab = React.forwardRef(function TabsTab(
     tabActivationDirection,
   };
 
+  // A selected disabled tab should scroll into view without taking the tab stop.
+  const activeMarker = disabled ? 'scroll' : '';
+
   const element = useRenderElement('button', elementProps, {
     state,
     ref: [forwardedRef, buttonRef, compositeRef],
@@ -187,8 +190,7 @@ export const TabsTab = React.forwardRef(function TabsTab(
         onClick,
         onFocus,
         onPointerDown,
-        // Disabled tabs allow arrow navigation, but selection must not give them the tab stop.
-        [ACTIVE_COMPOSITE_ITEM as string]: active && !disabled ? '' : undefined,
+        [ACTIVE_COMPOSITE_ITEM as string]: active ? activeMarker : undefined,
         onKeyDownCapture() {
           isNavigatingRef.current = true;
         },

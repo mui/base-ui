@@ -1,4 +1,9 @@
-import { getComputedStyle } from '@floating-ui/utils/dom';
+import {
+  getComputedStyle,
+  getParentNode,
+  isElement,
+  isLastTraversableNode,
+} from '@floating-ui/utils/dom';
 
 import { closest } from '@base-ui/utils/shadowDom';
 import { isElementDisabled } from '@base-ui/utils/isElementDisabled';
@@ -413,7 +418,22 @@ export function isElementVisible(
     return element.checkVisibility();
   }
 
-  return styles.display !== 'none' && styles.display !== 'contents';
+  return styles.display !== 'contents' && isDisplayed(element);
+}
+
+// A wrapper with display: none hides its descendants without changing their own display.
+export function isDisplayed(element: Element, root?: Element | null) {
+  let node: Node = element;
+  while (isElement(node) && node !== root) {
+    if (getComputedStyle(node).display === 'none') {
+      return false;
+    }
+    if (isLastTraversableNode(node)) {
+      break;
+    }
+    node = getParentNode(node);
+  }
+  return true;
 }
 
 export function getGridNavigatedIndex(

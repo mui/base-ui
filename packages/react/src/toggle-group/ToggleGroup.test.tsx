@@ -201,6 +201,56 @@ describe('<ToggleGroup />', () => {
   });
 
   describe('tab stop', () => {
+    it('keeps the same toggle when a disabled sibling is inserted while hidden', async () => {
+      function App({ hidden, insert }: { hidden: boolean; insert: boolean }) {
+        return (
+          <div hidden={hidden}>
+            <ToggleGroup>
+              <Toggle value="a">A</Toggle>
+              {insert && (
+                <Toggle value="x" disabled>
+                  X
+                </Toggle>
+              )}
+              <Toggle value="b">B</Toggle>
+            </ToggleGroup>
+          </div>
+        );
+      }
+      const { user, setProps } = await render(<App hidden={false} insert={false} />, {
+        strict: false,
+      });
+      const b = screen.getByText('B');
+      await act(async () => b.focus());
+      await act(async () => b.blur());
+      await setProps({ hidden: true, insert: false });
+      expect(b.tabIndex).toBe(0);
+      await setProps({ hidden: true, insert: true });
+      await setProps({ hidden: false, insert: true });
+      await user.tab();
+      expect(b).toHaveFocus();
+    });
+
+    it('skips a toggle in a hidden wrapper without checkVisibility', async () => {
+      function App({ hidden }: { hidden: boolean }) {
+        return (
+          <ToggleGroup>
+            <div hidden={hidden}>
+              <Toggle value="a">A</Toggle>
+            </div>
+            <Toggle value="b">B</Toggle>
+          </ToggleGroup>
+        );
+      }
+      const { user, setProps } = await render(<App hidden={false} />);
+      const first = screen.getByText('A');
+      Object.defineProperty(first, 'checkVisibility', { value: undefined });
+      expect(first.tabIndex).toBe(0);
+      await setProps({ hidden: true });
+      await user.tab();
+      expect(screen.getByText('B')).toHaveFocus();
+    });
+
     it.each([
       { name: 'disabled', props: { disabled: true } },
       { name: 'hidden', props: { hidden: true } },

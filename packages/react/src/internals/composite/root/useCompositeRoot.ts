@@ -27,7 +27,7 @@ import {
   scrollIntoViewIfNeeded,
 } from '../composite';
 import type { ModifierKey } from '../composite';
-import { isHiddenByStyles } from '../listIndex';
+import { isDisplayed, isElementVisible, isHiddenByStyles } from '../listIndex';
 import { ACTIVE_COMPOSITE_ITEM, COMPOSITE_ROOT_ATTRIBUTE } from '../constants';
 import type { CompositeMetadata } from '../list/CompositeList';
 import type { HTMLProps } from '../../types';
@@ -100,6 +100,8 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
   const highlightedElementRef = React.useRef<HTMLElement | null>(null);
   // Whether no item could take focus, so the first one that can takes the tab stop.
   const isTabStopLostRef = React.useRef(false);
+  // Only an item that gave up its tab stop should reclaim it when shown again.
+  const hiddenActiveRef = React.useRef<HTMLElement | null>(null);
 
   const highlightedIndex = externalHighlightedIndex ?? internalHighlightedIndex;
   const onHighlightedIndexChange = useStableCallback((index, shouldScrollIntoView?: boolean) => {
@@ -121,14 +123,7 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
     ) {
       return false;
     }
-    let node: HTMLElement | null = element;
-    while (node && node !== root) {
-      if (getComputedStyle(node).display === 'none') {
-        return false;
-      }
-      node = node.parentElement;
-    }
-    return true;
+    return isDisplayed(element, root);
   }
 
   // Moves the tab stop to the item that should hold it: the focused item, otherwise the active
@@ -154,7 +149,13 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
       ? focusedIndex
       : elements.findIndex((element) => element?.hasAttribute(ACTIVE_COMPOSITE_ITEM));
 
-    let nextIndex = activeIndex === -1 ? highlightedIndex : activeIndex;
+    // A disabled selection still needs to scroll into view, but it shouldn't take
+    // the tab stop from a different item.
+    const active = elements[activeIndex] ?? null;
+    let nextIndex =
+      !active || (!isFocused && active.getAttribute(ACTIVE_COMPOSITE_ITEM) === 'scroll')
+        ? (recheckIndex ?? highlightedIndex)
+        : activeIndex;
 
     // A disabled item should not hold the single roving tab stop: a natively disabled
     // element is removed from the tab order, and an aria-disabled one should not be the
@@ -166,15 +167,18 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
       if (fallbackIndex === -1 || isListIndexDisabled(elements, fallbackIndex, disabledIndices)) {
         fallbackIndex = getFallbackIndex(elements, disabledIndices, -1);
       }
-      isTabStopLost = fallbackIndex === -1;
-      if (!isTabStopLost) {
+      if (fallbackIndex !== -1) {
         nextIndex = fallbackIndex;
       } else {
         // A render while the group is hidden shouldn't move its tab stop. An explicit
         // selection change still chooses the newly active item.
         nextIndex = recheckIndex ?? nextIndex;
         if (isListIndexDisabled(elements, nextIndex, disabledIndices, isVisibleInRoot)) {
-          nextIndex = getFallbackIndex(elements, disabledIndices, nextIndex, isVisibleInRoot);
+          fallbackIndex = getFallbackIndex(elements, disabledIndices, -1, isVisibleInRoot);
+          isTabStopLost = fallbackIndex === -1;
+          if (!isTabStopLost) {
+            nextIndex = fallbackIndex;
+          }
         }
       }
     }
@@ -184,7 +188,8 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
     }
     isTabStopLostRef.current = isTabStopLost;
 
-    return elements[activeIndex] ?? null;
+    hiddenActiveRef.current = activeIndex !== nextIndex ? active : null;
+    return active;
   });
 
   const revalidateTabStop = useStableCallback((element: HTMLElement | null, index: number) => {
@@ -196,18 +201,20 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
 
     const highlighted = highlightedElementRef.current ?? elements[highlightedIndex];
     if (element === highlighted) {
-      if (isListIndexDisabled(elements, index, disabledIndices)) {
+      if (
+        isListIndexDisabled(elements, index, disabledIndices) &&
+        (isElementVisible(rootRef.current) ||
+          isListIndexDisabled(elements, index, disabledIndices, isVisibleInRoot))
+      ) {
         syncTabStop(index);
       }
     } else if (
-      (element.hasAttribute(ACTIVE_COMPOSITE_ITEM) && !isElementDisabled(element)) ||
+      (element === hiddenActiveRef.current && !isElementDisabled(element)) ||
       isTabStopLostRef.current
     ) {
-      // A hidden group still needs a usable tab stop when its ancestor is shown.
       if (
         !isListIndexDisabled(elements, index, disabledIndices) ||
         (isTabStopLostRef.current &&
-          isListIndexDisabled(elements, highlightedIndex, disabledIndices, isVisibleInRoot) &&
           !isListIndexDisabled(elements, index, disabledIndices, isVisibleInRoot))
       ) {
         syncTabStop();
@@ -249,7 +256,7 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
         // The item can't check itself while the list is empty. `disabledIndices` can be outdated
         // here, and has its own effect below.
         if (!disabledIndices && isListIndexDisabled(elements, nextIndex)) {
-          syncTabStop();
+          syncTabStop(nextIndex);
         }
       }
       return;
@@ -440,7 +447,7 @@ function getFallbackIndex(
       continue;
     }
 
-    if (element.hasAttribute(ACTIVE_COMPOSITE_ITEM)) {
+    if (element.getAttribute(ACTIVE_COMPOSITE_ITEM) === '') {
       return index;
     }
 
