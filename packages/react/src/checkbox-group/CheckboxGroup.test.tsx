@@ -2062,28 +2062,74 @@ describe('<CheckboxGroup />', () => {
       expect(screen.queryByTestId('error')).toBe(null);
     });
 
-    it('clears a server error when a controlled selection changes while disabling the group', async () => {
+    it.each([
+      { name: 'outer', nested: false },
+      { name: 'nested', nested: true },
+    ])(
+      'clears a server error when a controlled selection changes while disabling the $name group',
+      async ({ nested }) => {
+        const errors = { fruits: 'Unavailable' };
+        const onFormSubmit = vi.fn();
+        function App({ saving, selected }: { saving: boolean; selected: boolean }) {
+          const group = (
+            <CheckboxGroup disabled={saving} value={selected ? ['apple'] : []}>
+              <Checkbox.Root value="apple" />
+            </CheckboxGroup>
+          );
+          return (
+            <Form errors={errors} onFormSubmit={onFormSubmit}>
+              <Field.Root name="fruits">
+                {nested ? <CheckboxGroup>{group}</CheckboxGroup> : group}
+                <Field.Error data-testid="error" />
+              </Field.Root>
+              <button type="submit">Submit</button>
+            </Form>
+          );
+        }
+        const { user, setProps } = await render(<App saving={false} selected={false} />);
+        expect(screen.getByTestId('error')).toHaveTextContent('Unavailable');
+        await setProps({ saving: true, selected: true });
+        await setProps({ saving: false, selected: true });
+        await user.click(screen.getByText('Submit'));
+        expect(screen.queryByTestId('error')).toBeNull();
+        expect(onFormSubmit.mock.lastCall?.[0]).toEqual({ fruits: ['apple'] });
+      },
+    );
+
+    it('clears a server error when the selection changes while suspended', async () => {
       const errors = { fruits: 'Unavailable' };
+      const pending = new Promise(() => {});
       const onFormSubmit = vi.fn();
-      function App({ saving, selected }: { saving: boolean; selected: boolean }) {
+      function Suspend({ active }: { active: boolean }) {
+        if (active) {
+          throw pending;
+        }
+        return null;
+      }
+      function App({ suspended, selected }: { suspended: boolean; selected: boolean }) {
         return (
           <Form errors={errors} onFormSubmit={onFormSubmit}>
-            <Field.Root name="fruits">
-              <CheckboxGroup disabled={saving} value={selected ? ['apple'] : []}>
-                <Checkbox.Root value="apple" />
-              </CheckboxGroup>
+            <Field.Root name="fruits" data-testid="field">
+              <React.Suspense fallback={<span>Loading</span>}>
+                <Suspend active={suspended} />
+                <CheckboxGroup value={selected ? ['apple'] : []}>
+                  <Checkbox.Root value="apple" />
+                </CheckboxGroup>
+              </React.Suspense>
               <Field.Error data-testid="error" />
             </Field.Root>
             <button type="submit">Submit</button>
           </Form>
         );
       }
-      const { user, setProps } = await render(<App saving={false} selected={false} />);
+      const { user, setProps } = await render(<App suspended={false} selected={false} />);
       expect(screen.getByTestId('error')).toHaveTextContent('Unavailable');
-      await setProps({ saving: true, selected: true });
-      await setProps({ saving: false, selected: true });
-      await user.click(screen.getByText('Submit'));
+      await setProps({ suspended: true, selected: false });
+      expect(screen.getByText('Loading')).toBeInTheDocument();
+      await setProps({ suspended: false, selected: true });
       expect(screen.queryByTestId('error')).toBeNull();
+      expect(screen.getByTestId('field')).toHaveAttribute('data-dirty');
+      await user.click(screen.getByText('Submit'));
       expect(onFormSubmit.mock.lastCall?.[0]).toEqual({ fruits: ['apple'] });
     });
 

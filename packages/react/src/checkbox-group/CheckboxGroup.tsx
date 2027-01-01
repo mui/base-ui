@@ -167,13 +167,21 @@ export const CheckboxGroup = React.forwardRef(function CheckboxGroup(
   const updateField = disabled && outerGroup ? NOOP : (outerGroup?.updateField ?? updateSelection);
   const readField = outerGroup?.readField ?? getFieldValue;
 
+  // Suspense disconnects layout effects without losing the component's state.
+  // Keep the last reported selection across that cleanup and temporary disabling.
+  const lastReportedValue = React.useRef(value);
   useIsoLayoutEffect(() => {
-    const previous = committedValue.current;
-    committedValue.current = value;
-    if (!previous || !areArraysEqual(previous, value)) {
-      updateField(committedValue, previous !== null);
-    }
     setFilled(value.length > 0);
+    if (updateField === NOOP) {
+      return;
+    }
+    const mounting = committedValue.current === null;
+    const changed = !areArraysEqual(lastReportedValue.current, value);
+    lastReportedValue.current = value;
+    committedValue.current = value;
+    if (mounting || changed) {
+      updateField(committedValue, changed);
+    }
   }, [value, updateField, setFilled]);
 
   useIsoLayoutEffect(
