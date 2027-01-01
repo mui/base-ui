@@ -71,6 +71,32 @@ Native buttons with wrapping labels are supported by using the `render` callback
 />
 ```
 
+### Testing a checkbox
+
+For a standalone checkbox, the visible control has the `checkbox` role, while a separate native input holds the configured value.
+In a browser or jsdom test, use React Testing Library's `getByRole` to find the control and `toBeChecked` to check its state.
+
+To check the value, pass `inputRef` to `<Checkbox.Root>` and read the native input's `value` directly.
+The jest-dom `toHaveValue` matcher doesn't support checkbox inputs.
+
+```tsx title="Testing the checked state and value with Vitest"
+import * as React from 'react';
+import { expect, it } from 'vitest';
+import { render, screen } from '@testing-library/react';
+import '@testing-library/jest-dom/vitest';
+import { Checkbox } from '@base-ui/react/checkbox';
+
+it('starts checked with the weekly newsletter value', () => {
+  const inputRef = React.createRef<HTMLInputElement>();
+  render(
+    <Checkbox.Root aria-label="Newsletter" defaultChecked value="weekly" inputRef={inputRef} />,
+  );
+
+  expect(screen.getByRole('checkbox', { name: 'Newsletter' })).toBeChecked();
+  expect(inputRef.current?.value).toBe('weekly');
+});
+```
+
 ## API reference
 
 import { TypesCheckbox } from './types';
