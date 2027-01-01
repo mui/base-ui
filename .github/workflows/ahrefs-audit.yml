@@ -23,7 +23,7 @@ jobs:
       id-token: write # Anthropic WIF
       issues: write # failure reports
       pull-requests: write # draft fix PRs
-    uses: mui/mui-public/.github/workflows/ahrefs-audit-workflow.lock.yml@de63ba8dc49282c711693d84426fbcf2b4bcf2fa # master
+    uses: mui/mui-public/.github/workflows/ahrefs-audit-workflow.lock.yml@4a8fd4b7fb1009f50439a50093dd8d9b0c5ff8b5 # master
     with:
       project_id: '6984453' # Base UI
     # Reusable workflows only get secrets the caller passes. These resolve to the code-infra-auditor
