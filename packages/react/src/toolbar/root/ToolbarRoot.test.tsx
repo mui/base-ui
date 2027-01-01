@@ -1,10 +1,8 @@
-import * as React from 'react';
 import { expect, describe, it } from 'vitest';
-import { Tabs } from '@base-ui/react/tabs';
 import { Toolbar } from '@base-ui/react/toolbar';
 import { DirectionProvider } from '@base-ui/react/direction-provider';
 import type { TextDirection } from '@base-ui/react/direction-provider';
-import { act, screen } from '@mui/internal-test-utils';
+import { screen } from '@mui/internal-test-utils';
 import { compositeTabStopTests, createRenderer, describeConformance, isJSDOM } from '#test-utils';
 import type { Orientation } from '../../internals/types';
 import { useToolbarRootContext } from './ToolbarRootContext';
@@ -12,16 +10,75 @@ import { useToolbarRootContext } from './ToolbarRootContext';
 describe('<Toolbar.Root />', () => {
   const { render } = createRenderer();
 
-  compositeTabStopTests({
-    render,
-    group: (children, style) => <Toolbar.Root style={style}>{children}</Toolbar.Root>,
-    item: (_id, props) => <Toolbar.Button focusableWhenDisabled={false} {...props} />,
-  });
-
   describeConformance(<Toolbar.Root />, () => ({
     refInstanceof: window.HTMLDivElement,
     render,
   }));
+
+  compositeTabStopTests({
+    render,
+    group: (items) => <Toolbar.Root>{items}</Toolbar.Root>,
+    item: ({ key, ...props }) => (
+      <Toolbar.Button key={key} focusableWhenDisabled={false} {...props} />
+    ),
+  });
+
+  compositeTabStopTests({
+    render,
+    group: (items) => <Toolbar.Root>{items}</Toolbar.Root>,
+    item: ({ key, ...props }) => <Toolbar.Button key={key} {...props} />,
+    focusableWhenDisabled: true,
+  });
+
+  it('uses the new focusability of a disabled replacement in the same update', async () => {
+    function App({ busy }: { busy: boolean }) {
+      return (
+        <Toolbar.Root>
+          <Toolbar.Button disabled={busy} focusableWhenDisabled={false}>
+            Undo
+          </Toolbar.Button>
+          <Toolbar.Button disabled focusableWhenDisabled={busy}>
+            Redo
+          </Toolbar.Button>
+          <Toolbar.Button>Save</Toolbar.Button>
+        </Toolbar.Root>
+      );
+    }
+
+    const { setProps, user } = await render(<App busy={false} />);
+    expect(screen.getByText('Undo').tabIndex).toBe(0);
+    expect(screen.getByText('Redo')).toBeDisabled();
+    await setProps({ busy: true });
+    expect(screen.getByText('Undo')).toBeDisabled();
+    expect(screen.getByText('Redo')).toHaveAttribute('aria-disabled', 'true');
+    await user.tab();
+    expect(screen.getByText('Redo')).toHaveFocus();
+  });
+
+  it('skips replacements inside a disabled fieldset when a button becomes disabled', async () => {
+    function App({ disabled }: { disabled: boolean }) {
+      return (
+        <Toolbar.Root>
+          <Toolbar.Button disabled={disabled} focusableWhenDisabled={false}>
+            Undo
+          </Toolbar.Button>
+          <fieldset disabled>
+            <Toolbar.Button disabled>Redo</Toolbar.Button>
+          </fieldset>
+          <Toolbar.Button>Save</Toolbar.Button>
+        </Toolbar.Root>
+      );
+    }
+
+    const { setProps, user } = await render(<App disabled={false} />);
+    expect(screen.getByText('Undo').tabIndex).toBe(0);
+    expect(screen.getByText('Redo')).toBeDisabled();
+
+    await setProps({ disabled: true });
+    expect(screen.getByText('Undo')).toBeDisabled();
+    await user.tab();
+    expect(screen.getByText('Save')).toHaveFocus();
+  });
 
   describe('ARIA attributes', () => {
     it('has role="toolbar"', async () => {
@@ -165,247 +222,6 @@ describe('<Toolbar.Root />', () => {
     });
   });
 
-  describe('tab stop', () => {
-    it.each([
-      { name: 'disabled', props: { disabled: true } },
-      { name: 'hidden', props: { hidden: true } },
-    ])(
-      'uses current disabled states when Undo becomes $name and Redo becomes enabled',
-      async ({ props }) => {
-        function App({ swapped }: { swapped: boolean }) {
-          return (
-            <React.Fragment>
-              <Toolbar.Root>
-                <Toolbar.Button focusableWhenDisabled={false} {...(swapped && props)}>
-                  Undo
-                </Toolbar.Button>
-                <Toolbar.Button disabled={!swapped} focusableWhenDisabled={false}>
-                  Redo
-                </Toolbar.Button>
-                <Toolbar.Button>Save</Toolbar.Button>
-              </Toolbar.Root>
-              <button>After</button>
-            </React.Fragment>
-          );
-        }
-        const { user, setProps } = await render(<App swapped={false} />);
-        await user.tab();
-        expect(screen.getByText('Undo')).toHaveFocus();
-        await user.tab();
-        expect(screen.getByText('After')).toHaveFocus();
-        await setProps({ swapped: true });
-        await user.tab({ shift: true });
-        expect(screen.getByText('Redo')).toHaveFocus();
-      },
-    );
-
-    it('moves off a focusable disabled button when its fieldset becomes disabled', async () => {
-      function App({ disabled }: { disabled: boolean }) {
-        return (
-          <Toolbar.Root>
-            <fieldset disabled={disabled}>
-              <Toolbar.Button disabled>Undo</Toolbar.Button>
-            </fieldset>
-            <Toolbar.Button disabled focusableWhenDisabled={false}>
-              Redo
-            </Toolbar.Button>
-            <Toolbar.Button>Save</Toolbar.Button>
-          </Toolbar.Root>
-        );
-      }
-      const { user, setProps } = await render(<App disabled={false} />);
-      expect(screen.getByText('Undo').tabIndex).toBe(0);
-      await setProps({ disabled: true });
-      await user.tab();
-      expect(screen.getByText('Save')).toHaveFocus();
-    });
-
-    it.each([
-      { name: 'disabled', props: { disabled: true, focusableWhenDisabled: false } },
-      { name: 'hidden', props: { hidden: true } },
-    ])('moves off an item that becomes $name', async ({ props }) => {
-      function App({ first }: { first?: Toolbar.Button.Props }) {
-        return (
-          <Toolbar.Root>
-            <Toolbar.Button data-testid="one" {...first} />
-            <Toolbar.Button data-testid="two" />
-          </Toolbar.Root>
-        );
-      }
-
-      const { setProps, user } = await render(<App />);
-      expect(screen.getByTestId('one')).toHaveAttribute('tabindex', '0');
-
-      await setProps({ first: props });
-      expect(screen.getByTestId('one')).toHaveAttribute('tabindex', '-1');
-
-      await user.tab();
-      expect(screen.getByTestId('two')).toHaveFocus();
-    });
-
-    it('moves off a focused input that becomes disabled and is not focusable when disabled', async () => {
-      function App({ disabled }: { disabled: boolean }) {
-        return (
-          <React.Fragment>
-            <Toolbar.Root>
-              <Toolbar.Input data-testid="one" disabled={disabled} focusableWhenDisabled={false} />
-              <Toolbar.Button data-testid="two" />
-            </Toolbar.Root>
-            <button data-testid="after" />
-          </React.Fragment>
-        );
-      }
-
-      const { setProps, user } = await render(<App disabled={false} />);
-      await user.tab();
-      expect(screen.getByTestId('one')).toHaveFocus();
-
-      await setProps({ disabled: true });
-      await act(async () => screen.getByTestId('after').focus());
-      await user.tab({ shift: true });
-      expect(screen.getByTestId('two')).toHaveFocus();
-    });
-
-    it.skipIf(isJSDOM).each([
-      { name: 'display: none', style: { display: 'none' } },
-      { name: 'visibility: hidden', style: { visibility: 'hidden' } },
-    ] as const)(
-      'does not move to an item with `$name` when rendered in a hidden tab panel',
-      async ({ style }) => {
-        function App({ label }: { label: string }) {
-          return (
-            <Tabs.Root defaultValue={0}>
-              <Tabs.List>
-                <Tabs.Tab value={0}>Tab 0</Tabs.Tab>
-                <Tabs.Tab value={1}>Tab 1</Tabs.Tab>
-              </Tabs.List>
-              <Tabs.Panel value={0} keepMounted tabIndex={-1}>
-                <Toolbar.Root aria-label={label}>
-                  <Toolbar.Button data-testid="one" style={style} />
-                  <Toolbar.Button data-testid="two" />
-                </Toolbar.Root>
-              </Tabs.Panel>
-            </Tabs.Root>
-          );
-        }
-
-        const { setProps, user } = await render(<App label="a" />);
-        expect(screen.getByTestId('two')).toHaveAttribute('tabindex', '0');
-
-        await user.click(screen.getByText('Tab 1'));
-        await setProps({ label: 'b' });
-        await user.click(screen.getByText('Tab 0'));
-        await user.tab();
-        expect(screen.getByTestId('two')).toHaveFocus();
-      },
-    );
-
-    it('stays on its item when another is added before hidden and disabled ones', async () => {
-      function App({ added }: { added: boolean }) {
-        return (
-          <Toolbar.Root>
-            {added && <Toolbar.Button key="zero" data-testid="zero" />}
-            <Toolbar.Button key="one" hidden />
-            <Toolbar.Button key="two" data-testid="two" />
-            <Toolbar.Button key="three" disabled focusableWhenDisabled={false} />
-          </Toolbar.Root>
-        );
-      }
-
-      const { setProps } = await render(<App added={false} />);
-      expect(screen.getByTestId('two')).toHaveAttribute('tabindex', '0');
-
-      await setProps({ added: true });
-      expect(screen.getByTestId('two')).toHaveAttribute('tabindex', '0');
-      expect(screen.getByTestId('zero')).toHaveAttribute('tabindex', '-1');
-    });
-
-    it('keeps the fallback tab stop when another item is re-enabled', async () => {
-      function App({ disabled }: { disabled: boolean }) {
-        return (
-          <Toolbar.Root>
-            <Toolbar.Button data-testid="one" disabled={disabled} focusableWhenDisabled={false} />
-            <Toolbar.Button data-testid="two" />
-          </Toolbar.Root>
-        );
-      }
-
-      const { setProps } = await render(<App disabled={false} />);
-      await setProps({ disabled: true });
-      expect(screen.getByTestId('two')).toHaveAttribute('tabindex', '0');
-
-      await setProps({ disabled: false });
-      expect(screen.getByTestId('two')).toHaveAttribute('tabindex', '0');
-    });
-
-    it('stays on its item when another is added while the first one is hidden', async () => {
-      function App({ added }: { added: boolean }) {
-        return (
-          <Toolbar.Root>
-            <Toolbar.Button data-testid="one" hidden />
-            {added && <Toolbar.Button data-testid="added" />}
-            <Toolbar.Button data-testid="two" />
-          </Toolbar.Root>
-        );
-      }
-
-      const { setProps } = await render(<App added={false} />);
-      expect(screen.getByTestId('two')).toHaveAttribute('tabindex', '0');
-
-      await setProps({ added: true });
-      expect(screen.getByTestId('added')).toHaveAttribute('tabindex', '-1');
-      expect(screen.getByTestId('two')).toHaveAttribute('tabindex', '0');
-    });
-
-    it.skipIf(isJSDOM)('moves to an item enabled in a hidden tab panel', async () => {
-      let enable = () => {};
-      function EnabledLater() {
-        const [disabled, setDisabled] = React.useState(true);
-        enable = () => setDisabled(false);
-        return (
-          <Toolbar.Button data-testid="two" disabled={disabled} focusableWhenDisabled={false} />
-        );
-      }
-
-      const { user } = await render(
-        <Tabs.Root defaultValue={0}>
-          <Tabs.List>
-            <Tabs.Tab value={0}>Tab 0</Tabs.Tab>
-            <Tabs.Tab value={1}>Tab 1</Tabs.Tab>
-          </Tabs.List>
-          <Tabs.Panel value={1} keepMounted>
-            <Toolbar.Root>
-              <Toolbar.Button data-testid="one" disabled focusableWhenDisabled={false} />
-              <EnabledLater />
-            </Toolbar.Root>
-          </Tabs.Panel>
-        </Tabs.Root>,
-      );
-
-      await act(async () => enable());
-      await user.click(screen.getByText('Tab 1'));
-      expect(screen.getByTestId('one')).toHaveAttribute('tabindex', '-1');
-      expect(screen.getByTestId('two')).toHaveAttribute('tabindex', '0');
-    });
-
-    it('stays on an item that becomes disabled but is focusable when disabled', async () => {
-      function App({ disabled }: { disabled: boolean }) {
-        return (
-          <Toolbar.Root>
-            <Toolbar.Button data-testid="one" disabled={disabled} />
-            <Toolbar.Button data-testid="two" />
-          </Toolbar.Root>
-        );
-      }
-
-      const { setProps, user } = await render(<App disabled={false} />);
-      await setProps({ disabled: true });
-
-      await user.tab();
-      expect(screen.getByTestId('one')).toHaveFocus();
-    });
-  });
-
   describe.skipIf(isJSDOM)('prop: focusableWhenDisabled', () => {
     function expectFocusedWhenDisabled(element: Element) {
       expect(element).toHaveAttribute('data-disabled');
@@ -524,6 +340,25 @@ describe('<Toolbar.Root />', () => {
       // looping back skips the disabled first item
       await user.keyboard('[ArrowRight]');
       expect(button2).toHaveFocus();
+    });
+
+    it('moves the tab stop off an input that becomes disabled and is not focusable', async () => {
+      function App({ disabled }: { disabled: boolean }) {
+        return (
+          <Toolbar.Root>
+            <Toolbar.Input defaultValue="" disabled={disabled} focusableWhenDisabled={false} />
+            <Toolbar.Button />
+          </Toolbar.Root>
+        );
+      }
+
+      // Strict Mode re-runs the effects after the toolbar has collected its disabled items.
+      const { setProps } = await render(<App disabled={false} />, { strict: false });
+      expect(screen.getByRole('textbox')).toHaveAttribute('tabindex', '0');
+
+      await setProps({ disabled: true });
+      expect(screen.getByRole('textbox')).toHaveAttribute('tabindex', '-1');
+      expect(screen.getByRole('button')).toHaveAttribute('tabindex', '0');
     });
 
     it('keeps an enabled item with focusableWhenDisabled={false} navigable', async () => {

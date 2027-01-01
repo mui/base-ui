@@ -1,18 +1,10 @@
 'use client';
 import * as React from 'react';
-import {
-  getComputedStyle,
-  getParentNode,
-  isElement,
-  isLastTraversableNode,
-} from '@floating-ui/utils/dom';
 import { isElementDisabled } from '@base-ui/utils/isElementDisabled';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { useMergedRefs } from '@base-ui/utils/useMergedRefs';
-import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { EMPTY_ARRAY } from '@base-ui/utils/empty';
-import { activeElement, contains, getTarget } from '@base-ui/utils/shadowDom';
-import { ownerDocument } from '@base-ui/utils/owner';
+import { activeElement, closest, contains, getTarget } from '@base-ui/utils/shadowDom';
 import type { TextDirection } from '../../direction-context/DirectionContext';
 import {
   COMPOSITE_KEYS,
@@ -32,9 +24,9 @@ import {
   scrollIntoViewIfNeeded,
 } from '../composite';
 import type { ModifierKey } from '../composite';
-import { isElementVisible, isHiddenByStyles } from '../listIndex';
+import { isElementVisible } from '../listIndex';
+import type { DisabledIndices } from '../listIndex';
 import { ACTIVE_COMPOSITE_ITEM, COMPOSITE_ROOT_ATTRIBUTE } from '../constants';
-import type { CompositeMetadata } from '../list/CompositeList';
 import type { HTMLProps } from '../../types';
 import type { CompositeGridNavigator } from './gridNavigation';
 
@@ -67,16 +59,24 @@ export interface UseCompositeRootParameters {
    */
   stopEventPropagation?: boolean | undefined;
   /**
-   * Array of item indices to be considered disabled.
+   * The item indices to be considered disabled, or a function that returns whether one is.
    * Used for composite items that are focusable when disabled.
    */
-  disabledIndices?: number[] | undefined;
+  disabledIndices?: DisabledIndices | undefined;
   /**
    * Array of [modifier key values](https://developer.mozilla.org/en-US/docs/Web/API/UI_Events/Keyboard_event_key_values#modifier_keys) that should allow normal keyboard actions
    * when pressed. By default, all modifier keys prevent normal actions.
    * @default []
    */
   modifierKeys?: ModifierKey[] | undefined;
+}
+
+interface TabStop {
+  /** The item that should hold the tab stop, even while it is unavailable. */
+  element: HTMLElement | null;
+  index: number;
+  /** The last active item that the tab stop followed, or `undefined` before the first flush. */
+  activeItem: HTMLElement | null | undefined;
 }
 
 export function useCompositeRoot(params: UseCompositeRootParameters) {
@@ -101,204 +101,113 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
   const mergedRef = useMergedRefs(rootRef, externalRef);
 
   const elementsRef = React.useRef<Array<HTMLElement | null>>([]);
-  const hasSetDefaultIndexRef = React.useRef(false);
-  const highlightedElementRef = React.useRef<HTMLElement | null>(null);
-  // Keep the selected item only if it lost the tab stop because it was unavailable.
-  const displacedSelectionRef = React.useRef<HTMLElement | null>(null);
-  // If the group is hidden, a visible item can take over. If even the hidden group
-  // has no usable item, accept any item that will be focusable when it opens.
-  const recoveryRef = React.useRef<'visible' | 'any' | null>(null);
+  const tabStopRef = React.useRef<TabStop>({ element: null, index: 0, activeItem: undefined });
 
   const highlightedIndex = externalHighlightedIndex ?? internalHighlightedIndex;
+  const setHighlightedIndex = externalSetHighlightedIndex ?? internalSetHighlightedIndex;
   const onHighlightedIndexChange = useStableCallback((index, shouldScrollIntoView?: boolean) => {
-    highlightedElementRef.current = elementsRef.current[index] ?? null;
-    (externalSetHighlightedIndex ?? internalSetHighlightedIndex)(index);
+    const element = elementsRef.current[index] ?? null;
+    tabStopRef.current.element = element;
+    tabStopRef.current.index = index;
+    setHighlightedIndex(index);
     if (shouldScrollIntoView) {
-      const newActiveItem = elementsRef.current[index];
-      scrollIntoViewIfNeeded(rootRef.current, newActiveItem, direction, orientation);
+      scrollIntoViewIfNeeded(rootRef.current, element, direction, orientation);
     }
   });
 
-  // A closed popup can hide the whole composite. In that case (and in browsers
-  // without checkVisibility) check for hidden wrappers up to the root.
-  function isVisibleInRoot(element: HTMLElement, ignoreRootVisibility = false) {
+  // Runs after every list flush, when the items and their order are settled. `tabStopRef` keeps the
+  // item that should hold the tab stop, and another one only stands in while it is unavailable.
+  const resolveTabStop = useStableCallback(() => {
+    const elements = elementsRef.current;
+    if (elements.length === 0) {
+      return;
+    }
+
+    const tabStop = tabStopRef.current;
+    const isInitial = tabStop.activeItem === undefined;
     const root = rootRef.current;
-    const styles = getComputedStyle(element);
-    if (
-      styles.display === 'contents' ||
-      (isHiddenByStyles(styles) &&
-        !(ignoreRootVisibility && root && isHiddenByStyles(getComputedStyle(root))))
-    ) {
-      return false;
-    }
-    if (typeof element.checkVisibility === 'function') {
-      if (element.checkVisibility()) {
-        return true;
-      }
-      // A boxless root fails checkVisibility even when its children are visible.
-      // Only ignore that failure after checking every item for actual visibility.
-      if (
-        !root ||
-        root.checkVisibility() ||
-        (!ignoreRootVisibility && getComputedStyle(root).display === 'contents')
-      ) {
-        return false;
-      }
-    }
-    let node: Node = element;
-    while (isElement(node) && node !== root && !isLastTraversableNode(node)) {
-      if (getComputedStyle(node).display === 'none') {
-        return false;
-      }
-      node = getParentNode(node);
-    }
-    return true;
-  }
-
-  function isVisibleWhenShown(item: HTMLElement) {
-    return isVisibleInRoot(item, true);
-  }
-
-  function isUnavailable(index: number, visible = isVisibleInRoot) {
-    return isListIndexDisabled(elementsRef.current, index, disabledIndices, visible);
-  }
-
-  // Prefer the requested item, falling back to the first eligible one.
-  function findAvailable(index: number, visible = isVisibleInRoot) {
-    const elements = elementsRef.current;
-    if (elements[index] && !isUnavailable(index, visible)) {
-      return index;
-    }
-    return elements.findIndex((item, i) => item && i !== index && !isUnavailable(i, visible));
-  }
-
-  function getFocusedIndex() {
-    const elements = elementsRef.current;
-    const focused = activeElement(ownerDocument(rootRef.current));
-    // Empty list slots don't count as focus. A browser can still report focus on
-    // an item that just became hidden or natively disabled.
-    const index = focused ? elements.indexOf(focused as HTMLElement) : -1;
-    return index === -1 || isListIndexDisabled(elements, index, disabledIndices ?? EMPTY_ARRAY)
+    const focusedElement = root ? activeElement(root) : null;
+    // A natively disabled element stays the document's active element until the browser blurs it.
+    const focusedIndex = focusedElement?.matches(':disabled')
       ? -1
-      : index;
-  }
+      : elements.indexOf(focusedElement as HTMLElement | null);
+    const activeIndex = elements.findIndex((item) => item?.hasAttribute(ACTIVE_COMPOSITE_ITEM));
+    const activeItem = elements[activeIndex] ?? null;
+    const followsActiveItem = !activeItem || !isElementDisabled(activeItem);
 
-  const syncTabStop = useStableCallback((itemIndex?: number) => {
-    const elements = elementsRef.current;
-    if (!elements.length || elements[highlightedIndex]?.isConnected === false) {
-      return null;
-    }
-
-    // Item renders should leave a usable tab stop alone. A selection change or
-    // registration calls this without an index to explicitly sync the tab stop.
-    if (itemIndex != null) {
+    const isAvailable = (itemIndex: number, ignoreAncestorVisibility?: boolean) => {
       const item = elements[itemIndex];
-      const recovery = recoveryRef.current;
-      const restore = item === displacedSelectionRef.current;
-      if (!item || disabledIndices?.length === elements.length) {
-        return null;
-      }
-      if (item === (highlightedElementRef.current ?? elements[highlightedIndex])) {
-        if (!isUnavailable(itemIndex)) {
-          recoveryRef.current = null;
-          return null;
-        }
-        // While the group stays hidden, let each item report when it becomes visible.
-        if (recovery === 'visible' && !isUnavailable(itemIndex, isVisibleWhenShown)) {
-          return null;
-        }
-        // Toolbar publishes its new disabled indices after the item effects.
-        if (
-          disabledIndices?.some(
-            (i) => !isElementDisabled(elements[i]) || elements[i]?.hasAttribute('data-focusable'),
-          )
-        ) {
-          return null;
-        }
-      } else if (
-        (!recovery && !restore) ||
-        isUnavailable(itemIndex, recovery === 'any' ? isVisibleWhenShown : isVisibleInRoot) ||
-        (!restore && !isUnavailable(highlightedIndex))
+      if (
+        !item ||
+        isListIndexDisabled(elements, itemIndex, disabledIndices, ignoreAncestorVisibility)
       ) {
-        return null;
+        return false;
       }
-    }
 
-    const focusedIndex = getFocusedIndex();
-    const activeIndex =
-      focusedIndex !== -1
-        ? focusedIndex
-        : elements.findIndex((element) => element?.hasAttribute(ACTIVE_COMPOSITE_ITEM));
-    const active = elements[activeIndex] ?? null;
-    const preferred = active ? activeIndex : highlightedIndex;
-    let index = focusedIndex !== -1 ? focusedIndex : findAvailable(preferred);
+      // checkVisibility doesn't account for inertness and isn't available in older Safari.
+      // A container outside the composite can hide the entire group until it opens.
+      const unavailable = closest(item, '[inert], [hidden]');
+      return !unavailable || unavailable === root || !contains(root, unavailable);
+    };
 
-    if (index !== -1) {
-      recoveryRef.current = null;
-      displacedSelectionRef.current = index === preferred ? null : active;
-    } else {
-      // Hiding the whole group preserves manual navigation. An individually hidden
-      // selection still needs to reclaim the tab stop when it reappears.
-      if (active && isUnavailable(activeIndex, isVisibleWhenShown)) {
-        displacedSelectionRef.current = active;
-      }
-      if (!isElementVisible(rootRef.current)) {
-        index = findAvailable(itemIndex ?? preferred, isVisibleWhenShown);
-      }
-      recoveryRef.current = index === -1 ? 'any' : 'visible';
-      if (index === -1) {
-        index = elements[preferred] ? preferred : 0;
-      }
-    }
-
-    if (active || index !== highlightedIndex) {
-      onHighlightedIndexChange(index);
-    }
-    return active;
-  });
-
-  const onMapChange = useStableCallback((map: Map<Element, CompositeMetadata<any>>) => {
-    if (map.size === 0) {
-      return;
-    }
-
-    if (!hasSetDefaultIndexRef.current) {
-      hasSetDefaultIndexRef.current = true;
-      scrollIntoViewIfNeeded(rootRef.current, syncTabStop(), direction, orientation);
-      return;
-    }
-
-    // A newly mounted item can take focus before it registers (e.g. autoFocus).
-    const focusedIndex = getFocusedIndex();
+    let index = elements.indexOf(tabStop.element);
     if (focusedIndex !== -1) {
-      onHighlightedIndexChange(focusedIndex);
-      return;
+      index = focusedIndex;
+    } else if (
+      activeItem &&
+      activeItem !== tabStop.activeItem &&
+      (isInitial || followsActiveItem)
+    ) {
+      index = activeIndex;
+    } else if (index === -1) {
+      // A replacement at the same index takes over from a removed item.
+      index = elements[tabStop.index] ? tabStop.index : activeIndex;
     }
 
-    // Keep the highlighted element across reorders. A replacement at the same
-    // index must be eligible before it can inherit the tab stop.
-    const nextIndex = elementsRef.current.indexOf(highlightedElementRef.current);
-    if (nextIndex !== -1) {
-      onHighlightedIndexChange(nextIndex);
-      // Toolbar publishes disabled indices after the map changes.
-      if (!disabledIndices) {
-        syncTabStop(nextIndex);
+    function findAvailableIndex(ignoreAncestorVisibility?: boolean) {
+      if (isAvailable(index, ignoreAncestorVisibility)) {
+        return index;
       }
-    } else if (elementsRef.current[highlightedIndex] && !isUnavailable(highlightedIndex)) {
-      onHighlightedIndexChange(highlightedIndex);
-    } else {
-      highlightedElementRef.current = null;
-      syncTabStop();
+      if (followsActiveItem && isAvailable(activeIndex, ignoreAncestorVisibility)) {
+        return activeIndex;
+      }
+      return elements.findIndex((_, itemIndex) => isAvailable(itemIndex, ignoreAncestorVisibility));
+    }
+
+    let availableIndex = focusedIndex;
+    if (focusedIndex === -1) {
+      availableIndex = findAvailableIndex();
+      // No item is available while an ancestor hides the composite, so choose the one it needs
+      // once shown.
+      if (availableIndex === -1 && !isElementVisible(rootRef.current)) {
+        availableIndex = findAvailableIndex(true);
+      }
+    }
+
+    if (index === -1) {
+      index = Math.max(availableIndex, 0);
+    }
+
+    setHighlightedIndex(availableIndex === -1 ? index : availableIndex);
+
+    // The default tab stop belongs to the first position, so reordering can give it to another item.
+    const isDefault = isInitial && index === 0 && focusedIndex === -1 && !activeItem;
+
+    tabStopRef.current = {
+      element: isDefault ? null : (elements[index] ?? null),
+      index,
+      activeItem: followsActiveItem ? activeItem : null,
+    };
+
+    if (isInitial) {
+      scrollIntoViewIfNeeded(
+        rootRef.current,
+        elements[focusedIndex] ?? activeItem,
+        direction,
+        orientation,
+      );
     }
   });
-
-  useIsoLayoutEffect(() => {
-    // `disabledIndices` resolves a render after the items change (Toolbar derives it from item
-    // metadata through a state update), so the checks the items made can be outdated.
-    if (disabledIndices) {
-      syncTabStop();
-    }
-  }, [disabledIndices, syncTabStop]);
 
   // Stable so that `relayKeyboardEvent` does not invalidate identity-sensitive
   // consumers (the `CompositeRootContext` value and trigger data forwarding).
@@ -339,7 +248,9 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
       }
     }
 
-    let nextIndex = highlightedIndex;
+    // Differs from `highlightedIndex` when a relayed key comes from an item that became disabled.
+    const currentIndex = tabStopRef.current.index;
+    let nextIndex = currentIndex;
     const minIndex = getMinListIndex(elementsRef, disabledIndices);
     const maxIndex = getMaxListIndex(elementsRef, disabledIndices);
 
@@ -348,7 +259,7 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
         disabledIndices,
         elementsRef,
         event,
-        highlightedIndex,
+        highlightedIndex: currentIndex,
         loopFocus,
         maxIndex,
         minIndex,
@@ -370,11 +281,11 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
       nextIndex = event.key === HOME ? minIndex : maxIndex;
     }
 
-    if (nextIndex === highlightedIndex && (isForwardKey || isBackwardKey)) {
+    if (nextIndex === currentIndex && (isForwardKey || isBackwardKey)) {
       if (loopFocus && nextIndex === (isForwardKey ? maxIndex : minIndex)) {
         nextIndex = isForwardKey ? minIndex : maxIndex;
         if (onLoop) {
-          nextIndex = onLoop(event, highlightedIndex, nextIndex, elementsRef);
+          nextIndex = onLoop(event, currentIndex, nextIndex, elementsRef);
         }
       } else {
         nextIndex = findNonDisabledListIndex(elementsRef.current, {
@@ -385,7 +296,7 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
       }
     }
 
-    if (nextIndex !== highlightedIndex && !isIndexOutOfListBounds(elementsRef.current, nextIndex)) {
+    if (nextIndex !== currentIndex && !isIndexOutOfListBounds(elementsRef.current, nextIndex)) {
       if (stopEventPropagation) {
         event.stopPropagation();
       }
@@ -442,9 +353,8 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
     highlightedIndex,
     onHighlightedIndexChange,
     elementsRef,
-    onMapChange,
+    resolveTabStop,
     relayKeyboardEvent: onKeyDown,
-    syncTabStop,
   };
 }
 

@@ -1161,6 +1161,55 @@ describe('Composite', () => {
       expect(second).toHaveFocus();
     });
 
+    it.each([
+      { name: 'DOM state', disabledIndices: undefined },
+      { name: 'initially empty indices', disabledIndices: [] },
+    ])(
+      'navigates from the autofocused item when the first item is disabled with $name',
+      async ({ disabledIndices }) => {
+        const { user } = await render(
+          <CompositeRoot disabledIndices={disabledIndices}>
+            <CompositeItem render={<button disabled />}>First</CompositeItem>
+            <CompositeItem tag="button">Second</CompositeItem>
+            <CompositeItem render={<button autoFocus />}>Third</CompositeItem>
+          </CompositeRoot>,
+          { strict: false },
+        );
+        expect(screen.getByText('Third')).toHaveFocus();
+        expect(screen.getByText('Third').tabIndex).toBe(0);
+
+        await user.keyboard('{ArrowLeft}');
+        expect(screen.getByText('Second')).toHaveFocus();
+      },
+    );
+
+    it('recovers when only one item re-renders after all items were disabled', async () => {
+      const enable = React.createRef<() => void>();
+
+      function Second() {
+        const [disabled, setDisabled] = React.useState(true);
+        React.useImperativeHandle(enable, () => () => setDisabled(false), []);
+        return (
+          <CompositeItem metadata={disabled} render={<button disabled={disabled} />}>
+            Second
+          </CompositeItem>
+        );
+      }
+
+      const { user } = await render(
+        <CompositeRoot>
+          <CompositeItem render={<button disabled />}>First</CompositeItem>
+          <Second />
+        </CompositeRoot>,
+      );
+      expect(screen.getByText('Second')).toBeDisabled();
+      expect(screen.getByText('Second').tabIndex).toBe(-1);
+
+      await act(async () => enable.current?.());
+      await user.tab();
+      expect(screen.getByText('Second')).toHaveFocus();
+    });
+
     it('moves the initial tab stop from a disabled active item to the first enabled item', async () => {
       await render(
         <CompositeRoot>

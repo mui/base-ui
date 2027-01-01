@@ -2,7 +2,6 @@
 import * as React from 'react';
 import { ownerDocument } from '@base-ui/utils/owner';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
-import { activeElement, contains } from '@base-ui/utils/shadowDom';
 import { useBaseUiId } from '../../internals/useBaseUiId';
 import { resolveRenderedId } from '../../internals/resolveRenderedId';
 import { useRenderElement } from '../../internals/useRenderElement';
@@ -11,7 +10,7 @@ import { useButton } from '../../internals/use-button';
 import { isValidLinkElement } from '../../internals/use-button/useButton';
 import { ACTIVE_COMPOSITE_ITEM } from '../../internals/composite/constants';
 import { useCompositeItem } from '../../internals/composite/item/useCompositeItem';
-import { useCompositeRootContext } from '../../internals/composite/root/CompositeRootContext';
+import { useCompositeListContext } from '../../internals/composite/list/CompositeListContext';
 import type { TabsRoot } from '../root/TabsRoot';
 import { useTabsRootContext } from '../root/TabsRootContext';
 import { tabsStateAttributesMapping } from '../root/stateAttributesMapping';
@@ -45,66 +44,25 @@ export const TabsTab = React.forwardRef(function TabsTab(
     tabActivationDirection,
   } = useTabsRootContext();
 
-  const { activateOnFocus, tabsListElement } = useTabsListContext();
+  const { activateOnFocus } = useTabsListContext();
 
-  const { highlightedIndex, onHighlightedIndexChange, syncTabStop } = useCompositeRootContext();
+  const { invalidate } = useCompositeListContext();
 
   const defaultId = useBaseUiId(idProp);
   const id = resolveRenderedId(componentProps, defaultId) || undefined;
 
   const tabMetadata = React.useMemo(() => ({ disabled, id, value }), [disabled, id, value]);
 
-  const {
-    compositeProps,
-    compositeRef,
-    index,
-    // hook is used instead of the CompositeItem component
-    // because the index is needed for Tab internals
-  } = useCompositeItem<TabsTab.Metadata>({
+  const { compositeProps, compositeRef } = useCompositeItem<TabsTab.Metadata>({
     metadata: tabMetadata,
   });
 
   const active = value === activeTabValue;
 
-  const isNavigatingRef = React.useRef(false);
-  // Keep the highlighted item in sync with the currently active tab
-  // when the value prop changes externally (controlled mode)
+  // The list's tab stop follows the active tab.
   useIsoLayoutEffect(() => {
-    if (isNavigatingRef.current) {
-      isNavigatingRef.current = false;
-      return;
-    }
-
-    if (!(active && index > -1 && highlightedIndex !== index)) {
-      return;
-    }
-
-    // If focus is currently within the tabs list, don't override the roving
-    // focus highlight. This keeps keyboard navigation relative to the focused
-    // item after an external/asynchronous selection change.
-    if (
-      tabsListElement != null &&
-      contains(tabsListElement, activeElement(ownerDocument(tabsListElement)))
-    ) {
-      return;
-    }
-
-    // Don't highlight disabled tabs to prevent them from interfering with keyboard navigation.
-    // Keyboard focus (tabIndex) should remain on an enabled tab even when a disabled tab is selected.
-    if (!disabled) {
-      onHighlightedIndexChange(index);
-      // Moves it to another tab when this one is hidden.
-      syncTabStop();
-    }
-  }, [
-    active,
-    index,
-    highlightedIndex,
-    onHighlightedIndexChange,
-    syncTabStop,
-    disabled,
-    tabsListElement,
-  ]);
+    invalidate();
+  }, [invalidate, active]);
 
   const { getButtonProps, buttonRef } = useButton({
     disabled,
@@ -188,9 +146,6 @@ export const TabsTab = React.forwardRef(function TabsTab(
         onFocus,
         onPointerDown,
         [ACTIVE_COMPOSITE_ITEM as string]: active ? '' : undefined,
-        onKeyDownCapture() {
-          isNavigatingRef.current = true;
-        },
       },
       elementProps,
       getButtonProps,

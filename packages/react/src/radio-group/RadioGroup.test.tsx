@@ -20,20 +20,40 @@ import { act, screen, fireEvent } from '@mui/internal-test-utils';
 describe('<RadioGroup />', () => {
   const { render } = createRenderer();
 
-  compositeTabStopTests({
-    render,
-    group: (children, style) => (
-      <RadioGroup style={style} value="a">
-        {children}
-      </RadioGroup>
-    ),
-    item: (id, props) => <Radio.Root value={id} nativeButton render={<button />} {...props} />,
-  });
-
   describeConformance(<RadioGroup />, () => ({
     refInstanceof: window.HTMLDivElement,
     render,
   }));
+
+  compositeTabStopTests({
+    render,
+    group: (items) => <RadioGroup>{items}</RadioGroup>,
+    item: ({ key, ...props }) => (
+      <Radio.Root key={key} value={key} nativeButton render={<button />} {...props} />
+    ),
+  });
+
+  it('prefers the checked radio when the focused native radio becomes disabled', async () => {
+    function App({ disabled }: { disabled: boolean }) {
+      return (
+        <RadioGroup value="b">
+          <Radio.Root value="a">A</Radio.Root>
+          <Radio.Root value="b">B</Radio.Root>
+          <Radio.Root value="c" nativeButton render={<button />} disabled={disabled}>
+            C
+          </Radio.Root>
+        </RadioGroup>
+      );
+    }
+
+    const { setProps } = await render(<App disabled={false} />);
+    await act(async () => screen.getByText('C').focus());
+    expect(screen.getByText('C').tabIndex).toBe(0);
+
+    await setProps({ disabled: true });
+    expect(screen.getByText('C').tabIndex).toBe(-1);
+    expect(screen.getByText('B').tabIndex).toBe(0);
+  });
 
   describe('extra props', () => {
     it('can override the built-in attributes', async () => {
@@ -1009,130 +1029,6 @@ describe('<RadioGroup />', () => {
       expect(screen.getByTestId('a')).toHaveAttribute('tabindex', '-1');
       expect(screen.getByTestId('b')).toHaveAttribute('tabindex', '0');
     });
-  });
-
-  describe('tab stop', () => {
-    it('falls back to the first enabled radio when the selection changes to a disabled one', async () => {
-      function App({ value }: { value: string }) {
-        return (
-          <RadioGroup value={value}>
-            <Radio.Root value="a">A</Radio.Root>
-            <Radio.Root value="b" disabled>
-              B
-            </Radio.Root>
-            <Radio.Root value="c">C</Radio.Root>
-          </RadioGroup>
-        );
-      }
-      const { user, setProps } = await render(<App value="c" />);
-      expect(screen.getByText('C').tabIndex).toBe(0);
-      await setProps({ value: 'b' });
-      await user.tab();
-      expect(screen.getByText('A')).toHaveFocus();
-    });
-
-    it.skipIf(isJSDOM).each([
-      { name: 'keeps the visible fallback', initialValue: 'b', hideB: true, expected: 'a' },
-      { name: 'follows a selection change', initialValue: 'a', hideB: false, expected: 'b' },
-    ])(
-      '$name when an ancestor has hidden visibility',
-      async ({ initialValue, hideB, expected }) => {
-        function App({ value }: { value: string }) {
-          return (
-            <div data-testid="wrapper">
-              <RadioGroup value={value}>
-                <Radio.Root value="a" data-testid="a" />
-                <Radio.Root
-                  value="b"
-                  data-testid="b"
-                  style={{ visibility: hideB ? 'hidden' : undefined }}
-                />
-              </RadioGroup>
-            </div>
-          );
-        }
-
-        const { user, setProps } = await render(<App value={initialValue} />);
-        const wrapper = screen.getByTestId('wrapper');
-        expect(screen.getByTestId('a').tabIndex).toBe(0);
-
-        wrapper.style.visibility = 'hidden';
-        await setProps({ value: 'b' });
-        // CSS can reveal the group without rendering the radios again.
-        wrapper.style.visibility = '';
-        await user.tab();
-        expect(screen.getByTestId(expected)).toHaveFocus();
-      },
-    );
-
-    // jsdom can't tell that an ancestor hides an element.
-    it.skipIf(isJSDOM)(
-      'stays on a visible radio when an update runs inside closed details',
-      async () => {
-        function App({ label }: { label: string }) {
-          return (
-            <details open data-testid="details">
-              <summary>Options</summary>
-              <RadioGroup value="b">
-                <Radio.Root value="a" data-testid="a">
-                  {label}
-                </Radio.Root>
-                <label hidden>
-                  <Radio.Root value="b" data-testid="b" />
-                </label>
-              </RadioGroup>
-            </details>
-          );
-        }
-
-        const { user, setProps } = await render(<App label="One" />);
-        const details = screen.getByTestId<HTMLDetailsElement>('details');
-        const summary = screen.getByText('Options');
-        expect(screen.getByTestId('a')).toHaveAttribute('tabindex', '0');
-
-        await user.click(summary);
-        expect(details.open).toBe(false);
-        await setProps({ label: 'Two' });
-        await user.click(summary);
-        expect(details.open).toBe(true);
-
-        await act(async () => summary.focus());
-        await user.tab();
-        expect(screen.getByTestId('a')).toHaveFocus();
-      },
-    );
-
-    it.each([
-      { name: 'checked radio', value: 'b', expected: 'b' },
-      { name: 'first enabled radio', value: 'c', expected: 'a' },
-    ])(
-      'moves to the $name when the focused native radio is disabled',
-      async ({ value, expected }) => {
-        function App({ disabled }: { disabled: boolean }) {
-          return (
-            <RadioGroup value={value}>
-              <Radio.Root value="a" nativeButton render={<button />} data-testid="a" />
-              <Radio.Root value="b" nativeButton render={<button />} data-testid="b" />
-              <Radio.Root
-                value="c"
-                nativeButton
-                render={<button />}
-                data-testid="c"
-                disabled={disabled}
-              />
-            </RadioGroup>
-          );
-        }
-
-        const { setProps } = await render(<App disabled={false} />);
-        await act(async () => screen.getByTestId('c').focus());
-        expect(screen.getByTestId('c')).toHaveAttribute('tabindex', '0');
-
-        await setProps({ disabled: true });
-        expect(screen.getByTestId(expected)).toHaveAttribute('tabindex', '0');
-        expect(screen.getByTestId('c')).toHaveAttribute('tabindex', '-1');
-      },
-    );
   });
 
   describe('prop: value', () => {

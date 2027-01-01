@@ -27,9 +27,9 @@ describe('<Menubar />', () => {
 
   compositeTabStopTests({
     render,
-    group: (children, style) => <Menubar style={style}>{children}</Menubar>,
-    item: (_id, props) => (
-      <Menu.Root>
+    group: (items) => <Menubar>{items}</Menubar>,
+    item: ({ key, ...props }) => (
+      <Menu.Root key={key}>
         <Menu.Trigger {...props} />
       </Menu.Root>
     ),
@@ -1368,58 +1368,6 @@ describe('<Menubar />', () => {
       // The disabled first trigger must not swallow the only tab stop.
       await user.tab();
       expect(editTrigger).toHaveFocus();
-    });
-
-    it('moves the tab stop when the trigger holding it becomes disabled', async () => {
-      function App({ disabled }: { disabled: boolean }) {
-        return (
-          <Menubar>
-            <Menu.Root>
-              <Menu.Trigger disabled={disabled} data-testid="file-trigger">
-                File
-              </Menu.Trigger>
-            </Menu.Root>
-            <Menu.Root>
-              <Menu.Trigger data-testid="edit-trigger">Edit</Menu.Trigger>
-            </Menu.Root>
-          </Menubar>
-        );
-      }
-
-      const { setProps, user } = await render(<App disabled={false} />, { strict: false });
-      expect(screen.getByTestId('file-trigger')).toHaveAttribute('tabindex', '0');
-
-      await setProps({ disabled: true });
-      expect(screen.getByTestId('file-trigger')).toHaveAttribute('tabindex', '-1');
-
-      await user.tab();
-      expect(screen.getByTestId('edit-trigger')).toHaveFocus();
-    });
-
-    it('moves off a disabled trigger after the list was emptied and repopulated', async () => {
-      function App({ disabled }: { disabled: boolean[] }) {
-        return (
-          <Menubar>
-            {disabled.map((off, i) => (
-              <Menu.Root key={i}>
-                <Menu.Trigger disabled={off}>{i === 0 ? 'File' : 'Edit'}</Menu.Trigger>
-              </Menu.Root>
-            ))}
-          </Menubar>
-        );
-      }
-      const { setProps, user } = await render(<App disabled={[true, false]} />, { strict: false });
-      expect(screen.getByText('Edit').tabIndex).toBe(0);
-
-      await setProps({ disabled: [] });
-      expect(screen.queryByText('Edit')).toBeNull();
-      await setProps({ disabled: [true, true] });
-      await setProps({ disabled: [false, false] });
-      expect(screen.getByText('Edit').tabIndex).toBe(0);
-
-      await setProps({ disabled: [false, true] });
-      await user.tab();
-      expect(screen.getByText('File')).toHaveFocus();
     });
 
     it('disables menu items while the menubar is disabled', async () => {

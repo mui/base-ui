@@ -12,11 +12,6 @@ export interface CompositeRootContext {
    * so they need to be forwarded manually using this function.
    */
   relayKeyboardEvent: (event: React.KeyboardEvent<any>) => void;
-  /**
-   * Moves the tab stop back to the active item, or off an item that became disabled.
-   * Pass the rendering item's index to check eligibility without resetting manual navigation.
-   */
-  syncTabStop: (itemIndex?: number) => void;
 }
 
 export const CompositeRootContext = React.createContext<CompositeRootContext | undefined>(

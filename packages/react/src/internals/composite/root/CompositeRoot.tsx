@@ -9,6 +9,7 @@ import { useRenderElement } from '../../useRenderElement';
 import type { UseRenderElementComponentProps } from '../../useRenderElement';
 import type { BaseUIComponentProps, BaseUIEvent } from '../../types';
 import type { ModifierKey } from '../composite';
+import type { DisabledIndices } from '../listIndex';
 import type { CompositeGridNavigator } from './gridNavigation';
 import { useDirection } from '../../direction-context/DirectionContext';
 import type { StateAttributesMapping } from '../../getStateAttributesProps';
@@ -28,7 +29,7 @@ export function CompositeRoot<Metadata extends {}, State extends Record<string, 
     loopFocus,
     onLoop,
     enableHomeAndEndKeys,
-    onMapChange: onMapChangeProp,
+    onMapChange,
     stopEventPropagation = true,
     rootRef,
     disabledIndices,
@@ -46,9 +47,8 @@ export function CompositeRoot<Metadata extends {}, State extends Record<string, 
     highlightedIndex,
     onHighlightedIndexChange,
     elementsRef,
-    onMapChange: onMapChangeUnwrapped,
+    resolveTabStop,
     relayKeyboardEvent,
-    syncTabStop,
   } = useCompositeRoot({
     grid,
     loopFocus,
@@ -77,25 +77,16 @@ export function CompositeRoot<Metadata extends {}, State extends Record<string, 
       onHighlightedIndexChange,
       highlightItemOnHover,
       relayKeyboardEvent,
-      syncTabStop,
     }),
-    [
-      highlightedIndex,
-      onHighlightedIndexChange,
-      highlightItemOnHover,
-      relayKeyboardEvent,
-      syncTabStop,
-    ],
+    [highlightedIndex, onHighlightedIndexChange, highlightItemOnHover, relayKeyboardEvent],
   );
 
   return (
     <CompositeRootContext.Provider value={contextValue}>
       <CompositeList<Metadata>
         elementsRef={elementsRef}
-        onMapChange={(newMap) => {
-          onMapChangeProp?.(newMap);
-          onMapChangeUnwrapped(newMap);
-        }}
+        onMapChange={onMapChange}
+        onFlush={resolveTabStop}
       >
         {element}
       </CompositeList>
@@ -137,7 +128,7 @@ export interface CompositeRootProps<Metadata, State extends Record<string, any>>
   onKeyDown?: ((event: BaseUIEvent<React.KeyboardEvent>) => void) | undefined;
   stopEventPropagation?: boolean | undefined;
   rootRef?: React.RefObject<HTMLElement | null> | undefined;
-  disabledIndices?: number[] | undefined;
+  disabledIndices?: DisabledIndices | undefined;
   modifierKeys?: ModifierKey[] | undefined;
   highlightItemOnHover?: boolean | undefined;
 }

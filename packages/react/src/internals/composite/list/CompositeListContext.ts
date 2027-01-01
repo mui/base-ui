@@ -17,6 +17,8 @@ export interface CompositeListRegistration<Metadata> {
 export interface CompositeListContextValue<Metadata> {
   register: (node: Element, registration: CompositeListRegistration<Metadata>) => void;
   unregister: (node: Element) => void;
+  /** Requests a flush for a change the list doesn't track, such as an item becoming disabled. */
+  invalidate: () => void;
   /** Called with each published map, before the list's own `onMapChange`. */
   subscribeMapChange: (fn: (map: Map<Element, Metadata>) => void) => () => void;
   /** Reserves the next render-order index for an item rendering before the list resolves it. */
@@ -28,6 +30,7 @@ export interface CompositeListContextValue<Metadata> {
 export const CompositeListContext = React.createContext<CompositeListContextValue<any>>({
   register: NOOP,
   unregister: NOOP,
+  invalidate: NOOP,
   subscribeMapChange: () => NOOP,
   guessIndex: () => -1,
 });

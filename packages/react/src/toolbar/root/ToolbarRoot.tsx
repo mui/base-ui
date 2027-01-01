@@ -1,5 +1,6 @@
 'use client';
 import * as React from 'react';
+import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import type {
   BaseUIComponentProps,
   Orientation as BaseOrientation,
@@ -26,21 +27,19 @@ export const ToolbarRoot = React.forwardRef(function ToolbarRoot(
     ...elementProps
   } = componentProps;
 
-  const [itemMap, setItemMap] = React.useState(
-    () => new Map<Node, CompositeMetadata<ToolbarRoot.ItemMetadata>>(),
+  const itemsRef = React.useRef<ToolbarRoot.ItemMetadata[]>([]);
+
+  const handleMapChange = useStableCallback(
+    (itemMap: Map<Node, CompositeMetadata<ToolbarRoot.ItemMetadata>>) => {
+      itemsRef.current = Array.from(itemMap.values());
+    },
   );
 
-  const disabledIndices = React.useMemo(() => {
-    const output: number[] = [];
-    for (const itemMetadata of itemMap.values()) {
-      // Only items that are disabled and not focusable when disabled
-      // are removed from roving focus.
-      if (itemMetadata.disabled && !itemMetadata.focusableWhenDisabled) {
-        output.push(itemMetadata.index);
-      }
-    }
-    return output;
-  }, [itemMap]);
+  // Only items that are disabled and not focusable when disabled are removed from roving focus.
+  const isIndexDisabled = useStableCallback((index: number) => {
+    const item = itemsRef.current[index];
+    return item.disabled && !item.focusableWhenDisabled;
+  });
 
   const toolbarRootContext: ToolbarRootContext = React.useMemo(
     () => ({
@@ -64,9 +63,9 @@ export const ToolbarRoot = React.forwardRef(function ToolbarRoot(
         state={state}
         refs={[forwardedRef]}
         props={[defaultProps, elementProps]}
-        disabledIndices={disabledIndices}
+        disabledIndices={isIndexDisabled}
         loopFocus={loopFocus}
-        onMapChange={setItemMap}
+        onMapChange={handleMapChange}
         orientation={orientation}
       />
     </ToolbarRootContext.Provider>

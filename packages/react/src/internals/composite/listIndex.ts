@@ -370,7 +370,7 @@ export function isListIndexDisabled(
   list: ReadonlyArray<HTMLElement | null>,
   index: number,
   disabledIndices?: DisabledIndices,
-  isVisible: (element: HTMLElement) => boolean = isElementVisible,
+  ignoreAncestorVisibility = false,
 ) {
   const isExplicitlyDisabled =
     typeof disabledIndices === 'function'
@@ -394,7 +394,7 @@ export function isListIndexDisabled(
   }
 
   // Checked last because resolving visibility is the costly part.
-  return !isVisible(element);
+  return ignoreAncestorVisibility ? element.hidden : !isElementVisible(element);
 }
 
 export function isHiddenByStyles(styles: CSSStyleDeclaration) {

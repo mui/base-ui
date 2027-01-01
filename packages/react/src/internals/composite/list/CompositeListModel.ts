@@ -92,6 +92,7 @@ export class CompositeListModel<Metadata> {
           this.#markDirty();
         }
       },
+      invalidate: () => this.#markDirty(),
       subscribeMapChange: (fn) => {
         this.#listeners ??= new Set();
         const listeners = this.#listeners;
