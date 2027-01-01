@@ -718,8 +718,9 @@ describe('<Slider.Control />', () => {
     expect(getValues()).toEqual(props.defaultValue);
 
     fireEvent.pointerDown(thumb, { buttons: 1, clientX: from });
-    fireEvent.pointerMove(document.body, { buttons: 1, clientX: to });
+    expect(getValues()).toEqual(props.defaultValue);
 
+    fireEvent.pointerMove(document.body, { buttons: 1, clientX: to });
     expect(getValues()).toEqual(expected);
   });
 
