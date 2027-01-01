@@ -663,6 +663,68 @@ describe('<Slider.Control />', () => {
 
   it.each([
     {
+      name: 'moves a thumb while two other thumbs are closer than the minimum distance',
+      props: {
+        defaultValue: [10, 12, 50],
+        minStepsBetweenValues: 5,
+        thumbCollisionBehavior: 'none' as const,
+      },
+      index: 2,
+      from: 50,
+      to: 70,
+      expected: [10, 12, 70],
+    },
+    {
+      name: 'pushes a neighbor when the step is a repeating decimal',
+      props: { defaultValue: [1, 2], max: 10, step: 1 / 3, minStepsBetweenValues: 1 },
+      index: 0,
+      from: 10,
+      to: 50,
+      expected: [5, 5.333333333333],
+    },
+    {
+      name: 'pushes when the track fits every minimum distance',
+      props: { defaultValue: [0, 5, 10], max: 10, minStepsBetweenValues: 4 },
+      index: 0,
+      from: 0,
+      to: 20,
+      expected: [2, 6, 10],
+    },
+    {
+      name: 'keeps the values when the track cannot fit every minimum distance',
+      props: { defaultValue: [0, 5, 10], max: 10, minStepsBetweenValues: 8 },
+      index: 0,
+      from: 0,
+      to: 20,
+      expected: [0, 5, 10],
+    },
+  ])('$name on drag', async ({ props, index, from, to, expected }) => {
+    await render(
+      <Slider.Root {...props}>
+        <Slider.Control data-testid="control">
+          {props.defaultValue.map((value, thumbIndex) => (
+            <Slider.Thumb key={value} index={thumbIndex} data-testid={`thumb-${thumbIndex}`} />
+          ))}
+        </Slider.Control>
+      </Slider.Root>,
+    );
+
+    const control = screen.getByTestId('control');
+    const thumb = screen.getByTestId(`thumb-${index}`);
+    vi.spyOn(control, 'getBoundingClientRect').mockImplementation(getHorizontalSliderRect);
+    vi.spyOn(thumb, 'getBoundingClientRect').mockReturnValue(new DOMRect(from - 10, 0, 20, 10));
+    const getValues = () =>
+      screen.getAllByRole('slider').map((slider) => Number(slider.getAttribute('aria-valuenow')));
+    expect(getValues()).toEqual(props.defaultValue);
+
+    fireEvent.pointerDown(thumb, { buttons: 1, clientX: from });
+    fireEvent.pointerMove(document.body, { buttons: 1, clientX: to });
+
+    expect(getValues()).toEqual(expected);
+  });
+
+  it.each([
+    {
       name: 'horizontal',
       orientation: 'horizontal' as const,
       controlRect: new DOMRect(0, 0, 100, 10),

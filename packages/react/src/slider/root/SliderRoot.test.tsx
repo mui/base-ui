@@ -816,6 +816,126 @@ describe('<Slider.Root />', () => {
       expect(handleValueChange.mock.calls.length).toBe(3);
       expect(handleValueChange.mock.calls[2][0]).toEqual([46, 50]);
     });
+
+    it.each([
+      {
+        name: 'End across several decimal steps',
+        props: { defaultValue: [0, 0.5], step: 0.1, minStepsBetweenValues: 3, max: 1 },
+        index: 0,
+        keys: '[End]',
+        bound: 'aria-valuemax',
+        expected: '0.2',
+      },
+      {
+        name: 'Home across several decimal steps',
+        props: { defaultValue: [0.3, 1], step: 0.1, minStepsBetweenValues: 3, max: 1 },
+        index: 1,
+        keys: '[Home]',
+        bound: 'aria-valuemin',
+        expected: '0.6',
+      },
+      {
+        name: 'PageUp',
+        props: { defaultValue: [20, 30], minStepsBetweenValues: 5 },
+        index: 0,
+        keys: '[PageUp]',
+        bound: 'aria-valuemax',
+        expected: '25',
+      },
+      {
+        name: 'PageDown',
+        props: { defaultValue: [20, 30], minStepsBetweenValues: 5 },
+        index: 1,
+        keys: '[PageDown]',
+        bound: 'aria-valuemin',
+        expected: '25',
+      },
+      {
+        name: 'Shift+ArrowRight',
+        props: { defaultValue: [20, 30], minStepsBetweenValues: 5 },
+        index: 0,
+        keys: '{Shift>}[ArrowRight]{/Shift}',
+        bound: 'aria-valuemax',
+        expected: '25',
+      },
+    ])(
+      'stops a thumb at its exposed bound with $name',
+      async ({ props, index, keys, bound, expected }) => {
+        const { user } = await render(<TestRangeSlider {...props} />);
+        const slider = screen.getAllByRole('slider')[index];
+        await act(async () => slider.focus());
+        expect(slider).toHaveAttribute('aria-valuenow', String(props.defaultValue[index]));
+        expect(slider).toHaveAttribute(bound, expected);
+
+        await user.keyboard(keys);
+
+        expect(slider).toHaveAttribute('aria-valuenow', expected);
+      },
+    );
+
+    it('stops a thumb at its exposed bound when the native input changes', async () => {
+      const handleValueChange = vi.fn();
+      await render(
+        <TestRangeSlider
+          defaultValue={[20, 30]}
+          minStepsBetweenValues={5}
+          onValueChange={handleValueChange}
+        />,
+      );
+
+      fireEvent.change(screen.getAllByRole('slider')[0], { target: { value: 28 } });
+
+      expect(handleValueChange).toHaveBeenCalledExactlyOnceWith([25, 30], expect.anything());
+    });
+
+    it('moves a thumb while two other thumbs are closer than the minimum', async () => {
+      const handleValueChange = vi.fn();
+      const { user } = await render(
+        <TestMultiThumbSlider
+          defaultValue={[10, 12, 50]}
+          minStepsBetweenValues={5}
+          onValueChange={handleValueChange}
+        />,
+      );
+      await act(async () => screen.getAllByRole('slider')[2].focus());
+
+      await user.keyboard(`[${ARROW_RIGHT}]`);
+
+      expect(handleValueChange).toHaveBeenCalledExactlyOnceWith([10, 12, 51], expect.anything());
+    });
+
+    it('keeps range values sorted when Home reaches a neighbor with repeating decimals', async () => {
+      const handleValueChange = vi.fn();
+      const { user } = await render(
+        <TestRangeSlider defaultValue={[100 / 3, 80]} onValueChange={handleValueChange} />,
+      );
+      await act(async () => screen.getAllByRole('slider')[1].focus());
+
+      await user.keyboard(`[${HOME}]`);
+
+      expect(handleValueChange).toHaveBeenCalledExactlyOnceWith(
+        [100 / 3, 100 / 3],
+        expect.anything(),
+      );
+    });
+
+    it('only lets a thumb that starts too close move away from its neighbor', async () => {
+      const handleValueChange = vi.fn();
+      const { user } = await render(
+        <TestRangeSlider
+          defaultValue={[78, 80]}
+          minStepsBetweenValues={5}
+          onValueChange={handleValueChange}
+        />,
+      );
+      await act(async () => screen.getAllByRole('slider')[0].focus());
+
+      await user.keyboard(`[${ARROW_RIGHT}]`);
+      expect(handleValueChange).not.toHaveBeenCalled();
+
+      await user.keyboard(`[${ARROW_LEFT}]`);
+      expect(handleValueChange).toHaveBeenCalledExactlyOnceWith([77, 80], expect.anything());
+    });
   });
 
   describe('prop: onValueCommitted', () => {

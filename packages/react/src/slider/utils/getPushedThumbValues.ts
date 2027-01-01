@@ -1,4 +1,5 @@
 import { clamp } from '@base-ui/utils/clamp';
+import { roundFloatNoise } from './getThumbBounds';
 
 /**
  * Returns a new array of slider values where attempting to move the thumb at `index`
@@ -21,6 +22,13 @@ export function getPushedThumbValues(
   const minValueDifference = step * minStepsBetweenValues;
   const lastIndex = nextValues.length - 1;
   const baseInitialValues = initialValues ?? values;
+
+  // The track is too short for every gap, so no push can satisfy them.
+  const requiredLength = roundFloatNoise(lastIndex * minValueDifference);
+  const trackLength = roundFloatNoise(max - min);
+  if (requiredLength > trackLength) {
+    return nextValues;
+  }
 
   // The bounds that leave room for the other thumbs on each side.
   const getLowerBound = (i: number) => min + i * minValueDifference;
@@ -46,7 +54,7 @@ export function getPushedThumbValues(
   }
 
   for (let i = 0; i <= lastIndex; i += 1) {
-    nextValues[i] = Number(nextValues[i].toFixed(12));
+    nextValues[i] = roundFloatNoise(nextValues[i]);
   }
 
   return nextValues;
