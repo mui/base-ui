@@ -69,6 +69,31 @@ describe('<Select.Trigger />', () => {
     },
   );
 
+  it('closes on a trigger click after opening with ArrowDown', async () => {
+    const { user } = await render(
+      <Select.Root>
+        <Select.Trigger>Fruit</Select.Trigger>
+        <Select.Portal>
+          <Select.Positioner alignItemWithTrigger={false}>
+            <Select.Popup>
+              <Select.Item value="a">Apple</Select.Item>
+            </Select.Popup>
+          </Select.Positioner>
+        </Select.Portal>
+      </Select.Root>,
+    );
+
+    const trigger = screen.getByRole('combobox');
+    await user.tab();
+    await user.keyboard('{ArrowDown}');
+    await screen.findByRole('option');
+
+    await user.click(trigger);
+    await waitFor(() => {
+      expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    });
+  });
+
   it('keeps a non-aligned popup open when focus lands on the trigger', async () => {
     // Focusing the trigger starts its deferred `forceMount` timer, which settles after the
     // assertions below.
