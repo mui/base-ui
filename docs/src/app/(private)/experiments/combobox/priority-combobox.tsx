@@ -1,12 +1,15 @@
 'use client';
 import * as React from 'react';
 import { Combobox } from '@base-ui/react/combobox';
+import comboboxStyles from './combobox.module.css';
+import formStyles from '../forms/form.module.css';
 import styles from './priority-combobox.module.css';
+import { ExperimentHeader } from '../_components/ExperimentHeader';
 
 function CustomCombobox(props: { items: Priority[] }) {
   return (
     <Combobox.Root items={props.items} defaultValue={props.items?.[0]} autoHighlight>
-      <Combobox.Trigger className={styles.Trigger}>
+      <Combobox.Trigger aria-label="Priority" className={formStyles.Button}>
         <Combobox.Value>
           {(priority: Priority) => (
             <div className={styles.TriggerValue}>
@@ -17,21 +20,33 @@ function CustomCombobox(props: { items: Priority[] }) {
         </Combobox.Value>
       </Combobox.Trigger>
       <Combobox.Portal>
-        <Combobox.Positioner align="start" sideOffset={4} disableAnchorTracking={true}>
-          <Combobox.Popup className={styles.Popup} aria-label="Select priority">
+        <Combobox.Positioner
+          className={comboboxStyles.Positioner}
+          align="start"
+          sideOffset={4}
+          disableAnchorTracking={true}
+        >
+          <Combobox.Popup
+            className={`${comboboxStyles.Popup} ${styles.Popup}`}
+            aria-label="Select priority"
+          >
             <div className={styles.InputRow}>
               <Combobox.Input placeholder="Set priority to…" className={styles.Input} />
               <div className={styles.ShortcutKey}>P</div>
             </div>
             <Combobox.Separator className={styles.Separator} />
-            <Combobox.Empty className={styles.Empty}>No priority found.</Combobox.Empty>
-            <Combobox.List className={styles.List}>
+            <Combobox.Empty className={comboboxStyles.Empty}>No priority found.</Combobox.Empty>
+            <Combobox.List className={comboboxStyles.List}>
               {(priority: Priority) => (
-                <Combobox.Item key={priority.code} value={priority} className={styles.Item}>
-                  <div className={styles.ItemIcon}>{priority.icon}</div>
-                  <div className={styles.ItemText}>{priority.label ?? priority.value}</div>
-                  <Combobox.ItemIndicator className={styles.ItemIndicator}>
-                    <CheckIcon className={styles.ItemIndicatorIcon} />
+                <Combobox.Item
+                  key={priority.code}
+                  value={priority}
+                  className={`${comboboxStyles.Item} ${styles.Item}`}
+                >
+                  <div>{priority.icon}</div>
+                  <div>{priority.label ?? priority.value}</div>
+                  <Combobox.ItemIndicator>
+                    <CheckIcon />
                   </Combobox.ItemIndicator>
                   <div className={styles.ItemCode}>{priority.code}</div>
                 </Combobox.Item>
@@ -45,7 +60,14 @@ function CustomCombobox(props: { items: Priority[] }) {
 }
 
 export default function PriorityCombobox() {
-  return <CustomCombobox items={priorities} />;
+  return (
+    <React.Fragment>
+      <ExperimentHeader title="Issue priority">
+        Type a priority and press Enter to select the highlighted match.
+      </ExperimentHeader>
+      <CustomCombobox items={priorities} />
+    </React.Fragment>
+  );
 }
 
 interface Priority {
@@ -144,7 +166,7 @@ function SignalMediumIcon(props: React.ComponentProps<'svg'>) {
       <path strokeWidth="4" d="M2 20h.01" />
       <path strokeWidth="4" d="M8 20v-4" />
       <path strokeWidth="4" d="M14 20v-8" />
-      <path strokeWidth="4" d="M20 20V8" stroke="lightgrey" />
+      <path strokeWidth="4" d="M20 20V8" strokeOpacity={0.25} />
     </svg>
   );
 }
@@ -164,8 +186,8 @@ function SignalLowIcon(props: React.ComponentProps<'svg'>) {
     >
       <path strokeWidth="4" d="M2 20h.01" />
       <path strokeWidth="4" d="M8 20v-4" />
-      <path strokeWidth="4" d="M14 20v-8" stroke="lightgrey" />
-      <path strokeWidth="4" d="M20 20V8" stroke="lightgrey" />
+      <path strokeWidth="4" d="M14 20v-8" strokeOpacity={0.25} />
+      <path strokeWidth="4" d="M20 20V8" strokeOpacity={0.25} />
     </svg>
   );
 }

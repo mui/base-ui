@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { Store } from '@base-ui/utils/store';
 import { NOOP } from '@base-ui/utils/empty';
 import * as ReactDOM from 'react-dom';
 import { expect, describe, beforeEach, it } from 'vitest';
@@ -6,6 +7,8 @@ import { act, fireEvent, screen, waitFor } from '@mui/internal-test-utils';
 import { createRenderer, resetBrowserPointer } from '#test-utils';
 import { Menu } from '@base-ui/react/menu';
 import * as FilterDropdown from '../../../test/filterDropdown';
+
+const hostStore = new Store({ activeIndex: null });
 
 describe('<FilterDropdown.Root />', () => {
   beforeEach(resetBrowserPointer);
@@ -429,20 +432,11 @@ describe('<FilterDropdown.Root />', () => {
 function TestFilterDropdownRoot(
   props: Omit<
     React.ComponentProps<typeof FilterDropdown.Root>,
-    'listRef' | 'getActiveIndex' | 'setActiveIndex'
+    'listRef' | 'hostStore' | 'setActiveIndex'
   >,
 ) {
   const listRef = React.useRef<Array<HTMLElement | null>>([]);
   return (
-    <FilterDropdown.Root
-      {...props}
-      listRef={listRef}
-      getActiveIndex={getNoActiveIndex}
-      setActiveIndex={NOOP}
-    />
+    <FilterDropdown.Root {...props} listRef={listRef} hostStore={hostStore} setActiveIndex={NOOP} />
   );
-}
-
-function getNoActiveIndex() {
-  return null;
 }

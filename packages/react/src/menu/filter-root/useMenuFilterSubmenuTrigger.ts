@@ -82,5 +82,5 @@ export function useMenuFilterSubmenuTrigger(params: MenuFilterItemParams): MenuF
     return { visible: true, ref: null, props };
   }
 
-  return { visible: visible || mounted, ref, props };
+  return { visible: visible || mounted, filteredOut: !visible, ref, props };
 }

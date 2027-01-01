@@ -27,6 +27,7 @@ export const ComboboxInputGroup = React.forwardRef(function ComboboxInputGroup(
   const open = store.useState('open');
   const comboboxDisabled = store.useField('disabled');
   const readOnly = store.useField('readOnly');
+  const required = store.useField('required');
   const hasSelectedValue = store.useState('hasSelectedValue');
   const selectionMode = store.useField('selectionMode');
 
@@ -40,6 +41,7 @@ export const ComboboxInputGroup = React.forwardRef(function ComboboxInputGroup(
     open,
     disabled,
     readOnly,
+    required,
     popupSide,
     listEmpty,
     placeholder,
@@ -78,6 +80,10 @@ export interface ComboboxInputGroupState extends FieldRoot.State {
    * Whether the component should ignore user edits.
    */
   readOnly: boolean;
+  /**
+   * Whether the combobox is required.
+   */
+  required: boolean;
   /**
    * Indicates which side the corresponding popup is positioned relative to its anchor.
    */

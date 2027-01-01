@@ -1,6 +1,8 @@
 'use client';
 import * as React from 'react';
 import { inertValue } from '@base-ui/utils/inertValue';
+import { activeElement } from '@base-ui/utils/shadowDom';
+import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { useTimeout } from '@base-ui/utils/useTimeout';
 import { PopupTreeNode } from '../../utils/popups/tree/PopupTree';
 import { MenuPositionerContext } from './MenuPositionerContext';
@@ -189,6 +191,21 @@ export const MenuPositioner = React.forwardRef(function MenuPositioner(
     backdropCutout = triggerElement as HTMLElement | null;
   }
 
+  const handleMapChange = useStableCallback(() => {
+    // Items added, removed or reordered can move the focused item, and the highlight follows it.
+    const { activeItem } = store.context;
+    if (activeItem && activeItem === activeElement(activeItem)) {
+      store.highlightItem(activeItem, REASONS.none);
+    }
+
+    syncHighlightedItem();
+
+    // Another item can take the highlighted index, such as when the highlighted one is removed.
+    const { activeIndex } = store.state;
+    store.context.activeItem =
+      activeIndex === null ? undefined : store.context.itemDomElements.current[activeIndex];
+  });
+
   return (
     <MenuPositionerContext.Provider value={positioner}>
       {mounted && isModal && (
@@ -202,7 +219,7 @@ export const MenuPositioner = React.forwardRef(function MenuPositioner(
         <CompositeList
           elementsRef={store.context.itemDomElements}
           labelsRef={store.context.itemLabels}
-          onMapChange={syncHighlightedItem}
+          onMapChange={handleMapChange}
         >
           {element}
         </CompositeList>

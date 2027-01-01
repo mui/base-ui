@@ -2,17 +2,23 @@
   display: flex;
   flex-direction: column;
   gap: 2rem;
-  padding: 2rem;
+  width: 100%;
+  max-width: 30rem;
+  font-size: 0.875rem;
+  line-height: 1.375rem;
 }
 
 .Heading {
   margin: 0 0 0.5rem;
   font-size: 1rem;
-  font-weight: 600;
+  font-weight: 700;
 }
 
-.ScrollAreaRoot {
+.ScrollAreaRoot,
+.NativeScroller {
   width: 400px;
+  max-width: 100%;
+  outline: 1px solid var(--color-ink);
 }
 
 .ScrollAreaViewport {
@@ -21,7 +27,6 @@
 }
 
 .NativeScroller {
-  width: 400px;
   overflow-x: auto;
   scroll-snap-type: x mandatory;
 }
@@ -38,11 +43,11 @@
   width: 200px;
   height: 120px;
   scroll-snap-align: start;
-  background: #f5f5f5;
+  background: var(--color-hover);
   font-size: 2rem;
 
   &:nth-child(even) {
-    background: #e0e0e0;
+    background: var(--color-active);
   }
 }
 
@@ -52,11 +57,10 @@
      thickness, leaving its width to `--scroll-area-thumb-width`. */
   flex-direction: column;
   height: 10px;
-  background: rgb(0 0 0 / 0.05);
+  background: var(--color-line);
 }
 
 .ScrollAreaThumb {
   flex: 1;
-  border-radius: 20px;
-  background: rgb(0 0 0 / 0.5);
+  background: var(--color-ink);
 }

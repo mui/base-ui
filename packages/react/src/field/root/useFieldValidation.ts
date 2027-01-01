@@ -190,7 +190,7 @@ export function useFieldValidation(
         state: validityState,
         error: errors[0] ?? '',
         errors,
-        initialValue: validityData.initialValue,
+        initialValue: 'initialValue' in params.field ? params.field.initialValue : null,
       };
 
       const currentFieldData = fields.get(fieldKey);

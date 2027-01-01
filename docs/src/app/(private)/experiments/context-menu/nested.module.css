@@ -1,0 +1,163 @@
+.Root {
+  width: min(100%, 42rem);
+}
+
+.Section + .Section {
+  margin-top: 2rem;
+}
+
+.SectionTitle {
+  margin-bottom: 0.5rem;
+  font-size: 1.125rem;
+  line-height: 1.5rem;
+}
+
+.Description {
+  margin-bottom: 1rem;
+  color: var(--color-muted);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+
+.Popup180 {
+  min-width: min(180px, 100vw - 1rem);
+}
+
+.Popup160 {
+  min-width: min(160px, 100vw - 1rem);
+}
+
+.Popup220 {
+  min-width: min(220px, 100vw - 1rem);
+}
+
+.ItemDanger:not([data-highlighted]) {
+  color: var(--color-red);
+}
+
+.ContextBox,
+.ContextBoxInner {
+  border: 1px solid var(--accent);
+  background: color-mix(in srgb, var(--accent) 6%, var(--color-surface));
+  color: var(--accent);
+  text-align: center;
+  -webkit-user-select: none;
+  user-select: none;
+
+  &[data-popup-open] {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+    background: color-mix(in srgb, var(--accent) 12%, var(--color-surface));
+  }
+}
+
+.ContextBox {
+  padding: clamp(1rem, 4vw, 2rem);
+}
+
+.ContextBoxInner {
+  display: inline-block;
+  padding: 1rem;
+  margin-top: 1rem;
+}
+
+.ContextBoxCenter {
+  margin-top: 1rem;
+  display: flex;
+  justify-content: center;
+}
+
+.Blue {
+  --accent: var(--color-blue);
+}
+
+.Red {
+  --accent: var(--color-red);
+}
+
+.Green {
+  --accent: light-dark(oklch(44% 0.13 150deg), oklch(78% 0.16 150deg));
+}
+
+.Purple {
+  --accent: light-dark(oklch(46% 0.21 302deg), oklch(78% 0.14 302deg));
+}
+
+.Orange {
+  --accent: light-dark(oklch(46% 0.16 41deg), oklch(78% 0.15 55deg));
+}
+
+.Cyan {
+  --accent: light-dark(oklch(44% 0.1 223deg), oklch(78% 0.12 223deg));
+}
+
+.Indigo {
+  --accent: light-dark(oklch(46% 0.23 277deg), oklch(78% 0.13 277deg));
+}
+
+.Disabled {
+  --accent: var(--color-muted);
+  border-style: dashed;
+  background: var(--color-hover);
+}
+
+.LabelPrimary,
+.LabelSecondary {
+  display: block;
+}
+
+.LabelSecondary {
+  margin-top: 0.25rem;
+  color: var(--color-muted);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+
+.PopoverTrigger {
+  margin-top: 0.75rem;
+}
+
+.PopoverPopup {
+  padding: 1rem;
+  transition:
+    transform 100ms ease-out,
+    opacity 100ms ease-out;
+
+  &[data-starting-style],
+  &[data-ending-style] {
+    transform: scale(0.98);
+    opacity: 0;
+  }
+}
+
+.PopoverPopupBody {
+  display: flex;
+  flex-direction: column;
+}
+
+.DisabledToggle {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  cursor: pointer;
+  margin-bottom: 1rem;
+}
+
+.DisabledCheckbox {
+  width: 1rem;
+  height: 1rem;
+}
+
+.DisabledLabel {
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+
+.SpecialTrigger {
+  cursor: context-menu;
+
+  &:hover {
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+}

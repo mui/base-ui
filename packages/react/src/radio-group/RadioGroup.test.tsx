@@ -1599,6 +1599,41 @@ describe('<RadioGroup />', () => {
         fireEvent.click(screen.getByText('Banana'));
         expect(changeSpy.mock.results.at(-1)?.value).toBe('banana');
       });
+
+      it.each([{ nativeButton: false }, { nativeButton: true }])(
+        'gives each radio in a shared Field.Root its own name and control id (nativeButton=$nativeButton)',
+        async ({ nativeButton }) => {
+          await render(
+            <Field.Root name="apples">
+              <Field.Label>Apples</Field.Label>
+              <RadioGroup>
+                {['Fuji', 'Gala'].map((name) => (
+                  <label key={name}>
+                    <Radio.Root
+                      value={name}
+                      nativeButton={nativeButton}
+                      render={nativeButton ? <button /> : undefined}
+                    />
+                    {name}
+                  </label>
+                ))}
+              </RadioGroup>
+            </Field.Root>,
+          );
+
+          expect(screen.getByRole('radiogroup')).toHaveAccessibleName('Apples');
+          expect(screen.getByText('Apples')).not.toHaveAttribute('for');
+
+          const radios = screen.getAllByRole('radio');
+          expect(radios[0]).toHaveAccessibleName('Fuji');
+          expect(radios[1]).toHaveAccessibleName('Gala');
+
+          const controls = nativeButton ? radios : document.querySelectorAll('input[type="radio"]');
+          expect(controls[0].id).not.toBe('');
+          expect(controls[1].id).not.toBe('');
+          expect(controls[0].id).not.toBe(controls[1].id);
+        },
+      );
     });
 
     describe('Field.Description', () => {

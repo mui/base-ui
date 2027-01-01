@@ -81,7 +81,7 @@ export default function ExampleNavigationMenu() {
   );
 }
 
-function Link(props: NavigationMenu.Link.Props) {
+function Link(props: NavigationMenu.Link.Props & { href: string }) {
   return (
     <NavigationMenu.Link
       render={

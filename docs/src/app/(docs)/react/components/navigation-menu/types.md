@@ -25,6 +25,13 @@ Renders a `<nav>` element at the root, or `<div>` element when nested.
 | style                | `React.CSSProperties \| ((state: NavigationMenu.Root.State) => React.CSSProperties \| undefined)` | -              | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                                                                                                                                                                                                                                                                                 |
 | render               | `ReactElement \| ((props: HTMLProps, state: NavigationMenu.Root.State) => ReactElement)`          | -              | Allows you to replace the component's HTML element&#xA;with a different tag, or compose it with another component. Accepts a `ReactElement` or a function that returns the element to render.                                                                                                                                                                                                                               |
 
+**Root Data Attributes:**
+
+| Attribute   | Type | Description                                                                |
+| :---------- | :--- | :------------------------------------------------------------------------- |
+| data-open   | -    | Present when the navigation menu is open.                                  |
+| data-nested | -    | Present when the navigation menu is nested within another navigation menu. |
+
 ### Root.Props
 
 Re-export of [Root](#root) props.
@@ -183,6 +190,12 @@ Renders a `<ul>` element.
 | className | `string \| ((state: NavigationMenu.List.State) => string \| undefined)`                           | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.                                                                                      |
 | style     | `React.CSSProperties \| ((state: NavigationMenu.List.State) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                                                   |
 | render    | `ReactElement \| ((props: HTMLProps, state: NavigationMenu.List.State) => ReactElement)`          | -       | Allows you to replace the component's HTML element&#xA;with a different tag, or compose it with another component. Accepts a `ReactElement` or a function that returns the element to render. |
+
+**List Data Attributes:**
+
+| Attribute | Type | Description                               |
+| :-------- | :--- | :---------------------------------------- |
+| data-open | -    | Present when the navigation menu is open. |
 
 ### List.Props
 
@@ -388,10 +401,10 @@ Renders a `<nav>` element.
 
 **Popup CSS Variables:**
 
-| Variable         | Type     | Description                            |
-| :--------------- | :------- | :------------------------------------- |
-| `--popup-height` | `number` | The fixed height of the popup element. |
-| `--popup-width`  | `number` | The fixed width of the popup element.  |
+| Variable         | Type     | Description                                                                       |
+| :--------------- | :------- | :-------------------------------------------------------------------------------- |
+| `--popup-height` | `string` | The popup's measured height in pixels during size transitions, or `auto` at rest. |
+| `--popup-width`  | `string` | The popup's measured width in pixels during size transitions, or `auto` at rest.  |
 
 ### Popup.Props
 
@@ -488,12 +501,12 @@ Renders a `<div>` element.
 
 **Content Props:**
 
-| Prop        | Type                                                                                                 | Default | Description                                                                                                                                                                                   |
-| :---------- | :--------------------------------------------------------------------------------------------------- | :------ | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| className   | `string \| ((state: NavigationMenu.Content.State) => string \| undefined)`                           | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.                                                                                      |
-| style       | `React.CSSProperties \| ((state: NavigationMenu.Content.State) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                                                   |
-| keepMounted | `boolean`                                                                                            | `false` | Whether to keep the content mounted in the DOM while the popup is closed.&#xA;Ensures the content is present during server-side rendering for web crawlers.                                   |
-| render      | `ReactElement \| ((props: HTMLProps, state: NavigationMenu.Content.State) => ReactElement)`          | -       | Allows you to replace the component's HTML element&#xA;with a different tag, or compose it with another component. Accepts a `ReactElement` or a function that returns the element to render. |
+| Prop        | Type                                                                                                 | Default | Description                                                                                                                                                                                                                                               |
+| :---------- | :--------------------------------------------------------------------------------------------------- | :------ | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| className   | `string \| ((state: NavigationMenu.Content.State) => string \| undefined)`                           | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.                                                                                                                                                  |
+| style       | `React.CSSProperties \| ((state: NavigationMenu.Content.State) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                                                                                                               |
+| keepMounted | `boolean`                                                                                            | `false` | Whether to keep the content mounted in the DOM while it is inactive.&#xA;Ensures the content is present during server-side rendering for web crawlers.&#xA;To also keep it mounted after the menu closes, set `keepMounted` on `<NavigationMenu.Portal>`. |
+| render      | `ReactElement \| ((props: HTMLProps, state: NavigationMenu.Content.State) => ReactElement)`          | -       | Allows you to replace the component's HTML element&#xA;with a different tag, or compose it with another component. Accepts a `ReactElement` or a function that returns the element to render.                                                             |
 
 **Content Data Attributes:**
 
@@ -667,6 +680,17 @@ declare namespace NavigationMenuLinkDataAttributes {
 }
 ```
 
+### NavigationMenuListDataAttributes
+
+Data attributes of [List](#list).
+
+```typescript
+declare namespace NavigationMenuListDataAttributes {
+  /** Present when the navigation menu is open. */
+  const open: 'data-open';
+}
+```
+
 ### NavigationMenuPopupCssVariables
 
 CSS variables of [Popup](#popup).
@@ -674,13 +698,13 @@ CSS variables of [Popup](#popup).
 ```typescript
 declare namespace NavigationMenuPopupCssVariables {
   /**
-   * The fixed width of the popup element.
-   * @type number
+   * The popup's measured width in pixels during size transitions, or `auto` at rest.
+   * @type string
    */
   const popupWidth: '--popup-width';
   /**
-   * The fixed height of the popup element.
-   * @type number
+   * The popup's measured height in pixels during size transitions, or `auto` at rest.
+   * @type string
    */
   const popupHeight: '--popup-height';
 }
@@ -786,6 +810,19 @@ declare namespace NavigationMenuPositionerDataAttributes {
 }
 ```
 
+### NavigationMenuRootDataAttributes
+
+Data attributes of [Root](#root).
+
+```typescript
+declare namespace NavigationMenuRootDataAttributes {
+  /** Present when the navigation menu is open. */
+  const open: 'data-open';
+  /** Present when the navigation menu is nested within another navigation menu. */
+  const nested: 'data-nested';
+}
+```
+
 ### NavigationMenuTriggerDataAttributes
 
 Data attributes of [Trigger](#trigger).
@@ -841,7 +878,7 @@ type OffsetFunction = (data: {
 - `NavigationMenu.Arrow`: `NavigationMenu.Arrow`, `NavigationMenu.Arrow.State`, `NavigationMenu.Arrow.Props`
 - `NavigationMenu.Link`: `NavigationMenu.Link`, `NavigationMenu.Link.State`, `NavigationMenu.Link.Props`
 - `NavigationMenu.Icon`: `NavigationMenu.Icon`, `NavigationMenu.Icon.State`, `NavigationMenu.Icon.Props`
-- `Default`: `NavigationMenuContentDataAttributes`, `NavigationMenuTriggerDataAttributes`, `NavigationMenuPositionerCssVariables`, `NavigationMenuPositionerDataAttributes`, `NavigationMenuBackdropDataAttributes`, `NavigationMenuPopupCssVariables`, `NavigationMenuPopupDataAttributes`, `NavigationMenuArrowDataAttributes`, `NavigationMenuLinkDataAttributes`, `NavigationMenuIconDataAttributes`, `NavigationMenuRootState`, `NavigationMenuRootProps`, `NavigationMenuRootActions`, `NavigationMenuRootChangeEventReason`, `NavigationMenuRootChangeEventDetails`, `NavigationMenuTriggerState`, `NavigationMenuTriggerProps`, `NavigationMenuPortalState`, `NavigationMenuPortalProps`, `NavigationMenuPositionerState`, `NavigationMenuPositionerProps`, `NavigationMenuViewportState`, `NavigationMenuViewportProps`, `NavigationMenuListState`, `NavigationMenuListProps`, `NavigationMenuItemState`, `NavigationMenuItemProps`, `NavigationMenuContentState`, `NavigationMenuContentProps`, `NavigationMenuPopupState`, `NavigationMenuPopupProps`, `NavigationMenuBackdropState`, `NavigationMenuBackdropProps`, `NavigationMenuArrowState`, `NavigationMenuArrowProps`, `NavigationMenuLinkState`, `NavigationMenuLinkProps`, `NavigationMenuIconState`, `NavigationMenuIconProps`
+- `Default`: `NavigationMenuRootDataAttributes`, `NavigationMenuListDataAttributes`, `NavigationMenuContentDataAttributes`, `NavigationMenuTriggerDataAttributes`, `NavigationMenuPositionerCssVariables`, `NavigationMenuPositionerDataAttributes`, `NavigationMenuBackdropDataAttributes`, `NavigationMenuPopupCssVariables`, `NavigationMenuPopupDataAttributes`, `NavigationMenuArrowDataAttributes`, `NavigationMenuLinkDataAttributes`, `NavigationMenuIconDataAttributes`, `NavigationMenuRootState`, `NavigationMenuRootProps`, `NavigationMenuRootActions`, `NavigationMenuRootChangeEventReason`, `NavigationMenuRootChangeEventDetails`, `NavigationMenuTriggerState`, `NavigationMenuTriggerProps`, `NavigationMenuPortalState`, `NavigationMenuPortalProps`, `NavigationMenuPositionerState`, `NavigationMenuPositionerProps`, `NavigationMenuViewportState`, `NavigationMenuViewportProps`, `NavigationMenuListState`, `NavigationMenuListProps`, `NavigationMenuItemState`, `NavigationMenuItemProps`, `NavigationMenuContentState`, `NavigationMenuContentProps`, `NavigationMenuPopupState`, `NavigationMenuPopupProps`, `NavigationMenuBackdropState`, `NavigationMenuBackdropProps`, `NavigationMenuArrowState`, `NavigationMenuArrowProps`, `NavigationMenuLinkState`, `NavigationMenuLinkProps`, `NavigationMenuIconState`, `NavigationMenuIconProps`
 
 ## Canonical Types
 

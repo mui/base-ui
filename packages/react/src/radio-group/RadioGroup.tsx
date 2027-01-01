@@ -16,6 +16,7 @@ import { isEligibleInput } from '../field/root/useFieldValidation';
 import { useFieldsetRootContext } from '../fieldset/root/FieldsetRootContext';
 import { useFormContext } from '../internals/form-context/FormContext';
 import { useLabelableContext } from '../internals/labelable-provider/LabelableContext';
+import { useLabelableId } from '../internals/labelable-provider/useLabelableId';
 import { useValueChanged } from '../internals/useValueChanged';
 import { RadioGroupContext } from './RadioGroupContext';
 import type { BaseUIChangeEventDetails } from '../internals/createBaseUIEventDetails';
@@ -59,9 +60,13 @@ export const RadioGroup = React.forwardRef(function RadioGroup<Value>(
     setFilled,
     validityData,
   } = useFieldRootContext();
-  const { labelId } = useLabelableContext();
+  const { labelId, registerControlId } = useLabelableContext();
   const { clearErrors, elementRef } = useFormContext();
   const fieldsetContext = useFieldsetRootContext(true);
+
+  // The group is the field's control and takes its name from `aria-labelledby`, so `Field.Label`
+  // must not point `htmlFor` at one arbitrary radio inside the group.
+  useLabelableId({ id: null });
 
   const disabled = fieldDisabled || disabledProp;
   const name = fieldName ?? nameProp;
@@ -194,6 +199,7 @@ export const RadioGroup = React.forwardRef(function RadioGroup<Value>(
       validation,
       name,
       readOnly,
+      registerControlId,
       registerInputRef,
       required,
       setCheckedValue,
@@ -207,6 +213,7 @@ export const RadioGroup = React.forwardRef(function RadioGroup<Value>(
       validation,
       name,
       readOnly,
+      registerControlId,
       registerInputRef,
       required,
       setCheckedValue,

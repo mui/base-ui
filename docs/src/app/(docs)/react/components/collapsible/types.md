@@ -27,6 +27,7 @@ Renders a `<div>` element.
 | :------------------ | :--- | :------------------------------------------------ |
 | data-open           | -    | Present when the collapsible is open.             |
 | data-closed         | -    | Present when the collapsible is closed.           |
+| data-disabled       | -    | Present when the collapsible is disabled.         |
 | data-starting-style | -    | Present when the collapsible begins animating in. |
 | data-ending-style   | -    | Present when the collapsible is animating out.    |
 
@@ -131,19 +132,20 @@ Renders a `<div>` element.
 
 **Panel Data Attributes:**
 
-| Attribute           | Type | Description                                   |
-| :------------------ | :--- | :-------------------------------------------- |
-| data-open           | -    | Present when the collapsible panel is open.   |
-| data-closed         | -    | Present when the collapsible panel is closed. |
-| data-starting-style | -    | Present when the panel begins animating in.   |
-| data-ending-style   | -    | Present when the panel is animating out.      |
+| Attribute           | Type | Description                                                                                                                                       |
+| :------------------ | :--- | :------------------------------------------------------------------------------------------------------------------------------------------------ |
+| data-open           | -    | Present when the collapsible panel is open.                                                                                                       |
+| data-closed         | -    | Present when the collapsible panel is closed.                                                                                                     |
+| data-disabled       | -    | Present when the collapsible is disabled.                                                                                                         |
+| data-starting-style | -    | Present when the panel begins animating in. May also be present while a&#xA;`hiddenUntilFound` panel is closed to prepare its opening transition. |
+| data-ending-style   | -    | Present when the panel is animating out.                                                                                                          |
 
 **Panel CSS Variables:**
 
-| Variable                     | Type     | Description                     |
-| :--------------------------- | :------- | :------------------------------ |
-| `--collapsible-panel-height` | `number` | The collapsible panel's height. |
-| `--collapsible-panel-width`  | `number` | The collapsible panel's width.  |
+| Variable                     | Type     | Description                                                                  |
+| :--------------------------- | :------- | :--------------------------------------------------------------------------- |
+| `--collapsible-panel-height` | `string` | The panel's measured height in pixels, or `auto` when no measurement is set. |
+| `--collapsible-panel-width`  | `string` | The panel's measured width in pixels, or `auto` when no measurement is set.  |
 
 ### Panel.Props
 
@@ -171,13 +173,13 @@ CSS variables of [Panel](#panel).
 ```typescript
 declare namespace CollapsiblePanelCssVariables {
   /**
-   * The collapsible panel's height.
-   * @type number
+   * The panel's measured height in pixels, or `auto` when no measurement is set.
+   * @type string
    */
   const collapsiblePanelHeight: '--collapsible-panel-height';
   /**
-   * The collapsible panel's width.
-   * @type number
+   * The panel's measured width in pixels, or `auto` when no measurement is set.
+   * @type string
    */
   const collapsiblePanelWidth: '--collapsible-panel-width';
 }
@@ -193,10 +195,15 @@ declare namespace CollapsiblePanelDataAttributes {
   const open: 'data-open';
   /** Present when the collapsible panel is closed. */
   const closed: 'data-closed';
-  /** Present when the panel begins animating in. */
+  /**
+   * Present when the panel begins animating in. May also be present while a
+   * `hiddenUntilFound` panel is closed to prepare its opening transition.
+   */
   const startingStyle: 'data-starting-style';
   /** Present when the panel is animating out. */
   const endingStyle: 'data-ending-style';
+  /** Present when the collapsible is disabled. */
+  const disabled: 'data-disabled';
 }
 ```
 
@@ -214,6 +221,8 @@ declare namespace CollapsibleRootDataAttributes {
   const startingStyle: 'data-starting-style';
   /** Present when the collapsible is animating out. */
   const endingStyle: 'data-ending-style';
+  /** Present when the collapsible is disabled. */
+  const disabled: 'data-disabled';
 }
 ```
 

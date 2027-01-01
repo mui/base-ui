@@ -1,61 +1,57 @@
 .root {
   display: flex;
   min-height: 100vh;
-  font-family:
-    ui-sans-serif,
-    -apple-system,
-    BlinkMacSystemFont,
-    'Segoe UI Variable Display',
-    'Segoe UI',
-    Helvetica,
-    'Apple Color Emoji',
-    Arial,
-    sans-serif;
+  --sidebar-width: 0px;
 
-  & h1 {
-    font-size: 2rem;
-    margin-bottom: 1rem;
-    font-weight: 500;
+  @media (width > 48rem) {
+    padding-left: var(--sidebar-width);
   }
 
-  --sidebar-width: 0;
-
   &.withSidebar {
-    --sidebar-width: 260px;
-
-    @media screen and (max-width: 1300px) {
-      --sidebar-width: max(20vw, 150px);
-    }
-
-    @media screen and (max-width: 650px) {
-      --sidebar-width: 0;
-    }
+    --sidebar-width: 16rem;
   }
 }
 
 .main {
-  flex: 1 1 100%;
+  flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 20px;
-  margin-left: var(--sidebar-width);
-}
+  padding: clamp(1rem, 3vw, 2.5rem);
+  margin-inline: auto;
 
-.sidebar {
-  box-sizing: border-box;
-  width: var(--sidebar-width);
-  font-size: 0.875rem;
-  position: fixed;
-  top: 0;
-  bottom: 0;
-  left: 0;
-
-  @media screen and (max-width: 650px) {
-    display: none;
+  /* A bare heading and its controls share a stable column. Custom layouts size themselves. */
+  &:has(> header[data-align='start']) {
+    align-items: flex-start;
+    max-width: 41rem;
   }
 }
 
-.landing {
-  padding-top: 30vh;
+.sidebar {
+  width: var(--sidebar-width);
+  font-size: 0.875rem;
+  position: fixed;
+  inset: 0 auto 0 0;
+}
+
+@media (width <= 48rem) {
+  .root {
+    flex-direction: column;
+  }
+
+  .main {
+    width: 100%;
+  }
+
+  .root:not(.withSidebar) .main {
+    padding-top: 3.5rem;
+  }
+
+  .sidebar {
+    position: static;
+    width: 100%;
+    height: 50dvh;
+    border-bottom: 1px solid var(--color-ink);
+  }
 }

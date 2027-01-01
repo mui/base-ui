@@ -372,8 +372,8 @@ export interface NumberFieldScrubAreaProps extends BaseUIComponentProps<
    */
   pixelSensitivity?: number | undefined;
   /**
-   * If specified, determines the distance that the cursor may move from the center
-   * of the scrub area before it will loop back around.
+   * How far the cursor can move past the scrub area before it loops around, in pixels,
+   * split evenly between opposite sides. By default, it loops at the edges of the viewport.
    */
   teleportDistance?: number | undefined;
 }

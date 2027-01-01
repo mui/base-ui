@@ -33,7 +33,7 @@ export default function ActionStateForm() {
   );
 }
 
-// Mark this as a Server Function with `'use server'` in a supporting framework like Next.js
+// In Next.js, export this function from a separate file with 'use server' and import it here.
 async function submitForm(_previousState: FormState, formData: FormData) {
   // Mimic a server response
   await new Promise((resolve) => {

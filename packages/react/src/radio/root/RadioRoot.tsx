@@ -76,7 +76,7 @@ export const RadioRoot = React.forwardRef(function RadioRoot<Value>(
     disabled: fieldDisabled,
   } = useFieldRootContext();
   const fieldItemContext = useFieldItemContext();
-  const { labelId, getDescriptionProps } = useLabelableContext();
+  const { labelId, registerControlId, getDescriptionProps } = useLabelableContext();
 
   const disabled = fieldDisabled || fieldItemContext.disabled || disabledGroup || disabledProp;
   const readOnly = readOnlyGroup || readOnlyProp;
@@ -114,11 +114,16 @@ export const RadioRoot = React.forwardRef(function RadioRoot<Value>(
   }, [syncTabStop, checked, disabled]);
 
   const id = useBaseUiId();
-  const inputId = useLabelableId({ id: idProp });
+  // A `RadioGroup` is the field's control and takes its name from `aria-labelledby`, so the
+  // radios sharing its labelable scope must not claim the field's control id: they would all
+  // render that one id and collide. A `Field.Item` opens a scope the radio does own.
+  const ownsControlId = groupContext?.registerControlId !== registerControlId;
+  // `|| undefined` rather than `??`: an empty `id` falls back to the scope's control id.
+  const inputId = useLabelableId({ id: idProp || undefined, enabled: ownsControlId });
   const hiddenInputId = nativeButton ? undefined : inputId;
   const ariaLabelledBy = useAriaLabelledBy(
     ariaLabelledByProp,
-    labelId,
+    ownsControlId ? labelId : undefined,
     inputRef,
     !nativeButton,
     hiddenInputId,
@@ -297,23 +302,23 @@ export interface RadioRootState extends FieldRootState {
    */
   required: boolean;
   /**
-   * Whether the radio button has been touched (when wrapped in Field.Root).
+   * Whether the enclosing field has been touched.
    */
   touched: boolean;
   /**
-   * Whether the radio button's value has changed from its initial value (when wrapped in Field.Root).
+   * Whether the enclosing field's value has changed from its initial value.
    */
   dirty: boolean;
   /**
-   * Whether the radio button is in a valid state (when wrapped in Field.Root).
+   * Whether the enclosing field is valid.
    */
   valid: boolean | null;
   /**
-   * Whether the radio button has a value (when wrapped in Field.Root).
+   * Whether the enclosing field has a value.
    */
   filled: boolean;
   /**
-   * Whether the radio button is focused (when wrapped in Field.Root).
+   * Whether the enclosing field has focus.
    */
   focused: boolean;
 }

@@ -18,8 +18,8 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
 
 export function App() {
   return (
-    <div className="min-h-screen bg-gray-50 text-gray-900">
-      <header className="border-b border-gray-200">
+    <div className="min-h-screen">
+      <header className="border-b border-current">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-4 px-6 py-4">
           <Link className="flex items-center gap-3 text-lg font-semibold" to="/">
             <img
@@ -62,7 +62,7 @@ function NotFound() {
   return (
     <div className="space-y-3">
       <h1 className="text-2xl font-semibold">Not found</h1>
-      <p className="text-sm text-gray-700">
+      <p className="text-sm">
         This page doesn&apos;t exist.{' '}
         <Link to="/" className="hover:underline">
           Go home

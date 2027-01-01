@@ -36,8 +36,9 @@ import { createChangeEventDetails } from '../../internals/createBaseUIEventDetai
 import { REASONS } from '../../internals/reasons';
 import { useValueChanged } from '../../internals/useValueChanged';
 import { handleHiddenInputInvalid } from '../../internals/handleHiddenInputInvalid';
+import * as CheckboxRootDataAttributes from './CheckboxRootDataAttributes';
 
-export const PARENT_CHECKBOX = 'data-parent';
+export const PARENT_CHECKBOX = CheckboxRootDataAttributes.parent;
 
 /**
  * Represents the checkbox itself.
@@ -420,7 +421,7 @@ export interface CheckboxRootProps
     NonNativeButtonProps,
     Omit<BaseUIComponentProps<'span', CheckboxRootState>, 'onChange' | 'value'> {
   /**
-   * The id of the input element.
+   * The ID of the hidden input, or of the visible button when `nativeButton` is enabled.
    */
   id?: string | undefined;
   /**
@@ -485,6 +486,7 @@ export interface CheckboxRootProps
   parent?: boolean | undefined;
   /**
    * The value submitted with the form when the checkbox is unchecked.
+   * Ignored inside a `<CheckboxGroup>` and on parent checkboxes.
    * By default, unchecked checkboxes do not submit any value, matching native checkbox behavior.
    */
   uncheckedValue?: string | undefined;

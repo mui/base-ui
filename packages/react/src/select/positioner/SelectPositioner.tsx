@@ -2,6 +2,7 @@
 import * as React from 'react';
 import { EMPTY_ARRAY } from '@base-ui/utils/empty';
 import { inertValue } from '@base-ui/utils/inertValue';
+import { activeElement } from '@base-ui/utils/shadowDom';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { useSelectRootContext } from '../root/SelectRootContext';
@@ -24,6 +25,7 @@ import {
   findItemIndex,
   findSelectionIndex,
 } from '../../internals/itemEquality';
+import { isElementVisible } from '../../internals/composite/listIndex';
 import type { CompositeMetadata } from '../../internals/composite/list/CompositeList';
 import type { SelectItemMetadata } from '../store';
 import { usePositioner } from '../../utils/popups/positioning/usePositioner';
@@ -168,12 +170,16 @@ export const SelectPositioner = React.forwardRef(function SelectPositioner(
       // An item that newly holds the current value takes the selected index, as when the
       // selected option mounts after the value changed. Items that were already there keep it,
       // so a selection or a controlled change while open doesn't move list navigation.
-      const selectsNewItem = itemValues.some(
-        (itemValue, index) =>
-          isNewItem(itemValue, index) &&
-          findSelectionIndex([itemValue], value, isItemEqualToValue, multiple) !== null,
-      );
+      const selectsNewItem =
+        itemsChanged &&
+        itemValues.some(
+          (itemValue, index) =>
+            isNewItem(itemValue, index) &&
+            findSelectionIndex([itemValue], value, isItemEqualToValue, multiple) !== null,
+        );
 
+      const { activeIndex } = store.state;
+      const focusedItem = activeIndex === null ? null : previousElements[activeIndex];
       valuesRef.current = itemValues;
       itemTextRefsRef.current = itemTextRefs;
       store.update({
@@ -182,6 +188,30 @@ export const SelectPositioner = React.forwardRef(function SelectPositioner(
         itemValues: itemsChanged ? itemValues : previousValues,
         selectionAnchor: selectsNewItem ? value : store.state.selectionAnchor,
       });
+      // Keep focus on the same option when items move. Only a newly available selection
+      // can take it. The store has already resolved its index in the new list.
+      if (
+        (elementsChanged || selectsNewItem) &&
+        focusedItem &&
+        focusedItem === activeElement(focusedItem)
+      ) {
+        const { selectedIndex } = store.state;
+        if (
+          selectsNewItem &&
+          selectedIndex !== null &&
+          findItemIndex(previousValues, itemValues[selectedIndex], isItemEqualToValue) === -1 &&
+          // Such as a placeholder option.
+          isElementVisible(elements[selectedIndex])
+        ) {
+          store.set('activeIndex', selectedIndex);
+          (elements[selectedIndex] as HTMLElement).focus({ preventScroll: true });
+        } else {
+          const index = elements.indexOf(focusedItem);
+          if (index !== -1) {
+            store.set('activeIndex', index);
+          }
+        }
+      }
       store.context.syncHighlight();
 
       // Filtering unmounts options without removing them from the select: the value stays, and
@@ -287,8 +317,9 @@ export interface SelectPositionerState {
 export interface SelectPositionerProps
   extends UseAnchorPositioningSharedParameters, BaseUIComponentProps<'div', SelectPositionerState> {
   /**
-   * Whether the positioner overlaps the trigger so the selected item's text is aligned with the trigger's value text. This only applies to mouse input and is automatically disabled if there is not enough space.
-   * Ignored in a filterable select.
+   * Whether the positioner overlaps the trigger to align the selected item's text
+   * with the trigger's value text. This applies to mouse and keyboard interactions.
+   * Alignment is disabled for touch input, filterable selects, and when space is limited.
    * @default true
    */
   alignItemWithTrigger?: boolean | undefined;

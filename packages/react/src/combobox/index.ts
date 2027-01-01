@@ -35,6 +35,7 @@ export type {
 export type { ComboboxPrimitiveValue, CreateComboboxItemsOptions } from './items/createItems';
 export type { ComboboxItemCollection } from './items/itemCollection';
 
+export * as ComboboxLabelDataAttributes from '../field/label/FieldLabelDataAttributes';
 export * as ComboboxInputDataAttributes from './input/ComboboxInputDataAttributes';
 export * as ComboboxInputGroupDataAttributes from './input-group/ComboboxInputGroupDataAttributes';
 export * as ComboboxTriggerDataAttributes from './trigger/ComboboxTriggerDataAttributes';

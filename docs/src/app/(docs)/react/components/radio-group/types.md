@@ -25,19 +25,19 @@ Renders a `<span>` element and a hidden `<input>` beside.
 
 **Root Data Attributes:**
 
-| Attribute      | Type | Description                                                                 |
-| :------------- | :--- | :-------------------------------------------------------------------------- |
-| data-checked   | -    | Present when the radio is checked.                                          |
-| data-unchecked | -    | Present when the radio is not checked.                                      |
-| data-disabled  | -    | Present when the radio is disabled.                                         |
-| data-readonly  | -    | Present when the radio is readonly.                                         |
-| data-required  | -    | Present when the radio is required.                                         |
-| data-valid     | -    | Present when the radio is in a valid state (when wrapped in Field.Root).    |
-| data-invalid   | -    | Present when the radio is in an invalid state (when wrapped in Field.Root). |
-| data-dirty     | -    | Present when the radio's value has changed (when wrapped in Field.Root).    |
-| data-touched   | -    | Present when the radio has been touched (when wrapped in Field.Root).       |
-| data-filled    | -    | Present when the radio is checked (when wrapped in Field.Root).             |
-| data-focused   | -    | Present when the radio is focused (when wrapped in Field.Root).             |
+| Attribute      | Type | Description                                                                                |
+| :------------- | :--- | :----------------------------------------------------------------------------------------- |
+| data-checked   | -    | Present when the radio is checked.                                                         |
+| data-unchecked | -    | Present when the radio is not checked.                                                     |
+| data-disabled  | -    | Present when the radio is disabled.                                                        |
+| data-readonly  | -    | Present when the radio is readonly.                                                        |
+| data-required  | -    | Present when the radio is required.                                                        |
+| data-valid     | -    | Present when the enclosing field is valid.                                                 |
+| data-invalid   | -    | Present when the enclosing field is invalid.                                               |
+| data-dirty     | -    | Present when the enclosing field's value has changed.                                      |
+| data-touched   | -    | Present when the enclosing field has been touched.                                         |
+| data-filled    | -    | Present when the enclosing field has a value. Use `data-checked` for this radio.           |
+| data-focused   | -    | Present when the enclosing field has focus. Use `:focus` on the radio root for this radio. |
 
 ### Root.Props
 
@@ -55,15 +55,15 @@ type RadioRootState = {
   readOnly: boolean;
   /** Whether the user must choose a value before submitting a form. */
   required: boolean;
-  /** Whether the radio button has been touched (when wrapped in Field.Root). */
+  /** Whether the enclosing field has been touched. */
   touched: boolean;
-  /** Whether the radio button's value has changed from its initial value (when wrapped in Field.Root). */
+  /** Whether the enclosing field's value has changed from its initial value. */
   dirty: boolean;
-  /** Whether the radio button is in a valid state (when wrapped in Field.Root). */
+  /** Whether the enclosing field is valid. */
   valid: boolean | null;
-  /** Whether the radio button has a value (when wrapped in Field.Root). */
+  /** Whether the enclosing field has a value. */
   filled: boolean;
-  /** Whether the radio button is focused (when wrapped in Field.Root). */
+  /** Whether the enclosing field has focus. */
   focused: boolean;
 };
 ```
@@ -84,21 +84,21 @@ Renders a `<span>` element.
 
 **Indicator Data Attributes:**
 
-| Attribute           | Type | Description                                                                 |
-| :------------------ | :--- | :-------------------------------------------------------------------------- |
-| data-checked        | -    | Present when the radio is checked.                                          |
-| data-unchecked      | -    | Present when the radio is not checked.                                      |
-| data-disabled       | -    | Present when the radio is disabled.                                         |
-| data-readonly       | -    | Present when the radio is readonly.                                         |
-| data-required       | -    | Present when the radio is required.                                         |
-| data-valid          | -    | Present when the radio is in a valid state (when wrapped in Field.Root).    |
-| data-invalid        | -    | Present when the radio is in an invalid state (when wrapped in Field.Root). |
-| data-dirty          | -    | Present when the radio's value has changed (when wrapped in Field.Root).    |
-| data-touched        | -    | Present when the radio has been touched (when wrapped in Field.Root).       |
-| data-filled         | -    | Present when the radio is checked (when wrapped in Field.Root).             |
-| data-focused        | -    | Present when the radio is focused (when wrapped in Field.Root).             |
-| data-starting-style | -    | Present when the radio indicator begins animating in.                       |
-| data-ending-style   | -    | Present when the radio indicator is animating out.                          |
+| Attribute           | Type | Description                                                                                |
+| :------------------ | :--- | :----------------------------------------------------------------------------------------- |
+| data-checked        | -    | Present when the radio is checked.                                                         |
+| data-unchecked      | -    | Present when the radio is not checked.                                                     |
+| data-disabled       | -    | Present when the radio is disabled.                                                        |
+| data-readonly       | -    | Present when the radio is readonly.                                                        |
+| data-required       | -    | Present when the radio is required.                                                        |
+| data-valid          | -    | Present when the enclosing field is valid.                                                 |
+| data-invalid        | -    | Present when the enclosing field is invalid.                                               |
+| data-dirty          | -    | Present when the enclosing field's value has changed.                                      |
+| data-touched        | -    | Present when the enclosing field has been touched.                                         |
+| data-filled         | -    | Present when the enclosing field has a value. Use `data-checked` for this radio.           |
+| data-focused        | -    | Present when the enclosing field has focus. Use `:focus` on the radio root for this radio. |
+| data-starting-style | -    | Present when the radio indicator begins animating in.                                      |
+| data-ending-style   | -    | Present when the radio indicator is animating out.                                         |
 
 ### Indicator.Props
 
@@ -118,15 +118,15 @@ type RadioIndicatorState = {
   readOnly: boolean;
   /** Whether the user must choose a value before submitting a form. */
   required: boolean;
-  /** Whether the radio button has been touched (when wrapped in Field.Root). */
+  /** Whether the enclosing field has been touched. */
   touched: boolean;
-  /** Whether the radio button's value has changed from its initial value (when wrapped in Field.Root). */
+  /** Whether the enclosing field's value has changed from its initial value. */
   dirty: boolean;
-  /** Whether the radio button is in a valid state (when wrapped in Field.Root). */
+  /** Whether the enclosing field is valid. */
   valid: boolean | null;
-  /** Whether the radio button has a value (when wrapped in Field.Root). */
+  /** Whether the enclosing field has a value. */
   filled: boolean;
-  /** Whether the radio button is focused (when wrapped in Field.Root). */
+  /** Whether the enclosing field has focus. */
   focused: boolean;
 };
 ```
@@ -155,9 +155,17 @@ Renders a `<div>` element.
 
 **RadioGroup Data Attributes:**
 
-| Attribute     | Type | Description                               |
-| :------------ | :--- | :---------------------------------------- |
-| data-disabled | -    | Present when the radio group is disabled. |
+| Attribute     | Type | Description                                           |
+| :------------ | :--- | :---------------------------------------------------- |
+| data-disabled | -    | Present when the radio group is disabled.             |
+| data-readonly | -    | Present when the radio group is read-only.            |
+| data-required | -    | Present when the radio group is required.             |
+| data-valid    | -    | Present when the enclosing field is valid.            |
+| data-invalid  | -    | Present when the enclosing field is invalid.          |
+| data-dirty    | -    | Present when the enclosing field's value has changed. |
+| data-touched  | -    | Present when the enclosing field has been touched.    |
+| data-filled   | -    | Present when the enclosing field has a value.         |
+| data-focused  | -    | Present when the enclosing field has focus.           |
 
 ### RadioGroup.Props
 
@@ -228,6 +236,22 @@ Data attributes of [RadioGroup](#radiogroup).
 declare namespace RadioGroupDataAttributes {
   /** Present when the radio group is disabled. */
   const disabled: 'data-disabled';
+  /** Present when the radio group is required. */
+  const required: 'data-required';
+  /** Present when the radio group is read-only. */
+  const readonly: 'data-readonly';
+  /** Present when the enclosing field is valid. */
+  const valid: 'data-valid';
+  /** Present when the enclosing field is invalid. */
+  const invalid: 'data-invalid';
+  /** Present when the enclosing field has been touched. */
+  const touched: 'data-touched';
+  /** Present when the enclosing field's value has changed. */
+  const dirty: 'data-dirty';
+  /** Present when the enclosing field has a value. */
+  const filled: 'data-filled';
+  /** Present when the enclosing field has focus. */
+  const focused: 'data-focused';
 }
 ```
 
@@ -251,17 +275,17 @@ declare namespace RadioIndicatorDataAttributes {
   const startingStyle: 'data-starting-style';
   /** Present when the radio indicator is animating out. */
   const endingStyle: 'data-ending-style';
-  /** Present when the radio is in a valid state (when wrapped in Field.Root). */
+  /** Present when the enclosing field is valid. */
   const valid: 'data-valid';
-  /** Present when the radio is in an invalid state (when wrapped in Field.Root). */
+  /** Present when the enclosing field is invalid. */
   const invalid: 'data-invalid';
-  /** Present when the radio has been touched (when wrapped in Field.Root). */
+  /** Present when the enclosing field has been touched. */
   const touched: 'data-touched';
-  /** Present when the radio's value has changed (when wrapped in Field.Root). */
+  /** Present when the enclosing field's value has changed. */
   const dirty: 'data-dirty';
-  /** Present when the radio is checked (when wrapped in Field.Root). */
+  /** Present when the enclosing field has a value. Use `data-checked` for this radio. */
   const filled: 'data-filled';
-  /** Present when the radio is focused (when wrapped in Field.Root). */
+  /** Present when the enclosing field has focus. Use `:focus` on the radio root for this radio. */
   const focused: 'data-focused';
 }
 ```
@@ -309,15 +333,15 @@ type RadioIndicatorState = {
   readOnly: boolean;
   /** Whether the user must choose a value before submitting a form. */
   required: boolean;
-  /** Whether the radio button has been touched (when wrapped in Field.Root). */
+  /** Whether the enclosing field has been touched. */
   touched: boolean;
-  /** Whether the radio button's value has changed from its initial value (when wrapped in Field.Root). */
+  /** Whether the enclosing field's value has changed from its initial value. */
   dirty: boolean;
-  /** Whether the radio button is in a valid state (when wrapped in Field.Root). */
+  /** Whether the enclosing field is valid. */
   valid: boolean | null;
-  /** Whether the radio button has a value (when wrapped in Field.Root). */
+  /** Whether the enclosing field has a value. */
   filled: boolean;
-  /** Whether the radio button is focused (when wrapped in Field.Root). */
+  /** Whether the enclosing field has focus. */
   focused: boolean;
 };
 ```
@@ -338,17 +362,17 @@ declare namespace RadioRootDataAttributes {
   const readonly: 'data-readonly';
   /** Present when the radio is required. */
   const required: 'data-required';
-  /** Present when the radio is in a valid state (when wrapped in Field.Root). */
+  /** Present when the enclosing field is valid. */
   const valid: 'data-valid';
-  /** Present when the radio is in an invalid state (when wrapped in Field.Root). */
+  /** Present when the enclosing field is invalid. */
   const invalid: 'data-invalid';
-  /** Present when the radio has been touched (when wrapped in Field.Root). */
+  /** Present when the enclosing field has been touched. */
   const touched: 'data-touched';
-  /** Present when the radio's value has changed (when wrapped in Field.Root). */
+  /** Present when the enclosing field's value has changed. */
   const dirty: 'data-dirty';
-  /** Present when the radio is checked (when wrapped in Field.Root). */
+  /** Present when the enclosing field has a value. Use `data-checked` for this radio. */
   const filled: 'data-filled';
-  /** Present when the radio is focused (when wrapped in Field.Root). */
+  /** Present when the enclosing field has focus. Use `:focus` on the radio root for this radio. */
   const focused: 'data-focused';
 }
 ```
@@ -406,15 +430,15 @@ type RadioRootState = {
   readOnly: boolean;
   /** Whether the user must choose a value before submitting a form. */
   required: boolean;
-  /** Whether the radio button has been touched (when wrapped in Field.Root). */
+  /** Whether the enclosing field has been touched. */
   touched: boolean;
-  /** Whether the radio button's value has changed from its initial value (when wrapped in Field.Root). */
+  /** Whether the enclosing field's value has changed from its initial value. */
   dirty: boolean;
-  /** Whether the radio button is in a valid state (when wrapped in Field.Root). */
+  /** Whether the enclosing field is valid. */
   valid: boolean | null;
-  /** Whether the radio button has a value (when wrapped in Field.Root). */
+  /** Whether the enclosing field has a value. */
   filled: boolean;
-  /** Whether the radio button is focused (when wrapped in Field.Root). */
+  /** Whether the enclosing field has focus. */
   focused: boolean;
 };
 ```

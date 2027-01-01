@@ -2599,6 +2599,41 @@ describe('<Field.Root />', () => {
     });
 
     describe('dirty', () => {
+      it.each([
+        { name: 'before', preload: true },
+        { name: 'when', preload: false },
+      ])(
+        'captures the initial value if it changes $name the control is enabled',
+        async ({ preload }) => {
+          function App({ value, disabled }: { value: number; disabled: boolean }) {
+            return (
+              <Field.Root data-testid="root" validationMode="onChange">
+                <Select.Root disabled={disabled} value={value}>
+                  <Select.Trigger />
+                </Select.Root>
+                <Field.Validity>
+                  {({ initialValue }) => <span data-testid="initial">{String(initialValue)}</span>}
+                </Field.Validity>
+              </Field.Root>
+            );
+          }
+
+          const { setProps } = await render(<App disabled value={1} />);
+          const root = screen.getByTestId('root');
+          if (preload) {
+            await setProps({ value: 2 });
+          }
+          await setProps({ disabled: false, value: 2 });
+          expect(screen.getByTestId('initial')).toHaveTextContent('2');
+          expect(root).not.toHaveAttribute('data-dirty');
+
+          await setProps({ disabled: false, value: 3 });
+          expect(root).toHaveAttribute('data-dirty');
+          await setProps({ disabled: false, value: 2 });
+          expect(root).not.toHaveAttribute('data-dirty');
+        },
+      );
+
       it('should apply [data-dirty] style hook to all components when dirty', async () => {
         await render(
           <Field.Root data-testid="root">
@@ -2743,6 +2778,49 @@ describe('<Field.Root />', () => {
     });
 
     describe('control remount', () => {
+      it('clears dirty when a keyed control remounts with its initial value', async () => {
+        function App({ value, version }: { value: number; version: number }) {
+          return (
+            <Field.Root data-testid="root">
+              <Select.Root key={version} value={value}>
+                <Select.Trigger />
+              </Select.Root>
+            </Field.Root>
+          );
+        }
+
+        const { setProps } = await render(<App value={1} version={0} />);
+        const root = screen.getByTestId('root');
+        await setProps({ value: 2 });
+        expect(root).toHaveAttribute('data-dirty');
+        await setProps({ value: 2, version: 1 });
+        expect(root).toHaveAttribute('data-dirty');
+        await setProps({ value: 1, version: 2 });
+        expect(root).not.toHaveAttribute('data-dirty');
+      });
+
+      it('clears dirty when a remounted range has the same initial values', async () => {
+        function App({ high, version }: { high: number; version: number }) {
+          return (
+            <Field.Root data-testid="root">
+              <Slider.Root key={version} value={[10, high]}>
+                <Slider.Control>
+                  <Slider.Thumb />
+                  <Slider.Thumb />
+                </Slider.Control>
+              </Slider.Root>
+            </Field.Root>
+          );
+        }
+
+        const { setProps } = await render(<App high={20} version={0} />);
+        const root = screen.getByTestId('root');
+        await setProps({ high: 30 });
+        expect(root).toHaveAttribute('data-dirty');
+        await setProps({ high: 20, version: 1 });
+        expect(root).not.toHaveAttribute('data-dirty');
+      });
+
       it('clears dirty after an empty text control returns to empty following a null-valued control', async () => {
         await render(
           <SwappableField

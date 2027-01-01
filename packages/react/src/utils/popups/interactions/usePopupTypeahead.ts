@@ -3,6 +3,7 @@ import * as React from 'react';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { contains } from '@base-ui/utils/shadowDom';
 import type { ElementProps, PopupInteractionStore } from '../types';
+import { isEventFromNestedPopup } from '../element';
 import { useTypeahead } from './useTypeahead';
 import type { UseTypeaheadProps } from './useTypeahead';
 
@@ -60,7 +61,7 @@ export function usePopupTypeahead(
     }
   }, [open, selectedIndex, typeahead]);
 
-  const elementProps = React.useMemo(() => {
+  const elementProps = React.useMemo((): ElementProps => {
     const sharedProps = {
       onKeyDown: typeahead.onKeyDown,
       onBlur(event: React.FocusEvent) {
@@ -78,17 +79,28 @@ export function usePopupTypeahead(
 
     return {
       reference: sharedProps,
-      floating: sharedProps,
+      floating: {
+        ...sharedProps,
+        onKeyDown(event) {
+          if (!isEventFromNestedPopup(event)) {
+            typeahead.onKeyDown(event);
+          }
+        },
+      },
       item: {
         // Items skip Space when its default is already prevented, so decide before they handle it.
         // This is on the items because the popup also gets keys from the submenus inside it.
         onKeyDownCapture(event: React.KeyboardEvent) {
+          const arrow = event.key.startsWith('Arrow');
+          if ((!arrow && event.key !== ' ') || isEventFromNestedPopup(event)) {
+            return;
+          }
           // A submenu trigger can stop an arrow before it reaches the parent popup.
-          if (event.key.startsWith('Arrow')) {
+          if (arrow) {
             typeahead.endSession();
           } else if (typeahead.isSearchSpace(event)) {
             event.preventDefault();
-          } else if (event.key === ' ') {
+          } else {
             // An item that activates keeps the key from the handler that ends the session.
             typeahead.endSession();
           }

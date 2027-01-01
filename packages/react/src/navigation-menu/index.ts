@@ -14,6 +14,8 @@ export type * from './arrow/NavigationMenuArrow';
 export type * from './link/NavigationMenuLink';
 export type * from './icon/NavigationMenuIcon';
 
+export * as NavigationMenuRootDataAttributes from './root/NavigationMenuRootDataAttributes';
+export * as NavigationMenuListDataAttributes from './list/NavigationMenuListDataAttributes';
 export * as NavigationMenuContentDataAttributes from './content/NavigationMenuContentDataAttributes';
 export * as NavigationMenuTriggerDataAttributes from './trigger/NavigationMenuTriggerDataAttributes';
 export * as NavigationMenuPositionerCssVariables from './positioner/NavigationMenuPositionerCssVars';

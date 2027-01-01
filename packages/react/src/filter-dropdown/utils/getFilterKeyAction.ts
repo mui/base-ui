@@ -1,4 +1,6 @@
 import type * as React from 'react';
+import { isElementVisible } from '../../internals/composite/listIndex';
+import { dispatchClickWithModifiers } from '../../utils/dispatchClickWithModifiers';
 import type { Orientation } from '../../internals/types';
 import {
   isCrossOrientationOpenKey,
@@ -109,4 +111,12 @@ export function getFilterKeyAction(
   // Otherwise the cross-axis keys move the caret. On an empty input they fall through so they
   // can still close a submenu.
   return hasValue ? 'edit' : 'navigate';
+}
+
+// A filter can hide the highlighted element with CSS without changing the registered items.
+export function activateFilterItem(item: HTMLElement, event: React.KeyboardEvent) {
+  event.preventDefault();
+  if (isElementVisible(item)) {
+    dispatchClickWithModifiers(item, event);
+  }
 }

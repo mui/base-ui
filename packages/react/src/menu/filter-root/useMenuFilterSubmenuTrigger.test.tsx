@@ -1,4 +1,4 @@
-import { expect, describe, beforeEach, it } from 'vitest';
+import { expect, describe, beforeEach, it, vi } from 'vitest';
 import { act, screen, waitFor } from '@mui/internal-test-utils';
 import { createRenderer, resetBrowserPointer } from '#test-utils';
 import { Menu } from '@base-ui/react/menu';
@@ -7,6 +7,73 @@ describe('<Menu.SubmenuTrigger />', () => {
   beforeEach(resetBrowserPointer);
 
   const { render } = createRenderer();
+
+  it.each([
+    { name: 'with autoHighlight', autoHighlight: true, hover: false, keys: '[Enter]' },
+    { name: 'and it is hovered', autoHighlight: true, hover: true, keys: '[Enter]' },
+    { name: 'after ArrowDown', autoHighlight: false, hover: false, keys: '[ArrowDown][Enter]' },
+  ])(
+    'does not activate a filtered-out trigger while its submenu closes $name',
+    async ({ autoHighlight, hover, keys }) => {
+      const onSelect = vi.fn();
+      const { user } = await render(
+        <Menu.FilterProvider autoHighlight={autoHighlight}>
+          <Menu.Root defaultOpen>
+            <Menu.Trigger>Actions</Menu.Trigger>
+            <Menu.Portal>
+              <Menu.Positioner>
+                <Menu.Popup>
+                  <Menu.Input aria-label="Filter actions" />
+                  <Menu.List>
+                    <Menu.SubmenuRoot
+                      // Stands in for an exit animation, which keeps the trigger rendered.
+                      onOpenChange={(open, details) => details.preventUnmountOnClose()}
+                    >
+                      <Menu.SubmenuTrigger openOnHover={false}>More</Menu.SubmenuTrigger>
+                      <Menu.Portal>
+                        <Menu.Positioner>
+                          <Menu.Popup>
+                            <Menu.Item>Print</Menu.Item>
+                          </Menu.Popup>
+                        </Menu.Positioner>
+                      </Menu.Portal>
+                    </Menu.SubmenuRoot>
+                    <Menu.Item onClick={() => onSelect('Archive')}>Archive</Menu.Item>
+                    <Menu.Item onClick={() => onSelect('Attach')}>Attach</Menu.Item>
+                  </Menu.List>
+                </Menu.Popup>
+              </Menu.Positioner>
+            </Menu.Portal>
+          </Menu.Root>
+        </Menu.FilterProvider>,
+      );
+
+      const input = screen.getByRole('searchbox', { name: 'Filter actions' });
+      const submenuTrigger = screen.getByText('More');
+      await user.click(submenuTrigger);
+      expect(await screen.findByText('Print')).toBeVisible();
+
+      await act(async () => input.focus());
+      await user.keyboard('a');
+
+      await waitFor(() => {
+        expect(submenuTrigger).toHaveAttribute('aria-expanded', 'false');
+      });
+      expect(submenuTrigger).toBeInTheDocument();
+      expect(submenuTrigger).not.toHaveAttribute('data-highlighted');
+
+      if (hover) {
+        // The click left the pointer over the trigger.
+        await user.unhover(submenuTrigger);
+        await user.hover(submenuTrigger);
+      }
+
+      await user.keyboard(keys);
+
+      expect(submenuTrigger).toHaveAttribute('aria-expanded', 'false');
+      expect(onSelect.mock.calls).toEqual([['Archive']]);
+    },
+  );
 
   it('keeps real focus on the parent input until the submenu opens', async () => {
     const { user } = await render(

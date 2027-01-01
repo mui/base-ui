@@ -62,7 +62,6 @@ export function MenuFilterDropdown(props: MenuFilterDropdownProps) {
     },
   );
 
-  const getActiveIndex = useStableCallback(() => store.state.activeIndex);
   const setActiveIndex = useStableCallback((index: number | null) => {
     store.setActiveIndex(index, REASONS.none);
   });
@@ -101,7 +100,7 @@ export function MenuFilterDropdown(props: MenuFilterDropdownProps) {
         onValueChange={handleValueChange}
         triggerId={triggerId}
         listRef={store.context.itemDomElements}
-        getActiveIndex={getActiveIndex}
+        hostStore={store}
         setActiveIndex={setActiveIndex}
         focusOwnerRef={store.context.virtualFocusRef}
       />
