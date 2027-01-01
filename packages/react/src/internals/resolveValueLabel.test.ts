@@ -110,6 +110,16 @@ describe('resolveValueLabel', () => {
       expect(hasNullItemLabel(items)).toBe(false);
     });
 
+    it('returns false when labeled items do not have a value', () => {
+      const items: any[] = [
+        { id: 1, label: 'A' },
+        { id: 2, label: 'B' },
+      ];
+
+      expect(hasNullItemLabel(items)).toBe(false);
+      expect(hasNullItemLabel([{ heading: 'group-1', items }])).toBe(false);
+    });
+
     it('returns false when items is a Record without a "null" key', () => {
       const items = {
         sans: 'Sans-serif',
