@@ -9,7 +9,7 @@ import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { useValueAsRef } from '@base-ui/utils/useValueAsRef';
 import { warn } from '@base-ui/utils/warn';
 import { ownerWindow } from '@base-ui/utils/owner';
-import type { BaseUIComponentProps, HTMLProps } from '../../internals/types';
+import type { BaseUIComponentProps } from '../../internals/types';
 import type { StateAttributesMapping } from '../../internals/getStateAttributesProps';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { resolveStyle } from '../../utils/resolveStyle';
@@ -18,10 +18,19 @@ import { REASONS } from '../../internals/reasons';
 import { useOpenChangeComplete } from '../../internals/useOpenChangeComplete';
 import { useAnimationsFinished } from '../../internals/useAnimationsFinished';
 import * as CollapsiblePanelDataAttributes from './CollapsiblePanelDataAttributes';
+import type { CollapsibleRootState } from '../root/CollapsibleRoot';
 import { useCollapsibleRootContext } from '../root/CollapsibleRootContext';
+import { useRegisterFallbackId } from '../root/useFallbackId';
 import type { TransitionStatus } from '../../internals/useTransitionStatus';
 
 type AnimationType = 'css-transition' | 'css-animation' | 'none';
+
+const LAYOUT_STYLE_PROPERTIES = [
+  'justify-content',
+  'align-items',
+  'align-content',
+  'justify-items',
+] as const;
 
 interface Dimensions {
   height: number | undefined;
@@ -36,42 +45,59 @@ const EMPTY_DIMENSIONS: Dimensions = {
 /**
  * Opens, measures and closes the panel of a Collapsible or an Accordion item, and renders it.
  */
-export function useCollapsiblePanel<State extends object>(
-  elementProps: BaseUIComponentProps<'div', State & CollapsiblePanelTransitionState>,
-  parameters: UseCollapsiblePanelParameters<State>,
+export function useCollapsiblePanel<State extends object = CollapsibleRootState>(
+  componentProps: BaseUIComponentProps<'div', State & CollapsiblePanelTransitionState> & {
+    hiddenUntilFound?: boolean | undefined;
+    keepMounted?: boolean | undefined;
+  },
+  forwardedRef: React.ForwardedRef<HTMLDivElement>,
+  stateAttributesMapping: StateAttributesMapping<State & CollapsiblePanelTransitionState>,
+  heightVariable: string,
+  widthVariable: string,
+  options?: UseCollapsiblePanelOptions<State>,
 ) {
   const {
-    externalRef,
-    hiddenUntilFound,
-    id: idParam,
-    keepMounted,
-    state: rootState,
-    heightVariable,
-    widthVariable,
-    props,
+    hiddenUntilFound: hiddenUntilFoundProp,
+    keepMounted: keepMountedProp,
+    id: idProp,
     style,
-    stateAttributesMapping,
-  } = parameters;
+    ...elementProps
+  } = componentProps;
+
+  const hiddenUntilFound = hiddenUntilFoundProp ?? options?.hiddenUntilFound ?? false;
+  const keepMounted = keepMountedProp ?? options?.keepMounted ?? false;
+
+  /* istanbul ignore else -- `process.env.NODE_ENV` is a build-time constant under test */
+  if (process.env.NODE_ENV !== 'production') {
+    const isAccordion = heightVariable.startsWith('--accordion');
+    // eslint-disable-next-line react-hooks/rules-of-hooks
+    React.useEffect(() => {
+      if (keepMountedProp === false && hiddenUntilFound) {
+        warn(
+          isAccordion
+            ? 'The `keepMounted={false}` prop on an `Accordion.Panel` is ignored when `hiddenUntilFound` is enabled on the panel or root, since the panel must remain mounted while closed.'
+            : 'The `keepMounted={false}` prop on `Collapsible.Panel` is ignored when `hiddenUntilFound` is enabled, since the panel must remain mounted while closed.',
+        );
+      }
+    }, [hiddenUntilFound, isAccordion, keepMountedProp]);
+  }
 
   const {
     defaultPanelId,
     mounted,
     onOpenChange,
-    open,
     setMounted,
     setOpen,
     setPanelIdState,
-    transitionStatus,
+    state: collapsibleState,
   } = useCollapsibleRootContext();
+  const { open, transitionStatus } = collapsibleState;
 
-  const registeredId = idParam || undefined;
-
-  useIsoLayoutEffect(() => {
-    setPanelIdState((currentId) => registeredId ?? (currentId === null ? undefined : currentId));
-    return () => {
-      setPanelIdState((currentId) => (currentId === registeredId ? null : currentId));
-    };
-  }, [registeredId, setPanelIdState]);
+  const id = useRegisterFallbackId(
+    { id: idProp, render: componentProps.render },
+    defaultPanelId,
+    setPanelIdState,
+  );
 
   const panelRef = React.useRef<HTMLDivElement | null>(null);
   const animationTypeRef = React.useRef<AnimationType | null>(null);
@@ -93,7 +119,7 @@ export function useCollapsiblePanel<State extends object>(
   const [forcePanelIdle, setForcePanelIdle] = React.useState(false);
   const pendingTemporaryStyleRestoreRef = React.useRef<(() => void) | null>(null);
 
-  const mergedPanelRef = useMergedRefs(externalRef, panelRef);
+  const mergedPanelRef = useMergedRefs(forwardedRef, panelRef);
   const latestOpenRef = useValueAsRef(open);
   // Only used to handle panel close
   const runOnceCloseAnimationsFinish = useAnimationsFinished(panelRef);
@@ -423,7 +449,10 @@ export function useCollapsiblePanel<State extends object>(
 
   const { height, width } = renderedDimensions;
 
-  const state = { ...rootState, transitionStatus: panelTransitionStatus };
+  const state = {
+    ...(options?.itemState ?? (collapsibleState as unknown as State)),
+    transitionStatus: panelTransitionStatus,
+  };
   const resolvedStyle = resolveStyle(style, state);
 
   const element = useRenderElement('div', elementProps, {
@@ -435,12 +464,11 @@ export function useCollapsiblePanel<State extends object>(
           ? { [CollapsiblePanelDataAttributes.startingStyle]: '' }
           : undefined),
         hidden,
-        id: idParam ?? defaultPanelId,
+        id,
         style: {
           [heightVariable]: height === undefined ? 'auto' : `${height}px`,
           [widthVariable]: width === undefined ? 'auto' : `${width}px`,
         },
-        ...props,
       },
       elementProps,
       resolvedStyle ? { style: resolvedStyle } : undefined,
@@ -504,11 +532,16 @@ function hasNonZeroDuration(value: string) {
  * @param value - The temporary value to assign.
  * @returns A cleanup function that restores the original inline style state.
  */
-function setTemporaryStyle(element: HTMLElement, property: string, value: string): () => void {
+function setTemporaryStyle(
+  element: HTMLElement,
+  property: string,
+  value: string,
+  priority?: string,
+): () => void {
   const previousValue = element.style.getPropertyValue(property);
   const previousPriority = element.style.getPropertyPriority(property);
 
-  element.style.setProperty(property, value);
+  element.style.setProperty(property, value, priority);
 
   // Setting an empty value removes the property.
   return () => element.style.setProperty(property, previousValue, previousPriority);
@@ -522,21 +555,12 @@ function setTemporaryStyle(element: HTMLElement, property: string, value: string
  * the original inline layout styles immediately.
  */
 function resetLayoutStyles(element: HTMLElement): () => void {
-  const originalLayoutStyles = {
-    'justify-content': element.style.justifyContent,
-    'align-items': element.style.alignItems,
-    'align-content': element.style.alignContent,
-    'justify-items': element.style.justifyItems,
-  };
-
-  Object.keys(originalLayoutStyles).forEach((key) => {
-    element.style.setProperty(key, 'initial', 'important');
-  });
+  const restores = LAYOUT_STYLE_PROPERTIES.map((property) =>
+    setTemporaryStyle(element, property, 'initial', 'important'),
+  );
 
   function restoreLayoutStyles() {
-    Object.entries(originalLayoutStyles).forEach(([key, value]) => {
-      element.style.setProperty(key, value);
-    });
+    restores.forEach((restore) => restore());
   }
 
   const frame = AnimationFrame.request(restoreLayoutStyles);
@@ -551,37 +575,8 @@ interface CollapsiblePanelTransitionState {
   transitionStatus: TransitionStatus;
 }
 
-export interface UseCollapsiblePanelParameters<State> {
-  externalRef: React.ForwardedRef<HTMLDivElement>;
-  /**
-   * Allows the browser's built-in page search to find and expand the panel contents.
-   *
-   * Overrides the `keepMounted` prop and uses `hidden="until-found"`
-   * to hide the element without removing it from the DOM.
-   */
-  hiddenUntilFound: boolean;
-  /**
-   * The `id` attribute of the panel. Falls back to the generated default when nullish.
-   */
-  id: React.HTMLAttributes<Element>['id'];
-  /**
-   * Whether to keep the element in the DOM while the panel is closed.
-   * This prop is ignored when `hiddenUntilFound` is used.
-   */
-  keepMounted: boolean;
-  /**
-   * The state of the item, without the panel's own transition status.
-   */
-  state: State;
-  /**
-   * The CSS variables that hold the panel's size.
-   */
-  heightVariable: string;
-  widthVariable: string;
-  /**
-   * Default props of the panel element, which `elementProps` can override.
-   */
-  props?: HTMLProps | undefined;
-  style: BaseUIComponentProps<'div', State & CollapsiblePanelTransitionState>['style'];
-  stateAttributesMapping: StateAttributesMapping<State & CollapsiblePanelTransitionState>;
+export interface UseCollapsiblePanelOptions<State> {
+  hiddenUntilFound?: boolean | undefined;
+  keepMounted?: boolean | undefined;
+  itemState?: State | undefined;
 }

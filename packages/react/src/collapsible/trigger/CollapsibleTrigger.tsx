@@ -3,11 +3,9 @@ import * as React from 'react';
 import { triggerOpenStateMapping } from '../../utils/collapsibleOpenStateMapping';
 import type { StateAttributesMapping } from '../../internals/getStateAttributesProps';
 import { transitionStatusMapping } from '../../internals/stateAttributesMapping';
-import { useRenderElement } from '../../internals/useRenderElement';
 import type { BaseUIComponentProps, NativeButtonProps } from '../../internals/types';
-import { useButton } from '../../internals/use-button';
-import { useCollapsibleRootContext } from '../root/CollapsibleRootContext';
 import type { CollapsibleRootState } from '../root/CollapsibleRoot';
+import { useCollapsibleTrigger } from './useCollapsibleTrigger';
 
 const stateAttributesMapping: StateAttributesMapping<CollapsibleRootState> = {
   ...triggerOpenStateMapping,
@@ -24,37 +22,7 @@ export const CollapsibleTrigger = React.forwardRef(function CollapsibleTrigger(
   componentProps: CollapsibleTrigger.Props,
   forwardedRef: React.ForwardedRef<HTMLButtonElement>,
 ) {
-  const {
-    panelId,
-    open,
-    handleTrigger,
-    state,
-    disabled: contextDisabled,
-  } = useCollapsibleRootContext();
-
-  const { disabled: disabledProp, nativeButton = true, ...elementProps } = componentProps;
-
-  const disabled = disabledProp || contextDisabled;
-
-  const { getButtonProps, buttonRef } = useButton({
-    disabled,
-    native: nativeButton,
-  });
-
-  return useRenderElement('button', elementProps, {
-    state: { ...state, disabled },
-    ref: [forwardedRef, buttonRef],
-    props: [
-      {
-        'aria-controls': open ? panelId : undefined,
-        'aria-expanded': open,
-        onClick: handleTrigger,
-      },
-      elementProps,
-      getButtonProps,
-    ],
-    stateAttributesMapping,
-  });
+  return useCollapsibleTrigger(componentProps, forwardedRef, stateAttributesMapping);
 });
 
 export interface CollapsibleTriggerState extends CollapsibleRootState {}

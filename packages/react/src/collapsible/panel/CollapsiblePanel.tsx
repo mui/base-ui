@@ -1,8 +1,6 @@
 'use client';
 import * as React from 'react';
-import { warn } from '@base-ui/utils/warn';
 import type { BaseUIComponentProps } from '../../internals/types';
-import { useCollapsibleRootContext } from '../root/CollapsibleRootContext';
 import type { CollapsibleRootState } from '../root/CollapsibleRoot';
 import { collapsibleStateAttributesMapping } from '../root/stateAttributesMapping';
 import { useCollapsiblePanel } from './useCollapsiblePanel';
@@ -19,39 +17,13 @@ export const CollapsiblePanel = React.forwardRef(function CollapsiblePanel(
   componentProps: CollapsiblePanel.Props,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const {
-    hiddenUntilFound: hiddenUntilFoundProp,
-    keepMounted: keepMountedProp,
-    id: idProp,
-    style,
-    ...elementProps
-  } = componentProps;
-
-  /* istanbul ignore else -- `process.env.NODE_ENV` is a build-time constant under test */
-  if (process.env.NODE_ENV !== 'production') {
-    // eslint-disable-next-line react-hooks/rules-of-hooks
-    React.useEffect(() => {
-      if (hiddenUntilFoundProp && keepMountedProp === false) {
-        warn(
-          'The `keepMounted={false}` prop on `Collapsible.Panel` is ignored when `hiddenUntilFound` is enabled, since the panel must remain mounted while closed.',
-        );
-      }
-    }, [hiddenUntilFoundProp, keepMountedProp]);
-  }
-
-  const { state } = useCollapsibleRootContext();
-
-  return useCollapsiblePanel(elementProps, {
-    externalRef: forwardedRef,
-    hiddenUntilFound: hiddenUntilFoundProp ?? false,
-    id: idProp || undefined,
-    keepMounted: keepMountedProp ?? false,
-    state,
-    heightVariable: CollapsiblePanelCssVars.collapsiblePanelHeight,
-    widthVariable: CollapsiblePanelCssVars.collapsiblePanelWidth,
-    style,
-    stateAttributesMapping: collapsibleStateAttributesMapping,
-  });
+  return useCollapsiblePanel(
+    componentProps,
+    forwardedRef,
+    collapsibleStateAttributesMapping,
+    CollapsiblePanelCssVars.collapsiblePanelHeight,
+    CollapsiblePanelCssVars.collapsiblePanelWidth,
+  );
 });
 
 export interface CollapsiblePanelState extends CollapsibleRootState {

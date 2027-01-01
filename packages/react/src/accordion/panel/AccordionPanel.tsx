@@ -1,6 +1,5 @@
 'use client';
 import * as React from 'react';
-import { warn } from '@base-ui/utils/warn';
 import type { BaseUIComponentProps } from '../../internals/types';
 import { useCollapsiblePanel } from '../../collapsible/panel/useCollapsiblePanel';
 import { useAccordionRootContext } from '../root/AccordionRootContext';
@@ -21,45 +20,17 @@ export const AccordionPanel = React.forwardRef(function AccordionPanel(
   componentProps: AccordionPanel.Props,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const {
-    hiddenUntilFound: hiddenUntilFoundProp,
-    keepMounted: keepMountedProp,
-    id: idProp,
-    style,
-    ...elementProps
-  } = componentProps;
-
-  const { hiddenUntilFound: contextHiddenUntilFound, keepMounted: contextKeepMounted } =
-    useAccordionRootContext();
-
-  const hiddenUntilFound = hiddenUntilFoundProp ?? contextHiddenUntilFound;
-
-  /* istanbul ignore else -- `process.env.NODE_ENV` is a build-time constant under test */
-  if (process.env.NODE_ENV !== 'production') {
-    // eslint-disable-next-line react-hooks/rules-of-hooks
-    React.useEffect(() => {
-      if (keepMountedProp === false && hiddenUntilFound) {
-        warn(
-          'The `keepMounted={false}` prop on an `Accordion.Panel` is ignored when `hiddenUntilFound` is enabled on the panel or root, since the panel must remain mounted while closed.',
-        );
-      }
-    }, [hiddenUntilFound, keepMountedProp]);
-  }
-
+  const { hiddenUntilFound, keepMounted } = useAccordionRootContext();
   const { state, triggerId } = useAccordionItemContext();
 
-  return useCollapsiblePanel(elementProps, {
-    externalRef: forwardedRef,
-    hiddenUntilFound,
-    id: idProp,
-    keepMounted: keepMountedProp ?? contextKeepMounted,
-    state,
-    heightVariable: AccordionPanelCssVars.accordionPanelHeight,
-    widthVariable: AccordionPanelCssVars.accordionPanelWidth,
-    props: { 'aria-labelledby': triggerId, role: 'region' },
-    style,
-    stateAttributesMapping: accordionStateAttributesMapping,
-  });
+  return useCollapsiblePanel(
+    { 'aria-labelledby': triggerId, role: 'region', ...componentProps },
+    forwardedRef,
+    accordionStateAttributesMapping,
+    AccordionPanelCssVars.accordionPanelHeight,
+    AccordionPanelCssVars.accordionPanelWidth,
+    { hiddenUntilFound, keepMounted, itemState: state },
+  );
 });
 
 export interface AccordionPanelState extends AccordionItemState {
