@@ -290,6 +290,8 @@ Use the `validationMode` prop to configure when validation is performed:
 Form submission doesn't wait for pending validation promises in any mode.
 If a check must succeed before you submit data, await it in your submit handler or validate on the server.
 
+To submit a form without validating its fields, for example to save a draft, add `formNoValidate` to the submit button.
+
 Use `validationDebounceTime` to debounce checks when validating on change.
 If a request can fail, catch the error inside `validate` and return a message so the user knows to try again.
 

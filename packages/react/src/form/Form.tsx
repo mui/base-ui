@@ -116,14 +116,19 @@ export const Form = React.forwardRef(function Form<
 
           submitCountRef.current += 1;
 
-          // Async validation isn't supported to stop the submit event.
-          fields.forEach((field) => {
-            field.validate();
-          });
+          // `noValidate` on the form only turns off the browser's validation, so a submitter
+          // that opts out with `formNoValidate` has to be honored here as well.
+          const { submitter } = event.nativeEvent as SubmitEvent;
+          if (!(submitter as HTMLButtonElement | null)?.formNoValidate) {
+            // Async validation isn't supported to stop the submit event.
+            fields.forEach((field) => {
+              field.validate();
+            });
 
-          if (focusFirstInvalid()) {
-            event.preventDefault();
-            return;
+            if (focusFirstInvalid()) {
+              event.preventDefault();
+              return;
+            }
           }
 
           submittedRef.current = true;

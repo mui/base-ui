@@ -1240,6 +1240,73 @@ describe('<Form />', () => {
     expect(input).toHaveAttribute('aria-invalid', 'true');
   });
 
+  describe('submitter with formNoValidate', () => {
+    function DraftForm(props: { onFormSubmit: () => void; validate: () => string }) {
+      return (
+        <Form onFormSubmit={props.onFormSubmit}>
+          <Field.Root name="title" validate={props.validate}>
+            <Field.Control defaultValue="a" />
+          </Field.Root>
+          <button type="submit" formNoValidate>
+            Save draft
+          </button>
+          <button type="submit">Publish</button>
+        </Form>
+      );
+    }
+
+    it('submits without validating the fields', async () => {
+      const submit = vi.fn();
+      const validate = vi.fn(() => 'Too short');
+      const { user } = await render(<DraftForm onFormSubmit={submit} validate={validate} />);
+      const control = screen.getByRole('textbox');
+
+      await user.click(screen.getByRole('button', { name: 'Save draft' }));
+
+      expect(submit).toHaveBeenCalledExactlyOnceWith({ title: 'a' }, expect.anything());
+      expect(validate).not.toHaveBeenCalled();
+      expect(control).not.toHaveAttribute('aria-invalid');
+
+      await user.click(screen.getByRole('button', { name: 'Publish' }));
+
+      expect(submit).toHaveBeenCalledTimes(1);
+      expect(validate).toHaveBeenCalledTimes(1);
+      expect(control).toHaveAttribute('aria-invalid', 'true');
+    });
+
+    it('submits while a field is invalid', async () => {
+      const submit = vi.fn();
+      const { user } = await render(
+        <DraftForm onFormSubmit={submit} validate={() => 'Too short'} />,
+      );
+      const control = screen.getByRole('textbox');
+      const draft = screen.getByRole('button', { name: 'Save draft' });
+
+      await user.click(screen.getByRole('button', { name: 'Publish' }));
+      expect(submit).not.toHaveBeenCalled();
+      expect(control).toHaveAttribute('aria-invalid', 'true');
+      expect(control).toHaveFocus();
+
+      await user.click(draft);
+      expect(submit).toHaveBeenCalledTimes(1);
+      expect(control).toHaveAttribute('aria-invalid', 'true');
+      expect(draft).toHaveFocus();
+    });
+
+    it.skipIf(isJSDOM)('does not validate when Enter submits the form', async () => {
+      // Real browser input is needed: implicit form submission on Enter is browser behavior.
+      const { userEvent: user } = await import('vitest/browser');
+      const submit = vi.fn();
+      const validate = vi.fn(() => 'Too short');
+      await render(<DraftForm onFormSubmit={submit} validate={validate} />);
+
+      await act(() => user.type(screen.getByRole('textbox'), '[Enter]'));
+
+      expect(submit).toHaveBeenCalledTimes(1);
+      expect(validate).not.toHaveBeenCalled();
+    });
+  });
+
   describe('prop: noValidate', () => {
     it('should disable native validation if set to true (default)', async () => {
       await render(<Form data-testid="form" />);
