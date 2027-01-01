@@ -31,7 +31,8 @@ It can be used inside `<Combobox.List>`, `<Autocomplete.List>`, and [`<Listbox.L
 
 ## Limitations
 
-- The page itself can't be the scroll container. A list scrolls in its own element, and a [table](#tables) needs a scrollable ancestor other than `<body>`. Keep tall content above the table out of that element, as rows can otherwise go missing.
+- The page itself can't be the scroll container. A list scrolls in its own element, and a [table](#tables) needs a scrollable ancestor other than `<body>`.
+- In a [table](#tables), nothing above the rows can scroll away with them. Otherwise, rows go missing at the top of the scroll container. Make the `<thead>` sticky, and keep other content above the table, as well as top padding, out of the scroll container.
 - Items aren't part of the server-rendered HTML. They appear after hydration.
 - The browser only knows about the rendered items, so find in page doesn't find the others, and selecting all the text on the page leaves them out.
 - Items are laid out vertically, one per row. Horizontal lists and the grid mode of Combobox and Autocomplete aren't supported.
