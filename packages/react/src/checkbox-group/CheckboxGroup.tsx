@@ -3,10 +3,10 @@ import * as React from 'react';
 import { useControlled } from '@base-ui/utils/useControlled';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
-import { EMPTY_ARRAY, NOOP } from '@base-ui/utils/empty';
+import { EMPTY_ARRAY } from '@base-ui/utils/empty';
 import { areArraysEqual } from '@base-ui/utils/areArraysEqual';
 import { useRenderElement } from '../internals/useRenderElement';
-import { CheckboxGroupContext, useCheckboxGroupContext } from './CheckboxGroupContext';
+import { CheckboxGroupContext } from './CheckboxGroupContext';
 import type { FieldRootState } from '../field/root/FieldRoot';
 import { isEligibleInput } from '../field/root/useFieldValidation';
 import { useFieldRootContext } from '../internals/field-root-context/FieldRootContext';
@@ -19,6 +19,7 @@ import { useCheckboxGroupParent } from './useCheckboxGroupParent';
 import type { BaseUIChangeEventDetails } from '../internals/createBaseUIEventDetails';
 import type { REASONS } from '../internals/reasons';
 import { useFormContext } from '../internals/form-context/FormContext';
+import { useValueChanged } from '../internals/useValueChanged';
 
 /**
  * Provides a shared state to a series of checkboxes.
@@ -94,21 +95,10 @@ export const CheckboxGroup = React.forwardRef(function CheckboxGroup(
     [getInputControl],
   );
 
-  // Register once per field. A child mounting or unmounting must not replace the
-  // field control and cancel pending validation.
-  const parentGroup = useCheckboxGroupContext();
-  const outerGroup =
-    parentGroup?.validation === validation && !parentGroup.disabled ? parentGroup : undefined;
-  const ownsField = !outerGroup && !disabled;
-  const committedValue = React.useRef<string[] | null>(null);
-  // An independent group can supply the selection until it unmounts or the outer group updates.
-  const nestedSelection = React.useRef<typeof committedValue | null>(null);
-  const getFieldValue = useStableCallback(() => nestedSelection.current?.current ?? value);
-
   const getFormValue = useStableCallback(() => {
     const formElement = elementRef.current;
     if (!formElement) {
-      return getFieldValue();
+      return value;
     }
 
     const successfulValues = new Set<string>();
@@ -122,75 +112,28 @@ export const CheckboxGroup = React.forwardRef(function CheckboxGroup(
       }
     }
 
-    return getFieldValue().filter((inputValue) => successfulValues.has(inputValue));
+    return value.filter((inputValue) => successfulValues.has(inputValue));
   });
 
-  useRegisterFieldControl(controlRef, value, getFormValue, ownsField, fieldName, getFieldValue);
+  useRegisterFieldControl(controlRef, value, getFormValue, !!fieldName && !disabled, fieldName);
 
-  const updateSelection = useStableCallback((group: typeof committedValue, changed: boolean) => {
-    if (!group.current) {
-      if (nestedSelection.current === group) {
-        nestedSelection.current = null;
-        validation.change(undefined, true);
-      }
-      return;
-    }
-    // Child layout effects run first. When the outer group also updates, validate
-    // its selection once, including when it recreates an equivalent array.
-    const previous = committedValue.current;
-    if (previous !== value && (!changed || !previous || !areArraysEqual(previous, value))) {
-      return;
-    }
-
-    // Mounting a preselected child can replace the selection without a change event.
-    // Only invalidate pending work if it would validate a different value.
-    if (!changed && group !== committedValue) {
-      if (!group.current.length || areArraysEqual(group.current, getFieldValue())) {
-        return;
-      }
-      validation.change(undefined, true);
-    }
-
-    nestedSelection.current =
-      previous === value && group !== committedValue && group.current.length ? group : null;
-    if (changed) {
-      clearErrors(fieldName);
-      const initialValue = Array.isArray(validityData.initialValue)
-        ? validityData.initialValue
-        : EMPTY_ARRAY;
-      const next = getFieldValue();
-      setDirty(!areArraysEqual(next, initialValue));
-      validation.change(next);
-    }
-  });
-
-  const updateField = disabled && outerGroup ? NOOP : (outerGroup?.updateField ?? updateSelection);
-  const readField = outerGroup?.readField ?? getFieldValue;
-
-  // Suspense disconnects layout effects without losing the component's state.
-  // Keep the last reported selection across that cleanup and temporary disabling.
-  const lastReportedValue = React.useRef(value);
   useIsoLayoutEffect(() => {
     setFilled(value.length > 0);
-    if (updateField === NOOP) {
-      return;
-    }
-    const mounting = committedValue.current === null;
-    const changed = !areArraysEqual(lastReportedValue.current, value);
-    lastReportedValue.current = value;
-    committedValue.current = value;
-    if (mounting || changed) {
-      updateField(committedValue, changed);
-    }
-  }, [value, updateField, setFilled]);
+  }, [value, setFilled]);
 
-  useIsoLayoutEffect(
-    () => () => {
-      committedValue.current = null;
-      updateField(committedValue, false);
-    },
-    [updateField],
-  );
+  useValueChanged(value, (previousValue) => {
+    if (fieldName && !areArraysEqual(previousValue, value)) {
+      clearErrors(fieldName);
+    }
+
+    const initialValue = Array.isArray(validityData.initialValue)
+      ? (validityData.initialValue as readonly string[])
+      : EMPTY_ARRAY;
+
+    setDirty(!areArraysEqual(value, initialValue));
+
+    validation.change(value);
+  });
 
   const state: CheckboxGroupState = {
     ...fieldState,
@@ -201,14 +144,12 @@ export const CheckboxGroup = React.forwardRef(function CheckboxGroup(
     () => ({
       allValues,
       value,
-      updateField,
-      readField,
       parent,
       disabled,
       validation,
       registerControlId,
     }),
-    [allValues, value, updateField, readField, parent, disabled, validation, registerControlId],
+    [allValues, value, parent, disabled, validation, registerControlId],
   );
 
   const element = useRenderElement('div', elementProps, {

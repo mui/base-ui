@@ -6,8 +6,6 @@ import type { LabelableContext } from '../internals/labelable-provider/Labelable
 
 export interface CheckboxGroupContext {
   value: string[];
-  readField: () => string[];
-  updateField: (group: React.RefObject<string[] | null>, changed: boolean) => void;
   allValues: string[] | undefined;
   parent: UseCheckboxGroupParentReturnValue;
   disabled: boolean;

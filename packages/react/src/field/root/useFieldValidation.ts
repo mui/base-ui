@@ -31,10 +31,10 @@ export type RegisteredInputs = Map<HTMLInputElement, RegisteredInput>;
  * the form for both validation and values projected into `onFormSubmit`.
  */
 export function isEligibleInput(input: HTMLInputElement, formElement: HTMLFormElement | null) {
-  return !input.matches(':disabled') && isAssociatedInput(input, formElement);
-}
+  if (input.matches(':disabled')) {
+    return false;
+  }
 
-function isAssociatedInput(input: HTMLInputElement, formElement: HTMLFormElement | null) {
   if (!formElement || input.form === formElement) {
     return true;
   }
@@ -47,20 +47,15 @@ function isAssociatedInput(input: HTMLInputElement, formElement: HTMLFormElement
 /**
  * Picks the input whose native validity should represent a field that owns several inputs (such as a
  * checkbox or radio group). Prefers the first eligible currently-invalid input, where "first" follows
- * registration order (mount order). A barred input is only a fallback for focus.
+ * registration order (mount order), and otherwise returns the first eligible input.
  */
 function findRepresentativeInput(
   inputs: RegisteredInputs,
   formElement: HTMLFormElement | null,
 ): HTMLInputElement | null {
   let fallback: HTMLInputElement | null = null;
-  let barred: HTMLInputElement | null = null;
   for (const input of inputs.keys()) {
     if (!isEligibleInput(input, formElement)) {
-      continue;
-    }
-    if (!input.willValidate) {
-      barred ??= input;
       continue;
     }
     if (!input.validity.valid) {
@@ -68,44 +63,7 @@ function findRepresentativeInput(
     }
     fallback ??= input;
   }
-  return fallback ?? barred;
-}
-
-/**
- * Browsers never report `valueMissing` for radios without a `name`. When an unnamed required group
- * has no selection, returns a named copy that does, along with the browser's localized message.
- */
-function resolveUnnamedRadio(
-  input: HTMLInputElement | null,
-  inputs: RegisteredInputs,
-  formElement: HTMLFormElement | null,
-) {
-  if (input?.type !== 'radio' || input.name) {
-    return input;
-  }
-
-  let required = false;
-  for (const radio of inputs.keys()) {
-    if (!isAssociatedInput(radio, formElement)) {
-      continue;
-    }
-    // A disabled selection still counts, like it does for named radios.
-    if (radio.checked) {
-      return input;
-    }
-    required ||= radio.required;
-  }
-
-  if (!required) {
-    return input;
-  }
-
-  const copy = input.cloneNode() as HTMLInputElement;
-  copy.name = 'radio';
-  copy.required = true;
-  // Cloning drops custom validity.
-  copy.setCustomValidity(input.validity.customError ? input.validationMessage : '');
-  return copy;
+  return fallback;
 }
 
 function makeState(customError: boolean): Record<keyof ValidityState, boolean> {
@@ -209,22 +167,18 @@ export function useFieldValidation(
       setValidityData(nextValidityData);
     }
 
-    let input = inputRef.current;
-
     // A field can own several inputs (such as a checkbox or radio group), but only the last-mounted
     // one wins the shared `inputRef`. Validate against the registry instead so every input counts;
     // `inputRef` is the fallback only when no inputs are registered.
     function resolveRepresentativeInput() {
-      input =
-        registeredInputs.size > 0
-          ? findRepresentativeInput(registeredInputs, elementRef.current)
-          : inputRef.current;
-      return resolveUnnamedRadio(input, registeredInputs, elementRef.current);
+      return registeredInputs.size > 0
+        ? findRepresentativeInput(registeredInputs, elementRef.current)
+        : inputRef.current;
     }
 
     // A field with no eligible input has no native constraint, but its custom validator still
     // applies to the logical value at the configured validation boundary.
-    let element: HTMLInputElement | null = null;
+    let element = resolveRepresentativeInput();
 
     function refreshState() {
       element = resolveRepresentativeInput();
@@ -249,7 +203,6 @@ export function useFieldValidation(
     }
 
     if (revalidate) {
-      element = resolveRepresentativeInput();
       if (state.valid !== false || !element) {
         return;
       }
@@ -333,12 +286,12 @@ export function useFieldValidation(
         nextState.valid = false;
         nextState.customError = true;
         // Keep custom errors for barred controls in field state only.
-        if (input && element?.willValidate) {
+        if (element?.willValidate) {
           // Never reinstall a native constraint message as custom validity.
           const displaced = element.validity.customError ? element.validationMessage : '';
           const ownedMessage = validationErrors.join('\n').replace(/\r\n?/g, '\n');
-          input.setCustomValidity(ownedMessage);
-          customValidityRef.current = [input, ownedMessage, displaced];
+          element.setCustomValidity(ownedMessage);
+          customValidityRef.current = [element, ownedMessage, displaced];
         }
       } else {
         validationErrors = getNativeErrors(element);
