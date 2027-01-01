@@ -259,6 +259,28 @@ function App() {
 }
 ```
 
+## Disabling animations in tests
+
+Base UI waits for exit animations to finish before it runs the work that follows them, such as unmounting a closed popup. In tests, that wait can make assertions flaky.
+
+To skip the wait, set the `BASE_UI_ANIMATIONS_DISABLED` global to `true`. Base UI then runs that deferred work immediately. This is what Base UI's own test setup does.
+
+```ts title="setupTests.ts"
+globalThis.BASE_UI_ANIMATIONS_DISABLED = true;
+```
+
+Set it in a setup file that runs before your tests, for example with `setupFiles` in Vitest.
+
+In Playwright, set it with `addInitScript` so the flag is in place before your application code runs:
+
+```ts title="example.spec.ts"
+await page.addInitScript(() => {
+  globalThis.BASE_UI_ANIMATIONS_DISABLED = true;
+});
+```
+
+This flag only skips Base UI's wait for animations. It doesn't stop your CSS transitions or animations from running.
+
 export const metadata = {
   keywords: [
     'Base UI Animation',
@@ -272,5 +294,6 @@ export const metadata = {
     'Transition Hooks',
     'Animated Components',
     'Keyframe Animations',
+    'Disable Animations in Tests',
   ],
 };
