@@ -182,6 +182,12 @@ describe('<Virtualizer /> in Listbox', () => {
       );
     });
 
+    it('warns about an `activeIndex`, which the list ignores', async () => {
+      const warnings = await collectWarnings(<TrackList virtualizerProps={{ activeIndex: 0 }} />);
+
+      expect(warnings).toContain('ignores the `activeIndex` prop inside <Listbox.List>');
+    });
+
     it('warns about items rendered alongside the virtualizer', async () => {
       const warnings = await collectWarnings(
         <Listbox.Root items={['a', 'b']}>

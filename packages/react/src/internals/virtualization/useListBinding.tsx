@@ -221,6 +221,18 @@ export function useListBinding<Item>(
       }
     }, [componentName, hasOwnCollection]);
 
+    const ignoresActiveIndex = !hasOwnCollection && activeIndexProp != null;
+    // eslint-disable-next-line react-hooks/rules-of-hooks
+    React.useEffect(() => {
+      if (ignoresActiveIndex && componentName != null) {
+        warn(
+          `<Virtualizer> ignores the \`activeIndex\` prop inside <${componentName}.List>, because ` +
+            'the list tracks its own active item. Remove `activeIndex`. To scroll to an item, call ' +
+            '`scrollToIndex` from `actionsRef`.',
+        );
+      }
+    }, [componentName, ignoresActiveIndex]);
+
     // eslint-disable-next-line react-hooks/rules-of-hooks
     React.useEffect(() => {
       if (itemAria === 'none' && componentName != null && host?.itemAria !== 'none') {
