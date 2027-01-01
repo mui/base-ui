@@ -27,7 +27,9 @@ export interface UseDisabledIndexParameters {
 
 export interface DisabledIndex {
   /**
-   * The first index that is not disabled, or `null` when every index up to `itemCount` is.
+   * The first index the list's data doesn't declare disabled, or `null` when it declares every
+   * index up to `itemCount` disabled. Elements aren't consulted: a list that is opening asks
+   * before its items mount, and the answer must not depend on whether they have.
    */
   getFirstEnabledIndex: (itemCount: number) => number | null;
   /**
@@ -63,7 +65,7 @@ export function useDisabledIndex(parameters: UseDisabledIndexParameters): Disabl
 
   const getFirstEnabledIndex = useStableCallback((itemCount: number) => {
     for (let index = 0; index < itemCount; index += 1) {
-      if (!isIndexDisabled(index)) {
+      if (isDisabled?.(index) !== true) {
         return index;
       }
     }

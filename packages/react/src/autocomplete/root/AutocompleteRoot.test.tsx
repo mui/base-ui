@@ -1239,6 +1239,39 @@ describe('<Autocomplete.Root />', () => {
       expect(input.getAttribute('aria-activedescendant')).toBe(newYorkOption.id);
     });
 
+    it('highlights the first item each time typing reopens a popup without the `items` prop', async () => {
+      const { user } = await render(
+        <Autocomplete.Root autoHighlight>
+          <Autocomplete.Input />
+          <Autocomplete.Portal>
+            <Autocomplete.Positioner>
+              <Autocomplete.Popup>
+                <Autocomplete.List>
+                  <Autocomplete.Item value="apple">apple</Autocomplete.Item>
+                  <Autocomplete.Item value="apricot">apricot</Autocomplete.Item>
+                </Autocomplete.List>
+              </Autocomplete.Popup>
+            </Autocomplete.Positioner>
+          </Autocomplete.Portal>
+        </Autocomplete.Root>,
+      );
+
+      const input = screen.getByRole('combobox');
+      await user.type(input, 'a');
+      await screen.findByRole('option', { name: 'apple' });
+
+      await user.keyboard('{Backspace}');
+      await waitFor(() => expect(screen.queryByRole('listbox')).toBe(null));
+
+      await user.type(input, 'a');
+      const apple = await screen.findByRole('option', { name: 'apple' });
+      await waitFor(() => expect(apple).toHaveAttribute('data-highlighted'));
+      expect(input).toHaveAttribute('aria-activedescendant', apple.id);
+
+      await user.keyboard('{Enter}');
+      expect(input).toHaveValue('apple');
+    });
+
     it('does not highlight on open via click or when pressing arrow keys initially', async () => {
       const { user } = await render(
         <Autocomplete.Root items={['apple', 'banana']} autoHighlight openOnInputClick>
