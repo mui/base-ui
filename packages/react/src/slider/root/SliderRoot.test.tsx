@@ -247,13 +247,48 @@ describe('<Slider.Root />', () => {
     });
 
     it.each([
-      { name: 'End', values: [0.2, 0.5], index: 0, bound: 'aria-valuemax', expected: '0.4' },
-      { name: 'Home', values: [0.4, 0.7], index: 1, bound: 'aria-valuemin', expected: '0.5' },
+      {
+        name: 'End',
+        values: [0.2, 0.5],
+        minSteps: 1,
+        index: 0,
+        bound: 'aria-valuemax',
+        expected: '0.4',
+      },
+      {
+        name: 'Home',
+        values: [0.4, 0.7],
+        minSteps: 1,
+        index: 1,
+        bound: 'aria-valuemin',
+        expected: '0.5',
+      },
+      {
+        name: 'End',
+        values: [0, 0.5],
+        minSteps: 3,
+        index: 0,
+        bound: 'aria-valuemax',
+        expected: '0.2',
+      },
+      {
+        name: 'Home',
+        values: [0.3, 1],
+        minSteps: 3,
+        index: 1,
+        bound: 'aria-valuemin',
+        expected: '0.6',
+      },
     ])(
-      'reaches the exposed decimal bound with $name',
-      async ({ name, values, index, bound, expected }) => {
+      'reaches the exposed decimal bound with $name and $minSteps minimum steps',
+      async ({ name, values, minSteps, index, bound, expected }) => {
         const { user } = await render(
-          <TestRangeSlider defaultValue={values} step={0.1} minStepsBetweenValues={1} max={1} />,
+          <TestRangeSlider
+            defaultValue={values}
+            step={0.1}
+            minStepsBetweenValues={minSteps}
+            max={1}
+          />,
         );
         const slider = screen.getAllByRole('slider')[index];
         await act(async () => slider.focus());
@@ -818,22 +853,6 @@ describe('<Slider.Root />', () => {
     });
 
     it.each([
-      {
-        name: 'End across several decimal steps',
-        props: { defaultValue: [0, 0.5], step: 0.1, minStepsBetweenValues: 3, max: 1 },
-        index: 0,
-        keys: '[End]',
-        bound: 'aria-valuemax',
-        expected: '0.2',
-      },
-      {
-        name: 'Home across several decimal steps',
-        props: { defaultValue: [0.3, 1], step: 0.1, minStepsBetweenValues: 3, max: 1 },
-        index: 1,
-        keys: '[Home]',
-        bound: 'aria-valuemin',
-        expected: '0.6',
-      },
       {
         name: 'PageUp',
         props: { defaultValue: [20, 30], minStepsBetweenValues: 5 },
