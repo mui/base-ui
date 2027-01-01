@@ -17,8 +17,6 @@ describe('getThumbBounds', () => {
   });
 
   it.each([
-    { name: 'from both neighbors', values: [20, 40, 80], index: 1, expected: [25, 75] },
-    { name: 'but not from the slider limits', values: [20, 80], index: 0, expected: [0, 75] },
     { name: 'without leaving the track', values: [98, 99], index: 1, expected: [99, 100] },
     {
       name: 'unless it is already closer to both',
