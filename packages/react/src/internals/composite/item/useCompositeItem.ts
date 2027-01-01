@@ -14,7 +14,7 @@ export interface UseCompositeItemParameters<Metadata> extends Pick<
 > {}
 
 export function useCompositeItem<Metadata>(params: UseCompositeItemParameters<Metadata> = {}) {
-  const { highlightItemOnHover, highlightedIndex, onHighlightedIndexChange, revalidateTabStop } =
+  const { highlightItemOnHover, highlightedIndex, onHighlightedIndexChange, syncTabStop } =
     useCompositeRootContext();
   const { ref, index } = useCompositeListItem(params);
 
@@ -25,7 +25,7 @@ export function useCompositeItem<Metadata>(params: UseCompositeItemParameters<Me
 
   // Runs on every render, as the props that disable or hide the item aren't known here.
   useIsoLayoutEffect(() => {
-    revalidateTabStop(itemRef.current, index);
+    syncTabStop(index);
   });
 
   const compositeProps: HTMLProps = {

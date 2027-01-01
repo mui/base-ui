@@ -14,13 +14,9 @@ export interface CompositeRootContext {
   relayKeyboardEvent: (event: React.KeyboardEvent<any>) => void;
   /**
    * Moves the tab stop back to the active item, or off an item that became disabled.
-   * Call it when an item's active or disabled state changes after mount.
+   * Pass the rendering item's index to check eligibility without resetting manual navigation.
    */
-  syncTabStop: () => void;
-  /**
-   * Checks whether the tab stop is still usable when an item renders.
-   */
-  revalidateTabStop: (element: HTMLElement | null, index: number) => void;
+  syncTabStop: (itemIndex?: number) => void;
 }
 
 export const CompositeRootContext = React.createContext<CompositeRootContext | undefined>(
