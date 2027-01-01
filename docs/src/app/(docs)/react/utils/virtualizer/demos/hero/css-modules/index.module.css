@@ -1,0 +1,39 @@
+.Scroller {
+  box-sizing: border-box;
+  width: 20rem;
+  max-width: 100%;
+  height: 20rem;
+  border: 1px solid oklch(14.5% 0 0deg);
+  background-color: white;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  color: oklch(14.5% 0 0deg);
+
+  @media (prefers-color-scheme: dark) {
+    border-color: white;
+    background-color: oklch(14.5% 0 0deg);
+    color: white;
+  }
+
+  &:focus-visible {
+    outline: 2px solid oklch(14.5% 0 0deg);
+    outline-offset: -1px;
+
+    @media (prefers-color-scheme: dark) {
+      outline-color: white;
+    }
+  }
+}
+
+.Item {
+  padding: 0.5rem 0.875rem;
+  border-bottom: 1px solid oklch(92.2% 0 0deg);
+
+  @media (prefers-color-scheme: dark) {
+    border-bottom-color: oklch(26.9% 0 0deg);
+  }
+}
+
+.Title {
+  font-weight: 700;
+}

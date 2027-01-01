@@ -12,13 +12,24 @@ import { createChangeEventDetails } from '../../../internals/createBaseUIEventDe
 import { REASONS } from '../../../internals/reasons';
 import type { ElementProps, PopupInteractionStore } from '../types';
 import {
+  findNonDisabledListIndex,
   getMaxListIndex,
   getMinListIndex,
   getNextListIndex,
+  isExplicitlyDisabledIndex,
   isIndexOutOfListBounds,
+  isListIndexDisabled,
 } from '../../../internals/composite/listIndex';
 import type { gridNavigation } from './gridNavigation';
-import { ARROW_DOWN, ARROW_LEFT, ARROW_RIGHT, ARROW_UP } from '../constants';
+import {
+  ARROW_DOWN,
+  ARROW_LEFT,
+  ARROW_RIGHT,
+  ARROW_UP,
+  LIST_PAGE_SIZE,
+  PAGE_DOWN,
+  PAGE_UP,
+} from '../constants';
 import {
   getFloatingFocusElement,
   isEventFromNestedPopup,
@@ -175,6 +186,14 @@ export interface UseListNavigationProps {
    */
   resetOnPointerLeave?: boolean | undefined;
   /**
+   * Whether to scroll the active item into view when navigating, evaluated when a scroll would
+   * occur. Return `false` when an external mechanism owns the scroll position of the list (such
+   * as a virtualizer): the DOM scroll here is asynchronous, so it can operate on a stale layout
+   * and drag the scroll position away from where that mechanism placed it.
+   * @default undefined (scrolls into view)
+   */
+  scrollItemIntoView?: (() => boolean) | undefined;
+  /**
    * Focus target used when a nested list returns to a virtually focused parent.
    */
   nestedReturnFocusRef?: React.RefObject<HTMLElement | null> | undefined;
@@ -187,6 +206,43 @@ export interface UseListNavigationProps {
    * @default false
    */
   closeOnTab?: boolean | undefined;
+}
+
+/**
+ * The index a page key moves the highlight to from `currentIndex`. With nothing highlighted there
+ * is no position to page from, so it lands on the end it travels from, the way an arrow key does.
+ */
+function getPagedListIndex(
+  list: ReadonlyArray<HTMLElement | null>,
+  currentIndex: number,
+  options: {
+    decrement: boolean;
+    disabledIndices: UseListNavigationProps['disabledIndices'];
+    minIndex: number;
+    maxIndex: number;
+  },
+) {
+  const { decrement, disabledIndices, minIndex, maxIndex } = options;
+
+  if (currentIndex < 0) {
+    return decrement ? maxIndex : minIndex;
+  }
+
+  const startingIndex = Math.min(
+    maxIndex,
+    Math.max(minIndex, currentIndex + (decrement ? -LIST_PAGE_SIZE : LIST_PAGE_SIZE)),
+  );
+
+  if (!isListIndexDisabled(list, startingIndex, disabledIndices)) {
+    return startingIndex;
+  }
+
+  // Carry on in the direction of travel, and only turn back when the page landed against a
+  // disabled run at the end of the list.
+  const ahead = findNonDisabledListIndex(list, { startingIndex, decrement, disabledIndices });
+  return isIndexOutOfListBounds(list, ahead)
+    ? findNonDisabledListIndex(list, { startingIndex, decrement: !decrement, disabledIndices })
+    : ahead;
 }
 
 type ListNavigationItemEvent = React.SyntheticEvent<HTMLElement>;
@@ -264,7 +320,7 @@ function createListNavigation(
         runFocus(item);
       }
 
-      if (scrollIntoView || !isPointerModality) {
+      if ((scrollIntoView || !isPointerModality) && (getProps().scrollItemIntoView?.() ?? true)) {
         // JSDOM doesn't support `.scrollIntoView()`.
         item.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
       }
@@ -329,6 +385,39 @@ function createListNavigation(
     const startIndex = currentIndex;
     const minIndex = getMinListIndex(listRef, disabledIndices);
     const maxIndex = getMaxListIndex(listRef, disabledIndices);
+
+    // Unlike Home and End, paging has no caret meaning in a single-line input, so it is offered
+    // to a typeable combobox reference too, but not to a `<textarea>`, where it moves the caret. It
+    // is what makes a long list traversable from the keyboard without turning the scroll container
+    // into a tab stop: the list scrolls because the highlight moves, which is the only way to reach
+    // the far end of a windowed collection whose items are not all in the DOM. With a modifier, the
+    // page keys are browser shortcuts, such as Ctrl+Page Down for the next tab.
+    if (
+      isOpen &&
+      (key === PAGE_UP || key === PAGE_DOWN) &&
+      !event.shiftKey &&
+      !event.ctrlKey &&
+      !event.metaKey &&
+      !event.altKey &&
+      (getTarget(event.nativeEvent) as Element | null)?.tagName !== 'TEXTAREA'
+    ) {
+      if (minIndex <= maxIndex) {
+        stopEvent(event);
+
+        const nextIndex = getPagedListIndex(list, startIndex, {
+          decrement: key === PAGE_UP,
+          disabledIndices,
+          minIndex,
+          maxIndex,
+        });
+
+        if (!isIndexOutOfListBounds(list, nextIndex) && nextIndex !== startIndex) {
+          navigate(nextIndex, event);
+        }
+      }
+
+      return;
+    }
 
     if ((key === 'Home' || key === 'End') && !isTypeableCombobox(store.select('anchorElement'))) {
       stopEvent(event);
@@ -692,9 +781,17 @@ function createListNavigation(
 
         openKey = null;
 
-        // `disabledIndices` is deliberately omitted so attribute-disabled items are skipped on
-        // open even when the consumer passes an empty array (#2604).
-        navigate(fromStart ? getMinListIndex(listRef) : getMaxListIndex(listRef));
+        // `disabledIndices` is deliberately not forwarded as is, so attribute-disabled items are
+        // skipped on open even when the consumer passes an empty array (#2604). It is still
+        // consulted alongside the DOM state, because an item that a virtualized list leaves
+        // unmounted is otherwise indistinguishable from an enabled one.
+        const isDisabled = (index: number) =>
+          isExplicitlyDisabledIndex(index, getProps().disabledIndices) ||
+          Boolean(isListIndexDisabled(listRef.current, index));
+
+        navigate(
+          fromStart ? getMinListIndex(listRef, isDisabled) : getMaxListIndex(listRef, isDisabled),
+        );
       }
 
       highlightEdge();

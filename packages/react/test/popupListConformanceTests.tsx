@@ -809,6 +809,27 @@ export function popupListConformanceTests(config: PopupListTestConfig) {
         });
       }
 
+      it.each([
+        { name: 'Shift', modifier: { shiftKey: true } },
+        { name: 'Ctrl', modifier: { ctrlKey: true } },
+        { name: 'Cmd', modifier: { metaKey: true } },
+        { name: 'Alt', modifier: { altKey: true } },
+      ])('leaves the page keys pressed with $name to the browser', async ({ modifier }) => {
+        const { user } = await renderList();
+        expect(await openWithKeyboard(user)).toBe(0);
+        const target = document.activeElement ?? document.body;
+
+        // `fireEvent` returns `false` when the default action is prevented.
+        expect(fireEvent.keyDown(target, { key: 'PageDown', ...modifier })).toBe(true);
+        await settle();
+        expect(getHighlightedIndex()).toBe(0);
+
+        expect(fireEvent.keyDown(target, { key: 'PageDown' })).toBe(false);
+        await waitFor(() => {
+          expect(getHighlightedIndex()).toBe(Math.min(10, ITEMS.length - 1));
+        });
+      });
+
       it.skipIf(isJSDOM)(
         'scrolls the highlighted item into view in both directions, only as far as needed',
         async () => {

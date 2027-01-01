@@ -1,3 +1,5 @@
+import { LIST_PAGE_SIZE, PAGE_DOWN, PAGE_UP } from '../../utils/popups/constants';
+
 export interface ListKey {
   key: string;
   /** The physical key, which stays the same on keyboard layouts that don't produce Latin letters. */
@@ -15,6 +17,8 @@ export interface ListKeyContext {
   currentIndex: number | null;
   /** Whether the list has focus itself, such as while the item that holds the tab stop isn't rendered. */
   listFocused: boolean;
+  /** Whether the user scrolled the item at `currentIndex` out of view in a list that can go back to it. */
+  scrolledAway?: boolean | undefined;
   /** How many items the list has, including those that aren't rendered. */
   count: number;
   multiple: boolean | 'opt-in';
@@ -89,9 +93,10 @@ export function resolveListKeyCommand(
     }
 
     const fromIndex = currentIndex ?? 0;
+    const offset = step || getPageOffset(key.key, context);
     let index: number;
-    if (step !== 0) {
-      index = Math.min(Math.max(fromIndex + step, 0), count - 1);
+    if (offset !== 0) {
+      index = Math.min(Math.max(fromIndex + offset, 0), count - 1);
     } else if (key.key === 'Home') {
       index = 0;
     } else if (key.key === 'End') {
@@ -100,8 +105,9 @@ export function resolveListKeyCommand(
       return null;
     }
 
-    // When the list has focus, the item at `fromIndex` doesn't, so focus still moves to it.
-    if (index === fromIndex && !context.listFocused) {
+    // When the list has focus, the item at `fromIndex` doesn't, so focus still moves to it. When
+    // it's scrolled out of view, the list goes back to it.
+    if (index === fromIndex && !context.listFocused && !context.scrolledAway) {
       return { type: 'none' };
     }
     return { type: 'move', index, focusOnly: false };
@@ -168,6 +174,17 @@ function getArrowStep(key: string, context: ListKeyContext): -1 | 0 | 1 {
     return 1;
   }
   return key === backwardKey ? -1 : 0;
+}
+
+/** How far a page key moves. A horizontal list leaves the page keys to the browser. */
+function getPageOffset(key: string, context: ListKeyContext) {
+  if (context.orientation === 'horizontal') {
+    return 0;
+  }
+  if (key === PAGE_DOWN) {
+    return LIST_PAGE_SIZE;
+  }
+  return key === PAGE_UP ? -LIST_PAGE_SIZE : 0;
 }
 
 function isInList(index: number, count: number) {

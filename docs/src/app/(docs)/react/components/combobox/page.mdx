@@ -23,6 +23,7 @@ Import the components and place them together:
 
 ```jsx title="Anatomy"
 import { Combobox } from '@base-ui/react/combobox';
+import { Virtualizer } from '@base-ui/react/virtualizer';
 
 <Combobox.Root>
   <Combobox.InputGroup>
@@ -62,6 +63,8 @@ import { Combobox } from '@base-ui/react/combobox';
           </Combobox.Group>
 
           <Combobox.Collection />
+
+          <Virtualizer />
         </Combobox.List>
       </Combobox.Popup>
     </Combobox.Positioner>
@@ -106,7 +109,7 @@ The third `Item` type parameter is what lets the wrapper accept a `Combobox.crea
 
 ### Value selection with IDs
 
-When your app stores IDs rather than item objects, use `Combobox.createItems` with `getValue` and `getLabel` to derive each item's selection value and display label.
+When your app stores IDs rather than item objects, use `Combobox.createItems` with `getValue` and `getLabel` to derive each item's selection value and display label. The optional `isDisabled` marks items as disabled, so keyboard navigation skips them and they can't be selected.
 
 With static data, create the collection at module scope. The accessor parameters are inferred from `users`. Pass the derived ID to the `value` prop of `<Combobox.Item>`, not the item being rendered:
 
@@ -295,11 +298,52 @@ import { DemoComboboxAsyncMultiple } from './demos/async-multiple';
 
 ### Virtualized
 
-Efficiently handle large datasets using a virtualization library like `@tanstack/react-virtual`.
+For most large datasets, use the [`<Virtualizer>`](/react/utils/virtualizer) component. It is the recommended approach because it renders only the visible items while handling Combobox keyboard navigation, scrolling, selection, and accessibility metadata for you.
+
+Pass the collection to the `items` prop on `<Combobox.Root>`, and use the virtualizer as the only item-rendering child of `<Combobox.List>`. Each item renderer must return exactly one `<Combobox.Item>`. A grouped collection also needs a `renderGroupHeader` returning a `<Combobox.GroupLabel>`; see [grouped collections](/react/utils/virtualizer#grouped-collections). Grid mode is not currently supported.
+
+```tsx title="Anatomy"
+import { Virtualizer } from '@base-ui/react/virtualizer';
+
+// prettier-ignore
+<Combobox.List>
+  <Virtualizer className="Scroller" getItemKey={(item: Item) => item.id}>
+    {(item) => <Combobox.Item value={item}>{item.name}</Combobox.Item>}
+  </Virtualizer>
+</Combobox.List>;
+```
+
+The virtualizer is the scroll container, so constrain its height. Use `--available-height` from `<Combobox.Positioner>` to keep the popup within the viewport:
+
+```css title="Constraining the scroll container"
+.Scroller {
+  max-height: min(22.5rem, var(--available-height));
+}
+```
+
+See the [Virtualizer](/react/utils/virtualizer) page for its [limitations](/react/utils/virtualizer#limitations), [item sizing](/react/utils/virtualizer#sizing-items), and [loading more items](/react/utils/virtualizer#loading-more-items).
+
+The scroll container the virtualizer renders is deliberately not a tab stop. Focus stays in the input for the whole interaction, as the combobox pattern requires, and the list is driven by `aria-activedescendant`: arrow keys move the highlight one item at a time, <kbd>Page&nbsp;Down</kbd> and <kbd>Page&nbsp;Up</kbd> move it ten at a time, and the list scrolls to follow it. Every item is reachable that way, including items that have never been rendered, which is why <kbd>Tab</kbd> is left to dismiss the popup rather than to enter the list.
+
+Automated accessibility checks flag any scrollable region that cannot be focused, so this container is reported by rules such as axe's `scrollable-region-focusable`. Making it focusable would satisfy the check and break the pattern: <kbd>Tab</kbd> would move into the list instead of dismissing it, and a keyboard user would be left inside a scroll container with no way to choose an item. Suppress the finding for this element.
+
+Keep buttons, such as one that creates a new item, outside the list. A control inside it can't be reached with the keyboard, since focus stays in the input.
+
+When some items are disabled, create the items with [`Combobox.createItems()`](#createitems) and its `isDisabled` option, so that keyboard navigation also skips the disabled items that aren't rendered. See [disabled items](/react/utils/virtualizer#disabled-items).
 
 import { DemoComboboxVirtualized } from './demos/virtualized';
 
 <DemoComboboxVirtualized />
+
+#### Third-party virtualizers
+
+You can instead integrate a third-party virtualization library when your application already uses one or needs behavior that the built-in virtualizer does not provide. `<Virtualizer>` is recommended for most cases because a third-party integration must coordinate filtering, item indexes, scrolling, and accessibility metadata itself.
+
+Set the `virtualized` prop on `<Combobox.Root>` only for an external virtualizer. Read the current filtered collection with `useFilteredItems()`, render the virtual rows as `<Combobox.Item>` elements, and pass each item its index in the filtered collection. The following example integrates [`@tanstack/react-virtual`](https://tanstack.com/virtual/latest):
+
+import { DemoComboboxVirtualizedTanStack } from './demos/virtualized-tanstack';
+
+<DemoComboboxVirtualizedTanStack />
 
 #### Memoizing items
 
