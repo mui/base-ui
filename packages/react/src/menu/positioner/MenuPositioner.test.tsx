@@ -68,7 +68,7 @@ describe('<Menu.Positioner />', () => {
     }
   });
 
-  it('enables lazy flipping for a filter menu', async () => {
+  it('enables keepPlacement for a filter menu', async () => {
     await render(
       <Menu.FilterProvider>
         <Menu.Root open>
@@ -84,10 +84,7 @@ describe('<Menu.Positioner />', () => {
       </Menu.FilterProvider>,
     );
 
-    // `'placement'` and not `true`: the filter menu locks the alignment as well as the side, so a
-    // popup that flipped once does not jitter back while typing resizes it. Combobox stays on
-    // `true` (side only), which is what it shipped with.
-    expect(useAnchorPositioningSpy.mock.lastCall?.[0].lazyFlip).toBe(true);
+    expect(useAnchorPositioningSpy.mock.lastCall?.[0].keepPlacement).toBe(true);
   });
 
   describe('collision avoidance', () => {
@@ -176,7 +173,7 @@ describe('<Menu.Positioner />', () => {
     });
   });
 
-  it('leaves lazy flipping off for a plain menu', async () => {
+  it('leaves keepPlacement off for a plain menu', async () => {
     await render(
       <Menu.Root open>
         <Menu.Trigger>Actions</Menu.Trigger>
@@ -188,7 +185,7 @@ describe('<Menu.Positioner />', () => {
       </Menu.Root>,
     );
 
-    expect(useAnchorPositioningSpy.mock.lastCall?.[0].lazyFlip).toBe(false);
+    expect(useAnchorPositioningSpy.mock.lastCall?.[0].keepPlacement).toBe(false);
   });
 
   describeConformance(<Menu.Positioner />, () => ({

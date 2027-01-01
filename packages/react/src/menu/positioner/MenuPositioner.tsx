@@ -78,7 +78,7 @@ export const MenuPositioner = React.forwardRef(function MenuPositioner(
       positionMethod: contextMenuContext ? 'fixed' : componentProps.positionMethod,
       side,
       align,
-      lazyFlip: virtualFocus,
+      keepPlacement: virtualFocus,
       ...(parent.type === 'context-menu' &&
         parent.context.getPositioning(componentProps, collisionAvoidance)),
     },

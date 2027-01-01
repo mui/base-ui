@@ -142,7 +142,7 @@ export function useAnchorPositioning(
     collisionAvoidance,
     shift,
     adaptiveOrigin,
-    lazyFlip,
+    keepPlacement,
     inline,
     disablePlacementStyles = false,
   } = params;
@@ -234,7 +234,7 @@ export function useAnchorPositioning(
       align: avoidAlign,
       fallbackAxisSide,
     },
-    lazyFlip,
+    keepPlacement,
     sticky: sticky || shift?.crossAxis,
     trackAnchor: !disableAnchorTracking,
     arrow,
@@ -503,7 +503,7 @@ export interface UseAnchorPositioningParameters extends UseAnchorPositioningShar
   /**
    * Locks a flipped placement so it doesn't flip back eagerly while filtering resizes the popup.
    */
-  lazyFlip?: boolean | undefined;
+  keepPlacement?: boolean | undefined;
   /**
    * Replaces the measured anchor rect. Used by Preview Card to position against a specific inline
    * line box.

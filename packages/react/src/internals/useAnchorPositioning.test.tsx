@@ -41,14 +41,14 @@ function TestUseAnchorPositioning(
   );
 }
 
-function TestLazyFlip(props: {
+function TestKeepPlacement(props: {
   side?: 'right' | 'bottom';
   align?: 'start' | 'center';
-  lazyFlip?: boolean;
+  keepPlacement?: boolean;
   mounted?: boolean;
   shrunk?: boolean;
 }) {
-  const { side = 'right', align = 'start', lazyFlip = true, mounted = true } = props;
+  const { side = 'right', align = 'start', keepPlacement = true, mounted = true } = props;
   const anchorRef = React.useRef<HTMLDivElement>(null);
   const [shrunk, setShrunk] = React.useState(false);
   const height = shrunk || props.shrunk ? 10 : 100;
@@ -72,7 +72,7 @@ function TestLazyFlip(props: {
     arrowPadding: 5,
     disableAnchorTracking: false,
     collisionAvoidance: { fallbackAxisSide: 'none' },
-    lazyFlip,
+    keepPlacement,
     interactionStore: rootStore,
   });
 
@@ -366,6 +366,24 @@ describe('useAnchorPositioning', () => {
     });
   });
 
+  it.skipIf(isJSDOM)('repositions when a collision boundary is resized in place', async () => {
+    const boundary = new DOMRect(0, 0, 500, 400);
+    const { setProps } = await render(
+      <TestUseAnchorPositioning
+        anchorStyle={{ left: 180, top: 100 }}
+        align="start"
+        collisionBoundary={boundary}
+        disableAnchorTracking
+      />,
+    );
+    const floating = screen.getByTestId('floating');
+    expect(floating.getBoundingClientRect().left).toBe(180);
+
+    boundary.width = 250;
+    await setProps({ collisionBoundary: boundary });
+    expect(floating.getBoundingClientRect().left).toBe(20);
+  });
+
   // Such as the element of a ref that isn't set yet.
   it('accepts a missing collision boundary', async () => {
     await render(
@@ -469,7 +487,7 @@ describe('useAnchorPositioning', () => {
   });
 
   it.skipIf(isJSDOM)('locks a flipped alignment after the popup shrinks', async () => {
-    const { user } = await render(<TestLazyFlip />);
+    const { user } = await render(<TestKeepPlacement />);
     const floating = screen.getByTestId('floating');
 
     await waitFor(() => {
@@ -488,7 +506,7 @@ describe('useAnchorPositioning', () => {
   });
 
   it.skipIf(isJSDOM)('locks a flipped side after the popup shrinks', async () => {
-    const { user } = await render(<TestLazyFlip side="bottom" align="center" />);
+    const { user } = await render(<TestKeepPlacement side="bottom" align="center" />);
     const floating = screen.getByTestId('floating');
 
     // The anchor sits at the viewport's bottom edge, so the popup flips above it.
@@ -515,7 +533,7 @@ describe('useAnchorPositioning', () => {
         mounted: false,
       });
       setProps = setState;
-      return <TestLazyFlip side="bottom" align="center" {...state} />;
+      return <TestKeepPlacement side="bottom" align="center" {...state} />;
     }
     await render(<App />);
     const floating = screen.getByTestId('floating');
@@ -536,8 +554,10 @@ describe('useAnchorPositioning', () => {
     expect(floating).toHaveAttribute('data-side', 'bottom');
   });
 
-  it.skipIf(isJSDOM)('flips back to the preferred side without lazy flipping', async () => {
-    const { user } = await render(<TestLazyFlip side="bottom" align="center" lazyFlip={false} />);
+  it.skipIf(isJSDOM)('flips back to the preferred side when keepPlacement is off', async () => {
+    const { user } = await render(
+      <TestKeepPlacement side="bottom" align="center" keepPlacement={false} />,
+    );
     const floating = screen.getByTestId('floating');
 
     await waitFor(() => {
