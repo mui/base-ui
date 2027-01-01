@@ -34,7 +34,10 @@ export const PreviewCardPositioner = React.forwardRef(function PreviewCardPositi
   const { element, positioning, open, mounted } = usePopupPositioner(store, componentProps, {
     forwardedRef,
     positioning: {
-      inline: createInlineAnchorRect(inlineRectCoordsRef),
+      getAnchorRect: React.useMemo(
+        () => createInlineAnchorRect(inlineRectCoordsRef),
+        [inlineRectCoordsRef],
+      ),
     },
   });
   const updatePosition = positioning.update;

@@ -9,7 +9,6 @@ import type {
   PositionResult,
 } from '@floating-ui/react-dom/anchor';
 import type { PositioningInteractionStore } from '../utils/popups/types';
-import { getLogicalSide, getPlacement } from '../utils/popups/positioning/placement';
 import type {
   AdaptiveOrigin,
   GetAnchorRect,
@@ -96,11 +95,10 @@ function getPhysicalSide(side: Side, isRtl: boolean): PhysicalSide {
   return side;
 }
 
-// The property values are read here since class instances can define them as prototype getters.
-function normalizePadding(padding: Padding | undefined): Padding | undefined {
-  return typeof padding === 'object'
-    ? { top: padding.top, right: padding.right, bottom: padding.bottom, left: padding.left }
-    : padding;
+function getLogicalSide(sideParam: Side, side: PhysicalSide, isRtl: boolean): Side {
+  return sideParam.startsWith('inline') && (side === 'left' || side === 'right')
+    ? `inline-${(side === 'right') === isRtl ? 'start' : 'end'}`
+    : side;
 }
 
 function setPlacementStyles(
@@ -140,10 +138,9 @@ export function useAnchorPositioning(
     interactionStore: store,
     mounted,
     collisionAvoidance,
-    shift,
     adaptiveOrigin,
     keepPlacement,
-    inline,
+    getAnchorRect,
     disablePlacementStyles = false,
   } = params;
 
@@ -209,9 +206,6 @@ export function useAnchorPositioning(
           })
       : offset;
 
-  const getAnchorRect = useStableCallback<GetAnchorRect>((...args) => inline?.(...args));
-  const { side: avoidSide, align: avoidAlign, fallbackAxisSide = 'end' } = collisionAvoidance;
-
   const {
     side: physicalSide,
     align,
@@ -227,20 +221,19 @@ export function useAnchorPositioning(
     // eslint-disable-next-line react-hooks/exhaustive-deps
     alignOffset: React.useMemo(() => adaptOffset(alignOffset), [alignOffset, sideParam, isRtl]),
     collisionBoundary,
-    collisionPadding: normalizePadding(collisionPadding),
+    collisionPadding,
     collisionAvoidance: {
-      // Shifting over the anchor replaces flipping.
-      side: shift?.crossAxis && avoidSide !== 'shift' ? 'none' : avoidSide,
-      align: avoidAlign,
-      fallbackAxisSide,
+      side: collisionAvoidance.side,
+      align: collisionAvoidance.align,
+      fallbackAxisSide: collisionAvoidance.fallbackAxisSide ?? 'end',
     },
     keepPlacement,
-    sticky: sticky || shift?.crossAxis,
+    sticky,
     trackAnchor: !disableAnchorTracking,
     arrow,
     arrowPadding,
     positionMethod,
-    getAnchorRect: inline && getAnchorRect,
+    getAnchorRect,
     applyPosition(position) {
       positionRef.current = position;
       place();
@@ -297,9 +290,8 @@ export function useAnchorPositioning(
   useIsoLayoutEffect(() => {
     const context = {
       open,
-      placement: getPlacement(physicalSide, align),
+      side: physicalSide,
       elements: { floating: positioner, domReference: anchorElement },
-      refs: { floating: { current: positioner } },
       rootStore: store,
     };
     store.context.positioning = context;
@@ -499,7 +491,6 @@ export interface UseAnchorPositioningParameters extends UseAnchorPositioningShar
   mounted: boolean;
   adaptiveOrigin?: AdaptiveOrigin | undefined;
   collisionAvoidance: CollisionAvoidance;
-  shift?: { crossAxis?: boolean | undefined } | undefined;
   /**
    * Locks a flipped placement so it doesn't flip back eagerly while filtering resizes the popup.
    */
@@ -508,7 +499,7 @@ export interface UseAnchorPositioningParameters extends UseAnchorPositioningShar
    * Replaces the measured anchor rect. Used by Preview Card to position against a specific inline
    * line box.
    */
-  inline?: GetAnchorRect | undefined;
+  getAnchorRect?: GetAnchorRect | undefined;
   /**
    * Leaves the placement to the caller, while the side and CSS variables are still computed.
    */

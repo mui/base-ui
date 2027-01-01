@@ -11,7 +11,6 @@ export type {
 export type { Dimensions, PhysicalSide };
 export type {
   Padding,
-  Placement,
   Rect,
   ReferenceElement as ReferenceType,
   VirtualElement,

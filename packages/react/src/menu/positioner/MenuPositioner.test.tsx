@@ -119,21 +119,25 @@ describe('<Menu.Positioner />', () => {
       return calls[calls.length - 1]?.[0];
     }
 
-    it('uses the dropdown default for a context menu', async () => {
+    it('preserves explicit side and alignment shifts for a context menu', async () => {
       await render(
         <ContextMenu.Root>
           <ContextMenu.Trigger>Area</ContextMenu.Trigger>
           <ContextMenu.Portal keepMounted>
-            <ContextMenu.Positioner data-testid="positioner">
+            <ContextMenu.Positioner
+              data-testid="positioner"
+              collisionAvoidance={{ side: 'shift', align: 'shift' }}
+            >
               <ContextMenu.Popup />
             </ContextMenu.Positioner>
           </ContextMenu.Portal>
         </ContextMenu.Root>,
       );
 
-      expect(lastCallFor(screen.getByTestId('positioner'))?.collisionAvoidance).toEqual(
-        DROPDOWN_COLLISION_AVOIDANCE,
-      );
+      expect(lastCallFor(screen.getByTestId('positioner'))).toMatchObject({
+        sticky: true,
+        collisionAvoidance: { side: 'shift', align: 'shift' },
+      });
     });
 
     it('uses the dropdown default for a menubar menu', async () => {
@@ -211,12 +215,13 @@ describe('<Menu.Positioner />', () => {
         </ContextMenu.Root>,
       );
 
-      expect(useAnchorPositioningSpy.mock.lastCall?.[0].shift).toEqual({
-        crossAxis: true,
+      expect(useAnchorPositioningSpy.mock.lastCall?.[0]).toMatchObject({
+        sticky: true,
+        collisionAvoidance: { side: 'none', fallbackAxisSide: 'none' },
       });
     });
 
-    it('disables cross-axis shifting when side collision avoidance is flip', async () => {
+    it('respects an explicit request to flip a root context menu', async () => {
       await render(
         <ContextMenu.Root open>
           <ContextMenu.Portal>
@@ -227,9 +232,9 @@ describe('<Menu.Positioner />', () => {
         </ContextMenu.Root>,
       );
 
-      expect(useAnchorPositioningSpy.mock.lastCall?.[0].shift).toEqual({
-        crossAxis: false,
-      });
+      const options = useAnchorPositioningSpy.mock.lastCall?.[0];
+      expect(options?.sticky).toBeUndefined();
+      expect(options?.collisionAvoidance).toEqual({ side: 'flip' });
     });
 
     it('preserves explicit context-menu placement and offsets', async () => {
@@ -251,7 +256,7 @@ describe('<Menu.Positioner />', () => {
       });
     });
 
-    it('uses the visual viewport for a context menu submenu', async () => {
+    it('keeps normal popup collision handling for a context menu submenu', async () => {
       await render(
         <ContextMenu.Root open>
           <ContextMenu.SubmenuRoot defaultOpen>
@@ -264,8 +269,9 @@ describe('<Menu.Positioner />', () => {
         </ContextMenu.Root>,
       );
 
-      expect(useAnchorPositioningSpy).toHaveBeenCalled();
-      expect(useAnchorPositioningSpy.mock.lastCall?.[0].shift).toBe(undefined);
+      const options = useAnchorPositioningSpy.mock.lastCall?.[0];
+      expect(options?.sticky).toBeUndefined();
+      expect(options?.collisionAvoidance).toEqual({ fallbackAxisSide: 'end' });
     });
   });
 

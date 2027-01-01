@@ -6,15 +6,13 @@ import { createRenderer, isJSDOM, wait } from '#test-utils';
 import { useAnchorPositioning, useFloatingRootStore } from './useAnchorPositioning';
 import type {
   FloatingRootStore,
-  UseAnchorPositioningParameters,
   UseAnchorPositioningSharedParameters,
 } from './useAnchorPositioning';
 
 function TestUseAnchorPositioning(
-  props: UseAnchorPositioningSharedParameters &
-    Pick<UseAnchorPositioningParameters, 'shift'> & {
-      anchorStyle: React.CSSProperties;
-    },
+  props: UseAnchorPositioningSharedParameters & {
+    anchorStyle: React.CSSProperties;
+  },
 ) {
   const { anchorStyle, ...params } = props;
   const anchorRef = React.useRef<HTMLDivElement>(null);
@@ -442,20 +440,14 @@ describe('useAnchorPositioning', () => {
       expect(screen.getByTestId('floating')).toBeVisible();
     });
 
-    it.skipIf(isJSDOM).each([
-      { name: 'stays in view without its anchor when sticky', detached: { sticky: true } },
-      {
-        name: 'detaches from the anchor when shift crosses the side axis',
-        detached: { shift: { crossAxis: true } },
-      },
-    ])('$name', async ({ detached }) => {
+    it.skipIf(isJSDOM)('stays in view without its anchor when sticky', async () => {
       const props = { anchorStyle: { left: 100, top: -100 }, side: 'top' } as const;
       const { setProps } = await render(<TestUseAnchorPositioning {...props} />);
       await waitFor(() => {
         expect(getRect().bottom).toBeLessThan(0);
       });
 
-      await setProps({ ...props, ...detached });
+      await setProps({ ...props, sticky: true });
       await waitFor(() => {
         expect(getRect().top).toBe(5);
       });

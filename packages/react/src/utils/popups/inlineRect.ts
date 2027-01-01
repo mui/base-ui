@@ -1,7 +1,7 @@
 import type * as React from 'react';
 import type { VirtualElement } from '@floating-ui/react-dom';
 import { isElement } from '@floating-ui/utils/dom';
-import type { GetAnchorRect } from './positioning/types';
+import type { GetAnchorRect, PhysicalSide } from './positioning/types';
 
 // Floating UI ships an `inline()` middleware. This local version mirrors its line-rect
 // selection while adding trigger identity checks, delayed-open hit-line reuse, and
@@ -78,7 +78,7 @@ function findLineIndex(lines: LineRect[], x: number, y: number) {
 
 function getInlineReferenceRect(
   reference: ClientRectsReference,
-  placement: string,
+  side: PhysicalSide,
   coords: InlineRectCoords | undefined,
 ) {
   const lines = getLineRects(reference.getClientRects());
@@ -106,15 +106,13 @@ function getInlineReferenceRect(
     );
   }
 
-  const side = placement[0];
-
-  if (side === 't' || side === 'b') {
-    const targetRect = side === 't' ? firstRect : lastRect;
+  if (side === 'top' || side === 'bottom') {
+    const targetRect = side === 'top' ? firstRect : lastRect;
 
     return createRect(targetRect.left, firstRect.top, targetRect.right, lastRect.bottom);
   }
 
-  const isLeft = side === 'l';
+  const isLeft = side === 'left';
   let left = firstRect.left;
   let right = firstRect.right;
   let edge = isLeft ? Number.POSITIVE_INFINITY : Number.NEGATIVE_INFINITY;

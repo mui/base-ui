@@ -3,6 +3,7 @@ import * as React from 'react';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { useFloating as usePosition } from '@floating-ui/react-dom';
 import type { VirtualElement } from '@floating-ui/react-dom';
+import { getSide } from '@floating-ui/utils';
 import { isElement } from '@floating-ui/utils/dom';
 import type { PopupInteractionStore } from '../../src/utils/popups/types';
 import type {
@@ -92,7 +93,7 @@ export function useBaseUIFloating(
   );
 
   useIsoLayoutEffect(() => {
-    store.context.positioning = context;
+    store.context.positioning = { side: getSide(context.placement), elements: context.elements };
 
     const node = tree?.getNode(store.select('popupNodeId'));
     if (node) {

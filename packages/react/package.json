@@ -132,7 +132,7 @@
   "dependencies": {
     "@babel/runtime": "^7.29.7 || ^8.0.0",
     "@base-ui/utils": "workspace:*",
-    "@floating-ui/react-dom": "https://pkg.pr.new/@floating-ui/react-dom@d351100",
+    "@floating-ui/react-dom": "https://pkg.pr.new/@floating-ui/react-dom@b00b3bb",
     "@floating-ui/utils": "^0.2.13"
   },
   "devDependencies": {

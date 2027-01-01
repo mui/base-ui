@@ -174,7 +174,7 @@ export function useFocus(store: PopupInteractionStore, props: UseFocusProps = {}
             // as it will only point to the shadow host of the newly focused element
             // and not the element that actually has received focus if it is located
             // inside a shadow root.
-            !contains(positioning?.refs.floating.current, activeEl) &&
+            !contains(positioning?.elements.floating, activeEl) &&
             // The reference stays the active element when focus leaves the page.
             !contains(domReference, activeEl) &&
             !movedToFocusGuard &&
