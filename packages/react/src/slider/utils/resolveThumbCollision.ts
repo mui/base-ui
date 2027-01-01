@@ -1,5 +1,6 @@
 import { clamp } from '@base-ui/utils/clamp';
 import { getPushedThumbValues } from './getPushedThumbValues';
+import { getThumbBounds } from './getThumbBounds';
 import type { SliderRootContext } from '../root/SliderRootContext';
 
 export interface ResolveThumbCollisionResult {
@@ -49,13 +50,15 @@ export function resolveThumbCollision(
   }
 
   // Shared by `swap` and `none`.
-  const minValueDifference = step * minStepsBetweenValues;
   const candidateValues = activeValues.slice();
   const previousNeighbor = candidateValues[pressedIndex - 1];
   const nextNeighbor = candidateValues[pressedIndex + 1];
-  const lowerBound = previousNeighbor != null ? previousNeighbor + minValueDifference : min;
-  const upperBound = nextNeighbor != null ? nextNeighbor - minValueDifference : max;
-  const pressedValueAfterClamp = Number(clamp(nextValue, lowerBound, upperBound).toFixed(12));
+  const [lowerBound, upperBound] = getThumbBounds(activeValues, pressedIndex, {
+    min,
+    max,
+    minDistance: step * minStepsBetweenValues,
+  });
+  const pressedValueAfterClamp = clamp(nextValue, lowerBound, upperBound);
   candidateValues[pressedIndex] = pressedValueAfterClamp;
 
   let targetIndex = pressedIndex;

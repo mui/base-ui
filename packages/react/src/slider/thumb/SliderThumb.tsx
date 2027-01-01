@@ -29,7 +29,7 @@ import { useFieldRootContext } from '../../internals/field-root-context/FieldRoo
 import { useSetFieldFocused } from '../../internals/field-root-context/useSetFieldFocused';
 import { matchesFocusVisible } from '../../utils/popups/element';
 import { useLabelableId } from '../../internals/labelable-provider/useLabelableId';
-import { getSliderValue } from '../utils/getSliderValue';
+import { getThumbBounds } from '../utils/getThumbBounds';
 import { getDecimalPrecision } from '../../utils/decimal';
 import { roundValueToStep } from '../utils/roundValueToStep';
 import type { SliderRootState } from '../root/SliderRoot';
@@ -171,13 +171,11 @@ export const SliderThumb = React.forwardRef(function SliderThumb(
   const thumbValuePercent = valueToPercent(thumbValue, min, max);
 
   // The furthest values the keyboard can move this thumb to.
-  const minDistance = step * minStepsBetweenValues;
-  const lowerBound = Number.isFinite(sliderValues[index - 1])
-    ? getNewValue(sliderValues[index - 1], minDistance, 1, min, max)
-    : min;
-  const upperBound = Number.isFinite(sliderValues[index + 1])
-    ? getNewValue(sliderValues[index + 1], minDistance, -1, min, max)
-    : max;
+  const [lowerBound, upperBound] = getThumbBounds(sliderValues, index, {
+    min,
+    max,
+    minDistance: step * minStepsBetweenValues,
+  });
 
   const visibility = useSliderVisibility(context, thumbValuePercent);
 
@@ -239,8 +237,8 @@ export const SliderThumb = React.forwardRef(function SliderThumb(
       // The native `min` and `max` stay the slider's own, as `min` is also the origin of the steps.
       ...(range &&
         thumbValue !== undefined && {
-          'aria-valuemin': Math.min(thumbValue, lowerBound),
-          'aria-valuemax': Math.max(thumbValue, upperBound),
+          'aria-valuemin': lowerBound,
+          'aria-valuemax': upperBound,
         }),
       'aria-valuenow': thumbValue,
       'aria-valuetext': ariaValueText,
@@ -281,9 +279,7 @@ export const SliderThumb = React.forwardRef(function SliderThumb(
         setFocused(false);
 
         if (validationMode === 'onBlur') {
-          validation.commit(
-            getSliderValue(thumbValue, index, min, max, isArrayValue, sliderValues),
-          );
+          validation.commit(isArrayValue ? sliderValues : thumbValue);
         }
       },
       onKeyDown(event: React.KeyboardEvent) {

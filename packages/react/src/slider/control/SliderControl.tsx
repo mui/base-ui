@@ -24,7 +24,6 @@ import { sliderStateAttributesMapping } from '../root/stateAttributesMapping';
 import type { SliderRootState } from '../root/SliderRoot';
 import { isTouchLikePointerType } from '../../internals/usePressAndHold';
 import { roundValueToStep } from '../utils/roundValueToStep';
-import { validateMinimumDistance } from '../utils/validateMinimumDistance';
 import { resolveThumbCollision } from '../utils/resolveThumbCollision';
 import type { ResolveThumbCollisionResult } from '../utils/resolveThumbCollision';
 
@@ -392,13 +391,11 @@ export const SliderControl = React.forwardRef(function SliderControl(
       return;
     }
 
-    if (validateMinimumDistance(finger.value, step, minStepsBetweenValues)) {
-      if (!dragging && gesture.moveCount > INTENTIONAL_DRAG_COUNT_THRESHOLD) {
-        setDragging(true);
-      }
-
-      setValueFromPointer(gesture, finger, REASONS.drag, nativeEvent);
+    if (!dragging && gesture.moveCount > INTENTIONAL_DRAG_COUNT_THRESHOLD) {
+      setDragging(true);
     }
+
+    setValueFromPointer(gesture, finger, REASONS.drag, nativeEvent);
   });
 
   const handleTouchEnd = useStableCallback((nativeEvent: TouchEvent | PointerEvent) => {

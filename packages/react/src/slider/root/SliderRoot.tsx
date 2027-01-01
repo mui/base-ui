@@ -27,9 +27,7 @@ import { useRegisterFieldControl } from '../../internals/field-register-control/
 import { useFormContext } from '../../internals/form-context/FormContext';
 import { useLabelableContext } from '../../internals/labelable-provider/LabelableContext';
 import { resolveAriaLabelledBy, getDefaultLabelId } from '../../utils/resolveAriaLabelledBy';
-import { asc } from '../utils/asc';
-import { getSliderValue } from '../utils/getSliderValue';
-import { validateMinimumDistance } from '../utils/validateMinimumDistance';
+import { getThumbBounds } from '../utils/getThumbBounds';
 import { sliderStateAttributesMapping } from './stateAttributesMapping';
 import { INITIAL_THUMB_MAP, SliderRootContext } from './SliderRootContext';
 import { REASONS } from '../../internals/reasons';
@@ -142,7 +140,7 @@ export const SliderRoot = React.forwardRef(function SliderRoot<
     if (!range) {
       return [clamp(valueUnwrapped as number, min, max)];
     }
-    return valueUnwrapped.map((value) => clamp(value, min, max)).sort(asc);
+    return valueUnwrapped.map((value) => clamp(value, min, max)).sort((a, b) => a - b);
   }, [max, min, range, valueUnwrapped]);
 
   const fieldValue = range ? values : values[0];
@@ -198,21 +196,27 @@ export const SliderRoot = React.forwardRef(function SliderRoot<
 
   const handleInputChange = useStableCallback(
     (valueInput: number, index: number, event: React.KeyboardEvent | React.ChangeEvent) => {
-      const newValue = getSliderValue(valueInput, index, min, max, range, values);
+      const [lowerBound, upperBound] = getThumbBounds(values, index, {
+        min,
+        max,
+        minDistance: step * minStepsBetweenValues,
+      });
+      const thumbValue = clamp(valueInput, lowerBound, upperBound);
+      const newValue = range
+        ? values.map((value, i) => (i === index ? thumbValue : value))
+        : thumbValue;
 
-      if (validateMinimumDistance(newValue, step, minStepsBetweenValues)) {
-        const reason = 'key' in event ? REASONS.keyboard : REASONS.inputChange;
-        const applied = setValue(
-          newValue,
-          createChangeEventDetails(reason, event.nativeEvent, undefined, {
-            activeThumbIndex: index,
-          }),
-        );
-        setTouched(true);
+      const reason = 'key' in event ? REASONS.keyboard : REASONS.inputChange;
+      const applied = setValue(
+        newValue,
+        createChangeEventDetails(reason, event.nativeEvent, undefined, {
+          activeThumbIndex: index,
+        }),
+      );
+      setTouched(true);
 
-        if (applied) {
-          onValueCommitted(newValue, createGenericEventDetails(reason, event.nativeEvent));
-        }
+      if (applied) {
+        onValueCommitted(newValue, createGenericEventDetails(reason, event.nativeEvent));
       }
     },
   );
