@@ -58,6 +58,7 @@ export function detachedTriggersConformanceTests(config: DetachedTriggersTestCon
       positionerProps,
       withViewport = false,
       triggerProps: fixtureTriggerProps,
+      getTriggerProps,
     } = props;
     const detached = mode === 'detached';
 
@@ -72,6 +73,7 @@ export function detachedTriggersConformanceTests(config: DetachedTriggersTestCon
           id={`trigger-${number}`}
           data-testid={`trigger-${number}`}
           payload={number}
+          {...getTriggerProps?.(number)}
         >
           {`Trigger ${number}`}
         </Trigger>
@@ -137,6 +139,11 @@ export function detachedTriggersConformanceTests(config: DetachedTriggersTestCon
         {root}
       </React.Fragment>
     );
+  }
+
+  function createTriggerElement(id: string | undefined) {
+    // Preview Card triggers are links.
+    return triggerProps?.href ? <a id={id} href="#preview" /> : <button type="button" id={id} />;
   }
 
   function getTrigger(number: number) {
@@ -408,6 +415,85 @@ export function detachedTriggersConformanceTests(config: DetachedTriggersTestCon
               expect(close).toHaveFocus();
             },
           );
+
+          describe('id set through `render`', () => {
+            const renderWithId = (prefix: string) => (number: number) => ({
+              id: undefined,
+              render: createTriggerElement(`${prefix}-${number}`),
+            });
+
+            it('associates a controlled `triggerId` with the trigger', async () => {
+              const { setProps } = await render(
+                <Fixture
+                  mode={mode}
+                  handle={getHandle()}
+                  rootProps={{ open: true, triggerId: 'rendered-2' }}
+                  getTriggerProps={renderWithId('rendered')}
+                />,
+              );
+
+              await waitForContent('2');
+              expect(getTrigger(2)).toHaveAttribute('id', 'rendered-2');
+              expectActiveTrigger(2);
+
+              await setProps({ rootProps: { open: true, triggerId: 'rendered-1' } });
+              await waitForContent('1');
+              expectActiveTrigger(1);
+            });
+
+            it('follows an id and a controlled `triggerId` that change while open', async () => {
+              const { setProps } = await render(
+                <Fixture
+                  mode={mode}
+                  handle={getHandle()}
+                  rootProps={{ open: true, triggerId: 'before-2' }}
+                  getTriggerProps={renderWithId('before')}
+                />,
+              );
+              await waitForContent('2');
+
+              await setProps({
+                rootProps: { open: true, triggerId: 'after-2' },
+                getTriggerProps: renderWithId('after'),
+              });
+              await waitForContent('2');
+              expect(getTrigger(2)).toHaveAttribute('id', 'after-2');
+              expectActiveTrigger(2);
+            });
+
+            it('takes precedence over the `id` prop', async () => {
+              await render(
+                <Fixture
+                  mode={mode}
+                  handle={getHandle()}
+                  rootProps={{ open: true, triggerId: 'rendered-2' }}
+                  getTriggerProps={(number) => ({
+                    id: `prop-${number}`,
+                    render: createTriggerElement(`rendered-${number}`),
+                  })}
+                />,
+              );
+
+              await waitForContent('2');
+              expectActiveTrigger(2);
+            });
+
+            it('does not mark other triggers as active when their elements clear the id', async () => {
+              const { user } = await render(
+                <Fixture
+                  mode={mode}
+                  handle={getHandle()}
+                  getTriggerProps={() => ({ render: createTriggerElement(undefined) })}
+                />,
+              );
+
+              expect(getTrigger(1)).not.toHaveAttribute('id');
+              expect(getTrigger(2)).not.toHaveAttribute('id');
+              await openWith(primaryInteraction, user, getTrigger(2));
+              await waitForPopupOpen();
+              expect(getTrigger(1)).not.toHaveAttribute('data-popup-open');
+            });
+          });
 
           it('opens initially with the payload of a non-first `defaultTriggerId`', async () => {
             await render(
@@ -980,4 +1066,8 @@ interface FixtureProps {
    * Props applied to every trigger, over the config's `triggerProps`.
    */
   triggerProps?: Record<string, unknown>;
+  /**
+   * Props for the trigger with the given number, over its default `id` and `payload`.
+   */
+  getTriggerProps?: (number: number) => Record<string, unknown>;
 }

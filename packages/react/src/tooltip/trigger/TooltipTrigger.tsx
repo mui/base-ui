@@ -10,8 +10,7 @@ import type { BaseUIComponentProps, BaseUIEvent } from '../../internals/types';
 import { triggerOpenStateMapping } from '../../utils/popups/popupStateMapping';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { usePopupHandleStore } from '../../utils/popups/usePopupHandleStore';
-import { useTriggerDataForwarding } from '../../utils/popups/popupStoreUtils';
-import { useBaseUiId } from '../../internals/useBaseUiId';
+import { useTriggerDataForwarding, useTriggerId } from '../../utils/popups/popupStoreUtils';
 import type { TooltipHandle } from '../store/TooltipHandle';
 import { DEFAULT_DELAY_GROUP, useTooltipDelayGroup } from '../provider/TooltipProviderContext';
 import { useFocus } from '../../utils/popups/interactions/useFocus';
@@ -61,7 +60,7 @@ export const TooltipTrigger = fastComponentRef(function TooltipTrigger(
     );
   }
 
-  const thisTriggerId = useBaseUiId(idProp);
+  const thisTriggerId = useTriggerId(componentProps);
   const isTriggerActive = store.useState('isTriggerActive', thisTriggerId);
   const isOpenedByThisTrigger = store.useState('isOpenedByTrigger', thisTriggerId);
 

@@ -7,7 +7,9 @@ import type { InteractionType } from '@base-ui/utils/useEnhancedClickHandler';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { FOCUSABLE_ATTRIBUTE } from './constants';
+import { useBaseUiId } from '../../internals/useBaseUiId';
 import { useOpenChangeComplete } from '../../internals/useOpenChangeComplete';
+import { resolveRenderedId } from '../../internals/resolveRenderedId';
 import type { HTMLProps } from '../../internals/types';
 import type {
   PopupStoreState,
@@ -50,6 +52,15 @@ export function usePopupOpenComplete(
       }
     },
   });
+}
+
+/**
+ * Returns the id a trigger registers under: the one its element renders with, or a generated one
+ * when the element renders without an id, as the trigger still has to register.
+ */
+export function useTriggerId(componentProps: { id?: string | undefined; render?: unknown }) {
+  const defaultId = useBaseUiId(componentProps.id);
+  return resolveRenderedId(componentProps, defaultId) || defaultId;
 }
 
 function syncTriggerCount(store: PopupTriggerDataStore<PopupStoreState<unknown>>) {

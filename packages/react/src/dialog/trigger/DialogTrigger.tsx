@@ -9,8 +9,7 @@ import { triggerOpenStateMapping } from '../../utils/popups/popupStateMapping';
 import { CLICK_TRIGGER_IDENTIFIER } from '../../internals/constants';
 import type { DialogHandle } from '../store/DialogHandle';
 import { usePopupHandleStore } from '../../utils/popups/usePopupHandleStore';
-import { useTriggerDataForwarding } from '../../utils/popups/popupStoreUtils';
-import { useBaseUiId } from '../../internals/useBaseUiId';
+import { useTriggerDataForwarding, useTriggerId } from '../../utils/popups/popupStoreUtils';
 import { useClick } from '../../utils/popups/interactions/useClick';
 import { useOpenMethodTriggerProps } from '../../utils/popups/interactions/useOpenInteractionType';
 
@@ -42,7 +41,7 @@ export const DialogTrigger = fastComponentRef(function DialogTrigger(
     );
   }
 
-  const thisTriggerId = useBaseUiId(idProp);
+  const thisTriggerId = useTriggerId(componentProps);
   const isOpenedByThisTrigger = store.useState('isOpenedByTrigger', thisTriggerId);
   const popupId = store.useState('triggerPopupId', thisTriggerId);
 

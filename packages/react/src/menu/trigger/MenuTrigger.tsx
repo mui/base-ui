@@ -19,9 +19,8 @@ import { isMouseWithinBounds } from '../../utils/getPseudoElementBounds';
 import { useCompositeRootContext } from '../../internals/composite/root/CompositeRootContext';
 import { findRootOwnerId } from '../utils/findRootOwnerId';
 import { usePopupHandleStore } from '../../utils/popups/usePopupHandleStore';
-import { useTriggerDataForwarding } from '../../utils/popups/popupStoreUtils';
+import { useTriggerDataForwarding, useTriggerId } from '../../utils/popups/popupStoreUtils';
 import { useTriggerFocusGuards } from '../../utils/popups/useTriggerFocusGuards';
-import { useBaseUiId } from '../../internals/useBaseUiId';
 import { REASONS } from '../../internals/reasons';
 import type { MenuHandle } from '../store/MenuHandle';
 import { MenubarContext } from '../../menubar/MenubarContext';
@@ -63,7 +62,7 @@ export const MenuTrigger = fastComponentRef(function MenuTrigger(
     );
   }
 
-  const thisTriggerId = useBaseUiId(idProp);
+  const thisTriggerId = useTriggerId(componentProps);
 
   const isTriggerActive = store.useState('isTriggerActive', thisTriggerId);
   const isOpenedByThisTrigger = store.useState('isOpenedByTrigger', thisTriggerId);
