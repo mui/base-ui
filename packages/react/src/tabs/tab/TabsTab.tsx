@@ -107,6 +107,11 @@ export const TabsTab = React.forwardRef(function TabsTab(
   // Secondary presses (context menu, middle click, modified link click) may focus the tab,
   // but must not activate it with `activateOnFocus`.
   const isSecondaryPressRef = React.useRef(false);
+  // Track whether a primary pointer press is in progress and whether focus already
+  // activated the tab during that press, so the subsequent click does not activate twice
+  // when the controlled value remains unchanged.
+  const isPrimaryPressRef = React.useRef(false);
+  const activatedOnFocusDuringPressRef = React.useRef(false);
 
   // Both callers guard on `!active`, so the current value is never re-committed.
   function activate(event: React.SyntheticEvent) {
@@ -119,6 +124,13 @@ export const TabsTab = React.forwardRef(function TabsTab(
   }
 
   function onClick(event: React.MouseEvent<HTMLButtonElement>) {
+    if (activatedOnFocusDuringPressRef.current) {
+      activatedOnFocusDuringPressRef.current = false;
+      if (event.detail > 0) {
+        return;
+      }
+    }
+
     if (active || disabled || isModifiedLinkPress(event)) {
       return;
     }
@@ -132,29 +144,72 @@ export const TabsTab = React.forwardRef(function TabsTab(
     }
 
     if (activateOnFocus && !isSecondaryPressRef.current) {
+      if (isPrimaryPressRef.current) {
+        activatedOnFocusDuringPressRef.current = true;
+      }
       activate(event);
     }
   }
 
+  function onBlur() {
+    if (!isPrimaryPressRef.current) {
+      activatedOnFocusDuringPressRef.current = false;
+    }
+  }
+
+  function onMouseDown(event: React.MouseEvent<HTMLButtonElement>) {
+    if (!isPrimaryPressRef.current) {
+      activatedOnFocusDuringPressRef.current = false;
+    }
+
+    if (active || disabled || event.button !== 0 || isModifiedLinkPress(event)) {
+      return;
+    }
+
+    isPrimaryPressRef.current = true;
+
+    const doc = ownerDocument(event.currentTarget);
+
+    function handleMouseUp() {
+      isPrimaryPressRef.current = false;
+      doc.removeEventListener('mouseup', handleMouseUp);
+    }
+
+    doc.addEventListener('mouseup', handleMouseUp);
+  }
+
   function onPointerDown(event: React.PointerEvent<HTMLButtonElement>) {
+    activatedOnFocusDuringPressRef.current = false;
+
     if (active || disabled) {
       return;
     }
 
-    isSecondaryPressRef.current = event.button !== 0 || isModifiedLinkPress(event);
+    const isSecondaryPress = event.button !== 0 || isModifiedLinkPress(event);
+    isSecondaryPressRef.current = isSecondaryPress;
+    isPrimaryPressRef.current = !isSecondaryPress;
 
     // Registered for every button so a secondary press doesn't leave the tab
     // stuck in the pressing state, which would suppress later focus activation.
     const doc = ownerDocument(event.currentTarget);
 
-    function handlePointerEnd() {
+    function handlePointerUp() {
       isSecondaryPressRef.current = false;
-      doc.removeEventListener('pointerup', handlePointerEnd);
-      doc.removeEventListener('pointercancel', handlePointerEnd);
+      isPrimaryPressRef.current = false;
+      doc.removeEventListener('pointerup', handlePointerUp);
+      doc.removeEventListener('pointercancel', handlePointerCancel);
     }
 
-    doc.addEventListener('pointerup', handlePointerEnd);
-    doc.addEventListener('pointercancel', handlePointerEnd);
+    function handlePointerCancel() {
+      isSecondaryPressRef.current = false;
+      isPrimaryPressRef.current = false;
+      activatedOnFocusDuringPressRef.current = false;
+      doc.removeEventListener('pointerup', handlePointerUp);
+      doc.removeEventListener('pointercancel', handlePointerCancel);
+    }
+
+    doc.addEventListener('pointerup', handlePointerUp);
+    doc.addEventListener('pointercancel', handlePointerCancel);
   }
 
   const state: TabsTabState = {
@@ -176,10 +231,13 @@ export const TabsTab = React.forwardRef(function TabsTab(
         id,
         onClick,
         onFocus,
+        onBlur,
+        onMouseDown,
         onPointerDown,
         [ACTIVE_COMPOSITE_ITEM as string]: active ? '' : undefined,
         onKeyDownCapture() {
           isNavigatingRef.current = true;
+          activatedOnFocusDuringPressRef.current = false;
         },
       },
       elementProps,
