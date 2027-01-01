@@ -25,6 +25,7 @@ export interface NumberFieldRootContext {
   focusInput: () => void;
   allowInputSyncRef: React.RefObject<boolean | null>;
   draftValueRef: React.RefObject<number | null>;
+  isValueReplacedRef: React.RefObject<boolean>;
   formatOptionsRef: React.RefObject<Intl.NumberFormatOptions | undefined>;
   valueRef: React.RefObject<number | null>;
   hasPendingCommitRef: React.RefObject<boolean>;

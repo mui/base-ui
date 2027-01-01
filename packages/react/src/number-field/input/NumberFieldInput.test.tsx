@@ -941,6 +941,177 @@ describe('<NumberField.Input />', () => {
     expect(input).toHaveValue((3.14159265).toLocaleString());
   });
 
+  describe('controlled value changes while the input has unsaved text', () => {
+    it.each([
+      { name: 'cleared', initialValue: null, newValue: null, keys: '7', text: '' },
+      { name: 'set to a number', initialValue: 5, newValue: 0, keys: '{Backspace}6', text: '0' },
+      {
+        name: 'set to a number after the text is cleared',
+        initialValue: 5,
+        newValue: 8,
+        keys: '{Backspace}',
+        text: '8',
+      },
+      {
+        name: 'set back to a value it held while typing',
+        initialValue: null,
+        newValue: null,
+        keys: '1{Backspace}2',
+        text: '',
+      },
+    ])('keeps the new value on blur when it is $name', async (testCase) => {
+      const onValueChange = vi.fn();
+      const onValueCommitted = vi.fn();
+
+      function Controlled() {
+        const [value, setValue] = React.useState<number | null>(testCase.initialValue);
+        return (
+          <NumberField.Root
+            value={value}
+            onValueChange={(nextValue) => {
+              onValueChange(nextValue);
+              setValue(nextValue);
+            }}
+            onValueCommitted={(nextValue) => onValueCommitted(nextValue)}
+          >
+            <NumberField.Input
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') {
+                  setValue(testCase.newValue);
+                }
+              }}
+            />
+            <output>{String(value)}</output>
+          </NumberField.Root>
+        );
+      }
+
+      const { user } = await render(<Controlled />);
+      const input = screen.getByRole('textbox');
+      const output = screen.getByRole('status');
+
+      await user.click(input);
+      await user.keyboard(testCase.keys);
+      expect(output).not.toHaveTextContent(String(testCase.newValue));
+      onValueChange.mockClear();
+
+      await user.keyboard('{Enter}');
+      expect(output).toHaveTextContent(String(testCase.newValue));
+      expect(input).toHaveFocus();
+
+      await user.tab();
+      expect(input).not.toHaveFocus();
+      expect(input).toHaveValue(testCase.text);
+      expect(output).toHaveTextContent(String(testCase.newValue));
+      expect(onValueChange).not.toHaveBeenCalled();
+      expect(onValueCommitted.mock.calls).toEqual([[testCase.newValue]]);
+    });
+
+    it('commits text typed after the value is replaced', async () => {
+      const onValueCommitted = vi.fn();
+      const { user, setProps } = await render(
+        <NumberField.Root value={null} onValueCommitted={onValueCommitted}>
+          <NumberField.Input />
+        </NumberField.Root>,
+      );
+      const input = screen.getByRole('textbox');
+
+      await user.click(input);
+      await user.keyboard('1');
+      await setProps({ value: 1 });
+      await setProps({ value: null });
+      await user.keyboard('2');
+
+      await user.tab();
+      expect(onValueCommitted.mock.lastCall?.[0]).toBe(12);
+    });
+
+    it('commits a paste made after the value is replaced', async () => {
+      const onValueCommitted = vi.fn();
+      const { user, setProps } = await render(
+        <NumberField.Root value={null} onValueCommitted={onValueCommitted}>
+          <NumberField.Input />
+        </NumberField.Root>,
+      );
+      const input = screen.getByRole<HTMLInputElement>('textbox');
+
+      await setProps({ value: 5 });
+      expect(input).toHaveValue('5');
+
+      await user.click(input);
+      input.setSelectionRange(1, 1);
+      await user.paste('6');
+      expect(input).toHaveValue('56');
+
+      await user.tab();
+      expect(onValueCommitted.mock.lastCall?.[0]).toBe(56);
+    });
+
+    it('leaves unparseable text typed after the value is replaced', async () => {
+      const { user, setProps } = await render(
+        <NumberField.Root value={null}>
+          <NumberField.Input />
+        </NumberField.Root>,
+      );
+      const input = screen.getByRole('textbox');
+
+      await setProps({ value: 5 });
+      expect(input).toHaveValue('5');
+
+      await user.click(input);
+      fireEvent.change(input, { target: { value: '-' } });
+      await user.tab();
+      expect(input).toHaveValue('-');
+    });
+
+    it('commits the typed number when the parent applies earlier values late', async () => {
+      const onValueCommitted = vi.fn();
+      const { user, setProps } = await render(
+        <NumberField.Root value={null} onValueCommitted={onValueCommitted}>
+          <NumberField.Input />
+        </NumberField.Root>,
+      );
+      const input = screen.getByRole('textbox');
+
+      await user.click(input);
+      await user.keyboard('12');
+      await setProps({ value: 1 });
+      expect(input).toHaveValue('12');
+
+      await user.tab();
+      expect(onValueCommitted.mock.lastCall?.[0]).toBe(12);
+    });
+
+    it('keeps the typed text until blur when the parent adjusts the value in an effect', async () => {
+      function Clamped() {
+        const [value, setValue] = React.useState<number | null>(null);
+        React.useEffect(() => {
+          if (value !== null && value < 10) {
+            setValue(10);
+          }
+        }, [value]);
+        return (
+          <NumberField.Root value={value} onValueChange={setValue}>
+            <NumberField.Input />
+            <output>{String(value)}</output>
+          </NumberField.Root>
+        );
+      }
+
+      const { user } = await render(<Clamped />);
+      const input = screen.getByRole('textbox');
+
+      await user.click(input);
+      await user.keyboard('2');
+      expect(screen.getByRole('status')).toHaveTextContent('10');
+      expect(input).toHaveValue('2');
+
+      await user.tab();
+      expect(input).toHaveValue('10');
+      expect(screen.getByRole('status')).toHaveTextContent('10');
+    });
+  });
+
   it('should round to explicit maximumFractionDigits on blur', async () => {
     const onValueChange = vi.fn();
 

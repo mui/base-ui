@@ -38,6 +38,7 @@ import type {
   ReasonToEvent,
 } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
+import { useValueChanged } from '../../internals/useValueChanged';
 import { handleHiddenInputInvalid } from '../../internals/handleHiddenInputInvalid';
 
 /**
@@ -130,6 +131,9 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
   // The number the unsaved typed text parsed to when it was typed. Parsing the text again later
   // could read it differently, since `locale` and `format` may have changed since.
   const draftValueRef = React.useRef<number | null>(null);
+  // The last number reported through `onValueChange`, and whether `value` has moved on from it since.
+  const reportedValueRef = React.useRef<number | null>(null);
+  const isValueReplacedRef = React.useRef(false);
 
   // During SSR, the value is formatted on the server, whose locale may differ from the client's
   // locale. This causes a hydration mismatch, which we manually suppress. This is preferable to
@@ -188,6 +192,8 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
         (isInputReason && (unvalidatedValue !== value || allowInputSyncRef.current === false));
 
       if (shouldFireChange) {
+        reportedValueRef.current = validatedValue;
+        isValueReplacedRef.current = false;
         onValueChangeProp?.(validatedValue, details);
 
         if (details.isCanceled) {
@@ -252,6 +258,17 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
       );
     },
   );
+
+  // The parent can replace the typed number after applying it (e.g. a reset on submit). Blur keeps
+  // the new value then. A `value` that never matched the typed number may just be lagging behind.
+  useValueChanged(value, (previousValue) => {
+    const reportedValue = reportedValueRef.current;
+    if (value === reportedValue) {
+      isValueReplacedRef.current = false;
+    } else if (previousValue === reportedValue) {
+      isValueReplacedRef.current = true;
+    }
+  });
 
   // We need to update the input value when the external `value` prop changes. This ends up acting
   // as a single source of truth to update the input value, bypassing the need to manually set it in
@@ -380,6 +397,7 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
       getStepAmount,
       allowInputSyncRef,
       draftValueRef,
+      isValueReplacedRef,
       formatOptionsRef,
       valueRef,
       hasPendingCommitRef,
