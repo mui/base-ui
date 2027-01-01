@@ -50,7 +50,6 @@ export const MenuPositioner = React.forwardRef(function MenuPositioner(
   const lastOpenChangeReason = store.useState('lastOpenChangeReason');
   const floatingNodeId = store.useState('popupNodeId');
   const floatingParentNodeId = store.useState('popupParentNodeId');
-  const domReference = store.useState('anchorElement');
 
   let { side, align } = componentProps;
   if (parent.type !== undefined) {
@@ -164,12 +163,7 @@ export const MenuPositioner = React.forwardRef(function MenuPositioner(
     menuEvents.emit('nodeOpenChange', eventDetails);
   }, [menuEvents, open, store, floatingNodeId, floatingParentNodeId]);
 
-  useTriggerSwitchTransition({
-    store,
-    domReference,
-    positionerElement,
-    open,
-  });
+  useTriggerSwitchTransition(store, positionerElement, open);
 
   // The `modal` state is only true for a root or context menu, so the two cases don't overlap.
   const isModal =

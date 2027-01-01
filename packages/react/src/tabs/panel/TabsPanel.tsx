@@ -62,6 +62,7 @@ export const TabsPanel = React.forwardRef(function TabsPanel(
   const panelRef = React.useRef<HTMLDivElement | null>(null);
 
   const element = useRenderElement('div', elementProps, {
+    enabled: keepMounted || mounted,
     state,
     ref: [forwardedRef, listItemRef, panelRef],
     props: [
@@ -100,10 +101,6 @@ export const TabsPanel = React.forwardRef(function TabsPanel(
 
     return registerMountedTabPanel(value, id);
   }, [open, keepMounted, value, id, registerMountedTabPanel]);
-
-  if (!keepMounted && !mounted) {
-    return null;
-  }
 
   return element;
 });
