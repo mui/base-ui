@@ -13,6 +13,7 @@ import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { clamp } from '@base-ui/utils/clamp';
 import { platform } from '@base-ui/utils/platform';
 import { useTimeout } from '@base-ui/utils/useTimeout';
+import { useValueAsRef } from '@base-ui/utils/useValueAsRef';
 import { activeElement, closest, contains, getTarget } from '@base-ui/utils/shadowDom';
 import { useDialogRootContext } from '../../dialog/root/DialogRootContext';
 import { isInteractiveElement } from '../../utils/popups/element';
@@ -87,7 +88,7 @@ const KEYBOARD_TAP_BLOCKED = Symbol('KeyboardTapBlocked');
  * Documentation: [Base UI Drawer](https://base-ui.com/react/components/drawer)
  */
 export function DrawerVirtualKeyboardProvider(props: DrawerVirtualKeyboardProvider.Props) {
-  const { children } = props;
+  const { children, scrollBehavior = 'smooth' } = props;
 
   const store = useDialogRootContext();
 
@@ -103,6 +104,7 @@ export function DrawerVirtualKeyboardProvider(props: DrawerVirtualKeyboardProvid
   const rootElement = viewportElement;
   const nestedDrawerOpen = nestedOpenDialogCount > 0;
 
+  const scrollBehaviorRef = useValueAsRef(scrollBehavior);
   const pendingKeyboardFocusMovedRef = React.useRef(false);
   const keyboardTouchStartRef = React.useRef<{
     x: number;
@@ -466,7 +468,7 @@ export function DrawerVirtualKeyboardProvider(props: DrawerVirtualKeyboardProvid
       keyboardScrollChecks = 0;
       keyboardScrollObserved = scrollTarget.scrollTop;
       keyboardScrollStalledFrames = 0;
-      animateKeyboardScroll(scrollTarget, destination);
+      animateKeyboardScroll(scrollTarget, destination, scrollBehaviorRef.current);
       if (android) {
         keyboardFocusFrame.request(alignFocusedKeyboardTarget);
       }
@@ -658,6 +660,7 @@ export function DrawerVirtualKeyboardProvider(props: DrawerVirtualKeyboardProvid
     open,
     restoreKeyboardScrollAdjustment,
     rootElement,
+    scrollBehaviorRef,
     setKeyboardScrollSlack,
   ]);
 
@@ -816,6 +819,12 @@ export interface DrawerVirtualKeyboardProviderState {}
 
 export interface DrawerVirtualKeyboardProviderProps {
   children?: React.ReactNode;
+  /**
+   * The scroll behavior used to keep the focused field visible above the software keyboard.
+   * When reduced motion is preferred, `'smooth'` is treated as `'auto'`.
+   * @default 'smooth'
+   */
+  scrollBehavior?: ScrollBehavior | undefined;
 }
 
 export namespace DrawerVirtualKeyboardProvider {
@@ -941,11 +950,16 @@ function dispatchKeyboardClick(target: HTMLElement, touch: Pick<Touch, 'clientX'
   );
 }
 
-function animateKeyboardScroll(element: HTMLElement, scrollTop: number) {
+function animateKeyboardScroll(
+  element: HTMLElement,
+  scrollTop: number,
+  scrollBehavior: ScrollBehavior,
+) {
   const win = ownerWindow(element);
-  const behavior: ScrollBehavior = win.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches
-    ? 'auto'
-    : 'smooth';
+  const behavior =
+    scrollBehavior === 'smooth' && win.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches
+      ? 'auto'
+      : scrollBehavior;
 
   element.scrollTo({ top: scrollTop, behavior });
 }
