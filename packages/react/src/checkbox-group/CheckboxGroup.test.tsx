@@ -438,6 +438,44 @@ describe('<CheckboxGroup />', () => {
       expect(validate).toHaveBeenCalledExactlyOnceWith(selected, { food: selected });
     });
 
+    it('cancels pending validation when a newly mounted group supplies a different selection', async () => {
+      const validate = vi.fn();
+      const selected = ['apple'];
+      function App({ show, value }: { show: boolean; value: string[] }) {
+        return (
+          <Form onFormSubmit={vi.fn()}>
+            <Field.Root
+              name="fruits"
+              validationMode="onChange"
+              validationDebounceTime={100}
+              validate={validate}
+            >
+              <CheckboxGroup value={value}>
+                <Checkbox.Root value="apple" />
+                {show && (
+                  <CheckboxGroup defaultValue={['fuji']}>
+                    <Checkbox.Root value="fuji" />
+                  </CheckboxGroup>
+                )}
+              </CheckboxGroup>
+            </Field.Root>
+            <button type="submit">Submit</button>
+          </Form>
+        );
+      }
+      // Strict Mode replays the nested group's cleanup, which also cancels validation.
+      const { setProps } = await renderWithClock(<App show={false} value={[]} />, {
+        strict: false,
+      });
+      await setProps({ show: false, value: selected });
+      clock.tick(50);
+      await setProps({ show: true, value: selected });
+      clock.tick(100);
+      expect(validate).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByText('Submit'));
+      expect(validate).toHaveBeenCalledExactlyOnceWith(['fuji'], { fruits: ['fuji'] });
+    });
+
     it('cancels pending validation when the selected nested group unmounts', async () => {
       const validate = vi.fn();
       function App({ show, selected }: { show: boolean; selected: boolean }) {
@@ -1917,31 +1955,42 @@ describe('<CheckboxGroup />', () => {
       expect(screen.getByTestId('error').textContent).not.toBe('');
     });
 
-    it('submits the initial selection of a nested group mounted later', async () => {
-      const onFormSubmit = vi.fn();
-      function App({ show }: { show: boolean }) {
-        return (
-          <Form onFormSubmit={onFormSubmit}>
-            <Field.Root name="fruits">
-              <CheckboxGroup>
-                {show && (
-                  <CheckboxGroup defaultValue={['fuji']}>
-                    <Checkbox.Root value="fuji" />
-                  </CheckboxGroup>
-                )}
-              </CheckboxGroup>
-            </Field.Root>
-            <button type="submit">Submit</button>
-          </Form>
+    it.each([
+      { name: 'an enabled', disabled: false, initial: [], expected: ['fuji'] },
+      { name: 'another enabled', disabled: false, initial: ['apple'], expected: ['fuji'] },
+      { name: 'a disabled', disabled: true, initial: ['apple'], expected: ['apple'] },
+    ])(
+      'submits the eligible selection after mounting $name nested group',
+      async ({ disabled, initial, expected }) => {
+        const onFormSubmit = vi.fn();
+        function App({ show }: { show: boolean }) {
+          return (
+            <Form onFormSubmit={onFormSubmit}>
+              <Field.Root name="fruits">
+                <CheckboxGroup defaultValue={initial}>
+                  <Checkbox.Root value="apple" />
+                  {show && (
+                    <CheckboxGroup disabled={disabled} defaultValue={['fuji']}>
+                      <Checkbox.Root value="fuji" />
+                    </CheckboxGroup>
+                  )}
+                </CheckboxGroup>
+              </Field.Root>
+              <button type="submit">Submit</button>
+            </Form>
+          );
+        }
+        const { user, setProps } = await render(<App show={false} />);
+        expect(screen.getByRole('checkbox')).toHaveAttribute(
+          'aria-checked',
+          String(initial.length > 0),
         );
-      }
-      const { user, setProps } = await render(<App show={false} />);
-      expect(screen.queryByRole('checkbox')).toBeNull();
-      await setProps({ show: true });
-      expect(screen.getByRole('checkbox')).toHaveAttribute('aria-checked', 'true');
-      await user.click(screen.getByText('Submit'));
-      expect(onFormSubmit.mock.lastCall?.[0]).toEqual({ fruits: ['fuji'] });
-    });
+        await setProps({ show: true });
+        expect(screen.getAllByRole('checkbox')[1]).toHaveAttribute('aria-checked', 'true');
+        await user.click(screen.getByText('Submit'));
+        expect(onFormSubmit.mock.lastCall?.[0]).toEqual({ fruits: expected });
+      },
+    );
 
     it('clears the required error when a checkbox without a value is checked', async () => {
       const { user } = await render(

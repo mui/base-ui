@@ -3,7 +3,7 @@ import * as React from 'react';
 import { useControlled } from '@base-ui/utils/useControlled';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
-import { EMPTY_ARRAY } from '@base-ui/utils/empty';
+import { EMPTY_ARRAY, NOOP } from '@base-ui/utils/empty';
 import { areArraysEqual } from '@base-ui/utils/areArraysEqual';
 import { useRenderElement } from '../internals/useRenderElement';
 import { CheckboxGroupContext, useCheckboxGroupContext } from './CheckboxGroupContext';
@@ -142,6 +142,15 @@ export const CheckboxGroup = React.forwardRef(function CheckboxGroup(
       return;
     }
 
+    // Mounting a preselected child can replace the selection without a change event.
+    // Only invalidate pending work if it would validate a different value.
+    if (!changed && group !== committedValue) {
+      if (!group.current.length || areArraysEqual(group.current, getFieldValue())) {
+        return;
+      }
+      validation.change(undefined, true);
+    }
+
     nestedSelection.current =
       previous === value && group !== committedValue && group.current.length ? group : null;
     if (changed) {
@@ -155,7 +164,7 @@ export const CheckboxGroup = React.forwardRef(function CheckboxGroup(
     }
   });
 
-  const updateField = outerGroup?.updateField ?? updateSelection;
+  const updateField = disabled && outerGroup ? NOOP : (outerGroup?.updateField ?? updateSelection);
   const readField = outerGroup?.readField ?? getFieldValue;
 
   useIsoLayoutEffect(() => {
