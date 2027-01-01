@@ -27,8 +27,6 @@
     white-space: nowrap;
     word-break: keep-all;
     position: relative;
-    display: flex;
-    align-items: center;
     margin-bottom: var(--space-4);
 
     @media (--xs) {
@@ -38,6 +36,8 @@
     }
 
     &.separator {
+      padding-top: var(--space-8);
+
       &::before {
         content: '';
         box-shadow: inset 0 1px 0 0 var(--color-border);
@@ -48,6 +48,8 @@
       }
 
       @media (--xs) {
+        padding-top: 0.625rem;
+
         &::before {
           height: 0;
         }
@@ -67,13 +69,13 @@
     }
   }
 
-  .DescriptionListInner {
+  .DescriptionTerm,
+  .DescriptionListDetails {
     display: flex;
     flex-direction: column;
     justify-content: center;
     align-items: start;
     padding-inline: 0.75rem;
-    width: 100%;
     gap: var(--space-12);
 
     .CodeBlockRoot {
@@ -81,21 +83,9 @@
       max-width: 100%;
     }
 
-    & > p:last-of-type {
-      margin-bottom: 0;
-    }
-
-    .separator & {
-      padding-top: var(--space-8);
-    }
-
     @media (--xs) {
       min-height: 2.5rem;
-
-      &,
-      .separator & {
-        padding: 0.625rem 0.75rem;
-      }
+      padding: 0.625rem 0.75rem;
     }
   }
 }

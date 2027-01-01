@@ -3,12 +3,9 @@
 
 @layer components {
   .TypeRefTrigger {
+    display: inline-block;
     cursor: default;
-    border: 0;
-    background: transparent;
-    padding: 0;
     border-radius: var(--radius-4);
-    font: inherit;
     text-decoration: underline;
     text-decoration-thickness: 1px;
     text-decoration-style: dotted;

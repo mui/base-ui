@@ -1,7 +1,4 @@
-'use client';
-
 import * as React from 'react';
-import { useTypes } from '@mui/internal-docs-infra/useTypes';
 import type { TypesTableProps } from '@mui/internal-docs-infra/useTypes';
 import { ReferenceAccordion } from './ReferenceAccordion';
 import { AttributesReferenceTable } from './AttributesReferenceTable';
@@ -10,14 +7,15 @@ import { ParametersReferenceTable } from './ParametersReferenceTable';
 import { PropertiesReferenceAccordion } from './PropertiesReferenceAccordion';
 import { MethodsReferenceAccordion } from './MethodsReferenceAccordion';
 import { AdditionalTypes } from './AdditionalTypes';
+import type { AdditionalType } from './AdditionalTypes';
 import * as CodeBlock from '../CodeBlock';
 
 function SectionHeading({ children }: { children: React.ReactNode }) {
   return <h3 className="ReferenceSectionHeading">{children}</h3>;
 }
 
-type UseTypesResult = ReturnType<typeof useTypes>;
-type CallableType = Extract<NonNullable<UseTypesResult['type']>, { type: 'hook' | 'function' }>;
+type TypesMeta = NonNullable<TypesTableProps<{}>['type']>;
+type CallableType = Extract<TypesMeta, { type: 'hook' | 'function' }>;
 type CallableData = CallableType['data'];
 
 function CallableReturnValue({ name, data }: { name: string; data: CallableData['returnValue'] }) {
@@ -69,7 +67,7 @@ function CallableReferenceSection({
   data: CallableData;
   multiple?: boolean;
   hideDescription?: boolean;
-  additionalTypes?: React.ComponentProps<typeof AdditionalTypes>['data'];
+  additionalTypes?: AdditionalType[];
   showFallbackParametersHeading: boolean;
   fallbackParametersClassName: string;
 }) {
@@ -123,8 +121,23 @@ type ReferenceTableProps = TypesTableProps<{
   showAdditionalTypes?: string[];
 }>;
 
+/** Picks only the fields rendered on the client, as `AdditionalTypes` props are serialized. */
+function getRawTypes(types: TypesMeta[]): AdditionalType[] {
+  return types.flatMap((type) => {
+    if (type.type !== 'raw') {
+      return [];
+    }
+    const { reExportOf, formattedCode } = type.data;
+    const slug = type.slug ?? type.name.toLowerCase();
+    return reExportOf
+      ? { name: type.name, slug, reExportOf }
+      : { name: type.name, slug, formattedCode };
+  });
+}
+
 export function ReferenceTable(props: ReferenceTableProps) {
-  const { type, additionalTypes, multiple, hideDescription } = useTypes(props);
+  const { type, multiple, hideDescription } = props;
+  const additionalTypes = getRawTypes(props.additionalTypes);
 
   if (type?.type === 'component') {
     const data = type.data;
