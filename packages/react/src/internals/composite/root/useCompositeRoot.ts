@@ -189,22 +189,26 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
       return;
     }
 
-    // Toolbar publishes updated disabled indices after the item effects. Let that
-    // update choose the fallback instead of using the previous disabled indices.
     if (disabledIndices?.length === elements.length) {
       return;
     }
 
     const highlighted = highlightedElementRef.current ?? elements[highlightedIndex];
     if (element === highlighted) {
-      if (disabledIndices?.length && element.matches(':disabled[data-disabled]')) {
-        return;
-      }
       if (
         isListIndexDisabled(elements, index, disabledIndices) &&
         (isElementVisible(rootRef.current) ||
           isListIndexDisabled(elements, index, disabledIndices, isVisibleInRoot))
       ) {
+        // Toolbar publishes disabled indices after item effects. If an excluded
+        // item is now enabled, wait for that update before choosing the fallback.
+        if (
+          disabledIndices?.some(
+            (i) => !isElementDisabled(elements[i]) || elements[i]?.hasAttribute('data-focusable'),
+          )
+        ) {
+          return;
+        }
         syncTabStop(index);
       }
     } else if (
@@ -213,7 +217,10 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
     ) {
       if (
         !isListIndexDisabled(elements, index, disabledIndices) ||
-        (isTabStopLostRef.current &&
+        // An item inside a closed popup can become eligible before the popup reopens.
+        // Inherited visibility alone can't tell us whether the item itself was revealed.
+        ((isTabStopLostRef.current ||
+          (!isHiddenByStyles(getComputedStyle(element)) && !isElementVisible(rootRef.current))) &&
           !isListIndexDisabled(elements, index, disabledIndices, isVisibleInRoot))
       ) {
         syncTabStop();

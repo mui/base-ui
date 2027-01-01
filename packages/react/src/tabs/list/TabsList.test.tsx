@@ -2,6 +2,7 @@ import { expect, describe, it } from 'vitest';
 import * as React from 'react';
 import { act, fireEvent, flushMicrotasks, screen, waitFor } from '@mui/internal-test-utils';
 import * as ReactDOM from 'react-dom';
+import { Popover } from '@base-ui/react/popover';
 import { Tabs } from '@base-ui/react/tabs';
 import { platform } from '@base-ui/utils/platform';
 import { createRenderer, describeConformance, isJSDOM } from '#test-utils';
@@ -272,6 +273,53 @@ describe('<Tabs.List />', () => {
       await user.tab();
       expect(screen.getByText('Tab 0')).toHaveFocus();
     });
+
+    it.skipIf(isJSDOM)(
+      'restores the selected tab while a kept-mounted popup is closed',
+      async () => {
+        let setHidden: React.Dispatch<React.SetStateAction<boolean>>;
+        function SelectedTab() {
+          const [hidden, set] = React.useState(false);
+          setHidden = set;
+          return (
+            <Tabs.Tab value="b" hidden={hidden}>
+              Beta
+            </Tabs.Tab>
+          );
+        }
+
+        const { user } = await render(
+          <Popover.Root defaultOpen>
+            <Popover.Trigger>Toggle</Popover.Trigger>
+            <Popover.Portal keepMounted>
+              <Popover.Positioner>
+                <Popover.Popup initialFocus={false}>
+                  <button>Before</button>
+                  <Tabs.Root defaultValue="b">
+                    <Tabs.List activateOnFocus>
+                      <Tabs.Tab value="a">Alpha</Tabs.Tab>
+                      <SelectedTab />
+                    </Tabs.List>
+                  </Tabs.Root>
+                </Popover.Popup>
+              </Popover.Positioner>
+            </Popover.Portal>
+          </Popover.Root>,
+        );
+        const selected = screen.getByText('Beta');
+        expect(selected.tabIndex).toBe(0);
+        await act(async () => setHidden(true));
+        expect(screen.getByText('Alpha').tabIndex).toBe(0);
+        await user.click(screen.getByText('Toggle'));
+        expect(screen.queryByRole('tablist')).toBeNull();
+        await act(async () => setHidden(false));
+        await user.click(screen.getByText('Toggle'));
+        await act(async () => screen.getByText('Before').focus());
+        await user.tab();
+        expect(selected).toHaveFocus();
+        expect(selected).toHaveAttribute('aria-selected', 'true');
+      },
+    );
 
     it('takes the tab stop back when it is shown again', async () => {
       function App({ hidden }: { hidden: boolean }) {

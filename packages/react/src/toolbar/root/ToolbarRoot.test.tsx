@@ -160,31 +160,58 @@ describe('<Toolbar.Root />', () => {
   });
 
   describe('tab stop', () => {
-    it('uses current disabled states when two buttons swap availability', async () => {
-      function App({ swapped }: { swapped: boolean }) {
+    it.each([
+      { name: 'disabled', props: { disabled: true } },
+      { name: 'hidden', props: { hidden: true } },
+    ])(
+      'uses current disabled states when Undo becomes $name and Redo becomes enabled',
+      async ({ props }) => {
+        function App({ swapped }: { swapped: boolean }) {
+          return (
+            <React.Fragment>
+              <Toolbar.Root>
+                <Toolbar.Button focusableWhenDisabled={false} {...(swapped && props)}>
+                  Undo
+                </Toolbar.Button>
+                <Toolbar.Button disabled={!swapped} focusableWhenDisabled={false}>
+                  Redo
+                </Toolbar.Button>
+                <Toolbar.Button>Save</Toolbar.Button>
+              </Toolbar.Root>
+              <button>After</button>
+            </React.Fragment>
+          );
+        }
+        const { user, setProps } = await render(<App swapped={false} />);
+        await user.tab();
+        expect(screen.getByText('Undo')).toHaveFocus();
+        await user.tab();
+        expect(screen.getByText('After')).toHaveFocus();
+        await setProps({ swapped: true });
+        await user.tab({ shift: true });
+        expect(screen.getByText('Redo')).toHaveFocus();
+      },
+    );
+
+    it('moves off a focusable disabled button when its fieldset becomes disabled', async () => {
+      function App({ disabled }: { disabled: boolean }) {
         return (
-          <React.Fragment>
-            <Toolbar.Root>
-              <Toolbar.Button disabled={swapped} focusableWhenDisabled={false}>
-                Undo
-              </Toolbar.Button>
-              <Toolbar.Button disabled={!swapped} focusableWhenDisabled={false}>
-                Redo
-              </Toolbar.Button>
-              <Toolbar.Button>Save</Toolbar.Button>
-            </Toolbar.Root>
-            <button>After</button>
-          </React.Fragment>
+          <Toolbar.Root>
+            <fieldset disabled={disabled}>
+              <Toolbar.Button disabled>Undo</Toolbar.Button>
+            </fieldset>
+            <Toolbar.Button disabled focusableWhenDisabled={false}>
+              Redo
+            </Toolbar.Button>
+            <Toolbar.Button>Save</Toolbar.Button>
+          </Toolbar.Root>
         );
       }
-      const { user, setProps } = await render(<App swapped={false} />);
+      const { user, setProps } = await render(<App disabled={false} />);
+      expect(screen.getByText('Undo').tabIndex).toBe(0);
+      await setProps({ disabled: true });
       await user.tab();
-      expect(screen.getByText('Undo')).toHaveFocus();
-      await user.tab();
-      expect(screen.getByText('After')).toHaveFocus();
-      await setProps({ swapped: true });
-      await user.tab({ shift: true });
-      expect(screen.getByText('Redo')).toHaveFocus();
+      expect(screen.getByText('Save')).toHaveFocus();
     });
 
     it.each([
