@@ -1,5 +1,6 @@
 import * as React from 'react';
 import { expect, vi, describe, it } from 'vitest';
+import { Button } from '@base-ui/react/button';
 import { Toolbar } from '@base-ui/react/toolbar';
 import { Switch } from '@base-ui/react/switch';
 import { Menu } from '@base-ui/react/menu';
@@ -149,6 +150,47 @@ describe('<Toolbar.Button />', () => {
       expect(handlePointerDown).toHaveBeenCalledTimes(0);
       expect(handleKeyDown).toHaveBeenCalledTimes(0);
     });
+
+    it.each([
+      { name: 'default element', type: 'submit', render: undefined },
+      { name: 'native button', type: undefined, render: <button type="submit" /> },
+      { name: 'Button', type: undefined, render: <Button type="submit" /> },
+    ] as const)(
+      '$name: submits the form only while enabled',
+      async ({ type, render: renderProp }) => {
+        const handleSubmit = vi.fn((event: React.FormEvent) => event.preventDefault());
+
+        function App({ disabled }: { disabled: boolean }) {
+          return (
+            <form onSubmit={handleSubmit}>
+              <Toolbar.Root>
+                <Toolbar.Button disabled={disabled} type={type} render={renderProp}>
+                  Save
+                </Toolbar.Button>
+              </Toolbar.Root>
+            </form>
+          );
+        }
+
+        const { user, setProps } = await render(<App disabled />);
+        const button = screen.getByRole('button');
+
+        await user.click(button);
+        await user.keyboard('[Tab]');
+        expect(button).toHaveFocus();
+        await user.keyboard('[Enter]');
+        await user.keyboard('[Space]');
+        expect(handleSubmit).not.toHaveBeenCalled();
+
+        await setProps({ disabled: false });
+        await user.click(button);
+        expect(handleSubmit).toHaveBeenCalledTimes(1);
+
+        await setProps({ disabled: true });
+        await user.click(button);
+        expect(handleSubmit).toHaveBeenCalledTimes(1);
+      },
+    );
 
     it('uses the disabled attribute when focusableWhenDisabled is false', async () => {
       await render(
