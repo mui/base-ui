@@ -1,6 +1,5 @@
 'use client';
 import * as React from 'react';
-import { useRefWithInit } from '@base-ui/utils/useRefWithInit';
 import { useControlled } from '@base-ui/utils/useControlled';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
@@ -11,6 +10,7 @@ import { CheckboxGroupContext, useCheckboxGroupContext } from './CheckboxGroupCo
 import type { FieldRootState } from '../field/root/FieldRoot';
 import { isEligibleInput } from '../field/root/useFieldValidation';
 import { useFieldRootContext } from '../internals/field-root-context/FieldRootContext';
+import { useRegisterFieldControl } from '../internals/field-register-control/useRegisterFieldControl';
 import { useLabelableContext } from '../internals/labelable-provider/LabelableContext';
 import { useLabelableId } from '../internals/labelable-provider/useLabelableId';
 import type { BaseUIComponentProps } from '../internals/types';
@@ -47,7 +47,6 @@ export const CheckboxGroup = React.forwardRef(function CheckboxGroup(
     setFilled,
     setDirty,
     validityData,
-    registerFieldControl,
   } = useFieldRootContext();
   const { labelId, registerControlId, getDescriptionProps } = useLabelableContext();
   const { clearErrors, elementRef } = useFormContext();
@@ -101,7 +100,6 @@ export const CheckboxGroup = React.forwardRef(function CheckboxGroup(
   const outerGroup =
     parentGroup?.validation === validation && !parentGroup.disabled ? parentGroup : undefined;
   const ownsField = !outerGroup && !disabled;
-  const source = useRefWithInit(() => Symbol()).current;
   const committedValue = React.useRef<string[] | null>(null);
   // An independent group can supply the selection until it unmounts or the outer group updates.
   const nestedSelection = React.useRef<typeof committedValue | null>(null);
@@ -127,22 +125,16 @@ export const CheckboxGroup = React.forwardRef(function CheckboxGroup(
     return getFieldValue().filter((inputValue) => successfulValues.has(inputValue));
   });
 
-  useIsoLayoutEffect(() => {
-    if (!ownsField) {
-      return undefined;
-    }
-    registerFieldControl(source, {
-      controlRef,
-      get value() {
-        return getFieldValue();
-      },
-      getValue: getFormValue,
-      name: fieldName,
-    });
-    return () => registerFieldControl(source, undefined);
-  }, [controlRef, fieldName, getFieldValue, getFormValue, ownsField, registerFieldControl, source]);
+  useRegisterFieldControl(controlRef, value, getFormValue, ownsField, fieldName, getFieldValue);
 
   const updateSelection = useStableCallback((group: typeof committedValue, changed: boolean) => {
+    if (!group.current) {
+      if (nestedSelection.current === group) {
+        nestedSelection.current = null;
+        validation.change(undefined, true);
+      }
+      return;
+    }
     // Child layout effects run first. When the outer group also updates, validate
     // its selection once, including when it recreates an equivalent array.
     const previous = committedValue.current;
@@ -151,7 +143,7 @@ export const CheckboxGroup = React.forwardRef(function CheckboxGroup(
     }
 
     nestedSelection.current =
-      previous === value && group !== committedValue && group.current?.length ? group : null;
+      previous === value && group !== committedValue && group.current.length ? group : null;
     if (changed) {
       clearErrors(fieldName);
       const initialValue = Array.isArray(validityData.initialValue)
@@ -168,18 +160,19 @@ export const CheckboxGroup = React.forwardRef(function CheckboxGroup(
 
   useIsoLayoutEffect(() => {
     const previous = committedValue.current;
-    committedValue.current = disabled ? null : value;
-    if (!disabled && (!previous || !areArraysEqual(previous, value))) {
+    committedValue.current = value;
+    if (!previous || !areArraysEqual(previous, value)) {
       updateField(committedValue, previous !== null);
     }
     setFilled(value.length > 0);
-  }, [disabled, value, updateField, setFilled]);
+  }, [value, updateField, setFilled]);
 
   useIsoLayoutEffect(
     () => () => {
       committedValue.current = null;
+      updateField(committedValue, false);
     },
-    [],
+    [updateField],
   );
 
   const state: CheckboxGroupState = {

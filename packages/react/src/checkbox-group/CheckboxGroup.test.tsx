@@ -410,6 +410,66 @@ describe('<CheckboxGroup />', () => {
     const { clock, render: renderWithClock } = createRenderer();
     clock.withFakeTimers();
 
+    it('keeps pending validation when the field is renamed', async () => {
+      const validate = vi.fn();
+      const selected = ['apple'];
+      function App({ name, value }: { name: string; value: string[] }) {
+        return (
+          <Form>
+            <Field.Root
+              name={name}
+              validationMode="onChange"
+              validationDebounceTime={100}
+              validate={validate}
+            >
+              <CheckboxGroup value={value}>
+                <Checkbox.Root value="apple" />
+              </CheckboxGroup>
+            </Field.Root>
+          </Form>
+        );
+      }
+      const { setProps } = await renderWithClock(<App name="fruits" value={[]} />);
+      await setProps({ name: 'fruits', value: selected });
+      clock.tick(50);
+      await setProps({ name: 'food', value: selected });
+      expect(validate).not.toHaveBeenCalled();
+      clock.tick(50);
+      expect(validate).toHaveBeenCalledExactlyOnceWith(selected, { food: selected });
+    });
+
+    it('cancels pending validation when the selected nested group unmounts', async () => {
+      const validate = vi.fn();
+      function App({ show, selected }: { show: boolean; selected: boolean }) {
+        return (
+          <Form>
+            <Field.Root
+              name="fruits"
+              validationMode="onChange"
+              validationDebounceTime={100}
+              validate={validate}
+            >
+              <CheckboxGroup>
+                <Checkbox.Root value="pear" />
+                {show && (
+                  <CheckboxGroup value={selected ? ['apple'] : []}>
+                    <Checkbox.Root value="apple" data-testid="apple" />
+                  </CheckboxGroup>
+                )}
+              </CheckboxGroup>
+            </Field.Root>
+          </Form>
+        );
+      }
+      const { setProps } = await renderWithClock(<App show selected={false} />);
+      await setProps({ show: true, selected: true });
+      expect(screen.getByTestId('apple')).toHaveAttribute('aria-checked', 'true');
+      clock.tick(50);
+      await setProps({ show: false, selected: true });
+      clock.tick(100);
+      expect(validate).not.toHaveBeenCalled();
+    });
+
     it.each([
       { name: 'receives an equivalent array', mounted: true },
       { name: 'mounts', mounted: false },
@@ -1951,6 +2011,31 @@ describe('<CheckboxGroup />', () => {
         expect(validate).toHaveBeenLastCalledWith(['nested'], { fruits: [] });
       });
       expect(screen.queryByTestId('error')).toBe(null);
+    });
+
+    it('clears a server error when a controlled selection changes while disabling the group', async () => {
+      const errors = { fruits: 'Unavailable' };
+      const onFormSubmit = vi.fn();
+      function App({ saving, selected }: { saving: boolean; selected: boolean }) {
+        return (
+          <Form errors={errors} onFormSubmit={onFormSubmit}>
+            <Field.Root name="fruits">
+              <CheckboxGroup disabled={saving} value={selected ? ['apple'] : []}>
+                <Checkbox.Root value="apple" />
+              </CheckboxGroup>
+              <Field.Error data-testid="error" />
+            </Field.Root>
+            <button type="submit">Submit</button>
+          </Form>
+        );
+      }
+      const { user, setProps } = await render(<App saving={false} selected={false} />);
+      expect(screen.getByTestId('error')).toHaveTextContent('Unavailable');
+      await setProps({ saving: true, selected: true });
+      await setProps({ saving: false, selected: true });
+      await user.click(screen.getByText('Submit'));
+      expect(screen.queryByTestId('error')).toBeNull();
+      expect(onFormSubmit.mock.lastCall?.[0]).toEqual({ fruits: ['apple'] });
     });
 
     it('keeps errors from Form when the controlled value is recreated with the same items', async () => {

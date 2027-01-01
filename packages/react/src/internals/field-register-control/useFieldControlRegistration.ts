@@ -11,6 +11,8 @@ export interface FieldControlRegistration {
   controlRef: React.RefObject<any>;
   name?: string | undefined;
   getValue?: (() => unknown) | undefined;
+  /** Reads a logical selection that can change without rendering the registered control. */
+  getValidationValue?: (() => unknown) | undefined;
   value: unknown;
 }
 
@@ -38,6 +40,9 @@ export function useFieldControlRegistration(params: UseFieldControlRegistrationP
   });
 
   function getRegistrationValue(registration: FieldControlRegistration) {
+    if (registration.getValidationValue) {
+      return registration.getValidationValue();
+    }
     return registration.value === undefined ? getValueForForm() : registration.value;
   }
 
