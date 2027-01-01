@@ -19,11 +19,7 @@ export default function ExampleVirtualizedCombobox() {
               <div className={styles.Empty}>No items found.</div>
             </Combobox.Empty>
             <Combobox.List className={styles.List}>
-              <Virtualizer
-                className={styles.Scroller}
-                getItemKey={(item) => item.id}
-                overscanPx={640}
-              >
+              <Virtualizer className={styles.Scroller} getItemKey={(item) => item.id}>
                 {(item: DemoItem) => (
                   <Combobox.Item value={item} className={styles.Item}>
                     <Combobox.ItemIndicator className={styles.ItemIndicator}>

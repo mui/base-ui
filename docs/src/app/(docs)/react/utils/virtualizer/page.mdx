@@ -6,6 +6,10 @@
   content="A virtualization provider for Base UI lists that renders only the visible items, while handling keyboard navigation, scrolling, and accessibility metadata."
 />
 
+import { DemoVirtualizerHero } from './demos/hero';
+
+<DemoVirtualizerHero />
+
 ## Anatomy
 
 Import the component and place it inside the list of a component that supports virtualization:
@@ -25,24 +29,68 @@ import { Virtualizer } from '@base-ui/react/virtualizer';
 
 It can be used inside `<Combobox.List>`, `<Autocomplete.List>`, and [`<Listbox.List>`](/react/components/listbox#virtualized), or on its own by passing the collection to its `items` prop.
 
+## Limitations
+
+- The page itself can't be the scroll container. A list scrolls in its own element, and a [table](#tables) needs a scrollable ancestor other than `<body>`. Keep tall content above the table out of that element, as rows can otherwise go missing.
+- Items aren't part of the server-rendered HTML. They appear after hydration.
+- The browser only knows about the rendered items, so find in page doesn't find the others, and selecting all the text on the page leaves them out.
+- Items are laid out vertically, one per row. Horizontal lists and the grid mode of Combobox and Autocomplete aren't supported.
+- Browsers limit how tall an element can be: about 17.8 million pixels in Firefox, and 33.5 million in Chrome and Safari. Items that are 32 pixels tall reach the lower limit at about 550,000 items.
+
 ## Rendering items
 
 Pass the collection to the `items` prop on the list root, and use the virtualizer as the only item-rendering child of the list. Its `children` is a function that receives an item and its index in the filtered collection, and must return exactly one item component:
 
-```jsx title="Rendering items"
-<Combobox.Root items={items} itemToStringLabel={(item) => item.name}>
+```tsx title="Rendering items"
+<Combobox.Root items={items} itemToStringLabel={(item: Item) => item.name}>
   {/* ... */}
   <Combobox.List>
-    <Virtualizer getItemKey={(item) => item.id}>
+    <Virtualizer getItemKey={(item: Item) => item.id}>
       {(item) => <Combobox.Item value={item}>{item.name}</Combobox.Item>}
     </Virtualizer>
   </Combobox.List>
 </Combobox.Root>
 ```
 
-Grid mode is not currently supported.
-
 Use `getItemKey` to provide stable identity when item values are objects or when TypeScript cannot infer the item type. For primitive values, you can instead declare the item type explicitly, such as `<Virtualizer<string>>`.
+
+## Styling
+
+The virtualizer is the scroll container, so constrain its height or maximum height. Without a height constraint, every item is rendered and virtualization provides no benefit. In the [table layout](#tables), the same goes for the element around the table.
+
+Inside a popup, combine the maximum height with `--available-height` from the positioner to keep the popup within the viewport:
+
+```css title="Constraining the scroll container"
+.Scroller {
+  max-height: min(22.5rem, var(--available-height));
+}
+```
+
+The container shrinks when there are too few items to fill it. Padding behaves as it does on a plain scrolling list: items start below it, scroll through it, and end above it.
+
+The `--total-size` CSS variable contains the estimated or measured height of everything in the scroll container, padding included, for styles that need it as a value.
+
+CSS `scroll-padding-top` and `scroll-padding-bottom` on the scroll container are respected when keyboard navigation scrolls an item into view. An inset that depends on the item being scrolled to, rather than being fixed in CSS, travels with the scroll instead — see [Leaving room at an edge](#leaving-room-at-an-edge).
+
+## Sizing items
+
+`estimatedItemHeight` is the height used for items that have not been measured yet. It defaults to `32` pixels, and a static number is automatically refined with the running average of measured items. Pass a function receiving the item and its index to keep full control over per-item estimates.
+
+`overscanPx` controls the extra pixel buffer rendered before and after the visible range. It defaults to the larger of 150px and the first item's estimated height. The buffer is at least fifteen estimated rows in total, whatever the prop asks for: half of it on each side while the list is at rest, and all of it ahead of the viewport while the list scrolls, so that native scrolling has rows to move through before the next window is rendered.
+
+### Items of a known height
+
+Items are measured by default, which is what lets them vary. When a collection's items are known to be uniform, `itemHeight` declares that height instead:
+
+```jsx title="Declaring the item height"
+<Virtualizer items={items} getItemKey={(item) => item.id} itemHeight={32}>
+  {/* ... */}
+</Virtualizer>
+```
+
+Items are then positioned arithmetically: none of them is observed for resizes, none feeds the running average, and the scroll height is exact from the first render rather than converging as measurements arrive. It replaces `estimatedItemHeight`, which describes a height to assume until one is measured.
+
+Only declare a height the items genuinely have. An item that turns out to be a different height is still laid out this many pixels from the next one, and nothing corrects it — so leave it out for items whose height depends on their content, on the width available, or on a font that loads later. In a grouped collection it covers the items; group headers are content of your own and are measured as they always are.
 
 ## Grouped collections
 
@@ -93,42 +141,6 @@ Groups are identified by their index in the collection by default. Provide `getG
 
 The wrapper the virtualizer renders around a group spans only the rendered part of that group, so it is not intended for styling; style the header and the items instead.
 
-## Styling
-
-The virtualizer is the scroll container, so constrain its height or maximum height. Without a height constraint, every item is rendered and virtualization provides no benefit. In the [table layout](#tables), the same goes for the element around the table.
-
-The `--total-size` CSS variable contains the estimated or measured height of the virtual content. It can be combined with `--available-height` from the positioner to keep the popup within the viewport:
-
-```css title="Constraining the scroll container"
-.Scroller {
-  height: min(22.5rem, var(--total-size));
-  max-height: calc(var(--available-height) - 0.5rem);
-  overflow: auto;
-}
-```
-
-CSS `scroll-padding-top` and `scroll-padding-bottom` on the scroll container are respected when keyboard navigation scrolls an item into view. An inset that depends on the item being scrolled to, rather than being fixed in CSS, travels with the scroll instead — see [Leaving room at an edge](#leaving-room-at-an-edge).
-
-## Sizing items
-
-`estimatedItemHeight` is the height used for items that have not been measured yet. It defaults to `32` pixels, and a static number is automatically refined with the running average of measured items. Pass a function receiving the item and its index to keep full control over per-item estimates.
-
-`overscanPx` controls the extra pixel buffer rendered before and after the visible range. It defaults to the larger of 150px and the first item's estimated height. The buffer is at least fifteen estimated rows in total, whatever the prop asks for: half of it on each side while the list is at rest, and all of it ahead of the viewport while the list scrolls, so that native scrolling has rows to move through before the next window is rendered.
-
-### Items of a known height
-
-Items are measured by default, which is what lets them vary. When a collection's items are known to be uniform, `itemHeight` declares that height instead:
-
-```jsx title="Declaring the item height"
-<Virtualizer items={items} getItemKey={(item) => item.id} itemHeight={32}>
-  {/* ... */}
-</Virtualizer>
-```
-
-Items are then positioned arithmetically: none of them is observed for resizes, none feeds the running average, and the scroll height is exact from the first render rather than converging as measurements arrive. It replaces `estimatedItemHeight`, which describes a height to assume until one is measured.
-
-Only declare a height the items genuinely have. An item that turns out to be a different height is still laid out this many pixels from the next one, and nothing corrects it — so leave it out for items whose height depends on their content, on the width available, or on a font that loads later. In a grouped collection it covers the items; group headers are content of your own and are measured as they always are.
-
 ## Disabled items
 
 The `disabled` prop only marks a rendered item as disabled, so it is unavailable while the item is outside the rendered window. Declare disabled items in the data instead: create the items with `Combobox.createItems()` and its `isDisabled` option, which is what keyboard navigation uses to skip disabled items, including those that are not mounted. Without it, a disabled item can still be highlighted with the keyboard, though not selected. In a Listbox, use the `isDisabled` option of `Listbox.createItems()`.
@@ -160,6 +172,26 @@ virtualizer.current?.scrollToIndex(index, { align: 'start', paddingStart: overla
   {/* ... */}
 </Virtualizer>;
 ```
+
+## Loading more items
+
+`onEndReached` is called when the rendered items reach the end of the collection, so you can load the next page. Set `endReachedThreshold` to the number of items before the end at which it should be called instead.
+
+Content that isn't an item, such as a loading indicator or an end-of-results note, goes in `trailing`. It renders after the last item inside the scroll container and scrolls with the items:
+
+```tsx title="A loading indicator"
+<Virtualizer
+  getItemKey={(item: Item) => item.id}
+  onEndReached={loadNextPage}
+  trailing={loading ? <Spinner aria-hidden="true" /> : null}
+>
+  {(item) => <Combobox.Item value={item}>{item.name}</Combobox.Item>}
+</Virtualizer>
+```
+
+A listbox may only contain options, so hide `trailing` content from assistive technology there. Set `aria-busy` on the list while a page is loading, and announce the result in a live region outside it. Keep interactive controls outside the list.
+
+When the collection holds only the items loaded so far, pass the full count to `totalItems`, or `-1` when it isn't known, so that assistive technology reports the size of the whole collection.
 
 ## Standalone lists
 
@@ -293,10 +325,6 @@ The third argument of `children` carries the row's measurement along with its me
 Rows are identified by their index in the collection, so set `aria-rowcount` on the table and `aria-rowindex` on each row from the renderer's index, counting the header row, for assistive technology to describe the whole table rather than the mounted window.
 
 Everything else works as it does in a list. `activeIndex` keeps the active row mounted outside the window, so it can hold focus while keyboard navigation moves through the collection; `actionsRef` scrolls to rows by index; and `scroll-padding-top` on the scroll container keeps a scrolled row clear of a sticky header. Content passed to `trailing` is rendered as rows after the section's reserved space, and a grouped collection renders its group headers as rows among the items, without a wrapper around each group. Those header rows stay exposed to assistive technology, unlike the headers in a list.
-
-## Third-party virtualizers
-
-A third-party virtualization library can be used instead when your application already uses one, or needs behavior that `<Virtualizer>` does not provide. Set the `virtualized` prop on the list root to opt out of the built-in item indexing, and coordinate filtering, item indexes, scrolling, and accessibility metadata yourself. See [virtualized Combobox](/react/components/combobox#virtualized) for a complete example. A Listbox needs no such prop; see [virtualized Listbox](/react/components/listbox#third-party-virtualizers).
 
 ## API reference
 
