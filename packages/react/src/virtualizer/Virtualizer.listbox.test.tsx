@@ -52,7 +52,7 @@ function TrackList(
 
   return (
     <div>
-      <button>Before</button>
+      <input aria-label="Before" />
       <Listbox.Root {...rootProps} items={items as any}>
         <Listbox.List aria-label="Tracks">
           <Virtualizer<Track>
@@ -72,7 +72,7 @@ function TrackList(
           </Virtualizer>
         </Listbox.List>
       </Listbox.Root>
-      <button>After</button>
+      <input aria-label="After" />
     </div>
   );
 }
@@ -395,7 +395,7 @@ describe('<Virtualizer /> in Listbox', () => {
         await scrollAwayTo(5000);
         expect(queryOption(2)).not.toBe(null);
 
-        await act(async () => screen.getByRole('button', { name: 'After' }).focus());
+        await act(async () => screen.getByRole('textbox', { name: 'After' }).focus());
 
         await waitFor(() => expect(queryOption(2)).toBe(null));
         // The tab stop is back on the first item, which isn't rendered either.
@@ -420,12 +420,12 @@ describe('<Virtualizer /> in Listbox', () => {
       expect(queryOption(500)).toBe(null);
       expect(getScroller().scrollTop).toBe(0);
 
-      screen.getByRole('button', { name: 'Before' }).focus();
+      screen.getByRole('textbox', { name: 'Before' }).focus();
       await user.tab();
       await expectFocusedInView(500);
 
       await user.tab();
-      expect(screen.getByRole('button', { name: 'After' })).toHaveFocus();
+      expect(screen.getByRole('textbox', { name: 'After' })).toHaveFocus();
       await scrollAwayTo(0);
       await user.tab({ shift: true });
 
@@ -438,12 +438,12 @@ describe('<Virtualizer /> in Listbox', () => {
       expect(queryOption(500)).toBe(null);
 
       // Chrome makes a scroll container without tabbable content a tab stop.
-      await act(async () => screen.getByRole('button', { name: 'After' }).focus());
+      await act(async () => screen.getByRole('textbox', { name: 'After' }).focus());
       await act(() => browserUser.keyboard('{Shift>}{Tab}{/Shift}'));
       await expectFocusedInView(500);
       await act(() => browserUser.keyboard('{Shift>}{Tab}{/Shift}'));
 
-      expect(screen.getByRole('button', { name: 'Before' })).toHaveFocus();
+      expect(screen.getByRole('textbox', { name: 'Before' })).toHaveFocus();
     });
 
     it('does not scroll when a press focuses an item at the edge of the list', async () => {
@@ -529,7 +529,7 @@ describe('<Virtualizer /> in Listbox', () => {
             renderGroupHeader={renderAlbumHeader}
           />,
         );
-        screen.getByRole('button', { name: 'Before' }).focus();
+        screen.getByRole('textbox', { name: 'Before' }).focus();
         await user.tab();
         await expectFocusedInView(499);
 
