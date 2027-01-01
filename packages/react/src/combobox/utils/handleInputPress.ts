@@ -33,7 +33,7 @@ export function handleInputPress(
 
   event.preventDefault();
 
-  if (disabled) {
+  if (disabled || event.button !== 0) {
     return;
   }
 

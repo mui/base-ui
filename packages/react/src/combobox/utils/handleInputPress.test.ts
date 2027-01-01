@@ -11,6 +11,7 @@ describe('handleInputPress', () => {
     const textNode = document.createTextNode('padding');
     const nativeEvent = { target: textNode } as unknown as MouseEvent;
     const event = {
+      button: 0,
       currentTarget,
       nativeEvent,
       preventDefault,
