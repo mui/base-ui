@@ -13,6 +13,17 @@ describe('NumberField parse', () => {
       expect(details.percent).toBe(undefined);
       expect(details.unit).toBe(undefined);
     });
+
+    it('accepts every native and configured digit even when the display rounds to integers', () => {
+      const options = { numberingSystem: 'deva', maximumFractionDigits: 0, useGrouping: false };
+      const details = getNumberLocaleDetails('en-US', options);
+
+      expect(details.group).toBeUndefined();
+      for (const digit of '0123456789०१२३४५६७८९') {
+        expect(details.keys).toContain(digit);
+      }
+      expect(parseNumber('९८७,६५४,३२१.०', 'en-US', options)).toBe(987654321);
+    });
   });
 
   describe('parseNumber', () => {

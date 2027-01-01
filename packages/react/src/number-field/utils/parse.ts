@@ -34,18 +34,18 @@ export const ANY_MINUS_DETECT_RE = /[-−－‒–—﹣]/;
 export const SIGN_RE = /[-−－‒–—﹣+＋﹢]/;
 const MINUS_SIGNS = '-−－‒–—﹣';
 
-// The first two samples expose separators in locales that group only large numbers (ee)
-// or abbreviate millions (compact de). The remaining samples cover plural labels, including
-// `7 n-acra` in ga and `1,01 euro` versus `1,02 eura` in bs.
-const FORMAT_SAMPLES = [
-  1111111.1, 11111.1, 0, 1, 2, 3, 5, 6, 7, 11, 21, 100, 0.02, 1.01, 1.5, 1.49, 1e6,
+// Compact formats can abbreviate millions but still group thousands (de). The remaining
+// samples cover plural labels, including `7 n-acra` in ga and `1,01 euro` versus `1,02 eura` in bs.
+const EXTRA_FORMAT_SAMPLES = [
+  11111.1, 0, 1, 2, 3, 5, 6, 7, 11, 21, 100, 0.02, 1.01, 1.5, 1.49, 1e6,
 ];
 
 function getLocaleDetails(
   formatter: Intl.NumberFormat,
   locale?: Intl.LocalesArgument,
-  options?: Intl.NumberFormatOptions,
+  options: Intl.NumberFormatOptions = {},
 ) {
+  const { style, numberingSystem } = options;
   const symbols: Partial<Record<Intl.NumberFormatPartTypes, string>> = {};
   const labels = new Set<string>();
   const digits: string[] = [];
@@ -54,7 +54,6 @@ function getLocaleDetails(
   let keys = '.,．，٫٬+＋﹢';
 
   function readParts(source: Intl.NumberFormat, sample: number, collectDigits = false) {
-    let integer = '';
     for (const { type, value } of source.formatToParts(sample)) {
       symbols[type] ??= value;
       if (type === 'decimal') {
@@ -68,32 +67,37 @@ function getLocaleDetails(
       ) {
         labels.add(value.replace(FORMAT_CONTROL_GLOBAL_RE, ''));
       } else if (collectDigits && type === 'integer') {
-        integer += value;
+        // Parts arrive most significant first. Prepend each digit so its index is its value.
+        for (const digit of value) {
+          digits.unshift(digit);
+        }
       }
 
       if (type !== 'compact') {
         keys += type === 'group' && /['’]/.test(value) ? "'’" : value;
       }
     }
-
-    if (collectDigits) {
-      digits.unshift(...Array.from(integer).reverse());
-    }
   }
 
-  FORMAT_SAMPLES.forEach((sample) => readParts(formatter, sample));
+  // Use a large fraction for locales that only group large numbers (ee). For the default
+  // decimal format this and the digit sample below cover all separators and keys.
+  readParts(formatter, 1111111.1);
+  if (style || options.notation) {
+    for (const sample of EXTRA_FORMAT_SAMPLES) {
+      readParts(formatter, sample);
+    }
+  }
   const displayGroup = symbols.group;
 
   // Even an ungrouped integer display accepts a grouped fractional amount. Currency can
   // have its own separators; try its format first, then the configured and native digits.
   const digitSample = 9876543210.1;
-  if (options?.style === 'currency') {
-    const { style, currency, currencyDisplay, numberingSystem } = options;
+  if (style === 'currency') {
     readParts(
       getFormatter(locale, {
         style,
-        currency,
-        currencyDisplay,
+        currency: options.currency,
+        currencyDisplay: options.currencyDisplay,
         numberingSystem,
         minimumFractionDigits: 1,
         useGrouping: true,
@@ -101,25 +105,20 @@ function getLocaleDetails(
       digitSample,
     );
   }
-  if (options?.numberingSystem) {
-    readParts(
-      getFormatter(locale, { numberingSystem: options.numberingSystem, useGrouping: true }),
-      digitSample,
-      true,
-    );
+  if (numberingSystem) {
+    readParts(getFormatter(locale, { numberingSystem, useGrouping: true }), digitSample, true);
   }
-
   readParts(getFormatter(locale, { useGrouping: true }), digitSample, true);
 
   if (SPACE_SEPARATOR_RE.test(keys)) {
     keys += ' ';
   }
 
-  const unit = options?.style === 'unit' ? options.unit : undefined;
-  if (options?.style === 'percent' || unit === 'percent') {
+  const unit = style === 'unit' && options.unit;
+  if (style === 'percent' || unit === 'percent') {
     keys += '%٪％﹪';
   }
-  if (options?.style === 'percent' || unit === 'permille') {
+  if (style === 'percent' || unit === 'permille') {
     keys += '‰؉';
   }
 
@@ -136,7 +135,7 @@ function getLocaleDetails(
     groups,
     digits,
     keys,
-    signedKeys: keys + MINUS_SIGNS + (options?.currencySign === 'accounting' ? '()' : ''),
+    signedKeys: keys + MINUS_SIGNS + (options.currencySign === 'accounting' ? '()' : ''),
     // Strip longer labels first, so a short unit like `g` can't cut into `grame`.
     labels: Array.from(labels).sort((a, b) => b.length - a.length),
   };
