@@ -249,6 +249,20 @@ describe('<Radio.Root />', () => {
     });
   });
 
+  it('ignores clicks inside a disabled fieldset', async () => {
+    await render(
+      <fieldset disabled>
+        <RadioGroup>
+          <Radio.Root value="a" />
+        </RadioGroup>
+      </fieldset>,
+    );
+
+    const control = screen.getByRole('radio');
+    fireEvent.click(control);
+    expect(control).toHaveAttribute('aria-checked', 'false');
+  });
+
   describe('prop: disabled', () => {
     it('uses aria-disabled instead of HTML disabled', async () => {
       await render(

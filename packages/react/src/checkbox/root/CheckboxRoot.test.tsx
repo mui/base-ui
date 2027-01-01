@@ -358,6 +358,18 @@ describe('<Checkbox.Root />', () => {
     });
   });
 
+  it('ignores clicks inside a disabled fieldset', async () => {
+    await render(
+      <fieldset disabled>
+        <Checkbox.Root />
+      </fieldset>,
+    );
+
+    const control = screen.getByRole('checkbox');
+    fireEvent.click(control);
+    expect(control).toHaveAttribute('aria-checked', 'false');
+  });
+
   describe('prop: disabled', () => {
     it('uses aria-disabled instead of HTML disabled', async () => {
       await render(<Checkbox.Root disabled />);
