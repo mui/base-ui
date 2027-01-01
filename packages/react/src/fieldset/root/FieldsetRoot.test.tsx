@@ -17,6 +17,19 @@ describe('<Fieldset.Root />', () => {
     render,
   }));
 
+  it.each([
+    { name: 'prefers aria-label over the legend', ariaLabel: 'Storage', expectedName: 'Storage' },
+    { name: 'uses the legend for a blank aria-label', ariaLabel: '   ', expectedName: 'Legend' },
+  ])('$name', async ({ ariaLabel, expectedName }) => {
+    await render(
+      <Fieldset.Root aria-label={ariaLabel}>
+        <Fieldset.Legend>Legend</Fieldset.Legend>
+      </Fieldset.Root>,
+    );
+
+    expect(screen.getByRole('group')).toHaveAccessibleName(expectedName);
+  });
+
   it('sets the native disabled attribute', async () => {
     await render(
       <Fieldset.Root disabled data-testid="fieldset">

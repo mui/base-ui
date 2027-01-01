@@ -17,6 +17,7 @@ import { useFieldsetRootContext } from '../fieldset/root/FieldsetRootContext';
 import { useFormContext } from '../internals/form-context/FormContext';
 import { useLabelableContext } from '../internals/labelable-provider/LabelableContext';
 import { useLabelableId } from '../internals/labelable-provider/useLabelableId';
+import { resolveRenderedAriaLabel } from '../internals/resolveRenderedAriaLabel';
 import { useValueChanged } from '../internals/useValueChanged';
 import { RadioGroupContext } from './RadioGroupContext';
 import type { BaseUIChangeEventDetails } from '../internals/createBaseUIEventDetails';
@@ -182,7 +183,10 @@ export const RadioGroup = React.forwardRef(function RadioGroup<Value>(
     }
   });
 
-  const ariaLabelledby = labelId ?? fieldsetContext?.legendId;
+  // A non-blank `aria-label` wins over the implicit labels, as it does on each radio.
+  const ariaLabelledby = resolveRenderedAriaLabel(componentProps)?.trim()
+    ? undefined
+    : (labelId ?? fieldsetContext?.legendId);
 
   const state: RadioGroupState = {
     ...fieldState,
