@@ -9,7 +9,6 @@ import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { useAnimationFrame } from '@base-ui/utils/useAnimationFrame';
 import type { InteractionType } from '@base-ui/utils/useEnhancedClickHandler';
 import { clamp } from '@base-ui/utils/clamp';
-import { platform as floatingPlatform } from '@floating-ui/dom';
 import { FloatingFocusManager } from '../../utils/popups/focus/FloatingFocusManager';
 import { usePopupOpenComplete } from '../../utils/popups/popupStoreUtils';
 import type { FloatingFocusManagerProps } from '../../utils/popups/focus/FloatingFocusManager';
@@ -19,6 +18,7 @@ import { popupTransitionStateMapping } from '../../utils/popups/popupStateMappin
 import type { Side, Align } from '../../internals/useAnchorPositioning';
 import type { TransitionStatus } from '../../internals/useTransitionStatus';
 import { useSelectPositionerContext } from '../positioner/SelectPositionerContext';
+import { getCssDimensions } from '../../utils/getCssDimensions';
 import { styleDisableScrollbar } from '../../utils/styles';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { clearStyles, getMaxScrollTop, LIST_FUNCTIONAL_STYLES } from './utils';
@@ -544,8 +544,9 @@ function getViewportSize(positioner: HTMLElement) {
 }
 
 function getPositionerScale(positioner: HTMLElement) {
-  // The platform API is async-capable, but the DOM platform returns a plain scale object.
-  return floatingPlatform.getScale(positioner) as { x: number; y: number };
+  const rect = positioner.getBoundingClientRect();
+  const { width, height } = getCssDimensions(positioner);
+  return { x: rect.width / width || 1, y: rect.height / height || 1 };
 }
 
 function centerY(rect: DOMRect) {

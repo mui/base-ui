@@ -168,7 +168,7 @@ export const NavigationMenuTrigger = React.forwardRef(function NavigationMenuTri
     }
 
     return {
-      placement: getPlacementFromElements(anchor, hoverPopupElement),
+      side: getSideFromElements(anchor, hoverPopupElement),
       elements: { domReference: anchor, floating: hoverPopupElement },
     };
   });
@@ -421,10 +421,10 @@ export namespace NavigationMenuTrigger {
   export type Props = NavigationMenuTriggerProps;
 }
 
-function getPlacementFromElements(
+function getSideFromElements(
   anchorElement: Element,
   positionerElement: HTMLElement,
-): SafePolygonPositioning['placement'] {
+): SafePolygonPositioning['side'] {
   const reference = anchorElement.getBoundingClientRect();
   const floating = positionerElement.getBoundingClientRect();
   const deltaX = floating.left + floating.width / 2 - (reference.left + reference.width / 2);

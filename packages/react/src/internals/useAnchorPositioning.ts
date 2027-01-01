@@ -1,21 +1,17 @@
 'use client';
 import * as React from 'react';
-import * as ReactDOM from 'react-dom';
-import { areArraysEqual } from '@base-ui/utils/areArraysEqual';
+import { ownerWindow } from '@base-ui/utils/owner';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
-import { autoUpdate } from '@floating-ui/dom';
-import type { Middleware } from '@floating-ui/dom';
-import { isElement } from '@floating-ui/utils/dom';
+import { useAnchor } from '@floating-ui/react-dom/anchor';
+import type {
+  OffsetFunction as AnchorOffsetFunction,
+  PositionResult,
+} from '@floating-ui/react-dom/anchor';
 import type { PositioningInteractionStore } from '../utils/popups/types';
-import {
-  computePosition,
-  getLogicalSide,
-  getPlacement,
-} from '../utils/popups/positioning/computePosition';
-import type { ComputedPosition } from '../utils/popups/positioning/computePosition';
 import type {
   AdaptiveOrigin,
+  GetAnchorRect,
   Padding,
   PhysicalSide,
   Rect,
@@ -99,6 +95,28 @@ function getPhysicalSide(side: Side, isRtl: boolean): PhysicalSide {
   return side;
 }
 
+function getLogicalSide(sideParam: Side, side: PhysicalSide, isRtl: boolean): Side {
+  return sideParam.startsWith('inline') && (side === 'left' || side === 'right')
+    ? `inline-${(side === 'right') === isRtl ? 'start' : 'end'}`
+    : side;
+}
+
+function setPlacementStyles(
+  { style }: HTMLElement,
+  [left, top, right, bottom, transform, willChange]: ReturnType<AdaptiveOrigin>,
+) {
+  style.left = toLength(left);
+  style.top = toLength(top);
+  style.right = right || '';
+  style.bottom = bottom || '';
+  style.transform = transform || '';
+  style.willChange = willChange || '';
+}
+
+function toLength(value: number | undefined) {
+  return value === undefined ? '' : `${value}px`;
+}
+
 /**
  * Positions a popup against its anchor and keeps it there while either moves or resizes.
  */
@@ -120,9 +138,10 @@ export function useAnchorPositioning(
     interactionStore: store,
     mounted,
     collisionAvoidance,
-    shift,
     adaptiveOrigin,
-    lazyFlip,
+    keepPlacement,
+    getAnchorRect,
+    disablePlacementStyles = false,
   } = params;
 
   const isRtl = useDirection() === 'rtl';
@@ -138,150 +157,114 @@ export function useAnchorPositioning(
   const [anchor, setAnchor] = React.useState<ReferenceType | null>(null);
   const reference = anchor || storeAnchor;
 
-  // Kept while the popup is closed, so a reopened popup starts from its last side.
-  const [position, setPosition] = React.useState<ComputedPosition | null>(null);
-  const [isPositioned, setIsPositioned] = React.useState(false);
+  const [arrow, setArrow] = React.useState<Element | null>(null);
 
+  const [isPositioned, setIsPositioned] = React.useState(false);
   if (!mounted && isPositioned) {
     setIsPositioned(false);
   }
 
-  const [arrow, setArrow] = React.useState<Element | null>(null);
+  const positionRef = React.useRef<PositionResult | null>(null);
 
-  // The placement a lazily flipped popup stays on.
-  const lockedRef = React.useRef<ComputedPosition | null>(null);
-
-  const requestIdRef = React.useRef(0);
-
-  const isActive = mounted && reference != null && positioner != null;
-
-  const compute = useStableCallback(async (isCurrent: () => boolean) => {
-    if (!isActive) {
+  function place() {
+    const position = positionRef.current;
+    if (!position || !positioner || disablePlacementStyles) {
       return;
     }
 
-    const locked = lockedRef.current;
-    const locksAlign = lazyFlip === 'placement';
-    const side = locked ? locked[0] : requestedSide;
-    const align = locked && locksAlign ? locked[1] : alignParam;
-    const next = await computePosition(
-      reference,
+    const { x, y, side: placedSide, arrowX, arrowY } = position;
+    const dpr = ownerWindow(positioner).devicePixelRatio || 1;
+    setPlacementStyles(
       positioner,
-      arrow,
-      side,
-      align,
-      isRtl,
-      params,
-      isCurrent,
+      adaptiveOrigin
+        ? adaptiveOrigin(positioner, placedSide, x, y, position)
+        : [
+            0,
+            0,
+            undefined,
+            undefined,
+            `translate(${x}px, ${y}px)`,
+            dpr >= 1.5 ? 'transform' : undefined,
+          ],
     );
 
-    // A newer request, or closing the popup, supersedes this one.
-    if (!isCurrent()) {
-      return;
+    if (arrow) {
+      const { style } = arrow as HTMLElement;
+      style.left = toLength(arrowX);
+      style.top = toLength(arrowY);
     }
+  }
 
-    // Locks the flipped side, and the alignment too when the consumer opts in, while filtering
-    // resizes the popup.
-    if (lazyFlip && (next[0] !== side || (locksAlign && next[1] !== align))) {
-      lockedRef.current = next;
-    }
+  const adaptOffset = (offset: number | OffsetFunction | undefined) =>
+    typeof offset === 'function'
+      ? (data: Parameters<AnchorOffsetFunction>[0]) =>
+          offset({
+            side: getLogicalSide(sideParam, data.side, isRtl),
+            align: data.align,
+            anchor: data.anchor,
+            positioner: data.floating,
+          })
+      : offset;
 
-    if (!isPositioned || !position || !areArraysEqual<unknown>(position, next)) {
-      // Scroll events are batched otherwise, so the popup would lag behind by a frame.
-      ReactDOM.flushSync(() => {
-        setPosition(next);
+  const {
+    side: physicalSide,
+    align,
+    anchorHidden,
+    arrowUncentered,
+    update,
+  } = useAnchor(reference, positioner, {
+    enabled: mounted,
+    side: requestedSide,
+    align: alignParam,
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    sideOffset: React.useMemo(() => adaptOffset(sideOffset), [sideOffset, sideParam, isRtl]),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    alignOffset: React.useMemo(() => adaptOffset(alignOffset), [alignOffset, sideParam, isRtl]),
+    collisionBoundary,
+    collisionPadding,
+    collisionAvoidance: {
+      side: collisionAvoidance.side,
+      align: collisionAvoidance.align,
+      fallbackAxisSide: collisionAvoidance.fallbackAxisSide ?? 'end',
+    },
+    keepPlacement,
+    sticky,
+    trackAnchor: !disableAnchorTracking,
+    arrow,
+    arrowPadding,
+    positionMethod,
+    getAnchorRect,
+    applyPosition(position) {
+      positionRef.current = position;
+      place();
+      if (!isPositioned) {
         setIsPositioned(true);
-      });
-    }
+      }
+    },
   });
 
-  // Everything that changes in the same task is positioned once.
-  const update = React.useCallback(() => {
-    requestIdRef.current += 1;
-    const requestId = requestIdRef.current;
-    const isCurrent = () => requestIdRef.current === requestId;
-    queueMicrotask(() => {
-      if (isCurrent()) {
-        void compute(isCurrent);
-      }
-    });
-  }, [compute]);
+  // The caller placed the positioner until now.
+  useIsoLayoutEffect(place, [disablePlacementStyles, adaptiveOrigin, positioner, arrow]);
 
   useIsoLayoutEffect(() => {
     if (!mounted) {
-      lockedRef.current = null;
+      // A full-size popup at stale coordinates can overflow the layout viewport on the next open,
+      // which makes mobile Chrome zoom the page out and reflow everything it is anchored to.
+      if (positioner && positionRef.current) {
+        setPlacementStyles(positioner, [0, 0]);
+      }
+      positionRef.current = null;
+    }
+  }, [mounted, positioner]);
+
+  // Doesn't depend on the positioner, which can mount while the popup is closed: the store already
+  // has the anchor by then.
+  useIsoLayoutEffect(() => {
+    if (!mounted) {
       // Ensure positioning doesn't run for `keepMounted` elements that aren't open.
       store.clearPositioning();
     }
   }, [mounted, store]);
-
-  // Compare inline objects by value. A new offset callback can change the position even when
-  // the previous calculation is still in flight.
-  const inputs: unknown[] = [
-    isActive,
-    reference,
-    positioner,
-    arrow,
-    sideParam,
-    alignParam,
-    isRtl,
-    positionMethod,
-    sideOffset,
-    alignOffset,
-    sticky,
-    arrowPadding,
-    adaptiveOrigin,
-    collisionAvoidance.side,
-    collisionAvoidance.align,
-    collisionAvoidance.fallbackAxisSide,
-    shift?.crossAxis,
-    shift?.rootBoundary,
-    ...(typeof collisionPadding === 'object'
-      ? [
-          collisionPadding.top,
-          collisionPadding.right,
-          collisionPadding.bottom,
-          collisionPadding.left,
-        ]
-      : [collisionPadding]),
-    ...(collisionBoundary &&
-    typeof collisionBoundary === 'object' &&
-    'width' in collisionBoundary &&
-    !isElement(collisionBoundary)
-      ? [
-          collisionBoundary.x,
-          collisionBoundary.y,
-          collisionBoundary.width,
-          collisionBoundary.height,
-        ]
-      : ([] as unknown[]).concat(collisionBoundary)),
-  ];
-  const inputsRef = React.useRef<unknown[]>([]);
-
-  useIsoLayoutEffect(() => {
-    if (!areArraysEqual(inputsRef.current, inputs)) {
-      inputsRef.current = inputs;
-      update();
-    }
-  });
-
-  useIsoLayoutEffect(() => {
-    if (!isActive) {
-      return undefined;
-    }
-
-    const tracksAnchor = !disableAnchorTracking;
-    const stop = autoUpdate(reference!, positioner!, update, {
-      ancestorScroll: tracksAnchor,
-      elementResize: tracksAnchor && typeof ResizeObserver === 'function',
-      layoutShift: tracksAnchor && typeof IntersectionObserver === 'function',
-    });
-
-    return () => {
-      stop();
-      requestIdRef.current += 1;
-    };
-  }, [isActive, reference, positioner, disableAnchorTracking, update]);
 
   const updateAnchor = useStableCallback(() => {
     if (mounted) {
@@ -304,15 +287,11 @@ export function useAnchorPositioning(
     }
   }, [mounted, anchorDep, isAnchorFunction, updateAnchor]);
 
-  const physicalSide = position?.[0] || requestedSide;
-  const align = position?.[1] || alignParam;
-
   useIsoLayoutEffect(() => {
     const context = {
       open,
-      placement: getPlacement(physicalSide, align),
+      side: physicalSide,
       elements: { floating: positioner, domReference: anchorElement },
-      refs: { floating: { current: positioner } },
       rootStore: store,
     };
     store.context.positioning = context;
@@ -326,25 +305,14 @@ export function useAnchorPositioning(
   const side = getLogicalSide(sideParam, physicalSide, isRtl);
 
   return React.useMemo(() => {
-    const [, , anchorHidden, arrowLeft, arrowTop, arrowUncentered, ...insets] = position || [];
-
-    // Default to `fixed` when not positioned to prevent `autoFocus` scroll jumps.
-    // This ensures the popup is inside the viewport initially before it gets positioned.
-    // Until a position for the current open is computed, ignore any coordinates retained from a
-    // previous open. Rendering the full-size popup at such stale coordinates can overflow the
-    // layout viewport, which makes mobile Chrome zoom the page out and reflow everything the
-    // popup is anchored to.
-    const [left, top, right, bottom, transform, willChange] = isPositioned ? insets : [0, 0];
-
     return {
       positionerStyles: {
-        position: isPositioned ? positionMethod : 'fixed',
-        left,
-        top,
-        right,
-        bottom,
-        transform,
-        willChange,
+        // Keeps the popup inside the viewport until it's positioned, to prevent `autoFocus` scroll
+        // jumps. Positioning sets the `positionMethod` on the element.
+        position: 'fixed',
+        // Constant, so that React doesn't overwrite the placement that positioning sets.
+        left: 0,
+        top: 0,
         opacity: isPositioned ? undefined : 0,
         // Seed the available size vars so consumer `max-height: min(x, var(--available-height))`
         // rules resolve to a valid length on the first positioning pass. Without a fallback the
@@ -354,16 +322,16 @@ export function useAnchorPositioning(
         [CommonPositionerCssVars.availableWidth]: '100vw',
         [CommonPositionerCssVars.availableHeight]: '100vh',
       } as React.CSSProperties,
-      arrowStyles: { position: 'absolute' as const, top: arrowTop, left: arrowLeft },
+      arrowStyles: { position: 'absolute' as const },
       arrowRef: setArrow,
-      arrowUncentered: arrowUncentered !== false,
+      arrowUncentered,
       side,
       align,
-      anchorHidden: Boolean(anchorHidden),
+      anchorHidden,
       isPositioned,
       update,
     };
-  }, [position, isPositioned, positionMethod, side, align, update]);
+  }, [isPositioned, side, align, anchorHidden, arrowUncentered, update]);
 }
 
 export interface UseAnchorPositioningSharedParameters {
@@ -523,22 +491,19 @@ export interface UseAnchorPositioningParameters extends UseAnchorPositioningShar
   mounted: boolean;
   adaptiveOrigin?: AdaptiveOrigin | undefined;
   collisionAvoidance: CollisionAvoidance;
-  shift?:
-    | {
-        crossAxis?: boolean | undefined;
-        rootBoundary?: 'layoutViewport' | undefined;
-      }
-    | undefined;
   /**
-   * Locks a flipped placement so it doesn't flip back eagerly while filtering resizes the
-   * popup. `true` locks the side only; `'placement'` also locks the alignment.
+   * Locks a flipped placement so it doesn't flip back eagerly while filtering resizes the popup.
    */
-  lazyFlip?: boolean | 'placement' | undefined;
+  keepPlacement?: boolean | undefined;
   /**
-   * Optional middleware that can replace the measured reference rect before offsets and collision
-   * middleware run. Used by Preview Card to position against a specific inline line box.
+   * Replaces the measured anchor rect. Used by Preview Card to position against a specific inline
+   * line box.
    */
-  inline?: Middleware | undefined;
+  getAnchorRect?: GetAnchorRect | undefined;
+  /**
+   * Leaves the placement to the caller, while the side and CSS variables are still computed.
+   */
+  disablePlacementStyles?: boolean | undefined;
 }
 
 export interface UseAnchorPositioningReturnValue {

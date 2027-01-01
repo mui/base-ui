@@ -51,7 +51,7 @@ export const ComboboxPositioner = React.forwardRef(function ComboboxPositioner(
           componentProps.anchor ??
           (inputInsidePopup ? triggerElement : (inputGroupElement ?? inputElement)),
         collisionAvoidance: componentProps.collisionAvoidance ?? DROPDOWN_COLLISION_AVOIDANCE,
-        lazyFlip: true,
+        keepPlacement: true,
       },
       state: { empty },
     },

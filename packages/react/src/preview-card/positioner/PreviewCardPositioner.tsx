@@ -12,7 +12,7 @@ import type {
 import type { BaseUIComponentProps } from '../../internals/types';
 import { usePreviewCardPortalContext } from '../portal/PreviewCardPortalContext';
 import { usePopupPositioner } from '../../utils/popups/popupPositioner';
-import { createInlineMiddleware } from '../../utils/popups/inlineRect';
+import { createInlineAnchorRect } from '../../utils/popups/inlineRect';
 
 /**
  * Positions the popup against the trigger.
@@ -34,7 +34,10 @@ export const PreviewCardPositioner = React.forwardRef(function PreviewCardPositi
   const { element, positioning, open, mounted } = usePopupPositioner(store, componentProps, {
     forwardedRef,
     positioning: {
-      inline: createInlineMiddleware(inlineRectCoordsRef),
+      getAnchorRect: React.useMemo(
+        () => createInlineAnchorRect(inlineRectCoordsRef),
+        [inlineRectCoordsRef],
+      ),
     },
   });
   const updatePosition = positioning.update;

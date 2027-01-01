@@ -1,6 +1,6 @@
 'use client';
 import * as React from 'react';
-import { autoUpdate } from '@floating-ui/dom';
+import { autoUpdate } from '@floating-ui/react-dom';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { useMergedRefs } from '@base-ui/utils/useMergedRefs';
 import { InternalBackdrop } from './InternalBackdrop';

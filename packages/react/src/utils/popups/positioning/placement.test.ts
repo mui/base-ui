@@ -1,10 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { isJSDOM } from '#test-utils';
+import * as React from 'react';
+import { createRenderer, isJSDOM } from '#test-utils';
+import {
+  useAnchorPositioning,
+  useFloatingRootStore,
+} from '../../../internals/useAnchorPositioning';
 import type { UseAnchorPositioningParameters } from '../../../internals/useAnchorPositioning';
-import { computePosition } from './computePosition';
 import type { Align, PhysicalSide } from './types';
 
-describe('computePosition', () => {
+describe('placement', () => {
+  const { render } = createRenderer();
+
   let anchor: HTMLElement;
   let positioner: HTMLElement;
 
@@ -29,42 +35,44 @@ describe('computePosition', () => {
     side: PhysicalSide,
     align: Align,
     params: Partial<UseAnchorPositioningParameters> = {},
-    arrow: Element | null = null,
+    arrow: HTMLElement | null = null,
+    afterMount?: () => void,
   ) {
-    const [
-      renderedSide,
-      renderedAlign,
-      anchorHidden,
-      arrowLeft,
-      arrowTop,
-      arrowUncentered,
-      ,
-      ,
-      ,
-      ,
-      transform,
-    ] = await computePosition(
-      anchor,
-      positioner,
-      arrow,
-      side,
-      align,
-      false,
-      {
+    let result!: ReturnType<typeof useAnchorPositioning>;
+
+    function Test() {
+      const store = useFloatingRootStore({
+        open: true,
+        elements: { anchor, positionerElement: positioner },
+      });
+      result = useAnchorPositioning({
         side,
         align,
         collisionAvoidance: { fallbackAxisSide: 'none' },
+        mounted: true,
+        interactionStore: store,
         ...params,
-      } as UseAnchorPositioningParameters,
-      () => true,
-    );
+      });
+      const { arrowRef } = result;
+      React.useLayoutEffect(() => arrowRef(arrow), [arrowRef]);
+      return null;
+    }
+
+    const { unmount } = await render(React.createElement(Test));
+    if (afterMount) {
+      afterMount();
+      await React.act(async () => result.update());
+    }
+    const { transform } = positioner.style;
+    await unmount();
+
     return {
-      side: renderedSide,
-      align: renderedAlign,
-      anchorHidden,
-      arrowLeft,
-      arrowTop,
-      arrowUncentered,
+      side: result.side,
+      align: result.align,
+      anchorHidden: result.anchorHidden,
+      arrowLeft: arrow?.style.left,
+      arrowTop: arrow?.style.top,
+      arrowUncentered: result.arrowUncentered,
       transform,
     };
   }
@@ -141,9 +149,12 @@ describe('computePosition', () => {
       expect((await compute('bottom', 'center')).side).toBe('top');
 
       // The available size makes it that tall.
-      positioner.style.height = 'min(98px, var(--available-height))';
-      positioner.style.setProperty('--available-height', '90px');
-      expect((await compute('bottom', 'center')).side).toBe('bottom');
+      positioner.style.height = '40px';
+      const capped = await compute('bottom', 'center', {}, null, () => {
+        positioner.style.height = 'min(98px, var(--available-height))';
+        positioner.style.setProperty('--available-height', '90px');
+      });
+      expect(capped.side).toBe('bottom');
       expect(positioner.offsetHeight).toBe(95);
     });
 
@@ -157,8 +168,8 @@ describe('computePosition', () => {
 
       // The arrow is centered on the anchor at 105px.
       expect(result.transform).toBe(`translate(90px, ${window.innerHeight - 80}px)`);
-      expect(result.arrowLeft).toBe(10);
-      expect(result.arrowTop).toBe(undefined);
+      expect(result.arrowLeft).toBe('10px');
+      expect(result.arrowTop).toBe('');
       expect(result.arrowUncentered).toBe(false);
     });
 

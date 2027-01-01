@@ -56,7 +56,7 @@ function createContext({
   return {
     x,
     y,
-    placement,
+    side: placement,
     elements: { domReference, floating },
     timeout: new Timeout(),
     nodeId: 'root',

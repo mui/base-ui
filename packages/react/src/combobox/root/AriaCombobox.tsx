@@ -10,8 +10,7 @@ import { visuallyHiddenInput, visuallyHiddenInputPinned } from '@base-ui/utils/v
 import { useRefWithInit } from '@base-ui/utils/useRefWithInit';
 import { EMPTY_ARRAY, EMPTY_OBJECT } from '@base-ui/utils/empty';
 import { activeElement, closest, contains, getTarget } from '@base-ui/utils/shadowDom';
-import { isHTMLElement } from '@floating-ui/utils/dom';
-import { getOverflowAncestors } from '@floating-ui/dom';
+import { getOverflowAncestors, isHTMLElement } from '@floating-ui/utils/dom';
 import { useDismiss } from '../../utils/popups/interactions/useDismiss';
 import { useSingleAnchorPopupRoot } from '../../utils/popups/popupRoot';
 import { createInitialPopupStoreState, createPopupStoreContext } from '../../utils/popups/store';

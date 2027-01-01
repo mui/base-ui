@@ -1,6 +1,6 @@
 import type { Timeout } from '@base-ui/utils/useTimeout';
 import { contains, getTarget } from '@base-ui/utils/shadowDom';
-import type { Placement } from '@floating-ui/utils';
+import type { PhysicalSide } from '../positioning/types';
 import type { PopupElements } from '../types';
 import type { PopupTreeRegistry } from '../tree/PopupTreeRegistry';
 
@@ -8,7 +8,7 @@ const CURSOR_SPEED_THRESHOLD_SQUARED = 0.1 * 0.1;
 const POLYGON_BUFFER = 0.5;
 
 export interface SafePolygonPositioning {
-  placement: Placement | null;
+  side: PhysicalSide | null;
   elements: Pick<PopupElements, 'domReference' | 'floating'>;
 }
 
@@ -50,14 +50,13 @@ function hasIntersectingEdge(
 export function safePolygon({
   x,
   y,
-  placement,
+  side,
   elements,
   timeout,
   onClose,
   nodeId,
   tree,
 }: SafePolygonContext) {
-  const side = placement?.split('-')[0];
   const isVertical = side === 'top' || side === 'bottom';
   const isBefore = side === 'top' || side === 'left';
 

@@ -1,4 +1,5 @@
-import type { Dimensions, Side as PhysicalSide } from '@floating-ui/dom';
+import type { Dimensions, Side as PhysicalSide } from '@floating-ui/react-dom';
+import type { AnchorOptions } from '@floating-ui/react-dom/anchor';
 
 export type {
   Align,
@@ -10,11 +11,10 @@ export type {
 export type { Dimensions, PhysicalSide };
 export type {
   Padding,
-  Placement,
   Rect,
   ReferenceElement as ReferenceType,
   VirtualElement,
-} from '@floating-ui/dom';
+} from '@floating-ui/react-dom';
 
 /**
  * The styles that place the positioner.
@@ -38,3 +38,5 @@ export type AdaptiveOrigin = (
   top: number,
   dimensions: Dimensions,
 ) => PositionStyles;
+
+export type GetAnchorRect = NonNullable<AnchorOptions['getAnchorRect']>;

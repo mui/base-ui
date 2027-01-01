@@ -56,10 +56,15 @@ export function ContextMenuRoot(props: ContextMenuRoot.Props) {
           sideOffset: positionerProps.sideOffset ?? (opensAtPointer ? -5 : undefined),
           alignOffset: positionerProps.alignOffset ?? (opensAtPointer ? 2 : undefined),
           arrowPadding: 0,
-          shift: {
-            crossAxis: !('side' in collisionAvoidance && collisionAvoidance.side === 'flip'),
-            rootBoundary: 'layoutViewport',
-          },
+          // A root menu can cover the pointer unless it was asked to flip.
+          sticky: collisionAvoidance.side === 'flip' ? positionerProps.sticky : true,
+          collisionAvoidance: collisionAvoidance.side
+            ? collisionAvoidance
+            : {
+                side: 'none',
+                align: collisionAvoidance.align,
+                fallbackAxisSide: collisionAvoidance.fallbackAxisSide,
+              },
         };
       },
       rootId: id,

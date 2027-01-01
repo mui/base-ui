@@ -1879,6 +1879,10 @@ describe('<Menu.Root />', () => {
       </Menubar>,
     );
     const item = screen.getByText('Nested');
+    const menu = item.closest('[role="menu"]');
+    await waitFor(() => {
+      expect(menu).toHaveFocus();
+    });
     await act(async () => item.focus());
     expect(item).toHaveFocus();
     await user.keyboard('[ArrowRight]');
@@ -2000,6 +2004,10 @@ describe('<Menu.Root />', () => {
 
     const submenuTrigger = screen.getByRole('menuitem', { name: 'More' });
     const item = screen.getByRole('menuitem', { name: 'One' });
+    const menu = item.closest('[role="menu"]');
+    await waitFor(() => {
+      expect(menu).toHaveFocus();
+    });
     await act(async () => item.focus());
     expect(item).toHaveFocus();
     expect(submenuTrigger).toHaveAttribute('aria-expanded', 'true');

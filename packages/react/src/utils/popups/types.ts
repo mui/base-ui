@@ -2,7 +2,7 @@ import type * as React from 'react';
 import type { BaseUIChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import type { FloatingUIOpenChangeDetails } from '../../internals/types';
 
-import type { Placement, ReferenceType } from './positioning/types';
+import type { PhysicalSide, ReferenceType } from './positioning/types';
 import type { PopupTreeRegistry } from './tree/PopupTreeRegistry';
 import type { EventEmitter } from './createEventEmitter';
 import type { TransitionStatus } from '../../internals/useTransitionStatus';
@@ -34,12 +34,11 @@ export type PopupEvents = EventEmitter<PopupEventMap>;
 
 /**
  * What `useAnchorPositioning()` publishes about a positioned popup for the interaction hooks: its
- * placement and elements. Written in a layout effect after every render.
+ * side and elements. Written in a layout effect after every render.
  */
 export interface FloatingPositioningData {
-  placement: Placement;
+  side: PhysicalSide;
   elements: PopupElements;
-  refs: { floating: React.RefObject<HTMLElement | null> };
 }
 
 /**

@@ -6,15 +6,13 @@ import { createRenderer, isJSDOM, wait } from '#test-utils';
 import { useAnchorPositioning, useFloatingRootStore } from './useAnchorPositioning';
 import type {
   FloatingRootStore,
-  UseAnchorPositioningParameters,
   UseAnchorPositioningSharedParameters,
 } from './useAnchorPositioning';
 
 function TestUseAnchorPositioning(
-  props: UseAnchorPositioningSharedParameters &
-    Pick<UseAnchorPositioningParameters, 'shift'> & {
-      anchorStyle: React.CSSProperties;
-    },
+  props: UseAnchorPositioningSharedParameters & {
+    anchorStyle: React.CSSProperties;
+  },
 ) {
   const { anchorStyle, ...params } = props;
   const anchorRef = React.useRef<HTMLDivElement>(null);
@@ -41,14 +39,14 @@ function TestUseAnchorPositioning(
   );
 }
 
-function TestLazyFlip(props: {
+function TestKeepPlacement(props: {
   side?: 'right' | 'bottom';
   align?: 'start' | 'center';
-  lazyFlip?: boolean | 'placement';
+  keepPlacement?: boolean;
   mounted?: boolean;
   shrunk?: boolean;
 }) {
-  const { side = 'right', align = 'start', lazyFlip = true, mounted = true } = props;
+  const { side = 'right', align = 'start', keepPlacement = true, mounted = true } = props;
   const anchorRef = React.useRef<HTMLDivElement>(null);
   const [shrunk, setShrunk] = React.useState(false);
   const height = shrunk || props.shrunk ? 10 : 100;
@@ -72,7 +70,7 @@ function TestLazyFlip(props: {
     arrowPadding: 5,
     disableAnchorTracking: false,
     collisionAvoidance: { fallbackAxisSide: 'none' },
-    lazyFlip,
+    keepPlacement,
     interactionStore: rootStore,
   });
 
@@ -366,6 +364,24 @@ describe('useAnchorPositioning', () => {
     });
   });
 
+  it.skipIf(isJSDOM)('repositions when a collision boundary is resized in place', async () => {
+    const boundary = new DOMRect(0, 0, 500, 400);
+    const { setProps } = await render(
+      <TestUseAnchorPositioning
+        anchorStyle={{ left: 180, top: 100 }}
+        align="start"
+        collisionBoundary={boundary}
+        disableAnchorTracking
+      />,
+    );
+    const floating = screen.getByTestId('floating');
+    expect(floating.getBoundingClientRect().left).toBe(180);
+
+    boundary.width = 250;
+    await setProps({ collisionBoundary: boundary });
+    expect(floating.getBoundingClientRect().left).toBe(20);
+  });
+
   // Such as the element of a ref that isn't set yet.
   it('accepts a missing collision boundary', async () => {
     await render(
@@ -424,20 +440,14 @@ describe('useAnchorPositioning', () => {
       expect(screen.getByTestId('floating')).toBeVisible();
     });
 
-    it.skipIf(isJSDOM).each([
-      { name: 'stays in view without its anchor when sticky', detached: { sticky: true } },
-      {
-        name: 'detaches from the anchor when shift crosses the side axis',
-        detached: { shift: { crossAxis: true } },
-      },
-    ])('$name', async ({ detached }) => {
+    it.skipIf(isJSDOM)('stays in view without its anchor when sticky', async () => {
       const props = { anchorStyle: { left: 100, top: -100 }, side: 'top' } as const;
       const { setProps } = await render(<TestUseAnchorPositioning {...props} />);
       await waitFor(() => {
         expect(getRect().bottom).toBeLessThan(0);
       });
 
-      await setProps({ ...props, ...detached });
+      await setProps({ ...props, sticky: true });
       await waitFor(() => {
         expect(getRect().top).toBe(5);
       });
@@ -448,14 +458,7 @@ describe('useAnchorPositioning', () => {
         vi.unstubAllGlobals();
       });
 
-      it.each([
-        { name: 'the visual viewport by default', shift: undefined, left: 45 },
-        {
-          name: 'the layout viewport when configured',
-          shift: { rootBoundary: 'layoutViewport' } as const,
-          left: 5,
-        },
-      ])('shifts within $name', async ({ shift, left }) => {
+      it('shifts within the layout viewport', async () => {
         // Zoomed in and panned 40px to the right.
         const zoomed = Object.assign(new EventTarget(), {
           width: 300,
@@ -466,21 +469,17 @@ describe('useAnchorPositioning', () => {
         });
         vi.stubGlobal('visualViewport', zoomed);
 
-        await render(
-          <TestUseAnchorPositioning anchorStyle={{ left: 10, top: 100 }} shift={shift} />,
-        );
+        await render(<TestUseAnchorPositioning anchorStyle={{ left: 10, top: 100 }} />);
 
         await waitFor(() => {
-          expect(getRect().left).toBe(left);
+          expect(getRect().left).toBe(5);
         });
       });
     });
   });
 
   it.skipIf(isJSDOM)('locks a flipped alignment after the popup shrinks', async () => {
-    // Only `'placement'` locks the align axis. Plain `true` stays side-only so Combobox keeps
-    // recomputing its alignment.
-    const { user } = await render(<TestLazyFlip lazyFlip="placement" />);
+    const { user } = await render(<TestKeepPlacement />);
     const floating = screen.getByTestId('floating');
 
     await waitFor(() => {
@@ -498,23 +497,8 @@ describe('useAnchorPositioning', () => {
     expect(floating).toHaveAttribute('data-align', 'end');
   });
 
-  it.skipIf(isJSDOM)('leaves the alignment free when lazy flipping is side-only', async () => {
-    const { user } = await render(<TestLazyFlip lazyFlip />);
-    const floating = screen.getByTestId('floating');
-
-    await waitFor(() => {
-      expect(floating).toHaveAttribute('data-align', 'end');
-    });
-
-    await user.click(screen.getByRole('button', { name: 'Shrink' }));
-
-    await waitFor(() => {
-      expect(floating).toHaveAttribute('data-align', 'start');
-    });
-  });
-
   it.skipIf(isJSDOM)('locks a flipped side after the popup shrinks', async () => {
-    const { user } = await render(<TestLazyFlip side="bottom" align="center" />);
+    const { user } = await render(<TestKeepPlacement side="bottom" align="center" />);
     const floating = screen.getByTestId('floating');
 
     // The anchor sits at the viewport's bottom edge, so the popup flips above it.
@@ -541,7 +525,7 @@ describe('useAnchorPositioning', () => {
         mounted: false,
       });
       setProps = setState;
-      return <TestLazyFlip side="bottom" align="center" {...state} />;
+      return <TestKeepPlacement side="bottom" align="center" {...state} />;
     }
     await render(<App />);
     const floating = screen.getByTestId('floating');
@@ -562,8 +546,10 @@ describe('useAnchorPositioning', () => {
     expect(floating).toHaveAttribute('data-side', 'bottom');
   });
 
-  it.skipIf(isJSDOM)('flips back to the preferred side without lazy flipping', async () => {
-    const { user } = await render(<TestLazyFlip side="bottom" align="center" lazyFlip={false} />);
+  it.skipIf(isJSDOM)('flips back to the preferred side when keepPlacement is off', async () => {
+    const { user } = await render(
+      <TestKeepPlacement side="bottom" align="center" keepPlacement={false} />,
+    );
     const floating = screen.getByTestId('floating');
 
     await waitFor(() => {
