@@ -1567,6 +1567,40 @@ describe('<CheckboxGroup />', () => {
       expect(handleSubmit).toHaveBeenCalledExactlyOnceWith(['fuji-apple', 'gala-apple']);
     });
 
+    it('submits the value of a newly ticked checkbox when the form is submitted from onCheckedChange', async () => {
+      const submittedValues: FormDataEntryValue[][] = [];
+
+      function App() {
+        const formRef = React.useRef<HTMLFormElement>(null);
+        return (
+          <form
+            ref={formRef}
+            onSubmit={(event) => {
+              event.preventDefault();
+              submittedValues.push(new FormData(event.currentTarget).getAll('apple'));
+            }}
+          >
+            <CheckboxGroup>
+              <Checkbox.Root
+                name="apple"
+                value="fuji-apple"
+                data-testid="button"
+                onCheckedChange={() => formRef.current?.requestSubmit()}
+              />
+            </CheckboxGroup>
+          </form>
+        );
+      }
+
+      const { user } = await render(<App />);
+
+      await user.click(screen.getByTestId('button'));
+      expect(submittedValues).toEqual([['fuji-apple']]);
+
+      await user.click(screen.getByTestId('button'));
+      expect(submittedValues).toEqual([['fuji-apple'], []]);
+    });
+
     it('is validated as a group upon form submission', async () => {
       const validateSpy = vi.fn();
 
