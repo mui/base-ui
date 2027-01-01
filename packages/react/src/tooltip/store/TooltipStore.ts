@@ -23,7 +23,7 @@ import {
 
 export type State<Payload> = PopupStoreState<Payload> & {
   disabled: boolean;
-  instantType: 'delay' | 'dismiss' | 'focus' | undefined;
+  instantType: 'dismiss' | 'focus' | undefined;
   isInstantPhase: boolean;
   trackCursorAxis: 'none' | 'x' | 'y' | 'both';
   disableHoverablePopup: boolean;
@@ -40,8 +40,15 @@ export type Context = PopupStoreContext<TooltipRoot.ChangeEventDetails> & {
 const selectors = {
   ...popupStoreSelectors,
   adaptiveOrigin: selectAdaptiveOrigin,
-  // Read by the shared positioner, where Popover and Menu derive it.
-  instantType: (state: State<unknown>) => state.instantType,
+  instantType: (state: State<unknown>) => {
+    // Skip transitions between adjacent tooltips. On exit only a sibling opening should
+    // override the interaction's own instant type.
+    const instant =
+      popupStoreSelectors.transitionStatus(state) === 'ending'
+        ? state.openChangeReason === REASONS.none
+        : state.isInstantPhase;
+    return instant ? 'delay' : state.instantType;
+  },
   lastOpenChangeReason: (state: State<unknown>) => state.openChangeReason,
   // Active and inactive trigger props are the same object, so a constant for triggers that discard
   // them keeps those triggers from re-rendering when the props change.
@@ -84,7 +91,7 @@ export class TooltipStore<Payload> extends BasePopupStore<
 
   /**
    * Closes the tooltip because another tooltip in its delay group opened. A tooltip that is already
-   * closing records the reason instead, so `Tooltip.Root` skips the rest of its exit transition.
+   * closing records the reason instead, so the popup skips the rest of its exit transition.
    */
   closeForSibling = () => {
     if (!this.select('open') && this.state.mounted) {

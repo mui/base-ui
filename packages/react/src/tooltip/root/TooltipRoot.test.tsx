@@ -148,8 +148,11 @@ describe('<Tooltip.Root />', () => {
     opensAlongsideOtherInstances: false,
   });
 
-  it('marks the popup data-instant dismiss when Escape closes it', async () => {
-    await render(
+  it.each([
+    { name: 'focus', adjacent: false },
+    { name: 'delay', adjacent: true },
+  ])('replaces the $name instant type with dismiss on Escape', async ({ name, adjacent }) => {
+    const tooltip = (
       <Tooltip.Root>
         <Tooltip.Trigger delay={0}>Toggle</Tooltip.Trigger>
         <Tooltip.Portal keepMounted>
@@ -157,14 +160,31 @@ describe('<Tooltip.Root />', () => {
             <Tooltip.Popup data-testid="popup">Content</Tooltip.Popup>
           </Tooltip.Positioner>
         </Tooltip.Portal>
-      </Tooltip.Root>,
+      </Tooltip.Root>
+    );
+    await render(
+      adjacent ? (
+        <Tooltip.Provider timeout={30000}>
+          <Tooltip.Root>
+            <Tooltip.Trigger>First</Tooltip.Trigger>
+          </Tooltip.Root>
+          {tooltip}
+        </Tooltip.Provider>
+      ) : (
+        tooltip
+      ),
     );
     const trigger = screen.getByRole('button', { name: 'Toggle' });
 
+    if (adjacent) {
+      const first = screen.getByRole('button', { name: 'First' });
+      await act(async () => first.focus());
+    }
     await act(async () => trigger.focus());
     await waitFor(() => {
       expect(screen.getByTestId('popup')).toHaveAttribute('data-open');
     });
+    expect(screen.getByTestId('popup')).toHaveAttribute('data-instant', name);
 
     fireEvent.keyDown(trigger, { key: 'Escape' });
 
