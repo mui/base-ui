@@ -54,7 +54,7 @@ export function getPushedThumbValues(
   }
 
   for (let i = 0; i <= lastIndex; i += 1) {
-    nextValues[i] = roundFloatNoise(nextValues[i]);
+    nextValues[i] = Number(nextValues[i].toFixed(12));
   }
 
   return nextValues;
