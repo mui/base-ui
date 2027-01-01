@@ -31,6 +31,11 @@ export interface UseUnmountAfterCloseParameters {
    */
   subscribeToAttach?: ((listener: () => void) => () => void) | undefined;
   /**
+   * The element behind `ref`, for hosts that keep it in state instead of a store that
+   * `subscribeToAttach` can observe.
+   */
+  attachedElement?: HTMLElement | null | undefined;
+  /**
    * Runs once per unmount, whether it completed automatically or through `forceUnmount`.
    */
   onUnmount: () => void;
@@ -59,6 +64,7 @@ export function useUnmountAfterClose(parameters: UseUnmountAfterCloseParameters)
     onUnmount,
     animateInitialOpen,
     subscribeToAttach,
+    attachedElement,
   } = parameters;
 
   const { mounted, setMounted, transitionStatus } = useTransitionStatus(open, animateInitialOpen);
@@ -151,7 +157,7 @@ export function useUnmountAfterClose(parameters: UseUnmountAfterCloseParameters)
     enabled: waitsForClose,
     open,
     ref,
-    restartKey: attachCount,
+    restartKey: attachedElement ?? attachCount,
     onComplete() {
       if (!open) {
         forceUnmount();

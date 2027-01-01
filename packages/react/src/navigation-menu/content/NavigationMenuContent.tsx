@@ -48,11 +48,12 @@ export const NavigationMenuContent = React.forwardRef(function NavigationMenuCon
 
   const {
     mounted: popupMounted,
-    viewportElement,
+    portalContainer,
+    releaseHiddenViewport,
+    viewportHidden,
     value,
     activationDirection,
     currentContentRef,
-    viewportTargetElement,
   } = useNavigationMenuRootContext();
   const { value: itemValue } = useNavigationMenuItemContext();
   const nodeId = useNavigationMenuTreeContext();
@@ -68,9 +69,21 @@ export const NavigationMenuContent = React.forwardRef(function NavigationMenuCon
 
   // If the popup unmounts before the content's exit animation completes, reset the internal
   // mounted state so the next open can re-enter via `transitionStatus="starting"`.
-  if (mounted && !popupMounted) {
+  // Inactive content without an attached element can't wait for its exit either. Suspense detaches
+  // the content it hides, and a suspended tree runs no effects, so the content would keep
+  // rendering, and keep the fallback on screen.
+  if (mounted && (!popupMounted || (!open && ref.current == null))) {
     setMounted(false);
   }
+
+  // The viewport can also be hidden without its content, such as by its own `Activity`. React
+  // doesn't report the removal of a hidden viewport, so leave it as soon as it hides. These effects
+  // don't run while the content is hidden too, which keeps pending content in its viewport.
+  useIsoLayoutEffect(() => {
+    if (viewportHidden && ref.current) {
+      releaseHiddenViewport();
+    }
+  }, [viewportHidden, mounted, releaseHiddenViewport]);
 
   useOpenChangeComplete({
     ref,
@@ -130,7 +143,6 @@ export const NavigationMenuContent = React.forwardRef(function NavigationMenuCon
         }
       : commonProps;
 
-  const portalContainer = viewportTargetElement || viewportElement;
   const hidden = keepMounted && !mounted;
   const shouldRenderInline = keepMounted && !portalContainer && !hasMountedInPortal;
 

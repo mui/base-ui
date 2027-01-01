@@ -18,9 +18,17 @@ export interface NavigationMenuRootContext<Value = any> {
   positionerElement: HTMLElement | null;
   setPositionerElement: React.Dispatch<React.SetStateAction<HTMLElement | null>>;
   viewportElement: HTMLElement | null;
-  setViewportElement: React.Dispatch<React.SetStateAction<HTMLElement | null>>;
-  viewportTargetElement: HTMLElement | null;
-  setViewportTargetElement: React.Dispatch<React.SetStateAction<HTMLElement | null>>;
+  setViewportElement: (element: HTMLElement | null) => void;
+  setViewportTargetElement: (element: HTMLElement | null) => void;
+  portalContainer: HTMLElement | null;
+  /**
+   * Unsets `portalContainer`, unless its viewport is visible again.
+   */
+  releaseHiddenViewport: () => void;
+  /**
+   * Whether `portalContainer` is a viewport that Suspense or Activity has hidden.
+   */
+  viewportHidden: boolean;
   activationDirection: 'left' | 'right' | 'up' | 'down' | null;
   setActivationDirection: React.Dispatch<
     React.SetStateAction<'left' | 'right' | 'up' | 'down' | null>

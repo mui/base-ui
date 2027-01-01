@@ -2,6 +2,7 @@
 import * as React from 'react';
 import { isHTMLElement } from '@floating-ui/utils/dom';
 import { useControlled } from '@base-ui/utils/useControlled';
+import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { ownerDocument } from '@base-ui/utils/owner';
 import { activeElement, contains } from '@base-ui/utils/shadowDom';
@@ -72,10 +73,51 @@ export const NavigationMenuRoot = React.forwardRef(function NavigationMenuRoot<V
 
   const [positionerElement, setPositionerElement] = React.useState<HTMLElement | null>(null);
   const [popupElement, setPopupElement] = React.useState<HTMLElement | null>(null);
-  const [viewportElement, setViewportElement] = React.useState<HTMLElement | null>(null);
-  const [viewportTargetElement, setViewportTargetElement] = React.useState<HTMLElement | null>(
+  const [viewportElement, setViewportElementState] = React.useState<HTMLElement | null>(null);
+  const [viewportTargetElement, setViewportTargetElementState] = React.useState<HTMLElement | null>(
     null,
   );
+  const viewportElementsRef = React.useRef<{
+    viewport: HTMLElement | null;
+    target: HTMLElement | null;
+  }>({ viewport: null, target: null });
+  const [portalContainer, setPortalContainer] = React.useState<HTMLElement | null>(null);
+  const setViewportElement = useStableCallback((element: HTMLElement | null) => {
+    viewportElementsRef.current.viewport = element;
+    setViewportElementState(element);
+    if (element) {
+      setPortalContainer(viewportElementsRef.current.target || element);
+    }
+  });
+  const setViewportTargetElement = useStableCallback((element: HTMLElement | null) => {
+    viewportElementsRef.current.target = element;
+    setViewportTargetElementState(element);
+    if (element) {
+      setPortalContainer(element);
+    }
+  });
+
+  const releaseHiddenViewport = useStableCallback(() => {
+    const { target, viewport } = viewportElementsRef.current;
+    // The viewport can reattach in the same commit.
+    setPortalContainer(target || viewport);
+  });
+
+  // Attach immediately, but only clear the portal container after a visible Root commit, and
+  // only once the viewport has left the document. Suspense and Activity detach refs but keep the
+  // hidden viewport in place, so pending content stays mounted in it.
+  // Read refs because descendant refs can reattach after this render during a reveal.
+  useIsoLayoutEffect(() => {
+    const elements = viewportElementsRef.current;
+    const element = elements.target || elements.viewport;
+    if (element || !portalContainer?.isConnected) {
+      setPortalContainer(element);
+    }
+  }, [viewportElement, viewportTargetElement, portalContainer]);
+
+  // Content still portals into a viewport that Suspense or Activity has hidden.
+  const viewportHidden =
+    portalContainer != null && viewportElement == null && viewportTargetElement == null;
   const [activationDirection, setActivationDirection] =
     React.useState<NavigationMenuRootContext['activationDirection']>(null);
   const [floatingRootStore, setFloatingRootStore] = React.useState<FloatingRootStore | undefined>(
@@ -99,6 +141,8 @@ export const NavigationMenuRoot = React.forwardRef(function NavigationMenuRoot<V
   } = useUnmountAfterClose({
     open,
     ref: { current: popupElement },
+    // Suspense detaches the popup while it hides it.
+    attachedElement: popupElement,
     preventUnmountOnClose,
     setPreventUnmountOnClose,
     onUnmount() {
@@ -129,6 +173,7 @@ export const NavigationMenuRoot = React.forwardRef(function NavigationMenuRoot<V
     enabled: mounted && !open && !preventUnmountingOnClose,
     open,
     ref: { current: viewportTargetElement },
+    restartKey: viewportTargetElement,
     onComplete() {
       if (!open) {
         handleUnmount();
@@ -206,8 +251,10 @@ export const NavigationMenuRoot = React.forwardRef(function NavigationMenuRoot<V
       setPopupElement,
       viewportElement,
       setViewportElement,
-      viewportTargetElement,
       setViewportTargetElement,
+      portalContainer,
+      releaseHiddenViewport,
+      viewportHidden,
       activationDirection: contextActivationDirection,
       setActivationDirection,
       floatingRootStore,
@@ -235,7 +282,11 @@ export const NavigationMenuRoot = React.forwardRef(function NavigationMenuRoot<V
       positionerElement,
       popupElement,
       viewportElement,
-      viewportTargetElement,
+      setViewportElement,
+      setViewportTargetElement,
+      portalContainer,
+      releaseHiddenViewport,
+      viewportHidden,
       contextActivationDirection,
       floatingRootStore,
       nested,
