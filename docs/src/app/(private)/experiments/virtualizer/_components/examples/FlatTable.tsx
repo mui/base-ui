@@ -22,7 +22,7 @@ export function FlatTable() {
             </th>
           </tr>
         </thead>
-        <Virtualizer layout="table" items={tracks} getItemKey={(track) => track.id} itemAria="none">
+        <Virtualizer layout="table" items={tracks} getItemKey={(track) => track.id}>
           {(track, index, rowProps) => (
             <tr {...rowProps} aria-rowindex={index + 2}>
               <td className={classes.Cell}>{track.title}</td>

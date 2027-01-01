@@ -23,23 +23,21 @@ export function GroupedTable() {
             </th>
           </tr>
         </thead>
-        {/* `data-row-index` counts the group headers, which the index of an item doesn't. */}
         <Virtualizer
           layout="table"
           items={albums}
-          itemAria="none"
           getItemKey={(track: Track) => track.id}
           getGroupKey={(album: Album) => album.title}
-          renderGroupHeader={(album: Album, albumIndex, rowProps) => (
-            <tr {...rowProps} aria-rowindex={rowProps['data-row-index']! + 2}>
+          renderGroupHeader={(album: Album, albumIndex, rowProps, rowIndex) => (
+            <tr {...rowProps} aria-rowindex={rowIndex + 2}>
               <th scope="rowgroup" colSpan={3} className={classes.GroupCell}>
                 {album.title}
               </th>
             </tr>
           )}
         >
-          {(track, index, rowProps) => (
-            <tr {...rowProps} aria-rowindex={rowProps['data-row-index']! + 2}>
+          {(track, index, rowProps, rowIndex) => (
+            <tr {...rowProps} aria-rowindex={rowIndex + 2}>
               <td className={classes.Cell}>{track.title}</td>
               <td className={classes.Cell}>{track.artist}</td>
               <td className={classes.Cell}>{track.duration}</td>
