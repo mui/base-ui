@@ -164,6 +164,11 @@ export function useAnchorPositioning(
     const locksAlign = lazyFlip === 'placement';
     const side = locked ? locked[0] : requestedSide;
     const align = locked && locksAlign ? locked[1] : alignParam;
+    // Keep the popup fixed during autofocus, then measure against its actual offset parent.
+    if (!isPositioned) {
+      positioner.style.position = positionMethod;
+    }
+
     const next = await computePosition(
       reference,
       positioner,
