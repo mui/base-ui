@@ -12,6 +12,46 @@ describe('<Tabs.Panel />', () => {
     refInstanceof: window.HTMLDivElement,
   }));
 
+  it('tracks custom ids on a kept-mounted panel', async () => {
+    function Test({ renderPanel }: { renderPanel?: Tabs.Panel.Props['render'] }) {
+      return (
+        <Tabs.Root value="a">
+          <Tabs.List>
+            <Tabs.Tab value="a">A</Tabs.Tab>
+            <Tabs.Tab value="b">B</Tabs.Tab>
+          </Tabs.List>
+          <Tabs.Panel
+            value="b"
+            id="panel-prop"
+            render={renderPanel}
+            keepMounted
+            data-testid="panel"
+          />
+        </Tabs.Root>
+      );
+    }
+
+    const { setProps } = await render(<Test />);
+    const tab = screen.getByRole('tab', { name: 'B' });
+    expect(screen.getByTestId('panel')).toHaveAttribute('hidden');
+    expect(tab).toHaveAttribute('aria-controls', 'panel-prop');
+
+    await setProps({ renderPanel: <section id="rendered-panel" /> });
+    expect(screen.getByTestId('panel')).toHaveAttribute('id', 'rendered-panel');
+    expect(tab).toHaveAttribute('aria-controls', 'rendered-panel');
+
+    await setProps({ renderPanel: <section id={undefined} /> });
+    expect(screen.getByTestId('panel')).not.toHaveAttribute('id');
+    expect(tab).not.toHaveAttribute('aria-controls');
+
+    await setProps({ renderPanel: <section id="" /> });
+    expect(screen.getByTestId('panel')).toHaveAttribute('id', '');
+    expect(tab).not.toHaveAttribute('aria-controls');
+
+    await setProps({ renderPanel: (props: React.ComponentProps<'div'>) => <div {...props} /> });
+    expect(tab).toHaveAttribute('aria-controls', 'panel-prop');
+  });
+
   it('throws a descriptive error when rendered outside <Tabs.Root>', async () => {
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
@@ -58,6 +98,39 @@ describe('<Tabs.Panel />', () => {
 
       expect(screen.queryByTestId('shadowed')).toBe(null);
       expect(tabB).toHaveAttribute('aria-controls', owner.id);
+    });
+
+    it('keeps the owner linked when a shadowed panel changes id and unmounts', async () => {
+      function Test({ showShadowed, id }: { showShadowed: boolean; id?: string }) {
+        return (
+          <Tabs.Root defaultValue="a">
+            <Tabs.List>
+              <Tabs.Tab value="a">A</Tabs.Tab>
+            </Tabs.List>
+            {showShadowed && (
+              <Tabs.Panel
+                value="a"
+                render={id ? <div id={id} /> : undefined}
+                data-testid="shadowed"
+              />
+            )}
+            <Tabs.Panel value="a" data-testid="owner" />
+          </Tabs.Root>
+        );
+      }
+
+      const { setProps } = await render(<Test showShadowed />);
+      const tab = screen.getByRole('tab');
+      const owner = screen.getByTestId('owner');
+      expect(tab).toHaveAttribute('aria-controls', owner.id);
+
+      await setProps({ id: 'new-shadowed' });
+      expect(screen.getByTestId('shadowed')).toHaveAttribute('id', 'new-shadowed');
+      expect(tab).toHaveAttribute('aria-controls', owner.id);
+
+      await setProps({ showShadowed: false });
+      expect(screen.queryByTestId('shadowed')).toBeNull();
+      expect(tab).toHaveAttribute('aria-controls', owner.id);
     });
   });
 

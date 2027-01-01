@@ -7,7 +7,7 @@ import type { BaseUIComponentProps, Orientation as BaseOrientation } from '../..
 import { useRenderElement } from '../../internals/useRenderElement';
 import { CompositeList } from '../../internals/composite/list/CompositeList';
 import { TabsRootContext, findTab } from './TabsRootContext';
-import type { TabMap } from './TabsRootContext';
+import type { MountedTabPanel, TabMap } from './TabsRootContext';
 import { tabsStateAttributesMapping } from './stateAttributesMapping';
 import type { TabsTab } from '../tab/TabsTab';
 import type { TabsPanel } from '../panel/TabsPanel';
@@ -35,7 +35,7 @@ export const TabsRoot = React.forwardRef(function TabsRoot(
 
   const tabPanelRefs = React.useRef<(HTMLElement | null)[]>([]);
   const [mountedTabPanels, setMountedTabPanels] = React.useState(
-    () => new Map<TabsTab.Value, string>(),
+    () => new Map<TabsTab.Value, MountedTabPanel>(),
   );
 
   const [value, setValue] = useControlled({
@@ -107,27 +107,40 @@ export const TabsRoot = React.forwardRef(function TabsRoot(
     },
   );
 
-  const registerMountedTabPanel = useStableCallback(
-    (panelValue: TabsTab.Value, panelId: string) => {
+  const registerMountedTabPanel = useStableCallback((panelValue: TabsTab.Value, key: string) => {
+    setMountedTabPanels((prev) => {
+      const next = new Map(prev);
+      next.set(panelValue, { key, id: undefined });
+      return next;
+    });
+
+    return () => {
       setMountedTabPanels((prev) => {
+        // Another panel with the same value took ownership in the meantime;
+        // leave its registration in place.
+        if (prev.get(panelValue)?.key !== key) {
+          return prev;
+        }
+
         const next = new Map(prev);
-        next.set(panelValue, panelId);
+        next.delete(panelValue);
         return next;
       });
+    };
+  });
 
-      return () => {
-        setMountedTabPanels((prev) => {
-          // Another panel with the same value took ownership in the meantime;
-          // leave its registration in place.
-          if (prev.get(panelValue) !== panelId) {
-            return prev;
-          }
+  const updateMountedTabPanelId = useStableCallback(
+    (panelValue: TabsTab.Value, key: string, id: string | undefined) => {
+      setMountedTabPanels((prev) => {
+        const panel = prev.get(panelValue);
+        if (panel?.key !== key || panel.id === id) {
+          return prev;
+        }
 
-          const next = new Map(prev);
-          next.delete(panelValue);
-          return next;
-        });
-      };
+        const next = new Map(prev);
+        next.set(panelValue, { key, id });
+        return next;
+      });
     },
   );
 
@@ -140,6 +153,7 @@ export const TabsRoot = React.forwardRef(function TabsRoot(
       setTabMap,
       tabMap,
       tabActivationDirection,
+      updateMountedTabPanelId,
       value,
     }),
     [
@@ -150,6 +164,7 @@ export const TabsRoot = React.forwardRef(function TabsRoot(
       setTabMap,
       tabMap,
       tabActivationDirection,
+      updateMountedTabPanelId,
       value,
     ],
   );

@@ -6,6 +6,11 @@ import type { TabsRoot } from './TabsRoot';
 
 export type TabMap = Map<Node, CompositeMetadata<TabsTab.Metadata>>;
 
+export interface MountedTabPanel {
+  key: string;
+  id: string | undefined;
+}
+
 export interface TabsRootContext {
   /**
    * The currently active tab's value.
@@ -25,10 +30,11 @@ export interface TabsRootContext {
   tabMap: TabMap;
   setTabMap: (map: TabMap) => void;
   /**
-   * The `id` attribute of each mounted TabPanel, by its value.
+   * The registered panel for each value, keyed by its generated id for ownership checks.
    */
-  mountedTabPanels: ReadonlyMap<TabsTab.Value, string>;
-  registerMountedTabPanel: (panelValue: TabsTab.Value, panelId: string) => () => void;
+  mountedTabPanels: ReadonlyMap<TabsTab.Value, MountedTabPanel>;
+  registerMountedTabPanel: (value: TabsTab.Value, key: string) => () => void;
+  updateMountedTabPanelId: (value: TabsTab.Value, key: string, id: string | undefined) => void;
   /**
    * The position of the active tab relative to the previously active tab.
    */
