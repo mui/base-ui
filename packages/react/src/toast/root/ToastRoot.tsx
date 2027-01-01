@@ -25,7 +25,6 @@ import {
   getDismissDirection,
   getDisplacement,
   shouldCancelReverseSwipe,
-  updateSwipeCancelBaseline,
 } from '../../utils/useSwipeDismiss';
 import type { SwipeDirection } from '../../utils/useSwipeDismiss';
 import { getElementTransform } from '../../utils/getElementTransform';
@@ -44,12 +43,11 @@ interface ToastGesture {
   readonly abortController: AbortController;
   /** Null until the first move, which sets it. */
   start: Point | null;
-  /** The axis the swipe is locked to when both are swipeable. */
+  /** The axis the swipe is locked to. Null until the pointer has moved. */
   lockedAxis: 'horizontal' | 'vertical' | null;
-  hasMoved: boolean;
   direction: SwipeDirection | undefined;
-  maxDisplacement: number;
-  cancelBaseline: Point;
+  /** The furthest point reached in `direction` or, once cancelled, the furthest point back. */
+  turningPoint: number;
   cancelled: boolean;
 }
 
@@ -242,10 +240,8 @@ export const ToastRoot = React.forwardRef(function ToastRoot(
       abortController,
       start: null,
       lockedAxis: null,
-      hasMoved: false,
       direction: undefined,
-      maxDisplacement: 0,
-      cancelBaseline: { x: event.clientX, y: event.clientY },
+      turningPoint: 0,
       cancelled: false,
     };
 
@@ -274,67 +270,59 @@ export const ToastRoot = React.forwardRef(function ToastRoot(
     // Adjust the starting position to the current position on the first move
     // to account for the delay between pointerdown and the first pointermove on iOS.
     gesture.start ??= position;
-    gesture.cancelBaseline = updateSwipeCancelBaseline(gesture.cancelBaseline, position, {
-      x: event.movementX,
-      y: event.movementY,
-    });
 
-    const deltaX = position.x - gesture.start.x;
-    const deltaY = position.y - gesture.start.y;
+    let deltaX = position.x - gesture.start.x;
+    let deltaY = position.y - gesture.start.y;
 
-    const hasHorizontal = swipeDirections.includes('left') || swipeDirections.includes('right');
-    const hasVertical = swipeDirections.includes('up') || swipeDirections.includes('down');
-
-    if (!gesture.hasMoved && Math.hypot(deltaX, deltaY) >= MIN_DRAG_THRESHOLD) {
-      gesture.hasMoved = true;
-      // Locking is only meaningful when both axes are swipeable; otherwise the single axis
-      // already constrains the gesture.
-      if (hasHorizontal && hasVertical) {
-        gesture.lockedAxis = Math.abs(deltaX) > Math.abs(deltaY) ? 'horizontal' : 'vertical';
+    if (!gesture.lockedAxis) {
+      // The first move only sets the starting position, so wait for one that has a direction.
+      if (Math.hypot(deltaX, deltaY) < MIN_DRAG_THRESHOLD) {
+        return;
       }
+
+      const hasHorizontal = swipeDirections.includes('left') || swipeDirections.includes('right');
+      const hasVertical = swipeDirections.includes('up') || swipeDirections.includes('down');
+      // When both axes are swipeable, lock the gesture to the dominant one.
+      gesture.lockedAxis =
+        hasHorizontal && (!hasVertical || Math.abs(deltaX) > Math.abs(deltaY))
+          ? 'horizontal'
+          : 'vertical';
     }
 
-    const { direction, lockedAxis } = gesture;
+    if (gesture.lockedAxis === 'horizontal') {
+      deltaY = 0;
+    } else {
+      deltaX = 0;
+    }
+
+    const { direction } = gesture;
 
     if (!direction) {
-      const isHorizontal = lockedAxis
-        ? lockedAxis === 'horizontal'
-        : Math.abs(deltaX) >= Math.abs(deltaY);
-      let candidate: SwipeDirection;
-      if (isHorizontal) {
-        candidate = deltaX > 0 ? 'right' : 'left';
-      } else {
-        candidate = deltaY > 0 ? 'down' : 'up';
-      }
-
-      // A locked axis without movement on it doesn't tell the direction yet.
-      const isResolved = !lockedAxis || (isHorizontal ? deltaX : deltaY) !== 0;
-      if (isResolved && swipeDirections.includes(candidate)) {
-        gesture.direction = candidate;
-        gesture.maxDisplacement = getDisplacement(candidate, deltaX, deltaY);
-        setCurrentSwipeDirection(candidate);
+      const nextDirection = getDismissDirection(swipeDirections, deltaX, deltaY, 0);
+      if (nextDirection) {
+        gesture.direction = nextDirection;
+        gesture.turningPoint = getDisplacement(nextDirection, deltaX, deltaY);
+        setCurrentSwipeDirection(nextDirection);
       }
     } else {
-      const displacement = getDisplacement(
-        direction,
-        position.x - gesture.cancelBaseline.x,
-        position.y - gesture.cancelBaseline.y,
-      );
+      const displacement = getDisplacement(direction, deltaX, deltaY);
+      const { cancelled } = gesture;
 
-      if (displacement > SWIPE_THRESHOLD) {
-        gesture.cancelled = false;
-      } else if (shouldCancelReverseSwipe(swipeDirections, gesture.maxDisplacement, displacement)) {
-        // Mark that a change-of-mind has occurred
-        gesture.cancelled = true;
+      gesture.turningPoint = cancelled
+        ? Math.min(gesture.turningPoint, displacement)
+        : Math.max(gesture.turningPoint, displacement);
+
+      const hasChangedMind = cancelled
+        ? displacement - gesture.turningPoint > SWIPE_THRESHOLD
+        : shouldCancelReverseSwipe(swipeDirections, gesture.turningPoint, displacement);
+
+      if (hasChangedMind) {
+        gesture.cancelled = !cancelled;
+        gesture.turningPoint = displacement;
       }
     }
 
-    const damped = applyDirectionalDamping(deltaX, deltaY, swipeDirections);
-
-    setResolvedMovement({
-      x: hasHorizontal && lockedAxis !== 'vertical' ? damped.x : 0,
-      y: hasVertical && lockedAxis !== 'horizontal' ? damped.y : 0,
-    });
+    setResolvedMovement(applyDirectionalDamping(deltaX, deltaY, swipeDirections));
   }
 
   function handleKeyDown(event: React.KeyboardEvent) {

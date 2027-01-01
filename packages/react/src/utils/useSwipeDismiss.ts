@@ -79,7 +79,7 @@ export function applyDirectionalDamping(
   };
 }
 
-export function updateSwipeCancelBaseline(
+function updateSwipeCancelBaseline(
   baseline: { x: number; y: number },
   position: { x: number; y: number },
   movement: { x: number; y: number },
