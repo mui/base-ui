@@ -117,13 +117,11 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
   function isVisibleInRoot(element: HTMLElement) {
     const root = rootRef.current;
     // `visibility` is inherited, so it only tells the item apart when the root is visible.
-    if (
-      isHiddenByStyles(getComputedStyle(element)) &&
-      !(root && isHiddenByStyles(getComputedStyle(root)))
-    ) {
+    const styles = getComputedStyle(element);
+    if (isHiddenByStyles(styles) && !(root && isHiddenByStyles(getComputedStyle(root)))) {
       return false;
     }
-    return isDisplayed(element, root);
+    return isDisplayed(element, styles, root);
   }
 
   // Moves the tab stop to the item that should hold it: the focused item, otherwise the active
@@ -149,13 +147,7 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
       ? focusedIndex
       : elements.findIndex((element) => element?.hasAttribute(ACTIVE_COMPOSITE_ITEM));
 
-    // A disabled selection still needs to scroll into view, but it shouldn't take
-    // the tab stop from a different item.
-    const active = elements[activeIndex] ?? null;
-    let nextIndex =
-      !active || (!isFocused && active.getAttribute(ACTIVE_COMPOSITE_ITEM) === 'scroll')
-        ? (recheckIndex ?? highlightedIndex)
-        : activeIndex;
+    let nextIndex = activeIndex === -1 ? (recheckIndex ?? highlightedIndex) : activeIndex;
 
     // A disabled item should not hold the single roving tab stop: a natively disabled
     // element is removed from the tab order, and an aria-disabled one should not be the
@@ -163,10 +155,7 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
     // it where it is.
     let isTabStopLost = false;
     if (!isFocused && isListIndexDisabled(elements, nextIndex, disabledIndices)) {
-      let fallbackIndex = getElementIndex(elements, highlightedElementRef.current);
-      if (fallbackIndex === -1 || isListIndexDisabled(elements, fallbackIndex, disabledIndices)) {
-        fallbackIndex = getFallbackIndex(elements, disabledIndices, -1);
-      }
+      let fallbackIndex = getFallbackIndex(elements, disabledIndices, -1);
       if (fallbackIndex !== -1) {
         nextIndex = fallbackIndex;
       } else {
@@ -188,6 +177,7 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
     }
     isTabStopLostRef.current = isTabStopLost;
 
+    const active = elements[activeIndex] ?? null;
     hiddenActiveRef.current = activeIndex !== nextIndex ? active : null;
     return active;
   });
@@ -199,8 +189,17 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
       return;
     }
 
+    // Toolbar publishes updated disabled indices after the item effects. Let that
+    // update choose the fallback instead of using the previous disabled indices.
+    if (disabledIndices?.length === elements.length) {
+      return;
+    }
+
     const highlighted = highlightedElementRef.current ?? elements[highlightedIndex];
     if (element === highlighted) {
+      if (disabledIndices?.length && element.matches(':disabled[data-disabled]')) {
+        return;
+      }
       if (
         isListIndexDisabled(elements, index, disabledIndices) &&
         (isElementVisible(rootRef.current) ||
@@ -447,7 +446,7 @@ function getFallbackIndex(
       continue;
     }
 
-    if (element.getAttribute(ACTIVE_COMPOSITE_ITEM) === '') {
+    if (element.hasAttribute(ACTIVE_COMPOSITE_ITEM)) {
       return index;
     }
 

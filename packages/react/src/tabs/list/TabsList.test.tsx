@@ -186,11 +186,11 @@ describe('<Tabs.List />', () => {
   });
 
   it.skipIf(isJSDOM)(
-    'scrolls a disabled selected tab into view on mount without making it the tab stop',
+    'keeps a disabled initial selection visible and selected on keyboard entry',
     async () => {
-      await render(
-        <Tabs.Root value="b">
-          <Tabs.List style={{ display: 'flex', overflow: 'auto', width: 100 }}>
+      const { user } = await render(
+        <Tabs.Root defaultValue="b">
+          <Tabs.List activateOnFocus style={{ display: 'flex', overflow: 'auto', width: 100 }}>
             <Tabs.Tab value="a" style={{ flex: 'none', width: 100 }}>
               Alpha
             </Tabs.Tab>
@@ -207,7 +207,9 @@ describe('<Tabs.List />', () => {
       expect(tab.getBoundingClientRect().right).toBeLessThanOrEqual(
         list.getBoundingClientRect().right,
       );
-      expect(screen.getByText('Alpha')).toHaveAttribute('tabindex', '0');
+      await user.tab();
+      expect(tab).toHaveFocus();
+      expect(tab).toHaveAttribute('aria-selected', 'true');
     },
   );
 

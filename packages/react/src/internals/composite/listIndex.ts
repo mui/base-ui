@@ -418,14 +418,14 @@ export function isElementVisible(
     return element.checkVisibility();
   }
 
-  return styles.display !== 'contents' && isDisplayed(element);
+  return styles.display !== 'contents' && isDisplayed(element, styles);
 }
 
 // A wrapper with display: none hides its descendants without changing their own display.
-export function isDisplayed(element: Element, root?: Element | null) {
+export function isDisplayed(element: Element, styles: CSSStyleDeclaration, root?: Element | null) {
   let node: Node = element;
   while (isElement(node) && node !== root) {
-    if (getComputedStyle(node).display === 'none') {
+    if ((node === element ? styles : getComputedStyle(node)).display === 'none') {
       return false;
     }
     if (isLastTraversableNode(node)) {

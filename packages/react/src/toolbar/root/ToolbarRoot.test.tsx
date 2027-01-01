@@ -160,6 +160,33 @@ describe('<Toolbar.Root />', () => {
   });
 
   describe('tab stop', () => {
+    it('uses current disabled states when two buttons swap availability', async () => {
+      function App({ swapped }: { swapped: boolean }) {
+        return (
+          <React.Fragment>
+            <Toolbar.Root>
+              <Toolbar.Button disabled={swapped} focusableWhenDisabled={false}>
+                Undo
+              </Toolbar.Button>
+              <Toolbar.Button disabled={!swapped} focusableWhenDisabled={false}>
+                Redo
+              </Toolbar.Button>
+              <Toolbar.Button>Save</Toolbar.Button>
+            </Toolbar.Root>
+            <button>After</button>
+          </React.Fragment>
+        );
+      }
+      const { user, setProps } = await render(<App swapped={false} />);
+      await user.tab();
+      expect(screen.getByText('Undo')).toHaveFocus();
+      await user.tab();
+      expect(screen.getByText('After')).toHaveFocus();
+      await setProps({ swapped: true });
+      await user.tab({ shift: true });
+      expect(screen.getByText('Redo')).toHaveFocus();
+    });
+
     it.each([
       { name: 'disabled', props: { disabled: true, focusableWhenDisabled: false } },
       { name: 'hidden', props: { hidden: true } },

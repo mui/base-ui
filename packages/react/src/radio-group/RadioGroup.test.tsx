@@ -996,6 +996,25 @@ describe('<RadioGroup />', () => {
   });
 
   describe('tab stop', () => {
+    it('falls back to the first enabled radio when the selection changes to a disabled one', async () => {
+      function App({ value }: { value: string }) {
+        return (
+          <RadioGroup value={value}>
+            <Radio.Root value="a">A</Radio.Root>
+            <Radio.Root value="b" disabled>
+              B
+            </Radio.Root>
+            <Radio.Root value="c">C</Radio.Root>
+          </RadioGroup>
+        );
+      }
+      const { user, setProps } = await render(<App value="c" />);
+      expect(screen.getByText('C').tabIndex).toBe(0);
+      await setProps({ value: 'b' });
+      await user.tab();
+      expect(screen.getByText('A')).toHaveFocus();
+    });
+
     it.skipIf(isJSDOM).each([
       { name: 'keeps the visible fallback', initialValue: 'b', hideB: true, expected: 'a' },
       { name: 'follows a selection change', initialValue: 'a', hideB: false, expected: 'b' },
