@@ -58,6 +58,11 @@ const CAPTURED_EVENTS = [
 
 type PressEvent = PointerEvent & TouchEvent;
 
+/** Whether an open popup claimed this Escape keydown during document capture. */
+export function isEscapeKeyClaimed(event: KeyboardEvent) {
+  return eventLayers.has(event);
+}
+
 export interface UseDismissProps {
   /**
    * Whether the Hook is enabled, including all internal Effects and event
@@ -540,7 +545,7 @@ function createDismiss(
         doc,
         'keydown',
         (event) => {
-          if (escapeKey && !bubbles) {
+          if (event.key === 'Escape' && escapeKey && !bubbles) {
             claimEvent(event, layer);
           }
         },
