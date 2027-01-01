@@ -11,6 +11,7 @@ import { ComboboxCollection } from '../collection/ComboboxCollection';
 import { CompositeList } from '../../internals/composite/list/CompositeList';
 import { stopEvent } from '../../utils/popups/event';
 import { clickHighlightedItem } from '../utils/parts';
+import { ComboboxVirtualizerHost } from './ComboboxVirtualizerHost';
 
 /**
  * A list container for the items.
@@ -26,13 +27,13 @@ export const ComboboxList = React.forwardRef(function ComboboxList(
 
   const store = useComboboxRootContext();
   const hasPositionerContext = Boolean(useComboboxPositionerContext(true));
-  const { filteredItems, hasItems } = useComboboxDerivedItemsContext();
+  const { filteredItems, flatFilteredItems, hasItems } = useComboboxDerivedItemsContext();
 
   const selectionMode = store.useField('selectionMode');
   const grid = store.useField('grid');
   const readOnly = store.useField('readOnly');
   const listProps = store.useField('listProps');
-  const virtualized = store.useField('virtualized');
+  const externallyVirtualized = store.useField('externallyVirtualized');
   const forceMounted = store.useField('forceMounted');
 
   const multiple = selectionMode === 'multiple';
@@ -94,8 +95,10 @@ export const ComboboxList = React.forwardRef(function ComboboxList(
     ],
   });
 
-  if (virtualized) {
-    return element;
+  const contextualElement = <ComboboxVirtualizerHost>{element}</ComboboxVirtualizerHost>;
+
+  if (externallyVirtualized) {
+    return contextualElement;
   }
 
   // With the `items` prop, typeahead labels are derived from the items so they survive the list
@@ -104,8 +107,12 @@ export const ComboboxList = React.forwardRef(function ComboboxList(
   const labelsRef = hasItems && !forceMounted ? undefined : store.context.labelsRef;
 
   return (
-    <CompositeList elementsRef={store.context.listRef} labelsRef={labelsRef}>
-      {element}
+    <CompositeList
+      elementsRef={store.context.listRef}
+      itemCount={hasItems ? flatFilteredItems.length : undefined}
+      labelsRef={labelsRef}
+    >
+      {contextualElement}
     </CompositeList>
   );
 });

@@ -4,7 +4,6 @@ import { useContextCallback, useSyncedValues } from '@base-ui/utils/store';
 import { visuallyHiddenInput, visuallyHiddenInputPinned } from '@base-ui/utils/visuallyHidden';
 import { useMergedRefs } from '@base-ui/utils/useMergedRefs';
 import { useOnFirstRender } from '@base-ui/utils/useOnFirstRender';
-import { isElementDisabled } from '@base-ui/utils/isElementDisabled';
 import { activeElement } from '@base-ui/utils/shadowDom';
 import { useControlled } from '@base-ui/utils/useControlled';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
@@ -32,6 +31,14 @@ import { getHighlightReason } from '../../utils/getHighlightReason';
 import { REASONS } from '../../internals/reasons';
 import { FOCUSABLE_POPUP_PROPS } from '../../utils/popups/popupStoreUtils';
 import { useFormContext } from '../../internals/form-context/FormContext';
+import { useDisabledIndex } from '../../internals/list/useDisabledIndex';
+import { shouldScrollItemIntoView } from '../../internals/list/scrollActivation';
+import {
+  createVirtualizerRegistry,
+  VirtualizerHostProvider,
+  VirtualizerOwnerContext,
+} from '../../virtualizer/host';
+import type { VirtualizerOwner } from '../../virtualizer/host';
 import { stringifyAsLabel, stringifyAsValue } from '../../internals/resolveValueLabel';
 import type { Group } from '../../internals/resolveValueLabel';
 import {
@@ -48,6 +55,11 @@ import { useSingleAnchorPopupRoot } from '../../utils/popups/popupRoot';
 import { createInitialPopupStoreState, createPopupStoreContext } from '../../utils/popups/store';
 import { handleHiddenInputInvalid } from '../../internals/handleHiddenInputInvalid';
 import { SelectFilterProviderContext } from '../filter-provider/SelectFilterProviderContext';
+
+const VIRTUALIZER_OWNER: VirtualizerOwner = {
+  componentName: 'Select',
+  listPartName: 'Select.List',
+};
 
 /** Set by the filter root, which keeps real focus on its input inside the popup. */
 interface SelectRootInternalProps<
@@ -88,6 +100,7 @@ export function SelectRootInternal<Value, Multiple extends boolean | undefined =
     multiple = false,
     itemToStringLabel,
     itemToStringValue,
+    isItemDisabled,
     isItemEqualToValue = defaultItemEquality,
     highlightItemOnHover = true,
     onItemHighlighted,
@@ -182,7 +195,15 @@ export function SelectRootInternal<Value, Multiple extends boolean | undefined =
           instantType: undefined,
           activeIndex: null,
           selectedIndex: null,
-          itemRoot: { props: EMPTY_OBJECT, multiple, disabled, readOnly, isItemEqualToValue },
+          highlightType: 'none',
+          itemRoot: {
+            props: EMPTY_OBJECT,
+            multiple,
+            disabled,
+            readOnly,
+            isItemEqualToValue,
+            isItemDisabled,
+          },
           triggerElement: null,
           listElement: null,
           popupSide: null,
@@ -203,6 +224,7 @@ export function SelectRootInternal<Value, Multiple extends boolean | undefined =
           setValue: NOOP,
           onItemToggle: NOOP,
           syncHighlight: NOOP,
+          virtualizationRegistry: createVirtualizerRegistry(),
           scrollArrowCount: 0,
           scrollHandlerRef: { current: null },
           listRef: { current: [] },
@@ -222,7 +244,7 @@ export function SelectRootInternal<Value, Multiple extends boolean | undefined =
       ),
   );
 
-  const { listRef, labelsRef, valuesRef } = store.context;
+  const { listRef, labelsRef, valuesRef, virtualizationRegistry } = store.context;
 
   const interactionTypeProps = useOpenMethodTriggerProps(open, (interactionType) => {
     store.set('openMethod', interactionType);
@@ -336,6 +358,14 @@ export function SelectRootInternal<Value, Multiple extends boolean | undefined =
 
   useIsoLayoutEffect(() => store.context.syncHighlight(), [activeIndex, store]);
 
+  const { isIndexDisabled } = useDisabledIndex({
+    isDisabled: isItemDisabled
+      ? (index) => isItemDisabled(valuesRef.current[index], index)
+      : undefined,
+    hasItemCollection: items != null,
+    listRef,
+  });
+
   const navigatedValuesRef = React.useRef<readonly any[]>(EMPTY_ARRAY);
 
   const navigationSelectedIndex = filterable && !navigateFromSelected ? null : selectedIndex;
@@ -345,7 +375,9 @@ export function SelectRootInternal<Value, Multiple extends boolean | undefined =
     listRef,
     activeIndex,
     selectedIndex: navigationSelectedIndex,
-    disabledIndices: EMPTY_ARRAY,
+    // Without `isItemDisabled`, disabled items can be highlighted, except on open.
+    disabledIndices: isItemDisabled ? isIndexDisabled : EMPTY_ARRAY,
+    scrollItemIntoView: () => shouldScrollItemIntoView(virtualizationRegistry),
     virtual: filterable,
     // A filterable select keeps DOM focus on its input. Like an ordinary select, it opens on the
     // selected option; without one, keyboard opens highlight the first option, or the last with
@@ -379,7 +411,7 @@ export function SelectRootInternal<Value, Multiple extends boolean | undefined =
       if (nextActiveIndex !== currentIndex) {
         highlightEventRef.current = event?.nativeEvent;
       }
-      store.set('activeIndex', nextActiveIndex);
+      store.setActiveIndex(nextActiveIndex, getHighlightReason(event));
     },
     focusItemOnHover: highlightItemOnHover,
   });
@@ -393,17 +425,17 @@ export function SelectRootInternal<Value, Multiple extends boolean | undefined =
     activeIndex,
     selectedIndex,
     // Skip disabled items while matching so typeahead advances to the next selectable item
-    // (a click can never select a disabled item and native `<select>` skips them too). Resolve
-    // the disabled state from the element via the attribute-only `isElementDisabled` so the
+    // (a click can never select a disabled item and native `<select>` skips them too). The disabled
+    // state comes from `isItemDisabled` and the element's attributes, not its visibility, so the
     // hidden, force-mounted items used for closed-trigger typeahead aren't dropped by the
     // `elementsRef`/visibility filter that `disabledIndices` deliberately sidesteps.
-    disabledIndices: (index) => isElementDisabled(listRef.current[index]),
+    disabledIndices: isIndexDisabled,
     onMatch(index, event) {
       if (open) {
         if (index !== store.state.activeIndex) {
           highlightEventRef.current = event.nativeEvent;
         }
-        store.set('activeIndex', index);
+        store.setActiveIndex(index, REASONS.keyboard);
       } else {
         setValue(valuesRef.current[index], createChangeEventDetails(REASONS.none));
       }
@@ -448,8 +480,15 @@ export function SelectRootInternal<Value, Multiple extends boolean | undefined =
   );
 
   const itemRoot = React.useMemo(
-    () => ({ props: itemProps, multiple, disabled, readOnly, isItemEqualToValue }),
-    [itemProps, multiple, disabled, readOnly, isItemEqualToValue],
+    () => ({
+      props: itemProps,
+      multiple,
+      disabled,
+      readOnly,
+      isItemEqualToValue,
+      isItemDisabled,
+    }),
+    [itemProps, multiple, disabled, readOnly, isItemEqualToValue, isItemDisabled],
   );
 
   useContextCallback(store.context, 'isItemEqualToValue', isItemEqualToValue);
@@ -493,7 +532,14 @@ export function SelectRootInternal<Value, Multiple extends boolean | undefined =
 
   return (
     <SelectRootContext.Provider value={store}>
-      <SelectDisabledContext.Provider value={disabled}>{children}</SelectDisabledContext.Provider>
+      <SelectDisabledContext.Provider value={disabled}>
+        <VirtualizerOwnerContext.Provider value={VIRTUALIZER_OWNER}>
+          {/* A select in a virtualized item of another list must not read that item's metadata. */}
+          <VirtualizerHostProvider host={undefined} state={undefined}>
+            {children}
+          </VirtualizerHostProvider>
+        </VirtualizerOwnerContext.Provider>
+      </SelectDisabledContext.Provider>
       <input
         {...validation.getValidationProps(disabled, {
           onFocus() {
@@ -698,6 +744,7 @@ export interface SelectRootProps<Value, Multiple extends boolean | undefined = f
   /**
    * Data structure of the items rendered in the select popup.
    * When specified, `<Select.Value>` renders the label of the selected item instead of the raw value.
+   * To virtualize the list, pass an array of items or groups.
    * @example
    * ```tsx
    * const items = {
@@ -713,10 +760,12 @@ export interface SelectRootProps<Value, Multiple extends boolean | undefined = f
     | Record<string, React.ReactNode>
     | ReadonlyArray<{ label: React.ReactNode; value: any }>
     | ReadonlyArray<Group<any>>
+    | ReadonlyArray<unknown>
     | undefined;
   /**
    * When the item values are objects (`<Select.Item value={object}>`), this function converts the object value to a string representation for display in the trigger.
    * If the shape of the object is `{ value, label }`, the label will be used automatically without needing to specify this prop.
+   * When the list is virtualized, pass a stable function: a new one derives the label of every item again.
    */
   itemToStringLabel?: ((itemValue: Value) => string) | undefined;
   /**
@@ -724,6 +773,15 @@ export interface SelectRootProps<Value, Multiple extends boolean | undefined = f
    * If the shape of the object is `{ value, label }`, the value will be used automatically without needing to specify this prop.
    */
   itemToStringValue?: ((itemValue: Value) => string) | undefined;
+  /**
+   * Determines whether an item is disabled from its value and its index in the list.
+   *
+   * Use this prop when the disabled state must be known before an item is rendered, such as when
+   * virtualizing the list. The `disabled` prop only marks a rendered item; this callback is what
+   * makes keyboard navigation and typeahead skip disabled items, and gives rendered items their
+   * disabled state.
+   */
+  isItemDisabled?: ((itemValue: Value, index: number) => boolean) | undefined;
   /**
    * Custom comparison logic used to determine if a select item value matches the current selected value. Useful when item values are objects without matching referentially.
    * Defaults to `Object.is` comparison.
@@ -784,7 +842,8 @@ export type SelectRootHighlightEventDetails = BaseUIHighlightEventDetails<
   {
     /**
      * The index of the highlighted item among the rendered items, or `-1` when no item is
-     * highlighted. In a filterable select, only the items that match the query are rendered.
+     * highlighted. In a filterable select, only the items that match the query are rendered. In a
+     * virtualized select, it's the index among all items.
      */
     index: number;
   }

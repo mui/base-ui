@@ -1,6 +1,7 @@
 import type { HTMLProps } from '../internals/types';
 import { compareItemEquality, selectedValueIncludes } from '../internals/itemEquality';
 import type { AriaCombobox } from './root/AriaCombobox';
+import type { VirtualizerRegistry } from '../virtualizer/host';
 import { selectAdaptiveOrigin } from '../utils/popups/positioning/adaptiveOriginConstants';
 import type { AdaptiveOrigin } from '../utils/popups/positioning/types';
 import type { PopupInteractionReader, PositioningInteractionStore } from '../utils/popups/types';
@@ -15,6 +16,8 @@ export type State = ValuePopupState & {
   items: readonly any[] | undefined;
 
   inline: boolean;
+
+  highlightType: AriaCombobox.HighlightEventReason;
 
   listProps: HTMLProps;
   inputProps: HTMLProps;
@@ -42,8 +45,18 @@ export type State = ValuePopupState & {
   name: string | undefined;
   form: string | undefined;
   grid: boolean;
-  virtualized: boolean;
+  externallyVirtualized: boolean;
+  /**
+   * Whether every item is temporarily mounted so browser autofill can read their rendered labels.
+   * Published across the virtualization seam as `windowingSuspended`.
+   */
+  renderAllRows: boolean;
   openOnInputClick: boolean;
+  /**
+   * Whether the `createItems()` collection declares the item with a value disabled. `undefined`
+   * when the items do not declare disabled state.
+   */
+  isValueDisabled?: ((itemValue: any) => boolean) | undefined;
   autoHighlight: false | 'always' | 'input-change';
   submitOnItemClick: boolean;
   hasInputValue: boolean;
@@ -57,6 +70,13 @@ export type State = ValuePopupState & {
  * `selectors`, so writing to a ref never notifies subscribers.
  */
 export type ComboboxStoreContext = ValuePopupContext<AriaCombobox.OpenChangeEventDetails> & {
+  /**
+   * Part namespace of the root this store belongs to, so diagnostics name the parts the reader
+   * actually has in their tree. `AriaCombobox` backs more than one public component.
+   */
+  readonly componentName: string;
+  /** Coordinates the built-in virtualizer with the items rendered outside it. */
+  readonly virtualizationRegistry: VirtualizerRegistry;
   /** Item values in list order. */
   readonly valuesRef: React.RefObject<Array<any>>;
   /** The popup element. */
@@ -103,6 +123,28 @@ export type ComboboxStoreContext = ValuePopupContext<AriaCombobox.OpenChangeEven
   /** Requests submission of the owning form. */
   requestSubmit: () => void;
 };
+
+type VirtualizationStore = {
+  state: { renderAllRows: boolean };
+  set: (key: 'renderAllRows', value: boolean) => void;
+};
+
+/**
+ * Mounts or releases the whole collection for a browser autofill label pass.
+ *
+ * A built-in `<Virtualizer>` reads this as its windowing being suspended, and re-measures its
+ * viewport when it is cleared, or when it mounts again after the list was released.
+ *
+ * Repeating a request is not a new pass, so an unchanged value publishes nothing: a redundant
+ * notification would arm a viewport restore for a suspension that never happened.
+ */
+export function setVirtualizationRenderAllRows(store: VirtualizationStore, renderAllRows: boolean) {
+  if (store.state.renderAllRows === renderAllRows) {
+    return;
+  }
+
+  store.set('renderAllRows', renderAllRows);
+}
 
 export const selectors = {
   ...valuePopupSelectors,

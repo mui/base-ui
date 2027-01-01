@@ -61,7 +61,7 @@ export const ComboboxTrigger = React.forwardRef(function ComboboxTrigger(
   const required = store.useField('required');
   const positionerElement = store.useState('positionerElement');
   const listElement = store.useField('listElement');
-  const virtualized = store.useField('virtualized');
+  const externallyVirtualized = store.useField('externallyVirtualized');
   const storedPopupId = store.useField('popupElementId');
   const triggerProps = store.useState('triggerProps', true);
   const inputInsidePopup = store.useField('inputInsidePopup');
@@ -107,8 +107,14 @@ export const ComboboxTrigger = React.forwardRef(function ComboboxTrigger(
     enabled: !open && !readOnly && !comboboxDisabled && selectionMode === 'single',
     listRef: store.context.labelsRef,
     // Don't match additional whitespace in labels when we can't check every item's disabled state (#5776).
-    normalizeSpaces: listElement != null && !virtualized,
+    normalizeSpaces:
+      listElement != null &&
+      !externallyVirtualized &&
+      store.context.virtualizationRegistry.virtualizer == null,
     disabledIndices(index) {
+      if (store.state.isValueDisabled?.(store.context.valuesRef.current[index])) {
+        return true;
+      }
       const element = store.context.listRef.current[index];
       return element != null && isElementDisabled(element);
     },

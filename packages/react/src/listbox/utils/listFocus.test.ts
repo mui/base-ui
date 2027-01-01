@@ -28,7 +28,14 @@ function createFocusable(parent: HTMLElement) {
  * A list over `values`, of which only the positions in `rendered` have an element, like a
  * virtualized list.
  */
-function setup(options: { values?: string[]; rendered?: number[] } = {}) {
+function setup(
+  options: {
+    values?: string[];
+    rendered?: number[];
+    /** Scrolls to an item by position, like a list with a virtualizer. */
+    scrollToItem?: (index: number) => boolean;
+  } = {},
+) {
   let values = options.values ?? Array.from({ length: 30 }, (_, index) => `item ${index}`);
   const list = createFocusable(document.body);
   let elements = new Map<string, HTMLElement>();
@@ -83,6 +90,7 @@ function setup(options: { values?: string[]; rendered?: number[] } = {}) {
       activeValue = values[index];
     },
     getTabStopIndex: () => 0,
+    scrollToItem: options.scrollToItem ?? (() => false),
   };
 
   const focus = new ListFocus<string>(store);
@@ -155,6 +163,25 @@ describe('ListFocus', () => {
         const item = mountItem(10);
 
         expect(scrollIntoView.mock.contexts).toEqual([item]);
+      } finally {
+        restore();
+      }
+    });
+
+    it('scrolls to the item by its position once when the list can', () => {
+      const scrollToItem = vi.fn(() => true);
+      const { focus, mountItem } = setup({ scrollToItem });
+      const { scrollIntoView, restore } = mockScrollIntoView();
+
+      try {
+        focus.moveTo(10, EVENT);
+        expect(scrollToItem.mock.calls).toEqual([[10]]);
+
+        const item = mountItem(10);
+
+        expect(item).toHaveFocus();
+        expect(scrollToItem).toHaveBeenCalledTimes(1);
+        expect(scrollIntoView).not.toHaveBeenCalled();
       } finally {
         restore();
       }

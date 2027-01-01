@@ -38,23 +38,17 @@
 }
 
 .List {
-  box-sizing: border-box;
-  height: 20rem;
-  overflow-y: auto;
   outline: 0;
 }
 
-.Content {
-  position: relative;
-  width: 100%;
+.Scroller {
+  box-sizing: border-box;
+  height: 20rem;
+  overflow-y: auto;
 }
 
 .GroupLabel {
-  position: absolute;
-  top: 0;
-  left: 0;
   box-sizing: border-box;
-  width: 100%;
   height: 2rem;
   display: flex;
   align-items: center;
@@ -74,11 +68,7 @@
 }
 
 .Item {
-  position: absolute;
-  top: 0;
-  left: 0;
   box-sizing: border-box;
-  width: 100%;
   height: 2rem;
   display: grid;
   grid-template-columns: 1rem 1fr;

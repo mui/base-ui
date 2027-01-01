@@ -194,9 +194,20 @@ export const SelectPopupPlain = React.forwardRef(function SelectPopup(
     popupElement.style.removeProperty(SelectPositionerCssVars.transformOrigin);
 
     if (!alignItemWithTriggerActive) {
+      // A virtualizer that mounts while the popup is open turns the alignment off.
+      if (originalPositionerStylesRef.current) {
+        restorePositionerStyles(positionerElement, originalPositionerStylesRef);
+        popupElement.style.height = '';
+      }
+
       // The wrapper supplies the scroller: the list owns scrolling once it has mounted, and
       // this effect re-runs (cancelling the stale frame) when that happens.
-      scrollArrowFrame.request(() => store.syncScrollArrows(listElement || popupElement));
+      scrollArrowFrame.request(() => {
+        const scroller = store.getScroller();
+        if (scroller) {
+          store.syncScrollArrows(scroller);
+        }
+      });
       return;
     }
 

@@ -7,9 +7,9 @@ export interface ListboxGroupContext {
 
 export const ListboxGroupContext = React.createContext<ListboxGroupContext | undefined>(undefined);
 
-export function useListboxGroupContext() {
+export function useListboxGroupContext(optional: boolean) {
   const context = React.useContext(ListboxGroupContext);
-  if (context === undefined) {
+  if (context === undefined && !optional) {
     throw new Error(
       'Base UI: ListboxGroupContext is missing. ListboxGroup parts must be placed within <Listbox.Group>.',
     );

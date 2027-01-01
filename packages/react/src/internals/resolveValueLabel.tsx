@@ -4,7 +4,7 @@ import { serializeValue } from './serializeValue';
 
 type ItemRecord = Record<string, React.ReactNode>;
 type ItemArray = ReadonlyArray<LabeledItem> | ReadonlyArray<Group<any>>;
-type ItemsInput = ItemRecord | ItemArray | undefined;
+type ItemsInput = ItemRecord | ItemArray | ReadonlyArray<unknown> | undefined;
 
 interface LabeledItem {
   value: any;
@@ -53,6 +53,21 @@ export function hasNullItemLabel(items: ItemsInput): boolean {
   return someLabeledItem(items, (item) => item != null && item.value == null && item.label != null);
 }
 
+/**
+ * Whether an item is in the `{ label, value }` shape that the `items` prop accepts alongside plain
+ * values.
+ */
+function isLabeledItem(item: unknown): item is LabeledItem {
+  return item != null && typeof item === 'object' && 'value' in item && 'label' in item;
+}
+
+/**
+ * The value an item stands for, not serialized, so that it can be compared with a selected value.
+ */
+export function getItemValue(item: unknown): any {
+  return isLabeledItem(item) ? item.value : item;
+}
+
 export function stringifyAsLabel(item: any, itemToStringLabel?: (item: any) => string) {
   if (itemToStringLabel && item != null) {
     return itemToStringLabel(item) ?? '';
@@ -72,10 +87,7 @@ export function stringifyAsValue(item: any, itemToStringValue?: (item: any) => s
   if (itemToStringValue && item != null) {
     return itemToStringValue(item) ?? '';
   }
-  if (item && typeof item === 'object' && 'value' in item && 'label' in item) {
-    return serializeValue(item.value);
-  }
-  return serializeValue(item);
+  return serializeValue(getItemValue(item));
 }
 
 export function resolveSelectedLabel(

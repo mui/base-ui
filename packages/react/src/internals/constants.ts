@@ -1,4 +1,5 @@
 import type * as React from 'react';
+import * as CommonPositionerCssVars from '../utils/popups/positioning/CommonPositionerCssVars';
 
 // Matches the typeahead timeout of native `<select>` elements.
 export const TYPEAHEAD_RESET_MS = 1000;
@@ -40,3 +41,15 @@ export const ownerVisuallyHidden: React.CSSProperties = {
   top: 0,
   left: 0,
 };
+
+/**
+ * Seeds the available size vars so consumer `max-height: min(x, var(--available-height))`
+ * rules resolve to a valid length on the first positioning pass. Without a fallback the
+ * unresolved `var()` invalidates the whole declaration, so the popup is measured
+ * unconstrained while picking its side. The values never change: React would otherwise
+ * rewrite or remove the px values that positioning sets imperatively.
+ */
+export const AVAILABLE_SIZE_SEEDS = {
+  [CommonPositionerCssVars.availableWidth]: '100vw',
+  [CommonPositionerCssVars.availableHeight]: '100vh',
+} as React.CSSProperties;

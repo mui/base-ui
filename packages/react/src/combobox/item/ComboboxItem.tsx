@@ -2,6 +2,7 @@
 import * as React from 'react';
 import * as ReactDOM from 'react-dom';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
+import { warn } from '@base-ui/utils/warn';
 import {
   useComboboxRootContext,
   useComboboxHasItemsContext,
@@ -18,10 +19,15 @@ import {
   findItemIndex,
   resolveSelectedIndex,
 } from '../../internals/itemEquality';
+import { useVirtualizerItem } from '../../virtualizer/host';
+import type { VirtualizerItemMetadata } from '../../virtualizer/types';
+import { useVirtualItemDiagnostics } from '../../internals/virtualization/useVirtualItemDiagnostics';
 
 interface ComboboxItemInnerProps extends ComboboxItem.Props {
-  /** The index of a virtualized item that doesn't provide one. */
+  /** The index of an externally virtualized item that doesn't provide one. */
   inferredIndex?: number | undefined;
+  /** What the built-in virtualizer says about the item, when it renders it. */
+  virtualItem?: VirtualizerItemMetadata | undefined;
 }
 
 const ComboboxItemInner = React.forwardRef(function ComboboxItemInner(
@@ -32,24 +38,36 @@ const ComboboxItemInner = React.forwardRef(function ComboboxItemInner(
     value: itemValue = null,
     index: indexProp,
     inferredIndex,
+    virtualItem,
     disabled: disabledProp = false,
     nativeButton = false,
     id: idProp,
     ...elementProps
   }: ComboboxItemInnerProps & { id?: string | undefined } = componentProps;
 
+  const explicitIndex = virtualItem?.index ?? indexProp;
   const listItem = useCompositeListItem({
     guess: true,
-    index: indexProp,
+    index: explicitIndex,
   });
   // Filtering changes an inferred index, and registering it with the list would then reattach the
   // item's refs.
-  const ownIndex = indexProp ?? inferredIndex;
+  const ownIndex = explicitIndex ?? inferredIndex;
   const index = ownIndex ?? listItem.index;
 
   const store = useComboboxRootContext();
   const isRow = useComboboxRowContext();
   const hasItems = useComboboxHasItemsContext();
+  const { componentName } = store.context;
+
+  if (process.env.NODE_ENV !== 'production') {
+    if (virtualItem && indexProp != null && indexProp !== virtualItem.index) {
+      warn(
+        `<${componentName}.Item> received an \`index\` prop that conflicts with the index ` +
+          'provided by <Virtualizer>. Remove the `index` prop from virtualized items.',
+      );
+    }
+  }
 
   const {
     props: itemProps,
@@ -59,8 +77,9 @@ const ComboboxItemInner = React.forwardRef(function ComboboxItemInner(
     readOnly,
     isItemEqualToValue,
   } = store.useField('itemRoot');
+  const isValueDisabled = store.useField('isValueDisabled');
 
-  const disabled = rootDisabled || disabledProp;
+  const disabled = rootDisabled || disabledProp || isValueDisabled?.(itemValue) === true;
   const selectable = selectionMode !== 'none';
   const hasRegistered = index !== -1;
 
@@ -68,6 +87,16 @@ const ComboboxItemInner = React.forwardRef(function ComboboxItemInner(
   const matchesSelectedValue = store.useState('isSelected', itemValue);
 
   const itemRef = React.useRef<HTMLDivElement | null>(null);
+
+  useVirtualItemDiagnostics({
+    componentName,
+    disabledProp,
+    // Only Combobox accepts a `createItems()` collection, so there is nothing to advise elsewhere.
+    hasDisabledAccessor: isValueDisabled != null || componentName !== 'Combobox',
+    disabledAccessorAdvice:
+      'Create the items with `Combobox.createItems()` and its `isDisabled` option',
+    virtualItem,
+  });
 
   const id = rootId != null && hasRegistered ? `${rootId}-${index}` : undefined;
   const selected = Boolean(matchesSelectedValue) && selectable;
@@ -195,14 +224,14 @@ const ComboboxItemInner = React.forwardRef(function ComboboxItemInner(
   const element = useRenderElement('div', elementProps, {
     ref: [buttonRef, forwardedRef, listItem.ref, itemRef],
     state,
-    props: [itemProps, defaultProps, elementProps, getButtonProps],
+    props: [itemProps, virtualItem?.props, defaultProps, elementProps, getButtonProps],
   });
 
   return <ComboboxItemContext.Provider value={selected}>{element}</ComboboxItemContext.Provider>;
 });
 
 /**
- * Finds the `index` of a virtualized item that doesn't provide one. Kept apart so that no other
+ * Finds the `index` of an externally virtualized item that doesn't provide one. Kept apart so that no other
  * item subscribes to the derived-items context, which changes on every keystroke.
  */
 const ComboboxItemVirtualizedIndex = React.forwardRef(function ComboboxItemVirtualizedIndex(
@@ -234,14 +263,14 @@ export const ComboboxItem = React.memo(
     forwardedRef: React.ForwardedRef<HTMLDivElement>,
   ) {
     const store = useComboboxRootContext();
-    const virtualized = store.useField('virtualized');
+    const externallyVirtualized = store.useField('externallyVirtualized');
+    const virtualItem = useVirtualizerItem();
 
-    const Item =
-      virtualized && componentProps.index == null
-        ? ComboboxItemVirtualizedIndex
-        : ComboboxItemInner;
+    if (externallyVirtualized && componentProps.index == null && virtualItem == null) {
+      return <ComboboxItemVirtualizedIndex {...componentProps} ref={forwardedRef} />;
+    }
 
-    return <Item {...componentProps} ref={forwardedRef} />;
+    return <ComboboxItemInner {...componentProps} virtualItem={virtualItem} ref={forwardedRef} />;
   }),
 );
 
@@ -269,7 +298,9 @@ export interface ComboboxItemProps
    */
   onClick?: BaseUIComponentProps<'div', ComboboxItemState>['onClick'] | undefined;
   /**
-   * The index of the item in the list. Improves performance when specified by avoiding the need to calculate the index automatically from the DOM.
+   * The index of the item in the filtered list. Improves performance when specified by avoiding
+   * the need to calculate the index automatically from the DOM. It is supplied automatically by
+   * the built-in `<Virtualizer>`; pass it only for static items or external virtualization.
    */
   index?: number | undefined;
   /**

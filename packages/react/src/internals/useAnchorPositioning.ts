@@ -23,7 +23,7 @@ import type {
   VirtualElement,
 } from '../utils/popups/positioning/types';
 import { useDirection } from './direction-context/DirectionContext';
-import * as CommonPositionerCssVars from '../utils/popups/positioning/CommonPositionerCssVars';
+import { AVAILABLE_SIZE_SEEDS } from './constants';
 
 export { useFloatingRootStore } from '../utils/popups/floating-root/useFloatingRootStore';
 export type { UseFloatingRootStoreOptions } from '../utils/popups/floating-root/useFloatingRootStore';
@@ -346,13 +346,7 @@ export function useAnchorPositioning(
         transform,
         willChange,
         opacity: isPositioned ? undefined : 0,
-        // Seed the available size vars so consumer `max-height: min(x, var(--available-height))`
-        // rules resolve to a valid length on the first positioning pass. Without a fallback the
-        // unresolved `var()` invalidates the whole declaration, so the popup is measured
-        // unconstrained while picking its side. The values never change: React would otherwise
-        // rewrite or remove the px values that positioning sets imperatively.
-        [CommonPositionerCssVars.availableWidth]: '100vw',
-        [CommonPositionerCssVars.availableHeight]: '100vh',
+        ...AVAILABLE_SIZE_SEEDS,
       } as React.CSSProperties,
       arrowStyles: { position: 'absolute' as const, top: arrowTop, left: arrowLeft },
       arrowRef: setArrow,

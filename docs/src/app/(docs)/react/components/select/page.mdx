@@ -357,6 +357,54 @@ Pressing <kbd>Space</kbd> selects the highlighted item while the input is empty,
 The trigger keeps its `combobox` role and opens a `dialog` that holds the `searchbox` input and the `listbox` list.
 `alignItemWithTrigger` has no effect in a filterable select.
 
+### Virtualized
+
+Render large lists with the [`<Virtualizer>`](/react/utils/virtualizer) component, which renders only the visible items. Keyboard navigation, typeahead, the scroll arrows, and selection still reach every item.
+
+Pass every item to `items` on `<Select.Root>` as an array, and use the virtualizer as the only child of `<Select.List>`. Its `children` function receives an item of your data and returns one `<Select.Item>`:
+
+```tsx title="Virtualized select"
+const getCountryLabel = (country: Country) => country.name;
+
+<Select.Root<Country> items={countries} itemToStringLabel={getCountryLabel}>
+  {/* ... */}
+  <Select.List>
+    {/* @highlight-start */}
+    <Virtualizer<Country> className="Scroller" getItemKey={(country) => country.code}>
+      {(country) => (
+        <Select.Item value={country}>
+          <Select.ItemText>{country.name}</Select.ItemText>
+        </Select.Item>
+      )}
+    </Virtualizer>
+    {/* @highlight-end */}
+  </Select.List>
+</Select.Root>;
+```
+
+When `items` holds `{ label, value }` objects, pass the object's `value` to `<Select.Item>`.
+
+Define `items` and `itemToStringLabel` outside the component or memoize them. New ones on every render make the select process every item again.
+
+The virtualizer is the scroll container, so set its height or maximum height, rather than that of `<Select.List>`. If the select has scroll arrows, set `scroll-padding-block` on the virtualizer to keep highlighted items clear of them:
+
+```css title="Sizing the scroll container"
+.Scroller {
+  height: min(20rem, var(--total-size));
+  max-height: calc(var(--available-height) - 1rem);
+  scroll-padding-block: 1.5rem;
+}
+```
+
+Items that aren't rendered can't describe themselves, so pass this information to `<Select.Root>` instead:
+
+- Typeahead matches the labels of `items`. Pass `itemToStringLabel` if they don't have a `label` property. The `label` prop on `<Select.Item>` is ignored.
+- Pass `isItemDisabled` to disable items, so that keyboard navigation and typeahead skip them.
+
+To group the items, pass an array of groups to `items`. Then pass `renderGroupHeader` to the virtualizer to render a `<Select.GroupLabel>` for each group. The virtualizer groups the items itself, so don't render `<Select.Group>`. See [grouped collections](/react/utils/virtualizer#grouped-collections).
+
+`alignItemWithTrigger` has no effect in a virtualized select, and [filterable](#filtering) selects can't be virtualized.
+
 ## API reference
 
 import { TypesSelect } from './types';
