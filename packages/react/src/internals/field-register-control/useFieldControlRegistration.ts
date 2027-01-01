@@ -80,13 +80,6 @@ export function useFieldControlRegistration(params: UseFieldControlRegistrationP
   useIsoLayoutEffect(() => {
     const registration = registrationRef.current;
     if (registration) {
-      setRegisteredFieldName(name ? undefined : registration.name);
-    }
-  }, [name, setRegisteredFieldName]);
-
-  useIsoLayoutEffect(() => {
-    const registration = registrationRef.current;
-    if (registration) {
       refreshRegistration(registration);
     }
   }, [invalid, name, refreshRegistration, validityData]);
@@ -118,10 +111,11 @@ export function useFieldControlRegistration(params: UseFieldControlRegistrationP
       }
 
       activeFieldControlSourceRef.current = source;
-      registrationRef.current = registration;
-      if (!name) {
+      // Field.Root gives its own name precedence over the control's fallback.
+      if (registrationRef.current?.name !== registration.name) {
         setRegisteredFieldName(registration.name);
       }
+      registrationRef.current = registration;
 
       if (previousSource !== source) {
         registerInitialValue(registration);
