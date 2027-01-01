@@ -50,13 +50,14 @@ const KEYBOARD_INPUT_TYPES = new Set([
 ]);
 
 // Snapshot of a scroll container's relevant styles taken before keyboard slack is
-// applied. The string fields are the exact inline values to restore on cleanup;
+// applied. `inlineStyles` holds the exact inline values to restore on cleanup;
 // the parsed numbers are the computed baselines that slack is added on top of.
 interface ScrollAdjustment {
   readonly element: HTMLElement;
-  readonly overflowAnchor: string;
-  readonly paddingBottom: string;
-  readonly scrollPaddingBottom: string;
+  readonly inlineStyles: Pick<
+    CSSStyleDeclaration,
+    'overflowAnchor' | 'paddingBottom' | 'scrollPaddingBottom'
+  >;
   readonly computedPaddingBottom: number;
   readonly computedScrollPaddingBottom: number;
 }
@@ -103,7 +104,7 @@ export function DrawerVirtualKeyboardProvider(props: DrawerVirtualKeyboardProvid
   const rootElement = viewportElement;
   const nestedDrawerOpen = nestedOpenDialogCount > 0;
 
-  const pendingKeyboardFocusMovedRef = React.useRef(false);
+  // Cleared once the gesture ends or moves too far to be a tap.
   const keyboardTouchStartRef = React.useRef<{
     x: number;
     y: number;
@@ -121,9 +122,7 @@ export function DrawerVirtualKeyboardProvider(props: DrawerVirtualKeyboardProvid
     if (!adjustment) {
       return;
     }
-    adjustment.element.style.overflowAnchor = adjustment.overflowAnchor;
-    adjustment.element.style.paddingBottom = adjustment.paddingBottom;
-    adjustment.element.style.scrollPaddingBottom = adjustment.scrollPaddingBottom;
+    Object.assign(adjustment.element.style, adjustment.inlineStyles);
     keyboardScrollAdjustmentRef.current = null;
   });
 
@@ -143,11 +142,10 @@ export function DrawerVirtualKeyboardProvider(props: DrawerVirtualKeyboardProvid
 
     if (!adjustment) {
       const styles = getComputedStyle(element);
+      const { overflowAnchor, paddingBottom, scrollPaddingBottom } = element.style;
       adjustment = {
         element,
-        overflowAnchor: element.style.overflowAnchor,
-        paddingBottom: element.style.paddingBottom,
-        scrollPaddingBottom: element.style.scrollPaddingBottom,
+        inlineStyles: { overflowAnchor, paddingBottom, scrollPaddingBottom },
         computedPaddingBottom: Number.parseFloat(styles.paddingBottom) || 0,
         computedScrollPaddingBottom: Number.parseFloat(styles.scrollPaddingBottom) || 0,
       };
@@ -166,20 +164,13 @@ export function DrawerVirtualKeyboardProvider(props: DrawerVirtualKeyboardProvid
   });
 
   const resetTouchTrackingState = useStableCallback(() => {
-    pendingKeyboardFocusMovedRef.current = false;
     keyboardTouchStartRef.current = null;
   });
 
   React.useEffect(() => {
-    if (!mounted || !open) {
-      focusedKeyboardTargetRef.current = null;
-      restoreKeyboardScrollAdjustment();
-      keyboardFocusFrame.cancel();
-      return undefined;
-    }
-
-    if (!rootElement) {
-      restoreKeyboardScrollAdjustment();
+    // Everything below is set up by this effect and undone by its cleanup, so there is
+    // nothing to reset here.
+    if (!mounted || !open || !rootElement) {
       return undefined;
     }
 
@@ -324,18 +315,15 @@ export function DrawerVirtualKeyboardProvider(props: DrawerVirtualKeyboardProvid
       // conditionally rendered away), any applied scroll slack is restored here on the next
       // focus/viewport event or when the drawer closes. This self-corrects rather than
       // tracking each field's lifecycle.
-      if (nestedDrawerOpen || !target || !contains(rootElement, target)) {
-        setDrawerKeyboardInset(0);
-        restoreKeyboardScrollAdjustment();
-        return;
+      let keyboardViewport: KeyboardVisualViewport | null = null;
+      if (!nestedDrawerOpen && target && contains(rootElement, target)) {
+        // Undo any reveal scroll WebKit applied to the locked page before measuring, so the
+        // keyboard inset and alignment are computed against the resting viewport.
+        restoreWindowScroll();
+        keyboardViewport = getKeyboardViewport();
       }
 
-      // Undo any reveal scroll WebKit applied to the locked page before measuring, so the
-      // keyboard inset and alignment are computed against the resting viewport.
-      restoreWindowScroll();
-
-      const keyboardViewport = getKeyboardViewport();
-      if (!keyboardViewport) {
+      if (!target || !keyboardViewport) {
         setDrawerKeyboardInset(0);
         restoreKeyboardScrollAdjustment();
         return;
@@ -664,7 +652,6 @@ export function DrawerVirtualKeyboardProvider(props: DrawerVirtualKeyboardProvid
   const onTouchStart = useStableCallback((event: React.TouchEvent<Element>) => {
     const touch = event.touches[0];
     const target = getTarget(event.nativeEvent);
-    pendingKeyboardFocusMovedRef.current = false;
     keyboardTouchStartRef.current = {
       x: touch.clientX,
       y: touch.clientY,
@@ -680,31 +667,22 @@ export function DrawerVirtualKeyboardProvider(props: DrawerVirtualKeyboardProvid
     const touch = event.touches[0];
     const touchStart = keyboardTouchStartRef.current;
 
-    if (!touch || !touchStart || pendingKeyboardFocusMovedRef.current) {
-      return;
-    }
-
     // Treat the gesture as a scroll/swipe (not a tap-to-focus) once the finger
     // moves past the threshold, so we don't open the keyboard on a drag.
     if (
-      Math.abs(touch.clientX - touchStart.x) > INPUT_TAP_MOVE_THRESHOLD ||
-      Math.abs(touch.clientY - touchStart.y) > INPUT_TAP_MOVE_THRESHOLD
+      touch &&
+      touchStart &&
+      (Math.abs(touch.clientX - touchStart.x) > INPUT_TAP_MOVE_THRESHOLD ||
+        Math.abs(touch.clientY - touchStart.y) > INPUT_TAP_MOVE_THRESHOLD)
     ) {
-      pendingKeyboardFocusMovedRef.current = true;
+      resetTouchTrackingState();
     }
   });
 
   // Focuses the keyboard input under a tap synchronously, so iOS opens the software keyboard.
   function focusTappedKeyboardInput(event: React.TouchEvent<Element>) {
     const touchStart = keyboardTouchStartRef.current;
-    if (
-      !open ||
-      !mounted ||
-      nestedDrawerOpen ||
-      !rootElement ||
-      !touchStart ||
-      pendingKeyboardFocusMovedRef.current
-    ) {
+    if (!open || !mounted || nestedDrawerOpen || !rootElement || !touchStart) {
       return;
     }
 
@@ -1013,18 +991,14 @@ function focusKeyboardInputWithoutPageScroll(target: HTMLElement, wasFocused: bo
 // hidden (opacity) rather than detached so layout is unaffected; the caller must restore
 // synchronously before the next paint.
 function overrideGeometryDuringFocus(target: HTMLElement, translateY: number): () => void {
-  const previousOpacity = target.style.opacity;
-  const previousTransform = target.style.transform;
-  const previousTransition = target.style.transition;
+  const { opacity, transform, transition } = target.style;
 
   target.style.transition = 'none';
   target.style.opacity = '0';
   target.style.transform = `translateY(${translateY}px)`;
 
   return () => {
-    target.style.opacity = previousOpacity;
-    target.style.transform = previousTransform;
-    target.style.transition = previousTransition;
+    Object.assign(target.style, { opacity, transform, transition });
   };
 }
 
