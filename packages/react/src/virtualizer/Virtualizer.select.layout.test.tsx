@@ -185,6 +185,7 @@ describe.skipIf(isJSDOM)('<Virtualizer /> inside Select — real layout', () => 
     const trigger = screen.getByTestId('trigger');
 
     await user.click(trigger);
+    await screen.findByRole('listbox');
     // Held onto, since a hidden list can't be queried by its role.
     const scroller = getScroller();
     const getTotalSize = () => Number.parseFloat(scroller.style.getPropertyValue('--total-size'));
