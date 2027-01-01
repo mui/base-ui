@@ -387,13 +387,18 @@ function createListNavigation(
     const maxIndex = getMaxListIndex(listRef, disabledIndices);
 
     // Unlike Home and End, paging has no caret meaning in a single-line input, so it is offered
-    // to a typeable combobox reference too, but not to a `<textarea>`, where it moves the caret. It is what makes a long list traversable from the
-    // keyboard without turning the scroll container into a tab stop: the list scrolls because the
-    // highlight moves, which is the only way to reach the far end of a windowed collection whose
-    // items are not all in the DOM.
+    // to a typeable combobox reference too, but not to a `<textarea>`, where it moves the caret. It
+    // is what makes a long list traversable from the keyboard without turning the scroll container
+    // into a tab stop: the list scrolls because the highlight moves, which is the only way to reach
+    // the far end of a windowed collection whose items are not all in the DOM. With a modifier, the
+    // page keys are browser shortcuts, such as Ctrl+Page Down for the next tab.
     if (
       isOpen &&
       (key === PAGE_UP || key === PAGE_DOWN) &&
+      !event.shiftKey &&
+      !event.ctrlKey &&
+      !event.metaKey &&
+      !event.altKey &&
       (getTarget(event.nativeEvent) as Element | null)?.tagName !== 'TEXTAREA'
     ) {
       if (minIndex <= maxIndex) {
