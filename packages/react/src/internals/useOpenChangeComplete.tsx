@@ -22,7 +22,9 @@ export function useOpenChangeComplete(parameters: UseOpenChangeCompleteParameter
     runOnceAnimationsFinish(onComplete, abortController.signal);
 
     return () => {
-      abortController.abort();
+      // Nothing reads the reason, but without one the browser creates a `DOMException`, with its
+      // stack trace, on every cleanup.
+      abortController.abort('cleanup');
     };
   }, [enabled, open, onComplete, runOnceAnimationsFinish, restartKey]);
 }
