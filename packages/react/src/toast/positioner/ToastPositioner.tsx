@@ -2,6 +2,7 @@
 import * as React from 'react';
 import { isElement } from '@floating-ui/utils/dom';
 import { EMPTY_OBJECT } from '@base-ui/utils/empty';
+import { mergeObjects } from '@base-ui/utils/mergeObjects';
 import { useAnchorPositioning } from '../../internals/useAnchorPositioning';
 import type {
   Side,
@@ -13,6 +14,10 @@ import { POPUP_COLLISION_AVOIDANCE } from '../../internals/constants';
 import { ToastPositionerContext } from './ToastPositionerContext';
 import { useFloatingRootStore } from '../../utils/popups/floating-root/useFloatingRootStore';
 import { NOOP } from '../../internals/noop';
+import { mergeProps } from '../../merge-props';
+import { mergeClassNames } from '../../merge-props/mergeProps';
+import { resolveClassName } from '../../utils/resolveClassName';
+import { resolveStyle } from '../../utils/resolveStyle';
 import type { ToastObject } from '../useToastManager';
 import { useToastProviderContext } from '../provider/ToastProviderContext';
 import { usePositioner } from '../../utils/popups/positioning/usePositioner';
@@ -32,23 +37,41 @@ export const ToastPositioner = React.forwardRef(function ToastPositioner(
 
   const store = useToastProviderContext();
 
-  const positionerProps = (toast.positionerProps ?? EMPTY_OBJECT) as NonNullable<
-    typeof toast.positionerProps
-  >;
+  const {
+    anchor: toastAnchor,
+    positionMethod: toastPositionMethod,
+    side: toastSide,
+    align: toastAlign,
+    sideOffset: toastSideOffset,
+    alignOffset: toastAlignOffset,
+    collisionBoundary: toastCollisionBoundary,
+    collisionPadding: toastCollisionPadding,
+    arrowPadding: toastArrowPadding,
+    sticky: toastSticky,
+    disableAnchorTracking: toastDisableAnchorTracking,
+    collisionAvoidance: toastCollisionAvoidance,
+    render: toastRender,
+    className: toastClassName,
+    style: toastStyle,
+    ...toastElementProps
+  } = (toast.positionerProps ?? EMPTY_OBJECT) as NonNullable<typeof toast.positionerProps>;
 
   const {
-    anchor: anchorProp = positionerProps.anchor,
-    positionMethod = positionerProps.positionMethod,
-    side = positionerProps.side ?? 'top',
-    align = positionerProps.align ?? 'center',
-    sideOffset = positionerProps.sideOffset,
-    alignOffset = positionerProps.alignOffset,
-    collisionBoundary = positionerProps.collisionBoundary,
-    collisionPadding = positionerProps.collisionPadding,
-    arrowPadding = positionerProps.arrowPadding,
-    sticky = positionerProps.sticky,
-    disableAnchorTracking = positionerProps.disableAnchorTracking,
-    collisionAvoidance = positionerProps.collisionAvoidance ?? POPUP_COLLISION_AVOIDANCE,
+    anchor: anchorProp = toastAnchor,
+    positionMethod = toastPositionMethod,
+    side = toastSide ?? 'top',
+    align = toastAlign ?? 'center',
+    sideOffset = toastSideOffset,
+    alignOffset = toastAlignOffset,
+    collisionBoundary = toastCollisionBoundary,
+    collisionPadding = toastCollisionPadding,
+    arrowPadding = toastArrowPadding,
+    sticky = toastSticky,
+    disableAnchorTracking = toastDisableAnchorTracking,
+    collisionAvoidance = toastCollisionAvoidance ?? POPUP_COLLISION_AVOIDANCE,
+    render = toastRender,
+    className,
+    style,
     ...elementProps
   } = props;
 
@@ -91,7 +114,17 @@ export const ToastPositioner = React.forwardRef(function ToastPositioner(
     anchorHidden: positioning.anchorHidden,
   };
 
-  const element = usePositioner(elementProps, state, {
+  const mergedProps = {
+    ...mergeProps<'div'>(toastElementProps, elementProps),
+    render,
+    className: mergeClassNames(
+      resolveClassName(toastClassName, state),
+      resolveClassName(className, state),
+    ),
+    style: mergeObjects(resolveStyle(toastStyle, state), resolveStyle(style, state)),
+  };
+
+  const element = usePositioner(mergedProps, state, {
     styles: {
       ...positioning.positionerStyles,
       [ToastRootCssVars.index as string]:

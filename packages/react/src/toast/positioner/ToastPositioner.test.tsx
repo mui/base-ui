@@ -131,6 +131,102 @@ describe('<Toast.Positioner />', () => {
     expect(positioner).toHaveAttribute('data-align', 'end');
   });
 
+  describe('element props carried on the toast', () => {
+    async function renderToast(
+      positionerProps: ToastManagerAddOptions<any>['positionerProps'],
+      elementProps?: Partial<Toast.Positioner.Props>,
+    ) {
+      const manager = Toast.createToastManager();
+
+      function List() {
+        return Toast.useToastManager().toasts.map((toastItem) => (
+          <Toast.Positioner
+            key={toastItem.id}
+            data-testid="positioner"
+            {...elementProps}
+            toast={toastItem}
+          >
+            <Toast.Root toast={toastItem}>
+              <Toast.Title />
+            </Toast.Root>
+          </Toast.Positioner>
+        ));
+      }
+
+      const { user } = await render(
+        <Toast.Provider toastManager={manager}>
+          <Toast.Viewport>
+            <List />
+          </Toast.Viewport>
+        </Toast.Provider>,
+      );
+
+      await act(async () => {
+        manager.add({ title: 'title', positionerProps });
+      });
+
+      return { user, positioner: screen.getByTestId('positioner') };
+    }
+
+    it('forwards them to the element', async () => {
+      const ref = React.createRef<HTMLDivElement>();
+      const { positioner } = await renderToast({
+        id: 'toast-id',
+        className: 'toast-class',
+        style: { color: 'rgb(255, 0, 0)' },
+        ref,
+        side: 'bottom',
+      });
+
+      expect(positioner).toHaveAttribute('id', 'toast-id');
+      expect(positioner).toHaveClass('toast-class');
+      expect(positioner.style.color).toBe('rgb(255, 0, 0)');
+      expect(positioner.style.getPropertyValue('--toast-index')).toBe('0');
+      expect(ref.current).toBe(positioner);
+      // Positioning props are consumed rather than rendered as attributes.
+      expect(positioner).toHaveAttribute('data-side', 'bottom');
+      expect(positioner).not.toHaveAttribute('side');
+    });
+
+    it('merges them with the props set on the part', async () => {
+      const calls: string[] = [];
+      const { user, positioner } = await renderToast(
+        {
+          id: 'toast-id',
+          title: 'from toast',
+          className: (state) => `toast-${state.side}`,
+          style: { color: 'rgb(255, 0, 0)', opacity: 0.5 },
+          onClick: () => calls.push('toast'),
+        },
+        {
+          id: 'part-id',
+          className: (state) => `part-${state.side}`,
+          style: () => ({ color: 'rgb(0, 0, 255)' }),
+          onClick: () => calls.push('part'),
+        },
+      );
+
+      expect(positioner).toHaveAttribute('id', 'part-id');
+      expect(positioner).toHaveAttribute('title', 'from toast');
+      expect(positioner).toHaveClass('part-top', 'toast-top');
+      expect(positioner.style.color).toBe('rgb(0, 0, 255)');
+      expect(positioner.style.opacity).toBe('0.5');
+
+      await user.click(positioner);
+      expect(calls).toEqual(['part', 'toast']);
+    });
+
+    it('uses render from the toast unless the part sets it', async () => {
+      const { positioner } = await renderToast({ render: <section /> });
+      expect(positioner.tagName).toBe('SECTION');
+    });
+
+    it('prefers render set on the part', async () => {
+      const { positioner } = await renderToast({ render: <section /> }, { render: <article /> });
+      expect(positioner.tagName).toBe('ARTICLE');
+    });
+  });
+
   describe('--toast-index', () => {
     const { render: renderFakeTimers, clock } = createRenderer();
 
