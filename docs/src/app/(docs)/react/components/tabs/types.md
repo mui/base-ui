@@ -384,8 +384,6 @@ Data attributes of [Panel](#panel).
 
 ```typescript
 declare namespace TabsPanelDataAttributes {
-  /** Indicates the index of the tab panel. */
-  const index: 'data-index';
   /**
    * Indicates the direction of the activation (based on the previous active tab).
    * @type 'left' | 'right' | 'up' | 'down' | 'none'
@@ -396,6 +394,8 @@ declare namespace TabsPanelDataAttributes {
    * @type 'horizontal' | 'vertical'
    */
   const orientation: 'data-orientation';
+  /** Indicates the index of the tab panel. */
+  const index: 'data-index';
   /** Present when the panel is hidden. */
   const hidden: 'data-hidden';
   /** Present when the panel begins animating in. */
