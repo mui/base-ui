@@ -3,9 +3,11 @@ import * as React from 'react';
 import { ExperimentHeader } from '../_components/ExperimentHeader';
 import { FlatCombobox } from './_components/examples/FlatCombobox';
 import { FlatListbox } from './_components/examples/FlatListbox';
+import { FlatSelect } from './_components/examples/FlatSelect';
 import { FlatTable } from './_components/examples/FlatTable';
 import { GroupedCombobox } from './_components/examples/GroupedCombobox';
 import { GroupedListbox } from './_components/examples/GroupedListbox';
+import { GroupedSelect } from './_components/examples/GroupedSelect';
 import { GroupedTable } from './_components/examples/GroupedTable';
 import { StandaloneFlatList } from './_components/examples/StandaloneFlatList';
 import { StandaloneGroupedList } from './_components/examples/StandaloneGroupedList';
@@ -52,6 +54,11 @@ export default function VirtualizerExamplesExperiment() {
       <Section title="Listbox">
         <Example title="Flat" file="FlatListbox" demo={FlatListbox} />
         <Example title="Grouped" file="GroupedListbox" demo={GroupedListbox} />
+      </Section>
+
+      <Section title="Select">
+        <Example title="Flat" file="FlatSelect" demo={FlatSelect} />
+        <Example title="Grouped" file="GroupedSelect" demo={GroupedSelect} />
       </Section>
     </div>
   );
