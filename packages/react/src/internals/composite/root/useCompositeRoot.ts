@@ -29,7 +29,7 @@ import type { ModifierKey } from '../composite';
 import { isElementVisible } from '../listIndex';
 import { ACTIVE_COMPOSITE_ITEM, COMPOSITE_ROOT_ATTRIBUTE } from '../constants';
 import type { CompositeMetadata } from '../list/CompositeList';
-import type { HTMLProps } from '../../types';
+import type { HTMLProps, MaybeBaseUIEvent } from '../../types';
 import type { CompositeGridNavigator } from './gridNavigation';
 
 export interface UseCompositeRootParameters {
@@ -71,6 +71,11 @@ export interface UseCompositeRootParameters {
    * @default []
    */
   modifierKeys?: ModifierKey[] | undefined;
+  /**
+   * Maps a keyboard event to the key that navigation handles, such as a shortcut that acts as
+   * an arrow key. A mapped key navigates even with its modifier keys pressed.
+   */
+  getNavigationKey?: ((event: React.KeyboardEvent) => string) | undefined;
 }
 
 export function useCompositeRoot(params: UseCompositeRootParameters) {
@@ -87,6 +92,7 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
     stopEventPropagation,
     disabledIndices,
     modifierKeys = EMPTY_ARRAY,
+    getNavigationKey,
   } = params;
 
   const [internalHighlightedIndex, internalSetHighlightedIndex] = React.useState(0);
@@ -227,13 +233,15 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
 
   // Stable so that `relayKeyboardEvent` does not invalidate identity-sensitive
   // consumers (the `CompositeRootContext` value and trigger data forwarding).
-  const onKeyDown = useStableCallback((event: React.KeyboardEvent) => {
-    const isHomeOrEnd = event.key === HOME || event.key === END;
-    if (!COMPOSITE_KEYS.has(event.key) || (!enableHomeAndEndKeys && isHomeOrEnd)) {
+  const onKeyDown = useStableCallback((event: MaybeBaseUIEvent<React.KeyboardEvent>) => {
+    const key =
+      getNavigationKey && !event.baseUIHandlerPrevented ? getNavigationKey(event) : event.key;
+    const isHomeOrEnd = key === HOME || key === END;
+    if (!COMPOSITE_KEYS.has(key) || (!enableHomeAndEndKeys && isHomeOrEnd)) {
       return;
     }
 
-    if (!rootRef.current || isModifierKeySet(event, modifierKeys)) {
+    if (!rootRef.current || (key === event.key && isModifierKeySet(event, modifierKeys))) {
       return;
     }
 
@@ -255,11 +263,11 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
         return;
       }
       // 2 - arrow-ing forward and not in the last position of the text
-      if (event.key !== backwardKey && selectionStart < textContent.length) {
+      if (key !== backwardKey && selectionStart < textContent.length) {
         return;
       }
       // 3 -arrow-ing backward and not in the first position of the text
-      if (event.key !== forwardKey && selectionStart > 0) {
+      if (key !== forwardKey && selectionStart > 0) {
         return;
       }
     }
@@ -286,13 +294,11 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
       });
     }
 
-    const isForwardKey =
-      event.key === forwardKey || (orientation === 'both' && event.key === ARROW_DOWN);
-    const isBackwardKey =
-      event.key === backwardKey || (orientation === 'both' && event.key === ARROW_UP);
+    const isForwardKey = key === forwardKey || (orientation === 'both' && key === ARROW_DOWN);
+    const isBackwardKey = key === backwardKey || (orientation === 'both' && key === ARROW_UP);
 
     if (isHomeOrEnd) {
-      nextIndex = event.key === HOME ? minIndex : maxIndex;
+      nextIndex = key === HOME ? minIndex : maxIndex;
     }
 
     if (nextIndex === highlightedIndex && (isForwardKey || isBackwardKey)) {

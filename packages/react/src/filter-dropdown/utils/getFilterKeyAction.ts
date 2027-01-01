@@ -2,6 +2,7 @@ import type * as React from 'react';
 import { isElementVisible } from '../../internals/composite/listIndex';
 import { dispatchClickWithModifiers } from '../../utils/dispatchClickWithModifiers';
 import type { Orientation } from '../../internals/types';
+import { getNavigationKey } from '../../utils/popups/event';
 import {
   isCrossOrientationOpenKey,
   isMainOrientationKey,
@@ -47,7 +48,7 @@ export function getFilterKeyAction(
   context: FilterKeyContext,
 ): FilterKeyAction {
   const { orientation, rtl, hasActiveItem, activeItemOpensSubmenu, hasValue } = context;
-  const { key } = event;
+  const key = getNavigationKey(event);
   // Enter that commits an IME composition belongs to the input, not the list.
   if (event.which === 229) {
     return 'ignore';
@@ -64,8 +65,9 @@ export function getFilterKeyAction(
   const isBoundary = key === 'Home' || key === 'End';
 
   // Modified arrows and boundary keys are text-editing commands (extend the selection, move by
-  // word or to a text boundary), like a modified character.
-  if (event.shiftKey || event.ctrlKey || event.altKey || event.metaKey) {
+  // word or to a text boundary), like a modified character. Shortcuts that `getNavigationKey`
+  // maps to an arrow navigate like that arrow.
+  if (key === event.key && (event.shiftKey || event.ctrlKey || event.altKey || event.metaKey)) {
     return isArrow || isBoundary || key.length === 1 ? 'edit' : 'navigate';
   }
   // Space types into a non-empty input, and otherwise acts on the highlighted item.

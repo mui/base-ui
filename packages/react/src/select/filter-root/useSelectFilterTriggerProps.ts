@@ -2,7 +2,7 @@
 import * as React from 'react';
 import { useFilterDropdownRootContext } from '../../filter-dropdown/root/FilterDropdownRootContext';
 import { isTypingKey } from '../../filter-dropdown/utils/isTypingKey';
-import { isVirtualPointerEvent } from '../../utils/popups/event';
+import { getNavigationKey, isVirtualPointerEvent } from '../../utils/popups/event';
 import { getFloatingFocusElement } from '../../utils/popups/element';
 import type { BaseUIEvent, HTMLProps } from '../../internals/types';
 import { useSelectRootContext } from '../root/SelectRootContext';
@@ -35,7 +35,8 @@ export function useSelectFilterTriggerProps(): HTMLProps {
           return;
         }
 
-        if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+        const key = getNavigationKey(event);
+        if (key === 'ArrowUp' || key === 'ArrowDown') {
           focusOwner.focus({ preventScroll: true });
           handleInputKeyDown(event);
           event.preventDefault();

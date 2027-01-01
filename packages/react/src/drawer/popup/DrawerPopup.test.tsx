@@ -19,6 +19,10 @@ import { useDrawerRootContext } from '../root/DrawerRootContext';
 import { dialogPopupKeyTests } from '../../../test/dialogPopupKeyTests';
 import { nestedPopupKeyTests } from '../../../test/nestedPopupKeyTests';
 
+vi.mock('@base-ui/utils/platform', async (importOriginal) =>
+  (await import('../../../test/platformMock')).mockPlatform(importOriginal),
+);
+
 function setHeight(element: HTMLElement | null, getValue: () => number) {
   if (element) {
     Object.defineProperty(element, 'offsetHeight', { configurable: true, get: getValue });

@@ -125,6 +125,7 @@ export function getGridRowNavigatedIndex(
   list: Array<HTMLElement | null>,
   {
     event,
+    key = event.key,
     loopFocus,
     onLoop,
     cols,
@@ -133,11 +134,11 @@ export function getGridRowNavigatedIndex(
     maxIndex,
     prevIndex,
     stopEvent: stop,
-  }: GridNavigationOptions,
+  }: GridNavigationOptions & { key?: string | undefined },
 ) {
-  const isUp = event.key === ARROW_UP;
+  const isUp = key === ARROW_UP;
 
-  if (!isUp && event.key !== ARROW_DOWN) {
+  if (!isUp && key !== ARROW_DOWN) {
     return prevIndex;
   }
 

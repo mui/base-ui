@@ -8,7 +8,7 @@ import { EMPTY_ARRAY } from '@base-ui/utils/empty';
 import { isListIndexDisabled } from '../../../internals/composite/listIndex';
 import type { DisabledIndices } from '../../../internals/composite/listIndex';
 import { TYPEAHEAD_RESET_MS } from '../../../internals/constants';
-import { stopEvent } from '../event';
+import { getNavigationKey, stopEvent } from '../event';
 
 export interface UseTypeaheadProps {
   /**
@@ -155,7 +155,7 @@ function createTypeahead(
     onKeyDown(event) {
       const { getActiveIndex, onMatch, stopTypingKeys } = getProps();
 
-      const { key } = event;
+      const key = getNavigationKey(event);
 
       // Moving away from the match ends the search, so Space activates the new item.
       if (/^(Arrow|Home|End)/.test(key)) {

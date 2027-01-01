@@ -1,10 +1,11 @@
 import * as React from 'react';
-import { expect, vi, describe, it } from 'vitest';
+import { afterEach, expect, vi, describe, it } from 'vitest';
 import { act, fireEvent, screen, waitFor } from '@mui/internal-test-utils';
 import { Dialog } from '@base-ui/react/dialog';
 import type { createRenderer } from '#test-utils';
 import { isJSDOM } from '@base-ui/utils/testUtils';
 import { TYPEAHEAD_RESET_MS } from '../src/internals/constants';
+import { setApplePlatform } from './platformMock';
 import { hoverItem } from './pointer';
 import { resetBrowserPointer } from './resetBrowserPointer';
 import { wait, waitSingleFrame } from './wait';
@@ -35,6 +36,7 @@ export function popupListConformanceTests(config: PopupListTestConfig) {
     triggerClickCloses = true,
     keyboardOpenHighlights = true,
     listEnd,
+    platformMocked = false,
   } = config;
 
   function buildList(options: RenderListOptions): RenderedElement {
@@ -154,7 +156,7 @@ export function popupListConformanceTests(config: PopupListTestConfig) {
   }
 
   /** Opens with an arrow key, then presses it again if the opening doesn't highlight an item. */
-  async function openWithArrow(user: User, key: '{ArrowDown}' | '{ArrowUp}') {
+  async function openWithArrow(user: User, key: string) {
     await focusTrigger();
     await user.keyboard(key);
     await waitForOpen();
@@ -239,6 +241,10 @@ export function popupListConformanceTests(config: PopupListTestConfig) {
   }
 
   describe('Popup list conformance', () => {
+    afterEach(() => {
+      setApplePlatform(undefined);
+    });
+
     describe('pointer', () => {
       it('highlights and focuses the hovered item', async () => {
         const { user } = await renderList();
@@ -905,30 +911,42 @@ export function popupListConformanceTests(config: PopupListTestConfig) {
           expect(spies.activated).toEqual([]);
         });
 
-        it('activates an item reached with the arrow keys while a label matches with Space', async () => {
-          const spies = createSpies();
-          const { user } = await renderList({
-            ...spies.options,
-            items: ['Open', 'New file', 'New window'],
-          });
-          await focusTrigger();
-          await user.keyboard('{ArrowDown}');
-          await waitForOpen();
+        it.each([
+          { name: 'ArrowDown', keys: '{ArrowDown}', target: 'New window' },
+          ...(platformMocked
+            ? [
+                { name: 'Ctrl+N', keys: '{Control>}n{/Control}', target: 'New window' },
+                { name: 'Ctrl+P', keys: '{Control>}p{/Control}', target: 'Open' },
+              ]
+            : []),
+        ])(
+          'activates the item reached with $name when Space could continue a search',
+          async ({ keys, target }) => {
+            setApplePlatform(true);
+            const spies = createSpies();
+            const { user } = await renderList({
+              ...spies.options,
+              items: ['Open', 'New file', 'New window'],
+            });
+            await focusTrigger();
+            await user.keyboard('{ArrowDown}');
+            await waitForOpen();
 
-          await user.keyboard('new');
-          await waitFor(() => {
-            expect(getHighlightedText()).toBe('New file');
-          });
+            await user.keyboard('new');
+            await waitFor(() => {
+              expect(getHighlightedText()).toBe('New file');
+            });
 
-          await user.keyboard('{ArrowDown}');
-          await waitFor(() => {
-            expect(getHighlightedText()).toBe('New window');
-          });
+            await user.keyboard(keys);
+            await waitFor(() => {
+              expect(getHighlightedText()).toBe(target);
+            });
 
-          await user.keyboard(' ');
-          await waitForClosed();
-          expect(spies.activated).toEqual(['New window']);
-        });
+            await user.keyboard(' ');
+            await waitForClosed();
+            expect(spies.activated).toEqual([target]);
+          },
+        );
 
         it('starts a new typeahead search after a pause', async () => {
           const items = ['Alpha', 'Bravo', 'Charlie'];
@@ -965,6 +983,60 @@ export function popupListConformanceTests(config: PopupListTestConfig) {
           // `fireEvent` returns `false` when a handler prevented the default action.
           expect(fireEvent.keyDown(target, { key })).toBe(false);
         }
+      });
+    });
+
+    describe.skipIf(!platformMocked)('Ctrl+N and Ctrl+P', () => {
+      const onShortcut = keyboardOpenHighlights ? 'with' : 'after opening with';
+
+      it.each([
+        { key: 'N', edge: 'first', index: 0 },
+        { key: 'P', edge: 'last', index: ITEMS.length - 1 },
+      ])(
+        `opens on the $edge item ${onShortcut} Ctrl+$key on Apple platforms`,
+        async ({ key, index }) => {
+          setApplePlatform(true);
+          const { user } = await renderList();
+          await focusTrigger();
+          expect(getTrigger()).toHaveAttribute('aria-expanded', 'false');
+
+          await openWithArrow(user, `{Control>}${key.toLowerCase()}{/Control}`);
+
+          await waitFor(() => {
+            expect(getHighlightedIndex()).toBe(index);
+          });
+          await expectFocusOnItem(index);
+        },
+      );
+
+      it('moves the highlight one item at a time with Ctrl+N and Ctrl+P on Apple platforms', async () => {
+        setApplePlatform(true);
+        const { user } = await renderList();
+        const start = await openWithKeyboard(user);
+
+        await user.keyboard('{Control>}n{/Control}');
+        await waitFor(() => {
+          expect(getHighlightedIndex()).toBe(start + 1);
+        });
+        await expectFocusOnItem(start + 1);
+
+        await user.keyboard('{Control>}p{/Control}');
+        await waitFor(() => {
+          expect(getHighlightedIndex()).toBe(start);
+        });
+        await expectFocusOnItem(start);
+      });
+
+      it('ignores Ctrl+N and Ctrl+P on other platforms', async () => {
+        setApplePlatform(false);
+        const { user } = await renderList();
+        await focusTrigger();
+
+        await user.keyboard('{Control>}n{/Control}');
+        await user.keyboard('{Control>}p{/Control}');
+        await settle();
+
+        expect(getTrigger()).toHaveAttribute('aria-expanded', 'false');
       });
     });
 
@@ -1289,4 +1361,10 @@ export interface PopupListTestConfig {
    * or `escape` the list, clearing the highlight.
    */
   listEnd: 'wrap' | 'stop' | 'escape';
+  /**
+   * Whether the test file mocks `@base-ui/utils/platform` with `mockPlatform`, which lets the
+   * suite test Ctrl+N and Ctrl+P on Apple platforms.
+   * @default false
+   */
+  platformMocked?: boolean | undefined;
 }

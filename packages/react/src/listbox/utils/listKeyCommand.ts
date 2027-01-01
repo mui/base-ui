@@ -9,6 +9,11 @@ export interface ListKey {
 }
 
 export interface ListKeyContext {
+  /**
+   * The key that navigation handles. It differs from the pressed key for a shortcut that acts as an
+   * unmodified arrow key, such as Ctrl+N on Apple platforms.
+   */
+  navigationKey: string;
   orientation: 'vertical' | 'horizontal';
   rtl: boolean;
   /** The index of the item that holds the tab stop. */
@@ -79,11 +84,11 @@ export function resolveListKeyCommand(
   key: ListKey,
   context: ListKeyContext,
 ): ListKeyCommand | null {
-  const { currentIndex, count, multiple, mac } = context;
+  const { navigationKey, currentIndex, count, multiple, mac } = context;
   const { shiftKey, ctrlKey, metaKey, altKey } = key;
-  const step = getArrowStep(key.key, context);
+  const step = getArrowStep(navigationKey, context);
 
-  if (!shiftKey && !ctrlKey && !metaKey && !altKey) {
+  if (navigationKey !== key.key || (!shiftKey && !ctrlKey && !metaKey && !altKey)) {
     if (count === 0) {
       return null;
     }

@@ -15,6 +15,7 @@ import { useTypeahead } from '../../utils/popups/interactions/useTypeahead';
 import { ListboxItemsContext } from '../root/ListboxItemsContext';
 import { useListboxRootContext } from '../root/ListboxRootContext';
 import { isEventFromCurrentTarget } from '../../utils/popups/element';
+import { getNavigationKey } from '../../utils/popups/event';
 import { resolveItemKeyPress, resolveListKeyCommand } from '../utils/listKeyCommand';
 import type { RenderedItem } from '../utils/renderedItems';
 
@@ -233,6 +234,7 @@ export const ListboxList = React.forwardRef(function ListboxList(
     }
 
     const command = resolveListKeyCommand(event, {
+      navigationKey: getNavigationKey(event),
       orientation,
       rtl: direction === 'rtl',
       currentIndex: store.getActiveIndex(),

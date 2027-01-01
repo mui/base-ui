@@ -1,9 +1,13 @@
-import { describe, beforeEach } from 'vitest';
+import { describe, beforeEach, vi } from 'vitest';
 import { createRenderer, popupConformanceTests, popupDismissConformanceTests } from '#test-utils';
 import type { PopupTestConfig } from '#test-utils';
 import { Autocomplete } from '@base-ui/react/autocomplete';
 import { REASONS } from '../../internals/reasons';
 import { popupListConformanceTests } from '../../../test/popupListConformanceTests';
+
+vi.mock('@base-ui/utils/platform', async (importOriginal) =>
+  (await import('../../../test/platformMock')).mockPlatform(importOriginal),
+);
 
 describe('<Autocomplete.Root />', () => {
   beforeEach(() => {
@@ -80,5 +84,6 @@ describe('<Autocomplete.Root />', () => {
     modal: false,
     triggerClickCloses: false,
     listEnd: 'escape',
+    platformMocked: true,
   });
 });

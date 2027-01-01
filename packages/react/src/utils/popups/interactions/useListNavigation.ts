@@ -27,6 +27,7 @@ import {
 } from '../element';
 import { enqueueFocus } from '../focus/enqueueFocus';
 import {
+  getNavigationKey,
   isStationaryWebKitPointer,
   isVirtualClick,
   isVirtualPointerEvent,
@@ -281,7 +282,7 @@ function createListNavigation(
     }
   }
 
-  function handleListKeyDown(event: React.KeyboardEvent) {
+  function handleListKeyDown(event: React.KeyboardEvent, key = getNavigationKey(event)) {
     const {
       listRef,
       activeIndex,
@@ -292,7 +293,6 @@ function createListNavigation(
       allowEscape = false,
       grid,
     } = getProps();
-    const { key } = event;
     const list = listRef.current;
 
     isPointerModality = false;
@@ -439,13 +439,13 @@ function createListNavigation(
           virtual,
           openOnArrowKeyDown = true,
         } = getProps();
-        const { key } = event;
+        const key = getNavigationKey(event);
         const open = store.select('open');
 
         isPointerModality = false;
 
         if (virtual && open && (!nested || isTypeableElement(event.currentTarget))) {
-          handleListKeyDown(event);
+          handleListKeyDown(event, key);
           return;
         }
 
@@ -467,7 +467,7 @@ function createListNavigation(
           currentIndex = selectedIndex ?? currentIndex;
 
           if (open) {
-            handleListKeyDown(event);
+            handleListKeyDown(event, key);
             return;
           }
         }

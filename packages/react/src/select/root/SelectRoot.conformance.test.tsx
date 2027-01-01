@@ -1,9 +1,13 @@
-import { describe, beforeEach } from 'vitest';
+import { describe, beforeEach, vi } from 'vitest';
 import { Select } from '@base-ui/react/select';
 import { ignoreActWarnings } from '@mui/internal-test-utils';
 import { createRenderer, popupConformanceTests, popupDismissConformanceTests } from '#test-utils';
 import type { PopupTestConfig } from '#test-utils';
 import { popupListConformanceTests } from '../../../test/popupListConformanceTests';
+
+vi.mock('@base-ui/utils/platform', async (importOriginal) =>
+  (await import('../../../test/platformMock')).mockPlatform(importOriginal),
+);
 
 describe('<Select.Root />', () => {
   beforeEach(() => {
@@ -79,6 +83,7 @@ describe('<Select.Root />', () => {
       itemRole: 'option',
       selectable: true,
       listEnd: 'stop',
+      platformMocked: true,
     });
   });
 });

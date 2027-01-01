@@ -1,7 +1,12 @@
-import { expect, describe, it } from 'vitest';
+import { expect, describe, it, vi, afterEach } from 'vitest';
 import type * as React from 'react';
+import { setApplePlatform } from '#test-utils';
 import { getFilterKeyAction } from './getFilterKeyAction';
 import type { FilterKeyAction } from './getFilterKeyAction';
+
+vi.mock('@base-ui/utils/platform', async (importOriginal) =>
+  (await import('../../../test/platformMock')).mockPlatform(importOriginal),
+);
 
 function key(value: string, init: Partial<React.KeyboardEvent> = {}) {
   return {
@@ -141,5 +146,62 @@ describe('getFilterKeyAction', () => {
         hasValue,
       }),
     ).toBe(expected);
+  });
+
+  describe('Ctrl+N and Ctrl+P', () => {
+    afterEach(() => {
+      setApplePlatform(undefined);
+    });
+
+    const context = {
+      rtl: false,
+      activeItemOpensSubmenu: false,
+      caretAtStart: false,
+      caretAtEnd: false,
+    };
+
+    it.each<{ name: string; event: React.KeyboardEvent; expected: FilterKeyAction }>([
+      { name: 'Ctrl+N', event: key('n', { ctrlKey: true }), expected: 'navigate' },
+      { name: 'Ctrl+P', event: key('p', { ctrlKey: true }), expected: 'navigate' },
+      {
+        name: 'Ctrl+Shift+N',
+        event: key('N', { ctrlKey: true, shiftKey: true }),
+        expected: 'edit',
+      },
+    ])('vertical on Apple platforms: $name in a non-empty input', ({ event, expected }) => {
+      setApplePlatform(true);
+      expect(
+        getFilterKeyAction(event, {
+          ...context,
+          orientation: 'vertical',
+          hasActiveItem: true,
+          hasValue: true,
+        }),
+      ).toBe(expected);
+    });
+
+    it('horizontal on Apple platforms: Ctrl+N without a highlight enters the list', () => {
+      setApplePlatform(true);
+      expect(
+        getFilterKeyAction(key('n', { ctrlKey: true }), {
+          ...context,
+          orientation: 'horizontal',
+          hasActiveItem: false,
+          hasValue: true,
+        }),
+      ).toBe('enter-list');
+    });
+
+    it('edits on other platforms', () => {
+      setApplePlatform(false);
+      expect(
+        getFilterKeyAction(key('n', { ctrlKey: true }), {
+          ...context,
+          orientation: 'vertical',
+          hasActiveItem: true,
+          hasValue: true,
+        }),
+      ).toBe('edit');
+    });
   });
 });
