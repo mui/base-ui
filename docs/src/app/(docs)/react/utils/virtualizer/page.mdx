@@ -230,7 +230,7 @@ The third argument of `children` carries the item's accessibility and collection
 </Virtualizer>
 ```
 
-Everything else the metadata carries — `data-index`, and in the [table layout](#tables) the row's measurement — is unaffected, so the argument is still spread as it is. `totalItems` only feeds `aria-setsize`, so it has nothing to do here.
+Everything else the metadata carries — `data-index`, and in the [table layout](#tables) the row's measurement — is unaffected, so the argument is still spread as it is. The table layout leaves the two attributes out by default, since ARIA doesn't allow them on the rows of a table. `totalItems` only feeds `aria-setsize`, so it has nothing to do here.
 
 Set `activeIndex` to the item the list treats as active. The virtualizer keeps that item mounted even when it falls outside the rendered window, so it can hold focus or be referenced by `aria-activedescendant`, and scrolls it into view.
 
@@ -323,7 +323,31 @@ Give sticky header cells a `z-index`: the section is positioned too, and comes l
 
 The third argument of `children` carries the row's measurement along with its metadata, so it has to reach the `<tr>` element. It includes a `style` for a row kept mounted outside the window; add styles of your own through `className`, or merge them into the `style` it carries rather than replacing it.
 
-Rows are identified by their index in the collection, so set `aria-rowcount` on the table and `aria-rowindex` on each row from the renderer's index, counting the header row, for assistive technology to describe the whole table rather than the mounted window.
+Rows are identified by their place in the table, so set `aria-rowcount` on the table and `aria-rowindex` on each row, counting the header row, for assistive technology to describe the whole table rather than the mounted window. The renderer's index counts items only. In a grouped collection, where group headers are rows too, use the last argument of both renderers instead, which counts every row:
+
+```tsx title="Numbering the rows of a grouped table"
+<table aria-rowcount={trackCount + albums.length + 1}>
+  <thead>
+    <tr aria-rowindex={1}>{/* ... */}</tr>
+  </thead>
+  <Virtualizer
+    layout="table"
+    items={albums}
+    getItemKey={(track: Track) => track.id}
+    renderGroupHeader={(album: Album, albumIndex, rowProps, rowIndex) => (
+      <tr {...rowProps} aria-rowindex={rowIndex + 2}>
+        <th scope="rowgroup">{album.title}</th>
+      </tr>
+    )}
+  >
+    {(track, index, rowProps, rowIndex) => (
+      <tr {...rowProps} aria-rowindex={rowIndex + 2}>
+        <td>{track.title}</td>
+      </tr>
+    )}
+  </Virtualizer>
+</table>
+```
 
 Everything else works as it does in a list. `activeIndex` keeps the active row mounted outside the window, so it can hold focus while keyboard navigation moves through the collection; `actionsRef` scrolls to rows by index; and `scroll-padding-top` on the scroll container keeps a scrolled row clear of a sticky header. Content passed to `trailing` is rendered as rows after the section's reserved space, and a grouped collection renders its group headers as rows among the items, without a wrapper around each group. Those header rows stay exposed to assistive technology, unlike the headers in a list.
 

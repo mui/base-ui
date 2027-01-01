@@ -548,6 +548,7 @@ export const Virtualizer = React.forwardRef(function Virtualizer<Value>(
     itemAria,
     items,
     hostState,
+    layout: layoutProp,
     renderGroupHeader,
   });
 
@@ -1896,8 +1897,15 @@ export interface VirtualizerBaseProps<Value> extends Omit<
    * Renders exactly one item for the given value and its index in the collection.
    * The third argument carries the item's accessibility and collection metadata, to spread onto
    * the element representing the item. A list's own item component applies it automatically.
+   * The fourth argument is the item's zero-based index among all the rows. Group headers are rows
+   * too, so in a grouped collection it is what `aria-rowindex` is derived from.
    */
-  children: (item: Value, index: number, itemProps: VirtualizerItemProps) => React.ReactElement;
+  children: (
+    item: Value,
+    index: number,
+    itemProps: VirtualizerItemProps,
+    rowIndex: number,
+  ) => React.ReactElement;
   /**
    * Whether virtualization is enabled. When `false`, all items are rendered.
    * @default true
@@ -1958,14 +1966,14 @@ export interface VirtualizerBaseProps<Value> extends Omit<
    * - `set`: `aria-posinset` and `aria-setsize` for the item's place in the flat collection,
    *   which is what the options of a listbox need.
    * - `none`: neither, for a collection whose items are placed relative to something else — the
-   *   items of a tree, which are placed among their siblings, or the cells of a grid, which are
-   *   placed by row and column. Everything else the metadata carries stays, so your own ARIA
+   *   items of a tree, which are placed among their siblings, or the rows of a table, which are
+   *   placed by `aria-rowindex`. Everything else the metadata carries stays, so your own ARIA
    *   goes next to it.
    *
    * A host publishing its own collection declares what its items need, and this prop overrides
    * that declaration.
    *
-   * @default what the host declares, or `'set'`
+   * @default what the host declares, or `'set'`; without a host, `'none'` in the table layout
    */
   itemAria?: VirtualizerItemAria | undefined;
   // The union is inside the array because TypeScript then infers `Value` from the items of a group
@@ -1984,6 +1992,7 @@ export interface VirtualizerBaseProps<Value> extends Omit<
    * group's name. The third argument holds the `id` the group is labeled by, to spread onto
    * that element; `<Combobox.GroupLabel>` applies it automatically. The virtualizer wraps each
    * group's rendered rows in a `role="group"` element itself, so no group part is needed.
+   * The fourth argument is the header's zero-based index among all the rows.
    */
   renderGroupHeader?: VirtualizerRenderGroupHeader<Value> | undefined;
   /**

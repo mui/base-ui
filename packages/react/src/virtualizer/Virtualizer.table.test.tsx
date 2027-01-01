@@ -190,8 +190,59 @@ describe('<Virtualizer /> table layout', () => {
 
     expect(row).toHaveAttribute('data-row-index', '2');
     expect(row).toHaveAttribute('data-index', '2');
-    expect(row).toHaveAttribute('aria-posinset', '3');
-    expect(row).toHaveAttribute('aria-setsize', '100');
+  });
+
+  it('leaves the collection ARIA out of its rows unless `itemAria` asks for it', async () => {
+    const { setProps } = await render(<TestTable items={createRows(100)} />);
+
+    await screen.findByText('Item 3');
+    expect(getRow('Item 3')).toHaveAttribute('data-index', '2');
+    expect(getRow('Item 3')).not.toHaveAttribute('aria-posinset');
+    expect(getRow('Item 3')).not.toHaveAttribute('aria-setsize');
+
+    await setProps({ itemAria: 'set' });
+    expect(getRow('Item 3')).toHaveAttribute('aria-posinset', '3');
+    expect(getRow('Item 3')).toHaveAttribute('aria-setsize', '100');
+  });
+
+  it('numbers items and group headers as one sequence of rows', async () => {
+    const groups = [
+      { name: 'First', items: createRows(3) },
+      { name: 'Second', items: createRows(100).slice(3) },
+    ];
+
+    await render(
+      <div
+        ref={isJSDOM ? setElementClientHeight(SCROLLER_HEIGHT) : undefined}
+        style={{ height: SCROLLER_HEIGHT, overflowY: 'auto' }}
+      >
+        <table>
+          <Virtualizer
+            estimatedItemHeight={20}
+            getItemKey={(row: TestRow) => row.id}
+            items={groups}
+            layout="table"
+            renderGroupHeader={(group: (typeof groups)[number], _index, rowProps, rowIndex) => (
+              <tr {...rowProps} aria-rowindex={rowIndex + 1}>
+                <th>{group.name}</th>
+              </tr>
+            )}
+          >
+            {(row, _index, rowProps, rowIndex) => (
+              <tr {...rowProps} aria-rowindex={rowIndex + 1}>
+                <td>{row.label}</td>
+              </tr>
+            )}
+          </Virtualizer>
+        </table>
+      </div>,
+    );
+
+    await screen.findByText('Second');
+    expect(getRow('First')).toHaveAttribute('aria-rowindex', '1');
+    expect(getRow('Item 1')).toHaveAttribute('aria-rowindex', '2');
+    expect(getRow('Second')).toHaveAttribute('aria-rowindex', '5');
+    expect(getRow('Item 4')).toHaveAttribute('aria-rowindex', '6');
   });
 
   it('keeps the active row mounted as a row of the section outside the window', async () => {

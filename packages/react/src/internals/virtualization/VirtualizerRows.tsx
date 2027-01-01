@@ -21,6 +21,7 @@ export interface VirtualizerGroupHeaderRowProps<Item> {
   groupIndex: number;
   id: string | undefined;
   renderGroupHeader: VirtualizerRenderGroupHeader<Item>;
+  rowIndex: number;
   /**
    * Attributes the header element itself carries when the virtualizer renders no wrapper around
    * it, or `undefined` when a wrapper carries them.
@@ -34,7 +35,7 @@ export interface VirtualizerGroupHeaderRowProps<Item> {
 }
 
 function VirtualizerGroupHeaderRowImpl<Item>(props: VirtualizerGroupHeaderRowProps<Item>) {
-  const { group, groupIndex, hosted, id, renderGroupHeader, rowProps } = props;
+  const { group, groupIndex, hosted, id, renderGroupHeader, rowIndex, rowProps } = props;
 
   const headerProps = React.useMemo<VirtualizerGroupHeaderProps>(
     // Only a wrapper announces the group's name in the header's place. A header without one is a
@@ -49,7 +50,7 @@ function VirtualizerGroupHeaderRowImpl<Item>(props: VirtualizerGroupHeaderRowPro
 
   // The name reaches a list's `<GroupLabel>` through the list's own context, and everything else
   // through the renderer's third argument. Both describe the same header.
-  const content = renderGroupHeader(group, groupIndex, headerProps);
+  const content = renderGroupHeader(group, groupIndex, headerProps, rowIndex);
 
   if (!hosted) {
     return content;
@@ -67,12 +68,18 @@ export const VirtualizerGroupHeaderRow = React.memo(
 ) as typeof VirtualizerGroupHeaderRowImpl;
 
 export interface VirtualizerItemRowProps<Item> {
-  children: (item: Item, index: number, itemProps: VirtualizerItemProps) => React.ReactElement;
+  children: (
+    item: Item,
+    index: number,
+    itemProps: VirtualizerItemProps,
+    rowIndex: number,
+  ) => React.ReactElement;
   componentName: ComponentName | undefined;
   /** Whether the item states its position in the flat collection. */
   collectionAria: boolean;
   itemCount: number;
   model: VirtualizerItemRowModel<Item>;
+  rowIndex: number;
   /**
    * Attributes the item element itself carries when the virtualizer renders no wrapper around
    * it, or `undefined` when a wrapper carries them.
@@ -96,6 +103,7 @@ function VirtualizerItemRowImpl<Item>(props: VirtualizerItemRowProps<Item>) {
     itemCount,
     model,
     rendersItemPart,
+    rowIndex,
     rowProps,
   } = props;
   const registeredItemCountRef = React.useRef(0);
@@ -149,7 +157,7 @@ function VirtualizerItemRowImpl<Item>(props: VirtualizerItemRowProps<Item>) {
   // The metadata reaches a list's `<Item>` through the list's own context, and everything else
   // through the renderer's third argument. Both describe the same row, so a row rendered inside a
   // list can mix them: a `<Combobox.Item>` keeps working next to a plain element that spreads them.
-  const content = children(model.item, model.itemIndex, contextValue.props);
+  const content = children(model.item, model.itemIndex, contextValue.props, rowIndex);
 
   if (!hosted) {
     return content;
@@ -174,6 +182,7 @@ function areVirtualizerItemRowPropsEqual<Item>(
     previous.model.item === next.model.item &&
     previous.model.itemIndex === next.model.itemIndex &&
     previous.rendersItemPart === next.rendersItemPart &&
+    previous.rowIndex === next.rowIndex &&
     previous.rowProps === next.rowProps &&
     previous.hosted === next.hosted
   );

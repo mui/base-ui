@@ -141,13 +141,15 @@ export type VirtualizerGroupHeaderElement = React.ReactElement;
 // renders each parameter.
 /**
  * Renders the element carrying a group's name. Annotate `group` with your own group type to read
- * anything beyond its `items`.
+ * anything beyond its `items`. `rowIndex` is the header's place among all the rows, which are the
+ * items and the group headers.
  */
 export type VirtualizerRenderGroupHeader<Value> = {
   bivarianceHack(
     group: VirtualizerGroup<Value>,
     groupIndex: number,
     headerProps: VirtualizerGroupHeaderProps,
+    rowIndex: number,
   ): VirtualizerGroupHeaderElement;
 }['bivarianceHack'];
 
@@ -241,7 +243,7 @@ export type VirtualizerItemAria = 'none' | 'set';
  * also carry the row's `ref`, its `data-row-index`, and the `style` that keeps a row mounted
  * outside the window out of the layout.
  *
- * `aria-posinset` and `aria-setsize` are present unless `itemAria` declines them.
+ * `aria-posinset` and `aria-setsize` are present when `itemAria` resolves to `set`.
  */
 export type VirtualizerItemProps = HTMLProps &
   VirtualizerRowProps & {

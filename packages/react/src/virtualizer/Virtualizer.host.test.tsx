@@ -225,6 +225,32 @@ describe('<Virtualizer /> host contract', () => {
       expect(registry.virtualizer).toBe(null);
     });
 
+    it('keeps the collection ARIA in the table layout for a host that does not decline it', async () => {
+      await render(
+        <Host items={createItems(3)} rendersItemPart={false}>
+          <div ref={setElementClientHeight(60)} style={{ height: 60, overflowY: 'auto' }}>
+            <table>
+              <Virtualizer<TestItem>
+                estimatedItemHeight={20}
+                getItemKey={(item) => item.label}
+                layout="table"
+              >
+                {(item, _index, itemProps) => (
+                  <tr {...itemProps}>
+                    <td>{item.label}</td>
+                  </tr>
+                )}
+              </Virtualizer>
+            </table>
+          </div>
+        </Host>,
+      );
+
+      const row = (await screen.findByText('Item 2')).closest('tr');
+      expect(row).toHaveAttribute('aria-posinset', '2');
+      expect(row).toHaveAttribute('aria-setsize', '3');
+    });
+
     it('does not claim the scroll position for a table it cannot window', async () => {
       const registry = createVirtualizerRegistry();
       const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});

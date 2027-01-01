@@ -154,6 +154,35 @@ describe('<Virtualizer /> grouped', () => {
     expect(option).toHaveAttribute('data-index', '3');
   });
 
+  it('renders an item again when only its row index changes', async () => {
+    // A stable renderer, so that nothing but the row index calls for rendering the item again.
+    const renderItem: Virtualizer.Props<TestItem>['children'] = (item, index, _, rowIndex) => (
+      <div style={{ height: 20 }}>{`${item.label}: item ${index}, row ${rowIndex}`}</div>
+    );
+    const [emptyGroup, group] = createGroups([0, 2]);
+
+    function List(props: { groups: TestGroup[] }) {
+      return (
+        <Virtualizer<TestItem>
+          estimatedItemHeight={20}
+          getGroupKey={(item: TestGroup) => item.label}
+          getItemKey={(item) => item.id}
+          items={props.groups}
+          render={<div ref={setElementClientHeight(1000)} />}
+          renderGroupHeader={renderGroupHeader}
+        >
+          {renderItem}
+        </Virtualizer>
+      );
+    }
+
+    const { setProps } = await render(<List groups={[emptyGroup, group]} />);
+    expect(screen.getByText('Item 1: item 0, row 2')).toBeVisible();
+
+    await setProps({ groups: [group] });
+    expect(screen.getByText('Item 1: item 0, row 1')).toBeVisible();
+  });
+
   it('is empty when every group is empty, and still renders the headers', async () => {
     await render(
       <GroupedListbox

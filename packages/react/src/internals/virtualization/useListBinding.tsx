@@ -5,6 +5,7 @@ import { EMPTY_ARRAY } from '@base-ui/utils/empty';
 import { useBaseUiId } from '../useBaseUiId';
 import { useVirtualizerHost, useVirtualizerHostState } from '../../virtualizer/host';
 import type { VirtualizerHost, VirtualizerHostState } from '../../virtualizer/host';
+import type { VirtualizerLayout } from '../../virtualizer/Virtualizer';
 import type {
   VirtualizerActiveIndex,
   VirtualizerActiveItem,
@@ -26,7 +27,12 @@ export interface UseListBindingParameters<Item> {
    * activation.
    */
   activeIndex: VirtualizerActiveIndex | null | undefined;
-  children: (item: Item, index: number, itemProps: VirtualizerItemProps) => React.ReactElement;
+  children: (
+    item: Item,
+    index: number,
+    itemProps: VirtualizerItemProps,
+    rowIndex: number,
+  ) => React.ReactElement;
   /**
    * Whether virtualization is requested. The resolved window can still be inactive while the list
    * needs every row mounted, and a disabled virtualizer renders every row, so the list root must
@@ -36,7 +42,7 @@ export interface UseListBindingParameters<Item> {
   host: VirtualizerHost | undefined;
   /**
    * Which ARIA an item states for its position in the collection, as asked for by the
-   * `itemAria` prop; `undefined` leaves it to the host, which defaults to the flat collection's.
+   * `itemAria` prop; `undefined` leaves it to the host, or to the layout without one.
    */
   itemAria: VirtualizerItemAria | undefined;
   /**
@@ -45,6 +51,7 @@ export interface UseListBindingParameters<Item> {
    */
   items: ReadonlyArray<Item | VirtualizerGroup<Item>> | undefined;
   hostState: VirtualizerHostState | undefined;
+  layout: VirtualizerLayout;
   /**
    * Renders a group's header. Without it a grouped collection is windowed as its flat items.
    */
@@ -122,6 +129,7 @@ export function useListBinding<Item>(
     itemAria,
     items: itemsProp,
     hostState,
+    layout,
     renderGroupHeader,
     totalItems,
   } = parameters;
@@ -233,9 +241,10 @@ export function useListBinding<Item>(
   }
 
   const focusedItemIndex = activeIndex == null ? undefined : activeIndex;
-  // The prop is the last word, then what the host declares its items need, then the flat
-  // collection's own position, which is what a listbox's options are described by.
-  const collectionAria = (itemAria ?? host?.itemAria ?? 'set') === 'set';
+  // ARIA allows `aria-posinset` and `aria-setsize` on a row only in a treegrid. A host's rows are
+  // whatever its item part makes of them, so the layout says nothing about what those need.
+  const defaultItemAria = host == null && layout === 'table' ? 'none' : 'set';
+  const collectionAria = (itemAria ?? host?.itemAria ?? defaultItemAria) === 'set';
 
   const renderRow = React.useCallback(
     (params: VirtualizerRenderRowParameters<VirtualizerRowModel<Item>>) => {
@@ -251,6 +260,7 @@ export function useListBinding<Item>(
             id={getGroupHeaderId(model.ordinal)}
             renderGroupHeader={renderGroupHeader!}
             hosted={hosted}
+            rowIndex={params.rowIndex}
             rowProps={params.rowProps}
           />
         );
@@ -264,6 +274,7 @@ export function useListBinding<Item>(
           itemCount={totalItems ?? items.length}
           model={model}
           rendersItemPart={rendersItemPart}
+          rowIndex={params.rowIndex}
           rowProps={params.rowProps}
         >
           {children}
