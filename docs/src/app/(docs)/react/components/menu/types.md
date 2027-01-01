@@ -827,11 +827,11 @@ Renders a `<div>` element.
 
 **SubmenuTrigger Data Attributes:**
 
-| Attribute        | Type | Description                                      |
-| :--------------- | :--- | :----------------------------------------------- |
-| data-popup-open  | -    | Present when the corresponding submenu is open.  |
-| data-highlighted | -    | Present when the submenu trigger is highlighted. |
-| data-disabled    | -    | Present when the submenu trigger is disabled.    |
+| Attribute        | Type | Description                                     |
+| :--------------- | :--- | :---------------------------------------------- |
+| data-popup-open  | -    | Present when the corresponding submenu is open. |
+| data-highlighted | -    | Present when the menu item is highlighted.      |
+| data-disabled    | -    | Present when the menu item is disabled.         |
 
 ### SubmenuTrigger.Props
 
@@ -969,8 +969,8 @@ Renders a `<div>` element.
 | :--------------- | :--- | :------------------------------------------------ |
 | data-checked     | -    | Present when the menu radio item is selected.     |
 | data-unchecked   | -    | Present when the menu radio item is not selected. |
-| data-highlighted | -    | Present when the menu radio item is highlighted.  |
-| data-disabled    | -    | Present when the menu radio item is disabled.     |
+| data-highlighted | -    | Present when the menu item is highlighted.        |
+| data-disabled    | -    | Present when the menu item is disabled.           |
 
 ### RadioItem.Props
 
@@ -1009,8 +1009,8 @@ Renders a `<span>` element.
 | :------------------ | :--- | :---------------------------------------------------- |
 | data-checked        | -    | Present when the menu radio item is selected.         |
 | data-unchecked      | -    | Present when the menu radio item is not selected.     |
-| data-highlighted    | -    | Present when the menu radio item is highlighted.      |
-| data-disabled       | -    | Present when the menu radio item is disabled.         |
+| data-highlighted    | -    | Present when the menu item is highlighted.            |
+| data-disabled       | -    | Present when the menu item is disabled.               |
 | data-starting-style | -    | Present when the radio indicator begins animating in. |
 | data-ending-style   | -    | Present when the radio indicator is animating out.    |
 
@@ -1060,8 +1060,8 @@ Renders a `<div>` element.
 | :--------------- | :--- | :-------------------------------------------------- |
 | data-checked     | -    | Present when the menu checkbox item is checked.     |
 | data-unchecked   | -    | Present when the menu checkbox item is not checked. |
-| data-highlighted | -    | Present when the menu checkbox item is highlighted. |
-| data-disabled    | -    | Present when the menu checkbox item is disabled.    |
+| data-highlighted | -    | Present when the menu item is highlighted.          |
+| data-disabled    | -    | Present when the menu item is disabled.             |
 
 ### CheckboxItem.Props
 
@@ -1157,8 +1157,8 @@ Renders a `<span>` element.
 | :------------------ | :--- | :-------------------------------------------------- |
 | data-checked        | -    | Present when the menu checkbox item is checked.     |
 | data-unchecked      | -    | Present when the menu checkbox item is not checked. |
-| data-highlighted    | -    | Present when the menu checkbox item is highlighted. |
-| data-disabled       | -    | Present when the menu checkbox item is disabled.    |
+| data-highlighted    | -    | Present when the menu item is highlighted.          |
+| data-disabled       | -    | Present when the menu item is disabled.             |
 | data-starting-style | -    | Present when the indicator begins animating in.     |
 | data-ending-style   | -    | Present when the indicator is animating out.        |
 
@@ -1305,9 +1305,9 @@ Renders an `<a>` element.
 
 **LinkItem Data Attributes:**
 
-| Attribute        | Type | Description                           |
-| :--------------- | :--- | :------------------------------------ |
-| data-highlighted | -    | Present when the link is highlighted. |
+| Attribute        | Type | Description                                |
+| :--------------- | :--- | :----------------------------------------- |
+| data-highlighted | -    | Present when the menu item is highlighted. |
 
 ### LinkItem.Props
 
@@ -1390,9 +1390,9 @@ declare namespace MenuCheckboxItemDataAttributes {
   const checked: 'data-checked';
   /** Present when the menu checkbox item is not checked. */
   const unchecked: 'data-unchecked';
-  /** Present when the menu checkbox item is disabled. */
+  /** Present when the menu item is disabled. */
   const disabled: 'data-disabled';
-  /** Present when the menu checkbox item is highlighted. */
+  /** Present when the menu item is highlighted. */
   const highlighted: 'data-highlighted';
 }
 ```
@@ -1407,9 +1407,9 @@ declare namespace MenuCheckboxItemIndicatorDataAttributes {
   const checked: 'data-checked';
   /** Present when the menu checkbox item is not checked. */
   const unchecked: 'data-unchecked';
-  /** Present when the menu checkbox item is highlighted. */
+  /** Present when the menu item is highlighted. */
   const highlighted: 'data-highlighted';
-  /** Present when the menu checkbox item is disabled. */
+  /** Present when the menu item is disabled. */
   const disabled: 'data-disabled';
   /** Present when the indicator begins animating in. */
   const startingStyle: 'data-starting-style';
@@ -1487,7 +1487,7 @@ Data attributes of [LinkItem](#linkitem).
 
 ```typescript
 declare namespace MenuLinkItemDataAttributes {
-  /** Present when the link is highlighted. */
+  /** Present when the menu item is highlighted. */
   const highlighted: 'data-highlighted';
 }
 ```
@@ -1636,9 +1636,9 @@ declare namespace MenuRadioItemDataAttributes {
   const checked: 'data-checked';
   /** Present when the menu radio item is not selected. */
   const unchecked: 'data-unchecked';
-  /** Present when the menu radio item is disabled. */
+  /** Present when the menu item is disabled. */
   const disabled: 'data-disabled';
-  /** Present when the menu radio item is highlighted. */
+  /** Present when the menu item is highlighted. */
   const highlighted: 'data-highlighted';
 }
 ```
@@ -1653,9 +1653,9 @@ declare namespace MenuRadioItemIndicatorDataAttributes {
   const checked: 'data-checked';
   /** Present when the menu radio item is not selected. */
   const unchecked: 'data-unchecked';
-  /** Present when the menu radio item is highlighted. */
+  /** Present when the menu item is highlighted. */
   const highlighted: 'data-highlighted';
-  /** Present when the menu radio item is disabled. */
+  /** Present when the menu item is disabled. */
   const disabled: 'data-disabled';
   /** Present when the radio indicator begins animating in. */
   const startingStyle: 'data-starting-style';
@@ -1686,9 +1686,9 @@ Data attributes of [SubmenuTrigger](#submenutrigger).
 declare namespace MenuSubmenuTriggerDataAttributes {
   /** Present when the corresponding submenu is open. */
   const popupOpen: 'data-popup-open';
-  /** Present when the submenu trigger is highlighted. */
+  /** Present when the menu item is highlighted. */
   const highlighted: 'data-highlighted';
-  /** Present when the submenu trigger is disabled. */
+  /** Present when the menu item is disabled. */
   const disabled: 'data-disabled';
 }
 ```
