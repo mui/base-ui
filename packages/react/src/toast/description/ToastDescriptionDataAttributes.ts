@@ -1,5 +1,1 @@
-/**
- * The type of the toast.
- * @type {string}
- */
-export const type = 'data-type';
+export { type } from '../root/ToastRootDataAttributes';
