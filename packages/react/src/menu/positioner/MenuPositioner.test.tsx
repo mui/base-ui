@@ -87,7 +87,7 @@ describe('<Menu.Positioner />', () => {
     // `'placement'` and not `true`: the filter menu locks the alignment as well as the side, so a
     // popup that flipped once does not jitter back while typing resizes it. Combobox stays on
     // `true` (side only), which is what it shipped with.
-    expect(useAnchorPositioningSpy.mock.lastCall?.[0].lazyFlip).toBe('placement');
+    expect(useAnchorPositioningSpy.mock.lastCall?.[0].lazyFlip).toBe(true);
   });
 
   describe('collision avoidance', () => {

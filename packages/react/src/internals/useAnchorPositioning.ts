@@ -162,21 +162,10 @@ export function useAnchorPositioning(
 
   const [arrow, setArrow] = React.useState<Element | null>(null);
 
-  // `null` until the first position is computed.
-  const [isPositioned, setIsPositioned] = React.useState<boolean | null>(null);
-  // The placement a lazily flipped popup stays on.
-  const [locked, setLocked] = React.useState<{ side: PhysicalSide; align: Align } | null>(null);
-
+  const [isPositioned, setIsPositioned] = React.useState(false);
   if (!mounted && isPositioned) {
     setIsPositioned(false);
   }
-  if (!mounted && locked) {
-    setLocked(null);
-  }
-
-  const locksAlign = lazyFlip === 'placement';
-  const inputSide = locked ? locked.side : requestedSide;
-  const inputAlign = locked && locksAlign ? locked.align : alignParam;
 
   const positionRef = React.useRef<PositionResult | null>(null);
 
@@ -224,15 +213,15 @@ export function useAnchorPositioning(
   const { side: avoidSide, align: avoidAlign, fallbackAxisSide = 'end' } = collisionAvoidance;
 
   const {
-    side: anchoredSide,
-    align: anchoredAlign,
+    side: physicalSide,
+    align,
     anchorHidden,
     arrowUncentered,
     update,
   } = useAnchor(reference, positioner, {
     enabled: mounted,
-    side: inputSide,
-    align: inputAlign,
+    side: requestedSide,
+    align: alignParam,
     // eslint-disable-next-line react-hooks/exhaustive-deps
     sideOffset: React.useMemo(() => adaptOffset(sideOffset), [sideOffset, sideParam, isRtl]),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -245,6 +234,7 @@ export function useAnchorPositioning(
       align: avoidAlign,
       fallbackAxisSide,
     },
+    lazyFlip,
     sticky: sticky || shift?.crossAxis,
     trackAnchor: !disableAnchorTracking,
     arrow,
@@ -256,15 +246,6 @@ export function useAnchorPositioning(
       place();
       if (!isPositioned) {
         setIsPositioned(true);
-      }
-
-      // Locks the flipped side, and the alignment too when the consumer opts in, while filtering
-      // resizes the popup.
-      if (
-        lazyFlip &&
-        (position.side !== inputSide || (locksAlign && position.align !== inputAlign))
-      ) {
-        setLocked({ side: position.side, align: position.align });
       }
     },
   });
@@ -313,10 +294,6 @@ export function useAnchorPositioning(
     }
   }, [mounted, anchorDep, isAnchorFunction, updateAnchor]);
 
-  // Kept while the popup is closed, so a reopened popup starts from its last side.
-  const physicalSide = isPositioned === null ? requestedSide : anchoredSide;
-  const align = isPositioned === null ? alignParam : anchoredAlign;
-
   useIsoLayoutEffect(() => {
     const context = {
       open,
@@ -338,9 +315,9 @@ export function useAnchorPositioning(
   return React.useMemo(() => {
     return {
       positionerStyles: {
-        // Default to `fixed` when not positioned to prevent `autoFocus` scroll jumps.
-        // This ensures the popup is inside the viewport initially before it gets positioned.
-        position: isPositioned ? positionMethod : 'fixed',
+        // Keeps the popup inside the viewport until it's positioned, to prevent `autoFocus` scroll
+        // jumps. Positioning sets the `positionMethod` on the element.
+        position: 'fixed',
         // Constant, so that React doesn't overwrite the placement that positioning sets.
         left: 0,
         top: 0,
@@ -355,14 +332,14 @@ export function useAnchorPositioning(
       } as React.CSSProperties,
       arrowStyles: { position: 'absolute' as const },
       arrowRef: setArrow,
-      arrowUncentered: isPositioned === null || arrowUncentered,
+      arrowUncentered,
       side,
       align,
       anchorHidden,
-      isPositioned: Boolean(isPositioned),
+      isPositioned,
       update,
     };
-  }, [isPositioned, positionMethod, side, align, anchorHidden, arrowUncentered, update]);
+  }, [isPositioned, side, align, anchorHidden, arrowUncentered, update]);
 }
 
 export interface UseAnchorPositioningSharedParameters {
@@ -524,10 +501,9 @@ export interface UseAnchorPositioningParameters extends UseAnchorPositioningShar
   collisionAvoidance: CollisionAvoidance;
   shift?: { crossAxis?: boolean | undefined } | undefined;
   /**
-   * Locks a flipped placement so it doesn't flip back eagerly while filtering resizes the
-   * popup. `true` locks the side only; `'placement'` also locks the alignment.
+   * Locks a flipped placement so it doesn't flip back eagerly while filtering resizes the popup.
    */
-  lazyFlip?: boolean | 'placement' | undefined;
+  lazyFlip?: boolean | undefined;
   /**
    * Replaces the measured anchor rect. Used by Preview Card to position against a specific inline
    * line box.
