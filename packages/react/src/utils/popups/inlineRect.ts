@@ -1,5 +1,5 @@
 import type * as React from 'react';
-import type { VirtualElement } from '@floating-ui/dom';
+import type { VirtualElement } from '@floating-ui/react-dom';
 import { isElement } from '@floating-ui/utils/dom';
 import type { GetAnchorRect } from './positioning/types';
 

@@ -24,10 +24,6 @@ allowBuilds:
 #
 # Remove each entry once the parent dependency ships the fixed version on its own.
 overrides:
-  '@floating-ui/core': https://pkg.pr.new/@floating-ui/core@2b35673
-  '@floating-ui/dom': https://pkg.pr.new/@floating-ui/dom@2b35673
-  '@floating-ui/react-dom': https://pkg.pr.new/@floating-ui/react-dom@2b35673
-  '@floating-ui/utils': https://pkg.pr.new/@floating-ui/utils@2b35673
   # Screen recording is not needed for the tests and pulls in ffmpeg-static.
   '@guidepup/setup>@guidepup/record': '-'
   # via lerna -> minimatch, eslint-plugin-* -> minimatch (GHSA-3jxr-9vmj-r5cp)
@@ -77,6 +73,7 @@ minimumReleaseAgeExclude:
 # Drop exemptions from minimumReleaseAgeExclude once the lockfile stops resolving them,
 # so the security-update entries Renovate adds do not accumulate.
 minimumReleaseAgeExcludePrune: true
+trustPolicy: no-downgrade
 # Skip trust-policy checks for packages published more than 365 days ago.
 # Several widely-used legacy packages in the current dependency tree have releases that dropped
 # provenance attestation, triggering false-positive trust-downgrade errors. Packages that old have

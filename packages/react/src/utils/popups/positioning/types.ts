@@ -1,4 +1,4 @@
-import type { Dimensions, Side as PhysicalSide } from '@floating-ui/dom';
+import type { Dimensions, Side as PhysicalSide } from '@floating-ui/react-dom';
 import type { AnchorOptions } from '@floating-ui/react-dom/anchor';
 
 export type {
@@ -15,7 +15,7 @@ export type {
   Rect,
   ReferenceElement as ReferenceType,
   VirtualElement,
-} from '@floating-ui/dom';
+} from '@floating-ui/react-dom';
 
 /**
  * The styles that place the positioner.

@@ -18,6 +18,7 @@ import { popupTransitionStateMapping } from '../../utils/popups/popupStateMappin
 import type { Side, Align } from '../../internals/useAnchorPositioning';
 import type { TransitionStatus } from '../../internals/useTransitionStatus';
 import { useSelectPositionerContext } from '../positioner/SelectPositionerContext';
+import { getCssDimensions } from '../../utils/getCssDimensions';
 import { styleDisableScrollbar } from '../../utils/styles';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { clearStyles, getMaxScrollTop, LIST_FUNCTIONAL_STYLES } from './utils';
@@ -544,17 +545,7 @@ function getViewportSize(positioner: HTMLElement) {
 
 function getPositionerScale(positioner: HTMLElement) {
   const rect = positioner.getBoundingClientRect();
-  const styles = getComputedStyle(positioner);
-  const { offsetWidth, offsetHeight } = positioner;
-  const width = parseFloat(styles.width);
-  const height = parseFloat(styles.height);
-  // The computed size keeps fractions, but doesn't always describe the border box.
-  if (Math.round(width) !== offsetWidth || Math.round(height) !== offsetHeight) {
-    return {
-      x: Math.round(rect.width) / offsetWidth || 1,
-      y: Math.round(rect.height) / offsetHeight || 1,
-    };
-  }
+  const { width, height } = getCssDimensions(positioner);
   return { x: rect.width / width || 1, y: rect.height / height || 1 };
 }
 
