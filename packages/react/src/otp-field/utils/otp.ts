@@ -3,6 +3,7 @@ interface OTPValidationConfig {
   getRootPattern: (length: number) => string;
   regexp: RegExp;
   inputMode: 'numeric' | 'text';
+  acceptsDigits: boolean;
 }
 
 export type OTPValidationType = 'numeric' | 'alpha' | 'alphanumeric' | 'none';
@@ -13,18 +14,21 @@ const OTP_VALIDATION_CONFIG: Record<Exclude<OTPValidationType, 'none'>, OTPValid
     getRootPattern: (length) => `\\d{${length}}`,
     regexp: /[^\d]/g,
     inputMode: 'numeric',
+    acceptsDigits: true,
   },
   alpha: {
     slotPattern: '[a-zA-Z]{1}',
     getRootPattern: (length) => `[a-zA-Z]{${length}}`,
     regexp: /[^a-zA-Z]/g,
     inputMode: 'text',
+    acceptsDigits: false,
   },
   alphanumeric: {
     slotPattern: '[a-zA-Z0-9]{1}',
     getRootPattern: (length) => `[a-zA-Z0-9]{${length}}`,
     regexp: /[^a-zA-Z0-9]/g,
     inputMode: 'text',
+    acceptsDigits: true,
   },
 };
 
@@ -36,8 +40,21 @@ export function stripOTPWhitespace(value: string | null | undefined) {
   return (value ?? '').replace(/\s/g, '');
 }
 
+// Arabic-Indic, Persian and fullwidth digits, the same numeral systems Number Field accepts.
+// Each range starts on a multiple of 16, so a digit's value is its code point modulo 16.
+const NON_ASCII_DIGITS_RE = /[٠-٩۰-۹０-９]/g;
+
+function toASCIIDigits(value: string) {
+  return value.replace(NON_ASCII_DIGITS_RE, (digit) => String(digit.charCodeAt(0) % 16));
+}
+
 function applyOTPValidation(value: string, validation: OTPValidationConfig | null) {
-  return validation ? value.replace(validation.regexp, '') : value;
+  if (!validation) {
+    return value;
+  }
+
+  const digitsValue = validation.acceptsDigits ? toASCIIDigits(value) : value;
+  return digitsValue.replace(validation.regexp, '');
 }
 
 /**
