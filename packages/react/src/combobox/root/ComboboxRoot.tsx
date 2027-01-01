@@ -56,7 +56,6 @@ export type ComboboxRootProps<
   | 'formAutoComplete'
   | 'submitOnItemClick'
   | 'autoHighlight'
-  | 'keepHighlight'
   | 'highlightItemOnHover'
   | 'itemToStringLabel'
   | 'itemToStringValue'

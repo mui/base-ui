@@ -14535,6 +14535,43 @@ describe('<Combobox.Root />', () => {
     });
   });
 
+  describe('prop: keepHighlight', () => {
+    it('selects the highlighted item on Enter after the pointer leaves the list', async () => {
+      const { user } = await render(
+        <Combobox.Root items={['apple', 'banana']} autoHighlight keepHighlight>
+          <Combobox.Input />
+          <Combobox.Portal>
+            <Combobox.Positioner>
+              <Combobox.Popup>
+                <Combobox.List>
+                  {(item: string) => (
+                    <Combobox.Item key={item} value={item}>
+                      {item}
+                    </Combobox.Item>
+                  )}
+                </Combobox.List>
+              </Combobox.Popup>
+            </Combobox.Positioner>
+          </Combobox.Portal>
+        </Combobox.Root>,
+      );
+
+      const input = screen.getByRole<HTMLInputElement>('combobox');
+      await user.click(input);
+      await user.type(input, 'ap');
+
+      const apple = await screen.findByRole('option', { name: 'apple' });
+      await waitFor(() => expect(apple).toHaveAttribute('data-highlighted'));
+
+      await hoverItem(user, apple);
+      fireEvent.pointerLeave(apple, { pointerType: 'mouse', relatedTarget: document.body });
+      expect(apple).toHaveAttribute('data-highlighted');
+
+      await user.keyboard('{Enter}');
+      await waitFor(() => expect(input).toHaveValue('apple'));
+    });
+  });
+
   describe('prop: highlightItemOnHover', () => {
     it('highlights an item on mouse move by default', async () => {
       const { user } = await render(
