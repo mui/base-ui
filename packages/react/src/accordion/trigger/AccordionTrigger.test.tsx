@@ -1,4 +1,4 @@
-import { expect, describe, it } from 'vitest';
+import { expect, vi, describe, it } from 'vitest';
 import { Accordion } from '@base-ui/react/accordion';
 import { screen } from '@mui/internal-test-utils';
 import { describeConformance, createRenderer } from '#test-utils';
@@ -17,6 +17,30 @@ describe('<Accordion.Trigger />', () => {
         </Accordion.Root>,
       ),
   }));
+
+  it('reports the rendered trigger to both the item and root change handlers', async () => {
+    const onOpenChange = vi.fn();
+    const onValueChange = vi.fn();
+    const { user } = await render(
+      <Accordion.Root onValueChange={onValueChange}>
+        <Accordion.Item value="item" onOpenChange={onOpenChange}>
+          <Accordion.Header>
+            <Accordion.Trigger nativeButton={false} render={<span />}>
+              <strong>Trigger</strong>
+            </Accordion.Trigger>
+          </Accordion.Header>
+          <Accordion.Panel>Panel</Accordion.Panel>
+        </Accordion.Item>
+      </Accordion.Root>,
+    );
+
+    const trigger = screen.getByRole('button', { name: 'Trigger' });
+    await user.click(screen.getByText('Trigger'));
+
+    const details = expect.objectContaining({ reason: 'trigger-press', trigger });
+    expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(true, details);
+    expect(onValueChange).toHaveBeenCalledExactlyOnceWith(['item'], details);
+  });
 
   it('renders the disabled attribute when disabled', async () => {
     await render(

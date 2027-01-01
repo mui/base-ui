@@ -30,7 +30,11 @@ export function useCollapsibleRoot(
 
   const handleTrigger = useStableCallback((event: React.MouseEvent | React.KeyboardEvent) => {
     const nextOpen = !open;
-    const eventDetails = createChangeEventDetails(REASONS.triggerPress, event.nativeEvent);
+    const eventDetails = createChangeEventDetails(
+      REASONS.triggerPress,
+      event.nativeEvent,
+      event.currentTarget,
+    );
 
     onOpenChange(nextOpen, eventDetails);
 

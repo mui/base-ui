@@ -25,6 +25,25 @@ describe('<Collapsible.Trigger />', () => {
     render: (node) => render(<Collapsible.Root>{node}</Collapsible.Root>),
   }));
 
+  it('reports the rendered trigger in onOpenChange details', async () => {
+    const onOpenChange = vi.fn();
+    const { user } = await render(
+      <Collapsible.Root onOpenChange={onOpenChange}>
+        <Collapsible.Trigger nativeButton={false} render={<span />}>
+          <strong>Trigger</strong>
+        </Collapsible.Trigger>
+      </Collapsible.Root>,
+    );
+
+    const trigger = screen.getByRole('button', { name: 'Trigger' });
+    await user.click(screen.getByText('Trigger'));
+
+    expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(
+      true,
+      expect.objectContaining({ reason: 'trigger-press', trigger }),
+    );
+  });
+
   it('renders the disabled attribute when disabled', async () => {
     await render(
       <Collapsible.Root disabled>
