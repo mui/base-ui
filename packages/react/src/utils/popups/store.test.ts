@@ -334,6 +334,32 @@ describe('BasePopupStore', () => {
       expect(store.state.open).toBe(true);
       expect(store.state.extra).toBe(1);
     });
+
+    it.each([
+      {
+        name: 'closes a popup a request opened',
+        from: true,
+        to: false,
+        open: true,
+        calls: [[false]],
+      },
+      { name: 'closes a popup it opened', from: true, to: false, open: false, calls: [[false]] },
+      { name: 'opens the popup by itself', from: false, to: true, open: false, calls: [[true]] },
+      { name: 'accepts an open request', from: false, to: true, open: true, calls: [] },
+      { name: 'does not change', from: false, to: false, open: false, calls: [] },
+      { name: 'is removed', from: true, to: undefined, open: true, calls: [] },
+    ])(
+      'emits openPropChange $calls.length times when the prop $name',
+      ({ from, to, open, calls }) => {
+        const onOpenPropChange = vi.fn();
+        const store = new TestPopupStore(() => {}, { open, openProp: from });
+        store.context.events.on('openPropChange', onOpenPropChange);
+
+        store.applyOpenProp(to);
+
+        expect(onOpenPropChange.mock.calls).toEqual(calls);
+      },
+    );
   });
 
   describe('setOpen', () => {

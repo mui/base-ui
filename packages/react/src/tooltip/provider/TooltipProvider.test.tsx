@@ -2,7 +2,13 @@ import { expect, describe, beforeEach, it, vi } from 'vitest';
 import * as React from 'react';
 import { Tooltip } from '@base-ui/react/tooltip';
 import { act, screen, fireEvent, flushMicrotasks, waitFor } from '@mui/internal-test-utils';
-import { advanceReactClock, createRenderer, isJSDOM, resetBrowserPointer } from '#test-utils';
+import {
+  advanceReactClock,
+  createRenderer,
+  enterWithMouse,
+  isJSDOM,
+  resetBrowserPointer,
+} from '#test-utils';
 import { OPEN_DELAY } from '../utils/constants';
 
 describe('<Tooltip.Provider />', () => {
@@ -56,6 +62,60 @@ describe('<Tooltip.Provider />', () => {
     await user.hover(other);
     expect(other).toHaveAttribute('data-popup-open');
     expect(second).toHaveAttribute('data-popup-open');
+  });
+
+  describe.skipIf(isJSDOM)('returning to a trigger', () => {
+    clock.withFakeTimers();
+
+    it('keeps its tooltip open after a sibling closed it', async () => {
+      await render(
+        <Tooltip.Provider delay={0}>
+          {['One', 'Two'].map((name, index) => (
+            <Tooltip.Root key={name}>
+              <Tooltip.Trigger
+                style={{
+                  position: 'fixed',
+                  left: 300,
+                  top: 260 + index * 20,
+                  width: 80,
+                  height: 20,
+                }}
+              >
+                {name}
+              </Tooltip.Trigger>
+              <Tooltip.Portal>
+                <Tooltip.Positioner side="right" align="start" sideOffset={24}>
+                  <Tooltip.Popup style={{ width: 250, height: 150 }}>Content</Tooltip.Popup>
+                </Tooltip.Positioner>
+              </Tooltip.Portal>
+            </Tooltip.Root>
+          ))}
+        </Tooltip.Provider>,
+        { strict: false },
+      );
+      const first = screen.getByRole('button', { name: 'One' });
+      const second = screen.getByRole('button', { name: 'Two' });
+
+      enterWithMouse(first, { clientX: 350, clientY: 274 });
+      await tick(16);
+      expect(first).toHaveAttribute('data-popup-open');
+
+      fireEvent.mouseLeave(first, { relatedTarget: second, clientX: 352, clientY: 281 });
+      enterWithMouse(second, { clientX: 352, clientY: 281 });
+      await tick(16);
+      expect(first).not.toHaveAttribute('data-popup-open');
+      expect(second).toHaveAttribute('data-popup-open');
+
+      fireEvent.mouseLeave(second, { relatedTarget: first, clientX: 352, clientY: 279 });
+      enterWithMouse(first, { clientX: 352, clientY: 279 });
+      await tick(16);
+      expect(first).toHaveAttribute('data-popup-open');
+
+      // Longer than the safe polygon waits for the pointer to reach the popup.
+      await tick(100);
+      expect(first).toHaveAttribute('data-popup-open');
+      expect(second).not.toHaveAttribute('data-popup-open');
+    });
   });
 
   it.skipIf(!isJSDOM)(

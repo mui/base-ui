@@ -1626,6 +1626,33 @@ describe('<Menu.Root />', () => {
     });
 
     describe('prop: modal', () => {
+      it('restores the backdrop when the parent reopens a hover-opened menu', async () => {
+        let setOpen!: (open: boolean) => void;
+
+        function ControlledMenu() {
+          const [open, set] = React.useState(false);
+          setOpen = set;
+          return (
+            <TestMenu
+              rootProps={{ modal: true, open, onOpenChange: set }}
+              triggerProps={{ openOnHover: true, delay: 0 }}
+            />
+          );
+        }
+
+        await render(<ControlledMenu />);
+        enterWithMouse(screen.getByRole('button', { name: 'Toggle' }));
+        expect(screen.getByTestId('menu-positioner').previousElementSibling).toBe(null);
+
+        await act(async () => setOpen(false));
+        expect(screen.queryByTestId('menu-positioner')).toBe(null);
+        await act(async () => setOpen(true));
+        expect(screen.getByTestId('menu-positioner').previousElementSibling).toHaveAttribute(
+          'role',
+          'presentation',
+        );
+      });
+
       it('should render an internal backdrop when `true`', async () => {
         const { user } = await render(
           <div>

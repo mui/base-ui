@@ -1,5 +1,6 @@
 'use client';
 import * as ReactDOM from 'react-dom';
+import { NOOP } from '@base-ui/utils/empty';
 import { ownerDocument } from '@base-ui/utils/owner';
 import { addEventListener } from '@base-ui/utils/addEventListener';
 import { mergeCleanups } from '@base-ui/utils/mergeCleanups';
@@ -8,7 +9,7 @@ import { closest, contains, getTarget } from '@base-ui/utils/shadowDom';
 import { isElement } from '@floating-ui/utils/dom';
 import { createChangeEventDetails } from '../../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../../internals/reasons';
-import type { FloatingUIOpenChangeDetails, HTMLProps } from '../../../internals/types';
+import type { HTMLProps } from '../../../internals/types';
 import type { PopupInteractionStore, PopupInteractionContext } from '../types';
 import type { PopupTreeRegistry } from '../tree/PopupTreeRegistry';
 import { isInteractiveElement, isTargetInsideEnabledTrigger } from '../element';
@@ -113,6 +114,15 @@ function createHoverIntent(store: PopupInteractionStore) {
   let pointerType: string | undefined;
   let activeOptions: HoverTriggerOptions | undefined;
   let interactedInside = false;
+  let closedByHover = false;
+
+  // The open event of a session that the `open` prop ended. The context keeps it, as a press on the
+  // trigger still reads it, but it says nothing about how the popup opens next.
+  let endedOpenEvent: Event | undefined;
+
+  // Changes when the popup closes, or the `open` prop opens it without a request. The safe polygon's
+  // timeout outlives its listener, so it compares this to leave a later session alone.
+  let session = 0;
 
   let canRest = false;
   let restPending = false;
@@ -122,14 +132,20 @@ function createHoverIntent(store: PopupInteractionStore) {
 
   let blockedElements: PointerEventsElement[] | undefined;
 
+  function getOpenEventType() {
+    const { openEvent } = context;
+
+    return openEvent === endedOpenEvent ? undefined : openEvent?.type;
+  }
+
   function isOpenedByHover() {
-    const type = context.openEvent?.type;
+    const type = getOpenEventType();
 
     return type?.includes('mouse') && type !== 'mousedown';
   }
 
   function isClickLikeOpen() {
-    return interactedInside || ['click', 'mousedown'].includes(context.openEvent?.type as string);
+    return interactedInside || ['click', 'mousedown'].includes(getOpenEventType() as string);
   }
 
   function clearRest() {
@@ -156,9 +172,17 @@ function createHoverIntent(store: PopupInteractionStore) {
    * and rest detection. Mouse movement can't open the popup until a trigger is entered again.
    */
   function cancel() {
-    stopSafePolygon();
-    cancelPendingOpen();
+    release();
     canRest = false;
+  }
+
+  /**
+   * Clears the timers and the safe polygon, such as when a trigger unmounts or moves to another
+   * store.
+   */
+  function release() {
+    cancelPendingOpen();
+    stopSafePolygon();
   }
 
   /**
@@ -239,10 +263,37 @@ function createHoverIntent(store: PopupInteractionStore) {
   // cancels a pending open. The emitter lives as long as this intent, so it needs no cleanup.
   events.on('droppedClose', cancel);
 
+  // A trigger can stop listening for hover while its close delay is still pending.
+  events.on('openChange', (details) => {
+    closedByHover = !details.open && details.reason === REASONS.triggerHover;
+    if (!details.open) {
+      session += 1;
+      cancel();
+    }
+  });
+
+  events.on('openPropChange', (open) => {
+    if (open) {
+      closedByHover = false;
+    } else {
+      // A pointer resting on the trigger can open a popup that hover opened again, but not one that
+      // a press opened.
+      if (isClickLikeOpen()) {
+        canRest = false;
+      }
+
+      endedOpenEvent = context.openEvent;
+    }
+
+    session += 1;
+    release();
+  });
+
   return {
     cancelPendingOpen,
     block,
     unblock,
+    release,
 
     /**
      * Forgets the interaction once the popup has closed.
@@ -252,14 +303,6 @@ function createHoverIntent(store: PopupInteractionStore) {
       restPending = false;
       interactedInside = false;
       unblock();
-    },
-
-    /**
-     * Clears the timers and the safe polygon when a trigger unmounts or moves to another store.
-     */
-    release() {
-      cancelPendingOpen();
-      stopSafePolygon();
     },
 
     /**
@@ -278,9 +321,6 @@ function createHoverIntent(store: PopupInteractionStore) {
       triggerElementRef: Latest<Element | null>,
     ): [props: HTMLProps, attach: () => () => void] {
       const polygonTimeout = new Timeout();
-
-      // Whether the last close was caused by hovering out of a trigger.
-      let closedByHover = false;
 
       function open(event: MouseEvent, trigger: Element) {
         const { enabled, shouldOpen } = latestOptions.current;
@@ -360,21 +400,10 @@ function createHoverIntent(store: PopupInteractionStore) {
         },
 
         () => {
-          function onOpenChange(details: FloatingUIOpenChangeDetails) {
-            closedByHover = !details.open && details.reason === REASONS.triggerHover;
-
-            if (!details.open) {
-              cancel();
-            }
-          }
-
-          events.on('openChange', onOpenChange);
-          const stopListening = () => events.off('openChange', onOpenChange);
-
           const trigger = triggerElementRef.current as HTMLElement | null;
 
           if (!isElement(trigger)) {
-            return stopListening;
+            return NOOP;
           }
 
           function onMouseEnter(event: MouseEvent) {
@@ -421,16 +450,22 @@ function createHoverIntent(store: PopupInteractionStore) {
               return;
             }
 
+            if (!store.select('open')) {
+              openChangeTimeout.clear();
+
+              // A tooltip click can clear the event while the parent still has an open request.
+              if (!getOpenEventType() && !store.state?.open) {
+                return;
+              }
+            }
+
             const options = latestOptions.current;
             const positioning = context.positioning ?? options.getPositioning?.();
 
             if (!options.disableSafePolygon && positioning) {
-              if (!store.select('open')) {
-                openChangeTimeout.clear();
-              }
-
               const currentTrigger = triggerElementRef.current;
               const doc = ownerDocument(store.select('anchorElement'));
+              const leftSession = session;
 
               const handler = safePolygon({
                 ...positioning,
@@ -440,6 +475,10 @@ function createHoverIntent(store: PopupInteractionStore) {
                 tree: store.select('popupTree'),
                 nodeId: store.select('popupNodeId'),
                 onClose() {
+                  if (session !== leftSession) {
+                    return;
+                  }
+
                   unblock();
                   stopSafePolygon();
 
@@ -469,7 +508,6 @@ function createHoverIntent(store: PopupInteractionStore) {
           const { isSubmenuTrigger } = latestOptions.current;
 
           return mergeCleanups(
-            stopListening,
             isSubmenuTrigger &&
               addEventListener(trigger, 'mousemove', onMouseEnter, { once: true }),
             addEventListener(trigger, 'mouseenter', onMouseEnter),
@@ -597,11 +635,15 @@ function createHoverIntent(store: PopupInteractionStore) {
     },
 
     /**
-     * Stops what the popup has in flight when it unmounts.
+     * Stops what the popup has in flight when it unmounts or switches stores.
      */
     releasePopup() {
       childCloseTimeout.clear();
-      cancelPendingOpen();
+      // Navigation Menu switches stores while open. After a close, the trigger may already
+      // have started a new hover delay during the popup's exit.
+      if (store.select('open')) {
+        cancelPendingOpen();
+      }
       unblock();
     },
   };

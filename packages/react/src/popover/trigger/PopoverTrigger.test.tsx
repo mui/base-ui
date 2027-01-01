@@ -293,6 +293,146 @@ describe('<Popover.Trigger />', () => {
     });
   });
 
+  describe('prop: openOnHover', () => {
+    const { clock, render: renderFakeTimers } = createRenderer();
+
+    clock.withFakeTimers();
+
+    let setOpen: (nextOpen: boolean) => void = () => {};
+
+    function ControlledPopover(props: { keepMounted?: boolean }) {
+      const [isOpen, setIsOpen] = React.useState(false);
+      setOpen = setIsOpen;
+      return (
+        <Popover.Root open={isOpen} onOpenChange={setIsOpen}>
+          <Popover.Trigger openOnHover delay={100}>
+            Open
+          </Popover.Trigger>
+          <Popover.Portal keepMounted={props.keepMounted}>
+            <Popover.Positioner>
+              <Popover.Popup>Content</Popover.Popup>
+            </Popover.Positioner>
+          </Popover.Portal>
+        </Popover.Root>
+      );
+    }
+
+    function hover(trigger: HTMLElement) {
+      enterWithMouse(trigger);
+      clock.tick(100);
+    }
+
+    async function closeThroughProp() {
+      await act(async () => setOpen(false));
+      await flushMicrotasks();
+      expect(screen.queryByText('Content')).toBe(null);
+    }
+
+    it('opens on hover after a popover opened by a hover and pinned by a click is closed through the `open` prop', async () => {
+      await renderFakeTimers(<ControlledPopover />);
+      const trigger = screen.getByRole('button', { name: 'Open' });
+
+      hover(trigger);
+      await flushMicrotasks();
+      expect(trigger).toHaveAttribute('data-popup-open');
+      expect(trigger).not.toHaveAttribute('data-pressed');
+
+      fireEvent.click(trigger);
+      await flushMicrotasks();
+      expect(trigger).toHaveAttribute('data-pressed');
+
+      await closeThroughProp();
+
+      fireEvent.mouseLeave(trigger);
+      hover(trigger);
+      await flushMicrotasks();
+
+      expect(screen.queryByText('Content')).not.toBe(null);
+    });
+
+    it('opens again only once the pointer re-enters the trigger after a popover opened by a click is closed through the `open` prop', async () => {
+      await renderFakeTimers(<ControlledPopover />);
+      const trigger = screen.getByRole('button', { name: 'Open' });
+
+      enterWithMouse(trigger);
+      fireEvent.click(trigger);
+      await flushMicrotasks();
+      expect(screen.queryByText('Content')).not.toBe(null);
+
+      await closeThroughProp();
+
+      fireEvent.mouseMove(trigger, { movementX: 5 });
+      clock.tick(100);
+      await flushMicrotasks();
+      expect(screen.queryByText('Content')).toBe(null);
+
+      fireEvent.mouseLeave(trigger);
+      hover(trigger);
+      await flushMicrotasks();
+      expect(screen.queryByText('Content')).not.toBe(null);
+    });
+
+    it('does not reopen a retained popover from a hover delay that was pending when a click opened it, once it is closed through the `open` prop', async () => {
+      await renderFakeTimers(<ControlledPopover keepMounted />);
+      const trigger = screen.getByRole('button', { name: 'Open' });
+
+      enterWithMouse(trigger);
+      clock.tick(50);
+      fireEvent.click(trigger);
+      await flushMicrotasks();
+      expect(trigger).toHaveAttribute('aria-expanded', 'true');
+
+      await act(async () => setOpen(false));
+      await flushMicrotasks();
+      expect(trigger).toHaveAttribute('aria-expanded', 'false');
+
+      clock.tick(100);
+      await flushMicrotasks();
+
+      expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    });
+
+    it('drops a delayed hover close when hover is disabled before Escape closes the popover', async () => {
+      function App({ openOnHover }: { openOnHover: boolean }) {
+        return (
+          <Popover.Root>
+            <Popover.Trigger openOnHover={openOnHover} delay={0} closeDelay={1000}>
+              Open
+            </Popover.Trigger>
+            <Popover.Portal>
+              <Popover.Positioner>
+                <Popover.Popup>Content</Popover.Popup>
+              </Popover.Positioner>
+            </Popover.Portal>
+          </Popover.Root>
+        );
+      }
+
+      const { rerender } = await renderFakeTimers(<App openOnHover />, { strict: false });
+      const trigger = screen.getByRole('button', { name: 'Open' });
+      enterWithMouse(trigger);
+      await flushMicrotasks();
+      fireEvent.mouseLeave(trigger, { relatedTarget: document.body, clientY: -100 });
+      fireEvent.mouseMove(document.body, { clientX: -100, clientY: -100 });
+      clock.tick(100);
+      await flushMicrotasks();
+      expect(trigger).toHaveAttribute('data-popup-open');
+
+      await rerender(<App openOnHover={false} />);
+      await act(async () => trigger.focus());
+      fireEvent.keyDown(trigger, { key: 'Escape' });
+      await flushMicrotasks();
+      expect(screen.queryByText('Content')).toBe(null);
+
+      fireEvent.click(trigger);
+      await flushMicrotasks();
+      expect(trigger).toHaveAttribute('data-pressed');
+      clock.tick(1000);
+      await flushMicrotasks();
+      expect(trigger).toHaveAttribute('data-popup-open');
+    });
+  });
+
   describe('impatient clicks with `openOnHover=true`', () => {
     const { clock, render: renderFakeTimers } = createRenderer();
 

@@ -363,7 +363,11 @@ export class MenuStore<Payload> extends BasePopupStore<
   }
 
   protected prepareOpenPropChange() {
-    return { instantType: undefined };
+    return {
+      instantType: undefined,
+      // Keep the reason through exit, but don't let an earlier hover suppress the next backdrop.
+      openChangeReason: this.state.openProp ? null : this.state.openChangeReason,
+    };
   }
 
   protected prepareUnmount() {
