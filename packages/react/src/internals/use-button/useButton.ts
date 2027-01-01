@@ -135,7 +135,10 @@ export function useButton(parameters: UseButtonParameters = {}): UseButtonReturn
             // Only a native-mode item that isn't a real <button> is excluded.
             if (!isNativeButton || isButtonElement(currentTarget)) {
               event.preventBaseUIHandler();
-              dispatchClickWithModifiers(currentTarget, event);
+              // Match native buttons: holding Space activates the item once, not on every repeat.
+              if (!event.repeat) {
+                dispatchClickWithModifiers(currentTarget, event);
+              }
             }
             return;
           }

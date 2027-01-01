@@ -592,6 +592,41 @@ describe('useButton', () => {
       expect(handleClick).toHaveBeenCalledTimes(1);
     });
 
+    it.each([
+      { name: 'native', native: true },
+      { name: 'non-native', native: false },
+    ])('does not click $name composite buttons again while Space is held', async ({ native }) => {
+      const handleClick = vi.fn();
+
+      function TestButton(props: React.HTMLAttributes<HTMLElement>) {
+        const { getButtonProps } = useButton({ native, composite: true });
+        const Tag = native ? 'button' : 'span';
+
+        return <Tag {...getButtonProps(props)} />;
+      }
+
+      await render(<TestButton tabIndex={0} onClick={handleClick} />);
+
+      const button = screen.getByRole('button');
+
+      await focusElement(button);
+      expect(button).toHaveFocus();
+
+      fireEvent.keyDown(button, { key: ' ' });
+      expect(handleClick).toHaveBeenCalledTimes(1);
+
+      // Repeats are still prevented so that holding the key doesn't scroll the page.
+      expect(fireEvent.keyDown(button, { key: ' ', repeat: true })).toBe(false);
+      expect(fireEvent.keyDown(button, { key: ' ', repeat: true })).toBe(false);
+      expect(handleClick).toHaveBeenCalledTimes(1);
+
+      fireEvent.keyUp(button, { key: ' ' });
+      expect(handleClick).toHaveBeenCalledTimes(1);
+
+      fireEvent.keyDown(button, { key: ' ' });
+      expect(handleClick).toHaveBeenCalledTimes(2);
+    });
+
     it('fires a single click for nested non-native composite buttons', async () => {
       const handleClick = vi.fn();
 
