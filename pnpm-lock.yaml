@@ -186,6 +186,10 @@ settings:
   linkWorkspacePackages: false
 
 overrides:
+  '@floating-ui/core': https://pkg.pr.new/@floating-ui/core@2b35673
+  '@floating-ui/dom': https://pkg.pr.new/@floating-ui/dom@2b35673
+  '@floating-ui/react-dom': https://pkg.pr.new/@floating-ui/react-dom@2b35673
+  '@floating-ui/utils': https://pkg.pr.new/@floating-ui/utils@2b35673
   '@guidepup/setup>@guidepup/record': '-'
   brace-expansion@1: 1.1.22
   brace-expansion@2: 2.1.8
@@ -527,18 +531,18 @@ importers:
         specifier: workspace:*
         version: link:../utils/build
       '@floating-ui/dom':
-        specifier: ^1.8.1
-        version: 1.8.1
+        specifier: https://pkg.pr.new/@floating-ui/dom@2b35673
+        version: https://pkg.pr.new/@floating-ui/dom@2b35673
+      '@floating-ui/react-dom':
+        specifier: https://pkg.pr.new/@floating-ui/react-dom@2b35673
+        version: https://pkg.pr.new/@floating-ui/react-dom@2b35673(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@floating-ui/utils':
-        specifier: ^0.2.13
-        version: 0.2.13
+        specifier: https://pkg.pr.new/@floating-ui/utils@2b35673
+        version: https://pkg.pr.new/@floating-ui/utils@2b35673
     devDependencies:
       '@date-fns/tz':
         specifier: 1.5.0
         version: 1.5.0
-      '@floating-ui/react-dom':
-        specifier: 2.1.10
-        version: 2.1.10(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@testing-library/react':
         specifier: 16.3.3
         version: 16.3.3(@testing-library/dom@10.4.2)(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -586,8 +590,8 @@ importers:
         specifier: ^7.29.7 || ^8.0.0
         version: 8.1.8
       '@floating-ui/utils':
-        specifier: ^0.2.13
-        version: 0.2.13
+        specifier: https://pkg.pr.new/@floating-ui/utils@2b35673
+        version: https://pkg.pr.new/@floating-ui/utils@2b35673
       reselect:
         specifier: ^5.4.0
         version: 5.4.0
@@ -1843,20 +1847,28 @@ packages:
       '@noble/hashes':
         optional: true
 
-  '@floating-ui/core@1.8.1':
-    resolution: {integrity: sha512-ICELHXRERaMRzWhB8/3NbOyS+2C/bCmb1xblaZnXoI8Uv5L1vRLtw7ZHKKWC3OXstsWfBxQQRYFWnJbE4pR1lA==}
+  '@floating-ui/core@https://pkg.pr.new/@floating-ui/core@2b35673':
+    resolution: {integrity: sha512-jZ+lL9mfFtcOMTFdT4XlpOWhoBm4snPx4aA05d18k9aK6UEhyWcHCg6dCSq9jl/Om1VVTDPPHJJTfMe59TfsCQ==, tarball: https://pkg.pr.new/@floating-ui/core@2b35673}
+    version: 1.8.1
 
-  '@floating-ui/dom@1.8.1':
-    resolution: {integrity: sha512-KNnegGZCJPfvsRRI8EdkX2iV2VLeUgpRg2H7kN4a7YlYLHP1bT3KtN9PDMVdHRbKVSNiZTtyo+fLuVWFJ+RvxQ==}
+  '@floating-ui/dom@https://pkg.pr.new/@floating-ui/dom@2b35673':
+    resolution: {integrity: sha512-auetG9pDapvfaYfAIHGikARpjEGV4bClEUzrKYCNuR8b8YzBNw9M8QRyj+odyiG9Q34Kw17XWCbrdXxTHH3njQ==, tarball: https://pkg.pr.new/@floating-ui/dom@2b35673}
+    version: 1.8.1
 
-  '@floating-ui/react-dom@2.1.10':
-    resolution: {integrity: sha512-rbjyfi7cBNlrZQ1lV1v1WDz3U8C9licdR8uN0f2c3k3Oe7ows+ZEX8wXeMAeJDPaum007laTEP2P3KesMNOd3Q==}
+  '@floating-ui/react-dom@https://pkg.pr.new/@floating-ui/react-dom@2b35673':
+    resolution: {integrity: sha512-6KRXTHR3XmigQXzjvNSZuboAnPUJHWuLnn2cjsqIvgPxPWr4ft9N0MVHWspBXu1lnOLvXHLDTY3Zcii8NcV1rg==, tarball: https://pkg.pr.new/@floating-ui/react-dom@2b35673}
+    version: 2.1.10
     peerDependencies:
+      '@types/react': '>=16.8.0'
       react: '>=16.8.0'
       react-dom: '>=16.8.0'
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
 
-  '@floating-ui/utils@0.2.13':
-    resolution: {integrity: sha512-5dSoJ3TQsGLtUbvINWs/cpQv8VIzMF7s3axJYsYdhE7D8CFVwT60c3RTEuXZVCmwlIp36dqaeBQ5mvy4c0A2jg==}
+  '@floating-ui/utils@https://pkg.pr.new/@floating-ui/utils@2b35673':
+    resolution: {integrity: sha512-MqZd1pggT3ef2QpR71CXKDyu9vCtu9wb5/Bji11CNPPV4bWPZHAHeM7SCe545KlZThkzlwXZeYrSK4eknqUmuQ==, tarball: https://pkg.pr.new/@floating-ui/utils@2b35673}
+    version: 0.2.13
 
   '@gar/promise-retry@1.0.3':
     resolution: {integrity: sha512-GmzA9ckNokPypTg10pgpeHNQe7ph+iIKKmhKu3Ob9ANkswreCx7R3cKmY781K8QK3AqVL3xVh9A42JvIAbkkSA==}
@@ -10895,22 +10907,24 @@ snapshots:
 
   '@exodus/bytes@1.16.0': {}
 
-  '@floating-ui/core@1.8.1':
+  '@floating-ui/core@https://pkg.pr.new/@floating-ui/core@2b35673':
     dependencies:
-      '@floating-ui/utils': 0.2.13
+      '@floating-ui/utils': https://pkg.pr.new/@floating-ui/utils@2b35673
 
-  '@floating-ui/dom@1.8.1':
+  '@floating-ui/dom@https://pkg.pr.new/@floating-ui/dom@2b35673':
     dependencies:
-      '@floating-ui/core': 1.8.1
-      '@floating-ui/utils': 0.2.13
+      '@floating-ui/core': https://pkg.pr.new/@floating-ui/core@2b35673
+      '@floating-ui/utils': https://pkg.pr.new/@floating-ui/utils@2b35673
 
-  '@floating-ui/react-dom@2.1.10(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@floating-ui/react-dom@https://pkg.pr.new/@floating-ui/react-dom@2b35673(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
-      '@floating-ui/dom': 1.8.1
+      '@floating-ui/dom': https://pkg.pr.new/@floating-ui/dom@2b35673
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
+    optionalDependencies:
+      '@types/react': 19.3.4
 
-  '@floating-ui/utils@0.2.13': {}
+  '@floating-ui/utils@https://pkg.pr.new/@floating-ui/utils@2b35673': {}
 
   '@gar/promise-retry@1.0.3': {}
 
@@ -12694,7 +12708,7 @@ snapshots:
 
   '@radix-ui/react-popper@1.5.3(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
-      '@floating-ui/react-dom': 2.1.10(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@floating-ui/react-dom': https://pkg.pr.new/@floating-ui/react-dom@2b35673(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@radix-ui/react-arrow': 1.1.23(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@radix-ui/react-compose-refs': 1.1.7(@types/react@19.3.4)(react@19.3.1)
       '@radix-ui/react-context': 1.3.2(@types/react@19.3.4)(react@19.3.1)
