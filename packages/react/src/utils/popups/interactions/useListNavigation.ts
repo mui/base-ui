@@ -18,6 +18,8 @@ import {
   isIndexOutOfListBounds,
 } from '../../../internals/composite/listIndex';
 import type { gridNavigation } from './gridNavigation';
+import type { pageNavigation } from './pageNavigation';
+import { PAGE_DOWN, PAGE_UP } from '../../../internals/composite/composite';
 import { ARROW_DOWN, ARROW_LEFT, ARROW_RIGHT, ARROW_UP } from '../constants';
 import {
   getFloatingFocusElement,
@@ -182,6 +184,8 @@ export interface UseListNavigationProps {
    * Computes two-dimensional list navigation for grid-capable consumers.
    */
   grid?: typeof gridNavigation | null | undefined;
+  /** Computes PageUp and PageDown navigation for vertical lists that support it. */
+  page?: typeof pageNavigation | undefined;
   /**
    * Whether Tab closes the open list the same way Shift+Tab does.
    * @default false
@@ -291,6 +295,7 @@ function createListNavigation(
       loopFocus = false,
       allowEscape = false,
       grid,
+      page,
     } = getProps();
     const { key } = event;
     const list = listRef.current;
@@ -333,6 +338,28 @@ function createListNavigation(
     if ((key === 'Home' || key === 'End') && !isTypeableCombobox(store.select('anchorElement'))) {
       stopEvent(event);
       navigate(key === 'Home' ? minIndex : maxIndex, event);
+    }
+
+    // Browsers use the page keys with modifiers for their own shortcuts, such as switching tabs.
+    const hasModifier = event.ctrlKey || event.metaKey || event.altKey || event.shiftKey;
+
+    if (page && (key === PAGE_UP || key === PAGE_DOWN) && !hasModifier && minIndex <= maxIndex) {
+      stopEvent(event);
+
+      const pageIndex = page(
+        list,
+        startIndex,
+        key === PAGE_UP,
+        disabledIndices,
+        minIndex,
+        maxIndex,
+      );
+
+      if (pageIndex !== startIndex) {
+        navigate(pageIndex, event);
+      }
+
+      return;
     }
 
     // Grid navigation is injected by grid-capable consumers so non-grid

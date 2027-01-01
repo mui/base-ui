@@ -13,6 +13,7 @@ import { useValueAsRef } from '@base-ui/utils/useValueAsRef';
 import { EMPTY_ARRAY, EMPTY_OBJECT } from '@base-ui/utils/empty';
 import { useClick } from '../../utils/popups/interactions/useClick';
 import { useDismiss } from '../../utils/popups/interactions/useDismiss';
+import { pageNavigation } from '../../utils/popups/interactions/pageNavigation';
 import { useListNavigation } from '../../utils/popups/interactions/useListNavigation';
 import { usePopupTypeahead } from '../../utils/popups/interactions/usePopupTypeahead';
 import { SelectDisabledContext, SelectRootContext } from './SelectRootContext';
@@ -346,6 +347,7 @@ export function SelectRootInternal<Value, Multiple extends boolean | undefined =
     activeIndex,
     selectedIndex: navigationSelectedIndex,
     disabledIndices: EMPTY_ARRAY,
+    page: pageNavigation,
     virtual: filterable,
     // A filterable select keeps DOM focus on its input. Like an ordinary select, it opens on the
     // selected option; without one, keyboard opens highlight the first option, or the last with

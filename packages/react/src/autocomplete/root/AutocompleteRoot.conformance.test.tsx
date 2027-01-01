@@ -73,6 +73,7 @@ describe('<Autocomplete.Root />', () => {
     itemRole: 'option',
     focusModel: 'virtual',
     homeEnd: false,
+    pageKeys: true,
     enterSpaceOpen: false,
     // An item is highlighted on opening only with `autoHighlight`.
     keyboardOpenHighlights: false,
