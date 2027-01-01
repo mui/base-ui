@@ -31,6 +31,7 @@ describe('useToastLabelPart', () => {
         <Toast.Provider>
           <Toast.Viewport>
             <Toast.Root toast={toast} data-testid="root">
+              {field === 'description' && <Toast.Title>Title</Toast.Title>}
               {node}
             </Toast.Root>
           </Toast.Viewport>
@@ -180,6 +181,7 @@ describe('useToastLabelPart', () => {
           <Toast.Provider>
             <Toast.Viewport>
               <Toast.Root toast={{ id: 'test' }} data-testid="root">
+                {field === 'description' && <Toast.Title>Title</Toast.Title>}
                 <Part id="part">{content}</Part>
               </Toast.Root>
             </Toast.Viewport>
@@ -207,6 +209,7 @@ describe('useToastLabelPart', () => {
           <Toast.Provider>
             <Toast.Viewport>
               <Toast.Root toast={{ id: 'test' }} data-testid="root">
+                {field === 'description' && <Toast.Title>Title</Toast.Title>}
                 {parts !== 'new' && (
                   <Part key="old" id="old-part">
                     Old
@@ -241,6 +244,7 @@ describe('useToastLabelPart', () => {
           <Toast.Provider>
             <Toast.Viewport>
               <Toast.Root toast={{ id: 'test' }} data-testid="root">
+                {field === 'description' && <Toast.Title>Title</Toast.Title>}
                 <Part id="old-part" render={oldRender}>
                   Old
                 </Part>

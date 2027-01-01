@@ -14,7 +14,8 @@ import { transitionStatusMapping } from '../../internals/stateAttributesMapping'
 import type { TransitionStatus } from '../../internals/useTransitionStatus';
 import { useToastProviderContext } from '../provider/ToastProviderContext';
 import type { StateAttributesMapping } from '../../internals/getStateAttributesProps';
-import { useRenderElement } from '../../internals/useRenderElement';
+import { getRenderElementProps, useRenderElement } from '../../internals/useRenderElement';
+import { resolveRenderedAriaLabel } from '../../internals/resolveRenderedAriaLabel';
 import { useOpenChangeComplete } from '../../internals/useOpenChangeComplete';
 import {
   BASE_UI_SWIPE_IGNORE_SELECTOR,
@@ -367,13 +368,22 @@ export const ToastRoot = React.forwardRef(function ToastRoot(
   }, [swipeEnabled]);
 
   const isHighPriority = toast.priority === 'high';
+  const renderProps = getRenderElementProps(elementProps.render);
+  const explicitAriaLabel = resolveRenderedAriaLabel(elementProps);
+  const hasAriaLabelledByProp =
+    'aria-labelledby' in elementProps || Boolean(renderProps && 'aria-labelledby' in renderProps);
+  const hasExplicitLabel = Boolean(
+    hasAriaLabelledByProp ||
+    (typeof explicitAriaLabel === 'string' && explicitAriaLabel.trim().length > 0),
+  );
+  const useDescriptionAsLabel = !titleId && !hasExplicitLabel;
 
   const defaultProps: HTMLProps = {
     role: isHighPriority ? 'alertdialog' : 'dialog',
     tabIndex: 0,
     'aria-modal': false,
-    'aria-labelledby': titleId,
-    'aria-describedby': descriptionId,
+    'aria-labelledby': titleId ?? (useDescriptionAsLabel ? descriptionId : undefined),
+    'aria-describedby': useDescriptionAsLabel ? undefined : descriptionId,
     'aria-hidden': isHighPriority && !focused ? true : undefined,
     onPointerDown: swipeEnabled ? handlePointerDown : undefined,
     onPointerMove: swipeEnabled ? handlePointerMove : undefined,
