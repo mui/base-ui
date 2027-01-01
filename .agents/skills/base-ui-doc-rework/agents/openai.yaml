@@ -1,0 +1,6 @@
+interface:
+  display_name: 'Base UI Doc Rework'
+  short_description: 'Rework a Base UI docs page, its demos and JSDoc'
+  default_prompt: 'Use $base-ui-doc-rework to rework the docs page of a component.'
+policy:
+  allow_implicit_invocation: false
