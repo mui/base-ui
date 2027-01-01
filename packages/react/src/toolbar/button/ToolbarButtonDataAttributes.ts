@@ -1,12 +1,4 @@
-/**
- * Present when the button is disabled.
- */
-export const disabled = 'data-disabled';
-/**
- * Indicates the orientation of the toolbar.
- * @type {'horizontal' | 'vertical'}
- */
-export const orientation = 'data-orientation';
+export { disabled, orientation } from '../root/ToolbarRootDataAttributes';
 /**
  * Present when the button remains focusable when disabled.
  */
