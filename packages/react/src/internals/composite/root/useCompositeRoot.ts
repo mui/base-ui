@@ -119,11 +119,13 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
 
   // A closed popup can hide the whole composite. In that case (and in browsers
   // without checkVisibility) check for hidden wrappers up to the root.
-  function isVisibleInRoot(element: HTMLElement) {
+  function isVisibleInRoot(element: HTMLElement, allowInheritedVisibility = false) {
     const root = rootRef.current;
+    const styles = getComputedStyle(element);
     if (
-      isHiddenByStyles(getComputedStyle(element)) &&
-      !(root && isHiddenByStyles(getComputedStyle(root)))
+      styles.display === 'contents' ||
+      (isHiddenByStyles(styles) &&
+        !(allowInheritedVisibility && root && isHiddenByStyles(getComputedStyle(root))))
     ) {
       return false;
     }
@@ -145,8 +147,12 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
     return true;
   }
 
-  function isUnavailable(index: number) {
-    return isListIndexDisabled(elementsRef.current, index, disabledIndices, isVisibleInRoot);
+  function isVisibleWhenShown(item: HTMLElement) {
+    return isVisibleInRoot(item, true);
+  }
+
+  function isUnavailable(index: number, visible = isVisibleInRoot) {
+    return isListIndexDisabled(elementsRef.current, index, disabledIndices, visible);
   }
 
   const syncTabStop = useStableCallback((itemIndex?: number) => {
@@ -174,8 +180,8 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
           return null;
         }
       } else if (
-        (pending !== 'any' && (item !== pending || isHiddenByStyles(getComputedStyle(item)))) ||
-        isUnavailable(itemIndex)
+        (pending !== 'any' && item !== pending) ||
+        isUnavailable(itemIndex, pending === 'any' ? isVisibleWhenShown : isVisibleInRoot)
       ) {
         return null;
       }
@@ -193,7 +199,20 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
     let index = active ? activeIndex : highlightedIndex;
     pendingTabStop.current = null;
     if (!focused && (!elements[index] || isUnavailable(index))) {
-      const fallback = elements.findIndex((item, i) => item && !isUnavailable(i));
+      let fallback = elements.findIndex((item, i) => item && !isUnavailable(i));
+      // A descendant can override inherited visibility. Only relax it when no
+      // visible item can take focus, preserving the tab stop for when the group opens.
+      if (
+        fallback === -1 &&
+        rootRef.current &&
+        isHiddenByStyles(getComputedStyle(rootRef.current))
+      ) {
+        const current = itemIndex ?? index;
+        fallback =
+          elements[current] && !isUnavailable(current, isVisibleWhenShown)
+            ? current
+            : elements.findIndex((item, i) => item && !isUnavailable(i, isVisibleWhenShown));
+      }
       if (fallback === -1) {
         pendingTabStop.current = 'any';
         if (!elements[index]) {

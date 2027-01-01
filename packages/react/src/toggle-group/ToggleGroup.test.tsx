@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { expect, vi, describe, it } from 'vitest';
 import { act, screen } from '@mui/internal-test-utils';
+import { platform } from '@base-ui/utils/platform';
 import { DirectionProvider } from '@base-ui/react/direction-provider';
 import type { TextDirection } from '@base-ui/react/direction-provider';
 import { ToggleGroup } from '@base-ui/react/toggle-group';
@@ -229,6 +230,63 @@ describe('<ToggleGroup />', () => {
       await setProps({ hidden: false, insert: true });
       await user.tab();
       expect(b).toHaveFocus();
+    });
+
+    it.skipIf(isJSDOM)(
+      'prefers a visible toggle when the group has hidden visibility',
+      async () => {
+        await render(
+          <React.Fragment>
+            <button>Before</button>
+            <ToggleGroup style={{ visibility: 'hidden' }}>
+              <Toggle value="a">A</Toggle>
+              <Toggle value="b" style={{ visibility: 'visible' }}>
+                B
+              </Toggle>
+            </ToggleGroup>
+            <button>After</button>
+          </React.Fragment>,
+        );
+        await act(async () => screen.getByText('Before').focus());
+        expect(screen.getByText('Before')).toHaveFocus();
+        // Testing Library skips the entire subtree under visibility: hidden.
+        const { userEvent } = await import('vitest/browser');
+        // eslint-disable-next-line testing-library/no-unnecessary-act
+        await act(async () => {
+          await userEvent.keyboard(platform.engine.webkit ? '{Alt>}{Tab}{/Alt}' : '{Tab}');
+        });
+        expect(screen.getByText('B')).toHaveFocus();
+      },
+    );
+
+    it.each([
+      { name: 'without checkVisibility', boxlessRoot: false },
+      { name: 'in a boxless group', boxlessRoot: true },
+    ])('skips a toggle with display: contents $name', async ({ boxlessRoot }) => {
+      const { user } = await render(
+        <ToggleGroup style={{ display: boxlessRoot ? 'contents' : undefined }}>
+          <Toggle
+            value="a"
+            nativeButton={false}
+            render={<span />}
+            style={{ display: 'contents' }}
+            ref={(element) => {
+              if (element && !boxlessRoot) {
+                Object.defineProperty(element, 'checkVisibility', {
+                  configurable: true,
+                  value: undefined,
+                });
+              }
+            }}
+          >
+            A
+          </Toggle>
+          <Toggle value="b">B</Toggle>
+        </ToggleGroup>,
+      );
+      expect(screen.getByText('A').tabIndex).toBe(-1);
+      await user.tab();
+      expect(screen.getByText('B')).toHaveFocus();
     });
 
     it('skips a toggle in a hidden wrapper without checkVisibility', async () => {
