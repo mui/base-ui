@@ -1,23 +1,19 @@
 import type { StateAttributesMapping } from '../../internals/getStateAttributesProps';
 import type { CheckboxRootState } from '../root/CheckboxRoot';
 import { fieldValidityMapping } from '../../internals/field-constants/constants';
-import * as CheckboxRootDataAttributes from '../root/CheckboxRootDataAttributes';
+import { mapCheckedStateAttribute } from '../../internals/stateAttributesMapping';
 
 export function getCheckboxStateAttributesMapping(
   state: CheckboxRootState,
 ): StateAttributesMapping<CheckboxRootState> {
   return {
-    checked(value): Record<string, string> {
+    checked(value): Record<string, string> | null {
       if (state.indeterminate) {
         // `data-indeterminate` is already handled by the `indeterminate` prop.
-        return {};
+        return null;
       }
 
-      if (value) {
-        return { [CheckboxRootDataAttributes.checked]: '' };
-      }
-
-      return { [CheckboxRootDataAttributes.unchecked]: '' };
+      return mapCheckedStateAttribute(value);
     },
     ...fieldValidityMapping,
   };

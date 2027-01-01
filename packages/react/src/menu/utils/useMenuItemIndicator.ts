@@ -1,11 +1,13 @@
 'use client';
-import * as React from 'react';
-import { useRenderElement } from '../../internals/useRenderElement';
+import type * as React from 'react';
 import type { BaseUIComponentProps } from '../../internals/types';
 import { itemMapping } from './stateAttributesMapping';
 import type { TransitionStatus } from '../../internals/useTransitionStatus';
-import { useTransitionStatus } from '../../internals/useTransitionStatus';
-import { useOpenChangeComplete } from '../../internals/useOpenChangeComplete';
+import { useSelectionIndicator } from '../../utils/useSelectionIndicator';
+
+const MENU_ITEM_INDICATOR_PROPS = {
+  'aria-hidden': true,
+} as const;
 
 /**
  * Renders the indicator of a checkbox or radio item, keeping it mounted until its exit
@@ -16,43 +18,18 @@ export function useMenuItemIndicator(
   forwardedRef: React.ForwardedRef<HTMLSpanElement>,
   item: Omit<MenuItemIndicatorState, 'transitionStatus'>,
 ) {
-  const { keepMounted = false, ...elementProps } = componentProps;
-
-  const indicatorRef = React.useRef<HTMLSpanElement | null>(null);
-
-  const { transitionStatus, mounted, setMounted } = useTransitionStatus(item.checked);
-
-  useOpenChangeComplete({
-    batch: true,
-    enabled: !item.checked,
-    open: item.checked,
-    ref: indicatorRef,
-    onComplete() {
-      if (!item.checked) {
-        setMounted(false);
-      }
+  return useSelectionIndicator(
+    componentProps,
+    forwardedRef,
+    item.checked,
+    {
+      checked: item.checked,
+      disabled: item.disabled,
+      highlighted: item.highlighted,
     },
-  });
-
-  const state: MenuItemIndicatorState = {
-    checked: item.checked,
-    disabled: item.disabled,
-    highlighted: item.highlighted,
-    transitionStatus,
-  };
-
-  return useRenderElement('span', elementProps, {
-    state,
-    ref: [forwardedRef, indicatorRef],
-    stateAttributesMapping: itemMapping,
-    props: [
-      {
-        'aria-hidden': true,
-      },
-      elementProps,
-    ],
-    enabled: keepMounted || mounted,
-  });
+    itemMapping,
+    MENU_ITEM_INDICATOR_PROPS,
+  );
 }
 
 interface MenuItemIndicatorState {

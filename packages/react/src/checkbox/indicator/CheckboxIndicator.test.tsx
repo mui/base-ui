@@ -363,4 +363,28 @@ describe('<Checkbox.Indicator />', () => {
       expect(countsAfterUncheck.every((count) => count === 0 || count === 10)).toBe(true);
     });
   });
+
+  it('sets checked/unchecked data attributes and omits both when indeterminate', async () => {
+    await render(
+      <div>
+        <Checkbox.Root checked>
+          <Checkbox.Indicator data-testid="checked" />
+        </Checkbox.Root>
+        <Checkbox.Root>
+          <Checkbox.Indicator keepMounted data-testid="unchecked" />
+        </Checkbox.Root>
+        <Checkbox.Root indeterminate>
+          <Checkbox.Indicator data-testid="indeterminate" />
+        </Checkbox.Root>
+      </div>,
+    );
+
+    expect(screen.getByTestId('checked')).toHaveAttribute('data-checked', '');
+    expect(screen.getByTestId('checked')).not.toHaveAttribute('data-unchecked');
+    expect(screen.getByTestId('unchecked')).toHaveAttribute('data-unchecked', '');
+    expect(screen.getByTestId('unchecked')).not.toHaveAttribute('data-checked');
+    expect(screen.getByTestId('indeterminate')).toHaveAttribute('data-indeterminate', '');
+    expect(screen.getByTestId('indeterminate')).not.toHaveAttribute('data-checked');
+    expect(screen.getByTestId('indeterminate')).not.toHaveAttribute('data-unchecked');
+  });
 });
