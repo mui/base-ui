@@ -47,6 +47,8 @@ export function useFocus(store: PopupInteractionStore, props: UseFocusProps = {}
 
   React.useEffect(() => {
     if (!enabled) {
+      blockFocusRef.current = false;
+      blockedReferenceRef.current = null;
       return undefined;
     }
 
