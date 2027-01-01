@@ -863,14 +863,15 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
               isItemPress: true,
             }),
           );
-          // A newly selected item stays highlighted through the clear; a deselection
-          // falls back to the standard selection anchor.
-          const pendingHighlight = pendingQueryHighlightRef.current;
-          if (pendingHighlight && isAdded) {
-            pendingHighlight.toggledValue = itemValue;
-          }
         } else {
+          // The app can keep the popup open and clear its controlled input after a pick.
+          pendingQueryHighlightRef.current = { hasQuery: false, selection: true };
           store.setOpen(false, eventDetails);
+        }
+
+        const pendingHighlight = pendingQueryHighlightRef.current;
+        if (pendingHighlight?.selection && isAdded) {
+          pendingHighlight.toggledValue = itemValue;
         }
       } else {
         store.setOpen(false, eventDetails);
@@ -989,10 +990,11 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
 
   useIsoLayoutEffect(() => {
     // Controlled closes can bypass `setOpen`, and their exit animation may be interrupted.
-    if (!open && pendingQueryHighlightRef.current?.hasQuery) {
+    const pending = pendingQueryHighlightRef.current;
+    if (!open && (pending?.hasQuery || (!inline && pending?.selection))) {
       pendingQueryHighlightRef.current = null;
     }
-  }, [open]);
+  }, [open, inline]);
 
   const syncHighlight = useStableCallback(() => {
     if (lastHighlight.query !== listQuery || pendingQueryHighlightRef.current) {
@@ -1037,6 +1039,17 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
       } else if (String(inputValue).trim() === '') {
         // Only handle the clear once it has committed (a controlled input may reject it),
         // so a restore cannot fire while a query is still active.
+        // A controlled list may be empty while the results for the cleared query load.
+        if (
+          listIsNavigable &&
+          pendingHighlight.selection &&
+          hasItemData &&
+          !candidateItems.length
+        ) {
+          setIndices({ activeIndex: null });
+          return;
+        }
+
         pendingQueryHighlightRef.current = null;
         if (listIsNavigable) {
           const clearedBySelection = pendingHighlight.selection;
@@ -1050,9 +1063,7 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
             store.set('activeIndex', 0);
           }
 
-          // Items re-mounted by the clear publish their composite indices in a follow-up
-          // commit, so the item registries are mid-update here. Defer past React's cascade.
-          queueMicrotask(() => {
+          const restoreHighlight = (currentSelectedValue: typeof selectedValue) => {
             if (
               (!store.select('open') && (!store.state.inline || resolvedPopupRef.current)) ||
               (inputRef.current && inputRef.current.value.trim() !== '')
@@ -1060,41 +1071,50 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
               return;
             }
 
-            // Return the highlight to the selected item, the same anchor the popup uses
-            // when it first opens. Read the selection through the store so consumers can
-            // pass an inline `isItemEqualToValue` or a fresh `selectedValue` array without
-            // re-running this effect on every render.
-            const currentSelectedValue = store.state.selectedValue;
-
-            if (store.state.selectionMode !== 'none' && store.select('hasSelectedValue')) {
+            if (
+              store.state.selectionMode !== 'none' &&
+              (clearedBySelection || store.select('hasSelectedValue'))
+            ) {
               const registry = hasItemData ? flatFilteredValues : valuesRef.current;
-              // A selection-driven clear keeps the just-selected item highlighted;
-              // otherwise return to the open anchor. A selection that is no longer in
-              // the list drops the highlight rather than leaving it on whichever item
-              // now occupies that index.
-              // `findItemIndex` resolves to -1 when no value was toggled.
-              const toggledIndex = findItemIndex(
+              const pickedIndex = findItemIndex(
                 registry,
                 pendingHighlight.toggledValue,
                 store.state.isItemEqualToValue,
               );
-              store.set(
-                'activeIndex',
-                toggledIndex !== -1
-                  ? toggledIndex
+              const nextIndex =
+                pickedIndex !== -1
+                  ? pickedIndex
                   : findSelectionIndex(
                       registry,
                       currentSelectedValue,
                       store.state.isItemEqualToValue,
                       store.state.selectionMode === 'multiple',
-                    ),
-              );
-            } else if (clearedBySelection) {
-              store.set('activeIndex', null);
+                    );
+              store.set('activeIndex', nextIndex);
+
+              // Follow the pick (or the remaining selection) if the results reorder later.
+              if (clearedBySelection && nextIndex != null) {
+                if (
+                  lastHighlight.index !== nextIndex ||
+                  lastHighlight.value !== registry[nextIndex]
+                ) {
+                  emitHighlight(registry[nextIndex], nextIndex, REASONS.none);
+                }
+                lastHighlight.query = listQuery;
+                lastHighlight.selection = currentSelectedValue;
+              }
             } else if (autoHighlightMode === 'always') {
               store.set('activeIndex', 0);
             }
-          });
+          };
+
+          // Item data is already current. Resolve before reporting the old index in the
+          // new results. Individually rendered items still need to register their indices.
+          if (hasItemData && clearedBySelection) {
+            restoreHighlight(selectedValue);
+          } else {
+            queueMicrotask(() => restoreHighlight(store.state.selectedValue));
+          }
         }
       }
     }
@@ -1348,6 +1368,11 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
         (!open && transitionStatus === 'ending')
       ) {
         return;
+      }
+
+      // A controlled clear can arrive after the user navigated away from the pick.
+      if (event && nextActiveIndex != null && pendingQueryHighlightRef.current?.selection) {
+        pendingQueryHighlightRef.current.toggledValue = valuesRef.current[nextActiveIndex];
       }
 
       const openedByKey = lastHighlight.openedByKey;
