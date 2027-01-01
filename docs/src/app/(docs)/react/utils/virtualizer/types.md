@@ -4,62 +4,6 @@
 
 ## API Reference
 
-### createVirtualizerRegistry
-
-Creates the virtualization registry owned by a host's root.
-
-**Return Value:**
-
-```tsx
-type ReturnValue = Virtualizer.Registry;
-```
-
-### useVirtualizerGroupHeader
-
-Returns the metadata of the group header a host's group-label part is rendered in, or
-`undefined` outside one. The label adopts `id`, which the group's wrapper references.
-
-**useVirtualizerGroupHeader Return Value:**
-
-```tsx
-type ReturnValue = Virtualizer.GroupHeaderMetadata | undefined;
-```
-
-### useVirtualizerHost
-
-Returns the surrounding host's virtualization wiring, or `undefined` outside of a host.
-
-**useVirtualizerHost Return Value:**
-
-```tsx
-type ReturnValue = Virtualizer.Host | undefined;
-```
-
-### useVirtualizerHostState
-
-Returns the surrounding host's collection and highlight state, or `undefined` outside of a host.
-
-**useVirtualizerHostState Return Value:**
-
-```tsx
-type ReturnValue = Virtualizer.HostState | undefined;
-```
-
-### useVirtualizerItem
-
-Returns the metadata of the row a host's item part is rendered in, or `undefined` when the
-`<Virtualizer>` did not render it. Spread `props` onto the element that represents the item,
-and use `index` as its place in the collection.
-
-Call it from the host's item part, once per item: in development, it is how the virtualizer
-checks that each row renders exactly one, and that no item part is rendered outside it.
-
-**useVirtualizerItem Return Value:**
-
-```tsx
-type ReturnValue = Virtualizer.ItemMetadata | undefined;
-```
-
 ### Virtualizer
 
 Renders a window of visible and overscanned items in a flat list.
@@ -76,29 +20,29 @@ Grid mode is not currently supported.
 
 **Virtualizer Props:**
 
-| Prop                       | Type                                                                                                 | Default                                                                              | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| :------------------------- | :--------------------------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| actionsRef                 | `React.RefObject<Virtualizer.Actions \| null>`                                                       | -                                                                                    | A ref to imperative actions. `getIndexAtOffset`: Returns the item a scroll position lands on.`getItemMetrics`: Returns an item's logical offset and size, including outside the window.`remeasure`: Discards measured item heights so they are taken again.`scrollToIndex`: Scrolls an item into view by its logical collection index.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| activeIndex                | `Virtualizer.ActiveIndex \| null`                                                                    | -                                                                                    | The active item in `items`, kept mounted even when it falls outside the rendered window so it&#xA;can hold focus or be referenced by `aria-activedescendant`. An index alone scrolls the item into view. Pass `{ index, scroll: false }` for activations&#xA;that must leave the viewport alone, such as a highlight following the pointer, and `align` to&#xA;choose where a scrolled item lands. `paddingStart` and `paddingEnd` keep the item clear of an&#xA;inset the activation knows about, in place of the scrollport's `scroll-padding`. Ignored without the `items` prop: a list that provides the collection tracks its own highlight.                                                                                                                                                                                                             |
-| enabled                    | `boolean`                                                                                            | `true`                                                                               | Whether virtualization is enabled. When `false`, all items are rendered.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| endReachedThreshold        | `number`                                                                                             | `0`                                                                                  | How many items short of the end `onEndReached` fires. `0` fires once the last item enters the&#xA;rendered window, which already extends past the visible range by `overscanPx`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| estimatedGroupHeaderHeight | `number \| VirtualizerEstimateGroupHeaderHeight<Value>`                                              | ``the static `estimatedItemHeight`, or `32` when that is a function``                | Estimated group header height in CSS pixels used before header elements have been measured.&#xA;Provide a function to keep full control over per-group estimates.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| estimatedItemHeight        | `number \| ((item: Value, index: number) => number)`                                                 | `32`                                                                                 | Estimated item height in CSS pixels used before item elements have been measured.&#xA;A static number is automatically refined with the running average of measured items.&#xA;Provide a function to keep full control over per-item estimates.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| getGroupKey                | `VirtualizerGetGroupKey<Value>`                                                                      | -                                                                                    | Returns a stable key for a group. Defaults to the group's index in the collection, which is&#xA;enough while groups keep their order; a filtered collection that can drop a group should&#xA;provide one so the groups behind it keep their identity.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| getItemKey                 | `((item: Value) => string \| number)`                                                                | -                                                                                    | Returns a stable key for the item value. Primitive item values use the value itself by default. Required when item values are&#xA;objects or the item type cannot be inferred.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| itemAria                   | `Virtualizer.ItemAria`                                                                               | ``what the host declares, or `'set'`; without a host, `'none'` in the table layout`` | Which ARIA the item metadata states for an item's position in the collection. `set`: `aria-posinset` and `aria-setsize` for the item's place in the flat collection,&#xA;which is what the options of a listbox need.`none`: neither, for a collection whose items are placed relative to something else — the&#xA;items of a tree, which are placed among their siblings, or the rows of a table, which are&#xA;placed by `aria-rowindex`. Everything else the metadata carries stays, so your own ARIA&#xA;goes next to it. A host publishing its own collection declares what its items need, and this prop overrides&#xA;that declaration.                                                                                                                                                                                                                |
-| itemHeight                 | `number`                                                                                             | -                                                                                    | Height of every item in CSS pixels, when the collection's items are known to be uniform. Items are then positioned arithmetically: no item is measured, and the geometry is exact&#xA;from the first render rather than converging as measurements arrive. It replaces&#xA;`estimatedItemHeight`, which describes a height to assume until one is measured. Only pass it when the height is genuinely fixed. Items that turn out to be a different&#xA;height are still laid out as this many pixels apart, and nothing corrects it. Leave it out&#xA;for items whose height depends on their content, on the width available, or on a font that&#xA;loads later. In a grouped collection it covers the items; group headers are measured as they&#xA;always are.                                                                                             |
-| items                      | `(Value \| Virtualizer.Group<Value>)[]`                                                              | -                                                                                    | The collection to virtualize: a flat array of items, or an array of groups, each an object&#xA;with an `items` array. A grouped collection also needs `renderGroupHeader`. When omitted, the collection and its highlight state come from a surrounding component that&#xA;publishes them — a list that supports virtualization, such as `<Combobox.List>`, or a&#xA;component of your own that implements the host contract.                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| layout                     | `Virtualizer.Layout`                                                                                 | `'list'`                                                                             | How the rows are laid out. `list`: the virtualizer is the scroll container, a `<div>`, and lays its rows out itself.`table`: the virtualizer is a table section, a `<tbody>`, whose rows are the `<tr>`&#xA;elements the item renderer returns, inside a scroll container of your own around the&#xA;table: the nearest ancestor with `overflow: auto` or `scroll`. The section is stuck to the&#xA;scrollport, as a list's rows are, between two sections of the virtualizer's own that&#xA;reserve the space of the rows outside the window, so the rows it holds stay on screen&#xA;while the next window is rendered. Spread the renderer's third argument onto each `<tr>`;&#xA;it carries the row's measurement along with its metadata. Group headers are rendered as&#xA;rows among the items, and trailing content as rows after the reserved space. |
-| onEndReached               | `(() => void)`                                                                                       | -                                                                                    | Called when the rendered window reaches the end of the collection, for loading the next page&#xA;of a longer list. Fires once per arrival: it does not repeat while the window stays at the&#xA;end, and arms again when the window moves away or the collection grows past it.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| overscanPx                 | `number`                                                                                             | -                                                                                    | Pixel buffer rendered before and after the visible range.&#xA;Defaults to the larger of 150px and the estimated size of the first item. The buffer is at&#xA;least fifteen estimated rows in total, whatever this prop asks for: half of it on each side&#xA;while the list is at rest, and all of it ahead while it scrolls.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| renderGroupHeader          | `VirtualizerRenderGroupHeader<Value>`                                                                | -                                                                                    | Renders the header of a group in a grouped collection: exactly one element carrying the&#xA;group's name. The third argument holds the `id` the group is labeled by, to spread onto&#xA;that element; `<Combobox.GroupLabel>` applies it automatically. The virtualizer wraps each&#xA;group's rendered rows in a `role="group"` element itself, so no group part is needed.&#xA;The fourth argument is the header's zero-based index among all the rows.                                                                                                                                                                                                                                                                                                                                                                                                     |
-| totalItems                 | `number`                                                                                             | `the number of items in the list`                                                    | Number of items in the whole collection, when the items rendered are only part of it — a page&#xA;of a larger result set, say. Rendered items report it as their `aria-setsize`, so assistive&#xA;technology describes the collection rather than the part of it currently loaded. Each item's `aria-posinset` is its position in `items`, counted from the first one, so the&#xA;items rendered must be the collection from its start: pages loaded so far, appended to the&#xA;ones before them, rather than a later page on its own. Pass `-1` when the size is not known yet, which is the ARIA convention for it. It has&#xA;nothing to describe when `itemAria` is `none`.                                                                                                                                                                              |
-| trailing                   | `React.ReactNode`                                                                                    | -                                                                                    | Content rendered after the last item, inside the scroll container, for a loading indicator or&#xA;an end-of-results note. It scrolls with the items and is measured into the scrollable height,&#xA;rather than being pinned below the list. It is not an item: it takes no index, and is left out of `aria-setsize` and `aria-posinset`.&#xA;A list is only allowed to contain options, so this content must not present itself as one —&#xA;keep it out of the accessibility tree and convey the state it stands for another way, such as&#xA;`aria-busy` on the list with a live region outside it. Interactive controls belong outside the&#xA;list, where they can be reached with the keyboard.                                                                                                                                                         |
-| children                   | `((item: Value, index: number, itemProps: Virtualizer.ItemProps, rowIndex: number) => ReactElement)` | -                                                                                    | Renders exactly one item for the given value and its index in the collection.&#xA;The third argument carries the item's accessibility and collection metadata, to spread onto&#xA;the element representing the item. A list's own item component applies it automatically.&#xA;The fourth argument is the item's zero-based index among all the rows. Group headers are rows&#xA;too, so in a grouped collection it is what `aria-rowindex` is derived from.                                                                                                                                                                                                                                                                                                                                                                                                  |
-| className                  | `string \| ((state: Virtualizer.State) => string \| undefined)`                                      | -                                                                                    | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| style                      | `React.CSSProperties \| ((state: Virtualizer.State) => React.CSSProperties \| undefined)`            | -                                                                                    | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| render                     | `ReactElement \| ((props: HTMLProps, state: Virtualizer.State) => ReactElement)`                     | -                                                                                    | Allows you to replace the component's HTML element&#xA;with a different tag, or compose it with another component. Accepts a `ReactElement` or a function that returns the element to render.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| Prop                       | Type                                                                                                 | Default                                                               | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| :------------------------- | :--------------------------------------------------------------------------------------------------- | :-------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| actionsRef                 | `React.RefObject<Virtualizer.Actions \| null>`                                                       | -                                                                     | A ref to imperative actions. `getIndexAtOffset`: Returns the item a scroll position lands on.`getItemMetrics`: Returns an item's logical offset and size, including outside the window.`remeasure`: Discards measured item heights so they are taken again.`scrollToIndex`: Scrolls an item into view by its logical collection index.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| activeIndex                | `Virtualizer.ActiveIndex \| null`                                                                    | -                                                                     | The active item in `items`, kept mounted even when it falls outside the rendered window so it&#xA;can hold focus or be referenced by `aria-activedescendant`. An index alone scrolls the item into view. Pass `{ index, scroll: false }` for activations&#xA;that must leave the viewport alone, such as a highlight following the pointer, and `align` to&#xA;choose where a scrolled item lands. `paddingStart` and `paddingEnd` keep the item clear of an&#xA;inset the activation knows about, in place of the scrollport's `scroll-padding`. Ignored without the `items` prop: a list that provides the collection tracks its own highlight.                                                                                                                                                                                                             |
+| enabled                    | `boolean`                                                                                            | `true`                                                                | Whether virtualization is enabled. When `false`, all items are rendered.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| endReachedThreshold        | `number`                                                                                             | `0`                                                                   | How many items short of the end `onEndReached` fires. `0` fires once the last item enters the&#xA;rendered window, which already extends past the visible range by `overscanPx`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| estimatedGroupHeaderHeight | `number \| VirtualizerEstimateGroupHeaderHeight<Value>`                                              | ``the static `estimatedItemHeight`, or `32` when that is a function`` | Estimated group header height in CSS pixels used before header elements have been measured.&#xA;Provide a function to keep full control over per-group estimates.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| estimatedItemHeight        | `number \| ((item: Value, index: number) => number)`                                                 | `32`                                                                  | Estimated item height in CSS pixels used before item elements have been measured.&#xA;A static number is automatically refined with the running average of measured items.&#xA;Provide a function to keep full control over per-item estimates.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| getGroupKey                | `VirtualizerGetGroupKey<Value>`                                                                      | -                                                                     | Returns a stable key for a group. Defaults to the group's index in the collection, which is&#xA;enough while groups keep their order; a filtered collection that can drop a group should&#xA;provide one so the groups behind it keep their identity.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| getItemKey                 | `((item: Value) => string \| number)`                                                                | -                                                                     | Returns a stable key for the item value. Primitive item values use the value itself by default. Required when item values are&#xA;objects or the item type cannot be inferred.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| itemAria                   | `Virtualizer.ItemAria`                                                                               | `` `'none'` in the table layout, `'set'` otherwise ``                 | Which ARIA the item metadata states for an item's position in the collection. `set`: `aria-posinset` and `aria-setsize` for the item's place in the flat collection,&#xA;which is what the options of a listbox need.`none`: neither, for a collection whose items are placed relative to something else — the&#xA;items of a tree, which are placed among their siblings, or the rows of a table, which are&#xA;placed by `aria-rowindex`. Everything else the metadata carries stays, so your own ARIA&#xA;goes next to it.                                                                                                                                                                                                                                                                                                                                 |
+| itemHeight                 | `number`                                                                                             | -                                                                     | Height of every item in CSS pixels, when the collection's items are known to be uniform. Items are then positioned arithmetically: no item is measured, and the geometry is exact&#xA;from the first render rather than converging as measurements arrive. It replaces&#xA;`estimatedItemHeight`, which describes a height to assume until one is measured. Only pass it when the height is genuinely fixed. Items that turn out to be a different&#xA;height are still laid out as this many pixels apart, and nothing corrects it. Leave it out&#xA;for items whose height depends on their content, on the width available, or on a font that&#xA;loads later. In a grouped collection it covers the items; group headers are measured as they&#xA;always are.                                                                                             |
+| items                      | `(Value \| Virtualizer.Group<Value>)[]`                                                              | -                                                                     | The collection to virtualize: a flat array of items, or an array of groups, each an object&#xA;with an `items` array. A grouped collection also needs `renderGroupHeader`. When omitted, the collection and its highlight state come from the surrounding&#xA;`<Combobox.List>`, `<Autocomplete.List>` or `<Listbox.List>`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| layout                     | `Virtualizer.Layout`                                                                                 | `'list'`                                                              | How the rows are laid out. `list`: the virtualizer is the scroll container, a `<div>`, and lays its rows out itself.`table`: the virtualizer is a table section, a `<tbody>`, whose rows are the `<tr>`&#xA;elements the item renderer returns, inside a scroll container of your own around the&#xA;table: the nearest ancestor with `overflow: auto` or `scroll`. The section is stuck to the&#xA;scrollport, as a list's rows are, between two sections of the virtualizer's own that&#xA;reserve the space of the rows outside the window, so the rows it holds stay on screen&#xA;while the next window is rendered. Spread the renderer's third argument onto each `<tr>`;&#xA;it carries the row's measurement along with its metadata. Group headers are rendered as&#xA;rows among the items, and trailing content as rows after the reserved space. |
+| onEndReached               | `(() => void)`                                                                                       | -                                                                     | Called when the rendered window reaches the end of the collection, for loading the next page&#xA;of a longer list. Fires once per arrival: it does not repeat while the window stays at the&#xA;end, and arms again when the window moves away or the collection grows past it.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| overscanPx                 | `number`                                                                                             | -                                                                     | Pixel buffer rendered before and after the visible range.&#xA;Defaults to the larger of 150px and the estimated size of the first item. The buffer is at&#xA;least fifteen estimated rows in total, whatever this prop asks for: half of it on each side&#xA;while the list is at rest, and all of it ahead while it scrolls.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| renderGroupHeader          | `VirtualizerRenderGroupHeader<Value>`                                                                | -                                                                     | Renders the header of a group in a grouped collection: exactly one element carrying the&#xA;group's name. The third argument holds the `id` the group is labeled by, to spread onto&#xA;that element; `<Combobox.GroupLabel>` applies it automatically. The virtualizer wraps each&#xA;group's rendered rows in a `role="group"` element itself, so no group part is needed.&#xA;The fourth argument is the header's zero-based index among all the rows.                                                                                                                                                                                                                                                                                                                                                                                                     |
+| totalItems                 | `number`                                                                                             | `the number of items in the list`                                     | Number of items in the whole collection, when the items rendered are only part of it — a page&#xA;of a larger result set, say. Rendered items report it as their `aria-setsize`, so assistive&#xA;technology describes the collection rather than the part of it currently loaded. Each item's `aria-posinset` is its position in `items`, counted from the first one, so the&#xA;items rendered must be the collection from its start: pages loaded so far, appended to the&#xA;ones before them, rather than a later page on its own. Pass `-1` when the size is not known yet, which is the ARIA convention for it. It has&#xA;nothing to describe when `itemAria` is `none`.                                                                                                                                                                              |
+| trailing                   | `React.ReactNode`                                                                                    | -                                                                     | Content rendered after the last item, inside the scroll container, for a loading indicator or&#xA;an end-of-results note. It scrolls with the items and is measured into the scrollable height,&#xA;rather than being pinned below the list. It is not an item: it takes no index, and is left out of `aria-setsize` and `aria-posinset`.&#xA;A list is only allowed to contain options, so this content must not present itself as one —&#xA;keep it out of the accessibility tree and convey the state it stands for another way, such as&#xA;`aria-busy` on the list with a live region outside it. Interactive controls belong outside the&#xA;list, where they can be reached with the keyboard.                                                                                                                                                         |
+| children                   | `((item: Value, index: number, itemProps: Virtualizer.ItemProps, rowIndex: number) => ReactElement)` | -                                                                     | Renders exactly one item for the given value and its index in the collection.&#xA;The third argument carries the item's accessibility and collection metadata, to spread onto&#xA;the element representing the item. A list's own item component applies it automatically.&#xA;The fourth argument is the item's zero-based index among all the rows. Group headers are rows&#xA;too, so in a grouped collection it is what `aria-rowindex` is derived from.                                                                                                                                                                                                                                                                                                                                                                                                  |
+| className                  | `string \| ((state: Virtualizer.State) => string \| undefined)`                                      | -                                                                     | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| style                      | `React.CSSProperties \| ((state: Virtualizer.State) => React.CSSProperties \| undefined)`            | -                                                                     | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| render                     | `ReactElement \| ((props: HTMLProps, state: Virtualizer.State) => ReactElement)`                     | -                                                                     | Allows you to replace the component's HTML element&#xA;with a different tag, or compose it with another component. Accepts a `ReactElement` or a function that returns the element to render.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 
 **Virtualizer Data Attributes:**
 
@@ -164,19 +108,6 @@ type VirtualizerActions = {
 };
 ```
 
-### Virtualizer.ItemMetadata
-
-Metadata an item rendered by the virtualizer publishes to a host's `<Item>`.
-
-```typescript
-type VirtualizerItemMetadata = {
-  /** Logical index in the full collection. */
-  index: number;
-  /** Accessibility and collection metadata applied to the item. */
-  props: Virtualizer.ItemProps;
-};
-```
-
 ### Virtualizer.ActiveIndex
 
 The active item, as an index alone or as an activation that also describes the scroll it wants.
@@ -237,22 +168,6 @@ A `React.ReactElement`, as returned by a group header renderer.
 type VirtualizerGroupHeaderElement = {};
 ```
 
-### Virtualizer.GroupHeaderMetadata
-
-Metadata a group header rendered by the virtualizer publishes to a host's `<GroupLabel>`.
-
-```typescript
-type VirtualizerGroupHeaderMetadata = {
-  /**
-   * The id the group's wrapper references through `aria-labelledby`. `undefined` only on React 17
-   * during the first render, before the client-side id is assigned.
-   */
-  id: string | undefined;
-  /** Index of the group in the grouped collection. */
-  groupIndex: number;
-};
-```
-
 ### Virtualizer.GroupHeaderProps
 
 Attributes to spread onto the element carrying a group's name.
@@ -277,110 +192,6 @@ type VirtualizerGroupHeaderProps = {
    * focus it holds. Merge it with any style of your own rather than replacing it.
    */
   style?: React.CSSProperties;
-};
-```
-
-### Virtualizer.Handle
-
-Imperative operations a virtualizer exposes to the component hosting it.
-
-```typescript
-type VirtualizerHandle = {
-  /** Returns the index of the last item starting at or before the given scroll position. */
-  getIndexAtOffset: (offset: number) => number | null;
-  /**
-   * Returns the element that scrolls the windowed collection, or `null` before it is attached.
-   *
-   * A getter rather than a value: the element arrives through a ref, without a render, so a
-   * property captured on the handle when it is created would stay `null` for the handle's life.
-   * A host needs the element itself to observe scrolling, since a scroll event does not bubble
-   * out of the element that scrolls.
-   */
-  getScrollElement: () => HTMLElement | null;
-  /** Returns the logical geometry for an item, including when it is outside the rendered window. */
-  getItemMetrics: (index: number) => VirtualizerItemMetrics | null;
-  /** Scrolls an item into view by its logical collection index. */
-  scrollToIndex: (index: number, options?: VirtualizerScrollToIndexOptions) => void;
-  /** Discards measured item heights so they are taken again against the current layout. */
-  remeasure: () => void;
-  /** Resets the virtualizer's scroll position to the start of the list. */
-  resetScroll: () => void;
-};
-```
-
-### Virtualizer.Host
-
-Stable wiring published by a component so the virtualizer can window its collection.
-
-```typescript
-type VirtualizerHost = {
-  /**
-   * Part namespace of the host, used to reference the right parts in diagnostics
-   * (`Combobox` produces `<Combobox.Root>`, `<Combobox.Item>`, and so on).
-   */
-  componentName: string;
-  /**
-   * Which ARIA the host's items state for their position in the collection. `set` is the default:
-   * `aria-posinset` and `aria-setsize` for the item's place in the flat collection, which is what
-   * the options of a listbox need. A host whose items are placed relative to something else — the
-   * items of a tree, placed among their siblings — publishes `none` and states the position
-   * itself. The virtualizer's `itemAria` prop overrides whatever the host declares.
-   */
-  itemAria?: Virtualizer.ItemAria;
-  /** Coordinates virtualized and non-virtualized content rendered by the host. */
-  registry: Virtualizer.Registry;
-  /**
-   * Whether every row renders the host's own item part, which reads its metadata with
-   * `useVirtualizerItem()`. The virtualizer then warns when an item renderer returns none of them,
-   * or several. A host whose rows are plain elements spreading the renderer's third argument
-   * leaves it out.
-   */
-  rendersItemPart?: boolean;
-  /**
-   * Warns about configurations the host cannot window, in its own vocabulary. Called once while a
-   * virtualizer is mounted, so a host that can be windowed says nothing. Development only.
-   */
-  warnUnsupportedConfiguration?: () => void;
-};
-```
-
-### Virtualizer.HostState
-
-The collection and highlight state a host publishes for the virtualizer to window against.
-
-```typescript
-type VirtualizerHostState = {
-  /**
-   * The item the host currently points at, or `null` when it points at none. The virtualizer
-   * keeps that row mounted even when it falls outside the rendered window, so it can hold focus
-   * or be referenced by `aria-activedescendant`.
-   *
-   * An index alone is an activation that scrolls, as it is for the `activeIndex` prop. Publish
-   * `{ index, scroll: false }` for an activation that must leave the viewport alone, such as a
-   * highlight following the pointer, along with the `align`, `paddingStart` and `paddingEnd` the
-   * scroll wants. Carrying the decision with the index is what keeps the two from disagreeing:
-   * re-publishing an equal activation does not scroll again, and a highlight that stops following
-   * the pointer cannot scroll to wherever the pointer last rested.
-   */
-  activeIndex: Virtualizer.ActiveIndex | null;
-  /**
-   * The grouped view of `items`: the same filtered collection, partitioned into groups in order,
-   * so that the group item counts sum to `items.length`. Omitted by a host that is not grouped.
-   */
-  groups?: Virtualizer.Group<unknown>[];
-  /** The flat, ordered collection to window. */
-  items: unknown[];
-  /**
-   * Whether the host currently needs every item mounted, which suspends windowing for as long as
-   * it is `true`. A host that never needs this omits the field.
-   *
-   * The virtualizer measures its viewport while windowed, so a suspension invalidates that
-   * measurement: a scrollport constrained only by a maximum height grows to fit the whole
-   * collection, and the observer reports the expanded box. It re-measures when this returns to
-   * `false`. A virtualizer unmounted while suspended measures afresh when it mounts again, so the
-   * order in which a host clears this and releases the list does not matter.
-   */
-  windowingSuspended?: boolean;
 };
 ```
 
@@ -409,66 +220,6 @@ How the rows are laid out.
 
 ```typescript
 type VirtualizerLayout = 'list' | 'table';
-```
-
-### Virtualizer.Registration
-
-A virtualizer registered with its host, as the host's registry holds it.
-
-```typescript
-type VirtualizerRegistration = {
-  /**
-   * Whether the virtualizer is currently mounting a window of rows and owning the scroll position.
-   * A disabled virtualizer renders the whole collection and behaves like a plain scrolling list.
-   */
-  enabled: boolean;
-  /** Returns the index of the last item starting at or before the given scroll position. */
-  getIndexAtOffset: (offset: number) => number | null;
-  /**
-   * Returns the element that scrolls the windowed collection, or `null` before it is attached.
-   *
-   * A getter rather than a value: the element arrives through a ref, without a render, so a
-   * property captured on the handle when it is created would stay `null` for the handle's life.
-   * A host needs the element itself to observe scrolling, since a scroll event does not bubble
-   * out of the element that scrolls.
-   */
-  getScrollElement: () => HTMLElement | null;
-  /** Returns the logical geometry for an item, including when it is outside the rendered window. */
-  getItemMetrics: (index: number) => VirtualizerItemMetrics | null;
-  /** Scrolls an item into view by its logical collection index. */
-  scrollToIndex: (index: number, options?: VirtualizerScrollToIndexOptions) => void;
-  /** Discards measured item heights so they are taken again against the current layout. */
-  remeasure: () => void;
-  /** Resets the virtualizer's scroll position to the start of the list. */
-  resetScroll: () => void;
-};
-```
-
-### Virtualizer.Registry
-
-Coordinates virtualized and non-virtualized content rendered by a single host.
-
-```typescript
-type VirtualizerRegistry = {
-  /**
-   * Called when a virtualizer registers, unregisters, or replaces its registration — which it does
-   * whenever `enabled` changes.
-   *
-   * The `virtualizer` field below is mutable and notifies nobody, which is enough for a host that
-   * only reads it from an effect or an event handler: registration happens in the virtualizer's
-   * layout effect, and React runs those child-first, so every ancestor effect in the same commit
-   * already sees it. A host that must know while *rendering* — to choose a prop rather than to run
-   * an effect — needs this instead, and must hold the result in React state rather than in an
-   * external store: a state update made from the layout-effect phase is flushed before paint,
-   * while a store subscription is installed passively, after it.
-   */
-  onVirtualizerChange?: (virtualizer: Virtualizer.Registration | null) => void;
-  /**
-   * The registered virtualizer. A host supports at most one; the binding warns when more than one
-   * registers.
-   */
-  virtualizer: Virtualizer.Registration | null;
-};
 ```
 
 ### Virtualizer.RowProps
@@ -528,20 +279,6 @@ beyond its `items`.
 type ReturnValue = string | number;
 ```
 
-### VirtualizerHostProvider
-
-Publishes a host's collection to the `<Virtualizer>` rendered inside it. Render it around the
-list element, where the host's item parts are. The item and group-header metadata of any row
-this is rendered in stop here: the parts inside belong to this host, not to that row.
-
-**VirtualizerHostProvider Props:**
-
-| Prop     | Type                                 | Default | Description                                                                                                                                                         |
-| :------- | :----------------------------------- | :------ | :------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| host\*   | `Virtualizer.Host \| undefined`      | -       | The host's stable wiring, or `undefined` to publish none — around a part rendered outside the&#xA;host's list element, such as a root nested in another list's row. |
-| state\*  | `Virtualizer.HostState \| undefined` | -       | The collection and the activation the virtualizer windows against.                                                                                                  |
-| children | `React.ReactNode`                    | -       | -                                                                                                                                                                   |
-
 ### VirtualizerRenderGroupHeader
 
 Renders the element carrying a group's name. Annotate `group` with your own group type to read
@@ -589,21 +326,6 @@ declare namespace VirtualizerDataAttributes {
   /** Present when the virtualized collection is empty. */
   const empty: 'data-empty';
 }
-```
-
-### VirtualizerHostProviderProps
-
-```typescript
-type VirtualizerHostProviderProps = {
-  /**
-   * The host's stable wiring, or `undefined` to publish none — around a part rendered outside the
-   * host's list element, such as a root nested in another list's row.
-   */
-  host: Virtualizer.Host | undefined;
-  /** The collection and the activation the virtualizer windows against. */
-  state: Virtualizer.HostState | undefined;
-  children?: React.ReactNode;
-};
 ```
 
 ### VirtualizerItemMetrics
@@ -663,24 +385,11 @@ Maps `Canonical`: `Alias` — Use Canonical when its namespace is already import
 - `Virtualizer.ActiveIndex`: `VirtualizerActiveIndex`
 - `Virtualizer.ActiveItem`: `VirtualizerActiveItem`
 - `Virtualizer.Group`: `VirtualizerGroup`
-- `Virtualizer.GroupHeaderMetadata`: `VirtualizerGroupHeaderMetadata`
-- `Virtualizer.Handle`: `VirtualizerHandle`
-- `Virtualizer.Host`: `VirtualizerHost`
-- `Virtualizer.HostState`: `VirtualizerHostState`
 - `Virtualizer.GroupHeaderProps`: `VirtualizerGroupHeaderProps`
 - `Virtualizer.GroupHeaderElement`: `VirtualizerGroupHeaderElement`
 - `Virtualizer.ItemAria`: `VirtualizerItemAria`
-- `Virtualizer.ItemMetadata`: `VirtualizerItemMetadata`
 - `Virtualizer.ItemProps`: `VirtualizerItemProps`
 - `Virtualizer.Layout`: `VirtualizerLayout`
-- `Virtualizer.Registration`: `VirtualizerRegistration`
-- `Virtualizer.Registry`: `VirtualizerRegistry`
 - `Virtualizer.RowProps`: `VirtualizerRowProps`
 - `Virtualizer.State`: `VirtualizerState`
 - `Virtualizer.Props`: `VirtualizerProps`
-
-## External Type Links
-
-Maps `Type`: `URL` — the docs of a built-in type the page references.
-
-- `HTMLElement`: <https://developer.mozilla.org/docs/Web/API/HTMLElement>

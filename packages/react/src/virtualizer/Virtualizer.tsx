@@ -38,13 +38,7 @@ import type {
   VirtualizerRow,
   VirtualizerRowModel,
 } from '../internals/virtualization/types';
-import type {
-  VirtualizerHandle,
-  VirtualizerHost,
-  VirtualizerHostState,
-  VirtualizerRegistration,
-  VirtualizerRegistry,
-} from './host';
+import type { VirtualizerRegistration } from './host';
 import { useVirtualizerRegistration } from './host';
 import type {
   VirtualizerActions,
@@ -54,10 +48,8 @@ import type {
   VirtualizerGetGroupKey,
   VirtualizerGroup,
   VirtualizerGroupHeaderElement,
-  VirtualizerGroupHeaderMetadata,
   VirtualizerGroupHeaderProps,
   VirtualizerItemAria,
-  VirtualizerItemMetadata,
   VirtualizerItemProps,
   VirtualizerRenderGroupHeader,
   VirtualizerRowProps,
@@ -1970,10 +1962,7 @@ export interface VirtualizerBaseProps<Value> extends Omit<
    *   placed by `aria-rowindex`. Everything else the metadata carries stays, so your own ARIA
    *   goes next to it.
    *
-   * A host publishing its own collection declares what its items need, and this prop overrides
-   * that declaration.
-   *
-   * @default what the host declares, or `'set'`; without a host, `'none'` in the table layout
+   * @default `'none'` in the table layout, `'set'` otherwise
    */
   itemAria?: VirtualizerItemAria | undefined;
   // The union is inside the array because TypeScript then infers `Value` from the items of a group
@@ -1982,9 +1971,8 @@ export interface VirtualizerBaseProps<Value> extends Omit<
    * The collection to virtualize: a flat array of items, or an array of groups, each an object
    * with an `items` array. A grouped collection also needs `renderGroupHeader`.
    *
-   * When omitted, the collection and its highlight state come from a surrounding component that
-   * publishes them — a list that supports virtualization, such as `<Combobox.List>`, or a
-   * component of your own that implements the host contract.
+   * When omitted, the collection and its highlight state come from the surrounding
+   * `<Combobox.List>`, `<Autocomplete.List>` or `<Listbox.List>`.
    */
   items?: ReadonlyArray<Value | VirtualizerGroup<Value>> | undefined;
   /**
@@ -2076,22 +2064,6 @@ export namespace Virtualizer {
    */
   export type Group<Value = unknown> = VirtualizerGroup<Value>;
   /**
-   * Metadata a group header rendered by the virtualizer publishes to a host's `<GroupLabel>`.
-   */
-  export type GroupHeaderMetadata = VirtualizerGroupHeaderMetadata;
-  /**
-   * Imperative operations a virtualizer exposes to the component hosting it.
-   */
-  export type Handle = VirtualizerHandle;
-  /**
-   * Stable wiring published by a component so the virtualizer can window its collection.
-   */
-  export type Host = VirtualizerHost;
-  /**
-   * The collection and highlight state a host publishes for the virtualizer to window against.
-   */
-  export type HostState = VirtualizerHostState;
-  /**
    * Attributes to spread onto the element carrying a group's name.
    */
   export type GroupHeaderProps = VirtualizerGroupHeaderProps;
@@ -2104,10 +2076,6 @@ export namespace Virtualizer {
    */
   export type ItemAria = VirtualizerItemAria;
   /**
-   * Metadata an item rendered by the virtualizer publishes to a host's `<Item>`.
-   */
-  export type ItemMetadata = VirtualizerItemMetadata;
-  /**
    * Attributes to spread onto the element representing an item, the third argument of the item
    * renderer.
    */
@@ -2116,14 +2084,6 @@ export namespace Virtualizer {
    * How the rows are laid out.
    */
   export type Layout = VirtualizerLayout;
-  /**
-   * A virtualizer registered with its host, as the host's registry holds it.
-   */
-  export type Registration = VirtualizerRegistration;
-  /**
-   * Coordinates virtualized and non-virtualized content rendered by a single host.
-   */
-  export type Registry = VirtualizerRegistry;
   /**
    * Attributes that bind a row element to the virtualizer in the table layout, carried by the
    * item and group header props.

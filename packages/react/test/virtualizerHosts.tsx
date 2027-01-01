@@ -1,22 +1,22 @@
 import * as React from 'react';
-// Through the package's public entry point, as a host outside this repository reaches it: the
-// contract is only implementable if everything it needs is exported from there.
+import { Virtualizer } from '../src/virtualizer/Virtualizer';
 import {
   createVirtualizerRegistry,
   useVirtualizerGroupHeader,
   useVirtualizerItem,
-  Virtualizer,
   VirtualizerHostProvider,
-} from '@base-ui/react/virtualizer';
+} from '../src/virtualizer/host';
 import type {
-  VirtualizerActiveIndex,
-  VirtualizerGroup,
   VirtualizerHandle,
   VirtualizerHost,
   VirtualizerHostState,
+} from '../src/virtualizer/host';
+import type {
+  VirtualizerActiveIndex,
+  VirtualizerGroup,
   VirtualizerItemAria,
   VirtualizerItemProps,
-} from '@base-ui/react/virtualizer';
+} from '../src/virtualizer/types';
 
 /**
  * The item shape the default renderers understand. Hosts are generic over the item, so a test
@@ -143,8 +143,7 @@ function testItemKey(item: TestItem) {
 
 /**
  * Minimal list host, standing in for a component like `<Combobox.List>`. It keeps tests on the
- * windowing behavior itself, and doubles as a check that the host contract is implementable
- * outside of the components that ship with it.
+ * windowing behavior itself.
  */
 export function TestVirtualizedList<Item = TestItem>(props: TestVirtualizedListProps<Item>) {
   const {

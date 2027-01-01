@@ -1,22 +1,16 @@
 import * as React from 'react';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
-import {
-  createVirtualizerRegistry,
-  useVirtualizerItem,
-  Virtualizer,
-  VirtualizerHostProvider,
-} from '@base-ui/react/virtualizer';
-import type { VirtualizerHost, VirtualizerHostState } from '@base-ui/react/virtualizer';
+import { Virtualizer } from '@base-ui/react/virtualizer';
 
 /**
- * A windowed `treegrid` assembled from plain elements, standing in for a tree hosting the
- * virtualizer through the host contract. It exists for the screen-reader check that a
+ * A windowed `treegrid` assembled from plain elements, standing in for a tree built
+ * on the virtualizer. It exists for the screen-reader check that a
  * grid-shaped role still announces row position and count across a window: the rows sit below
  * the virtualizer's scrollport and its `role="presentation"` wrappers rather than directly
  * under the grid.
  *
  * Each row states its position among its siblings, which is what a tree means by position, so
- * the host declares `itemAria: 'none'` and the virtualizer states nothing of its own.
+ * `itemAria` is `none` and the virtualizer states nothing of its own.
  */
 
 interface TreeRow {
@@ -75,17 +69,17 @@ const REVEAL_INDEX = 14 * (FILES_PER_FOLDER + 1) + 7;
  */
 function TreeItem(props: {
   row: TreeRow;
+  index: number;
+  itemProps: Virtualizer.ItemProps;
   active: boolean;
   onActivate: () => void;
   onKeyDown: (event: React.KeyboardEvent) => void;
 }) {
-  const { active, onActivate, onKeyDown, row } = props;
-  // Also the host contract's development check: exactly one item part per row.
-  const virtualItem = useVirtualizerItem();
+  const { active, index, itemProps, onActivate, onKeyDown, row } = props;
 
   return (
     <div
-      {...virtualItem?.props}
+      {...itemProps}
       role="row"
       aria-level={row.level}
       aria-posinset={row.positionInSiblings}
@@ -93,7 +87,7 @@ function TreeItem(props: {
       aria-selected={active}
       aria-expanded={row.expanded}
       // Counting the header row the grid does not have: rows are numbered from one.
-      aria-rowindex={(virtualItem?.index ?? 0) + 1}
+      aria-rowindex={index + 1}
       tabIndex={active ? 0 : -1}
       onFocus={onActivate}
       onKeyDown={onKeyDown}
@@ -107,14 +101,13 @@ function TreeItem(props: {
 }
 
 export default function VirtualizedTreegrid() {
-  const registry = React.useRef(createVirtualizerRegistry()).current;
   const [activeIndex, setActiveIndex] = React.useState(0);
   const gridRef = React.useRef<HTMLDivElement | null>(null);
   // Whether the roving tabindex should take focus with it. Only keyboard movement does; pointing
   // at a row is already focusing it.
   const focusActiveRef = React.useRef(false);
 
-  // The active row is mounted by the time this runs — publishing the activation is what keeps it
+  // The active row is mounted by the time this runs — passing it as `activeIndex` is what keeps it
   // mounted — so focus lands on the element that now holds the roving tabindex, before paint.
   useIsoLayoutEffect(() => {
     if (!focusActiveRef.current) {
@@ -124,27 +117,6 @@ export default function VirtualizedTreegrid() {
     focusActiveRef.current = false;
     gridRef.current?.querySelector<HTMLElement>(`[data-index="${activeIndex}"]`)?.focus();
   }, [activeIndex]);
-
-  const host = React.useMemo<VirtualizerHost>(
-    () => ({
-      componentName: 'Tree',
-      // A tree states position among siblings, which the flat collection's own position is not.
-      itemAria: 'none',
-      registry,
-      rendersItemPart: true,
-    }),
-    [registry],
-  );
-
-  const hostState = React.useMemo<VirtualizerHostState>(
-    () => ({
-      // The activation carries the scroll decision, so keyboard movement scrolls and nothing else
-      // does.
-      activeIndex: { index: activeIndex },
-      items: rows,
-    }),
-    [activeIndex],
-  );
 
   const handleKeyDown = (event: React.KeyboardEvent) => {
     if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') {
@@ -179,22 +151,25 @@ export default function VirtualizedTreegrid() {
         aria-rowcount={rows.length}
         data-testid="treegrid"
       >
-        <VirtualizerHostProvider host={host} state={hostState}>
-          <Virtualizer<TreeRow>
-            getItemKey={(row) => row.id}
-            itemHeight={28}
-            style={{ height: 320, width: 320 }}
-          >
-            {(row, index) => (
-              <TreeItem
-                row={row}
-                active={index === activeIndex}
-                onActivate={() => setActiveIndex(index)}
-                onKeyDown={handleKeyDown}
-              />
-            )}
-          </Virtualizer>
-        </VirtualizerHostProvider>
+        <Virtualizer<TreeRow>
+          items={rows}
+          activeIndex={activeIndex}
+          itemAria="none"
+          getItemKey={(row) => row.id}
+          itemHeight={28}
+          style={{ height: 320, width: 320 }}
+        >
+          {(row, index, itemProps) => (
+            <TreeItem
+              row={row}
+              index={index}
+              itemProps={itemProps}
+              active={index === activeIndex}
+              onActivate={() => setActiveIndex(index)}
+              onKeyDown={handleKeyDown}
+            />
+          )}
+        </Virtualizer>
       </div>
     </React.Fragment>
   );
