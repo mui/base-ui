@@ -3,7 +3,12 @@ import * as React from 'react';
 import { warn } from '@base-ui/utils/warn';
 import { EMPTY_ARRAY } from '@base-ui/utils/empty';
 import { useBaseUiId } from '../useBaseUiId';
-import { useVirtualizerHost, useVirtualizerHostState } from '../../virtualizer/host';
+import {
+  useVirtualizerGroupHeader,
+  useVirtualizerHost,
+  useVirtualizerHostState,
+  VirtualizerItemContext,
+} from '../../virtualizer/host';
 import type { VirtualizerHost, VirtualizerHostState } from '../../virtualizer/host';
 import type { VirtualizerLayout } from '../../virtualizer/Virtualizer';
 import type {
@@ -318,12 +323,21 @@ export function useListBinding<Item>(
 /**
  * Returns the surrounding host's wiring and state, if there is one.
  *
+ * A virtualizer with its own collection rendered inside another virtualizer's row, such as a list
+ * in a popover opened from an option, is not that host's list: registering it would have the host
+ * scroll this one instead of its own.
+ *
  * A virtualizer given its own collection through the `items` prop renders without a host, so this
  * only throws when neither source is available.
  */
 export function useVirtualizerSources(hasOwnCollection: boolean) {
-  const host = useVirtualizerHost();
-  const hostState = useVirtualizerHostState();
+  const surroundingHost = useVirtualizerHost();
+  const surroundingHostState = useVirtualizerHostState();
+  const isInsideItem = React.useContext(VirtualizerItemContext) != null;
+  const isInsideGroupHeader = useVirtualizerGroupHeader() != null;
+  const isIndependent = hasOwnCollection && (isInsideItem || isInsideGroupHeader);
+  const host = isIndependent ? undefined : surroundingHost;
+  const hostState = isIndependent ? undefined : surroundingHostState;
 
   if (!hasOwnCollection && (!host || !hostState)) {
     throw new Error(

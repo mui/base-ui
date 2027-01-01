@@ -25,18 +25,22 @@ import type { VirtualizerItemMetadata } from './types';
  */
 function Host(props: {
   children: React.ReactNode;
+  groups?: VirtualizerHostState['groups'];
   items: readonly TestItem[];
   registry?: VirtualizerRegistry;
   rendersItemPart?: boolean;
 }) {
-  const { children, items, rendersItemPart = true } = props;
+  const { children, groups, items, rendersItemPart = true } = props;
   const ownRegistry = React.useRef(createVirtualizerRegistry()).current;
   const registry = props.registry ?? ownRegistry;
   const host = React.useMemo<VirtualizerHost>(
     () => ({ componentName: 'TestList', registry, rendersItemPart }),
     [registry, rendersItemPart],
   );
-  const state = React.useMemo<VirtualizerHostState>(() => ({ activeIndex: null, items }), [items]);
+  const state = React.useMemo<VirtualizerHostState>(
+    () => ({ activeIndex: null, groups, items }),
+    [groups, items],
+  );
 
   return (
     <VirtualizerHostProvider host={host} state={state}>
@@ -223,6 +227,55 @@ describe('<Virtualizer /> host contract', () => {
       await setProps({ mounted: false });
       expect(changes.at(-1)).toBe(null);
       expect(registry.virtualizer).toBe(null);
+    });
+
+    it.each([
+      { name: 'an item', nestedInHeader: false },
+      { name: 'a group header', nestedInHeader: true },
+    ])('ignores a virtualizer with its own items nested in $name', async ({ nestedInHeader }) => {
+      const registry = createVirtualizerRegistry();
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const items = createItems(3);
+
+      function Test(props: { withNested: boolean }) {
+        const nested = props.withNested && (
+          <Virtualizer<number> items={[1, 2, 3]} render={<div ref={setElementClientHeight(60)} />}>
+            {(item, _index, itemProps) => <div {...itemProps}>{`Nested ${item}`}</div>}
+          </Virtualizer>
+        );
+
+        return (
+          <Host groups={nestedInHeader ? [{ items }] : undefined} items={items} registry={registry}>
+            <Virtualizer<TestItem>
+              estimatedItemHeight={20}
+              getItemKey={(item) => item.label}
+              render={<div data-testid="scrollport" ref={setElementClientHeight(60)} />}
+              renderGroupHeader={nestedInHeader ? () => <div>Header {nested}</div> : undefined}
+            >
+              {(item, index) => (
+                <TestListItem>
+                  {item.label}
+                  {!nestedInHeader && index === 0 && nested}
+                </TestListItem>
+              )}
+            </Virtualizer>
+          </Host>
+        );
+      }
+
+      try {
+        const { setProps } = await render(<Test withNested />);
+        expect(await screen.findByText('Nested 1')).not.toBe(null);
+        const scrollport = screen.getByTestId('scrollport');
+        expect(registry.virtualizer?.getScrollElement()).toBe(scrollport);
+
+        await setProps({ withNested: false });
+        expect(screen.queryByText('Nested 1')).toBe(null);
+        expect(registry.virtualizer?.getScrollElement()).toBe(scrollport);
+        expect(collectWarnings(warnSpy)).toBe('');
+      } finally {
+        warnSpy.mockRestore();
+      }
     });
 
     it('keeps the collection ARIA in the table layout for a host that does not decline it', async () => {
