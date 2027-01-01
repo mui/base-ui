@@ -2,6 +2,7 @@
 import * as React from 'react';
 import { addEventListener } from '@base-ui/utils/addEventListener';
 import { NOOP } from '@base-ui/utils/empty';
+import { mergeCleanups } from '@base-ui/utils/mergeCleanups';
 import { Timeout } from '@base-ui/utils/useTimeout';
 import { Interval } from '@base-ui/utils/useInterval';
 import { useRefWithInit } from '@base-ui/utils/useRefWithInit';
@@ -28,7 +29,7 @@ export interface UsePressAndHoldParameters {
    */
   tick: (triggerEvent?: Event) => boolean;
   /**
-   * Called when the hold ends via the global `pointerup` event.
+   * Called when the hold ends via the global `pointerup` or `pointercancel` event.
    */
   onStop?: ((nativeEvent: PointerEvent) => void) | undefined;
   /**
@@ -58,6 +59,7 @@ export interface UsePressAndHoldReturnValue {
     onTouchEnd: React.TouchEventHandler<HTMLElement>;
     onPointerDown: React.PointerEventHandler<HTMLElement>;
     onPointerUp: React.PointerEventHandler<HTMLElement>;
+    onPointerCancel: React.PointerEventHandler<HTMLElement>;
     onPointerMove: React.PointerEventHandler<HTMLElement>;
     onMouseEnter: React.MouseEventHandler<HTMLElement>;
     onMouseLeave: React.MouseEventHandler<HTMLElement>;
@@ -82,12 +84,18 @@ function createPressAndHold(getParams: () => UsePressAndHoldParameters) {
   let ignoreClick = false;
   let pointerType = '';
 
+  // Whether the element got a pointer press that can still end with a click.
+  let isClickPending = false;
+  // Whether the element got the `pointerup` of that press. The element's own handler sees it from
+  // inside its root, unlike a window listener when the element is in a closed shadow root.
+  let isReleasedOnElement = false;
+
   let movesAfterTouch = 0;
   let downX = 0;
   let downY = 0;
 
   let unsubscribeFromContextMenu = NOOP;
-  let unsubscribeFromPointerUp = NOOP;
+  let unsubscribeFromRelease = NOOP;
 
   function stop() {
     intentionalTouchCheckTimeout.clear();
@@ -115,26 +123,33 @@ function createPressAndHold(getParams: () => UsePressAndHoldParameters) {
 
     const win = ownerWindow(element);
 
+    // The browser cancels the pointer instead of releasing it when it takes over a touch, such as
+    // for a system gesture.
+    function handleRelease(event: PointerEvent) {
+      unsubscribeFromRelease();
+      isPressed = false;
+      // A press released out of the element has no click.
+      if (!isReleasedOnElement) {
+        isClickPending = false;
+      }
+      stop();
+      onStop?.(event);
+    }
+
     // A global context menu listener is necessary to prevent the context menu from
     // appearing when the touch is slightly outside of the element's hit area.
     unsubscribeFromContextMenu = addEventListener(win, 'contextmenu', (event) => {
       event.preventDefault();
     });
 
-    // The release listener stays registered through `stop` so a hold that auto-stops at
+    // The release listeners stay registered through `stop` so a hold that auto-stops at
     // a boundary (a repeat tick returning `false`) still fires `onStop` on release. Replace any
-    // existing one first so a mouseleave/mouseenter cycle during a hold doesn't stack listeners
+    // existing ones first so a mouseleave/mouseenter cycle during a hold doesn't stack listeners
     // (which would otherwise fire `onStop` more than once on release).
-    unsubscribeFromPointerUp();
-    unsubscribeFromPointerUp = addEventListener(
-      win,
-      'pointerup',
-      (event) => {
-        isPressed = false;
-        stop();
-        onStop?.(event);
-      },
-      { once: true },
+    unsubscribeFromRelease();
+    unsubscribeFromRelease = mergeCleanups(
+      addEventListener(win, 'pointerup', handleRelease, { once: true }),
+      addEventListener(win, 'pointercancel', handleRelease, { once: true }),
     );
 
     function tickOrStop() {
@@ -158,6 +173,14 @@ function createPressAndHold(getParams: () => UsePressAndHoldParameters) {
     }
   }
 
+  // Ensure we mark the press as released for touch flows even if auto-change never started, so the
+  // delayed auto-change check won't start after a quick tap or a canceled touch.
+  function releaseTouch(event: React.PointerEvent) {
+    if (isTouchLikePointerType(event.pointerType)) {
+      isPressed = false;
+    }
+  }
+
   const pointerHandlers: UsePressAndHoldReturnValue['pointerHandlers'] = {
     onTouchStart() {
       isTouchingButton = true;
@@ -166,6 +189,9 @@ function createPressAndHold(getParams: () => UsePressAndHoldParameters) {
       isTouchingButton = false;
     },
     onPointerDown(event) {
+      isClickPending = true;
+      isReleasedOnElement = false;
+
       if (event.defaultPrevented || event.button || getParams().disabled) {
         return;
       }
@@ -200,11 +226,13 @@ function createPressAndHold(getParams: () => UsePressAndHoldParameters) {
       });
     },
     onPointerUp(event) {
-      // Ensure we mark the press as released for touch flows even if auto-change never
-      // started, so the delayed auto-change check won't start after a quick tap.
-      if (isTouchLikePointerType(event.pointerType)) {
-        isPressed = false;
-      }
+      releaseTouch(event);
+      isReleasedOnElement = true;
+    },
+    onPointerCancel(event) {
+      releaseTouch(event);
+      // A canceled press has no click.
+      isClickPending = false;
     },
     onPointerMove(event) {
       const { disabled, scrollDistance = DEFAULT_SCROLL_DISTANCE } = getParams();
@@ -241,7 +269,23 @@ function createPressAndHold(getParams: () => UsePressAndHoldParameters) {
       return true;
     }
 
-    return isTouchLikePointerType(pointerType) ? ignoreClick : event.detail !== 0;
+    const isPressClick = isClickPending;
+    isClickPending = false;
+
+    // The keyboard and assistive technology click without a press before, so `ignoreClick` can
+    // still hold the result of the last touch.
+    if (event.detail === 0) {
+      return false;
+    }
+
+    // NVDA in Firefox also clicks without a press, but with the `detail` of a mouse. A label that
+    // wraps the element forwards its own click the same way, except that the click keeps the type
+    // of the pointer that pressed the label.
+    if (!isPressClick) {
+      return Boolean((event.nativeEvent as PointerEvent).pointerType);
+    }
+
+    return isTouchLikePointerType(pointerType) ? ignoreClick : true;
   }
 
   function reset() {
@@ -253,7 +297,7 @@ function createPressAndHold(getParams: () => UsePressAndHoldParameters) {
 
   function release() {
     stop();
-    unsubscribeFromPointerUp();
+    unsubscribeFromRelease();
   }
 
   return [{ pointerHandlers, shouldSkipClick }, reset, release] as const;
