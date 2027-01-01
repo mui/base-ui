@@ -480,8 +480,9 @@ export const SliderControl = React.forwardRef(function SliderControl(
   React.useEffect(() => {
     if (disabled) {
       finishGesture(null);
+      setDragging(false);
     }
-  }, [disabled, finishGesture]);
+  }, [disabled, finishGesture, setDragging]);
 
   // Edge-aligned thumbs and the indicator are positioned in CSS from the thumb sizes.
   useIsoLayoutEffect(() => {
