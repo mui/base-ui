@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { act, flushMicrotasks, screen } from '@mui/internal-test-utils';
+import { act, flushMicrotasks, screen, waitFor } from '@mui/internal-test-utils';
 import type { Dialog } from '@base-ui/react/dialog';
 import type { Drawer } from '@base-ui/react/drawer';
 import { Menu } from '@base-ui/react/menu';
@@ -116,14 +116,9 @@ export function dialogPopupKeyTests(
       );
       const submenuTrigger = screen.getByRole('menuitem', { name: 'More' });
       const editor = screen.getByRole('textbox', { name: 'Editor' });
-      // The initial focus of the nested popups is queued for the next frames.
-      await act(async () => {
-        for (let frame = 0; frame < 3; frame += 1) {
-          // eslint-disable-next-line no-await-in-loop
-          await new Promise((resolve) => {
-            requestAnimationFrame(resolve);
-          });
-        }
+      const dialog = screen.getByRole('dialog');
+      await waitFor(() => {
+        expect(dialog).toContainElement(document.activeElement as HTMLElement);
       });
       await act(async () => editor.focus());
       expect(editor).toHaveFocus();
