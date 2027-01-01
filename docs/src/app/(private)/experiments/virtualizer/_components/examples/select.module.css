@@ -48,7 +48,7 @@
 
 .Scroller {
   box-sizing: border-box;
-  max-height: min(22.5rem, calc(var(--available-height, 100dvh) - 2px));
+  max-height: min(22.5rem, calc(var(--available-height) - 2px));
   overflow: auto;
   overscroll-behavior: contain;
   padding-block: 0.25rem;
