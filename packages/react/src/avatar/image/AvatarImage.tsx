@@ -41,7 +41,10 @@ export const AvatarImage = React.forwardRef(function AvatarImage(
     ...elementProps
   } = componentProps;
 
-  const { setImageLoadingStatus: setRootImageLoadingStatus } = useAvatarRootContext();
+  const {
+    setImageLoadingStatus: setRootImageLoadingStatus,
+    setImageRequestStarted: setRootImageRequestStarted,
+  } = useAvatarRootContext();
   const [imageLoadingStatus, setImageLoadingStatus] = useImageLoadingStatus(
     src,
     componentProps,
@@ -119,6 +122,12 @@ export const AvatarImage = React.forwardRef(function AvatarImage(
     onLoadingStatusChangeProp?.(status);
     setRootImageLoadingStatus(status);
   });
+
+  useIsoLayoutEffect(() => {
+    if (src || srcSet) {
+      setRootImageRequestStarted(true);
+    }
+  }, [src, srcSet, setRootImageRequestStarted]);
 
   useIsoLayoutEffect(() => {
     if (imageLoadingStatus !== 'idle') {

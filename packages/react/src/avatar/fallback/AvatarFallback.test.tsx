@@ -118,6 +118,94 @@ describe('<Avatar.Fallback />', () => {
       expect(screen.queryByText('AC')).not.toBe(null);
     });
 
+    it('shows the fallback immediately when the image fails to load', async () => {
+      mockLoadingStatus(() => 'error');
+
+      await renderFakeTimers(
+        <Avatar.Root>
+          <Avatar.Image src="avatar.png" />
+          <Avatar.Fallback delay={100}>AC</Avatar.Fallback>
+        </Avatar.Root>,
+      );
+
+      // No timers are advanced: a failed image must not wait for the delay.
+      expect(screen.queryByText('AC')).not.toBe(null);
+    });
+
+    it('shows the fallback immediately when a loading image fails', async () => {
+      mockLoadingStatus((src) => (src === 'bad.png' ? 'error' : 'loading'));
+
+      function Test(props: { src?: string }) {
+        return (
+          <Avatar.Root>
+            <Avatar.Image src={props.src} />
+            <Avatar.Fallback delay={100}>AC</Avatar.Fallback>
+          </Avatar.Root>
+        );
+      }
+
+      const { setProps } = await renderFakeTimers(<Test src="avatar.png" />);
+
+      expect(screen.queryByText('AC')).toBe(null);
+
+      clock.tick(50);
+      expect(screen.queryByText('AC')).toBe(null);
+
+      // The request fails halfway through the delay: the fallback shows without
+      // waiting for the remaining 50 ms.
+      await setProps({ src: 'bad.png' });
+      expect(screen.queryByText('AC')).not.toBe(null);
+    });
+
+    it('still waits for the delay while the image is loading', async () => {
+      mockLoadingStatus(() => 'loading');
+
+      await renderFakeTimers(
+        <Avatar.Root>
+          <Avatar.Image />
+          <Avatar.Fallback delay={100}>AC</Avatar.Fallback>
+        </Avatar.Root>,
+      );
+
+      expect(screen.queryByText('AC')).toBe(null);
+
+      clock.tick(100);
+
+      expect(screen.queryByText('AC')).not.toBe(null);
+    });
+
+    it('keeps the fallback hidden when the src arrives after mount until the delay elapses', async () => {
+      mockLoadingStatus((src) => (src ? 'loading' : 'error'));
+
+      function Test(props: { src?: string }) {
+        return (
+          <Avatar.Root>
+            <Avatar.Image src={props.src} />
+            <Avatar.Fallback delay={100}>AC</Avatar.Fallback>
+          </Avatar.Root>
+        );
+      }
+
+      const { setProps } = await renderFakeTimers(<Test />);
+
+      // No request has started yet, so the missing `src` must not skip the delay
+      // and flash the fallback before the source arrives.
+      expect(screen.queryByText('AC')).toBe(null);
+
+      clock.tick(50);
+      expect(screen.queryByText('AC')).toBe(null);
+
+      await setProps({ src: 'avatar.png' });
+      expect(screen.queryByText('AC')).toBe(null);
+
+      // The delay is measured from mount, not restarted by the source change.
+      clock.tick(49);
+      expect(screen.queryByText('AC')).toBe(null);
+
+      clock.tick(1);
+      expect(screen.queryByText('AC')).not.toBe(null);
+    });
+
     it('shows the fallback immediately when delay is 0', async () => {
       mockLoadingStatus(() => 'error');
 
@@ -133,7 +221,7 @@ describe('<Avatar.Fallback />', () => {
     });
 
     it('shows the fallback when delay changes to 0', async () => {
-      mockLoadingStatus(() => 'error');
+      mockLoadingStatus(() => 'loading');
 
       function Test(props: { delay?: number }) {
         return (
@@ -175,7 +263,7 @@ describe('<Avatar.Fallback />', () => {
     });
 
     it('keeps the fallback visible across a number -> undefined -> number delay change', async () => {
-      mockLoadingStatus(() => 'error');
+      mockLoadingStatus(() => 'loading');
 
       function Test(props: { delay?: number }) {
         return (
