@@ -12,6 +12,7 @@ import { ownerWindow } from '@base-ui/utils/owner';
 import type { BaseUIComponentProps, HTMLProps } from '../../internals/types';
 import type { StateAttributesMapping } from '../../internals/getStateAttributesProps';
 import { useRenderElement } from '../../internals/useRenderElement';
+import { resolveRenderedId } from '../../internals/resolveRenderedId';
 import { resolveStyle } from '../../utils/resolveStyle';
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
@@ -64,10 +65,16 @@ export function useCollapsiblePanel<State extends object>(
     transitionStatus,
   } = useCollapsibleRootContext();
 
-  const registeredId = idParam || undefined;
+  const id = resolveRenderedId({ id: idParam, render: elementProps.render }, defaultPanelId);
+  const registeredId = id === defaultPanelId ? undefined : id || null;
 
   useIsoLayoutEffect(() => {
-    setPanelIdState((currentId) => registeredId ?? (currentId === null ? undefined : currentId));
+    setPanelIdState((currentId) => {
+      if (registeredId !== undefined) {
+        return registeredId;
+      }
+      return currentId === null ? undefined : currentId;
+    });
     return () => {
       setPanelIdState((currentId) => (currentId === registeredId ? null : currentId));
     };
