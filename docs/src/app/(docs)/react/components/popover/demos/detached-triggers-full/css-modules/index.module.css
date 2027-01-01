@@ -26,7 +26,7 @@
   transform-origin: var(--transform-origin);
 
   /* These are required to make the size animations work */
-  width: var(--popup-width, auto);
+  width: min(var(--popup-width, auto), var(--available-width));
   height: var(--popup-height, auto);
 
   max-width: 31.25rem;
