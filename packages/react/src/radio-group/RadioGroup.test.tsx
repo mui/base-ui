@@ -22,7 +22,11 @@ describe('<RadioGroup />', () => {
 
   compositeTabStopTests({
     render,
-    group: (children) => <RadioGroup value="a">{children}</RadioGroup>,
+    group: (children, style) => (
+      <RadioGroup style={style} value="a">
+        {children}
+      </RadioGroup>
+    ),
     item: (id, props) => <Radio.Root value={id} nativeButton render={<button />} {...props} />,
   });
 

@@ -14,7 +14,7 @@ describe('<Toolbar.Root />', () => {
 
   compositeTabStopTests({
     render,
-    group: (children) => <Toolbar.Root>{children}</Toolbar.Root>,
+    group: (children, style) => <Toolbar.Root style={style}>{children}</Toolbar.Root>,
     item: (_id, props) => <Toolbar.Button focusableWhenDisabled={false} {...props} />,
   });
 

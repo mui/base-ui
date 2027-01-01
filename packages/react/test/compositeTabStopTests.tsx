@@ -7,7 +7,7 @@ import type { createRenderer } from './createRenderer';
 
 interface Config {
   render: ReturnType<typeof createRenderer>['render'];
-  group: (children: React.ReactNode) => React.ReactElement;
+  group: (children: React.ReactNode, style?: React.CSSProperties) => React.ReactElement;
   item: (
     id: string,
     props: {
@@ -51,8 +51,28 @@ export function compositeTabStopTests({
   }
 
   describe.skipIf(isJSDOM)('composite tab stop', () => {
-    function Group({ items, order = ids }: { items: State[]; order?: string[] }) {
-      return group(order.map((id) => renderItem(id, items[ids.indexOf(id)])));
+    const tab = platform.engine.webkit ? '{Alt>}{Tab}{/Alt}' : '{Tab}';
+    async function press(keys: string) {
+      const { userEvent } = await import('vitest/browser');
+      // eslint-disable-next-line testing-library/no-unnecessary-act
+      await act(async () => {
+        await userEvent.keyboard(keys);
+      });
+    }
+
+    function Group({
+      items,
+      order = ids,
+      style,
+    }: {
+      items: State[];
+      order?: string[];
+      style?: React.CSSProperties;
+    }) {
+      return group(
+        order.map((id) => renderItem(id, items[ids.indexOf(id)])),
+        style,
+      );
     }
 
     function eligibleItems(items: State[]) {
@@ -91,28 +111,62 @@ export function compositeTabStopTests({
       },
     );
 
-    it('keeps keyboard entry through successive reorders and availability changes', async () => {
-      const { setProps } = await render(<Group items={['available', 'available', 'available']} />, {
-        strict: false,
-      });
-      expect(tabStops()).toEqual(['a']);
-      // Keep the same group mounted throughout. Rotate the keyed items so that DOM
-      // positions change independently of which items are available.
-      let order = ids;
-      for (const items of combinations) {
-        order = [order[1], order[2], order[0]];
-        // eslint-disable-next-line no-await-in-loop
-        await setProps({ items, order });
-        const eligible = eligibleItems(items);
-        const stops = tabStops();
-        const step = `order ${order.join(', ')} with [${items.join(', ')}]`;
-        expect(stops.length, step).toBeLessThanOrEqual(1);
-        expect(
-          eligible.length === 0 || eligible.includes(stops[0]),
-          `${step}, tab stops [${stops}]`,
-        ).toBe(true);
-      }
-    });
+    it.each([
+      { name: 'visible group', hidden: false, display: 'block' },
+      { name: 'visible boxless group', hidden: false, display: 'contents' },
+      { name: 'hidden group', hidden: true, display: 'block' },
+      { name: 'hidden boxless group', hidden: true, display: 'contents' },
+    ])(
+      'keeps a usable tab stop through successive reorders and availability changes in a $name',
+      async ({ hidden, display }) => {
+        function App({ items, order }: { items: State[]; order: string[] }) {
+          return (
+            <React.Fragment>
+              <button>Before</button>
+              <div data-testid="wrapper" hidden={hidden}>
+                <Group items={items} order={order} style={{ display }} />
+              </div>
+              <button>After</button>
+            </React.Fragment>
+          );
+        }
+        const { setProps } = await render(
+          <App items={['available', 'available', 'available']} order={ids} />,
+          {
+            strict: false,
+          },
+        );
+        expect(tabStops()).toEqual(['a']);
+        // Keep the same group mounted throughout. Rotate the keyed items so that DOM
+        // positions change independently of which items are available.
+        const wrapper = screen.getByTestId('wrapper');
+        const before = screen.getByText('Before');
+        const after = screen.getByText('After');
+        let order = ids;
+        for (const items of combinations) {
+          // eslint-disable-next-line no-await-in-loop
+          await act(async () => before.focus());
+          order = [order[1], order[2], order[0]];
+          // eslint-disable-next-line no-await-in-loop
+          await setProps({ items, order });
+          // Reveal without rendering the items again, like a kept-mounted popup.
+          wrapper.hidden = false;
+          const eligible = eligibleItems(items);
+          const stops = tabStops();
+          const step = `order ${order.join(', ')} with [${items.join(', ')}]`;
+          expect(stops.length, step).toBeLessThanOrEqual(1);
+          expect(
+            eligible.length === 0 || eligible.includes(stops[0]),
+            `${step}, tab stops [${stops}]`,
+          ).toBe(true);
+          const destination = eligible.length ? screen.getByTestId(stops[0]) : after;
+          // eslint-disable-next-line no-await-in-loop
+          await press(tab);
+          expect(destination, step).toHaveFocus();
+          wrapper.hidden = hidden;
+        }
+      },
+    );
 
     it.each([
       { name: 'hidden', state: 'hidden' },
@@ -135,15 +189,6 @@ export function compositeTabStopTests({
         }
 
         const { setProps } = await render(<AutoFocusGroup changed={false} />, { strict: false });
-        const { userEvent } = await import('vitest/browser');
-        const tab = platform.engine.webkit ? '{Alt>}{Tab}{/Alt}' : '{Tab}';
-        async function press(keys: string) {
-          // eslint-disable-next-line testing-library/no-unnecessary-act
-          await act(async () => {
-            await userEvent.keyboard(keys);
-          });
-        }
-
         await act(async () => screen.getByText('Before').focus());
         await press(tab);
         expect(screen.getByTestId('a')).toHaveFocus();

@@ -12,9 +12,9 @@ describe('<Tabs.List />', () => {
 
   compositeTabStopTests({
     render,
-    group: (children) => (
+    group: (children, style) => (
       <Tabs.Root value="a">
-        <Tabs.List>{children}</Tabs.List>
+        <Tabs.List style={style}>{children}</Tabs.List>
       </Tabs.Root>
     ),
     item: (id, props) => <Tabs.Tab value={id} {...props} />,

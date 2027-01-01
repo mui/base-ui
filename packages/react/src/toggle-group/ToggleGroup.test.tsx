@@ -16,7 +16,7 @@ describe('<ToggleGroup />', () => {
 
   compositeTabStopTests({
     render,
-    group: (children) => <ToggleGroup>{children}</ToggleGroup>,
+    group: (children, style) => <ToggleGroup style={style}>{children}</ToggleGroup>,
     item: (id, props) => <Toggle value={id} {...props} />,
   });
 
@@ -663,7 +663,10 @@ describe('<ToggleGroup />', () => {
       });
     });
 
-    describe.skipIf(isJSDOM)('while a kept-mounted popup is closed', () => {
+    describe.skipIf(isJSDOM).each([
+      { name: 'block', display: 'block' },
+      { name: 'contents', display: 'contents' },
+    ])('while a kept-mounted popup is closed (display: $name)', ({ display }) => {
       const setters: Record<string, (disabled: boolean) => void> = {};
       function OwnToggle({ value, defaultDisabled }: { value: string; defaultDisabled: boolean }) {
         const [disabled, setDisabled] = React.useState(defaultDisabled);
@@ -690,7 +693,7 @@ describe('<ToggleGroup />', () => {
 
       it('moves to a toggle that becomes enabled', async () => {
         const { user } = await renderPopover(
-          <ToggleGroup>
+          <ToggleGroup style={{ display }}>
             <OwnToggle value="one" defaultDisabled />
             <OwnToggle value="two" defaultDisabled />
           </ToggleGroup>,
@@ -705,12 +708,13 @@ describe('<ToggleGroup />', () => {
       });
 
       it.each([
-        { name: 'display: none', style: { display: 'none' } },
-        { name: 'visibility: hidden', style: { visibility: 'hidden' } },
-      ] as const)('skips a toggle with `$name` on mount', async ({ style }) => {
+        { name: 'disabled', props: { disabled: true } },
+        { name: 'display: none', props: { style: { display: 'none' } } },
+        { name: 'visibility: hidden', props: { style: { visibility: 'hidden' } } },
+      ] as const)('skips a toggle with `$name` on mount', async ({ props }) => {
         const { user } = await renderPopover(
-          <ToggleGroup>
-            <Toggle value="one" data-testid="one" style={style} />
+          <ToggleGroup style={{ display }}>
+            <Toggle value="one" data-testid="one" {...props} />
             <Toggle value="two" data-testid="two" />
           </ToggleGroup>,
         );
@@ -730,7 +734,7 @@ describe('<ToggleGroup />', () => {
         }
 
         const { user } = await renderPopover(
-          <ToggleGroup>
+          <ToggleGroup style={{ display }}>
             <Toggle value="one" data-testid="one" disabled />
             <AddedLater />
           </ToggleGroup>,

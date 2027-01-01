@@ -27,7 +27,7 @@ describe('<Menubar />', () => {
 
   compositeTabStopTests({
     render,
-    group: (children) => <Menubar>{children}</Menubar>,
+    group: (children, style) => <Menubar style={style}>{children}</Menubar>,
     item: (_id, props) => (
       <Menu.Root>
         <Menu.Trigger {...props} />

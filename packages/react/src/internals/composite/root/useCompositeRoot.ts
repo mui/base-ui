@@ -32,7 +32,7 @@ import {
   scrollIntoViewIfNeeded,
 } from '../composite';
 import type { ModifierKey } from '../composite';
-import { isHiddenByStyles } from '../listIndex';
+import { isElementVisible, isHiddenByStyles } from '../listIndex';
 import { ACTIVE_COMPOSITE_ITEM, COMPOSITE_ROOT_ATTRIBUTE } from '../constants';
 import type { CompositeMetadata } from '../list/CompositeList';
 import type { HTMLProps } from '../../types';
@@ -119,13 +119,13 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
 
   // A closed popup can hide the whole composite. In that case (and in browsers
   // without checkVisibility) check for hidden wrappers up to the root.
-  function isVisibleInRoot(element: HTMLElement, allowInheritedVisibility = false) {
+  function isVisibleInRoot(element: HTMLElement, ignoreRootVisibility = false) {
     const root = rootRef.current;
     const styles = getComputedStyle(element);
     if (
       styles.display === 'contents' ||
       (isHiddenByStyles(styles) &&
-        !(allowInheritedVisibility && root && isHiddenByStyles(getComputedStyle(root))))
+        !(ignoreRootVisibility && root && isHiddenByStyles(getComputedStyle(root))))
     ) {
       return false;
     }
@@ -133,8 +133,13 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
       if (element.checkVisibility()) {
         return true;
       }
-      // A detached ref or a boxless root doesn't mean the whole group is hidden.
-      if (!root || root.checkVisibility() || getComputedStyle(root).display === 'contents') {
+      // A boxless root fails checkVisibility even when its children are visible.
+      // Only ignore that failure after checking every item for actual visibility.
+      if (
+        !root ||
+        root.checkVisibility() ||
+        (!ignoreRootVisibility && getComputedStyle(root).display === 'contents')
+      ) {
         return false;
       }
     }
@@ -201,13 +206,8 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
     pendingTabStop.current = null;
     if (!focused && (!elements[index] || isUnavailable(index))) {
       let fallback = elements.findIndex((item, i) => item && !isUnavailable(i));
-      // A descendant can override inherited visibility. Only relax it when no
-      // visible item can take focus, preserving the tab stop for when the group opens.
-      if (
-        fallback === -1 &&
-        rootRef.current &&
-        isHiddenByStyles(getComputedStyle(rootRef.current))
-      ) {
+      // When nothing is visible, choose a tab stop for when the group opens.
+      if (fallback === -1 && !isElementVisible(rootRef.current)) {
         const current = itemIndex ?? index;
         fallback =
           elements[current] && !isUnavailable(current, isVisibleWhenShown)
