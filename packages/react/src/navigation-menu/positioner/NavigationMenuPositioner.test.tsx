@@ -2,28 +2,10 @@ import { beforeEach, expect, vi, describe, it } from 'vitest';
 import { NavigationMenu } from '@base-ui/react/navigation-menu';
 import { createRenderer, describeConformance, positionerConformanceTests } from '#test-utils';
 
-const useAnchorPositioningSpy = vi.hoisted(() => vi.fn());
-
-vi.mock('../../internals/useAnchorPositioning', async () => {
-  const actual = await vi.importActual<typeof import('../../internals/useAnchorPositioning')>(
-    '../../internals/useAnchorPositioning',
-  );
-
-  return {
-    ...actual,
-    useAnchorPositioning: ((...args: Parameters<typeof actual.useAnchorPositioning>) => {
-      useAnchorPositioningSpy(...args);
-      return actual.useAnchorPositioning(...args);
-    }) satisfies typeof actual.useAnchorPositioning,
-  };
-});
-
 describe('<NavigationMenu.Positioner />', () => {
   const { render } = createRenderer();
 
   beforeEach(() => {
-    useAnchorPositioningSpy.mockClear();
-
     // Flipping the popup resizes the positioner, which the browser can report as an error.
     const { error } = console;
     vi.spyOn(console, 'error').mockImplementation((...args) => {
@@ -64,20 +46,6 @@ describe('<NavigationMenu.Positioner />', () => {
         </NavigationMenu.Portal>
       </NavigationMenu.Root>
     ),
-  });
-
-  it('uses the layout viewport', async () => {
-    await render(
-      <NavigationMenu.Root value="test">
-        <NavigationMenu.Portal>
-          <NavigationMenu.Positioner />
-        </NavigationMenu.Portal>
-      </NavigationMenu.Root>,
-    );
-
-    expect(useAnchorPositioningSpy.mock.lastCall?.[0].shift).toEqual({
-      rootBoundary: 'layoutViewport',
-    });
   });
 
   it('throws a descriptive error when rendered outside <NavigationMenu.Portal>', async () => {

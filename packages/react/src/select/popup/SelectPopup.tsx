@@ -9,7 +9,6 @@ import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { useAnimationFrame } from '@base-ui/utils/useAnimationFrame';
 import type { InteractionType } from '@base-ui/utils/useEnhancedClickHandler';
 import { clamp } from '@base-ui/utils/clamp';
-import { platform as floatingPlatform } from '@floating-ui/dom';
 import { FloatingFocusManager } from '../../utils/popups/focus/FloatingFocusManager';
 import { usePopupOpenComplete } from '../../utils/popups/popupStoreUtils';
 import type { FloatingFocusManagerProps } from '../../utils/popups/focus/FloatingFocusManager';
@@ -544,8 +543,19 @@ function getViewportSize(positioner: HTMLElement) {
 }
 
 function getPositionerScale(positioner: HTMLElement) {
-  // The platform API is async-capable, but the DOM platform returns a plain scale object.
-  return floatingPlatform.getScale(positioner) as { x: number; y: number };
+  const rect = positioner.getBoundingClientRect();
+  const styles = getComputedStyle(positioner);
+  const { offsetWidth, offsetHeight } = positioner;
+  const width = parseFloat(styles.width);
+  const height = parseFloat(styles.height);
+  // The computed size keeps fractions, but doesn't always describe the border box.
+  if (Math.round(width) !== offsetWidth || Math.round(height) !== offsetHeight) {
+    return {
+      x: Math.round(rect.width) / offsetWidth || 1,
+      y: Math.round(rect.height) / offsetHeight || 1,
+    };
+  }
+  return { x: rect.width / width || 1, y: rect.height / height || 1 };
 }
 
 function centerY(rect: DOMRect) {

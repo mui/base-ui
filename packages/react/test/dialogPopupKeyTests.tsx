@@ -116,6 +116,15 @@ export function dialogPopupKeyTests(
       );
       const submenuTrigger = screen.getByRole('menuitem', { name: 'More' });
       const editor = screen.getByRole('textbox', { name: 'Editor' });
+      // The initial focus of the nested popups is queued for the next frames.
+      await act(async () => {
+        for (let frame = 0; frame < 3; frame += 1) {
+          // eslint-disable-next-line no-await-in-loop
+          await new Promise((resolve) => {
+            requestAnimationFrame(resolve);
+          });
+        }
+      });
       await act(async () => editor.focus());
       expect(editor).toHaveFocus();
       expect(submenuTrigger).toHaveAttribute('aria-expanded', 'true');

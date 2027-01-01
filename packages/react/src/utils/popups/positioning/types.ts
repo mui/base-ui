@@ -1,4 +1,5 @@
 import type { Dimensions, Side as PhysicalSide } from '@floating-ui/dom';
+import type { AnchorOptions } from '@floating-ui/react-dom/anchor';
 
 export type {
   Align,
@@ -38,3 +39,5 @@ export type AdaptiveOrigin = (
   top: number,
   dimensions: Dimensions,
 ) => PositionStyles;
+
+export type GetAnchorRect = NonNullable<AnchorOptions['getAnchorRect']>;

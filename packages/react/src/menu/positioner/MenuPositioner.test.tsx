@@ -202,8 +202,8 @@ describe('<Menu.Positioner />', () => {
     refInstanceof: window.HTMLDivElement,
   }));
 
-  describe('layout viewport', () => {
-    it('uses the layout viewport for a root context menu', async () => {
+  describe('context menu placement', () => {
+    it('shifts a root context menu over its anchor', async () => {
       await render(
         <ContextMenu.Root open>
           <ContextMenu.Portal>
@@ -216,7 +216,6 @@ describe('<Menu.Positioner />', () => {
 
       expect(useAnchorPositioningSpy.mock.lastCall?.[0].shift).toEqual({
         crossAxis: true,
-        rootBoundary: 'layoutViewport',
       });
     });
 
@@ -233,7 +232,6 @@ describe('<Menu.Positioner />', () => {
 
       expect(useAnchorPositioningSpy.mock.lastCall?.[0].shift).toEqual({
         crossAxis: false,
-        rootBoundary: 'layoutViewport',
       });
     });
 

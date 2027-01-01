@@ -448,14 +448,7 @@ describe('useAnchorPositioning', () => {
         vi.unstubAllGlobals();
       });
 
-      it.each([
-        { name: 'the visual viewport by default', shift: undefined, left: 45 },
-        {
-          name: 'the layout viewport when configured',
-          shift: { rootBoundary: 'layoutViewport' } as const,
-          left: 5,
-        },
-      ])('shifts within $name', async ({ shift, left }) => {
+      it('shifts within the layout viewport', async () => {
         // Zoomed in and panned 40px to the right.
         const zoomed = Object.assign(new EventTarget(), {
           width: 300,
@@ -466,12 +459,10 @@ describe('useAnchorPositioning', () => {
         });
         vi.stubGlobal('visualViewport', zoomed);
 
-        await render(
-          <TestUseAnchorPositioning anchorStyle={{ left: 10, top: 100 }} shift={shift} />,
-        );
+        await render(<TestUseAnchorPositioning anchorStyle={{ left: 10, top: 100 }} />);
 
         await waitFor(() => {
-          expect(getRect().left).toBe(left);
+          expect(getRect().left).toBe(5);
         });
       });
     });

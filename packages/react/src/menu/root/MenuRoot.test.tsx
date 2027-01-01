@@ -1879,6 +1879,15 @@ describe('<Menu.Root />', () => {
       </Menubar>,
     );
     const item = screen.getByText('Nested');
+    // The initial focus of the nested popups is queued for the next frames.
+    await act(async () => {
+      for (let frame = 0; frame < 3; frame += 1) {
+        // eslint-disable-next-line no-await-in-loop
+        await new Promise((resolve) => {
+          requestAnimationFrame(resolve);
+        });
+      }
+    });
     await act(async () => item.focus());
     expect(item).toHaveFocus();
     await user.keyboard('[ArrowRight]');
@@ -2000,6 +2009,15 @@ describe('<Menu.Root />', () => {
 
     const submenuTrigger = screen.getByRole('menuitem', { name: 'More' });
     const item = screen.getByRole('menuitem', { name: 'One' });
+    // The initial focus of the nested popups is queued for the next frames.
+    await act(async () => {
+      for (let frame = 0; frame < 3; frame += 1) {
+        // eslint-disable-next-line no-await-in-loop
+        await new Promise((resolve) => {
+          requestAnimationFrame(resolve);
+        });
+      }
+    });
     await act(async () => item.focus());
     expect(item).toHaveFocus();
     expect(submenuTrigger).toHaveAttribute('aria-expanded', 'true');

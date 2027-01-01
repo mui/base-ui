@@ -58,7 +58,6 @@ export function ContextMenuRoot(props: ContextMenuRoot.Props) {
           arrowPadding: 0,
           shift: {
             crossAxis: !('side' in collisionAvoidance && collisionAvoidance.side === 'flip'),
-            rootBoundary: 'layoutViewport',
           },
         };
       },

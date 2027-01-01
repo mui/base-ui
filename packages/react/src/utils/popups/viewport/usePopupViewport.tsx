@@ -187,6 +187,9 @@ export function usePopupViewport<Instant extends string | undefined>(
     setShowStartingStyleAttribute(true);
 
     cleanupFrame.request(() => {
+      // The entry transition needs the starting styles to have been applied, and nothing else is
+      // guaranteed to measure between the two commits.
+      currentContainerRef.current?.getBoundingClientRect();
       ReactDOM.flushSync(() => {
         setShowStartingStyleAttribute(false);
       });

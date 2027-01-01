@@ -101,7 +101,9 @@ export const SelectPositioner = React.forwardRef(function SelectPositioner(
   const positioning = useAnchorPositioning({
     anchor,
     interactionStore: store,
-    positionMethod,
+    // The popup places the positioner itself while an item is aligned with the trigger.
+    positionMethod: alignItemWithTriggerActive ? 'fixed' : positionMethod,
+    disablePlacementStyles: alignItemWithTriggerActive,
     mounted,
     side,
     sideOffset,
