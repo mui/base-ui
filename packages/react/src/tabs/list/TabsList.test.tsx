@@ -1,4 +1,4 @@
-import { expect, describe, it } from 'vitest';
+import { expect, describe, it, vi } from 'vitest';
 import * as React from 'react';
 import { act, fireEvent, flushMicrotasks, screen, waitFor } from '@mui/internal-test-utils';
 import * as ReactDOM from 'react-dom';
@@ -195,6 +195,69 @@ describe('<Tabs.List />', () => {
     await setProps({ label: 'Updated' });
     await user.tab({ shift: true });
     expect(screen.getByText('Updated')).toHaveFocus();
+  });
+
+  describe.skipIf(isJSDOM).each([
+    { name: 'visibility: hidden', visibility: true, display: 'block' },
+    { name: 'display: none', visibility: false, display: 'block' },
+    { name: 'display: contents inside a hidden ancestor', visibility: false, display: 'contents' },
+  ])('selection after $name', ({ visibility, display }) => {
+    it.each([
+      { name: 'restores a tab hidden before its list', hideAt: 0, select: 'a', reorder: false },
+      { name: 'restores a tab hidden with its list', hideAt: 1, select: 'a', reorder: false },
+      { name: 'restores a tab hidden after its list', hideAt: 2, select: 'a', reorder: false },
+      { name: 'follows a new selection while hidden', hideAt: null, select: 'c', reorder: false },
+      { name: 'follows the selection after reordering', hideAt: null, select: 'a', reorder: true },
+    ])('$name', async ({ hideAt, select, reorder }) => {
+      const onValueChange = vi.fn();
+      function App({ step }: { step: number }) {
+        const closed = step === 1 || step === 2;
+        const order = reorder && step >= 2 ? ['c', 'a', 'b'] : ['a', 'b', 'c'];
+        return (
+          <React.Fragment>
+            <div
+              hidden={closed && !visibility}
+              style={{ visibility: closed && visibility ? 'hidden' : undefined }}
+            >
+              <Tabs.Root value={step >= 2 ? select : 'a'} onValueChange={onValueChange}>
+                <Tabs.List activateOnFocus={hideAt !== null} style={{ display }}>
+                  {order.map((id) => (
+                    <Tabs.Tab
+                      key={id}
+                      value={id}
+                      hidden={id === 'a' && hideAt !== null && step >= hideAt && step < 3}
+                    >
+                      {id}
+                    </Tabs.Tab>
+                  ))}
+                </Tabs.List>
+              </Tabs.Root>
+            </div>
+            <button>After</button>
+          </React.Fragment>
+        );
+      }
+
+      const { setProps, user } = await render(<App step={0} />, { strict: false });
+      if (hideAt === null) {
+        await user.tab();
+        await user.keyboard('{ArrowRight}');
+      }
+      await act(async () => screen.getByText('After').focus());
+      expect(screen.getByText('After')).toHaveFocus();
+      expect(screen.getByText('a')).toHaveAttribute('aria-selected', 'true');
+      expect(screen.getByText(hideAt === null || hideAt === 0 ? 'b' : 'a').tabIndex).toBe(0);
+
+      await setProps({ step: 1 });
+      expect(screen.queryByRole('tablist')).toBeNull();
+      await setProps({ step: 2 });
+      expect(screen.getByText(select)).toHaveAttribute('aria-selected', 'true');
+      expect(screen.getByText('a').hidden).toBe(hideAt !== null);
+      await setProps({ step: 3 });
+      await user.tab({ shift: true });
+      expect(screen.getByText(select)).toHaveFocus();
+      expect(onValueChange).not.toHaveBeenCalled();
+    });
   });
 
   it.skipIf(isJSDOM)(

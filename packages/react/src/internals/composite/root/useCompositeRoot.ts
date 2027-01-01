@@ -103,9 +103,11 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
   const elementsRef = React.useRef<Array<HTMLElement | null>>([]);
   const hasSetDefaultIndexRef = React.useRef(false);
   const highlightedElementRef = React.useRef<HTMLElement | null>(null);
-  // If every item is unavailable, any item can restore the tab stop. Otherwise,
-  // only a selected item that was hidden can reclaim it on an unrelated render.
-  const pendingTabStop = React.useRef<HTMLElement | 'any' | null>(null);
+  // Keep the selected item only if it lost the tab stop because it was unavailable.
+  const displacedSelectionRef = React.useRef<HTMLElement | null>(null);
+  // If the group is hidden, a visible item can take over. If even the hidden group
+  // has no usable item, accept any item that will be focusable when it opens.
+  const recoveryRef = React.useRef<'visible' | 'any' | null>(null);
 
   const highlightedIndex = externalHighlightedIndex ?? internalHighlightedIndex;
   const onHighlightedIndexChange = useStableCallback((index, shouldScrollIntoView?: boolean) => {
@@ -171,14 +173,22 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
     // registration calls this without an index to explicitly sync the tab stop.
     if (itemIndex != null) {
       const item = elements[itemIndex];
-      const pending = pendingTabStop.current;
+      const recovery = recoveryRef.current;
+      const restore = item === displacedSelectionRef.current;
       if (!item || disabledIndices?.length === elements.length) {
         return null;
       }
       if (item === (highlightedElementRef.current ?? elements[highlightedIndex])) {
+        if (!isUnavailable(itemIndex)) {
+          recoveryRef.current = null;
+          return null;
+        }
+        // While the group stays hidden, let each item report when it becomes visible.
+        if (recovery === 'visible' && !isUnavailable(itemIndex, isVisibleWhenShown)) {
+          return null;
+        }
         // Toolbar publishes its new disabled indices after the item effects.
         if (
-          !isUnavailable(itemIndex) ||
           disabledIndices?.some(
             (i) => !isElementDisabled(elements[i]) || elements[i]?.hasAttribute('data-focusable'),
           )
@@ -186,8 +196,9 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
           return null;
         }
       } else if (
-        (pending !== 'any' && item !== pending) ||
-        isUnavailable(itemIndex, pending === 'any' ? isVisibleWhenShown : isVisibleInRoot)
+        (!recovery && !restore) ||
+        isUnavailable(itemIndex, recovery === 'any' ? isVisibleWhenShown : isVisibleInRoot) ||
+        (!restore && !isUnavailable(highlightedIndex))
       ) {
         return null;
       }
@@ -203,11 +214,15 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
       : elements.findIndex((element) => element?.hasAttribute(ACTIVE_COMPOSITE_ITEM));
     const active = elements[activeIndex] ?? null;
     let index = active ? activeIndex : highlightedIndex;
-    pendingTabStop.current = null;
+    recoveryRef.current = null;
     if (!focused && (!elements[index] || isUnavailable(index))) {
       let fallback = elements.findIndex((item, i) => item && !isUnavailable(i));
-      // When nothing is visible, choose a tab stop for when the group opens.
+      // Preserve manual navigation when an ancestor alone hides the selection.
+      if (fallback !== -1 || (active && isUnavailable(activeIndex, isVisibleWhenShown))) {
+        displacedSelectionRef.current = active;
+      }
       if (fallback === -1 && !isElementVisible(rootRef.current)) {
+        recoveryRef.current = 'visible';
         const current = itemIndex ?? index;
         fallback =
           elements[current] && !isUnavailable(current, isVisibleWhenShown)
@@ -215,14 +230,15 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
             : elements.findIndex((item, i) => item && !isUnavailable(i, isVisibleWhenShown));
       }
       if (fallback === -1) {
-        pendingTabStop.current = 'any';
+        recoveryRef.current = 'any';
         if (!elements[index]) {
           index = 0;
         }
       } else {
-        pendingTabStop.current = active;
         index = fallback;
       }
+    } else {
+      displacedSelectionRef.current = null;
     }
     if (active || index !== highlightedIndex) {
       onHighlightedIndexChange(index);

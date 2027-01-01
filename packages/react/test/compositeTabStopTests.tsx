@@ -168,6 +168,132 @@ export function compositeTabStopTests({
       },
     );
 
+    it('keeps focus and the tab stop when a sibling becomes disabled', async () => {
+      function App({ disabled }: { disabled: boolean }) {
+        return (
+          <React.Fragment>
+            <button>Before</button>
+            <Group items={['available', 'available', disabled ? 'disabled' : 'available']} />
+            <button>After</button>
+          </React.Fragment>
+        );
+      }
+
+      const { setProps } = await render(<App disabled={false} />, { strict: false });
+      await act(async () => screen.getByText('Before').focus());
+      await press(tab);
+      await press('{ArrowRight}');
+      const focused = screen.getByTestId('b');
+      expect(focused).toHaveFocus();
+      expect(tabStops()).toEqual(['b']);
+
+      await setProps({ disabled: true });
+      expect(focused).toHaveFocus();
+      expect(tabStops()).toEqual(['b']);
+      await press(tab);
+      expect(screen.getByText('After')).toHaveFocus();
+      await press(`{Shift>}${tab}{/Shift}`);
+      expect(focused).toHaveFocus();
+    });
+
+    it.each([
+      { name: 'visibility: hidden', visibility: true, display: 'block' },
+      { name: 'display: none', visibility: false, display: 'block' },
+      {
+        name: 'display: contents inside a hidden ancestor',
+        visibility: false,
+        display: 'contents',
+      },
+    ])('preserves manual navigation across $name', async ({ visibility, display }) => {
+      function App({ hidden }: { hidden: boolean }) {
+        return (
+          <React.Fragment>
+            <button>Before</button>
+            <div
+              hidden={hidden && !visibility}
+              style={{ visibility: hidden && visibility ? 'hidden' : undefined }}
+            >
+              <Group items={['available', 'available', 'available']} style={{ display }} />
+            </div>
+            <button>After</button>
+          </React.Fragment>
+        );
+      }
+
+      const { setProps } = await render(<App hidden={false} />, { strict: false });
+      await act(async () => screen.getByText('Before').focus());
+      await press(tab);
+      expect(screen.getByTestId('a')).toHaveFocus();
+      await press('{ArrowRight}');
+      expect(screen.getByTestId('b')).toHaveFocus();
+      await press(tab);
+      expect(screen.getByText('After')).toHaveFocus();
+      expect(tabStops()).toEqual(['b']);
+
+      await setProps({ hidden: true });
+      expect(screen.getByTestId('b').tabIndex).toBe(0);
+      expect(screen.getByText('After')).toHaveFocus();
+      await setProps({ hidden: false });
+      expect(tabStops()).toEqual(['b']);
+      await press(`{Shift>}${tab}{/Shift}`);
+      expect(screen.getByTestId('b')).toHaveFocus();
+      await press('{ArrowLeft}');
+      expect(screen.getByTestId('a')).toHaveFocus();
+    });
+
+    it.each([
+      { name: 'visible', visibility: 'visible' },
+      { name: 'hidden', visibility: 'hidden' },
+    ] as const)(
+      'recovers when only one item at a time renders under visibility: $name',
+      async ({ visibility }) => {
+        const setVisible: Record<string, (visible: boolean) => void> = {};
+        function Item({ id }: { id: string }) {
+          const [visible, set] = React.useState(id === 'a');
+          setVisible[id] = set;
+          return (
+            <div style={{ visibility: visible ? 'visible' : 'hidden' }}>
+              {renderItem(id, 'available')}
+            </div>
+          );
+        }
+        await render(
+          <React.Fragment>
+            <button>Before</button>
+            {group(
+              ids.map((id) => <Item key={id} id={id} />),
+              { visibility },
+            )}
+            <button>After</button>
+          </React.Fragment>,
+          { strict: false },
+        );
+        const before = screen.getByText('Before');
+        await act(async () => before.focus());
+        await press(tab);
+        expect(screen.getByTestId('a')).toHaveFocus();
+        await act(async () => before.focus());
+        await act(async () => setVisible.a(false));
+        await press(tab);
+        expect(screen.getByText('After')).toHaveFocus();
+
+        for (const id of ['c', 'b', 'a']) {
+          // Only the revealed item renders. The old tab stop can't correct itself.
+          // eslint-disable-next-line no-await-in-loop
+          await act(async () => setVisible[id](true));
+          expect(tabStops()).toEqual([id]);
+          // eslint-disable-next-line no-await-in-loop
+          await press(`{Shift>}${tab}{/Shift}`);
+          expect(screen.getByTestId(id)).toHaveFocus();
+          // eslint-disable-next-line no-await-in-loop
+          await press(tab);
+          expect(screen.getByText('After')).toHaveFocus();
+          // eslint-disable-next-line no-await-in-loop
+          await act(async () => setVisible[id](false));
+        }
+      },
+    );
+
     it.each([
       { name: 'hidden', state: 'hidden' },
       { name: 'disabled', state: 'disabled' },
