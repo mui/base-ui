@@ -529,6 +529,17 @@ export class ToastStore extends SelectorStore<State, {}, typeof selectors> {
       return;
     }
 
+    // Closing another toast leaves focus on the viewport or in a toast that stays open.
+    if (
+      toasts.some(
+        (toast) =>
+          toast.transitionStatus !== 'ending' &&
+          (activeEl === viewport || contains(toast.ref?.current, activeEl)),
+      )
+    ) {
+      return;
+    }
+
     const currentIndex = selectors.toastIndex(this.state, toastId);
 
     // A toast that was `limited` stays `inert` until React commits, so it can't take focus yet.

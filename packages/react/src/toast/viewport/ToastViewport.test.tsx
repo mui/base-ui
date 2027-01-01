@@ -2276,5 +2276,74 @@ describe('<Toast.Viewport />', () => {
       expect(screen.getByTestId('added')).toBeInTheDocument();
       expect(screen.getByTestId('oldest')).toHaveFocus();
     });
+
+    it('keeps keyboard focus in a toast while another toast closes', async () => {
+      const { userEvent } = await import('vitest/browser');
+      const manager = Toast.createToastManager();
+
+      await render(
+        <Toast.Provider toastManager={manager} timeout={0}>
+          <Toast.Viewport data-testid="viewport">
+            <TitleList />
+          </Toast.Viewport>
+        </Toast.Provider>,
+      );
+
+      await act(async () => {
+        manager.add({ id: 'oldest', title: 'oldest' });
+        manager.add({ id: 'middle', title: 'middle' });
+        manager.add({ id: 'newest', title: 'newest' });
+      });
+
+      const newest = screen.getByTestId('newest');
+
+      // eslint-disable-next-line testing-library/no-unnecessary-act
+      await act(async () => {
+        await userEvent.keyboard('{F6}');
+      });
+      await act(async () => newest.focus());
+      expect(newest).toHaveFocus();
+      expect(newest.matches(':focus-visible')).toBe(true);
+
+      await act(async () => manager.close('oldest'));
+      expect(newest).toHaveFocus();
+
+      await act(async () => manager.close('newest'));
+      expect(screen.getByTestId('middle')).toHaveFocus();
+    });
+
+    it('keeps focus on the viewport while a toast closes and others stay open', async () => {
+      const { userEvent } = await import('vitest/browser');
+      const manager = Toast.createToastManager();
+
+      await render(
+        <Toast.Provider toastManager={manager} timeout={0}>
+          <button type="button">origin</button>
+          <Toast.Viewport data-testid="viewport">
+            <TitleList />
+          </Toast.Viewport>
+        </Toast.Provider>,
+      );
+      const origin = screen.getByRole('button', { name: 'origin' });
+      await act(async () => {
+        manager.add({ id: 'first', title: 'first' });
+        manager.add({ id: 'second', title: 'second' });
+        origin.focus();
+      });
+
+      // eslint-disable-next-line testing-library/no-unnecessary-act
+      await act(async () => {
+        await userEvent.keyboard('{F6}');
+      });
+      const viewport = screen.getByTestId('viewport');
+      expect(viewport).toHaveFocus();
+      expect(viewport.matches(':focus-visible')).toBe(true);
+
+      await act(async () => manager.close('first'));
+      expect(viewport).toHaveFocus();
+
+      await act(async () => manager.close('second'));
+      expect(origin).toHaveFocus();
+    });
   });
 });
