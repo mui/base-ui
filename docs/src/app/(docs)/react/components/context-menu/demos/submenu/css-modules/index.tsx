@@ -8,7 +8,7 @@ export default function ExampleContextMenu() {
       <ContextMenu.Trigger className={styles.Trigger}>Right click here</ContextMenu.Trigger>
       <ContextMenu.Portal>
         <ContextMenu.Positioner className={styles.Positioner}>
-          <ContextMenu.Popup className={styles.Popup}>
+          <ContextMenu.Popup aria-label="Song actions" className={styles.Popup}>
             <ContextMenu.Item className={styles.Item}>Add to Library</ContextMenu.Item>
 
             <ContextMenu.SubmenuRoot>

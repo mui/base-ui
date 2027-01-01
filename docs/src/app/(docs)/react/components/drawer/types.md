@@ -251,18 +251,22 @@ Renders a `<div>` element.
 
 **Backdrop Data Attributes:**
 
-| Attribute           | Type | Description                                  |
-| :------------------ | :--- | :------------------------------------------- |
-| data-open           | -    | Present when the drawer is open.             |
-| data-closed         | -    | Present when the drawer is closed.           |
-| data-starting-style | -    | Present when the drawer begins animating in. |
-| data-ending-style   | -    | Present when the drawer is animating out.    |
+| Attribute           | Type | Description                                      |
+| :------------------ | :--- | :----------------------------------------------- |
+| data-open           | -    | Present when the drawer is open.                 |
+| data-closed         | -    | Present when the drawer is closed.               |
+| data-swipe-dismiss  | -    | Present when the drawer is dismissed by swiping. |
+| data-swiping        | -    | Present when the drawer is being swiped.         |
+| data-starting-style | -    | Present when the drawer begins animating in.     |
+| data-ending-style   | -    | Present when the drawer is animating out.        |
 
 **Backdrop CSS Variables:**
 
-| Variable                  | Type     | Description                               |
-| :------------------------ | :------- | :---------------------------------------- |
-| `--drawer-swipe-progress` | `number` | The swipe progress of the drawer gesture. |
+| Variable                  | Type     | Description                                                                                                   |
+| :------------------------ | :------- | :------------------------------------------------------------------------------------------------------------ |
+| `--drawer-height`         | `CSS`    | The height of the frontmost drawer. Can be unset at zero swipe progress, including at the highest snap point. |
+| `--drawer-swipe-progress` | `number` | The swipe progress of the drawer gesture.                                                                     |
+| `--drawer-swipe-strength` | `number` | A scalar (0.1-1) used to scale the swipe release transition duration in CSS.                                  |
 
 ### Backdrop.Props
 
@@ -296,18 +300,19 @@ Renders a `<div>` element.
 
 **Popup Data Attributes:**
 
-| Attribute                  | Type                                  | Description                                                          |
-| :------------------------- | :------------------------------------ | :------------------------------------------------------------------- |
-| data-open                  | -                                     | Present when the drawer is open.                                     |
-| data-closed                | -                                     | Present when the drawer is closed.                                   |
-| data-expanded              | -                                     | Present when the drawer is at the expanded (full-height) snap point. |
-| data-nested-drawer-open    | -                                     | Present when a nested drawer is open.                                |
-| data-nested-drawer-swiping | -                                     | Present when a nested drawer is being swiped.                        |
-| data-swipe-direction       | `'up' \| 'down' \| 'left' \| 'right'` | Indicates the swipe direction.                                       |
-| data-swipe-dismiss         | -                                     | Present when the drawer is dismissed by swiping.                     |
-| data-swiping               | -                                     | Present when the drawer is being swiped.                             |
-| data-starting-style        | -                                     | Present when the drawer begins animating in.                         |
-| data-ending-style          | -                                     | Present when the drawer is animating out.                            |
+| Attribute                  | Type                                  | Description                                                                       |
+| :------------------------- | :------------------------------------ | :-------------------------------------------------------------------------------- |
+| data-open                  | -                                     | Present when the drawer is open.                                                  |
+| data-closed                | -                                     | Present when the drawer is closed.                                                |
+| data-expanded              | -                                     | Present when the drawer is at the expanded (full-height) snap point.              |
+| data-nested                | -                                     | Present when the drawer is nested within another drawer, dialog, or alert dialog. |
+| data-nested-drawer-open    | -                                     | Present when a nested drawer is open.                                             |
+| data-nested-drawer-swiping | -                                     | Present when a nested drawer is being swiped.                                     |
+| data-swipe-direction       | `'up' \| 'down' \| 'left' \| 'right'` | Indicates the swipe direction.                                                    |
+| data-swipe-dismiss         | -                                     | Present when the drawer is dismissed by swiping.                                  |
+| data-swiping               | -                                     | Present when the drawer is being swiped.                                          |
+| data-starting-style        | -                                     | Present when the drawer begins animating in.                                      |
+| data-ending-style          | -                                     | Present when the drawer is animating out.                                         |
 
 **Popup CSS Variables:**
 
@@ -318,6 +323,7 @@ Renders a `<div>` element.
 | `--drawer-snap-point-offset` | `CSS`    | The snap point offset used for translating the drawer.                       |
 | `--drawer-swipe-movement-x`  | `CSS`    | The swipe movement on the X axis.                                            |
 | `--drawer-swipe-movement-y`  | `CSS`    | The swipe movement on the Y axis.                                            |
+| `--drawer-swipe-progress`    | `number` | The swipe progress of a nested drawer.                                       |
 | `--drawer-swipe-strength`    | `number` | A scalar (0.1-1) used to scale the swipe release transition duration in CSS. |
 | `--nested-drawers`           | `number` | The number of nested drawers that are currently open.                        |
 
@@ -465,13 +471,13 @@ Renders a `<div>` element.
 
 **Viewport Data Attributes:**
 
-| Attribute           | Type | Description                                              |
-| :------------------ | :--- | :------------------------------------------------------- |
-| data-open           | -    | Present when the drawer is open.                         |
-| data-closed         | -    | Present when the drawer is closed.                       |
-| data-nested         | -    | Present when the drawer is nested within another drawer. |
-| data-starting-style | -    | Present when the drawer begins animating in.             |
-| data-ending-style   | -    | Present when the drawer is animating out.                |
+| Attribute           | Type | Description                                                                       |
+| :------------------ | :--- | :-------------------------------------------------------------------------------- |
+| data-open           | -    | Present when the drawer is open.                                                  |
+| data-closed         | -    | Present when the drawer is closed.                                                |
+| data-nested         | -    | Present when the drawer is nested within another drawer, dialog, or alert dialog. |
+| data-starting-style | -    | Present when the drawer begins animating in.                                      |
+| data-ending-style   | -    | Present when the drawer is animating out.                                         |
 
 **Viewport CSS Variables:**
 
@@ -564,6 +570,20 @@ Renders a `<div>` element.
 | style     | `React.CSSProperties \| ((state: Drawer.Indent.State) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                                                   |
 | render    | `ReactElement \| ((props: HTMLProps, state: Drawer.Indent.State) => ReactElement)`          | -       | Allows you to replace the component's HTML element&#xA;with a different tag, or compose it with another component. Accepts a `ReactElement` or a function that returns the element to render. |
 
+**Indent Data Attributes:**
+
+| Attribute     | Type | Description                                              |
+| :------------ | :--- | :------------------------------------------------------- |
+| data-active   | -    | Present when any drawer in the nearest provider is open. |
+| data-inactive | -    | Present when no drawer in the nearest provider is open.  |
+
+**Indent CSS Variables:**
+
+| Variable                  | Type     | Description                                                                                                   |
+| :------------------------ | :------- | :------------------------------------------------------------------------------------------------------------ |
+| `--drawer-height`         | `CSS`    | The height of the frontmost drawer. Can be unset at zero swipe progress, including at the highest snap point. |
+| `--drawer-swipe-progress` | `number` | The swipe progress of the drawer gesture.                                                                     |
+
 ### Indent.Props
 
 Re-export of [Indent](#indent) props.
@@ -589,6 +609,13 @@ Renders a `<div>` element.
 | className | `string \| ((state: Drawer.IndentBackground.State) => string \| undefined)`                           | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.                                                                                      |
 | style     | `React.CSSProperties \| ((state: Drawer.IndentBackground.State) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                                                   |
 | render    | `ReactElement \| ((props: HTMLProps, state: Drawer.IndentBackground.State) => ReactElement)`          | -       | Allows you to replace the component's HTML element&#xA;with a different tag, or compose it with another component. Accepts a `ReactElement` or a function that returns the element to render. |
+
+**IndentBackground Data Attributes:**
+
+| Attribute     | Type | Description                                              |
+| :------------ | :--- | :------------------------------------------------------- |
+| data-active   | -    | Present when any drawer in the nearest provider is open. |
+| data-inactive | -    | Present when no drawer in the nearest provider is open.  |
 
 ### IndentBackground.Props
 
@@ -680,6 +707,16 @@ declare namespace DrawerBackdropCssVariables {
    * @type number
    */
   const swipeProgress: '--drawer-swipe-progress';
+  /**
+   * A scalar (0.1-1) used to scale the swipe release transition duration in CSS.
+   * @type number
+   */
+  const swipeStrength: '--drawer-swipe-strength';
+  /**
+   * The height of the frontmost drawer. Can be unset at zero swipe progress, including at the highest snap point.
+   * @type CSS
+   */
+  const height: '--drawer-height';
 }
 ```
 
@@ -697,6 +734,10 @@ declare namespace DrawerBackdropDataAttributes {
   const startingStyle: 'data-starting-style';
   /** Present when the drawer is animating out. */
   const endingStyle: 'data-ending-style';
+  /** Present when the drawer is dismissed by swiping. */
+  const swipeDismiss: 'data-swipe-dismiss';
+  /** Present when the drawer is being swiped. */
+  const swiping: 'data-swiping';
 }
 ```
 
@@ -708,6 +749,51 @@ Data attributes of [Close](#close).
 declare namespace DrawerCloseDataAttributes {
   /** Present when the button is disabled. */
   const disabled: 'data-disabled';
+}
+```
+
+### DrawerIndentBackgroundDataAttributes
+
+Data attributes of [IndentBackground](#indentbackground).
+
+```typescript
+declare namespace DrawerIndentBackgroundDataAttributes {
+  /** Present when any drawer in the nearest provider is open. */
+  const active: 'data-active';
+  /** Present when no drawer in the nearest provider is open. */
+  const inactive: 'data-inactive';
+}
+```
+
+### DrawerIndentCssVariables
+
+CSS variables of [Indent](#indent).
+
+```typescript
+declare namespace DrawerIndentCssVariables {
+  /**
+   * The swipe progress of the drawer gesture.
+   * @type number
+   */
+  const swipeProgress: '--drawer-swipe-progress';
+  /**
+   * The height of the frontmost drawer. Can be unset at zero swipe progress, including at the highest snap point.
+   * @type CSS
+   */
+  const height: '--drawer-height';
+}
+```
+
+### DrawerIndentDataAttributes
+
+Data attributes of [Indent](#indent).
+
+```typescript
+declare namespace DrawerIndentDataAttributes {
+  /** Present when any drawer in the nearest provider is open. */
+  const active: 'data-active';
+  /** Present when no drawer in the nearest provider is open. */
+  const inactive: 'data-inactive';
 }
 ```
 
@@ -752,6 +838,11 @@ declare namespace DrawerPopupCssVariables {
    * @type number
    */
   const swipeStrength: '--drawer-swipe-strength';
+  /**
+   * The swipe progress of a nested drawer.
+   * @type number
+   */
+  const swipeProgress: '--drawer-swipe-progress';
 }
 ```
 
@@ -784,6 +875,8 @@ declare namespace DrawerPopupDataAttributes {
   const swipeDirection: 'data-swipe-direction';
   /** Present when the drawer is being swiped. */
   const swiping: 'data-swiping';
+  /** Present when the drawer is nested within another drawer, dialog, or alert dialog. */
+  const nested: 'data-nested';
 }
 ```
 
@@ -851,7 +944,7 @@ declare namespace DrawerViewportDataAttributes {
   const startingStyle: 'data-starting-style';
   /** Present when the drawer is animating out. */
   const endingStyle: 'data-ending-style';
-  /** Present when the drawer is nested within another drawer. */
+  /** Present when the drawer is nested within another drawer, dialog, or alert dialog. */
   const nested: 'data-nested';
 }
 ```
@@ -907,7 +1000,7 @@ type SwipeDirection = 'up' | 'down' | 'left' | 'right';
 - `Drawer.VirtualKeyboardProvider`: `Drawer.VirtualKeyboardProvider`, `Drawer.VirtualKeyboardProvider.State`, `Drawer.VirtualKeyboardProvider.Props`
 - `Drawer.createHandle`
 - `Drawer.Handle`
-- `Default`: `DrawerBackdropCssVariables`, `DrawerBackdropDataAttributes`, `DrawerPopupCssVariables`, `DrawerPopupDataAttributes`, `DrawerSwipeAreaDataAttributes`, `DrawerViewportCssVariables`, `DrawerViewportDataAttributes`, `DrawerTriggerDataAttributes`, `DrawerCloseDataAttributes`, `DrawerRootState`, `DrawerRootProps`, `DrawerRootActions`, `DrawerRootChangeEventReason`, `DrawerRootChangeEventDetails`, `DrawerRootSnapPointChangeEventReason`, `DrawerRootSnapPointChangeEventDetails`, `DrawerProviderState`, `DrawerProviderProps`, `DrawerIndentState`, `DrawerIndentProps`, `DrawerIndentBackgroundState`, `DrawerIndentBackgroundProps`, `DrawerTriggerProps`, `DrawerTriggerState`, `DrawerPortalState`, `DrawerPortalProps`, `DrawerPopupProps`, `DrawerPopupState`, `DrawerSwipeAreaProps`, `DrawerSwipeAreaState`, `DrawerContentProps`, `DrawerContentState`, `DrawerBackdropProps`, `DrawerBackdropState`, `DrawerViewportState`, `DrawerViewportProps`, `DrawerTitleProps`, `DrawerTitleState`, `DrawerDescriptionProps`, `DrawerDescriptionState`, `DrawerCloseProps`, `DrawerCloseState`, `DrawerVirtualKeyboardProviderState`, `DrawerVirtualKeyboardProviderProps`
+- `Default`: `DrawerIndentCssVariables`, `DrawerIndentDataAttributes`, `DrawerIndentBackgroundDataAttributes`, `DrawerBackdropCssVariables`, `DrawerBackdropDataAttributes`, `DrawerPopupCssVariables`, `DrawerPopupDataAttributes`, `DrawerSwipeAreaDataAttributes`, `DrawerViewportCssVariables`, `DrawerViewportDataAttributes`, `DrawerTriggerDataAttributes`, `DrawerCloseDataAttributes`, `DrawerRootState`, `DrawerRootProps`, `DrawerRootActions`, `DrawerRootChangeEventReason`, `DrawerRootChangeEventDetails`, `DrawerRootSnapPointChangeEventReason`, `DrawerRootSnapPointChangeEventDetails`, `DrawerProviderState`, `DrawerProviderProps`, `DrawerIndentState`, `DrawerIndentProps`, `DrawerIndentBackgroundState`, `DrawerIndentBackgroundProps`, `DrawerTriggerProps`, `DrawerTriggerState`, `DrawerPortalState`, `DrawerPortalProps`, `DrawerPopupProps`, `DrawerPopupState`, `DrawerSwipeAreaProps`, `DrawerSwipeAreaState`, `DrawerContentProps`, `DrawerContentState`, `DrawerBackdropProps`, `DrawerBackdropState`, `DrawerViewportState`, `DrawerViewportProps`, `DrawerTitleProps`, `DrawerTitleState`, `DrawerDescriptionProps`, `DrawerDescriptionState`, `DrawerCloseProps`, `DrawerCloseState`, `DrawerVirtualKeyboardProviderState`, `DrawerVirtualKeyboardProviderProps`
 
 ## Canonical Types
 

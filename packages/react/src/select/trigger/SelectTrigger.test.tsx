@@ -516,5 +516,19 @@ describe('<Select.Trigger />', () => {
       const trigger = screen.getByTestId('trigger');
       expect(trigger).toHaveAttribute('aria-required', 'true');
     });
+
+    it('applies the data-required style hook only when required', async () => {
+      const { setProps } = await render(
+        <Select.Root required>
+          <Select.Trigger data-testid="trigger" />
+        </Select.Root>,
+      );
+
+      const trigger = screen.getByTestId('trigger');
+      expect(trigger).toHaveAttribute('data-required', '');
+
+      await setProps({ required: false });
+      expect(trigger).not.toHaveAttribute('data-required');
+    });
   });
 });

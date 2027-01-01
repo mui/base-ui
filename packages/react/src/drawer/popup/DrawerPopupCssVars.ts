@@ -33,3 +33,8 @@ export const snapPointOffset = '--drawer-snap-point-offset';
  * @type {number}
  */
 export const swipeStrength = '--drawer-swipe-strength';
+/**
+ * The swipe progress of a nested drawer.
+ * @type {number}
+ */
+export const swipeProgress = '--drawer-swipe-progress';

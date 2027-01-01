@@ -1,13 +1,13 @@
-import { describe, expect } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import * as React from 'react';
-import { screen, waitFor } from '@mui/internal-test-utils';
+import { screen } from '@mui/internal-test-utils';
 import { DirectionProvider } from '@base-ui/react/direction-provider';
 import type { TextDirection } from '@base-ui/react/direction-provider';
 import { Slider } from '@base-ui/react/slider';
-import { createRenderer, describeConformance, isJSDOM } from '#test-utils';
+import { createRenderer, describeConformance, isJSDOM, waitForResizeObserver } from '#test-utils';
 
 describe('<Slider.Indicator />', () => {
-  const { render } = createRenderer();
+  const { render, renderToString } = createRenderer();
 
   describeConformance(<Slider.Indicator />, () => ({
     render: (node) => {
@@ -15,6 +15,67 @@ describe('<Slider.Indicator />', () => {
     },
     refInstanceof: window.HTMLDivElement,
   }));
+
+  it.each([
+    { name: 'edge', expected: '' },
+    { name: 'edge-client-only', expected: null },
+    { name: 'center', expected: null },
+  ] as const)(
+    'preserves the indicator attribute for $name alignment across hydration',
+    async ({ name, expected }) => {
+      const { hydrate } = await renderToString(
+        <Slider.Root thumbAlignment={name}>
+          <Slider.Control>
+            <Slider.Track>
+              <Slider.Indicator data-testid="indicator" />
+              <Slider.Thumb />
+            </Slider.Track>
+          </Slider.Control>
+        </Slider.Root>,
+      );
+
+      const getAttribute = () =>
+        screen.getByTestId('indicator').getAttribute('data-base-ui-slider-indicator');
+      expect(getAttribute()).toBe(expected);
+      await hydrate();
+      expect(getAttribute()).toBe(expected);
+    },
+  );
+
+  it.skipIf(isJSDOM)(
+    'resizes without rerendering when the edge thumb stays the same size',
+    async () => {
+      let renders = 0;
+      await render(
+        <Slider.Root defaultValue={25} thumbAlignment="edge">
+          <Slider.Control data-testid="control" style={{ width: 200 }}>
+            <Slider.Track>
+              <Slider.Indicator
+                data-testid="indicator"
+                render={(props) => {
+                  renders += 1;
+                  return <div {...props} />;
+                }}
+              />
+              <Slider.Thumb style={{ width: 20, height: 10 }} />
+            </Slider.Track>
+          </Slider.Control>
+        </Slider.Root>,
+      );
+
+      await waitForResizeObserver();
+      const indicator = screen.getByTestId('indicator');
+      expect(indicator.getBoundingClientRect().width).toBeCloseTo(55);
+      expect(renders).toBeGreaterThan(0);
+      renders = 0;
+
+      screen.getByTestId('control').style.width = '600px';
+      await waitForResizeObserver();
+
+      expect(indicator.getBoundingClientRect().width).toBeCloseTo(155);
+      expect(renders).toBe(0);
+    },
+  );
 
   const parityCases = ['horizontal-ltr', 'horizontal-rtl', 'vertical-ltr'].flatMap((axis) =>
     ['center', 'edge'].flatMap((alignment) =>
@@ -56,25 +117,21 @@ describe('<Slider.Indicator />', () => {
       );
 
       const indicator = screen.getByTestId('indicator');
-      const startSide = vertical ? 'bottom' : 'insetInlineStart';
-      const sizeSide = vertical ? 'height' : 'width';
-      const start = edge ? '32%' : '30%';
-      const size = edge ? '36%' : '40%';
-      let expectedStartSide = range ? start : '0px';
-      let expectedSizeSide = range ? size : start;
-      if (edge) {
-        expectedStartSide = range ? 'var(--start-position)' : '0px';
-        expectedSizeSide = range ? 'var(--relative-size)' : 'var(--start-position)';
+      const control = screen.getByTestId('control');
+      let startSide: 'left' | 'right' | 'bottom' = direction === 'rtl' ? 'right' : 'left';
+      if (vertical) {
+        startSide = 'bottom';
       }
+      // The indicator ends at the thumb centers, which edge alignment insets by
+      // `(0.5 - value) * thumbSize`.
+      const start = edge ? 32 : 30;
+      const size = edge ? 36 : 40;
 
-      await waitFor(() => {
-        expect(indicator.style.visibility).toBe('');
-      });
-      expect(indicator.style[startSide]).toBe(expectedStartSide);
-      expect(indicator.style[sizeSide]).toBe(expectedSizeSide);
-      // Only edge-aligned (inset) indicators expose the positioning custom properties.
-      expect(indicator.style.getPropertyValue('--start-position')).toBe(edge ? start : '');
-      expect(indicator.style.getPropertyValue('--relative-size')).toBe(edge && range ? size : '');
+      const indicatorRect = indicator.getBoundingClientRect();
+      expect(
+        Math.abs(indicatorRect[startSide] - control.getBoundingClientRect()[startSide]),
+      ).toBeCloseTo(range ? start : 0);
+      expect(indicatorRect[vertical ? 'height' : 'width']).toBeCloseTo(range ? size : start);
 
       const input = screen.getAllByRole('slider')[0];
       let incrementKey = 'ArrowRight';

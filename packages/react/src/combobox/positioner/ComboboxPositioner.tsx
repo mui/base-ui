@@ -18,7 +18,8 @@ import { usePopupPositioner } from '../../utils/popups/popupPositioner';
 import { useAnchoredPopupScrollLock } from '../../utils/popups/useAnchoredPopupScrollLock';
 
 /**
- * Positions the popup against the trigger.
+ * Positions the popup against the input group or input by default.
+ * When the input is inside the popup, the trigger is the default anchor.
  * Renders a `<div>` element.
  *
  * Documentation: [Base UI Combobox](https://base-ui.com/react/components/combobox)

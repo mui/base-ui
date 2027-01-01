@@ -284,6 +284,20 @@ describe('<Combobox.Input />', () => {
       const input = screen.getByTestId('input');
       expect(input).toHaveAttribute('aria-required', 'true');
     });
+
+    it('applies the data-required style hook only when required', async () => {
+      const { setProps } = await render(
+        <Combobox.Root required>
+          <Combobox.Input data-testid="input" />
+        </Combobox.Root>,
+      );
+
+      const input = screen.getByTestId('input');
+      expect(input).toHaveAttribute('data-required', '');
+
+      await setProps({ required: false });
+      expect(input).not.toHaveAttribute('data-required');
+    });
   });
 
   describe('onOpenChange reason', () => {
@@ -702,6 +716,30 @@ describe('<Combobox.Input />', () => {
 
       expect(handleValueChange.mock.calls.length).toBe(1);
       expect(handleValueChange.mock.calls[0][0]).toEqual(['apple', 'banana']);
+    });
+
+    it('ignores navigation toward chips when the multiple value is null', async () => {
+      const handleError = vi.fn((event: ErrorEvent) => event.preventDefault());
+      window.addEventListener('error', handleError);
+
+      try {
+        const { user } = await render(
+          <Combobox.Root multiple value={null}>
+            <Combobox.Chips>
+              <Combobox.Input />
+            </Combobox.Chips>
+          </Combobox.Root>,
+        );
+
+        const input = screen.getByRole('combobox');
+        await act(async () => input.focus());
+        await user.keyboard('{ArrowLeft}');
+
+        expect(handleError).not.toHaveBeenCalled();
+        expect(input).toHaveFocus();
+      } finally {
+        window.removeEventListener('error', handleError);
+      }
     });
 
     it('keeps focus on the input when navigating toward chips but none are rendered', async () => {

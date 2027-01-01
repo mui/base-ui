@@ -22,6 +22,10 @@ import { ToggleGroup } from '@base-ui/react/toggle-group';
 
 ## Examples
 
+Give each [Toggle](/react/components/toggle) a unique, non-empty `value`. The group controls which toggles are pressed.
+By default, only one toggle can be pressed at a time. Both `value` and `defaultValue` take an array, even in single selection mode.
+Pressing the selected toggle again clears the selection (`[]`).
+
 ### Multiple
 
 Add the `multiple` prop to allow pressing more than one toggle at a time.

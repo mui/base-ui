@@ -79,6 +79,8 @@ type Context = PopupStoreContext<MenuRoot.ChangeEventDetails> & {
   highlightReason: MenuRoot.HighlightEventReason;
   /** The event that caused the next `activeIndex` write, reported along with `highlightReason`. */
   highlightEvent: Event | undefined;
+  /** The item at `activeIndex` when the index was last set or the items last changed. */
+  activeItem: HTMLElement | null | undefined;
   /** The item last committed as highlighted, kept in every menu so reasons compare against it. */
   reportedItem: HTMLElement | undefined;
   /** The element that holds real focus while virtual list navigation is active. */
@@ -118,10 +120,21 @@ export interface MenuCommittedOpenState {
 const selectors = {
   ...popupStoreSelectors,
   adaptiveOrigin: selectAdaptiveOrigin,
-  disabled: (state: State<unknown>) =>
-    state.parent.type === 'menubar'
-      ? state.parent.context.disabled || state.disabled
-      : state.disabled,
+  disabled: (state: State<unknown>): boolean => {
+    if (state.disabled) {
+      return true;
+    }
+
+    if (state.parent.type === 'menu') {
+      return state.parent.store.select('disabled');
+    }
+
+    if (state.parent.type === 'menubar') {
+      return state.parent.context.disabled;
+    }
+
+    return false;
+  },
   modal: (state: State<unknown>) =>
     (state.parent.type === undefined || state.parent.type === 'context-menu') &&
     (state.modal ?? true),
@@ -256,6 +269,7 @@ export class MenuStore<Payload> extends BasePopupStore<
 
     const getSharedState = () =>
       [
+        parent.store.select('disabled'),
         parent.store.select('rootId'),
         parent.store.select('popupTree'),
         parent.store.select('keyboardEventRelay'),
@@ -361,12 +375,13 @@ export class MenuStore<Payload> extends BasePopupStore<
     reason: MenuRoot.HighlightEventReason,
     event?: Event | undefined,
   ) {
+    const item =
+      activeIndex === null ? undefined : this.context.itemDomElements.current[activeIndex];
+    this.context.activeItem = item;
     // Only a write that changes the index is reported. Tagging a no-op, or a write back to the
     // reported item before the change commits, would let a later registry-driven re-emit report
     // this reason instead of `none`.
     if (this.state.activeIndex !== activeIndex) {
-      const item =
-        activeIndex === null ? undefined : this.context.itemDomElements.current[activeIndex];
       const isWriteBack = item === this.context.reportedItem;
       this.context.highlightReason = isWriteBack ? 'none' : reason;
       this.context.highlightEvent = isWriteBack ? undefined : event;
@@ -408,6 +423,7 @@ function createInitialContext(): Context {
     itemLabels: { current: [] },
     highlightReason: 'none',
     highlightEvent: undefined,
+    activeItem: undefined,
     reportedItem: undefined,
     virtualFocusRef: undefined,
     triggerFocusTargetRef: React.createRef<HTMLElement>(),

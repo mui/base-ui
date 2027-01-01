@@ -5,6 +5,7 @@ import { visuallyHiddenInput, visuallyHiddenInputPinned } from '@base-ui/utils/v
 import { useMergedRefs } from '@base-ui/utils/useMergedRefs';
 import { useOnFirstRender } from '@base-ui/utils/useOnFirstRender';
 import { isElementDisabled } from '@base-ui/utils/isElementDisabled';
+import { activeElement } from '@base-ui/utils/shadowDom';
 import { useControlled } from '@base-ui/utils/useControlled';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
@@ -335,6 +336,8 @@ export function SelectRootInternal<Value, Multiple extends boolean | undefined =
 
   useIsoLayoutEffect(() => store.context.syncHighlight(), [activeIndex, store]);
 
+  const navigatedValuesRef = React.useRef<readonly any[]>(EMPTY_ARRAY);
+
   const navigationSelectedIndex = filterable && !navigateFromSelected ? null : selectedIndex;
 
   const listNavigation = useListNavigation(store, {
@@ -354,10 +357,26 @@ export function SelectRootInternal<Value, Multiple extends boolean | undefined =
     onNavigate(nextActiveIndex, event) {
       // Retain the highlight while transitioning out.
       if (nextActiveIndex === null && !open) {
+        // Items that changed before closing must not stop a reopen from moving to the selected one.
+        navigatedValuesRef.current = store.state.itemValues;
         return;
       }
 
-      if (nextActiveIndex !== store.state.activeIndex) {
+      const { activeIndex: currentIndex, itemValues } = store.state;
+
+      if (!event && nextActiveIndex !== null) {
+        const itemsChanged = itemValues !== navigatedValuesRef.current;
+        navigatedValuesRef.current = itemValues;
+
+        // The positioner keeps the highlight on the focused item when the items change, even if
+        // that moves the selected index.
+        const highlightedItem = currentIndex === null ? null : listRef.current[currentIndex];
+        if (itemsChanged && highlightedItem && highlightedItem === activeElement(highlightedItem)) {
+          return;
+        }
+      }
+
+      if (nextActiveIndex !== currentIndex) {
         highlightEventRef.current = event?.nativeEvent;
       }
       store.set('activeIndex', nextActiveIndex);

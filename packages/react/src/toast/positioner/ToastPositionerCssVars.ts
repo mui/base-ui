@@ -23,3 +23,4 @@ export const anchorHeight = '--anchor-height';
  * @type {string}
  */
 export const transformOrigin = '--transform-origin';
+export { index } from '../root/ToastRootCssVars';

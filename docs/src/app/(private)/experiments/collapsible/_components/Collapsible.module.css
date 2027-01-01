@@ -1,24 +1,24 @@
 .root {
-  --width: 320px;
-  --duration: 1000ms;
-  --icon-duration: 0ms;
-
-  width: var(--width);
-
-  & + .root {
-    margin-top: 2rem;
-  }
+  font-size: 0.875rem;
+  line-height: 1.25rem;
 }
 
 .trigger {
   display: flex;
   width: 100%;
+  min-height: 2rem;
   align-items: center;
-  gap: 0.4rem;
-  padding: 0.25rem 0.5rem;
-  border-radius: 0.25rem;
-  background-color: var(--color-gray-200);
-  color: var(--color-gray-900);
+  gap: 0.5rem;
+  padding: 0.25rem 0.75rem;
+  border: 1px solid var(--color-ink);
+
+  &:hover {
+    background-color: var(--color-hover);
+  }
+
+  &:focus-visible {
+    outline-offset: -1px;
+  }
 
   &[data-panel-open] .icon {
     transform: rotate(90deg);
@@ -26,29 +26,22 @@
 }
 
 .icon {
-  width: 0.75rem;
-  height: 0.75rem;
-  transition: transform var(--icon-duration) ease-out;
+  width: 0.875rem;
+  height: 0.875rem;
+  transition: transform var(--icon-duration, 0ms) ease-out;
 }
 
 .panel {
   overflow: hidden;
-  box-sizing: border-box;
   width: 100%;
-  height: auto;
 }
 
 .content {
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
-  margin-top: 0.25rem;
-  padding: 0.5rem;
-  border-radius: 0.25rem;
-  background-color: var(--color-gray-200);
-  cursor: text;
-
-  & p {
-    overflow-wrap: break-word;
-  }
+  padding: 0.75rem;
+  border: 1px solid var(--color-ink);
+  border-top: 0;
+  overflow-wrap: anywhere;
 }

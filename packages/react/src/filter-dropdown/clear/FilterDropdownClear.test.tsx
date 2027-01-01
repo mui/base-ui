@@ -1,9 +1,12 @@
 import * as React from 'react';
+import { Store } from '@base-ui/utils/store';
 import { NOOP } from '@base-ui/utils/empty';
 import { expect, vi, describe, beforeEach, it } from 'vitest';
 import { screen } from '@mui/internal-test-utils';
 import { createRenderer, describeConformance, resetBrowserPointer } from '#test-utils';
 import * as FilterDropdown from '../../../test/filterDropdown';
+
+const hostStore = new Store({ activeIndex: null });
 
 describe('<FilterDropdown.Clear />', () => {
   beforeEach(resetBrowserPointer);
@@ -119,7 +122,7 @@ function ControlledFilterDropdownRoot(props: ControlledFilterDropdownRootProps) 
       open
       value={value}
       listRef={listRef}
-      getActiveIndex={getNoActiveIndex}
+      hostStore={hostStore}
       setActiveIndex={NOOP}
       onValueChange={(nextValue, eventDetails) => {
         onValueChange?.(nextValue, eventDetails);
@@ -129,8 +132,4 @@ function ControlledFilterDropdownRoot(props: ControlledFilterDropdownRootProps) 
       {children}
     </FilterDropdown.Root>
   );
-}
-
-function getNoActiveIndex() {
-  return null;
 }

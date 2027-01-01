@@ -1,0 +1,9 @@
+.Page {
+  height: 2000px;
+  padding-top: 500px;
+}
+
+textarea.Textarea {
+  flex-shrink: 0;
+  height: 300px;
+}

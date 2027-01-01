@@ -17,6 +17,6 @@ export const startingStyle = CommonPopupDataAttributes.startingStyle;
  */
 export const endingStyle = CommonPopupDataAttributes.endingStyle;
 /**
- * Present when the drawer is nested within another drawer.
+ * Present when the drawer is nested within another drawer, dialog, or alert dialog.
  */
 export const nested = 'data-nested';

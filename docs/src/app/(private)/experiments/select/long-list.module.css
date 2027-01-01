@@ -1,0 +1,263 @@
+.Example {
+  width: min(100%, 36rem);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+
+  & > a {
+    display: block;
+    text-align: center;
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+
+  & h2 {
+    scroll-margin-top: 5rem;
+    margin-top: 1.5rem;
+    font-size: 1rem;
+    line-height: 1.5rem;
+    font-weight: 700;
+  }
+
+  & ul {
+    margin-block: 0.5rem 1rem;
+    padding-inline-start: 1rem;
+    list-style: disc;
+    color: var(--color-muted);
+    overflow-wrap: anywhere;
+  }
+}
+
+.Spacer {
+  margin-inline: auto;
+  width: 1px;
+  height: 2000px;
+  margin-top: 1rem;
+  background-color: var(--color-line);
+}
+
+.Marker {
+  height: 75px;
+  padding: 0.5rem;
+  color: var(--color-muted);
+  font-size: 0.875rem;
+}
+
+.Select {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-width: min(100%, 10rem);
+  max-width: 100%;
+  height: 2rem;
+  padding-inline: 0.5rem 0.25rem;
+  border: 1px solid var(--color-ink);
+  background-color: var(--color-surface);
+  color: var(--color-ink);
+  font-size: 0.875rem;
+  font-weight: 400;
+  line-height: 1.25rem;
+  cursor: default;
+  -webkit-user-select: none;
+  user-select: none;
+
+  @media (hover: hover) {
+    &:hover:not([data-disabled]) {
+      background-color: var(--color-hover);
+    }
+  }
+
+  &[data-popup-open] {
+    background-color: var(--color-hover);
+  }
+
+  &:active:not([data-disabled]) {
+    background-color: var(--color-active);
+  }
+
+  &[data-disabled] {
+    color: var(--color-muted);
+    border-color: var(--color-muted);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--color-ink);
+    outline-offset: -1px;
+  }
+}
+
+.Value {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+
+  &[data-placeholder] {
+    color: var(--color-muted);
+  }
+}
+
+.SelectIcon {
+  display: flex;
+  justify-content: center;
+  flex: 0 0 1rem;
+  font-size: 0.75rem;
+}
+
+.Positioner {
+  outline: none;
+  z-index: 10;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.Popup {
+  outline: 0;
+  border: 1px solid var(--color-ink);
+  background-color: var(--color-surface);
+  background-clip: padding-box;
+  color: var(--color-ink);
+  box-shadow: var(--popup-shadow);
+  min-width: var(--anchor-width);
+  max-width: var(--available-width);
+  transform-origin: var(--transform-origin);
+  transition:
+    transform 100ms ease-out,
+    opacity 100ms ease-out;
+
+  &[data-starting-style],
+  &[data-ending-style] {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+
+  &[data-side='none'] {
+    transition: none;
+    transform: translateY(1px);
+    opacity: 1;
+    min-width: min(calc(var(--anchor-width) + 1.75rem), var(--available-width));
+  }
+}
+
+/* Without Select.List, the popup itself scrolls. */
+.Popup:not(:has(.List)),
+.List {
+  padding-block: 0.25rem;
+  overflow-y: auto;
+  max-height: var(--available-height);
+  scroll-padding-block: 1.5rem;
+}
+
+.List {
+  position: relative;
+}
+
+.Arrow {
+  display: flex;
+
+  &[data-side='top'] {
+    bottom: -8px;
+    rotate: 180deg;
+  }
+
+  &[data-side='bottom'] {
+    top: -8px;
+  }
+
+  &[data-side='left'] {
+    right: -13px;
+    rotate: 90deg;
+  }
+
+  &[data-side='right'] {
+    left: -13px;
+    rotate: -90deg;
+  }
+}
+
+.ArrowFill {
+  fill: var(--color-surface);
+}
+
+.ArrowOuterStroke {
+  fill: var(--color-ink);
+}
+
+.Item {
+  outline: 0;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  padding-block: 0.375rem;
+  padding-inline: 0.625rem 1rem;
+  display: grid;
+  gap: 0.5rem;
+  align-items: center;
+  grid-template-columns: 1rem minmax(0, 1fr);
+  cursor: default;
+  -webkit-user-select: none;
+  user-select: none;
+
+  &[data-highlighted] {
+    background-color: var(--color-ink);
+    color: var(--color-surface);
+  }
+
+  &[data-disabled] {
+    background-color: var(--color-surface);
+    color: var(--color-muted);
+  }
+}
+
+.ItemIndicator {
+  grid-column-start: 1;
+  justify-self: center;
+}
+
+.ItemIndicatorIcon {
+  width: 0.75rem;
+  height: 0.75rem;
+}
+
+.ItemText {
+  grid-column-start: 2;
+  overflow-wrap: anywhere;
+}
+
+.ScrollArrow {
+  width: 100%;
+  background-color: var(--color-surface);
+  color: var(--color-ink);
+  z-index: 1;
+  cursor: default;
+  height: 1rem;
+  font-size: 0.75rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  &[data-old]:not([data-side='none']) {
+    display: none;
+  }
+
+  &::before {
+    content: '';
+    position: absolute;
+    inset-inline: 0;
+    height: 100%;
+  }
+
+  &[data-direction='up'] {
+    top: 0;
+
+    &[data-side='none']::before {
+      top: -100%;
+    }
+  }
+
+  &[data-direction='down'] {
+    bottom: 0;
+
+    &[data-side='none']::before {
+      bottom: -100%;
+    }
+  }
+}

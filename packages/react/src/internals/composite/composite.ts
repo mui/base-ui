@@ -50,18 +50,28 @@ export function scrollIntoViewIfNeeded(
     return;
   }
 
-  scrollContainer.scrollTo({
-    // LTR aligns the right edges first, RTL the left ones.
-    left: getScrollTarget(
-      scrollContainer,
-      element,
-      true,
-      orientation !== 'vertical',
-      direction === 'ltr',
-    ),
-    top: getScrollTarget(scrollContainer, element, false, orientation !== 'horizontal', false),
-    behavior: 'auto',
-  });
+  // LTR aligns the right edges first, RTL the left ones.
+  const left = getScrollTarget(
+    scrollContainer,
+    element,
+    true,
+    orientation !== 'vertical',
+    direction === 'ltr',
+  );
+  const top = getScrollTarget(scrollContainer, element, false, orientation !== 'horizontal', false);
+  const scrollsLeft = left !== scrollContainer.scrollLeft;
+  const scrollsTop = top !== scrollContainer.scrollTop;
+
+  // In WebKit, `scrollTo` cancels a pending scroll to a focused element, even when the browser clamps
+  // or rounds the target back to the current position. The setters don't, but two of them in a row
+  // cancel the first axis of a smooth scroll.
+  if (scrollsLeft && scrollsTop) {
+    scrollContainer.scrollTo({ left, top, behavior: 'auto' });
+  } else if (scrollsLeft) {
+    scrollContainer.scrollLeft = left;
+  } else if (scrollsTop) {
+    scrollContainer.scrollTop = top;
+  }
 }
 
 /**

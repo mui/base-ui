@@ -213,7 +213,7 @@ function isButtonElement(elem: Element | null): elem is HTMLButtonElement {
   return elem?.tagName === 'BUTTON';
 }
 
-function isValidLinkElement(elem: Element | null): elem is HTMLAnchorElement {
+export function isValidLinkElement(elem: Element | null): elem is HTMLAnchorElement {
   return elem?.tagName === 'A' && Boolean((elem as HTMLAnchorElement).href);
 }
 

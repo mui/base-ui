@@ -1,24 +1,25 @@
 .container {
-  h1 {
+  font-size: 0.875rem;
+
+  & h1 {
     margin-bottom: 8px;
-    font-size: 1.5rem;
+    font-size: 1.25rem;
     font-weight: 600;
-    color: var(--color-gray-900);
+    color: var(--color-ink);
   }
 }
 
 .settingsPanel {
   margin-block: 12px;
   padding: 12px 16px 16px;
-  border: 1px solid var(--color-gray-200);
-  border-radius: 0.5rem;
-  background-color: var(--color-gray-50);
+  border: 1px solid var(--color-ink);
+  background-color: var(--color-surface);
 }
 
 .settingsLegend {
   padding: 0 6px;
   font-weight: 600;
-  color: var(--color-gray-900);
+  color: var(--color-ink);
 }
 
 .settingsGrid {
@@ -28,11 +29,16 @@
   margin-top: 8px;
 }
 
+.settingsCheckbox {
+  width: 1rem;
+  height: 1rem;
+}
+
 .settingsRow {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  color: var(--color-gray-900);
+  color: var(--color-ink);
 }
 
 .rows {
@@ -42,14 +48,21 @@
 }
 
 .row {
+  flex-wrap: wrap;
+  gap: 0.5rem;
   padding: 8px 0;
   display: flex;
   justify-content: space-between;
   align-items: center;
-  border-bottom: 1px solid var(--color-gray-200);
+  border-bottom: 1px solid var(--color-line);
+}
+
+.label {
+  font-variant-numeric: tabular-nums;
 }
 
 .actions {
+  flex-wrap: wrap;
   display: flex;
   gap: 8px;
 }
@@ -59,41 +72,45 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  height: 1.75rem;
-  padding: 0 0.375rem;
+  height: 2rem;
+  padding: 0 0.625rem;
   margin: 0;
   outline: 0;
-  border: 1px solid var(--color-gray-200);
-  border-radius: 0.375rem;
-  background-color: var(--color-gray-50);
+  border: 1px solid var(--color-ink);
+  background-color: var(--color-surface);
   font-family: inherit;
-  font-size: 1rem;
+  font-size: 0.875rem;
   font-weight: 400;
   line-height: 1.5rem;
-  color: var(--color-gray-900);
+  color: var(--color-ink);
+  -webkit-user-select: none;
   user-select: none;
 
   @media (hover: hover) {
     &:hover {
-      background-color: var(--color-gray-100);
+      background-color: var(--color-hover);
     }
   }
 
+  &:disabled {
+    border-color: var(--color-muted);
+    color: var(--color-muted);
+  }
+
   &:active {
-    background-color: var(--color-gray-100);
+    background-color: var(--color-active);
   }
 
   &[data-popup-open] {
-    background-color: var(--color-gray-100);
+    background-color: var(--color-hover);
   }
 
   &:focus-visible {
-    outline: 2px solid var(--color-blue);
+    outline: 2px solid var(--color-ink);
     outline-offset: -1px;
   }
 }
 
 .radixArrow {
-  transform: rotate(180deg);
-  transform-origin: center;
+  fill: var(--color-ink);
 }

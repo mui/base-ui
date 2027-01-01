@@ -75,8 +75,15 @@ export const NumberFieldInput = React.forwardRef(function NumberFieldInput(
   const keySet = allowNegative ? 'signedKeys' : 'keys';
 
   const { clearErrors } = useFormContext();
-  const { validationMode, setTouched, invalid, shouldValidateOnChange, validation } =
-    useFieldRootContext();
+  const {
+    validationMode,
+    setTouched,
+    setDirty,
+    validityData,
+    invalid,
+    shouldValidateOnChange,
+    validation,
+  } = useFieldRootContext();
   const { labelId } = useLabelableContext();
 
   const setFocused = useSetFieldFocused(disabled, inputRef);
@@ -96,8 +103,13 @@ export const NumberFieldInput = React.forwardRef(function NumberFieldInput(
     }
   });
 
+  // The field captures its baseline on first registration, which can be after mount.
+  const hasInitialValueRef = React.useRef(false);
   useValueChanged(value, () => {
     clearErrors(name);
+    if (hasInitialValueRef.current) {
+      setDirty(value !== validityData.initialValue);
+    }
 
     if (blockRevalidationRef.current && !shouldValidateOnChange()) {
       blockRevalidationRef.current = false;
@@ -106,6 +118,10 @@ export const NumberFieldInput = React.forwardRef(function NumberFieldInput(
 
     validation.change(value);
   });
+
+  useIsoLayoutEffect(() => {
+    hasInitialValueRef.current ||= !disabled;
+  }, [disabled]);
 
   const inputProps: React.ComponentProps<'input'> = {
     id,
@@ -375,10 +391,18 @@ export const NumberFieldInput = React.forwardRef(function NumberFieldInput(
       const parsedValue = parseNumber(nextText, locale, formatOptionsRef.current);
 
       if (parsedValue !== null) {
+        const previousAllowInputSync = allowInputSyncRef.current;
         allowInputSyncRef.current = false;
+        const result = setValue(
+          parsedValue,
+          createChangeEventDetails(REASONS.inputPaste, event.nativeEvent),
+        );
+        if (result.canceled) {
+          allowInputSyncRef.current = previousAllowInputSync;
+          return;
+        }
         draftValueRef.current = parsedValue;
         pendingCaretRef.current = selectionStart + pastedData.length;
-        setValue(parsedValue, createChangeEventDetails(REASONS.inputPaste, event.nativeEvent));
         setInputValue(nextText);
       }
     },

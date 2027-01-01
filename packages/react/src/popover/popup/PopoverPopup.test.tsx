@@ -11,6 +11,7 @@ import {
   isJSDOM,
   popupFocusConformanceTests,
 } from '#test-utils';
+import { nestedPopupKeyTests } from '../../../test/nestedPopupKeyTests';
 import { ClosePartContext } from '../utils/closePart';
 
 // Closes the popover like `<Popover.Close>`, but doesn't count as one, as a custom close button
@@ -25,6 +26,19 @@ function UnregisteredClose(props: Popover.Close.Props) {
 
 describe('<Popover.Popup />', () => {
   const { render, clock } = createRenderer();
+
+  nestedPopupKeyTests(
+    ({ children, open, container }) => (
+      <Popover.Root open={open}>
+        <Popover.Portal container={container}>
+          <Popover.Positioner>
+            <Popover.Popup>{children}</Popover.Popup>
+          </Popover.Positioner>
+        </Popover.Portal>
+      </Popover.Root>
+    ),
+    render,
+  );
 
   it('allows focus on the parent popup itself but dismisses the child on focus in another parent field', async () => {
     const { user } = await render(

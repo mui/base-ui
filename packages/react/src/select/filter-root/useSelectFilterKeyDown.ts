@@ -1,12 +1,14 @@
 'use client';
 import type * as React from 'react';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
-import { getFilterKeyAction } from '../../filter-dropdown/utils/getFilterKeyAction';
+import {
+  activateFilterItem,
+  getFilterKeyAction,
+} from '../../filter-dropdown/utils/getFilterKeyAction';
 import { isMainOrientationKey } from '../../utils/popups/interactions/useListNavigation';
 import { stopEvent } from '../../utils/popups/event';
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
-import { dispatchClickWithModifiers } from '../../utils/dispatchClickWithModifiers';
 import { useSelectRootContext } from '../root/SelectRootContext';
 
 /**
@@ -50,8 +52,7 @@ export function useSelectFilterKeyDown(hasValue: boolean) {
         store.state.inputProps.onKeyDown?.(event as React.KeyboardEvent<any>);
         break;
       case 'activate':
-        event.preventDefault();
-        dispatchClickWithModifiers(activeItem!, event);
+        activateFilterItem(activeItem!, event);
         break;
       case 'block':
         stopEvent(event);

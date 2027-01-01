@@ -99,16 +99,16 @@ history.
 
 **Input Data Attributes:**
 
-| Attribute     | Type | Description                                                                 |
-| :------------ | :--- | :-------------------------------------------------------------------------- |
-| data-revealed | -    | Present when the password is revealed as plain text.                        |
-| data-disabled | -    | Present when the field is disabled.                                         |
-| data-valid    | -    | Present when the field is in a valid state (when wrapped in Field.Root).    |
-| data-invalid  | -    | Present when the field is in an invalid state (when wrapped in Field.Root). |
-| data-dirty    | -    | Present when the field's value has changed (when wrapped in Field.Root).    |
-| data-touched  | -    | Present when the field has been touched (when wrapped in Field.Root).       |
-| data-filled   | -    | Present when the field is filled (when wrapped in Field.Root).              |
-| data-focused  | -    | Present when the field is focused (when wrapped in Field.Root).             |
+| Attribute     | Type | Description                                           |
+| :------------ | :--- | :---------------------------------------------------- |
+| data-revealed | -    | Present when the password is revealed as plain text.  |
+| data-disabled | -    | Present when the field is disabled.                   |
+| data-valid    | -    | Present when the enclosing field is valid.            |
+| data-invalid  | -    | Present when the enclosing field is invalid.          |
+| data-dirty    | -    | Present when the enclosing field's value has changed. |
+| data-touched  | -    | Present when the enclosing field has been touched.    |
+| data-filled   | -    | Present when the enclosing field has a value.         |
+| data-focused  | -    | Present when the enclosing field has focus.           |
 
 ### Input.Props
 
@@ -262,16 +262,16 @@ Renders a `<div>` element.
 
 **Group Data Attributes:**
 
-| Attribute     | Type | Description                                                                 |
-| :------------ | :--- | :-------------------------------------------------------------------------- |
-| data-revealed | -    | Present when the password is revealed as plain text.                        |
-| data-disabled | -    | Present when the field is disabled.                                         |
-| data-valid    | -    | Present when the field is in a valid state (when wrapped in Field.Root).    |
-| data-invalid  | -    | Present when the field is in an invalid state (when wrapped in Field.Root). |
-| data-dirty    | -    | Present when the field's value has changed (when wrapped in Field.Root).    |
-| data-touched  | -    | Present when the field has been touched (when wrapped in Field.Root).       |
-| data-filled   | -    | Present when the field is filled (when wrapped in Field.Root).              |
-| data-focused  | -    | Present when the field is focused (when wrapped in Field.Root).             |
+| Attribute     | Type | Description                                           |
+| :------------ | :--- | :---------------------------------------------------- |
+| data-revealed | -    | Present when the password is revealed as plain text.  |
+| data-disabled | -    | Present when the field is disabled.                   |
+| data-valid    | -    | Present when the enclosing field is valid.            |
+| data-invalid  | -    | Present when the enclosing field is invalid.          |
+| data-dirty    | -    | Present when the enclosing field's value has changed. |
+| data-touched  | -    | Present when the enclosing field has been touched.    |
+| data-filled   | -    | Present when the enclosing field has a value.         |
+| data-focused  | -    | Present when the enclosing field has focus.           |
 
 ### Group.Props
 
@@ -456,17 +456,17 @@ declare namespace PasswordFieldPreviewGroupDataAttributes {
   const revealed: 'data-revealed';
   /** Present when the field is disabled. */
   const disabled: 'data-disabled';
-  /** Present when the field is in a valid state (when wrapped in Field.Root). */
+  /** Present when the enclosing field is valid. */
   const valid: 'data-valid';
-  /** Present when the field is in an invalid state (when wrapped in Field.Root). */
+  /** Present when the enclosing field is invalid. */
   const invalid: 'data-invalid';
-  /** Present when the field has been touched (when wrapped in Field.Root). */
+  /** Present when the enclosing field has been touched. */
   const touched: 'data-touched';
-  /** Present when the field's value has changed (when wrapped in Field.Root). */
+  /** Present when the enclosing field's value has changed. */
   const dirty: 'data-dirty';
-  /** Present when the field is filled (when wrapped in Field.Root). */
+  /** Present when the enclosing field has a value. */
   const filled: 'data-filled';
-  /** Present when the field is focused (when wrapped in Field.Root). */
+  /** Present when the enclosing field has focus. */
   const focused: 'data-focused';
 }
 ```
@@ -481,17 +481,17 @@ declare namespace PasswordFieldPreviewInputDataAttributes {
   const revealed: 'data-revealed';
   /** Present when the field is disabled. */
   const disabled: 'data-disabled';
-  /** Present when the field is in a valid state (when wrapped in Field.Root). */
+  /** Present when the enclosing field is valid. */
   const valid: 'data-valid';
-  /** Present when the field is in an invalid state (when wrapped in Field.Root). */
+  /** Present when the enclosing field is invalid. */
   const invalid: 'data-invalid';
-  /** Present when the field has been touched (when wrapped in Field.Root). */
+  /** Present when the enclosing field has been touched. */
   const touched: 'data-touched';
-  /** Present when the field's value has changed (when wrapped in Field.Root). */
+  /** Present when the enclosing field's value has changed. */
   const dirty: 'data-dirty';
-  /** Present when the field is filled (when wrapped in Field.Root). */
+  /** Present when the enclosing field has a value. */
   const filled: 'data-filled';
-  /** Present when the field is focused (when wrapped in Field.Root). */
+  /** Present when the enclosing field has focus. */
   const focused: 'data-focused';
 }
 ```

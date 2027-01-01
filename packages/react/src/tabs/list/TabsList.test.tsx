@@ -1,7 +1,9 @@
 import { expect, describe, it } from 'vitest';
 import * as React from 'react';
-import { act, fireEvent, flushMicrotasks, screen } from '@mui/internal-test-utils';
+import { act, fireEvent, flushMicrotasks, screen, waitFor } from '@mui/internal-test-utils';
+import * as ReactDOM from 'react-dom';
 import { Tabs } from '@base-ui/react/tabs';
+import { platform } from '@base-ui/utils/platform';
 import { createRenderer, describeConformance, isJSDOM } from '#test-utils';
 
 describe('<Tabs.List />', () => {
@@ -378,6 +380,80 @@ describe('<Tabs.List />', () => {
 
       expect(screen.getByText('Tab 2')).toHaveAttribute('tabindex', '0');
       expect(screen.getByText('Tab 3')).toHaveAttribute('tabindex', '-1');
+    });
+  });
+
+  // WebKit scrolls to a focused element asynchronously, and a `scrollTo` call in between cancels it.
+  describe.skipIf(isJSDOM)('page scroll to a focused element', () => {
+    it.each([
+      { name: 'does not overflow', listStyle: {} },
+      {
+        name: 'is asked to scroll less than a pixel',
+        listStyle: { width: 100, scrollPaddingRight: '0.25px' },
+      },
+      {
+        name: 'is asked to scroll past its start',
+        listStyle: { width: 100, scrollPaddingLeft: '10px' },
+      },
+    ])('is not canceled by mounting a list that $name', async ({ listStyle }) => {
+      function App() {
+        const [mounted, setMounted] = React.useState(false);
+
+        return (
+          <div>
+            <div style={{ height: 100, overflow: 'hidden' }}>
+              {mounted && (
+                <Tabs.Root defaultValue={0}>
+                  <Tabs.List style={{ display: 'flex', overflow: 'auto', ...listStyle }}>
+                    <Tabs.Tab
+                      value={0}
+                      style={{ flex: 'none', boxSizing: 'border-box', width: 100 }}
+                    />
+                    <Tabs.Tab
+                      value={1}
+                      style={{ flex: 'none', boxSizing: 'border-box', width: 100 }}
+                    />
+                  </Tabs.List>
+                </Tabs.Root>
+              )}
+            </div>
+            <div style={{ height: 3000 }} />
+            <button
+              data-testid="target"
+              onFocus={() => {
+                // Mount after the focus event but before WebKit scrolls to the button.
+                setTimeout(() => ReactDOM.flushSync(() => setMounted(true)));
+              }}
+            />
+            <div style={{ height: 200 }} />
+            <button data-testid="initial" />
+            <div style={{ height: 3000 }} />
+          </div>
+        );
+      }
+
+      await render(<App />);
+
+      const target = screen.getByTestId('target');
+      await act(async () => screen.getByTestId('initial').focus({ preventScroll: true }));
+      window.scrollTo(0, target.getBoundingClientRect().bottom + window.scrollY + 40);
+      expect(target.getBoundingClientRect().bottom).toBeLessThan(0);
+
+      const { userEvent } = await import('vitest/browser');
+      // eslint-disable-next-line testing-library/no-unnecessary-act
+      await act(async () => {
+        await userEvent.keyboard(
+          platform.engine.webkit ? '{Alt>}{Shift>}{Tab}{/Shift}{/Alt}' : '{Shift>}{Tab}{/Shift}',
+        );
+        await screen.findByRole('tablist');
+      });
+
+      expect(target).toHaveFocus();
+      await waitFor(() => {
+        expect(target.getBoundingClientRect().top).toBeGreaterThanOrEqual(0);
+      });
+      expect(target.getBoundingClientRect().bottom).toBeLessThanOrEqual(window.innerHeight);
+      expect(screen.getByRole('tablist').scrollLeft).toBeLessThan(1);
     });
   });
 

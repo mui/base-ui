@@ -24,6 +24,8 @@ export type FormFields = Map<
 export interface FieldRegistration {
   fields: FormFields;
   key: symbol;
+  /** Captured on first registration, before validation can run in the same commit. */
+  initialValue?: unknown;
 }
 
 export interface FormContext {

@@ -2,6 +2,7 @@
 import * as React from 'react';
 import { Menu } from '@base-ui/react/menu';
 import styles from './menu.module.css';
+import { ExperimentHeader } from '../_components/ExperimentHeader';
 
 /**
  * Repro for https://github.com/mui/base-ui/issues/4224: a `defaultOpen` submenu inside a menu that
@@ -10,8 +11,12 @@ import styles from './menu.module.css';
  */
 export default function DefaultOpenSubmenuExperiment() {
   return (
-    <div style={{ padding: 40 }}>
-      <style>{`
+    <React.Fragment>
+      <ExperimentHeader title="Initially open submenu">
+        Open the menu and watch both panels appear together over two seconds.
+      </ExperimentHeader>
+      <div className={styles.SlowMenu}>
+        <style>{`
         [data-testid='root-popup'],
         [data-testid='submenu-popup'] {
           transition-duration: 2000ms !important;
@@ -19,7 +24,6 @@ export default function DefaultOpenSubmenuExperiment() {
         }
       `}</style>
 
-      <div style={{ marginTop: 120, marginLeft: 120 }}>
         <Menu.Root>
           <Menu.Trigger className={styles.Button}>Open menu</Menu.Trigger>
           <Menu.Portal>
@@ -45,6 +49,6 @@ export default function DefaultOpenSubmenuExperiment() {
           </Menu.Portal>
         </Menu.Root>
       </div>
-    </div>
+    </React.Fragment>
   );
 }

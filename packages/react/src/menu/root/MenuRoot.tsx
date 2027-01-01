@@ -10,6 +10,7 @@ import { fastComponent } from '@base-ui/utils/fastHooks';
 import { PopupTreeContext } from '../../utils/popups/tree/PopupTree';
 import { useDismiss } from '../../utils/popups/interactions/useDismiss';
 import { useListNavigation } from '../../utils/popups/interactions/useListNavigation';
+import { isEventFromNestedPopup } from '../../utils/popups/element';
 import { usePopupTypeahead } from '../../utils/popups/interactions/usePopupTypeahead';
 import { MenuDisabledContext, MenuRootContext, useMenuRootContext } from './MenuRootContext';
 import { MenubarContext } from '../../menubar/MenubarContext';
@@ -351,8 +352,6 @@ export const MenuRootInternal = fastComponent(function MenuRootInternal<Payload>
     },
   });
 
-  const lastHighlightIndexRef = React.useRef(-1);
-
   // Runs when `activeIndex` commits and again when the item registry settles, since an index
   // can come to point at a different element while its value stays the same.
   const syncHighlightedItem = useStableCallback(() => {
@@ -365,29 +364,25 @@ export const MenuRootInternal = fastComponent(function MenuRootInternal<Payload>
       return;
     }
 
-    const itemIndex = item === undefined ? -1 : index!;
-    if (lastHighlightIndexRef.current === itemIndex && store.context.reportedItem === item) {
+    // The tag left by the write that produced this committed value.
+    const { highlightReason, highlightEvent } = store.context;
+    store.context.highlightReason = REASONS.none;
+    store.context.highlightEvent = undefined;
+    if (store.context.reportedItem === item) {
       return;
     }
 
-    lastHighlightIndexRef.current = itemIndex;
     store.context.reportedItem = item;
     // Only virtual focus renders from the highlighted element. Publishing it in every menu would
     // notify each item's subscription on every highlight change.
     if (virtualFocus) {
       store.set('highlightedItem', item);
     }
-    // The tag left by the write that produced this committed value.
-    const { highlightReason, highlightEvent } = store.context;
-    store.context.highlightReason = REASONS.none;
-    store.context.highlightEvent = undefined;
     onItemHighlighted?.(
       item,
       createGenericEventDetails(highlightReason, highlightEvent, {
         label:
-          item === undefined
-            ? undefined
-            : (store.context.itemLabels.current[itemIndex] ?? undefined),
+          item === undefined ? undefined : (store.context.itemLabels.current[index!] ?? undefined),
       }),
     );
   });
@@ -457,7 +452,7 @@ export const MenuRootInternal = fastComponent(function MenuRootInternal<Payload>
             // The Menubar's CompositeRoot ignores keys from its portaled menus, so forward them
             // explicitly to move between the Menubar's menus.
             const relay = store.select('keyboardEventRelay');
-            if (relay && !event.isPropagationStopped()) {
+            if (relay && !event.isPropagationStopped() && !isEventFromNestedPopup(event)) {
               relay(event);
             }
           },
@@ -648,8 +643,8 @@ export interface MenuRootProps<Payload = unknown> {
    */
   disabled?: boolean | undefined;
   /**
-   * When in a submenu, determines whether pressing the Escape key
-   * closes the entire menu, or only the current child menu.
+   * Whether pressing Escape in a submenu also closes its parent menu.
+   * Only has an effect on `<Menu.SubmenuRoot>`.
    * @default false
    */
   closeParentOnEsc?: boolean | undefined;

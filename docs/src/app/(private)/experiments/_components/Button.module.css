@@ -1,22 +1,36 @@
 .root {
-  all: unset;
-  display: block;
-  box-sizing: border-box;
-  padding: 4px 8px;
-  border-radius: 0.375rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2rem;
+  padding: 0.25rem 0.75rem;
+  border: 1px solid var(--color-ink);
+  background-color: var(--color-surface);
+  color: var(--color-ink);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
   cursor: pointer;
-}
-
-.text {
-  color: var(--color-gray-800);
 
   &:hover {
-    background-color: var(--color-gray-100);
+    background-color: var(--color-hover);
+  }
+
+  &:active {
+    background-color: var(--color-active);
+  }
+
+  &:focus-visible {
+    outline-offset: -1px;
   }
 }
 
+.text {
+  border-color: transparent;
+  padding-inline: 0.5rem;
+}
+
 .fullWidth {
-  width: calc(100% + 16px);
-  margin-left: -8px;
-  margin-right: -8px;
+  display: flex;
+  justify-content: flex-start;
+  width: 100%;
 }

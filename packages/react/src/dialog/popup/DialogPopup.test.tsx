@@ -15,11 +15,23 @@ import {
   popupFocusConformanceTests,
 } from '#test-utils';
 import { dialogPopupKeyTests } from '../../../test/dialogPopupKeyTests';
+import { nestedPopupKeyTests } from '../../../test/nestedPopupKeyTests';
 
 describe('<Dialog.Popup />', () => {
   const { render } = createRenderer();
 
   dialogPopupKeyTests(Dialog, render);
+
+  nestedPopupKeyTests(
+    ({ children, open, container }) => (
+      <Dialog.Root open={open} modal={false}>
+        <Dialog.Portal container={container}>
+          <Dialog.Popup>{children}</Dialog.Popup>
+        </Dialog.Portal>
+      </Dialog.Root>
+    ),
+    render,
+  );
 
   describeConformance(<Dialog.Popup />, () => ({
     refInstanceof: window.HTMLDivElement,

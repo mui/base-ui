@@ -1,35 +1,29 @@
+.Experiment {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: min(100%, 18rem);
+  gap: 2rem;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  font-variant-numeric: tabular-nums;
+}
+
 .Root {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  grid-gap: 0.25rem;
-  grid-row-gap: 0.5rem;
+  grid-template-columns: 1fr auto;
+  gap: 0.25rem 0.5rem;
   width: 14rem;
-}
-
-.Label {
-  font-size: 0.875rem;
-  line-height: 1.25rem;
-  font-weight: 700;
-  color: var(--color-gray-900);
-}
-
-.Value {
-  grid-column-start: 2;
-  margin: 0;
-  font-size: 0.875rem;
-  line-height: 1.25rem;
-  color: var(--color-gray-900);
-  text-align: end;
-  white-space: nowrap;
+  max-width: 100%;
 }
 
 .Control {
-  grid-column: 1 / 3;
-  box-sizing: border-box;
+  grid-column: 1 / -1;
   display: flex;
   align-items: center;
   width: 100%;
-  padding: 0.75rem 0.25rem;
+  min-width: 0;
+  padding: 0.75rem 0.5rem;
   touch-action: none;
   -webkit-user-select: none;
   user-select: none;
@@ -38,30 +32,25 @@
 .Track {
   width: 100%;
   height: 0.25rem;
-  background-color: var(--color-gray-200);
-  box-shadow: inset 0 0 0 1px var(--color-gray-200);
-  border-radius: 0.25rem;
-  -webkit-user-select: none;
-  user-select: none;
+  background-color: var(--color-active);
 }
 
 .Indicator {
-  border-radius: 0.25rem;
-  background-color: var(--color-gray-700);
-  -webkit-user-select: none;
-  user-select: none;
+  background-color: var(--color-ink);
 }
 
 .Thumb {
   width: 1rem;
   height: 1rem;
-  border-radius: 100%;
-  background-color: white;
-  outline: 1px solid var(--color-gray-300);
-  -webkit-user-select: none;
-  user-select: none;
+  border: 1px solid var(--color-ink);
+  background-color: var(--color-surface);
+
+  &[data-dragging] {
+    background-color: var(--color-hover);
+  }
 
   &:has(:focus-visible) {
-    outline: 2px solid var(--color-blue);
+    outline: 2px solid var(--color-ink);
+    outline-offset: 2px;
   }
 }
