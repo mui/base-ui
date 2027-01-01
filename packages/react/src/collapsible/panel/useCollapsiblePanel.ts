@@ -99,6 +99,7 @@ export function useCollapsiblePanel<State extends object>(
   const runOnceCloseAnimationsFinish = useAnimationsFinished(panelRef);
 
   const hidden = !open && !mounted;
+  const isRendered = keepMounted || hiddenUntilFound || mounted || open;
   const panelTransitionStatus = forcePanelIdle ? 'idle' : transitionStatus;
   const shouldPreventOpenAnimation =
     open &&
@@ -331,7 +332,7 @@ export function useCollapsiblePanel<State extends object>(
   React.useEffect(
     function registerBeforeMatchListener() {
       const panel = panelRef.current;
-      if (!panel) {
+      if (!isRendered || !panel) {
         return undefined;
       }
 
@@ -418,7 +419,7 @@ export function useCollapsiblePanel<State extends object>(
         cleanupBeforeMatchListener();
       };
     },
-    [latestOpenRef, onOpenChange, setOpen],
+    [isRendered, latestOpenRef, onOpenChange, setOpen],
   );
 
   const { height, width } = renderedDimensions;
@@ -451,7 +452,7 @@ export function useCollapsiblePanel<State extends object>(
     stateAttributesMapping,
   });
 
-  return keepMounted || hiddenUntilFound || mounted || open ? element : null;
+  return isRendered ? element : null;
 }
 
 function getDimensions(element: HTMLElement) {
