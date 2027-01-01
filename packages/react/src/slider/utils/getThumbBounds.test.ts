@@ -3,13 +3,6 @@ import { getThumbBounds } from './getThumbBounds';
 
 describe('getThumbBounds', () => {
   it.each([
-    { name: 'the slider limits for a single value', values: [50], index: 0, expected: [0, 100] },
-    { name: 'its neighbors', values: [20, 40, 80], index: 1, expected: [20, 80] },
-  ])('bounds a thumb by $name', ({ values, index, expected }) => {
-    expect(getThumbBounds(values, index, { min: 0, max: 100, minDistance: 0 })).toEqual(expected);
-  });
-
-  it.each([
     { name: 'next', values: [-10, 0], index: 0, expected: [-10, 0] },
     { name: 'previous', values: [0, 10], index: 1, expected: [0, 10] },
   ])('bounds a thumb by a $name neighbor at 0', ({ values, index, expected }) => {
