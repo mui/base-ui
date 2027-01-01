@@ -527,8 +527,8 @@ importers:
         specifier: workspace:*
         version: link:../utils/build
       '@floating-ui/react-dom':
-        specifier: https://pkg.pr.new/@floating-ui/react-dom@87874c5
-        version: https://pkg.pr.new/@floating-ui/react-dom@87874c5(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        specifier: https://pkg.pr.new/@floating-ui/react-dom@c854c52
+        version: https://pkg.pr.new/@floating-ui/react-dom@c854c52(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@floating-ui/utils':
         specifier: ^0.2.13
         version: 0.2.13
@@ -1843,15 +1843,15 @@ packages:
   '@floating-ui/core@1.8.1':
     resolution: {integrity: sha512-ICELHXRERaMRzWhB8/3NbOyS+2C/bCmb1xblaZnXoI8Uv5L1vRLtw7ZHKKWC3OXstsWfBxQQRYFWnJbE4pR1lA==}
 
-  '@floating-ui/core@https://pkg.pr.new/floating-ui/floating-ui/@floating-ui/core@87874c5':
-    resolution: {integrity: sha512-+YEolfGeQvfT1IlCJvVdUk6IPJtAmCtgH2dtc7LP9BashxSv2XrjA6QC20pcyfkmrqQWsU0pSwZ4N/1oZS7YTw==, tarball: https://pkg.pr.new/floating-ui/floating-ui/@floating-ui/core@87874c5}
+  '@floating-ui/core@https://pkg.pr.new/floating-ui/floating-ui/@floating-ui/core@c854c52':
+    resolution: {integrity: sha512-T/BODWz5kmR+HIAUbPpbQpS+uYmAOOJq2hsRdZSyYHXcNs3lMvVvjX8LDzd8uFadxDsFZ/jaY/koCjSBTHfLuQ==, tarball: https://pkg.pr.new/floating-ui/floating-ui/@floating-ui/core@c854c52}
     version: 1.8.1
 
   '@floating-ui/dom@1.8.1':
     resolution: {integrity: sha512-KNnegGZCJPfvsRRI8EdkX2iV2VLeUgpRg2H7kN4a7YlYLHP1bT3KtN9PDMVdHRbKVSNiZTtyo+fLuVWFJ+RvxQ==}
 
-  '@floating-ui/dom@https://pkg.pr.new/floating-ui/floating-ui/@floating-ui/dom@87874c5':
-    resolution: {integrity: sha512-uruU+m2V3RUHBS2QqYQifer/y+NXwVb+QqSLhV1PeYYLaxYFC99TfpYO3liHAZSumZxYOQd0q/tOgnNk8eNKvQ==, tarball: https://pkg.pr.new/floating-ui/floating-ui/@floating-ui/dom@87874c5}
+  '@floating-ui/dom@https://pkg.pr.new/floating-ui/floating-ui/@floating-ui/dom@c854c52':
+    resolution: {integrity: sha512-WcbxoMcM2zfBeVHhgYRI6lb7jYsehyR/7sayom58el4Uv1IfZjcuw/6H6wuF6WqNhaG7asWmLFuaR9d7bWsgRw==, tarball: https://pkg.pr.new/floating-ui/floating-ui/@floating-ui/dom@c854c52}
     version: 1.8.1
 
   '@floating-ui/react-dom@2.1.10':
@@ -1860,8 +1860,8 @@ packages:
       react: '>=16.8.0'
       react-dom: '>=16.8.0'
 
-  '@floating-ui/react-dom@https://pkg.pr.new/@floating-ui/react-dom@87874c5':
-    resolution: {integrity: sha512-3wgyaBP/qTV/rRXkGYxXbe97ajF7JqKdi5G4VNZPLJKtHO17DRJBaqxMpFO3S6MV2iS70VqQMhyXe5zTnGIoHA==, tarball: https://pkg.pr.new/@floating-ui/react-dom@87874c5}
+  '@floating-ui/react-dom@https://pkg.pr.new/@floating-ui/react-dom@c854c52':
+    resolution: {integrity: sha512-Zfcfv1BcuyqPz/5o7bEj2Gn7gRDiQqYiBNQ/0Gy8DLWf9C4QLba42+AtFMZJ86SmrRVgrVnjS21zuM/LaYqEjw==, tarball: https://pkg.pr.new/@floating-ui/react-dom@c854c52}
     version: 2.1.10
     peerDependencies:
       '@types/react': '>=16.8.0'
@@ -1874,8 +1874,8 @@ packages:
   '@floating-ui/utils@0.2.13':
     resolution: {integrity: sha512-5dSoJ3TQsGLtUbvINWs/cpQv8VIzMF7s3axJYsYdhE7D8CFVwT60c3RTEuXZVCmwlIp36dqaeBQ5mvy4c0A2jg==}
 
-  '@floating-ui/utils@https://pkg.pr.new/floating-ui/floating-ui/@floating-ui/utils@87874c5':
-    resolution: {integrity: sha512-MqZd1pggT3ef2QpR71CXKDyu9vCtu9wb5/Bji11CNPPV4bWPZHAHeM7SCe545KlZThkzlwXZeYrSK4eknqUmuQ==, tarball: https://pkg.pr.new/floating-ui/floating-ui/@floating-ui/utils@87874c5}
+  '@floating-ui/utils@https://pkg.pr.new/floating-ui/floating-ui/@floating-ui/utils@c854c52':
+    resolution: {integrity: sha512-MqZd1pggT3ef2QpR71CXKDyu9vCtu9wb5/Bji11CNPPV4bWPZHAHeM7SCe545KlZThkzlwXZeYrSK4eknqUmuQ==, tarball: https://pkg.pr.new/floating-ui/floating-ui/@floating-ui/utils@c854c52}
     version: 0.2.13
 
   '@gar/promise-retry@1.0.3':
@@ -10919,19 +10919,19 @@ snapshots:
     dependencies:
       '@floating-ui/utils': 0.2.13
 
-  '@floating-ui/core@https://pkg.pr.new/floating-ui/floating-ui/@floating-ui/core@87874c5':
+  '@floating-ui/core@https://pkg.pr.new/floating-ui/floating-ui/@floating-ui/core@c854c52':
     dependencies:
-      '@floating-ui/utils': https://pkg.pr.new/floating-ui/floating-ui/@floating-ui/utils@87874c5
+      '@floating-ui/utils': https://pkg.pr.new/floating-ui/floating-ui/@floating-ui/utils@c854c52
 
   '@floating-ui/dom@1.8.1':
     dependencies:
       '@floating-ui/core': 1.8.1
       '@floating-ui/utils': 0.2.13
 
-  '@floating-ui/dom@https://pkg.pr.new/floating-ui/floating-ui/@floating-ui/dom@87874c5':
+  '@floating-ui/dom@https://pkg.pr.new/floating-ui/floating-ui/@floating-ui/dom@c854c52':
     dependencies:
-      '@floating-ui/core': https://pkg.pr.new/floating-ui/floating-ui/@floating-ui/core@87874c5
-      '@floating-ui/utils': https://pkg.pr.new/floating-ui/floating-ui/@floating-ui/utils@87874c5
+      '@floating-ui/core': https://pkg.pr.new/floating-ui/floating-ui/@floating-ui/core@c854c52
+      '@floating-ui/utils': https://pkg.pr.new/floating-ui/floating-ui/@floating-ui/utils@c854c52
 
   '@floating-ui/react-dom@2.1.10(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
@@ -10939,9 +10939,9 @@ snapshots:
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
 
-  '@floating-ui/react-dom@https://pkg.pr.new/@floating-ui/react-dom@87874c5(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@floating-ui/react-dom@https://pkg.pr.new/@floating-ui/react-dom@c854c52(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
-      '@floating-ui/dom': https://pkg.pr.new/floating-ui/floating-ui/@floating-ui/dom@87874c5
+      '@floating-ui/dom': https://pkg.pr.new/floating-ui/floating-ui/@floating-ui/dom@c854c52
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
     optionalDependencies:
@@ -10949,7 +10949,7 @@ snapshots:
 
   '@floating-ui/utils@0.2.13': {}
 
-  '@floating-ui/utils@https://pkg.pr.new/floating-ui/floating-ui/@floating-ui/utils@87874c5': {}
+  '@floating-ui/utils@https://pkg.pr.new/floating-ui/floating-ui/@floating-ui/utils@c854c52': {}
 
   '@gar/promise-retry@1.0.3': {}
 
