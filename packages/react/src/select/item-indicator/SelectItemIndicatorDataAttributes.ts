@@ -1,9 +1,6 @@
 import { TransitionStatusDataAttributes } from '../../internals/stateAttributesMapping';
 
-/**
- * Present when the select item is selected.
- */
-export const selected = 'data-selected';
+export { selected } from '../item/SelectItemDataAttributes';
 /**
  * Present when the indicator begins animating in.
  */

@@ -1314,6 +1314,11 @@ Data attributes of [Positioner](#positioner).
 
 ```typescript
 declare namespace SelectPositionerDataAttributes {
+  /**
+   * Present if animations should be instant.
+   * @type 'click' | 'dismiss'
+   */
+  const instant: 'data-instant';
   /** Present when the select popup is open. */
   const open: 'data-open';
   /** Present when the select popup is closed. */
@@ -1330,11 +1335,6 @@ declare namespace SelectPositionerDataAttributes {
    * @type 'start' | 'center' | 'end'
    */
   const align: 'data-align';
-  /**
-   * Present if animations should be instant.
-   * @type 'click' | 'dismiss'
-   */
-  const instant: 'data-instant';
 }
 ```
 
@@ -1344,6 +1344,8 @@ Data attributes of [ScrollDownArrow](#scrolldownarrow).
 
 ```typescript
 declare namespace SelectScrollDownArrowDataAttributes {
+  /** Present when the scroll arrow is visible. */
+  const visible: 'data-visible';
   /** Present when the scroll arrow begins animating in. */
   const startingStyle: 'data-starting-style';
   /** Present when the scroll arrow is animating out. */
@@ -1353,8 +1355,6 @@ declare namespace SelectScrollDownArrowDataAttributes {
    * @type 'down'
    */
   const direction: 'data-direction';
-  /** Present when the scroll arrow is visible. */
-  const visible: 'data-visible';
   /**
    * Indicates which side the popup is positioned relative to the trigger.
    * @type 'none' | 'top' | 'bottom' | 'left' | 'right' | 'inline-end' | 'inline-start'
