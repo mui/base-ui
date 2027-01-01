@@ -20,6 +20,7 @@ import type { ElementProps, PopupInteractionStore } from '../types';
 import { createChangeEventDetails } from '../../../internals/createBaseUIEventDetails';
 import type { FloatingUIOpenChangeDetails } from '../../../internals/types';
 import { REASONS } from '../../../internals/reasons';
+import { isImeKeyDown } from '../../../internals/isImeKeyDown';
 import { createAttribute } from '../createAttribute';
 import { isEventTargetWithin, isRootElement } from '../element';
 import { isReactEvent, isVirtualClick } from '../event';
@@ -202,11 +203,9 @@ function createDismiss(
       !escapeKey ||
       // Wait until IME is settled. Pressing `Escape` while composing should close the compose menu,
       // but not the floating element. The timeout covers Safari, which fires `compositionend` before
-      // `keydown`; the native event identifies an active composition. Key code 229 indicates that an
-      // IME is processing the key event.
+      // `keydown`; the native event identifies an active composition.
       compositionTimeout.isStarted() ||
-      native.isComposing ||
-      native.keyCode === 229 ||
+      isImeKeyDown(native) ||
       (!escapeKeyBubbles && hasBlockingChild(true))
     ) {
       return;

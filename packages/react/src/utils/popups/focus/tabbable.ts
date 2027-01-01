@@ -17,7 +17,7 @@ function matches(element: Element, selector: string) {
   return Element.prototype.matches.call(element, selector);
 }
 
-function getParentElement(element: Element): Element | null {
+export function getComposedParentElement(element: Element): Element | null {
   const parent =
     Reflect.get(Element.prototype, 'assignedSlot', element) ??
     Reflect.get(Element.prototype, 'parentElement', element);
@@ -33,7 +33,7 @@ function getDetailsSummary(details: Element) {
   return details.querySelector(':scope>summary');
 }
 
-function isFocusableCandidate(element: Element | null): element is FocusableElement {
+export function isFocusableCandidate(element: Element | null): element is FocusableElement {
   return (
     element != null &&
     matches(element, CANDIDATE_SELECTOR) &&
@@ -52,7 +52,11 @@ function isFocusableElement(element: Element | null): element is FocusableElemen
     return false;
   }
 
-  for (let ancestor = getParentElement(element); ancestor; ancestor = getParentElement(ancestor)) {
+  for (
+    let ancestor = getComposedParentElement(element);
+    ancestor;
+    ancestor = getComposedParentElement(ancestor)
+  ) {
     const nodeName = getNodeName(ancestor);
 
     if (
@@ -75,13 +79,14 @@ function isFocusableElement(element: Element | null): element is FocusableElemen
 export function isInTabOrder(element: FocusableElement) {
   return (
     element.tabIndex >= 0 ||
-    // Browsers can report `-1` for these even though they are tabbable.
-    matches(element, 'details,audio,video') ||
-    (element as HTMLElement).isContentEditable
+    // Browsers can report `-1` for these even though they are tabbable without a `tabindex`. They
+    // ignore an invalid `tabindex`, as if it were missing.
+    (Number.isNaN(parseInt(element.getAttribute('tabindex') ?? '', 10)) &&
+      (matches(element, 'details,audio,video') || (element as HTMLElement).isContentEditable))
   );
 }
 
-function isTabbableRadio(element: FocusableElement, candidates: FocusableElement[]) {
+export function isTabbableRadio(element: FocusableElement, candidates: FocusableElement[]) {
   const { name, form } = element as HTMLInputElement;
 
   const isInGroup = (candidate: Element): candidate is HTMLInputElement =>
@@ -99,7 +104,7 @@ function isTabbableRadio(element: FocusableElement, candidates: FocusableElement
   );
 }
 
-function getComposedChildren(container: Element): Element[] {
+export function getComposedChildren(container: Element): Element[] {
   // Check the name rather than the method: a form exposes its named controls as properties.
   if (getNodeName(container) === 'slot') {
     const assignedElements = (container as HTMLSlotElement).assignedElements({ flatten: true });
@@ -134,10 +139,15 @@ export function isTabbable(element: Element | null) {
   return isFocusableElement(element) && isInTabOrder(element);
 }
 
-export function focusable(container: Element) {
+/** Includes hidden and disabled elements, unlike `focusable`. */
+export function getFocusableCandidates(container: Element) {
   const candidates: FocusableElement[] = [];
   appendDescendants(container, isFocusableCandidate, candidates);
-  return candidates.filter(isFocusableElement);
+  return candidates;
+}
+
+export function focusable(container: Element) {
+  return getFocusableCandidates(container).filter(isFocusableElement);
 }
 
 export function tabbable(container: Element) {

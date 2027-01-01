@@ -554,6 +554,9 @@ importers:
       '@types/react-dom':
         specifier: 19.3.0
         version: 19.3.0(@types/react@19.3.4)
+      axe-core:
+        specifier: 4.14.1
+        version: 4.14.1
       clsx:
         specifier: 2.1.1
         version: 2.1.1

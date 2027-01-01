@@ -20,7 +20,7 @@ vi.mock('@base-ui/utils/platform', async (importOriginal) => {
 describe('<Combobox.Input /> on Android', () => {
   const { render } = createRenderer();
 
-  it('propagates changes during Android composition', async () => {
+  it('propagates changes during Android composition, and not again when it ends', async () => {
     const onInputValueChange = vi.fn();
     await render(
       <Combobox.Root onInputValueChange={onInputValueChange}>
@@ -32,6 +32,10 @@ describe('<Combobox.Input /> on Android', () => {
     fireEvent.compositionStart(input);
     fireEvent.change(input, { target: { value: 'a' } });
 
+    expect(onInputValueChange).toHaveBeenCalledOnce();
     expect(onInputValueChange).toHaveBeenCalledWith('a', expect.anything());
+
+    fireEvent.compositionEnd(input);
+    expect(onInputValueChange).toHaveBeenCalledOnce();
   });
 });

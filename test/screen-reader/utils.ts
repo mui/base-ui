@@ -1,6 +1,9 @@
+import type { Page } from '@playwright/test';
 import type { ScreenReaderPlaywright } from '@guidepup/playwright';
 
 const MAX_NAVIGATION_STEPS = 10;
+/** The tab stops before a fixture's first row, such as a control rendered before the tree. */
+const MAX_TAB_STOPS = 4;
 
 export async function navigateToItem(
   screenReader: ScreenReaderPlaywright,
@@ -21,4 +24,96 @@ export async function navigateToItem(
 
   await screenReader.next();
   return navigateToItem(screenReader, name, step + 1);
+}
+
+export async function openFixture(
+  page: Page,
+  screenReader: ScreenReaderPlaywright,
+  fixture: string,
+): Promise<void> {
+  await page.goto(`/e2e-fixtures/${fixture}#no-dev`);
+  await page.locator('[data-testid="testcase"]:not([aria-busy="true"])').waitFor();
+  // Guidepup moves NVDA to the top of the page, which can also move focus there. This button
+  // takes it instead of the fixture's first control, which a roving tab stop would remember.
+  await page.evaluate(() => {
+    const start = document.createElement('button');
+    start.id = 'screen-reader-start';
+    start.textContent = 'Start';
+    document.body.prepend(start);
+  });
+  // Guidepup clicks the middle of the body to focus the page. A body that fills the viewport
+  // keeps that click below the fixture, which would otherwise focus and select a row.
+  await page.addStyleTag({ content: 'body { min-height: 100vh; }' });
+  await screenReader.navigateToWebContent();
+  // Guidepup's setup moves NVDA to the next focusable element, which can be the fixture's first
+  // row: focusing it makes it the roving tab stop. Mounting the fixture again through the client
+  // router gives Tab a fresh tree.
+  const navigate = (url: string) =>
+    page.evaluate((path) => {
+      window.history.pushState(null, '', path);
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    }, url);
+  await navigate('/e2e-fixtures/Radio#no-dev');
+  await page.getByTestId('one').waitFor();
+  await navigate(`/e2e-fixtures/${fixture}#no-dev`);
+  await page.locator('[data-testid="testcase"]:not([aria-busy="true"])').waitFor();
+  // Guidepup also leaves focus in the browser toolbar.
+  await page.locator('#screen-reader-start').focus();
+  await screenReader.clearSpokenPhraseLog();
+}
+
+async function describeSpeech(screenReader: ScreenReaderPlaywright): Promise<string> {
+  const log = await screenReader.spokenPhraseLog();
+
+  if (log.length === 0) {
+    return '(nothing)';
+  }
+
+  return log.map((phrase, index) => `${index + 1}. ${phrase}`).join('\n');
+}
+
+async function findPhrase(
+  screenReader: ScreenReaderPlaywright,
+  pattern: RegExp,
+): Promise<string | undefined> {
+  const log = await screenReader.spokenPhraseLog();
+  return log.find((phrase) => pattern.test(phrase));
+}
+
+// Guidepup adds one entry when an action ends, holding all the speech of that action, so the log
+// doesn't change between actions and isn't polled.
+export async function waitForPhrase(
+  screenReader: ScreenReaderPlaywright,
+  pattern: RegExp,
+): Promise<string> {
+  const phrase = await findPhrase(screenReader, pattern);
+
+  if (phrase === undefined) {
+    throw new Error(
+      `The screen reader said nothing matching ${pattern}. It said:\n${await describeSpeech(screenReader)}`,
+    );
+  }
+
+  return phrase;
+}
+
+export async function tabToItem(
+  screenReader: ScreenReaderPlaywright,
+  name: RegExp,
+  stop = 0,
+): Promise<string> {
+  const phrase = await findPhrase(screenReader, name);
+
+  if (phrase !== undefined) {
+    return phrase;
+  }
+
+  if (stop === MAX_TAB_STOPS) {
+    throw new Error(
+      `Tab did not reach an item matching ${name} in ${MAX_TAB_STOPS} stops. The screen reader said:\n${await describeSpeech(screenReader)}`,
+    );
+  }
+
+  await screenReader.press('Tab');
+  return tabToItem(screenReader, name, stop + 1);
 }
