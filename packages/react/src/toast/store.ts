@@ -105,6 +105,12 @@ export const selectors = {
 export class ToastStore extends SelectorStore<State, {}, typeof selectors> {
   private timers = new Map<string, TimerInfo>();
 
+  /**
+   * The latest pending `promiseToast` call for each toast ID. Earlier calls must not update the
+   * toast when they settle, since a newer toast is using the ID.
+   */
+  private promiseOwners = new Map<string, object>();
+
   private areTimersPaused = false;
 
   /**
@@ -191,10 +197,16 @@ export class ToastStore extends SelectorStore<State, {}, typeof selectors> {
       if (existingToast.transitionStatus !== 'ending') {
         const { id: ignoredId, transitionStatus: ignoredTransitionStatus, ...updates } = toast;
         this.updateToastInternal(id, updates, true, true);
+        // Without a new type this is a progress update, so the toast keeps waiting for its promise.
+        if (Object.hasOwn(updates, 'type') && updates.type !== 'loading') {
+          this.promiseOwners.delete(id);
+        }
         return id;
       }
       this.removeToast(id, true);
     }
+
+    this.promiseOwners.delete(id);
 
     const toastToAdd: StoredToast<Data> = {
       ...toast,
@@ -331,14 +343,17 @@ export class ToastStore extends SelectorStore<State, {}, typeof selectors> {
       ...loadingOptions,
       type: 'loading',
     });
+    const owner = {};
+    this.promiseOwners.set(id, owner);
 
     const settle = (type: 'success' | 'error', value: any) => {
       const settledOptions = resolvePromiseOptions(options[type], value);
-      this.updateToast(id, {
-        ...settledOptions,
-        type,
-        timeout: settledOptions.timeout,
-      });
+      const updates = { ...settledOptions, type, timeout: settledOptions.timeout };
+      // Release the ID only once the options resolved: if they throw, the error state still needs it.
+      if (this.promiseOwners.get(id) === owner) {
+        this.promiseOwners.delete(id);
+        this.updateToast(id, updates);
+      }
     };
 
     const handledPromise = promiseValue

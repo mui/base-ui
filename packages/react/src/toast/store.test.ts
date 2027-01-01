@@ -16,6 +16,16 @@ function createStore(toasts: ToastObject<any>[]) {
   });
 }
 
+function createDeferred() {
+  let resolve!: (value: string) => void;
+  let reject!: (error: Error) => void;
+  const promise = new Promise<string>((promiseResolve, promiseReject) => {
+    resolve = promiseResolve;
+    reject = promiseReject;
+  });
+  return { promise, resolve, reject };
+}
+
 function expectToastMetadataToMatchToasts(store: ToastStore) {
   let visibleIndex = 0;
   let offsetY = 0;
@@ -232,6 +242,142 @@ describe('ToastStore', () => {
       title: 'Saved',
       type: 'success',
     });
+  });
+
+  describe('promise toasts sharing an id', () => {
+    function startPromise(store: ToastStore, label: string) {
+      const { promise, resolve, reject } = createDeferred();
+      const handled = store.promiseToast(promise, {
+        loading: { id: 'save', description: `${label} loading` },
+        success: `${label} success`,
+        error: `${label} error`,
+      });
+      return { handled, resolve, reject };
+    }
+
+    function getSaveToast(store: ToastStore) {
+      const toast = selectors.toast(store.state, 'save');
+      return toast && { type: toast.type, description: toast.description };
+    }
+
+    it('ignores an older promise that settles after a newer one', async () => {
+      const store = createStore([]);
+      const older = startPromise(store, 'older');
+      const newer = startPromise(store, 'newer');
+
+      newer.resolve('b');
+      await newer.handled;
+      older.resolve('a');
+
+      await expect(older.handled).resolves.toBe('a');
+      expect(getSaveToast(store)).toEqual({ type: 'success', description: 'newer success' });
+    });
+
+    it('keeps the newer promise loading when an older one settles first', async () => {
+      const store = createStore([]);
+      const older = startPromise(store, 'older');
+      const newer = startPromise(store, 'newer');
+
+      older.reject(new Error('a'));
+      await expect(older.handled).rejects.toThrow('a');
+      expect(getSaveToast(store)).toEqual({ type: 'loading', description: 'newer loading' });
+
+      newer.resolve('b');
+      await newer.handled;
+      expect(getSaveToast(store)).toEqual({ type: 'success', description: 'newer success' });
+    });
+
+    it('uses the latest options when the same promise is passed twice', async () => {
+      const store = createStore([]);
+      const { promise, resolve } = createDeferred();
+      const options = { loading: { id: 'save' }, error: 'error' };
+      const first = store.promiseToast(promise, { ...options, success: 'first' });
+      const second = store.promiseToast(promise, { ...options, success: 'second' });
+
+      resolve('a');
+      await Promise.all([first, second]);
+
+      expect(getSaveToast(store)).toEqual({ type: 'success', description: 'second' });
+    });
+
+    it.each([
+      ['still closing', false],
+      ['already removed', true],
+    ])('ignores the promise of a toast replaced when it was %s', async (_, removed) => {
+      const store = createStore([]);
+      const older = startPromise(store, 'older');
+
+      store.closeToast('save');
+      if (removed) {
+        store.removeToast('save');
+      }
+      store.addToast({ id: 'save', type: 'info', description: 'replacement' });
+
+      older.resolve('a');
+      await older.handled;
+
+      expect(getSaveToast(store)).toEqual({ type: 'info', description: 'replacement' });
+    });
+
+    it('ignores the promise after its toast is re-added with another type', async () => {
+      const store = createStore([]);
+      const older = startPromise(store, 'older');
+
+      store.addToast({ id: 'save', type: 'warning', description: 'offline' });
+      older.reject(new Error('a'));
+
+      await expect(older.handled).rejects.toThrow('a');
+      expect(getSaveToast(store)).toEqual({ type: 'warning', description: 'offline' });
+    });
+
+    it('settles a toast that was re-added without a type after an update changed it', async () => {
+      const store = createStore([]);
+      const current = startPromise(store, 'current');
+
+      store.updateToast('save', { type: 'progress' });
+      store.addToast({ id: 'save', description: '50%' });
+      expect(getSaveToast(store)).toEqual({ type: 'progress', description: '50%' });
+
+      current.resolve('a');
+      await current.handled;
+
+      expect(getSaveToast(store)).toEqual({ type: 'success', description: 'current success' });
+    });
+
+    it('settles a toast that was re-added while still loading', async () => {
+      const store = createStore([]);
+      const current = startPromise(store, 'current');
+
+      store.addToast({ id: 'save', description: '50%' });
+      expect(getSaveToast(store)).toEqual({ type: 'loading', description: '50%' });
+
+      current.resolve('a');
+      await current.handled;
+
+      expect(getSaveToast(store)).toEqual({ type: 'success', description: 'current success' });
+    });
+  });
+
+  it.each([
+    [
+      'throws',
+      () => {
+        throw new Error('success failed');
+      },
+    ],
+    // Not allowed by the types, but easy to hit from JavaScript.
+    ['returns nothing', () => undefined as any],
+  ])('shows the error state when the success function %s', async (_, success) => {
+    const store = createStore([]);
+    const pending = store.promiseToast(Promise.resolve('done'), {
+      loading: 'Saving',
+      success,
+      error: 'Failed',
+    });
+
+    await expect(pending).rejects.toThrow();
+
+    expect(store.state.toasts[0]).toMatchObject({ type: 'error', description: 'Failed' });
   });
 
   it('stores a function passed as custom data on a promise toast', async () => {
