@@ -161,6 +161,43 @@ describe('<Collapsible.Panel />', () => {
     );
   });
 
+  describe('computed style reads', () => {
+    it.each([
+      { name: 'open and idle', defaultOpen: true },
+      { name: 'closed and kept mounted', defaultOpen: false },
+    ])(
+      'does not read the computed style when mounting $name, but reads it when toggled',
+      async ({ defaultOpen }) => {
+        const getComputedStyleSpy = vi.spyOn(window, 'getComputedStyle');
+
+        try {
+          const { user } = await render(
+            <Collapsible.Root defaultOpen={defaultOpen}>
+              <Collapsible.Trigger>Trigger</Collapsible.Trigger>
+              <Collapsible.Panel keepMounted data-testid="panel">
+                {PANEL_CONTENT}
+              </Collapsible.Panel>
+            </Collapsible.Root>,
+          );
+
+          const panel = screen.getByTestId('panel');
+          const panelStyleReads = () =>
+            getComputedStyleSpy.mock.calls.filter(([element]) => element === panel).length;
+
+          expect(panel).toHaveAttribute(defaultOpen ? 'data-open' : 'data-closed');
+          expect(panelStyleReads()).toBe(0);
+
+          await user.click(screen.getByRole('button', { name: 'Trigger' }));
+
+          expect(panel).toHaveAttribute(defaultOpen ? 'data-closed' : 'data-open');
+          expect(panelStyleReads()).toBeGreaterThan(0);
+        } finally {
+          getComputedStyleSpy.mockRestore();
+        }
+      },
+    );
+  });
+
   it('unmounts a panel that mounts after the close has already entered the ending phase', async () => {
     const renderedStatuses: Array<Collapsible.Panel.State['transitionStatus']> = [];
 
