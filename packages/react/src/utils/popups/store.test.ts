@@ -1,4 +1,5 @@
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
+import * as ReactDOM from 'react-dom';
 import {
   BasePopupStore,
   createInitialPopupStoreState,
@@ -11,6 +12,8 @@ import {
 import type { PopupOpenChangeEventDetails, PopupStoreContext, PopupStoreState } from './store';
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
+
+vi.mock('react-dom', { spy: true });
 
 function createState(state: Partial<PopupStoreState<unknown>>) {
   return {
@@ -337,6 +340,35 @@ describe('BasePopupStore', () => {
   });
 
   describe('setOpen', () => {
+    it.each([
+      { preparing: false, flushSyncCalls: 1 },
+      { preparing: true, flushSyncCalls: 0 },
+    ])(
+      'calls flushSync $flushSyncCalls time(s) for a hover close (view transition preparing: $preparing)',
+      ({ preparing, flushSyncCalls }) => {
+        if (preparing) {
+          Object.defineProperty(document, 'activeViewTransition', {
+            configurable: true,
+            value: { ready: new Promise(() => {}) },
+          });
+          onTestFinished(() => {
+            Reflect.deleteProperty(document, 'activeViewTransition');
+          });
+        }
+
+        const store = new TestPopupStore(() => {});
+        const trigger = createConnectedButton();
+        store.setOpen(true, createDetails(REASONS.triggerPress, trigger));
+        expect(store.state.open).toBe(true);
+
+        vi.mocked(ReactDOM.flushSync).mockClear();
+        store.setOpen(false, createDetails(REASONS.triggerHover, trigger));
+
+        expect(store.state.open).toBe(false);
+        expect(ReactDOM.flushSync).toHaveBeenCalledTimes(flushSyncCalls);
+      },
+    );
+
     it('calls onOpenChange, notifies interactions, prepares and commits once, in that order', () => {
       const store = new TestPopupStore(() => {
         store.steps.push('onOpenChange');
