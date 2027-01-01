@@ -555,6 +555,43 @@ describe('<Field.Control />', () => {
     expect(validate).toHaveBeenCalledTimes(1);
   });
 
+  // Browsers report keyCode 229 for every keydown an IME handles, including the committing Enter.
+  it('does not validate on an Enter that commits IME text', async () => {
+    const validate = vi.fn(() => null);
+
+    await render(
+      <Field.Root validate={validate}>
+        <Field.Control defaultValue="ni" />
+      </Field.Root>,
+    );
+
+    const control = screen.getByRole('textbox');
+    act(() => control.focus());
+    fireEvent.keyDown(control, { key: 'Enter', keyCode: 229, which: 229 });
+
+    expect(validate).not.toHaveBeenCalled();
+
+    fireEvent.keyDown(control, { key: 'Enter', keyCode: 13, which: 13 });
+
+    expect(validate).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not validate while IME composition is still active', async () => {
+    const validate = vi.fn(() => null);
+
+    await render(
+      <Field.Root validate={validate}>
+        <Field.Control defaultValue="ni" />
+      </Field.Root>,
+    );
+
+    const control = screen.getByRole('textbox');
+    act(() => control.focus());
+    fireEvent.keyDown(control, { key: 'Enter', isComposing: true });
+
+    expect(validate).not.toHaveBeenCalled();
+  });
+
   it('shows a required error when a prefilled value is cleared', async () => {
     await render(
       <Field.Root validationMode="onChange">

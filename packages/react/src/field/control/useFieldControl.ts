@@ -193,6 +193,11 @@ export function useFieldControl(componentProps: FieldControl.Props): UseFieldCon
       onKeyDown(event) {
         const input = event.currentTarget;
         if (input.tagName === 'INPUT' && event.key === 'Enter') {
+          // Safari can fire `compositionend` before the committing keydown, so also check 229.
+          // https://bugs.webkit.org/show_bug.cgi?id=165004
+          if (event.which === 229 || event.nativeEvent.isComposing) {
+            return;
+          }
           setTouched(true);
           if (input.form && input.form === formElementRef.current && !event.defaultPrevented) {
             const submitCount = submitCountRef.current;
