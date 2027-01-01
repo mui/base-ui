@@ -1,5 +1,6 @@
 import { vi, expect, describe, beforeEach, it } from 'vitest';
 import {
+  act,
   fireEvent,
   flushMicrotasks,
   ignoreActWarnings,
@@ -295,6 +296,67 @@ describe('<ContextMenu.Root />', () => {
       expect(screen.queryByTestId('context-popup')).toBe(null);
       expect(onOpenChange.mock.calls.length).toBe(0);
     });
+  });
+
+  it.skipIf(isJSDOM)(
+    'closes when the window loses focus without taking focus back',
+    async ({ onTestFinished }) => {
+      const onOpenChange = vi.fn();
+      await render(
+        <ContextMenu.Root onOpenChange={onOpenChange}>
+          <ContextMenu.Trigger render={<button />}>Surface</ContextMenu.Trigger>
+          <ContextMenu.Portal>
+            <ContextMenu.Positioner>
+              <ContextMenu.Popup>
+                <ContextMenu.Item>Item</ContextMenu.Item>
+              </ContextMenu.Popup>
+            </ContextMenu.Positioner>
+          </ContextMenu.Portal>
+        </ContextMenu.Root>,
+      );
+
+      const surface = screen.getByRole('button', { name: 'Surface' });
+      surface.focus();
+      fireEvent.contextMenu(surface, { clientX: 20, clientY: 20, button: 2 });
+      await waitFor(() => expect(screen.getByRole('menu')).toHaveFocus());
+
+      // Moving focus to the test runner's parent document blurs the window for real.
+      const input = window.parent.document.createElement('input');
+      window.parent.document.body.appendChild(input);
+      onTestFinished(() => input.remove());
+      await act(async () => input.focus());
+
+      expect(onOpenChange).toHaveBeenLastCalledWith(
+        false,
+        expect.objectContaining({
+          reason: REASONS.focusOut,
+          event: expect.objectContaining({ type: 'blur' }),
+        }),
+      );
+      expect(screen.queryByRole('menu')).toBe(null);
+      expect(window.parent.document.activeElement).toBe(input);
+    },
+  );
+
+  it.skipIf(isJSDOM)('stays open when focus moves into an iframe inside the menu', async () => {
+    await render(
+      <ContextMenu.Root defaultOpen>
+        <ContextMenu.Portal>
+          <ContextMenu.Positioner>
+            <ContextMenu.Popup>
+              <iframe title="Preview" tabIndex={-1} />
+            </ContextMenu.Popup>
+          </ContextMenu.Positioner>
+        </ContextMenu.Portal>
+      </ContextMenu.Root>,
+    );
+
+    await waitFor(() => expect(screen.getByRole('menu')).toHaveFocus());
+    const frame = screen.getByTitle('Preview');
+    await act(async () => frame.focus());
+
+    expect(frame).toHaveFocus();
+    expect(screen.getByRole('menu')).toBeVisible();
   });
 
   it('returns focus to the focused surface when closing with Shift+Tab', async () => {

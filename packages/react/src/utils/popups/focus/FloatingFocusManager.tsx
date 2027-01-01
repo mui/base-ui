@@ -749,12 +749,18 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
         : elementFocusedBeforeOpen,
     );
 
+    let closedOnWindowBlur = false;
+
     function onOpenChangeLocal({
       open: nextOpen,
       reason,
       nativeEvent,
       triggerElement,
     }: FloatingUIOpenChangeDetails) {
+      // Returning focus after a window blur can pull it back from the parent frame.
+      closedOnWindowBlur =
+        reason === REASONS.focusOut && getTarget(nativeEvent) === doc.defaultView;
+
       if (!nextOpen) {
         // Let outside presses and keyboard navigation transfer focus to their destination.
         respectFocusRef.current =
@@ -857,6 +863,7 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
 
         if (
           job.cancelled ||
+          closedOnWindowBlur ||
           isPrevented ||
           !returnFocus ||
           (!preferExplicitTarget && hasFocusMoved)
