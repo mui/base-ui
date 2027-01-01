@@ -1,4 +1,6 @@
 import { expect, vi, describe, it, afterEach } from 'vitest';
+import { waitFor } from '@mui/internal-test-utils';
+import { isJSDOM } from '#test-utils';
 import { scrollIntoViewIfNeeded } from './composite';
 
 describe('Composite', () => {
@@ -32,7 +34,10 @@ describe('Composite', () => {
     function setup(options: Fixture) {
       scrollContainer = document.createElement('div');
       const item = document.createElement('div');
-      const scrollTo = vi.fn();
+      const scrollTo = vi.fn((position: { left: number; top: number }) => {
+        scrollContainer.scrollLeft = position.left;
+        scrollContainer.scrollTop = position.top;
+      });
 
       Object.assign(scrollContainer.style, options.containerStyle);
       Object.assign(item.style, options.itemStyle);
@@ -43,7 +48,9 @@ describe('Composite', () => {
       const define = (target: HTMLElement, values: Record<string, unknown>) =>
         Object.defineProperties(
           target,
-          Object.fromEntries(Object.entries(values).map(([key, value]) => [key, { value }])),
+          Object.fromEntries(
+            Object.entries(values).map(([key, value]) => [key, { value, writable: true }]),
+          ),
         );
 
       define(scrollContainer, {
@@ -194,7 +201,82 @@ describe('Composite', () => {
 
       scrollIntoViewIfNeeded(scrollContainer, item, direction, orientation);
 
-      expect(scrollTo).toHaveBeenCalledWith({ ...expected, behavior: 'auto' });
+      expect({ left: scrollContainer.scrollLeft, top: scrollContainer.scrollTop }).toEqual(
+        expected,
+      );
+      // `scrollTo` cancels WebKit's pending scroll to a focused element.
+      const scrollsBothAxes = expected.left !== 100 && expected.top !== 100;
+      expect(scrollTo).toHaveBeenCalledTimes(scrollsBothAxes ? 1 : 0);
+    });
+
+    describe.skipIf(isJSDOM)('in a real layout', () => {
+      function renderList(listStyle: string, itemStyles: string[]) {
+        scrollContainer = document.createElement('div');
+        scrollContainer.style.cssText = `overflow: auto; scrollbar-width: none; ${listStyle}`;
+        const items = itemStyles.map((itemStyle) => {
+          const item = document.createElement('div');
+          item.style.cssText = `flex: none; ${itemStyle}`;
+          scrollContainer.appendChild(item);
+          return item;
+        });
+        document.body.appendChild(scrollContainer);
+        return items;
+      }
+
+      it('aligns with the scroll padding in an RTL list with vertical-lr writing', () => {
+        const [item] = renderList(
+          'display: flex; flex-direction: column; width: 100px; height: 60px; direction: rtl; writing-mode: vertical-lr; scroll-padding-right: 10px;',
+          [
+            'width: 80px; height: 20px; margin-left: 14px;',
+            'width: 80px; height: 20px;',
+            'width: 80px; height: 20px;',
+          ],
+        );
+        const rightGap = () =>
+          scrollContainer.getBoundingClientRect().right - item.getBoundingClientRect().right;
+        expect(rightGap()).toBe(6);
+
+        scrollIntoViewIfNeeded(scrollContainer, item, 'rtl', 'horizontal');
+
+        expect(rightGap()).toBe(10);
+      });
+
+      it('aligns with the scroll padding in a wrap-reverse list', () => {
+        const [item] = renderList(
+          'display: flex; flex-wrap: wrap-reverse; width: 100px; height: 100px; scroll-padding-top: 10px;',
+          [
+            'width: 100px; height: 80px; margin-bottom: 14px;',
+            'width: 100px; height: 80px;',
+            'width: 100px; height: 80px;',
+          ],
+        );
+        const topGap = () =>
+          item.getBoundingClientRect().top - scrollContainer.getBoundingClientRect().top;
+        expect(topGap()).toBe(6);
+
+        scrollIntoViewIfNeeded(scrollContainer, item, 'ltr', 'vertical');
+
+        expect(topGap()).toBe(10);
+      });
+
+      it('scrolls both axes smoothly', async () => {
+        const [, item] = renderList(
+          'position: relative; width: 100px; height: 100px; scroll-behavior: smooth;',
+          [
+            'width: 300px; height: 300px;',
+            'position: absolute; left: 200px; top: 200px; width: 20px; height: 20px;',
+          ],
+        );
+
+        scrollIntoViewIfNeeded(scrollContainer, item, 'ltr', 'both');
+
+        await waitFor(() => {
+          expect(scrollContainer.scrollLeft).toBe(120);
+        });
+        await waitFor(() => {
+          expect(scrollContainer.scrollTop).toBe(120);
+        });
+      });
     });
   });
 });
