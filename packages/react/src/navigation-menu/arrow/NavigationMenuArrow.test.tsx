@@ -1,4 +1,5 @@
 import { vi, describe, it, expect } from 'vitest';
+import { fireEvent, screen } from '@mui/internal-test-utils';
 import { NavigationMenu } from '@base-ui/react/navigation-menu';
 import { createRenderer, describeConformance } from '#test-utils';
 
@@ -34,5 +35,30 @@ describe('<NavigationMenu.Arrow />', () => {
     } finally {
       errorSpy.mockRestore();
     }
+  });
+
+  it('disables CSS transitions while entering starting style', async () => {
+    await render(
+      <NavigationMenu.Root>
+        <NavigationMenu.List>
+          <NavigationMenu.Item value="item-1">
+            <NavigationMenu.Trigger>Open</NavigationMenu.Trigger>
+            <NavigationMenu.Content>Body</NavigationMenu.Content>
+          </NavigationMenu.Item>
+        </NavigationMenu.List>
+        <NavigationMenu.Portal>
+          <NavigationMenu.Positioner>
+            <NavigationMenu.Popup>
+              <NavigationMenu.Arrow data-testid="arrow" />
+              <NavigationMenu.Viewport />
+            </NavigationMenu.Popup>
+          </NavigationMenu.Positioner>
+        </NavigationMenu.Portal>
+      </NavigationMenu.Root>,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Open' }));
+
+    expect(screen.getByTestId('arrow').style.transition).toBe('none');
   });
 });

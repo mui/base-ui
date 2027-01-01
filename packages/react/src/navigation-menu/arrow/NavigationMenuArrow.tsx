@@ -4,8 +4,7 @@ import { useNavigationMenuPositionerContext } from '../positioner/NavigationMenu
 import { useNavigationMenuRootContext } from '../root/NavigationMenuRootContext';
 import type { Align, Side } from '../../internals/useAnchorPositioning';
 import type { BaseUIComponentProps } from '../../internals/types';
-import { popupStateMapping } from '../../utils/popups/popupStateMapping';
-import { useRenderElement } from '../../internals/useRenderElement';
+import { usePopupArrow } from '../../utils/popups/usePopupArrow';
 import { getDisabledMountTransitionStyles } from '../../internals/getDisabledMountTransitionStyles';
 
 /**
@@ -19,26 +18,15 @@ export const NavigationMenuArrow = React.forwardRef(function NavigationMenuArrow
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
   const { open, transitionStatus } = useNavigationMenuRootContext();
-  const { arrowRef, side, align, arrowUncentered, arrowStyles } =
-    useNavigationMenuPositionerContext();
+  const positioning = useNavigationMenuPositionerContext();
 
-  const state: NavigationMenuArrowState = {
-    open,
-    side,
-    align,
-    uncentered: arrowUncentered,
-  };
-
-  return useRenderElement('div', componentProps, {
-    state,
-    ref: [forwardedRef, arrowRef],
-    props: [
-      { style: arrowStyles, 'aria-hidden': true },
-      getDisabledMountTransitionStyles(transitionStatus),
-      componentProps,
-    ],
-    stateAttributesMapping: popupStateMapping,
-  });
+  return usePopupArrow(
+    positioning,
+    { open },
+    componentProps,
+    forwardedRef,
+    getDisabledMountTransitionStyles(transitionStatus),
+  );
 });
 
 export interface NavigationMenuArrowState {

@@ -2,7 +2,7 @@
 import type * as React from 'react';
 import { useRenderElement } from '../../internals/useRenderElement';
 import type { Side, UseAnchorPositioningReturnValue } from '../../internals/useAnchorPositioning';
-import type { BaseUIComponentProps } from '../../internals/types';
+import type { BaseUIComponentProps, HTMLProps } from '../../internals/types';
 import { popupStateMapping } from './popupStateMapping';
 
 /**
@@ -17,6 +17,7 @@ export function usePopupArrow(
   partState: { open: boolean; instant?: unknown },
   componentProps: BaseUIComponentProps<'div', any>,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
+  extraProps?: HTMLProps<HTMLDivElement>,
 ) {
   return useRenderElement('div', componentProps, {
     state: {
@@ -26,7 +27,7 @@ export function usePopupArrow(
       uncentered: positioning.arrowUncentered,
     },
     ref: [forwardedRef, positioning.arrowRef],
-    props: [{ style: positioning.arrowStyles, 'aria-hidden': true }, componentProps],
+    props: [{ style: positioning.arrowStyles, 'aria-hidden': true }, extraProps, componentProps],
     stateAttributesMapping: popupStateMapping,
   });
 }
