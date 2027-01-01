@@ -178,6 +178,9 @@ export const CheckboxRoot = React.forwardRef(function CheckboxRoot(
 
   useValueChanged(checked, () => {
     if (groupContext) {
+      if (!parent && groupItemValue === undefined) {
+        validation.change(groupContext.readField());
+      }
       return;
     }
 
@@ -291,7 +294,7 @@ export const CheckboxRoot = React.forwardRef(function CheckboxRoot(
           setFocused(false);
 
           if (validationMode === 'onBlur') {
-            validation.commit(groupContext ? groupValue : inputEl.checked);
+            validation.commit(groupContext ? groupContext.readField() : inputEl.checked);
           }
         },
         onKeyDown(event: BaseUIEvent<React.KeyboardEvent>) {

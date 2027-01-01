@@ -1790,7 +1790,10 @@ describe('<CheckboxGroup />', () => {
       expect(onFormSubmit.mock.lastCall?.[0]).toEqual({ fruits: ['apple'] });
     });
 
-    it('validates and submits a nested group that the outer group does not track', async () => {
+    it.each([
+      { name: 'a named', fieldName: 'fruits' },
+      { name: 'an unnamed', fieldName: undefined },
+    ])('validates an independent nested selection in $name field', async ({ fieldName }) => {
       const onFormSubmit = vi.fn();
       const validate = vi.fn((value: unknown) =>
         (value as string[]).length === 0 ? 'Pick one' : null,
@@ -1798,7 +1801,7 @@ describe('<CheckboxGroup />', () => {
       const { user } = await render(
         <Form onFormSubmit={onFormSubmit}>
           <Field.Root
-            name="fruits"
+            name={fieldName}
             validationMode="onChange"
             validate={validate}
             data-testid="field"
@@ -1823,7 +1826,79 @@ describe('<CheckboxGroup />', () => {
       expect(screen.queryByTestId('error')).toBe(null);
 
       await user.click(screen.getByText('Submit'));
+      expect(validate.mock.lastCall?.[0]).toEqual(['fuji']);
+      expect(onFormSubmit.mock.lastCall?.[0]).toEqual(fieldName ? { fruits: ['fuji'] } : {});
+    });
+
+    it('validates a replacement group after the previous selection unmounts', async () => {
+      const onFormSubmit = vi.fn();
+      function App({ fruit }: { fruit: string }) {
+        return (
+          <Form onFormSubmit={onFormSubmit}>
+            <Field.Root name="fruits">
+              <CheckboxGroup>
+                <CheckboxGroup key={fruit}>
+                  <Checkbox.Root value={fruit} required data-testid={fruit} />
+                </CheckboxGroup>
+              </CheckboxGroup>
+              <Field.Error data-testid="error" />
+            </Field.Root>
+            <button type="submit">Submit</button>
+          </Form>
+        );
+      }
+      const { user, setProps } = await render(<App fruit="apple" />);
+      await user.click(screen.getByTestId('apple'));
+      expect(screen.getByTestId('apple')).toHaveAttribute('aria-checked', 'true');
+      await setProps({ fruit: 'pear' });
+      expect(screen.getByTestId('pear')).toHaveAttribute('aria-checked', 'false');
+      await user.click(screen.getByText('Submit'));
+      expect(onFormSubmit).not.toHaveBeenCalled();
+      expect(screen.getByTestId('error').textContent).not.toBe('');
+    });
+
+    it('submits the initial selection of a nested group mounted later', async () => {
+      const onFormSubmit = vi.fn();
+      function App({ show }: { show: boolean }) {
+        return (
+          <Form onFormSubmit={onFormSubmit}>
+            <Field.Root name="fruits">
+              <CheckboxGroup>
+                {show && (
+                  <CheckboxGroup defaultValue={['fuji']}>
+                    <Checkbox.Root value="fuji" />
+                  </CheckboxGroup>
+                )}
+              </CheckboxGroup>
+            </Field.Root>
+            <button type="submit">Submit</button>
+          </Form>
+        );
+      }
+      const { user, setProps } = await render(<App show={false} />);
+      expect(screen.queryByRole('checkbox')).toBeNull();
+      await setProps({ show: true });
+      expect(screen.getByRole('checkbox')).toHaveAttribute('aria-checked', 'true');
+      await user.click(screen.getByText('Submit'));
       expect(onFormSubmit.mock.lastCall?.[0]).toEqual({ fruits: ['fuji'] });
+    });
+
+    it('clears the required error when a checkbox without a value is checked', async () => {
+      const { user } = await render(
+        <Form onFormSubmit={vi.fn()}>
+          <Field.Root>
+            <CheckboxGroup>
+              <Checkbox.Root required />
+            </CheckboxGroup>
+            <Field.Error data-testid="error" />
+          </Field.Root>
+          <button type="submit">Submit</button>
+        </Form>,
+      );
+      await user.click(screen.getByText('Submit'));
+      expect(screen.getByTestId('error').textContent).not.toBe('');
+      await user.click(screen.getByRole('checkbox'));
+      expect(screen.queryByTestId('error')).toBeNull();
     });
 
     it.each([
