@@ -190,7 +190,7 @@ describe('<Listbox.Item />', () => {
       const [apple, banana] = screen.getAllByRole('option');
       await act(async () => apple.focus());
       expect(apple).toHaveFocus();
-      expect(fireEvent.keyDown(apple, { key: 'PageDown' })).toBe(true);
+      expect(fireEvent.keyDown(apple, { key: 'F2' })).toBe(true);
       expect(fireEvent.keyDown(apple, { key: 'f', ctrlKey: true })).toBe(true);
       expect(fireEvent.keyDown(apple, { key: 'f', metaKey: true })).toBe(true);
       expect(fireEvent.keyDown(apple, { key: 'x' })).toBe(true);
