@@ -1,8 +1,9 @@
 import { expect, describe, it } from 'vitest';
+import * as ReactDOMClient from 'react-dom/client';
 import { Toolbar } from '@base-ui/react/toolbar';
 import { DirectionProvider } from '@base-ui/react/direction-provider';
 import type { TextDirection } from '@base-ui/react/direction-provider';
-import { screen } from '@mui/internal-test-utils';
+import { act, fireEvent, flushMicrotasks, screen } from '@mui/internal-test-utils';
 import { createRenderer, describeConformance, isJSDOM } from '#test-utils';
 import type { Orientation } from '../../internals/types';
 import { useToolbarRootContext } from './ToolbarRootContext';
@@ -21,6 +22,44 @@ describe('<Toolbar.Root />', () => {
 
       expect(container.firstElementChild as HTMLElement).toHaveAttribute('role', 'toolbar');
     });
+  });
+
+  it('works when mounted in a detached element that is attached later', async () => {
+    const host = document.createElement('div');
+    const root = ReactDOMClient.createRoot(host);
+
+    try {
+      // eslint-disable-next-line testing-library/no-unnecessary-act -- manual root outside Testing Library render
+      await act(async () => {
+        root.render(
+          <Toolbar.Root>
+            <Toolbar.Button data-testid="first" />
+            <Toolbar.Button data-testid="second" />
+            <Toolbar.Button data-testid="third" />
+          </Toolbar.Root>,
+        );
+      });
+
+      document.body.appendChild(host);
+
+      const first = screen.getByTestId('first');
+      const second = screen.getByTestId('second');
+      const third = screen.getByTestId('third');
+      expect([first.tabIndex, second.tabIndex, third.tabIndex]).toEqual([0, -1, -1]);
+
+      await act(async () => {
+        first.focus();
+      });
+      fireEvent.keyDown(first, { key: 'ArrowRight' });
+      await flushMicrotasks();
+
+      expect(second).toHaveFocus();
+    } finally {
+      await act(async () => {
+        root.unmount();
+      });
+      host.remove();
+    }
   });
 
   describe('context', () => {
