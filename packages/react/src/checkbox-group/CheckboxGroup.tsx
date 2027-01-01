@@ -121,8 +121,8 @@ export const CheckboxGroup = React.forwardRef(function CheckboxGroup(
     setFilled(value.length > 0);
   }, [value, setFilled]);
 
-  useValueChanged(value, (previousValue) => {
-    if (fieldName && !areArraysEqual(previousValue, value)) {
+  useValueChanged(value, () => {
+    if (fieldName) {
       clearErrors(fieldName);
     }
 

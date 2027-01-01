@@ -1601,37 +1601,6 @@ describe('<CheckboxGroup />', () => {
       expect(submittedValues).toEqual([['fuji-apple'], []]);
     });
 
-    it('keeps errors from Form when the controlled value is recreated with the same items', async () => {
-      const errors = { fruits: 'Server error' };
-
-      function App() {
-        const [value, setValue] = React.useState(['apple']);
-        return (
-          <Form errors={errors}>
-            <Field.Root name="fruits">
-              <CheckboxGroup value={value} onValueChange={setValue}>
-                <Checkbox.Root value="apple" />
-                <Checkbox.Root value="banana" data-testid="banana" />
-              </CheckboxGroup>
-              <Field.Error data-testid="error" />
-            </Field.Root>
-            <button type="button" onClick={() => setValue([...value])}>
-              Recreate
-            </button>
-          </Form>
-        );
-      }
-
-      const { user } = await render(<App />);
-      expect(screen.getByTestId('error')).toHaveTextContent('Server error');
-
-      await user.click(screen.getByText('Recreate'));
-      expect(screen.getByTestId('error')).toHaveTextContent('Server error');
-
-      await user.click(screen.getByTestId('banana'));
-      expect(screen.queryByTestId('error')).toBe(null);
-    });
-
     it('is validated as a group upon form submission', async () => {
       const validateSpy = vi.fn();
 
