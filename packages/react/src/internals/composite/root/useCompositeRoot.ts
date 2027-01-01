@@ -133,7 +133,8 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
       if (element.checkVisibility()) {
         return true;
       }
-      if (root?.checkVisibility()) {
+      // A detached ref or a boxless root doesn't mean the whole group is hidden.
+      if (!root || root.checkVisibility() || getComputedStyle(root).display === 'contents') {
         return false;
       }
     }
@@ -246,13 +247,19 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
       const nextIndex = elements.indexOf(highlightedElementRef.current);
       const focusedIndex = getElementIndex(elements, focusedElement);
 
-      if (nextIndex === -1 && focusedIndex !== -1) {
+      // An item effect may have picked a fallback before a newly focused item registered.
+      if (
+        focusedIndex !== -1 &&
+        !isListIndexDisabled(elements, focusedIndex, disabledIndices ?? EMPTY_ARRAY)
+      ) {
         onHighlightedIndexChange(focusedIndex);
       } else if (nextIndex === -1) {
         // A replacement at the same index can keep the tab stop. Otherwise move it to an
         // eligible item so a missing, hidden, or disabled replacement does not take the
         // composite out of the tab order.
         if (!elements[highlightedIndex] || isUnavailable(highlightedIndex)) {
+          // If no replacement is available, track the index until one becomes available.
+          highlightedElementRef.current = null;
           syncTabStop();
         } else {
           onHighlightedIndexChange(highlightedIndex);

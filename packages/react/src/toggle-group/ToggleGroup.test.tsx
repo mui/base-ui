@@ -8,11 +8,17 @@ import { ToggleGroup } from '@base-ui/react/toggle-group';
 import { Toggle } from '@base-ui/react/toggle';
 import { Popover } from '@base-ui/react/popover';
 import { Toolbar } from '@base-ui/react/toolbar';
-import { createRenderer, describeConformance, isJSDOM } from '#test-utils';
+import { compositeTabStopTests, createRenderer, describeConformance, isJSDOM } from '#test-utils';
 import type { Orientation } from '../internals/types';
 
 describe('<ToggleGroup />', () => {
   const { render } = createRenderer();
+
+  compositeTabStopTests({
+    render,
+    group: (children) => <ToggleGroup>{children}</ToggleGroup>,
+    item: (id, props) => <Toggle value={id} {...props} />,
+  });
 
   describeConformance(<ToggleGroup />, () => ({
     refInstanceof: window.HTMLDivElement,
@@ -258,6 +264,52 @@ describe('<ToggleGroup />', () => {
         expect(screen.getByText('B')).toHaveFocus();
       },
     );
+
+    it.skipIf(isJSDOM).each([
+      { name: 'closed details', wrapper: 'details', boxless: true, initiallyHidden: true },
+      { name: 'closing details', wrapper: 'details', boxless: true, initiallyHidden: false },
+      { name: 'content-visibility: hidden', wrapper: 'div', boxless: true, initiallyHidden: true },
+      {
+        name: 'closing details with an inline ref',
+        wrapper: 'details',
+        boxless: false,
+        initiallyHidden: false,
+      },
+    ])('skips a toggle inside $name', async ({ wrapper, boxless, initiallyHidden }) => {
+      function App({ hidden }: { hidden: boolean }) {
+        const first = <Toggle value="a">A</Toggle>;
+        return (
+          <React.Fragment>
+            <button>Before</button>
+            <ToggleGroup
+              style={{ display: boxless ? 'contents' : undefined }}
+              ref={boxless ? undefined : () => {}}
+            >
+              {wrapper === 'details' ? (
+                <details open={!hidden}>
+                  <summary tabIndex={-1}>More</summary>
+                  {first}
+                </details>
+              ) : (
+                <div style={{ contentVisibility: 'hidden' }}>{first}</div>
+              )}
+              <Toggle value="b">B</Toggle>
+            </ToggleGroup>
+            <button>After</button>
+          </React.Fragment>
+        );
+      }
+      const { setProps } = await render(<App hidden={initiallyHidden} />, { strict: false });
+      expect(screen.getByText('A').tabIndex).toBe(initiallyHidden ? -1 : 0);
+      await setProps({ hidden: true });
+      await act(async () => screen.getByText('Before').focus());
+      const { userEvent } = await import('vitest/browser');
+      // eslint-disable-next-line testing-library/no-unnecessary-act
+      await act(async () => {
+        await userEvent.keyboard(platform.engine.webkit ? '{Alt>}{Tab}{/Alt}' : '{Tab}');
+      });
+      expect(screen.getByText('B')).toHaveFocus();
+    });
 
     it.each([
       { name: 'without checkVisibility', boxlessRoot: false },

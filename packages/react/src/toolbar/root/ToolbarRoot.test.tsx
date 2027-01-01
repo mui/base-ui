@@ -5,12 +5,18 @@ import { Toolbar } from '@base-ui/react/toolbar';
 import { DirectionProvider } from '@base-ui/react/direction-provider';
 import type { TextDirection } from '@base-ui/react/direction-provider';
 import { act, screen } from '@mui/internal-test-utils';
-import { createRenderer, describeConformance, isJSDOM } from '#test-utils';
+import { compositeTabStopTests, createRenderer, describeConformance, isJSDOM } from '#test-utils';
 import type { Orientation } from '../../internals/types';
 import { useToolbarRootContext } from './ToolbarRootContext';
 
 describe('<Toolbar.Root />', () => {
   const { render } = createRenderer();
+
+  compositeTabStopTests({
+    render,
+    group: (children) => <Toolbar.Root>{children}</Toolbar.Root>,
+    item: (_id, props) => <Toolbar.Button focusableWhenDisabled={false} {...props} />,
+  });
 
   describeConformance(<Toolbar.Root />, () => ({
     refInstanceof: window.HTMLDivElement,

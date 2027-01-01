@@ -8,11 +8,23 @@ import { Fieldset } from '@base-ui/react/fieldset';
 import { Form } from '@base-ui/react/form';
 import { DirectionProvider } from '@base-ui/react/direction-provider';
 import type { TextDirection } from '@base-ui/react/direction-provider';
-import { isJSDOM, createFormDataSpy, createRenderer, describeConformance } from '#test-utils';
+import {
+  compositeTabStopTests,
+  isJSDOM,
+  createFormDataSpy,
+  createRenderer,
+  describeConformance,
+} from '#test-utils';
 import { act, screen, fireEvent } from '@mui/internal-test-utils';
 
 describe('<RadioGroup />', () => {
   const { render } = createRenderer();
+
+  compositeTabStopTests({
+    render,
+    group: (children) => <RadioGroup value="a">{children}</RadioGroup>,
+    item: (id, props) => <Radio.Root value={id} nativeButton render={<button />} {...props} />,
+  });
 
   describeConformance(<RadioGroup />, () => ({
     refInstanceof: window.HTMLDivElement,

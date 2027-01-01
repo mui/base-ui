@@ -2,6 +2,7 @@ import { afterEach, expect, vi, describe, beforeEach, it, onTestFinished } from 
 import * as React from 'react';
 import { act, fireEvent, screen, waitFor } from '@mui/internal-test-utils';
 import {
+  compositeTabStopTests,
   createRenderer,
   describeConformance,
   isJSDOM,
@@ -23,6 +24,16 @@ describe('<Menubar />', () => {
   });
 
   const { render } = createRenderer();
+
+  compositeTabStopTests({
+    render,
+    group: (children) => <Menubar>{children}</Menubar>,
+    item: (_id, props) => (
+      <Menu.Root>
+        <Menu.Trigger {...props} />
+      </Menu.Root>
+    ),
+  });
 
   describeConformance(<Menubar />, () => ({
     render: (node) => {
@@ -1383,6 +1394,32 @@ describe('<Menubar />', () => {
 
       await user.tab();
       expect(screen.getByTestId('edit-trigger')).toHaveFocus();
+    });
+
+    it('moves off a disabled trigger after the list was emptied and repopulated', async () => {
+      function App({ disabled }: { disabled: boolean[] }) {
+        return (
+          <Menubar>
+            {disabled.map((off, i) => (
+              <Menu.Root key={i}>
+                <Menu.Trigger disabled={off}>{i === 0 ? 'File' : 'Edit'}</Menu.Trigger>
+              </Menu.Root>
+            ))}
+          </Menubar>
+        );
+      }
+      const { setProps, user } = await render(<App disabled={[true, false]} />, { strict: false });
+      expect(screen.getByText('Edit').tabIndex).toBe(0);
+
+      await setProps({ disabled: [] });
+      expect(screen.queryByText('Edit')).toBeNull();
+      await setProps({ disabled: [true, true] });
+      await setProps({ disabled: [false, false] });
+      expect(screen.getByText('Edit').tabIndex).toBe(0);
+
+      await setProps({ disabled: [false, true] });
+      await user.tab();
+      expect(screen.getByText('File')).toHaveFocus();
     });
 
     it('disables menu items while the menubar is disabled', async () => {

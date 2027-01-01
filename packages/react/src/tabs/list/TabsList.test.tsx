@@ -5,10 +5,21 @@ import * as ReactDOM from 'react-dom';
 import { Popover } from '@base-ui/react/popover';
 import { Tabs } from '@base-ui/react/tabs';
 import { platform } from '@base-ui/utils/platform';
-import { createRenderer, describeConformance, isJSDOM } from '#test-utils';
+import { compositeTabStopTests, createRenderer, describeConformance, isJSDOM } from '#test-utils';
 
 describe('<Tabs.List />', () => {
   const { render } = createRenderer();
+
+  compositeTabStopTests({
+    render,
+    group: (children) => (
+      <Tabs.Root value="a">
+        <Tabs.List>{children}</Tabs.List>
+      </Tabs.Root>
+    ),
+    item: (id, props) => <Tabs.Tab value={id} {...props} />,
+    focusableWhenDisabled: true,
+  });
 
   describeConformance(<Tabs.List />, () => ({
     render: (node) => render(<Tabs.Root>{node}</Tabs.Root>),
