@@ -1041,6 +1041,75 @@ describe('<RadioGroup />', () => {
       );
     }
 
+    it('keeps the tab stop on the checked radio when an unchecked radio is re-enabled', async () => {
+      function Options({ disabled }: { disabled: boolean }) {
+        return (
+          <React.Fragment>
+            <RadioGroup value="b">
+              <Radio.Root value="a">A</Radio.Root>
+              <Radio.Root value="b">B</Radio.Root>
+              <Radio.Root value="c" disabled={disabled}>
+                C
+              </Radio.Root>
+            </RadioGroup>
+            <button>After</button>
+          </React.Fragment>
+        );
+      }
+
+      const { setProps, user } = await render(<Options disabled={false} />);
+      await act(async () => screen.getByText('C').focus());
+      expect(screen.getByText('C').tabIndex).toBe(0);
+      await user.tab();
+      expect(screen.getByText('After')).toHaveFocus();
+
+      await setProps({ disabled: true });
+      expect(screen.getByText('B').tabIndex).toBe(0);
+      await setProps({ disabled: false });
+      await user.tab({ shift: true });
+      expect(screen.getByText('B')).toHaveFocus();
+    });
+
+    it('falls back to the first radio when the selection is cleared while the group is hidden', async () => {
+      function Options({ value }: { value: string | null }) {
+        return (
+          <div style={{ visibility: 'hidden' }}>
+            <RadioGroup value={value}>
+              <Radio.Root value="a">A</Radio.Root>
+              <Radio.Root value="b">B</Radio.Root>
+            </RadioGroup>
+          </div>
+        );
+      }
+
+      const { setProps } = await render(<Options value="b" />);
+      expect(screen.getByText('B').tabIndex).toBe(0);
+      await setProps({ value: null });
+      expect(screen.getByText('B')).not.toBeChecked();
+      expect(screen.getByText('A').tabIndex).toBe(0);
+    });
+
+    it('falls back to the first enabled radio when the new checked radio is disabled', async () => {
+      function Options({ value }: { value: string }) {
+        return (
+          <RadioGroup value={value}>
+            <Radio.Root value="a">A</Radio.Root>
+            <Radio.Root value="b" disabled>
+              B
+            </Radio.Root>
+            <Radio.Root value="c">C</Radio.Root>
+          </RadioGroup>
+        );
+      }
+
+      const { setProps, user } = await render(<Options value="c" />);
+      expect(screen.getByText('C').tabIndex).toBe(0);
+      await setProps({ value: 'b' });
+      expect(screen.getByText('B')).toBeChecked();
+      await user.tab();
+      expect(screen.getByText('A')).toHaveFocus();
+    });
+
     it('moves the tab stop to the checked radio when the value changes from outside the group', async () => {
       const { setProps, user } = await render(<Group value="a" />);
       const [a, b] = screen.getAllByRole('radio');

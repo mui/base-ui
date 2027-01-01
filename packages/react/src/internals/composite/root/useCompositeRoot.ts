@@ -127,10 +127,7 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
     const isInitial = tabStop.activeItem === undefined;
     const root = rootRef.current;
     const focusedElement = root ? activeElement(root) : null;
-    // A natively disabled element stays the document's active element until the browser blurs it.
-    const focusedIndex = focusedElement?.matches(':disabled')
-      ? -1
-      : elements.indexOf(focusedElement as HTMLElement | null);
+    const focusedIndex = focusedElement ? elements.indexOf(focusedElement as HTMLElement) : -1;
     const activeIndex = elements.findIndex((item) => item?.hasAttribute(ACTIVE_COMPOSITE_ITEM));
     const activeItem = elements[activeIndex] ?? null;
     const followsActiveItem = !activeItem || !isElementDisabled(activeItem);
@@ -156,12 +153,13 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
     } else if (
       activeItem &&
       activeItem !== tabStop.activeItem &&
-      (isInitial || followsActiveItem)
+      // Disabled tabs can receive focus, but selecting one shouldn't move the tab stop to it.
+      (isInitial || followsActiveItem || !disabledIndices)
     ) {
       index = activeIndex;
     } else if (index === -1) {
-      // A replacement at the same index takes over from a removed item.
-      index = elements[tabStop.index] ? tabStop.index : activeIndex;
+      // A replacement can inherit a removed item's position only if it can take focus.
+      index = !tabStop.element || isAvailable(tabStop.index) ? tabStop.index : activeIndex;
     }
 
     function findAvailableIndex(ignoreAncestorVisibility?: boolean) {
@@ -175,16 +173,26 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
     }
 
     let availableIndex = focusedIndex;
-    if (focusedIndex === -1) {
+    // Native buttons can stay focused until the browser blurs them. An aria-disabled
+    // toolbar input may keep focus indefinitely even when excluded from roving focus.
+    if (focusedIndex === -1 || isListIndexDisabled(elements, focusedIndex, disabledIndices, true)) {
       availableIndex = findAvailableIndex();
       // No item is available while an ancestor hides the composite, so choose the one it needs
       // once shown.
-      if (availableIndex === -1 && !isElementVisible(rootRef.current)) {
+      if (availableIndex === -1 && !isElementVisible(root)) {
+        // A cleared selection no longer has a preferred item to restore when shown.
+        if (!activeItem && tabStop.activeItem === tabStop.element && tabStop.element) {
+          index = -1;
+        }
         availableIndex = findAvailableIndex(true);
       }
     }
 
-    if (index === -1) {
+    // When the checked radio takes over, re-enabling an unchecked radio shouldn't steal it back.
+    if (
+      index === -1 ||
+      (focusedIndex === -1 && availableIndex !== -1 && availableIndex === activeIndex)
+    ) {
       index = Math.max(availableIndex, 0);
     }
 

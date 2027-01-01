@@ -1,3 +1,4 @@
+import * as React from 'react';
 import { expect, describe, it } from 'vitest';
 import { Toolbar } from '@base-ui/react/toolbar';
 import { DirectionProvider } from '@base-ui/react/direction-provider';
@@ -342,23 +343,48 @@ describe('<Toolbar.Root />', () => {
       expect(button2).toHaveFocus();
     });
 
-    it('moves the tab stop off an input that becomes disabled and is not focusable', async () => {
+    it.each([
+      {
+        name: 'input',
+        control: (disabled: boolean) => (
+          <Toolbar.Input defaultValue="" disabled={disabled} focusableWhenDisabled={false} />
+        ),
+      },
+      {
+        name: 'non-native button',
+        control: (disabled: boolean) => (
+          <Toolbar.Button
+            render={<div />}
+            nativeButton={false}
+            disabled={disabled}
+            focusableWhenDisabled={false}
+          />
+        ),
+      },
+    ])('moves the tab stop off a focused $name that becomes disabled', async ({ control }) => {
       function App({ disabled }: { disabled: boolean }) {
         return (
-          <Toolbar.Root>
-            <Toolbar.Input defaultValue="" disabled={disabled} focusableWhenDisabled={false} />
-            <Toolbar.Button />
-          </Toolbar.Root>
+          <React.Fragment>
+            <Toolbar.Root>
+              {control(disabled)}
+              <Toolbar.Button>Save</Toolbar.Button>
+            </Toolbar.Root>
+            <button>After</button>
+          </React.Fragment>
         );
       }
 
-      // Strict Mode re-runs the effects after the toolbar has collected its disabled items.
-      const { setProps } = await render(<App disabled={false} />, { strict: false });
-      expect(screen.getByRole('textbox')).toHaveAttribute('tabindex', '0');
+      const { setProps, user } = await render(<App disabled={false} />);
+      await user.tab();
+      const first = screen.getByRole('toolbar').firstElementChild;
+      expect(first).toHaveFocus();
 
       await setProps({ disabled: true });
-      expect(screen.getByRole('textbox')).toHaveAttribute('tabindex', '-1');
-      expect(screen.getByRole('button')).toHaveAttribute('tabindex', '0');
+      expect(first).toHaveAttribute('aria-disabled', 'true');
+      expect(first).toHaveAttribute('tabindex', '-1');
+      screen.getByText('After').focus();
+      await user.tab({ shift: true });
+      expect(screen.getByText('Save')).toHaveFocus();
     });
 
     it('keeps an enabled item with focusableWhenDisabled={false} navigable', async () => {
