@@ -16,7 +16,7 @@ import { useTimeout } from '@base-ui/utils/useTimeout';
 import { activeElement, closest, contains, getTarget } from '@base-ui/utils/shadowDom';
 import { useDialogRootContext } from '../../dialog/root/DialogRootContext';
 import { isInteractiveElement } from '../../utils/popups/element';
-import { findScrollableTouchTarget } from '../../utils/scrollable';
+import { findScrollableAncestor } from '../../utils/scrollable';
 import { getElementAtPoint } from '../../utils/getElementAtPoint';
 import * as DrawerViewportCssVars from '../viewport/DrawerViewportCssVars';
 import { DrawerVirtualKeyboardContext } from './DrawerVirtualKeyboardContext';
@@ -393,9 +393,11 @@ export function DrawerVirtualKeyboardProvider(props: DrawerVirtualKeyboardProvid
           );
         }
       }
-      const destination = Math.round(clamp(scrollTarget.scrollTop + offset, 0, maxScrollTop));
+      const current = scrollTarget.scrollTop;
+      const destination = Math.round(clamp(current + offset, 0, maxScrollTop));
+      const atDestination = Math.abs(current - destination) <= 1;
 
-      if (android && Math.abs(scrollTarget.scrollTop - destination) <= 1) {
+      if (android && atDestination) {
         keyboardScrollElement = null;
         return;
       }
@@ -421,7 +423,7 @@ export function DrawerVirtualKeyboardProvider(props: DrawerVirtualKeyboardProvid
         keyboardScrollReissues = 0;
         // Re-check next frame; give up and scroll anyway if layout never settles.
         if (checks <= KEYBOARD_SETTLE_FRAME_LIMIT) {
-          keyboardFocusFrame.request(alignFocusedKeyboardTarget);
+          scheduleKeyboardFocusAlignment();
           return;
         }
       } else if (keyboardScrollObserved >= 0) {
@@ -430,51 +432,43 @@ export function DrawerVirtualKeyboardProvider(props: DrawerVirtualKeyboardProvid
         // curve, a visible stutter on every realign pass — and re-issue only when it
         // stalled short (WebKit cancels in-flight smooth scrolls when its native reveal
         // for the focus resolves).
-        const current = scrollTarget.scrollTop;
-        if (!android) {
-          if (Math.abs(current - destination) <= 1) {
-            return;
-          }
-          if (current !== keyboardScrollObserved) {
-            keyboardScrollObserved = current;
-            return;
-          }
-        } else {
-          // Chrome cancels it the same way when its focused-editable reveal lands after a
-          // native focus move. Watch it every frame so a stall is re-issued within a few
-          // frames instead of on the next delayed pass, ~300ms later.
-          if (current !== keyboardScrollObserved) {
-            keyboardScrollObserved = current;
-            keyboardScrollStalledFrames = 0;
-            keyboardFocusFrame.request(alignFocusedKeyboardTarget);
-            return;
-          }
-          keyboardScrollStalledFrames += 1;
+        if (!android && atDestination) {
+          return;
+        }
+
+        const moved = current !== keyboardScrollObserved;
+        keyboardScrollObserved = current;
+        if (android) {
+          // Chrome can cancel the scroll after a native focus move. Check every frame
+          // to catch a stall before the next delayed alignment, ~300ms later.
+          keyboardScrollStalledFrames = moved ? 0 : keyboardScrollStalledFrames + 1;
           if (keyboardScrollStalledFrames < KEYBOARD_SCROLL_STALL_FRAMES) {
-            keyboardFocusFrame.request(alignFocusedKeyboardTarget);
+            scheduleKeyboardFocusAlignment();
             return;
           }
           if (keyboardScrollReissues >= KEYBOARD_SCROLL_MAX_REISSUES) {
             return;
           }
           keyboardScrollReissues += 1;
+        } else if (moved) {
+          return;
         }
       }
 
       keyboardScrollElement = scrollTarget;
       keyboardScrollDestination = destination;
       keyboardScrollChecks = 0;
-      keyboardScrollObserved = scrollTarget.scrollTop;
+      keyboardScrollObserved = current;
       keyboardScrollStalledFrames = 0;
       animateKeyboardScroll(scrollTarget, destination);
       if (android) {
-        keyboardFocusFrame.request(alignFocusedKeyboardTarget);
+        scheduleKeyboardFocusAlignment();
       }
     };
 
-    const scheduleKeyboardFocusAlignment = () => {
+    function scheduleKeyboardFocusAlignment() {
       keyboardFocusFrame.request(alignFocusedKeyboardTarget);
-    };
+    }
 
     // When focus moves with the keyboard already up, no viewport resize events follow to
     // re-run alignment, and the single frame-scheduled pass is unreliable: WebKit resolves
@@ -1031,13 +1025,5 @@ function overrideGeometryDuringFocus(target: HTMLElement, translateY: number): (
 function findKeyboardScrollTarget(target: HTMLElement, root: HTMLElement): HTMLElement | null {
   // Start at the parent: scrolling the focused field's own content (an overflowing
   // textarea is scrollable itself) can never move its box out from under the keyboard.
-  // `getParentNode` crosses shadow boundaries so an input inside a shadow root still reaches
-  // the drawer body scroller. Prefer an already-scrollable ancestor, then fall back to one
-  // that only becomes scrollable once keyboard slack is added (overflow intent without
-  // current overflow).
-  const scrollStart = getParentNode(target);
-  return (
-    findScrollableTouchTarget(scrollStart, root, 'vertical') ??
-    findScrollableTouchTarget(scrollStart, root, 'vertical', true)
-  );
+  return findScrollableAncestor(getParentNode(target), root, 'keyboard');
 }
