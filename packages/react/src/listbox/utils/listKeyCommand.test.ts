@@ -49,8 +49,44 @@ describe('resolveListKeyCommand', () => {
     });
 
     it.each([
+      { name: 'PageDown moves forward by 10 items', key: 'PageDown', currentIndex: 12, index: 22 },
+      { name: 'PageUp moves backward by 10 items', key: 'PageUp', currentIndex: 12, index: 2 },
+      { name: 'PageDown stops at the last item', key: 'PageDown', currentIndex: 20, index: 24 },
+      { name: 'PageUp stops at the first item', key: 'PageUp', currentIndex: 4, index: 0 },
+    ])('$name', ({ key, currentIndex, index }) => {
+      expect(resolve(key, { count: 25, currentIndex })).toEqual({
+        type: 'move',
+        index,
+        focusOnly: false,
+      });
+    });
+
+    it.each([{ key: 'PageDown' }, { key: 'PageUp' }])(
+      'ignores $key in a horizontal list',
+      ({ key }) => {
+        expect(resolve(key, { orientation: 'vertical' })).not.toBe(null);
+        expect(resolve(key, { orientation: 'horizontal' })).toBe(null);
+      },
+    );
+
+    it.each([
+      { name: 'Shift+PageDown', modifiers: { shiftKey: true } },
+      { name: 'Ctrl+PageDown', modifiers: { ctrlKey: true } },
+      { name: 'Cmd+PageDown', modifiers: { metaKey: true } },
+      { name: 'Alt+PageDown', modifiers: { altKey: true } },
+    ])('ignores $name', ({ modifiers }) => {
+      const context = { multiple: 'opt-in', activateOnFocus: true } as const;
+      expect(resolve('PageDown', context)).not.toBe(null);
+      expect(resolve({ key: 'PageDown', ...modifiers }, context)).toBe(null);
+      expect(resolve({ key: 'PageDown', ...modifiers }, { ...context, mac: true })).toBe(null);
+      expect(resolve({ key: 'PageDown', ...modifiers }, { multiple: false })).toBe(null);
+    });
+
+    it.each([
       { name: 'ArrowDown on the last item', key: 'ArrowDown', currentIndex: 4 },
       { name: 'ArrowUp on the first item', key: 'ArrowUp', currentIndex: 0 },
+      { name: 'PageDown on the last item', key: 'PageDown', currentIndex: 4 },
+      { name: 'PageUp on the first item', key: 'PageUp', currentIndex: 0 },
       { name: 'End on the last item', key: 'End', currentIndex: 4 },
       { name: 'Home on the first item', key: 'Home', currentIndex: 0 },
     ])('$name does nothing, without wrapping', ({ key, currentIndex }) => {

@@ -10,7 +10,7 @@ export const PAGE_UP = 'PageUp';
 export const PAGE_DOWN = 'PageDown';
 
 /**
- * Items a page key moves the highlight by. A fixed count rather than a measured viewport: it is
- * the same in a windowed list, where most items have no height yet, as in a plain one.
+ * Items a page key moves the highlight or focus by. A fixed count rather than a measured viewport:
+ * it is the same in a windowed list, where most items have no height yet, as in a plain one.
  */
 export const LIST_PAGE_SIZE = 10;

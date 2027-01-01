@@ -281,6 +281,21 @@ describe('<Virtualizer /> in Listbox', () => {
       await expectFocusedInView(0);
     });
 
+    it('moves focus by 10 items with PageDown and PageUp past the rendered ones', async () => {
+      const { user } = await render(<TrackList />);
+      expect(queryOption(40)).toBe(null);
+      await act(async () => getOption(0).focus());
+
+      for (const id of [10, 20, 30, 40]) {
+        // eslint-disable-next-line no-await-in-loop
+        await user.keyboard('{PageDown}');
+        // eslint-disable-next-line no-await-in-loop
+        await expectFocusedInView(id);
+      }
+      await user.keyboard('{PageUp}');
+      await expectFocusedInView(30);
+    });
+
     it('moves focus to an item far away whose height and the ones before it differ from the estimate', async () => {
       const { user } = await render(
         <TrackList getHeight={(track) => (track.id % 3 === 0 ? 70 : 35)} />,

@@ -1868,6 +1868,107 @@ describe('<Listbox.Root />', () => {
       expect(itemC).not.toHaveAttribute('data-highlighted');
     });
 
+    describe('page keys', () => {
+      const numbers = Array.from({ length: 25 }, (_, index) => `${index}`);
+
+      it.each([
+        { name: 'only moves focus by default', activateOnFocus: undefined },
+        { name: 'selects the focused item with activateOnFocus', activateOnFocus: true },
+      ])('$name on PageDown and PageUp', async ({ activateOnFocus }) => {
+        const handleValueChange = vi.fn();
+        const { user } = await render(
+          <Listbox.Root
+            defaultValue="3"
+            activateOnFocus={activateOnFocus}
+            onValueChange={handleValueChange}
+          >
+            <Listbox.List>
+              {numbers.map((number) => (
+                <Listbox.Item key={number} value={number}>
+                  {number}
+                </Listbox.Item>
+              ))}
+            </Listbox.List>
+          </Listbox.Root>,
+        );
+        const options = screen.getAllByRole('option');
+        await act(async () => options[3].focus());
+        expect(options[3]).toHaveFocus();
+
+        await user.keyboard('{PageDown}');
+        expect(options[13]).toHaveFocus();
+        expect(options[13]).toHaveAttribute('data-highlighted');
+        await user.keyboard('{PageDown}{PageDown}');
+        expect(options[24]).toHaveFocus();
+        await user.keyboard('{PageUp}');
+        expect(options[14]).toHaveFocus();
+
+        expect(screen.getAllByRole('option', { selected: true })).toEqual([
+          options[activateOnFocus ? 14 : 3],
+        ]);
+        expect(
+          handleValueChange.mock.calls.map(([value, details]) => [value, details.reason]),
+        ).toEqual(
+          activateOnFocus
+            ? ['13', '23', '24', '14'].map((value) => [value, 'list-navigation'])
+            : [],
+        );
+      });
+
+      it('moves focus to a disabled item', async () => {
+        const { user } = await render(
+          <Listbox.Root>
+            <Listbox.List>
+              {numbers.map((number) => (
+                <Listbox.Item key={number} value={number} disabled={number === '10'}>
+                  {number}
+                </Listbox.Item>
+              ))}
+            </Listbox.List>
+          </Listbox.Root>,
+        );
+        const options = screen.getAllByRole('option');
+        await act(async () => options[0].focus());
+        expect(options[0]).toHaveFocus();
+
+        await user.keyboard('{PageDown}');
+
+        expect(options[10]).toHaveAttribute('aria-disabled', 'true');
+        expect(options[10]).toHaveFocus();
+      });
+
+      it('moves focus to an item that is not rendered yet', async () => {
+        function App() {
+          const [start, setStart] = React.useState(0);
+          return (
+            <Listbox.Root
+              items={numbers}
+              onItemHighlighted={(_, details) => {
+                if (details.index >= 0) {
+                  setStart(Math.max(details.index - 2, 0));
+                }
+              }}
+            >
+              <Listbox.List>
+                {numbers.slice(start, start + 5).map((number) => (
+                  <Listbox.Item key={number} value={number}>
+                    {number}
+                  </Listbox.Item>
+                ))}
+              </Listbox.List>
+            </Listbox.Root>
+          );
+        }
+        const { user } = await render(<App />);
+        await act(async () => screen.getByRole('option', { name: '0' }).focus());
+        expect(screen.queryByRole('option', { name: '10' })).toBe(null);
+
+        await user.keyboard('{PageDown}');
+
+        expect(screen.getByRole('option', { name: '10' })).toHaveFocus();
+      });
+    });
+
     it.each([
       { name: 'Enter', key: '{Enter}' },
       { name: 'Space', key: '[Space]' },
