@@ -3,7 +3,7 @@ import * as React from 'react';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { platform } from '@base-ui/utils/platform';
-import type { BaseUIComponentProps } from '../../internals/types';
+import type { BaseUIComponentProps, BaseUIEvent } from '../../internals/types';
 import { useBaseUiId } from '../../internals/useBaseUiId';
 import { useRenderElement } from '../../internals/useRenderElement';
 import {
@@ -26,6 +26,7 @@ import { stopEvent } from '../../utils/popups/event';
 import { useComboboxPositionerContext } from '../positioner/ComboboxPositionerContext';
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
+import { isNativeInput } from '../../internals/composite/composite';
 import { getHighlightReason } from '../../utils/getHighlightReason';
 import type { Side } from '../../internals/useAnchorPositioning';
 import { useDirection } from '../../internals/direction-context/DirectionContext';
@@ -271,7 +272,7 @@ export const ComboboxInput = React.forwardRef(function ComboboxInput(
             clearHighlight(nativeEvent);
           }
         },
-        onKeyDown(event) {
+        onKeyDown(event: BaseUIEvent<React.KeyboardEvent<HTMLInputElement>>) {
           if (event.ctrlKey || event.shiftKey || event.altKey || event.metaKey) {
             return;
           }
@@ -293,6 +294,14 @@ export const ComboboxInput = React.forwardRef(function ComboboxInput(
           const { selectedValue } = store.state;
           const scrollAmount = input.scrollWidth - input.clientWidth;
           const isRTL = direction === 'rtl';
+
+          // Setting the caret throws on types without selection support, such as `email` and
+          // `number`. Let the browser move it, and keep list navigation from preventing that.
+          if ((event.key === 'Home' || event.key === 'End') && !isNativeInput(input)) {
+            event.preventBaseUIHandler();
+            event.stopPropagation();
+            return;
+          }
 
           if (event.key === 'Home') {
             stopEvent(event);
