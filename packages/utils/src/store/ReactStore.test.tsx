@@ -1,11 +1,13 @@
 import { expect, vi, describe, it } from 'vitest';
 import type { MockInstance } from 'vitest';
 import * as React from 'react';
-import { act, createRenderer, screen } from '@mui/internal-test-utils';
+import { act, createRenderer, reactMajor, screen } from '@mui/internal-test-utils';
 import { ReactStore } from './ReactStore';
 import { useRefWithInit } from '../useRefWithInit';
 import { fastComponent } from '../fastHooks';
 import { createSelector } from './createSelector';
+import { useStore } from './useStore';
+import type { ReadonlyStore } from './Store';
 
 type TestState = { value: number; label: string };
 
@@ -422,6 +424,120 @@ describe('ReactStore', () => {
 
     expect(output.textContent).toBe('two');
   });
+
+  it('keeps the committed selector arguments until a suspended render resumes', async () => {
+    const store = new ReactStore({ first: 'one', second: 'two' });
+    const select = (state: typeof store.state, key: keyof typeof state) => state[key];
+    const suspended = vi.fn();
+    let ready = false;
+    let resume!: () => void;
+    const pending = new Promise<void>((resolve) => {
+      resume = resolve;
+    });
+
+    const Value = fastComponent(function Value({ name }: { name: keyof typeof store.state }) {
+      const value = store.use(select, name);
+      if (name === 'second' && !ready) {
+        suspended();
+        throw pending;
+      }
+      return <output>{value}</output>;
+    });
+
+    const { setProps } = render(<Value name="first" />);
+    const output = screen.getByRole('status');
+    expect(output.textContent).toBe('one');
+
+    await act(async () => React.startTransition(() => setProps({ name: 'second' })));
+    expect(suspended).toHaveBeenCalled();
+    act(() => store.set('first', 'updated'));
+    expect(output.textContent).toBe('updated');
+
+    await act(async () => {
+      ready = true;
+      resume();
+    });
+    expect(output.textContent).toBe('two');
+    act(() => store.set('second', 'next'));
+    expect(output.textContent).toBe('next');
+  });
+
+  it.skipIf(!React.Activity)(
+    'shows store updates made while a fast component was hidden',
+    async () => {
+      const store = new ReactStore({ value: 'before' });
+      const selectValue = (state: typeof store.state) => state.value;
+      const Value = fastComponent(function Value() {
+        return <output>{store.use(selectValue)}</output>;
+      });
+
+      function App({ mode }: { mode: 'hidden' | 'visible' }) {
+        return (
+          <React.Activity mode={mode}>
+            <Value />
+          </React.Activity>
+        );
+      }
+
+      // A second render in Strict Mode can hide a stale first read on reveal.
+      const { setProps } = render(<App mode="visible" />, { strict: false });
+      expect(screen.getByRole('status').textContent).toBe('before');
+
+      await act(async () => setProps({ mode: 'hidden' }));
+      expect(screen.queryByRole('status')).toBe(null);
+      act(() => store.set('value', 'while hidden'));
+      await act(async () => setProps({ mode: 'visible' }));
+      expect(screen.getByRole('status').textContent).toBe('while hidden');
+    },
+  );
+
+  // Older React versions subscribe without the receiver.
+  it.skipIf(reactMajor < 19)(
+    'subscribes to a custom store that needs its receiver in a fast component',
+    () => {
+      class CustomStore implements ReadonlyStore<number> {
+        state = 1;
+
+        listeners = new Set<(state: number) => void>();
+
+        getSnapshot = () => this.state;
+
+        subscribe(listener: (state: number) => void) {
+          this.listeners.add(listener);
+          return () => {
+            this.listeners.delete(listener);
+          };
+        }
+
+        set(state: number) {
+          this.state = state;
+          this.listeners.forEach((listener) => listener(state));
+        }
+      }
+
+      const store = new CustomStore();
+      const subscribe = vi.spyOn(store, 'subscribe');
+      const multiply = (state: number, factor: number) => state * factor;
+      const Value = fastComponent(function Value({ factor }: { factor: number }) {
+        return <output>{useStore(store, multiply, factor)}</output>;
+      });
+
+      const { setProps, unmount } = render(<Value factor={2} />, { strict: false });
+      const output = screen.getByRole('status');
+      expect(output.textContent).toBe('2');
+      act(() => store.set(2));
+      expect(output.textContent).toBe('4');
+
+      setProps({ factor: 3 });
+      expect(output.textContent).toBe('6');
+      act(() => store.set(3));
+      expect(output.textContent).toBe('9');
+      expect(subscribe).toHaveBeenCalledTimes(1);
+
+      unmount();
+      expect(store.listeners.size).toBe(0);
+    },
+  );
 
   it('moves between one and multiple stores in a fast component', () => {
     const first = new ReactStore({ value: 1 });
