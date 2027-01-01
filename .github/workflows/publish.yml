@@ -40,7 +40,7 @@ jobs:
           ref: ${{ inputs.sha }}
           fetch-depth: 0 # Fetch full history for proper git operations
       - name: Prepare for publishing
-        uses: mui/mui-public/.github/actions/publish-prepare@de63ba8dc49282c711693d84426fbcf2b4bcf2fa # master
+        uses: mui/mui-public/.github/actions/publish-prepare@4a8fd4b7fb1009f50439a50093dd8d9b0c5ff8b5 # master
         with:
           node-version: '22.24.0'
       - name: Publish packages
