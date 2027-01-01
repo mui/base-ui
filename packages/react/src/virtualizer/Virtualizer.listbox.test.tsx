@@ -458,13 +458,23 @@ describe('<Virtualizer /> in Listbox', () => {
       await render(<TrackList defaultValue={500} />);
       expect(queryOption(500)).toBe(null);
 
-      // Chrome makes a scroll container without tabbable content a tab stop.
       await act(async () => screen.getByRole('textbox', { name: 'After' }).focus());
       await act(() => browserUser.keyboard('{Shift>}{Tab}{/Shift}'));
       await expectFocusedInView(500);
       await act(() => browserUser.keyboard('{Shift>}{Tab}{/Shift}'));
 
       expect(screen.getByRole('textbox', { name: 'Before' })).toHaveFocus();
+    });
+
+    it('lets Tab move past a disabled list', async () => {
+      const { userEvent: browserUser } = await import('vitest/browser');
+      await render(<TrackList disabled />);
+      expect(getScroller().scrollHeight).toBeGreaterThan(getScroller().clientHeight);
+
+      await act(async () => screen.getByRole('textbox', { name: 'Before' }).focus());
+      await act(() => browserUser.keyboard('{Tab}'));
+
+      expect(screen.getByRole('textbox', { name: 'After' })).toHaveFocus();
     });
 
     it('does not scroll when a press focuses an item at the edge of the list', async () => {
@@ -485,12 +495,7 @@ describe('<Virtualizer /> in Listbox', () => {
     it('passes focus from a press on a group label to an item without scrolling', async () => {
       const { userEvent: browserUser } = await import('vitest/browser');
       const { user } = await render(
-        <TrackList
-          items={GROUPED_ITEMS as any}
-          renderGroupHeader={renderAlbumHeader}
-          // Firefox needs it on every scroll container, where a press focuses it.
-          virtualizerProps={{ tabIndex: -1 }}
-        />,
+        <TrackList items={GROUPED_ITEMS as any} renderGroupHeader={renderAlbumHeader} />,
       );
       await act(async () => getOption(0).focus());
       await scrollAwayTo(ITEM_HEIGHT * 11);

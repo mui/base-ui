@@ -761,6 +761,40 @@ describe('<Virtualizer /> in Combobox', () => {
     }
   });
 
+  it.skipIf(isJSDOM)('closes a popup that contains the input when Tab is pressed', async () => {
+    const { userEvent: browserUser } = await import('vitest/browser');
+    const { user } = await render(
+      <div>
+        <Combobox.Root items={createItems(100)}>
+          <Combobox.Trigger>Open</Combobox.Trigger>
+          <Combobox.Portal>
+            <Combobox.Positioner>
+              <Combobox.Popup>
+                <Combobox.Input aria-label="Filter" />
+                <Combobox.List>
+                  <Virtualizer<string> data-testid="virtualizer" style={{ height: 80 }}>
+                    {(item) => <Combobox.Item value={item}>{item}</Combobox.Item>}
+                  </Virtualizer>
+                </Combobox.List>
+              </Combobox.Popup>
+            </Combobox.Positioner>
+          </Combobox.Portal>
+        </Combobox.Root>
+        <input aria-label="After" />
+      </div>,
+    );
+
+    await user.click(screen.getByText('Open'));
+    const scroller = await screen.findByTestId('virtualizer');
+    await waitFor(() => expect(screen.getByRole('combobox', { name: 'Filter' })).toHaveFocus());
+    await waitFor(() => expect(scroller.scrollHeight).toBeGreaterThan(scroller.clientHeight));
+
+    await act(() => browserUser.keyboard('{Tab}'));
+
+    await waitFor(() => expect(screen.queryByTestId('virtualizer')).toBe(null));
+    expect(screen.getByRole('textbox', { name: 'After' })).toHaveFocus();
+  });
+
   it('does not remount items when the built-in virtualizer takes over', async () => {
     const handleFirstItemMount = vi.fn();
 

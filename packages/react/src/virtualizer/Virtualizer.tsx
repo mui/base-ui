@@ -1692,6 +1692,9 @@ export const Virtualizer = React.forwardRef(function Virtualizer<Value>(
   } else {
     defaultProps = {
       ...restContainerProps,
+      // Chrome makes a scroll container without tabbable content a tab stop. A surrounding list
+      // manages focus itself and takes it back from the container, which would trap Tab.
+      tabIndex: hasOwnCollection ? undefined : -1,
       style: {
         ...containerStyle,
         [VirtualizerCssVars.totalSize]: `${scrollableSize}px`,
