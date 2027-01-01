@@ -115,24 +115,26 @@ export const CheckboxGroup = React.forwardRef(function CheckboxGroup(
     return value.filter((inputValue) => successfulValues.has(inputValue));
   });
 
-  // Named groups register independently. In an unnamed field only the outer group registers.
+  // Nested groups share the outermost enabled group's selection in an unnamed field.
   const parentGroup = useCheckboxGroupContext();
   const outerGroup =
     parentGroup?.validation === validation && !parentGroup.disabled ? parentGroup : undefined;
+  const fieldValue = outerGroup?.fieldValue ?? value;
   const nestedChangeRef = React.useRef(false);
+  const fieldChangeRef = outerGroup?.nestedChangeRef ?? nestedChangeRef;
 
-  // Re-registering a nested group replaces the outer control and cancels its pending
-  // validation. Keep the registration stable when only the array identity changed.
-  const [nestedValue, setNestedValue] = React.useState(value);
-  if (outerGroup && !areArraysEqual(nestedValue, value)) {
-    setNestedValue(value);
+  // Only an independent selection change should let a nested named group take over
+  // registration. Even a temporary replacement cancels pending field validation.
+  const [nested, setNested] = React.useState({ value, changed: false });
+  if (fieldName && outerGroup && !areArraysEqual(nested.value, value)) {
+    setNested({ value, changed: true });
   }
 
   useRegisterFieldControl(
     controlRef,
-    outerGroup ? nestedValue : value,
+    outerGroup ? nested.value : value,
     getFormValue,
-    !disabled && (!!fieldName || !outerGroup),
+    !disabled && (!outerGroup || (!!fieldName && nested.changed)),
     fieldName,
   );
 
@@ -159,7 +161,7 @@ export const CheckboxGroup = React.forwardRef(function CheckboxGroup(
       ? (validityData.initialValue as readonly string[])
       : EMPTY_ARRAY;
 
-    const nextFieldValue = !fieldName && outerGroup ? outerGroup.value : value;
+    const nextFieldValue = fieldName ? value : fieldValue;
     setDirty(!areArraysEqual(nextFieldValue, initialValue));
 
     validation.change(nextFieldValue);
@@ -174,13 +176,14 @@ export const CheckboxGroup = React.forwardRef(function CheckboxGroup(
     () => ({
       allValues,
       value,
-      nestedChangeRef,
+      fieldValue,
+      nestedChangeRef: fieldChangeRef,
       parent,
       disabled,
       validation,
       registerControlId,
     }),
-    [allValues, value, parent, disabled, validation, registerControlId],
+    [allValues, value, fieldValue, fieldChangeRef, parent, disabled, validation, registerControlId],
   );
 
   const element = useRenderElement('div', elementProps, {

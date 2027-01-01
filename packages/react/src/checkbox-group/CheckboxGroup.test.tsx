@@ -410,10 +410,13 @@ describe('<CheckboxGroup />', () => {
     const { clock, render: renderWithClock } = createRenderer();
     clock.withFakeTimers();
 
-    it('keeps pending validation when nested groups receive equivalent arrays', async () => {
+    it.each([
+      { name: 'receives an equivalent array', mounted: true },
+      { name: 'mounts', mounted: false },
+    ])('keeps pending validation when a nested group $name', async ({ mounted }) => {
       const validate = vi.fn(() => 'Unavailable');
 
-      function App({ selected }: { selected: boolean }) {
+      function App({ selected, show }: { selected: boolean; show: boolean }) {
         return (
           <Form>
             <Field.Root
@@ -424,9 +427,11 @@ describe('<CheckboxGroup />', () => {
             >
               <CheckboxGroup value={selected ? ['apple'] : []}>
                 <Checkbox.Root value="apple" />
-                <CheckboxGroup value={[]}>
-                  <Checkbox.Root value="fuji" />
-                </CheckboxGroup>
+                {show && (
+                  <CheckboxGroup value={[]}>
+                    <Checkbox.Root value="fuji" />
+                  </CheckboxGroup>
+                )}
               </CheckboxGroup>
               <Field.Error data-testid="error" />
             </Field.Root>
@@ -434,15 +439,55 @@ describe('<CheckboxGroup />', () => {
         );
       }
 
-      const { setProps } = await renderWithClock(<App selected={false} />);
-      await setProps({ selected: true });
+      const { setProps } = await renderWithClock(<App selected={false} show={mounted} />);
+      await setProps({ selected: true, show: mounted });
       clock.tick(50);
-      await setProps({ selected: true });
+      await setProps({ selected: true, show: true });
       expect(validate).not.toHaveBeenCalled();
       clock.tick(50);
       expect(validate).toHaveBeenCalledExactlyOnceWith(['apple'], { fruits: ['apple'] });
       expect(screen.getByTestId('error')).toHaveTextContent('Unavailable');
     });
+
+    it.each([
+      { name: 'a named', fieldName: 'fruits' },
+      { name: 'an unnamed', fieldName: undefined },
+    ])(
+      'validates the outer selection in $name field when a grandchild changes',
+      async ({ fieldName }) => {
+        const validate = vi.fn();
+        function App({ selected }: { selected: boolean }) {
+          return (
+            <Form>
+              <Field.Root
+                name={fieldName}
+                validationMode="onChange"
+                validationDebounceTime={100}
+                validate={validate}
+              >
+                <CheckboxGroup value={['apple']}>
+                  <Checkbox.Root value="apple" />
+                  <CheckboxGroup value={['pear']}>
+                    <Checkbox.Root value="pear" />
+                    <CheckboxGroup value={selected ? ['fuji'] : []}>
+                      <Checkbox.Root value="fuji" />
+                    </CheckboxGroup>
+                  </CheckboxGroup>
+                </CheckboxGroup>
+              </Field.Root>
+            </Form>
+          );
+        }
+        const { setProps } = await renderWithClock(<App selected={false} />);
+        expect(validate).not.toHaveBeenCalled();
+        await setProps({ selected: true });
+        clock.tick(100);
+        expect(validate).toHaveBeenCalledExactlyOnceWith(
+          ['apple'],
+          fieldName ? { fruits: ['apple'] } : {},
+        );
+      },
+    );
   });
 
   describe('Field', () => {

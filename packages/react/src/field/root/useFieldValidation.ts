@@ -47,15 +47,20 @@ function isAssociatedInput(input: HTMLInputElement, formElement: HTMLFormElement
 /**
  * Picks the input whose native validity should represent a field that owns several inputs (such as a
  * checkbox or radio group). Prefers the first eligible currently-invalid input, where "first" follows
- * registration order (mount order), and otherwise returns the first eligible input.
+ * registration order (mount order). A barred input is only a fallback for focus.
  */
 function findRepresentativeInput(
   inputs: RegisteredInputs,
   formElement: HTMLFormElement | null,
 ): HTMLInputElement | null {
   let fallback: HTMLInputElement | null = null;
+  let barred: HTMLInputElement | null = null;
   for (const input of inputs.keys()) {
     if (!isEligibleInput(input, formElement)) {
+      continue;
+    }
+    if (!input.willValidate) {
+      barred ??= input;
       continue;
     }
     if (!input.validity.valid) {
@@ -63,7 +68,7 @@ function findRepresentativeInput(
     }
     fallback ??= input;
   }
-  return fallback;
+  return fallback ?? barred;
 }
 
 /**

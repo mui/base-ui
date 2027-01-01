@@ -1953,6 +1953,37 @@ describe('<RadioGroup />', () => {
       expect(error).toHaveTextContent('required');
     });
 
+    it.skipIf(isJSDOM).each([
+      { name: 'first', readOnlyFirst: true },
+      { name: 'last', readOnlyFirst: false },
+    ])(
+      'blocks an empty unnamed required group with a read-only radio $name',
+      async ({ readOnlyFirst }) => {
+        const onFormSubmit = vi.fn();
+        const { user } = await render(
+          <Form onFormSubmit={onFormSubmit}>
+            <Field.Root>
+              <RadioGroup required>
+                <Radio.Root value="a" readOnly={readOnlyFirst} />
+                <Radio.Root value="b" readOnly={!readOnlyFirst} />
+              </RadioGroup>
+              <Field.Error match="valueMissing" data-testid="error" />
+            </Field.Root>
+            <button type="submit">Submit</button>
+          </Form>,
+        );
+        await user.click(screen.getByText('Submit'));
+        expect(onFormSubmit).not.toHaveBeenCalled();
+        expect(screen.getByTestId('error').textContent).not.toBe('');
+        const radios = screen.getAllByRole('radio');
+        const editable = radios[readOnlyFirst ? 1 : 0];
+        expect(editable).toHaveFocus();
+        await user.click(editable);
+        await user.click(screen.getByText('Submit'));
+        expect(onFormSubmit).toHaveBeenCalledTimes(1);
+      },
+    );
+
     // jsdom treats every unnamed radio as its own required group, unlike browsers.
     it.skipIf(isJSDOM).each([
       { name: 'the group is required', groupRequired: true, radioRequired: false },

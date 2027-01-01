@@ -6,6 +6,7 @@ import type { LabelableContext } from '../internals/labelable-provider/Labelable
 
 export interface CheckboxGroupContext {
   value: string[];
+  fieldValue: string[];
   nestedChangeRef: React.RefObject<boolean>;
   allValues: string[] | undefined;
   parent: UseCheckboxGroupParentReturnValue;
