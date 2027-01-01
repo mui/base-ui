@@ -237,12 +237,11 @@ describe('<Virtualizer /> collection', () => {
     expect(alpha).toHaveAttribute('data-index', '2');
   });
 
-  it('warns about duplicate item keys', async () => {
+  it('logs an error about duplicate item keys', async () => {
     const items = [
       { id: 'same', label: 'Alpha' },
       { id: 'same', label: 'Beta' },
     ];
-    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
     try {
@@ -257,12 +256,11 @@ describe('<Virtualizer /> collection', () => {
       );
 
       expect(
-        warnSpy.mock.calls.some(([message]) =>
+        errorSpy.mock.calls.some(([message]) =>
           String(message).includes('received the duplicate item key `same`'),
         ),
       ).toBe(true);
     } finally {
-      warnSpy.mockRestore();
       errorSpy.mockRestore();
     }
   });

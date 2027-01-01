@@ -2,6 +2,7 @@
 import * as React from 'react';
 import { useRefWithInit } from '@base-ui/utils/useRefWithInit';
 import { areArraysEqual } from '@base-ui/utils/areArraysEqual';
+import { error } from '@base-ui/utils/error';
 import { warn } from '@base-ui/utils/warn';
 import type { VirtualizerItemRowModel, VirtualizerRow, VirtualizerRowModel } from './types';
 import type { VirtualizerGetGroupKey, VirtualizerGroup } from '../../virtualizer/types';
@@ -62,7 +63,7 @@ export function useRowModels<Item>(
           );
         }
         if (keys?.has(key)) {
-          warn(
+          error(
             '<Virtualizer> received the duplicate item key ' +
               `\`${String(rawKey ?? item)}\`. Each item must have a unique key.`,
           );
