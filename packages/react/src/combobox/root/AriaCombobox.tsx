@@ -1471,10 +1471,11 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
   const itemsContextValue: ComboboxDerivedItemsContext = React.useMemo(
     () => ({
       hasItems,
+      hasFilteredItemsProp,
       filteredItems,
       flatFilteredValues,
     }),
-    [hasItems, filteredItems, flatFilteredValues],
+    [hasItems, hasFilteredItemsProp, filteredItems, flatFilteredValues],
   );
 
   // `multiple` submits through `hiddenInputs`, and the visible input owns the form value when
