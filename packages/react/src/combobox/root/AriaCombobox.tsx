@@ -401,7 +401,12 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
     animatedPopupRef,
   );
 
-  const query = !open && closeQuery !== null ? closeQuery : String(inputValue).trim();
+  const inputInsidePopup = store.useField('inputInsidePopup');
+  // Before the popup input mounts, its initial value can still be the original selection's
+  // label. It isn't a search query and must not filter subsequent closed-trigger matches.
+  const ignoreInitialLabel = !open && !inlineProp && inputInsidePopup && !hasInputValue && single;
+  const currentQuery = ignoreInitialLabel ? '' : String(inputValue).trim();
+  const query = !open && closeQuery !== null ? closeQuery : currentQuery;
 
   const selectedLabelString = single ? stringifyValueLabel(selectedValue) : '';
 
@@ -529,7 +534,6 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
   const triggerElement = store.useField('triggerElement');
   const inputElement = store.useField('inputElement');
   const inline = store.useField('inline');
-  const inputInsidePopup = store.useField('inputInsidePopup');
   const inputOwnsFormValue = store.useField('inputOwnsFormValue');
   const inputTracksSelection = single && !hasInputValue && !inputInsidePopup;
   const syncLabelOnItemsChange = inputTracksSelection && !queryChangedAfterOpen;
@@ -982,10 +986,16 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
     valuesRef.current = flatFilteredValues;
     listRef.current.length = flatFilteredValues.length;
 
+    // A result refresh can reorder the list without firing another trigger focus event.
+    const trigger = triggerRef.current;
+    if (trigger && trigger === activeElement(trigger) && !store.select('open')) {
+      forceMount();
+    }
+
     return () => {
       valuesRef.current = [];
     };
-  }, [items, flatFilteredValues]);
+  }, [items, flatFilteredValues, triggerRef, store, forceMount, itemToStringLabel]);
 
   useIsoLayoutEffect(() => {
     // Controlled closes can bypass `setOpen`, and their exit animation may be interrupted.

@@ -10,6 +10,7 @@ import {
 import { useCompositeListItem } from '../../internals/composite/list/useCompositeListItem';
 import type { BaseUIComponentProps, HTMLProps, NonNativeButtonProps } from '../../internals/types';
 import { useRenderElement } from '../../internals/useRenderElement';
+import { TypeaheadIndexContext } from '../collection/GroupCollectionContext';
 import { ComboboxItemContext } from './ComboboxItemContext';
 import { useButton } from '../../internals/use-button';
 import { useComboboxRowContext } from '../row/ComboboxRowContext';
@@ -38,13 +39,15 @@ const ComboboxItemInner = React.forwardRef(function ComboboxItemInner(
     ...elementProps
   }: ComboboxItemInnerProps & { id?: string | undefined } = componentProps;
 
+  const typeaheadIndex = React.useContext(TypeaheadIndexContext);
+  const explicitIndex = indexProp ?? typeaheadIndex;
   const listItem = useCompositeListItem({
     guess: true,
-    index: indexProp,
+    index: explicitIndex,
   });
   // Filtering changes an inferred index, and registering it with the list would then reattach the
   // item's refs.
-  const ownIndex = indexProp ?? inferredIndex;
+  const ownIndex = explicitIndex ?? inferredIndex;
   const index = ownIndex ?? listItem.index;
 
   const store = useComboboxRootContext();

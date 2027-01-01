@@ -14,6 +14,8 @@ import type {
 export type State = ValuePopupState & {
   items: readonly any[] | undefined;
 
+  /** The candidate to mount while checking closed-trigger typeahead. */
+  typeaheadIndex?: number | undefined;
   inline: boolean;
 
   listProps: HTMLProps;

@@ -1,7 +1,11 @@
 'use client';
 import * as React from 'react';
-import { useComboboxDerivedItemsContext } from '../root/ComboboxRootContext';
-import { GroupCollectionContext } from './GroupCollectionContext';
+import { isGroupedItems } from '../../internals/resolveValueLabel';
+import {
+  useComboboxRootContext,
+  useComboboxDerivedItemsContext,
+} from '../root/ComboboxRootContext';
+import { GroupCollectionContext, TypeaheadIndexContext } from './GroupCollectionContext';
 
 /**
  * Renders filtered list items.
@@ -15,7 +19,18 @@ export function ComboboxCollection(props: ComboboxCollection.Props): React.JSX.E
   const { children } = props;
 
   const { filteredItems } = useComboboxDerivedItemsContext();
-  const itemsToRender = React.useContext(GroupCollectionContext) || filteredItems;
+  const groupItems = React.useContext(GroupCollectionContext);
+  const itemsToRender = groupItems || filteredItems;
+  const store = useComboboxRootContext();
+  const typeaheadIndex = store.useField('typeaheadIndex');
+
+  if (typeaheadIndex != null && !groupItems && !isGroupedItems(filteredItems)) {
+    return (
+      <TypeaheadIndexContext.Provider value={typeaheadIndex}>
+        {children(filteredItems[typeaheadIndex], typeaheadIndex)}
+      </TypeaheadIndexContext.Provider>
+    );
+  }
 
   return <React.Fragment>{itemsToRender.map(children)}</React.Fragment>;
 }

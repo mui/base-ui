@@ -144,7 +144,10 @@ export const ComboboxInput = React.forwardRef(function ComboboxInput(
     listEmpty,
   };
 
+  const typeaheadIndex = store.useField('typeaheadIndex');
   const element = useRenderElement('input', componentProps, {
+    // Mounting the popup input resets the query and can reorder the items during the search.
+    enabled: !hasPositionerParent || typeaheadIndex == null,
     state,
     ref: [forwardedRef, store.context.inputRef, setInputElement],
     props: [

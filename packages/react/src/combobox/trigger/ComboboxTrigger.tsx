@@ -1,7 +1,8 @@
 'use client';
 import * as React from 'react';
-import { isElementDisabled } from '@base-ui/utils/isElementDisabled';
+import * as ReactDOM from 'react-dom';
 import { useTimeout } from '@base-ui/utils/useTimeout';
+import { isElementDisabled } from '@base-ui/utils/isElementDisabled';
 import { ownerDocument } from '@base-ui/utils/owner';
 import { contains, getTarget } from '@base-ui/utils/shadowDom';
 import type { BaseUIComponentProps, NativeButtonProps } from '../../internals/types';
@@ -108,12 +109,26 @@ export const ComboboxTrigger = React.forwardRef(function ComboboxTrigger(
     listRef: store.context.labelsRef,
     // Don't match additional whitespace in labels when we can't check every item's disabled state (#5776).
     normalizeSpaces: listElement != null && !virtualized,
-    disabledIndices(index) {
-      const element = store.context.listRef.current[index];
-      return element != null && isElementDisabled(element);
-    },
     activeIndex: closedActiveIndex,
     selectedIndex,
+    // Only called for items whose label matches.
+    disabledIndices(index) {
+      const { listRef } = store.context;
+      let element = listRef.current[index];
+      if (!element && !listElement && !store.state.forceMounted) {
+        // Only the rendered item knows its disabled state. Check it synchronously so
+        // the same keystroke can continue to the next enabled match.
+        try {
+          ReactDOM.flushSync(() => store.set('typeaheadIndex', index));
+          element = listRef.current[index];
+        } finally {
+          store.set('typeaheadIndex', undefined);
+        }
+      }
+
+      // A virtualized or conditionally rendered item can still be absent.
+      return !element || isElementDisabled(element);
+    },
     onMatch(index) {
       const nextSelectedValue = store.context.valuesRef.current[index];
       if (nextSelectedValue !== undefined) {
