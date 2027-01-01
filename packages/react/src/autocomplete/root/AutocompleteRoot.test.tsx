@@ -1120,6 +1120,56 @@ describe('<Autocomplete.Root />', () => {
     });
   });
 
+  describe('prop: onValueChange', () => {
+    it('cancels value updates in uncontrolled mode when eventDetails.cancel() is called', async () => {
+      let shouldCancel = true;
+      const onValueChange = vi.fn(
+        (_nextValue: string, eventDetails: Autocomplete.Root.ChangeEventDetails) => {
+          if (shouldCancel) {
+            eventDetails.cancel();
+          }
+        },
+      );
+
+      const { user } = await render(
+        <Autocomplete.Root
+          defaultValue="a"
+          items={['apple', 'apricot', 'banana']}
+          onValueChange={onValueChange}
+        >
+          <Autocomplete.Input />
+          <Autocomplete.Portal>
+            <Autocomplete.Positioner>
+              <Autocomplete.Popup>
+                <Autocomplete.List>
+                  {(item: string) => (
+                    <Autocomplete.Item key={item} value={item}>
+                      {item}
+                    </Autocomplete.Item>
+                  )}
+                </Autocomplete.List>
+              </Autocomplete.Popup>
+            </Autocomplete.Positioner>
+          </Autocomplete.Portal>
+        </Autocomplete.Root>,
+      );
+
+      const input = screen.getByRole('combobox');
+      expect(input).toHaveValue('a');
+
+      await user.click(input);
+      await user.type(input, 'b');
+
+      expect(onValueChange).toHaveBeenCalled();
+      expect(input).toHaveValue('a');
+
+      shouldCancel = false;
+      await user.type(input, 'p');
+
+      expect(input).toHaveValue('ap');
+    });
+  });
+
   describe('prop: onItemHighlighted', () => {
     it('passes native mouse and pointer events for pointer highlights', async () => {
       const onItemHighlighted = vi.fn();
