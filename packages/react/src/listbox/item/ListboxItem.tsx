@@ -197,6 +197,8 @@ export const ListboxItem = React.memo(
         if (!isEventFromCurrentTarget(event)) {
           return;
         }
+        // A click that this key press causes isn't the one that follows a press on the toggle.
+        store.painting.skipClick = false;
         // Holding Space or Enter presses the item once, not on every repeat of the key.
         repeatedPressRef.current =
           event.repeat && (event.key === ' ' || event.code === 'Space' || event.key === 'Enter');
@@ -214,6 +216,9 @@ export const ListboxItem = React.memo(
         if (isEventFromCurrentTarget(event)) {
           repeatedPressRef.current = false;
         }
+      },
+      onPointerDownCapture() {
+        store.painting.skipClick = false;
       },
       // Handled while capturing, since a disabled item's button ignores presses.
       onMouseDownCapture(event) {
@@ -235,6 +240,12 @@ export const ListboxItem = React.memo(
           return;
         }
         if (repeatedPressRef.current) {
+          return;
+        }
+
+        // The press on the selection toggle already changed the selection.
+        if (store.painting.skipClick) {
+          store.painting.skipClick = false;
           return;
         }
 
@@ -268,7 +279,14 @@ export const ListboxItem = React.memo(
       ],
     });
 
-    return <ListboxItemContext.Provider value={selected}>{element}</ListboxItemContext.Provider>;
+    const contextValue: ListboxItemContext = React.useMemo(
+      () => ({ selected, disabled, index }),
+      [selected, disabled, index],
+    );
+
+    return (
+      <ListboxItemContext.Provider value={contextValue}>{element}</ListboxItemContext.Provider>
+    );
   }),
 );
 

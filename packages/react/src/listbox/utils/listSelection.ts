@@ -94,6 +94,26 @@ export class ListSelection {
     this.commit(nextValue, REASONS.itemPress, event, nextAnchor, index, nextRange);
   }
 
+  /**
+   * Selects or deselects one item and leaves the rest of the selection as it is. The next
+   * Shift+press extends a range from the item.
+   */
+  setSelected(index: number, selected: boolean, event: SelectionEvent) {
+    const { store } = this;
+    const { value } = store.state;
+    const itemValue = enabledValueAt(store, index);
+    if (itemValue === undefined) {
+      return;
+    }
+    if (getSelectedValueSet(value).has(itemValue) === selected) {
+      this.pressAnchor = this.createAnchor(index);
+      this.anchorFocus = this.createAnchor(index);
+      this.activeRange = null;
+    } else {
+      this.commit(toggle(value, store, index), REASONS.itemPress, event, index, index, null);
+    }
+  }
+
   /** Remembers the item at a position as an anchor. */
   private createAnchor(index: number): Anchor {
     return { value: this.store.getValueAt(index) };
