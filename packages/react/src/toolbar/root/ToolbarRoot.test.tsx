@@ -56,6 +56,55 @@ describe('<Toolbar.Root />', () => {
     expect(screen.getByText('Redo')).toHaveFocus();
   });
 
+  it.skipIf(isJSDOM).each([
+    { name: 'display: none', style: { display: 'none' } },
+    { name: 'visibility: hidden', style: { visibility: 'hidden' } },
+  ] as const)(
+    'keeps keyboard entry when disabling the focused button applies $name',
+    async ({ style }) => {
+      function App() {
+        const [busy, setBusy] = React.useState(false);
+        return (
+          <React.Fragment>
+            <button>Before</button>
+            <Toolbar.Root>
+              <Toolbar.Button
+                disabled={busy}
+                style={busy ? style : undefined}
+                onClick={() => setBusy(true)}
+              >
+                Run
+              </Toolbar.Button>
+              <Toolbar.Button>Save</Toolbar.Button>
+            </Toolbar.Root>
+            <button>After</button>
+          </React.Fragment>
+        );
+      }
+
+      const { user } = await render(<App />);
+      const run = screen.getByText('Run');
+      const save = screen.getByText('Save');
+      const before = screen.getByText('Before');
+      before.focus();
+      await user.tab();
+      expect(run).toHaveFocus();
+      expect(save.tabIndex).toBe(-1);
+
+      await user.keyboard('{Enter}');
+      expect(run).toHaveAttribute('aria-disabled', 'true');
+      expect(run).toHaveStyle(style);
+      expect(run.tabIndex).toBe(-1);
+      before.focus();
+      await user.tab();
+      expect(save).toHaveFocus();
+      await user.tab();
+      expect(screen.getByText('After')).toHaveFocus();
+      await user.tab({ shift: true });
+      expect(save).toHaveFocus();
+    },
+  );
+
   it('skips replacements inside a disabled fieldset when a button becomes disabled', async () => {
     function App({ disabled }: { disabled: boolean }) {
       return (

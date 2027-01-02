@@ -134,7 +134,7 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
     const root = rootRef.current;
     const focusedIndex = getElementIndex(elements, root && activeElement(root));
     let nextIndex = focusedIndex;
-    if (focusedIndex === -1 || isListIndexDisabled(elements, focusedIndex, isDisabled, true)) {
+    if (focusedIndex === -1 || isListIndexDisabled(elements, focusedIndex, isDisabled)) {
       // When the entire group is hidden, use the items' disabled states for re-entry.
       // We don't track CSS visibility changes while the group is hidden.
       const isHidden = !elements.some((item) => isElementVisible(item));
