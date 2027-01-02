@@ -1,8 +1,6 @@
 'use client';
 import * as React from 'react';
 import { ownerDocument } from '@base-ui/utils/owner';
-import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
-import { useCompositeListContext } from '../internals/composite/list/CompositeListContext';
 import { useCompositeItem } from '../internals/composite/item/useCompositeItem';
 import { useRenderElement } from '../internals/useRenderElement';
 import type { BaseUIEvent, HTMLProps } from '../internals/types';
@@ -25,13 +23,8 @@ interface MenubarTriggerProps {
 export function MenubarTrigger(props: MenubarTriggerProps) {
   const { store, focusEnabled, state, refs, getProps } = props;
   const { compositeProps, compositeRef } = useCompositeItem();
-  const { invalidate } = useCompositeListContext();
   const focusProps = useFocus(store, { enabled: focusEnabled });
   const ignoreClickRef = React.useRef(false);
-
-  useIsoLayoutEffect(() => {
-    invalidate();
-  }, [invalidate, state.disabled]);
 
   // Menubar opens a menu on mousedown and closes it on click. Ignore the click
   // from the opening press even if the menu has already rendered as open.
