@@ -131,14 +131,12 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
     // A disabled item should not hold the single roving tab stop: a natively disabled
     // element is removed from the tab order, and an aria-disabled one should not be the
     // entry point. Move the tab stop to an enabled item. If every item is disabled, keep
-    // it where it is. A focused item keeps the tab stop either way.
+    // it where it is. A focused item keeps the tab stop either way. When no item is
+    // active either, the tab stop likewise falls back to the first enabled item instead
+    // of staying on the previously highlighted one.
     if (
       focusedIndex === -1 &&
-      isListIndexDisabled(
-        elements,
-        activeIndex === -1 ? highlightedIndex : activeIndex,
-        disabledIndices,
-      )
+      (activeIndex === -1 || isListIndexDisabled(elements, activeIndex, disabledIndices))
     ) {
       nextIndex = getFallbackIndex(elements, disabledIndices, -1);
       // No item can take focus while an ancestor hides the composite, so choose the tab stop

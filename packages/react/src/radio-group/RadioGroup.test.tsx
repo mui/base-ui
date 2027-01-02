@@ -996,7 +996,7 @@ describe('<RadioGroup />', () => {
   });
 
   describe('prop: value', () => {
-    function Group({ value }: { value: string }) {
+    function Group({ value }: { value: string | null }) {
       return (
         <RadioGroup value={value}>
           <Radio.Root value="a">A</Radio.Root>
@@ -1052,6 +1052,20 @@ describe('<RadioGroup />', () => {
       await setProps({ value: 'a' });
       expect(a).toBeChecked();
       expect(b.tabIndex).toBe(0);
+    });
+
+    it('moves the tab stop to the first radio when the value is cleared', async () => {
+      const { setProps, user } = await render(<Group value="b" />);
+      const [a, b] = screen.getAllByRole('radio');
+      expect(b.tabIndex).toBe(0);
+
+      await setProps({ value: null });
+      expect(b).not.toBeChecked();
+      expect(a.tabIndex).toBe(0);
+      expect(b.tabIndex).toBe(-1);
+
+      await user.tab();
+      expect(a).toHaveFocus();
     });
   });
 
