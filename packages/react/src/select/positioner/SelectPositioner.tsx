@@ -22,6 +22,7 @@ import { createChangeEventDetails } from '../../internals/createBaseUIEventDetai
 import { REASONS } from '../../internals/reasons';
 import {
   compareItemEquality,
+  defaultItemEquality,
   findItemIndex,
   findSelectionIndex,
 } from '../../internals/itemEquality';
@@ -222,20 +223,29 @@ export const SelectPositioner = React.forwardRef(function SelectPositioner(
 
       // Removing the selected items resets the value. The first publish of a mount only
       // reports the items that are there.
-      const itemsRemoved = elementsChanged && previousElements.length !== 0;
-      if (itemsRemoved) {
+      if ((elementsChanged || itemsChanged) && previousElements.length !== 0) {
         const eventDetails = createChangeEventDetails(REASONS.none);
         const hasItem = (itemValue: any) =>
           findItemIndex(itemValues, itemValue, isItemEqualToValue) !== -1;
+        // In a list keyed by index, an item can be replaced while its element stays. Then only a
+        // value that was in the list counts as removed. An object compared by identity doesn't,
+        // as it may be the same option recreated. The context wraps the comparer, so its identity
+        // is read from the state.
+        const comparesIdentity = store.state.isItemEqualToValue === defaultItemEquality;
+        const isRemoved = (itemValue: any) =>
+          !hasItem(itemValue) &&
+          (elementsChanged ||
+            (!(comparesIdentity && Object(itemValue) === itemValue) &&
+              findItemIndex(previousValues, itemValue, isItemEqualToValue) !== -1));
 
-        if (!multiple && value != null && !hasItem(value)) {
+        if (!multiple && value != null && isRemoved(value)) {
           const { initialValue } = store.context;
           const nextValue = initialValue != null && hasItem(initialValue) ? initialValue : null;
           store.context.setValue(nextValue, eventDetails);
         }
 
         if (multiple && Array.isArray(value)) {
-          const nextValue = value.filter(hasItem);
+          const nextValue = value.filter((itemValue) => !isRemoved(itemValue));
           if (nextValue.length !== value.length) {
             store.context.setValue(nextValue, eventDetails);
           }

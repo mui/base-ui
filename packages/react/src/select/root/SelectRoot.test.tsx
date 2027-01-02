@@ -5736,6 +5736,223 @@ describe('<Select.Root />', () => {
       expect(trigger).toHaveTextContent('bob');
     });
 
+    describe('items replaced in place', () => {
+      interface Option {
+        code: string;
+      }
+
+      // Keyed by index, so a replaced item keeps its element.
+      function renderOptions(options: readonly unknown[]) {
+        return (
+          <React.Fragment>
+            <Select.Trigger>Toggle</Select.Trigger>
+            <Select.Portal>
+              <Select.Positioner>
+                <Select.Popup>
+                  {options.map((option, index) => (
+                    <Select.Item key={index} value={option}>
+                      {JSON.stringify(option)}
+                    </Select.Item>
+                  ))}
+                </Select.Popup>
+              </Select.Positioner>
+            </Select.Portal>
+          </React.Fragment>
+        );
+      }
+
+      function submit(onSubmit: (values: FormDataEntryValue[]) => void) {
+        return (event: React.FormEvent<HTMLFormElement>) => {
+          event.preventDefault();
+          onSubmit(new FormData(event.currentTarget).getAll('choice'));
+        };
+      }
+
+      const cases = [
+        {
+          name: 'clears a single value',
+          multiple: false,
+          initialValue: 'b',
+          nextValue: null,
+          submitted: [''],
+        },
+        {
+          name: 'keeps the other values in multiple mode',
+          multiple: true,
+          initialValue: ['a', 'b'],
+          nextValue: ['a'],
+          submitted: ['a'],
+        },
+      ];
+
+      it.each(cases)(
+        '$name when uncontrolled',
+        async ({ multiple, initialValue, nextValue, submitted }) => {
+          const onSubmit = vi.fn();
+          const onValueChange = vi.fn();
+
+          function App({ options }: { options: string[] }) {
+            return (
+              <form onSubmit={submit(onSubmit)}>
+                <Select.Root<string, boolean>
+                  name="choice"
+                  defaultOpen
+                  modal={false}
+                  multiple={multiple}
+                  defaultValue={initialValue}
+                  onValueChange={(value) => onValueChange(value)}
+                >
+                  {renderOptions(options)}
+                </Select.Root>
+                <button type="submit">Submit</button>
+              </form>
+            );
+          }
+
+          const { setProps } = await render(<App options={['a', 'b']} />);
+          const replaced = screen.getByRole('option', { name: '"b"' });
+          await setProps({ options: ['a', 'c'] });
+          expect(screen.getByRole('option', { name: '"c"' })).toBe(replaced);
+
+          fireEvent.click(screen.getByText('Submit'));
+          expect(onSubmit.mock.calls).toEqual([[submitted]]);
+          expect(onValueChange.mock.calls).toEqual([[nextValue]]);
+        },
+      );
+
+      it.each(cases)(
+        '$name when controlled',
+        async ({ multiple, initialValue, nextValue, submitted }) => {
+          const onSubmit = vi.fn();
+          const onValueChange = vi.fn();
+
+          function App({ options }: { options: string[] }) {
+            const [value, setValue] = React.useState<string | string[] | null>(initialValue);
+            return (
+              <form onSubmit={submit(onSubmit)}>
+                <Select.Root<string, boolean>
+                  name="choice"
+                  defaultOpen
+                  modal={false}
+                  multiple={multiple}
+                  value={value}
+                  onValueChange={(next) => {
+                    setValue(next);
+                    onValueChange(next);
+                  }}
+                >
+                  {renderOptions(options)}
+                </Select.Root>
+                <button type="submit">Submit</button>
+              </form>
+            );
+          }
+
+          const { setProps } = await render(<App options={['a', 'b']} />);
+          await setProps({ options: ['a', 'c'] });
+
+          fireEvent.click(screen.getByText('Submit'));
+          expect(onSubmit.mock.calls).toEqual([[submitted]]);
+          expect(onValueChange.mock.calls).toEqual([[nextValue]]);
+        },
+      );
+
+      it('resets to the initial value when it is still in the list', async () => {
+        const onSubmit = vi.fn();
+
+        function App({ options }: { options: string[] }) {
+          return (
+            <form onSubmit={submit(onSubmit)}>
+              <Select.Root name="choice" defaultValue="a" modal={false}>
+                {renderOptions(options)}
+              </Select.Root>
+              <button type="submit">Submit</button>
+            </form>
+          );
+        }
+
+        const { setProps, user } = await render(<App options={['a', 'b']} />);
+        await user.click(screen.getByText('Toggle'));
+        await user.click(screen.getByRole('option', { name: '"b"' }));
+        await user.click(screen.getByText('Toggle'));
+        await setProps({ options: ['a', 'c'] });
+
+        fireEvent.click(screen.getByText('Submit'));
+        expect(onSubmit.mock.calls).toEqual([[['a']]]);
+      });
+
+      it('resets an object value that isItemEqualToValue no longer finds', async () => {
+        const onSubmit = vi.fn();
+
+        function App({ options }: { options: Option[] }) {
+          return (
+            <form onSubmit={submit(onSubmit)}>
+              <Select.Root<Option>
+                name="choice"
+                defaultOpen
+                modal={false}
+                defaultValue={{ code: 'b' }}
+                itemToStringValue={(option) => option.code}
+                isItemEqualToValue={(a, b) => a.code === b.code}
+              >
+                {renderOptions(options)}
+              </Select.Root>
+              <button type="submit">Submit</button>
+            </form>
+          );
+        }
+
+        const { setProps } = await render(<App options={[{ code: 'a' }, { code: 'b' }]} />);
+
+        // Recreated, not replaced.
+        await setProps({ options: [{ code: 'a' }, { code: 'b' }] });
+        fireEvent.click(screen.getByText('Submit'));
+        expect(onSubmit.mock.lastCall).toEqual([['b']]);
+
+        await setProps({ options: [{ code: 'a' }, { code: 'c' }] });
+        fireEvent.click(screen.getByText('Submit'));
+        expect(onSubmit.mock.lastCall).toEqual([['']]);
+      });
+
+      it.each([
+        { mode: 'single', multiple: false, value: 'b' },
+        { mode: 'multiple', multiple: true, value: ['b'] },
+      ])(
+        'keeps a $mode value whose item loads after a placeholder is replaced',
+        async ({ multiple, value }) => {
+          const onSubmit = vi.fn();
+          const onValueChange = vi.fn();
+
+          function App({ options }: { options: (string | null)[] }) {
+            return (
+              <form onSubmit={submit(onSubmit)}>
+                <Select.Root<string | null, boolean>
+                  name="choice"
+                  defaultOpen
+                  modal={false}
+                  multiple={multiple}
+                  defaultValue={value}
+                  onValueChange={onValueChange}
+                >
+                  {renderOptions(options)}
+                </Select.Root>
+                <button type="submit">Submit</button>
+              </form>
+            );
+          }
+
+          const { setProps } = await render(<App options={[null]} />);
+          await setProps({ options: ['a'] });
+          await setProps({ options: ['a', 'b'] });
+
+          fireEvent.click(screen.getByText('Submit'));
+          expect(onSubmit.mock.calls).toEqual([[['b']]]);
+          expect(onValueChange).not.toHaveBeenCalled();
+          expect(screen.getByRole('option', { name: '"b"' })).toHaveAttribute('data-selected', '');
+        },
+      );
+    });
+
     it('resets to default when the selected item is removed from the list', async () => {
       if (reactMajor <= 18) {
         ignoreActWarnings();
