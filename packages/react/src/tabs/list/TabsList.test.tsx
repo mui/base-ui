@@ -60,6 +60,38 @@ describe('<Tabs.List />', () => {
     });
   });
 
+  it('returns to the last focused tab when an unrelated tab becomes disabled', async () => {
+    function App({ disabled }: { disabled: boolean }) {
+      return (
+        <React.Fragment>
+          <Tabs.Root defaultValue="a">
+            <Tabs.List>
+              <Tabs.Tab value="a">A</Tabs.Tab>
+              <Tabs.Tab value="b">B</Tabs.Tab>
+              <Tabs.Tab value="c" disabled={disabled}>
+                C
+              </Tabs.Tab>
+            </Tabs.List>
+          </Tabs.Root>
+          <button>After</button>
+        </React.Fragment>
+      );
+    }
+
+    const { setProps, user } = await render(<App disabled={false} />);
+    await user.tab();
+    await user.keyboard('{ArrowRight}');
+    expect(screen.getByText('B')).toHaveFocus();
+    expect(screen.getByText('A')).toHaveAttribute('aria-selected', 'true');
+    await user.tab();
+    expect(screen.getByText('After')).toHaveFocus();
+
+    await setProps({ disabled: true });
+    expect(screen.getByText('C')).toHaveAttribute('aria-disabled', 'true');
+    await user.tab({ shift: true });
+    expect(screen.getByText('B')).toHaveFocus();
+  });
+
   describe('prop: loopFocus', () => {
     it('does not wrap focus past the first tab when `loopFocus` is false', async () => {
       await render(

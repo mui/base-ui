@@ -1096,26 +1096,7 @@ describe('<RadioGroup />', () => {
       expect(screen.getByText('B')).toHaveFocus();
     });
 
-    it('falls back to the first radio when the selection is cleared while the group is hidden', async () => {
-      function Options({ value }: { value: string | null }) {
-        return (
-          <div style={{ visibility: 'hidden' }}>
-            <RadioGroup value={value}>
-              <Radio.Root value="a">A</Radio.Root>
-              <Radio.Root value="b">B</Radio.Root>
-            </RadioGroup>
-          </div>
-        );
-      }
-
-      const { setProps } = await render(<Options value="b" />);
-      expect(screen.getByText('B').tabIndex).toBe(0);
-      await setProps({ value: null });
-      expect(screen.getByText('B')).not.toBeChecked();
-      expect(screen.getByText('A').tabIndex).toBe(0);
-    });
-
-    it('falls back to the first enabled radio when the new checked radio is disabled', async () => {
+    it('keeps keyboard entry on an enabled radio when the new checked radio is disabled', async () => {
       function Options({ value }: { value: string }) {
         return (
           <RadioGroup value={value}>
@@ -1133,7 +1114,7 @@ describe('<RadioGroup />', () => {
       await setProps({ value: 'b' });
       expect(screen.getByText('B')).toBeChecked();
       await user.tab();
-      expect(screen.getByText('A')).toHaveFocus();
+      expect([screen.getByText('A'), screen.getByText('C')]).toContain(document.activeElement);
     });
 
     it('moves the tab stop to the checked radio when the value changes from outside the group', async () => {

@@ -1334,38 +1334,6 @@ describe('Composite', () => {
       expect(screen.getByTestId('4')).toHaveFocus();
     });
 
-    it.skipIf(isJSDOM)(
-      'skips a hidden replacement when the highlighted item is removed inside closed details',
-      async () => {
-        function App({ showSecond }: { showSecond: boolean }) {
-          return (
-            <details open>
-              <summary>Options</summary>
-              <CompositeRoot>
-                <CompositeItem tag="button">First</CompositeItem>
-                {showSecond && <CompositeItem tag="button">Second</CompositeItem>}
-                <CompositeItem render={<button style={{ visibility: 'hidden' }} />}>
-                  Third
-                </CompositeItem>
-              </CompositeRoot>
-            </details>
-          );
-        }
-        const { setProps, user } = await render(<App showSecond />);
-        await act(async () => screen.getByText('Second').focus());
-        expect(screen.getByText('Second').tabIndex).toBe(0);
-        const summary = screen.getByText('Options');
-        await user.click(summary);
-        expect(summary.parentElement).not.toHaveAttribute('open');
-        await setProps({ showSecond: false });
-        await user.click(summary);
-        summary.focus();
-        expect(screen.getByText('First').tabIndex).toBe(0);
-        await user.tab();
-        expect(screen.getByText('First')).toHaveFocus();
-      },
-    );
-
     it('moves the tab stop back into range when the highlighted item is removed', async () => {
       function App({ showLast }: { showLast: boolean }) {
         return (

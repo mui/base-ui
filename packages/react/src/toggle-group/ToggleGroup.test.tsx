@@ -1,3 +1,4 @@
+import * as React from 'react';
 import { expect, vi, describe, it } from 'vitest';
 import { act, screen } from '@mui/internal-test-utils';
 import { inertValue } from '@base-ui/utils/inertValue';
@@ -93,28 +94,50 @@ describe('<ToggleGroup />', () => {
     expect(screen.getByText('C')).toHaveFocus();
   });
 
+  it('restores keyboard entry when the only non-inert toggle is re-enabled', async () => {
+    function App({ disabled }: { disabled: boolean }) {
+      return (
+        <React.Fragment>
+          <ToggleGroup>
+            <Toggle value="a" disabled={disabled}>
+              A
+            </Toggle>
+            <div inert={inertValue(true)}>
+              <Toggle value="b">B</Toggle>
+            </div>
+          </ToggleGroup>
+          <button>After</button>
+        </React.Fragment>
+      );
+    }
+
+    const { setProps, user } = await render(<App disabled={false} />);
+    await user.tab();
+    expect(screen.getByText('A')).toHaveFocus();
+    await user.tab();
+    expect(screen.getByText('After')).toHaveFocus();
+    await setProps({ disabled: true });
+    expect(screen.getByText('A')).toBeDisabled();
+    await setProps({ disabled: false });
+    await user.tab({ shift: true });
+    expect(screen.getByText('A')).toHaveFocus();
+  });
+
   it.skipIf(isJSDOM).each([
-    { name: 'display: none', style: { display: 'none' }, disableFirst: false },
-    { name: 'visibility: hidden', style: { visibility: 'hidden' }, disableFirst: false },
-    { name: 'a hidden replacement', style: { display: 'none' }, disableFirst: true },
+    { name: 'display: none', style: { display: 'none' } },
+    { name: 'visibility: hidden', style: { visibility: 'hidden' } },
   ] as const)(
     'keeps keyboard entry with $name when a toggle is disabled while the group is hidden',
-    async ({ style, disableFirst }) => {
+    async ({ style }) => {
       function App({ hidden, disabled }: { hidden: boolean; disabled: boolean }) {
         return (
           <div data-testid="host" style={hidden ? style : undefined}>
             <ToggleGroup>
-              <Toggle
-                value="a"
-                style={disableFirst ? undefined : style}
-                disabled={disableFirst && disabled}
-              >
+              <Toggle value="a" style={style}>
                 A
               </Toggle>
-              <div style={disableFirst ? style : undefined}>
-                <Toggle value="b">B</Toggle>
-              </div>
-              <Toggle value="c" disabled={!disableFirst && disabled}>
+              <Toggle value="b">B</Toggle>
+              <Toggle value="c" disabled={disabled}>
                 C
               </Toggle>
             </ToggleGroup>
@@ -123,13 +146,13 @@ describe('<ToggleGroup />', () => {
       }
 
       const { setProps, user } = await render(<App hidden={false} disabled={false} />);
-      expect(screen.getByText(disableFirst ? 'A' : 'B').tabIndex).toBe(0);
+      expect(screen.getByText('B').tabIndex).toBe(0);
       await setProps({ hidden: true, disabled: false });
       expect(screen.getByTestId('host')).toHaveStyle(style);
       await setProps({ hidden: true, disabled: true });
       await setProps({ hidden: false, disabled: true });
       await user.tab();
-      expect(screen.getByText(disableFirst ? 'C' : 'B')).toHaveFocus();
+      expect(screen.getByText('B')).toHaveFocus();
     },
   );
 

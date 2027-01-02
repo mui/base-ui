@@ -11,7 +11,7 @@ export interface CompositeRootContext {
    * Keyboard events that occur within this menu won't normally be captured by the CompositeRoot,
    * so they need to be forwarded manually using this function.
    */
-  relayKeyboardEvent: (event: React.KeyboardEvent<any>) => void;
+  relayKeyboardEvent: (event: React.KeyboardEvent<any>, trigger: Element | null) => void;
 }
 
 export const CompositeRootContext = React.createContext<CompositeRootContext | undefined>(

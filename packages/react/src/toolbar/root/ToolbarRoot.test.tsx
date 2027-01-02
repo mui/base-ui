@@ -388,19 +388,21 @@ describe('<Toolbar.Root />', () => {
     });
 
     it.each([
-      { name: 'first', first: true, key: '{ArrowLeft}' },
-      { name: 'last', first: false, key: '{ArrowRight}' },
+      { name: 'first', key: '{ArrowLeft}', expected: 'Redo' },
+      { name: 'middle', key: '{ArrowLeft}', expected: 'Undo' },
+      { name: 'last', key: '{ArrowRight}', expected: 'Undo' },
     ])(
-      'wraps from the $name input when it retains focus after being disabled',
-      async ({ first, key }) => {
+      'navigates from the $name input when it retains focus after being disabled',
+      async ({ name, key, expected }) => {
         function App({ disabled }: { disabled: boolean }) {
           const input = <Toolbar.Input disabled={disabled} focusableWhenDisabled={false} />;
           return (
             <Toolbar.Root>
-              {first && input}
+              {name === 'first' && input}
               <Toolbar.Button>Undo</Toolbar.Button>
+              {name === 'middle' && input}
               <Toolbar.Button>Redo</Toolbar.Button>
-              {!first && input}
+              {name === 'last' && input}
             </Toolbar.Root>
           );
         }
@@ -413,7 +415,7 @@ describe('<Toolbar.Root />', () => {
         expect(input).toHaveFocus();
         expect(input.tabIndex).toBe(-1);
         await user.keyboard(key);
-        expect(screen.getByText(first ? 'Redo' : 'Undo')).toHaveFocus();
+        expect(screen.getByText(expected)).toHaveFocus();
       },
     );
 

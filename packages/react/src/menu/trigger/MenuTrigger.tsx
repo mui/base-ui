@@ -79,6 +79,10 @@ export const MenuTrigger = fastComponentRef(function MenuTrigger(
   const tree = usePopupTree();
   const parentNodeId = usePopupParentNodeId();
 
+  const relayKeyboardEvent = useStableCallback((event: React.KeyboardEvent) => {
+    compositeRootContext?.relayKeyboardEvent(event, triggerElementRef.current);
+  });
+
   const { registerTrigger, isMountedByThisTrigger } = useTriggerDataForwarding(
     thisTriggerId,
     triggerElementRef,
@@ -90,7 +94,7 @@ export const MenuTrigger = fastComponentRef(function MenuTrigger(
       triggerTree: tree,
       triggerParentNodeId: parentNodeId,
       // Only a Menubar navigates between menus with keys pressed inside them.
-      keyboardEventRelay: isInMenubar ? compositeRootContext?.relayKeyboardEvent : undefined,
+      keyboardEventRelay: isInMenubar ? relayKeyboardEvent : undefined,
     },
   );
 
