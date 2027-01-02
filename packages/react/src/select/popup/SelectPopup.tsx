@@ -32,6 +32,9 @@ import { useCSPContext } from '../../internals/csp-context/CSPContext';
 import { useDirection } from '../../internals/direction-context/DirectionContext';
 import * as SelectPositionerCssVars from '../positioner/SelectPositionerCssVars';
 import { useSelectFilterImpl } from '../filter-root/SelectFilterContext';
+import { useLabelableContext } from '../../internals/labelable-provider/LabelableContext';
+import { resolveAriaLabelledBy } from '../../utils/resolveAriaLabelledBy';
+import { resolvePopupLabel } from '../../internals/resolvePopupLabel';
 
 const TRANSFORM_STYLE_RESETS = [
   ['transform', 'none'],
@@ -63,10 +66,12 @@ export const SelectPopupPlain = React.forwardRef(function SelectPopup(
   } = useSelectPositionerContext();
   const insideToolbar = useToolbarRootContext(true) != null;
   const direction = useDirection();
+  const { labelId: fieldLabelId } = useLabelableContext();
 
   const { nonce, disableStyleElements } = useCSPContext();
 
   const id = store.useField('id');
+  const labelId = store.useField('labelId');
   const open = store.useState('open');
   const openMethod = store.useField('openMethod');
   const instantType = store.useField('instantType');
@@ -393,6 +398,11 @@ export const SelectPopupPlain = React.forwardRef(function SelectPopup(
           role: 'listbox',
           'aria-multiselectable': multiple || undefined,
           'aria-readonly': readOnly || undefined,
+          'aria-labelledby': resolvePopupLabel(
+            elementProps,
+            null,
+            resolveAriaLabelledBy(fieldLabelId, labelId) ?? triggerElement?.id ?? null,
+          ),
           id: `${id}-list`,
         }),
     onKeyDown(event) {
