@@ -42,8 +42,6 @@ export interface UseCompositeRootParameters {
         elementsRef: React.RefObject<Array<HTMLElement | null>>,
       ) => number)
     | undefined;
-  highlightedIndex?: number | undefined;
-  onHighlightedIndexChange?: ((index: number) => void) | undefined;
   direction: TextDirection;
   rootRef?: React.Ref<Element> | undefined;
   /**
@@ -86,8 +84,6 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
     grid,
     onLoop,
     direction,
-    highlightedIndex: externalHighlightedIndex,
-    onHighlightedIndexChange: externalSetHighlightedIndex,
     rootRef: externalRef,
     enableHomeAndEndKeys,
     stopEventPropagation,
@@ -95,7 +91,7 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
     modifierKeys = EMPTY_ARRAY,
   } = params;
 
-  const [internalHighlightedIndex, internalSetHighlightedIndex] = React.useState(0);
+  const [highlightedIndex, setHighlightedIndex] = React.useState(0);
 
   const rootRef = React.useRef<HTMLElement | null>(null);
   const mergedRef = useMergedRefs(rootRef, externalRef);
@@ -103,8 +99,6 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
   const elementsRef = React.useRef<Array<HTMLElement | null>>([]);
   const tabStopRef = React.useRef<TabStop>({ element: null, index: 0, activeItem: undefined });
 
-  const highlightedIndex = externalHighlightedIndex ?? internalHighlightedIndex;
-  const setHighlightedIndex = externalSetHighlightedIndex ?? internalSetHighlightedIndex;
   const onHighlightedIndexChange = useStableCallback((index, shouldScrollIntoView?: boolean) => {
     const element = elementsRef.current[index] ?? null;
     tabStopRef.current.element = element;

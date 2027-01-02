@@ -22,7 +22,6 @@ export const TabsList = React.forwardRef(function TabsList(
 
   const { orientation, setTabMap, tabActivationDirection } = useTabsRootContext();
 
-  const [highlightedTabIndex, setHighlightedTabIndex] = React.useState(0);
   const [tabsListElement, setTabsListElement] = React.useState<HTMLElement | null>(null);
 
   const state: TabsListState = {
@@ -51,11 +50,9 @@ export const TabsList = React.forwardRef(function TabsList(
         refs={[forwardedRef, setTabsListElement]}
         props={[defaultProps, elementProps]}
         stateAttributesMapping={tabsStateAttributesMapping}
-        highlightedIndex={highlightedTabIndex}
         enableHomeAndEndKeys
         loopFocus={loopFocus}
         orientation={orientation}
-        onHighlightedIndexChange={setHighlightedTabIndex}
         onMapChange={setTabMap}
         disabledIndices={EMPTY_ARRAY}
       />

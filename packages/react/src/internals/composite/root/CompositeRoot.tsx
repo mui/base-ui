@@ -22,8 +22,6 @@ export function CompositeRoot<Metadata extends {}, State extends Record<string, 
     props = EMPTY_ARRAY as any[],
     state,
     stateAttributesMapping,
-    highlightedIndex: highlightedIndexProp,
-    onHighlightedIndexChange: onHighlightedIndexChangeProp,
     orientation,
     grid,
     loopFocus,
@@ -54,8 +52,6 @@ export function CompositeRoot<Metadata extends {}, State extends Record<string, 
     loopFocus,
     onLoop,
     orientation,
-    highlightedIndex: highlightedIndexProp,
-    onHighlightedIndexChange: onHighlightedIndexChangeProp,
     rootRef,
     stopEventPropagation,
     enableHomeAndEndKeys,
@@ -121,8 +117,6 @@ export interface CompositeRootProps<Metadata, State extends Record<string, any>>
         elementsRef: React.RefObject<Array<HTMLElement | null>>,
       ) => number)
     | undefined;
-  highlightedIndex?: number | undefined;
-  onHighlightedIndexChange?: ((index: number) => void) | undefined;
   enableHomeAndEndKeys?: boolean | undefined;
   onMapChange?: ((newMap: Map<Node, CompositeMetadata<Metadata>>) => void) | undefined;
   onKeyDown?: ((event: BaseUIEvent<React.KeyboardEvent>) => void) | undefined;
