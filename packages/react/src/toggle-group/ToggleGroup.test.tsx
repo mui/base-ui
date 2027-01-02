@@ -93,6 +93,46 @@ describe('<ToggleGroup />', () => {
     expect(screen.getByText('C')).toHaveFocus();
   });
 
+  it.skipIf(isJSDOM).each([
+    { name: 'display: none', style: { display: 'none' }, disableFirst: false },
+    { name: 'visibility: hidden', style: { visibility: 'hidden' }, disableFirst: false },
+    { name: 'a hidden replacement', style: { display: 'none' }, disableFirst: true },
+  ] as const)(
+    'keeps keyboard entry with $name when a toggle is disabled while the group is hidden',
+    async ({ style, disableFirst }) => {
+      function App({ hidden, disabled }: { hidden: boolean; disabled: boolean }) {
+        return (
+          <div data-testid="host" style={hidden ? style : undefined}>
+            <ToggleGroup>
+              <Toggle
+                value="a"
+                style={disableFirst ? undefined : style}
+                disabled={disableFirst && disabled}
+              >
+                A
+              </Toggle>
+              <div style={disableFirst ? style : undefined}>
+                <Toggle value="b">B</Toggle>
+              </div>
+              <Toggle value="c" disabled={!disableFirst && disabled}>
+                C
+              </Toggle>
+            </ToggleGroup>
+          </div>
+        );
+      }
+
+      const { setProps, user } = await render(<App hidden={false} disabled={false} />);
+      expect(screen.getByText(disableFirst ? 'A' : 'B').tabIndex).toBe(0);
+      await setProps({ hidden: true, disabled: false });
+      expect(screen.getByTestId('host')).toHaveStyle(style);
+      await setProps({ hidden: true, disabled: true });
+      await setProps({ hidden: false, disabled: true });
+      await user.tab();
+      expect(screen.getByText(disableFirst ? 'C' : 'B')).toHaveFocus();
+    },
+  );
+
   it('renders a `group`', async () => {
     await render(<ToggleGroup aria-label="My Toggle Group" />);
 

@@ -2,6 +2,7 @@ import { expect, vi, describe, it } from 'vitest';
 import * as React from 'react';
 import * as ReactDOM from 'react-dom';
 import { act, fireEvent, flushMicrotasks, screen, waitFor } from '@mui/internal-test-utils';
+import { inertValue } from '@base-ui/utils/inertValue';
 import { createRenderer, isJSDOM } from '#test-utils';
 import { DirectionProvider } from '../../../direction-provider';
 import { CompositeItem } from '../item/CompositeItem';
@@ -99,6 +100,47 @@ describe('Composite', () => {
 
       expect(item1).toHaveAttribute('tabindex', '0');
       expect(item1).toHaveFocus();
+    });
+
+    it('skips inert subtrees in both directions and keeps the destination tabbable', async () => {
+      const { user } = await render(
+        <CompositeRoot>
+          <CompositeItem tag="button">First</CompositeItem>
+          <div inert={inertValue(true)}>
+            <CompositeItem tag="button">Middle</CompositeItem>
+          </div>
+          <CompositeItem tag="button">Last</CompositeItem>
+        </CompositeRoot>,
+      );
+
+      await user.tab();
+      expect(screen.getByText('First')).toHaveFocus();
+      await user.keyboard('{ArrowRight}');
+      expect(screen.getByText('Last')).toHaveFocus();
+      expect(screen.getByText('Last').tabIndex).toBe(0);
+      await user.keyboard('{ArrowLeft}');
+      expect(screen.getByText('First')).toHaveFocus();
+      expect(screen.getByText('First').tabIndex).toBe(0);
+    });
+
+    it('keeps the current tab stop when the destination refuses focus', async () => {
+      const { user } = await render(
+        <CompositeRoot>
+          <CompositeItem tag="button">First</CompositeItem>
+          <CompositeItem tag="button">Second</CompositeItem>
+        </CompositeRoot>,
+      );
+      const first = screen.getByText('First');
+      const second = screen.getByText('Second');
+      const focus = vi.spyOn(second, 'focus').mockImplementation(() => {});
+
+      await user.tab();
+      expect(first).toHaveFocus();
+      await user.keyboard('{ArrowRight}');
+      expect(focus).toHaveBeenCalledOnce();
+      expect(first).toHaveFocus();
+      expect(first.tabIndex).toBe(0);
+      expect(second.tabIndex).toBe(-1);
     });
 
     it('uses an active item explicit index as the initial highlighted index', async () => {

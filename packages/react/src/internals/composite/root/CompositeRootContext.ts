@@ -3,7 +3,7 @@ import * as React from 'react';
 
 export interface CompositeRootContext {
   highlightedIndex: number;
-  onHighlightedIndexChange: (index: number, shouldScrollIntoView?: boolean) => void;
+  onHighlightedIndexChange: (index: number) => void;
   highlightItemOnHover: boolean;
   /**
    * Makes it possible to control composite components using events that don't originate from their children.

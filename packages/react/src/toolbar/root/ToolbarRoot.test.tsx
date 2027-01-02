@@ -3,7 +3,7 @@ import { expect, describe, it } from 'vitest';
 import { Toolbar } from '@base-ui/react/toolbar';
 import { DirectionProvider } from '@base-ui/react/direction-provider';
 import type { TextDirection } from '@base-ui/react/direction-provider';
-import { screen } from '@mui/internal-test-utils';
+import { act, screen } from '@mui/internal-test-utils';
 import { compositeTabStopTests, createRenderer, describeConformance, isJSDOM } from '#test-utils';
 import type { Orientation } from '../../internals/types';
 import { useToolbarRootContext } from './ToolbarRootContext';
@@ -386,6 +386,36 @@ describe('<Toolbar.Root />', () => {
       await user.tab({ shift: true });
       expect(screen.getByText('Save')).toHaveFocus();
     });
+
+    it.each([
+      { name: 'first', first: true, key: '{ArrowLeft}' },
+      { name: 'last', first: false, key: '{ArrowRight}' },
+    ])(
+      'wraps from the $name input when it retains focus after being disabled',
+      async ({ first, key }) => {
+        function App({ disabled }: { disabled: boolean }) {
+          const input = <Toolbar.Input disabled={disabled} focusableWhenDisabled={false} />;
+          return (
+            <Toolbar.Root>
+              {first && input}
+              <Toolbar.Button>Undo</Toolbar.Button>
+              <Toolbar.Button>Redo</Toolbar.Button>
+              {!first && input}
+            </Toolbar.Root>
+          );
+        }
+
+        const { setProps, user } = await render(<App disabled={false} />);
+        const input = screen.getByRole('textbox');
+        await act(async () => input.focus());
+        expect(input).toHaveFocus();
+        await setProps({ disabled: true });
+        expect(input).toHaveFocus();
+        expect(input.tabIndex).toBe(-1);
+        await user.keyboard(key);
+        expect(screen.getByText(first ? 'Redo' : 'Undo')).toHaveFocus();
+      },
+    );
 
     it('keeps an enabled item with focusableWhenDisabled={false} navigable', async () => {
       const { user } = await render(
