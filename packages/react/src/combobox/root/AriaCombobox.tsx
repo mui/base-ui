@@ -1207,13 +1207,17 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
     }
   }
 
-  function handleFieldValueChanged() {
+  function handleFieldValueChanged(previousValue: typeof fieldRawValue) {
     clearErrors(name);
     setDirty(isSelectedValueDirty(fieldRawValue, validityData.initialValue, isItemEqualToValue));
 
     validation.change(fieldRawValue);
 
-    if (inputTracksSelection) {
+    // A recreated object for the same item isn't a new selection, so it keeps the typed text.
+    if (
+      inputTracksSelection &&
+      !compareItemEquality(fieldRawValue, previousValue, isItemEqualToValue)
+    ) {
       syncInputToSelectedLabel();
     }
   }

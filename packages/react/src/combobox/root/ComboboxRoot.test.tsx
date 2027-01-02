@@ -6516,6 +6516,46 @@ describe('<Combobox.Root />', () => {
       expect(input).toHaveValue('Banana');
     });
 
+    it('keeps the typed text when an equal controlled value object is recreated', async () => {
+      const items = [
+        { id: 1, label: 'Apple' },
+        { id: 2, label: 'Banana' },
+      ];
+
+      function App() {
+        const [id, setId] = React.useState<number | undefined>(1);
+        const [, setSearch] = React.useState('');
+        const selected = items.find((item) => item.id === id);
+
+        return (
+          <React.Fragment>
+            <button onClick={() => setId(2)}>Select Banana</button>
+            <Combobox.Root
+              items={items}
+              // A new object on every render, including the ones caused by typing.
+              value={selected ? { ...selected } : null}
+              onValueChange={(value) => setId(value?.id)}
+              onInputValueChange={setSearch}
+              isItemEqualToValue={(item, value) => item.id === value.id}
+            >
+              <Combobox.Input />
+            </Combobox.Root>
+          </React.Fragment>
+        );
+      }
+
+      const { user } = await render(<App />);
+      const input = screen.getByRole<HTMLInputElement>('combobox');
+      expect(input).toHaveValue('Apple');
+
+      await user.type(input, 'ban', { initialSelectionStart: 0, initialSelectionEnd: 5 });
+      expect(input).toHaveValue('ban');
+
+      // Another item still replaces the text.
+      fireEvent.click(screen.getByRole('button', { name: 'Select Banana' }));
+      expect(input).toHaveValue('Banana');
+    });
+
     it('restores derived input after items load asynchronously', async () => {
       const { setProps } = await render(
         <Combobox.Root items={[]} value="banana">
