@@ -1,3 +1,4 @@
+import * as React from 'react';
 import { expect, vi, describe, it } from 'vitest';
 import { Toolbar } from '@base-ui/react/toolbar';
 import { NumberField } from '@base-ui/react/number-field';
@@ -15,7 +16,6 @@ const testCompositeContext: CompositeRootContext = {
   onHighlightedIndexChange: NOOP,
   highlightItemOnHover: false,
   relayKeyboardEvent: NOOP,
-  syncTabStop: NOOP,
 };
 
 const testToolbarContext: ToolbarRootContext = {
@@ -65,6 +65,46 @@ describe('<Toolbar.Input />', () => {
       await user.click(input);
       expect(input).toHaveFocus();
     });
+
+    it.each([
+      { name: 'initially disabled', initiallyDisabled: true },
+      { name: 'disabled while focused', initiallyDisabled: false },
+    ])(
+      'keeps the input out of the tab order after a label click when $name',
+      async ({ initiallyDisabled }) => {
+        function App({ disabled }: { disabled: boolean }) {
+          return (
+            <React.Fragment>
+              <label htmlFor="search">Search</label>
+              <Toolbar.Root>
+                <Toolbar.Button>Save</Toolbar.Button>
+                <Toolbar.Input id="search" focusableWhenDisabled={false} disabled={disabled} />
+              </Toolbar.Root>
+              <button>After</button>
+            </React.Fragment>
+          );
+        }
+
+        const { setProps, user } = await render(<App disabled={initiallyDisabled} />);
+        const input = screen.getByRole('textbox');
+        await user.tab();
+        await user.keyboard('{ArrowRight}');
+        expect(initiallyDisabled ? screen.getByText('Save') : input).toHaveFocus();
+        await setProps({ disabled: true });
+        expect(input).toHaveAttribute('aria-disabled', 'true');
+        expect(input.tabIndex).toBe(-1);
+        await user.tab();
+        expect(screen.getByText('After')).toHaveFocus();
+
+        await user.click(screen.getByText('Search'));
+        expect(input).toHaveFocus();
+        expect(input.tabIndex).toBe(-1);
+        await user.tab();
+        expect(screen.getByText('After')).toHaveFocus();
+        await user.tab({ shift: true });
+        expect(screen.getByText('Save')).toHaveFocus();
+      },
+    );
 
     it('prevents click default actions while disabled', async () => {
       function TestInput({ disabled }: { disabled: boolean }) {

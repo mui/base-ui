@@ -25,6 +25,7 @@ export { waitForPositioned } from './waitForPositioned';
 // Every test file loads this whole module, so suites that render components of their own are left out:
 // import `dialogPopupKeyTests`, `fieldControlConformanceTests`, `hiddenInputTypeTests`,
 // `nestedPopupKeyTests`, `popupListConformanceTests` and `portalConformanceTests` from their own files.
+export { compositeTabStopTests } from './compositeTabStopTests';
 export { describeConformance } from './describeConformance';
 export { detachedTriggersConformanceTests } from './detachedTriggersConformanceTests';
 export { dialogRootSharedTests } from './dialogRootSharedTests';

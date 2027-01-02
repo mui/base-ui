@@ -1,11 +1,13 @@
+import * as React from 'react';
 import { expect, vi, describe, it } from 'vitest';
 import { act, screen } from '@mui/internal-test-utils';
+import { inertValue } from '@base-ui/utils/inertValue';
 import { DirectionProvider } from '@base-ui/react/direction-provider';
 import type { TextDirection } from '@base-ui/react/direction-provider';
 import { ToggleGroup } from '@base-ui/react/toggle-group';
 import { Toggle } from '@base-ui/react/toggle';
 import { Toolbar } from '@base-ui/react/toolbar';
-import { createRenderer, describeConformance, isJSDOM } from '#test-utils';
+import { compositeTabStopTests, createRenderer, describeConformance, isJSDOM } from '#test-utils';
 import type { Orientation } from '../internals/types';
 
 describe('<ToggleGroup />', () => {
@@ -15,6 +17,144 @@ describe('<ToggleGroup />', () => {
     refInstanceof: window.HTMLDivElement,
     render,
   }));
+
+  compositeTabStopTests({
+    render,
+    group: (items) => <ToggleGroup>{items}</ToggleGroup>,
+    item: ({ key, ...props }) => <Toggle key={key} value={key} {...props} />,
+  });
+
+  it('settles when the render callback creates only disabled toggles', async () => {
+    await render(
+      <ToggleGroup
+        disabled
+        render={(props) => (
+          <div {...props}>
+            <Toggle value="a">A</Toggle>
+            <Toggle value="b">B</Toggle>
+          </div>
+        )}
+      />,
+    );
+
+    expect(screen.getByText('A')).toBeDisabled();
+    expect(screen.getByText('B')).toBeDisabled();
+  });
+
+  it('uses the new item order when the tab stop becomes disabled', async () => {
+    function App({ changed }: { changed: boolean }) {
+      return (
+        <ToggleGroup>
+          <Toggle value="a" disabled={changed}>
+            A
+          </Toggle>
+          {changed && <Toggle value="b">B</Toggle>}
+          <Toggle value="c">C</Toggle>
+        </ToggleGroup>
+      );
+    }
+
+    const { setProps, user } = await render(<App changed={false} />);
+    await user.tab();
+    expect(screen.getByText('A')).toHaveFocus();
+
+    await setProps({ changed: true });
+    expect(screen.getByText('A')).toBeDisabled();
+    expect(screen.getByText('B').tabIndex).toBe(0);
+  });
+
+  it.each([
+    { name: 'hidden without checkVisibility', wrapper: { hidden: true } },
+    { name: 'inert', wrapper: { inert: inertValue(true) } },
+  ])('skips a replacement that is $name when a toggle becomes disabled', async ({ wrapper }) => {
+    function App({ disabled }: { disabled: boolean }) {
+      return (
+        <ToggleGroup>
+          <Toggle value="a" disabled={disabled}>
+            A
+          </Toggle>
+          <div {...wrapper}>
+            <Toggle value="b">B</Toggle>
+          </div>
+          <Toggle value="c">C</Toggle>
+        </ToggleGroup>
+      );
+    }
+
+    const { setProps, user } = await render(<App disabled={false} />);
+    await act(async () => screen.getByText('A').focus());
+    expect(screen.getByText('A').tabIndex).toBe(0);
+    if ('hidden' in wrapper) {
+      Object.defineProperty(screen.getByText('B'), 'checkVisibility', { value: undefined });
+    }
+
+    await setProps({ disabled: true });
+    expect(screen.getByText('C').tabIndex).toBe(0);
+    await user.tab();
+    expect(screen.getByText('C')).toHaveFocus();
+  });
+
+  it('restores keyboard entry when the only non-inert toggle is re-enabled', async () => {
+    function App({ disabled }: { disabled: boolean }) {
+      return (
+        <React.Fragment>
+          <ToggleGroup>
+            <Toggle value="a" disabled={disabled}>
+              A
+            </Toggle>
+            <div inert={inertValue(true)}>
+              <Toggle value="b">B</Toggle>
+            </div>
+          </ToggleGroup>
+          <button>After</button>
+        </React.Fragment>
+      );
+    }
+
+    const { setProps, user } = await render(<App disabled={false} />);
+    await user.tab();
+    expect(screen.getByText('A')).toHaveFocus();
+    await user.tab();
+    expect(screen.getByText('After')).toHaveFocus();
+    await setProps({ disabled: true });
+    expect(screen.getByText('A')).toBeDisabled();
+    await setProps({ disabled: false });
+    await user.tab({ shift: true });
+    expect(screen.getByText('A')).toHaveFocus();
+  });
+
+  it.skipIf(isJSDOM).each([
+    { name: 'display: none', style: { display: 'none' } },
+    { name: 'visibility: hidden', style: { visibility: 'hidden' } },
+  ] as const)(
+    'keeps keyboard entry with $name when a toggle is disabled while the group is hidden',
+    async ({ style }) => {
+      function App({ hidden, disabled }: { hidden: boolean; disabled: boolean }) {
+        return (
+          <div data-testid="host" style={hidden ? style : undefined}>
+            <ToggleGroup>
+              <Toggle value="a" style={style}>
+                A
+              </Toggle>
+              <Toggle value="b">B</Toggle>
+              <Toggle value="c" disabled={disabled}>
+                C
+              </Toggle>
+            </ToggleGroup>
+          </div>
+        );
+      }
+
+      const { setProps, user } = await render(<App hidden={false} disabled={false} />);
+      expect(screen.getByText('B').tabIndex).toBe(0);
+      await setProps({ hidden: true, disabled: false });
+      expect(screen.getByTestId('host')).toHaveStyle(style);
+      await setProps({ hidden: true, disabled: true });
+      await setProps({ hidden: false, disabled: true });
+      await user.tab();
+      expect(screen.getByText('B')).toHaveFocus();
+    },
+  );
 
   it('renders a `group`', async () => {
     await render(<ToggleGroup aria-label="My Toggle Group" />);

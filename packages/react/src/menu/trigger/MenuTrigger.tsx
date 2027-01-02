@@ -16,6 +16,7 @@ import { useRenderElement } from '../../internals/useRenderElement';
 import type { BaseUIComponentProps, HTMLProps, NativeButtonProps } from '../../internals/types';
 import { useButton } from '../../internals/use-button/useButton';
 import { isMouseWithinBounds } from '../../utils/getPseudoElementBounds';
+import { useCompositeListContext } from '../../internals/composite/list/CompositeListContext';
 import { useCompositeRootContext } from '../../internals/composite/root/CompositeRootContext';
 import { findRootOwnerId } from '../utils/findRootOwnerId';
 import { usePopupHandleStore } from '../../utils/popups/usePopupHandleStore';
@@ -78,6 +79,10 @@ export const MenuTrigger = fastComponentRef(function MenuTrigger(
   const tree = usePopupTree();
   const parentNodeId = usePopupParentNodeId();
 
+  const relayKeyboardEvent = useStableCallback((event: React.KeyboardEvent) => {
+    compositeRootContext?.relayKeyboardEvent(event, triggerElementRef.current);
+  });
+
   const { registerTrigger, isMountedByThisTrigger } = useTriggerDataForwarding(
     thisTriggerId,
     triggerElementRef,
@@ -89,7 +94,7 @@ export const MenuTrigger = fastComponentRef(function MenuTrigger(
       triggerTree: tree,
       triggerParentNodeId: parentNodeId,
       // Only a Menubar navigates between menus with keys pressed inside them.
-      keyboardEventRelay: isInMenubar ? compositeRootContext?.relayKeyboardEvent : undefined,
+      keyboardEventRelay: isInMenubar ? relayKeyboardEvent : undefined,
     },
   );
 
@@ -99,6 +104,15 @@ export const MenuTrigger = fastComponentRef(function MenuTrigger(
   const rootDisabled = rootContext?.store === store ? contextDisabled : storeDisabled;
 
   const disabled = disabledProp || rootDisabled || (isInMenubar && parent.context.disabled);
+
+  // A menu can disable its trigger independently of the menubar or toolbar it belongs to.
+  const { invalidate } = useCompositeListContext();
+  const inComposite = compositeRootContext !== undefined;
+  useIsoLayoutEffect(() => {
+    if (inComposite) {
+      invalidate();
+    }
+  }, [inComposite, invalidate, disabled]);
 
   const { getButtonProps, buttonRef } = useButton({
     disabled,

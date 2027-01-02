@@ -8,7 +8,13 @@ import { Fieldset } from '@base-ui/react/fieldset';
 import { Form } from '@base-ui/react/form';
 import { DirectionProvider } from '@base-ui/react/direction-provider';
 import type { TextDirection } from '@base-ui/react/direction-provider';
-import { isJSDOM, createFormDataSpy, createRenderer, describeConformance } from '#test-utils';
+import {
+  compositeTabStopTests,
+  isJSDOM,
+  createFormDataSpy,
+  createRenderer,
+  describeConformance,
+} from '#test-utils';
 import { act, screen, fireEvent } from '@mui/internal-test-utils';
 
 describe('<RadioGroup />', () => {
@@ -18,6 +24,14 @@ describe('<RadioGroup />', () => {
     refInstanceof: window.HTMLDivElement,
     render,
   }));
+
+  compositeTabStopTests({
+    render,
+    group: (items) => <RadioGroup>{items}</RadioGroup>,
+    item: ({ key, ...props }) => (
+      <Radio.Root key={key} value={key} nativeButton render={<button />} {...props} />
+    ),
+  });
 
   describe('extra props', () => {
     it('can override the built-in attributes', async () => {
@@ -1004,6 +1018,104 @@ describe('<RadioGroup />', () => {
         </RadioGroup>
       );
     }
+
+    function ControlledGroup({
+      disabled,
+      nativeButton = false,
+    }: {
+      disabled: boolean;
+      nativeButton?: boolean;
+    }) {
+      return (
+        <React.Fragment>
+          <RadioGroup value="b">
+            <Radio.Root value="a">A</Radio.Root>
+            <Radio.Root value="b">B</Radio.Root>
+            <Radio.Root
+              value="c"
+              disabled={disabled}
+              nativeButton={nativeButton}
+              render={nativeButton ? <button /> : <span />}
+            >
+              C
+            </Radio.Root>
+          </RadioGroup>
+          <button>After</button>
+        </React.Fragment>
+      );
+    }
+
+    it.each([
+      { name: 'while focused', disableBeforeBlur: true, nativeButton: false },
+      { name: 'while focused as a native button', disableBeforeBlur: true, nativeButton: true },
+      { name: 'after focus leaves', disableBeforeBlur: false, nativeButton: false },
+    ])(
+      'returns to the checked radio after disabling another radio $name and re-enabling it',
+      async ({ disableBeforeBlur, nativeButton }) => {
+        const { setProps, user } = await render(
+          <ControlledGroup disabled={false} nativeButton={nativeButton} />,
+        );
+        const checked = screen.getByText('B');
+        const unchecked = screen.getByText('C');
+        const after = screen.getByText('After');
+
+        await user.tab();
+        expect(checked).toHaveFocus();
+        await user.keyboard('{ArrowRight}');
+        expect(unchecked).toHaveFocus();
+        expect(unchecked.tabIndex).toBe(0);
+        expect(checked).toBeChecked();
+
+        if (!disableBeforeBlur) {
+          await user.tab();
+        }
+        expect(disableBeforeBlur ? unchecked : after).toHaveFocus();
+
+        await setProps({ disabled: true });
+        expect(unchecked.tabIndex).toBe(-1);
+        expect(checked.tabIndex).toBe(0);
+
+        after.focus();
+        expect(after).toHaveFocus();
+
+        await setProps({ disabled: false });
+        await user.tab({ shift: true });
+        expect(checked).toHaveFocus();
+      },
+    );
+
+    it('navigates from the focused radio when disabling it moves the tab stop', async () => {
+      const { setProps, user } = await render(<ControlledGroup disabled={false} />);
+      await user.tab();
+      await user.keyboard('{ArrowRight}');
+      await setProps({ disabled: true });
+      expect(screen.getByText('C')).toHaveFocus();
+      expect(screen.getByText('B').tabIndex).toBe(0);
+
+      await user.keyboard('{ArrowLeft}');
+      expect(screen.getByText('B')).toHaveFocus();
+    });
+
+    it('keeps keyboard entry on an enabled radio when the new checked radio is disabled', async () => {
+      function Options({ value }: { value: string }) {
+        return (
+          <RadioGroup value={value}>
+            <Radio.Root value="a">A</Radio.Root>
+            <Radio.Root value="b" disabled>
+              B
+            </Radio.Root>
+            <Radio.Root value="c">C</Radio.Root>
+          </RadioGroup>
+        );
+      }
+
+      const { setProps, user } = await render(<Options value="c" />);
+      expect(screen.getByText('C').tabIndex).toBe(0);
+      await setProps({ value: 'b' });
+      expect(screen.getByText('B')).toBeChecked();
+      await user.tab();
+      expect([screen.getByText('A'), screen.getByText('C')]).toContain(document.activeElement);
+    });
 
     it('moves the tab stop to the checked radio when the value changes from outside the group', async () => {
       const { setProps, user } = await render(<Group value="a" />);

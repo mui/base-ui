@@ -20,7 +20,6 @@ const testCompositeContext: CompositeRootContext = {
   onHighlightedIndexChange: NOOP,
   highlightItemOnHover: false,
   relayKeyboardEvent: NOOP,
-  syncTabStop: NOOP,
 };
 
 const testToolbarContext: ToolbarRootContext = {
@@ -315,6 +314,34 @@ describe('<Toolbar.Button />', () => {
     });
 
     describe('Menu', () => {
+      it('keeps an enabled toolbar button reachable when the menu disables its trigger', async () => {
+        function App({ busy }: { busy: boolean }) {
+          return (
+            <React.Fragment>
+              <button>Before</button>
+              <Toolbar.Root>
+                <Menu.Root disabled={busy}>
+                  <Toolbar.Button render={<Menu.Trigger />}>Menu</Toolbar.Button>
+                </Menu.Root>
+                <Toolbar.Button>Save</Toolbar.Button>
+              </Toolbar.Root>
+              <button>After</button>
+            </React.Fragment>
+          );
+        }
+
+        const { setProps, user } = await render(<App busy={false} />);
+        await user.tab();
+        await user.tab();
+        expect(screen.getByText('Menu')).toHaveFocus();
+        await user.tab();
+        expect(screen.getByText('After')).toHaveFocus();
+        await setProps({ busy: true });
+        expect(screen.getByText('Menu')).toHaveAttribute('disabled');
+        await user.tab({ shift: true });
+        expect(screen.getByText('Save')).toHaveFocus();
+      });
+
       it('renders a menu trigger', async () => {
         await render(
           <Toolbar.Root>

@@ -366,22 +366,30 @@ export function getGridCellIndices(
   return cellMap.flatMap((index, cellIndex) => (indices.includes(index) ? [cellIndex] : []));
 }
 
+// An explicit policy (such as Toolbar's focusableWhenDisabled) overrides aria-disabled.
+export function isMarkedDisabled(
+  element: HTMLElement | null,
+  index: number,
+  disabledIndices?: DisabledIndices,
+) {
+  if (!disabledIndices) {
+    return element != null && isElementDisabled(element);
+  }
+  return typeof disabledIndices === 'function'
+    ? disabledIndices(index)
+    : disabledIndices.includes(index);
+}
+
 export function isListIndexDisabled(
   list: ReadonlyArray<HTMLElement | null>,
   index: number,
   disabledIndices?: DisabledIndices,
   ignoreAncestorVisibility = false,
 ) {
-  const isExplicitlyDisabled =
-    typeof disabledIndices === 'function'
-      ? disabledIndices(index)
-      : disabledIndices?.includes(index);
-
-  if (isExplicitlyDisabled) {
+  const element = list[index];
+  if (isMarkedDisabled(element, index, disabledIndices)) {
     return true;
   }
-
-  const element = list[index];
   if (!element) {
     return false;
   }
@@ -389,7 +397,7 @@ export function isListIndexDisabled(
   // A natively disabled element can never receive focus, so it must always be
   // skipped, even when `disabledIndices` marks it as enabled. Only
   // `aria-disabled` items can be focusable-while-disabled.
-  if (element.matches(':disabled') || (!disabledIndices && isElementDisabled(element))) {
+  if (element.matches(':disabled')) {
     return true;
   }
 

@@ -17,7 +17,7 @@ export type { CompositeMetadata } from './CompositeListModel';
 export function useCompositeList<Metadata>(
   params: UseCompositeListParameters<Metadata>,
 ): CompositeListContextValue<Metadata> {
-  const { elementsRef, labelsRef, onMapChange } = params;
+  const { elementsRef, labelsRef, onMapChange, onFlush } = params;
 
   const requestFlush = useForcedRerendering();
   const list = useRefWithInit(
@@ -32,6 +32,7 @@ export function useCompositeList<Metadata>(
 
     if (list.dirty) {
       list.flush();
+      onFlush?.();
     }
   });
 
@@ -56,7 +57,10 @@ export interface CompositeListState {}
 export interface UseCompositeListParameters<Metadata> extends Omit<
   CompositeListModelParameters<Metadata>,
   'requestFlush'
-> {}
+> {
+  /** Called after pending registrations and item changes have been flushed. */
+  onFlush?: (() => void) | undefined;
+}
 
 export interface CompositeListProps<Metadata> extends UseCompositeListParameters<Metadata> {
   children: React.ReactNode;

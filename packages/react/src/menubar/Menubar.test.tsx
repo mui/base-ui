@@ -2,6 +2,7 @@ import { afterEach, expect, vi, describe, beforeEach, it, onTestFinished } from 
 import * as React from 'react';
 import { act, fireEvent, screen, waitFor } from '@mui/internal-test-utils';
 import {
+  compositeTabStopTests,
   createRenderer,
   describeConformance,
   isJSDOM,
@@ -23,6 +24,16 @@ describe('<Menubar />', () => {
   });
 
   const { render } = createRenderer();
+
+  compositeTabStopTests({
+    render,
+    group: (items) => <Menubar>{items}</Menubar>,
+    item: ({ key, ...props }) => (
+      <Menu.Root key={key}>
+        <Menu.Trigger {...props} />
+      </Menu.Root>
+    ),
+  });
 
   describeConformance(<Menubar />, () => ({
     render: (node) => {
@@ -250,12 +261,13 @@ describe('<Menubar />', () => {
   );
 
   async function renderForNavigation(element: React.JSX.Element) {
-    const { user } = await render(element);
+    const { user, setProps } = await render(element);
     if (isJSDOM) {
-      return { user };
+      return { user, setProps };
     }
     const { userEvent: browserUser } = await import('vitest/browser');
     return {
+      setProps,
       user: {
         click: (target: HTMLElement) => act(() => browserUser.click(target)),
         keyboard: (keys: string) => act(() => browserUser.keyboard(keys)),
@@ -1319,6 +1331,24 @@ describe('<Menubar />', () => {
   });
 
   describe('disabled state', () => {
+    it('navigates from the open menu when its trigger becomes disabled', async () => {
+      const { user, setProps } = await renderForNavigation(
+        <ContainedTriggerMenubar fileDisabled={false} />,
+      );
+      await user.keyboard('{Tab}{ArrowDown}');
+      const fileItem = await screen.findByTestId('file-item-1');
+      await waitFor(() => expect(fileItem).toHaveFocus());
+
+      await setProps({ fileDisabled: true });
+      expect(screen.getByTestId('file-trigger')).toBeDisabled();
+      expect(screen.getByTestId('edit-trigger').tabIndex).toBe(0);
+      expect(fileItem).toHaveFocus();
+      await user.keyboard('{ArrowRight}');
+      await waitFor(() =>
+        expect(screen.getByTestId('edit-trigger')).toHaveAttribute('aria-expanded', 'true'),
+      );
+    });
+
     it('keeps the menubar reachable when the first trigger is disabled', async () => {
       const { user } = await render(
         <Menubar style={{ display: 'flex' }}>
@@ -1388,13 +1418,16 @@ describe('<Menubar />', () => {
 });
 
 function ContainedTriggerMenubar({
+  fileDisabled,
   onFileOpenChange,
   ...props
-}: Menubar.Props & { onFileOpenChange?: Menu.Root.Props['onOpenChange'] }) {
+}: Menubar.Props & { fileDisabled?: boolean; onFileOpenChange?: Menu.Root.Props['onOpenChange'] }) {
   return (
     <Menubar {...props} style={{ width: 'max-content', display: 'flex' }}>
       <Menu.Root onOpenChange={onFileOpenChange}>
-        <Menu.Trigger data-testid="file-trigger">File</Menu.Trigger>
+        <Menu.Trigger data-testid="file-trigger" disabled={fileDisabled}>
+          File
+        </Menu.Trigger>
         <Menu.Portal>
           <Menu.Positioner data-testid="file-menu">
             <Menu.Popup>

@@ -1,9 +1,10 @@
+import * as React from 'react';
 import { expect, describe, it } from 'vitest';
 import { Toolbar } from '@base-ui/react/toolbar';
 import { DirectionProvider } from '@base-ui/react/direction-provider';
 import type { TextDirection } from '@base-ui/react/direction-provider';
-import { screen } from '@mui/internal-test-utils';
-import { createRenderer, describeConformance, isJSDOM } from '#test-utils';
+import { act, screen } from '@mui/internal-test-utils';
+import { compositeTabStopTests, createRenderer, describeConformance, isJSDOM } from '#test-utils';
 import type { Orientation } from '../../internals/types';
 import { useToolbarRootContext } from './ToolbarRootContext';
 
@@ -14,6 +15,120 @@ describe('<Toolbar.Root />', () => {
     refInstanceof: window.HTMLDivElement,
     render,
   }));
+
+  compositeTabStopTests({
+    render,
+    group: (items) => <Toolbar.Root>{items}</Toolbar.Root>,
+    item: ({ key, ...props }) => (
+      <Toolbar.Button key={key} focusableWhenDisabled={false} {...props} />
+    ),
+  });
+
+  compositeTabStopTests({
+    render,
+    group: (items) => <Toolbar.Root>{items}</Toolbar.Root>,
+    item: ({ key, ...props }) => <Toolbar.Button key={key} {...props} />,
+    focusableWhenDisabled: true,
+  });
+
+  it('uses the new focusability of a disabled replacement in the same update', async () => {
+    function App({ busy }: { busy: boolean }) {
+      return (
+        <Toolbar.Root>
+          <Toolbar.Button disabled={busy} focusableWhenDisabled={false}>
+            Undo
+          </Toolbar.Button>
+          <Toolbar.Button disabled focusableWhenDisabled={busy}>
+            Redo
+          </Toolbar.Button>
+          <Toolbar.Button>Save</Toolbar.Button>
+        </Toolbar.Root>
+      );
+    }
+
+    const { setProps, user } = await render(<App busy={false} />);
+    expect(screen.getByText('Undo').tabIndex).toBe(0);
+    expect(screen.getByText('Redo')).toBeDisabled();
+    await setProps({ busy: true });
+    expect(screen.getByText('Undo')).toBeDisabled();
+    expect(screen.getByText('Redo')).toHaveAttribute('aria-disabled', 'true');
+    await user.tab();
+    expect(screen.getByText('Redo')).toHaveFocus();
+  });
+
+  it.skipIf(isJSDOM).each([
+    { name: 'display: none', style: { display: 'none' } },
+    { name: 'visibility: hidden', style: { visibility: 'hidden' } },
+  ] as const)(
+    'keeps keyboard entry when disabling the focused button applies $name',
+    async ({ style }) => {
+      function App() {
+        const [busy, setBusy] = React.useState(false);
+        return (
+          <React.Fragment>
+            <button>Before</button>
+            <Toolbar.Root>
+              <Toolbar.Button
+                disabled={busy}
+                style={busy ? style : undefined}
+                onClick={() => setBusy(true)}
+              >
+                Run
+              </Toolbar.Button>
+              <Toolbar.Button>Save</Toolbar.Button>
+            </Toolbar.Root>
+            <button>After</button>
+          </React.Fragment>
+        );
+      }
+
+      const { user } = await render(<App />);
+      const run = screen.getByText('Run');
+      const save = screen.getByText('Save');
+      const before = screen.getByText('Before');
+      before.focus();
+      await user.tab();
+      expect(run).toHaveFocus();
+      expect(save.tabIndex).toBe(-1);
+
+      await user.keyboard('{Enter}');
+      expect(run).toHaveAttribute('aria-disabled', 'true');
+      expect(run).toHaveStyle(style);
+      expect(run.tabIndex).toBe(-1);
+      before.focus();
+      await user.tab();
+      expect(save).toHaveFocus();
+      await user.tab();
+      expect(screen.getByText('After')).toHaveFocus();
+      await user.tab({ shift: true });
+      expect(save).toHaveFocus();
+    },
+  );
+
+  it('skips replacements inside a disabled fieldset when a button becomes disabled', async () => {
+    function App({ disabled }: { disabled: boolean }) {
+      return (
+        <Toolbar.Root>
+          <Toolbar.Button disabled={disabled} focusableWhenDisabled={false}>
+            Undo
+          </Toolbar.Button>
+          <fieldset disabled>
+            <Toolbar.Button disabled>Redo</Toolbar.Button>
+          </fieldset>
+          <Toolbar.Button>Save</Toolbar.Button>
+        </Toolbar.Root>
+      );
+    }
+
+    const { setProps, user } = await render(<App disabled={false} />);
+    expect(screen.getByText('Undo').tabIndex).toBe(0);
+    expect(screen.getByText('Redo')).toBeDisabled();
+
+    await setProps({ disabled: true });
+    expect(screen.getByText('Undo')).toBeDisabled();
+    await user.tab();
+    expect(screen.getByText('Save')).toHaveFocus();
+  });
 
   describe('ARIA attributes', () => {
     it('has role="toolbar"', async () => {
@@ -276,6 +391,82 @@ describe('<Toolbar.Root />', () => {
       await user.keyboard('[ArrowRight]');
       expect(button2).toHaveFocus();
     });
+
+    it.each([
+      {
+        name: 'input',
+        control: (disabled: boolean) => (
+          <Toolbar.Input defaultValue="" disabled={disabled} focusableWhenDisabled={false} />
+        ),
+      },
+      {
+        name: 'non-native button',
+        control: (disabled: boolean) => (
+          <Toolbar.Button
+            render={<div />}
+            nativeButton={false}
+            disabled={disabled}
+            focusableWhenDisabled={false}
+          />
+        ),
+      },
+    ])('moves the tab stop off a focused $name that becomes disabled', async ({ control }) => {
+      function App({ disabled }: { disabled: boolean }) {
+        return (
+          <React.Fragment>
+            <Toolbar.Root>
+              {control(disabled)}
+              <Toolbar.Button>Save</Toolbar.Button>
+            </Toolbar.Root>
+            <button>After</button>
+          </React.Fragment>
+        );
+      }
+
+      const { setProps, user } = await render(<App disabled={false} />);
+      await user.tab();
+      const first = screen.getByRole('toolbar').firstElementChild;
+      expect(first).toHaveFocus();
+
+      await setProps({ disabled: true });
+      expect(first).toHaveAttribute('aria-disabled', 'true');
+      expect(first).toHaveAttribute('tabindex', '-1');
+      screen.getByText('After').focus();
+      await user.tab({ shift: true });
+      expect(screen.getByText('Save')).toHaveFocus();
+    });
+
+    it.each([
+      { name: 'first', key: '{ArrowLeft}', expected: 'Redo' },
+      { name: 'middle', key: '{ArrowLeft}', expected: 'Undo' },
+      { name: 'last', key: '{ArrowRight}', expected: 'Undo' },
+    ])(
+      'navigates from the $name input when it retains focus after being disabled',
+      async ({ name, key, expected }) => {
+        function App({ disabled }: { disabled: boolean }) {
+          const input = <Toolbar.Input disabled={disabled} focusableWhenDisabled={false} />;
+          return (
+            <Toolbar.Root>
+              {name === 'first' && input}
+              <Toolbar.Button>Undo</Toolbar.Button>
+              {name === 'middle' && input}
+              <Toolbar.Button>Redo</Toolbar.Button>
+              {name === 'last' && input}
+            </Toolbar.Root>
+          );
+        }
+
+        const { setProps, user } = await render(<App disabled={false} />);
+        const input = screen.getByRole('textbox');
+        await act(async () => input.focus());
+        expect(input).toHaveFocus();
+        await setProps({ disabled: true });
+        expect(input).toHaveFocus();
+        expect(input.tabIndex).toBe(-1);
+        await user.keyboard(key);
+        expect(screen.getByText(expected)).toHaveFocus();
+      },
+    );
 
     it('keeps an enabled item with focusableWhenDisabled={false} navigable', async () => {
       const { user } = await render(

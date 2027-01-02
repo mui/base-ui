@@ -6,6 +6,7 @@ import {
   getGridNavigatedIndex,
   isListIndexDisabled,
 } from '../listIndex';
+import type { DisabledIndices } from '../listIndex';
 import { ARROW_DOWN, ARROW_LEFT, ARROW_RIGHT } from '../composite';
 
 type CompositeGridElementsRef = React.RefObject<Array<HTMLElement | null>>;
@@ -35,7 +36,7 @@ export interface CompositeGridNavigationState {
   orientation: 'horizontal' | 'vertical' | 'both';
   loopFocus: boolean;
   onLoop?: CompositeGridOnLoop | undefined;
-  disabledIndices?: number[] | undefined;
+  disabledIndices?: DisabledIndices | undefined;
   rtl: boolean;
 }
 
@@ -93,10 +94,9 @@ export function gridNavigation(config: CompositeGridConfig): CompositeGridNaviga
         // Treat undefined gaps as disabled so navigation cannot land in them.
         disabledIndices: getGridCellIndices(
           [
-            ...(disabledIndices ||
-              elementsRef.current.map((_, index) =>
-                isListIndexDisabled(elementsRef.current, index) ? index : undefined,
-              )),
+            ...elementsRef.current.map((_, index) =>
+              isListIndexDisabled(elementsRef.current, index, disabledIndices) ? index : undefined,
+            ),
             undefined,
           ],
           cellMap,

@@ -349,19 +349,15 @@ describe('<Tabs.Root />', () => {
       expect(tabs[3]).toHaveAttribute('aria-selected', 'false');
     });
 
-    it('should still honor explicit defaultValue even if it points to a disabled tab', async () => {
+    it('selects a disabled default tab and makes it the initial tab stop', async () => {
       await render(
-        <Tabs.Root defaultValue={0}>
+        <Tabs.Root defaultValue={1}>
           <Tabs.List>
-            <Tabs.Tab value={0} disabled data-testid="tab-0">
-              Tab 0
-            </Tabs.Tab>
-            <Tabs.Tab value={1} data-testid="tab-1">
+            <Tabs.Tab value={0}>Tab 0</Tabs.Tab>
+            <Tabs.Tab value={1} disabled>
               Tab 1
             </Tabs.Tab>
-            <Tabs.Tab value={2} data-testid="tab-2">
-              Tab 2
-            </Tabs.Tab>
+            <Tabs.Tab value={2}>Tab 2</Tabs.Tab>
           </Tabs.List>
           <Tabs.Panel value={0}>Panel 0</Tabs.Panel>
           <Tabs.Panel value={1}>Panel 1</Tabs.Panel>
@@ -370,11 +366,10 @@ describe('<Tabs.Root />', () => {
       );
 
       const tabs = screen.getAllByRole('tab');
-
-      // The explicitly set disabled tab should be selected
-      expect(tabs[0]).toHaveAttribute('aria-selected', 'true');
-      expect(tabs[1]).toHaveAttribute('aria-selected', 'false');
+      expect(tabs[0]).toHaveAttribute('aria-selected', 'false');
+      expect(tabs[1]).toHaveAttribute('aria-selected', 'true');
       expect(tabs[2]).toHaveAttribute('aria-selected', 'false');
+      expect(tabs.map((tab) => tab.tabIndex)).toEqual([-1, 0, -1]);
     });
 
     it('continues honoring an initially disabled explicit defaultValue after defaultValue changes', async () => {
@@ -430,39 +425,39 @@ describe('<Tabs.Root />', () => {
       expect(tabs[2]).toHaveAttribute('aria-selected', 'false');
     });
 
-    it('does not set tabIndex=0 on disabled tabs when they are programmatically selected', async () => {
-      const { setProps } = await render(
-        <Tabs.Root value={1}>
-          <Tabs.List>
-            <Tabs.Tab value={0} disabled>
-              Tab 0
-            </Tabs.Tab>
-            <Tabs.Tab value={1}>Tab 1</Tabs.Tab>
-            <Tabs.Tab value={2}>Tab 2</Tabs.Tab>
-          </Tabs.List>
-          <Tabs.Panel value={0}>Panel 0</Tabs.Panel>
-          <Tabs.Panel value={1}>Panel 1</Tabs.Panel>
-          <Tabs.Panel value={2}>Panel 2</Tabs.Panel>
-        </Tabs.Root>,
-      );
+    it('moves the tab stop to a programmatically selected tab when it becomes enabled', async () => {
+      function App({ value, disabled }: { value: number; disabled: boolean }) {
+        return (
+          <Tabs.Root value={value}>
+            <Tabs.List>
+              <Tabs.Tab value={0} disabled={disabled}>
+                Tab 0
+              </Tabs.Tab>
+              <Tabs.Tab value={1}>Tab 1</Tabs.Tab>
+              <Tabs.Tab value={2}>Tab 2</Tabs.Tab>
+            </Tabs.List>
+            <Tabs.Panel value={0}>Panel 0</Tabs.Panel>
+            <Tabs.Panel value={1}>Panel 1</Tabs.Panel>
+            <Tabs.Panel value={2}>Panel 2</Tabs.Panel>
+          </Tabs.Root>
+        );
+      }
 
+      const { setProps } = await render(<App value={1} disabled />);
       const tabs = screen.getAllByRole('tab');
+      expect(tabs[1]).toHaveAttribute('aria-selected', 'true');
+      expect(tabs.map((tab) => tab.tabIndex)).toEqual([-1, 0, -1]);
 
-      // Initially, tab 1 is selected and should be highlighted (tabIndex=0)
-      expect(tabs[1]).toHaveAttribute('tabindex', '0');
-      expect(tabs[0]).toHaveAttribute('tabindex', '-1');
-      expect(tabs[2]).toHaveAttribute('tabindex', '-1');
-
-      // Programmatically select the disabled tab 0
       await setProps({ value: 0 });
-      await flushMicrotasks();
 
-      // The disabled tab should be selected but NOT highlighted (tabIndex should remain -1)
       expect(tabs[0]).toHaveAttribute('aria-selected', 'true');
-      expect(tabs[0]).toHaveAttribute('tabindex', '-1');
+      expect(tabs[0]).toHaveAttribute('aria-disabled', 'true');
+      expect(tabs.map((tab) => tab.tabIndex)).toEqual([-1, 0, -1]);
 
-      // The previously highlighted tab should retain the highlight
-      expect(tabs[1]).toHaveAttribute('tabindex', '0');
+      await setProps({ value: 0, disabled: false });
+
+      expect(tabs[0]).toHaveAttribute('aria-selected', 'true');
+      expect(tabs.map((tab) => tab.tabIndex)).toEqual([0, -1, -1]);
     });
 
     it('does not select any tab when all tabs are disabled', async () => {

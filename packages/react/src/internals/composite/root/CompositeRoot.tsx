@@ -9,6 +9,7 @@ import { useRenderElement } from '../../useRenderElement';
 import type { UseRenderElementComponentProps } from '../../useRenderElement';
 import type { BaseUIComponentProps, BaseUIEvent } from '../../types';
 import type { ModifierKey } from '../composite';
+import type { DisabledIndices } from '../listIndex';
 import type { CompositeGridNavigator } from './gridNavigation';
 import { useDirection } from '../../direction-context/DirectionContext';
 import type { StateAttributesMapping } from '../../getStateAttributesProps';
@@ -21,14 +22,12 @@ export function CompositeRoot<Metadata extends {}, State extends Record<string, 
     props = EMPTY_ARRAY as any[],
     state,
     stateAttributesMapping,
-    highlightedIndex: highlightedIndexProp,
-    onHighlightedIndexChange: onHighlightedIndexChangeProp,
     orientation,
     grid,
     loopFocus,
     onLoop,
     enableHomeAndEndKeys,
-    onMapChange: onMapChangeProp,
+    onMapChange,
     stopEventPropagation = true,
     rootRef,
     disabledIndices,
@@ -46,16 +45,13 @@ export function CompositeRoot<Metadata extends {}, State extends Record<string, 
     highlightedIndex,
     onHighlightedIndexChange,
     elementsRef,
-    onMapChange: onMapChangeUnwrapped,
+    resolveTabStop,
     relayKeyboardEvent,
-    syncTabStop,
   } = useCompositeRoot({
     grid,
     loopFocus,
     onLoop,
     orientation,
-    highlightedIndex: highlightedIndexProp,
-    onHighlightedIndexChange: onHighlightedIndexChangeProp,
     rootRef,
     stopEventPropagation,
     enableHomeAndEndKeys,
@@ -77,25 +73,16 @@ export function CompositeRoot<Metadata extends {}, State extends Record<string, 
       onHighlightedIndexChange,
       highlightItemOnHover,
       relayKeyboardEvent,
-      syncTabStop,
     }),
-    [
-      highlightedIndex,
-      onHighlightedIndexChange,
-      highlightItemOnHover,
-      relayKeyboardEvent,
-      syncTabStop,
-    ],
+    [highlightedIndex, onHighlightedIndexChange, highlightItemOnHover, relayKeyboardEvent],
   );
 
   return (
     <CompositeRootContext.Provider value={contextValue}>
       <CompositeList<Metadata>
         elementsRef={elementsRef}
-        onMapChange={(newMap) => {
-          onMapChangeProp?.(newMap);
-          onMapChangeUnwrapped(newMap);
-        }}
+        onMapChange={onMapChange}
+        onFlush={resolveTabStop}
       >
         {element}
       </CompositeList>
@@ -130,14 +117,12 @@ export interface CompositeRootProps<Metadata, State extends Record<string, any>>
         elementsRef: React.RefObject<Array<HTMLElement | null>>,
       ) => number)
     | undefined;
-  highlightedIndex?: number | undefined;
-  onHighlightedIndexChange?: ((index: number) => void) | undefined;
   enableHomeAndEndKeys?: boolean | undefined;
   onMapChange?: ((newMap: Map<Node, CompositeMetadata<Metadata>>) => void) | undefined;
   onKeyDown?: ((event: BaseUIEvent<React.KeyboardEvent>) => void) | undefined;
   stopEventPropagation?: boolean | undefined;
   rootRef?: React.RefObject<HTMLElement | null> | undefined;
-  disabledIndices?: number[] | undefined;
+  disabledIndices?: DisabledIndices | undefined;
   modifierKeys?: ModifierKey[] | undefined;
   highlightItemOnHover?: boolean | undefined;
 }
