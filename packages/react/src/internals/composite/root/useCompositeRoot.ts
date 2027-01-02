@@ -101,6 +101,10 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
 
   const onHighlightedIndexChange = useStableCallback((index, shouldScrollIntoView?: boolean) => {
     const element = elementsRef.current[index] ?? null;
+    // A label can focus an aria-disabled input even when it is excluded from roving focus.
+    if (element && isListIndexDisabled(elementsRef.current, index, disabledIndices, true)) {
+      return;
+    }
     tabStopRef.current.element = element;
     tabStopRef.current.index = index;
     setHighlightedIndex(index);
@@ -183,10 +187,7 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
     }
 
     // When the checked radio takes over, re-enabling an unchecked radio shouldn't steal it back.
-    if (
-      index === -1 ||
-      (focusedIndex === -1 && availableIndex !== -1 && availableIndex === activeIndex)
-    ) {
+    if (index === -1 || (availableIndex !== -1 && availableIndex === activeIndex)) {
       index = Math.max(availableIndex, 0);
     }
 
@@ -250,8 +251,10 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
       }
     }
 
-    // Differs from `highlightedIndex` when a relayed key comes from an item that became disabled.
-    const currentIndex = tabStopRef.current.index;
+    // A disabled item can retain focus while another holds the tab stop. Keys relayed
+    // from a popup have no matching item, so they still start at the trigger.
+    const targetIndex = elementsRef.current.indexOf(target as HTMLElement);
+    const currentIndex = targetIndex === -1 ? tabStopRef.current.index : targetIndex;
     let nextIndex = currentIndex;
     const minIndex = getMinListIndex(elementsRef, disabledIndices);
     const maxIndex = getMaxListIndex(elementsRef, disabledIndices);

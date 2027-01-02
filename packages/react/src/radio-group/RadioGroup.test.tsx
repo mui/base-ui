@@ -33,28 +33,6 @@ describe('<RadioGroup />', () => {
     ),
   });
 
-  it('prefers the checked radio when the focused native radio becomes disabled', async () => {
-    function App({ disabled }: { disabled: boolean }) {
-      return (
-        <RadioGroup value="b">
-          <Radio.Root value="a">A</Radio.Root>
-          <Radio.Root value="b">B</Radio.Root>
-          <Radio.Root value="c" nativeButton render={<button />} disabled={disabled}>
-            C
-          </Radio.Root>
-        </RadioGroup>
-      );
-    }
-
-    const { setProps } = await render(<App disabled={false} />);
-    await act(async () => screen.getByText('C').focus());
-    expect(screen.getByText('C').tabIndex).toBe(0);
-
-    await setProps({ disabled: true });
-    expect(screen.getByText('C').tabIndex).toBe(-1);
-    expect(screen.getByText('B').tabIndex).toBe(0);
-  });
-
   describe('extra props', () => {
     it('can override the built-in attributes', async () => {
       const { container } = await render(<RadioGroup role="switch" />);
@@ -1041,32 +1019,80 @@ describe('<RadioGroup />', () => {
       );
     }
 
-    it('keeps the tab stop on the checked radio when an unchecked radio is re-enabled', async () => {
-      function Options({ disabled }: { disabled: boolean }) {
-        return (
-          <React.Fragment>
-            <RadioGroup value="b">
-              <Radio.Root value="a">A</Radio.Root>
-              <Radio.Root value="b">B</Radio.Root>
-              <Radio.Root value="c" disabled={disabled}>
-                C
-              </Radio.Root>
-            </RadioGroup>
-            <button>After</button>
-          </React.Fragment>
+    function ControlledGroup({
+      disabled,
+      nativeButton = false,
+    }: {
+      disabled: boolean;
+      nativeButton?: boolean;
+    }) {
+      return (
+        <React.Fragment>
+          <RadioGroup value="b">
+            <Radio.Root value="a">A</Radio.Root>
+            <Radio.Root value="b">B</Radio.Root>
+            <Radio.Root
+              value="c"
+              disabled={disabled}
+              nativeButton={nativeButton}
+              render={nativeButton ? <button /> : <span />}
+            >
+              C
+            </Radio.Root>
+          </RadioGroup>
+          <button>After</button>
+        </React.Fragment>
+      );
+    }
+
+    it.each([
+      { name: 'while focused', disableBeforeBlur: true, nativeButton: false },
+      { name: 'while focused as a native button', disableBeforeBlur: true, nativeButton: true },
+      { name: 'after focus leaves', disableBeforeBlur: false, nativeButton: false },
+    ])(
+      'returns to the checked radio after disabling another radio $name and re-enabling it',
+      async ({ disableBeforeBlur, nativeButton }) => {
+        const { setProps, user } = await render(
+          <ControlledGroup disabled={false} nativeButton={nativeButton} />,
         );
-      }
+        const checked = screen.getByText('B');
+        const unchecked = screen.getByText('C');
+        const after = screen.getByText('After');
 
-      const { setProps, user } = await render(<Options disabled={false} />);
-      await act(async () => screen.getByText('C').focus());
-      expect(screen.getByText('C').tabIndex).toBe(0);
+        await user.tab();
+        expect(checked).toHaveFocus();
+        await user.keyboard('{ArrowRight}');
+        expect(unchecked).toHaveFocus();
+        expect(unchecked.tabIndex).toBe(0);
+        expect(checked).toBeChecked();
+
+        if (!disableBeforeBlur) {
+          await user.tab();
+        }
+        expect(disableBeforeBlur ? unchecked : after).toHaveFocus();
+
+        await setProps({ disabled: true });
+        expect(unchecked.tabIndex).toBe(-1);
+        expect(checked.tabIndex).toBe(0);
+
+        after.focus();
+        expect(after).toHaveFocus();
+
+        await setProps({ disabled: false });
+        await user.tab({ shift: true });
+        expect(checked).toHaveFocus();
+      },
+    );
+
+    it('navigates from the focused radio when disabling it moves the tab stop', async () => {
+      const { setProps, user } = await render(<ControlledGroup disabled={false} />);
       await user.tab();
-      expect(screen.getByText('After')).toHaveFocus();
-
+      await user.keyboard('{ArrowRight}');
       await setProps({ disabled: true });
+      expect(screen.getByText('C')).toHaveFocus();
       expect(screen.getByText('B').tabIndex).toBe(0);
-      await setProps({ disabled: false });
-      await user.tab({ shift: true });
+
+      await user.keyboard('{ArrowLeft}');
       expect(screen.getByText('B')).toHaveFocus();
     });
 
