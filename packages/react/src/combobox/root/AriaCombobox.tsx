@@ -1304,7 +1304,8 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
   });
 
   const dismiss = useDismiss(store.interactions, {
-    enabled: !disabled && !inline,
+    // Stays enabled while `disabled`, so a popup that is already open can still be dismissed.
+    enabled: !inline,
     // The visual viewport (affected by the mobile software keyboard) can be
     // somewhat small. The user may want to scroll the screen to see more of
     // the popup.

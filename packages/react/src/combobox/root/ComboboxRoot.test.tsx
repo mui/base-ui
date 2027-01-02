@@ -5637,6 +5637,81 @@ describe('<Combobox.Root />', () => {
       expect(screen.queryByRole('listbox')).toBe(null);
     });
 
+    describe.each([
+      { name: 'input outside the popup', inputInsidePopup: false },
+      { name: 'input inside the popup', inputInsidePopup: true },
+    ])('disabled while open with the $name', ({ inputInsidePopup }) => {
+      async function renderAndDisable(onOpenChange: Combobox.Root.Props<string>['onOpenChange']) {
+        const input = <Combobox.Input data-testid="input" />;
+
+        function App({ disabled }: { disabled: boolean }) {
+          return (
+            <div>
+              <Combobox.Root
+                items={['a', 'b']}
+                defaultOpen
+                disabled={disabled}
+                onOpenChange={onOpenChange}
+              >
+                {inputInsidePopup ? <Combobox.Trigger>Open</Combobox.Trigger> : input}
+                <Combobox.Portal>
+                  <Combobox.Positioner>
+                    <Combobox.Popup data-testid="popup">
+                      {inputInsidePopup && input}
+                      <Combobox.List>
+                        {(item: string) => (
+                          <Combobox.Item key={item} value={item}>
+                            {item}
+                          </Combobox.Item>
+                        )}
+                      </Combobox.List>
+                    </Combobox.Popup>
+                  </Combobox.Positioner>
+                </Combobox.Portal>
+              </Combobox.Root>
+              <div data-testid="outside" />
+            </div>
+          );
+        }
+
+        const view = await render(<App disabled={false} />);
+        await view.setProps({ disabled: true });
+
+        expect(screen.getByTestId('input')).toBeDisabled();
+        expect(screen.getByTestId('popup')).toBeVisible();
+
+        return view;
+      }
+
+      it('closes on Escape', async () => {
+        const onOpenChange = vi.fn();
+        const { user } = await renderAndDisable(onOpenChange);
+
+        await user.keyboard('{Escape}');
+
+        await waitFor(() => {
+          expect(screen.queryByTestId('popup')).toBe(null);
+        });
+        expect(onOpenChange.mock.calls.map(([open, details]) => [open, details.reason])).toEqual([
+          [false, REASONS.escapeKey],
+        ]);
+      });
+
+      it('closes on an outside press', async () => {
+        const onOpenChange = vi.fn();
+        const { user } = await renderAndDisable(onOpenChange);
+
+        await user.click(screen.getByTestId('outside'));
+
+        await waitFor(() => {
+          expect(screen.queryByTestId('popup')).toBe(null);
+        });
+        expect(onOpenChange.mock.calls.map(([open, details]) => [open, details.reason])).toEqual([
+          [false, REASONS.outsidePress],
+        ]);
+      });
+    });
+
     it('should prevent keyboard interactions when disabled', async () => {
       const { user } = await render(
         <Combobox.Root disabled>
