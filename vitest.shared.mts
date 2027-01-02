@@ -60,8 +60,6 @@ const config: UserWorkspaceConfig = {
     // files instead of starting a process and loading jsdom for every one.
     // In browsers this pool would turn off the isolation between files.
     pool: browser ? undefined : 'vmForks',
-    // Recycle workers before their heaps add up to more than CI's 8 GB containers can hold.
-    vmMemoryLimit: '300MB',
     environment: 'jsdom',
     environmentOptions: {
       jsdom: {

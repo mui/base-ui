@@ -13,6 +13,9 @@ export default defineConfig({
       'test/e2e/vitest.config.mts',
       'test/regressions/vitest.config.mts',
     ],
+    // Recycle `vmForks` workers before their heaps add up to more than CI's 8 GB containers can hold.
+    // Vitest reads this option only from the root config and ignores it in a project's.
+    vmMemoryLimit: '300MB',
     reporters: process.env.CI
       ? ['default', ['junit', { outputFile: './test-results/junit.xml' }]]
       : ['default'],
