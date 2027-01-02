@@ -7,6 +7,9 @@ import { useRenderElement } from '../../internals/useRenderElement';
 import { styleDisableScrollbar } from '../../utils/styles';
 import { LIST_FUNCTIONAL_STYLES } from '../popup/utils';
 import { useSelectFilterImpl } from '../filter-root/SelectFilterContext';
+import { useLabelableContext } from '../../internals/labelable-provider/LabelableContext';
+import { resolveAriaLabelledBy } from '../../utils/resolveAriaLabelledBy';
+import { resolvePopupLabel } from '../../internals/resolvePopupLabel';
 
 export const SelectListPlain = React.forwardRef(function SelectList(
   componentProps: SelectList.Props,
@@ -16,16 +19,24 @@ export const SelectListPlain = React.forwardRef(function SelectList(
   const multiple = store.useState('multiple');
   const readOnly = store.useField('readOnly');
   const { alignItemWithTriggerActive } = useSelectPositionerContext();
+  const { labelId: fieldLabelId } = useLabelableContext();
 
   const hasScrollArrows = store.useField('hasScrollArrows');
   const openMethod = store.useField('openMethod');
   const id = store.useField('id');
+  const labelId = store.useField('labelId');
+  const triggerElement = store.useField('triggerElement');
 
   const defaultProps: HTMLProps = {
     id: `${id}-list`,
     role: 'listbox',
     'aria-multiselectable': multiple || undefined,
     'aria-readonly': readOnly || undefined,
+    'aria-labelledby': resolvePopupLabel(
+      componentProps,
+      null,
+      resolveAriaLabelledBy(fieldLabelId, labelId) ?? triggerElement?.id ?? null,
+    ),
     onScroll(event) {
       store.context.scrollHandlerRef.current?.(event.currentTarget);
     },

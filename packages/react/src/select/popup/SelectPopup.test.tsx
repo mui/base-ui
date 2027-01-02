@@ -1,6 +1,7 @@
 import { expect, describe, it, afterEach, beforeEach, vi } from 'vitest';
 import * as React from 'react';
 import { platform } from '@base-ui/utils/platform';
+import { Field } from '@base-ui/react/field';
 import { Select } from '@base-ui/react/select';
 import { Toolbar } from '@base-ui/react/toolbar';
 import { DirectionProvider } from '@base-ui/react/direction-provider';
@@ -22,6 +23,14 @@ function hideCurrentCSSZoom(node: HTMLDivElement | null) {
   if (node) {
     Object.defineProperty(node, 'currentCSSZoom', { value: undefined, configurable: true });
   }
+}
+
+function ListInPopup(props: Select.List.Props) {
+  return (
+    <Select.Popup>
+      <Select.List {...props} />
+    </Select.Popup>
+  );
 }
 
 describe('<Select.Popup />', () => {
@@ -204,11 +213,95 @@ describe('<Select.Popup />', () => {
     expect(list).toHaveAttribute('aria-multiselectable');
     expect(popup).toHaveAttribute('role', 'presentation');
     expect(popup).not.toHaveAttribute('aria-multiselectable');
+    expect(popup).not.toHaveAttribute('aria-labelledby');
     expect(list.id).not.toBe('');
     expect(trigger).toHaveAttribute('aria-controls', list.id);
     expect(trigger).not.toHaveAttribute('aria-controls', popup.id);
     expect(trigger).toHaveAttribute('aria-expanded', 'true');
     expect(trigger).toHaveAttribute('aria-haspopup', 'listbox');
+  });
+
+  describe.each([
+    { name: 'Select.Popup', Listbox: Select.Popup },
+    { name: 'Select.List', Listbox: ListInPopup },
+  ])('accessible name of the listbox on $name', ({ Listbox }) => {
+    it('uses Select.Label', async () => {
+      await render(
+        <Select.Root defaultOpen>
+          <Select.Label>Font</Select.Label>
+          <Select.Trigger>Select a font</Select.Trigger>
+          <Select.Portal>
+            <Select.Positioner>
+              <Listbox />
+            </Select.Positioner>
+          </Select.Portal>
+        </Select.Root>,
+      );
+
+      expect(await screen.findByRole('listbox', { name: 'Font' })).toHaveAttribute(
+        'aria-labelledby',
+        screen.getByText('Font').id,
+      );
+    });
+
+    it('uses Field.Label', async () => {
+      await render(
+        <Field.Root>
+          <Field.Label nativeLabel={false} render={<div />}>
+            Font
+          </Field.Label>
+          <Select.Root defaultOpen>
+            <Select.Trigger>Select a font</Select.Trigger>
+            <Select.Portal>
+              <Select.Positioner>
+                <Listbox />
+              </Select.Positioner>
+            </Select.Portal>
+          </Select.Root>
+        </Field.Root>,
+      );
+
+      expect(await screen.findByRole('listbox', { name: 'Font' })).toHaveAttribute(
+        'aria-labelledby',
+        screen.getByText('Font').id,
+      );
+    });
+
+    it('falls back to the trigger when there is no label', async () => {
+      await render(
+        <Select.Root defaultOpen>
+          <Select.Trigger id="trigger" aria-label="Font" />
+          <Select.Portal>
+            <Select.Positioner>
+              <Listbox />
+            </Select.Positioner>
+          </Select.Portal>
+        </Select.Root>,
+      );
+
+      expect(await screen.findByRole('listbox', { name: 'Font' })).toHaveAttribute(
+        'aria-labelledby',
+        'trigger',
+      );
+    });
+
+    it('keeps an explicit `aria-label`', async () => {
+      await render(
+        <Select.Root defaultOpen>
+          <Select.Label>Font</Select.Label>
+          <Select.Trigger />
+          <Select.Portal>
+            <Select.Positioner>
+              <Listbox aria-label="Available fonts" />
+            </Select.Positioner>
+          </Select.Portal>
+        </Select.Root>,
+      );
+
+      expect(await screen.findByRole('listbox', { name: 'Available fonts' })).not.toHaveAttribute(
+        'aria-labelledby',
+      );
+    });
   });
 
   it.skipIf(isJSDOM)(
